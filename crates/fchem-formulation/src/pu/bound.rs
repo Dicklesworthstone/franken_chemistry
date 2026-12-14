@@ -292,48 +292,20 @@ pub fn compile_bound_pu(
         total_water_bounds,
         "derived from commanded water slots plus residual moisture; original inputs retained in bound PU water receipt",
     )?;
-    // Qualify every contribution only when two site families share a physical
-    // slot. Ordinal + family is injective even if a user names another slot like
-    // one of our generated labels. Ordinary one-channel bindings keep their
-    // exact existing labels and receipts.
     let qualify_sites = binding
         .hydroxyl
         .keys()
         .any(|name| binding.acids.contains_key(name));
-    let slot_ordinals: BTreeMap<&str, usize> = formulation
-        .slots()
-        .keys()
-        .enumerate()
-        .map(|(ordinal, name)| (name.as_str(), ordinal))
-        .collect();
-    let site_name = |name: &str, family: &str| {
-        if !qualify_sites {
-            return name.to_owned();
-        }
-        let site = format!("slot:{:02}:{family}", slot_ordinals[name]);
-        if site.len() + 1 + name.len() <= crate::units::MAX_LABEL_BYTES {
-            format!("{site}:{name}")
-        } else {
-            site
-        }
+    let label = super::site_labels(
+        formulation.slots().keys().map(String::as_str),
+        qualify_sites,
+    );
+    let mut site_slots = BTreeMap::new();
+    let mut site_name = |name: &str, family: &str| {
+        let site = label(name, family);
+        site_slots.insert(site.clone(), name.to_owned());
+        site
     };
-    let site_slots: BTreeMap<_, _> = binding
-        .hydroxyl
-        .keys()
-        .map(|name| (site_name(name, "OH"), name.as_str()))
-        .chain(
-            binding
-                .active_h
-                .keys()
-                .map(|name| (site_name(name, "active-H"), name.as_str())),
-        )
-        .chain(
-            binding
-                .acids
-                .keys()
-                .map(|name| (site_name(name, "COOH"), name.as_str())),
-        )
-        .collect();
     let kernel_recipe = PuRecipe {
         polyols: binding
             .hydroxyl
@@ -370,7 +342,12 @@ pub fn compile_bound_pu(
     let (balance, site_demands) = compile_pu_for_recipe_sites(&kernel_recipe)?;
     let mut active_h_by_slot = BTreeMap::new();
     for (site, demand) in site_demands {
-        let slot = site_slots[&site].to_owned();
+        let slot = site_slots.remove(&site).ok_or_else(|| {
+            invalid(
+                "unbound active-H site",
+                "Recompile the complete set of ingredient contributions.",
+            )
+        })?;
         let total = active_h_by_slot
             .entry(slot)
             .or_insert(RationalInterval::point(Rational::ZERO));

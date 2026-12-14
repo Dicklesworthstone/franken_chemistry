@@ -121,6 +121,10 @@ pub(crate) fn exact(text: &str, where_: &str) -> FormulationResult<Rational> {
     };
     match text.split_once('/') {
         None => parse(text),
+        Some((_, denominator)) if denominator.contains('/') => Err(refuse(
+            where_,
+            format!("{text:?} has more than one ratio separator"),
+        )),
         Some((numerator, denominator)) => {
             let (n, d) = (parse(numerator)?, parse(denominator)?);
             if d.is_zero() {
@@ -486,25 +490,17 @@ fn slot(
         }
     }
 
+    let origin = match ctx.origin {
+        ValueOrigin::Illustrative => "illustrative",
+        ValueOrigin::Specification => "specification",
+    };
     let source = |key: &str| match &ingredient {
         IngredientRef::OpaqueGrade(g) => format!(
-            "{} datasheet {} ({}), {key}",
+            "{} datasheet {} ({origin}), {key}",
             g.grade(),
             g.spec().revision(),
-            {
-                match ctx.origin {
-                    ValueOrigin::Illustrative => "illustrative",
-                    ValueOrigin::Specification => "specification",
-                }
-            }
         ),
-        _ => format!(
-            "slot {name} {key} ({})",
-            match ctx.origin {
-                ValueOrigin::Illustrative => "illustrative",
-                ValueOrigin::Specification => "specification",
-            }
-        ),
+        _ => format!("slot {name} {key} ({origin})"),
     };
     let ranges: Vec<&str> = RANGE_KEYS
         .into_iter()
@@ -697,20 +693,14 @@ fn part(value: &Value, where_: &str) -> FormulationResult<IngredientRef> {
             Ok(IngredientRef::Polymer(PolymerSpecId::from_display(text)?))
         }
         Value::Table(t) => {
-            check_keys(
-                t,
-                &[
-                    "grade",
-                    "supplier",
-                    "spec",
-                    "spec_revision",
-                    "tier",
-                    "molecule",
-                    "smiles",
-                    "polymer",
-                ],
-                where_,
-            )?;
+            // A molecule or polymer ID cannot absorb a grade's provenance.
+            // Do not silently discard a supplier, licence tier or datasheet.
+            let allowed: &[&str] = if t.contains_key("grade") {
+                &["grade", "supplier", "spec", "spec_revision", "tier"]
+            } else {
+                &["molecule", "smiles", "polymer"]
+            };
+            check_keys(t, allowed, where_)?;
             let identities = IDENTITY_KEYS
                 .into_iter()
                 .filter(|k| t.contains_key(*k))

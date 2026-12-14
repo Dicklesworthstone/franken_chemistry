@@ -52,16 +52,15 @@ fn unclosed(reason: impl Into<String>, repair: &str) -> FormulationRefusal {
     FormulationRefusal::core(RefusalCode::CompositionUnclosed, reason, repair)
 }
 
-fn normalize(
-    basis: BasisName,
-    members: BTreeSet<SlotName>,
-    amounts: &BTreeMap<SlotName, Rational>,
-    relation: &'static str,
-) -> FormulationResult<(ExactSimplex, BasisStep)> {
-    let mut total = Rational::ZERO;
-    for name in &members {
-        total = total.checked_add(amounts[name])?;
-    }
+// Traverse the full feed directly, or just the members of a derived basis.
+// Both use the same ordered sum, zero check and exact closure test.
+fn normalize<'a>(
+    basis: &str,
+    entries: impl Iterator<Item = (&'a SlotName, &'a Rational)> + Clone,
+) -> FormulationResult<(ExactSimplex, Rational)> {
+    let total = entries
+        .clone()
+        .try_fold(Rational::ZERO, |sum, (_, value)| sum.checked_add(*value))?;
     if total.is_zero() {
         return Err(unclosed(
             format!("basis {basis} has total zero, so it has no fractions"),
@@ -69,51 +68,10 @@ fn normalize(
         ));
     }
     let mut fractions = BTreeMap::new();
-    for name in &members {
-        fractions.insert(name.clone(), amounts[name].checked_div(total)?);
-    }
-    let simplex = ExactSimplex::from_validated_amounts(fractions)?;
-    Ok((
-        simplex,
-        BasisStep {
-            basis,
-            members,
-            total,
-            relation,
-        },
-    ))
-}
-
-fn normalize_feed(
-    amounts: &BTreeMap<SlotName, Rational>,
-    relation: &'static str,
-) -> FormulationResult<(ExactSimplex, BasisStep)> {
-    let mut total = Rational::ZERO;
-    for amount in amounts.values() {
-        total = total.checked_add(*amount)?;
-    }
-    if total.is_zero() {
-        return Err(unclosed(
-            format!("basis {FEED} has total zero, so it has no fractions"),
-            "Give the basis at least one slot with a positive amount, or do not declare it.",
-        ));
-    }
-    let mut fractions = BTreeMap::new();
-    let mut members = BTreeSet::new();
-    for (name, amount) in amounts {
+    for (name, amount) in entries {
         fractions.insert(name.clone(), amount.checked_div(total)?);
-        members.insert(name.clone());
     }
-    let simplex = ExactSimplex::from_validated_amounts(fractions)?;
-    Ok((
-        simplex,
-        BasisStep {
-            basis: FEED.into(),
-            members,
-            total,
-            relation,
-        },
-    ))
+    Ok((ExactSimplex::from_validated_amounts(fractions)?, total))
 }
 
 /// Derive every commanded basis from exact amounts on the entry basis.
@@ -125,9 +83,10 @@ pub(crate) fn derive_bases(
     validate_amounts(amounts)?;
     let mut derived = BTreeMap::new();
     let mut steps = Vec::new();
-    let (feed, step) = match entry {
+    let (feed, total, relation) = match entry {
         BasisDecl::MassGrams => {
-            normalize_feed(amounts, "feed_i = mass_i / sum(mass) (entry mass_g)")?
+            let (feed, total) = normalize(FEED, amounts.iter())?;
+            (feed, total, "feed_i = mass_i / sum(mass) (entry mass_g)")
         }
         BasisDecl::Pphp { reference } => {
             for name in reference {
@@ -147,17 +106,12 @@ pub(crate) fn derive_bases(
                     }
                 }
             }
-            let all: BTreeSet<SlotName> = slots.keys().cloned().collect();
             // Refuses unless the reference parts total exactly 100 (pphp is a ratio basis, never a simplex).
             let derivation = ExactSimplex::from_pphp(amounts.clone(), reference.clone())?;
             (
                 derivation.feed,
-                BasisStep {
-                    basis: FEED.into(),
-                    members: all,
-                    total: derivation.total,
-                    relation: "feed_i = parts_i / sum(parts) (entry pphp; reference parts total exactly 100)",
-                },
+                derivation.total,
+                "feed_i = parts_i / sum(parts) (entry pphp; reference parts total exactly 100)",
             )
         }
         BasisDecl::MassFraction => {
@@ -173,20 +127,33 @@ pub(crate) fn derive_bases(
                     "Correct the fractions so they sum to exactly 1, or enter the recipe in mass_g.",
                 ));
             }
-            let members: BTreeSet<SlotName> = amounts.keys().cloned().collect();
             (
                 ExactSimplex::from_validated_unit_sum(amounts.clone()),
-                BasisStep {
-                    basis: FEED.into(),
-                    members,
-                    total: Rational::ONE,
-                    relation: "feed_i = fraction_i (entry mass_fraction, sum exactly 1)",
-                },
+                Rational::ONE,
+                "feed_i = fraction_i (entry mass_fraction, sum exactly 1)",
             )
         }
     };
     derived.insert(FEED.to_owned(), feed);
-    steps.push(step);
+    steps.push(BasisStep {
+        basis: FEED.into(),
+        members: amounts.keys().cloned().collect(),
+        total,
+        relation,
+    });
+
+    let mut add_basis = |basis: BasisName, members: BTreeSet<SlotName>, relation: &'static str| {
+        let entries = members.iter().map(|name| (name, &amounts[name]));
+        let (simplex, total) = normalize(&basis, entries)?;
+        derived.insert(basis.clone(), simplex);
+        steps.push(BasisStep {
+            basis,
+            members,
+            total,
+            relation,
+        });
+        Ok::<_, FormulationRefusal>(())
+    };
 
     let mut packages: BTreeMap<&str, BTreeSet<SlotName>> = BTreeMap::new();
     for (name, slot) in slots {
@@ -195,14 +162,11 @@ pub(crate) fn derive_bases(
         }
     }
     for (package, members) in packages {
-        let (simplex, step) = normalize(
+        add_basis(
             package_basis(package),
             members,
-            amounts,
             "package_i = amount_i / sum(amount over the package's slots)",
         )?;
-        derived.insert(step.basis.clone(), simplex);
-        steps.push(step);
     }
     if slots.values().any(Slot::volatile) {
         let members: BTreeSet<SlotName> = slots
@@ -216,14 +180,11 @@ pub(crate) fn derive_bases(
                 "Mark only the slots that leave the film as volatile.",
             ));
         }
-        let (simplex, step) = normalize(
+        add_basis(
             SOLIDS.into(),
             members,
-            amounts,
             "solids_i = amount_i / sum(amount over non-volatile slots)",
         )?;
-        derived.insert(SOLIDS.to_owned(), simplex);
-        steps.push(step);
     }
     Ok((derived, steps))
 }
@@ -331,9 +292,9 @@ impl CompiledRecipe {
             .checked_sub(water_eq)?;
         let two = Rational::integer(2);
         let water_mol = water.checked_div(constants.m_h2o)?;
-        let co2_mol_max = min(water_mol, nco_eq.checked_div(two)?);
+        let co2_mol_max = water_mol.min(nco_eq.checked_div(two)?);
         let shortfall_mol = nco_eq.checked_sub(other_eq)?.checked_div(two)?;
-        let co2_mol_min = max(Rational::ZERO, min(water_mol, shortfall_mol));
+        let co2_mol_min = water_mol.min(shortfall_mol).max(Rational::ZERO);
         let co2 = RationalInterval::new(
             co2_mol_min.checked_mul(constants.m_co2)?,
             co2_mol_max.checked_mul(constants.m_co2)?,
@@ -423,11 +384,4 @@ impl CompiledRecipe {
             receipts,
         })
     }
-}
-
-fn min(a: Rational, b: Rational) -> Rational {
-    if a <= b { a } else { b }
-}
-fn max(a: Rational, b: Rational) -> Rational {
-    if a >= b { a } else { b }
 }

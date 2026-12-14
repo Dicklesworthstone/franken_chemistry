@@ -144,6 +144,44 @@ for the schema and reference-batch conventions.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
+To check one batch against its command, supply the balance readings and the same calibration for every weighing.
+This example uses synthetic records for the coating above.
+
+```bash
+cargo run --locked -p fchem-formulation --example recipe -- weighed \
+  crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml \
+  --check-command \
+  --balance-point 1.01 -0.01 illustrative-selection \
+  --feed-reading polyester_diol 70 --feed-reading triol 10 --feed-reading solvent 40 \
+  --feed-reading catalyst 0.05 --feed-reading water 0.06 --feed-reading hdi_trimer 41.5 \
+  --article-reading 125
+```
+
+Each corrected mass is the scale times the indicated grams plus the offset in grams. `--check-command`
+asks whether one calibration can reproduce **all** programmed feed masses. For this synthetic batch,
+`command_match` finds a possible weighing at scale 1 and offset 0 g. Changing only the water reading from
+0.060 to 0.061 g leaves each programmed mass inside its own range, yet no common calibration works.
+The check can run alone. An incompatible result still exits successfully. Read `command_match.status`
+to distinguish the outcomes.
+
+`--balance-point` selects a separate example inside the original support. Here the six feed
+weighings total 163.1661 g. The finished article weighs 126.24 g, leaving 36.9261 g of unassigned loss.
+`balance_point` gives exact fractions for this one selection. Its source labels the choice of readings.
+Omit `--article-reading` for a feed-only record. Omit all options after the two files to see just the original
+report. The reported ranges still cover the full input support. Different slots can reach their extremes at
+different readings, so combining their upper endpoints can give fractions that sum to more than one.
+These calculations establish neither a probability law nor a measured material property.
+
+`normalization.groups` gives the share of the dispensed feed for each package and for the recipe's
+nonvolatile ingredients. The example puts package A at 74.22% to 74.42% of the feed. At the selected
+weighing, `balance_point.groups` gives 121.2611 g for A and 41.905 g for B. The solids group overlaps
+both packages and describes the feed before processing. Adding it to the packages would double count material.
+
+If the record includes `[pu]`, compare `pu.achieved_index` for the whole weighing range with
+`balance_point.pu_index` for the selected readings. Even after fixing the weighing, the example still
+allows an index of about 100.71 to 110.62 because the ingredient assays span ranges.
+
 The staged network and mesoscale kernels also run through the independent
 [annex workspace](annex/README.md). It connects current recipes to network statistics,
 chemical and trapped-entanglement plateau members, foam thermal diagnostics, and

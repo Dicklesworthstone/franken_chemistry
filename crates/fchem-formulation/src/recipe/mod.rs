@@ -446,77 +446,23 @@ fn unstated(reason: impl Into<String>, repair: impl Into<String>) -> Formulation
     FormulationRefusal::core(RefusalCode::UnstatedUncertainty, reason, repair)
 }
 
-/// Inputs for the PU balance: the active-H rows, the water total, the isocyanate slot.
-struct BalanceInputs<'a> {
-    polyols: Vec<(String, Rational, &'a crate::units::OhNumber)>,
-    equivalents: Vec<(String, Rational, &'a crate::units::EquivalentWeight)>,
-    acids: Vec<(String, Rational, &'a crate::units::AcidNumber)>,
-    water: Rational,
-    opaque_water: bool,
-    isocyanate: (&'a str, &'a crate::units::NcoContent),
-}
+/// Project just the assays. The commanded masses, site identities and
+/// explicit participating water declaration are identical in both balances.
+fn nominal_inputs(range: &PuRecipe) -> FormulationResult<PuRecipe> {
+    use crate::units::{AcidNumber, EquivalentWeight, NcoContent, OhNumber};
 
-impl BalanceInputs<'_> {
-    fn recipe(&self, target: &TargetIndex, nominal: bool) -> FormulationResult<PuRecipe> {
-        let pick = |q: &QuantityInput| -> FormulationResult<QuantityInput> {
-            if nominal {
-                Ok(q.at_nominal()?)
-            } else {
-                Ok(q.clone())
-            }
-        };
-        Ok(PuRecipe {
-            polyols: self
-                .polyols
-                .iter()
-                .map(|(name, mass, oh)| {
-                    Ok(PolyolInput {
-                        name: name.clone(),
-                        mass_g: *mass,
-                        oh_number: crate::units::OhNumber::new(pick(oh.input())?)?,
-                    })
-                })
-                .collect::<FormulationResult<_>>()?,
-            additional_active_h: self
-                .equivalents
-                .iter()
-                .map(|(name, mass, ew)| {
-                    Ok(EquivalentInput {
-                        name: name.clone(),
-                        mass_g: *mass,
-                        equivalent_weight: crate::units::EquivalentWeight::new(pick(ew.input())?)?,
-                    })
-                })
-                .collect::<FormulationResult<_>>()?,
-            acids: self
-                .acids
-                .iter()
-                .map(|(name, mass, an)| {
-                    Ok(AcidInput {
-                        name: name.clone(),
-                        mass_g: *mass,
-                        acid_number: crate::units::AcidNumber::new(pick(an.input())?)?,
-                    })
-                })
-                .collect::<FormulationResult<_>>()?,
-            acid_convention: if target.count_acids {
-                AcidConvention::CountActiveHydrogen
-            } else {
-                AcidConvention::ExcludeDeclared
-            },
-            water_g: Some(if self.opaque_water {
-                QuantityInput::specified(
-                    crate::RationalInterval::point(self.water),
-                    "sum of commanded water-role masses; opaque water grades are declared wholly ordinary H2O under PU-CONV-1, not measured batch purity",
-                )?
-                .with_nominal(self.water)?
-            } else {
-                QuantityInput::command(self.water)
-            }),
-            nco_content: crate::units::NcoContent::new(pick(self.isocyanate.1.input())?)?,
-            target_index: target.value,
-        })
+    let mut nominal = range.clone();
+    for row in &mut nominal.polyols {
+        row.oh_number = OhNumber::new(row.oh_number.input().at_nominal()?)?;
     }
+    for row in &mut nominal.additional_active_h {
+        row.equivalent_weight = EquivalentWeight::new(row.equivalent_weight.input().at_nominal()?)?;
+    }
+    for row in &mut nominal.acids {
+        row.acid_number = AcidNumber::new(row.acid_number.input().at_nominal()?)?;
+    }
+    nominal.nco_content = NcoContent::new(nominal.nco_content.input().at_nominal()?)?;
+    Ok(nominal)
 }
 
 impl RecipeDecl {
@@ -652,29 +598,27 @@ impl RecipeDecl {
         let (mut achieved_nominal, mut achieved_range) = (None, None);
         let (mut pu_nominal, mut pu_range) = (None, None);
         if let Some(target) = &self.target_index {
-            let inputs = self.balance_inputs(target, &amounts)?;
-            let nominal_inputs = inputs.recipe(target, true)?;
-            let range_inputs = inputs.recipe(target, false)?;
+            let (isocyanate, range_inputs) = self.balance_inputs(target, &amounts)?;
+            let nominal_inputs = nominal_inputs(&range_inputs)?;
             let (nominal, _) = compile_pu_for_recipe_sites(&nominal_inputs)?;
             let (range, _) = compile_pu_for_recipe_sites(&range_inputs)?;
-            pu_nominal = Some(nominal_inputs);
-            pu_range = Some(range_inputs);
             if let Some(decl) = from_index {
                 // A command is exact: the dose at the labelled nominals, with its trace in the receipts.
                 amounts.insert(decl.name.clone(), nominal.required_isocyanate_mass_g.lo());
             }
-            let iso_amount = amounts[inputs.isocyanate.0];
-            let nco = inputs.isocyanate.1;
+            let iso_amount = amounts[isocyanate];
             achieved_nominal = Some(achieved_index(
                 iso_amount,
-                &crate::units::NcoContent::new(nco.input().at_nominal()?)?,
+                &nominal_inputs.nco_content,
                 nominal.total_active_h_equivalents,
             )?);
             achieved_range = Some(achieved_index(
                 iso_amount,
-                nco,
+                &range_inputs.nco_content,
                 range.total_active_h_equivalents,
             )?);
+            pu_nominal = Some(nominal_inputs);
+            pu_range = Some(range_inputs);
             receipts.extend(nominal.receipts.iter().cloned());
             balance_nominal = Some(nominal);
             balance_range = Some(range);
@@ -712,11 +656,11 @@ impl RecipeDecl {
         })
     }
 
-    fn balance_inputs<'a>(
-        &'a self,
+    fn balance_inputs(
+        &self,
         target: &TargetIndex,
         amounts: &BTreeMap<SlotName, Rational>,
-    ) -> FormulationResult<BalanceInputs<'a>> {
+    ) -> FormulationResult<(&str, PuRecipe)> {
         let water_slots: Vec<&SlotDecl> = self
             .slots
             .iter()
@@ -746,22 +690,31 @@ impl RecipeDecl {
             };
             water = water.checked_add(value)?;
         }
-        let mut inputs = BalanceInputs {
+        let (isocyanate, nco) = self.isocyanate_card()?;
+        let opaque = water_slots
+            .iter()
+            .any(|decl| matches!(decl.slot.ingredient(), IngredientRef::OpaqueGrade(_)));
+        let mut inputs = PuRecipe {
             polyols: Vec::new(),
-            equivalents: Vec::new(),
+            additional_active_h: Vec::new(),
             acids: Vec::new(),
-            water,
-            opaque_water: water_slots
-                .iter()
-                .any(|decl| matches!(decl.slot.ingredient(), IngredientRef::OpaqueGrade(_))),
-            isocyanate: ("", self.isocyanate_card()?.1),
+            acid_convention: if target.count_acids {
+                AcidConvention::CountActiveHydrogen
+            } else {
+                AcidConvention::ExcludeDeclared
+            },
+            water_g: Some(if opaque {
+                QuantityInput::specified(
+                    crate::RationalInterval::point(water),
+                    "sum of commanded water-role masses; opaque water grades are declared wholly ordinary H2O under PU-CONV-1, not measured batch purity",
+                )?
+                .with_nominal(water)?
+            } else {
+                QuantityInput::command(water)
+            }),
+            nco_content: nco.clone(),
+            target_index: target.value,
         };
-        inputs.isocyanate.0 = self.isocyanate_card()?.0;
-        // OH and COOH are disjoint site families, even when their capacities come from one ingredient card.
-        // When a recipe needs both, qualify *every* contribution with the slot's ordinal in lexicographic
-        // name order and its site family. This is injective even when a user names another slot like one of
-        // the generated labels. Append the human-readable name when it fits the kernel's label bound; the
-        // full name always remains in the specification. Single-channel recipes keep their original labels.
         let qualify_sites = self.slots.iter().any(|decl| {
             !matches!(decl.slot.role(), Role::Water | Role::Isocyanate)
                 && decl
@@ -769,53 +722,32 @@ impl RecipeDecl {
                     .as_ref()
                     .is_some_and(|card| card.oh_number().is_some() && card.acid_number().is_some())
         });
-        let slot_ordinals: BTreeMap<&str, usize> = if qualify_sites {
-            self.slots
-                .iter()
-                .map(|decl| decl.name.as_str())
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .enumerate()
-                .map(|(ordinal, name)| (name, ordinal))
-                .collect()
-        } else {
-            BTreeMap::new()
-        };
-        let site_name = |name: &str, family: &str| {
-            if qualify_sites {
-                let site = format!("slot:{:02}:{family}", slot_ordinals[name]);
-                if site.len() + 1 + name.len() <= crate::units::MAX_LABEL_BYTES {
-                    format!("{site}:{name}")
-                } else {
-                    site
-                }
-            } else {
-                name.to_owned()
-            }
-        };
+        let site_name =
+            crate::pu::site_labels(self.slots.iter().map(|d| d.name.as_str()), qualify_sites);
         for decl in &self.slots {
             let role = decl.slot.role();
             if matches!(role, Role::Water | Role::Isocyanate) {
                 continue;
             }
-            let Some(card) = &decl.card else {
-                if matches!(role, Role::Polyol | Role::Crosslinker | Role::Extender) {
-                    return Err(missing_axis(
-                        format!(
-                            "{} slot {:?} states no OH number or equivalent weight",
-                            role.name(),
-                            decl.name
-                        ),
-                        "State the datasheet OH number range (with its labelled nominal) or the active-H equivalent \
-                         weight.",
-                    ));
-                }
-                continue;
-            };
-            let mass = amounts[&decl.name];
-            if card.equivalent_weight().is_some()
-                && (card.oh_number().is_some() || card.acid_number().is_some())
+            let card = decl.card.as_ref();
+            let oh = card.and_then(IngredientCard::oh_number);
+            let ew = card.and_then(IngredientCard::equivalent_weight);
+            let acid = card.and_then(IngredientCard::acid_number);
+            if matches!(role, Role::Polyol | Role::Crosslinker | Role::Extender)
+                && oh.is_none()
+                && ew.is_none()
             {
+                return Err(missing_axis(
+                    format!(
+                        "{} slot {:?} states no OH number or equivalent weight",
+                        role.name(),
+                        decl.name
+                    ),
+                    "State the datasheet OH number range (with its labelled nominal) or the active-H equivalent weight.",
+                ));
+            }
+            let mass_g = amounts[&decl.name];
+            if ew.is_some() && (oh.is_some() || acid.is_some()) {
                 return Err(unclosed(
                     format!(
                         "slot {:?} declares a total active-H equivalent weight together with OH or acid capacity",
@@ -824,10 +756,14 @@ impl RecipeDecl {
                     "Use either the total active-H equivalent weight or disjoint OH and COOH site capacities; the same hydrogen sites cannot be counted twice.",
                 ));
             }
-            if let Some(oh) = card.oh_number() {
-                inputs.polyols.push((site_name(&decl.name, "OH"), mass, oh));
+            if let Some(oh) = oh {
+                inputs.polyols.push(PolyolInput {
+                    name: site_name(&decl.name, "OH"),
+                    mass_g,
+                    oh_number: oh.clone(),
+                });
             }
-            if let Some(ew) = card.equivalent_weight() {
+            if let Some(ew) = ew {
                 if target.count_amines != Some(true) {
                     return Err(missing_axis(
                         format!(
@@ -838,28 +774,21 @@ impl RecipeDecl {
                         "Declare count_amines = true, or supply an NH-free equivalent weight for the slot.",
                     ));
                 }
-                inputs
-                    .equivalents
-                    .push((site_name(&decl.name, "active-H"), mass, ew));
+                inputs.additional_active_h.push(EquivalentInput {
+                    name: site_name(&decl.name, "active-H"),
+                    mass_g,
+                    equivalent_weight: ew.clone(),
+                });
             }
-            if let Some(an) = card.acid_number() {
-                inputs.acids.push((site_name(&decl.name, "COOH"), mass, an));
-            }
-            if matches!(role, Role::Polyol | Role::Crosslinker | Role::Extender)
-                && card.oh_number().is_none()
-                && card.equivalent_weight().is_none()
-            {
-                return Err(missing_axis(
-                    format!(
-                        "{} slot {:?} states no OH number or equivalent weight",
-                        role.name(),
-                        decl.name
-                    ),
-                    "State the datasheet OH number range or the active-H equivalent weight.",
-                ));
+            if let Some(acid) = acid {
+                inputs.acids.push(AcidInput {
+                    name: site_name(&decl.name, "COOH"),
+                    mass_g,
+                    acid_number: acid.clone(),
+                });
             }
         }
-        Ok(inputs)
+        Ok((isocyanate, inputs))
     }
 
     fn isocyanate_card(&self) -> FormulationResult<(&str, &crate::units::NcoContent)> {

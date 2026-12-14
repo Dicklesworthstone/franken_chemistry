@@ -3,6 +3,9 @@
 #[allow(dead_code)]
 #[path = "../examples/recipe.rs"]
 mod cli;
+#[path = "recipe_cli/point.rs"]
+mod point;
+mod support;
 
 use std::io::{self, Read};
 
@@ -111,6 +114,47 @@ fn file_and_stdin_use_the_same_compiler_and_document_identity() {
     assert_eq!(file.exit_code, 0, "{}", file.output);
     assert_eq!(file.output, stdin.output);
     assert_eq!(stdin.output, cli::execute_document(COATING).output);
+}
+
+#[test]
+fn commanded_ratio_has_exactly_one_denominator() {
+    let with_amount =
+        |amount: &str| COATING.replace("amount = \"70\"", &format!("amount = \"{amount}\""));
+    let ordinary = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    for amount in ["140 / 2", "105.0/1.5", "70"] {
+        let parsed = RecipeDecl::from_toml(&with_amount(amount))
+            .unwrap()
+            .compile()
+            .unwrap();
+        assert_eq!(parsed.spec.id(), ordinary.spec.id());
+        assert_eq!(parsed.balance_range, ordinary.balance_range);
+    }
+    // 35/(1/2) and 1/(2/3) are silently meaningful if a denominator is parsed
+    // by another ratio reader. The recipe grammar allows only a decimal there.
+    for amount in ["35/1/2", "1/2/3", "140/2/1", "70/1/1/1", "70/0"] {
+        let out = cli::execute_document(&with_amount(amount));
+        assert_eq!(out.exit_code, 2, "accepted {amount}");
+        assert!(out.output.contains("FCHEM-ID-COMPOSITION-UNCLOSED"));
+        assert!(!out.output.contains("formulation_id"));
+    }
+}
+
+#[test]
+fn core_and_shell_cannot_drop_provenance_from_a_non_grade_identity() {
+    for part in ["core", "shell"] {
+        for field in ["supplier", "spec", "spec_revision", "tier"] {
+            let declaration = FOAM
+                .lines()
+                .find(|line| line.starts_with(&format!("{part} = ")))
+                .unwrap();
+            let replacement = format!(r#"{part} = {{ smiles = "CC", {field} = "T-QUARANTINE" }}"#);
+            let rejected = cli::execute_document(&FOAM.replace(declaration, &replacement));
+            assert_eq!(rejected.exit_code, 2, "{part} silently dropped {field}");
+            assert!(rejected.output.contains("FCHEM-ID-COMPOSITION-UNCLOSED"));
+            assert!(rejected.output.contains(part) && rejected.output.contains(field));
+            assert!(!rejected.output.contains("formulation_id"));
+        }
+    }
 }
 
 #[test]
@@ -317,7 +361,7 @@ fn check_recharge_balance(doc: &str, run: impl Fn(&str) -> cli::CliOutcome) {
     use fchem_formulation::recipe::weighed::{WeighedBatchInput, WeighedLatentInput};
 
     let recipe = RecipeDecl::from_toml(FOAM).unwrap();
-    let inventory = |text| WeighedLatentInput::from_toml(&recipe, text);
+    let inventory = |text: &str| WeighedLatentInput::from_toml(&recipe, text);
     let plain = inventory(doc).unwrap();
     let with_pu = format!(
         r#"{doc}

@@ -417,6 +417,27 @@ fn one_card_keeps_disjoint_oh_and_acid_sources_and_physical_slot_accounting() {
             expected
         );
         assert_eq!(result.bound().active_h_by_slot().len(), 2);
+        // The declared and physical-batch compilers must give these sites
+        // identical names, assays and conversions, even for excluded COOH.
+        let compiled = result.compiled().balance_range.as_ref().unwrap();
+        for family in ["eq_oh", "eq_cooh"] {
+            let sites = |balance: &fchem_formulation::PuBalance| {
+                balance
+                    .receipts
+                    .iter()
+                    .filter(|r| r.operation.starts_with(family))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            };
+            let rows = sites(compiled);
+            assert!(!rows.is_empty());
+            assert_eq!(rows, sites(result.bound().balance()));
+        }
+        recipe.slots.reverse();
+        assert_eq!(
+            recipe.compile().unwrap().balance_range.as_ref(),
+            Some(compiled)
+        );
         assert_eq!(
             result.bound().binding().acids["polyester_diol"]
                 .input()

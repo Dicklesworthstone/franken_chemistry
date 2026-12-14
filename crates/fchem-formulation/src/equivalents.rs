@@ -228,42 +228,45 @@ pub fn ew_oh(oh: &OhNumber) -> Result<Conversion> {
     ))
 }
 
-/// eq_OH = m · OH# / 56 105.
-pub fn eq_oh(mass_g: Rational, oh: &OhNumber) -> Result<Conversion> {
+// Both site counts are expressed as mg KOH per gram. Keep the site
+// identity and the complete assay input on the corresponding receipt.
+fn koh_equivalents(
+    mass_g: Rational,
+    assay: &QuantityInput,
+    name: &str,
+    operation: &'static str,
+) -> Result<Conversion> {
     let mass = mass_input("mass", mass_g)?;
     let value = point(mass_g)
-        .checked_mul(oh.input().bounds())?
+        .checked_mul(assay.bounds())?
         .checked_div(koh_mg()?)?;
+    let number = named(name, Unit::MilligramsKohPerGram, assay.clone());
     Ok(convert(
-        "eq_oh = mass_g * oh_number / 56105",
-        vec![
-            mass,
-            named("oh_number", Unit::MilligramsKohPerGram, oh.input().clone()),
-        ],
+        operation,
+        vec![mass, number],
         value,
         Unit::Equivalents,
     ))
 }
 
+/// eq_OH = m · OH# / 56 105.
+pub fn eq_oh(mass_g: Rational, oh: &OhNumber) -> Result<Conversion> {
+    koh_equivalents(
+        mass_g,
+        oh.input(),
+        "oh_number",
+        "eq_oh = mass_g * oh_number / 56105",
+    )
+}
+
 /// eq_COOH = m · AN / 56 105. Whether it enters an index is the caller's declared convention (default off).
 pub fn eq_cooh(mass_g: Rational, acid: &AcidNumber) -> Result<Conversion> {
-    let mass = mass_input("mass", mass_g)?;
-    let value = point(mass_g)
-        .checked_mul(acid.input().bounds())?
-        .checked_div(koh_mg()?)?;
-    Ok(convert(
+    koh_equivalents(
+        mass_g,
+        acid.input(),
+        "acid_number",
         "eq_cooh = mass_g * acid_number / 56105",
-        vec![
-            mass,
-            named(
-                "acid_number",
-                Unit::MilligramsKohPerGram,
-                acid.input().clone(),
-            ),
-        ],
-        value,
-        Unit::Equivalents,
-    ))
+    )
 }
 
 /// EW_NCO = 4 201.7 / NCO% (g/eq).
@@ -299,13 +302,17 @@ pub fn eq_from_ew(mass_g: Rational, ew: &EquivalentWeight) -> Result<Conversion>
 
 /// eq_water = m_water / 9.0075: two active-hydrogen equivalents per mole.
 pub fn eq_water(water_g: &QuantityInput) -> Result<Conversion> {
+    water_equivalents("water", water_g)
+}
+
+pub(crate) fn water_equivalents(name: &str, water_g: &QuantityInput) -> Result<Conversion> {
     nonnegative(water_g.bounds().lo(), "water mass")?;
     let value = water_g
         .bounds()
         .checked_div(point(pu_constants()?.ew_water))?;
     Ok(convert(
         "eq_water = water_g / 9.0075 (two equivalents per mole)",
-        vec![named("water", Unit::Grams, water_g.clone())],
+        vec![named(name, Unit::Grams, water_g.clone())],
         value,
         Unit::Equivalents,
     ))
@@ -462,40 +469,41 @@ pub fn achieved_index(
     ))
 }
 
-/// Parts per hundred of a declared reference mass (pphp for a polyol reference, phr for a resin reference) to grams:
-/// m = parts · m_reference / 100.
+/// A mass used as a reference or denominator must be strictly positive.
+fn reference_mass(name: &str, mass: Rational, description: &str) -> Result<NamedInput> {
+    positive_bounds(point(mass), description)?;
+    Ok(named(name, Unit::Grams, QuantityInput::command(mass)))
+}
+
+fn check_parts_unit(unit: Unit) -> Result<()> {
+    match unit {
+        Unit::PartsPerHundredPolyol | Unit::PartsPerHundredResin => Ok(()),
+        _ => Err(invalid(
+            "parts conversion needs a pphp or phr unit",
+            "Name the reference basis: parts per hundred polyol or per hundred resin.",
+        )),
+    }
+}
+
+/// Parts per hundred of a declared polyol (pphp) or resin (phr) reference to grams.
 pub fn parts_to_mass(
     parts: Rational,
     reference_mass_g: Rational,
     unit: Unit,
 ) -> Result<Conversion> {
-    if !matches!(
-        unit,
-        Unit::PartsPerHundredPolyol | Unit::PartsPerHundredResin
-    ) {
-        return Err(invalid(
-            "parts conversion needs a pphp or phr unit",
-            "Name the reference basis: parts per hundred polyol or per hundred resin.",
-        ));
-    }
+    check_parts_unit(unit)?;
     nonnegative(parts, "parts")?;
-    positive_bounds(point(reference_mass_g), "reference mass")?;
-    let value = point(
-        parts
-            .checked_mul(reference_mass_g)?
-            .checked_div(Rational::integer(100))?,
-    );
+    let reference = reference_mass("reference_mass", reference_mass_g, "reference mass")?;
+    let mass = parts
+        .checked_mul(reference_mass_g)?
+        .checked_div(Rational::integer(100))?;
     Ok(convert(
         "mass_g = parts * reference_mass_g / 100",
         vec![
             named("parts", unit, QuantityInput::command(parts)),
-            named(
-                "reference_mass",
-                Unit::Grams,
-                QuantityInput::command(reference_mass_g),
-            ),
+            reference,
         ],
-        value,
+        point(mass),
         Unit::Grams,
     ))
 }
@@ -506,33 +514,16 @@ pub fn mass_to_parts(
     reference_mass_g: Rational,
     unit: Unit,
 ) -> Result<Conversion> {
-    if !matches!(
-        unit,
-        Unit::PartsPerHundredPolyol | Unit::PartsPerHundredResin
-    ) {
-        return Err(invalid(
-            "parts conversion needs a pphp or phr unit",
-            "Name the reference basis: parts per hundred polyol or per hundred resin.",
-        ));
-    }
+    check_parts_unit(unit)?;
     let mass = mass_input("mass", mass_g)?;
-    positive_bounds(point(reference_mass_g), "reference mass")?;
-    let value = point(
-        mass_g
-            .checked_mul(Rational::integer(100))?
-            .checked_div(reference_mass_g)?,
-    );
+    let reference = reference_mass("reference_mass", reference_mass_g, "reference mass")?;
+    let parts = mass_g
+        .checked_mul(Rational::integer(100))?
+        .checked_div(reference_mass_g)?;
     Ok(convert(
         "parts = 100 * mass_g / reference_mass_g",
-        vec![
-            mass,
-            named(
-                "reference_mass",
-                Unit::Grams,
-                QuantityInput::command(reference_mass_g),
-            ),
-        ],
-        value,
+        vec![mass, reference],
+        point(parts),
         unit,
     ))
 }
@@ -540,23 +531,14 @@ pub fn mass_to_parts(
 /// Parts per million by mass on a named basis (catalyst ppm): ppm = 10⁶ · m / m_basis.
 pub fn mass_ppm(mass_g: Rational, basis_mass_g: Rational) -> Result<Conversion> {
     let mass = mass_input("mass", mass_g)?;
-    positive_bounds(point(basis_mass_g), "basis mass")?;
-    let value = point(
-        mass_g
-            .checked_mul(Rational::integer(1_000_000))?
-            .checked_div(basis_mass_g)?,
-    );
+    let basis = reference_mass("basis_mass", basis_mass_g, "basis mass")?;
+    let ppm = mass_g
+        .checked_mul(Rational::integer(1_000_000))?
+        .checked_div(basis_mass_g)?;
     Ok(convert(
         "ppm = 1e6 * mass_g / basis_mass_g",
-        vec![
-            mass,
-            named(
-                "basis_mass",
-                Unit::Grams,
-                QuantityInput::command(basis_mass_g),
-            ),
-        ],
-        value,
+        vec![mass, basis],
+        point(ppm),
         Unit::PartsPerMillion,
     ))
 }
@@ -564,21 +546,17 @@ pub fn mass_ppm(mass_g: Rational, basis_mass_g: Rational) -> Result<Conversion> 
 /// Solids fraction: non-volatile mass / total mass on a named basis.
 pub fn solids_fraction(nonvolatile_g: Rational, total_g: Rational) -> Result<Conversion> {
     let nv = mass_input("nonvolatile_mass", nonvolatile_g)?;
-    positive_bounds(point(total_g), "total mass")?;
+    let total = reference_mass("total_mass", total_g, "total mass")?;
     if nonvolatile_g > total_g {
         return Err(invalid(
             "non-volatile mass exceeds the total mass",
             "Declare the non-volatile slots of the same basis whose total is given.",
         ));
     }
-    let value = point(nonvolatile_g.checked_div(total_g)?);
     Ok(convert(
         "solids = nonvolatile_mass / total_mass",
-        vec![
-            nv,
-            named("total_mass", Unit::Grams, QuantityInput::command(total_g)),
-        ],
-        value,
+        vec![nv, total],
+        point(nonvolatile_g.checked_div(total_g)?),
         Unit::Dimensionless,
     ))
 }
@@ -586,19 +564,11 @@ pub fn solids_fraction(nonvolatile_g: Rational, total_g: Rational) -> Result<Con
 /// Mix ratio A:B by mass, m_A / m_B: exact for commanded masses.
 pub fn mix_ratio_by_mass(mass_a_g: Rational, mass_b_g: Rational) -> Result<Conversion> {
     let a = mass_input("package_a_mass", mass_a_g)?;
-    positive_bounds(point(mass_b_g), "package B mass")?;
-    let value = point(mass_a_g.checked_div(mass_b_g)?);
+    let b = reference_mass("package_b_mass", mass_b_g, "package B mass")?;
     Ok(convert(
         "mix_ratio_mass = mass_a / mass_b",
-        vec![
-            a,
-            named(
-                "package_b_mass",
-                Unit::Grams,
-                QuantityInput::command(mass_b_g),
-            ),
-        ],
-        value,
+        vec![a, b],
+        point(mass_a_g.checked_div(mass_b_g)?),
         Unit::Dimensionless,
     ))
 }
@@ -668,7 +638,7 @@ pub fn mix_ratio_by_volume(
 /// `final-after-co2` basis is a `RealizedComposition` basis (BD-554) and is not produced here.
 pub fn pcm_capsule_loading_feed(capsule_g: Rational, feed_total_g: Rational) -> Result<Conversion> {
     let capsule = mass_input("capsule_mass", capsule_g)?;
-    positive_bounds(point(feed_total_g), "feed total mass")?;
+    let feed = reference_mass("feed_total_mass", feed_total_g, "feed total mass")?;
     if capsule_g > feed_total_g {
         return Err(invalid(
             "capsule mass exceeds the feed total",
@@ -678,14 +648,7 @@ pub fn pcm_capsule_loading_feed(capsule_g: Rational, feed_total_g: Rational) -> 
     let value = point(capsule_g.checked_div(feed_total_g)?);
     Ok(convert(
         "pcm_loading_feed = capsule_mass / feed_total_mass",
-        vec![
-            capsule,
-            named(
-                "feed_total_mass",
-                Unit::Grams,
-                QuantityInput::command(feed_total_g),
-            ),
-        ],
+        vec![capsule, feed],
         value,
         Unit::Dimensionless,
     ))

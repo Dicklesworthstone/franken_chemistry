@@ -1,0 +1,294 @@
+//! A labelled selection inside the original support. Never combine projected endpoints.
+
+use super::{BasisStep, quantity, string};
+use fchem_formulation::basis::weighed::{
+    ArticlePoint, BalanceSelection, JointSampleReceipt, WeighedArticle, WeighedFeed,
+    WeighedFeedPoint, WeighedPuIndex,
+};
+use fchem_formulation::{FormulationCode, FormulationRefusal, FormulationResult, Rational};
+use std::collections::BTreeMap;
+
+pub(crate) struct Point<'a> {
+    scale: Rational,
+    offset_g: Rational,
+    source: &'a str,
+    readings: BTreeMap<String, Rational>,
+    article_g: Option<Rational>,
+}
+
+pub(crate) enum Selection<'a> {
+    Single(Option<Point<'a>>),
+    Counted(&'a str, Vec<(Point<'a>, u32)>),
+}
+
+pub(super) struct Selected<'a> {
+    selection: &'a BalanceSelection,
+    point: &'a WeighedFeedPoint,
+    article: Option<(Rational, &'a ArticlePoint)>,
+}
+
+impl<'a> Selection<'a> {
+    pub(crate) fn parse(args: &'a [String]) -> FormulationResult<Self> {
+        let [flag, source, rest @ ..] = args else {
+            return Point::parse(args).map(Self::Single);
+        };
+        if flag != "--empirical" {
+            return Point::parse(args).map(Self::Single);
+        }
+        if rest.first().map(String::as_str) != Some("--count")
+            || source.trim().is_empty()
+            || source.trim() != source
+        {
+            return Err(invalid(
+                "expected --empirical SOURCE followed by --count N and a balance point",
+            ));
+        }
+        let mut rows = Vec::new();
+        for block in rest[1..].split(|s| s == "--count") {
+            let [count, args @ ..] = block else {
+                return Err(invalid("missing occurrence count"));
+            };
+            if rows.len() == 64 {
+                return Err(invalid("at most 64 distinct observations per sample"));
+            }
+            let times = count
+                .parse::<u32>()
+                .map_err(|_| invalid("invalid occurrence count"))?;
+            let point =
+                Point::parse(args)?.ok_or_else(|| invalid("missing counted balance point"))?;
+            rows.push((point, times));
+        }
+        Ok(Self::Counted(source, rows))
+    }
+
+    pub(super) fn render(
+        self,
+        feed: &WeighedFeed,
+        article: Option<&WeighedArticle<'_>>,
+        origin: &str,
+        digest: &str,
+        render: impl Fn(Option<Selected<'_>>) -> FormulationResult<String>,
+    ) -> FormulationResult<String> {
+        let (source, rows) = match self {
+            Self::Single(None) => return render(None),
+            Self::Single(Some(row)) => {
+                let composition = feed.joint_support().realize(Some(row.selection()), None)?;
+                let (selection, point) = composition
+                    .nominal()
+                    .ok_or_else(|| invalid("missing selected balance point"))?;
+                let finished = match (article, row.article_g) {
+                    (None, None) => None,
+                    (Some(article), Some(g)) => {
+                        Some(article.evaluate(&row.readings, g, row.scale, row.offset_g)?)
+                    }
+                    (Some(_), None) => return Err(invalid("missing final article reading")),
+                    (None, Some(_)) => return Err(invalid("no article in the weighing record")),
+                };
+                return render(Some(Selected {
+                    selection,
+                    point,
+                    article: row.article_g.zip(finished.as_ref()),
+                }));
+            }
+            Self::Counted(source, rows) => (source, rows),
+        };
+        let receipt = JointSampleReceipt {
+            weighing: feed.record().clone(),
+            source: source.to_owned(),
+            observations: rows.iter().map(|(p, n)| (p.selection(), *n)).collect(),
+        };
+        let composition = feed.joint_support().realize(None, Some(receipt))?;
+        let law = composition
+            .law()
+            .ok_or_else(|| invalid("missing joint sample"))?;
+        let counts = law
+            .observations()
+            .map(|(row, _, count)| format!("{}:{count}", string(&row.source)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut reports = Vec::with_capacity(rows.len());
+        if let Some(article) = article {
+            let readings = rows
+                .iter()
+                .filter_map(|(row, _)| row.article_g.map(|g| (row.source.to_owned(), g)))
+                .collect();
+            let finished = law.finish_article(article, &readings)?;
+            for row in finished.observations() {
+                reports.push(render(Some(Selected {
+                    selection: row.selection,
+                    point: row.feed,
+                    article: Some((row.indicated_g, &row.article)),
+                }))?);
+            }
+        } else {
+            if rows.iter().any(|(row, _)| row.article_g.is_some()) {
+                return Err(invalid("no article in the weighing record"));
+            }
+            for (selection, point, _) in law.observations() {
+                reports.push(render(Some(Selected {
+                    selection,
+                    point,
+                    article: None,
+                }))?);
+            }
+        }
+        let reports = reports.join(",");
+        Ok(format!(
+            r#"{{"source":{},"counts":{{{counts}}},"sample":{{"source":{},"origin":{},"weighing_record_blake3":{},"reports":[{reports}]}}}}"#,
+            string(law.source()),
+            string(law.source()),
+            string(origin),
+            string(digest)
+        ))
+    }
+}
+
+fn invalid(reason: impl Into<String>) -> FormulationRefusal {
+    FormulationRefusal::new(
+        FormulationCode::CompositionEnclosure,
+        reason,
+        "Use --balance-point SCALE OFFSET_G SOURCE, one --feed-reading SLOT INDICATED_G per slot \
+         and --article-reading INDICATED_G exactly when the record has an article. For a sample, \
+         start with --empirical SOURCE and prefix each distinctly labelled point with --count N \
+         using an integer from 1 to 4294967295.",
+    )
+}
+
+impl<'a> Point<'a> {
+    fn selection(&self) -> BalanceSelection {
+        BalanceSelection {
+            source: self.source.to_owned(),
+            scale: self.scale,
+            offset_g: self.offset_g,
+            readings_g: self.readings.clone(),
+        }
+    }
+
+    pub(crate) fn parse(args: &'a [String]) -> FormulationResult<Option<Self>> {
+        if args.is_empty() {
+            return Ok(None);
+        }
+        let [flag, scale, offset, source, rest @ ..] = args else {
+            return Err(invalid("incomplete balance point"));
+        };
+        if flag != "--balance-point"
+            || source.trim().is_empty()
+            || source.chars().any(char::is_control)
+        {
+            return Err(invalid(
+                "expected a balance point with a nonempty selection source",
+            ));
+        }
+        let mut rest = rest;
+        let mut readings = BTreeMap::new();
+        let mut article_g = None;
+        while !rest.is_empty() {
+            rest = match rest {
+                [flag, slot, value, tail @ ..] if flag == "--feed-reading" => {
+                    if readings.insert(slot.clone(), value.parse()?).is_some() {
+                        return Err(invalid(format!("duplicate reading for {slot:?}")));
+                    }
+                    tail
+                }
+                [flag, value, tail @ ..] if flag == "--article-reading" && article_g.is_none() => {
+                    article_g = Some(value.parse()?);
+                    tail
+                }
+                _ => {
+                    return Err(invalid(format!(
+                        "unexpected or incomplete option {:?}",
+                        rest[0]
+                    )));
+                }
+            };
+        }
+        if readings.is_empty() {
+            return Err(invalid("missing feed readings"));
+        }
+        Ok(Some(Self {
+            scale: scale.parse()?,
+            offset_g: offset.parse()?,
+            source,
+            readings,
+            article_g,
+        }))
+    }
+}
+
+impl Selected<'_> {
+    pub(super) fn render(
+        self,
+        groups: &[&BasisStep],
+        pu: Option<&WeighedPuIndex<'_>>,
+    ) -> FormulationResult<String> {
+        let (selection, point) = (self.selection, self.point);
+        let mut shares = Vec::new();
+        for group in groups {
+            let mass = group.members.iter().try_fold(Rational::ZERO, |sum, name| {
+                sum.checked_add(point.mass_g[name])
+            })?;
+            shares.push(format!(
+                r#"{{"group":{},"corrected_g":"{}","feed_fraction":"{}"}}"#,
+                string(&group.basis),
+                mass,
+                mass.checked_div(point.total_g)?
+            ));
+        }
+        let slots = point
+            .mass_g
+            .iter()
+            .map(|(slot, mass)| {
+                format!(
+                    r#"{{"slot":{},"indicated_g":"{}","corrected_g":"{}","fraction":"{}"}}"#,
+                    string(slot),
+                    selection.readings_g[slot],
+                    mass,
+                    point.fractions[slot],
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let finished = match self.article {
+            None => String::new(),
+            Some((reading, p)) => {
+                let retained = p
+                    .retained_fractions
+                    .iter()
+                    .map(|(slot, fraction)| {
+                        format!(r#"{{"slot":{},"fraction":"{}"}}"#, string(slot), fraction)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                format!(
+                    concat!(
+                        r#","article":{{"indicated_g":"{}","corrected_g":"{}","unassigned_net_loss_g":"{}","#,
+                        r#""retained":[{}],"remainder_fraction":"{}"}}"#
+                    ),
+                    reading, p.article_mass_g, p.net_loss_g, retained, p.remainder_fraction,
+                )
+            }
+        };
+        let index = match pu {
+            Some(pu) => {
+                let bounds =
+                    pu.index_at(&selection.readings_g, selection.scale, selection.offset_g)?;
+                format!(r#","pu_index":{}"#, quantity(bounds, "index"))
+            }
+            None => String::new(),
+        };
+        Ok(format!(
+            concat!(
+                r#","balance_point":{{"source":{},"conditional":true,"admitted":false,"#,
+                r#""scale":"{}","offset_g":"{}","corrected_total_g":"{}","groups":[{}],"slots":[{}]{}{}}}"#
+            ),
+            string(&selection.source),
+            selection.scale,
+            selection.offset_g,
+            point.total_g,
+            shares.join(","),
+            slots,
+            index,
+            finished,
+        ))
+    }
+}

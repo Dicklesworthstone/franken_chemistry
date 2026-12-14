@@ -188,7 +188,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `ProcessRoute::with_inputs`, `validate_recipe_binding`, schema-2 codec; `EnvironmentProfile` constructors | `ExactValue` (commanded topology and setpoints only) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
-| `WeighedFeed::achieved_pu_index` | `CertifiedEnclosure` | `Proof` (monotone site, assay and reading bounds, positive active-H denominator and linear-fractional extrema at the four shared calibration corners) | `same-isa` | `none` | x86-64 Linux |
+| `WeighedFeed::achieved_pu_index`, `WeighedPuIndex::index_at` | `CertifiedEnclosure` | `Proof` (monotone site, assay and reading bounds, positive active-H denominator and linear-fractional extrema at the four shared calibration corners) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
@@ -284,8 +284,51 @@ The remaining ratio is monotone or constant in offset divided by scale, so its a
 The constructor checks the smallest corrected mass per slot and requires a strictly positive lower bound for
 the corrected total throughout the support.
 
+`feed.normalization()?.project(&members)` returns a `FractionEnclosure` for the combined share of a nonempty
+set of known slots. The recipe command takes these sets from each package and the solids basis when present.
+The denominator always covers the entire feed. Group projections can overlap. Only the groups under
+`balance_point` describe one simultaneous selection of the readings and calibration.
+
+For a group of k slots out of n, divide both corrected sums by the positive scale. With u = offset / scale,
+the fraction becomes (group readings + k u) / (total readings + n u). The normalization map certifies this
+affine ratio on the transformed box and checks the minimum denominator there. `total_over_scale_min_g`
+reports that bound. `corrected_total` still gives the physical mass interval. The same opposing corners
+argument used for one slot applies to all members together (ADR-090, INV-DATA-90). This result does not
+certify reaction extents or retained fractions after processing.
+
 Run `cargo run --locked -p fchem-formulation --example recipe -- weighed RECIPE.toml WEIGHING.toml`.
+Add `--check-command` immediately after the second path for a joint test of the exact programmed feed.
+`WeighedFeed::masses` links each slot to its indication, programmed grams, record source and shared balance.
+`WeighedMass::corrected_g` projects a single slot. Even when all these projections contain their targets,
+`WeighedFeed::match_command` can return `Ok(None)` because the calibration must agree across slots.
+
+For each target m and indicated interval [l,h], the offset lies between m − h×scale and m − l×scale.
+Include the balance's own offset limits. Each lower line must be at or below every upper line, giving at
+most 65² inequalities with the 64-slot limit. Their intersection with the allowed scale range is exact.
+`Ok(Some(CommandMatch))` gives that scale interval and a witness at its lower endpoint. Replay it with
+`feed.evaluate(&m.readings_g, m.feasible_scale.lo(), m.offset_g)` for a returned match `m`.
+This tests possibility under the recorded assumptions. It says nothing about tolerances, an actual dispense,
+an article or a selected `--balance-point`. The original report stays intact. The CLI appends
+`command_match.status` (`compatible` or `incompatible`), marginal checks and the feasible scale and witness
+(both null if incompatible). Arithmetic exhaustion returns a typed refusal and no partial report.
+
+For the dispensed feed, `joint_support().realize(nominal, sample)` uses the original formulation ID.
+It replays every selection with a single shared calibration and checks the complete weighing record.
+An optional `JointSampleReceipt` provides the source, distinct labelled observations and positive counts.
+`JointLaw::mean_fraction` weights each batch's normalized share. Projection endpoints alone cannot create a law.
+`JointLaw::finish_article` takes an article bound to the same weighing record and one indicated mass per
+selection label. Each `FinishedObservation` keeps the original count, balance selection, feed point, final
+reading and article point together. A missing, extra or out-of-support reading rejects the sample.
+`FinishedLaw::mean_retained_fraction` uses each corrected finished mass as the denominator before weighting.
+Only slots with sourced full retention are eligible. Loss and remainder have no assigned chemical identity.
+`NormalizationMap::enclose` retains the supporting map, exact member set and projection in one receipt.
+This is the balance-box subset of ADR-090 and INV-DATA-90. It does not cover general reaction extents,
+partial stream retention or a population law. The [counted example](../../docs/delivery/BD-554/counted/README.md)
+describes the report format and the off-graph thermal and reversible-network consumers.
+
 Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
+Header components, arrays and inline tables share a nesting limit of 16. Inline tables are closed at their
+closing brace. A later header cannot extend them. Decimal numbers require an integer part without leading zeros.
 The following two-slot example shows its shape. Replace the ID with the full ID printed by the recipe command
 and provide the batch's programmed total and every slot's indication or indicated range.
 
@@ -326,6 +369,11 @@ The report carries the index based on commanded masses alongside the achieved in
 correction for every slot. It proves a positive lower bound for counted active-H equivalents before division.
 The extrema cover the declared box of assay, residual moisture and indicated mass ranges. A sole shared scale
 cancels when residual moisture is zero. An additive offset or a separate moisture amount can affect the index.
+
+With a declared PU balance and a selected weighing, the recipe report also emits `balance_point.pu_index`.
+`WeighedPuIndex::index_at` first checks the complete selection against the original weighing. It fixes
+only the indications and shared calibration. The original assay and residual water ranges still apply.
+The same operation supplies the coupled recharge report's selected index.
 
 ### Final article mass and retained input fractions
 

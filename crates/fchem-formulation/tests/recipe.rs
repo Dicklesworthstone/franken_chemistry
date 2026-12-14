@@ -362,8 +362,45 @@ fn formulation_content_round_trips_through_the_codec() {
 }
 
 #[test]
+fn explicit_tables_cannot_reopen_inline_tables() {
+    for bad in [
+        "a = {}\n[a]\n",
+        "a = {}\n[a.b]\n",
+        "[batch]\ncal = { scale = 1 }\n[batch.cal.source]\n",
+        "a = { b = {} }\n[a.b]\n",
+        "[a.b]\n[a.b]\n",
+        "[a]\nx = 1\n[a.x.y]\n",
+    ] {
+        let error = toml::parse(bad).expect_err(bad);
+        assert_eq!(error.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    }
+    let ok = toml::parse("[a.b]\nx = {}\n[a.c]\ny = 1\n[\"a.b\"]\nz = 2").unwrap();
+    assert_eq!(ok.len(), 2);
+    assert!(matches!(&ok["a"], toml::Value::Table(t) if t.len() == 2));
+}
+
+#[test]
+fn header_and_value_share_one_nesting_limit() {
+    let path = |n| vec!["slot"; n].join(".");
+    for (levels, value) in [(16, "1"), (15, "[1]"), (14, "{a = [1]}")] {
+        let input = |n| format!("[{}]\nvalue = {value}", path(n));
+        toml::parse(&input(levels)).unwrap();
+        let error = toml::parse(&input(levels + 1)).unwrap_err();
+        assert_eq!(error.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    }
+    assert!(toml::parse(&format!("[{}]", path(17))).is_err());
+}
+
+#[test]
 fn the_toml_subset_reader_is_strict() {
     for bad in [
+        "a = 01\n",
+        "a = -00.1\n",
+        "a = +.1\n",
+        "a = \"raw\rreturn\"\n",
+        "a = { b = 1, b = 2 }\n",
+        "a = [1 2]\n",
+        "a = { b = 2, }\n",
         "a = \"1\"\na = \"2\"\n",
         "[[slot]]\n",
         "a = 1e3\n",
@@ -388,6 +425,10 @@ fn the_toml_subset_reader_is_strict() {
     );
     let ok = toml::parse("a = { b = 1,\r\n c = [2, 3] }\r\n# comment\r\n[t.u]\r\nd = -4.25\r\n")
         .unwrap();
+    let text =
+        toml::parse("k = [\"µ\\n\\t\\\\\\\"\", # UTF-8\r\n +0.50,] # no final newline").unwrap();
+    assert!(matches!(&text["k"], toml::Value::Array(items)
+        if items == &[toml::Value::Str("µ\n\t\\\"".into()), toml::Value::Num { text: "+0.50".into(), float: true }]));
     assert!(matches!(&ok["a"], toml::Value::Table(t) if t.len() == 2));
     assert!(
         matches!(&ok["t"], toml::Value::Table(t) if matches!(&t["u"], toml::Value::Table(u) if u["d"] == toml::Value::Num { text: "-4.25".into(), float: true }))

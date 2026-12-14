@@ -1,16 +1,8 @@
 //! Read a branch-specific DSC acquisition for the weighed article.
-use super::super::{bounds, endpoint, invalid, take_string};
+use super::super::{bounds, endpoint, invalid, no_extra, take_string};
 use crate::basis::pcm_budget::trace::{CoreDscTrace, DscSample, DscTail, HeatFlowSign, MAX_DSC_SAMPLES};
 use crate::recipe::toml::Value;
 use crate::FormulationResult;
-use std::collections::BTreeMap;
-
-fn no_extra(fields: &BTreeMap<String, Value>, table: &str) -> FormulationResult<()> {
-    if let Some(key) = fields.keys().next() {
-        return Err(invalid(format!("unknown {table} field {key:?}")));
-    }
-    Ok(())
-}
 
 fn tail(value: Value) -> FormulationResult<DscTail> {
     let Value::Table(mut fields) = value else {

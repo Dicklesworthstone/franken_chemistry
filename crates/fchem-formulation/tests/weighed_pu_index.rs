@@ -103,6 +103,11 @@ fn shared_offset_assays_and_moisture_have_attained_index_extrema() {
             };
             for iso in [q("20"), q("25")] {
                 for diol in [q("60"), q("70")] {
+                    let mut readings = feed.programmed_g().clone();
+                    readings.insert("hdi_trimer".into(), iso);
+                    readings.insert("polyester_diol".into(), diol);
+                    let selected = achieved.index_at(&readings, scale, offset).unwrap();
+                    let first = indices.len();
                     for oh in [q("108"), q("116")] {
                         for triol_oh in [q("320"), q("340")] {
                             for nco in [q("21.5"), q("22.1")] {
@@ -133,12 +138,45 @@ fn shared_offset_assays_and_moisture_have_attained_index_extrema() {
                             }
                         }
                     }
+                    // With the weighing fixed, all 16 assay and moisture
+                    // corners still contribute to this conditional range.
+                    let values = &indices[first..];
+                    assert_eq!(values.len(), 16);
+                    assert_eq!(selected.lo(), *values.iter().min().unwrap());
+                    assert_eq!(selected.hi(), *values.iter().max().unwrap());
+                    assert!(selected.lo() < selected.hi());
                 }
             }
         }
     }
     assert_eq!(achieved.index().lo(), *indices.iter().min().unwrap());
     assert_eq!(achieved.index().hi(), *indices.iter().max().unwrap());
+}
+
+#[test]
+fn selecting_an_index_cannot_rewrite_the_original_batch_support() {
+    let pu = chemistry(i("0", "0.01"));
+    let feed = WeighedFeed::bind(&pu.compiled().spec, record(&pu)).unwrap();
+    let achieved = feed.achieved_pu_index(pu.bound()).unwrap();
+    let original = achieved.index();
+    let readings = feed.programmed_g();
+    let refuse = |values: &BTreeMap<String, R>, scale, offset| {
+        let err = achieved.index_at(values, scale, offset).unwrap_err();
+        assert_eq!(err.code, FormulationCode::CompositionEnclosure);
+    };
+    refuse(readings, q("2.1"), R::ZERO);
+    refuse(readings, R::ONE, q("0.01"));
+    let mut changed = readings.clone();
+    changed.remove("triol");
+    refuse(&changed, R::ONE, R::ZERO);
+    changed.insert("triol".into(), q("10.1"));
+    refuse(&changed, R::ONE, R::ZERO);
+    changed.insert("triol".into(), q("10"));
+    changed.insert("extra".into(), R::ZERO);
+    refuse(&changed, R::ONE, R::ZERO);
+    assert_eq!(achieved.index(), original);
+    assert_eq!(feed.record().calibration.scale, i("1", "2"));
+    assert!(achieved.index_at(readings, R::ONE, R::ZERO).is_ok());
 }
 
 #[test]

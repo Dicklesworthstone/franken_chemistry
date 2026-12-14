@@ -1,3 +1,7 @@
+#[path = "weighed_feed/command.rs"]
+mod command;
+mod support;
+
 use std::collections::BTreeMap;
 
 use fchem_formulation::basis::weighed::{ArticleRecord, BalanceCalibration, WeighedFeed, WeighingRecord};

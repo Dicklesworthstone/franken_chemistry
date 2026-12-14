@@ -39,15 +39,20 @@ pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
     if args.iter().any(|arg| arg.len() > 4096) {
         return refused(invalid("a recipe argument exceeds 4096 bytes"));
     }
-    if let [mode, recipe, record] = args
+    if let [mode, recipe, record, options @ ..] = args
         && mode == "weighed"
     {
         if recipe == "-" && record == "-" {
             return refused(invalid("only one input may use standard input"));
         }
-        let result = read_path(recipe, stdin).and_then(|recipe_text| {
+        let (check_command, options) = match options {
+            [flag, rest @ ..] if flag == "--check-command" => (true, rest),
+            _ => (false, options),
+        };
+        let result = weighed::Selection::parse(options).and_then(|selection| {
+            let recipe_text = read_path(recipe, stdin)?;
             let record_text = read_path(record, stdin)?;
-            weighed::report(&recipe_text, &record_text)
+            weighed::report(&recipe_text, &record_text, selection, check_command)
         });
         return match result {
             Ok(output) => CliOutcome { output, exit_code: 0 },

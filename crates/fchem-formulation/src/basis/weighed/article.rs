@@ -127,6 +127,11 @@ impl WeighedFeed {
 }
 
 impl WeighedArticle<'_> {
+    /// The exact batch supporting this checkpoint, including its calibration ranges.
+    pub fn feed(&self) -> &WeighedFeed {
+        self.feed
+    }
+
     pub fn record(&self) -> &ArticleRecord {
         &self.record
     }

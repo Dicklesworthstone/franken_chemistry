@@ -51,322 +51,227 @@ pub(crate) fn syntax(line: usize, reason: impl Into<String>) -> FormulationRefus
 }
 
 struct Parser<'a> {
-    bytes: &'a [u8],
-    text: &'a str,
-    pos: usize,
+    rest: &'a str,
     line: usize,
 }
 
-/// Parse a document into its root table.
-pub fn parse(text: &str) -> FormulationResult<BTreeMap<String, Value>> {
+type Table = BTreeMap<String, Value>;
+
+/// Parse one section at a time. Only headers create extensible tables.
+/// Inline table values stay sealed, even when empty.
+pub fn parse(text: &str) -> FormulationResult<Table> {
     if text.len() > MAX_DOCUMENT_BYTES {
         return Err(syntax(
             0,
             format!("document exceeds {MAX_DOCUMENT_BYTES} bytes"),
         ));
     }
-    let mut parser = Parser {
-        bytes: text.as_bytes(),
-        text,
-        pos: 0,
+    let mut p = Parser {
+        rest: text,
         line: 1,
     };
-    let mut root = BTreeMap::new();
-    let mut current: Vec<String> = Vec::new();
-    let mut headers: BTreeSet<Vec<String>> = BTreeSet::new();
-    loop {
-        parser.skip_blank_lines()?;
-        let Some(byte) = parser.peek() else { break };
-        if byte == b'[' {
-            parser.pos += 1;
-            if parser.peek() == Some(b'[') {
-                return Err(syntax(
-                    parser.line,
-                    "[[array]] tables are outside the recipe subset",
-                ));
-            }
-            parser.skip_spaces();
-            let mut path = vec![parser.key()?];
+    let mut root = Table::new();
+    let mut headers = BTreeSet::new();
+    let mut table = &mut root;
+    let mut depth = 0;
+    p.whitespace();
+    while !p.rest.is_empty() {
+        if p.take("[") {
+            table = &mut root;
+            let mut path = Vec::new();
             loop {
-                parser.skip_spaces();
-                match parser.peek() {
-                    Some(b'.') => {
-                        parser.pos += 1;
-                        parser.skip_spaces();
-                        path.push(parser.key()?);
-                    }
-                    Some(b']') => {
-                        parser.pos += 1;
-                        break;
-                    }
-                    _ => return Err(syntax(parser.line, "unterminated table header")),
+                if path.len() == MAX_DEPTH {
+                    return Err(syntax(p.line, "tables nest too deeply"));
+                }
+                p.spaces();
+                let key = p.key()?;
+                p.spaces();
+                let last = p.take("]");
+                if !last && !p.take(".") {
+                    return Err(syntax(p.line, "unterminated table header"));
+                }
+                path.push(key.clone());
+                let new = headers.insert(path.clone());
+                if (!new && last) || (new && table.contains_key(&key)) {
+                    return Err(syntax(p.line, format!("table {path:?} is defined twice")));
+                }
+                let Value::Table(inner) = table
+                    .entry(key)
+                    .or_insert_with(|| Value::Table(Table::new()))
+                else {
+                    return Err(syntax(p.line, "expected a table"));
+                };
+                table = inner;
+                if last {
+                    break;
                 }
             }
-            parser.end_of_line()?;
-            let table = table_at(&mut root, &path, parser.line)?;
-            if !table.is_empty() || !headers.insert(path.clone()) {
-                return Err(syntax(
-                    parser.line,
-                    format!("table [{}] is defined twice", path.join(".")),
-                ));
-            }
-            current = path;
-            continue;
+            depth = path.len();
+        } else {
+            p.field(table, depth, false)?;
         }
-        let key = parser.key()?;
-        parser.skip_spaces();
-        if parser.peek() != Some(b'=') {
-            return Err(syntax(
-                parser.line,
-                format!("expected `=` after key {key:?}"),
-            ));
+        p.spaces();
+        if !p.newline() && !p.rest.is_empty() {
+            return Err(syntax(p.line, "expected the end of the line"));
         }
-        parser.pos += 1;
-        parser.skip_spaces();
-        let value = parser.value(0)?;
-        parser.end_of_line()?;
-        let table = table_at(&mut root, &current, parser.line)?;
-        if table.insert(key.clone(), value).is_some() {
-            return Err(syntax(parser.line, format!("key {key:?} is defined twice")));
-        }
+        p.whitespace();
     }
     Ok(root)
 }
 
-fn table_at<'t>(
-    root: &'t mut BTreeMap<String, Value>,
-    path: &[String],
-    line: usize,
-) -> FormulationResult<&'t mut BTreeMap<String, Value>> {
-    let mut table = root;
-    for part in path {
-        let entry = table
-            .entry(part.clone())
-            .or_insert_with(|| Value::Table(BTreeMap::new()));
-        table = match entry {
-            Value::Table(inner) => inner,
-            _ => {
-                return Err(syntax(
-                    line,
-                    format!("{part:?} is both a value and a table"),
-                ));
-            }
-        };
-    }
-    Ok(table)
-}
-
 impl Parser<'_> {
-    fn peek(&self) -> Option<u8> {
-        self.bytes.get(self.pos).copied()
-    }
-
-    fn skip_spaces(&mut self) {
-        while matches!(self.peek(), Some(b' ' | b'\t')) {
-            self.pos += 1;
+    fn take(&mut self, prefix: &str) -> bool {
+        if let Some(rest) = self.rest.strip_prefix(prefix) {
+            self.rest = rest;
+            return true;
         }
+        false
     }
 
-    fn skip_comment(&mut self) {
-        if self.peek() == Some(b'#') {
-            while !matches!(self.peek(), None | Some(b'\n')) {
-                self.pos += 1;
-            }
+    fn spaces(&mut self) {
+        self.rest = self.rest.trim_start_matches([' ', '\t']);
+    }
+
+    fn newline(&mut self) -> bool {
+        if self.rest.starts_with('#') {
+            self.rest = self.rest.trim_start_matches(|c| c != '\n');
         }
+        let newline = self.take("\n") || self.take("\r\n");
+        self.line += usize::from(newline);
+        newline
     }
 
-    /// Skip spaces, comments and newlines (between statements, or inside arrays).
-    fn skip_blank_lines(&mut self) -> FormulationResult<()> {
-        loop {
-            self.skip_spaces();
-            self.skip_comment();
-            match self.peek() {
-                Some(b'\n') => {
-                    self.pos += 1;
-                    self.line += 1;
-                }
-                Some(b'\r') if self.bytes.get(self.pos + 1) == Some(&b'\n') => {
-                    self.pos += 2;
-                    self.line += 1;
-                }
-                _ => return Ok(()),
-            }
-        }
-    }
-
-    fn end_of_line(&mut self) -> FormulationResult<()> {
-        self.skip_spaces();
-        self.skip_comment();
-        match self.peek() {
-            None => Ok(()),
-            Some(b'\n') => {
-                self.pos += 1;
-                self.line += 1;
-                Ok(())
-            }
-            Some(b'\r') if self.bytes.get(self.pos + 1) == Some(&b'\n') => {
-                self.pos += 2;
-                self.line += 1;
-                Ok(())
-            }
-            Some(other) => Err(syntax(
-                self.line,
-                format!("unexpected {:?} after a value", other as char),
-            )),
+    fn whitespace(&mut self) {
+        self.spaces();
+        while self.newline() {
+            self.spaces();
         }
     }
 
     fn key(&mut self) -> FormulationResult<String> {
-        if self.peek() == Some(b'"') {
+        if self.take("\"") {
             return self.string();
         }
-        let start = self.pos;
-        while matches!(
-            self.peek(),
-            Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'-')
-        ) {
-            self.pos += 1;
-        }
-        if start == self.pos {
+        let key = self
+            .rest
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
+            .next()
+            .unwrap_or_default();
+        if key.is_empty() {
             return Err(syntax(self.line, "expected a key"));
         }
-        Ok(self.text[start..self.pos].to_owned())
+        self.rest = &self.rest[key.len()..];
+        Ok(key.to_owned())
     }
 
     fn string(&mut self) -> FormulationResult<String> {
-        // Opening quote already peeked.
-        self.pos += 1;
         let mut out = String::new();
-        loop {
-            let Some(byte) = self.peek() else {
-                return Err(syntax(self.line, "unterminated string"));
-            };
-            match byte {
-                b'"' => {
-                    self.pos += 1;
-                    return Ok(out);
+        while let Some(c) = self.rest.chars().next() {
+            self.rest = &self.rest[c.len_utf8()..];
+            match c {
+                '"' => return Ok(out),
+                '\\' if self.take("\"") => out.push('"'),
+                '\\' if self.take("\\") => out.push('\\'),
+                '\\' if self.take("n") => out.push('\n'),
+                '\\' if self.take("t") => out.push('\t'),
+                '\\' => return Err(syntax(self.line, "unsupported string escape")),
+                '\0'..='\x08' | '\x0a'..='\x1f' | '\x7f' => {
+                    return Err(syntax(self.line, "control character in string"));
                 }
-                b'\n' => return Err(syntax(self.line, "a basic string cannot span lines")),
-                b'\\' => {
-                    let escape = self.bytes.get(self.pos + 1).copied();
-                    self.pos += 2;
-                    match escape {
-                        Some(b'"') => out.push('"'),
-                        Some(b'\\') => out.push('\\'),
-                        Some(b'n') => out.push('\n'),
-                        Some(b't') => out.push('\t'),
-                        _ => return Err(syntax(self.line, "unsupported string escape")),
-                    }
-                }
-                _ => {
-                    // Copy one UTF-8 scalar.
-                    let rest = &self.text[self.pos..];
-                    let ch = rest.chars().next().unwrap_or('\u{fffd}');
-                    out.push(ch);
-                    self.pos += ch.len_utf8();
-                }
+                _ => out.push(c),
             }
         }
+        Err(syntax(self.line, "unterminated string"))
+    }
+
+    fn field(&mut self, table: &mut Table, depth: usize, inline: bool) -> FormulationResult<()> {
+        let line = self.line;
+        let key = self.key()?;
+        let skip = if inline {
+            Self::whitespace
+        } else {
+            Self::spaces
+        };
+        skip(self);
+        if !self.take("=") {
+            return Err(syntax(line, format!("expected '=' after key {key:?}")));
+        }
+        skip(self);
+        if table.insert(key.clone(), self.value(depth)?).is_some() {
+            return Err(syntax(line, format!("key {key:?} is defined twice")));
+        }
+        Ok(())
     }
 
     fn value(&mut self, depth: usize) -> FormulationResult<Value> {
-        if depth > MAX_DEPTH {
+        if self.take("\"") {
+            return self.string().map(Value::Str);
+        }
+        if self.take("true") {
+            return Ok(Value::Bool(true));
+        }
+        if self.take("false") {
+            return Ok(Value::Bool(false));
+        }
+        let array = self.take("[");
+        if !array && !self.take("{") {
+            return self.number();
+        }
+        if depth == MAX_DEPTH {
             return Err(syntax(self.line, "values nest too deeply"));
         }
-        match self.peek() {
-            Some(b'"') => Ok(Value::Str(self.string()?)),
-            Some(b'[') => {
-                self.pos += 1;
-                let mut items = Vec::new();
-                loop {
-                    self.skip_blank_lines()?;
-                    if self.peek() == Some(b']') {
-                        self.pos += 1;
-                        return Ok(Value::Array(items));
-                    }
+        let end = if array { "]" } else { "}" };
+        let mut items = Vec::new();
+        let mut fields = Table::new();
+        self.whitespace();
+        if !self.take(end) {
+            loop {
+                if array {
                     items.push(self.value(depth + 1)?);
-                    self.skip_blank_lines()?;
-                    match self.peek() {
-                        Some(b',') => self.pos += 1,
-                        Some(b']') => {}
-                        _ => return Err(syntax(self.line, "expected `,` or `]` in an array")),
-                    }
+                } else {
+                    self.field(&mut fields, depth + 1, true)?;
+                }
+                self.whitespace();
+                if self.take(end) {
+                    break;
+                }
+                if !self.take(",") {
+                    return Err(syntax(self.line, format!("expected ',' or '{end}'")));
+                }
+                self.whitespace();
+                if array && self.take(end) {
+                    break;
                 }
             }
-            Some(b'{') => {
-                self.pos += 1;
-                let mut table = BTreeMap::new();
-                self.skip_blank_lines()?;
-                if self.peek() == Some(b'}') {
-                    self.pos += 1;
-                    return Ok(Value::Table(table));
-                }
-                loop {
-                    self.skip_blank_lines()?;
-                    let key = self.key()?;
-                    self.skip_blank_lines()?;
-                    if self.peek() != Some(b'=') {
-                        return Err(syntax(self.line, format!("expected `=` after key {key:?}")));
-                    }
-                    self.pos += 1;
-                    self.skip_blank_lines()?;
-                    let value = self.value(depth + 1)?;
-                    if table.insert(key.clone(), value).is_some() {
-                        return Err(syntax(self.line, format!("key {key:?} is defined twice")));
-                    }
-                    self.skip_blank_lines()?;
-                    match self.peek() {
-                        Some(b',') => self.pos += 1,
-                        Some(b'}') => {
-                            self.pos += 1;
-                            return Ok(Value::Table(table));
-                        }
-                        _ => {
-                            return Err(syntax(
-                                self.line,
-                                "expected `,` or `}` in an inline table",
-                            ));
-                        }
-                    }
-                }
-            }
-            Some(b't') if self.text[self.pos..].starts_with("true") => {
-                self.pos += 4;
-                Ok(Value::Bool(true))
-            }
-            Some(b'f') if self.text[self.pos..].starts_with("false") => {
-                self.pos += 5;
-                Ok(Value::Bool(false))
-            }
-            Some(b'+' | b'-' | b'0'..=b'9') => {
-                let start = self.pos;
-                if matches!(self.peek(), Some(b'+' | b'-')) {
-                    self.pos += 1;
-                }
-                let mut float = false;
-                while let Some(byte) = self.peek() {
-                    match byte {
-                        b'0'..=b'9' => self.pos += 1,
-                        b'.' if !float => {
-                            float = true;
-                            self.pos += 1;
-                        }
-                        b'e' | b'E' | b'_' | b':' => {
-                            return Err(syntax(
-                                self.line,
-                                "exponents, digit separators and dates are outside the recipe subset",
-                            ));
-                        }
-                        _ => break,
-                    }
-                }
-                let text = self.text[start..self.pos].to_owned();
-                if text.ends_with('.') || text.ends_with(['+', '-']) {
-                    return Err(syntax(self.line, format!("malformed number {text:?}")));
-                }
-                Ok(Value::Num { text, float })
-            }
-            _ => Err(syntax(self.line, "expected a value")),
         }
+        Ok(if array {
+            Value::Array(items)
+        } else {
+            Value::Table(fields)
+        })
+    }
+
+    fn number(&mut self) -> FormulationResult<Value> {
+        let start = self.rest;
+        let digits = |c: char| c.is_ascii_digit();
+        let whole = start.strip_prefix(['+', '-']).unwrap_or(start);
+        self.rest = whole.trim_start_matches(digits);
+        let n = whole.len() - self.rest.len();
+        if n == 0 || (n > 1 && whole.starts_with('0')) {
+            return Err(syntax(
+                self.line,
+                "expected a decimal number without leading zeros",
+            ));
+        }
+        let float = self.take(".");
+        if float {
+            let fraction = self.rest;
+            self.rest = fraction.trim_start_matches(digits);
+            if fraction.len() == self.rest.len() {
+                return Err(syntax(self.line, "missing fractional digits"));
+            }
+        }
+        let text = start[..start.len() - self.rest.len()].to_owned();
+        Ok(Value::Num { text, float })
     }
 }

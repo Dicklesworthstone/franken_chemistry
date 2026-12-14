@@ -102,7 +102,7 @@ fn reaction_and_article_close_on_the_same_ten_thousand_rational_points() {
     let article = FoamComposition::from_foam(&gas, "mpcm").unwrap();
     let bounds = article.marginals().unwrap();
     let water = bound.bound().balance().water_equivalents.lo();
-    let other = gas.nonwater_demand_equivalents.hi();
+    let other = gas.nonwater_demand_equivalents().hi();
     let supply = gas.supplied_nco_equivalents().lo();
     // Water competes with nonwater sites for a common supply of NCO groups.
     let low = supply.checked_sub(other).unwrap().max(R::ZERO).min(water);

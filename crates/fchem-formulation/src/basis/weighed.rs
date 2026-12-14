@@ -3,9 +3,18 @@
 //! a declared box conditional on that calibration. There is no probability law.
 
 mod article;
+mod command;
+mod joint;
+mod normalization;
 mod pu_index;
 
 pub use article::{ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticlePoint, ArticleRecord, WeighedArticle};
+pub use command::{CommandMatch, WeighedMass};
+pub use joint::{
+    BalanceSelection, FinishedLaw, FinishedObservation, JointLaw, JointSampleReceipt, JointSupport,
+    RealizedComposition,
+};
+pub use normalization::{EnclosureReceipt, ExpressionClassCertificate, NormalizationMap, PositiveLowerBoundProof};
 pub use pu_index::WeighedPuIndex;
 
 use std::collections::BTreeMap;
@@ -17,7 +26,7 @@ use crate::{
 };
 
 /// A caller-sourced calibration support, with corrected grams = scale × indicated grams + offset.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BalanceCalibration {
     pub source: String,
     pub scale: RationalInterval,
@@ -26,7 +35,7 @@ pub struct BalanceCalibration {
 
 /// All readings come from one batch record and one calibration. The original batch command must
 /// specify its total in grams. A formulation ID can be shared by proportional recipes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WeighingRecord {
     pub formulation: FormulationId,
     pub source: String,
@@ -155,26 +164,13 @@ impl WeighedFeed {
         Ok(WeighedFeedPoint { mass_g, total_g, fractions })
     }
 
-    /// Sharp coordinate projections. Each fraction increases with its own reading
-    /// and decreases with the others. After fixing those endpoints, the fraction
-    /// (r_i + u)/(sum(r) + n*u), u = offset/scale, has a derivative of constant
-    /// sign. Both endpoints of u are attainable using one shared calibration.
+    /// Sharp coordinate projections. For a group use a single normalization
+    /// over all its members. Individual extrema need not occur together.
     pub fn fraction_bounds(&self) -> FormulationResult<BTreeMap<String, RationalInterval>> {
-        let cal = &self.record.calibration;
-        let u = cal.offset_g.checked_div(cal.scale)?;
-        let n = Rational::integer(self.record.indicated_g.len() as i128);
-        let ratio = |reading: Rational, sum: Rational, offset: Rational| -> FormulationResult<Rational> {
-            Ok(reading.checked_add(offset)?.checked_div(sum.checked_add(n.checked_mul(offset)?)?)?)
-        };
+        let map = self.normalization()?;
         let mut bounds = BTreeMap::new();
         for (name, reading) in &self.record.indicated_g {
-            let width = reading.hi().checked_sub(reading.lo())?;
-            // Minimize: this slot low, others high. Maximize: this slot high, others low.
-            let min_sum = self.total_indicated_g.hi().checked_sub(width)?;
-            let max_sum = self.total_indicated_g.lo().checked_add(width)?;
-            let lo = ratio(reading.lo(), min_sum, u.lo())?.min(ratio(reading.lo(), min_sum, u.hi())?);
-            let hi = ratio(reading.hi(), max_sum, u.lo())?.max(ratio(reading.hi(), max_sum, u.hi())?);
-            bounds.insert(name.clone(), RationalInterval::new(lo, hi)?);
+            bounds.insert(name.clone(), map.bounds(*reading, 1)?);
         }
         Ok(bounds)
     }

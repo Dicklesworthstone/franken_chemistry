@@ -4,6 +4,7 @@ use super::{WeighedFeed, corrected, invalid};
 use crate::equivalents::{eq_cooh, eq_from_ew, eq_oh, eq_water, pu_constants};
 use crate::pu::bound::ensure_water_and_nco_fit;
 use crate::{AcidConvention, BoundPuBalance, FormulationResult, Rational, RationalInterval, Role};
+use std::collections::BTreeMap;
 
 /// Conditional arithmetic on the declared box of readings, assays and residual
 /// moisture, with the same scale and offset applied to every indicated mass.
@@ -28,6 +29,26 @@ impl<'a> WeighedPuIndex<'a> {
     pub fn index(&self) -> RationalInterval {
         self.index
     }
+
+    /// Fix only the weighing variables inside this validated batch. Assay
+    /// and residual moisture uncertainty still apply at the selected point.
+    pub fn index_at(
+        &self,
+        readings: &BTreeMap<String, Rational>,
+        scale: Rational,
+        offset_g: Rational,
+    ) -> FormulationResult<RationalInterval> {
+        self.feed.evaluate(readings, scale, offset_g)?;
+        let mut record = self.feed.record().clone();
+        record.calibration.scale = RationalInterval::point(scale);
+        record.calibration.offset_g = RationalInterval::point(offset_g);
+        for (slot, range) in &mut record.indicated_g {
+            *range = RationalInterval::point(readings[slot]);
+        }
+        let selected = WeighedFeed::bind(self.chemistry.formulation(), record)?;
+        Ok(selected.achieved_pu_index(self.chemistry)?.index())
+    }
+
     pub fn active_h_lower_bound_eq(&self) -> Rational {
         self.active_h_lower_bound_eq
     }
@@ -80,6 +101,8 @@ impl WeighedFeed {
             ));
         }
         let cal = &self.record.calibration;
+        let (s_min, s_max) = (cal.scale.lo(), cal.scale.hi());
+        let (o_min, o_max) = (cal.offset_g.lo(), cal.offset_g.hi());
         let inputs = chemistry.binding();
         let residual = inputs.residual_water_g.as_ref().ok_or_else(|| {
             invalid(
@@ -94,7 +117,7 @@ impl WeighedFeed {
         let iso_reading = self.record.indicated_g[&inputs.isocyanate_slot];
         for (name, reading) in &self.record.indicated_g {
             if self.programmed_g()[name].is_zero()
-                && corrected(reading.hi(), cal.scale.hi(), cal.offset_g.hi())? > Rational::ZERO
+                && corrected(reading.hi(), s_max, o_max)? > Rational::ZERO
             {
                 // A zero command can bypass strict-recipe assay checks.
                 return Err(invalid(
@@ -104,11 +127,8 @@ impl WeighedFeed {
             }
             let role = chemistry.formulation().slots()[name].role();
             if role != Role::Water {
-                min_nonwater_g = min_nonwater_g.checked_add(corrected(
-                    reading.lo(),
-                    cal.scale.lo(),
-                    cal.offset_g.lo(),
-                )?)?;
+                let minimum = corrected(reading.lo(), s_min, o_min)?;
+                min_nonwater_g = min_nonwater_g.checked_add(minimum)?;
             }
             let capacity = capacity_per_gram(chemistry, name, role)?;
             capacity_sum = capacity_sum.checked_add(capacity)?;
@@ -119,7 +139,7 @@ impl WeighedFeed {
         // one shared low-reading, low-scale, low-offset corner.
         ensure_water_and_nco_fit(
             residual.bounds().hi(),
-            corrected(iso_reading.lo(), cal.scale.lo(), cal.offset_g.lo())?,
+            corrected(iso_reading.lo(), s_min, o_min)?,
             &inputs.nco_content,
             min_nonwater_g,
         )?;
@@ -132,23 +152,14 @@ impl WeighedFeed {
         // shared scale and offset. With a positive denominator, extrema of the
         // linear-fractional map on their rectangle occur at its corners.
         let ew = chemistry.balance().nco_equivalent_weight;
-        let demand = |scale: Rational,
-                      offset: Rational,
-                      reading: Rational,
-                      capacity: Rational,
-                      water: Rational| {
+        // Pair the same assay endpoint in both terms, even for a negative offset.
+        let demand = |scale: Rational, offset: Rational, end: fn(RationalInterval) -> Rational| {
             scale
-                .checked_mul(reading)?
-                .checked_add(offset.checked_mul(capacity)?)?
-                .checked_add(water)
+                .checked_mul(end(indicated_eq))?
+                .checked_add(offset.checked_mul(end(capacity_sum))?)?
+                .checked_add(end(residual_eq))
         };
-        let min_active_h = demand(
-            cal.scale.lo(),
-            cal.offset_g.lo(),
-            indicated_eq.lo(),
-            capacity_sum.lo(),
-            residual_eq.lo(),
-        )?;
+        let min_active_h = demand(s_min, o_min, RationalInterval::lo)?;
         if min_active_h <= Rational::ZERO {
             return Err(invalid(
                 "the weighed batch permits zero active-hydrogen demand",
@@ -156,36 +167,21 @@ impl WeighedFeed {
             ));
         }
         let corner = |scale, offset| -> FormulationResult<RationalInterval> {
-            let min_demand = demand(
-                scale,
-                offset,
-                indicated_eq.lo(),
-                capacity_sum.lo(),
-                residual_eq.lo(),
-            )?;
-            let max_demand = demand(
-                scale,
-                offset,
-                indicated_eq.hi(),
-                capacity_sum.hi(),
-                residual_eq.hi(),
-            )?;
-            let lower = corrected(iso_reading.lo(), scale, offset)?
-                .checked_div(ew.hi())?
-                .checked_div(max_demand)?
-                .checked_mul(Rational::integer(100))?;
-            let upper = corrected(iso_reading.hi(), scale, offset)?
-                .checked_div(ew.lo())?
-                .checked_div(min_demand)?
-                .checked_mul(Rational::integer(100))?;
-            Ok(RationalInterval::new(lower, upper)?)
+            let min_demand = demand(scale, offset, RationalInterval::lo)?;
+            let max_demand = demand(scale, offset, RationalInterval::hi)?;
+            let index = |reading, weight, active_h| -> FormulationResult<Rational> {
+                Ok(corrected(reading, scale, offset)?
+                    .checked_div(weight)?
+                    .checked_div(active_h)?
+                    .checked_mul(Rational::integer(100))?)
+            };
+            Ok(RationalInterval::new(
+                index(iso_reading.lo(), ew.hi(), max_demand)?,
+                index(iso_reading.hi(), ew.lo(), min_demand)?,
+            )?)
         };
-        let mut index = corner(cal.scale.lo(), cal.offset_g.lo())?;
-        for (scale, offset) in [
-            (cal.scale.lo(), cal.offset_g.hi()),
-            (cal.scale.hi(), cal.offset_g.lo()),
-            (cal.scale.hi(), cal.offset_g.hi()),
-        ] {
+        let mut index = corner(s_min, o_min)?;
+        for (scale, offset) in [(s_min, o_max), (s_max, o_min), (s_max, o_max)] {
             let at_corner = corner(scale, offset)?;
             index = RationalInterval::new(
                 index.lo().min(at_corner.lo()),
