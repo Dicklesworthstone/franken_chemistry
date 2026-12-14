@@ -242,6 +242,11 @@ selected physical realization, and reports available next-melt capacity after ev
 material identities and distinct class allocations remain attached. See the
 [recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
 
+For a [counted sample of weighed articles](docs/implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles),
+use `--empirical` in the coupled command. Each observation keeps its own feed and finished mass readings, calibration
+and temperature history. The report averages J/g after dividing by each article's mass and retains the individual
+reports. All observations share one solver work allowance.
+
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed
 and achieved indices there. The coupled report also evaluates the index at the selected balance readings,

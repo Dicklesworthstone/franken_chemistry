@@ -157,13 +157,15 @@ impl GaussianNetworkState {
         let b0 = f0.mat_mul(f0.transpose());
         let p = self.g0_pa / j + self.multiplier_pi_pa;
         let sigma = b0.scale(self.g0_pa / j).mat_add(Mat3::IDENTITY.scale(-p));
-        sigma.validate_finite("equilibrium Cauchy prestress").map_err(|_| {
-            Refusal::new(
-                RefusalCode::OutOfDomain,
-                "equilibrium Cauchy prestress overflowed finite binary64",
-                "Supply F_0, G_0 and Pi whose prestress is representable in binary64.",
-            )
-        })?;
+        sigma
+            .validate_finite("equilibrium Cauchy prestress")
+            .map_err(|_| {
+                Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "equilibrium Cauchy prestress overflowed finite binary64",
+                    "Supply F_0, G_0 and Pi whose prestress is representable in binary64.",
+                )
+            })?;
         Ok(sigma)
     }
 }

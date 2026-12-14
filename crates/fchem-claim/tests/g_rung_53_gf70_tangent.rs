@@ -410,7 +410,9 @@ fn gf_70_tangent_planted_pd411_and_pure_shear_fail() {
     assert!(overflow_tangent.reason.contains("norm"));
 
     // A non-representable tensor must also refuse at the public prestress API.
-    let overflow = huge_net.cauchy_prestress(Mat3::diag(1.0e160, 1.0, 1.0)).unwrap_err();
+    let overflow = huge_net
+        .cauchy_prestress(Mat3::diag(1.0e160, 1.0, 1.0))
+        .unwrap_err();
     assert_eq!(overflow.code, RefusalCode::OutOfDomain);
 
     // A representable tensor in the wrong slot still fails the physical comparison.
