@@ -1,5 +1,7 @@
 //! Correlated latent capacities retain the recipe and enclose interior extrema.
 
+mod support;
+
 use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::{
     AcidConvention, BasisDecl, CoreDscCard, CoupledMassFraction, DscBranch, DscMassBasis, DscScan,
@@ -186,6 +188,12 @@ fn nonlinear_mass_normalization_is_enclosed_and_every_joint_article_closes() {
         EnclosureMethod::RationalIntervalSubdivision
     );
     assert_eq!(fine.per_final_g_j.status, EnclosureStatus::Conservative);
+    // On the bin starting at 1/2 the two endpoint masses sum to 6367/32 g.
+    // The mixed control bounds the peak, but is not an observed capacity.
+    assert_eq!(fine.per_final_g_j.bounds.lo(), r("30"));
+    assert_eq!(fine.per_final_g_j.bounds.hi(), r("216000/6367"));
+    assert_eq!(fine.per_final_g_j.attained.hi(), r("6750/199"));
+    assert_eq!(fine.per_final_g_j.residual_gap, r("6750/1267033"));
     assert!(fine.per_final_g_j.residual_gap < coarse.per_final_g_j.residual_gap);
     assert_eq!(fine.denominator_lower_bound_g, r("99"));
     assert!(
@@ -257,6 +265,98 @@ fn nonlinear_mass_normalization_is_enclosed_and_every_joint_article_closes() {
             r("100")
         );
     }
+}
+
+#[test]
+fn varying_basis_can_certify_both_extrema_without_grid_work() {
+    let state = |carrier, payload, basis| MassState {
+        carrier_mass: Rational::integer(carrier),
+        payload_share: r(payload),
+        basis_mass: Rational::integer(basis),
+    };
+    let large = i128::MAX / 4;
+    for (start, end, expected) in [
+        // Both factors increase. Adding these basis masses would overflow.
+        (
+            state(large, "1/2", 3 * large),
+            state(2 * large, "1", 4 * large),
+            range("1/6", "1/2"),
+        ),
+        // The factors move in opposite directions, but the middle control
+        // 19/36 still lies between the attained endpoints.
+        (state(1, "1", 4), state(4, "3/4", 5), range("1/4", "3/5")),
+    ] {
+        let segment = CoupledMassFraction::new(start, end).unwrap();
+        let proof = segment.enclose(65_536).unwrap();
+        assert_eq!(proof.bounds, expected);
+        assert_eq!(proof.attained, expected);
+        assert_eq!(proof.status, EnclosureStatus::Exact);
+        assert_eq!(proof.residual_gap, Rational::ZERO);
+        assert_eq!(proof.subdivisions, 1);
+        assert_eq!(segment.enclose(1).unwrap(), proof);
+        assert!(segment.enclose(0).is_err());
+    }
+}
+
+#[test]
+fn varying_basis_bounds_hold_on_the_entire_segment() {
+    // Check the sign of a*t^2 + b*t + c on [0,1] independently of the
+    // subdivision. Only an interior convex minimum needs a discriminant test.
+    fn nonnegative(a: i128, b: i128, c: i128) -> bool {
+        c >= 0 && a + b + c >= 0 && (b >= 0 || b <= -2 * a || 4 * a * c >= b * b)
+    }
+    fn state(m: i128, p: i128, d: i128) -> MassState {
+        MassState {
+            carrier_mass: Rational::integer(m),
+            payload_share: Rational::new(p, 16).unwrap(),
+            basis_mass: Rational::integer(d),
+        }
+    }
+
+    let started = std::time::Instant::now();
+    let seed = support::master_seed(55402);
+    let mut rng = support::Rng::new(seed);
+    const CASES: usize = 1000;
+    for case in 0..CASES {
+        let d = 1 + rng.below(32) as i128;
+        let dd = 1 + rng.below(32) as i128;
+        let m = rng.below(d as usize + 1) as i128;
+        let dm = rng.below((d + dd) as usize + 1) as i128 - m;
+        let p = rng.below(17) as i128;
+        let dp = rng.below(17) as i128 - p;
+        let start = state(m, p, d);
+        let end = state(m + dm, p + dp, d + dd);
+        let forward = CoupledMassFraction::new(start, end).unwrap();
+        let reverse = CoupledMassFraction::new(end, start).unwrap();
+        let mut previous = range("0", "1");
+        for n in [1, 2, 4, 8] {
+            let report = forward.enclose(n).unwrap();
+            assert_eq!(
+                report,
+                reverse.enclose(n).unwrap(),
+                "seed={seed} case={case}"
+            );
+            let bounds = report.bounds;
+            for (limit, sign) in [(bounds.lo(), 1), (bounds.hi(), -1)] {
+                // Clear the positive denominator in m(t)p(t)/[16 d(t)] - limit.
+                let q = sign * limit.denominator();
+                let k = sign * 16 * limit.numerator();
+                assert!(
+                    previous.contains(limit)
+                        && nonnegative(
+                            q * dm * dp,
+                            q * (m * dp + p * dm) - k * dd,
+                            q * m * p - k * d,
+                        ),
+                    "seed={seed} case={case} n={n} {start:?} {end:?} {report:?}"
+                );
+            }
+            previous = bounds;
+        }
+    }
+    let mut log = support::Log::new("pcm_joint_bounds.jsonl", "BD-554.01");
+    log.property("varying-basis-full-segment", seed, CASES, true, started);
+    log.emit();
 }
 
 #[test]

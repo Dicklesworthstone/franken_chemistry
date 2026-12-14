@@ -89,6 +89,20 @@ impl MassState {
     fn fraction(self) -> Result<Rational> {
         self.carrier_fraction()?.checked_mul(self.payload_share)
     }
+
+    /// Middle control value of the rational quadratic on this subinterval.
+    /// Write carrier, share and basis as m, p and b. Expanding m(t)p(t)/b(t)
+    /// in the quadratic Bernstein basis gives a weighted average of the two
+    /// endpoint fractions and (m0 p1 + m1 p0)/(b0 + b1). The weights are
+    /// b0 (1-t)^2, (b0+b1)t(1-t) and b1 t^2, all nonnegative with positive sum.
+    /// The middle control lies between the two cross-products of the
+    /// marginal intervals. It need not be attainable on the segment.
+    fn middle_control(self, right: Self) -> Result<Rational> {
+        self.carrier_mass
+            .checked_mul(right.payload_share)?
+            .checked_add(right.carrier_mass.checked_mul(self.payload_share)?)?
+            .checked_div(self.basis_mass.checked_add(right.basis_mass)?)
+    }
 }
 
 impl CoupledMassFraction {
@@ -115,24 +129,30 @@ impl CoupledMassFraction {
     }
 
     /// Select the enclosure method from the expression and its declared support.
+    /// An exact proof on the whole segment uses one interval regardless of budget.
     pub fn enclose(self, subdivisions: u32) -> Result<FractionEnclosure> {
         if !(1..=MAX_SUBDIVISIONS).contains(&subdivisions) {
             return Err(invalid("subdivision count must be in 1..=65536"));
         }
         let denominator_lower_bound = self.start.basis_mass.min(self.end.basis_mass);
-        let endpoints = range(self.start.fraction()?, self.end.fraction()?)?;
+        let exact = |bounds, method| FractionEnclosure {
+            bounds,
+            attained: bounds,
+            residual_gap: Rational::ZERO,
+            denominator_lower_bound,
+            method,
+            status: EnclosureStatus::Exact,
+            subdivisions: 1,
+        };
+        let left = self.start.carrier_fraction()?;
+        let right = self.end.carrier_fraction()?;
+        let p = self.start.payload_share;
+        let q = self.end.payload_share;
+        let endpoints = range(left.checked_mul(p)?, right.checked_mul(q)?)?;
         if self.start.carrier_mass == self.end.carrier_mass
             || self.start.payload_share == self.end.payload_share
         {
-            return Ok(FractionEnclosure {
-                bounds: endpoints,
-                attained: endpoints,
-                residual_gap: Rational::ZERO,
-                denominator_lower_bound,
-                method: EnclosureMethod::LinearFractionalEndpoints,
-                status: EnclosureStatus::Exact,
-                subdivisions: 1,
-            });
+            return Ok(exact(endpoints, EnclosureMethod::LinearFractionalEndpoints));
         }
         // With a constant denominator the product is a quadratic in the shared
         // coordinate. Its only possible interior extremum is rational, so there
@@ -158,35 +178,35 @@ impl CoupledMassFraction {
             } else {
                 endpoints
             };
-            return Ok(FractionEnclosure {
-                bounds,
-                attained: bounds,
-                residual_gap: Rational::ZERO,
-                denominator_lower_bound,
-                method: EnclosureMethod::QuadraticStationaryPoint,
-                status: EnclosureStatus::Exact,
-                subdivisions: 1,
-            });
+            return Ok(exact(bounds, EnclosureMethod::QuadraticStationaryPoint));
+        }
+        // Both factors are nonnegative and monotone. If they move together,
+        // their product has the same ordering. Otherwise the middle control
+        // can still prove the whole segment lies between the endpoints.
+        if (left <= right && p <= q)
+            || (left >= right && p >= q)
+            || endpoints.contains(self.start.middle_control(self.end)?)
+        {
+            return Ok(exact(
+                endpoints,
+                EnclosureMethod::RationalIntervalSubdivision,
+            ));
         }
         let center = self.evaluate(Rational::new(1, 2)?)?;
         let mut inner_lo = endpoints.lo().min(center);
         let mut inner_hi = endpoints.hi().max(center);
         let mut outer_lo = endpoints.lo();
         let mut outer_hi = endpoints.hi();
-        let mut left_share = self.start.payload_share;
-        let mut left_carrier = self.start.carrier_fraction()?;
+        let mut left = self.start;
         for index in 1..=subdivisions {
             let right = self.state_at(Rational::new(index.into(), subdivisions.into())?)?;
-            let right_carrier = right.carrier_fraction()?;
-            let enclosure = range(left_carrier, right_carrier)?
-                .checked_mul(range(left_share, right.payload_share)?)?;
-            outer_lo = outer_lo.min(enclosure.lo());
-            outer_hi = outer_hi.max(enclosure.hi());
-            let witness = right_carrier.checked_mul(right.payload_share)?;
+            let control = left.middle_control(right)?;
+            let witness = right.fraction()?;
+            outer_lo = outer_lo.min(control).min(witness);
+            outer_hi = outer_hi.max(control).max(witness);
             inner_lo = inner_lo.min(witness);
             inner_hi = inner_hi.max(witness);
-            left_carrier = right_carrier;
-            left_share = right.payload_share;
+            left = right;
         }
         let residual_gap = inner_lo
             .checked_sub(outer_lo)?
