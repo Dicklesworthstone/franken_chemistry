@@ -37,6 +37,57 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example
   --phase2-volume-fraction 0.5 0.5 illustrative "volume-fraction control"
 ```
 
+## Single-material properties
+
+Use `thermal properties` for one material at a declared constant-property temperature or range.
+It uses the same `ThermalBody` as `contact`. Supply positive intervals for bulk conductivity,
+bulk density and sensible specific heat. The output keeps the source of each quantity,
+the declared temperature domain, a numerical enclosure for effusivity and exact rational
+diffusivity bounds over the input box. The outputs share inputs and cannot be treated as
+independent observations. No contact partner, dwell time or heat flow is implied.
+
+```bash
+cargo run -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example thermal -- properties \
+  --k 0.066 0.066 illustrative PMC8235355/PW1/claim-69 \
+  --rho 84.0 84.0 illustrative PMC8235355/PW1/claim-4 \
+  --cp 2920.0 2920.0 illustrative PMC8235355/PW1/claim-67 \
+  --temperature-domain 298.15 298.15
+```
+
+### Published precision and the foam comparison
+
+The example uses the PW1 central values from [Sobolciak et al. (2021), Tables 3–4](https://doi.org/10.3390/polym13121987)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to SI and evaluated at an illustrative
+point. The paper reports a 25 °C conductivity test. The single point does not establish a temperature
+range for all three properties. The table below reports **Estimated** results in W·s½/(m²·K).
+Extra digits show the arithmetic. They carry no measurement precision.
+
+| Foam | √(kρcₚ) | k/√α | Range from joint rounding assumptions |
+|---|---:|---:|---:|
+| P05 | 107.6409 | 107.6326 | 106.8458–108.4288 |
+| PW05 | 86.1998 | 86.1385 | 85.4183–86.9915 |
+| P1 | 126.9267 | 126.9381 | 126.1314–127.7457 |
+| PW1 | 127.2340 | 127.2529 | 126.2651–128.2042 |
+
+**Correction to the [dated search supplement](../../docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md).**
+The two calculations round to the same four significant digits for P05 and P1 only. They share k.
+Agreement cannot validate either method independently.
+
+The last column assumes rounding to the nearest printed place in the original tables. Let C = ρcₚ.
+Intersect the k and C intervals with αₗₒ C ≤ k ≤ αₕᵢ C, then evaluate kC at the least and greatest
+feasible pairs before taking square roots. This accounts for the shared k. The displayed endpoints are
+rounded for reading. These ranges express sensitivity to printing alone. Experimental uncertainty remains unstated.
+
+For a concrete counterexample, keep P1 fixed and set PW1 to k = 0.0657 W/(m·K), ρ = 83.6 kg/m³ and
+cₚ = 2920 J/(kg·K). The implied α ≈ 0.269139 mm²/s still rounds to the tabulated value, as do the other
+three inputs. PW1 then gives 126.6419, below P1. PW05 stays below P05 under the same rounding assumption.
+Neither comparison establishes a cooling advantage. A physical comparison needs unrounded, jointly measured
+properties and matched contact transients at the intended state, pressure and dwell.
+
+Run `python3 -I -B docs/delivery/FW-50/foam_effusivity.py --json` from the repository root for the
+exact squared results, claim IDs and three argument lists. The offline calculation uses the pinned
+as-prepared foam rows, excluding the leakage checkpoints. The Rust example has no Python dependency.
+
 ## Sensible-heat contact
 
 `ThermalBody` retains conductivity, density in kg/m3, sensible heat capacity in

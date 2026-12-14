@@ -12,7 +12,11 @@ use fchem_rung_meso::pcm_inventory::PopulationMaterialBinding;
 use fchem_rung_meso::pcm_inventory::weighed::WeighedHistoryRecharge;
 
 pub(super) fn run(
-    parsed: input::Parsed<'_>, recipe: &str, record: &str, stdin: &mut impl Read,
+    parsed: input::Parsed<'_>,
+    recipe: &str,
+    record: &str,
+    check_command: bool,
+    stdin: &mut impl Read,
 ) -> Result<String> {
     let (recipe_bytes, record_bytes) = super::documents::read_pair(recipe, record, stdin)?;
     let declared = RecipeDecl::from_toml(&recipe_bytes).map_err(formulation_error)?;
@@ -48,7 +52,7 @@ pub(super) fn run(
     Ok(format!(
         concat!(
             r#"{{"schema":"fchem.weighed-article-recharge.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"physical_recharge_claim":"Indeterminate","#,
-            r#""origin":{},"recipe_blake3":{},"weighing_record_blake3":{},"formulation_id":{},"#,
+            r#""origin":{},"recipe_blake3":{},"weighing_record_blake3":{},"formulation_id":{},"composition":{},"#,
             r#""weighing":{{"feed_source":{},"programmed_total":{},"indicated_slots":{{{}}},"calibration_source":{},"scale":{},"offset":{},"article_checkpoint":{},"article_indicated":{},"corrected_article_mass":{},"retained_slots":{{{}}}}},"#,
             r#""inventory":{{"basis":"whole-finished-article","capsule_slot":{},"capsule_id":{},"core_id":{},"core_retention_source":{},"enthalpy_transfer_source":{},"retained_core_mass":{},"core_fraction_in_article":{},"full_melting_capacity":{},"full_melting_capacity_per_final_mass":{}}},"#,
             r#""melting_dsc":{{"enthalpy":{},"document_blake3":{},"revision":{},"tier":{},"scan_rate_k_per_min":{},"cycle_index":{},"thermal_history":{}}},"#,
@@ -58,6 +62,7 @@ pub(super) fn run(
         ),
         string(&data.origin), string(&fs_blake3::hash_bytes(recipe_bytes.as_bytes()).to_hex()),
         string(&fs_blake3::hash_bytes(record_bytes.as_bytes()).to_hex()), string(&data.compiled.id().display()),
+        super::composition::report(&data, run.article_bounds(), None, check_command)?,
         string(&feed.source), quantity(RationalInterval::point(feed.programmed_total_g), "g"),
         readings.join(","), string(&feed.calibration.source), quantity(feed.calibration.scale, "1"),
         quantity(feed.calibration.offset_g, "g"), string(&data.article.source), quantity(data.article.indicated_g, "g"),

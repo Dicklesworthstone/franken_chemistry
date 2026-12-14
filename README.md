@@ -223,6 +223,18 @@ selected physical realization, and reports available next-melt capacity after ev
 material identities and distinct class allocations remain attached. See the
 [recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
 
+With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
+net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed
+and achieved indices there. The coupled report also evaluates the index at the selected balance readings,
+scale and offset while keeping the assay and moisture ranges. With `[article.latent.repeat]`, the report
+shows the repeat-to-reference melting heat ratio for the core sample under its own rest protocol.
+The model still predicts recharge from the supplied thermal history. The observed ratio does not rescale
+that prediction or establish article performance.
+
+In either recharge command, end the arguments with `--weighed-article RECIPE WEIGHING --check-command`
+to include the same feed check under `composition.command_match`. A compatible witness can differ from
+the coupled model's selected balance point. It never replaces that selection or changes the capacity calculation.
+
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab
 depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires

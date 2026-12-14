@@ -43,22 +43,21 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 
 fn evaluate(arguments: &[String]) -> Result<String> {
     design::bounded_arguments(arguments)?;
-    let operation = arguments
-        .first()
-        .ok_or_else(|| missing("conductivity, contact or cellular"))?;
-    if (arguments.len() == 1 && matches!(operation.as_str(), "--help" | "-h"))
-        || (arguments.len() == 2
-            && matches!(operation.as_str(), "conductivity" | "contact" | "cellular")
-            && matches!(arguments[1].as_str(), "--help" | "-h"))
-    {
+    let (operation, options) = arguments
+        .split_first()
+        .ok_or_else(|| missing("conductivity, properties, contact or cellular"))?;
+    let command: fn(&[String]) -> Result<String> = match operation.as_str() {
+        "--help" | "-h" if options.is_empty() => return Ok(help_json()),
+        "conductivity" => conductivity_command,
+        "properties" => properties_command,
+        "contact" => contact_command,
+        "cellular" => cellular::command,
+        _ => return Err(invalid(format!("unknown thermal operation {operation:?}"))),
+    };
+    if matches!(options, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         return Ok(help_json());
     }
-    match operation.as_str() {
-        "conductivity" => conductivity_command(&arguments[1..]),
-        "contact" => contact_command(&arguments[1..]),
-        "cellular" => cellular::command(&arguments[1..]),
-        _ => Err(invalid(format!("unknown thermal operation {operation:?}"))),
-    }
+    command(options)
 }
 
 fn conductivity_command(arguments: &[String]) -> Result<String> {
@@ -116,20 +115,33 @@ impl BodyOptions {
             "k" => &mut self.k,
             "rho" => &mut self.rho,
             "cp" => &mut self.cp,
-            _ => return Err(invalid(format!("unknown contact option {flag:?}"))),
+            _ => return Err(invalid(format!("unknown thermal body option {flag:?}"))),
         };
         set_once(target, sourced(take(arguments, cursor, 4, flag)?)?, flag)
     }
 
-    fn build(self, body: &str) -> Result<ThermalBody> {
+    fn build(self, prefix: &str) -> Result<ThermalBody> {
         ThermalBody::new(
-            self.k.ok_or_else(|| missing(&format!("--{body}-k")))?,
-            self.rho.ok_or_else(|| missing(&format!("--{body}-rho")))?,
-            self.cp.ok_or_else(|| missing(&format!("--{body}-cp")))?,
+            self.k.ok_or_else(|| missing(&format!("--{prefix}k")))?,
+            self.rho.ok_or_else(|| missing(&format!("--{prefix}rho")))?,
+            self.cp.ok_or_else(|| missing(&format!("--{prefix}cp")))?,
             self.temperature_domain
-                .ok_or_else(|| missing(&format!("--{body}-temperature-domain")))?,
+                .ok_or_else(|| missing(&format!("--{prefix}temperature-domain")))?,
         )
     }
+}
+
+fn properties_command(arguments: &[String]) -> Result<String> {
+    let mut cursor = 0;
+    let mut body = BodyOptions::default();
+    while let Some(flag) = arguments.get(cursor) {
+        cursor += 1;
+        let field = flag
+            .strip_prefix("--")
+            .ok_or_else(|| invalid(format!("expected a property flag, got {flag:?}")))?;
+        body.parse_field(field, arguments, &mut cursor, flag)?;
+    }
+    Ok(json::properties_json(&body.build("")?))
 }
 
 fn contact_command(arguments: &[String]) -> Result<String> {
@@ -160,8 +172,8 @@ fn contact_command(arguments: &[String]) -> Result<String> {
         }
     }
     let result = ideal_contact(
-        &body1.build("body1")?,
-        &body2.build("body2")?,
+        &body1.build("body1-")?,
+        &body2.build("body2-")?,
         temperature1.ok_or_else(|| missing("--temperature1-k"))?,
         temperature2.ok_or_else(|| missing("--temperature2-k"))?,
         time.ok_or_else(|| missing("--time-s"))?,
@@ -178,6 +190,15 @@ fn help_json() -> String {
         ]
         .into_iter(),
     );
+    let properties = strings(
+        [
+            "--k LOW HIGH KIND SOURCE (bulk W/(m K))",
+            "--rho LOW HIGH KIND SOURCE (bulk kg/m^3)",
+            "--cp LOW HIGH KIND SOURCE (sensible J/(kg K))",
+            "--temperature-domain LOW HIGH (K, declared constant-property range)",
+        ]
+        .into_iter(),
+    );
     let contact = strings(
         [
             "--body1-k LOW HIGH KIND SOURCE and --body2-k LOW HIGH KIND SOURCE (W/(m K))",
@@ -191,10 +212,11 @@ fn help_json() -> String {
     );
     format!(
         concat!(
-            r#"{{"schema":"fchem.thermal.help.v1","operations":{{"conductivity":{},"contact":{},"cellular":{}}},"source_kinds":["specification","measurement","illustrative"],"#,
-            r#""numeric_encoding":"finite integer, decimal with leading digit, or rational","scope":"conditional composite bounds, cellular scaling and ideal contact diagnostics; no product, latent-heat or duration claim"}}"#
+            r#"{{"schema":"fchem.thermal.help.v1","operations":{{"conductivity":{},"properties":{},"contact":{},"cellular":{}}},"source_kinds":["specification","measurement","illustrative"],"#,
+            r#""numeric_encoding":"finite integer, decimal with leading digit, or rational","scope":"conditional composite bounds, effusivity, diffusivity, cellular scaling and ideal contact diagnostics; no product, latent-heat or duration claim"}}"#
         ),
         conductivity,
+        properties,
         contact,
         strings(cellular::HELP.iter().copied()),
     )

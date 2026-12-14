@@ -1,0 +1,201 @@
+//! Compare the sample to independently run complete, unequal-mass articles.
+use super::{at, cli, fixture, weighed_record};
+
+fn row(source: &str, scale: &str, capsule: &str, specific: &str) -> Vec<String> {
+    let mut args = [
+        "--balance-point",
+        scale,
+        "0",
+        "50",
+        "0.85",
+        "100",
+        specific,
+        source,
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    for name in [
+        "polyol_a",
+        "polyol_b",
+        "water",
+        "deoa",
+        "surfactant",
+        "catalysts",
+        "pmdi",
+        "mpcm",
+    ] {
+        let reading = if name == "mpcm" { capsule } else { "10" };
+        args.extend(["--feed-reading", name, reading].map(str::to_owned));
+    }
+    args
+}
+
+fn sample(rows: &[(&str, &[String])]) -> Vec<String> {
+    let mut args = vec!["--empirical".into(), "synthetic \"count\"".into()];
+    for (n, point) in rows {
+        args.extend(["--count".into(), (*n).into()]);
+        args.extend_from_slice(point);
+    }
+    args
+}
+
+fn run(selection: &[String], work: Option<u64>, success: bool) -> String {
+    let mut args = fixture::command();
+    let recipe = args[at(&args, "--recipe") + 1].clone();
+    let record = weighed_record::record(&std::fs::read_to_string(&recipe).unwrap())
+        .replace(r#"mpcm = "10""#, r#"mpcm = ["10", "11"]"#);
+    args.truncate(at(&args, "--foam"));
+    let i = at(&args, "--physical-point");
+    args.drain(i..i + 6);
+    if let Some(limit) = work {
+        let k = at(&args, "--controls") + 6;
+        args[k] = limit.to_string();
+    }
+    args.extend_from_slice(selection);
+    args.extend([
+        "--weighed-article".into(),
+        recipe,
+        "-".into(),
+        "--check-command".into(),
+    ]);
+    let out = cli::execute_with_input(&args, &mut record.as_bytes());
+    if success {
+        assert_eq!(
+            out.exit_code, 0,
+            "{selection:?} work={work:?} {}",
+            out.output
+        );
+    } else {
+        assert_eq!(out.exit_code, 2, "accepted {selection:?}");
+        assert!(out.output.contains("fchem.refusal.v1"));
+        for key in [r#""stage_means":"#, r#""observations":"#, r#""coupled":"#] {
+            assert!(!out.output.contains(key), "{}", out.output);
+        }
+    }
+    out.output
+}
+
+fn number(text: &str, key: &str) -> f64 {
+    text.split_once(&format!("\"{key}\":"))
+        .unwrap()
+        .1
+        .split([',', '}'])
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+fn bounds(text: &str, key: &str) -> [f64; 2] {
+    let field = text.split_once(&format!("\"{key}\":")).unwrap().1;
+    [number(field, "lo"), number(field, "hi")]
+}
+
+#[test]
+fn stage_means_weight_each_trajectory_after_its_own_mass_normalization() {
+    let a = row("a", "1", "10", "10");
+    let b = row("b", "1.5", "11", "8");
+    let selection = sample(&[("1", &a), ("3", &b)]);
+    // The original single-body fixture's 5M allowance cannot cover these histories.
+    assert!(run(&selection, Some(5_000_000), false).contains("work allowance"));
+    let budget = Some(20_000_000);
+    let left = run(&a, budget, true);
+    let right = run(&b, budget, true);
+    let combined = run(&selection, budget, true);
+    println!("{combined}");
+    assert_eq!(
+        combined,
+        run(&sample(&[("3", &b), ("1", &a)]), budget, true)
+    );
+    assert!(combined.contains(
+        r#""model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[]"#
+    ));
+    assert!(combined.contains(r#""source":"synthetic \"count\"","count":4,"distinct":2"#));
+    assert!(combined.contains(r#""mean_capsule_fraction":{"feed":"115/864","finished":"43/200"}"#));
+    assert_eq!(combined.matches(r#""command_match":"#).count(), 2);
+    assert!(combined.contains(&left));
+    let (summary, reports) = combined.split_once(r#","observations":"#).unwrap();
+    assert!(reports.contains(right.split_once(r#""stage_capacities":"#).unwrap().1));
+    let means: Vec<_> = summary.split(r#""elapsed_s":"#).skip(1).collect();
+    assert_eq!(means.len(), 2);
+    let stages = |s: &str| -> Vec<String> {
+        s.split_once(r#""coupled":"#)
+            .unwrap()
+            .1
+            .split(r#""elapsed_s":"#)
+            .skip(1)
+            .map(str::to_owned)
+            .collect()
+    };
+    let (u, v) = (stages(&left), stages(&right));
+    assert_eq!((u.len(), v.len()), (4, 4));
+    for (i, mean) in means.iter().enumerate() {
+        for (key, raw) in [
+            ("temperature", "temperature_k"),
+            (
+                "released_crystallization_energy",
+                "released_crystallization_energy_j",
+            ),
+        ] {
+            let expected = (number(&u[i], raw) + 3.0 * number(&v[i], raw)) / 4.0;
+            let [lo, hi] = bounds(mean, key);
+            assert!(lo <= expected && expected <= hi && hi - lo < 1e-9);
+        }
+        for key in ["available_total", "available_per_final_mass"] {
+            let x = bounds(&u[2 + i], key);
+            let y = bounds(&v[2 + i], key);
+            let actual = bounds(mean, key);
+            for j in 0..2 {
+                let expected = (x[j] + 3.0 * y[j]) / 4.0;
+                assert!(
+                    (actual[j] - expected).abs() < 1e-9,
+                    "{i} {key} {actual:?} {expected}"
+                );
+            }
+        }
+        // Dividing pooled energy by pooled mass gives a different estimand.
+        let pooled = bounds(mean, "available_total")[0] / ((50.0 + 3.0 * 75.0) / 4.0);
+        assert!((bounds(mean, "available_per_final_mass")[0] - pooled).abs() > 1e-4);
+    }
+}
+
+#[test]
+fn occurrence_counts_are_weights_and_all_histories_share_one_work_limit() {
+    let a = row("--count", "1", "10", "10");
+    let b = row("b", "1", "10", "10");
+    let single = run(&sample(&[("4294967295", &a)]), Some(20_000_000), true);
+    let used = number(&single, "work_evaluations") as u64;
+    assert!(used > 0);
+    let both = sample(&[("4294967295", &a), ("4294967295", &b)]);
+    let output = run(&both, Some(2 * used), true);
+    assert!(output.contains(r#""count":8589934590,"distinct":2"#));
+    assert_eq!(number(&output, "work_evaluations") as u64, 2 * used);
+    assert!(run(&both, Some(2 * used - 1), false).contains("work allowance"));
+}
+
+#[test]
+fn a_bad_observation_cannot_leave_a_partial_thermal_answer() {
+    let a = row("a", "1", "10", "10");
+    let b = row("b", "1", "10", "10");
+    let mut extra = b.clone();
+    extra.extend(["--feed-reading", "mpcm", "10"].map(str::to_owned));
+    let mut bad_article = b.clone();
+    bad_article[3] = "51".into();
+    let refused = run(&sample(&[("1", &a), ("1", &bad_article)]), None, false);
+    assert!(
+        refused.contains(r#""code":"FCHEM-DATA-COMPOSITION-ENCLOSURE""#),
+        "{refused}"
+    );
+    for bad in [
+        sample(&[]),
+        sample(&[("1", &a), ("0", &b)]),
+        sample(&[("1", &a), ("4294967296", &b)]),
+        sample(&[("1", &a), ("1", &a)]),
+        sample(&[("1", &a), ("1", &extra)]),
+        sample(&[("1", &a), ("1", &b[..b.len() - 3])]),
+        sample(&[("1", &a), ("1", &row("b", "1", "12", "10"))]),
+        sample(&[("1", &a), ("1", &row("b", "1", "10", "15"))]),
+        [a.clone(), sample(&[("1", &b)])].concat(),
+    ] {
+        run(&bad, None, false);
+    }
+}

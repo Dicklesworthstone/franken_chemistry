@@ -25,7 +25,11 @@ pub(super) struct MaterialBinding {
 #[derive(Clone, Copy)]
 pub(super) enum InventoryInput<'a> {
     Foam(&'a [String]),
-    Weighed { recipe: &'a str, record: &'a str },
+    Weighed {
+        recipe: &'a str,
+        record: &'a str,
+        check_command: bool,
+    },
 }
 
 pub(super) struct Parsed<'a> {
@@ -105,10 +109,12 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
             "--foam" => break InventoryInput::Foam(&arguments[cursor..]),
             "--weighed-article" => {
                 let fields = take(arguments, &mut cursor, 2, flag)?;
-                if cursor != arguments.len() {
-                    return Err(invalid("--weighed-article requires exactly two final file paths"));
-                }
-                break InventoryInput::Weighed { recipe: &fields[0], record: &fields[1] };
+                let check_command = super::composition::check_requested(&arguments[cursor..])?;
+                break InventoryInput::Weighed {
+                    recipe: &fields[0],
+                    record: &fields[1],
+                    check_command,
+                };
             }
             "--population-binding" => {
                 let fields = take(arguments, &mut cursor, 5, flag)?;

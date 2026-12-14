@@ -665,6 +665,42 @@ fn weighed_article_inputs_reach_the_chronological_recharge_command() {
     let record = weighed_record::record(RECIPE);
     let out = cli::execute_with_input(&args, &mut record.as_bytes());
     assert_eq!(out.exit_code, 0, "{}", out.output);
+    weighed_record::check_command(&args, RECIPE, &record, &out.output);
+    assert!(!out.output.contains("\"rest_repeat\":"));
+    assert!(!out.output.contains("\"pu\":"));
+    let pair = weighed_record::paired(&record);
+    for table in [
+        "pu",
+        "article",
+        "article.latent",
+        "article.latent.dsc",
+        "article.latent.dsc.trace",
+        "article.latent.dsc.trace.tail",
+        "article.latent.repeat",
+        "article.latent.repeat.dsc",
+    ] {
+        let bad = pair.replace(&format!("[{table}]"), &format!("[{table}]\nextra = \"x\""));
+        let refused = cli::execute_with_input(&args, &mut bad.as_bytes());
+        assert_eq!(refused.exit_code, 2, "{table}: {}", refused.output);
+        assert!(refused.output.contains("unknown"), "{}", refused.output);
+        assert!(!refused.output.contains("next_melt_capacity"));
+    }
+    let measured = cli::execute_with_input(&args, &mut pair.as_bytes());
+    assert_eq!(measured.exit_code, 0, "{}", measured.output);
+    weighed_record::check_pair(&measured.output, false);
+    assert_eq!(
+        measured.output.split_once("\"stages\":").unwrap().1,
+        out.output.split_once("\"stages\":").unwrap().1
+    );
+    for bad in [
+        pair.replace("cycle_index = \"3\"", "cycle_index = \"2\""),
+        pair.replace("residual_water_g = \"1\"", "residual_water_g = \"67\""),
+        pair.replace("matching_source =", "unexpected_source ="),
+    ] {
+        let refused = cli::execute_with_input(&args, &mut bad.as_bytes());
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        assert!(!refused.output.contains("next_melt_capacity"));
+    }
     assert_eq!(out.output.lines().count(), 1);
     for field in [
         "fchem.weighed-article-recharge.v1", "whole pad after conditioning",

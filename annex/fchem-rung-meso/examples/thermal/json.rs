@@ -68,6 +68,21 @@ pub(crate) fn body_json(body: &ThermalBody) -> String {
     )
 }
 
+/// Single body, with no assumed partner, dwell time or contact response.
+pub(crate) fn properties_json(body: &ThermalBody) -> String {
+    format!(
+        concat!(
+            r#"{{"schema":"fchem.thermal.v1","ok":true,"operation":"properties","authority":"unadmitted","model_status":"Estimated","grants":[],"#,
+            r#""scope":"constant sensible bulk properties over the declared temperature range","admitted":false,"#,
+            r#""model":{{"independent_input_box":true,"product_prediction":false,"latent_heat_model":false,"duration_forecast":false}},"#,
+            r#""inputs":{},"properties":{{"effusivity":{},"diffusivity":{}}}}}"#
+        ),
+        body_json(body),
+        interval_json(body.effusivity(), "W s^(1/2)/(m^2 K)"),
+        quantity(body.diffusivity_m2_s(), "m^2/s"),
+    )
+}
+
 /// Complete standalone diagnostic record, also reusable by a bound recipe command.
 pub(crate) fn contact_json(result: &ContactResult) -> String {
     let assumptions = strings(

@@ -11,6 +11,8 @@
 #[path = "../../support/formulation/foam.rs"]
 pub(crate) mod foam;
 pub(crate) use foam::bound_pu;
+#[path = "thermal/weighed.rs"]
+mod composition;
 #[path = "recipe_foam_recharge/input.rs"]
 mod input;
 #[allow(dead_code)]
@@ -63,7 +65,11 @@ pub fn execute_with_input(arguments: &[String], stdin: &mut impl std::io::Read) 
         let parsed = input::parse(arguments)?;
         match parsed.inventory {
             input::InventoryInput::Foam(tail) => report::output_json(&prepare_foam(parsed, tail)?),
-            input::InventoryInput::Weighed { recipe, record } => weighed::run(parsed, recipe, record, stdin),
+            input::InventoryInput::Weighed {
+                recipe,
+                record,
+                check_command,
+            } => weighed::run(parsed, recipe, record, check_command, stdin),
         }
     })();
     match result {

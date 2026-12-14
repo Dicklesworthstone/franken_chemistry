@@ -59,6 +59,21 @@ fn replace_bounds(args: &mut [String], flag: &str, lo: &str, hi: &str) {
     args[index + 2] = hi.into();
 }
 
+fn properties(k: &str, rho: &str, cp: &str, label: &str) -> Vec<String> {
+    let mut args = words(&["properties"]);
+    for (field, value) in [("k", k), ("rho", rho), ("cp", cp)] {
+        quantity(
+            &mut args,
+            &format!("--{field}"),
+            value,
+            value,
+            &format!("{label}/{field}"),
+        );
+    }
+    args.extend(words(&["--temperature-domain", "298.15", "298.15"]));
+    args
+}
+
 fn success(args: &[String]) -> String {
     let result = cli::execute(args);
     assert_eq!(result.exit_code, 0, "{}", result.output);
@@ -169,6 +184,75 @@ fn contact_known_answer_reports_signed_heat_and_characteristic_lengths() {
     ));
     assert!(output.contains(r#""unit":"W/m^2""#));
     assert!(output.contains(r#""unit":"J/m^2""#));
+}
+
+#[test]
+fn one_body_preserves_ranges_sources_and_exact_diffusivity() {
+    let mut args = properties("1", "2", "4", "control");
+    replace_bounds(&mut args, "--k", "1", "4");
+    replace_bounds(&mut args, "--rho", "2", "4");
+    replace_bounds(&mut args, "--cp", "4", "8");
+    let output = success(&args);
+    assert!(output.contains(r#""operation":"properties""#));
+    assert!(output.contains(r#""admitted":false"#));
+    assert!(output.contains(r#""product_prediction":false,"latent_heat_model":false"#));
+    assert!(!output.contains("contact_temperature"));
+    for field in ["k", "rho", "cp"] {
+        assert!(output.contains(&format!(r#""source":"control/{field}""#)));
+    }
+    assert!(output.contains(r#""diffusivity":{"lo":"1/32","hi":"1/2","unit":"m^2/s"}"#));
+    let (lo, hi) = interval(&output, "effusivity");
+    assert!(lo <= 8.0_f64.sqrt() && lo > 2.8284);
+    assert!(hi >= 128.0_f64.sqrt() && hi < 11.3138);
+}
+
+#[test]
+fn published_precision_can_reverse_the_ideal_effusivity_order() {
+    // Independent exact squares from docs/delivery/FW-50/foam_effusivity.py.
+    // Sobolciak et al. (2021), doi:10.3390/polym13121987, Tables 3–4, CC BY 4.0.
+    // The third point is a constructed witness, never a measurement.
+    let evaluate = |label, k, rho, cp, square: f64, alpha| {
+        let output = success(&properties(k, rho, cp, label));
+        contains(&output, "effusivity", square.sqrt());
+        assert!(output.contains(&format!(
+            r#""diffusivity":{{"lo":"{alpha}","hi":"{alpha}","unit":"m^2/s"}}"#
+        )));
+        interval(&output, "effusivity")
+    };
+    let bare = evaluate("P1", "0.086", "143", "1310", 805519.0 / 50.0, "43/93665000");
+    let wax = evaluate("PW1", "0.066", "84", "2920", 404712.0 / 25.0, "11/40880000");
+    let witness = evaluate(
+        "PW1-reversal",
+        "0.0657",
+        "83.6",
+        "2920",
+        10023849.0 / 625.0,
+        "9/33440000",
+    );
+    assert!(witness.1 < bare.0 && bare.1 < wax.0);
+}
+
+#[test]
+fn one_body_requires_its_own_valid_sensible_inputs() {
+    let mut missing = properties("1", "1", "1", "test");
+    missing.truncate(missing.len() - 3);
+    let result = cli::execute(&missing);
+    assert_eq!(result.exit_code, 2);
+    assert!(result.output.contains("--temperature-domain"));
+    assert!(result.output.contains("FCHEM-ID-MISSING-AXIS"));
+    let mut duplicate = properties("1", "1", "1", "test");
+    quantity(&mut duplicate, "--rho", "2", "2", "conflicting");
+    for args in [
+        duplicate,
+        properties("1", "1", "0", "zero capacity"),
+        words(&["properties", "--body1-k"]),
+        words(&["properties", "rho"]),
+        words(&["properties", "--latent-heat"]),
+    ] {
+        let result = cli::execute(&args);
+        assert_eq!(result.exit_code, 2);
+        assert!(result.output.contains(r#""schema":"fchem.refusal.v1""#));
+    }
 }
 
 #[test]
@@ -311,6 +395,7 @@ fn help_states_source_kinds_units_support_and_diagnostic_scope() {
     for args in [
         words(&["--help"]),
         words(&["conductivity", "--help"]),
+        words(&["properties", "--help"]),
         words(&["contact", "-h"]),
     ] {
         let result = cli::execute(&args);
@@ -322,6 +407,7 @@ fn help_states_source_kinds_units_support_and_diagnostic_scope() {
         );
         for text in [
             "--phase2-volume-fraction",
+            "--temperature-domain LOW HIGH",
             "--body1-temperature-domain",
             "sensible J/(kg K)",
             "strictly positive seconds",

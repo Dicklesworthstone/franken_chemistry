@@ -167,7 +167,8 @@ pub(super) fn help_json() -> String {
             "--thermal-reduction furnace|pan|matrix|shell|core TEMP_LO_K TEMP_HI_K CUMULATIVE_SECONDS_LO CUMULATIVE_SECONDS_HI MAX_FEEDBACK MAX_RELAXATION DECLARATION (one declared envelope for the whole history, including transitions)",
             "--feedback-ratio LO HI KIND SOURCE",
             "--relaxation-ratio LO HI KIND SOURCE",
-            "--weighed-article RECIPE.toml WEIGHING.toml (final argument group; either file may be - for standard input; uses the article melting DSC transfer)",
+            "--weighed-article RECIPE.toml WEIGHING.toml [--check-command] (final group, either file may be - for stdin, uses the article melting DSC transfer)",
+            "--check-command tests exact agreement with all programmed feed masses under one shared calibration. It leaves the recharge prediction unchanged.",
             "--foam FOAM_ARGUMENTS --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (same shared recipe/foam grammar, with a matching full-transition --core-dsc melting card)",
         ].into_iter()),
         strings([

@@ -327,41 +327,31 @@ impl BoundCoupledPcmRecharge {
     }
 }
 fn project_melting_history(
-    recharge: &CoupledRecharge, full: LatentEnclosure, shares: &BTreeMap<String, Rational>,
+    recharge: &CoupledRecharge,
+    full: LatentEnclosure,
+    shares: &BTreeMap<String, Rational>,
 ) -> Result<Vec<AvailableMeltingCapacity>> {
-        let mut capacities = Vec::with_capacity(recharge.traces().len());
-        for trace in recharge.traces() {
-            let mut recovered = Interval::point(0.0);
-            let mut unrecovered = Interval::point(0.0);
-            for class in &trace.classes {
-                let share = interval_enclosure(RationalInterval::point(
-                    shares[&class.name],
-                ))?;
-                recovered =
-                    finite(recovered + share * Interval::point(class.crystallized_fraction))?;
-                // Unlike survival, this includes the uncrystallized material
-                // within already nucleated, finite-growth capsules.
-                unrecovered =
-                    finite(unrecovered + share * Interval::point(class.uncrystallized_fraction))?;
-            }
-            let recovered = physical_fraction(recovered)?;
-            let unrecovered = physical_fraction(unrecovered)?;
-            let available_total_j = product(full.total_batch_j, recovered)?;
-            let unrecharged_total_j = product(full.total_batch_j, unrecovered)?;
-            capacities.push(AvailableMeltingCapacity {
-                available_total_j,
-                available_j_per_final_g: product(full.per_final_g_j, recovered)?,
-                unrecharged_total_j,
-                unrecharged_j_per_final_g: product(full.per_final_g_j, unrecovered)?,
-                // One DSC reference is shared by available and unrecharged
-                // capacity. Keep that common factor in the balance instead
-                // of treating its two displayed projections as independent.
-                capacity_balance_residual_j: finite(
-                    interval_enclosure(full.total_batch_j)?
-                        * (Interval::point(1.0) - recovered - unrecovered),
-                )?,
-            });
+    let mut capacities = Vec::with_capacity(recharge.traces().len());
+    for trace in recharge.traces() {
+        let mut recovered = Interval::point(0.0);
+        let mut unrecovered = Interval::point(0.0);
+        for class in &trace.classes {
+            let share = interval_enclosure(RationalInterval::point(shares[&class.name]))?;
+            recovered = finite(recovered + share * Interval::point(class.crystallized_fraction))?;
+            // Unlike survival, this includes the uncrystallized material
+            // within already nucleated, finite-growth capsules.
+            unrecovered =
+                finite(unrecovered + share * Interval::point(class.uncrystallized_fraction))?;
         }
+        let recovered = physical_fraction(recovered)?;
+        let unrecovered = physical_fraction(unrecovered)?;
+        capacities.push(AvailableMeltingCapacity::project(
+            full.total_batch_j,
+            full.per_final_g_j,
+            recovered,
+            unrecovered,
+        )?);
+    }
     Ok(capacities)
 }
 
@@ -372,20 +362,6 @@ fn physical_fraction(value: Interval) -> Result<Interval> {
             domain(
                 "the numerical coupled melting fraction has left its physical range",
                 "Use supported numerical controls; no nonphysical capacity is returned.",
-            )
-        })
-}
-fn product(full: RationalInterval, fraction: Interval) -> Result<Interval> {
-    if full.hi().is_zero() || fraction.hi() == 0.0 {
-        return Ok(Interval::point(0.0));
-    }
-    let full = finite(interval_enclosure(full)?)?;
-    finite(full * fraction)?
-        .intersect(Interval::new(0.0, full.hi()))
-        .ok_or_else(|| {
-            domain(
-                "the coupled melting capacity has no overlap with its full inventory",
-                "Check the separately declared melting shares and DSC reference.",
             )
         })
 }

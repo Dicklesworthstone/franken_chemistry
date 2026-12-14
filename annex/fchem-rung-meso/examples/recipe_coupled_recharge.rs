@@ -4,6 +4,8 @@
 #[path = "../../support/formulation/foam.rs"]
 pub(crate) mod foam;
 pub(crate) use foam::bound_pu;
+#[path = "thermal/weighed.rs"]
+mod composition;
 #[allow(dead_code)]
 #[path = "coupled_recharge.rs"]
 mod coupled;
@@ -14,6 +16,8 @@ mod json;
 mod documents;
 #[path = "recipe_coupled_recharge/weighed.rs"]
 mod weighed;
+#[path = "recipe_coupled_recharge/empirical.rs"]
+mod empirical;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -88,6 +92,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     let mut material = None;
     let mut physical_point = None;
     let mut balance_point = None;
+    let mut sample = None;
     let mut feed_readings = BTreeMap::new();
     let mut weighed_paths = None;
     let mut specific_capacity = None;
@@ -98,7 +103,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     let mut coupled_arguments = Vec::new();
     // Delimiters are recognized only at option boundaries. A quoted source
     // equal to "--foam" or another flag is still an ordinary source string.
-    let foam_arguments = loop {
+    let foam_arguments: &[String] = loop {
         let flag = arguments
             .get(cursor)
             .ok_or_else(|| missing("--foam FOAM_ARGUMENTS or --weighed-article RECIPE WEIGHING"))?;
@@ -107,17 +112,15 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             "--foam" => break &arguments[cursor..],
             "--weighed-article" => {
                 let files = take(arguments, &mut cursor, 2, flag)?;
-                if cursor != arguments.len() { return Err(invalid("--weighed-article must end with exactly RECIPE WEIGHING")); }
-                weighed_paths = Some((&files[0], &files[1]));
-                break &arguments[cursor..];
+                let check_command = composition::check_requested(&arguments[cursor..])?;
+                weighed_paths = Some((&files[0], &files[1], check_command));
+                break &[];
+            }
+            "--empirical" => {
+                set_once(&mut sample, empirical::Sample::parse(arguments, &mut cursor)?, flag)?;
             }
             "--balance-point" => {
-                let f = take(arguments, &mut cursor, 7, flag)?;
-                set_once(&mut balance_point, WeighedThermalPoint {
-                    indicated_feed_g: BTreeMap::new(), scale:f[0].parse()?, offset_g:f[1].parse()?,
-                    indicated_article_g:f[2].parse()?, capsule_core_share:f[3].parse()?,
-                    crystallization_j_per_g_core:f[4].parse()?, sensible_j_per_g_k:f[5].parse()?, source:f[6].clone(),
-                }, flag)?;
+                set_once(&mut balance_point, empirical::point(arguments, &mut cursor)?, flag)?;
             }
             "--feed-reading" => {
                 let f = take(arguments, &mut cursor, 2, flag)?;
@@ -248,23 +251,52 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         sensible_capacity_assumption: capacity_assumption,
         class_melting_shares: shares,
     };
-    if let Some((recipe_path, weighing_path)) = weighed_paths {
+    if let Some((recipe_path, weighing_path, check_command)) = weighed_paths {
         if physical_point.is_some() { return Err(invalid("a weighed article requires --balance-point and cannot accept a gas-loss --physical-point")); }
-        let mut point = balance_point.ok_or_else(|| missing("--balance-point"))?;
-        point.indicated_feed_g = feed_readings;
+        if sample.is_some() && (balance_point.is_some() || !feed_readings.is_empty()) {
+            return Err(invalid("do not mix single and counted balance selections"));
+        }
+        if sample.is_none() && balance_point.is_none() {
+            return Err(missing("--balance-point or --empirical"));
+        }
         let (recipe, weighing) = documents::read_pair(recipe_path, weighing_path, stdin)?;
         let declaration = RecipeDecl::from_toml(&recipe).map_err(design::formulation_error)?;
         let input = WeighedLatentInput::from_toml(&declaration, &weighing).map_err(design::formulation_error)?;
         let binding = binding(input.compiled.id(), &input.card);
-        let inventory = WeighedThermalInventory::select(&input, &crystal, &specific, point, binding)
-            .map_err(design::formulation_error)?;
-        let prepared = coupled::prepare_with_energy_and_capacity(&coupled_arguments,
-            inventory.crystallization_energy_j().clone(), inventory.sensible_capacity_j_k().clone())?;
-        let (trajectory, capacities) = inventory.coupled_recharge(&prepared.population, &prepared.stages, prepared.controls)?;
-        return Ok(Prepared::Weighed(weighed::report(&recipe, &weighing, &inventory, &trajectory,
-            &capacities, &prepared.growth_declarations)?));
+        let prepare = |point: WeighedThermalPoint| -> Result<_> {
+            let inventory =
+                WeighedThermalInventory::select(&input, &crystal, &specific, point, binding.clone())
+                    .map_err(design::formulation_error)?;
+            let prepared = coupled::prepare_with_energy_and_capacity(
+                &coupled_arguments,
+                inventory.crystallization_energy_j().clone(),
+                inventory.sensible_capacity_j_k().clone(),
+            )?;
+            Ok((inventory, prepared))
+        };
+        if let Some(sample) = sample {
+            return sample.run(&input, &recipe, &weighing, check_command, prepare)
+                .map(Prepared::Weighed);
+        }
+        let mut point = balance_point.ok_or_else(|| missing("--balance-point"))?;
+        point.indicated_feed_g = feed_readings;
+        let (inventory, prepared) = prepare(point)?;
+        let (trajectory, capacities) = inventory.coupled_recharge(
+            &prepared.population,
+            &prepared.stages,
+            prepared.controls,
+        )?;
+        return Ok(Prepared::Weighed(weighed::report(
+            &recipe,
+            &weighing,
+            &inventory,
+            &trajectory,
+            &capacities,
+            &prepared.growth_declarations,
+            check_command,
+        )?));
     }
-    if balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
+    if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
     let foam = foam::compile_with_composition(foam_arguments)?;
     if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning {
         return Err(invalid(
@@ -420,9 +452,11 @@ fn help_json() -> String {
             "--specific-sensible-capacity LOW HIGH KIND SOURCE (J/(g K), sensible only, whole final article)",
             "--sensible-capacity-assumption ASSUMPTION (whole final article and complete queried temperature domain)",
             "--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (explicit conditional selections within original supports)",
-            "--weighed-article RECIPE WEIGHING (final arguments; one file may use - for stdin)",
+            "--weighed-article RECIPE WEIGHING [--check-command] (final arguments, one file may use - for stdin)",
+            "--check-command tests exact agreement with all programmed feed masses anywhere in the weighing support. The thermal history still uses --balance-point.",
             "--balance-point SCALE OFFSET_G INDICATED_ARTICLE_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (with --weighed-article)",
             "--feed-reading SLOT INDICATED_G (one per dispensed slot, with --balance-point)",
+            "--empirical SOURCE (--count N --balance-point ... --feed-reading ...)+ (1 to 64 complete labelled selections for --weighed-article)",
             "--melting-share CLASS EXACT_SHARE (every coupled class, independent of exotherm shares, sum exactly to one)",
             "Coupled options before --foam, excluding --crystallization-energy-j and --heat-capacity-j-k, which are derived from the recipe",
             "--foam FOAM_ARGUMENTS --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (include separate --core-dsc melting reference)",
@@ -433,6 +467,7 @@ fn help_json() -> String {
             "Do not combine foam --point/--reaction-point/--joint-latent-segment with --physical-point; no extra conditioning is silently discarded.",
             "Full exotherm is selected core mass times crystallization DSC heat; sensible capacity is selected final mass times selected sensible specific capacity.",
             "The complete original class set persists across bath boundaries; class melting allocation is separately declared.",
+            "Counted observations share one MAX_WORK allowance. Stage means weight whole trajectories by occurrence count and describe only the declared sample.",
             "All predictions remain Estimated and unadmitted. DSC declarations do not establish capsule integrity, phase identity or cycling durability.",
         ].into_iter()),
         coupled::execute(&["--help".into()]).output,

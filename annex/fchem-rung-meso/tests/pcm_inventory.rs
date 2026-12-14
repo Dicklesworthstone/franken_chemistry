@@ -518,6 +518,10 @@ fn weighed_article_recharge_preserves_whole_article_mass_and_shared_scale() {
         assert!((cap.available_j_per_final_g.hi() - 38.0 * x).abs() < 1e-8);
         assert!((cap.unrecharged_total_j.lo() - 2520.0 * (1.0 - x)).abs() < 1e-7);
         encloses(cap.capacity_balance_residual_j, 0.0);
+        // The 3560 J spread of the one full-transition inventory cannot
+        // appear as an apparent imbalance at either stage.
+        let residual = cap.capacity_balance_residual_j;
+        assert!(residual.hi() - residual.lo() < 1e-6, "{residual:?}");
     }
     let mut stale = f.binding.clone();
     stale.capsule_slot = "water".into();

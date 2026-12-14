@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 #[path = "support/weighed_record.rs"]
 mod weighed_record;
+#[path = "support/counted_recharge.rs"]
+mod counted_recharge;
 #[allow(dead_code)]
 #[path = "../examples/recipe_coupled_recharge.rs"]
 mod cli;
@@ -203,7 +205,8 @@ fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
 fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     let mut args = fixture::command();
     let recipe = args[at(&args, "--recipe") + 1].clone();
-    let record = weighed_record::record(&std::fs::read_to_string(&recipe).unwrap());
+    let recipe_text = std::fs::read_to_string(&recipe).unwrap();
+    let record = weighed_record::record(&recipe_text);
     args.truncate(at(&args, "--foam"));
     let i = at(&args, "--physical-point");
     args.splice(i..i+6, ["--balance-point","1.5","0","50","0.85","100","10","synthetic joint weighing selection"].map(str::to_owned));
@@ -214,6 +217,21 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     let run = |args: &[String]| cli::execute_with_input(args,&mut record.as_bytes());
     let out = run(&args);
     assert_eq!(out.exit_code,0,"{}",out.output);
+    weighed_record::check_command(&args, &recipe_text, &record, &out.output);
+    assert!(!out.output.contains("\"rest_repeat\":"));
+    assert!(!out.output.contains("\"pu\":"));
+    let pair = weighed_record::paired(&record);
+    let measured = cli::execute_with_input(&args, &mut pair.as_bytes());
+    assert_eq!(measured.exit_code, 0, "{}", measured.output);
+    weighed_record::check_pair(&measured.output, true);
+    assert_eq!(
+        measured.output.split_once("\"coupled\":").unwrap().1,
+        out.output.split_once("\"coupled\":").unwrap().1
+    );
+    let wrong_gain = pair.replacen("10/9", "2", 1);
+    let refused = cli::execute_with_input(&args, &mut wrong_gain.as_bytes());
+    assert_eq!(refused.exit_code, 2, "{}", refused.output);
+    assert!(!refused.output.contains("next_melt_capacity"));
     for value in [
         "fchem.weighed-article-coupled-recharge.v1",r#""article_mass_g":"75","core_mass_g":"51/4""#,
         r#""full_melting":{"lo":"2295","hi":"2550","unit":"J"}"#,

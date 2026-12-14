@@ -217,7 +217,7 @@ fn capacity_product(capacity: RationalInterval, fraction: Interval) -> Result<In
 }
 
 impl AvailableMeltingCapacity {
-    fn project(
+    pub(crate) fn project(
         total_j: RationalInterval,
         per_finished_g_j: RationalInterval,
         recovered: Interval,
@@ -230,8 +230,10 @@ impl AvailableMeltingCapacity {
             available_j_per_final_g: capacity_product(per_finished_g_j, recovered)?,
             unrecharged_total_j,
             unrecharged_j_per_final_g: capacity_product(per_finished_g_j, unrecovered)?,
+            // Both projections draw on the same DSC reference. Test the two
+            // supplied fractions for closure before scaling the discrepancy.
             capacity_balance_residual_j: finite(
-                interval_enclosure(total_j)? - available_total_j - unrecharged_total_j,
+                interval_enclosure(total_j)? * (Interval::point(1.0) - recovered - unrecovered),
             )?,
         })
     }
@@ -249,8 +251,8 @@ pub struct AvailableMeltingCapacity {
     pub available_j_per_final_g: Interval,
     pub unrecharged_total_j: Interval,
     pub unrecharged_j_per_final_g: Interval,
-    /// A capacity bookkeeping interval containing zero, not an energy-balance
-    /// check against a DSC exotherm, sensible heat or measured heat flow.
+    /// Shared full-transition joules times the unaccounted fraction. This checks
+    /// inventory bookkeeping only. A closed partition must enclose zero.
     pub capacity_balance_residual_j: Interval,
 }
 
@@ -306,5 +308,33 @@ impl BoundHistoryRecharge {
     }
     pub const fn admitted(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fchem_elements::Rational;
+
+    #[test]
+    fn shared_heat_cancels_only_for_a_closed_partition() {
+        let full = RationalInterval::new(Rational::integer(10), Rational::integer(30)).unwrap();
+        let residual = |left| {
+            AvailableMeltingCapacity::project(
+                full,
+                full,
+                Interval::point(0.25),
+                Interval::point(left),
+            )
+            .unwrap()
+            .capacity_balance_residual_j
+        };
+        let closed = residual(0.75);
+        assert!(closed.lo() <= 0.0 && closed.hi() >= 0.0);
+        assert!(closed.hi() - closed.lo() < 1e-12);
+        let missing = residual(0.5);
+        assert!(missing.lo() > 0.0 && missing.lo() <= 2.5 && missing.hi() >= 7.5);
+        let excess = residual(1.0);
+        assert!(excess.hi() < 0.0 && excess.hi() >= -2.5 && excess.lo() <= -7.5);
     }
 }
