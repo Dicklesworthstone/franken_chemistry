@@ -2,7 +2,10 @@
 //! inputs, outside FormulationId (ADR-090). No serialized fraction, proof,
 //! count total or model output is trusted as an observation (INV-DATA-90).
 
-use super::{BalanceSelection, JointSampleReceipt, JointSupport, RealizedComposition, invalid};
+use super::{
+    BalanceSelection, FinishedLaw, JointLaw, JointSampleReceipt, JointSupport, RealizedComposition,
+    WeighedArticle, invalid,
+};
 use crate::FormulationResult;
 use fchem_elements::codec::{Decoder, Encoder};
 use std::collections::BTreeMap;
@@ -120,12 +123,75 @@ impl RealizedComposition<'_> {
         }
         out.field(&self.law().is_some());
         if let Some(law) = self.law() {
-            out.str_field(law.source());
-            out.field(&(law.observations().count() as u32));
-            for (row, _, count) in law.observations() {
-                write_selection(&mut out, row);
-                out.field(&count);
-            }
+            law.write_sample(&mut out);
+        }
+        out.finish()
+    }
+}
+
+impl JointLaw<'_> {
+    fn write_sample(&self, out: &mut Encoder) {
+        out.str_field(self.source());
+        out.field(&(self.observations().count() as u32));
+        for (row, _, count) in self.observations() {
+            write_selection(out, row);
+            out.field(&count);
+        }
+    }
+
+    // Bind the ordered selections, including counts, before using positional
+    // readings. The optional nominal is independent of the finite sample.
+    fn article_header(&self, article: &WeighedArticle<'_>) -> Encoder {
+        let mut binding = self.support().header();
+        self.write_sample(&mut binding);
+        let record = article.record();
+        binding.str_field(&record.source);
+        binding.field(&record.indicated_g.lo());
+        binding.field(&record.indicated_g.hi());
+        binding.field(&(record.retained_slots.len() as u32));
+        for (slot, source) in &record.retained_slots {
+            binding.str_field(slot);
+            binding.str_field(source);
+        }
+        let digest = fs_blake3::hash_domain("fchem.finished-sample.v1", &binding.finish());
+        let mut out = Encoder::new();
+        out.str_field("org.franken-chemistry.finished-sample-replay.v1");
+        out.str_field(&digest.to_hex());
+        out
+    }
+
+    /// Reattach raw whole-article readings from [`FinishedLaw::to_replay_bytes`].
+    /// The binding checks compatibility, not authorship. Validate every value
+    /// and recompute losses and shares against the supplied checkpoint.
+    pub fn replay_article<'s>(
+        &'s self,
+        article: &'s WeighedArticle<'s>,
+        bytes: &[u8],
+    ) -> FormulationResult<FinishedLaw<'s>> {
+        let header = self.article_header(article).finish();
+        let body = bytes.strip_prefix(header.as_slice()).ok_or_else(|| {
+            invalid(
+                "the finished sample, article checkpoint or retention sources differ",
+                "Supply the original counted feed, whole-article record and retention declarations.",
+            )
+        })?;
+        let mut input = Decoder::new(body);
+        let mut readings = BTreeMap::new();
+        for (row, _, _) in self.observations() {
+            readings.insert(row.source.clone(), input.field()?);
+        }
+        input.finish()?;
+        self.finish_article(article, &readings)
+    }
+}
+
+impl FinishedLaw<'_> {
+    /// Save the final indications separately from the feed and its commanded
+    /// recipe. Keep the original article record for [`JointLaw::replay_article`].
+    pub fn to_replay_bytes(&self) -> Vec<u8> {
+        let mut out = self.feed_law().article_header(self.article());
+        for row in self.observations() {
+            out.field(&row.indicated_g);
         }
         out.finish()
     }

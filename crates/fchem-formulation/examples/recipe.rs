@@ -42,12 +42,14 @@ pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
     if let [mode, recipe, record, options @ ..] = args
         && mode == "weighed"
     {
-        if recipe == "-" && record == "-" {
-            return refused(invalid("only one input may use standard input"));
-        }
         let mut options = options;
         let checks = weighed::Checks::take(&mut options);
-        let result = weighed::Selection::parse(options).and_then(|selection| {
+        let replay_stdin =
+            matches!(options, [flag, path] if flag == "--replay-sample" && path == "-");
+        if (recipe == "-" && record == "-") || (replay_stdin && (recipe == "-" || record == "-")) {
+            return refused(invalid("only one input may use standard input"));
+        }
+        let result = weighed::Selection::parse(options, stdin).and_then(|selection| {
             let recipe_text = read_path(recipe, stdin)?;
             let record_text = read_path(record, stdin)?;
             weighed::report(&recipe_text, &record_text, selection, checks)

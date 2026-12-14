@@ -1,6 +1,9 @@
 use super::{COATING, args, cli};
 use std::io;
 
+#[path = "replay.rs"]
+mod replay;
+
 const RECIPE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/data/recipes/illustrative-2k-pu-a.toml"
@@ -78,7 +81,7 @@ fn selected_foam_balance_explains_a_retention_requirement_without_claiming_conve
         --feed-reading polyol_a 70 --feed-reading polyol_b 30 --feed-reading water 1.8 \
         --feed-reading deoa 0.5 --feed-reading surfactant 1 --feed-reading catalysts 0.3 \
         --feed-reading mpcm 15 --feed-reading pmdi 46.4 --article-reading 163";
-    let run = |options| cli::execute(&command(recipe, "-", options), &mut batch.as_bytes());
+    let run = |options: &str| cli::execute(&command(recipe, "-", options), &mut batch.as_bytes());
     let out = run(options);
     assert_eq!(out.exit_code, 0, "{}", out.output);
     // 165 - 163 = 2 g. At exhaustion the lower extent is

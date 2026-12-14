@@ -1,6 +1,6 @@
 //! A labelled selection inside the original support. Never combine projected endpoints.
 
-use super::{BasisStep, quantity, string};
+use super::{BasisStep, quantity, sample, string};
 use fchem_formulation::basis::weighed::{
     ArticlePoint, BalanceSelection, Co2LossCheck, JointSampleReceipt, WeighedArticle, WeighedFeed,
     WeighedFeedPoint, WeighedPuIndex,
@@ -18,7 +18,8 @@ pub(crate) struct Point<'a> {
 
 pub(crate) enum Selection<'a> {
     Single(Option<Point<'a>>),
-    Counted(&'a str, Vec<(Point<'a>, u32)>),
+    Counted(&'a str, Vec<(Point<'a>, u32)>, Option<&'a str>),
+    Replay(Vec<u8>),
 }
 
 pub(super) struct Selected<'a> {
@@ -28,7 +29,24 @@ pub(super) struct Selected<'a> {
 }
 
 impl<'a> Selection<'a> {
-    pub(crate) fn parse(args: &'a [String]) -> FormulationResult<Self> {
+    pub(crate) fn parse(
+        args: &'a [String],
+        stdin: &mut impl std::io::Read,
+    ) -> FormulationResult<Self> {
+        if let [flag, path] = args
+            && flag == "--replay-sample"
+        {
+            return sample::read(path, stdin).map(Self::Replay);
+        }
+        let (save, args) = match args {
+            [flag, path, rest @ ..] if flag == "--save-sample" => {
+                if rest.first().map(String::as_str) != Some("--empirical") {
+                    return Err(invalid("--save-sample requires a counted sample"));
+                }
+                (Some(path.as_str()), rest)
+            }
+            _ => (None, args),
+        };
         let [flag, source, rest @ ..] = args else {
             return Point::parse(args).map(Self::Single);
         };
@@ -58,7 +76,7 @@ impl<'a> Selection<'a> {
                 Point::parse(args)?.ok_or_else(|| invalid("missing counted balance point"))?;
             rows.push((point, times));
         }
-        Ok(Self::Counted(source, rows))
+        Ok(Self::Counted(source, rows, save))
     }
 
     pub(super) fn render(
@@ -66,10 +84,11 @@ impl<'a> Selection<'a> {
         feed: &WeighedFeed,
         article: Option<&WeighedArticle<'_>>,
         origin: &str,
+        recipe_digest: &str,
         digest: &str,
         render: impl Fn(Option<Selected<'_>>) -> FormulationResult<String>,
     ) -> FormulationResult<String> {
-        let (source, rows) = match self {
+        let (composition, save, readings, final_bytes) = match &self {
             Self::Single(None) => return render(None),
             Self::Single(Some(row)) => {
                 let composition = feed.joint_support().realize(Some(row.selection()), None)?;
@@ -90,14 +109,32 @@ impl<'a> Selection<'a> {
                     article: row.article_g.zip(finished.as_ref()),
                 }));
             }
-            Self::Counted(source, rows) => (source, rows),
+            Self::Counted(source, rows, save) => {
+                let receipt = JointSampleReceipt {
+                    weighing: feed.record().clone(),
+                    source: (*source).to_owned(),
+                    observations: rows.iter().map(|(p, n)| (p.selection(), *n)).collect(),
+                };
+                let readings = rows
+                    .iter()
+                    .filter_map(|(row, _)| row.article_g.map(|g| (row.source.to_owned(), g)))
+                    .collect::<BTreeMap<_, _>>();
+                (
+                    feed.joint_support().realize(None, Some(receipt))?,
+                    *save,
+                    readings,
+                    None,
+                )
+            }
+            Self::Replay(bytes) => {
+                let (batch, final_bytes) = sample::decode(bytes, recipe_digest, digest)?;
+                let state = feed.joint_support().replay(batch)?;
+                if state.nominal().is_some() || article.is_some() == final_bytes.is_empty() {
+                    return Err(invalid("sample does not match the requested checkpoints"));
+                }
+                (state, None, BTreeMap::new(), Some(final_bytes))
+            }
         };
-        let receipt = JointSampleReceipt {
-            weighing: feed.record().clone(),
-            source: source.to_owned(),
-            observations: rows.iter().map(|(p, n)| (p.selection(), *n)).collect(),
-        };
-        let composition = feed.joint_support().realize(None, Some(receipt))?;
         let law = composition
             .law()
             .ok_or_else(|| invalid("missing joint sample"))?;
@@ -106,13 +143,16 @@ impl<'a> Selection<'a> {
             .map(|(row, _, count)| format!("{}:{count}", string(&row.source)))
             .collect::<Vec<_>>()
             .join(",");
-        let mut reports = Vec::with_capacity(rows.len());
+        let mut reports = Vec::new();
+        let mut checkpoint = Vec::new();
         if let Some(article) = article {
-            let readings = rows
-                .iter()
-                .filter_map(|(row, _)| row.article_g.map(|g| (row.source.to_owned(), g)))
-                .collect();
-            let finished = law.finish_article(article, &readings)?;
+            let finished = match final_bytes {
+                Some(bytes) => law.replay_article(article, bytes)?,
+                None => law.finish_article(article, &readings)?,
+            };
+            if save.is_some() {
+                checkpoint = finished.to_replay_bytes();
+            }
             for row in finished.observations() {
                 reports.push(render(Some(Selected {
                     selection: row.selection,
@@ -121,7 +161,7 @@ impl<'a> Selection<'a> {
                 }))?);
             }
         } else {
-            if rows.iter().any(|(row, _)| row.article_g.is_some()) {
+            if !readings.is_empty() {
                 return Err(invalid("no article in the weighing record"));
             }
             for (selection, point, _) in law.observations() {
@@ -131,6 +171,15 @@ impl<'a> Selection<'a> {
                     article: None,
                 }))?);
             }
+        }
+        if let Some(path) = save {
+            let bytes = sample::encode(
+                recipe_digest,
+                digest,
+                &composition.to_replay_bytes(),
+                &checkpoint,
+            );
+            sample::save(path, &bytes)?;
         }
         let reports = reports.join(",");
         Ok(format!(

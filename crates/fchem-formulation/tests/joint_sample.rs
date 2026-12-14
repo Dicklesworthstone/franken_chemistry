@@ -113,6 +113,101 @@ fn replay_rejects_mixed_batches_bad_frames_and_forged_counts() {
 }
 
 #[test]
+fn finished_replay_matches_the_counted_feed_and_checkpoint_before_joining_readings() {
+    let input = batch();
+    let support = input.feed.joint_support();
+    let state = support.realize(None, Some(sample(&input.feed))).unwrap();
+    let article = input
+        .feed
+        .finish_article(input.article.unwrap().record)
+        .unwrap();
+    let readings = BTreeMap::from([
+        ("second".into(), Rational::integer(126)),
+        ("first".into(), Rational::integer(124)),
+    ]);
+    let original = state
+        .law()
+        .unwrap()
+        .finish_article(&article, &readings)
+        .unwrap();
+    let bytes = original.to_replay_bytes();
+    let fresh = batch();
+    let feed = fresh
+        .feed
+        .joint_support()
+        .replay(&state.to_replay_bytes())
+        .unwrap();
+    let law = feed.law().unwrap();
+    let checkpoint = fresh
+        .feed
+        .finish_article(fresh.article.unwrap().record)
+        .unwrap();
+    let restored = law.replay_article(&checkpoint, &bytes).unwrap();
+    assert_eq!(restored.to_replay_bytes(), bytes);
+    assert_eq!(restored.observations()[0].indicated_g, readings["first"]);
+    assert_eq!(restored.observations()[1].count, 3);
+    let members = BTreeSet::from(["triol".into()]);
+    assert_eq!(
+        restored.mean_retained_fraction(&members).unwrap(),
+        original.mean_retained_fraction(&members).unwrap()
+    );
+    // All alternate samples still fit the same balance and article boxes.
+    for change in 0..5 {
+        let mut other = sample(&input.feed);
+        match change {
+            0 => other.source.push_str(" B"),
+            1 => other.observations.swap(0, 1),
+            2 => other.observations[1].1 = 2,
+            3 => other.observations[0].0.scale = "1.001".parse().unwrap(),
+            _ => other.observations[0].0.source.push_str(" B"),
+        }
+        let alternate = support.realize(None, Some(other)).unwrap();
+        let alternate = alternate.law().unwrap();
+        assert!(alternate.replay_article(&article, &bytes).is_err());
+    }
+    for change in 0..3 {
+        let mut record = article.record().clone();
+        match change {
+            0 => record.source.push_str(" B"),
+            1 => record
+                .retained_slots
+                .get_mut("triol")
+                .unwrap()
+                .push_str(" B"),
+            _ => {
+                record.indicated_g = fchem_formulation::RationalInterval::new(
+                    Rational::integer(123),
+                    Rational::integer(126),
+                )
+                .unwrap()
+            }
+        }
+        let alternate = input.feed.finish_article(record).unwrap();
+        assert!(law.replay_article(&alternate, &bytes).is_err());
+    }
+    assert!(
+        law.replay_article(&article, &state.to_replay_bytes())
+            .is_err()
+    );
+    assert!(
+        law.replay_article(&article, &bytes[..bytes.len() - 1])
+            .is_err()
+    );
+    let mut extra = bytes.clone();
+    extra.push(0);
+    assert!(law.replay_article(&article, &extra).is_err());
+    // Replace only the last canonical rational. The checkpoint binding
+    // still matches, but 127 g is outside the whole-article interval.
+    let mut outside = bytes;
+    let n = outside.len();
+    outside[n - 32..n - 16].copy_from_slice(&127_i128.to_le_bytes());
+    assert_eq!(
+        law.replay_article(&article, &outside).unwrap_err().code,
+        FormulationCode::CompositionEnclosure
+    );
+}
+
+#[test]
 fn finite_means_use_a_fresh_denominator_per_batch_and_leave_the_support_alone() {
     let input = batch();
     let support = input.feed.joint_support();

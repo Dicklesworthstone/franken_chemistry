@@ -7,6 +7,8 @@ mod command;
 mod latent;
 #[path = "weighed/point.rs"]
 mod point;
+#[path = "weighed/sample.rs"]
+mod sample;
 
 pub(super) use command::Checks;
 pub(super) use point::Selection;
@@ -135,6 +137,7 @@ pub(super) fn report(
         String::new()
     };
     let digest = fs_blake3::hash_bytes(record_text.as_bytes()).to_hex();
+    let recipe_digest = fs_blake3::hash_bytes(recipe_text.as_bytes()).to_hex();
     let prefix = format!(
         concat!(
             "{{\"schema\":\"fchem.weighed-feed.v1\",\"ok\":true,\"admitted\":false,",
@@ -148,7 +151,7 @@ pub(super) fn report(
         string(&origin),
         string(&record.source),
         string(&record.formulation.display()),
-        string(&fs_blake3::hash_bytes(recipe_text.as_bytes()).to_hex()),
+        string(&recipe_digest),
         string(&digest),
         string(&record.calibration.source),
         quantity(record.calibration.scale, "1"),
@@ -159,7 +162,7 @@ pub(super) fn report(
         pu_json,
         article_json,
     );
-    selection.render(&feed, article, &origin, &digest, |point| {
+    selection.render(&feed, article, &origin, &recipe_digest, &digest, |point| {
         let point_json = point
             .map(|p| p.render(&groups, achieved.as_ref(), co2.as_ref()))
             .transpose()?

@@ -223,17 +223,32 @@ cargo run -j 1 --locked -p fchem-formulation --example recipe -- weighed \
   --feed-reading mpcm 15 --feed-reading pmdi 46.4 --article-reading 163
 ```
 
-The 165 g feed lost 2 g. Allowing nonwater sites to compete for NCO gives an estimated
-3.387–4.397 g of generated CO₂. At least 1.387 g would have to remain. If escaping CO₂ alone
-accounted for the loss, the retained fraction would be 40.96–54.52%. The fraction is `null` when
-no positive generation can explain the loss. At a final reading of 160 g, for example, even
-complete escape falls short. Neither weighing establishes conversion or identifies the gas.
+The feed weighs 165 g. Allowing nonwater sites to compete for NCO gives an estimated
+3.387–4.397 g of generated CO₂ under the full-consumption assumption. Change just
+`--article-reading` to see how the final mass constrains the answer.
+
+| Final reading | Net loss | Retained fraction if only CO₂ escaped | What the balance implies |
+|---|---|---|---|
+| 163 g | 2 g | 40.96–54.52% | At least 1.387 g of generated CO₂ would have to remain. |
+| 161 g | 4 g | 0–9.03% | Complete escape is possible if exactly 4 g were generated. |
+| 160 g | 5 g | `null` | Even complete escape leaves about 0.603 g unexplained. |
+
+The weighing alone cannot establish conversion or identify the gas. A zero amount of generated
+gas also has no defined retained fraction.
+
+Add `--check-command` beside `--check-co2` to see why matching the **total** mass is insufficient.
+The 165 g recipe calls for about 45.9153 g of `pmdi`. The 46.4 g reading allows 46.3526–46.4474 g
+after calibration, so `command_match.status` is `incompatible`. The gas calculation uses the
+dispensed masses and leaves the recipe unchanged.
 
 Rust callers can save a weighed feed with `RealizedComposition::to_replay_bytes()` and restore it
 with `feed.joint_support().replay(&bytes)`. Replay requires the same batch source, recipe, programmed
 total, calibration and reading ranges. It recomputes fractions from the readings and preserves the
-distinction between a labelled point and a counted sample. Supply the finished article's readings
-and retention sources separately when replaying that checkpoint.
+distinction between a labelled point and a counted sample. For a counted sample with a finished
+article, save `finished.to_replay_bytes()` separately. Call `law.replay_article(&article, &bytes)`
+on the restored feed law with those final bytes and the original article record. Changing the sample
+order, counts, checkpoint or retention sources breaks the pairing. The replay validates the readings
+against the supplied ranges. It cannot authenticate their source.
 
 The staged network and mesoscale kernels also run through the independent
 [annex workspace](annex/README.md). It connects current recipes to network statistics,
