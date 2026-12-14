@@ -410,6 +410,31 @@ The remainder comes from bounding the retained group together. `WeighedArticle::
 composition at a selected set of readings and a common calibration. The method uses interval endpoints of the
 readings and shared offset/scale for the linear-fractional projections.
 
+An additional `[article.partial_retention.<slot>]` declares a sourced, fixed fraction of an input slot's mass
+remaining in the article. Complete and partial declarations must name disjoint slots. For example:
+
+```toml
+[article.partial_retention.solvent]
+fraction = "1/4"
+source = "reference supporting this conditional retained-input fraction"
+```
+
+The fraction is an exact **condition of the calculation**, with a required source; its physical truth and
+uncertainty are not established by the weighing. It must lie in `[0,1]`. Fraction intervals and inferred retention
+laws are outside this interface. `finish_article_with_partial_retention` retains the complete original feed and
+article support. For every declared slot it reports retained and outgoing input-basis masses. It separates total
+net loss from the unassigned loss after those outgoing masses. Every supported realization must accommodate both
+the retained mass and the assigned outgoing mass; an inconsistent support refuses without silently trimming it.
+
+For fixed retained weights `q_i`, group fractions use `(sum(q_i*r_i) + sum(q_i)*u)/(a+u)`, where `u=offset/scale`.
+Unassigned loss is projected from the combined shared-variable expression, preserving dependence between the
+original net loss and assigned outgoing material. `FinishedLaw::mean_retained_fraction` averages each article's
+retained share with its original count. Finished-sample replay binds every fraction and source; legacy replay
+bytes remain unchanged when no partial declaration exists. Recipe identities remain independent of these records.
+The recipe and recharge reports carry the same declarations. A partially retained capsule still requires a
+separate retained-core model before DSC capacity can be transferred; the current intact-core calculation requires
+complete capsule retention. These conditional mass allocations infer no reaction, evaporation rate or validation.
+
 **Known gaps.**
 
 Sourced atomic-weight admission (PU-CONV-1's O 15.999 and K 39.098 lie outside the pinned

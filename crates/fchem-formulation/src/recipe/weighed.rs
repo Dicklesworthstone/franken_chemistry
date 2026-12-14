@@ -4,7 +4,9 @@ mod calorimetry;
 
 use std::collections::BTreeMap;
 
-use crate::basis::weighed::{BalanceCalibration, WeighedFeed, WeighingRecord};
+use crate::basis::weighed::{
+    BalanceCalibration, RetainedFraction, WeighedArticle, WeighedFeed, WeighingRecord,
+};
 use crate::recipe::RecipePuContext;
 use crate::recipe::toml::{self, Value};
 use crate::{
@@ -12,11 +14,11 @@ use crate::{
     RationalInterval, RecipeDecl,
 };
 
-use crate::basis::weighed::{ArticleRecord, ArticleDscTransfer};
-use crate::{CoreDscCard, FormulationSpec};
-use crate::basis::pcm_budget::repeat::{RestProtocol, PairedMeltRecovery};
-use super::BoundRecipePu;
 use self::calorimetry::parse_calorimetry;
+use super::BoundRecipePu;
+use crate::basis::pcm_budget::repeat::{PairedMeltRecovery, RestProtocol};
+use crate::basis::weighed::{ArticleDscTransfer, ArticleRecord};
+use crate::{CoreDscCard, FormulationSpec};
 
 /// Identified core scan and its declared transfer to the retained capsule population.
 #[derive(Debug, Clone)]
@@ -37,7 +39,18 @@ pub struct RestedScan {
 #[derive(Debug, Clone)]
 pub struct FinishedArticleInput {
     pub record: ArticleRecord,
+    /// Exact, sourced conditional fractions; distinct from complete retention.
+    pub partial_retention: BTreeMap<String, RetainedFraction>,
     pub latent: Option<ArticleCalorimetry>,
+}
+
+impl FinishedArticleInput {
+    pub fn bind<'a>(&self, feed: &'a WeighedFeed) -> FormulationResult<WeighedArticle<'a>> {
+        feed.finish_article_with_partial_retention(
+            self.record.clone(),
+            self.partial_retention.clone(),
+        )
+    }
 }
 
 /// The immutable recipe command, measured feed, and optional PU and article records.
@@ -59,6 +72,7 @@ pub struct WeighedLatentInput {
     /// Keep the original command and assays for joint weighing selections (§31.8).
     pub pu: Option<BoundRecipePu>,
     pub article: ArticleRecord,
+    pub partial_retention: BTreeMap<String, RetainedFraction>,
     pub transfer: ArticleDscTransfer,
     pub card: CoreDscCard,
     /// An observed rest protocol on the core aliquot. It does not set the
@@ -91,17 +105,22 @@ fn take_string(fields: &mut BTreeMap<String, Value>, name: &str) -> FormulationR
 fn endpoint(value: &Value, name: &str) -> FormulationResult<Rational> {
     match value {
         Value::Str(text) => Ok(text.parse()?),
-        _ => Err(invalid(format!("expected a quoted exact number for {name}"))),
+        _ => Err(invalid(format!(
+            "expected a quoted exact number for {name}"
+        ))),
     }
 }
 
 fn bounds(value: Option<&Value>, name: &str) -> FormulationResult<RationalInterval> {
     match value {
-        Some(Value::Array(pair)) if pair.len() == 2 => {
-            Ok(RationalInterval::new(endpoint(&pair[0], name)?, endpoint(&pair[1], name)?)?)
-        }
+        Some(Value::Array(pair)) if pair.len() == 2 => Ok(RationalInterval::new(
+            endpoint(&pair[0], name)?,
+            endpoint(&pair[1], name)?,
+        )?),
         Some(value @ Value::Str(_)) => Ok(RationalInterval::point(endpoint(value, name)?)),
-        _ => Err(invalid(format!("{name} requires a quoted number or an ordered pair of quoted endpoints"))),
+        _ => Err(invalid(format!(
+            "{name} requires a quoted number or an ordered pair of quoted endpoints"
+        ))),
     }
 }
 
@@ -126,7 +145,10 @@ fn pu_context(value: Value, total: Rational, origin: &str) -> FormulationResult<
     let Value::Table(mut fields) = value else {
         return Err(invalid("pu must be a table"));
     };
-    let moisture = bounds(fields.remove("residual_water_g").as_ref(), "residual_water_g")?;
+    let moisture = bounds(
+        fields.remove("residual_water_g").as_ref(),
+        "residual_water_g",
+    )?;
     let source = take_string(&mut fields, "residual_water_source")?;
     let residual_water_g = if origin == "illustrative" {
         QuantityInput::illustrative(moisture, source)?
@@ -135,10 +157,20 @@ fn pu_context(value: Value, total: Rational, origin: &str) -> FormulationResult<
     };
     let inactive = slot_evidence(fields.remove("inactive"), "pu.inactive")?;
     no_extra(&fields, "pu")?;
-    Ok(RecipePuContext { batch_mass_g: Some(total), residual_water_g, inactive })
+    Ok(RecipePuContext {
+        batch_mass_g: Some(total),
+        residual_water_g,
+        inactive,
+    })
 }
 
-fn parse_article(value: Value) -> FormulationResult<(ArticleRecord, Option<Value>)> {
+fn parse_article(
+    value: Value,
+) -> FormulationResult<(
+    ArticleRecord,
+    BTreeMap<String, RetainedFraction>,
+    Option<Value>,
+)> {
     let Value::Table(mut fields) = value else {
         return Err(invalid("article requires a whole-article weighing table"));
     };
@@ -147,9 +179,38 @@ fn parse_article(value: Value) -> FormulationResult<(ArticleRecord, Option<Value
     let source = take_string(&mut fields, "source")?;
     let indicated_g = bounds(fields.remove("indicated_g").as_ref(), "article.indicated_g")?;
     let retained_slots = slot_evidence(fields.remove("retained"), "article.retained")?;
+    let mut partial = BTreeMap::new();
+    if let Some(value) = fields.remove("partial_retention") {
+        let Value::Table(entries) = value else {
+            return Err(invalid(
+                "article.partial_retention requires a table of slot declarations",
+            ));
+        };
+        for (slot, value) in entries {
+            let Value::Table(mut fields) = value else {
+                return Err(invalid(
+                    "each partial retention needs a fraction and a source",
+                ));
+            };
+            let fraction = take_string(&mut fields, "fraction")?.parse()?;
+            let source = take_string(&mut fields, "source")?;
+            no_extra(&fields, "partial retention")?;
+            partial.insert(slot, RetainedFraction { fraction, source });
+        }
+    }
     let latent = fields.remove("latent");
     no_extra(&fields, "article")?;
-    Ok((ArticleRecord { feed_source, calibration_source, source, indicated_g, retained_slots }, latent))
+    Ok((
+        ArticleRecord {
+            feed_source,
+            calibration_source,
+            source,
+            indicated_g,
+            retained_slots,
+        },
+        partial,
+        latent,
+    ))
 }
 
 impl WeighedBatchInput {
@@ -162,7 +223,8 @@ impl WeighedBatchInput {
         if !matches!(origin.as_str(), "illustrative" | "batch_record") {
             return Err(invalid("origin must be illustrative or batch_record"));
         }
-        let formulation = FormulationId::from_display(&take_string(&mut fields, "formulation_id")?)?;
+        let formulation =
+            FormulationId::from_display(&take_string(&mut fields, "formulation_id")?)?;
         let source = take_string(&mut fields, "source")?;
         let calibration = BalanceCalibration {
             source: take_string(&mut fields, "calibration_source")?,
@@ -171,7 +233,8 @@ impl WeighedBatchInput {
         };
         let programmed_total_g = take_string(&mut fields, "programmed_total_g")?.parse()?;
         let article = fields.remove("article").map(parse_article).transpose()?;
-        let pu = fields.remove("pu")
+        let pu = fields
+            .remove("pu")
             .map(|value| pu_context(value, programmed_total_g, &origin))
             .transpose()?
             .map(|context| declared.bind_pu(&context))
@@ -189,28 +252,64 @@ impl WeighedBatchInput {
             Some(batch) => batch.compiled().spec.clone(),
             None => declared.compile()?.spec,
         };
-        let feed = WeighedFeed::bind(&compiled, WeighingRecord {
-            formulation, source, programmed_total_g, calibration, indicated_g,
-        })?;
-        let article = article.map(|(record, value)| -> FormulationResult<_> {
-            let latent = value.map(|raw| parse_calorimetry(raw, &compiled)).transpose()?;
-            Ok(FinishedArticleInput { record, latent })
-        }).transpose()?;
-        Ok(Self { compiled, origin, feed, pu, article })
+        let feed = WeighedFeed::bind(
+            &compiled,
+            WeighingRecord {
+                formulation,
+                source,
+                programmed_total_g,
+                calibration,
+                indicated_g,
+            },
+        )?;
+        let article = article
+            .map(
+                |(record, partial_retention, value)| -> FormulationResult<_> {
+                    let latent = value
+                        .map(|raw| parse_calorimetry(raw, &compiled))
+                        .transpose()?;
+                    Ok(FinishedArticleInput {
+                        record,
+                        partial_retention,
+                        latent,
+                    })
+                },
+            )
+            .transpose()?;
+        Ok(Self {
+            compiled,
+            origin,
+            feed,
+            pu,
+            article,
+        })
     }
 }
 
 impl WeighedLatentInput {
+    /// Rebind every declared retention premise when a downstream calculation
+    /// reconstructs this article. No partial loss is silently dropped.
+    pub fn finish_article(&self) -> FormulationResult<WeighedArticle<'_>> {
+        self.feed.finish_article_with_partial_retention(
+            self.article.clone(),
+            self.partial_retention.clone(),
+        )
+    }
+
     /// Check any declared PU balance before projecting the record to its retained PCM inventory.
     /// Whole-article mass closure alone cannot establish that the weighed chemistry is feasible.
     pub fn from_toml(declared: &RecipeDecl, record_text: &str) -> FormulationResult<Self> {
         let batch = WeighedBatchInput::from_toml(declared, record_text)?;
-        let article = batch.article.ok_or_else(|| invalid("a final article weighing is required"))?;
-        let latent = article.latent.ok_or_else(|| invalid("a retained capsule and a core DSC scan are required"))?;
+        let article = batch
+            .article
+            .ok_or_else(|| invalid("a final article weighing is required"))?;
+        let finished = article.bind(&batch.feed)?;
+        let latent = article
+            .latent
+            .ok_or_else(|| invalid("a retained capsule and a core DSC scan are required"))?;
         if let Some(pu) = &batch.pu {
             batch.feed.achieved_pu_index(pu.bound())?;
         }
-        let finished = batch.feed.finish_article(article.record.clone())?;
         finished.intact_core_capacity(&batch.compiled, &latent.transfer, &latent.card)?;
         Ok(Self {
             compiled: batch.compiled,
@@ -218,6 +317,7 @@ impl WeighedLatentInput {
             feed: batch.feed,
             pu: batch.pu,
             article: article.record,
+            partial_retention: article.partial_retention,
             transfer: latent.transfer,
             card: latent.card,
             repeat: latent.repeat,
