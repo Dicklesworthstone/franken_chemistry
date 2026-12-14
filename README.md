@@ -312,6 +312,11 @@ selected physical realization, and reports available next-melt capacity after ev
 material identities and distinct class allocations remain attached. See the
 [recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
 
+The same command also accepts a [finite thermal receiver](docs/implementation/RECIPE_FINITE_BATH_RECHARGE.md).
+Recipe-derived and jointly weighed articles can cool against a receiver that warms, while retaining both DSC
+records and each stage's next-melt capacity. Bound library checkpoints continue the same receiver and growing
+population; counted article reports preserve independent receiver histories and a shared work allowance.
+
 Use [`--thermal-point` with a foam reaction](docs/implementation/RECIPE_COUPLED_RECHARGE.md#carry-a-foam-reaction-into-recharge)
 to derive escaped CO₂ and final article mass from the selected water reaction and gas retention. The report keeps
 the reaction balance alongside the temperature history and next-melt capacity.

@@ -21,7 +21,9 @@ use fchem_formulation::{
 
 use crate::domain;
 use crate::pcm_coupled::{
-    CoupledBathStage, CoupledControls, CoupledPopulation, CoupledRecharge, coupled_recharge,
+    CoupledBathStage, CoupledControls, CoupledPopulation, CoupledRecharge, CoupledTrace,
+    FiniteBath, FiniteBathRecharge, FiniteBathStage, coupled_recharge,
+    coupled_recharge_finite_bath,
 };
 use crate::pcm_inventory::{AvailableMeltingCapacity, PopulationMaterialBinding};
 use crate::pcm_population::{finite, label};
@@ -396,14 +398,55 @@ impl BoundCoupledPcmRecharge {
             capacities,
         })
     }
+
+    /// Recharge the same conserved recipe against one finite thermal receiver.
+    /// The receiver is additional sensible storage, never another PCM inventory.
+    pub fn finite_bath_recharge(
+        &self,
+        bath: &FiniteBath,
+        stages: &[FiniteBathStage],
+        controls: CoupledControls,
+    ) -> Result<BoundFiniteBathRecharge> {
+        let recharge = coupled_recharge_finite_bath(&self.population, bath, stages, controls)?;
+        let capacities = project_finite_bath_melting_history(
+            &recharge,
+            self.inventory.selected_melting_budget,
+            &self.inventory.binding.class_melting_shares,
+        )?;
+        Ok(BoundFiniteBathRecharge {
+            bound: self.clone(),
+            recharge,
+            capacities,
+        })
+    }
 }
 fn project_melting_history(
     recharge: &CoupledRecharge,
     full: LatentEnclosure,
     shares: &BTreeMap<String, Rational>,
 ) -> Result<Vec<AvailableMeltingCapacity>> {
-    let mut capacities = Vec::with_capacity(recharge.traces().len());
-    for trace in recharge.traces() {
+    project_melting_traces(recharge.traces(), full, shares)
+}
+
+fn project_finite_bath_melting_history(
+    recharge: &FiniteBathRecharge,
+    full: LatentEnclosure,
+    shares: &BTreeMap<String, Rational>,
+) -> Result<Vec<AvailableMeltingCapacity>> {
+    project_melting_traces(
+        recharge.traces().iter().map(|trace| &trace.specimen),
+        full,
+        shares,
+    )
+}
+
+fn project_melting_traces<'a>(
+    traces: impl IntoIterator<Item = &'a CoupledTrace>,
+    full: LatentEnclosure,
+    shares: &BTreeMap<String, Rational>,
+) -> Result<Vec<AvailableMeltingCapacity>> {
+    let mut capacities = Vec::new();
+    for trace in traces {
         let mut recovered = Interval::point(0.0);
         let mut unrecovered = Interval::point(0.0);
         for class in &trace.classes {
@@ -469,6 +512,54 @@ impl BoundCoupledRecharge {
         &self.bound
     }
     pub fn recharge(&self) -> &CoupledRecharge {
+        &self.recharge
+    }
+    pub fn capacities(&self) -> &[AvailableMeltingCapacity] {
+        &self.capacities
+    }
+    pub fn final_capacity(&self) -> &AvailableMeltingCapacity {
+        &self.capacities[self.capacities.len() - 1]
+    }
+    pub const fn model_status(&self) -> &'static str {
+        "Estimated"
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+}
+
+/// The original recipe, DSC records and next-melt allocation remain attached to
+/// every retained finite-receiver checkpoint. Capacity intervals have the same
+/// conditional numerical scope as [`BoundCoupledRecharge`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundFiniteBathRecharge {
+    bound: BoundCoupledPcmRecharge,
+    recharge: FiniteBathRecharge,
+    capacities: Vec<AvailableMeltingCapacity>,
+}
+
+impl BoundFiniteBathRecharge {
+    /// Keep the warmed receiver, growing cohorts and shared work allowance while
+    /// extending the same physical article's thermal and next-melt history.
+    pub fn continue_recharge(&self, stages: &[FiniteBathStage]) -> Result<Self> {
+        let recharge = self.recharge.continue_recharge(stages)?;
+        let inventory = &self.bound.inventory;
+        let capacities = project_finite_bath_melting_history(
+            &recharge,
+            inventory.selected_melting_budget,
+            &inventory.binding.class_melting_shares,
+        )?;
+        Ok(Self {
+            bound: self.bound.clone(),
+            recharge,
+            capacities,
+        })
+    }
+
+    pub fn bound(&self) -> &BoundCoupledPcmRecharge {
+        &self.bound
+    }
+    pub fn recharge(&self) -> &FiniteBathRecharge {
         &self.recharge
     }
     pub fn capacities(&self) -> &[AvailableMeltingCapacity] {
