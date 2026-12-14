@@ -94,6 +94,14 @@ supports and excluded feed visible. A non-point equivalent-count support require
 explicit selected scalar within that support; the adapter does not select its midpoint.
 That selection defines a conditional property realization, not a new measurement.
 
+Pass `--select-equivalents SLOT EQ` for each ranged capacity or `--select-nominals` once for all slots.
+The latter calls `compile_bound_network_at_nominals`. It evaluates each ranged participating assay at its
+labelled nominal, keeps singleton assays as given and uses the PU compiler to combine disjoint OH and counted
+COOH sites. Total active-H equivalent weight is a separate alternative. The NCO count uses the supplied
+isocyanate mass. A missing nominal or mixing the two selection modes refuses. The report adds
+`binding.equivalent_selection = "labelled-assay-nominals"` for this option and retains the original ranges,
+batch, identity and selected counts. Residual water and conversion still require independent declarations.
+
 Each participating nonwater slot needs a sourced functionality declaration. A mixture
 declares fractions by molecule number and by precursor mass separately. Molecule counts
 derive from the selected group count and number-average functionality; group weighting
@@ -128,6 +136,44 @@ still requires its separate retained-mass and density premises.
 checks independent exact equivalent and dose values, preserves card ranges and original identities, and exercises
 missing accounting, unsupported selections and contradictory overrides. Runnable commands are in
 `../../docs/implementation/SR0.md`. This input adapter does not admit a network result or open an M1 schedule row.
+
+### The J-B-01 coating file
+
+From the repository root, run the journey's illustrative recipe through the staged solver with an explicit
+trifunctional B assumption. The example uses the four original slots and no extra moisture.
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example network -- \
+  --select-nominals --gel-assay-range --conversion 0.6 1 illustrative "declared conversion support" \
+  --point-conversion 0.95 \
+  --functionality polyester_diol 2 "ideal diol" \
+  --functionality triol 3 "ideal triol" \
+  --functionality hdi_trimer 3 "ideal trimer" \
+  --water-network bifunctional-linker \
+  --bound-pu --recipe data/journeys/j-b-01-network/recipes/network.toml \
+  --residual-water-g 0 0 illustrative "all participating water is commanded"
+```
+
+The commanded 41.53 g of trimer supplies `452677/2100850` NCO equivalents under PU-CONV-1. The labelled assays
+give an index of about 104.997562. The ideal gel threshold has square `6100465829017/14950724235200`.
+At conversion 0.63878 this model gives a small gel fraction, while the control dosed to exactly 105 is still
+below gel. This difference tests the arithmetic of the dose. The card ranges do not establish a physical
+difference between films. At conversion 0.95 the conditional sol fraction is about 0.0037141.
+
+`--gel-assay-range` reports the threshold over the full slot-equivalent box at fixed water, functionality
+profiles and dose. For this recipe the root ranges from about 0.62433 to 0.65384. To see why two corners
+suffice, let bᵢ be the group-weighted functionality minus one in slot i. The inverse squared threshold is
+bᴮ Σᵢ(eqᵢ bᵢ) / eqᴮ, summing over A slots including water. Each bᵢ is nonnegative. High A and low B
+therefore give the lower threshold. Low A and high B give the upper threshold. The solver rechecks
+stoichiometric feasibility and the NCO mass of each bin at both extremes. A slot that can switch
+participation or an unsupported corner refuses only this range. No branching gives two absent thresholds.
+
+The box encloses possible assay correlations without assigning probabilities. Each endpoint's reachability
+applies to its own corner. The sol, strand and mechanics outputs still describe the selected assays only.
+
+These are illustrative estimates without grants. The example reads the recipe's grade references and assay
+declarations. The journey owns independent card checks. Dry volume and method-keyed thermal evidence are
+absent, so this run supplies no modulus or tack verdict. The M0 stage schedule is unchanged.
 
 ## Reference volume and conditional plateau
 

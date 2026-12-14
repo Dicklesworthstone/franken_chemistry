@@ -18,7 +18,7 @@ use fchem_rung_meso::migration::{
     AccumulationResult, ConstantDiffusion, Face, FixedDomain, MobileOrigin, MobileSpecies,
     SinkExperiment, SinkModel, accumulate, point_accumulation,
 };
-use fchem_rung_network::bound::{BoundNetwork, compile_bound_network};
+use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::recursion::NetworkRegime;
 use fchem_rung_network::{RandomBondScission, ReverseGelPoint, solve, solve_scission};
 
@@ -554,7 +554,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     let mobile = mobile.finish()?;
     let transport = transport.finish()?;
     let input = bound_pu::compile_input(pu_args)?;
-    let bound = compile_bound_network(&input.bound, &binding)?;
+    let bound = binding.compile(&input.bound)?;
     let (assignments, supplements, excluded_slots) = mobile.bind(&bound)?;
     let film_mass_kg = input
         .bound

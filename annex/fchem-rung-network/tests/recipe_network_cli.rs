@@ -10,6 +10,7 @@ use std::path::Path;
 
 use fchem_elements::{Rational as R, RationalInterval as I};
 use fchem_formulation::RecipeDecl;
+use fchem_rung_network::{gel_point, solve_at};
 
 const COATING: &str =
     include_str!("../../../crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml");
@@ -149,6 +150,232 @@ fn remove_slot_option(args: &mut Vec<String>, flag: &str, slot: &str) {
         .position(|row| row[0] == flag && row[1] == slot)
         .unwrap();
     args.drain(index..index + 3);
+}
+
+#[test]
+fn nominal_selection_matches_manual_counts_and_rejects_conflicting_sources() {
+    let explicit = success(&command());
+    let mut args = command();
+    for slot in ["polyester_diol", "triol", "hdi_trimer"] {
+        remove_slot_option(&mut args, "--select-equivalents", slot);
+    }
+    let selected = success(&prepend(&["--select-nominals"], args.clone()));
+    let marker = r#""equivalent_selection":"labelled-assay-nominals","#;
+    assert_eq!(selected.matches(marker).count(), 1);
+    assert_eq!(selected.replace(marker, ""), explicit);
+    refused(
+        &prepend(&["--select-nominals", "--select-nominals"], args),
+        "only once",
+    );
+    let mut conflict = command();
+    let file = conflict.iter().position(|s| s == "--recipe").unwrap() + 1;
+    conflict[file] = "must-not-open.toml".into();
+    refused(&prepend(&["--select-nominals"], conflict), "conflict");
+}
+
+fn journey_command() -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/journeys/j-b-01-network/recipes/network.toml");
+    let tail = words(&[
+        "--recipe",
+        path.to_str().unwrap(),
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "all participating water is commanded",
+    ]);
+    let mut args = words(&[
+        "--select-nominals",
+        "--gel-assay-range",
+        "--conversion",
+        "0.6",
+        "1",
+        "illustrative",
+        "declared conversion support",
+        "--point-conversion",
+        "0.95",
+        "--functionality",
+        "polyester_diol",
+        "2",
+        "ideal diol",
+        "--functionality",
+        "triol",
+        "3",
+        "ideal triol",
+        "--functionality",
+        "hdi_trimer",
+        "3",
+        "ideal trimer",
+        "--water-network",
+        "bifunctional-linker",
+        "--bound-pu",
+    ]);
+    args.extend(tail);
+    args
+}
+
+#[test]
+fn journey_file_uses_the_commanded_trimer_dose_and_crosses_the_ideal_gel_point() {
+    let args = journey_command();
+    let output = success(&args);
+    let (compiled, bound) = cli::Options::parse(&args).unwrap().bind().unwrap();
+    let pu = compiled.bound;
+    assert!(output.contains(&pu.formulation_id().display()));
+    assert!(output.contains(r#""supplied_isocyanate_mass_g":"4153/100""#));
+    assert!(output.contains(r#""precursor_mass_g":"12159/100""#));
+    assert!(output.contains(r#""hdi_trimer":"452677/2100850""#));
+    assert!(output.contains(r#""regime":"crosses-gel","r":"5810102356600/6100465829017""#));
+    assert!(output.contains(r#""point":{"conversion_a":"19/20""#));
+    assert!(output.contains(r#""gel_assay_range":{"status":"estimated""#));
+    assert!(output.contains(r#""lower":{"squared_conversion":"2406605785759/6174065375360""#));
+    assert!(output.contains(r#""upper":{"squared_conversion":"12368834387273/28932570064000""#));
+    assert!(output.contains(r#""plateau":{"status":"absent""#));
+    assert!(!output.contains("affine_permanent_shear"));
+
+    // Independently reduced from 41.53 * 21.8 / 4201.7 and the three A feeds.
+    // The from-index control uses a slightly different B amount.
+    assert_eq!(bound.pu(), &pu);
+    let input = bound.input();
+    let gel = gel_point(input).unwrap();
+    assert_eq!(gel.radicand, Some(r("6100465829017/14950724235200")));
+    assert!(gel.root.unwrap().contains(0.6387786377575048));
+    let below = solve_at(input, r("0.6387")).unwrap();
+    assert!(!below.gelled());
+    assert_eq!(below.sol_fraction(), fs_ivl::Interval::point(1.0));
+    // At 0.63878 the commanded batch gels but the from-index batch does not.
+    let mut control = command();
+    let low = control.iter().position(|s| s == "--conversion").unwrap() + 1;
+    control[low] = "0.6".into();
+    let (_, from_index) = cli::Options::parse(&control).unwrap().bind().unwrap();
+    let other = solve_at(from_index.input(), r("0.63878")).unwrap();
+    assert!(!other.gelled());
+    assert_eq!(other.sol_fraction(), fs_ivl::Interval::point(1.0));
+
+    // Bisection of the finite-path fixed point weighted by precursor mass.
+    for (p, expected) in [
+        ("0.63878", 0.9999847130338242),
+        ("0.6388", 0.9997602992414868),
+        ("0.95", 0.003714103166348728),
+    ] {
+        let point = solve_at(input, r(p)).unwrap();
+        assert!(point.gelled());
+        assert!(point.sol_fraction().contains(expected));
+        assert!(point.sol_fraction().width() < 1e-8);
+    }
+}
+
+#[test]
+fn declared_conversion_sweep_stays_sol_below_gel_and_approaches_one_at_onset() {
+    const SEED: u64 = 12902;
+    const CASES: usize = 1000;
+    let args = journey_command();
+    let (_, bound) = cli::Options::parse(&args).unwrap().bind().unwrap();
+    let input = bound.input();
+    let pc2 = r("6100465829017/14950724235200");
+    let mut state = SEED;
+    let mut below = 0;
+    eprintln!("inputs: seed={SEED} cases={CASES} support=[3/5,1] generator=lcg-high20");
+    for case in 0..CASES {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let k = i128::from(state >> 44);
+        let p = R::new(3 * (1 << 20) + 2 * k, 5 * (1 << 20)).unwrap();
+        let point =
+            solve_at(input, p).unwrap_or_else(|err| panic!("seed={SEED} case={case} p={p}: {err}"));
+        let gel = p.checked_mul(p).unwrap() > pc2;
+        assert_eq!(point.gelled(), gel, "seed={SEED} case={case} p={p}");
+        let sol = point.sol_fraction();
+        if gel {
+            assert!(
+                sol.lo() >= 0.0 && sol.hi() < 1.0,
+                "seed={SEED} case={case} p={p}"
+            );
+        } else {
+            below += 1;
+            assert_eq!(
+                sol,
+                fs_ivl::Interval::point(1.0),
+                "seed={SEED} case={case} p={p}"
+            );
+        }
+    }
+    assert!((1..CASES).contains(&below), "seed={SEED}");
+    // Approach from above to within 3e-10 in conversion. Require nested
+    // progress toward fully soluble material in addition to classification.
+    let mut previous = 0.0;
+    for value in ["0.64", "0.6388", "0.638779", "0.638778638"] {
+        let point = solve_at(input, r(value)).unwrap();
+        let sol = point.sol_fraction();
+        assert!(point.gelled() && sol.lo() > previous && sol.hi() < 1.0);
+        if value == "0.638778638" {
+            assert!(sol.lo() > 1.0 - 1e-8);
+        }
+        previous = sol.hi();
+    }
+}
+
+#[test]
+fn unsupported_assay_corner_refuses_only_the_optional_range() {
+    // An equal-number B2/B3 mixture places 60% of groups in the B3 bin.
+    // Its 13.2% mass share contains the nominal 13.08% but not the upper 13.26%.
+    let mut args = journey_command();
+    let start = args
+        .windows(2)
+        .position(|fields| fields[0] == "--functionality" && fields[1] == "hdi_trimer")
+        .unwrap();
+    args.splice(
+        start..start + 4,
+        words(&[
+            "--functionality-mixture",
+            "hdi_trimer",
+            "2",
+            "explicit mixture",
+            "2",
+            "0.5",
+            "0.868",
+            "3",
+            "0.5",
+            "0.132",
+        ]),
+    );
+    let output = success(&args);
+    assert!(output.contains(r#""gel_assay_range":{"status":"refused""#));
+    assert!(output.contains("isocyanate functionality bin 3"));
+    assert!(output.contains(r#""sol_fraction":{"lo":"#));
+    assert!(output.contains(r#""gel_point":{"squared_conversion":""#));
+    refused(&prepend(&["--gel-assay-range"], args), "only once");
+}
+
+#[test]
+fn missing_thermal_premise_keeps_the_journey_network_and_assay_range() {
+    let args = journey_command();
+    let original = success(&args);
+    let queried = success(&prepend(
+        &[
+            "--dry-volume-m3",
+            "0.0001",
+            "0.0001",
+            "illustrative",
+            "synthetic volume",
+            "--plateau-scope",
+            "illustrative film",
+            "--temperature-k",
+            "300",
+            "300",
+            "illustrative",
+            "example use point",
+            "--frequency-hz",
+            "1",
+            "1",
+        ],
+        args,
+    ));
+    assert!(queried.contains("FCHEM-RUNG-PLATEAU-PREMISE"));
+    assert!(queried.contains("method-keyed measured Tg"));
+    assert!(!queried.contains("affine_permanent_shear"));
+    let before = original.split_once(r#","densities":"#).unwrap().0;
+    let after = queried.split_once(r#","densities":"#).unwrap().0;
+    assert_eq!(before, after);
 }
 
 #[test]

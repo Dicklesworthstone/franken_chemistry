@@ -23,7 +23,7 @@ use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
 use bound_pu::pu::quantity;
 use bound_pu::set_once;
 use fchem_elements::{Rational, Result};
-use fchem_rung_network::bound::{NetworkBinding, compile_bound_network};
+use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::input::FunctionalityDistribution;
 use fchem_rung_network::recursion::{
     GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, SpeciesSol, solve, solve_at,
@@ -51,8 +51,9 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
     }
 }
 
-struct Options<'a> {
-    binding: NetworkBinding,
+pub(crate) struct Options<'a> {
+    binding: network_input::NetworkRequest,
+    assay_range: bool,
     point: Option<Rational>,
     mechanics: mechanics::MechanicsOptions,
     scission: scission::ScissionOptions,
@@ -60,9 +61,10 @@ struct Options<'a> {
 }
 
 impl<'a> Options<'a> {
-    fn parse(arguments: &'a [String]) -> Result<Self> {
+    pub(crate) fn parse(arguments: &'a [String]) -> Result<Self> {
         let mut cursor = 0;
         let mut network = NetworkArgs::default();
+        let mut assay_range = None;
         let mut point = None;
         let mut mechanics = mechanics::MechanicsOptions::default();
         let mut scission = scission::ScissionOptions::default();
@@ -74,6 +76,7 @@ impl<'a> Options<'a> {
             }
             match flag.as_str() {
                 "--bound-pu" => break &arguments[cursor..],
+                "--gel-assay-range" => set_once(&mut assay_range, (), flag)?,
                 "--point-conversion" => {
                     set_once(
                         &mut point,
@@ -88,11 +91,18 @@ impl<'a> Options<'a> {
         };
         Ok(Self {
             binding: network.finish()?,
+            assay_range: assay_range.is_some(),
             point,
             mechanics,
             scission,
             pu_args,
         })
+    }
+
+    pub(crate) fn bind(&self) -> Result<(bound_pu::CompiledInput, BoundNetwork)> {
+        let input = bound_pu::compile_input(self.pu_args)?;
+        let bound = self.binding.compile(&input.bound)?;
+        Ok((input, bound))
     }
 }
 
@@ -102,8 +112,22 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         return Ok(help_json());
     }
     let options = Options::parse(arguments)?;
-    let input = bound_pu::compile_input(options.pu_args)?;
-    let bound = compile_bound_network(&input.bound, &options.binding)?;
+    let (input, bound) = options.bind()?;
+    let range = if options.assay_range {
+        match bound.assay_gel_range() {
+            Ok(range) => format!(
+                r#""gel_assay_range":{{"status":"estimated","support":"outer slot-equivalent box at fixed water and functionality","lower":{},"upper":{}}},"#,
+                gel_json(range.lower),
+                gel_json(range.upper),
+            ),
+            Err(error) => format!(
+                r#""gel_assay_range":{{"status":"refused","refusal":{}}},"#,
+                design::refused(error).output
+            ),
+        }
+    } else {
+        String::new()
+    };
     let solution = solve(bound.input())?;
     let point = options
         .point
@@ -115,11 +139,12 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         concat!(
             r#"{{"schema":"fchem.network.v1","ok":true,"authority":"unadmitted","model_status":"Estimated","grants":[],"#,
             r#""model":{{"name":"ideal A-B step-growth","conversion":"declared input","assumptions":["equal reactivity within each family","independent branches","no intramolecular cycles","single A or B family per precursor","precursor masses conserved for sol inventory","homogeneous whole-network mechanics"]}},"#,
-            r#""bound_pu":{},"binding":{},"gel_point":{},"network":{},"densities":{},"plateau":{},"point":{},"scission":{}}}"#
+            r#""bound_pu":{},"binding":{},"gel_point":{},{}"network":{},"densities":{},"plateau":{},"point":{},"scission":{}}}"#
         ),
         bound_pu::balance_json(&input.bound, input.design_record),
         binding_json(&bound),
         gel_json(gel_point(bound.input())?),
+        range,
         solution_json(&solution),
         densities,
         plateau,
@@ -251,6 +276,7 @@ fn point_json(point: &NetworkPoint) -> String {
 fn help_json() -> String {
     let flags = [
         "--point-conversion P (optional point within the declared conversion interval)",
+        "--gel-assay-range (bound the ideal gel threshold across PU assays at fixed water and functionality)",
         "--bound-pu PU_BINDING_ARGUMENTS --design DESIGN_ARGUMENTS",
     ];
     format!(

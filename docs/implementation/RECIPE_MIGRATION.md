@@ -55,6 +55,7 @@ from stdin. Ratio recipes require `--batch-g`; gram recipes already carry their 
 | `--scission LOW HIGH KIND SOURCE` with `--scission-model uniform-independent-ab` | Optional declared fraction of initially formed A–B bonds deleted before transport; preserves original conversion and precursor mass |
 | `--functionality` and `--functionality-mixture` | Existing network population declarations for the recipe slots |
 | `--select-equivalents SLOT COUNT` | Explicit supported realization when an ingredient's PU equivalent count is uncertain; original card support stays attached |
+| `--select-nominals` | Replaces all `--select-equivalents` flags. Evaluate the [labelled assays](../../annex/fchem-rung-network/CONTRACT.md#binding-the-pu-recipe) at the physical batch size. Missing ranged-assay labels refuse. Moisture and transport declarations remain separate. |
 | `--residual-water SLOT GRAMS` | Explicit attribution of residual water already inside an ingredient; an uncertain moisture support requires an explicit selection, including a selected zero |
 | `--water-network` | Existing explicit disposition of participating water in the network |
 | `--film-basis retained-batch SOURCE` | Required premise that the entire original physical batch remains in the film |

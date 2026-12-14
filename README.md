@@ -195,6 +195,11 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example
 These are conditional `Estimated` calculations with explicit inputs and applicability
 limits. The staged workspace preserves the M0 schedule gates and grants no scientific admission.
 
+`j0_network` uses a synthetic isocyanate dosed to hit index 105. To use the **J-B-01 journey recipe**
+with its commanded 41.53 g of trimer, run [the file-based network example](annex/fchem-rung-network/CONTRACT.md#the-j-b-01-coating-file).
+Both `network` and `recipe_network_migration` accept `--select-nominals` to derive the slot counts from
+labelled assays while retaining the full input ranges. The M0 journey still ends at stoichiometry.
+
 The same strict recipe files now feed the staged `network`, `foam` and `foam_thermal` commands through
 `--bound-pu --recipe FILE`. Ingredient identities, full card ranges, nominal-derived commands and the original
 route/candidate travel together; chemistry is not re-entered as a second flag-built recipe. Ratio recipes require a

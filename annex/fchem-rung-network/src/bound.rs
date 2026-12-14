@@ -8,12 +8,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Result};
-use fchem_formulation::Role;
 use fchem_formulation::pu::bound::BoundPuBalance;
-use fchem_formulation::{QuantityInput, pu_constants};
+use fchem_formulation::{
+    AcidConvention, AcidNumber, EquivalentWeight, NcoContent, OhNumber, QuantityInput, Role,
+    compile_bound_pu, pu_constants,
+};
 
 use crate::input::MAX_FUNCTIONALITY;
-use crate::{NetworkInput, NetworkSpecies, domain};
+use crate::{GelPoint, NetworkInput, NetworkSpecies, domain, gel_point};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FunctionalityBin {
@@ -130,9 +132,19 @@ pub struct BoundNetwork {
     binding: NetworkBinding,
     input: NetworkInput,
     selected_equivalents: BTreeMap<String, Rational>,
+    labelled_nominals: bool,
     species_slots: BTreeMap<String, String>,
     excluded_mass_g: BTreeMap<String, Rational>,
     water_mass_g: Rational,
+}
+
+/// Threshold extremes on the outer box of PU slot capacities, conditional on
+/// fixed functionality profiles, selected water and the original physical batch.
+/// If there is no branching both endpoints have an absent radicand.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AssayGelRange {
+    pub lower: GelPoint,
+    pub upper: GelPoint,
 }
 
 impl BoundNetwork {
@@ -148,6 +160,10 @@ impl BoundNetwork {
     pub fn selected_equivalents(&self) -> &BTreeMap<String, Rational> {
         &self.selected_equivalents
     }
+    /// True only for explicit evaluation at the supplied assay nominals.
+    pub fn used_labelled_nominals(&self) -> bool {
+        self.labelled_nominals
+    }
     pub fn species_slots(&self) -> &BTreeMap<String, String> {
         &self.species_slots
     }
@@ -156,6 +172,36 @@ impl BoundNetwork {
     }
     pub fn water_mass_g(&self) -> Rational {
         self.water_mass_g
+    }
+
+    /// For a fixed slot profile let b_i = sum(f(f-1) N_f) / sum(f N_f).
+    /// The inverse squared threshold is b_B * sum(eq_i * b_i) / eq_B,
+    /// including the A2 water linker. Every b_i is nonnegative. Thus high
+    /// A with low B minimizes the threshold, and low A with high B maximizes
+    /// it. Rebinding both also checks worst B consumption and NCO-bin mass.
+    /// This argument does not bound the sol fraction or the strand counts.
+    pub fn assay_gel_range(&self) -> Result<AssayGelRange> {
+        let mut lower = self.binding.clone();
+        let mut upper = self.binding.clone();
+        for (slot, support) in capacities(&self.pu)? {
+            if support.lo().is_zero() && !support.hi().is_zero() {
+                return Err(domain(
+                    format!("assay support changes participation of slot {slot:?}"),
+                    "Split out the zero-capacity case and supply positive bounds for each participating population.",
+                ));
+            }
+            let (a, b) = if slot == self.pu.binding().isocyanate_slot {
+                (support.lo(), support.hi())
+            } else {
+                (support.hi(), support.lo())
+            };
+            lower.selected_equivalents.insert(slot.clone(), a);
+            upper.selected_equivalents.insert(slot, b);
+        }
+        Ok(AssayGelRange {
+            lower: gel_point(compile_bound_network(&self.pu, &lower)?.input())?,
+            upper: gel_point(compile_bound_network(&self.pu, &upper)?.input())?,
+        })
     }
 }
 
@@ -181,6 +227,63 @@ fn select(
         ));
     }
     Ok(value)
+}
+
+fn capacities(pu: &BoundPuBalance) -> Result<BTreeMap<String, RationalInterval>> {
+    let mut slots = pu.active_h_by_slot().clone();
+    slots.insert(
+        pu.binding().isocyanate_slot.clone(),
+        RationalInterval::point(pu.supplied_isocyanate_mass_g())
+            .checked_div(pu.balance().nco_equivalent_weight)?,
+    );
+    Ok(slots)
+}
+
+fn assay_point(input: &QuantityInput) -> Result<QuantityInput> {
+    if input.bounds().lo() == input.bounds().hi() {
+        Ok(input.clone())
+    } else {
+        input.at_nominal()
+    }
+}
+
+/// Select the labelled assay realization at the original physical batch.
+/// The PU compiler owns site aggregation and the acid convention. Only its
+/// point capacities transfer back to the original, range-bearing balance.
+/// Water still needs its own explicit accounting in the network binding.
+pub fn compile_bound_network_at_nominals(
+    pu: &BoundPuBalance,
+    binding: &NetworkBinding,
+) -> Result<BoundNetwork> {
+    if !binding.selected_equivalents.is_empty() {
+        return Err(domain(
+            "labelled nominals conflict with explicit equivalent-count selections",
+            "Use either the labelled assays for the whole batch or explicit slot selections.",
+        ));
+    }
+    let mut assays = pu.binding().clone();
+    assays.nco_content = NcoContent::new(assay_point(assays.nco_content.input())?)?;
+    for oh in assays.hydroxyl.values_mut() {
+        *oh = OhNumber::new(assay_point(oh.input())?)?;
+    }
+    for ew in assays.active_h.values_mut() {
+        *ew = EquivalentWeight::new(assay_point(ew.input())?)?;
+    }
+    if assays.acid_convention == AcidConvention::CountActiveHydrogen {
+        for acid in assays.acids.values_mut() {
+            *acid = AcidNumber::new(assay_point(acid.input())?)?;
+        }
+    }
+    let point = compile_bound_pu(pu.formulation(), pu.batch_mass_g(), &assays)?;
+    let mut selected = binding.clone();
+    for (slot, support) in capacities(&point)? {
+        // Reuse the singleton check. A remaining interval is never rounded.
+        let count = select(&slot, support, &binding.selected_equivalents)?;
+        selected.selected_equivalents.insert(slot, count);
+    }
+    let mut network = compile_bound_network(pu, &selected)?;
+    network.labelled_nominals = true;
+    Ok(network)
 }
 
 /// Every selected capacity stays inside its original property interval, and
@@ -243,12 +346,7 @@ pub fn compile_bound_network(
         ));
     }
     let iso = &pu.binding().isocyanate_slot;
-    let mut allowed = pu.active_h_by_slot().clone();
-    allowed.insert(
-        iso.clone(),
-        RationalInterval::point(pu.supplied_isocyanate_mass_g())
-            .checked_div(pu.balance().nco_equivalent_weight)?,
-    );
+    let allowed = capacities(pu)?;
     if binding
         .selected_equivalents
         .keys()
@@ -359,6 +457,7 @@ pub fn compile_bound_network(
         binding: binding.clone(),
         input,
         selected_equivalents: selected,
+        labelled_nominals: false,
         species_slots,
         excluded_mass_g,
         water_mass_g,

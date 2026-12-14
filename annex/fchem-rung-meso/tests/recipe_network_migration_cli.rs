@@ -530,6 +530,34 @@ fn ratio_command(batch: &str, area: &str) -> Vec<String> {
 }
 
 #[test]
+fn labelled_assays_follow_physical_batch_scaling_into_migration() {
+    for (batch, area) in [("300", "1"), ("600", "2")] {
+        let mut args = ratio_command(batch, area);
+        let manual = cli::prepare(&args).unwrap();
+        for slot in ["polyol", "isocyanate"] {
+            remove_named(&mut args, "--select-equivalents", slot, 2);
+        }
+        args.insert(0, "--select-nominals".to_owned());
+        let selected = cli::prepare(&args).unwrap();
+        assert!(selected.bridge.bound().used_labelled_nominals());
+        assert_eq!(selected.bridge.bound().pu(), manual.bridge.bound().pu());
+        assert_eq!(
+            selected.bridge.bound().selected_equivalents(),
+            manual.bridge.bound().selected_equivalents()
+        );
+        assert_eq!(selected.bridge.inventory(), manual.bridge.inventory());
+        assert_eq!(selected.result, manual.result);
+        let report = cli::execute(&args);
+        assert_eq!(report.exit_code, 0, "{}", report.output);
+        assert!(
+            report
+                .output
+                .contains(r#""equivalent_selection":"labelled-assay-nominals""#)
+        );
+    }
+}
+
+#[test]
 fn another_recipe_uses_its_explicit_physical_batch_without_inheriting_fixture_water() {
     let one = cli::prepare(&ratio_command("300", "1")).unwrap();
     let two = cli::prepare(&ratio_command("600", "2")).unwrap();

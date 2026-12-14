@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 use fchem_elements::{Rational as R, RationalInterval as I};
 use fchem_formulation::pu::bound::{BoundPuBalance, PuBinding, compile_bound_pu};
 use fchem_formulation::{
-    AcidConvention, BasisDecl, FormulationSpec, IngredientRef, IsocyanateIndex, LicenseTier,
-    NcoContent, OhNumber, OpaqueGrade, QuantityInput, Role, Slot, SpecRevisionRef, Supplier,
+    AcidConvention, AcidNumber, BasisDecl, EquivalentWeight, FormulationSpec, IngredientRef,
+    IsocyanateIndex, LicenseTier, NcoContent, OhNumber, OpaqueGrade, QuantityInput, Role, Slot,
+    SpecRevisionRef, Supplier,
 };
 use fchem_molgraph::read_smiles;
 use fchem_rung_network::bound::{
     FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
-    compile_bound_network,
+    compile_bound_network, compile_bound_network_at_nominals,
 };
 use fchem_rung_network::{gel_point, solve};
 use fs_blake3::hash_bytes;
@@ -179,6 +180,64 @@ fn nominal_recipe_reaches_the_plan_gel_and_sol_oracles() {
     );
     assert_eq!(compiled.pu().formulation_id(), pu.formulation_id());
     assert_eq!(compiled.binding(), &binding);
+}
+
+#[test]
+fn nominal_selection_respects_the_acid_convention_and_the_physical_slot() {
+    let (pu, mut binding) = fixture(false, I::point(R::ZERO));
+    let mut assays = pu.binding().clone();
+    let labelled = |lo, hi, point| support(q(lo), q(hi)).with_nominal(q(point)).unwrap();
+    assays.hydroxyl.insert(
+        "diol".into(),
+        OhNumber::new(labelled("108", "116", "111")).unwrap(),
+    );
+    assays.acids.insert(
+        "diol".into(),
+        AcidNumber::new(labelled("1", "5", "2")).unwrap(),
+    );
+    assays.hydroxyl.remove("triol");
+    assays.active_h.insert(
+        "triol".into(),
+        EquivalentWeight::new(labelled("160", "190", "170")).unwrap(),
+    );
+    for (convention, oh_plus_acid) in [
+        (AcidConvention::CountActiveHydrogen, "113"),
+        (AcidConvention::ExcludeDeclared, "111"),
+    ] {
+        assays.acid_convention = convention;
+        let batch = compile_bound_pu(pu.formulation(), pu.batch_mass_g(), &assays).unwrap();
+        let result = compile_bound_network_at_nominals(&batch, &binding).unwrap();
+        assert_eq!(result.pu(), &batch);
+        assert!(result.used_labelled_nominals());
+        let counts = result.selected_equivalents();
+        assert_eq!(counts.len(), 3);
+        assert_eq!(counts["triol"], q("1/17"));
+        assert_eq!(
+            counts["diol"],
+            q("70/56105").checked_mul(q(oh_plus_acid)).unwrap()
+        );
+    }
+    binding
+        .selected_equivalents
+        .insert("diol".into(), q("32/229"));
+    assert!(compile_bound_network_at_nominals(&pu, &binding).is_err());
+}
+
+#[test]
+fn nominal_selection_never_invents_an_assay_or_a_moisture_realization() {
+    let (unlabelled, binding) = fixture(true, I::point(R::ZERO));
+    let error = compile_bound_network_at_nominals(&unlabelled, &binding).unwrap_err();
+    assert!(error.reason.contains("no labelled nominal"));
+    let (pu, mut binding) = fixture(false, I::new(R::ZERO, q("0.1")).unwrap());
+    let error = compile_bound_network_at_nominals(&pu, &binding).unwrap_err();
+    assert!(error.reason.contains("explicit per-slot residual-water"));
+    binding
+        .residual_water_by_slot_g
+        .insert("solvent".into(), q("0.05"));
+    let selected = compile_bound_network_at_nominals(&pu, &binding).unwrap();
+    assert_eq!(selected.water_mass_g(), q("0.11"));
+    assert_eq!(selected.excluded_mass_g()["solvent"], q("39.95"));
+    assert_eq!(selected.pu(), &pu);
 }
 
 #[test]
@@ -393,6 +452,34 @@ fn water_connectivity_and_functionality_assignment_are_explicit() {
 }
 
 #[test]
+fn gel_range_respects_nonbranching_and_changing_participation() {
+    let (pu, mut binding) = fixture(false, I::point(R::ZERO));
+    let fixed = compile_bound_network(&pu, &binding).unwrap();
+    let range = fixed.assay_gel_range().unwrap();
+    assert_eq!(range.lower, gel_point(fixed.input()).unwrap());
+    assert_eq!(range.lower, range.upper);
+
+    let mut assays = pu.binding().clone();
+    assays.hydroxyl.insert(
+        "diol".into(),
+        OhNumber::new(support(R::ZERO, q("112")).with_nominal(q("111")).unwrap()).unwrap(),
+    );
+    let batch = compile_bound_pu(pu.formulation(), pu.batch_mass_g(), &assays).unwrap();
+    let selected = compile_bound_network_at_nominals(&batch, &binding).unwrap();
+    let error = selected.assay_gel_range().unwrap_err();
+    assert!(error.reason.contains("changes participation"));
+
+    binding.functionality.insert(
+        "iso".into(),
+        FunctionalityProfile::uniform(1, "monofunctional").unwrap(),
+    );
+    let capped = compile_bound_network(&pu, &binding).unwrap();
+    let range = capped.assay_gel_range().unwrap();
+    assert_eq!(range.lower.radicand, None);
+    assert_eq!(range.upper.radicand, None);
+}
+
+#[test]
 fn each_isocyanate_bin_must_hold_the_mass_of_its_own_nco_groups() {
     let (pu, mut binding) = fixture(false, I::point(R::ZERO));
     let mixed_profile = |b3_mass_fraction| {
@@ -432,6 +519,20 @@ fn each_isocyanate_bin_must_hold_the_mass_of_its_own_nco_groups() {
         compiled.input().side_b().group_mol(),
         a_equivalents().checked_mul(q("1.05")).unwrap()
     );
+
+    // 60% of the NCO groups fit in 23% of the mass at the nominal
+    // assay (~37.82%) but exceed it at 40%. The upper corner must refuse.
+    let mut assays = pu.binding().clone();
+    let nominal = assays.nco_content.input().bounds().lo();
+    assays.nco_content =
+        NcoContent::new(support(nominal, q("40")).with_nominal(nominal).unwrap()).unwrap();
+    let batch = compile_bound_pu(pu.formulation(), pu.batch_mass_g(), &assays).unwrap();
+    binding
+        .functionality
+        .insert("iso".into(), mixed_profile(q("0.23")));
+    let selected = compile_bound_network_at_nominals(&batch, &binding).unwrap();
+    let error = selected.assay_gel_range().unwrap_err();
+    assert!(error.reason.contains("isocyanate functionality bin 3"));
 }
 
 #[test]

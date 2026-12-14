@@ -6,16 +6,18 @@ use super::bound_pu::design::{invalid, missing, string, take};
 use super::bound_pu::pu::{origin, quantity};
 use super::bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
-use fchem_formulation::QuantityInput;
+use fchem_formulation::{BoundPuBalance, QuantityInput};
 use fchem_rung_network::bound::{
     BoundNetwork, FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
+    compile_bound_network, compile_bound_network_at_nominals,
 };
 
 pub const HELP: &[&str] = &[
     "--conversion LOW HIGH KIND SOURCE (fraction of active-H groups reacted)",
     "--functionality SLOT F SOURCE (uniform functionality)",
     "--functionality-mixture SLOT COUNT SOURCE [F NUMBER_FRACTION MASS_FRACTION]...",
-    "--select-equivalents SLOT EQ (required for a ranged PU capacity)",
+    "--select-equivalents SLOT EQ (required for each ranged PU capacity unless using --select-nominals)",
+    "--select-nominals (use labelled assay nominals for the whole physical batch, no midpoint or moisture inference)",
     "--residual-water SLOT GRAMS (water already inside that ingredient; ranged residual-water support requires explicit attribution, including a selected zero)",
     "--water-network bifunctional-linker (required for positive participating water)",
 ];
@@ -28,6 +30,7 @@ pub struct NetworkArgs {
     water_model: Option<WaterNetworkModel>,
     functionality: BTreeMap<String, FunctionalityProfile>,
     selected_equivalents: BTreeMap<String, Rational>,
+    nominals: Option<()>,
     moisture: BTreeMap<String, Rational>,
 }
 
@@ -92,6 +95,7 @@ impl NetworkArgs {
                     FunctionalityProfile::new(bins, &fields[2])?,
                 )?;
             }
+            "--select-nominals" => set_once(&mut self.nominals, (), flag)?,
             "--select-equivalents" | "--residual-water" => {
                 let fields = take(arguments, cursor, 2, flag)?;
                 let map = if flag == "--select-equivalents" {
@@ -118,14 +122,37 @@ impl NetworkArgs {
         Ok(true)
     }
 
-    pub fn finish(self) -> Result<NetworkBinding> {
-        Ok(NetworkBinding {
-            functionality: self.functionality,
-            selected_equivalents: self.selected_equivalents,
-            residual_water_by_slot_g: self.moisture,
-            water_model: self.water_model,
-            conversion_a: self.conversion.ok_or_else(|| missing("--conversion"))?,
+    pub fn finish(self) -> Result<NetworkRequest> {
+        if self.nominals.is_some() && !self.selected_equivalents.is_empty() {
+            return Err(invalid(
+                "--select-nominals conflicts with --select-equivalents",
+            ));
+        }
+        Ok(NetworkRequest {
+            nominals: self.nominals.is_some(),
+            binding: NetworkBinding {
+                functionality: self.functionality,
+                selected_equivalents: self.selected_equivalents,
+                residual_water_by_slot_g: self.moisture,
+                water_model: self.water_model,
+                conversion_a: self.conversion.ok_or_else(|| missing("--conversion"))?,
+            },
         })
+    }
+}
+
+pub struct NetworkRequest {
+    binding: NetworkBinding,
+    nominals: bool,
+}
+
+impl NetworkRequest {
+    pub fn compile(&self, pu: &BoundPuBalance) -> Result<BoundNetwork> {
+        if self.nominals {
+            compile_bound_network_at_nominals(pu, &self.binding)
+        } else {
+            compile_bound_network(pu, &self.binding)
+        }
     }
 }
 
@@ -187,7 +214,7 @@ pub fn binding_json(bound: &BoundNetwork) -> String {
         concat!(
             r#"{{"mass_basis":"participating precursor inventory","a_family":"active hydrogen","b_family":"NCO","#,
             r#""precursor_mass_g":"{}","excluded_feed_mass_g":{},"participating_water_mass_g":"{}","water_model":{},"#,
-            r#""attributed_residual_water_g":{},"selected_equivalents":{},"functionality_profiles":{{{}}},"populations":[{}],"conversion_a":{}}}"#
+            r#""attributed_residual_water_g":{},{}"selected_equivalents":{},"functionality_profiles":{{{}}},"populations":[{}],"conversion_a":{}}}"#
         ),
         bound.input().total_mass_g(),
         exact_map(bound.excluded_mass_g()),
@@ -197,6 +224,11 @@ pub fn binding_json(bound: &BoundNetwork) -> String {
             .water_model
             .map_or_else(|| "null".into(), |_| string("bifunctional-linker")),
         exact_map(&bound.binding().residual_water_by_slot_g),
+        if bound.used_labelled_nominals() {
+            r#""equivalent_selection":"labelled-assay-nominals","#
+        } else {
+            ""
+        },
         exact_map(bound.selected_equivalents()),
         profiles,
         populations,
