@@ -246,7 +246,7 @@ pub fn count_non_test_rust_loc(src: &str) -> FileLocCount {
 /// Count non-test Rust LOC across a crate directory (`src/` and optional `build.rs`).
 pub fn count_crate_non_test_loc(crate_dir: &Path) -> Result<CrateLocSummary, String> {
     let paths = source_paths(crate_dir)?;
-    count_sources(crate_dir, &paths, |path| crate::read_text(path))
+    count_sources(crate_dir, &paths, crate::read_text)
 }
 
 pub(super) fn source_paths(crate_dir: &Path) -> Result<Vec<PathBuf>, String> {

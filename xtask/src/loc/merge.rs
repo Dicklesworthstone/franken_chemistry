@@ -110,7 +110,7 @@ fn read_blob(
     output.take(size).read_to_end(&mut text)?;
     let mut delimiter = [0];
     output.read_exact(&mut delimiter)?;
-    if text.len() as u64 != size || delimiter != [b'\n'] {
+    if text.len() as u64 != size || delimiter != *b"\n" {
         return Err(std::io::Error::other(
             "invalid Git blob length or terminator",
         ));

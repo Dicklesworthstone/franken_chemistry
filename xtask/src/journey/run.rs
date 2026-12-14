@@ -556,14 +556,14 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
     {
         return Err("spec-hash line differs from journey receipt".into());
     }
-    if rows.len() != stages.len() * 3 {
+    let (groups, remainder) = rows.as_chunks::<3>();
+    if !remainder.is_empty() || groups.len() != stages.len() {
         return Err("expected one stage, reach and no-stub line per receipt stage".into());
     }
-    for (stage, group) in stages.iter().zip(rows.chunks_exact(3)) {
+    for (stage, [row, reach, no_stub]) in stages.iter().zip(groups) {
         let name = at(stage, &["name"])
             .and_then(JsonValue::as_str)
             .ok_or("missing stage name")?;
-        let row = &group[0];
         let record = at(row, &["inputs", "stage_record"]).and_then(JsonValue::as_str);
         if !same_run(row)
             || at(row, &["stage"]).and_then(JsonValue::as_str) != Some(name)
@@ -576,7 +576,7 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
         {
             return Err(format!("log differs from receipt stage {name}"));
         }
-        for (prefix, check) in [("reach", &group[1]), ("no-stub", &group[2])] {
+        for (prefix, check) in [("reach", reach), ("no-stub", no_stub)] {
             if at(check, &["stage"]).and_then(JsonValue::as_str)
                 != Some(&format!("{prefix}/{name}"))
                 || at(check, &["journey_id"]) != at(receipt, &["journey"])

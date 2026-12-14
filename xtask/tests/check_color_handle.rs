@@ -25,7 +25,8 @@ fn symlinked_scratch_locks_one_copy_of_each_path_dependency() {
     let alias = dir.join("alias");
     std::fs::create_dir(&physical).unwrap();
     std::os::unix::fs::symlink(&physical, &alias).unwrap();
-    let root = color_support::write_workspace(&alias, &[fs_evidence(), admit("crates/fchem-admit")]);
+    let root =
+        color_support::write_workspace(&alias, &[fs_evidence(), admit("crates/fchem-admit")]);
     assert_eq!(root, physical.canonicalize().unwrap());
     let lock = std::fs::read_to_string(root.join("Cargo.lock")).unwrap();
     assert_eq!(lock.matches(r#"name = "fs-evidence""#).count(), 1);

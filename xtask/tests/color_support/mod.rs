@@ -110,11 +110,6 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// The cargo that runs these tests (same toolchain), else `cargo`.
-pub fn cargo() -> Command {
-    Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-}
-
 /// A scratch directory under `CARGO_TARGET_TMPDIR`, fresh per test name and process (never reused, never removed).
 pub fn scratch(name: &str) -> PathBuf {
     let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -167,7 +162,8 @@ pub fn write_workspace(root: &Path, crates: &[Krate]) -> PathBuf {
             std::fs::write(&p, text).expect("file");
         }
     }
-    let out = cargo()
+    // Use the normal launcher and the pinned toolchain copied into this fixture.
+    let out = Command::new("cargo")
         .current_dir(&root)
         .args(["generate-lockfile", "--offline"])
         .output()
@@ -236,9 +232,8 @@ pub fn write_log(file: &str, lines: &[String]) {
 
 /// Copy a CLI log's lines under `CARGO_TARGET_TMPDIR/<file>` (printed with its digest), after validating them.
 pub fn keep_log(path: &Path, file: &str) -> Vec<String> {
-    assert_log_valid(path, file);
-    let lines: Vec<String> = std::fs::read_to_string(path)
-        .expect("log")
+    let lines: Vec<String> = checked_log(path, file)
+        .expect("read CLI log")
         .lines()
         .map(str::to_owned)
         .collect();
@@ -246,9 +241,10 @@ pub fn keep_log(path: &Path, file: &str) -> Vec<String> {
     lines
 }
 
-/// Every line of a log validates under the `check-log` reader (the CLI too when `FCHEM_GIT_REV` is recorded).
-pub fn assert_log_valid(path: &Path, what: &str) {
-    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{what}: read log: {e}"));
+/// Return the same bytes whose lines passed the reader (and the CLI for a recorded revision).
+fn checked_log(path: &Path, what: &str) -> std::io::Result<String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| std::io::Error::new(e.kind(), format!("{what} at {}: {e}", path.display())))?;
     assert!(!text.trim().is_empty(), "{what}: empty log");
     let recorded = std::env::var("FCHEM_GIT_REV").is_ok_and(|r| r.len() == 40);
     if recorded {
@@ -265,12 +261,14 @@ pub fn assert_log_valid(path: &Path, what: &str) {
             .collect();
         assert!(bad.is_empty(), "{what}: line {} invalid: {bad:?}", i + 1);
     }
+    Ok(text)
 }
 
 /// Validate in-memory lines by writing them under `CARGO_TARGET_TMPDIR/<file>` and checking that file.
 pub fn log_lines(file: &str, lines: &[String]) {
     write_log(file, lines);
-    assert_log_valid(&Path::new(env!("CARGO_TARGET_TMPDIR")).join(file), file);
+    checked_log(&Path::new(env!("CARGO_TARGET_TMPDIR")).join(file), file)
+        .expect("read emitted log");
 }
 
 /// The `[rule] …` finding lines of a CLI run's stdout (`cgr-*`, `check-color/*` and INV-CLM-02's `inv-clm-02/*`).
