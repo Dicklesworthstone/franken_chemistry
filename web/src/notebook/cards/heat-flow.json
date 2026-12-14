@@ -1,0 +1,93 @@
+{
+  "slug": "heat-flow",
+  "group": "cooling",
+  "order": 8,
+  "title": "Slab model against four measured panels",
+  "question": "Can a one-dimensional slab model with phase-change memory predict measured core temperatures and heat fluxes in a published heat-flow-meter test?",
+  "verdict": "missed",
+  "verdict_line": "Only 1 of 4 measured panel runs met both frozen targets, a core error of 1 K or less and at least 25% below a sensible-heat-only control; pooled core error was 0.9681 K, 28.4% below sensible-only.",
+  "headline": {
+    "value": "1 / 4",
+    "label": "measured panel runs meeting both pre-stated targets"
+  },
+  "summary": "The study froze 4 × 260 forecasts of panel temperatures and fluxes from a published dynamic heat-flow-meter dataset before reading the measured values. The phase-change model beat a sensible-heat control on every run, but only the RT28HC 12 K run met both screens. Post-reveal checks found storage conflicts that a constant sensor offset cannot explain.",
+  "story": [
+    "Before trusting a simulated cooling insert, one should check that the same heat-transfer model reproduces measured temperatures and fluxes through a real phase-change panel. The test used four histories published by Fantucci et al. on Mendeley Data: two panel materials, RT28HC and SP26E, each driven through 12 K and 6 K plate swings, with 260 timestamps per run.",
+    "Only time and the hot and cold plate temperatures were used as forcing. The three sensor temperatures and two fluxes per run stayed withheld until 4 × 260 forecasts were hashed. The screen, fixed in advance, required in each run a core mean absolute error of 1 K or less and at least a 25% reduction against a sensible-only model, scored on every timestamp including startup, with no retuning after reveal.",
+    "The branch-memory model met both targets on RT28HC 12 K (0.8598 K, 55.88% below sensible-only). It missed on RT28HC 6 K (1.0627 K, 9.29%), SP26E 12 K (1.0767 K, 19.20%) and SP26E 6 K, where the error of 0.8732 K was under 1 K but only 8.73% below sensible-only. Pooled over 1,040 points, sensible-only, equilibrium and branch models scored 1.3524, 1.0909 and 0.9681 K, with a mean signed error of +0.5600 K and a peak miss of 3.7371 K. A refined grid moved the core result by 0.0044 K on average, so mesh error does not explain the misses.",
+    "Checks after reveal left the one pass and three misses intact. For RT28HC 12 K, one interval needs at least +1.033 K added to the center readings while another permits at most 0.463 K, so no single sensor offset fits. Seven of eight gypsum board histories fail a storage test even when each gets its own conductivity, meter sign and offset, and for SP26E 6 K the smallest compatible storage change is 13.42 times the nominal allowance.",
+    "The same model was used to rank arrangements of a two-cell foam: from a 22 °C start, B alone stores an estimated 16.985 kJ/m² in 300 s against 14.223 kJ/m² for the pooled feed. Those rankings stay conditional until the panel mismatch is explained. The next useful control is a gypsum board on its own with synchronized boundary temperatures and independently signed flux readings."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "one published dataset, four measured runs",
+    "scored": "1,040 core temperatures (4 runs × 260 timestamps), plus interface temperatures and flux magnitudes",
+    "controls": "sensible-heat-only model, no-hysteresis equilibrium model, refined grid"
+  },
+  "numbers": [
+    {
+      "value": "0.9681 K",
+      "label": "pooled core error, 1,040 points (sensible-only: 1.3524 K)",
+      "source": "docs/lab-notebook/heat-flow/work.md:59"
+    },
+    {
+      "value": "55.88%",
+      "label": "error reduction against sensible-only on RT28HC 12 K, the only run that passed",
+      "source": "docs/lab-notebook/heat-flow/scores.txt:4"
+    },
+    {
+      "value": "+1.033 K",
+      "label": "smallest center-reading offset one RT28HC 12 K interval needs; another allows at most 0.463 K",
+      "source": "docs/lab-notebook/heat-flow/work.md:29"
+    },
+    {
+      "value": "13.42×",
+      "label": "smallest storage change compatible with SP26E 6 K gypsum readings, relative to the nominal allowance",
+      "source": "docs/lab-notebook/heat-flow/work.md:51"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Core temperature error by run",
+      "caption": "Mean absolute error of the core temperature over 260 timestamps per run, including startup. The frozen screen required 1 K or less and at least 25% below sensible-only in every run.",
+      "source": "docs/lab-notebook/heat-flow/scores.txt",
+      "unit": "K",
+      "categories": ["RT28HC 12 K", "RT28HC 6 K", "SP26E 12 K", "SP26E 6 K"],
+      "series": [
+        { "label": "Sensible-only control", "values": [1.9488, 1.1716, 1.3326, 0.9568] },
+        { "label": "Branch-memory model (frozen)", "values": [0.8598, 1.0627, 1.0767, 0.8732] }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Error reduction against the sensible-only control",
+      "caption": "Percentage reduction in core error for the branch-memory model. Only RT28HC 12 K cleared the 25% bar and the 1 K error limit together.",
+      "source": "docs/lab-notebook/heat-flow/scores.txt",
+      "unit": "%",
+      "items": [
+        { "label": "RT28HC 12 K", "value": 55.8798, "tone": "pass" },
+        { "label": "RT28HC 6 K", "value": 9.2905, "tone": "fail" },
+        { "label": "SP26E 12 K", "value": 19.1988, "tone": "fail" },
+        { "label": "SP26E 6 K", "value": 8.7346, "tone": "fail" }
+      ],
+      "threshold": { "value": 25, "label": "25% bar" }
+    }
+  ],
+  "lessons": [
+    "Adding phase-change branch memory lowered core error against sensible-only on all four runs, by less than the 25% bar on three of them.",
+    "The residual mismatch is not mesh error, and no single constant sensor offset explains the RT28HC 12 K history.",
+    "Foam-insert rankings from this model remain conditional until sensor location, calibration and gypsum storage are checked independently."
+  ],
+  "next": "Test a gypsum board on its own with synchronized boundary temperatures and independently signed flux readings, starting with the lower channel and the SP26E 6 K temperature history.",
+  "read_first": "docs/lab-notebook/heat-flow/work.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Protocol", "path": "docs/lab-notebook/heat-flow/trial.md" },
+    { "label": "Forecast hashes", "path": "docs/lab-notebook/heat-flow/original/freeze.sha256" },
+    { "label": "Forecasts", "path": "docs/lab-notebook/heat-flow/panel1.json" },
+    { "label": "Four-panel comparison", "path": "docs/lab-notebook/heat-flow/replay2.json" },
+    { "label": "Scores", "path": "docs/lab-notebook/heat-flow/scores.txt" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Off-graph Python"]
+}

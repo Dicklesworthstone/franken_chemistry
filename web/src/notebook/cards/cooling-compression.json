@@ -1,0 +1,93 @@
+{
+  "slug": "cooling-compression",
+  "group": "cooling",
+  "order": 23,
+  "title": "Pressure and probe contact on layers",
+  "question": "Can pressure or surface contact change which foam layout cools better?",
+  "verdict": "reversed",
+  "verdict_line": "With equal probe resistance, the 5 mm PUF-PCM5.0 face on 5 mm PUF beat the uniform mix in all 32 runs, at least +142.9 J/m² at 50 kPa; raising only the filled face's probe resistance to 0.040 m² K/W at 50 kPa gave +68, −58 and −60 J/m² over three contacts.",
+  "headline": {
+    "value": "+68 → −60",
+    "label": "J/m², front-loaded minus uniform, first to third contact, 0.040 m² K/W filled-face probe resistance at 50 kPa"
+  },
+  "summary": "The study added compression to the PU foam layout comparison, using published stress and modulus values to estimate strain at 1 and 50 kPa. The front-loaded layout stayed first in every compression model, with a smaller margin at 50 kPa. A follow-up that changed only the probe resistance at the filled face reversed the result after the first contact.",
+  "story": [
+    "A cooling surface is pressed when used, which compresses the foam and changes the contact. This study asked whether the front-loaded PU layout from the layer study still wins under load. Each square metre held 459.5 g of filled foam and 219 g of plain foam. A 303.15 K probe touched the 293.15 K article for three 300 s contacts with 300 s rests.",
+    "Gama et al. (2018) reported stress at 10% compression and compressive modulus: 167 kPa and 2,079 kPa for PUF-PCM5.0, 55 kPa and 643 kPa for PUF. With the rational stress curve, 50 kPa compresses them by 2.56% and 8.95%, taking the pair from 10 mm to 9.425 mm. Eight model combinations crossed two stress curves, two load-sharing rules and two conductivity assumptions, with no probability weights. No article outcomes were measured, so nothing was held out.",
+    "With 0.005 m² K/W probe resistance on both articles, the front half ranked first in every matched model. Its smallest gains were +235.6 to +237.1 J/m² at 1 kPa and +142.9 to +205.8 J/m² at 50 kPa. With the rational curve, equal stress and fixed diffusivity at 50 kPa, the +145.7 J/m² margin was about 1.8% of the control's 8,106 J/m² uptake on use two. Under the rational curve and equal stress, raising the buried join resistance up to 0.05 m² K/W kept every gain positive, at least +115.7 J/m².",
+    "The front-loaded design was then chosen for a second follow-up that changed only the probe resistance on its filled face at 50 kPa. The finer-grid score fell from +145.7 J/m² at 0.005 m² K/W to +22.5 J/m² at 0.030 and −60.4 J/m² at 0.040. In the weakest 0.040 case the layout won the first contact by 68 J/m² and lost the next two by 58 and 60 J/m². A first-use test would have picked the wrong article.",
+    "The deciding experiment compares equal-inventory uniform, filled-face and reversed coupons at matched nominal pressure. It measures each surface's probe resistance separately from the buried join, along with loaded thickness, conductivity, phase curves and integrated heat on all three contacts."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "Gama et al. 2018 PU foam data (CC BY 4.0) with assumed compression models",
+    "scored": null,
+    "controls": "uniform equal-inventory foam under the same load, with 0.005 m² K/W probe resistance"
+  },
+  "numbers": [
+    {
+      "value": "32 of 32",
+      "label": "equal-resistance runs in which the front half beat the uniform mix",
+      "source": "docs/lab-notebook/cooling-rate/COMPRESSION.md:4"
+    },
+    {
+      "value": "+142.9 J/m²",
+      "label": "lowest front-half score at 50 kPa across eight compression models, finer grid",
+      "source": "docs/lab-notebook/cooling-rate/COMPRESSION.md:50"
+    },
+    {
+      "value": "−60.4 J/m²",
+      "label": "finer-grid score at 0.040 m² K/W filled-face probe resistance",
+      "source": "docs/lab-notebook/cooling-rate/COMPRESSION.md:84"
+    },
+    {
+      "value": "1.8%",
+      "label": "50 kPa margin with fixed diffusivity, relative to the control's 8,106 J/m² uptake",
+      "source": "docs/lab-notebook/cooling-rate/COMPRESSION.md:61"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "lines",
+      "title": "Filled-face probe resistance at 50 kPa",
+      "caption": "Smallest paired gain of the front-loaded layout over the uniform mix across three contacts, two conductivity rules, three freezing times and two join resistances. Rational curve, equal stress, fixed diffusivity, finer grid. The uniform mix kept 0.005 m² K/W.",
+      "source": "docs/lab-notebook/cooling-rate/COMPRESSION.md:79-85; compression.jsonl lines 20, 42, 44, 46, 48, 50, 52",
+      "x_label": "Probe resistance on the filled face (m² K/W)",
+      "y_label": "Smallest gain over uniform (J/m²)",
+      "unit": "J/m²",
+      "series": [
+        {
+          "label": "Front half, finer grid",
+          "points": [[0.005, 145.7], [0.006, 142.4], [0.01, 128.2], [0.02, 83.2], [0.03, 22.5], [0.04, -60.4], [0.05, -195.7]]
+        }
+      ],
+      "threshold": { "value": 0, "label": "uniform mix" }
+    },
+    {
+      "kind": "grouped",
+      "title": "Weakest case at 0.040 m² K/W, by contact",
+      "caption": "60 s freezing, parallel conductivity, 0.01 m² K/W join, finer grid. Layout front heat minus the matching uniform control, computed with a python3 -I script from compression.jsonl line 50, case 7; COMPRESSION.md:88 reports +68, −58 and −60 J/m².",
+      "source": "docs/lab-notebook/cooling-rate/compression.jsonl line 50",
+      "unit": "J/m²",
+      "categories": ["Use 1", "Use 2", "Use 3"],
+      "series": [
+        { "label": "Front-loaded − uniform", "values": [68.0, -58.1, -60.4] }
+      ]
+    }
+  ],
+  "lessons": [
+    "Compression to 50 kPa narrowed the front-loaded margin without changing the ranking when both surfaces had the same probe resistance.",
+    "Raising the filled face's probe resistance from 0.005 to 0.040 m² K/W reversed the comparison after the first contact, so probe contact must be measured on each surface.",
+    "A first-contact test alone would miss this reversal."
+  ],
+  "next": "Compare equal-inventory uniform, filled-face and reversed coupons at matched nominal pressure, measuring each surface's probe resistance separately from the buried join and recording heat on all three contacts.",
+  "read_first": "docs/lab-notebook/cooling-rate/COMPRESSION.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "52 comparisons", "path": "docs/lab-notebook/cooling-rate/compression.jsonl" },
+    { "label": "Compression assumptions", "path": "docs/delivery/BD-554/foam_compression.json" },
+    { "label": "Zero-strain layouts", "path": "docs/lab-notebook/cooling-rate/layouts.jsonl" },
+    { "label": "Solver guide", "path": "docs/delivery/BD-554/README.md#load-the-published-pu-foams" }
+  ],
+  "tags": ["Estimated", "Post-hoc design", "Published data", "Illustrative inputs", "Off-graph Python"]
+}

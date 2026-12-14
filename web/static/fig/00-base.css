@@ -1,0 +1,49 @@
+/* ---------- Shared pieces for the home page ---------- */
+/* ---------- Running today, in design ---------- */
+.status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1rem;
+  margin-top: 2.4rem;
+}
+.status > div {
+  padding: 1.2rem 1.35rem 1.3rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: rgb(12 12 22 / 0.7);
+}
+.status ul {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.status li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.status li b {
+  color: #fff;
+  font-weight: 600;
+}
+.status li span {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.status .dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  vertical-align: 0.04em;
+}
+.dot.run {
+  background: #5fd38d;
+  box-shadow: 0 0 10px #5fd38d;
+}
+.dot.design {
+  background: var(--amber);
+}
+

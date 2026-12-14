@@ -1,0 +1,96 @@
+{
+  "slug": "phase",
+  "group": "cooling",
+  "order": 5,
+  "title": "One inventory, two melting windows",
+  "question": "Does keeping two fatty-acid blends apart save part of the same inventory's melting heat for a warmer 26–30 °C window?",
+  "verdict": "mixed",
+  "verdict_line": "The no-fit model met the frozen eutectic screen on the primary table (0.91 °C mean error, 3 of 3 within 3 °C) and both pressure series (42 of 42 and 76 of 77), missed the 5-point composition target and two older eutectic sources, and the two-window heat split remains an untested estimate.",
+  "headline": {
+    "value": "1.10 °C",
+    "label": "mean absolute error for a previously unscored pair under pressure, 42 of 42 rows within 3 °C"
+  },
+  "summary": "The study asked whether splitting one fatty-acid inventory into two separately contained blends could hold back part of its melting heat for a 26–30 °C window. A frozen ideal-solution model was scored against published eutectic, ambient melting-curve and high-pressure data, then used to propose the design. Melting temperatures were predicted well, compositions and heats less well, and the design awaits a coded 18-specimen calorimetry test.",
+  "story": [
+    "A passive thermal buffer that melts all at once spends its capacity in one temperature band. The idea here is to divide 100 g of decanoic, lauric and stearic acids into two blends in separate cells, one melting near 20 °C and one near 29 °C, and compare them with the same contents mixed. The ideal model estimates 84.8 J/g in each of the 18–22 °C and 26–30 °C windows for the separated cells, against 113.6 and 0 J/g when the inventory is pooled.",
+    "Before any mixture result was viewed, the analyst froze predictions for every binary and ternary of the even C8 to C18 acids, together with the solver and the scoring plan, under local hashes. Inputs were pure melting points and fusion heats only, with no fitted coefficients. The eutectic screen required, per source, a mean absolute error of 3 K or less, at least 75% of rows within 3 K and 30% improvement over the lower pure melting point, with no pooling of sources.",
+    "The primary eutectic table (Fan 2022, three pairs) gave 0.91 °C mean error against 6.27 °C for the null and met the temperature screen, while predicted compositions missed the 5-point goal at 5.17 points. Zhou 2023 met the screen; Sarı 2005 and Sarı 2004 each had 2 of 3 within 3 °C and missed. On the ambient melting curve 40 of 45 liquid-composition rows fell within 3 °C, at 1.26 °C against 5.65 °C for a straight line. Under pressure, octanoic with myristic acid gave 1.10 °C with 42 of 42 within 3 °C, and lauric with myristic gave 0.92 °C with 76 of 77.",
+    "Temperature accuracy did not carry over to heat. For a lauric, myristic and palmitic ternary the model overpredicted fusion heat by 23.9% and 18.4% against two DSC studies. The warm blend is also unresolved: Zhou et al. report a 23.40 °C extrapolated onset near the composition where the model puts a 29.22 °C eutectic, a 5.82 °C miss on the eutectic task.",
+    "The proposed test uses three blocks of isolated, 30% exchange and pooled samples, 18 coded specimens in all, and stops development if any adequately measured block fails to show at least 40 J/g more warm-window heat for isolated than for pooled samples. Those thresholds were chosen after the literature results were known and should be lodged with an independent custodian before samples are made."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "NIST pure-component data, four eutectic sources and two Costa datasets",
+    "scored": "17 eutectics, 45 ambient curve rows and 119 pressure-series rows (0.1–90 MPa)",
+    "controls": "lower pure melting point, straight line between pure melting points, no-pressure model"
+  },
+  "numbers": [
+    {
+      "value": "0.91 °C",
+      "label": "eutectic mean error on the primary table, 3 of 3 within 3 °C (null: 6.27 °C)",
+      "source": "docs/lab-notebook/phase/scores.json#ACS2022"
+    },
+    {
+      "value": "40 / 45",
+      "label": "ambient liquid-composition rows within 3 °C, 1.26 °C mean error",
+      "source": "docs/lab-notebook/phase/scores.json#Liquid"
+    },
+    {
+      "value": "42 / 42",
+      "label": "octanoic and myristic acid rows under pressure within 3 °C (no-pressure control: 10.62 °C)",
+      "source": "docs/lab-notebook/phase/pressure_scores.json#8-14.full"
+    },
+    {
+      "value": "+23.9%",
+      "label": "fusion heat overprediction for a related lauric, myristic and palmitic ternary",
+      "source": "docs/lab-notebook/phase/report.html:56"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Rows within 3 °C, by test",
+      "caption": "Rows predicted within 3 °C by the frozen ideal model. The 75% coverage bar was part of the eutectic screen; the pressure test also required beating both controls by at least 30%.",
+      "source": "docs/lab-notebook/phase/scores.json, docs/lab-notebook/phase/pressure_scores.json",
+      "items": [
+        { "label": "Fan 2022 eutectics (primary)", "hit": 3, "total": 3, "bar": 0.75 },
+        { "label": "Zhou 2023 eutectics", "hit": 6, "total": 8, "bar": 0.75 },
+        { "label": "Sarı 2005 eutectics", "hit": 2, "total": 3, "bar": 0.75 },
+        { "label": "Sarı 2004 eutectics", "hit": 2, "total": 3, "bar": 0.75 },
+        { "label": "Ambient curve, liquid compositions", "hit": 40, "total": 45, "bar": 0.75 },
+        { "label": "Pressure, octanoic and myristic", "hit": 42, "total": 42, "bar": 0.75 },
+        { "label": "Pressure, lauric and myristic", "hit": 76, "total": 77, "bar": 0.75 }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "Estimated heat by window and arrangement",
+      "caption": "Ideal equilibrium estimates in J/g of active fill for the same 100 g inventory. No specimen has been made or measured. The 30% exchange case is a preparation choice and does not model barrier leakage.",
+      "source": "docs/lab-notebook/phase/challenge.md:25",
+      "unit": "J/g",
+      "categories": ["18–22 °C", "26–30 °C"],
+      "series": [
+        { "label": "Isolated", "values": [84.8, 84.8] },
+        { "label": "30% exchange", "values": [101.8, 49.8] },
+        { "label": "Pooled", "values": [113.6, 0] }
+      ]
+    }
+  ],
+  "lessons": [
+    "Accurate melting temperatures did not imply accurate heat: fusion heat for a related ternary was overpredicted by 18.4% and 23.9%.",
+    "Measured pure melting points at pressure carried the high-pressure predictions; the no-pressure controls erred by 10.62 and 11.70 °C.",
+    "The warm blend's transition is disputed: Zhou et al. report a 23.40 °C onset near the composition where the model predicts a 29.22 °C eutectic, so only direct calorimetry of the separated blends can settle the warm-window heat."
+  ],
+  "next": "Run the coded 18-specimen calorimetry comparison of isolated, 30% exchange and pooled samples in three blocks, and stop if isolated samples fail to beat pooled by at least 40 J/g in the 26–30 °C window.",
+  "read_first": "docs/lab-notebook/phase/protocol.md",
+  "interactive": "docs/lab-notebook/phase/report.html",
+  "evidence": [
+    { "label": "Frozen protocol", "path": "docs/lab-notebook/phase/protocol.md" },
+    { "label": "Prospective challenge", "path": "docs/lab-notebook/phase/challenge.md" },
+    { "label": "Estimates", "path": "docs/lab-notebook/phase/predictions.json" },
+    { "label": "Eutectic and curve scores", "path": "docs/lab-notebook/phase/scores.json" },
+    { "label": "Pressure test", "path": "docs/lab-notebook/phase/pressure_scores.json" },
+    { "label": "Heat calculation", "path": "docs/lab-notebook/phase/thermal.json" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Off-graph Python", "Rust recipe"]
+}

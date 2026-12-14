@@ -1,0 +1,849 @@
+{
+  "slug": "surface",
+  "group": "liquids",
+  "order": 1,
+  "title": "Two feeds at constant surface tension",
+  "question": "Which predictions transfer to new mixtures, and can they pick a coating feed whose glycol content changes while surface tension stays near 30 mN/m?",
+  "verdict": "mixed",
+  "verdict_line": "Surface tension met the frozen 2 mN/m screen in 1 of 4 groups, and the feed path the ideal model picked measured 23.00–25.44 mN/m against a 28–32 mN/m requirement, while UNIFAC bubble points passed in 4 of 5 systems.",
+  "headline": {
+    "value": "23.00–25.44 mN/m",
+    "label": "measured on the feed path the ideal model picked at 29.24–31.08 mN/m (required 28–32 mN/m)"
+  },
+  "summary": "Five published papers supplied 1,565 measured outcomes for four frozen forecasts of surface tension, density, boiling behavior and refractive index in glycol, alcohol and water mixtures. The bubble-point forecasts mostly passed, the ideal Butler surface model overpredicted all 225 measured tensions, and neither model-selected feed path met the 28–32 mN/m requirement. A new feed pair was then designed from the measured curve and needs a fresh experiment.",
+  "story": [
+    "A droplet or coating experiment is easier to interpret if the propylene glycol (PG) content can change while surface tension and density stay nearly fixed. The study asked whether pure-component properties and general interfacial thermodynamics could predict the liquid–air surface tension of isopropanol (IPA), PG and water mixtures well enough to pick such a two-feed mixing line, and whether related predictions would carry over to fresh papers.",
+    "Four forecasts were frozen in sequence on five published studies: 225 surface tensions and densities, 36 bubble points, a transfer test on two further papers and a refractive index test. Scripts withheld mixture values from the predictor, and forecast hashes were recorded before scoring. Tension forecasts had to reach a mean absolute error (MAE) of 2 mN/m or less and 25% below the better linear baseline in every group; a selected feed path needed every measured point within 28–32 mN/m and a range of 2 mN/m or less. The same operator could access the files, so this was local retrospective masking.",
+    "Surface tension failed. Pooled MAE was 3.259 mN/m for the ideal Butler model and 2.399 mN/m with UNIFAC activities, and only IPA / PG passed. The ideal model's selected path predicted 29.24–31.08 mN/m and measured 23.00–25.44 mN/m; the UNIFAC path predicted 30.19–30.44 mN/m and measured 24.35–27.00 mN/m. Vapor forecasts did better: UNIFAC bubble points passed in 4 of 5 frozen systems, and the ideal model put 90 of 93 propanediol isomer boiling temperatures within 2 K.",
+    "After the reveal, a search of 4,967 endpoint pairs on the measured tension surface produced a feed pair that changes PG by 31.1 mass percentage points at an estimated 29.40–30.71 mN/m and 977.4–985.5 kg/m³. This design is post hoc and depends on the same measurements it was built from. A leave-one-out interpolation check gave a worst error of 1.42 mN/m, enough to overturn the apparent success.",
+    "The decisive experiment tests the five feed ratios in randomized order, three independent batches each, with a separately prepared midpoint control. It measures equilibrium Wilhelmy-plate tension and density at 298.15 K, keeps the original 28–32 mN/m and 2 mN/m requirements and adds a density spread limit of 10 kg/m³."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "five papers",
+    "scored": "1,565 scalar outcomes",
+    "controls": "mole-linear, volume-linear and fourth-power tension rules; pure IPA boiling point and y = x for vapor; mole-linear refractive index"
+  },
+  "numbers": [
+    {
+      "value": "1,565",
+      "label": "scalar outcomes from five papers across four sequential freezes",
+      "source": "docs/lab-notebook/surface/RESULTS.md:66"
+    },
+    {
+      "value": "2.399 mN/m",
+      "label": "pooled UNIFAC Butler tension MAE on 225 mixtures (ideal Butler 3.259 mN/m, limit 2 mN/m)",
+      "source": "docs/lab-notebook/surface/RESULTS.md:138"
+    },
+    {
+      "value": "0.835 K",
+      "label": "ideal-solution boiling temperature MAE for 93 propanediol isomer mixtures, 90 within 2 K",
+      "source": "docs/lab-notebook/surface/RESULTS.md:93"
+    },
+    {
+      "value": "31.1 points",
+      "label": "PG mass change along the post-reveal feed pair, estimated at 29.40–30.71 mN/m",
+      "source": "docs/lab-notebook/surface/RESULTS.md:30"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Surface tension error by system",
+      "caption": "Mean absolute error of the frozen forecasts against published tensions, rows in brackets, rounded to 0.001 mN/m. Each group had to reach 2 mN/m or less and 25% below the better linear baseline. Only IPA / PG passed.",
+      "source": "docs/lab-notebook/surface/scores.json#surface",
+      "unit": "mN/m",
+      "categories": [
+        "IPA / PG (76)",
+        "IPA / PG / water (55)",
+        "PG / water (76)",
+        "Ethanol / glycerol (18)",
+        "All rows (225)"
+      ],
+      "series": [
+        {
+          "label": "Ideal Butler",
+          "values": [
+            1.249,
+            5.057,
+            3.77,
+            4.091,
+            3.259
+          ]
+        },
+        {
+          "label": "UNIFAC Butler",
+          "values": [
+            1.138,
+            3.107,
+            2.831,
+            3.736,
+            2.399
+          ]
+        },
+        {
+          "label": "Mole-linear",
+          "values": [
+            2.528,
+            15.659,
+            12.36,
+            10.515,
+            9.698
+          ]
+        },
+        {
+          "label": "Volume-linear",
+          "values": [
+            2.396,
+            7.004,
+            4.418,
+            12.043,
+            4.977
+          ]
+        },
+        {
+          "label": "Fourth-power rule",
+          "values": [
+            1.817,
+            5.016,
+            3.191,
+            9.427,
+            3.672
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "lines",
+      "title": "Post-reveal feed pair, estimated tension",
+      "caption": "Estimated tension at 41 mass ratios of the revised feeds, read from design.json (fraction converted to percent, values rounded). The first three estimates interpolate the measured tension surface, so this design was selected after seeing the answers and needs a fresh experiment. The uncorrected model is shown for contrast.",
+      "source": "docs/lab-notebook/surface/design.json#line",
+      "x_label": "Feed B by mass",
+      "y_label": "Surface tension",
+      "unit": "mN/m",
+      "series": [
+        {
+          "label": "Linear mesh",
+          "points": [
+            [
+              0.0,
+              30.705
+            ],
+            [
+              2.5,
+              30.687
+            ],
+            [
+              5.0,
+              30.668
+            ],
+            [
+              7.5,
+              30.649
+            ],
+            [
+              10.0,
+              30.629
+            ],
+            [
+              12.5,
+              30.609
+            ],
+            [
+              15.0,
+              30.539
+            ],
+            [
+              17.5,
+              30.463
+            ],
+            [
+              20.0,
+              30.384
+            ],
+            [
+              22.5,
+              30.304
+            ],
+            [
+              25.0,
+              30.222
+            ],
+            [
+              27.5,
+              30.137
+            ],
+            [
+              30.0,
+              30.051
+            ],
+            [
+              32.5,
+              29.985
+            ],
+            [
+              35.0,
+              29.994
+            ],
+            [
+              37.5,
+              30.003
+            ],
+            [
+              40.0,
+              30.012
+            ],
+            [
+              42.5,
+              30.022
+            ],
+            [
+              45.0,
+              30.032
+            ],
+            [
+              47.5,
+              29.973
+            ],
+            [
+              50.0,
+              29.906
+            ],
+            [
+              52.5,
+              29.837
+            ],
+            [
+              55.0,
+              29.766
+            ],
+            [
+              57.5,
+              29.77
+            ],
+            [
+              60.0,
+              29.809
+            ],
+            [
+              62.5,
+              29.849
+            ],
+            [
+              65.0,
+              29.89
+            ],
+            [
+              67.5,
+              29.933
+            ],
+            [
+              70.0,
+              29.943
+            ],
+            [
+              72.5,
+              29.904
+            ],
+            [
+              75.0,
+              29.867
+            ],
+            [
+              77.5,
+              29.838
+            ],
+            [
+              80.0,
+              29.805
+            ],
+            [
+              82.5,
+              29.77
+            ],
+            [
+              85.0,
+              29.734
+            ],
+            [
+              87.5,
+              29.696
+            ],
+            [
+              90.0,
+              29.662
+            ],
+            [
+              92.5,
+              29.636
+            ],
+            [
+              95.0,
+              29.61
+            ],
+            [
+              97.5,
+              29.582
+            ],
+            [
+              100.0,
+              29.553
+            ]
+          ]
+        },
+        {
+          "label": "Shape-preserving cubic",
+          "points": [
+            [
+              0.0,
+              30.337
+            ],
+            [
+              2.5,
+              30.277
+            ],
+            [
+              5.0,
+              30.216
+            ],
+            [
+              7.5,
+              30.154
+            ],
+            [
+              10.0,
+              30.091
+            ],
+            [
+              12.5,
+              30.028
+            ],
+            [
+              15.0,
+              29.964
+            ],
+            [
+              17.5,
+              29.902
+            ],
+            [
+              20.0,
+              29.84
+            ],
+            [
+              22.5,
+              29.782
+            ],
+            [
+              25.0,
+              29.727
+            ],
+            [
+              27.5,
+              29.676
+            ],
+            [
+              30.0,
+              29.63
+            ],
+            [
+              32.5,
+              29.591
+            ],
+            [
+              35.0,
+              29.555
+            ],
+            [
+              37.5,
+              29.522
+            ],
+            [
+              40.0,
+              29.492
+            ],
+            [
+              42.5,
+              29.465
+            ],
+            [
+              45.0,
+              29.442
+            ],
+            [
+              47.5,
+              29.422
+            ],
+            [
+              50.0,
+              29.408
+            ],
+            [
+              52.5,
+              29.4
+            ],
+            [
+              55.0,
+              29.397
+            ],
+            [
+              57.5,
+              29.403
+            ],
+            [
+              60.0,
+              29.423
+            ],
+            [
+              62.5,
+              29.456
+            ],
+            [
+              65.0,
+              29.497
+            ],
+            [
+              67.5,
+              29.542
+            ],
+            [
+              70.0,
+              29.585
+            ],
+            [
+              72.5,
+              29.617
+            ],
+            [
+              75.0,
+              29.628
+            ],
+            [
+              77.5,
+              29.63
+            ],
+            [
+              80.0,
+              29.627
+            ],
+            [
+              82.5,
+              29.62
+            ],
+            [
+              85.0,
+              29.608
+            ],
+            [
+              87.5,
+              29.592
+            ],
+            [
+              90.0,
+              29.578
+            ],
+            [
+              92.5,
+              29.566
+            ],
+            [
+              95.0,
+              29.556
+            ],
+            [
+              97.5,
+              29.549
+            ],
+            [
+              100.0,
+              29.546
+            ]
+          ]
+        },
+        {
+          "label": "Corrected group model",
+          "points": [
+            [
+              0.0,
+              30.394
+            ],
+            [
+              2.5,
+              30.389
+            ],
+            [
+              5.0,
+              30.381
+            ],
+            [
+              7.5,
+              30.369
+            ],
+            [
+              10.0,
+              30.354
+            ],
+            [
+              12.5,
+              30.335
+            ],
+            [
+              15.0,
+              30.274
+            ],
+            [
+              17.5,
+              30.204
+            ],
+            [
+              20.0,
+              30.13
+            ],
+            [
+              22.5,
+              30.051
+            ],
+            [
+              25.0,
+              29.968
+            ],
+            [
+              27.5,
+              29.88
+            ],
+            [
+              30.0,
+              29.788
+            ],
+            [
+              32.5,
+              29.716
+            ],
+            [
+              35.0,
+              29.724
+            ],
+            [
+              37.5,
+              29.731
+            ],
+            [
+              40.0,
+              29.736
+            ],
+            [
+              42.5,
+              29.739
+            ],
+            [
+              45.0,
+              29.742
+            ],
+            [
+              47.5,
+              29.703
+            ],
+            [
+              50.0,
+              29.658
+            ],
+            [
+              52.5,
+              29.611
+            ],
+            [
+              55.0,
+              29.562
+            ],
+            [
+              57.5,
+              29.57
+            ],
+            [
+              60.0,
+              29.605
+            ],
+            [
+              62.5,
+              29.641
+            ],
+            [
+              65.0,
+              29.679
+            ],
+            [
+              67.5,
+              29.718
+            ],
+            [
+              70.0,
+              29.744
+            ],
+            [
+              72.5,
+              29.749
+            ],
+            [
+              75.0,
+              29.758
+            ],
+            [
+              77.5,
+              29.781
+            ],
+            [
+              80.0,
+              29.757
+            ],
+            [
+              82.5,
+              29.717
+            ],
+            [
+              85.0,
+              29.679
+            ],
+            [
+              87.5,
+              29.641
+            ],
+            [
+              90.0,
+              29.61
+            ],
+            [
+              92.5,
+              29.593
+            ],
+            [
+              95.0,
+              29.577
+            ],
+            [
+              97.5,
+              29.564
+            ],
+            [
+              100.0,
+              29.551
+            ]
+          ]
+        },
+        {
+          "label": "Uncorrected UNIFAC Butler",
+          "points": [
+            [
+              0.0,
+              35.859
+            ],
+            [
+              2.5,
+              35.831
+            ],
+            [
+              5.0,
+              35.798
+            ],
+            [
+              7.5,
+              35.762
+            ],
+            [
+              10.0,
+              35.722
+            ],
+            [
+              12.5,
+              35.677
+            ],
+            [
+              15.0,
+              35.628
+            ],
+            [
+              17.5,
+              35.575
+            ],
+            [
+              20.0,
+              35.517
+            ],
+            [
+              22.5,
+              35.456
+            ],
+            [
+              25.0,
+              35.39
+            ],
+            [
+              27.5,
+              35.321
+            ],
+            [
+              30.0,
+              35.247
+            ],
+            [
+              32.5,
+              35.169
+            ],
+            [
+              35.0,
+              35.087
+            ],
+            [
+              37.5,
+              35.001
+            ],
+            [
+              40.0,
+              34.911
+            ],
+            [
+              42.5,
+              34.817
+            ],
+            [
+              45.0,
+              34.719
+            ],
+            [
+              47.5,
+              34.617
+            ],
+            [
+              50.0,
+              34.511
+            ],
+            [
+              52.5,
+              34.401
+            ],
+            [
+              55.0,
+              34.287
+            ],
+            [
+              57.5,
+              34.17
+            ],
+            [
+              60.0,
+              34.049
+            ],
+            [
+              62.5,
+              33.924
+            ],
+            [
+              65.0,
+              33.795
+            ],
+            [
+              67.5,
+              33.663
+            ],
+            [
+              70.0,
+              33.527
+            ],
+            [
+              72.5,
+              33.387
+            ],
+            [
+              75.0,
+              33.244
+            ],
+            [
+              77.5,
+              33.098
+            ],
+            [
+              80.0,
+              32.947
+            ],
+            [
+              82.5,
+              32.793
+            ],
+            [
+              85.0,
+              32.636
+            ],
+            [
+              87.5,
+              32.475
+            ],
+            [
+              90.0,
+              32.309
+            ],
+            [
+              92.5,
+              32.14
+            ],
+            [
+              95.0,
+              31.967
+            ],
+            [
+              97.5,
+              31.788
+            ],
+            [
+              100.0,
+              31.605
+            ]
+          ]
+        }
+      ],
+      "threshold": {
+        "value": 32,
+        "label": "Upper limit of the original 28–32 mN/m window"
+      }
+    }
+  ],
+  "lessons": [
+    "The ideal Butler surface model overpredicted all 225 measured tensions, so a feed path chosen from pure-component inputs alone is unreliable for these mixtures.",
+    "Ideal mixing of empirical pure vapor-pressure curves predicted propanediol isomer boiling temperatures with 0.835 K MAE and no fitted mixture parameter.",
+    "Measured mixture density cut optical MAE in all four fresh diol families, yet only 1,2-ethanediol met the 0.0005 target."
+  ],
+  "next": "Measure equilibrium surface tension and density of the five post-reveal feed ratios at 298.15 K, three independent batches each, against 28–32 mN/m, a 2 mN/m range and a 10 kg/m³ density spread.",
+  "read_first": "docs/lab-notebook/surface/RESULTS.md",
+  "interactive": "docs/lab-notebook/surface/research.html",
+  "evidence": [
+    {
+      "label": "Frozen tension and density protocol",
+      "path": "docs/lab-notebook/surface/PROTOCOL.md"
+    },
+    {
+      "label": "Model and path scores",
+      "path": "docs/lab-notebook/surface/scores.json"
+    },
+    {
+      "label": "Transfer test protocol",
+      "path": "docs/lab-notebook/surface/TRANSFER.md"
+    },
+    {
+      "label": "Scores by transfer series",
+      "path": "docs/lab-notebook/surface/transfer_scores.json"
+    },
+    {
+      "label": "41 post-reveal blends",
+      "path": "docs/lab-notebook/surface/design.json"
+    },
+    {
+      "label": "Four forecast and score pairs",
+      "path": "docs/lab-notebook/surface/REPLAY.md"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Post-hoc design",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

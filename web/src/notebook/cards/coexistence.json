@@ -1,0 +1,93 @@
+{
+  "slug": "coexistence",
+  "group": "cooling",
+  "order": 7,
+  "title": "Melting windows under nonideal mixing",
+  "question": "Does the two-cell melting-window design survive when the liquid is modeled as nonideal?",
+  "verdict": "mixed",
+  "verdict_line": "Dortmund UNIFAC met both frozen screens on 3 of 4 mixing-heat papers (pooled error 140.723 J/mol against 720.155 for zero excess) and failed the 10 MPa paper and the heat-capacity test; the revised design cleared 60 J/g in 120 of 120 selection scenarios and in 48 of 128 historical-input combinations.",
+  "headline": {
+    "value": "140.723 J/mol",
+    "label": "Dortmund UNIFAC mean error on 738 masked mixing heats (zero-excess control: 720.155 J/mol)"
+  },
+  "summary": "The study replaced the ideal liquid with original and Dortmund UNIFAC activity models, scored both against masked mixing heats, heat capacities and liquid–liquid splits, then rechecked the two-cell melting design. Dortmund UNIFAC predicted mixing heats and liquid splits well but failed at 10 MPa and on heat-capacity curvature. A model-guided revision passed all 120 scenarios used to select it; an independent calorimetry falsifier is still open.",
+  "story": [
+    "The earlier melting-window designs assumed an ideal liquid. Real liquids absorb or release heat on mixing, and those interactions change where each ingredient saturates, which can move melting heat out of a narrow window. This study asked whether the two-cell design still holds once the liquid model includes those interactions.",
+    "Predictions from original and modified (Dortmund) UNIFAC were saved and hashed before the scoring script read any outcome, with no coefficients fitted. The frozen screens were, per paper, a mixing-heat mean absolute error of 250 J/mol or less and at least 25% below zero excess heat, and for heat-capacity curvature at least 25% below zero curvature.",
+    "On 738 mixing heats from four papers, zero excess, original and Dortmund errors were 720.155, 453.700 and 140.723 J/mol; Dortmund got 709 signs right and passed three papers. It failed the 10 MPa paper at 291.74 J/mol, driven by one series at 1,140.16 J/mol whose partner the archive labels butanone. On 210 decanol and heptane heat-capacity contrasts, Dortmund (2.985 J/(mol K)) did worse than zero curvature (2.926) and failed, while original UNIFAC passed at 1.171. For 31 water and organic liquid splits, Dortmund predicted two liquids every time with a 1.91 percentage-point endpoint error against 5.95 for complete separation.",
+    "Rechecking the earlier two-cell concept under three liquid models showed its narrow warm band can fall from about 85 to 8 J/g with a different palmitic acid DSC input. A scan of 12,549 warm-cell commands and two rounds of margin feedback led to a revised split with more lauric acid in the warm cell. It cleared 60 J/g in all 120 calculations (3 models × 4 DSC inputs × 5 shifts × 2 windows), while the pooled warm control stayed below 0.001 J/g in its 12 unshifted cases.",
+    "Beyond that search the margin is thin: moving 25 mg from warm lauric to capric acid drops one Dortmund result to 59.91 J/g, and only 48 of 128 combinations of historical pure inputs pass at zero shift. Because the revision used the margin as feedback, it needs an independent test: blinded thermal scans of each cell, the separated assembly, the pooled control and the 25 mg transfer case, rejecting the useful-heat hypothesis if the split fails either band."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "nine ThermoML papers and NIST pure-component data",
+    "scored": "738 mixing heats, 210 heat-capacity contrasts and 31 liquid splits",
+    "controls": "zero excess heat, zero curvature, complete separation; pooled single-cell control for the design"
+  },
+  "numbers": [
+    {
+      "value": "140.723 J/mol",
+      "label": "Dortmund UNIFAC mean error on 738 mixing heats (zero excess: 720.155)",
+      "source": "docs/lab-notebook/coexistence/work.md:21"
+    },
+    {
+      "value": "291.74 J/mol",
+      "label": "Dortmund error on the 10 MPa paper (screen: 250 J/mol)",
+      "source": "docs/lab-notebook/coexistence/work.md:22"
+    },
+    {
+      "value": "1.91 points",
+      "label": "Dortmund liquid-split endpoint error, 31 pairs (complete separation: 5.95)",
+      "source": "docs/lab-notebook/coexistence/work.md:24"
+    },
+    {
+      "value": "48 / 128",
+      "label": "historical pure-input combinations where the revised split passed both windows at zero shift",
+      "source": "docs/lab-notebook/coexistence/work.md:36"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "Dortmund UNIFAC mixing-heat error by paper",
+      "caption": "Mean absolute error of masked mixing-heat forecasts, observations in brackets. Rows labelled ester, alcohol, ether and ternary in scores.txt; zero-excess errors were 1161.217, 974.130, 374.512 and 410.461 J/mol. Each paper also needed a 25% gain over zero excess.",
+      "source": "docs/lab-notebook/coexistence/scores.txt",
+      "unit": "J/mol",
+      "items": [
+        { "label": "Ethyl acetate and alkanes (207)", "value": 55.433, "tone": "pass" },
+        { "label": "10 MPa mixtures (135)", "value": 291.743, "tone": "fail" },
+        { "label": "THF and cyclopentane series (82)", "value": 63.835, "tone": "pass" },
+        { "label": "Amine study (314)", "value": 152.099, "tone": "pass" }
+      ],
+      "threshold": { "value": 250, "label": "250 J/mol screen" }
+    },
+    {
+      "kind": "tally",
+      "title": "Revised design above 60 J/g in both windows",
+      "caption": "The first row covers the scenarios used to select the design. The other rows are checks outside that search: ideal model with DSC-only inputs at each ±0.75 K shift, and all distinct historical pure-input combinations at zero shift.",
+      "source": "docs/lab-notebook/coexistence/work.md:35-36",
+      "items": [
+        { "label": "Selection scenarios", "hit": 120, "total": 120 },
+        { "label": "DSC-only inputs, ±0.75 K shift", "hit": 2, "total": 4 },
+        { "label": "Historical pure inputs, zero shift", "hit": 48, "total": 128 }
+      ]
+    }
+  ],
+  "lessons": [
+    "Dortmund UNIFAC cut pooled mixing-heat error about fivefold relative to zero excess on these papers, yet did no better than zero curvature on decanol and heptane heat capacity.",
+    "A design that passes every scenario used to select it can still fail outside the search: 48 of 128 historical pure-input combinations passed.",
+    "The warm window's heat depends on which DSC value is used for palmitic acid; in the earlier design one alternative dropped it from about 85 to 8 J/g."
+  ],
+  "next": "Compare blinded, matched thermal scans of each cell, the separated assembly, the pooled control and the 25 mg transfer case from independent batches, and reject the useful-heat hypothesis if the split fails either band.",
+  "read_first": "docs/lab-notebook/coexistence/work.md",
+  "interactive": "docs/lab-notebook/coexistence/report.html",
+  "evidence": [
+    { "label": "Calorimetry protocol", "path": "docs/lab-notebook/coexistence/trial.md" },
+    { "label": "Mixing-heat scores", "path": "docs/lab-notebook/coexistence/scores.txt" },
+    { "label": "Liquid-split errors", "path": "docs/lab-notebook/coexistence/lle.txt" },
+    { "label": "Revised feed", "path": "docs/lab-notebook/coexistence/lever.toml" },
+    { "label": "144 scenarios", "path": "docs/lab-notebook/coexistence/lever1.json" },
+    { "label": "Forecast hashes", "path": "docs/lab-notebook/coexistence/original/freeze.sha256" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Post-hoc design", "Published data", "Off-graph Python", "Rust recipe"]
+}

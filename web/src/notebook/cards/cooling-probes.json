@@ -1,0 +1,91 @@
+{
+  "slug": "cooling-probes",
+  "group": "cooling",
+  "order": 24,
+  "title": "Predicting the third contact from temperatures",
+  "question": "Can temperatures read during the first contact and rest predict which foam wins the third contact?",
+  "verdict": "open",
+  "verdict_line": "In 132 simulated cases the first probe trace gave 60 correct and 72 ambiguous forecasts of the third-use winner; adding both foam surface temperatures at the end of the first rest raised that to 88 correct, 0 wrong and 44 still ambiguous at ±0.01 K.",
+  "headline": {
+    "value": "60 → 88 of 132",
+    "label": "correct third-use forecasts, first probe trace alone versus adding the end-of-rest surface readings"
+  },
+  "summary": "Using the 50 kPa PU layout comparison, the study asked which temperature readings before the third contact can tell whether the layered foam will beat the uniform mix on that contact. Two cases with identical first contacts had opposite third-contact outcomes. Adding the two surface temperatures at the end of the first rest resolved 28 more of 132 cases, and 44 stayed ambiguous.",
+  "story": [
+    "A quality check would be cheaper if early temperatures could predict later performance. This study used the 50 kPa comparison of a 5 mm PUF-PCM5.0 face on 5 mm PUF against a uniform mix with the same masses. The outcome is the sign of third-use heat into the layered foam minus heat into the uniform mix.",
+    "Two simulated cases had identical first contacts: the same 302.454 K probe midpoint at 60 s and the same +151.39 J/m² first-use gain. They differ only in assumed freezing time. With 60 s freezing the layered foam gained 11.92 J/m² on use three; with 600 s it lost 5.96 J/m². At the end of the first rest their filled faces read 293.573 K and 293.449 K.",
+    "To test the readings, each finer-grid simulation supplied synthetic temperatures that were matched to base-grid cases within an assumed ±0.01 K per reading. Readings and answers both came from the same model, so this is a numerical experiment with no independent outcomes. The first probe trace gave 60 correct and 72 ambiguous forecasts. Adding the paired foam surface temperatures at the end of the first rest gave 88 correct and 44 ambiguous. A second contact added nothing once the rest reading was included, and no forecast had the wrong sign.",
+    "The answer depends on how finely the probe resistance is sampled. With seven original resistances, one pair of probe readings separated all 1,440 opposing pairs. With eleven values from 0.030 to 0.040 m² K/W, 312 of 4,352 opposing pairs stayed indistinguishable even with every earlier reading. Starting from case 49's readings, 28 opposing pairs remained after the rest reading. Two came from cases whose sign changed between grids; for the other 26 the smallest temperature gap was about 0.000148 K.",
+    "The proposed reading plan is four temperatures: both probe midpoints 60 s into the first contact and both exposed foam surfaces at the end of the first 300 s rest. Third-use heat still has to be measured directly."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "synthetic readings from the 50 kPa PU foam model, published Gama et al. inputs",
+    "scored": "132 cross-grid cases; 4,608 opposing pairs",
+    "controls": "uniform equal-inventory foam; base versus finer numerical grids"
+  },
+  "numbers": [
+    {
+      "value": "88 of 132",
+      "label": "correct forecasts with the first probe trace and the end-of-rest surface reading",
+      "source": "docs/lab-notebook/cooling-rate/PROBES.md:105"
+    },
+    {
+      "value": "44",
+      "label": "cases still ambiguous with all readings before use three",
+      "source": "docs/lab-notebook/cooling-rate/PROBES.md:108"
+    },
+    {
+      "value": "+11.92 vs −5.96 J/m²",
+      "label": "third-use gain for two cases with identical first contacts",
+      "source": "docs/lab-notebook/cooling-rate/PROBES.md:33"
+    },
+    {
+      "value": "384 of 4,608",
+      "label": "opposing pairs still ambiguous across both grids",
+      "source": "docs/lab-notebook/cooling-rate/PROBES.md:72"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Correct third-use forecasts by readings used",
+      "caption": "132 finer-grid cases matched to base-grid cases within ±0.01 K per reading. No forecast had the wrong sign; the remainder were ambiguous.",
+      "source": "docs/lab-notebook/cooling-rate/PROBES.md:104-108",
+      "items": [
+        { "label": "First probe trace", "hit": 60, "total": 132 },
+        { "label": "First probe trace and rest face", "hit": 88, "total": 132 },
+        { "label": "First probe at 60 s and rest face", "hit": 88, "total": 132 },
+        { "label": "Both earlier probe traces", "hit": 84, "total": 132 },
+        { "label": "Both probe traces and rest faces", "hit": 88, "total": 132 }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "Identical first contacts, opposite outcomes",
+      "caption": "Layered foam minus uniform mix per contact. Filled-face probe resistance 0.034 m² K/W, join 0.01 m² K/W, series mixing in the control. The cases differ only in assumed freezing time.",
+      "source": "docs/lab-notebook/cooling-rate/probe.jsonl line 5, cases[49].gain_J_m2 and cases[51].gain_J_m2; PROBES.md:29-33",
+      "unit": "J/m²",
+      "categories": ["Use 1", "Use 2", "Use 3"],
+      "series": [
+        { "label": "Case 49, 60 s freezing", "values": [151.39, 14.00, 11.92] },
+        { "label": "Case 51, 600 s freezing", "values": [151.39, -7.23, -5.96] }
+      ]
+    }
+  ],
+  "lessons": [
+    "A first-contact measurement cannot rank these two articles: identical first traces led to opposite third-contact outcomes.",
+    "Reading both foam surfaces at the end of the first rest carried the extra information; a second contact added none.",
+    "Separating the last 26 ambiguous pairs would need reading errors below half of a 0.000148 K gap, so third-use heat must be measured directly."
+  ],
+  "next": "Read both probe midpoints 60 s into the first contact and both exposed foam surfaces at the end of the first 300 s rest, then measure third-use heat independently.",
+  "read_first": "docs/lab-notebook/cooling-rate/PROBES.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Probe histories and predictions", "path": "docs/lab-notebook/cooling-rate/probe.jsonl" },
+    { "label": "Sensor assumptions", "path": "docs/delivery/BD-554/foam_probe.json" },
+    { "label": "50 kPa comparison", "path": "docs/lab-notebook/cooling-rate/COMPRESSION.md" },
+    { "label": "Solver guide", "path": "docs/delivery/BD-554/README.md#predict-the-last-use-from-earlier-temperatures" }
+  ],
+  "tags": ["Estimated", "Published data", "Illustrative inputs", "Off-graph Python"]
+}

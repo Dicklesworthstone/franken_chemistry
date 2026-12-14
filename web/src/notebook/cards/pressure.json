@@ -1,0 +1,102 @@
+{
+  "slug": "pressure",
+  "group": "cooling",
+  "order": 4,
+  "title": "Pressure states from two ester blends",
+  "question": "Can two ester blends tell 0.1, 40 and 80 MPa apart at 20 °C by which cells hold crystals?",
+  "verdict": "mixed",
+  "verdict_line": "The chosen pair got all six published phase states right with a 2.35 K smallest margin, but the frozen temperature rule passed on 4 of 6 papers and a later erythritol and xylitol eutectic missed by 7.92 K.",
+  "headline": {
+    "value": "6 / 6",
+    "label": "phase states correct for the chosen pair, smallest margin 2.35 K (bar: 1 K)"
+  },
+  "summary": "The study asked whether two cells of ethyl myristate and ethyl palmitate, read at 20 °C, could signal three pressures by which cells contain crystals. A no-fit ideal model chose the pair from 154 candidates on the published grid, and that pair matched all six intended states against measured boundaries. The same model met the frozen temperature rule on four of six papers and failed a later sugar-alcohol eutectic test.",
+  "story": [
+    "A pressure indicator with no power supply could use two sealed cells of ethyl myristate and ethyl palmitate. At 20 °C the target is liquid in both cells at 0.1 MPa, crystals in cell A only at 40 MPa, and crystals in both at 80 MPa. Counting the cells with crystals would then read out the pressure. Phase-change pressure indicators already exist in public work; this study proposes a formulation and a test.",
+    "The protocol was fixed before mixture temperatures were unmasked. An ideal liquid with pure crystals used measured pure melting points at each pressure and measured fusion heats, with no fitted mixture parameters. For each of six ThermoML papers the model needed a mean absolute error of 3 K or less and at least 25% lower error than a mole-weighted average of pure melting points. A decision rule chose the pair that maximized the worst signed margin across the six target states.",
+    "Across 555 interior liquidus rows the error was 2.34 K against 9.21 K for the weighted average, with 399 rows within 3 K. Four papers passed. Sugar alcohols (3.14 K over 286 rows) and octadecane with fatty acids (3.02 K) failed. The chosen pair, 50.06 and 74.89 mol% ethyl myristate, gave all six intended states with a smallest measured margin of 2.35 K. Only 7 of 154 eligible pairs cleared 1 K, and the runner-up trailed by 0.40 K, equal to the reported expanded temperature uncertainty.",
+    "After reveal, the same rule applied to the weighted-average forecasts chose a pair ranked 49th with 4 of 6 states correct, and ignoring pressure chose the 73rd-ranked pair with 4 of 6. For shifts from 0.1 MPa the weighted average beat the phase model, 0.51 K against 0.70 K, so the pure measurements supply much of the effect. A second freeze on erythritol and xylitol predicted a eutectic at 84.92 °C; the first eligible study reported 77 °C, a +7.92 K miss.",
+    "A new off-grid pair at 48 and 73 mol% has an estimated 3.76 K margin, but post-reveal interpolation between measured neighbors gives only 1.87 K, which makes cell B at 40 MPa the critical measurement. The proposed test has an independent lab code the samples, include pure and identical-cell controls, the earlier pair and directly mixed B, and reject the design for any wrong sign or a margin of 1 K or less."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "six ThermoML papers plus one later sugar-alcohol study",
+    "scored": "555 interior liquidus rows and 20 eutectic temperatures",
+    "controls": "mole-weighted pure melting points, first-order log expansion, best pure pair, ambient-only pure inputs"
+  },
+  "numbers": [
+    {
+      "value": "2.34 K",
+      "label": "mean absolute error, 555 interior liquidus rows (weighted pure control: 9.21 K)",
+      "source": "docs/lab-notebook/pressure/RESULTS.md:92"
+    },
+    {
+      "value": "7 / 154",
+      "label": "eligible pairs that cleared the 1 K margin",
+      "source": "docs/lab-notebook/pressure/RESULTS.md:8"
+    },
+    {
+      "value": "2.35 K",
+      "label": "smallest measured margin for the chosen pair, 6 of 6 states correct",
+      "source": "docs/lab-notebook/pressure/RESULTS.md:27"
+    },
+    {
+      "value": "+7.92 K",
+      "label": "erythritol and xylitol eutectic error (rule: 3 K)",
+      "source": "docs/lab-notebook/pressure/RESULTS.md:113"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Liquidus error by paper",
+      "caption": "Mean absolute error of interior liquidus temperatures, rows in brackets. The frozen rule required the model at or below 3 K and at least 25% below the weighted pure average. Sugar alcohols and octadecane with fatty acids failed.",
+      "source": "docs/lab-notebook/pressure/RESULTS.md:84-91",
+      "unit": "K",
+      "categories": [
+        "Esters under pressure (115)",
+        "Ambient esters (63)",
+        "Decane and esters (29)",
+        "Dodecylcyclohexane and esters (36)",
+        "Sugar alcohols (286)",
+        "Octadecane and fatty acids (26)"
+      ],
+      "series": [
+        { "label": "Ideal model (frozen)", "values": [1.38, 0.96, 2.01, 1.32, 3.14, 3.02] },
+        { "label": "Weighted pure melting points", "values": [4.07, 3.41, 10.38, 3.09, 13.73, 3.41] },
+        { "label": "Log control", "values": [1.76, 0.84, 2.62, 1.51, 3.35, 3.76] }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Worst-state margin of the pair each forecast would pick",
+      "caption": "Smallest measured margin over the six target states for the pair the frozen selection rule chooses from each forecast, with its rank among 154 pairs. Only the ideal model's choice was made before reveal; the other three applied the rule after reveal.",
+      "source": "docs/lab-notebook/pressure/audit.json#selectors",
+      "unit": "K",
+      "items": [
+        { "label": "Ideal model, rank 1", "value": 2.35, "tone": "pass" },
+        { "label": "Log control, rank 6", "value": 1.05, "tone": "control" },
+        { "label": "Weighted pure melting points, rank 49", "value": -3.45, "tone": "control" },
+        { "label": "Ambient pure inputs, rank 73", "value": -7.95, "tone": "control" }
+      ],
+      "threshold": { "value": 1, "label": "1 K margin" }
+    }
+  ],
+  "lessons": [
+    "With measured pure melting points at each pressure, a no-fit ideal model ranked the published pair first among 154, but its lead over the runner-up was within the 0.40 K measurement uncertainty.",
+    "Most of the pressure shift comes from pure-component data: a weighted average of pure melting points predicted shifts better than the phase model, 0.51 K against 0.70 K.",
+    "Predicting where melting finishes did not predict where eutectic melting begins: the erythritol and xylitol curve matched 15 liquidus markers at about 1.35 K but missed the eutectic by 7.92 K."
+  ],
+  "next": "An independent lab should code samples of the 48 and 73 mol% pair, the earlier pair and directly mixed B with pure and identical-cell controls, and reject the design for any wrong sign or a margin of 1 K or less, with cell B at 40 MPa as the critical reading.",
+  "read_first": "docs/lab-notebook/pressure/RESULTS.md",
+  "interactive": "docs/lab-notebook/pressure/indicator.html",
+  "evidence": [
+    { "label": "Frozen protocol", "path": "docs/lab-notebook/pressure/PROTOCOL.md" },
+    { "label": "Scores by paper, system and method", "path": "docs/lab-notebook/pressure/scores.json" },
+    { "label": "Decision and controls", "path": "docs/lab-notebook/pressure/audit.json" },
+    { "label": "Second freeze, polyol pair", "path": "docs/lab-notebook/pressure/extra.md" },
+    { "label": "Polyol curve check", "path": "docs/lab-notebook/pressure/curve-score.json" },
+    { "label": "Replay", "path": "docs/lab-notebook/pressure/REPLAY.md" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Off-graph Python"]
+}

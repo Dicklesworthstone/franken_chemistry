@@ -1,0 +1,79 @@
+{
+  "slug": "coating-onset",
+  "group": "coatings",
+  "order": 1,
+  "title": "Ideal gel onset for an illustrative coating",
+  "question": "At what conversion does an ideal polyurethane coating network first span the sample?",
+  "verdict": "open",
+  "verdict_line": "At the labelled assays the ideal network gels above 0.638779 active-H conversion; dosing to an exact index of 105 moves that by about seven millionths, while the stated assay ranges spread it from 0.62433 to 0.65384.",
+  "headline": {
+    "value": "0.62433–0.65384",
+    "label": "ideal gel-onset conversion across the assay ranges, against 0.63878 at the labelled assays"
+  },
+  "summary": "An illustrative recipe of a polyester diol, a triol and HDI trimer was used to compute where an ideal branching network first gels. The commanded dose and an exact index of 105 give onsets that differ by about seven millionths of conversion. The stated assay ranges move the onset across 0.62433–0.65384, so real batch measurements are needed before any gel prediction.",
+  "story": [
+    "A coating formulator doses isocyanate to a target index and wants to know when the film will gel. This example asks where an ideal, randomly branching network first spans the sample. The illustrative batch has a polyester diol, a triol, 41.53 g of HDI trimer and 0.06 g of water treated as a bifunctional linker.",
+    "The calculation fixes functionalities at 2, 3 and 3 and assumes equal reactivity, independent branches and no cycles. The labelled assays give an isocyanate index of 104.997562. Exact rational arithmetic places the ideal onset at 0.638779 active-H conversion. Dosing to exactly 105 moves it by about seven millionths of conversion.",
+    "The assay ranges matter far more. With OH numbers of 108–116 and 320–340 mg KOH/g and trimer NCO of 21.5–22.1%, the eight assay corners bound the onset between 0.62433 and 0.65384. At 0.63878 the two nominal calculations give opposite answers, and the assay ranges allow either. Past onset the ideal sol fraction falls quickly: 0.490 at 0.70 conversion and 0.0037 at 0.95.",
+    "The recipe is illustrative and nothing was measured or held out. The model predicts no modulus, tack or cure time, and the assay range carries no probabilities. Distinguishing real films needs measurements of the actual batch, its functionality distribution, conversion and gel onset."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "illustrative recipe with labelled assay ranges",
+    "scored": null,
+    "controls": "the same batch dosed to an exact index of 105"
+  },
+  "numbers": [
+    {
+      "value": "0.63878",
+      "label": "ideal onset conversion at the labelled assays",
+      "source": "docs/lab-notebook/examples/jb01.json:21"
+    },
+    {
+      "value": "104.997562",
+      "label": "isocyanate index from the labelled assays",
+      "source": "docs/lab-notebook/examples/jb01.json:18"
+    },
+    {
+      "value": "0.62433–0.65384",
+      "label": "onset range across the eight assay corners",
+      "source": "docs/lab-notebook/examples/jb01_sweep.json#root_bounds"
+    },
+    {
+      "value": "0.490",
+      "label": "ideal sol fraction at 0.70 conversion",
+      "source": "docs/lab-notebook/examples/jb01.json:38"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "lines",
+      "title": "Ideal sol fraction past the gel point",
+      "caption": "The six conversions evaluated at the labelled assays. No gel at 0.6387 and below; the ideal onset is 0.63878. Lines only join the evaluated points. Sol fractions rounded to five significant figures.",
+      "source": "docs/lab-notebook/examples/jb01.json#results",
+      "x_label": "Active-H conversion",
+      "y_label": "Sol fraction",
+      "unit": "fraction",
+      "series": [
+        {
+          "label": "Labelled assays",
+          "points": [[0.6, 1], [0.6387, 1], [0.6388, 0.99976], [0.7, 0.49002], [0.95, 0.0037141], [1, 0.000044183]]
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    "Index rounding is negligible here: dosing to 105 instead of 104.997562 moves the ideal onset by about seven millionths of conversion.",
+    "Assay uncertainty moves the ideal onset across 0.62433–0.65384, so assays on the actual batch come before any gel-time prediction.",
+    "An ideal tree model gives a connectivity threshold only, with no modulus, tack or cure time."
+  ],
+  "next": "Measure the actual batch's assays, functionality distribution, conversion and gel onset.",
+  "read_first": "docs/lab-notebook/examples/coating-onset.html",
+  "interactive": "docs/lab-notebook/examples/coating-onset.html",
+  "evidence": [
+    { "label": "Illustrative recipe", "path": "docs/lab-notebook/examples/jb01.json" },
+    { "label": "Assay sweep", "path": "docs/lab-notebook/examples/jb01_sweep.json" },
+    { "label": "Gel onset explorer", "path": "docs/lab-notebook/examples/coating-onset.html" }
+  ],
+  "tags": ["Estimated", "Illustrative inputs"]
+}

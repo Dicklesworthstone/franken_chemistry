@@ -1,0 +1,175 @@
+{
+  "slug": "vapor",
+  "group": "liquids",
+  "order": 6,
+  "title": "Solvent recovery at a fixed vapor composition",
+  "question": "Can a solvent blend be chosen so the recovered vapor keeps its composition when the liquid feed drifts?",
+  "verdict": "mixed",
+  "verdict_line": "The pure-input model passed its first two vapor screens with 2.11 and 1.79 percentage-point MAE, missed both close-boiling follow-ups, and 0 of 5 recovery designs met the 3-point target on the measured curves.",
+  "headline": {
+    "value": "0 / 5",
+    "label": "solvent-recovery designs within 3 percentage points of target on the measured vapor curves"
+  },
+  "summary": "A Peng–Robinson model calibrated only on pure liquids, with a molecular rule for unlike attractions, predicted bubble temperatures and vapor compositions at 641 published settings for esters with alkanes. It passed its first two frozen screens and missed two later ones. Its most promising recovery design held the vapor nearly constant at about 56 mol% instead of the 61 mol% target.",
+  "story": [
+    "Solvent recovery returns condensed vapor to a coating process, and its value depends on the recovered composition. If a blend's vapor composition barely changes when the liquid feed drifts, small errors in the incoming feed would not carry through. The study asked whether a model using only pure-liquid properties could predict ester and alkane vapor–liquid equilibrium well enough to pick such a blend.",
+    "The model used Peng–Robinson coefficients with each pure attraction calibrated to its own boiling point, and estimated unlike attractions from polarizability, ionization energy, dipoles and molecular size, with no fitted binary parameters. The frozen screen needed vapor mean absolute error (MAE) of 0.03 or less, temperature MAE of 3 K or less, 80% of rows within 0.05 and 5 K together, and 20% lower MAE than uncorrected Peng–Robinson. A design passed only if the measured vapor stayed within 3 percentage points of target while the feed moved by ±5 points.",
+    "The first screen on 194 points gave 2.11 percentage points vapor MAE against 4.18 for uncorrected Peng–Robinson, and a transfer set of 152 points gave 1.79 against 5.17; both passed. Two close-boiling follow-ups missed the vapor goal at 3.14 and 3.63 points. Across 641 settings, 554 met both error bounds, or 542 after counting 12 hits flagged by the stability check as failures.",
+    "The selected design, 61 mol% methyl formate with pentane, was predicted to give 59.9–61.3% vapor over the feed window. The published measurements in that window ranged from 55.7% to 56.1%, so the vapor stayed flat at the wrong level. None of the five designs met its target on measured curves, and four simulated recovery stages narrowed the spread around the wrong center while leaving 6.25% of the original moles.",
+    "A post-reveal control using one common attraction correction for every pair came close, 2.57 against 2.21 points vapor MAE over all 21 curves, and the molecular rule beat it on only 9 of 21 curves for vapor. The 61 mol% target is rejected. A separate buffering test would need blind-coded replicates at new compositions in the flat region, two outer controls and an assay of liquid and vapor composition independent of density."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "four papers",
+    "scored": "641 settings on 21 curves, vapor fraction and temperature",
+    "controls": "uncorrected Peng–Robinson; y = x with linear pure boiling temperatures"
+  },
+  "numbers": [
+    {
+      "value": "641",
+      "label": "experimental settings on 21 curves from four papers",
+      "source": "docs/lab-notebook/vapor/report.html:19"
+    },
+    {
+      "value": "2.11 pp",
+      "label": "first-screen vapor MAE on 194 points in percentage points (uncorrected Peng–Robinson 4.18)",
+      "source": "docs/lab-notebook/vapor/report.html:52"
+    },
+    {
+      "value": "55.82 mol%",
+      "label": "measured-curve vapor at the center of the 61 mol% methyl formate design",
+      "source": "docs/lab-notebook/vapor/report.html:50"
+    },
+    {
+      "value": "7 / 8",
+      "label": "frozen azeotrope-crossing calls, against 6 / 8 for uncorrected Peng–Robinson and an always-absent rule",
+      "source": "docs/lab-notebook/vapor/report.html:58"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Vapor composition error by test group",
+      "caption": "Mean absolute error in vapor ester mole fraction, converted to percentage points and rounded to 0.01, settings in brackets. The frozen screen required 3 points or less and 20% below uncorrected Peng–Robinson; the first two groups passed and the two close-boiling follow-ups missed.",
+      "source": "docs/lab-notebook/vapor/results.json; docs/lab-notebook/vapor/extra_results.json; docs/lab-notebook/vapor/cross_results.json#continuous",
+      "unit": "percentage points",
+      "categories": [
+        "2019 first screen (194)",
+        "2003 transfer (152)",
+        "2014 methyl formate (37)",
+        "2013 propyl acetate (32)",
+        "Eight later curves (226)"
+      ],
+      "series": [
+        {
+          "label": "Uncorrected Peng–Robinson",
+          "values": [
+            4.18,
+            5.17,
+            13.37,
+            5.44,
+            4.41
+          ]
+        },
+        {
+          "label": "Molecular correction (primary)",
+          "values": [
+            2.11,
+            1.79,
+            3.14,
+            3.63,
+            2.22
+          ]
+        },
+        {
+          "label": "y = x null",
+          "values": [
+            13.06,
+            18.23,
+            16.25,
+            6.11,
+            20.65
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Recovery designs on the measured curves",
+      "caption": "Worst departure of the measured vapor curve from each design target across the feed window, interpolated between published points and copied from the report table. The model had forecast 1.06 points for methyl formate with pentane.",
+      "source": "docs/lab-notebook/vapor/report.html:51",
+      "unit": "percentage points",
+      "items": [
+        {
+          "label": "Ethyl acetate + isooctane, 80%",
+          "value": 5.09,
+          "tone": "fail"
+        },
+        {
+          "label": "Ethyl acetate + heptane, 80%",
+          "value": 6.99,
+          "tone": "fail"
+        },
+        {
+          "label": "Methyl butyrate + heptane, 32%",
+          "value": 5.62,
+          "tone": "fail"
+        },
+        {
+          "label": "Methyl formate + pentane, 61%",
+          "value": 5.31,
+          "tone": "fail"
+        },
+        {
+          "label": "Propyl acetate + heptane, 38%",
+          "value": 5.92,
+          "tone": "fail"
+        }
+      ],
+      "threshold": {
+        "value": 3.0,
+        "label": "Acceptance limit 3 points"
+      }
+    }
+  ],
+  "lessons": [
+    "A molecular correction to unlike attractions cut vapor MAE against the geometric-mean rule, from 4.18 to 2.11 percentage points on the first screen.",
+    "A flat predicted vapor curve can sit at the wrong level; the methyl formate design held near 55.8 mol% instead of 61 mol%.",
+    "Beating the geometric-mean rule is weak evidence for the microscopic explanation, since one common correction for all pairs gave 2.57 points MAE against 2.21."
+  ],
+  "next": "Measure equilibrium liquid and vapor composition on blind-coded replicates at new methyl formate and pentane compositions in the flat region, with two outer controls and an assay independent of density.",
+  "read_first": "docs/lab-notebook/vapor/report.html",
+  "interactive": "docs/lab-notebook/vapor/report.html",
+  "evidence": [
+    {
+      "label": "Frozen protocol",
+      "path": "docs/lab-notebook/vapor/plan.md"
+    },
+    {
+      "label": "Methods and next experiment",
+      "path": "docs/lab-notebook/vapor/methods.md"
+    },
+    {
+      "label": "194 first-screen predictions",
+      "path": "docs/lab-notebook/vapor/freeze/prediction.json"
+    },
+    {
+      "label": "First screen and transfer scores",
+      "path": "docs/lab-notebook/vapor/results.json"
+    },
+    {
+      "label": "Crossing test and eight later curves",
+      "path": "docs/lab-notebook/vapor/cross_results.json"
+    },
+    {
+      "label": "Close-boiling follow-ups",
+      "path": "docs/lab-notebook/vapor/extra_results.json"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

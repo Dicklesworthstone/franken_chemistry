@@ -1,0 +1,158 @@
+{
+  "slug": "liquid-response",
+  "group": "liquids",
+  "order": 3,
+  "title": "Binary measurements for liquid mixture predictions",
+  "question": "How much do measured binary interactions improve predictions of density, sound speed and refractive index in liquid mixtures?",
+  "verdict": "mixed",
+  "verdict_line": "One binary measurement per pair put 699 of 702 mixtures inside all three tolerances, but its 1.472 m/s sound-speed MAE did not beat a raw one-point correction at 1.450 m/s, and binary edges alone gave 361 of 621 joint hits for three-component liquids.",
+  "headline": {
+    "value": "699 / 702",
+    "label": "two-component mixtures within all three tolerances after one binary measurement per pair"
+  },
+  "summary": "Three frozen tests on 15 published studies asked how much lower-order measurements improve predictions of density, sound speed and refractive index. One measured mixture per binary pair gave the largest gain for the least work, with 699 of 702 other mixtures inside all three tolerances. Sound speed and three-component mixtures remained harder.",
+  "story": [
+    "Formulating a liquid for an acoustic or optical cell usually starts from pure-component data and perhaps a few mixture measurements. This study asked how much each extra measurement buys: one measured mixture per binary pair, three per pair, or all three binary edges for a three-component liquid. The answer sets how much lab work a screening model needs.",
+    "Three tests were frozen in sequence on 13 December 2026, with manifest digests posted before each reveal. The tolerances were 5 kg/m³ for density, 15 m/s for sound speed and 0.001 for the sodium D-line refractive index, and a joint hit needed every measured property on the row to pass. A gain was claimed only if the primary model beat equally informed controls on both pooled and equal-paper mean absolute error (MAE). The analyst had local file access, so masking was retrospective.",
+    "With one measured mixture per pair, the model held reduced molar departures fixed and met all tolerances on 699 of 702 rows, against 374 for pure additive rules and 643 for a raw one-point correction. Density and index beat both equally informed controls; sound speed did not, at 1.472 m/s MAE against 1.450 m/s for the raw correction. For three-component liquids built from binary edges, 361 of 621 rows were joint hits, and 157 of the 260 misses came from one methanol, acetone and chloroform study where the model underestimated the index.",
+    "Three anchors per pair helped asymmetric alcohol mixtures: speed MAE fell from 3.004 to 1.688 m/s on the same 758 rows, and a stricter 10 mm timing and 1% impedance diagnostic rose from 437 to 613 of 758. These tests measure interpolation and temperature transfer within known chemical pairs; predicting an unseen molecule is a separate question. In the exposed phenoxyethanol data, three anchors still gave 11.73 m/s speed MAE, against 3.84 m/s for a simple volume average.",
+    "For the proposed ethyl lactate timing liquid, the model refuses a number because the ethanol and 1-butanol interaction is missing. The most useful next measurement is density and sound speed of 55.096 mole % ethanol in 1-butanol at 298.15 K, 100 kPa and 3 MHz. At the additive density of 796.82 kg/m³, the speed would need to fall between 1,195.19 and 1,203.20 m/s for the three-cell set to meet its original criteria."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "15 papers",
+    "scored": "4,864 scalar targets on 2,081 rows",
+    "controls": "pure additive rules, Nomoto speed, raw and linear one-point corrections"
+  },
+  "numbers": [
+    {
+      "value": "699 / 702",
+      "label": "joint hits with one measured mixture per pair (raw correction 643, pure additive 374)",
+      "source": "docs/lab-notebook/liquid-response/RESULTS.md:25"
+    },
+    {
+      "value": "361 / 621",
+      "label": "joint hits for three-component rows built from binary edges (pure additive 28)",
+      "source": "docs/lab-notebook/liquid-response/RESULTS.md:24"
+    },
+    {
+      "value": "3.004 → 1.688 m/s",
+      "label": "speed MAE on 758 alcohol rows, one anchor versus three anchors per pair",
+      "source": "docs/lab-notebook/liquid-response/RESULTS.md:53-54"
+    },
+    {
+      "value": "1,195.19–1,203.20 m/s",
+      "label": "speed window the missing ethanol and 1-butanol control must hit at 796.82 kg/m³",
+      "source": "docs/lab-notebook/liquid-response/RESULTS.md:99-100"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Rows inside every tolerance",
+      "caption": "Joint hits need every measured property on the row within 5 kg/m³, 15 m/s and 0.001 index. Each primary model is followed by the pure additive rules on the same rows. The three tests used different chemical populations.",
+      "source": "docs/lab-notebook/liquid-response/sparse_scores.json#pooled.joint; docs/lab-notebook/liquid-response/scores.json#pooled.joint; docs/lab-notebook/liquid-response/stress_scores.json#pooled.joint",
+      "items": [
+        {
+          "label": "Two components, one point per pair",
+          "hit": 699,
+          "total": 702
+        },
+        {
+          "label": "Same rows, pure additive",
+          "hit": 374,
+          "total": 702
+        },
+        {
+          "label": "Three components from binary edges",
+          "hit": 361,
+          "total": 621
+        },
+        {
+          "label": "Same rows, pure additive",
+          "hit": 28,
+          "total": 621
+        },
+        {
+          "label": "Alcohols, three points per pair",
+          "hit": 758,
+          "total": 758
+        },
+        {
+          "label": "Same rows, pure additive",
+          "hit": 557,
+          "total": 758
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Sound speed, one point per pair",
+      "caption": "Pooled mean absolute error on 702 rows, rounded to 0.001 m/s. The primary reduced model had to beat both equally informed one-point controls; the raw correction was lower, so no speed gain was claimed. Density and index did pass this comparison.",
+      "source": "docs/lab-notebook/liquid-response/sparse_scores.json#pooled.metrics.c",
+      "unit": "m/s",
+      "items": [
+        {
+          "label": "Pure additive",
+          "value": 6.647,
+          "tone": "control"
+        },
+        {
+          "label": "One-point raw correction",
+          "value": 1.45,
+          "tone": "control"
+        },
+        {
+          "label": "One-point linear molar",
+          "value": 2.5,
+          "tone": "control"
+        },
+        {
+          "label": "One-point reduced molar (primary)",
+          "value": 1.472,
+          "tone": "fail"
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    "A single measured binary mixture per pair is the cheapest large improvement for density and refractive index predictions within known chemical pairs.",
+    "Sound speed needs more than one anchor per pair, and three anchors still lost to a volume average for phenoxyethanol mixtures.",
+    "Binary edges alone are not enough for some three-component liquids; one study produced 157 of the 260 joint misses."
+  ],
+  "next": "Measure density and sound speed of 55.096 mole % ethanol in 1-butanol at 298.15 K, 100 kPa and 3 MHz to supply the missing binary for the ethyl lactate candidate.",
+  "read_first": "docs/lab-notebook/liquid-response/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    {
+      "label": "Ternary protocol",
+      "path": "docs/lab-notebook/liquid-response/protocol.md"
+    },
+    {
+      "label": "One-point protocol",
+      "path": "docs/lab-notebook/liquid-response/sparse.md"
+    },
+    {
+      "label": "702-row scores",
+      "path": "docs/lab-notebook/liquid-response/sparse_scores.json"
+    },
+    {
+      "label": "Three-point scores",
+      "path": "docs/lab-notebook/liquid-response/stress_scores.json"
+    },
+    {
+      "label": "Lactate test",
+      "path": "docs/lab-notebook/liquid-response/revisit.json"
+    },
+    {
+      "label": "Three freezes and replay",
+      "path": "docs/lab-notebook/liquid-response/REPLAY.md"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

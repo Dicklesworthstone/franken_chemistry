@@ -1,0 +1,37 @@
+[package]
+name = "fchem-web"
+version = "0.1.0"
+edition = "2024"
+license-file = "../../LICENSE"
+publish = false
+description = "The frankenchemistry.com figures' bridge to FrankenChemistry's own Rust: the formula, pu and recipe CLI examples and the SMILES reader, compiled unchanged to wasm32 exports."
+
+# Its own workspace: the root workspace lists its members explicitly and excludes nothing here, so this table keeps
+# `cargo` from treating web/wasm as a member it has to resolve.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Path dependencies on the M0 crates, and through them the same pinned FrankenSim leaf crates the root lock names.
+[dependencies]
+fchem-elements = { path = "../../crates/fchem-elements" }
+fchem-formula = { path = "../../crates/fchem-formula" }
+fchem-formulation = { path = "../../crates/fchem-formulation" }
+fchem-molgraph = { path = "../../crates/fchem-molgraph" }
+# The recipe example's counted-sample codec hashes with it; the same pinned FrankenSim rev as the root workspace.
+fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[lints.rust]
+# deny, not forbid: `exports` must allow `#[unsafe(no_mangle)]`, the only way to give a wasm export a stable name.
+# Every other module, and every included example file, forbids unsafe code.
+unsafe_code = "deny"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+overflow-checks = true

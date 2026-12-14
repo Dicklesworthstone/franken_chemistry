@@ -1,0 +1,98 @@
+{
+  "slug": "cooling-layers",
+  "group": "cooling",
+  "order": 22,
+  "title": "Layer order at fixed foam inventory",
+  "question": "Should the filled foam go near the surface when the total amount of each foam is fixed?",
+  "verdict": "open",
+  "verdict_line": "At 300 s rests the uniform mix beat all six layouts at least once (front half: −570 J/m²); at 1,200 s rests a 5 mm PW05 face on 5 mm P05 kept a minimum gain of +436 J/m² over ten contacts, which turned negative at 0.05 m² K/W join resistance (−285 J/m²).",
+  "headline": {
+    "value": "−570 → +436",
+    "label": "J/m², smallest gain of the front-loaded layout over the uniform mix, 300 s versus 1,200 s rest"
+  },
+  "summary": "With 0.40 kg of PW05 and 0.64 kg of P05 per square metre held fixed, six layer arrangements were simulated against a uniform mix over repeated contacts. No layout beat the uniform mix in every scenario at a five-minute rest. With a twenty-minute rest the front-loaded design won by at least 436 J/m² over ten contacts, but the margin depends on low join resistance and the design recovered less latent capacity.",
+  "story": [
+    "When a cooling pad uses two foams, the placement of the filled foam might matter as much as its amount. This study held the ingredients fixed at 0.40 kg of PW05 and 0.64 kg of P05 per square metre. Every arrangement has 1,481.6 J/(m² K) of sensible heat capacity and 10,040 J/m² of latent capacity.",
+    "Six layouts were compared with a uniform equal-volume mix. Each 300 s contact used a freshly conditioned 323.15 K probe on foam starting at 300.15 K, and the foam carried its temperature and phase state between uses. Each score is the smallest paired difference across three contacts, two conductivity mixing rules, three freezing times (60, 600 and 1,200 s) and two join resistances (0 and 0.01 m² K/W). The layouts and interfaces are hypothetical; the material properties come from Sobolciak et al. and Gama et al. Nothing was held out.",
+    "At a 300 s rest every layout lost at least once. The front-half design came closest at −570 J/m² (−567 J/m² on a finer grid), and the increasing gradient was worst at −2,595 J/m². With parallel conductivity, 1,200 s freezing and 0.01 m² K/W at the join, the front-loaded sample absorbed 860 J/m² more on the first use, then had 1,207 J/m² less latent capacity available after the rest.",
+    "The two strongest layouts were then rerun with a 1,200 s rest taken from the earlier recovery study, after the first results were known. The front half kept a minimum gain of +436 J/m² over ten contacts (+434 J/m² on a finer grid), and the decreasing gradient stayed negative at −309 J/m². Raising the join resistance moved the front-half gain from +261 J/m² at 0.02 m² K/W to −285 J/m² at 0.05 m² K/W. Even while it won on heat, the front-loaded sample had up to 759 J/m² less latent capacity available after rest.",
+    "The decisive experiment compares equal-inventory uniform, face-loaded and reversed coupons, measures the interface resistance under load, records heat on every contact (especially uses three and four) and measures residual latent inventory after each rest."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "two published foam papers with hypothetical layouts and interfaces",
+    "scored": null,
+    "controls": "uniform equal-volume mix with the same masses under the same conditions"
+  },
+  "numbers": [
+    {
+      "value": "−570 J/m²",
+      "label": "front-half smallest gain over the uniform mix, 300 s rest, three contacts",
+      "source": "docs/lab-notebook/cooling-rate/LAYERS.md:30"
+    },
+    {
+      "value": "+436 J/m²",
+      "label": "front-half smallest gain, 1,200 s rest, ten contacts",
+      "source": "docs/lab-notebook/cooling-rate/LAYERS.md:54"
+    },
+    {
+      "value": "−285 J/m²",
+      "label": "front-half smallest gain at 0.05 m² K/W join resistance, 1,200 s rest",
+      "source": "docs/lab-notebook/cooling-rate/LAYERS.md:62"
+    },
+    {
+      "value": "759 J/m²",
+      "label": "largest shortfall in latent capacity after rest, front-loaded versus uniform",
+      "source": "docs/lab-notebook/cooling-rate/LAYERS.md:57"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "Six layouts against the uniform mix, 300 s rest",
+      "caption": "Smallest paired difference in front heat over three contacts and all tested assumptions, base grid. Negative means the layout lost at least once.",
+      "source": "docs/lab-notebook/cooling-rate/LAYERS.md:30-35",
+      "unit": "J/m²",
+      "items": [
+        { "label": "Front half", "value": -570, "tone": "fail" },
+        { "label": "Decreasing gradient", "value": -948, "tone": "fail" },
+        { "label": "Outer quarters", "value": -1031, "tone": "fail" },
+        { "label": "Middle half", "value": -1694, "tone": "fail" },
+        { "label": "Back half", "value": -2238, "tone": "fail" },
+        { "label": "Increasing gradient", "value": -2595, "tone": "fail" }
+      ],
+      "threshold": { "value": 0, "label": "uniform mix" }
+    },
+    {
+      "kind": "lines",
+      "title": "Front-half gain versus join resistance, 1,200 s rest",
+      "caption": "Three contacts. At each resistance, the minimum over two conductivity rules and three freezing times of layout front heat minus the matching uniform control. Computed with a python3 -I script from layouts.jsonl line 9 and rounded to 1 J/m²; matches the +261, +81 and −285 J/m² in LAYERS.md:62.",
+      "source": "docs/lab-notebook/cooling-rate/layouts.jsonl line 9",
+      "x_label": "Join resistance between foams (m² K/W)",
+      "y_label": "Smallest gain over uniform (J/m²)",
+      "unit": "J/m²",
+      "series": [
+        {
+          "label": "Front half",
+          "points": [[0, 613], [0.01, 439], [0.02, 261], [0.03, 81], [0.05, -285], [0.075, -731], [0.1, -1145]]
+        }
+      ],
+      "threshold": { "value": 0, "label": "uniform mix" }
+    }
+  ],
+  "lessons": [
+    "At five-minute rests a uniform mix of the two foams beat every layered arrangement in at least one tested scenario.",
+    "The front-loaded advantage at twenty-minute rests needs a low join resistance: it was positive at 0.03 m² K/W and negative at 0.05 m² K/W in these runs.",
+    "More heat uptake did not come with more recovered latent capacity, so cooling and recharge need separate measurements."
+  ],
+  "next": "Compare equal-inventory uniform, face-loaded and reversed coupons with interface resistance measured under load, recording heat on every contact and residual latent inventory after each rest.",
+  "read_first": "docs/lab-notebook/cooling-rate/LAYERS.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Thirteen comparisons", "path": "docs/lab-notebook/cooling-rate/layouts.jsonl" },
+    { "label": "Six layouts", "path": "docs/delivery/BD-554/foam_layout.json" },
+    { "label": "Recovery study", "path": "docs/lab-notebook/cooling-rate/recovery.json" },
+    { "label": "Solver guide", "path": "docs/delivery/BD-554/README.md#compare-layers-at-fixed-inventory" }
+  ],
+  "tags": ["Estimated", "Post-hoc design", "Published data", "Illustrative inputs", "Off-graph Python"]
+}

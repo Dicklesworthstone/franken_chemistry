@@ -1,0 +1,98 @@
+{
+  "slug": "thermal-memory-extension",
+  "group": "cooling",
+  "order": 2,
+  "title": "Thermal memory after the first six papers",
+  "question": "Can missing pure properties be estimated from chain length, and could a slow freeze or a partial mix fool the two-cell readout?",
+  "verdict": "mixed",
+  "verdict_line": "Chain-length estimates of withheld pure properties put 24 of 31 new liquidus rows within 3 K at 1.79 K mean error; eutectic temperatures failed at 3.77 K, a masked short-chain test put 0 of 57 rows within 3 K, and the original pressure gate stays failed.",
+  "headline": {
+    "value": "24 / 31",
+    "label": "new interior liquidus rows within 3 K with each target's pure properties withheld and estimated, 1.79 K mean error (nearest homolog: 9.01 K)"
+  },
+  "summary": "The follow-up took the four failures of the first thermal-memory test in turn: missing pure-component data, pressure response, blend heat and the readout. Estimating a withheld molecule's melting point and fusion heat from its chain-length homologs met the pooled liquidus and heat rules on three new papers and missed on eutectic temperatures. A structure-only method then failed a masked short-chain test. The pressure and heat changes were developed on exposed data and need fresh tests. A readout model run on illustrative rates shows that a cell that never froze can look like one that mixed, so the next bench test should look for crystals cold and clear liquid warm in both cells.",
+  "story": [
+    "The first study scored an ideal melting model against six papers and left four failures. It needed measured pure properties for every molecule, it missed the pressure test, it put the heat of a 46.4% lauric acid blend at 186.54 J/g against 162.70 J/g measured, and it had no model of how a mixing event becomes visible. This follow-up worked on each one with published data and calculations. No blend was synthesized, no divider was actuated and no optical specimen was measured.",
+    "For missing pure properties, each target molecule was removed from the input library. Its heat and entropy of fusion were fitted as straight lines in chain length over other even-chain members of its family, and their ratio gives the melting point. Forecasts, plan and script were hashed in Beads comment 1108 before the new outcomes were opened, though the analyst could still reach the source files. On three new papers this put 24 of 31 interior liquidus rows within 3 K at 1.79 K mean error, against 9.01 K for copying the nearest homolog, and all four pure fusion heats within 10%. Eutectic temperatures failed the 3 K rule at 3.77 K. The octadecane article alone had 19 of 26 rows within 3 K, short of 75%. A separately scored octanol and decanol pair, previously accessible and outside the training span, had 8 of 13 rows within 3 K and missed its eutectic by 15.75 K.",
+    "A harder masked test used a 2014 record of C8 and C10 acids and alcohols, with every C8 and C10 measurement withheld. The predictor ran on a design file holding only compositions, row types and the measured C12 pure cards, and the forecast was locked by hash in Beads comment 1124 before scoring. Joback group increments anchored to one C12 homolog per family cut the mean liquidus error from 25.51 K (copying the C12 homolog) and 42.01 K (Joback groups alone) to 9.02 K. None of the 57 interior rows and none of the 5 eutectics came within 3 K. Three of four fusion heats were within 10%.",
+    "The pressure and heat work used data already exposed. One shared slope for the four alcohols cut the pressure shift error on 117 rows from 1.423 K to 1.019 K and raised absolute predictions within 3 K from 76 to 92. That still misses the 1 K bar, so the original pressure gate stays failed. On 69 ethyl ester rows the individual slopes did better, 0.506 K against 0.693 K, and that family choice was made after reveal. For heat, an empirical x(1−x) correction carried over from the capric acid analogue moved the 46.4% lauric acid estimate from 186.54 to 168.17 J/g against 162.70 J/g measured. Across three leave-one-acid-out cases the mean error fell from 17.50 to 7.14 J/g.",
+    "The readout model joins cell exchange, first-crystal timing, growth, melting and optical transmission, using illustrative rates with no lab calibration. A cell that never nucleates reads clear when warm, the same as a mixed one. Requiring visible crystals in both cells cold and clear liquid in both warm narrows the intact false-clear range from 0–10.46% to 0–0.34%, and from 100% to 0% when no nuclei form. A partial mix can still pass: with a 60 s contact, cell A enters the clearing window at 59.50% exchange progress and cell B at 89.90%, a rate boundary of 0.9553 g/s that leaves the proposed 1 g/s little margin. A thin bilayer is the suggested alternative. An idealized diffusion bound gives 46 s at 100 µm against 4,602 s at 1 mm."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "five ThermoML melting papers, two high-pressure ThermoML studies and two DSC papers",
+    "scored": "31 new liquidus rows, 4 pure records and 3 eutectics; 13 recovered octanol rows; 57 short-chain liquidus rows; 117 alcohol and 69 ester pressure rows; 3 blend heats",
+    "controls": "nearest-homolog copy, Joback groups alone and a copied C12 homolog; original, other-pair median and fitted-weight pressure slopes; uncorrected additive heat"
+  },
+  "numbers": [
+    {
+      "value": "3.77 K",
+      "label": "eutectic temperature mean error on the new papers, 1 of 3 within 3 K (nearest homolog: 6.65 K)",
+      "source": "docs/lab-notebook/thermal-memory/extension/RESULTS.md:29"
+    },
+    {
+      "value": "0 / 57",
+      "label": "short-chain interior rows within 3 K for the best of three methods, 9.02 K mean error (rounded to 0.01 K)",
+      "source": "docs/lab-notebook/thermal-memory/extension/short-scores.json#summary.last_K.one_anchor"
+    },
+    {
+      "value": "1.019 K",
+      "label": "pooled-slope shift error on 117 alcohol rows at 40, 60 and 80 MPa (bar: 1 K; original slopes: 1.423 K)",
+      "source": "docs/lab-notebook/thermal-memory/extension/RESULTS.md:61"
+    },
+    {
+      "value": "0–0.34%",
+      "label": "modeled chance two intact cells read visible cold then clear warm, illustrative inputs (one warm reading: 0–10.46%)",
+      "source": "docs/lab-notebook/thermal-memory/extension/RESULTS.md:174"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Interior liquidus rows within 3 K, masked tests",
+      "caption": "Rows predicted within 3 K after the forecasts were hashed. The first two rows used chain-length estimates of the withheld pure properties; pooled, 24 of 31 were within 3 K and met the 75% rule, while the octadecane article alone missed it. The octanol and decanol pair lies outside the training span, was accessible before the freeze and was scored separately. The short-chain row is the best of three structure-only methods, Joback increments from one C12 homolog; 13 of its 57 rows lie on branches where the source lists an intercomponent compound, and none of the other 44 was within 3 K either.",
+      "source": "docs/lab-notebook/thermal-memory/extension/cold-scores.json#summary; docs/lab-notebook/thermal-memory/extension/short-scores.json#summary.last_K.one_anchor",
+      "items": [
+        { "label": "Octadecane with decanoic or dodecanoic acid", "hit": 19, "total": 26, "bar": 0.75 },
+        { "label": "Butyl stearate with 1-tetradecanol", "hit": 5, "total": 5, "bar": 0.75 },
+        { "label": "Octanol with decanol, scored separately", "hit": 8, "total": 13 },
+        { "label": "C8 and C10 acids with alcohols", "hit": 0, "total": 57 }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "One warm reading versus a cold and a warm reading",
+      "caption": "Upper end of each modeled probability range that both cells pass the rule, in percent, rounded to 0.01 as in RESULTS.md. For intact cells a pass is a false clear; for rapid exchange it is the wanted signal. Both-clear-warm is exactly 100% with no nucleation and with rapid exchange at 60 s, the paired rule under rapid exchange at 60 s runs from 79.08%, and every other lower end is 0. Inputs are illustrative, including a 0.02 per second nucleation hazard, a 120 s cold hold and an assumed optical threshold, with no lab calibration. No error rate was measured.",
+      "source": "docs/lab-notebook/thermal-memory/extension/RESULTS.md:172-177; docs/lab-notebook/thermal-memory/extension/witness.json",
+      "unit": "%",
+      "categories": [
+        "Intact, 60 s warm",
+        "Intact, no nucleation",
+        "Rapid exchange, 60 s warm",
+        "Rapid exchange, 2 s warm"
+      ],
+      "series": [
+        { "label": "One reading: both clear warm", "values": [10.46, 100, 100, 10.85] },
+        { "label": "Two readings: both visible cold, then clear warm", "values": [0.34, 0, 89.89, 0.73] }
+      ]
+    }
+  ],
+  "lessons": [
+    "Chain-length estimates of withheld pure properties cut new liquidus error from 9.01 K to 1.79 K against the nearest homolog. Eutectic temperatures still missed the 3 K rule, so extrapolated eutectics should not decide a formulation.",
+    "Group increments from a single C12 homolog did not carry down to C8 and C10 acids and alcohols: no interior row came within 3 K.",
+    "A clear warm reading alone cannot separate a mixed cell from one that never froze. Record crystals cold and clearing warm in both cells, and assay each cell, because partial exchange can also pass the optical test."
+  ],
+  "next": "Run a coded bench test with blinded controls for seal integrity, no trigger, premature mixing, partial contact, complete pooling and no nucleation. Measure each cell's composition over time, censored first-crystal times, growth and melting curves and paired transmissions under fixed exposure, and cool to 17.65 °C or colder, a test point that still needs checking on the actual blends.",
+  "read_first": "docs/lab-notebook/thermal-memory/extension/RESULTS.md",
+  "interactive": "docs/lab-notebook/thermal-memory/extension/design.html",
+  "evidence": [
+    { "label": "Pre-reveal plan", "path": "docs/lab-notebook/thermal-memory/extension/plan.md" },
+    { "label": "Cold-start forecasts", "path": "docs/lab-notebook/thermal-memory/extension/cold.json" },
+    { "label": "Cold-start scores", "path": "docs/lab-notebook/thermal-memory/extension/cold-scores.json" },
+    { "label": "Short-chain scores", "path": "docs/lab-notebook/thermal-memory/extension/short-scores.json" },
+    { "label": "Pressure and heat comparisons", "path": "docs/lab-notebook/thermal-memory/extension/comparisons.json" },
+    { "label": "Readout and transport estimates", "path": "docs/lab-notebook/thermal-memory/extension/witness.json" },
+    { "label": "Replay and hashes", "path": "docs/lab-notebook/thermal-memory/extension/REPLAY.md" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Post-hoc design", "Illustrative inputs", "Published data", "Off-graph Python", "Rust recipe"]
+}

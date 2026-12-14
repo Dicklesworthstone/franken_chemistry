@@ -1,0 +1,97 @@
+{
+  "slug": "ice",
+  "group": "cooling",
+  "order": 25,
+  "title": "One glycerol feed for two subzero bands",
+  "question": "Can one glycerol feed, split by partial freezing, buffer heat near both −12 °C and −4 °C?",
+  "verdict": "missed",
+  "verdict_line": "Neither ice-curve model met the pre-stated test of MAE ≤1.00 K and 20% better than the dilute rule (ideal 2.246 °C against 1.756 °C on 15 glycol and glycerol samples), and the chosen 17/36 wt% split's weaker band fell from 37.45 J/g forecast to 15.88 J/g on a measured curve.",
+  "headline": {
+    "value": "37.45 → 15.88 J/g",
+    "label": "weaker-band melting heat of the chosen split, forecast curves versus the Tsurko measured ice curve"
+  },
+  "summary": "The study froze ice-curve forecasts for published sugar, polyol and glycol solutions and used the same models to choose how to split one 28 wt% glycerol feed into two sealed pockets. Both models missed the pre-stated criteria, and all 15 ideal errors on the concentrated samples were warm. On measured curves the chosen split's weaker band dropped to 15.88 J/g, and an 18 wt% single solution became the simpler first test.",
+  "story": [
+    "A cold pack that buffers near both −12 °C and −4 °C needs ice melting in two separate bands. The idea was to partially freeze one 28 wt% glycerol batch, separate the concentrated liquor, and seal the two liquids side by side with the same total glycerol.",
+    "Before any target data were read, ice-curve forecasts in °C from an ideal model and original UNIFAC were frozen and hashed. Each model had to reach MAE ≤1.00 K and be at least 20% better than the dilute rule (−1.86 times molality) on the same rows. The same models chose the design from 459 splits and 45 single concentrations, maximizing the smaller melting heat in the −14 to −10 °C and −6 to −3 °C bands. Eleven splits tied, and a floating-point difference selected 17 and 36 wt% with a worst band of 37.45 J/g.",
+    "Neither model passed. On 14 dilute sugar and sorbitol samples the ideal model averaged 0.065 °C error against 0.063 °C for the dilute rule. On 15 glycol and glycerol samples (Tsurko et al.) it averaged 2.246 °C against 1.756 °C, with all 15 errors warm, and UNIFAC averaged 4.373 °C. Separate water-activity and boiling-point tests on other published data also missed their limits.",
+    "Interpolating six published ice curves cut the chosen split's weaker band from 37.45 J/g to between 15.88 and 21.57 J/g. A new search after seeing the measurements favored 14 and 33 wt% at the same inventory (28.03 J/g), and an 18 wt% single solution with a different glycerol budget gave 31.15 J/g. Both are post-hoc results. The 28 wt% feed left unsplit supplies no heat in the warmer band in any of the curves.",
+    "The decisive experiment compares repeated calorimetry and fixed-time plate uptake for independently prepared lots of the 28 wt% control, the separated 17/36 split, the same two concentrations mixed directly, and 18 wt% alone, with compositions, recoveries and ice content verified independently."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "dairy-science and Tsurko et al. freezing tables, with handbook and DSC diagnostics",
+    "scored": "60 liquidus points: 29 primary experimental rows and 31 diagnostic rows",
+    "controls": "dilute −1.86 b freezing rule; 45 single concentrations; the unsplit 28 wt% feed"
+  },
+  "numbers": [
+    {
+      "value": "2.246 °C",
+      "label": "ideal-model MAE on 15 glycol and glycerol samples; dilute rule 1.756 °C",
+      "source": "docs/lab-notebook/ice/metrics.json#Tsurko/all.ideal.mae"
+    },
+    {
+      "value": "37.45 J/g",
+      "label": "forecast weaker-band heat of the chosen 17/36 wt% split",
+      "source": "docs/lab-notebook/ice/design.json:23"
+    },
+    {
+      "value": "15.88 J/g",
+      "label": "same split on the Tsurko measured ice curve",
+      "source": "docs/lab-notebook/ice/stress.json:46"
+    },
+    {
+      "value": "31.15 J/g",
+      "label": "18 wt% single solution, chosen after seeing the measured curves",
+      "source": "docs/lab-notebook/ice/stress.json:21"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "Weaker-band heat of the chosen split by ice curve",
+      "caption": "Smaller of the two band heats (−14 to −10 °C and −6 to −3 °C) for the 17/36 wt% split, in J/g of total fill. The first two are the forecast curves used for selection; the other six interpolate published measurements. Minimum of each pair in stress.json, rounded to 0.01 J/g.",
+      "source": "docs/lab-notebook/ice/stress.json#selected",
+      "unit": "J/g",
+      "items": [
+        { "label": "Ideal forecast", "value": 37.70, "tone": "neutral" },
+        { "label": "UNIFAC forecast", "value": 37.45, "tone": "neutral" },
+        { "label": "Lane", "value": 21.57, "tone": "neutral" },
+        { "label": "Olsen", "value": 20.47, "tone": "neutral" },
+        { "label": "Bureau", "value": 19.88, "tone": "neutral" },
+        { "label": "Feldman", "value": 19.33, "tone": "neutral" },
+        { "label": "Spangler", "value": 18.76, "tone": "neutral" },
+        { "label": "Tsurko", "value": 15.88, "tone": "neutral" }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "Ice-curve error by solute",
+      "caption": "Mean absolute error of frozen forecasts, samples in brackets. The pre-stated pass needed ≤1.00 K and at least 20% below the dilute rule on the same rows; no model passed. UNIFAC is omitted because sucrose had no UNIFAC forecast; its error was larger in every other group.",
+      "source": "docs/lab-notebook/ice/metrics.json",
+      "unit": "°C",
+      "categories": ["Sucrose (8)", "Sorbitol (6)", "Glycerol (6)", "1,2-Propanediol (4)", "Ethylene glycol (5)"],
+      "series": [
+        { "label": "Dilute rule", "values": [0.038, 0.095, 1.028, 2.689, 1.884] },
+        { "label": "Ideal model", "values": [0.040, 0.099, 1.294, 3.203, 2.623] }
+      ]
+    }
+  ],
+  "lessons": [
+    "Ideal and group-contribution ice curves ran warm for concentrated glycols and glycerol, so a design that depends on the −14 to −10 °C band needs measured liquidus data.",
+    "After the measured curves were seen, an 18 wt% single solution (31.15 J/g) beat the best fixed-inventory split (28.03 J/g) on the weaker band, so the simpler formulation is the first test.",
+    "A separated split must be compared with the same two concentrations mixed directly, because the model cannot distinguish the two manufacturing routes."
+  ],
+  "next": "Compare repeated calorimetry and fixed-time plate uptake for independently prepared lots of the 28 wt% control, the separated 17/36 split, the directly mixed split and 18 wt% alone.",
+  "read_first": "docs/lab-notebook/ice/REPLAY.md",
+  "interactive": "docs/lab-notebook/ice/research.html",
+  "evidence": [
+    { "label": "Plan", "path": "docs/lab-notebook/ice/protocol.md" },
+    { "label": "459 splits and 45 controls", "path": "docs/lab-notebook/ice/design.json" },
+    { "label": "Frozen forecasts", "path": "docs/lab-notebook/ice/forecasts.csv" },
+    { "label": "Ice-curve scores", "path": "docs/lab-notebook/ice/metrics.json" },
+    { "label": "Sensitivity", "path": "docs/lab-notebook/ice/stress.json" },
+    { "label": "Heat transfer", "path": "docs/lab-notebook/ice/transport.json" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Post-hoc design", "Off-graph Python"]
+}

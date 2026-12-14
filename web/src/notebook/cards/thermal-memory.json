@@ -1,0 +1,91 @@
+{
+  "slug": "thermal-memory",
+  "group": "cooling",
+  "order": 1,
+  "title": "A blend that remembers mixing",
+  "question": "Can two separated blends of lauric acid and 1-tetradecanol record a past mixing event in how they melt at 32 °C?",
+  "verdict": "mixed",
+  "verdict_line": "The no-fit model met the frozen 3 K screen on all six atmospheric papers (130 of 135 survey rows within 3 K) and failed the pressure test with 76 of 117 rows within 3 K, short of the 75% bar.",
+  "headline": {
+    "value": "130 / 135",
+    "label": "survey liquidus rows within 3 K, 0.98 K mean error (bar: 75%)"
+  },
+  "summary": "The study asked whether lauric acid and 1-tetradecanol, stored as two off-eutectic blends in separate cells, could record a mixing event as a change in melting at 32 °C. An ideal-solution model using only pure-component data was frozen and scored against six published papers in two masked rounds plus a pressure test. Atmospheric melting temperatures fell within the 3 K screen on every paper, the pressure predictions failed, and the proposed one-use mixing witness still needs a bench test.",
+  "story": [
+    "Lauric acid and 1-tetradecanol melt lower when mixed than either does alone. The study proposes storing 100 g of the pair as two off-eutectic blends in separate cells. The model puts the last crystal of cell A at 36.00 °C and of cell B at 40.00 °C, while the same inventory mixed together clears at 26.73 °C. Rewarmed to 32 °C, untouched cells should still hold crystals and a mixed sample should be fully liquid, so the cells would record whether a barrier was ever opened while both were liquid. The model says nothing about what opens that barrier.",
+    "The model uses only measured pure melting points and fusion heats: one ideal liquid, pure crystals and no fitted mixture parameters. Before any mixture temperature was opened, the code, inputs, recipe and forecasts were hashed and the digest recorded in a Beads comment. The pass rule, fixed in advance for each paper, was a mean absolute error of 3 K or less, at least 75% of rows within 3 K, and an error no more than 75% of the better simple baseline. A second freeze added three papers scored with pure inputs taken from other publications, plus a pressure test.",
+    "At atmospheric pressure the model held. The three survey papers put 130 of 135 interior rows within 3 K at 0.98 K mean error. The transfer round put 122 of 149 within 3 K at 1.87 K; every paper passed, though four pair-level subsets failed. Measurement precision was a harder bar: only 47 of 135 survey errors fit inside the source's 95% expanded temperature uncertainty.",
+    "The pressure test failed. Extrapolating each pure alcohol's melting slope from 0.1 and 20 MPa, the model put 76 of 117 mixture rows at 40, 60 and 80 MPa within 3 K, short of 75%. Its shift error of 1.42 K exceeded the 1 K bar and lost to a control that applied one common slope to every mixture (1.02 K), even though all 12 withheld pure points were within 3 K.",
+    "For the proposed cells, interpolating the published 2014 curve puts the lower separate clearing temperature 7.58 K above the pooled one, clearing the frozen 4 K gap. The largest interpolated error, 1.96 K, barely met the 2 K cutoff, and the source's 0.7 K expanded uncertainty exceeds that cushion. The next step is a coded bench test by an independent lab with intact, opened, directly pooled and pure-component controls."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "six ThermoML papers",
+    "scored": "135 survey, 149 transfer and 117 high-pressure liquidus rows, plus 18 eutectics",
+    "controls": "linear blending, higher or lower pure melting point, no-pressure and common-slope models"
+  },
+  "numbers": [
+    {
+      "value": "0.98 K",
+      "label": "mean absolute error, 135 survey rows (130 within 3 K)",
+      "source": "docs/lab-notebook/thermal-memory/RESULTS.md:98"
+    },
+    {
+      "value": "122 / 149",
+      "label": "transfer rows within 3 K, 1.87 K mean error",
+      "source": "docs/lab-notebook/thermal-memory/RESULTS.md:100"
+    },
+    {
+      "value": "76 / 117",
+      "label": "rows at 40, 60 and 80 MPa within 3 K (bar: 75%)",
+      "source": "docs/lab-notebook/thermal-memory/RESULTS.md:129"
+    },
+    {
+      "value": "7.58 K",
+      "label": "interpolated gap between the lower separate and the pooled clearing temperature (bar: 4 K)",
+      "source": "docs/lab-notebook/thermal-memory/RESULTS.md:38"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Liquidus rows within 3 K, by round",
+      "caption": "Interior liquidus rows predicted within 3 K by the frozen ideal model. The 75% bar applied to each paper in the survey and transfer rounds and to the 117 pooled rows at 40, 60 and 80 MPa.",
+      "source": "docs/lab-notebook/thermal-memory/audit.json#counts",
+      "items": [
+        { "label": "Survey, three papers", "hit": 130, "total": 135, "bar": 0.75 },
+        { "label": "Transfer, three papers", "hit": 122, "total": 149, "bar": 0.75 },
+        { "label": "High pressure, 40–80 MPa", "hit": 76, "total": 117, "bar": 0.75 }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "Pressure shift error grows with pressure",
+      "caption": "Mean absolute error of the predicted melting shift from 0.1 MPa, 39 rows per pressure, rounded to 0.001 K. 20 MPa was a calibration boundary scored separately. The frozen rule needed the pooled 40–80 MPa shift error at or below 1 K and below both controls; the frozen model scored 1.42 K, the common slope 1.02 K and no pressure effect 13.79 K.",
+      "source": "docs/lab-notebook/thermal-memory/transfer-scores.json#pressure",
+      "unit": "K",
+      "categories": ["20 MPa", "40 MPa", "60 MPa", "80 MPa"],
+      "series": [
+        { "label": "Individual slopes (frozen model)", "values": [0.536, 1.007, 1.437, 1.824] },
+        { "label": "One common slope (control)", "values": [0.495, 0.881, 1.050, 1.124] }
+      ]
+    }
+  ],
+  "lessons": [
+    "An ideal model with only pure-component inputs predicted atmospheric last-crystal temperatures for these acid and alcohol pairs within the 3 K screen on all six papers.",
+    "Pure melting slopes extrapolated to 40–80 MPa did worse than one common slope for every mixture, so this model should not be used to predict pressure response.",
+    "A close eutectic temperature (0.24 K error) did not locate the eutectic composition: the published minimum lies near 0.398 acid mole fraction against the model's 0.457."
+  ],
+  "next": "An independent lab should prepare coded, randomized replicates of each premix, a directly pooled sample, intact and opened two-cell controls and a pure-component split, and measure last-crystal disappearance at 32 °C by calorimetry and polarized microscopy.",
+  "read_first": "docs/lab-notebook/thermal-memory/RESULTS.md",
+  "interactive": "docs/lab-notebook/thermal-memory/explorer.html",
+  "evidence": [
+    { "label": "First freeze", "path": "docs/lab-notebook/thermal-memory/protocol.md" },
+    { "label": "Transfer and pressure freeze", "path": "docs/lab-notebook/thermal-memory/transfer.md" },
+    { "label": "Survey scores", "path": "docs/lab-notebook/thermal-memory/scores.json" },
+    { "label": "Transfer and pressure scores", "path": "docs/lab-notebook/thermal-memory/transfer-scores.json" },
+    { "label": "Uncertainty and repeats", "path": "docs/lab-notebook/thermal-memory/audit.json" },
+    { "label": "Replay and hashes", "path": "docs/lab-notebook/thermal-memory/REPLAY.md" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Off-graph Python", "Rust recipe"]
+}

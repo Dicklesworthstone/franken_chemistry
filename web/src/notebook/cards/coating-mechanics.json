@@ -1,0 +1,96 @@
+{
+  "slug": "coating-mechanics",
+  "group": "coatings",
+  "order": 4,
+  "title": "Gel recovery without the original strands",
+  "question": "After a heat pulse, does a reconnected coating still contain its original load-bearing network?",
+  "verdict": "reversed",
+  "verdict_line": "Tracking which bonds never broke showed the body losing its continuous original network at 393.0–395.5 s while staying above the gel threshold; the 13 apparent pulse-and-recover successes kept at most 1.13% of original effective strands in their weakest body cell, and no layered case in two screens (144 and 192 cases) met both stronger thresholds.",
+  "headline": {
+    "value": "1.13%",
+    "label": "most original effective strands kept in the weakest body cell among 13 apparent recoveries"
+  },
+  "summary": "The study replayed the earlier two-layer furan-maleimide design while tracking whether each bond had broken since a reference time. The coating can reconnect while containing almost no network from before the pulse. Two screens with stronger retention and recovery thresholds found no passing design, and the earlier candidate is dropped as a strength-retention lead.",
+  "story": [
+    "The reversible-coating study predicted that a skin could lose and regain connectivity. A formulator might read gel recovery as strength recovery. This follow-up asked whether the reconnected network still contains bonds that never broke.",
+    "The model now follows the first break of each bond population in every cell, using the same 110 g inventory, Safaei et al. kinetic parameters and an ideal randomly branching network. With a 0.520 skin, one day of aging and no ineffective bonds, the skin lost its network of unbroken bonds at 300.0–301.5 s from the start of heating and the body at 393.0–395.5 s. At 2,952 s the body still had 0.2383 mol/kg of current strands and zero continuous strands from the start. It stayed above the gel threshold after its network of unbroken bonds stopped spanning the layer.",
+    "A shorter pulse, ending the 88 °C dwell at 358 s, looked promising on the original criterion: 13 of 20 scenarios at a 0.474 skin and one day of aging met it after two hours. The strongest of those kept 1.13% of its initial effective strands in the weakest body cell. After this comparison, illustrative thresholds were set: at least 10% body retention and at least 50% skin recovery after two hours. Two screens of 144 and 192 layered cases found none that passed both; the best skin recovery among cases keeping 10% was 16.0% and 46.1%.",
+    "A retrospective rank check against published Young's moduli for seven Terryn et al. formulations, all previously seen, gave Spearman 0.955 for the simple limiting site concentration and 0.750 for modeled effective strands. The network model showed no advantage over the inventory baseline.",
+    "The useful physical test compares split and mixed materials under the same history, recording through-thickness temperature, time-resolved conversion, small-strain relaxation at fixed strain and recovery after unloading. A renewed gel signal with little stress retention would support this account."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "Safaei et al. kinetic parameters and Terryn et al. tensile data, previously seen",
+    "scored": "7 formulations, 21 rank pairs, retrospective",
+    "controls": "pooled same-inventory films; limiting site concentration as a ranking baseline"
+  },
+  "numbers": [
+    {
+      "value": "1.13%",
+      "label": "original effective strands kept in the weakest body cell, best of 13 apparent recoveries",
+      "source": "docs/lab-notebook/coating-mechanics/RESULTS.md:62"
+    },
+    {
+      "value": "0.2383 mol/kg",
+      "label": "current body strands at 2,952 s, with zero continuous strands from the start",
+      "source": "docs/lab-notebook/coating-mechanics/RESULTS.md:38"
+    },
+    {
+      "value": "0 of 144, 0 of 192",
+      "label": "layered cases meeting both 10% body retention and 50% skin recovery",
+      "source": "docs/lab-notebook/coating-mechanics/RESULTS.md:76-77"
+    },
+    {
+      "value": "0.955 vs 0.750",
+      "label": "rank correlation with measured modulus, limiting sites versus effective strands",
+      "source": "docs/lab-notebook/coating-mechanics/ranks.txt:1-4"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Short pulse, scenarios meeting the original recovery criterion",
+      "caption": "Out of 20 scenarios per row. Criterion: all cells initially connected, no active skin strands at 358 s, a reconnected skin at observation, and surviving strands in every body cell. Correlated scenarios with no probability attached. Pooled controls never met it.",
+      "source": "docs/lab-notebook/coating-mechanics/RESULTS.md:53-58",
+      "unit": "scenarios of 20",
+      "categories": ["After 5 min", "After 2 h", "After 8 h"],
+      "series": [
+        { "label": "0.474 skin, 1 day", "values": [1, 13, 5] },
+        { "label": "0.520 skin, 1 day", "values": [0, 11, 1] },
+        { "label": "0.474 skin, 7 days", "values": [0, 14, 16] },
+        { "label": "0.520 skin, 7 days", "values": [0, 13, 13] }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Rank correlation with published Young's modulus",
+      "caption": "Spearman rank correlation over seven Terryn et al. formulations at seven assumed days. The 21 pairs share seven formulations. Retrospective; the labels had been seen.",
+      "source": "docs/lab-notebook/coating-mechanics/ranks.txt:1-5",
+      "unit": "Spearman ρ",
+      "items": [
+        { "label": "Limiting site concentration", "value": 0.955, "tone": "control" },
+        { "label": "Modeled adducts", "value": 0.883, "tone": "neutral" },
+        { "label": "Effective strands", "value": 0.750, "tone": "neutral" },
+        { "label": "Phantom strands", "value": 0.464, "tone": "neutral" },
+        { "label": "Gel mass fraction", "value": 0.143, "tone": "neutral" }
+      ]
+    }
+  ],
+  "lessons": [
+    "A reconnected gel can contain almost none of its original network, so gel recovery does not show strength recovery.",
+    "No tested split, ratio or timing kept 10% of the body's original strands while recovering 50% of the skin.",
+    "Simple limiting site concentration ranked the seven published moduli better than the modeled adduct, gel and strand counts."
+  ],
+  "next": "Compare split and mixed materials under the same history with through-thickness temperature, time-resolved conversion, small-strain relaxation at fixed strain and recovery after unloading.",
+  "read_first": "docs/lab-notebook/coating-mechanics/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Pulse", "path": "docs/lab-notebook/coating-mechanics/pulse.json" },
+    { "label": "Recovery", "path": "docs/lab-notebook/coating-mechanics/rest.json" },
+    { "label": "Tensile ranks", "path": "docs/lab-notebook/coating-mechanics/ranks.txt" },
+    { "label": "Checks on 1,712 scenarios", "path": "docs/lab-notebook/coating-mechanics/proof.txt" },
+    { "label": "Split screen", "path": "docs/lab-notebook/coating-mechanics/redistribute.json" },
+    { "label": "Warm screen", "path": "docs/lab-notebook/coating-mechanics/warm.json" }
+  ],
+  "tags": ["Estimated", "Published data", "Post-hoc design", "Off-graph Python"]
+}

@@ -1,0 +1,192 @@
+{
+  "slug": "optics",
+  "group": "liquids",
+  "order": 5,
+  "title": "Density gradient at constant refractive index",
+  "question": "Can a liquid change density by 50 kg/m³ or more while its refractive index stays within 0.001, for flow imaging?",
+  "verdict": "mixed",
+  "verdict_line": "Adding binary excess volumes cut primary index MAE from 0.00810 to 0.00119 and passed the optical screen, density missed with 5.43 kg/m³ MAE against 5 kg/m³, and 2 of 3 blind pair choices stayed within 0.001 at both wavelengths.",
+  "headline": {
+    "value": "0.00062",
+    "label": "largest measured index gap at 670 and 925 nm for the blind ethylene glycol pair, an estimated 52.6 kg/m³ apart (limit 0.001)"
+  },
+  "summary": "Frozen models predicted refractive index and density for water, ethanol and glycol mixtures from three published studies, then chose liquid pairs blind. Accounting for volume change on mixing passed the optical screen, density narrowly missed, and two of three blind pair choices met the 0.001 index limit. A fixed-glycol two-stock gradient was proposed after the reveal for a bench test.",
+  "story": [
+    "Flow imaging through a stratified liquid needs layers that differ in density but bend light the same way, otherwise the image distorts. The study asked whether water, ethanol and glycol mixtures can change density by at least 50 kg/m³ while the refractive index stays within 0.001, and whether a model can find such compositions before seeing the measured indices.",
+    "Inputs were fixed before any ternary property was viewed. The primary screen was ethylene glycol at 670 nm: mean absolute error (MAE) of 0.002 or less, at least 80% of rows within 0.003 and 25% lower MAE than the better linear average. Density needed MAE of 5 kg/m³ or less and 25% below additive volumes. A blind search then picked, in each glycol family, the measured pair with at least 50 kg/m³ predicted density contrast and the smallest predicted index gap.",
+    "Pure-component optics did worse than a simple mass average, 0.00810 against 0.00515 MAE. Adding the excess volumes of the water–ethanol and water–glycol pairs cut the error to 0.00119 with 35 of 36 rows within 0.003, which passed. Density improved from 17.75 to 5.43 kg/m³ MAE, but all 34 predictions were low and the 5 kg/m³ target was missed. Viscosity, locked after the density reveal, met its screen at 7.81% mean absolute percentage error.",
+    "The blind ethylene glycol pair measured index gaps of 0.00036 and 0.00062 at 670 and 925 nm, ranking 7th of 356 eligible pairs. The triethylene glycol pair ranked first of 68; the diethylene glycol pair missed at 0.00213, and its archived 925 nm values duplicate the 670 nm values. The corrected model still has a mean signed error of −0.00111, so it cannot hit an absolute index target.",
+    "After the reveal, the study proposed two stocks with 20 wt% ethylene glycol, one in water and one in ethanol, with a modeled index spread near 0.00096 at 670 nm over a 52.3 kg/m³ density increase. Reported index uncertainties of 0.00034–0.00035 can consume that margin. The proposed bench test uses a separate custodian and 14 specimens in three blocks, and requires the upper uncertainty limit on index spread to stay at or below 0.001 at both wavelengths."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "three papers",
+    "scored": "88 ternary compositions at two wavelengths, 34 densities, 34 viscosities",
+    "controls": "mass- and volume-average index, additive-volume density, log mass and mole viscosity averages"
+  },
+  "numbers": [
+    {
+      "value": "0.00119",
+      "label": "EG 670 nm index MAE with binary excess volumes (pure optics 0.00810, mass average 0.00515)",
+      "source": "docs/lab-notebook/optics/scores.json#optical.1-670.pair.mae"
+    },
+    {
+      "value": "5.43 kg/m³",
+      "label": "density MAE on 34 rows, 13 within 5 kg/m³ (target MAE 5 kg/m³)",
+      "source": "docs/lab-notebook/optics/scores.json#density.pair.mae"
+    },
+    {
+      "value": "7 / 356",
+      "label": "rank of the blind ethylene glycol pair among eligible pairs by measured index gap",
+      "source": "docs/lab-notebook/optics/scores.json#choices.1.rank"
+    },
+    {
+      "value": "7.81%",
+      "label": "viscosity mean absolute percentage error on 34 measurements, 32 within 20%",
+      "source": "docs/lab-notebook/optics/flow_stats.json#pair.mae"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Refractive index error by glycol and wavelength",
+      "caption": "Mean absolute error in index units, rounded to 0.00001, on 36, 36 and 16 ternary rows per glycol. The primary screen was ethylene glycol (EG) at 670 nm: MAE 0.002 or less, 80% within 0.003 and 25% below the better average. The diethylene glycol (DEG) 925 nm record repeats its 670 nm values.",
+      "source": "docs/lab-notebook/optics/scores.json#optical",
+      "unit": "index units",
+      "categories": [
+        "EG 670 nm",
+        "EG 925 nm",
+        "DEG 670 nm",
+        "DEG 925 nm",
+        "TEG 670 nm",
+        "TEG 925 nm"
+      ],
+      "series": [
+        {
+          "label": "Mass average",
+          "values": [
+            0.00515,
+            0.00505,
+            0.00519,
+            0.00519,
+            0.00565,
+            0.00562
+          ]
+        },
+        {
+          "label": "Volume average",
+          "values": [
+            0.00766,
+            0.00752,
+            0.00837,
+            0.00837,
+            0.00903,
+            0.00895
+          ]
+        },
+        {
+          "label": "Pure-component optics",
+          "values": [
+            0.0081,
+            0.00796,
+            0.00898,
+            0.00898,
+            0.00975,
+            0.00967
+          ]
+        },
+        {
+          "label": "With binary excess volume",
+          "values": [
+            0.00119,
+            0.00114,
+            0.00111,
+            0.00111,
+            0.00096,
+            0.00098
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Blind pair choices, measured index gap",
+      "caption": "Absolute index difference between the two measured compositions chosen before the indices were revealed, rounded to 0.00001. Both wavelengths had to stay at or below 0.001. Estimated density gaps were 52.6, 64.5 and 73.7 kg/m³.",
+      "source": "docs/lab-notebook/optics/scores.json#choices",
+      "unit": "index units",
+      "items": [
+        {
+          "label": "EG pair, 670 nm",
+          "value": 0.00036,
+          "tone": "pass"
+        },
+        {
+          "label": "EG pair, 925 nm",
+          "value": 0.00062,
+          "tone": "pass"
+        },
+        {
+          "label": "DEG pair, 670 nm",
+          "value": 0.00213,
+          "tone": "fail"
+        },
+        {
+          "label": "DEG pair, 925 nm",
+          "value": 0.00213,
+          "tone": "fail"
+        },
+        {
+          "label": "TEG pair, 670 nm",
+          "value": 0.00041,
+          "tone": "pass"
+        },
+        {
+          "label": "TEG pair, 925 nm",
+          "value": 5e-05,
+          "tone": "pass"
+        }
+      ],
+      "threshold": {
+        "value": 0.001,
+        "label": "Pass limit 0.001"
+      }
+    }
+  ],
+  "lessons": [
+    "Volume change on mixing dominates the optical error here; pure-component Lorentz–Lorenz optics did worse than a mass average until binary excess volumes were added.",
+    "The corrected model can rank compositions for a flat index but carries a −0.00111 bias, too large for an absolute index target.",
+    "Archived data need checks before design: every diethylene glycol index at 925 nm repeats its 670 nm value."
+  ],
+  "next": "Freeze the fixed-glycol test with an external custodian, then measure index at 670 and 925 nm, density and viscosity on 42 coded specimens at 25 °C.",
+  "read_first": "docs/lab-notebook/optics/report.html",
+  "interactive": "docs/lab-notebook/optics/report.html",
+  "evidence": [
+    {
+      "label": "Protocol",
+      "path": "docs/lab-notebook/optics/protocol.md"
+    },
+    {
+      "label": "Optics, density and blind choice scores",
+      "path": "docs/lab-notebook/optics/scores.json"
+    },
+    {
+      "label": "Interpolation diagnostics",
+      "path": "docs/lab-notebook/optics/checks.json"
+    },
+    {
+      "label": "Gradient predictions",
+      "path": "docs/lab-notebook/optics/gradient/predictions.json"
+    },
+    {
+      "label": "Proposed bench test",
+      "path": "docs/lab-notebook/optics/bench.md"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Post-hoc design",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

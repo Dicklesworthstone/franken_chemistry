@@ -1,0 +1,149 @@
+{
+  "slug": "acoustic",
+  "group": "liquids",
+  "order": 2,
+  "title": "Acoustic delay at constant impedance",
+  "question": "Can three liquids vary ultrasound delay while keeping acoustic impedance nearly constant?",
+  "verdict": "mixed",
+  "verdict_line": "Only additive density beat its arithmetic controls in the first freeze, every locked liquid-pair choice missed, relied on a disputed source or passed by less than the measurement uncertainty, and stock-based ternary forecasts met timing and impedance together on 11 of 66 states.",
+  "headline": {
+    "value": "11 / 66",
+    "label": "ternary states where stock-based forecasts met both the 0.020 µs timing and 1% impedance limits"
+  },
+  "summary": "Three frozen tests on nine published papers scored 1,556 targets to see whether pure-liquid data could predict mixtures and pick liquid pairs with different sound speeds at matched index or impedance. The locked pair choices did not hold up, and a measured binary stock improved ternary forecasts without making them usable for timing. A three-cell ethyl lactate formulation was chosen after scoring and remains untested.",
+  "story": [
+    "An ultrasound timing check needs liquids that change the time a pulse takes to cross a cell while changing the acoustic load very little, so that reflections stay comparable. Acoustic impedance is density times sound speed. The study asked whether density, refractive index and sound speed of mixtures could be predicted from pure liquids, and whether those predictions could select suitable liquid pairs.",
+    "Three local freezes covered 1,556 scalar targets at 548 interior states in nine publications. A method counted as useful only if it beat each arithmetic control on both pooled and equal-paper mean absolute error (MAE). Each locked pair choice had a measured pass rule, for example an index gap of 0.001 or less and a speed gap of at least 30 m/s at 298.15 K. Each later design used lessons from the earlier reveals.",
+    "In the first freeze only additive density beat its controls. The Wood rule underestimated speeds by 27.72 m/s on average, with 31.135 m/s MAE against 6.011 m/s for a volume mean. The two single-temperature pair choices that passed on paper both depend on a component identity conflict between a 2004 paper and its archive record, and the four-temperature choice missed at all four temperatures. In the second freeze the locked lactate pair had a 49.96 m/s speed gap and a 1.072% impedance mismatch against a 1% limit.",
+    "In the third freeze, treating a measured ether and alcohol binary as a stock and adding water improved all three average errors for both alcohols. States with all three properties inside the limits rose from 1 to 19 of 66, and only 11 of 66 forecasts met both the 0.020 µs travel-time and 1% impedance limits. After scoring, a three-cell set from ethyl lactate, 1-butanol and ethanol stocks was selected; its published endpoints imply a 49.31 m/s speed gap, 0.178% impedance mismatch and 0.333 µs delay contrast over 10 mm.",
+    "The decisive test is an independent lab measuring all three cells at 298.15 K, 100 kPa and 3 MHz with independently prepared replicates. It requires a fast minus slow speed of at least 40 m/s, an impedance span of 1% or less and a middle delay within 0.020 µs of the endpoint mean, which needs about 1,214.02–1,219.95 m/s in the middle cell."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "nine papers",
+    "scored": "1,556 scalar targets at 548 states",
+    "controls": "mole, mass and volume means; Nomoto speed"
+  },
+  "numbers": [
+    {
+      "value": "1,556",
+      "label": "scalar targets at 548 interior states in nine publications",
+      "source": "docs/lab-notebook/acoustic/RESULTS.md:56"
+    },
+    {
+      "value": "31.135 m/s",
+      "label": "pooled Wood speed MAE on 337 binary states (volume mean 6.011 m/s)",
+      "source": "docs/lab-notebook/acoustic/RESULTS.md:80"
+    },
+    {
+      "value": "1.072%",
+      "label": "impedance mismatch of the locked lactate pair (limit 1%)",
+      "source": "docs/lab-notebook/acoustic/RESULTS.md:118"
+    },
+    {
+      "value": "1 → 19 / 66",
+      "label": "ternary states with all three properties inside limits, pure ingredients versus measured stock",
+      "source": "docs/lab-notebook/acoustic/RESULTS.md:137-138"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "First freeze, sound speed error",
+      "caption": "Pooled mean absolute error on 337 binary states predicted from pure liquids, rounded to 0.001 m/s. Wood was the primary rule and missed its arithmetic controls; it underestimated speeds by 27.72 m/s on average.",
+      "source": "docs/lab-notebook/acoustic/scores.json#pooled.c",
+      "unit": "m/s",
+      "items": [
+        {
+          "label": "Wood (primary)",
+          "value": 31.135,
+          "tone": "fail"
+        },
+        {
+          "label": "Nomoto",
+          "value": 6.103,
+          "tone": "neutral"
+        },
+        {
+          "label": "Volume mean",
+          "value": 6.011,
+          "tone": "control"
+        },
+        {
+          "label": "Mole mean",
+          "value": 17.497,
+          "tone": "control"
+        }
+      ]
+    },
+    {
+      "kind": "tally",
+      "title": "Ternary states inside the limits",
+      "caption": "66 water, alcohol and ether states. The first two rows need density, index and speed within 5 kg/m³, 0.001 and 15 m/s. The last two use volume-mean speed and need 10 mm travel time within 0.020 µs and impedance within 1%, a check run after the reveal on the frozen forecasts.",
+      "source": "docs/lab-notebook/acoustic/ternary_scores.json#scores.pooled; docs/lab-notebook/acoustic/timing.json#scores",
+      "items": [
+        {
+          "label": "Pure ingredients, all three properties",
+          "hit": 1,
+          "total": 66
+        },
+        {
+          "label": "Measured stock plus water, all three properties",
+          "hit": 19,
+          "total": 66
+        },
+        {
+          "label": "Pure ingredients, timing and impedance",
+          "hit": 1,
+          "total": 66
+        },
+        {
+          "label": "Measured stock plus water, timing and impedance",
+          "hit": 11,
+          "total": 66
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    "The Wood effective-medium rule underestimated sound speed by 27.72 m/s on average, while volume-mean and Nomoto estimates had MAEs near 6 m/s.",
+    "Archived records can conflict with their papers: two apparent design passes depended on a disputed component identity.",
+    "A measured binary stock improved ternary forecasts, yet 55 of 66 states still missed the combined timing and impedance limits, so the post-reveal three-cell set has a narrow margin for model error."
+  ],
+  "next": "Have an independent lab measure the three ethyl lactate cells at 298.15 K, 100 kPa and 3 MHz against a 40 m/s speed gap, a 1% impedance span and a 0.020 µs midpoint delay limit.",
+  "read_first": "docs/lab-notebook/acoustic/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    {
+      "label": "First freeze protocol",
+      "path": "docs/lab-notebook/acoustic/protocol.md"
+    },
+    {
+      "label": "First freeze scores",
+      "path": "docs/lab-notebook/acoustic/scores.json"
+    },
+    {
+      "label": "Source conflicts",
+      "path": "docs/lab-notebook/acoustic/audit.json"
+    },
+    {
+      "label": "Ternary stock scores",
+      "path": "docs/lab-notebook/acoustic/ternary_scores.json"
+    },
+    {
+      "label": "Proposed ternary",
+      "path": "docs/lab-notebook/acoustic/redesign.json"
+    },
+    {
+      "label": "Replay and freeze records",
+      "path": "docs/lab-notebook/acoustic/REPLAY.md"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Post-hoc design",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

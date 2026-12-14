@@ -1,0 +1,180 @@
+{
+  "slug": "ternary-response",
+  "group": "liquids",
+  "order": 4,
+  "title": "Fixing ternary and temperature transfer errors",
+  "question": "Which of the earlier liquid-mixture errors can a small, targeted correction fix on fresh published data?",
+  "verdict": "mixed",
+  "verdict_line": "Carrying a speed ratio across temperature cut sound-speed MAE on 728 masked changes from 3.98 to 2.20 m/s, but the molar interior correction beat raw corrections only on index, and volume coordinates raised pooled density MAE from 0.355 to 0.380 kg/m³.",
+  "headline": {
+    "value": "3.98 → 2.20 m/s",
+    "label": "sound-speed MAE on 728 masked temperature changes, with all five studies improved"
+  },
+  "summary": "Three sequential frozen tests on 12 published studies each targeted one failure left by the earlier liquid-response work. Temperature transfer of sound speed improved in all five test studies. Interior corrections for three-component liquids and a change of composition coordinate helped some liquids and properties and hurt others.",
+  "story": [
+    "The earlier liquid-response tests left three weak spots: three-component interiors, sound speed at temperatures away from the calibration point, and mixtures of very different molecular sizes. Each matters to anyone filling in a property table for a formulation from a few measurements. This study tried one correction per weak spot and tested each on new papers.",
+    "Each correction was chosen using already exposed data, then frozen before scoring on fresh ThermoML studies, with the calibration rows removed from every method. An endpoint counted as improved only if both pooled and equal-paper mean absolute error (MAE) fell against the controls. Rebuilding inputs with withheld values stripped gave identical inputs in all three trials; the same analyst had file access throughout.",
+    "For three-component liquids, fitting a residual through three interior measurements raised joint density and index hits from 125 to 175 of 225. The same correction applied directly to raw density and index reached 166, and only the index cleared both comparisons with raw. Most of the net advantage came from one ionic liquid study, where the worst errors were still 13.77 kg/m³ and 0.00926.",
+    "For temperature transfer, holding the ratio of predicted speed to a volume-weighted pure speed constant cut speed MAE on 728 changed temperatures from 3.98 to 2.20 m/s, and all five studies improved. A simpler offset rule won on equal-paper MAE, 1.65 against 1.67 m/s. Switching to volume-fraction coordinates raised joint hits from 225 to 230 of 236 and cut speed MAE from 2.39 to 2.10 m/s, but pooled density MAE rose from 0.355 to 0.380 kg/m³, so it did not count as an improvement.",
+    "A fitted interior residual can absorb projection errors, temperature effects or source bias, so it cannot identify a three-body force. The next measurements are more interior points for acetic acid with water at the reference temperature, repeated at a second temperature, and the alcohol and ionic liquid binary at the actual target temperature."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "12 papers",
+    "scored": "1,588 target states in three freezes",
+    "controls": "pair-only and size-weighted Köhler rules, raw-property corrections, fixed compression, pure average and offset rules"
+  },
+  "numbers": [
+    {
+      "value": "3.98 → 2.20 m/s",
+      "label": "pooled speed MAE on 728 changed temperatures, fixed compression versus speed ratio",
+      "source": "docs/lab-notebook/ternary-response/RESULTS.md:89"
+    },
+    {
+      "value": "125 → 175 / 225",
+      "label": "joint density and index hits with three interior measurements (raw correction 166)",
+      "source": "docs/lab-notebook/ternary-response/RESULTS.md:42"
+    },
+    {
+      "value": "441 → 595 / 728",
+      "label": "rows meeting 0.020 µs over 10 mm and 1% impedance after the ratio rule",
+      "source": "docs/lab-notebook/ternary-response/RESULTS.md:94"
+    },
+    {
+      "value": "0.355 → 0.380 kg/m³",
+      "label": "pooled density MAE under volume coordinates, which blocked an improvement claim",
+      "source": "docs/lab-notebook/ternary-response/RESULTS.md:117"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Sound speed after a temperature change",
+      "caption": "Mean absolute error on the 728 masked rows at changed temperatures, rows in brackets, rounded to 0.01 m/s. The ratio rule beat fixed compression and the pure average on pooled and equal-paper error; the offset rule won on equal-paper error.",
+      "source": "docs/lab-notebook/ternary-response/thermal_scores.json#transfer",
+      "unit": "m/s",
+      "categories": [
+        "2-butanol and alkanes (66)",
+        "Ammonium salt and alcohols (380)",
+        "DMSO and amines (120)",
+        "Amino alcohol mixtures (36)",
+        "Furfural and alcohols (126)",
+        "Pooled (728)"
+      ],
+      "series": [
+        {
+          "label": "Fixed compression departure",
+          "values": [
+            1.38,
+            4.6,
+            1.4,
+            3.59,
+            6.02,
+            3.98
+          ]
+        },
+        {
+          "label": "Pure volume average",
+          "values": [
+            13.37,
+            7.63,
+            7.71,
+            4.95,
+            3.06,
+            7.24
+          ]
+        },
+        {
+          "label": "Offset",
+          "values": [
+            0.76,
+            3.38,
+            0.85,
+            2.29,
+            0.97,
+            2.26
+          ]
+        },
+        {
+          "label": "Speed ratio (primary)",
+          "values": [
+            0.89,
+            3.24,
+            0.85,
+            2.41,
+            0.96,
+            2.2
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "tally",
+      "title": "Three-component rows, density and index together",
+      "caption": "225 rows from four papers that report both properties; a hit needs density within 5 kg/m³ and index within 0.001. The two corrections use three interior measurements per paper, excluded from scoring.",
+      "source": "docs/lab-notebook/ternary-response/scores.json#groups.dual",
+      "items": [
+        {
+          "label": "Size-weighted pairs",
+          "hit": 120,
+          "total": 225
+        },
+        {
+          "label": "Pair rule only",
+          "hit": 125,
+          "total": 225
+        },
+        {
+          "label": "Raw density and index correction",
+          "hit": 166,
+          "total": 225
+        },
+        {
+          "label": "Molar correction (primary)",
+          "hit": 175,
+          "total": 225
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    "Carrying a dimensionless speed ratio across temperature beat holding the compression departure fixed in all five test studies.",
+    "Three interior measurements improve ternary predictions, but most of the gain over a simple raw correction came from one paper.",
+    "Volume-fraction coordinates helped the ionic liquid and alcohol systems and hurt acetic acid with water, so both coordinates stay available."
+  ],
+  "next": "Measure additional interior points for acetic acid with water at the reference temperature and repeat them at a second temperature to separate composition curvature from thermal drift.",
+  "read_first": "docs/lab-notebook/ternary-response/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    {
+      "label": "Interior correction protocol",
+      "path": "docs/lab-notebook/ternary-response/protocol.md"
+    },
+    {
+      "label": "Interior controls",
+      "path": "docs/lab-notebook/ternary-response/scores.json"
+    },
+    {
+      "label": "Temperature protocol",
+      "path": "docs/lab-notebook/ternary-response/thermal.md"
+    },
+    {
+      "label": "Temperature transfer",
+      "path": "docs/lab-notebook/ternary-response/thermal_scores.json"
+    },
+    {
+      "label": "Volume coordinates",
+      "path": "docs/lab-notebook/ternary-response/size_scores.json"
+    },
+    {
+      "label": "Three replays",
+      "path": "docs/lab-notebook/ternary-response/replay.py"
+    }
+  ],
+  "tags": [
+    "Estimated",
+    "Masked forecast",
+    "Published data",
+    "Off-graph Python"
+  ]
+}

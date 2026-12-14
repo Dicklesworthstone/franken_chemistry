@@ -1,0 +1,96 @@
+{
+  "slug": "reversible-coating",
+  "group": "coatings",
+  "order": 3,
+  "title": "A coating layer that switches twice",
+  "question": "Can a coating layer lose connectivity, regain it and lose it again during one heating cycle?",
+  "verdict": "mixed",
+  "verdict_line": "Masked gel-temperature forecasts for eight published formulations met every pre-stated limit (8/8 in range, MAE 2.10 K, worst 3.30 K, rank correlation 1.0), but the time-dependent model failed the separate 20% improvement test against plain equilibrium, which scored 1.92 K.",
+  "headline": {
+    "value": "2.10 K vs 1.92 K",
+    "label": "gel-temperature MAE, coupled kinetic model versus equilibrium, eight masked formulations"
+  },
+  "summary": "The study proposed a 20/80 split of a furan-maleimide coating whose thin skin is predicted to lose, regain and lose connectivity during a hot hold and ramp. A masked test of the kinetic model on eight published formulations passed its accuracy criteria. The more elaborate time-dependent model did no better than equilibrium, and the switching sequence itself has not been measured.",
+  "story": [
+    "A coating that can disconnect, reconnect and disconnect again at controlled times could release or heal on command. This study asked whether a split furan-maleimide (DPBM) layer could show that sequence during one heating program, using the same total inventory as a uniform film.",
+    "The candidate puts 20% of the dry mass in a skin with a maleimide-to-furan site ratio of 0.520 and the rest at 0.882546, pooling to 0.80. After 24 h at 25 °C the plates heat to 88 °C at 15 K/min, hold 45 min, ramp at 0.75 K/min to 111 °C and hold 10 min. With no ineffective bonds the skin loses connectivity 2.10 min after reaching 88 °C, regains it at 9.82 min and loses it again at 74.53 min. The selected design kept that sequence in 20 of 20 weighing scenarios at ±0.10 g and 19 of 20 at ±0.25 g; the pooled controls kept it in none.",
+    "To test the kinetic model, predictions for eight formulations from Terryn et al. (2022) were hashed before target temperatures were read from the paper's figures. The pass required all eight in range, MAE ≤5 K, worst ≤10 K and rank correlation ≥0.90, and separately asked for 20% lower MAE than each baseline. The coupled model met the main test with 8/8, MAE 2.10 K and worst 3.30 K. Equilibrium from the same rate constants scored 1.92 K, so the improvement test failed against it. It passed against a constant 105 °C guess (8.80 K).",
+    "The accuracy test checks gel temperature only. The double switch, adhesion, separation, strength recovery and reuse were not measured, and the rate constants had already informed earlier studies. The coating-mechanics follow-up found that the modeled reconnection is made mostly of new bonds.",
+    "The next experiment tests the isolated skin with independent conversion measurement and multi-frequency rheometry, alongside no-dwell and same-inventory uniform controls. The mechanism should be abandoned if the dip and recovery do not appear."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "Terryn et al. 2022 reversible networks, with Safaei et al. 2021 rate constants",
+    "scored": "8 masked gel temperatures",
+    "controls": "equilibrium from the same rates; constant 105 °C; pooled uniform film for the design"
+  },
+  "numbers": [
+    {
+      "value": "2.10 K",
+      "label": "coupled-model MAE, eight masked formulations",
+      "source": "docs/lab-notebook/reversible-coating/scores.txt:1"
+    },
+    {
+      "value": "1.92 K",
+      "label": "equilibrium MAE on the same eight",
+      "source": "docs/lab-notebook/reversible-coating/scores.txt:2"
+    },
+    {
+      "value": "20 of 20",
+      "label": "weighing scenarios keeping the double switch, selected 0.520 skin at ±0.10 g",
+      "source": "docs/lab-notebook/reversible-coating/RESULTS.md:41"
+    },
+    {
+      "value": "9.82 min",
+      "label": "time the skin regains connectivity after reaching 88 °C, no ineffective bonds",
+      "source": "docs/lab-notebook/reversible-coating/RESULTS.md:20"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "Gel-temperature error by model, eight formulations",
+      "caption": "Mean absolute error against Terryn et al. The supplement staircase produced crossings for six of eight formulations and is scored on those six. Rounded to 0.01 K.",
+      "source": "docs/lab-notebook/reversible-coating/scores.txt:1-5",
+      "unit": "K",
+      "items": [
+        { "label": "Coupled primary", "value": 2.10, "tone": "pass" },
+        { "label": "Equilibrium, same rates", "value": 1.92, "tone": "control" },
+        { "label": "Continuous ramp", "value": 2.31, "tone": "neutral" },
+        { "label": "Supplement staircase (6 of 8)", "value": 1.77, "tone": "neutral" },
+        { "label": "Constant 105 °C", "value": 8.80, "tone": "control" }
+      ],
+      "threshold": { "value": 5, "label": "pre-stated MAE limit" }
+    },
+    {
+      "kind": "tally",
+      "title": "Weighing scenarios that keep the double switch",
+      "caption": "Each set of 20 combines four bond-thinning assumptions with the command and four attainable whole-batch weighings. These are correlated design scenarios with no probability attached.",
+      "source": "docs/lab-notebook/reversible-coating/RESULTS.md:38-42",
+      "items": [
+        { "label": "Selected 0.520 skin, ±0.10 g", "hit": 20, "total": 20 },
+        { "label": "Selected 0.520 skin, ±0.25 g", "hit": 19, "total": 20 },
+        { "label": "Earlier 0.474 skin, ±0.10 g", "hit": 14, "total": 20 },
+        { "label": "Earlier 0.474 skin, ±0.25 g", "hit": 13, "total": 20 },
+        { "label": "Pooled controls", "hit": 0, "total": 20 }
+      ]
+    }
+  ],
+  "lessons": [
+    "Adding time-dependent kinetics did not improve gel-temperature forecasts over equilibrium for these eight formulations.",
+    "The 20 of 20 scenario count covers weighing error in the model only; it says nothing about reaction time or failure probability.",
+    "Reconnection in the model presumes continuous contact, so strength recovery needs its own test."
+  ],
+  "next": "Test the isolated skin first, with independent conversion measurement and multi-frequency rheometry alongside no-dwell and same-inventory homogeneous controls.",
+  "read_first": "docs/lab-notebook/reversible-coating/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Criteria", "path": "docs/lab-notebook/reversible-coating/criteria.md" },
+    { "label": "Original forecasts", "path": "docs/lab-notebook/reversible-coating/sealed.json" },
+    { "label": "Scores", "path": "docs/lab-notebook/reversible-coating/scores.txt" },
+    { "label": "960 scenarios", "path": "docs/lab-notebook/reversible-coating/robust.json" },
+    { "label": "Earlier sensitivity", "path": "docs/lab-notebook/reversible-coating/sensitivity.json" },
+    { "label": "Forecast hashes", "path": "docs/lab-notebook/reversible-coating/original/freeze.sha256" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Off-graph Python"]
+}

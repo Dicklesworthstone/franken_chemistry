@@ -1,0 +1,95 @@
+{
+  "slug": "melting",
+  "group": "cooling",
+  "order": 6,
+  "title": "Where the melting heat goes",
+  "question": "How much melting heat does a two-cell fatty-acid design place inside narrow windows near 20 and 28 °C?",
+  "verdict": "mixed",
+  "verdict_line": "Of three masked liquidus sets, hexadecane passed only with UNIFAC (96 of 98 rows within 3 K), the alcohol set passed with both models, and the three-acid ternary failed both with 10 of 20 rows within 3 K.",
+  "headline": {
+    "value": "85.32 J/g",
+    "label": "estimated heat in the 27–29 °C window after revising the warm cell (original design: 0 J/g)"
+  },
+  "summary": "The study scored an ideal model and the original UNIFAC activity model against 161 masked liquidus temperatures from three papers, then used them to revise a two-cell fatty-acid design. UNIFAC fixed large errors for acids in hexadecane but did not help the three-acid ternary. The revised warm cell puts an estimated 85.32 J/g into the 27–29 °C window, where the original design and the pooled control had none.",
+  "story": [
+    "A cooling insert is only as useful as the heat it absorbs inside the temperature band that matters. A melting step that sits 1 °C outside a ±1 °C window contributes nothing to it. This study asked how much estimated latent heat two separated fatty-acid cells place inside windows around 20 and 28 °C, and how well the liquid models behind that estimate predict published melting temperatures.",
+    "The file of 161 forecasts from an ideal model and from original UNIFAC, a group-contribution activity model with empirical parameters, was hashed with the scoring thresholds before any mixture temperature was inspected. The screens required a mean absolute error of 3 K or less, at least 75% of rows within 3 K and 30% lower error than linear interpolation; UNIFAC also had to beat the ideal model by 15%.",
+    "For hexadecane with acids and triglycerides (98 rows), the ideal model scored 3.09 K with 69 rows within 3 K and UNIFAC 1.23 K with 96, so only UNIFAC passed. A post-score split showed the gain came from 47 acid rows (5.455 to 1.280 K), while 51 triglyceride rows got slightly worse (0.905 to 1.176 K). For alcohols with acids (43 rows), ideal scored 1.15 K and UNIFAC 1.45 K; both passed the basic screen and ideal was better. The three-acid ternary (20 rows) failed both at 3.34 and 3.41 K.",
+    "In the design, the original warm cell's predicted melting step sat too close to the window edge and delivered 0 J/g in 27–29 °C. A revised warm cell of 41.794 g capric and 8.061 g palmitic acid, beside a cold cell of 31.671 g capric and 18.474 g lauric acid, gives an estimated 85.32 J/g there, with a modeled minimum of 81.61 J/g under ±1 g reading errors that excludes model error. The pooled control gives 0 J/g. The capric and palmitic pair was previously exposed, so the revision is design work outside the masked score, and published capric and palmitic compositions report lower transitions.",
+    "A side check on earlier vapor data showed the same activity model improves composition error at 100–101.325 kPa (2.199 to 1.112 percentage points) but fails at 1500 kPa, meeting the joint limits on 30 of 130 cases against 105 before. The proposed falsifier is blinded calorimetry on three independent batches, rejecting the design for less than 60 J/g in either band or less than a 30 J/g warm-band advantage over pooled."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "three ThermoML papers",
+    "scored": "161 interior liquidus temperatures",
+    "controls": "linear interpolation of pure melting points; pooled single-cell control for the design"
+  },
+  "numbers": [
+    {
+      "value": "1.23 K",
+      "label": "UNIFAC mean error, hexadecane set, 96 of 98 within 3 K (ideal: 3.09 K)",
+      "source": "docs/lab-notebook/melting/final-scores.txt:8"
+    },
+    {
+      "value": "10 / 20",
+      "label": "three-acid ternary rows within 3 K for either model (bar: 75%)",
+      "source": "docs/lab-notebook/melting/final-scores.txt:17"
+    },
+    {
+      "value": "85.32 J/g",
+      "label": "estimated 27–29 °C window heat of the revised design",
+      "source": "docs/lab-notebook/melting/variant-results.json#variant-0.01-28-1.command.window_J_g"
+    },
+    {
+      "value": "81.61 J/g",
+      "label": "modeled minimum under ±1 g reading errors, excluding model error",
+      "source": "docs/lab-notebook/melting/trial.md:42"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "tally",
+      "title": "Liquidus rows within 3 K, by system and model",
+      "caption": "Masked liquidus forecasts within 3 K. The 75% bar was one of three screens; mean error at or below 3 K and a 30% gain over linear interpolation were also required.",
+      "source": "docs/lab-notebook/melting/final-scores.txt",
+      "items": [
+        { "label": "Hexadecane, ideal", "hit": 69, "total": 98, "bar": 0.75 },
+        { "label": "Hexadecane, UNIFAC", "hit": 96, "total": 98, "bar": 0.75 },
+        { "label": "Alcohol and acid, ideal", "hit": 40, "total": 43, "bar": 0.75 },
+        { "label": "Alcohol and acid, UNIFAC", "hit": 39, "total": 43, "bar": 0.75 },
+        { "label": "Three acids, ideal", "hit": 10, "total": 20, "bar": 0.75 },
+        { "label": "Three acids, UNIFAC", "hit": 10, "total": 20, "bar": 0.75 }
+      ]
+    },
+    {
+      "kind": "grouped",
+      "title": "Estimated heat inside ±1 °C windows",
+      "caption": "Ideal-model window heat in J/g at the commanded masses, rounded to 0.01 J/g. The original split pairs capric with stearic acid in the warm cell; the revision uses palmitic acid. Pooled cases mix each inventory into one cell. No calorimetry was run.",
+      "source": "docs/lab-notebook/melting/variant-results.json#*-0.01-20-1 and *-0.01-28-1",
+      "unit": "J/g",
+      "categories": ["19–21 °C", "27–29 °C"],
+      "series": [
+        { "label": "Original split", "values": [84.8, 0] },
+        { "label": "Original pooled", "values": [102.02, 0] },
+        { "label": "Revised split", "values": [85.32, 85.32] },
+        { "label": "Revised pooled", "values": [25.61, 0] }
+      ]
+    }
+  ],
+  "lessons": [
+    "A one-degree shift of a melting step can move its whole heat outside a narrow window; the original warm cell put 0 J/g into 27–29 °C.",
+    "UNIFAC's empirical group interactions fixed acid and alkane errors (5.455 to 1.280 K) but did not help triglycerides, alcohols or the three-acid ternary.",
+    "Liquidus accuracy does not establish the area under a melting peak, so the window heat needs a direct calorimetry test."
+  ],
+  "next": "Run blinded, baseline-subtracted calorimetry on three independent batches of the separate cells, the pooled control and the original design, and reject the design for less than 60 J/g in either band or less than a 30 J/g warm-band advantage over pooled.",
+  "read_first": "docs/lab-notebook/melting/trial.md",
+  "interactive": "docs/lab-notebook/melting/report.html",
+  "evidence": [
+    { "label": "161 forecasts", "path": "docs/lab-notebook/melting/forecasts.json" },
+    { "label": "Scores", "path": "docs/lab-notebook/melting/final-scores.txt" },
+    { "label": "Weighing variants", "path": "docs/lab-notebook/melting/variant-results.json" },
+    { "label": "Revised recipe", "path": "docs/lab-notebook/melting/variant.toml" },
+    { "label": "Forecast hashes", "path": "docs/lab-notebook/melting/original/freeze.sha256" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Post-hoc design", "Published data", "Off-graph Python", "Rust recipe"]
+}

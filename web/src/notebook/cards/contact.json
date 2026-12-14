@@ -1,0 +1,104 @@
+{
+  "slug": "contact",
+  "group": "cooling",
+  "order": 20,
+  "title": "Repeated contact, calorimetry and robot sensor",
+  "question": "Does the first-contact ranking of two fatty-acid layers persist on reuse, and can the models behind it predict measured data?",
+  "verdict": "mixed",
+  "verdict_line": "A sensor model fitted on 30 aluminum contacts predicted 240 held-out robot contacts with 0.150 K mean absolute error and met the 0.5 K limit in all three conditions; the phase-chart model failed both calorimetry criteria on 42 masked acid mixtures, with 0/42 onsets within 2 K.",
+  "headline": {
+    "value": "0.150 K",
+    "label": "mean absolute error over 240 held-out robot contacts; an unchanged-sensor forecast scored 1.035 K"
+  },
+  "summary": "The study asked whether a two-layer fatty-acid article keeps its first-contact advantage over repeated uses, and tested the models behind that prediction against published measurements. A calibrated buried-sensor model passed a masked test on 240 robot contacts. The ideal phase-chart model failed a masked calorimetry test on 42 ternary acid mixtures, which limits any material choice built on it.",
+  "story": [
+    "A cooling layer has to absorb heat on every contact. This study modeled two 5 mm layers, each loaded with 15% active material: P holds decanoic acid and B a blend of decanoic, dodecanoic and octadecanoic acids. With a 4 K assumed freezing shift, 300 s contacts and 300 s rests, the finer grid predicts 14.149 kJ/m² of second-use heat with P facing the probe and 12.275 kJ/m² with the same article reversed. That 1.87 kJ/m² order effect is the proposed experiment. It is a better target than the 0.15 kJ/m² lead over pooled acids, which 0.01 m² K/W of interlayer resistance cuts to 0.025 kJ/m².",
+    "The phase chart behind those numbers was then checked against published calorimetry (Kant et al., 2016). Forty-three predictions were frozen before scoring and one row was excluded from the masked subset, leaving 42. The pre-stated criteria were errors of at most 2 K in onset and 20 J/g in heat, plus a 25% improvement over the lowest pure melting point and the mean pure fusion heat. Both endpoints failed for both acid families: 0/42 onsets within 2 K, 5/42 heats within 20 J/g, and heat was overpredicted on every row. The model's errors were 5.75 K and 47.69 J/g against 13.35 K and 54.39 J/g for the controls.",
+    "The sensor test used 270 published robot contacts from one session. One shared sensor depth parameter and one contact resistance were fitted on 30 aluminum trials. Forecasts for the other 240 (60 aluminum, 90 ambient pine, 90 cold pine) were hashed before 1,000 readings per contact were scored. Errors were 0.140 K, 0.094 K and 0.213 K by condition, under the 0.5 K limit, and both wood conditions beat the constant-sensor and metal-only comparators by at least 25%. Forecasts from the published effusivities with a nominal sensor (1.824 K) or from rough property guesses (1.859 K) did worse than assuming the sensor reading stays unchanged (1.035 K).",
+    "The fitted resistance sat at its lower bound with a Jacobian condition number near 17 million, so the fit identifies neither a physical resistance nor a sensor depth. These are correlated, same-session public records masked by the analyst, with no independent custodian. The next test transfers the calibration without refitting to a different sensor, apparatus or session, and measures contact heat with separate calorimetry."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "Kant et al. 2016 acid calorimetry and a public robot thermal-contact dataset",
+    "scored": "42 masked acid mixtures; 240 held-out robot contacts at 1,000 readings each",
+    "controls": "unchanged sensor, metal-only transfer, nominal and rough property forecasts; lowest pure melting point and mean pure fusion heat"
+  },
+  "numbers": [
+    {
+      "value": "0.150 K",
+      "label": "mean absolute error, 240 held-out robot contacts",
+      "source": "docs/lab-notebook/contact/work.md:76"
+    },
+    {
+      "value": "1.035 K",
+      "label": "error of the unchanged-sensor comparator on the same contacts",
+      "source": "docs/lab-notebook/contact/robot.json#scores.all.unchanged.mae"
+    },
+    {
+      "value": "0/42",
+      "label": "masked acid mixtures with predicted onset within 2 K",
+      "source": "docs/lab-notebook/contact/work.md:63"
+    },
+    {
+      "value": "1.87 kJ/m²",
+      "label": "predicted second-use order effect, P facing versus B facing the probe",
+      "source": "docs/lab-notebook/contact/work.md:28"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Held-out robot contacts, error by condition",
+      "caption": "Mean absolute error over 1,000 readings per contact, held-out trials in brackets. The pre-stated limit was 0.5 K per condition, plus at least 25% lower error than the constant-sensor and metal-only comparators on both wood conditions. Values rounded to 0.001 K.",
+      "source": "docs/lab-notebook/contact/robot.json#scores",
+      "unit": "K",
+      "categories": [
+        "Aluminum (60)",
+        "Ambient pine (90)",
+        "Cold pine (90)"
+      ],
+      "series": [
+        {
+          "label": "Calibrated model",
+          "values": [0.140, 0.094, 0.213]
+        },
+        {
+          "label": "Unchanged sensor",
+          "values": [1.290, 0.294, 1.605]
+        },
+        {
+          "label": "Nominal published properties",
+          "values": [1.581, 0.776, 3.034]
+        }
+      ]
+    },
+    {
+      "kind": "tally",
+      "title": "Masked calorimetry, 42 acid mixtures",
+      "caption": "Rows within the pre-stated error limits. Both acid families failed both endpoints, and predicted heat was high on every row.",
+      "source": "docs/lab-notebook/contact/work.md:63",
+      "items": [
+        { "label": "Onset within 2 K", "hit": 0, "total": 42 },
+        { "label": "Heat within 20 J/g", "hit": 5, "total": 42 },
+        { "label": "Both", "hit": 0, "total": 42 }
+      ]
+    }
+  ],
+  "lessons": [
+    "A sensor model calibrated on aluminum transferred to ambient and cold pine within the same session, so contact temperature can be predicted for that apparatus.",
+    "The ideal phase chart overpredicted fusion heat on all 42 acid mixtures, so it cannot choose between fatty-acid blends without lot-specific calorimetry.",
+    "The 1.87 kJ/m² layer-order effect is a better first experiment than the 0.15 kJ/m² lead over pooled acids, which falls to 0.025 kJ/m² with 0.01 m² K/W of interlayer resistance."
+  ],
+  "next": "Transfer the sensor calibration without refitting to an independent sensor, apparatus or session, and compare both layer orders against pooled and dispersed controls with heat measured independently of the sensor.",
+  "read_first": "docs/lab-notebook/contact/work.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Robot scores", "path": "docs/lab-notebook/contact/robot.json" },
+    { "label": "Sensor protocol", "path": "docs/lab-notebook/contact/precontact.md" },
+    { "label": "Calorimetry scores", "path": "docs/lab-notebook/contact/acid-score.json" },
+    { "label": "Calorimetry forecasts", "path": "docs/lab-notebook/contact/acid-predictions.json" },
+    { "label": "Ten uses", "path": "docs/lab-notebook/contact/ten-PB-replay.json" },
+    { "label": "Forecast hashes", "path": "docs/lab-notebook/contact/original/frozen.sha256" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Measured traces", "Off-graph Python"]
+}

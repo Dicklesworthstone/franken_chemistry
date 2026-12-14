@@ -1,0 +1,90 @@
+{
+  "slug": "foam-precision",
+  "group": "cooling",
+  "order": 3,
+  "title": "Rounding and the ranking of two foams",
+  "question": "Can the published digits for conductivity, density and heat capacity tell which of two foams has the higher thermal effusivity?",
+  "verdict": "open",
+  "verdict_line": "With the printed inputs PW1 sits 0.3073 W·s½/(m²·K) above P1, but inputs that print identically put it 0.2848 below, so the sign is undetermined; PW05 stays below P05 for every feasible rounding.",
+  "headline": {
+    "value": "+0.3073 or −0.2848",
+    "label": "PW1 minus P1 effusivity in W·s½/(m²·K), from inputs that print the same"
+  },
+  "summary": "The study took conductivity, density, heat capacity and diffusivity for four polyethylene foams from one CC BY 4.0 paper and asked which pairs the printed digits can rank by thermal effusivity. Assuming nearest-place rounding, the P1 and PW1 order can reverse while all four printed values stay the same. The P05 and PW05 pair stays apart under every feasible rounding.",
+  "story": [
+    "Effusivity, √(kρcₚ), sets how quickly a surface draws heat from something it touches, so it is one way to compare foams for contact cooling. Sobolciak et al. (2021) report thermal conductivity, density, specific heat and diffusivity for recycled polyethylene foams with and without paraffin wax, labelled P05, PW05, P1 and PW1. Their measurement uncertainties are unstated.",
+    "The calculation uses only the printed digits, in exact fractions, and treats each value as rounded to its last printed place. It then finds the effusivities that fit all four rounded values at once, assuming α = k/(ρcₚ). Nothing was masked: this is a sensitivity calculation on published numbers, and nearest-place rounding is itself an assumption.",
+    "For P1 and PW1 the printed inputs give 126.9267 and 127.2340 W·s½/(m²·K), with rounding ranges of 126.1314–127.7457 and 126.2651–128.2042. Setting PW1 to k = 0.0657 W/(m·K) and ρ = 83.6 kg/m³ still prints as 0.066 and 84, and gives 126.6419, now 0.2848 below P1. For P05 and PW05 the printed inputs give 107.6409 and 86.1998, and their ranges do not overlap.",
+    "The published table therefore ranks P05 against PW05 and cannot rank P1 against PW1. The rounding ranges are not confidence intervals. Ranking these foams for cooling needs matched measurements of heat transfer at the intended pressure, state and dwell time."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "one CC BY 4.0 paper, Tables 3 and 4",
+    "scored": null,
+    "controls": "a rounding-consistent alternative input set for PW1"
+  },
+  "numbers": [
+    {
+      "value": "+0.3073",
+      "label": "PW1 minus P1 effusivity with the printed inputs, W·s½/(m²·K)",
+      "source": "docs/lab-notebook/examples/foam-precision.html:20"
+    },
+    {
+      "value": "−0.2848",
+      "label": "PW1 minus P1 with k = 0.0657 W/(m·K) and ρ = 83.6 kg/m³, which print the same",
+      "source": "docs/lab-notebook/examples/foam-precision.html:32"
+    },
+    {
+      "value": "126.1314–127.7457",
+      "label": "P1 effusivity range consistent with all four rounded inputs, W·s½/(m²·K)",
+      "source": "docs/lab-notebook/examples/foam-precision.html:23"
+    },
+    {
+      "value": "85.4183–86.9915",
+      "label": "PW05 range, entirely below the P05 range of 106.8458–108.4288",
+      "source": "docs/lab-notebook/examples/foam-precision.html:49"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Effusivity consistent with the printed digits",
+      "caption": "Printed-input estimates and the lowest and highest effusivity that fit all four rounded values for each foam. Range ends are square roots of the exact joint_squared bounds in foamEstimate.json, computed with python3 -I; they match the values printed in foam-precision.html.",
+      "source": "docs/lab-notebook/examples/foamEstimate.json#samples",
+      "unit": "W·s½/(m²·K)",
+      "categories": ["P05", "PW05", "P1", "PW1"],
+      "series": [
+        { "label": "Lowest consistent with rounding", "values": [106.8458, 85.4183, 126.1314, 126.2651] },
+        { "label": "Printed inputs", "values": [107.6409, 86.1998, 126.9267, 127.234] },
+        { "label": "Highest consistent with rounding", "values": [108.4288, 86.9915, 127.7457, 128.2042] }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "PW1 minus P1 effusivity",
+      "caption": "Both PW1 input sets print as k = 0.066 W/(m·K), ρ = 84 kg/m³ and cₚ = 2920 J/(kg·K); P1 inputs are fixed.",
+      "source": "docs/lab-notebook/examples/foam-precision.html:20-32",
+      "unit": "W·s½/(m²·K)",
+      "items": [
+        { "label": "Printed PW1 inputs", "value": 0.3073, "tone": "neutral" },
+        { "label": "Rounding-consistent alternative", "value": -0.2848, "tone": "neutral" }
+      ],
+      "threshold": { "value": 0, "label": "equal effusivity" }
+    }
+  ],
+  "lessons": [
+    "The printed digits rank PW05 below P05 under every feasible rounding.",
+    "The P1 and PW1 effusivity order depends on digits beyond those published, so the table cannot rank those two foams.",
+    "A product comparison needs stated measurement uncertainties or matched heat-transfer tests."
+  ],
+  "next": "Measure heat transfer for matched foam specimens at the intended pressure, state and dwell time before ranking them for cooling.",
+  "read_first": "docs/lab-notebook/examples/foam-precision.html",
+  "interactive": "docs/lab-notebook/examples/foam-precision.html",
+  "evidence": [
+    { "label": "Estimates", "path": "docs/lab-notebook/examples/foamEstimate.json" },
+    { "label": "Specimens and claim IDs", "path": "docs/lab-notebook/examples/literature.html" },
+    { "label": "Effusivity calculation", "path": "docs/delivery/FW-50/foam_effusivity.py" },
+    { "label": "Literature reader", "path": "docs/delivery/FW-50/inspect_anchors.py" }
+  ],
+  "tags": ["Estimated", "Published data", "Illustrative inputs", "Off-graph Python"]
+}

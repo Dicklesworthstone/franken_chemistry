@@ -1,0 +1,101 @@
+{
+  "slug": "cooling-rate",
+  "group": "cooling",
+  "order": 21,
+  "title": "Cooling advantage reverses on reuse",
+  "question": "How much does the freezing rate matter when a filled foam is touched again before it recovers?",
+  "verdict": "reversed",
+  "verdict_line": "With an assumed 600 s freezing time and 300 s rests, PW05 absorbs 2.54 kJ/m² more than unfilled P05 on the first contact and 1.08 kJ/m² less on the third; a 60 s freezing time or an 1,800 s rest keeps it ahead on use three (+2.15 and +2.27 kJ/m²).",
+  "headline": {
+    "value": "+2.54 → −1.08",
+    "label": "kJ/m², PW05 minus P05, first to third contact"
+  },
+  "summary": "The study simulated three 300 s probe contacts on 10 mm foams built from published property data, with illustrative melting and freezing times. The paraffin-filled PW05 foam beat its unfilled counterpart on first contact and lost by the third, while PW1 and the filled PU foam stayed ahead. The sign for PW05 depends on the assumed recovery time, so recovery has to be measured before choosing a material.",
+  "story": [
+    "A formulator choosing a phase-change foam usually compares heat uptake on first contact. A pad, seat or handle is touched again before it has fully refrozen. This study asked how much a finite freezing rate changes the comparison over repeated contact.",
+    "Inputs came from two CC BY 4.0 papers: Sobolciak et al. for PW05, PW1 and their unfilled foams P05 and P1, and Gama et al. for PUF-PCM5.0 and PUF. The probe touched each 10 mm sample for 300 s and was reconditioned between contacts; the foam kept its temperature and phase history. Melting and freezing times of 30 s and 600 s and the 300 s rests were illustrative. Nothing was held out, and no instrument measured these outcomes.",
+    "PW05 minus P05 went from +2.54 kJ/m² to −0.44 and −1.08 kJ/m² over three uses, and a finer grid gave the same −1.08. PW1 (+8.08 to +4.31) and PUF-PCM5.0 (+9.55 to +7.27) stayed ahead. Against the same foam with its transition disabled, PW05 still gained 2.20 kJ/m² on use three. P05 has different bulk and thermal properties, so the two comparisons answer different questions.",
+    "Recovery time controls the sign. Across eight rests and three assumed freezing times, PW05's smallest three-use gain over P05 was negative for rests from 120 s to 900 s and positive at 1,200 s (+622 J/m²) and 1,800 s (+1,438 J/m²). The 60 s rest stayed ahead for three uses (+2,144 J/m²), then reversed on use four in a ten-use run (−231 J/m² with 1,200 s freezing) and reached −1,225 J/m² by use ten.",
+    "The decisive experiment cools and reheats both foams at the specified rests: contacts three and four after 60 s rests, and through contact ten after 1,200 s rests, with measured freezing rates and a matched contact measurement."
+  ],
+  "method": {
+    "masked": false,
+    "sources": "two published foam papers (CC BY 4.0) with illustrative transition rates",
+    "scored": null,
+    "controls": "unfilled foams P05, P1 and PUF; the same foam with its transition disabled; an instantaneous-transition control"
+  },
+  "numbers": [
+    {
+      "value": "+2.54 kJ/m²",
+      "label": "PW05 minus P05, first contact",
+      "source": "docs/lab-notebook/cooling-rate/RESULTS.md:14"
+    },
+    {
+      "value": "−1.08 kJ/m²",
+      "label": "PW05 minus P05, third contact, 300 s rest and 600 s freezing",
+      "source": "docs/lab-notebook/cooling-rate/RESULTS.md:14"
+    },
+    {
+      "value": "+2.27 kJ/m²",
+      "label": "third contact with an 1,800 s rest instead",
+      "source": "docs/lab-notebook/cooling-rate/RESULTS.md:14"
+    },
+    {
+      "value": "−1,225 J/m²",
+      "label": "smallest gain over ten uses with 60 s rests",
+      "source": "docs/lab-notebook/cooling-rate/recovery-ten.json#schedules[0].minimum_minus_foil_J_m2"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "grouped",
+      "title": "Filled minus unfilled foam, by contact",
+      "caption": "Front heat difference per 300 s contact with 30 s melting, 600 s freezing and 300 s rests. Field foil in J/m², shown in kJ/m² rounded to 0.01. The PE and PU pairs use different temperatures and should not be ranked against each other.",
+      "source": "docs/lab-notebook/cooling-rate/study3.jsonl lines 1, 5, 9; RESULTS.md:14-16",
+      "unit": "kJ/m²",
+      "categories": ["Use 1", "Use 2", "Use 3"],
+      "series": [
+        { "label": "PW05 − P05", "values": [2.54, -0.44, -1.08] },
+        { "label": "PW1 − P1", "values": [8.08, 5.15, 4.31] },
+        { "label": "PUF-PCM5.0 − PUF", "values": [9.55, 7.53, 7.27] }
+      ]
+    },
+    {
+      "kind": "lines",
+      "title": "Smallest PW05 gain over P05 versus rest time",
+      "caption": "Minimum over all uses and three assumed freezing times (60, 600 and 1,200 s) at each sampled rest, rounded to 1 J/m². The ten-use run sampled four rests only. Points are sampled schedules; the lines only join them.",
+      "source": "docs/lab-notebook/cooling-rate/recovery.json#schedules; docs/lab-notebook/cooling-rate/recovery-ten.json#schedules",
+      "x_label": "Rest between contacts (s)",
+      "y_label": "Smallest gain over P05 (J/m²)",
+      "unit": "J/m²",
+      "series": [
+        {
+          "label": "Three uses",
+          "points": [[60, 2144], [120, -163], [300, -1666], [450, -1379], [600, -894], [900, -23], [1200, 622], [1800, 1438]]
+        },
+        {
+          "label": "Ten uses",
+          "points": [[60, -1225], [120, -2017], [900, -113], [1200, 585]]
+        }
+      ],
+      "threshold": { "value": 0, "label": "no advantage over P05" }
+    }
+  ],
+  "lessons": [
+    "First-contact heat uptake ranked PW05 above P05 while the third contact ranked it below under the same assumptions.",
+    "The rest interval between uses can flip the sign of the comparison, so it belongs in any performance specification.",
+    "PW1 and PUF-PCM5.0 kept their advantage over three uses in the same simulation."
+  ],
+  "next": "Measure PW05 and P05 on contacts three and four after 60 s rests, and through contact ten after 1,200 s rests, with measured freezing rates and a matched contact measurement.",
+  "read_first": "docs/lab-notebook/cooling-rate/RESULTS.md",
+  "interactive": null,
+  "evidence": [
+    { "label": "Twelve foam cases", "path": "docs/lab-notebook/cooling-rate/study3.jsonl" },
+    { "label": "Three uses", "path": "docs/lab-notebook/cooling-rate/recovery.json" },
+    { "label": "Ten uses", "path": "docs/lab-notebook/cooling-rate/recovery-ten.json" },
+    { "label": "Finer grid", "path": "docs/lab-notebook/cooling-rate/recovery-fine.json" },
+    { "label": "Published inputs", "path": "docs/lab-notebook/cooling-rate/published.json" },
+    { "label": "Recovery intervals guide", "path": "docs/delivery/BD-554/README.md#compare-recovery-intervals" }
+  ],
+  "tags": ["Estimated", "Published data", "Illustrative inputs", "Off-graph Python"]
+}

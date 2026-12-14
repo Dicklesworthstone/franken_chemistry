@@ -1,0 +1,96 @@
+{
+  "slug": "coating-kinetics",
+  "group": "coatings",
+  "order": 2,
+  "title": "Gel temperature tests and a hot-hold design",
+  "question": "Can a reversible coating regain connectivity during a hot hold, and do the kinetic models behind that design predict measured gel points?",
+  "verdict": "mixed",
+  "verdict_line": "Finite-rate kinetics predicted six gel temperatures with 3.43 °C MAE (limit 5 °C) against 5.36 °C at equilibrium, but the ideal-topology conversion test missed (0.0761 against 0.0629 for a bond-count comparator) and the unchanged model averaged 9.52 °C error, worst 18.04 °C, in a second laboratory.",
+  "headline": {
+    "value": "3.43 → 9.52 °C",
+    "label": "gel-temperature MAE, first paper (passed, limit 5 °C) versus second-laboratory transfer (failed)"
+  },
+  "summary": "Three masked literature tests checked the network and kinetic models before a reversible-coating design was proposed. The kinetic model passed on one paper's six gel temperatures, failed on thiol-epoxy gel conversion and failed when transferred unchanged to a second laboratory. A design found after scoring proposes a thin low-ratio inner layer that loses and regains connectivity during an 88 °C hold; it is untested.",
+  "story": [
+    "A coating that loosens and reconnects at a set temperature could allow repair or release. Furan-maleimide networks bond reversibly, so this study asked whether the network and kinetic models can predict published gel points well enough to design such a layer.",
+    "Six gel-temperature forecasts and seven conversion forecasts were hashed before the measured columns were opened. The gel-temperature test on six formulations from Safaei et al. (2021) required MAE ≤5 K, worst ≤10 K and rank correlation ≥0.90. The conversion test on seven thiol-epoxy formulations from Belmonte et al. (2024) required MAE ≤0.05 and 20% lower error than a one-bond-per-molecule comparator. After the first scores, a second forecast set was frozen for paired heating and cooling sweeps from another laboratory (Strachota et al., 2019).",
+    "The gel-temperature test passed: MAE 3.43 °C, worst 5.27 °C and exact rank order, against 5.36 °C for instantaneous equilibrium. Every forecast was low, and the kinetic parameters came from the same paper's appendix. The conversion test failed: the order was exact, but MAE was 0.0761 conversion, all low, against 0.0629 for the comparator. The transfer test failed: 9.52 °C MAE across 20 numeric temperatures, worst 18.04 °C, and the model predicted gelation for a PPO3BMI sweep where the paper reports none.",
+    "After all reveals, a search proposed 20% of the dry mass as an inner layer with a maleimide-to-furan ratio of 0.474 under an outer layer at 0.899, the same inventory as a uniform 0.80 film. In the model the inner layer loses connectivity on reaching 88 °C and regains it during a 45 min hold. The prediction is fragile: at 5% ineffective bonds the connected mass at hold end falls from 44.8% to 12.0%, and at 7% the recovery disappears.",
+    "The next step tests the inner material alone with multi-frequency rheology and an independent conversion probe over the full thermal history, against no-hold, aged and uniform controls. A bilayer is worth making only if that isolated switch appears."
+  ],
+  "method": {
+    "masked": true,
+    "sources": "three published reversible-network and thiol-epoxy papers",
+    "scored": "6 gel temperatures, 7 gel conversions, 20 transfer temperatures plus 1 qualitative case",
+    "controls": "instantaneous equilibrium; one-bond-per-molecule comparator; uniform 0.80 film for the design"
+  },
+  "numbers": [
+    {
+      "value": "3.43 °C",
+      "label": "gel-temperature MAE on six formulations, finite-rate kinetics",
+      "source": "docs/lab-notebook/coating-kinetics/scores.json:6"
+    },
+    {
+      "value": "5.36 °C",
+      "label": "same test with instantaneous equilibrium",
+      "source": "docs/lab-notebook/coating-kinetics/scores.json:14"
+    },
+    {
+      "value": "0.0761",
+      "label": "gel-conversion MAE; bond-count comparator 0.0629, limit 0.05",
+      "source": "docs/lab-notebook/coating-kinetics/scores.json:48"
+    },
+    {
+      "value": "9.52 °C",
+      "label": "MAE across 20 second-laboratory temperatures, worst 18.04 °C",
+      "source": "docs/lab-notebook/coating-kinetics/transfer-score.json:4"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "bars",
+      "title": "Gel-temperature error by test",
+      "caption": "Mean absolute error, readings in brackets. The pre-stated limits were MAE ≤5 K and worst ≤10 K. DPBMI met the MAE limit but its worst error was 11.67 °C. Rounded to 0.01 °C.",
+      "source": "docs/lab-notebook/coating-kinetics/scores.json#temperature; transfer-score.json",
+      "unit": "°C",
+      "items": [
+        { "label": "First paper, finite-rate kinetics (6)", "value": 3.43, "tone": "pass" },
+        { "label": "First paper, instantaneous equilibrium (6)", "value": 5.36, "tone": "control" },
+        { "label": "Second laboratory, all (20)", "value": 9.52, "tone": "fail" },
+        { "label": "Second laboratory, DPBMI (8)", "value": 4.60, "tone": "neutral" },
+        { "label": "Second laboratory, HBMI (8)", "value": 13.41, "tone": "neutral" },
+        { "label": "Second laboratory, PPO3BMI (4)", "value": 11.57, "tone": "neutral" }
+      ],
+      "threshold": { "value": 5, "label": "pre-stated MAE limit" }
+    },
+    {
+      "kind": "bars",
+      "title": "Gel-conversion error, seven thiol-epoxy formulations",
+      "caption": "Mean absolute error in epoxy conversion at gelation. The test required ≤0.05 and 20% lower error than the comparator. The ideal-topology forecasts were low on every formulation.",
+      "source": "docs/lab-notebook/coating-kinetics/scores.json#epoxy",
+      "unit": "conversion",
+      "items": [
+        { "label": "Ideal branching statistics", "value": 0.0761, "tone": "fail" },
+        { "label": "One bond per molecule", "value": 0.0629, "tone": "control" }
+      ],
+      "threshold": { "value": 0.05, "label": "pre-stated limit" }
+    }
+  ],
+  "lessons": [
+    "Within one paper's chemistry, finite reaction rates cut gel-temperature error from 5.36 to 3.43 °C compared with equilibrium.",
+    "The same parameters failed in another laboratory's crosslinkers, so they cannot support a design outside that chemistry without new measurements.",
+    "Ideal branching statistics underpredicted thiol-epoxy gel conversion on every formulation and lost to a simple bond count."
+  ],
+  "next": "Test the isolated inner material with multi-frequency rheology and an independent conversion probe through the proposed 88 °C hold, alongside no-hold, aged and uniform controls.",
+  "read_first": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+  "interactive": "docs/lab-notebook/coating-kinetics/coating-study.html",
+  "evidence": [
+    { "label": "Protocol", "path": "docs/lab-notebook/coating-kinetics/protocol.md" },
+    { "label": "Frozen forecasts", "path": "docs/lab-notebook/coating-kinetics/forecast.json" },
+    { "label": "Initial scores", "path": "docs/lab-notebook/coating-kinetics/scores.json" },
+    { "label": "Transfer plan", "path": "docs/lab-notebook/coating-kinetics/transfer-plan.md" },
+    { "label": "Transfer scores", "path": "docs/lab-notebook/coating-kinetics/transfer-score.json" },
+    { "label": "Hold histories", "path": "docs/lab-notebook/coating-kinetics/dwell.json" }
+  ],
+  "tags": ["Estimated", "Masked forecast", "Published data", "Post-hoc design", "Off-graph Python"]
+}
