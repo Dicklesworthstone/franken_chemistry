@@ -1,0 +1,535 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "grants": [],
+ "inputs": {
+  "acid": "fa22faaa080ec68f5c205379f52b9b5dee118f47600defe15c526459c3da8a1f",
+  "alkane": "cdf277c360036ee5d244eb843b7c63925fc81e65196ef3001a13627756d7b244",
+  "ester": "ea89d198c0149a6d8ff4b52dee03a49f9f0c933c61c81686168dce58adc1aed0",
+  "recovery": "0cb5af7a4d4eb59d531c5ec83d996444dda1db8ceff3546bd379bf15b722bf09"
+ },
+ "rows": [
+  {
+   "card": 26100.5,
+   "group": 3,
+   "kind": "fusion_J_mol",
+   "nearest": 33420.0,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 302.4177372378381,
+   "group": 4,
+   "kind": "tm_K",
+   "nearest": 318.5,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 289.3822936429944,
+   "group": 7,
+   "kind": "te_K",
+   "nearest": 295.3689216563772,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 0.3734869804783078,
+   "group": 8,
+   "kind": "x1",
+   "nearest": 0.627795420070079,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 300.28115261045787,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 300.28115261045787,
+   "row": 1,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 299.6792732938787,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 299.6792732938787,
+   "row": 2,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 298.58336954476806,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 298.58336954476806,
+   "row": 3,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 297.50833705704315,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 297.50833705704315,
+   "row": 4,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 296.66559269541233,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 296.66559269541233,
+   "row": 5,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 295.3013585771876,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 295.57772765199263,
+   "row": 6,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 294.2533120064589,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 298.49413958028623,
+   "row": 7,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 292.36103028611564,
+   "group": 9,
+   "kind": "last_K",
+   "nearest": 302.593714835971,
+   "row": 8,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 289.6657897057974,
+   "group": 10,
+   "kind": "last_K",
+   "nearest": 307.37024282719483,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 292.8849968356514,
+   "group": 10,
+   "kind": "last_K",
+   "nearest": 310.19573830981113,
+   "row": 1,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 295.01175339025013,
+   "group": 10,
+   "kind": "last_K",
+   "nearest": 312.0565087123211,
+   "row": 2,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 298.08988740895273,
+   "group": 10,
+   "kind": "last_K",
+   "nearest": 314.7414234220081,
+   "row": 3,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 300.55891172319485,
+   "group": 10,
+   "kind": "last_K",
+   "nearest": 316.8880209383688,
+   "row": 4,
+   "study": "alkane",
+   "target": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 33819.42857142857,
+   "group": 5,
+   "kind": "fusion_J_mol",
+   "nearest": 26166.0,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 319.6115065226809,
+   "group": 6,
+   "kind": "tm_K",
+   "nearest": 305.22,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 295.65772533476326,
+   "group": 11,
+   "kind": "te_K",
+   "nearest": 290.40985394374036,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 0.6433802258486621,
+   "group": 12,
+   "kind": "x1",
+   "nearest": 0.40893026810494965,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 300.2477090240065,
+   "group": 13,
+   "kind": "last_K",
+   "nearest": 300.2477090240065,
+   "row": 1,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 299.25571238502977,
+   "group": 13,
+   "kind": "last_K",
+   "nearest": 299.25571238502977,
+   "row": 2,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 298.25178798185567,
+   "group": 13,
+   "kind": "last_K",
+   "nearest": 298.25178798185567,
+   "row": 3,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 296.93723131092634,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 295.2522773454861,
+   "row": 0,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 299.5901412449127,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 294.2941618500561,
+   "row": 1,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 301.6642707611201,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 293.4117245943506,
+   "row": 2,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 303.17073669337026,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 292.6802431500531,
+   "row": 3,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 306.60013671270855,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 290.64048822685356,
+   "row": 4,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 309.2265264797901,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 293.07151710015546,
+   "row": 5,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 311.9379348044588,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 296.2256147924789,
+   "row": 6,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 314.27036161106383,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 298.94884796166315,
+   "row": 7,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 316.48894271114744,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 301.54778221635723,
+   "row": 8,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 318.1886659548511,
+   "group": 14,
+   "kind": "last_K",
+   "nearest": 303.54461901539804,
+   "row": 9,
+   "study": "alkane",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 45714.75,
+   "group": 3,
+   "kind": "fusion_J_mol",
+   "nearest": 31509.0,
+   "row": 0,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 313.6383347505165,
+   "group": 4,
+   "kind": "tm_K",
+   "nearest": 297.78,
+   "row": 0,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 293.66164324680256,
+   "group": 5,
+   "kind": "te_K",
+   "nearest": 284.9031151956688,
+   "row": 0,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 309.59735466898957,
+   "group": 6,
+   "kind": "last_K",
+   "nearest": 292.52062572947216,
+   "row": 1,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 308.88004144736436,
+   "group": 6,
+   "kind": "last_K",
+   "nearest": 291.5923519159834,
+   "row": 2,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 307.4920060539605,
+   "group": 6,
+   "kind": "last_K",
+   "nearest": 289.80061589247737,
+   "row": 3,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 305.1396249481227,
+   "group": 6,
+   "kind": "last_K",
+   "nearest": 286.77759260791805,
+   "row": 4,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 301.4867685977049,
+   "group": 6,
+   "kind": "last_K",
+   "nearest": 287.61316642763177,
+   "row": 5,
+   "study": "ester",
+   "target": "CCCCCCCCCCCCCCO"
+  },
+  {
+   "card": 319.6115065226809,
+   "group": 1,
+   "kind": "tm_K",
+   "nearest": 305.22,
+   "row": 0,
+   "study": "acid",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 33819.42857142857,
+   "group": 2,
+   "kind": "fusion_J_mol",
+   "nearest": 26166.0,
+   "row": 0,
+   "study": "acid",
+   "target": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "card": 233.57110089397563,
+   "group": 34,
+   "kind": "te_K",
+   "nearest": 265.35750686855835,
+   "row": 0,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 277.50865775768756,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 277.50865775768756,
+   "row": 1,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 274.78368169935067,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 274.78368169935067,
+   "row": 2,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 271.94421293742295,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 271.94421293742295,
+   "row": 3,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 268.95843813941445,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 268.95843813941445,
+   "row": 4,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 265.2144179914747,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 265.4997220157872,
+   "row": 5,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 261.0376580833906,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 268.9992336634749,
+   "row": 6,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 257.85873804076084,
+   "group": 35,
+   "kind": "last_K",
+   "nearest": 271.01518302009805,
+   "row": 7,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 257.85873804076084,
+   "group": 36,
+   "kind": "last_K",
+   "nearest": 271.01518302009805,
+   "row": 0,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 252.65544867876133,
+   "group": 36,
+   "kind": "last_K",
+   "nearest": 273.500717946042,
+   "row": 1,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 248.69304969504117,
+   "group": 36,
+   "kind": "last_K",
+   "nearest": 274.90683510345673,
+   "row": 2,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 237.4509507388938,
+   "group": 37,
+   "kind": "last_K",
+   "nearest": 277.4507325274037,
+   "row": 0,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 233.93489596943104,
+   "group": 37,
+   "kind": "last_K",
+   "nearest": 278.28048514433397,
+   "row": 1,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  },
+  {
+   "card": 235.05496503710447,
+   "group": 37,
+   "kind": "last_K",
+   "nearest": 279.1546332865006,
+   "row": 2,
+   "study": "recovery",
+   "target": "CCCCCCCCO"
+  }
+ ]
+}
