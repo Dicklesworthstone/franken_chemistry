@@ -267,8 +267,12 @@ impl PcmRecipeThermalInventory {
     /// inputs must be the recipe-derived inputs, preventing independently typed
     /// or stale total-energy/capacity values from silently taking precedence.
     pub fn couple(&self, population: CoupledPopulation) -> Result<BoundCoupledPcmRecharge> {
-        check_bound_population(&population, &self.crystallization_energy_j, &self.sensible_capacity_j_k,
-            &self.binding.class_melting_shares)?;
+        check_bound_population(
+            &population,
+            &self.crystallization_energy_j,
+            &self.sensible_capacity_j_k,
+            &self.binding.class_melting_shares,
+        )?;
         Ok(BoundCoupledPcmRecharge {
             inventory: self.clone(),
             population,
@@ -319,43 +323,45 @@ impl PcmRecipeThermalInventory {
 }
 
 fn check_bound_population(
-    population: &CoupledPopulation, energy: &QuantityInput, capacity: &QuantityInput,
+    population: &CoupledPopulation,
+    energy: &QuantityInput,
+    capacity: &QuantityInput,
     shares: &BTreeMap<String, Rational>,
 ) -> Result<()> {
-        if population.crystallization_energy_j() != energy
-            || population.body().sensible_heat_capacity_j_k() != capacity
-        {
-            return Err(domain(
-                "the coupled population does not carry this recipe's derived exotherm and sensible capacity",
-                "Build the population with crystallization_energy_j() and sensible_capacity_j_k() from this retained inventory; separate typed totals cannot shadow the conserved recipe.",
-            ));
-        }
-        if shares.len() != population.classes().len() {
-            return Err(domain(
-                "the next-melt allocation must cover every coupled class exactly once",
-                "Declare a separate melting-capacity share for each original class, including slow and zero-hazard classes.",
-            ));
-        }
-        let mut sum = Rational::ZERO;
-        for class in population.classes() {
-            let share = shares.get(class.class().name()).ok_or_else(|| domain(
+    if population.crystallization_energy_j() != energy
+        || population.body().sensible_heat_capacity_j_k() != capacity
+    {
+        return Err(domain(
+            "the coupled population does not carry this recipe's derived exotherm and sensible capacity",
+            "Build the population with crystallization_energy_j() and sensible_capacity_j_k() from this retained inventory; separate typed totals cannot shadow the conserved recipe.",
+        ));
+    }
+    if shares.len() != population.classes().len() {
+        return Err(domain(
+            "the next-melt allocation must cover every coupled class exactly once",
+            "Declare a separate melting-capacity share for each original class, including slow and zero-hazard classes.",
+        ));
+    }
+    let mut sum = Rational::ZERO;
+    for class in population.classes() {
+        let share = shares.get(class.class().name()).ok_or_else(|| domain(
                 "the melting allocation names a different class set than the coupled population",
                 "Use the exact retained class names; unknown and missing classes cannot be merged or renormalized.",
             ))?;
-            if *share < Rational::ZERO || *share > Rational::ONE {
-                return Err(domain(
-                    "a class melting-capacity share is outside [0, 1]",
-                    "Supply nonnegative exact shares of the original full melting capacity.",
-                ));
-            }
-            sum = sum.checked_add(*share)?;
-        }
-        if sum != Rational::ONE {
+        if *share < Rational::ZERO || *share > Rational::ONE {
             return Err(domain(
-                "class melting-capacity shares do not sum exactly to one",
-                "Retain the whole original next-melt inventory; do not renormalize a truncated population.",
+                "a class melting-capacity share is outside [0, 1]",
+                "Supply nonnegative exact shares of the original full melting capacity.",
             ));
         }
+        sum = sum.checked_add(*share)?;
+    }
+    if sum != Rational::ONE {
+        return Err(domain(
+            "class melting-capacity shares do not sum exactly to one",
+            "Retain the whole original next-melt inventory; do not renormalize a truncated population.",
+        ));
+    }
     Ok(())
 }
 
@@ -379,8 +385,11 @@ impl BoundCoupledPcmRecharge {
     ) -> Result<BoundCoupledRecharge> {
         let recharge = coupled_recharge(&self.population, stages, controls)?;
         let full = self.inventory.selected_melting_budget;
-        let capacities = project_melting_history(&recharge, full,
-            &self.inventory.binding.class_melting_shares)?;
+        let capacities = project_melting_history(
+            &recharge,
+            full,
+            &self.inventory.binding.class_melting_shares,
+        )?;
         Ok(BoundCoupledRecharge {
             bound: self.clone(),
             recharge,
@@ -438,6 +447,24 @@ pub struct BoundCoupledRecharge {
     capacities: Vec<AvailableMeltingCapacity>,
 }
 impl BoundCoupledRecharge {
+    /// Continue this bound recipe checkpoint and refresh next-melt capacities.
+    /// Both DSC records, the selected melting basis and class allocations remain
+    /// attached to the original inventory. Capacities cover the full history.
+    pub fn continue_recharge(&self, stages: &[CoupledBathStage]) -> Result<Self> {
+        let recharge = self.recharge.continue_recharge(stages)?;
+        let inventory = &self.bound.inventory;
+        let capacities = project_melting_history(
+            &recharge,
+            inventory.selected_melting_budget,
+            &inventory.binding.class_melting_shares,
+        )?;
+        Ok(Self {
+            bound: self.bound.clone(),
+            recharge,
+            capacities,
+        })
+    }
+
     pub fn bound(&self) -> &BoundCoupledPcmRecharge {
         &self.bound
     }

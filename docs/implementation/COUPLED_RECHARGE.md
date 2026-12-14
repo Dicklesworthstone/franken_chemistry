@@ -218,6 +218,22 @@ out-of-domain or over-budget continuation refuses, leaving the previous result u
 for charging failed attempts and separate branches to their enclosing runtime resource contract. This API retains
 state in memory; it does not serialize a checkpoint, remelt the material, infer retained seeds or admit the result.
 
+Recipe-bound runs created through `PcmRecipeThermalInventory::couple` return a
+`BoundCoupledRecharge` with the same continuation interface:
+
+```rust,ignore
+let bound = inventory.couple(population)?;
+let first = bound.coupled_recharge(&[cooling_stage], controls)?;
+let continued = first.continue_recharge(&[storage_stage, recharge_stage])?;
+let next_melt = continued.final_capacity();
+```
+
+This entry point retains the original recipe, separate melting and crystallization DSC records,
+physical selection, and class melting shares. It refreshes the next-melt capacities for the entire
+accumulated history from that same selected melting budget. Equal thermal energies and heat capacities
+cannot replace the original inventory with another source record or melting budget. Unfinished growth
+remains unavailable for melting until the continued population actually crystallizes it.
+
 ## Numerical contract
 
 For a trial duration `h`, the solver brackets one implicit scalar latent release
