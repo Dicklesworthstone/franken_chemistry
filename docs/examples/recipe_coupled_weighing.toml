@@ -1,0 +1,41 @@
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "fchem:formulation:6374108c27a0e5ca12311991a837a8b00aaf19a712ce106464a5b9ff5bbd3a40"
+programmed_total_g = "80"
+source = "synthetic feed record"
+calibration_source = "synthetic balance"
+scale = ["1", "2"]
+offset_g = "0"
+[indicated_g]
+polyol_a = "10"
+polyol_b = "10"
+water = "10"
+deoa = "10"
+surfactant = "10"
+catalysts = "10"
+mpcm = ["10", "11"]
+pmdi = "10"
+[article]
+feed_source = "synthetic feed record"
+calibration_source = "synthetic balance"
+source = "whole pad after conditioning"
+indicated_g = "50"
+[article.retained]
+mpcm = "synthetic complete capsule retention"
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "synthetic conserved core loading"
+enthalpy_transfer_source = "synthetic complete melting scan"
+[article.latent.dsc]
+core_ingredient_id = "fchem:ingredient:0bb0138944fc887420f322c4cd49f4b181dd4024e23f29d5a02b7f25e529b3ba"
+document_blake3 = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+revision = "synthetic r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "synthetic measurement-format control"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"

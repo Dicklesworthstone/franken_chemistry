@@ -167,6 +167,86 @@ error bounds or full physical uncertainty enclosures. The thermal solver reports
 local step-doubling estimates and independent sensible/latent/boundary energy
 residuals separately. There are no scientific operation grants.
 
+## Recharge a counted sample of weighed articles
+
+Use a single recipe, a weighing record with a retained capsule and melting
+scan, and a common bath history. Keep the population, crystallization scan,
+specific heat support and numerical options from the example above. Omit
+`--physical-point` and replace the entire `--foam` tail with the following
+arguments. Repeat the count and complete selection together for each label.
+
+```text
+--empirical SOURCE
+  --count N --balance-point SCALE OFFSET_G ARTICLE_READING_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K LABEL
+    --feed-reading SLOT INDICATED_G ...
+  ...
+--weighed-article RECIPE.toml WEIGHING.toml [--check-command]
+```
+
+Supply 1 to 64 distinct labels, each with a positive integer count up to
+4,294,967,295 and exactly one reading for every dispensed slot. The same
+scale and offset apply to the feed and finished article in each row. All
+selections must satisfy the declared supports. The optional command check
+asks whether the weighing support admits the programmed masses. It leaves
+the selected histories unchanged.
+
+The [illustrative weighing](../examples/recipe_coupled_weighing.toml) is the
+exact synthetic record used by the two-article control. Run it from the
+repository root with the same class, scan and bath inputs as above.
+
+```sh
+python3 - <<'PY'
+import json
+import subprocess
+from pathlib import Path
+
+args = json.loads(Path("docs/examples/recipe_coupled_recharge_args.json").read_text())
+recipe = args[args.index("--recipe") + 1]
+args = args[:args.index("--foam")]
+p = args.index("--physical-point")
+del args[p:p + 6]
+args[args.index("--controls") + 6] = "20000000"
+args += ["--empirical", 'synthetic "count"']
+slots = "polyol_a polyol_b water deoa surfactant catalysts pmdi mpcm".split()
+for n, scale, capsule, heat, label in [("1", "1", "10", "10", "a"), ("3", "1.5", "11", "8", "b")]:
+    args += ["--count", n, "--balance-point", scale, "0", "50", "0.85", "100", heat, label]
+    for slot in slots:
+        args += ["--feed-reading", slot, capsule if slot == "mpcm" else "10"]
+args += ["--weighed-article", recipe, "docs/examples/recipe_coupled_weighing.toml", "--check-command"]
+subprocess.run([
+    "timeout", "850", "cargo", "run", "-j", "1", "--locked", "--manifest-path", "annex/Cargo.toml",
+    "-p", "fchem-rung-meso", "--example", "recipe_coupled_recharge", "--", *args,
+], check=True)
+PY
+```
+
+The matching test prints the JSON record and compares it with separate
+single-article runs.
+
+```sh
+timeout 850 cargo test -j 1 --locked --manifest-path annex/Cargo.toml \
+  -p fchem-rung-meso --test recipe_coupled_recharge_cli \
+  counted_recharge::stage_means_weight_each_trajectory_after_its_own_mass_normalization \
+  -- --exact --nocapture
+```
+
+The control gives the 50 g article one occurrence and the 75 g article
+three. The exact mean capsule fractions are 115/864 of feed and 43/200 of
+finished mass. For stage capacity `Q`, the mean specific capacity in J/g is
+`(Q₁ / 50 + 3 × Q₂ / 75) / 4`. Pooling energy and mass would give the heavier
+article extra weight.
+
+`fchem.counted-article-coupled-recharge.v1` retains each labelled report in
+`observations`. At each bath-stage end, `stage_means` gives the count-weighted
+temperature, cumulative crystallization heat and available next-melt energy
+in J and J/g. The intervals account for arithmetic and the retained melting
+support conditional on the computed paths. They give no population coverage
+or experimental validation. The result is Estimated and carries no grants.
+
+The solver runs once per label in sorted order, sharing one `MAX_WORK`
+allowance. A count changes the weight only. An invalid row or exhausted
+allowance returns a typed refusal for the entire sample without partial means.
+
 ## Library path and verification
 
 `pcm_coupled_inventory::PcmRecipeThermalInventory::from_budgets` retains the
