@@ -61,6 +61,11 @@ python3 -I -B "$D/test_ternary_response.py"
 python3 -I -B "$D/test_probe_study.py"
 ```
 
+The [Rust property logs for dd4e6d2](properties_dd4e6d2.jsonl) record 1,000 cases each for counted
+feed and finished articles, a varying mass basis, a coating, a solvent and catalyst command, and
+weighed article identity. Each row includes the seed and input digests. These tests cover the
+listed examples. They provide no physical observations or probability law for a new blend.
+
 For a new blend, use a directory on the build SSD and choose a fresh output path for each report.
 For example, with an existing `blend.toml` using `fchem.recipe.v1` and `entry_basis = "mass_g"`
 
@@ -1040,6 +1045,20 @@ transition energy. With four times the cells in each body and one quarter the st
 20.4 and 21.5 J/m². A separate check through 300 s with 384 pad cells, 192 probe cells and
 a 0.0625 s step gives 21.9 and 23.1 J/m² at 10 s, 69.9 and 73.7 J/m² at 60 s and zero at
 300 s. An early zero on the example grid alone is poor evidence for absence of melting.
+
+For a [joint melting segment](../../implementation/RECIPE_COUPLED_RECHARGE.md#select-a-point-on-a-joint-melting-segment),
+replace `reaction.json` with the segment report in the command above and add `--refine-by 2`.
+The replay checks both endpoints and recomputes all three selected inputs at the same rational
+coordinate. It also checks the heat bounds over the entire segment. For example, an upper bound
+of 2,360 J covers the midpoint but misses the 2,430 J endpoint. For a bound per gram, multiplying
+by the positive final mass reduces the check to the sign of a quadratic. Checking its endpoints
+and any interior extremum needs no sampling grid. The replay also checks that both reported
+inner values are attainable and that the residual gap agrees with the bounds.
+The output retains `joint_segment` and `selected_realization.melting_segment`.
+Both heating scenarios use the same selected heat. In the synthetic midpoint example the final
+bath restores 17.37% of 2,358.75 J. The base and refined grids give 0 and 19.3 J/m² of stored
+transition energy at 10 s, then 68.5 and 68.7 J/m² at 60 s. This comparison tests resolution
+sensitivity at one point. It says nothing about the likelihood of that point in a physical batch.
 
 The optional `--refine-by` accepts 2, 3 or 4 with any `recharge` input and either heat source.
 The base fields stay unchanged. `refinement.report` contains the second run. For each article and

@@ -5,6 +5,7 @@ use super::bound_pu::pu::quantity;
 use fchem_elements::Result;
 use fchem_formulation::{
     EnclosureMethod, EnclosureStatus, LatentQuantityEnclosure, PcmJointState, PcmLatentBudget,
+    PcmLatentSegment,
 };
 
 pub(super) const FLAG: &str = "--joint-latent-segment START_ESCAPED_G START_CORE_SHARE START_H END_ESCAPED_G END_CORE_SHARE END_H SUBDIVISIONS SOURCE (optional sourced finite joint segment inside the original gas/core/DSC box; H is J/g-core, subdivisions in 1..=65536; no probability law inferred; parent box retained)";
@@ -14,6 +15,12 @@ pub(super) struct Options {
     end: PcmJointState,
     subdivisions: u32,
     source: String,
+}
+
+impl Options {
+    pub(super) fn bind<'a>(&self, budget: &PcmLatentBudget<'a>) -> Result<PcmLatentSegment<'a>> {
+        budget.joint_segment(self.start, self.end, self.source.clone())
+    }
 }
 
 pub(super) fn parse(arguments: &[String], cursor: &mut usize) -> Result<Options> {
@@ -61,8 +68,8 @@ fn enclosure(value: LatentQuantityEnclosure, unit: &str) -> String {
     )
 }
 
-pub(super) fn output(budget: &PcmLatentBudget<'_>, options: Options) -> Result<String> {
-    let joint = budget.joint_segment(options.start, options.end, options.source)?;
+pub(super) fn output(budget: &PcmLatentBudget<'_>, options: &Options) -> Result<String> {
+    let joint = options.bind(budget)?;
     let enclosed = joint.enclosure(options.subdivisions)?;
     Ok(format!(
         concat!(

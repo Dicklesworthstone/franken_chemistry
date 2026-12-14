@@ -248,10 +248,26 @@ pub struct CompiledFoam {
     pub composition: FoamComposition,
     pub dsc_card: Option<fchem_formulation::basis::pcm_budget::CoreDscCard>,
     /// A consumer must use this conditioning or explicitly refuse it, never silently drop it.
-    pub has_joint_latent_conditioning: bool,
+    joint_latent: Option<joint::Options>,
     pub selected_dsc_j_per_g_core: Option<Rational>,
     pub selected_composition: Option<(Rational, Rational)>,
     pub output: String,
+}
+
+impl CompiledFoam {
+    pub fn has_joint_latent_conditioning(&self) -> bool {
+        self.joint_latent.is_some()
+    }
+
+    pub fn latent_segment<'a>(
+        &self,
+        budget: &fchem_formulation::PcmLatentBudget<'a>,
+    ) -> Result<fchem_formulation::PcmLatentSegment<'a>> {
+        self.joint_latent
+            .as_ref()
+            .ok_or_else(|| missing("--joint-latent-segment within --foam"))?
+            .bind(budget)
+    }
 }
 
 /// Parse the shared, explicitly branch-labelled core DSC record grammar.
@@ -323,9 +339,14 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         .zip(options.point_enthalpy)
         .map(|(article, enthalpy)| (article.escaped_g, article.core_share, enthalpy));
     let dsc_card = options.dsc.clone();
-    let has_joint_latent_conditioning = options.joint_latent.is_some();
     let latent_budget = match options.dsc {
-        Some(card) => dsc::output(&gas, slot, card, calorimetry_point, options.joint_latent)?,
+        Some(card) => dsc::output(
+            &gas,
+            slot,
+            card,
+            calorimetry_point,
+            options.joint_latent.as_ref(),
+        )?,
         None => "null".into(),
     };
     let output = format!(
@@ -343,7 +364,7 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
     Ok(CompiledFoam {
         gas,
         dsc_card,
-        has_joint_latent_conditioning,
+        joint_latent: options.joint_latent,
         selected_dsc_j_per_g_core: options.point_enthalpy,
         selected_composition: point
             .as_ref()

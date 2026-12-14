@@ -50,7 +50,7 @@ pub(super) fn output(
     slot: Option<&str>,
     card: CoreDscCard,
     point: Option<(Rational, Rational, Rational)>,
-    joint: Option<super::joint::Options>,
+    joint: Option<&super::joint::Options>,
 ) -> Result<String> {
     let slot = slot
         .ok_or_else(|| invalid("a core DSC card requires an identified capsule in the recipe"))?;

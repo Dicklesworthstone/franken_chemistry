@@ -1,14 +1,14 @@
 {
   "adr": "ADR-050",
   "bead": "BD-350",
-  "commit": "5a16ae2ef7169dbd9f0b8b91f2f82a59994676be",
+  "commit": "dd4e6d2bee541030b61ec22acb12e636f8a6ac68",
   "conversion_table": "crates/fchem-claim/data/slot_conversions.toml",
   "conversion_table_blake3": "b3:6ee4395d09495e3a46366de7238514057ba98855fbb443d00bb101853b47c75a",
   "crate": "fchem-claim",
-  "date": "2026-12-11",
-  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot.jsonl",
-  "e2e_log_blake3": "b3:ac4350d35f84a8f11add6e07eeb4d117471608a74a44ac2c2670d0d245d76cf3",
-  "execution_input_digest": "b3:0af2ee5322c81e4ff4cd776acb705639463a5a75420ad34c92433c2685455840",
+  "date": "2026-12-14",
+  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot_dd4e6d2.jsonl",
+  "e2e_log_blake3": "b3:ae3f30ff439ec0313aa049f5f5dece8bb1756e5e6b23d887803507c1b30f63b1",
+  "execution_input_digest": "b3:43adb9728c5d5b0c1cf9586ff229f16ea417831db4eb768b305c9e40916180a0",
   "fallback": "Equal-unit substitution refuses FCHEM-RUNG-SLOT-SEMANTICS; gate stays red (§12.2, §12.7, §50.2)",
   "gates": [
     {
@@ -21,7 +21,7 @@
       "planted_outcome": "FAIL",
       "planted_test": "xtask/tests/check_slots.rs::bd_350_01_planted_slot_spec_without_semantics_fails",
       "test": "xtask/tests/check_slots.rs",
-      "test_file_blake3": "b3:63a736d1bfd898bcaf9bcb92001583d61136060e4f0750d677d66730538fdcbd"
+      "test_file_blake3": "b3:3f64e7e6f78a2ab185b881193f9540c5278ffad07cc754cff0e05a83c05ce2eb"
     },
     {
       "arm": "gf-56-shear-to-young",
@@ -34,7 +34,7 @@
       "planted_refusal": "FCHEM-ID-MISSING-AXIS",
       "planted_test": "crates/fchem-claim/tests/g_rung_53_mechanical.rs::gf_56_shear_to_young_missing_axis_and_anisotropic_refuse",
       "test": "crates/fchem-claim/tests/g_rung_53_mechanical.rs",
-      "test_file_blake3": "b3:9622d38fb6b29c16cef991488c3a02bcad8ca67ad7b1fc7981db07d789f97d76"
+      "test_file_blake3": "b3:edbca1a59aadb4e996a16847329b9fbc8d2fc78646671585a85cc4535d695dca"
     },
     {
       "arm": "gf-56-plateau-melt-pd156",
@@ -47,7 +47,7 @@
       "planted_refusal": "FCHEM-RUNG-SLOT-SEMANTICS",
       "planted_test": "crates/fchem-claim/tests/g_rung_53_mechanical.rs::gf_56_plateau_melt_planted_pd156_fails",
       "test": "crates/fchem-claim/tests/g_rung_53_mechanical.rs",
-      "test_file_blake3": "b3:9622d38fb6b29c16cef991488c3a02bcad8ca67ad7b1fc7981db07d789f97d76"
+      "test_file_blake3": "b3:edbca1a59aadb4e996a16847329b9fbc8d2fc78646671585a85cc4535d695dca"
     },
     {
       "arm": "gf-56-volume-basis",
@@ -60,7 +60,7 @@
       "planted_refusal": "FCHEM-RUNG-SLOT-SEMANTICS",
       "planted_test": "crates/fchem-claim/tests/g_rung_53_volume_frame.rs::gf_56_volume_basis_unknown_j_scalar_stress_and_unknown_partial_vol_refuse",
       "test": "crates/fchem-claim/tests/g_rung_53_volume_frame.rs",
-      "test_file_blake3": "b3:753173f85c901f8904f6b6fe86f615327d04e6d0a4fe3bb017b1046706c48fb4"
+      "test_file_blake3": "b3:816031e1cfcef5d427124fd19df085364a0980fe5e87c1681939d4d1238b0f8f"
     },
     {
       "arm": "gf-70-tangent-pd411",
@@ -73,7 +73,7 @@
       "planted_refusal": "FCHEM-RUNG-SLOT-SEMANTICS",
       "planted_test": "crates/fchem-claim/tests/g_rung_53_gf70_tangent.rs::gf_70_tangent_planted_pd411_and_pure_shear_fail",
       "test": "crates/fchem-claim/tests/g_rung_53_gf70_tangent.rs",
-      "test_file_blake3": "b3:8a504c7e99d866f6897b275a6fb2dca9b9ae2db7e2b15c16c0df66782252ec17"
+      "test_file_blake3": "b3:60be1995dc70774408ed05a22a443a479180e032c8590746e4d38c6f98c3af79"
     },
     {
       "arm": "diffusion-kind-pd151",
@@ -86,20 +86,18 @@
       "planted_refusal": "FCHEM-RUNG-DIFFUSION-KIND",
       "planted_test": "crates/fchem-claim/tests/g_rung_53_diffusion_source.rs::g_rung_53_diffusion_kind_planted_pd151_fails",
       "test": "crates/fchem-claim/tests/g_rung_53_diffusion_source.rs",
-      "test_file_blake3": "b3:bd9e67b811e987dbb2424b8b4e03d0f01c32b07c5e74b227d1ade19278e86d28"
+      "test_file_blake3": "b3:2d9a141c29b999497f3e5da3ff7e38d75e3469bb058a2e712bc5baa1805d0a46"
     }
   ],
   "gf_70_fixture": "crates/fchem-claim/tests/fixtures/gf_70_constrained_film.toml",
   "gf_70_fixture_blake3": "b3:f03b70c020feb50deea1c80be0b13332d8e0158bac06cb56dabb76ea737e1635",
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
-  "log": "docs/delivery/BD-350/log.jsonl",
-  "log_blake3": "b3:aa155012884d3c5038b3de850242be64c10a976d59adc5c55a9c9b1c93444a48",
+  "log": "docs/delivery/BD-350/log_dd4e6d2.jsonl",
+  "log_blake3": "b3:7f28de4b7468c8bc6d2c57820d768795e9198300da8c8772d42964d13c091f78",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30148345230000425",
+  "rch_clippy_job": "j-30152259505491481",
   "rch_jobs": [
-    "j-30148345230000442",
-    "j-30148345230000376",
-    "j-30148345230000390"
+    "j-30152259505491566"
   ],
   "schema": "fchem.gate-arm-record.v1"
 }

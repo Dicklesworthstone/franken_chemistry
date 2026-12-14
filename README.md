@@ -311,6 +311,11 @@ the reaction balance alongside the temperature history and next-melt capacity.
 The [foam contact example](docs/delivery/BD-554/README.md#from-a-foam-reaction-to-the-next-contact)
 uses that history to show how brief melting can occur even when the final temperature is below onset.
 
+When gas loss, core loading and melting heat vary together, use
+[`--segment-point` with a joint melting segment](docs/implementation/RECIPE_COUPLED_RECHARGE.md#select-a-point-on-a-joint-melting-segment).
+One coordinate selects all three inputs for recharge and the next contact. The cooling calculation
+still uses a separate crystallization measurement or assumption.
+
 For a [counted sample of weighed articles](docs/implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles),
 use `--empirical` in the coupled command. Each observation keeps its own feed and finished mass readings, calibration
 and temperature history. The report averages J/g after dividing by each article's mass and retains the individual

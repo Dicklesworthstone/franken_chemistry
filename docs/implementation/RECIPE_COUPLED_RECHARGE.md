@@ -108,7 +108,8 @@ A physical selection is evaluated inside the original joint composition support.
 Crystallization heat and sensible capacity selections must lie within their
 original property bounds. The original objects and exact selections remain in
 the result. Choose exactly one source of the composition. Use `--physical-point`
-for direct input or `--thermal-point` to reuse a selected foam composition.
+for direct input, `--thermal-point` to reuse a selected foam composition, or
+`--segment-point` for a [shared gas, loading and heat selection](#select-a-point-on-a-joint-melting-segment).
 
 ## Carry a foam reaction into recharge
 
@@ -153,8 +154,43 @@ or start at one earlier stage with `--after-stage adiabatic`. Retain the entire 
 For the same composition without an allocation, substitute
 `--point 1.980405 0.85` for the entire `--reaction-point` group. This supplies
 only a gas loss and core share. Both paths retain the full melting reference.
-The adapter refuses `--dsc-point-j-g-core` and `--joint-latent-segment`
-because it cannot propagate those extra constraints through the history.
+An independent `--dsc-point-j-g-core` is refused.
+
+## Select a point on a joint melting segment
+
+Use this path when a single coordinate relates escaped CO₂, capsule core
+share and melting heat. Insert the following after loading the **original**
+synthetic arguments above, before calling `subprocess.run`.
+
+```python
+i = args.index("--physical-point")
+args[i:i + 3] = ["--segment-point", "1/2"]  # Keep cooling heat, specific capacity and source.
+i = args.index("--retained-co2-fraction")
+args[i + 1] = "0"  # Allow retention anywhere from zero to one.
+i = args.index("--foam") + 1
+args[i:i] = ["--joint-latent-segment", "0", "0.8", "190", "2", "0.9", "180",
+             "8", 'SYNTHETIC paired "states"']
+```
+
+Each endpoint gives escaped grams, core mass share and J/g core on the melting
+branch. The last two arguments set the enclosure subdivision count and source.
+The coordinate `t` in `[0,1]` selects each input by linear interpolation. It
+does not interpolate energy, assign probabilities or imply a reaction allocation.
+Both endpoints must lie inside the original supports even when selecting only one.
+Omit `--point`, `--reaction-point` and other thermal selections.
+
+At `t = 1/2` the article loses 1 g of gas and retains 15 × 0.85 = 12.75 g of
+core. The selected full melt is 12.75 × 185 = 2,358.75 J. Averaging the two
+endpoint energies would give 2,355 J. Cooling still uses the **separate**
+100 J/g crystallization selection, giving 1,275 J before kinetic limits.
+The original 2,160–2,565 J range remains in `thermal_inventory.original_full_melting_capacity`.
+The command reports the segment under `foam.latent_budget.joint_segment` and
+the selection under `selected_realization.melting_segment`.
+
+Use the emitted JSON in the [contact replay](../delivery/BD-554/README.md#from-a-foam-reaction-to-the-next-contact).
+The two melting endpoints in that replay coincide for a selected heat. They do
+not describe uncertainty across the segment. To compare other realizations,
+repeat the entire cooling and heating calculation at each coordinate.
 
 ## Supply the complete coupled history
 
@@ -206,9 +242,10 @@ fraction, not survival alone. The common melting DSC reference remains a shared
 factor in the capacity-balance residual; two displayed interval projections
 must not be treated as independent physical realizations.
 
-Capacity intervals retain the melting DSC support and arithmetic rounding,
-conditional on the computed class fractions. They are **not** global numerical
-error bounds or full physical uncertainty enclosures. The thermal solver reports
+Capacity intervals use the melting DSC range for direct and reaction points
+and one selected heat for a segment point. Both include arithmetic rounding
+conditional on the computed class fractions. Global numerical error and
+physical uncertainty remain unquantified. The thermal solver reports
 local step-doubling estimates and independent sensible/latent/boundary energy
 residuals separately. There are no scientific operation grants.
 

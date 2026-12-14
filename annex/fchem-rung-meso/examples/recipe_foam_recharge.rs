@@ -92,7 +92,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedRecharge> {
 
 fn prepare_foam(parsed: input::Parsed<'_>, tail: &[String]) -> Result<PreparedRecharge> {
     let foam = foam::compile_with_composition(tail)?;
-    if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning {
+    if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning() {
         return Err(Refusal::new(
             RefusalCode::NetworkDomain,
             "recipe recharge does not yet carry a selected composition point or correlated latent segment",

@@ -30,9 +30,10 @@ use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take
 use bound_pu::pu::quantity;
 use bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
-use fchem_formulation::{CoreDscCard, DscBranch, IngredientId, PcmLatentBudget};
+use fchem_formulation::{CoreDscCard, DscBranch, IngredientId, PcmLatentBudget, QuantityInput};
 use fchem_rung_meso::pcm_coupled_inventory::{
     BoundCoupledRecharge, CoupledRecipeBinding, CoupledRecipePoint, PcmRecipeThermalInventory,
+    SegmentThermalPoint,
 };
 use fchem_rung_meso::pcm_inventory::{AvailableMeltingCapacity, PopulationMaterialBinding};
 use json::{interval_json, sourced_json};
@@ -79,36 +80,82 @@ enum Prepared {
     Weighed(String),
 }
 
-/// The thermal inputs accompany exactly one composition, supplied here or
-/// evaluated by the foam command from its complete reaction allocation.
+enum CompositionSelection {
+    Direct(Rational, Rational),
+    Foam,
+    Segment(Rational),
+}
+
 struct ThermalSelection {
-    composition: Option<(Rational, Rational)>,
+    composition: CompositionSelection,
     crystallization: Rational,
     sensible: Rational,
     source: String,
 }
 
 impl ThermalSelection {
-    fn bind(self, foam: &foam::CompiledFoam) -> Result<CoupledRecipePoint> {
-        if foam.has_joint_latent_conditioning || foam.selected_dsc_j_per_g_core.is_some() {
+    fn bind(
+        self,
+        foam: &foam::CompiledFoam,
+        melting: &PcmLatentBudget<'_>,
+        crystal: &PcmLatentBudget<'_>,
+        specific: QuantityInput,
+        binding: CoupledRecipeBinding,
+    ) -> Result<PcmRecipeThermalInventory> {
+        if foam.selected_dsc_j_per_g_core.is_some() {
             return Err(invalid(
-                "coupled recharge requires the original melting support without --joint-latent-segment or --dsc-point-j-g-core",
+                "coupled recharge cannot accept an independent --dsc-point-j-g-core",
             ));
         }
-        let (escaped_co2_mass_g, capsule_core_share) = match (self.composition, foam.selected_composition) {
-            (Some(point), None) | (None, Some(point)) => point,
-            (None, None) => return Err(missing("foam --point or --reaction-point with --thermal-point")),
-            (Some(_), Some(_)) => return Err(invalid(
-                "use --thermal-point instead of --physical-point with a foam --point or --reaction-point",
-            )),
+        if let CompositionSelection::Segment(coordinate) = self.composition {
+            if foam.selected_composition.is_some() {
+                return Err(invalid(
+                    "--segment-point cannot accompany --point or --reaction-point",
+                ));
+            }
+            return PcmRecipeThermalInventory::from_melting_segment(
+                &foam.latent_segment(melting)?,
+                crystal,
+                specific,
+                SegmentThermalPoint {
+                    coordinate,
+                    crystallization_enthalpy_j_per_g_core: self.crystallization,
+                    sensible_heat_capacity_j_per_g_k: self.sensible,
+                    source: self.source,
+                },
+                binding,
+            );
+        }
+        if foam.has_joint_latent_conditioning() {
+            return Err(invalid(
+                "--joint-latent-segment requires --segment-point as the only composition selection",
+            ));
+        }
+        let (escaped_co2_mass_g, capsule_core_share) = match (
+            self.composition,
+            foam.selected_composition,
+        ) {
+            (CompositionSelection::Direct(gas, share), None) => (gas, share),
+            (CompositionSelection::Foam, Some(point)) => point,
+            (CompositionSelection::Foam, None) => {
+                return Err(missing(
+                    "foam --point or --reaction-point with --thermal-point",
+                ));
+            }
+            _ => {
+                return Err(invalid(
+                    "use --thermal-point instead of --physical-point with a foam --point or --reaction-point",
+                ));
+            }
         };
-        Ok(CoupledRecipePoint {
+        let point = CoupledRecipePoint {
             escaped_co2_mass_g,
             capsule_core_share,
             crystallization_enthalpy_j_per_g_core: self.crystallization,
             sensible_heat_capacity_j_per_g_k: self.sensible,
             source: self.source,
-        })
+        };
+        PcmRecipeThermalInventory::from_budgets(melting, crystal, specific, point, binding)
     }
 }
 
@@ -176,12 +223,16 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                     flag,
                 )?;
             }
-            "--physical-point" | "--thermal-point" => {
+            "--physical-point" | "--thermal-point" | "--segment-point" => {
                 let composition = if flag == "--physical-point" {
                     let f = take(arguments, &mut cursor, 2, flag)?;
-                    Some((f[0].parse()?, f[1].parse()?))
+                    CompositionSelection::Direct(f[0].parse()?, f[1].parse()?)
+                } else if flag == "--segment-point" {
+                    CompositionSelection::Segment(
+                        take(arguments, &mut cursor, 1, flag)?[0].parse()?,
+                    )
                 } else {
-                    None
+                    CompositionSelection::Foam
                 };
                 let f = take(arguments, &mut cursor, 3, flag)?;
                 set_once(
@@ -192,7 +243,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                         sensible: f[1].parse()?,
                         source: f[2].clone(),
                     },
-                    "--physical-point or --thermal-point",
+                    "--physical-point, --thermal-point or --segment-point",
                 )?;
             }
             "--specific-sensible-capacity" => {
@@ -291,7 +342,9 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     };
     if let Some((recipe_path, weighing_path, checks)) = weighed_paths {
         if selection.is_some() {
-            return Err(invalid("a weighed article requires balance selections and cannot accept --physical-point or --thermal-point"));
+            return Err(invalid(
+                "a weighed article requires balance selections and cannot accept --physical-point, --thermal-point or --segment-point",
+            ));
         }
         if sample.is_some() && (balance_point.is_some() || !feed_readings.is_empty()) {
             return Err(invalid("do not mix single and counted balance selections"));
@@ -339,19 +392,18 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     }
     if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
     let foam = foam::compile_with_composition(foam_arguments)?;
-    let point = selection
-        .ok_or_else(|| missing("--physical-point or --thermal-point"))?
-        .bind(&foam)?;
+    let selection =
+        selection.ok_or_else(|| missing("--physical-point, --thermal-point or --segment-point"))?;
     let melting = foam
         .dsc_card
         .as_ref()
         .ok_or_else(|| missing("--core-dsc melting reference within --foam"))?;
     let binding = binding(foam.gas.bound().formulation().id(), melting);
-    let inventory = PcmRecipeThermalInventory::from_budgets(
+    let inventory = selection.bind(
+        &foam,
         &PcmLatentBudget::from_foam(&foam.gas, &slot, melting.clone())?,
         &PcmLatentBudget::from_foam(&foam.gas, &slot, crystal)?,
         specific,
-        point,
         binding,
     )?;
     let prepared = coupled::prepare_with_energy_and_capacity(
@@ -431,6 +483,21 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
     let material = &binding.melting;
     let masses = inventory.realization();
     let full = inventory.selected_melting_budget();
+    let (segment, scope) = match inventory.melting_selection() {
+        Some(selection) => (
+            format!(
+                r#""melting_segment":{{"source":{},"coordinate":"{}","enthalpy_j_per_g_core":"{}"}},"#,
+                string(&selection.source),
+                selection.coordinate,
+                selection.enthalpy_j_per_g_core
+            ),
+            "capacity intervals reflect arithmetic rounding at one selected melting heat and numerical class fractions",
+        ),
+        None => (
+            String::new(),
+            "capacity intervals retain melting DSC support and arithmetic rounding conditional on numerical class fractions",
+        ),
+    };
     let shares = shares_json(&binding.class_melting_shares);
     let capacities = stages_json(result.recharge(), result.capacities());
     Ok(format!(
@@ -439,10 +506,10 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
             r#""scope":"conditional selected recipe realization with common-temperature population feedback and separately allocated next-melt capacity","foam":{},"#,
             r#""binding":{{"formulation_id":{},"capsule_slot":{},"capsule_id":{},"recharge_cycle_index":{},"specimen_state":{},"melting_transfer":{},"crystallization_transfer":{},"sensible_capacity_assumption":{},"class_melting_shares":[{}]}},"#,
             r#""melting_dsc":{},"crystallization_dsc":{},"specific_sensible_capacity":{},"#,
-            r#""selected_realization":{{"source":{},"original_supports_retained":true,"uncertainty_propagated_through_thermal_history":false,"escaped_co2_mass_g":{},"capsule_core_share":{},"crystallization_enthalpy_j_per_g_core":{},"specific_sensible_capacity_j_per_g_k":{},"final_mass_g":{},"core_mass_g":{},"shell_mass_g":{},"matrix_mass_g":{}}},"#,
+            r#""selected_realization":{{{}"source":{},"original_supports_retained":true,"uncertainty_propagated_through_thermal_history":false,"escaped_co2_mass_g":{},"capsule_core_share":{},"crystallization_enthalpy_j_per_g_core":{},"specific_sensible_capacity_j_per_g_k":{},"final_mass_g":{},"core_mass_g":{},"shell_mass_g":{},"matrix_mass_g":{}}},"#,
             r#""thermal_inventory":{{"crystallization_energy":{},"sensible_capacity":{},"selected_full_melting_capacity":{},"selected_full_melting_per_final_mass":{},"original_full_melting_capacity":{},"original_full_crystallization_energy":{}}},"#,
             r#""coupled":{},"stage_capacities":[{}],"final_next_melt_capacity":{},"#,
-            r#""numerical_scope":"capacity intervals retain melting DSC support and arithmetic rounding conditional on numerical class fractions; they are not global numerical or physical uncertainty enclosures","#,
+            r#""numerical_scope":"{}; they are not global numerical or physical uncertainty enclosures","#,
             r#""capsule_state":{{"intact_shell_number_fraction":{{"lo":"0","hi":"1"}},"intact_shell_core_mass_fraction":{{"lo":"0","hi":"1"}},"integrity_status":"unidentified","conserved_core_is_a_model_assumption":true}},"#,
             r#""scope_limits":{{"remelting":false,"leakage_or_damage":false,"internal_temperature_gradients":false,"phase_identification":false,"cycling_durability_prediction":false,"validated_product_prediction":false}}}}"#
         ),
@@ -459,6 +526,7 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
         dsc_json(inventory.melting_card())?,
         dsc_json(inventory.crystallization_card())?,
         sourced_json(inventory.specific_sensible_capacity_j_per_g_k(), "J/(g K)"),
+        segment,
         string(&point.source),
         string(&point.escaped_co2_mass_g.to_string()),
         string(&point.capsule_core_share.to_string()),
@@ -480,6 +548,7 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
         coupled::report(result.recharge(), &prepared.growth_declarations),
         capacities,
         capacity_json(result.final_capacity()),
+        scope,
     ))
 }
 fn help_json() -> String {
@@ -492,6 +561,7 @@ fn help_json() -> String {
             "--sensible-capacity-assumption ASSUMPTION (whole final article and complete queried temperature domain)",
             "--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (explicit conditional selections within original supports)",
             "--thermal-point CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (uses the foam --point or --reaction-point composition)",
+            "--segment-point T CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (T in [0,1] jointly selects gas loss, core share and melting heat on the foam --joint-latent-segment)",
             "--weighed-article RECIPE WEIGHING [--check-command] [--check-co2] (final arguments, one file may use - for stdin)",
             "--check-co2 requires [pu] and bounds loss beyond water-derived CO2 across the batch and at each selected weighing. Zero is inconclusive.",
             "--check-command tests exact agreement with all programmed feed masses anywhere in the weighing support. The thermal history still uses --balance-point.",
@@ -505,7 +575,7 @@ fn help_json() -> String {
         strings([
             "No default material, temperature, kinetics, physical point or numerical controls.",
             "Original recipe, gas, DSC and sensible capacity supports remain beside the explicit selected realization.",
-            "Use exactly one composition source. Both foam modes require the full melting support without --joint-latent-segment or --dsc-point-j-g-core.",
+            "Use exactly one composition source. Only --segment-point accepts --joint-latent-segment. No independent --dsc-point-j-g-core is allowed.",
             "Full exotherm is selected core mass times crystallization DSC heat; sensible capacity is selected final mass times selected sensible specific capacity.",
             "The complete original class set persists across bath boundaries; class melting allocation is separately declared.",
             "Counted observations share one MAX_WORK allowance. Stage means weight whole trajectories by occurrence count and describe only the declared sample.",

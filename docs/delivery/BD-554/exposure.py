@@ -433,6 +433,85 @@ def check_reaction(gas, reaction, escaped):
           "inconsistent reaction allocation or gas balance")
 
 
+def check_projection(row, unit, masses, heats, denominators):
+    """Check outer and attained bounds over the whole segment with rational arithmetic."""
+    m0, m1 = masses
+    h0, h1 = heats
+    d0, d1 = denominators
+    check(min(d0, d1) > 0, "nonpositive segment denominator")
+    curvature = (m1-m0)*(h1-h0)
+
+    def residual(bound):
+        # D is positive, so the sign of M(t) H(t) - bound D(t) decides the
+        # inequality even when the optimum of the ratio is irrational.
+        left, right = m0*h0-bound*d0, m1*h1-bound*d1
+        values = [left, right]
+        if curvature:
+            slope = right-left-curvature
+            t = -slope/(2*curvature)
+            if 0 < t < 1:
+                values.append(left+t*(slope+t*curvature))
+        return min(values), max(values)
+
+    lo, hi = interval(row["bounds"], unit)
+    inner_lo, inner_hi = interval(row["attained"], unit)
+    check(residual(lo)[0] >= 0 and residual(hi)[1] <= 0, "segment range excludes feasible heat")
+    for value in (inner_lo, inner_hi):
+        low, high = residual(value)
+        check(low <= 0 <= high, "unattainable joint melting heat")
+    gap = max(inner_lo-lo, hi-inner_hi)
+    method = ("linear-fractional-endpoints" if not curvature else
+              "quadratic-stationary-point" if d0 == d1 else "rational-interval-subdivision")
+    n = row["subdivisions"]
+    check(row["method"] == method and type(n) is int and 1 <= n <= 65536
+          and (method == "rational-interval-subdivision" or (n == 1 and gap == 0))
+          and gap == rational(row["residual_gap"])
+          and row["status"] == ("Conservative" if gap else "Exact"), "inconsistent melting enclosure")
+
+
+def segment_heat(report, feed, capsule, escaped, share):
+    """Replay one declared segment exactly. Projected energy bounds cannot select a state."""
+    foam = report["foam"]
+    latent, scan = foam["latent_budget"], report["melting_dsc"]
+    support, segment = foam["composition"]["joint_support"], latent["joint_segment"]
+    selected = report["selected_realization"].get("melting_segment")
+    check(foam["point"] is None and isinstance(selected, dict) and isinstance(segment, dict)
+          and segment["support_kind"] == "closed-line-segment" and segment["law"] is None
+          and segment["authority"] == "unadmitted" and isinstance(segment["source"], str)
+          and segment["source"].strip() and len(segment["source"].encode()) <= 512
+          and selected["source"] == segment["source"], "expected one sourced joint melting selection")
+    card = latent["card"]
+    check(all(card[k] == scan[k] for k in ("revision", "declared_tier", "scan_rate_k_per_min", "thermal_history"))
+          and card["cycle"] == scan["cycle_index"] and card["source"] == scan["enthalpy"]["source"],
+          "different joint melting scan")
+    t = rational(selected["coordinate"])
+    heat = rational(selected["enthalpy_j_per_g_core"])
+    check(0 <= t <= 1, "joint melting coordinate outside segment")
+    start, end = segment["start"], segment["end"]
+    for key, bounds, unit, value in (
+        ("escaped_co2_g", support["escaped_co2_mass"], "g", escaped),
+        ("core_share", support["capsule_core_share"], "1", share),
+        ("enthalpy_j_per_g_core", card["enthalpy"], "J/g-core", heat),
+    ):
+        a, b = (inside(rational(row[key]), bounds, unit) for row in (start, end))
+        check(a + t*(b-a) == value, "inconsistent joint melting coordinate")
+    gas = interval(support["escaped_co2_mass"], "g")
+    shares = interval(support["capsule_core_share"], "1")
+    heats = interval(card["enthalpy"], "J/g-core")
+    original = tuple(capsule*s*h for s, h in zip(shares, heats))
+    check(0 <= gas[0] and gas[1] <= feed-capsule and 0 <= shares[0] <= shares[1] <= 1 and heats[0] > 0
+          and original == interval(latent["total_batch"], "J")
+          == interval(report["thermal_inventory"]["original_full_melting_capacity"], "J")
+          and feed-max(rational(row["escaped_co2_g"]) for row in (start, end))
+          == rational(segment["denominator_lower_g"]), "inconsistent original melting support")
+    core = [capsule*rational(row["core_share"]) for row in (start, end)]
+    energy = [rational(row["enthalpy_j_per_g_core"]) for row in (start, end)]
+    mass = [feed-rational(row["escaped_co2_g"]) for row in (start, end)]
+    check_projection(segment["total_batch"], "J", core, energy, (1, 1))
+    check_projection(segment["per_final_mass"], "J/g-final-article", core, energy, mass)
+    return heat
+
+
 def recipe_inventory(report, link):
     """Reconstruct a conditional foam point from the embedded recipe, with no weighing or sample law."""
     foam, binding, selected = report["foam"], report["binding"], report["selected_realization"]
@@ -487,12 +566,19 @@ def recipe_inventory(report, link):
         if "reaction" in point:
             check_reaction(foam["gas"], point["reaction"], escaped)
     latent, scan = foam["latent_budget"], report["melting_dsc"]
-    check(latent["point"] is None and latent["joint_segment"] is None and latent["authority"] == "unadmitted"
+    check(latent["point"] is None and latent["authority"] == "unadmitted"
           and latent["core"] == scan["core"] and latent["card"]["branch"] == "melting"
           and model["ingredient"]["core"] == scan["core"]
           and latent["card"]["document_blake3"] == scan["document_blake3"]
           and latent["card"]["enthalpy"] == scan["enthalpy"]["quantity"], "different melting reference")
-    return mass, core
+    if latent["joint_segment"] is not None:
+        check(support["escaped_co2_mass"] == foam["gas"]["escaped_co2"]
+              and support["capsule_core_share"] == ingredient["subassembly"]["core_mass_fraction"],
+              "different joint parent supports")
+        heat = segment_heat(report, feed, capsule, escaped, share)
+        return mass, core, (heat, heat)
+    check("melting_segment" not in selected, "missing joint melting support")
+    return mass, core, interval(scan["enthalpy"]["quantity"], "J/g-core")
 
 
 def selected_inventory(report):
@@ -517,13 +603,13 @@ def selected_inventory(report):
     return article, core, feed
 
 
-def melting_inventory(report, article, core, recipe):
+def melting_inventory(report, article, core, recipe, heats):
     selected = report["thermal_inventory" if recipe else "selected_inventory"]
     r = report["selected_realization"]
     key = "specific_sensible_capacity_j_per_g_k" if recipe else "sensible_j_per_g_k"
     cp = inside(rational(r[key]), report["specific_sensible_capacity"]["quantity"], "J/(g K)")
     dsc = report["melting_dsc"]
-    full = tuple(core*h for h in interval(dsc["enthalpy"]["quantity"], "J/g-core"))
+    full = tuple(core*h for h in heats)
     specific = tuple(h/article for h in full)
     check(cp > 0 and full[0] > 0 and dsc["branch"] == "melting"
           and full == interval(selected["selected_full_melting_capacity" if recipe else "full_melting"], "J")
@@ -573,14 +659,18 @@ def prepare_reheat(report, test, after_stage):
           and "weighing_record_blake3" not in params and "capsule_slot" not in params
           and all(m["digest"](v) for k, v in link.items() if k.endswith("_blake3")), "different article binding")
     if recipe:
-        article, core = recipe_inventory(report, link)
+        article, core, heats = recipe_inventory(report, link)
         feed, origin = None, "computed"
         link.update(formulation_id=report["binding"]["formulation_id"],
                     selected_realization=report["selected_realization"],
                     reaction=(report["foam"]["point"] or {}).get("reaction"))
+        if "melting_segment" in report["selected_realization"]:
+            link["joint_segment"] = report["foam"]["latent_budget"]["joint_segment"]
     else:
         check(all(v == report[k] for k, v in link.items()), "different article")
         article, core, feed = selected_inventory(report)
+        check("melting_segment" not in report["selected_realization"], "unexpected foam selection")
+        heats = interval(report["melting_dsc"]["enthalpy"]["quantity"], "J/g-core")
         origin = report["origin"]
     source = params.pop("heating_source")
     area, shape = params.pop("area_m2"), params.pop("melt_fraction")
@@ -603,7 +693,7 @@ def prepare_reheat(report, test, after_stage):
           and shape[0] == [float(onset), 0] and shape[-1][1] == 1,
           "need a sourced heating model and a normalized melting chart starting at the stated onset")
     slab["chart"](shape, 1., initial)
-    specific = melting_inventory(report, article, core, recipe)
+    specific = melting_inventory(report, article, core, recipe, heats)
     check(report["final_next_melt_capacity"] == report["stage_capacities"][-1]["next_melt_capacity"],
           "different final recharge stage")
     mass = float(article)

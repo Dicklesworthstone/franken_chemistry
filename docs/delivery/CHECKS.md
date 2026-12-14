@@ -249,7 +249,17 @@ subcommand is undocumented or omits any of the five required fields.
 - **Command & enforces:** `cargo xtask check-gates [--workspace-root PATH] [--target-rev SHA40] [--branch single-isa|dual-isa] [--strict-m0] [--log PATH] [--json]` — cross-checks `crates/fchem-vv/registers/g_vv_staging.toml` against BOTH `crates/fchem-vv/registers/gates.txt` and `plan/spec/gates.toml` for exact set equality over all 74 `G-VV-CG*` rows and exact §48.14 D-013 phase totals (`M0=29, M1=18, M2=17, M3=10`); strictly parses `fchem-claims.json` (rejecting duplicate keys) and validates top-level `gate_evidence` against §50.0 / §54.0 rule 7 (rejecting passing planted arms, desk checks claiming `PASS`, false-pass records whose honest arm fails or is pending, whole-gate `NotApplicable`, stale commits, and false-passing `G-RUNG-01` bundles); verifies `docs/delivery/wedge-1-manifest.json` (`BD-063.08`, `KILL-VV-01` exact integer ratio) whenever present; with `--strict-m0`, fails closed unless all 29 M0 gates and `G-RUNG-01` are `CriterionMet` at `--target-rev`.
 - **IDs:** `D-013`, `§13.5`, `§48.14`, `§49.1`, `§50.0`, `§50.2`, `G-RUNG-01`, `G-VV-100`, `KILL-VV-01`, `BD-063`
 - **Planted defect:** missing/duplicate/mis-staged row in `g_vv_staging.toml`, planted defect arm reporting `PASS` (`planted-arm-passed`), desk check claiming `PASS` (`desk-check-claimed-pass`), false-pass when honest arm fails (`false-pass-outcome`), whole-gate `NotApplicable`, duplicate JSON keys, stale commit under `--strict-m0`, `G-VV-CG5-02` `NotApplicable` on `dual-isa` or missing `SINGLE_ISA_BRANCH.md`, `G-RUNG-01` false `PASS` / bad components, tampered/empty/absent-key `wedge-1-manifest.json`, and `G-VV-100` coercion or dead honest arm (`xtask/tests/bd_063_gate_records.rs`).
-- **Honest control:** real workspace passes 74-row parity, frozen `wedge-1-manifest.json` integrity, and `--strict-m0` on the single-ISA branch (`29/29` M0 gates + `G-RUNG-01` `CriterionMet`, `0/7` wedge green, `KILL-VV-01` fired), an empty scratch claims file honestly reports `0/29` met / `29` pending and fails `--strict-m0`, full 29-gate synthetic `HEAD`-bound evidence passes `--strict-m0` and round-trips through `check-chem-claims`, `G-VV-100` evaluates real `plan/spec/` on `BRANCH-SINGLE-ISA` and `BRANCH-DUAL-ISA`, §56.0 non-journey JSON lines render cleanly (`48` lines), and a 256-case seeded property proves monotonicity (`xtask/tests/bd_063_gate_records.rs`).
+- **Honest control:** The workspace test in `xtask/tests/bd_063_gate_records.rs` checks 74-row parity and frozen
+  `wedge-1-manifest.json` integrity. Its single-ISA `--strict-m0` run uses `target_rev: None`. The
+  historical records show `29/29` M0 gates and `G-RUNG-01` at `CriterionMet`, with `0/7` wedge green
+  and `KILL-VV-01` fired. For candidate eligibility, run
+  `cargo xtask check-gates --workspace-root . --target-rev "$FCHEM_GIT_REV" --strict-m0 --json`
+  against the verified candidate tree. A different revision leaves the affected records pending.
+  A bundle that still claims a pass with pending components triggers `g-rung-01-false-pass`.
+  The same tests check that empty claims give 29 pending and fail strict mode, while full synthetic
+  evidence for a matching revision passes and round-trips through `check-chem-claims`. They exercise
+  `G-VV-100` on the real `plan/spec/` for `BRANCH-SINGLE-ISA` and `BRANCH-DUAL-ISA`, render 48 §56.0
+  non-journey log lines and test monotonicity over 256 seeded cases.
 - **Owning bead:** `BD-063` (`BD-063.01`, `BD-063.05`, `BD-063.06`, `BD-063.07`, `BD-063.08`).
 
 ### `dsr-qualify`

@@ -1106,7 +1106,7 @@ class Recharged(unittest.TestCase):
             with self.subTest(field=k), self.assertRaises(ValueError):
                 check(gas, dict(reaction, **{k: v}), escaped)
 
-    def test_recipe_reheat_binds_core_gas_and_thermal_selection(self):
+    def recipe_article(self):
         weighed, test = article()
         expected = api["recharge"](weighed, test)
         test.pop("weighing_record_blake3")
@@ -1147,12 +1147,20 @@ class Recharged(unittest.TestCase):
                       binding=dict(weighed["binding"], formulation_id="test", capsule_slot="capsules", capsule_id="core"),
                       capsule_state=dict(conserved_core_is_a_model_assumption=True), selected_realization=selected,
                       melting_dsc=scan, thermal_inventory=inv)
+        return report, test, expected
+
+    def test_recipe_reheat_binds_core_gas_and_thermal_selection(self):
+        report, test, expected = self.recipe_article()
+        foam, selected = report["foam"], report["selected_realization"]
+        design = foam["bound_pu"]["design"]
+        doc, core = design["recipe_document"], design["recipe"]["slots"][0]["ingredient"]["core"]
+        card, support = foam["latent_budget"]["card"], foam["composition"]["joint_support"]
         direct = api["recharge"](report, test)
         self.assertEqual(direct["scenarios"], expected["scenarios"])
         self.assertEqual(direct["origin"], "computed")
         self.assertIsNone(direct["reaction"])
         self.assertNotIn("weighing_record_blake3", direct)
-        foam["point"] = dict(**parts, escaped_co2_g="2", capsule_fraction="2/5", core_fraction="1/5",
+        foam["point"] = dict(selected, escaped_co2_g="2", capsule_fraction="2/5", core_fraction="1/5",
                              shell_fraction="1/5", matrix_fraction="3/5")
         self.assertEqual(api["recharge"](report, test), direct)
         for obj, key, value in ((design["physical_batch"], "weighed", True), (doc["input"], "document_blake3", "b"*64),
@@ -1166,6 +1174,88 @@ class Recharged(unittest.TestCase):
             obj[key] = old
         with self.assertRaises(ValueError):
             api["recharge"](report, dict(test, weighing_record_blake3="b"*64))
+
+    def test_reheat_selects_joint_heat_before_applying_crystallized_shares(self):
+        report, test, expected = self.recipe_article()
+        foam, selected = report["foam"], report["selected_realization"]
+        latent, scan = foam["latent_budget"], report["melting_dsc"]
+        inv, card = report["thermal_inventory"], latent["card"]
+        foam["composition"]["joint_support"]["capsule_core_share"].update(lo="1/4", hi="3/4")
+        scan.update(revision="synthetic", declared_tier="T-QUARANTINE", scan_rate_k_per_min="10",
+                    cycle_index=2, thermal_history="second heating")
+        scan["enthalpy"]["source"] = "synthetic melting"
+        card.update(scan, source=scan["enthalpy"]["source"], cycle=2, enthalpy=scan["enthalpy"]["quantity"])
+        card["enthalpy"].update(lo="90", hi="110")
+        inv["original_full_melting_capacity"] = dict(lo="90", hi="330", unit="J")
+        latent["total_batch"] = deepcopy(inv["original_full_melting_capacity"])
+        # At 1/2 the interpolated core mass is 2 g and melting heat is 100 J/g.
+        # Multiplying them gives 200 J. Interpolating endpoint energies would give 190 J.
+        segment = dict(support_kind="closed-line-segment", authority="unadmitted", law=None,
+                       source="synthetic paired states", denominator_lower_g="9",
+                       start=dict(escaped_co2_g="1", core_share="1/4", enthalpy_j_per_g_core="110"),
+                       end=dict(escaped_co2_g="3", core_share="3/4", enthalpy_j_per_g_core="90"),
+                       total_batch=dict(bounds=dict(lo="110", hi="270", unit="J"),
+                                        method="quadratic-stationary-point"),
+                       per_final_mass=dict(bounds=dict(lo="10", hi="30", unit="J/g-final-article"),
+                                           method="rational-interval-subdivision"))
+        for row in (segment["total_batch"], segment["per_final_mass"]):
+            row.update(attained=dict(row["bounds"]), status="Exact", residual_gap="0", subdivisions=1)
+        latent["joint_segment"] = segment
+        choice = dict(source=segment["source"], coordinate="1/2", enthalpy_j_per_g_core="100")
+        selected["melting_segment"] = choice
+        replay = api["recharge"](report, test)
+        self.assertEqual(replay["scenarios"], expected["scenarios"])
+        self.assertEqual(replay["full_J_g"], (20., 20.))
+        self.assertEqual(replay["joint_segment"], segment)
+        self.assertEqual(replay["recovered_fraction"], .25)
+        for obj, key, value in (
+                (choice, "coordinate", "0.50000000000000001"), (choice, "enthalpy_j_per_g_core", "110"),
+                (segment, "law", "uniform"), (segment, "authority", "verified"), (segment, "source", "another"),
+                (segment["start"], "core_share", "1/3"), (segment["end"], "escaped_co2_g", "2"),
+                (card, "cycle", 3), (segment, "denominator_lower_g", "10"),
+                (segment["total_batch"]["bounds"], "hi", "201"), (latent["total_batch"], "hi", "270"),
+                (segment["per_final_mass"]["bounds"], "lo", "19"),
+                (segment["total_batch"], "subdivisions", True),
+                (selected, "melting_segment", None), (latent, "joint_segment", None),
+                (inv["selected_full_melting_capacity"], "lo", "180")):
+            old, obj[key] = obj[key], value
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                api["recharge"](report, test)
+            obj[key] = old
+        # Both altered endpoints still average to the selected point but lie
+        # outside the DSC support. Checking the selected point alone would pass.
+        segment["start"]["enthalpy_j_per_g_core"] = "111"
+        segment["end"]["enthalpy_j_per_g_core"] = "89"
+        with self.assertRaisesRegex(ValueError, "support"):
+            api["recharge"](report, test)
+
+    def test_joint_projection_certifies_interior_heat_and_attainment(self):
+        from fractions import Fraction
+        masses, heats = (Fraction(1), Fraction(2)), (Fraction(3), Fraction(1))
+
+        def verify(denominator, method, upper, attained, gap="0", status="Exact"):
+            lo = str(Fraction(2, denominator[1]))
+            row = dict(bounds=dict(lo=lo, hi=upper, unit="u"), attained=dict(lo=lo, hi=attained, unit="u"),
+                       method=method, status=status, residual_gap=gap, subdivisions=1)
+            api["check_projection"](row, "u", masses, heats, denominator)
+
+        # (1+t)(3-2t) peaks at 1/4. Both endpoints and the midpoint miss the peak.
+        quadratic = "quadratic-stationary-point"
+        verify((1, 1), quadratic, "25/8", "25/8")
+        with self.assertRaisesRegex(ValueError, "excludes"):
+            verify((1, 1), quadratic, "3", "3")
+        # Dividing by 4+t shifts the maximum to an irrational coordinate.
+        varying = "rational-interval-subdivision"
+        verify((4, 5), varying, "7/9", "3/4", "1/36", "Conservative")
+        with self.assertRaisesRegex(ValueError, "excludes"):
+            verify((4, 5), varying, "3/4", "3/4")
+        with self.assertRaisesRegex(ValueError, "unattainable"):
+            verify((4, 5), varying, "7/9", "7/9")
+        for gap, status in (("1/37", "Conservative"), ("1/36", "Exact")):
+            with self.assertRaisesRegex(ValueError, "enclosure"):
+                verify((4, 5), varying, "7/9", "3/4", gap, status)
+        masses = (Fraction(2), Fraction(2))
+        verify((4, 5), "linear-fractional-endpoints", "3/2", "3/2")
 
     def test_finite_probe_stops_on_plateau_and_matches_the_sensible_limit(self):
         report, test = article()

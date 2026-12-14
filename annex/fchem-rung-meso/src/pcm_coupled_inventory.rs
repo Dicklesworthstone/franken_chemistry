@@ -15,7 +15,8 @@ use fchem_elements::molar_mass::outward as interval_enclosure;
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::{
     CoreDscCard, DscBranch, DscScan, FoamComposition, FoamGasSupport, FoamRealization,
-    LatentEnclosure, PcmLatentBudget, QuantityInput, SpecRevisionRef,
+    LatentEnclosure, PcmJointState, PcmLatentBudget, PcmLatentSegment, QuantityInput,
+    SpecRevisionRef,
 };
 
 use crate::domain;
@@ -36,6 +37,26 @@ pub struct CoupledRecipePoint {
     pub source: String,
 }
 
+/// Select gas loss, core share and melting heat together. The cooling heat
+/// and sensible capacity still require their own independent selections.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SegmentThermalPoint {
+    pub coordinate: Rational,
+    pub crystallization_enthalpy_j_per_g_core: Rational,
+    pub sensible_heat_capacity_j_per_g_k: Rational,
+    pub source: String,
+}
+
+/// Retained alongside the original melting card for conditional replay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeltingSegmentSelection {
+    pub start: PcmJointState,
+    pub end: PcmJointState,
+    pub source: String,
+    pub coordinate: Rational,
+    pub enthalpy_j_per_g_core: Rational,
+}
+
 /// Applicability of the two separate DSC records to this population and cycle.
 /// Melting shares must identify every class, sum exactly to one and be declared
 /// independently of the population's crystallization-energy shares.
@@ -51,9 +72,8 @@ pub struct CoupledRecipeBinding {
 
 /// Original recipe/DSC/supports plus one explicit conditional thermal inventory.
 ///
-/// The selected gas loss and core loading are evaluated jointly. Melting DSC
-/// uncertainty is retained in the later capacity calculation; the thermal path
-/// is conditional on the selected crystallization heat and specific capacity.
+/// The selected gas loss and core loading are evaluated jointly. Later capacity
+/// retains the melting DSC range unless an explicit segment selects its heat.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PcmRecipeThermalInventory {
     gas: FoamGasSupport,
@@ -66,12 +86,50 @@ pub struct PcmRecipeThermalInventory {
     original_melting_budget: LatentEnclosure,
     original_crystallization_budget: LatentEnclosure,
     selected_melting_budget: LatentEnclosure,
+    melting_selection: Option<MeltingSegmentSelection>,
     crystallization_energy_j: QuantityInput,
     sensible_capacity_j_k: QuantityInput,
     binding: CoupledRecipeBinding,
 }
 
 impl PcmRecipeThermalInventory {
+    pub fn from_melting_segment(
+        segment: &PcmLatentSegment<'_>,
+        crystallization: &PcmLatentBudget<'_>,
+        specific_sensible_capacity_j_per_g_k: QuantityInput,
+        point: SegmentThermalPoint,
+        binding: CoupledRecipeBinding,
+    ) -> Result<Self> {
+        let selected = segment.evaluate(point.coordinate)?;
+        let mut inventory = Self::from_budgets(
+            segment.budget(),
+            crystallization,
+            specific_sensible_capacity_j_per_g_k,
+            CoupledRecipePoint {
+                escaped_co2_mass_g: selected.inputs.escaped_co2_mass_g,
+                capsule_core_share: selected.inputs.capsule_core_share,
+                crystallization_enthalpy_j_per_g_core: point.crystallization_enthalpy_j_per_g_core,
+                sensible_heat_capacity_j_per_g_k: point.sensible_heat_capacity_j_per_g_k,
+                source: point.source,
+            },
+            binding,
+        )?;
+        // Only the projection onto the later melt changes. Both original
+        // budgets and the independently calculated cooling energy survive.
+        inventory.selected_melting_budget = LatentEnclosure {
+            total_batch_j: RationalInterval::point(selected.latent.total_batch_j),
+            per_final_g_j: RationalInterval::point(selected.latent.per_final_g_j),
+        };
+        inventory.melting_selection = Some(MeltingSegmentSelection {
+            start: segment.start(),
+            end: segment.end(),
+            source: segment.source().to_owned(),
+            coordinate: point.coordinate,
+            enthalpy_j_per_g_core: selected.inputs.enthalpy_j_per_g_core,
+        });
+        Ok(inventory)
+    }
+
     pub fn from_budgets(
         melting: &PcmLatentBudget<'_>,
         crystallization: &PcmLatentBudget<'_>,
@@ -198,6 +256,7 @@ impl PcmRecipeThermalInventory {
             original_melting_budget: melting.enclosure()?,
             original_crystallization_budget: crystallization.enclosure()?,
             selected_melting_budget,
+            melting_selection: None,
             crystallization_energy_j,
             sensible_capacity_j_k,
             binding,
@@ -244,6 +303,9 @@ impl PcmRecipeThermalInventory {
     }
     pub fn selected_melting_budget(&self) -> LatentEnclosure {
         self.selected_melting_budget
+    }
+    pub fn melting_selection(&self) -> Option<&MeltingSegmentSelection> {
+        self.melting_selection.as_ref()
     }
     pub fn crystallization_energy_j(&self) -> &QuantityInput {
         &self.crystallization_energy_j

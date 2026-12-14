@@ -114,6 +114,12 @@ struct MobileBindings {
     remainders: BTreeMap<String, String>,
 }
 
+struct BoundMobiles {
+    assignments: BTreeMap<String, NetworkMobileAssignment>,
+    supplements: Vec<MobileSpecies>,
+    excluded_slots: Vec<ExcludedSlot>,
+}
+
 /// The remainder is coupled to its mobile mass by `retained = mobile + remainder`.
 /// It is retained in the film and declared immobile, never evaporated implicitly.
 pub struct ExcludedSlot {
@@ -274,14 +280,7 @@ impl MobileArgs {
 }
 
 impl MobileBindings {
-    fn bind(
-        mut self,
-        bound: &BoundNetwork,
-    ) -> Result<(
-        BTreeMap<String, NetworkMobileAssignment>,
-        Vec<MobileSpecies>,
-        Vec<ExcludedSlot>,
-    )> {
+    fn bind(mut self, bound: &BoundNetwork) -> Result<BoundMobiles> {
         let mut assignments = BTreeMap::new();
         for population in bound.input().a().iter().chain(bound.input().b()) {
             let assignment = if let Some(slot) = bound.species_slots().get(population.name()) {
@@ -317,7 +316,7 @@ impl MobileBindings {
             }
         }
         let mut supplements = Vec::new();
-        let mut accounting = Vec::new();
+        let mut excluded_slots = Vec::new();
         let kg_per_g = RationalInterval::point(Rational::new(1, 1000)?);
         for (slot, retained_mass_g) in bound.excluded_mass_g() {
             let mut mobile_bin = None;
@@ -351,7 +350,7 @@ impl MobileBindings {
                     "retained mass in excluded slot {slot:?} needs --immobile-remainder or a full-mass --excluded-bin; chemical inactivity does not establish immobility"
                 )));
             }
-            accounting.push(ExcludedSlot {
+            excluded_slots.push(ExcludedSlot {
                 slot: slot.clone(),
                 retained_mass_g: *retained_mass_g,
                 mobile_bin,
@@ -360,7 +359,11 @@ impl MobileBindings {
                 immobile_source,
             });
         }
-        Ok((assignments, supplements, accounting))
+        Ok(BoundMobiles {
+            assignments,
+            supplements,
+            excluded_slots,
+        })
     }
 }
 
@@ -555,7 +558,11 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     let transport = transport.finish()?;
     let input = bound_pu::compile_input(pu_args)?;
     let bound = binding.compile(&input.bound)?;
-    let (assignments, supplements, excluded_slots) = mobile.bind(&bound)?;
+    let BoundMobiles {
+        assignments,
+        supplements,
+        excluded_slots,
+    } = mobile.bind(&bound)?;
     let film_mass_kg = input
         .bound
         .batch_mass_g()

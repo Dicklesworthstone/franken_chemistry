@@ -3,16 +3,12 @@
 //! Ordered receiver replacement, exposure changes and transport from the actual film state.
 
 #[allow(dead_code)]
-#[path = "../../support/formulation/design.rs"]
-mod design;
-#[allow(dead_code)]
 #[path = "film_migration.rs"]
 mod film;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use design::{CliOutcome, missing, string, strings, take};
 use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
@@ -22,6 +18,7 @@ use fchem_rung_meso::film_migration::{
     TransportPhase,
 };
 use fchem_rung_meso::migration::{ConstantDiffusion, Face};
+use film::design::{self, CliOutcome, missing, string, strings, take};
 
 fn main() -> ExitCode {
     let outcome = match design::process_arguments() {

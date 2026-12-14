@@ -12,7 +12,8 @@ mod migration_input;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use bound_pu::design::{self, CliOutcome, missing, string, strings, take};
+pub(crate) use bound_pu::design;
+use bound_pu::design::{CliOutcome, missing, string, strings, take};
 use bound_pu::pu::quantity;
 use bound_pu::{set_once, sourced};
 use fchem_claim::slot::SlotSemantics;

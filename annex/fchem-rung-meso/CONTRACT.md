@@ -619,7 +619,11 @@ crystallization DSC heat. The sensible heat capacity is selected final article
 mass times sourced sensible specific capacity, under a whole-article,
 constant-capacity premise. Both are `QuantityInput::derived`; a bound population
 must carry these exact inputs, so unrelated or stale typed totals cannot shadow
-the recipe. Melting DSC uncertainty remains in the later capacity projection.
+the recipe. The later capacity projection uses the original melting DSC range
+unless `from_melting_segment` selects one sourced coordinate. That constructor
+uses the same coordinate for gas loss, core share and melting heat before
+computing any capacity. It retains both endpoints, the coordinate and source
+beside the original card and budget. Cooling still uses its own DSC selection.
 The thermal trajectory is conditional on its explicit physical selection; the
 original uncertain inputs are not claimed to have been propagated through it.
 
@@ -639,8 +643,9 @@ parsers. Both commands accept
 for a finite-growth class. Each quantity must be a sourced point. The full JSON
 record retains the separate growth and hazard parameters. The recipe path requires both DSC branches, an explicit physical selection, all
 class allocations and all thermal/numerical inputs. Shadow energy/capacity
-flags refuse. Foam point or joint-latent conditioning that this selected-point
-adapter cannot retain also refuses rather than disappearing. The JSON report
+flags refuse. Use one of `--physical-point`, `--thermal-point` with a selected
+foam composition, or `--segment-point` with a foam `--joint-latent-segment`.
+Competing selections and independent melting points refuse. The JSON report
 retains the complete recipe, binding, both DSC cards, original supports,
 selected masses, derived thermal inputs, all growth declarations, thermal
 traces and next-melt capacities. Source authenticity, phase identity, integrity
