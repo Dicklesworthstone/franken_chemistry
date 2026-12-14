@@ -323,6 +323,10 @@ separate the pad surface temperature, the amount recharged, the energy actually 
 that passes through to the support.
 [Search the recorded rest times](docs/delivery/BD-554/README.md#which-tested-rest-is-long-enough)
 for the first stage meeting explicit targets on every pad, melting endpoint and requested grid.
+The [blend search](docs/delivery/BD-554/README.md#does-the-blend-beat-the-controls-under-the-same-conditions)
+compares each contact against a sensible control and every pure ingredient under the same conditions.
+In one synthetic example, the blend with the best worst-case heat uptake loses to a pure ingredient
+on reuse. A different blend beats every control on the two tested temperature settings.
 
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed

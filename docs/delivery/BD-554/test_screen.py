@@ -1,7 +1,7 @@
 """Cross-check search against enumeration and the issued-recipe thermal path."""
 from copy import deepcopy
+from io import StringIO
 from itertools import product
-import json
 from pathlib import Path
 from random import Random
 import runpy
@@ -155,6 +155,120 @@ class ContactScreenTests(unittest.TestCase):
         for row, end in zip(case["sessions"], ends, strict=True):
             self.assertEqual(row, {k: end[k] for k in row})
 
+        # Prepare each neat ingredient through the recipe reader too. The two
+        # slots now hold the same species, so the material has one pure chart.
+        controls = {}
+        for k, shift, freeze in product("ab", [0, 1], [0, 4]):
+            pure = deepcopy(record)
+            for slot in pure["slots"]:
+                slot["ingredient"]["id"] = k
+            direct = cycles["blend"](pure, cards, dict(article, initial_K=300+shift, hot_K=355+shift),
+                                     dict(protocol, ambient_K=300+shift), freeze, relaxation=self.rates)
+            controls[k, shift, freeze] = [s["contact"][-1]["front_J_m2"] for s in direct["sessions"]]
+        differences = []
+        for gain, shift, minor, freeze, use, rows in trials:
+            differences.append((gain, shift, minor, freeze, use, ""))
+            for k in "ab":
+                delta = rows[use-1]["front_J_m2"] - controls[k, shift, freeze][use-1]
+                differences.append((delta, shift, minor, freeze, use, k))
+        value, shift, minor, freeze, use, k = min(differences)
+        pair = result["limiting_pair"]
+        self.assertEqual(result["minimum_paired_margin_J_m2"], value)
+        self.assertEqual((pair["shift_K"], pair["parts"][1], pair["freeze_shift_K"], pair["use"],
+                          pair["component"]), (shift, minor, freeze, use, k or None))
+        self.assertEqual(pair["sessions"][use-1]["margin_J_m2"], value)
+
+    def test_matching_the_use_reverses_the_apparent_advantage(self):
+        run = subprocess.run([sys.executable, "-IB", "-Werror", HERE / "screen.py", C / "screen.json",
+                              "--contact", C / "article.json", C / "protocol.json",
+                              "--shift-K", "0", "--shift-K", "-5", "--freeze-shift-K", "0",
+                              "--freeze-shift-K", "4", "--relaxation",
+                              HERE.parents[1] / "lab-notebook/cooling-rate/rates.json", "--include-instant"],
+                             timeout=60, capture_output=True, text=True, check=True)
+        report = m["document"](StringIO(run.stdout))
+        self.assertEqual(report["command_parts"], [45, 5])
+        self.assertGreater(report["margin_over_controls_J_m2"], 3600)
+        self.assertLess(report["minimum_paired_margin_J_m2"], -2600)
+        self.assertEqual(report["paired_choice"]["command_parts"], [48, 2])
+        self.assertGreater(report["paired_choice"]["minimum_paired_margin_J_m2"], 320)
+        for choice in (report, report["paired_choice"]):
+            pair = choice["limiting_pair"]
+            self.assertEqual(pair["component"], report["components"][0])
+            self.assertEqual((pair["shift_K"], pair["freeze_shift_K"], pair["rate"], pair["use"]),
+                             (0, 4, "relaxation", 2))
+            self.assertEqual(pair["parts"][1], choice["command_parts"][1] + 1)
+            first, last = pair["sessions"]
+            self.assertGreater(first["margin_J_m2"], 0)
+            self.assertEqual(last["front_J_m2"] - last["reference_front_J_m2"],
+                             choice["minimum_paired_margin_J_m2"])
+        self.assertFalse(report["admitted"] or report["grants"])
+
+    def test_comparison_rejects_mismatched_reference_and_keeps_the_binding_use(self):
+        def trace(*values):
+            return [dict(front_J_m2=5+v, sensible_control_front_J_m2=5, incremental_front_J_m2=v)
+                    for v in values]
+        margin = search["paired_margin"]
+        self.assertEqual(margin(trace(3, 2), [trace(1, 1), trace(6, 0)]), (-3, 1, 1))
+        self.assertEqual(margin(trace(3, 2), [trace(-1, -2)]), (2, 2, -1))
+        self.assertEqual(margin(trace(2, 2), [trace(0, 0)]), (2, 1, -1))
+        with self.assertRaises(ValueError):
+            margin(trace(1, 2), [trace(2)])
+        with self.assertRaisesRegex(ValueError, "sensible baseline"):
+            margin(trace(1), [[dict(trace(2)[0], sensible_control_front_J_m2=4)]])
+
+    def test_refinement_uses_the_full_command_grid_including_compromises(self):
+        choose = search["joint_choice"]
+        # The winners on the individual grids are 2 and 5. Both lose on
+        # the other grid. Break the tie between compromises by mass order.
+        base = {(5,): (-2,), (4,): (3,), (3,): (4,), (2,): (8,)}
+        fine = {(2,): (-1,), (3,): (3,), (4,): (4,), (5,): (7,)}
+        self.assertEqual(choose(base, fine), (3,))
+        self.assertEqual(choose(fine, base), (3,))
+        with self.assertRaisesRegex(ValueError, "align"):
+            choose(base, {(2,): (1,)})
+
+    def test_paired_margin_changes_sign_with_dosing_tolerance_and_both_grids_replay(self):
+        contact = dict(self.contact, article=dict(self.article, cells=2),
+                       protocol=dict(self.protocol, rest_s=1200))
+        before = deepcopy(contact)
+        exact = screen(**self.spec, contact=contact, refine_by=2)
+        self.assertEqual(exact["refinement"]["paired_sign_changes"], [])
+        spec = dict(self.spec, tolerance_parts=1)
+        base = screen(**spec, contact=contact, refine_by=2)
+        details = base.pop("refinement")
+        self.assertEqual(contact, before)
+        self.assertEqual(base, screen(**spec, contact=contact))
+        article = dict(self.article, cells=4, step_s=1.5, grid_K=.05)
+        protocol = dict(self.protocol, rest_s=1200, rest_step_s=7.5, probe=dict(self.protocol["probe"], cells=12))
+        fine = screen(**spec, contact=dict(contact, article=article, protocol=protocol))
+        self.assertEqual(details["fine"], fine)
+        change, = details["paired_sign_changes"]
+        self.assertEqual(change["command_parts"], [48, 2])
+        self.assertGreater(change["base_J_m2"], 150)
+        self.assertLess(change["fine_J_m2"], -35)
+        choice = details["paired_choice"]
+        self.assertEqual(choice["limiting_factor"], 2)
+        self.assertEqual(choice["minimum_on_both_J_m2"], change["fine_J_m2"])
+        for label, result in (("base", base), ("fine", fine)):
+            self.assertEqual(choice[label], result["paired_choice"])
+            self.assertEqual(change[label + "_J_m2"], result["minimum_paired_margin_J_m2"])
+
+    def test_both_grid_costs_and_pure_controls_charged_before_solving(self):
+        # Each resolution fits alone. The two combined exceed 300000
+        # steps only if both pure controls are included. A zero active
+        # fraction would fail chart construction if a solve were attempted.
+        article = dict(self.article, step_s=1, times_s=[0, 6000], active_mass_fraction=0)
+        contact = dict(self.contact, article=article)
+        with self.assertRaisesRegex(ValueError, "reduce the contact search"):
+            screen(**self.spec, contact=contact, refine_by=2)
+        with self.assertRaisesRegex(ValueError, "active mass"):
+            screen(**self.spec, contact=contact)
+        for factor in (False, 1, 2., 5):
+            with self.assertRaisesRegex(ValueError, "refine"):
+                screen(**self.spec, contact=self.contact, refine_by=factor)
+        with self.assertRaisesRegex(ValueError, "contact test"):
+            screen(**self.spec, refine_by=2)
+
     def test_no_transition_still_counts_and_validates_rates(self):
         spec = deepcopy(self.spec)
         for row in spec["scenarios"][0].values():
@@ -162,6 +276,9 @@ class ContactScreenTests(unittest.TestCase):
         result = screen(**spec, contact=self.contact)
         self.assertEqual(result["minimum_incremental_front_J_m2"], 0)
         self.assertEqual(result["margin_over_controls_J_m2"], 0)
+        self.assertEqual(result["minimum_paired_margin_J_m2"], 0)
+        self.assertEqual(result["limiting_pair"]["control"], "sensible")
+        self.assertIsNone(result["limiting_pair"]["component"])
         self.assertEqual(result["limiting_contact"]["use"], 1)
         with self.assertRaises(ValueError):
             screen(**spec, contact=dict(self.contact, relaxation={"article": {}}))
@@ -206,11 +323,12 @@ class ContactScreenTests(unittest.TestCase):
                 screen(**self.spec, contact=dict(self.contact, **change))
 
     def test_cli_refuses_unused_options(self):
-        for tail in (["--freeze-shift-K", "4"], ["--relaxation", "missing"], ["--include-instant"]):
+        for tail in (["--freeze-shift-K", "4"], ["--relaxation", "missing"], ["--include-instant"],
+                     ["--refine-by", "2"], ["--shift-K", "-5"], ["--shift-K", "0", "--shift-K", "0"]):
             run = subprocess.run([sys.executable, "-IB", HERE / "screen.py", C / "screen.json", *tail],
                                  capture_output=True, text=True, check=False, timeout=10)
             self.assertEqual(run.returncode, 2)
-            self.assertEqual(json.loads(run.stdout)["refusal"], "FCHEM-DATA-COMPOSITION-ENCLOSURE")
+            self.assertEqual(m["document"](StringIO(run.stdout))["refusal"], "FCHEM-DATA-COMPOSITION-ENCLOSURE")
 
 
 if __name__ == "__main__":

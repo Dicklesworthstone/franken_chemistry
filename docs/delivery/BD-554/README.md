@@ -594,6 +594,9 @@ and requested rate assumptions. The screen chooses the command with the largest 
 - `pure_controls` holds exact single-component references at the same loading, with no minor dosing error.
   `margin_over_controls_J_m2` subtracts the larger of zero and the best pure score from the selected
   blend score. This is a difference of minima. The two limiting cases can differ.
+- `minimum_paired_margin_J_m2` compares heat transfers on the **same use** under the same conditions.
+  See [the paired search](#does-the-blend-beat-the-controls-under-the-same-conditions) for an example
+  where the two margins have opposite signs.
 - With no relaxation file, only instantaneous transitions run. With a file, the default score uses
   the supplied rates. Add `--include-instant` to test both. A zero-capacity chart contributes zero gain.
   An unresolved final observation, ambiguous endpoint or decreasing transition chart stops the search.
@@ -618,6 +621,65 @@ and divide `grid_K`, `step_s` and `rest_step_s` by it. The full fourfold grid ex
 That row checks only `bounds` of `[[2,2]]` and `[[14,14]]` with the same tolerance. The search covers
 no variation in conductivity, retained loading or conditioning history outside the stated inputs.
 Measured melting and freezing curves and matched repeated contacts would test this ranking.
+
+### Does the blend beat the controls under the same conditions?
+
+In the synthetic example below, both temperatures can shift down by 5 K. The pure first ingredient
+then has a melting point above the hot probe temperature. Its minimum extra uptake is zero. A blend
+that performs well in the colder test can still lose to that ingredient at the original temperatures.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+C="$D/counted"
+python3 -IB -Werror "$D/screen.py" "$C/screen.json" --contact "$C/article.json" "$C/protocol.json" \
+  --shift-K 0 --shift-K -5 --freeze-shift-K 0 --freeze-shift-K 4 \
+  --relaxation docs/lab-notebook/cooling-rate/rates.json --include-instant
+```
+
+| Command in mass parts | Smallest gain over sensible (J/m²) | Smallest paired margin (J/m²) |
+|---|---:|---:|
+| 45 + 5, original objective | 3,605 | −2,661 |
+| 48 + 2, `paired_choice` | 1,505 | +327 |
+
+The first command can dispense 44 + 6 within tolerance. At the original temperatures, with a
+4 K freezing shift and finite rates, that blend takes up 4,344 J/m² more than the pure first
+ingredient on the first contact and 2,661 J/m² less on the second. The paired search chooses
+48 + 2. Adding a +5 K scenario to this ideal-liquid example eliminates its advantage too.
+Keeping the original two settings and adding `--activity ideal --activity "$C/regular.json"`
+also changes the answer. The best paired margin falls to −251 J/m² on the original grid.
+
+For each actual blend, subtract the largest front heat transfer among the sensible control
+and **every** pure ingredient at the same card scenario, temperature shift, freezing shift,
+rate assumption and use. Each article carries its own history. Minimize over uses, scenarios,
+mixture models and dispensing offsets before choosing the command with the largest minimum.
+`limiting_pair` identifies the control and includes both histories through every use. A tie with
+the sensible control gives `control: "sensible"` and a null component. The original objective
+remains at the top level. Give shifts once, either as `shifts_K` in the input or by repeating
+`--shift-K` including zero. Check both pure controls and the proposed blend at each temperature
+with the same loading and conditioning before drawing a physical conclusion.
+
+### Choose one blend across two grids
+
+Add `--refine-by 2` to the two-temperature command above. Each grid evaluates every candidate,
+its dosing offsets and all controls. For each command the search keeps the lower score across
+both grids, then selects the largest of these lower scores. This allows a compromise that wins
+neither individual search. The two grids sample numerical sensitivity only.
+
+- `refinement.fine` contains the separate refined search. Factors 2, 3 and 4 multiply the probe and
+  article cell counts and divide both time steps and the transition chart spacing.
+- `refinement.gain_choice` compares against sensible heat. `refinement.paired_choice` also includes
+  the pure controls. Each gives one command, its `minimum_on_both_J_m2`, the limiting grid factor
+  and both sets of witnesses. The 48 + 2 ideal blend still wins the paired comparison at +321 J/m².
+- `refinement.paired_sign_changes` lists every command whose minimum paired margin is positive on
+  just one grid. For example, the [coarse-grid regression](test_screen.py) starts with two article
+  cells, a 1,200 s rest, a 4 K freezing shift and finite rates at the original temperatures. For
+  48 + 2 with ±1 part dispensing tolerance the margin changes from +161 to −41 J/m². Exact dosing
+  misses this reversal.
+
+Both grids share the work limit. Asking for both phase models on both grids in the two-temperature
+example exceeds it. A narrower command range can test a specific choice, but cannot recover the
+global optimum of the original search.
 
 ## Heat flow over time
 
