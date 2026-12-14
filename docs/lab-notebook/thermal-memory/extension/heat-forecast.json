@@ -1,0 +1,103 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "grants": [],
+ "rows": [
+  {
+   "J_mol": {
+    "affine": 26100.5,
+    "copy": 33420.0,
+    "joback": 31799.0,
+    "one_anchor": 28240.0
+   },
+   "doi": "10.1016/j.tca.2017.12.024",
+   "key": "GHVNFZFCNZKVNT-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCCC(=O)O",
+   "structure": "CCCCCCCCCC(=O)O"
+  },
+  {
+   "J_mol": {
+    "affine": 33819.42857142857,
+    "copy": 26166.0,
+    "joback": 36979.0,
+    "one_anchor": 31346.0
+   },
+   "doi": "10.1016/j.tca.2017.12.024",
+   "key": "POULHZVOKOAJMA-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCC(=O)O",
+   "structure": "CCCCCCCCCCCC(=O)O"
+  },
+  {
+   "J_mol": {
+    "affine": 41192.75,
+    "copy": 33420.0,
+    "joback": 42159.0,
+    "one_anchor": 38600.0
+   },
+   "doi": "10.1016/j.tca.2017.12.024",
+   "key": "TUNFSRHWOTWDNC-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCCC(=O)O",
+   "structure": "CCCCCCCCCCCCCC(=O)O"
+  },
+  {
+   "J_mol": {
+    "affine": 48733.142857142855,
+    "copy": 41526.0,
+    "joback": 47339.0,
+    "one_anchor": 46706.0
+   },
+   "doi": "10.1016/j.tca.2017.12.024",
+   "key": "IPCSVZSSVZVIGE-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCCCCC(=O)O",
+   "structure": "CCCCCCCCCCCCCCCC(=O)O"
+  },
+  {
+   "J_mol": {
+    "affine": 56700.0,
+    "copy": 49020.0,
+    "joback": 52519.0,
+    "one_anchor": 54200.0
+   },
+   "doi": "10.1016/j.tca.2017.12.024",
+   "key": "QIQXTHQIDYTFRH-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCCCCCCC(=O)O",
+   "structure": "CCCCCCCCCCCCCCCCCC(=O)O"
+  },
+  {
+   "J_mol": {
+    "affine": 16324.300000000003,
+    "copy": 29550.0,
+    "joback": 20563.999999999996,
+    "one_anchor": 24370.0
+   },
+   "doi": "10.1021/je100725a",
+   "key": "KBPLFHHGFOOTCA-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCO",
+   "structure": "CCCCCCCCO"
+  },
+  {
+   "J_mol": {
+    "affine": 20633.499999999996,
+    "copy": 31509.0,
+    "joback": 25743.999999999996,
+    "one_anchor": 26329.0
+   },
+   "doi": "10.1021/je100725a",
+   "key": "MWKFXSUHUHTGQN-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCCCO",
+   "structure": "CCCCCCCCCCO"
+  },
+  {
+   "J_mol": {
+    "affine": 37414.0,
+    "copy": 29550.0,
+    "joback": 30923.999999999996,
+    "one_anchor": 34730.0
+   },
+   "doi": "10.1021/je100725a",
+   "key": "LQZZUXJYWNFBMV-UHFFFAOYSA-N",
+   "reference": "CCCCCCCCCCO",
+   "structure": "CCCCCCCCCCCCO"
+  }
+ ]
+}

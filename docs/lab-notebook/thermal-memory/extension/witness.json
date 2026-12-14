@@ -1,0 +1,682 @@
+{
+ "DSC": {
+  "TD-CA": {
+   "admitted": false,
+   "basis": "scan-specific end temperatures, no hold-time inference",
+   "colour": "Estimated",
+   "cooling_margin_K": -9.37,
+   "covers_both_ends": false,
+   "grants": [],
+   "heating_margin_K": 16.51,
+   "peak_gap_K": 10.809999999999999,
+   "source": "10.3390/ma6104758 unfilled TD-CA"
+  },
+  "TD-LA": {
+   "admitted": false,
+   "basis": "scan-specific end temperatures, no hold-time inference",
+   "colour": "Estimated",
+   "cooling_margin_K": -1.3500000000000014,
+   "covers_both_ends": false,
+   "grants": [],
+   "heating_margin_K": 14.09,
+   "peak_gap_K": 4.649999999999999,
+   "source": "10.3390/ma6104758 unfilled TD-LA"
+  },
+  "TD-LA-2016": {
+   "admitted": false,
+   "basis": "scan-specific end temperatures, no hold-time inference",
+   "colour": "Estimated",
+   "cooling_margin_K": -0.10000000000000142,
+   "covers_both_ends": false,
+   "grants": [],
+   "heating_margin_K": 13.2,
+   "peak_gap_K": 4.5,
+   "source": "10.3390/ma9110896 Table 4 unfilled TD-LA"
+  },
+  "TD-MA": {
+   "admitted": false,
+   "basis": "scan-specific end temperatures, no hold-time inference",
+   "colour": "Estimated",
+   "cooling_margin_K": 9.43,
+   "covers_both_ends": true,
+   "grants": [],
+   "heating_margin_K": 3.950000000000003,
+   "peak_gap_K": 5.949999999999999,
+   "source": "10.3390/ma6104758 unfilled TD-MA"
+  }
+ },
+ "acid_mass_window": [
+  0.29288489563968445,
+  0.47583615242639216
+ ],
+ "admitted": false,
+ "assumptions": {
+  "cold_K": 293.15,
+  "cold_s": 120,
+  "grams": [
+   [
+    3.796,
+    45.651
+   ],
+   [
+    40.201,
+    10.352
+   ]
+  ],
+  "growth_s": 30,
+  "hazards_per_s": [
+   0.02,
+   0.02
+  ],
+  "hot_K": 315.15,
+  "hot_s": 60,
+  "melt_s": 10,
+  "optics": {
+   "error": 0.03,
+   "full_solid_T": 0.15,
+   "threshold": 0.7
+  },
+  "pair": [
+   "CCCCCCCCCCCC(=O)O",
+   "CCCCCCCCCCCCCCO"
+  ],
+  "read_K": 305.15,
+  "read_s": 60,
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "bilayer_um": {
+  "100": {
+   "acid_mass_fraction": 0.43996999999999997,
+   "admitted": false,
+   "basis": "conditional Fourier majorant, nominal inputs",
+   "colour": "Estimated",
+   "deviation_bound": 0.015510424490260983,
+   "grants": [],
+   "inside_window": true,
+   "margin": 0.035866152426392184,
+   "sufficient_s": 46.02188047660178,
+   "sufficient_thickness_m": 0.00011418089558540084
+  },
+  "1000": {
+   "acid_mass_fraction": 0.43996999999999997,
+   "admitted": false,
+   "basis": "conditional Fourier majorant, nominal inputs",
+   "colour": "Estimated",
+   "deviation_bound": 0.3632009341314943,
+   "grants": [],
+   "inside_window": false,
+   "margin": 0.035866152426392184,
+   "sufficient_s": 4602.188047660178,
+   "sufficient_thickness_m": 0.00011418089558540084
+  },
+  "50": {
+   "acid_mass_fraction": 0.43996999999999997,
+   "admitted": false,
+   "basis": "conditional Fourier majorant, nominal inputs",
+   "colour": "Estimated",
+   "deviation_bound": 5.293242475991578e-07,
+   "grants": [],
+   "inside_window": true,
+   "margin": 0.035866152426392184,
+   "sufficient_s": 11.505470119150445,
+   "sufficient_thickness_m": 0.00011418089558540084
+  }
+ },
+ "colour": "Estimated",
+ "diffusion_channel": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.6953065875512456,
+    "last_K": 309.15000497515274,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 34.411043066598445,
+    "median_read_solid": 0.6959177112180404,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.003439024274487057
+    ]
+   },
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.5355751458147993,
+    "last_K": 313.1500770179747,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 27.125840165913704,
+    "median_read_solid": 0.5365822041404803,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.003439024274487057
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": 3532270.3557232395,
+   "mixed_g": [
+    [
+     3.796211449724027,
+     45.650788550275976
+    ],
+    [
+     40.20078855027597,
+     10.35221144972403
+    ]
+   ],
+   "progress": 1.1773896619898887e-05
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    0.0,
+    0.10458738221333808
+   ],
+   "both_visible": [
+    0.7908252355733238,
+    0.898851642061149
+   ],
+   "both_visible_then_clear": [
+    0.0,
+    0.003439024274487057
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "grants": [],
+ "intact": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.695323559034217,
+    "last_K": 309.15009473924636,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 34.41188017537557,
+    "median_read_solid": 0.6959346406329114,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.003439024274487057
+    ]
+   },
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.5355846319528795,
+    "last_K": 313.1501985522743,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 27.126318529959676,
+    "median_read_solid": 0.5365916667647751,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.003439024274487057
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": null,
+   "mixed_g": [
+    [
+     3.796,
+     45.651
+    ],
+    [
+     40.201,
+     10.352
+    ]
+   ],
+   "progress": 0.0
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    0.0,
+    0.10458738221333808
+   ],
+   "both_visible": [
+    0.7908252355733238,
+    0.898851642061149
+   ],
+   "both_visible_then_clear": [
+    0.0,
+    0.003439024274487057
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "longer_hold": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     0.9971422833969138,
+     0.9972362503416794
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 300.900784726972,
+    "median_cold_solid": 0.9998558642074715,
+    "median_read_g": 0.12254919260827911,
+    "median_read_solid": 0.002478394899756893,
+    "no_nucleus": 0.0024787521766663585,
+    "visible": [
+     0.0,
+     0.0
+    ],
+    "visible_then_clear": [
+     0.9971422833969138,
+     0.9972362503416794
+    ]
+   },
+   {
+    "cold_visible": [
+     0.9971422833969138,
+     0.9972362503416794
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 301.41995508336186,
+    "median_cold_solid": 0.9998558642074715,
+    "median_read_g": 0.1252902973674102,
+    "median_read_solid": 0.002478394899756893,
+    "no_nucleus": 0.0024787521766663585,
+    "visible": [
+     0.0,
+     0.0
+    ],
+    "visible_then_clear": [
+     0.9971422833969138,
+     0.9972362503416794
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": 17.326559807537233,
+   "mixed_g": [
+    [
+     20.126453322318977,
+     29.32054667768103
+    ],
+    [
+     23.870546677681023,
+     26.682453322318974
+    ]
+   ],
+   "progress": 0.9093086787307657
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    1.0,
+    1.0
+   ],
+   "both_visible": [
+    0.0,
+    0.0
+   ],
+   "both_visible_then_clear": [
+    0.9942845667938276,
+    0.9972362503416794
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "missing_optics": {
+  "admitted": false,
+  "cells": [
+   {
+    "equilibrium_solid": 0.695323559034217,
+    "last_K": 309.15009473924636,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 34.41188017537557,
+    "median_read_solid": 0.6959346406329114,
+    "no_nucleus": 0.09071795328941251
+   },
+   {
+    "equilibrium_solid": 0.5355846319528795,
+    "last_K": 313.1501985522743,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 27.126318529959676,
+    "median_read_solid": 0.5365916667647751,
+    "no_nucleus": 0.09071795328941251
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": null,
+   "mixed_g": [
+    [
+     3.796,
+     45.651
+    ],
+    [
+     40.201,
+     10.352
+    ]
+   ],
+   "progress": 0.0
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "cause": "no optical contrast model",
+   "colour": "Estimated",
+   "fix": "Measure same-path blank and crystal transmission, detector error and decision threshold.",
+   "grants": [],
+   "refusal": "FCHEM-RUNG-OUT-OF-DOMAIN"
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "no_nuclei": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     -0.0,
+     -0.0
+    ],
+    "equilibrium_solid": 0.695323559034217,
+    "last_K": 309.15009473924636,
+    "median_cold_solid": 0.0,
+    "median_read_g": 0.0,
+    "median_read_solid": 0.0,
+    "no_nucleus": 1.0,
+    "visible": [
+     -0.0,
+     -0.0
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "cold_visible": [
+     -0.0,
+     -0.0
+    ],
+    "equilibrium_solid": 0.5355846319528795,
+    "last_K": 313.1501985522743,
+    "median_cold_solid": 0.0,
+    "median_read_g": 0.0,
+    "median_read_solid": 0.0,
+    "no_nucleus": 1.0,
+    "visible": [
+     -0.0,
+     -0.0
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": null,
+   "mixed_g": [
+    [
+     3.796,
+     45.651
+    ],
+    [
+     40.201,
+     10.352
+    ]
+   ],
+   "progress": 0.0
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    1.0,
+    1.0
+   ],
+   "both_visible": [
+    0.0,
+    -0.0
+   ],
+   "both_visible_then_clear": [
+    0.0,
+    0.0
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "rapid_exchange": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 300.900784726972,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 0.11543977634646461,
+    "median_read_solid": 0.002334616384137857,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.0,
+     0.0
+    ],
+    "visible_then_clear": [
+     0.8954126177866619,
+     0.898851642061149
+    ]
+   },
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 301.41995508336186,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 0.11802186206732107,
+    "median_read_solid": 0.002334616384137857,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.0,
+     0.0
+    ],
+    "visible_then_clear": [
+     0.8954126177866619,
+     0.898851642061149
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": 17.326559807537233,
+   "mixed_g": [
+    [
+     20.126453322318977,
+     29.32054667768103
+    ],
+    [
+     23.870546677681023,
+     26.682453322318974
+    ]
+   ],
+   "progress": 0.9093086787307657
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    1.0,
+    1.0
+   ],
+   "both_visible": [
+    0.0,
+    0.0
+   ],
+   "both_visible_then_clear": [
+    0.7908252355733238,
+    0.898851642061149
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "short_read": {
+  "admitted": false,
+  "cells": [
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 300.900784726972,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 38.129707323305524,
+    "median_read_solid": 0.7711227642385893,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8915091656104314,
+     0.8960814621337041
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.0073424764507176166
+    ]
+   },
+   {
+    "cold_visible": [
+     0.8954126177866619,
+     0.898851642061149
+    ],
+    "equilibrium_solid": 0.0,
+    "last_K": 301.41995508336186,
+    "median_cold_solid": 0.9418514711211073,
+    "median_read_g": 38.9825691005534,
+    "median_read_solid": 0.7711227642385893,
+    "no_nucleus": 0.09071795328941251,
+    "visible": [
+     0.8915091656104314,
+     0.8960814621337041
+    ],
+    "visible_then_clear": [
+     0.0,
+     0.0073424764507176166
+    ]
+   }
+  ],
+  "colour": "Estimated",
+  "exchange": {
+   "admitted": false,
+   "colour": "Estimated",
+   "grants": [],
+   "half_s": 17.326559807537233,
+   "mixed_g": [
+    [
+     20.126453322318977,
+     29.32054667768103
+    ],
+    [
+     23.870546677681023,
+     26.682453322318974
+    ]
+   ],
+   "progress": 0.9093086787307657
+  },
+  "grants": [],
+  "readout": {
+   "admitted": false,
+   "basis": "conditional exponential attenuation, arbitrary joint dependence",
+   "both_clear": [
+    0.0,
+    0.10849083438956864
+   ],
+   "both_visible": [
+    0.7830183312208627,
+    0.8960814621337041
+   ],
+   "both_visible_then_clear": [
+    0.0,
+    0.0073424764507176166
+   ],
+   "colour": "Estimated",
+   "grants": []
+  },
+  "source": "Illustrative kinetics, optics and transport. No lab calibration."
+ },
+ "transport": {
+  "admitted": false,
+  "basis": "Stokes-Einstein scale and steady diffusion through a channel",
+  "colour": "Estimated",
+  "diffusivity_m2_s": 5.7708459308159684e-11,
+  "exchange_g_s": 4.905219041193574e-06,
+  "grants": []
+ }
+}

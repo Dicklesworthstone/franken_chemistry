@@ -1,0 +1,259 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "grants": [],
+ "summary": {
+  "acid/fusion_pct": {
+   "card": {
+    "mae": 4.128956565062776,
+    "within": 1,
+    "worst": 4.128956565062776
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 25.82483417127107,
+    "within": 0,
+    "worst": 25.82483417127107
+   },
+   "passed": true
+  },
+  "acid/tm_K": {
+   "card": {
+    "mae": 3.761506522680861,
+    "within": 0,
+    "worst": 3.761506522680861
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 10.629999999999995,
+    "within": 0,
+    "worst": 10.629999999999995
+   },
+   "passed": false
+  },
+  "alkane/fusion_pct": {
+   "card": {
+    "mae": 4.369662844419199,
+    "within": 2,
+    "worst": 4.626540971718634
+   },
+   "n": 2,
+   "nearest": {
+    "mae": 24.493591727989397,
+    "within": 0,
+    "worst": 26.20981387478849
+   },
+   "passed": true
+  },
+  "alkane/last_K": {
+   "card": {
+    "mae": 1.9076900120081832,
+    "within": 19,
+    "worst": 6.134210294202603
+   },
+   "n": 26,
+   "nearest": {
+    "mae": 7.62776346648709,
+    "within": 10,
+    "worst": 16.559511773146426
+   },
+   "passed": false
+  },
+  "alkane/te_K": {
+   "card": {
+    "mae": 4.05499051112119,
+    "within": 1,
+    "worst": 5.667706357005613
+   },
+   "n": 2,
+   "nearest": {
+    "mae": 4.004533856318432,
+    "within": 1,
+    "worst": 7.690146056259664
+   },
+   "passed": false
+  },
+  "alkane/tm_K": {
+   "card": {
+    "mae": 2.646884642421412,
+    "within": 1,
+    "worst": 3.4615065226809065
+   },
+   "n": 2,
+   "nearest": {
+    "mae": 12.589999999999975,
+    "within": 0,
+    "worst": 14.25
+   },
+   "passed": true
+  },
+  "alkane/x1": {
+   "card": {
+    "mae": 0.049566396836515036,
+    "within": 1,
+    "worst": 0.0606197741513379
+   },
+   "n": 2,
+   "nearest": {
+    "mae": 0.2554325759825647,
+    "within": 0,
+    "worst": 0.2950697318950503
+   },
+   "passed": true
+  },
+  "ester/fusion_pct": {
+   "card": {
+    "mae": 4.763593921138383,
+    "within": 1,
+    "worst": 4.763593921138383
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 34.35808094457805,
+    "within": 0,
+    "worst": 34.35808094457805
+   },
+   "passed": true
+  },
+  "ester/last_K": {
+   "card": {
+    "mae": 1.1544517041464246,
+    "within": 5,
+    "worst": 1.3300414473643514
+   },
+   "n": 5,
+   "nearest": {
+    "mae": 16.16912948530346,
+    "within": 0,
+    "worst": 17.57240739208197
+   },
+   "passed": true
+  },
+  "ester/te_K": {
+   "card": {
+    "mae": 3.1883567531974677,
+    "within": 0,
+    "worst": 3.1883567531974677
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 11.946884804331205,
+    "within": 0,
+    "worst": 11.946884804331205
+   },
+   "passed": false
+  },
+  "ester/tm_K": {
+   "card": {
+    "mae": 1.388334750516492,
+    "within": 1,
+    "worst": 1.388334750516492
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 14.470000000000027,
+    "within": 0,
+    "worst": 14.470000000000027
+   },
+   "passed": true
+  },
+  "fresh/fusion_pct": {
+   "card": {
+    "mae": 4.4079690437598895,
+    "within": 4,
+    "worst": 4.763593921138383
+   },
+   "n": 4,
+   "nearest": {
+    "mae": 27.292524642956977,
+    "within": 0,
+    "worst": 34.35808094457805
+   },
+   "passed": true
+  },
+  "fresh/last_K": {
+   "card": {
+    "mae": 1.7861999623530609,
+    "within": 24,
+    "worst": 6.134210294202603
+   },
+   "n": 31,
+   "nearest": {
+    "mae": 9.005403146941342,
+    "within": 10,
+    "worst": 17.57240739208197
+   },
+   "passed": true
+  },
+  "fresh/te_K": {
+   "card": {
+    "mae": 3.7661125918132825,
+    "within": 1,
+    "worst": 5.667706357005613
+   },
+   "n": 3,
+   "nearest": {
+    "mae": 6.651984172322689,
+    "within": 1,
+    "worst": 11.946884804331205
+   },
+   "passed": false
+  },
+  "fresh/tm_K": {
+   "card": {
+    "mae": 2.6109026395100443,
+    "within": 2,
+    "worst": 3.761506522680861
+   },
+   "n": 4,
+   "nearest": {
+    "mae": 12.569999999999993,
+    "within": 0,
+    "worst": 14.470000000000027
+   },
+   "passed": true
+  },
+  "fresh/x1": {
+   "card": {
+    "mae": 0.049566396836515036,
+    "within": 1,
+    "worst": 0.0606197741513379
+   },
+   "n": 2,
+   "nearest": {
+    "mae": 0.2554325759825647,
+    "within": 0,
+    "worst": 0.2950697318950503
+   },
+   "passed": true
+  },
+  "recovery/last_K": {
+   "card": {
+    "mae": 4.962574182782875,
+    "within": 8,
+    "worst": 20.545034962895528
+   },
+   "n": 13,
+   "nearest": {
+    "mae": 12.695773131438061,
+    "within": 5,
+    "worst": 25.85073252740372
+   },
+   "passed": false
+  },
+  "recovery/te_K": {
+   "card": {
+    "mae": 15.748899106024368,
+    "within": 0,
+    "worst": 15.748899106024368
+   },
+   "n": 1,
+   "nearest": {
+    "mae": 16.037506868558353,
+    "within": 0,
+    "worst": 16.037506868558353
+   },
+   "passed": false
+  }
+ }
+}

@@ -5,29 +5,42 @@ import sys
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cold_start import OLD, digest, library, model, save
-from thermal import estimate
+from cold_start import HERE, OLD, library, model, save
+from cold_score import check_digest
+from thermal import estimate, recipe_feed
 from mask import extract
 
 
 def recipe():
+    if not __debug__:
+        raise ValueError("Keep recipe and identity assertions enabled")
     refs, _ = library()
     lock = json.loads((OLD / "lock.json").read_bytes())
-    assert digest(OLD / "predictions.json") == lock["prediction"]
-    assert digest(OLD / "split.toml") == lock["code"]["docs/lab-notebook/thermal-memory/split.toml"]
+    check_digest(OLD / "predictions.json", lock["prediction"])
+    check_digest(OLD / "split.toml", lock["code"]["docs/lab-notebook/thermal-memory/split.toml"])
     slots = tomllib.loads((OLD / "split.toml").read_text())["slot"]
     pairs = [slot["smiles"] for slot in slots]
     assert pairs[:2] == pairs[2:] and len(pairs) == 4
     mg = json.loads((OLD / "predictions.json").read_bytes())["design"]["mg"]
     assert mg == [round(1000 * float(s["amount"])) for s in slots]
-    return [refs[key] for key in pairs[:2]], pairs[:2], [[g/1000 for g in mg[i:i+2]] for i in (0, 2)]
+    # Use the archived Rust command in explicit package and ingredient order.
+    # Cross-check against the locked forecast, independently of report slot order.
+    split = json.loads((OLD / "routes.json").read_bytes())["split"]
+    path = HERE / "split-report.json"
+    check_digest(path, "c3ab63e49b6873270656114c44379473ab4a73360106ad9b548f96ac165535dd")
+    command = recipe_feed(model.mw["read"](path), ["A", "B"], split["species"])
+    assert command["candidate_design_id"] == split["candidate"] and command["route_id"] == split["route"]
+    assert command["formulation_id"] == split["report"]["formulation_id"]
+    assert command["document_blake3"] == split["report"]["recipe_blake3"]
+    assert command["grams"] == [[g/1000 for g in mg[i:i+2]] for i in (0, 2)]
+    return [refs[key] for key in pairs[:2]], pairs[:2], command["grams"]
 
 
 def chord_window(cards, limit_K):
     """Interpolate original liquidus plus reported expanded T uncertainty. Only a sensitivity test."""
     data = extract("2014")
     path = Path("quarantine/j.fluid.2014.01.004.json")
-    assert data["sha256"] == digest(path)
+    check_digest(path, data["sha256"])
     groups = {r["nPureOrMixtureDataNumber"]: r for r in json.loads(path.read_bytes())["PureOrMixtureData"]}
     points = {}
     for row in data["points"]:

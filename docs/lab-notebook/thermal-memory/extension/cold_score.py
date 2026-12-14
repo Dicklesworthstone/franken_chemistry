@@ -1,5 +1,6 @@
 """Score exposed results against the immutable forecasts in Beads comment 1108."""
 from collections import defaultdict
+from hmac import compare_digest
 import json
 from pathlib import Path
 from statistics import mean
@@ -11,10 +12,17 @@ from cold_start import HERE, STUDIES, digest, kind, model, predict, save, source
 EXPECTED = "c28272258f60dc5d6cea939b9935c0ae1497187a1710a0e1734717ad19e96739"
 
 
+def check_digest(path, expected):
+    """Fail explicitly on an archive mismatch, including in optimized Python."""
+    if not compare_digest(digest(path), expected):
+        raise ValueError(f"SHA-256 mismatch for {path}. Check the original input and archive version.")
+
+
 def score():
     frozen = HERE / "cold.json"
-    if not __debug__ or digest(frozen) != EXPECTED:
-        raise ValueError("Use original predictions with assertions enabled.")
+    if not __debug__:
+        raise ValueError("Keep forecast and group assertions enabled")
+    check_digest(frozen, EXPECTED)
     pred = json.loads(frozen.read_bytes())
     assert predict() == pred
     groups = {}

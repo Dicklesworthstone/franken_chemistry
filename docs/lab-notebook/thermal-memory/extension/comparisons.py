@@ -108,7 +108,8 @@ def heat_panel():
 
 
 def evaluate():
-    assert __debug__
+    if not __debug__:
+        raise ValueError("Keep source and regression assertions enabled")
     alcohol = pressure_panel("acs.jced.5b00330")
     ester = pressure_panel("j.fluid.2014.09.007")
     assert abs(alcohol["scores"]["component_K/shift"]["mae_K"] - 1.4228247899268052) < 1e-9
