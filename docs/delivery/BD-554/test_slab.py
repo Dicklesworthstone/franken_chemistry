@@ -428,6 +428,73 @@ def article():
 
 
 class Meter(unittest.TestCase):
+    def test_separated_layers_match_a_steady_gradient_with_both_flux_orientations(self):
+        run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["separated"]
+        # Steady conduction entirely above the melting ramp. Drive 30 W/m²
+        # through both boards and the insert, with its center at 32 Celsius.
+        board = .0125/.19
+        insert = .001/.205+.009/((18*.2+.205)/19)
+        a, b = 305.15+15*insert, 305.15-15*insert
+        interfaces = [[t, a, b] for t in (0, 666, 172494)]
+        plates = [[t, a+30*board, b-30*board] for t, _, _ in interfaces]
+        for scale in (1, 2):
+            outcome = run(True, plates, interfaces, scale)
+            for key, value in dict(core=32, sensible=32, upper=30, lower=-30, upper_jump=0, lower_jump=0).items():
+                self.assertEqual(len(outcome[key]), 3)
+                for result in outcome[key]:
+                    self.assertAlmostEqual(result, value, places=7)
+
+    def test_measured_interfaces_decouple_the_boards_from_phase_and_the_core_from_plates(self):
+        run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["separated"]
+        # At equal boundary ramps each face eventually supplies half the
+        # board's sensible heat rate. The opposite board stays isothermal.
+        interfaces = [[0, 298, 298], [36000, 302, 298]]
+        base = run(False, interfaces, interfaces, 1)
+        self.assertAlmostEqual(base["upper"][-1], .0125*720*1090*4/36000/2, places=7)
+        self.assertAlmostEqual(base["lower"][-1], 0., places=7)
+        different = run(False, [[0, 299, 297], [36000, 303, 297]], interfaces, 1)
+        for key in ("core", "sensible"):
+            self.assertEqual(list(different[key]), list(base[key]))
+        for key, sign in (("upper", 1), ("lower", -1)):
+            self.assertAlmostEqual(different[key][-1]-base[key][-1], sign*.19/.0125, places=7)
+            self.assertAlmostEqual(different[key+"_jump"][-1]-base[key+"_jump"][-1], sign*.19/.0125, places=7)
+        slow = run(False, interfaces, interfaces, 1, dict(melt_s=5000, freeze_s=5000, source="test"))
+        for key in ("sensible", "upper", "lower"):
+            self.assertEqual(list(base[key]), list(slow[key]))
+        self.assertGreater(max(abs(base["core"]-slow["core"])), .001)
+
+    def test_interface_score_retains_flux_signs_and_never_scores_boundary_inputs(self):
+        meter = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))
+        values = meter["np"].array([2., -3.])
+        fields = dict(core=values+20, sensible=values+19, upper=values, lower=-values,
+                      upper_jump=values, lower_jump=values)
+        rows = [[21, 50, 60, -2, -2], [17, 55, 62, 3, 3]]
+        fine = dict(fields, core=values+20.5)
+        score = meter["interface_score"]
+        result = score(fields, fine, rows)
+        self.assertEqual(result["mesh_core_mae_K"], .5)
+        r = result["branches"]
+        self.assertEqual((r["core_mae_K"], r["peak_core_K"], r["core_bias_K"]), (.5, 1, .5))
+        self.assertEqual((r["sensible_mae_K"], result["refined"]["core_mae_K"]), (.5, 1))
+        for name, inward in (("upper", 5), ("lower", 0)):
+            self.assertEqual(r[name], dict(magnitude_mae_W_m2=0, if_positive_inward_mae_W_m2=inward,
+                                           if_positive_outward_mae_W_m2=5-inward, mean_abs_interface_jump_W_m2=2.5))
+        self.assertEqual(result, score(fields, fine, [[a, 0, 0, b, c] for a, _, _, b, c in rows]))
+        with self.assertRaises(ValueError):
+            score(fields, fine, rows[:1])
+
+    def test_separated_boundaries_require_aligned_clocks_and_kelvin(self):
+        meter = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))
+        valid = [[0, 299, 299], [900, 301, 301]]
+        for row in ([1, 299, 300], [900, 0, 300], [900, 300, True], [900, 300], [900, 300, float("inf")]):
+            with self.assertRaises(ValueError):
+                meter["separated"](True, valid, [valid[0], row], 1)
+        for rows in (valid[:1], valid[::-1], [valid[0], valid[0]], [valid[0], [172800, 299, 299]]):
+            with self.assertRaises(ValueError):
+                meter["separated"](True, rows, rows, 1)
+        with self.assertRaises(ValueError):
+            meter["interface_replay"]([valid]*4, [[[28]*5]]*4)
+
     def test_midpoint_integrates_outer_and_central_storage_independent_of_cells(self):
         budget = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["midpoint_budget"]
         # R=6. The three layers have mean weights 0.5, 1.25, 0.5.
