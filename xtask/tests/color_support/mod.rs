@@ -125,7 +125,10 @@ pub fn scratch(name: &str) -> PathBuf {
 }
 
 /// Write `crates` as a workspace under `root` and lock it offline.
-pub fn write_workspace(root: &Path, crates: &[Krate]) {
+pub fn write_workspace(root: &Path, crates: &[Krate]) -> PathBuf {
+    // Cargo discovers members from the physical cwd. On a worker the target
+    // directory may use a symlink, giving the same path dependency two IDs.
+    let root = root.canonicalize().expect("physical fixture workspace");
     let members: Vec<String> = crates.iter().map(|c| format!("\"{}\"", c.dir)).collect();
     std::fs::write(
         root.join("Cargo.toml"),
@@ -165,7 +168,7 @@ pub fn write_workspace(root: &Path, crates: &[Krate]) {
         }
     }
     let out = cargo()
-        .current_dir(root)
+        .current_dir(&root)
         .args(["generate-lockfile", "--offline"])
         .output()
         .expect("spawn cargo generate-lockfile");
@@ -175,13 +178,12 @@ pub fn write_workspace(root: &Path, crates: &[Krate]) {
         root.display(),
         String::from_utf8_lossy(&out.stderr)
     );
+    root
 }
 
 /// A fixture workspace in a fresh scratch dir.
 pub fn workspace(name: &str, crates: &[Krate]) -> PathBuf {
-    let root = scratch(name);
-    write_workspace(&root, crates);
-    root
+    write_workspace(&scratch(name), crates)
 }
 
 /// Run the xtask CLI; (exit code, stdout, stderr).

@@ -17,6 +17,21 @@ use color_support::{admit, fs_evidence, krate, log_lines, workspace};
 use xtask::check_color::rustdoc::Doc;
 use xtask::check_color::{Options, Report, Rule, run, workspace_packages};
 
+#[cfg(unix)]
+#[test]
+fn symlinked_scratch_locks_one_copy_of_each_path_dependency() {
+    let dir = color_support::scratch("aliased-root");
+    let physical = dir.join("physical");
+    let alias = dir.join("alias");
+    std::fs::create_dir(&physical).unwrap();
+    std::os::unix::fs::symlink(&physical, &alias).unwrap();
+    let root = color_support::write_workspace(&alias, &[fs_evidence(), admit("crates/fchem-admit")]);
+    assert_eq!(root, physical.canonicalize().unwrap());
+    let lock = std::fs::read_to_string(root.join("Cargo.lock")).unwrap();
+    assert_eq!(lock.matches(r#"name = "fs-evidence""#).count(), 1);
+    assert_eq!(lock.matches(r#"name = "fchem-admit""#).count(), 1);
+}
+
 const PUBLIC_LEAK: &str = "use fs_evidence::AdmittedColor;
 
 pub struct Leak {
