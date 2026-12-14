@@ -4,10 +4,12 @@
 mod support;
 
 use fchem_formulation::basis::weighed::{
-    ArticleRecord, BalanceCalibration, WeighedFeed, WeighingRecord,
+    ArticleRecord, BalanceCalibration, BalanceSelection, WeighedFeed, WeighingRecord,
 };
+use fchem_formulation::recipe::RecipePuContext;
 use fchem_formulation::{
-    FoamComposition, FormulationResult, Rational as R, RationalInterval as I, RecipeDecl,
+    FoamComposition, FormulationResult, QuantityInput, Rational as R, RationalInterval as I,
+    RecipeDecl,
 };
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -18,11 +20,8 @@ const RECIPE: &str = include_str!("data/recipes/illustrative-visco-pcm-b.toml");
 #[test]
 fn a_shared_calibration_and_loss_history_change_the_article_but_never_the_command() {
     let started = Instant::now();
-    let spec = RecipeDecl::from_toml(RECIPE)
-        .unwrap()
-        .compile()
-        .unwrap()
-        .spec;
+    let recipe = RecipeDecl::from_toml(RECIPE).unwrap();
+    let spec = recipe.compile().unwrap().spec;
     let command = spec.id();
     let original = spec.amounts().clone();
     // Independent batch readings, in centigrams. Never derive the command from these.
@@ -69,6 +68,22 @@ fn a_shared_calibration_and_loss_history_change_the_article_but_never_the_comman
             retained_slots: BTreeMap::from([("mpcm".into(), "assume intact capsules".into())]),
         })
         .unwrap();
+    let pu = recipe
+        .bind_pu(&RecipePuContext {
+            batch_mass_g: Some(feed.record().programmed_total_g),
+            residual_water_g: QuantityInput::specified(
+                I::point(R::ZERO),
+                "synthetic dry ingredients",
+            )
+            .unwrap(),
+            inactive: ["mpcm", "surfactant", "catalysts"]
+                .map(|s| (s.to_owned(), "synthetic inactive".into()))
+                .into(),
+        })
+        .unwrap();
+    let achieved = feed.achieved_pu_index(pu.bound()).unwrap();
+    let gas = achieved.check_co2(&article).unwrap();
+    let minimum = gas.minimum().unwrap();
     let seed = master_seed(55401);
     let mut rng = Rng::new(seed);
     const CASES: usize = 1000;
@@ -82,7 +97,18 @@ fn a_shared_calibration_and_loss_history_change_the_article_but_never_the_comman
             }
             let scale = R::new(999 + rng.below(3) as i128, 1000)?;
             let offset = R::new(rng.below(3) as i128 - 1, 1000)?;
-            let batch = feed.evaluate(&readings, scale, offset)?;
+            let realized = feed.joint_support().realize(
+                Some(BalanceSelection {
+                    source: format!("synthetic case {case}"),
+                    scale,
+                    offset_g: offset,
+                    readings_g: readings,
+                }),
+                None,
+            )?;
+            let Some((selection, batch)) = realized.nominal() else {
+                return Ok(false);
+            };
             let extent = R::new(60 + rng.below(31) as i128, 1000)?;
             let retained = R::new(rng.below(41) as i128, 100)?;
             let share = R::new(80 + rng.below(11) as i128, 100)?;
@@ -94,7 +120,18 @@ fn a_shared_calibration_and_loss_history_change_the_article_but_never_the_comman
                 .checked_sub(loss)?
                 .checked_sub(offset)?
                 .checked_div(scale)?;
-            let measured = article.evaluate(&readings, reading, scale, offset)?;
+            let measured = article.evaluate(&selection.readings_g, reading, scale, offset)?;
+            let balance = gas.balance_at(&selection.readings_g, reading, scale, offset)?;
+            let budget = balance.loss;
+            // This generator allows incomplete reaction. For a fixed positive
+            // loss, a retained fraction determines a unique extent. The
+            // exhaustion scenario must reject exactly the incompatible pairs.
+            let Some(fractions) = balance.retained_fraction_if_only_co2 else {
+                return Ok(false);
+            };
+            let first_feasible = balance.generated_co2_g.lo().max(loss);
+            let last = balance.generated_co2_g.hi();
+            let escaped = |g: R, r: R| g.checked_mul(R::ONE.checked_sub(r)?);
             let foam = FoamComposition::new(
                 command,
                 batch.total_g,
@@ -106,6 +143,16 @@ fn a_shared_calibration_and_loss_history_change_the_article_but_never_the_comman
             let capsule = measured.retained_fractions["mpcm"];
             varied |= *first.get_or_insert(p.core_fraction) != p.core_fraction;
             Ok(measured.net_loss_g == loss
+                && realized.commanded() == command
+                && realized.law().is_none()
+                && budget.net_loss_g == loss
+                && budget.max_water_extent_mol >= extent
+                && budget.excess_loss_lower_g == R::ZERO
+                && balance.water_extent_mol.contains(extent) == fractions.contains(retained)
+                && balance.minimum_retained_co2_g == first_feasible.checked_sub(loss)?
+                && escaped(first_feasible, fractions.lo())? == loss
+                && escaped(last, fractions.hi())? == loss
+                && minimum.excess_loss_lower_g <= budget.excess_loss_lower_g
                 && p.final_mass_g == measured.article_mass_g
                 && p.capsule_fraction == capsule
                 && p.core_fraction == capsule.checked_mul(share)?

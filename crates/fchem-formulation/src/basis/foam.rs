@@ -42,7 +42,7 @@ fn co2_g_per_mol() -> Result<Rational> {
     Rational::new(44_009, 1000)
 }
 
-fn extent_bounds(
+pub(super) fn extent_bounds(
     water: RationalInterval,
     nonwater: RationalInterval,
     supplied: RationalInterval,

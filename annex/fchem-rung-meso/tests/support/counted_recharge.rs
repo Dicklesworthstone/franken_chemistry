@@ -40,6 +40,10 @@ fn sample(rows: &[(&str, &[String])]) -> Vec<String> {
 }
 
 fn run(selection: &[String], work: Option<u64>, success: bool) -> String {
+    run_with_checks(selection, work, success, false)
+}
+
+fn run_with_checks(selection: &[String], work: Option<u64>, success: bool, co2: bool) -> String {
     let mut args = fixture::command();
     let recipe = args[at(&args, "--recipe") + 1].clone();
     let record = weighed_record::record(&std::fs::read_to_string(&recipe).unwrap())
@@ -58,6 +62,14 @@ fn run(selection: &[String], work: Option<u64>, success: bool) -> String {
         "-".into(),
         "--check-command".into(),
     ]);
+    let record = if co2 {
+        args.push("--check-co2".into());
+        let example = include_str!("../../../../docs/examples/recipe_coupled_weighing.toml");
+        assert_eq!(example.split_once("[pu]").unwrap().0, record);
+        example.to_owned()
+    } else {
+        record
+    };
     let out = cli::execute_with_input(&args, &mut record.as_bytes());
     if success {
         assert_eq!(
@@ -73,6 +85,38 @@ fn run(selection: &[String], work: Option<u64>, success: bool) -> String {
         }
     }
     out.output
+}
+
+#[test]
+fn counted_article_checks_use_each_observations_own_loss_and_calibration() {
+    let a = row("a", "1", "10", "10");
+    let b = row("b", "1.5", "11", "8");
+    let selection = sample(&[("1", &a), ("3", &b)]);
+    let work = Some(20_000_000);
+    let checked = run_with_checks(&selection, work, true, true);
+    assert_eq!(checked.matches(r#""selected_co2_check":"#).count(), 2);
+    // Both readings imply more loss than the NCO inventory can support.
+    // No retention fraction can make these into CO2-only histories.
+    assert_eq!(
+        checked
+            .matches(r#""retained_fraction_if_only_co2":null"#)
+            .count(),
+        2
+    );
+    assert_eq!(checked.matches(r#""co2_check":"#).count(), 2);
+    assert_eq!(checked.matches(r#""command_match":"#).count(), 2);
+    assert!(checked.contains(r#""net_loss_g":"93/2","co2_ceiling_g":"8317701/3361360""#));
+    let baseline = run(&selection, work, true);
+    let means = |out: &str| {
+        out.split_once(r#""stage_means":"#)
+            .unwrap()
+            .1
+            .split_once(r#","observations":"#)
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    assert_eq!(means(&checked), means(&baseline));
 }
 
 fn number(text: &str, key: &str) -> f64 {

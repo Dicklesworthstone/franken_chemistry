@@ -26,6 +26,125 @@ fn run(batch: &str, options: &str) -> cli::CliOutcome {
 }
 
 #[test]
+fn water_co2_check_keeps_the_joint_minimum_and_each_selection_separate() {
+    let base = run(BATCH, SELECTION);
+    assert!(!base.output.contains("co2_check"));
+    let checked = run(BATCH, &format!("--check-co2 --check-command {SELECTION}"));
+    assert_eq!(checked.exit_code, 0, "{}", checked.output);
+    assert_eq!(
+        checked.output,
+        run(BATCH, &format!("--check-command --check-co2 {SELECTION}")).output
+    );
+    // At the minimum s=0.99, o=-0.01, loss=34.8079 g and water=0.0494 g.
+    // The independently selected weighing has 0.0506 g of water. Both
+    // ceilings here are water-limited, 44.009 * water / 18.015.
+    for field in [
+        r#""excess_loss_lower_g":"6248902739/180150000","net_loss_g":"348079/10000","co2_ceiling_g":"10870223/90075000""#,
+        r#""excess_loss_lower_g":"6629968361/180150000","net_loss_g":"369261/10000","co2_ceiling_g":"11134277/90075000""#,
+    ] {
+        assert!(checked.output.contains(field), "{}", checked.output);
+    }
+    assert_eq!(
+        checked
+            .output
+            .matches("water-co2-alone-insufficient")
+            .count(),
+        2
+    );
+    let sample = format!(
+        "--check-co2 --empirical sample --count 3 {SELECTION} --count 1 {}",
+        SELECTION
+            .replace("illustrative-selection", "second")
+            .replace("125", "126")
+    );
+    let out = run(BATCH, &sample);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert_eq!(out.output.matches(r#""co2_check":"#).count(), 4);
+    assert_eq!(out.output.matches("6248902739/180150000").count(), 2);
+    assert_eq!(out.output.matches("6629968361/180150000").count(), 1);
+    let malformed = run(BATCH, &sample.replace("126", "127"));
+    assert_eq!(malformed.exit_code, 2);
+    assert!(!malformed.output.contains("co2_check"));
+}
+
+#[test]
+fn selected_foam_balance_explains_a_retention_requirement_without_claiming_conversion() {
+    let recipe = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/recipes/illustrative-visco-pcm-b.toml"
+    );
+    let batch = include_str!("../../../../docs/examples/recipe_foam_balance.toml");
+    let options = "--check-co2 --balance-point 1 0 foam \
+        --feed-reading polyol_a 70 --feed-reading polyol_b 30 --feed-reading water 1.8 \
+        --feed-reading deoa 0.5 --feed-reading surfactant 1 --feed-reading catalysts 0.3 \
+        --feed-reading mpcm 15 --feed-reading pmdi 46.4 --article-reading 163";
+    let run = |options| cli::execute(&command(recipe, "-", options), &mut batch.as_bytes());
+    let out = run(options);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    // 165 - 163 = 2 g. At exhaustion the lower extent is
+    // (46.4*0.305/42.017 - (70*58 + 30*180)/56105 - 0.5*3/105.14)/2,
+    // the upper extent is 1.8/18.015. Invert r = 1 - 2/(44.009*extent).
+    assert_eq!(
+        out.output.matches("if_limiting_reagent_exhausted").count(),
+        1
+    );
+    for field in [
+        r#""model_status":"Estimated","admitted":false,"used_in_prediction":false"#,
+        r#""water_extent":{"lo":"54505380603/708152081014","hi":"120/1201","unit":"mol"}"#,
+        r#""minimum_retained_co2_g":"140346161847061/101164583002000""#,
+        r#""retained_fraction_if_only_co2":{"lo":"140346161847061/342675327851061","hi":"71977/132027","unit":"1"}"#,
+    ] {
+        assert!(
+            out.output.contains(field),
+            "missing {field} in {}",
+            out.output
+        );
+    }
+    let high_loss = run(&options.replace("163", "160"));
+    assert_eq!(high_loss.exit_code, 0);
+    assert!(
+        high_loss
+            .output
+            .contains(r#""retained_fraction_if_only_co2":null"#)
+    );
+    assert!(
+        !run("--check-co2")
+            .output
+            .contains("if_limiting_reagent_exhausted")
+    );
+}
+
+#[test]
+fn zero_excess_is_inconclusive_and_partial_records_cannot_answer() {
+    let close = BATCH.replace(r#"["124", "126"]"#, r#""161.1""#);
+    let result = run(&close, "--check-co2");
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(
+        result
+            .output
+            .contains(r#""status":"inconclusive","excess_loss_lower_g":"0""#)
+    );
+    let (feed, rest) = BATCH.split_once("[pu]").unwrap();
+    let (pu, finished) = rest.split_once("[article]").unwrap();
+    for partial in [
+        format!("{feed}[pu]{pu}"),
+        format!("{feed}[article]{finished}"),
+    ] {
+        let out = run(&partial, "--check-co2");
+        assert_eq!(out.exit_code, 2);
+        assert!(out.output.contains("FCHEM-DATA-COMPOSITION-ENCLOSURE"));
+        assert!(!out.output.contains("co2_ceiling_g"));
+    }
+    assert_eq!(run(BATCH, "--check-co2 --check-co2").exit_code, 2);
+    let label = run(
+        BATCH,
+        &SELECTION.replace("illustrative-selection", "--check-co2"),
+    );
+    assert_eq!(label.exit_code, 0);
+    assert!(!label.output.contains("co2_check"));
+}
+
+#[test]
 fn counted_sample_preserves_each_full_report_and_fails_atomically() {
     let second = SELECTION
         .replace("illustrative-selection", "other")

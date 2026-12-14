@@ -165,7 +165,7 @@ This example uses synthetic records for the coating above.
 cargo run --locked -p fchem-formulation --example recipe -- weighed \
   crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
   crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml \
-  --check-command \
+  --check-command --check-co2 \
   --balance-point 1.01 -0.01 illustrative-selection \
   --feed-reading polyester_diol 70 --feed-reading triol 10 --feed-reading solvent 40 \
   --feed-reading catalyst 0.05 --feed-reading water 0.06 --feed-reading hdi_trimer 41.5 \
@@ -195,6 +195,45 @@ both packages and describes the feed before processing. Adding it to the package
 If the record includes `[pu]`, compare `pu.achieved_index` for the whole weighing range with
 `balance_point.pu_index` for the selected readings. Even after fixing the weighing, the example still
 allows an index of about 100.71 to 110.62 because the ingredient assays span ranges.
+
+With both `[pu]` and `[article]`, use `--check-co2` to ask how much net loss the water reaction
+alone cannot explain. In this synthetic coating, at least **34.687 g** remains unexplained across the
+whole weighing range. At the selected point only 0.0506 g of water is available, so even allowing
+all its CO₂ to escape leaves **36.802 g** of the 36.9261 g loss unaccounted for.
+
+`co2_check.excess_loss_lower_g` is the minimum net loss minus the CO₂ ceiling at the same weighing,
+floored at zero. The calculation ranges over one shared
+calibration and the declared readings. The other fields in that object describe the same minimizing
+weighing. `balance_point.co2_check` evaluates the selected readings instead. Both use the highest declared
+residual moisture and NCO content. Under PU-CONV-1 each mole of water consumes two NCO equivalents.
+The check gives water priority and allows unrestricted escape. Zero is inconclusive. A positive value
+cannot identify the missing material. Check the balance records and measure the escaping species
+before assigning the loss. The calculation leaves the article composition and recipe identity intact.
+
+For a selected weighing, `co2_check.if_limiting_reagent_exhausted` asks a second question. If the
+limiting reagent was fully consumed and no material entered after dispensing, how much generated
+CO₂ had to stay in the article? Try the [synthetic foam balance](docs/examples/recipe_foam_balance.toml).
+
+```bash
+cargo run -j 1 --locked -p fchem-formulation --example recipe -- weighed \
+  crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml \
+  docs/examples/recipe_foam_balance.toml --check-co2 --balance-point 1 0 foam \
+  --feed-reading polyol_a 70 --feed-reading polyol_b 30 --feed-reading water 1.8 \
+  --feed-reading deoa 0.5 --feed-reading surfactant 1 --feed-reading catalysts 0.3 \
+  --feed-reading mpcm 15 --feed-reading pmdi 46.4 --article-reading 163
+```
+
+The 165 g feed lost 2 g. Allowing nonwater sites to compete for NCO gives an estimated
+3.387–4.397 g of generated CO₂. At least 1.387 g would have to remain. If escaping CO₂ alone
+accounted for the loss, the retained fraction would be 40.96–54.52%. The fraction is `null` when
+no positive generation can explain the loss. At a final reading of 160 g, for example, even
+complete escape falls short. Neither weighing establishes conversion or identifies the gas.
+
+Rust callers can save a weighed feed with `RealizedComposition::to_replay_bytes()` and restore it
+with `feed.joint_support().replay(&bytes)`. Replay requires the same batch source, recipe, programmed
+total, calibration and reading ranges. It recomputes fractions from the readings and preserves the
+distinction between a labelled point and a counted sample. Supply the finished article's readings
+and retention sources separately when replaying that checkpoint.
 
 The staged network and mesoscale kernels also run through the independent
 [annex workspace](annex/README.md). It connects current recipes to network statistics,
@@ -262,6 +301,8 @@ that prediction or establish article performance.
 In either recharge command, end the arguments with `--weighed-article RECIPE WEIGHING --check-command`
 to include the same feed check under `composition.command_match`. A compatible witness can differ from
 the coupled model's selected balance point. It never replaces that selection or changes the capacity calculation.
+Add `--check-co2` after the two paths for the same loss check under `composition.co2_check`. Each
+coupled selection also gets `composition.selected_co2_check`, including every row of a counted sample.
 
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab

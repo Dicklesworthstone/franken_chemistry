@@ -39,3 +39,10 @@ branch = "melting"
 scan_rate_k_per_min = "5"
 cycle_index = "2"
 thermal_history = "second heating after full crystallization"
+[pu]
+residual_water_g = "1"
+residual_water_source = "synthetic moisture in physical grams"
+[pu.inactive]
+surfactant = "synthetic inactive"
+catalysts = "synthetic inactive"
+mpcm = "synthetic intact capsules"

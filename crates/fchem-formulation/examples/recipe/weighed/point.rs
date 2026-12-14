@@ -274,13 +274,13 @@ impl Selected<'_> {
                 let (reading, _) = self
                     .article
                     .ok_or_else(super::command::missing_co2_inputs)?;
-                let row = check.at(
+                let row = check.balance_at(
                     &selection.readings_g,
                     reading,
                     selection.scale,
                     selection.offset_g,
                 )?;
-                format!(r#","co2_check":{}"#, super::command::co2(row))
+                format!(r#","co2_check":{}"#, super::command::selected_co2(row))
             }
             None => String::new(),
         };

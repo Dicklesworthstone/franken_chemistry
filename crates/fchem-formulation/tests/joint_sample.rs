@@ -36,6 +36,83 @@ fn sample(feed: &WeighedFeed) -> JointSampleReceipt {
 }
 
 #[test]
+fn feed_replay_preserves_absence_and_recomputes_normalization_and_empirical_means() {
+    let input = batch();
+    let support = input.feed.joint_support();
+    let members = BTreeSet::from(["solvent".to_owned(), "triol".to_owned()]);
+    for nominal in [false, true] {
+        for empirical in [false, true] {
+            let mut receipt = sample(&input.feed);
+            let mut selected = receipt.observations[0].0.clone();
+            selected.source = "labelled nominal".into();
+            selected.scale = "1.002".parse().unwrap();
+            receipt.observations[1].1 = u32::MAX;
+            let original = support
+                .realize(nominal.then_some(selected), empirical.then_some(receipt))
+                .unwrap();
+            let bytes = original.to_replay_bytes();
+            let replay = support.replay(&bytes).unwrap();
+            assert_eq!(replay.to_replay_bytes(), bytes);
+            assert_eq!(replay.commanded(), input.compiled.id());
+            assert_eq!(replay.nominal().is_some(), nominal);
+            assert_eq!(replay.law().is_some(), empirical);
+            if let Some((row, point)) = replay.nominal() {
+                assert_eq!(row.source, "labelled nominal");
+                assert_eq!(point.fractions, original.nominal().unwrap().1.fractions);
+            }
+            if let Some(law) = replay.law() {
+                assert_eq!(law.count(), 1 + u64::from(u32::MAX));
+                assert_eq!(
+                    law.mean_fraction(&members).unwrap(),
+                    original.law().unwrap().mean_fraction(&members).unwrap()
+                );
+            }
+            let map = replay.support().normalization().unwrap();
+            let expected = support.normalization().unwrap();
+            assert_eq!(map.certificate(), expected.certificate());
+            assert_eq!(
+                map.enclose(&members).unwrap().projection().bounds,
+                expected.project(&members).unwrap().bounds
+            );
+        }
+    }
+}
+
+#[test]
+fn replay_rejects_mixed_batches_bad_frames_and_forged_counts() {
+    let input = batch();
+    let support = input.feed.joint_support();
+    let state = support.realize(None, Some(sample(&input.feed))).unwrap();
+    let bytes = state.to_replay_bytes();
+    for len in 0..bytes.len() {
+        assert!(support.replay(&bytes[..len]).is_err(), "prefix {len}");
+    }
+    let mut trailing = bytes.clone();
+    trailing.push(0);
+    assert!(support.replay(&trailing).is_err());
+    let mut zero_count = bytes.clone();
+    let end = zero_count.len();
+    zero_count[end - 4..].copy_from_slice(&0_u32.to_le_bytes());
+    assert_eq!(
+        support.replay(&zero_count).unwrap_err().code,
+        FormulationCode::CompositionEnclosure
+    );
+    for alternate in [
+        WEIGHING.replace("coating batch A", "coating batch B"),
+        WEIGHING.replace("common balance", "another balance"),
+        WEIGHING.replace("0.99", "0.98"),
+        WEIGHING.replace("69.9", "69.8"),
+    ] {
+        let other =
+            WeighedBatchInput::from_toml(&RecipeDecl::from_toml(RECIPE).unwrap(), &alternate)
+                .unwrap();
+        assert_eq!(other.compiled.id(), input.compiled.id());
+        // The observations themselves would still fit the wider box.
+        assert!(other.feed.joint_support().replay(&bytes).is_err());
+    }
+}
+
+#[test]
 fn finite_means_use_a_fresh_denominator_per_batch_and_leave_the_support_alone() {
     let input = batch();
     let support = input.feed.joint_support();
@@ -252,10 +329,16 @@ fn changing_complete_balance_selections_keeps_command_identity_and_closure() {
             }
         }
         let selected = row.clone();
-        let state = feed
+        let recorded = feed
             .joint_support()
             .realize(Some(selected), Some(receipt))
             .unwrap_or_else(|e| panic!("seed {seed} case {case} command {before:?}: {e:?}"));
+        let bytes = recorded.to_replay_bytes();
+        let state = feed
+            .joint_support()
+            .replay(&bytes)
+            .unwrap_or_else(|e| panic!("seed {seed} case {case} command {before:?}: {e:?}"));
+        assert_eq!(state.to_replay_bytes(), bytes, "seed {seed} case {case}");
         assert_eq!(state.commanded(), before, "seed {seed} case {case}");
         assert_eq!(input.compiled.id(), before, "seed {seed} case {case}");
         for (_, point, _) in state.law().unwrap().observations() {

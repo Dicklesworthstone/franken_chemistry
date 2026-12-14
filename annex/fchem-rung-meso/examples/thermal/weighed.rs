@@ -124,14 +124,19 @@ pub(super) fn report(
             write!(out, r#","co2_check":{}"#, command::co2(minimum)).unwrap();
             if let Some((point, _)) = selection {
                 let row = check
-                    .at(
+                    .balance_at(
                         &point.indicated_feed_g,
                         point.indicated_article_g,
                         point.scale,
                         point.offset_g,
                     )
                     .map_err(formulation_error)?;
-                write!(out, r#","selected_co2_check":{}"#, command::co2(row)).unwrap();
+                write!(
+                    out,
+                    r#","selected_co2_check":{}"#,
+                    command::selected_co2(row)
+                )
+                .unwrap();
             }
         }
     } else if checks.co2 {

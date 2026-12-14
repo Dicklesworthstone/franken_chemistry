@@ -8,7 +8,7 @@ use crate::{
 use std::collections::BTreeSet;
 
 /// Minimum of the denominator after division by the positive common scale.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PositiveLowerBoundProof(Rational);
 
 impl PositiveLowerBoundProof {
@@ -19,7 +19,7 @@ impl PositiveLowerBoundProof {
 
 /// The transformed variables are the indicated readings and u = offset / scale.
 /// Both endpoints of u are attained on this calibration box.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExpressionClassCertificate {
     AffineOverPositiveAffine { offset_over_scale: RationalInterval },
 }

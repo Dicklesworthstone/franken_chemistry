@@ -120,6 +120,33 @@ pub fn check_command(args: &[String], recipe: &str, record: &str, original: &str
     assert!(mismatch.contains(r#""status":"incompatible","feasible_scale":null,"witness":null"#));
     assert!(mismatch.contains(r#""all_slots_individually_compatible":false"#));
 
+    let mut gas = args.to_vec();
+    gas.push("--check-co2".into());
+    let missing = super::cli::execute_with_input(&gas, &mut record.as_bytes());
+    assert_eq!(missing.exit_code, 2);
+    assert!(missing.output.contains("water-derived CO2"));
+    assert!(!missing.output.contains("next_melt_capacity"));
+    let with_pu = paired(record);
+    let baseline = run(args, &with_pu);
+    let checked = run(&gas, &with_pu);
+    let (prefix, tail) = checked.split_once(r#","co2_check":"#).unwrap();
+    let (diagnostics, rest) = tail.split_once(r#","rest_repeat":"#).unwrap();
+    assert_eq!(format!(r#"{prefix},"rest_repeat":{rest}"#), baseline);
+    // Water is in excess. At most 31.5% of the 10 g as-supplied stream
+    // is NCO, and the coupled selection scales the whole feed by 1.5.
+    assert!(diagnostics.contains(r#""net_loss_g":"30","co2_ceiling_g":"2772567/1680680""#));
+    if args.iter().any(|arg| arg == "--balance-point") {
+        assert!(diagnostics.contains(r#""selected_co2_check":"#));
+        assert!(diagnostics.contains(r#""net_loss_g":"45","co2_ceiling_g":"8317701/3361360""#));
+        assert!(diagnostics.contains(r#""retained_fraction_if_only_co2":null"#));
+    } else {
+        assert!(!diagnostics.contains("selected_co2_check"));
+        assert!(!diagnostics.contains("if_limiting_reagent_exhausted"));
+    }
+    gas.push("--check-co2".into());
+    let duplicate = super::cli::execute_with_input(&gas, &mut with_pu.as_bytes());
+    assert_eq!(duplicate.exit_code, 2);
+
     // Use the exact feed fractions for an 80 g command. All slots now agree
     // only at scale 1. The coupled history still selects scale 1.5.
     let compiled = RecipeDecl::from_toml(recipe).unwrap().compile().unwrap();

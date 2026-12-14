@@ -1,0 +1,35 @@
+# Synthetic §31.6 mass readings in grams. No species identification or conversion measurement.
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "fchem:formulation:6374108c27a0e5ca12311991a837a8b00aaf19a712ce106464a5b9ff5bbd3a40"
+programmed_total_g = "165"
+source = "illustrative foam dispenses"
+calibration_source = "illustrative foam balance"
+scale = ["0.999", "1.001"]
+offset_g = ["-0.001", "0.001"]
+
+[indicated_g]
+polyol_a = "70"
+polyol_b = "30"
+water = "1.8"
+deoa = "0.5"
+surfactant = "1"
+catalysts = "0.3"
+mpcm = "15"
+pmdi = "46.4"
+
+[pu]
+residual_water_g = "0"
+residual_water_source = "illustrative dry ingredients"
+[pu.inactive]
+surfactant = "illustrative inactive surfactant"
+catalysts = "illustrative inactive catalysts"
+mpcm = "illustrative intact capsules"
+
+[article]
+feed_source = "illustrative foam dispenses"
+calibration_source = "illustrative foam balance"
+source = "illustrative foam after conditioning"
+indicated_g = ["160", "164"]
+[article.retained]
+mpcm = "illustrative complete capsule retention"

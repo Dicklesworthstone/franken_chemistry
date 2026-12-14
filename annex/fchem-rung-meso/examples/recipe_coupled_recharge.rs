@@ -315,7 +315,8 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             Ok((inventory, prepared))
         };
         if let Some(sample) = sample {
-            return sample.run(&input, &recipe, &weighing, checks, prepare)
+            return sample
+                .run(&input, &recipe, &weighing, checks, prepare)
                 .map(Prepared::Weighed);
         }
         let mut point = balance_point.ok_or_else(|| missing("--balance-point"))?;

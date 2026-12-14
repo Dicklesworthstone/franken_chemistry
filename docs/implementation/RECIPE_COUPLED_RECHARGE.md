@@ -219,7 +219,7 @@ arguments. Repeat the count and complete selection together for each label.
   --count N --balance-point SCALE OFFSET_G ARTICLE_READING_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K LABEL
     --feed-reading SLOT INDICATED_G ...
   ...
---weighed-article RECIPE.toml WEIGHING.toml [--check-command]
+--weighed-article RECIPE.toml WEIGHING.toml [--check-command] [--check-co2]
 ```
 
 Supply 1 to 64 distinct labels, each with a positive integer count up to
@@ -228,6 +228,19 @@ scale and offset apply to the feed and finished article in each row. All
 selections must satisfy the declared supports. The optional command check
 asks whether the weighing support admits the programmed masses. It leaves
 the selected histories unchanged.
+
+For a record with PU accounting, `--check-co2` reports the minimum net loss beyond the
+water reaction's stoichiometric ceiling in `composition.co2_check`. The coupled report
+repeats the calculation at each observation's own weighing in `composition.selected_co2_check`.
+Both ceilings use the declared upper moisture and NCO assays and allow all generated CO₂
+to escape. Zero excess is inconclusive. A missing `[pu]` table refuses the check for the entire sample.
+
+Each selected row also reports `if_limiting_reagent_exhausted`. At that row's calibrated masses
+the calculation ranges over the declared assays and competing active-H demand. If generation is
+at least G grams and net loss is L grams with no additions, at least max(0, G − L) grams must remain.
+For CO₂-only loss, the retained fraction is 1 − L/g for positive generated masses g ≥ L.
+The report returns `null` for this fraction if that set is empty. These conditional balances do
+not alter the thermal history or provide a measured gas yield.
 
 The [illustrative weighing](../examples/recipe_coupled_weighing.toml) is the
 exact synthetic record used by the two-article control. Run it from the
@@ -251,7 +264,7 @@ for n, scale, capsule, heat, label in [("1", "1", "10", "10", "a"), ("3", "1.5",
     args += ["--count", n, "--balance-point", scale, "0", "50", "0.85", "100", heat, label]
     for slot in slots:
         args += ["--feed-reading", slot, capsule if slot == "mpcm" else "10"]
-args += ["--weighed-article", recipe, "docs/examples/recipe_coupled_weighing.toml", "--check-command"]
+args += ["--weighed-article", recipe, "docs/examples/recipe_coupled_weighing.toml", "--check-command", "--check-co2"]
 subprocess.run([
     "timeout", "850", "cargo", "run", "-j", "1", "--locked", "--manifest-path", "annex/Cargo.toml",
     "-p", "fchem-rung-meso", "--example", "recipe_coupled_recharge", "--", *args,
@@ -259,14 +272,16 @@ subprocess.run([
 PY
 ```
 
-The matching test prints the JSON record and compares it with separate
-single-article runs.
+The first test compares the history and capacity to separate single-article
+runs. The second applies both checks to the example record and compares the
+stage means with the same sample without PU accounting. Here the isocyanate
+limits CO₂ generation. The two net losses are 30 g and 46.5 g, while their
+water-derived CO₂ ceilings are about 1.65 g and 2.47 g.
 
 ```sh
 timeout 850 cargo test -j 1 --locked --manifest-path annex/Cargo.toml \
   -p fchem-rung-meso --test recipe_coupled_recharge_cli \
-  counted_recharge::stage_means_weight_each_trajectory_after_its_own_mass_normalization \
-  -- --exact --nocapture
+  counted_recharge:: -- --nocapture
 ```
 
 The control gives the 50 g article one occurrence and the 75 g article

@@ -57,7 +57,7 @@ impl<'a> WeighedPuIndex<'a> {
     }
 }
 
-fn capacity_per_gram(
+pub(super) fn capacity_per_gram(
     chemistry: &BoundPuBalance,
     name: &str,
     role: Role,
