@@ -28,7 +28,7 @@ try {
   await page.goto("/");
   await page.locator("#fig-hero[data-ready]").waitFor({ timeout: 20_000 });
   const hero = page.locator("#fig-hero");
-  assert.match(await hero.locator("[data-n=iso]").innerText(), /^\d+\.\d–\d+\.\d$/);
+  assert.match(await hero.locator("[data-n=iso]").innerText(), /^\d+\.\d–\u2060?\d+\.\d$/);
   await hero.locator("[data-toggle=dry]").click();
   assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
   await hero.locator("[data-toggle=dry]").click();
@@ -195,7 +195,7 @@ try {
   const text = await plain.newPage();
   await text.goto("/");
   assert((await text.locator("main").innerText()).length > 8000);
-  assert.match(await text.locator("#fig-hero [data-n=iso]").innerText(), /^\d+\.\d–\d+\.\d$/);
+  assert.match(await text.locator("#fig-hero [data-n=iso]").innerText(), /^\d+\.\d–\u2060?\d+\.\d$/);
   await text.goto("/notebook/");
   assert((await text.locator(".nb-card:visible").count()) >= 20);
   await text.goto("/plan/31/");

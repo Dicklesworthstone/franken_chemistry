@@ -372,7 +372,7 @@ export function gallery() {
 <p class="kick"><span class="joint on" aria-hidden="true"></span>Lab notebook · December 2026</p>
 <h1 class="d2">${heading("Forecasts written down *before the answers*.")}</h1>
 <p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} of them the forecasts were frozen and hashed while the published measurements were hidden, then scored against those measurements and against simple controls. The misses stay in. Every model output is Estimated.</p>
-<div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><ul>${ORDER.map(
+<div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><p class="micro nb-filter-hint" id="filter-hint">Pick a verdict to show only those studies</p><ul role="group" aria-labelledby="filter-hint">${ORDER.map(
     (v) =>
       `<li><button type="button" class="vd-filter ${v}" data-verdict-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
   ).join("")}</ul></div>

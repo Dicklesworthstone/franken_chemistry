@@ -629,7 +629,7 @@ export function renderChapters(ref: Refs) {
         id: "agent",
         eyebrow: "The same Rust, in your browser",
         title: "Run the *CLI* here.",
-        kicker: "No server, no account. The JSON below is what the command line prints, byte for byte, including the refusal.",
+        kicker: "The commands run in this page, with no server or account. Each prints the same JSON line as the command line, refusals included.",
         more: ["The agent surface", "29"],
         body: agent(),
         ref,

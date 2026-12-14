@@ -46,6 +46,9 @@ if (!version) throw Error("The plan's version row has moved.");
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
+// Function notation such as S_c[T](t) is mathematics, not a link: a target needs a scheme, an anchor, or a path.
+const validLink = md.validateLink.bind(md);
+md.validateLink = (url) => validLink(url) && /^(?:[a-z][a-z0-9+.-]*:|#|\.{0,2}\/)|[./]/i.test(url);
 
 const plain = (t: Token) =>
   (t.children ?? [])
