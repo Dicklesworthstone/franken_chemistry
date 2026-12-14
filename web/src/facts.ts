@@ -25,8 +25,11 @@ export const codes = new Set(
 );
 /** Crates whose root forbids unsafe code. */
 export const safe = crates.filter((c) => /forbid\(unsafe_code\)/.test(read(`crates/${c}/src/lib.rs`))).length;
+/** The crate's Cargo description, or else the first sentence of its crate documentation. */
 export const description = (crate: string) =>
-  read(`crates/${crate}/Cargo.toml`).match(/^description\s*=\s*"(.*)"/m)?.[1] ?? "";
+  read(`crates/${crate}/Cargo.toml`).match(/^description\s*=\s*"(.*)"/m)?.[1] ??
+  read(`crates/${crate}/src/lib.rs`).match(/^\/\/! (.+?\.)\s/m)?.[1] ??
+  "";
 
 /* ---------- Journey J-B-02 ---------- */
 const JB = "data/journeys/j-b-02-coating-refusal";

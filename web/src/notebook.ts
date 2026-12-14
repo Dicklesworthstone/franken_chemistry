@@ -31,7 +31,7 @@ export interface Card {
   headline: { value: string; label: string };
   summary: string;
   story: string[];
-  method: { masked: boolean; sources: string; scored: string; controls: string };
+  method: { masked: boolean; sources: string; scored: string | null; controls: string };
   numbers: { value: string; label: string; source: string }[];
   charts: Chart[];
   lessons: string[];
@@ -209,7 +209,7 @@ function table(c: Chart) {
 /** Where a number comes from: one or more repository paths, each opening on GitHub. */
 function sources(s: string) {
   return s
-    .split(/;\s*/)
+    .split(/[;,]\s*(?=docs\/)|;\s*/)
     .map((part) => {
       const m = part.match(/^(docs\/[^\s#:]+)(.*)$/);
       if (!m) return escape(part);
@@ -243,8 +243,8 @@ function glance(c: Chart) {
   const tones = c.kind === "bars" ? c.items.map((i) => i.tone ?? "neutral") : c.series.flatMap((s, i) => s.values.map(() => `s${i % SERIES.length}`));
   const [lo, hi] = span(values);
   const cols = values.slice(0, 18);
-  return `<span class="gl cols" aria-hidden="true"${lo < 0 ? ` style="--zero:${pct(0, lo, hi)}%"` : ""}>${cols
-    .map((v, i) => `<i class="${tones[i]}" style="bottom:${pct(Math.min(0, v), lo, hi)}%;height:${((Math.abs(v) / (hi - lo || 1)) * 100).toFixed(2)}%"></i>`)
+  return `<span class="gl cols" aria-hidden="true">${cols
+    .map((v, i) => `<i class="${tones[i]}" style="--b:${pct(Math.min(0, v), lo, hi)}%;--h:${((Math.abs(v) / (hi - lo || 1)) * 100).toFixed(2)}%"></i>`)
     .join("")}</span>`;
 }
 
@@ -275,6 +275,22 @@ function report(path: string) {
   const base = dirname(path);
   const tokens = md.parse(readFileSync(join(root, path), "utf8"), {});
   let first = true;
+  // GitHub's heading anchors, so links into this report, from itself or from another study, land on the heading.
+  const slugs = new Map<string, number>();
+  const ids = new Set<string>();
+  tokens.forEach((t, i) => {
+    if (t.type !== "heading_open") return;
+    const text = (tokens[i + 1]?.children ?? []).map((c) => c.content).join("");
+    const slug = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/ /g, "-");
+    const n = slugs.get(slug) ?? 0;
+    slugs.set(slug, n + 1);
+    const id = n ? `${slug}-${n}` : slug;
+    t.attrSet("id", id);
+    ids.add(id);
+  });
   for (const t of tokens) {
     if (t.type === "heading_open") {
       // The page has its own title; the report's headings sit under it.
@@ -286,20 +302,24 @@ function report(path: string) {
     if (t.type === "heading_close") t.tag = `h${Math.min(6, Number(t.tag[1]) + 1)}`;
     for (const c of t.children ?? []) {
       if (c.type !== "link_open") continue;
-      const to = c.attrGet("href") ?? "";
+      const to = String(c.attrGet("href") ?? "");
       if (/^[a-z]+:/i.test(to)) {
         c.attrSet("rel", "noopener");
         continue;
       }
       if (to.startsWith("#")) {
-        c.attrSet("href", `${blob(path)}${to}`);
+        c.attrSet("href", ids.has(decodeURIComponent(to.slice(1))) ? to : `${blob(path)}${to}`);
         continue;
       }
       const [file, anchor] = to.split("#") as [string, string | undefined];
       c.attrSet("href", href(join(base, decodeURI(file)), anchor ? `#${anchor}` : ""));
     }
   }
-  return md.renderer.render(tokens, md.options, {});
+  // Wide tables scroll inside their own frame, as in the plan reader.
+  return md.renderer
+    .render(tokens, md.options, {})
+    .replaceAll("<table>", '<div class="tablewrap"><div class="tablescroll" tabindex="0" role="region" aria-label="Table">' + "<table>")
+    .replaceAll("</table>", "</table></div></div>");
 }
 
 /* ---------- Interactive reports ---------- */
@@ -329,7 +349,7 @@ const count = (v: Verdict) => cards.filter((c) => c.verdict === v).length;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 function card(c: Card, big = false) {
-  return `<li class="nb-card${big ? " big" : ""}" data-verdict="${c.verdict}"><a href="/notebook/${c.slug}/"><span class="row">${chip(c.verdict)}<span class="grp">${escape(GROUPS.find((g) => g[0] === c.group)![1].split(" ")[0]!)}</span></span><strong>${escape(c.title)}</strong><span class="q">${escape(c.question)}</span><span class="hl"><b>${escape(c.headline.value)}</b><span>${escape(c.headline.label)}</span></span>${c.charts[0] ? glance(c.charts[0]) : ""}<span class="go">Open the study${icon("right")}</span></a></li>`;
+  return `<li class="nb-card${big ? " big" : ""}" data-verdict="${c.verdict}"><a href="/notebook/${c.slug}/"><span class="row">${chip(c.verdict)}<span class="grp">${escape(GROUPS.find((g) => g[0] === c.group)![1].split(" ")[0]!)}</span></span><strong>${escape(c.title)}</strong><span class="ask">${escape(c.question)}</span><span class="hl"><b>${escape(c.headline.value)}</b><span>${escape(c.headline.label)}</span></span>${c.charts[0] ? glance(c.charts[0]) : ""}<span class="go">Open the study${icon("right")}</span></a></li>`;
 }
 
 /** The steps every study took, in order. */
@@ -354,7 +374,7 @@ export function gallery() {
 <p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} of them the forecasts were frozen and hashed while the published measurements were hidden, then scored against those measurements and against simple controls. The misses stay in. Every model output is Estimated.</p>
 <div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><ul>${ORDER.map(
     (v) =>
-      `<li><button type="button" class="vd-filter ${v}" data-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
+      `<li><button type="button" class="vd-filter ${v}" data-verdict-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
   ).join("")}</ul></div>
 </div></section>
 <div class="wrap nb-body">
@@ -388,7 +408,7 @@ export function study(c: Card) {
   const method: [string, string][] = [
     ["Masked before scoring", c.method.masked ? "Yes. Forecasts were frozen before the outcomes were opened." : "No. The inputs or outcomes were seen first."],
     ["Data", c.method.sources],
-    ["Scored", c.method.scored],
+    ["Scored", c.method.scored ?? "Nothing yet. No outcome in this study was scored against measured data."],
     ["Compared with", c.method.controls],
   ];
   const isMarkdown = c.read_first.endsWith(".md");

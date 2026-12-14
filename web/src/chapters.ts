@@ -269,7 +269,7 @@ function compiler() {
     name: "compiler",
     todo: "Change the recipe and compile it again",
     kind: "engine",
-    body: `<div class="compiler"><div class="cmp-src"><p class="micro">${escape(recipePath.split("/").pop()!)} · all values illustrative</p><div class="toggles">${toggle("dry", "Declare it dry (water 0 g)")}${toggle("nowater", "Delete the water line")}${toggle("index", "Index 95 instead of 105")}${toggle("wide", "Wider triol OH range")}</div><pre class="toml" data-toml>${escape(lines.join("\n").trim())}</pre></div>
+    body: `<div class="compiler"><div class="cmp-src"><p class="micro">${escape(recipePath.split("/").pop()!)} · all values illustrative</p><div class="toggles">${toggle("dry", "Declare it dry (water 0 g)")}${toggle("nowater", "Delete the water line")}${toggle("index", "Index 95 instead of 105")}${toggle("wide", "Wider triol OH range")}</div><pre class="toml" data-toml>${lines.join("\n").trim().split("\n").map((l) => `<span class="ln">${escape(l) || " "}</span>`).join("")}</pre></div>
 <div class="cmp-out" data-cmp aria-live="polite"><div class="bench-verdict"><span class="cs computed" data-chip>Compiled · conditional arithmetic</span><span class="bench-time" data-time>computed when this page was built</span></div><div class="reads">${read("iso", "Isocyanate (part B)", `${g(frac(iso), 2)} g`, `exactly ${iso} g`)}${read(
       "index",
       "Achieved index",
@@ -497,7 +497,7 @@ function agent() {
     name: "agent",
     todo: "Watch an agent use the CLI",
     kind: "engine",
-    body: `<div class="term"><div class="term-bar"><span></span><span></span><span></span><p>agent session · fchem examples compiled to WebAssembly</p><button type="button" class="btn sm" data-run>${icon("play")}Run</button></div><div class="term-body" data-term tabindex="0" role="log" aria-label="Agent session output"><p class="t-dim"># Press Run. Each command goes to FrankenChemistry’s Rust in this page and prints its one JSON line.</p></div></div>`,
+    body: `<div class="term"><div class="term-bar"><span></span><span></span><span></span><p>agent session · fchem examples compiled to WebAssembly</p><button type="button" class="btn sm" data-run>${icon("play")}Run again</button></div><div class="term-body" data-term tabindex="0" role="log" aria-label="Agent session output"><p class="t-dim"># The session starts when it scrolls into view. Each command goes to FrankenChemistry’s Rust in this page and prints its one JSON line.</p></div></div>`,
     note: "The commands are the repository’s own CLI examples, compiled unchanged. An agent reads ok, code and next_actions and decides what to do next.",
   });
 }

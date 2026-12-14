@@ -5,7 +5,7 @@ import { host, origin } from "./layout";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
-const source = readFileSync(join(root, "../COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENMINING.md"));
+const source = readFileSync(join(root, "../COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"));
 assert(
   source.equals(readFileSync(join(out, "plan.md"))),
   "The Markdown download differs from the source.",
@@ -14,6 +14,8 @@ assert(
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
 let chapters = 0;
 for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
+  // The archive's own interactive reports are copied as they are, apart from their links.
+  if (path.startsWith("notebook/files/")) continue;
   const url = "/" + path.replace(/index\.html$/, "");
   const links = new Set<string>();
   const ids = new Set<string>();
@@ -83,12 +85,12 @@ for (const [sourcePath, { links }] of pages) {
   }
 }
 const search = JSON.parse(readFileSync(join(out, "pagefind/pagefind-entry.json"), "utf8"));
-assert.equal(search.languages.en.page_count, chapters, "Search missed reader entries.");
+assert.equal(search.languages.en.page_count, chapters, "Search missed reader entries or studies.");
 assert(chapters >= 50, "Review chapter coverage for this plan edition.");
 console.log(
   "Checked " +
     chapters +
-    " indexed reader entries, " +
+    " indexed plan entries and studies, " +
     checked +
     " internal references and the exact Markdown download.",
 );

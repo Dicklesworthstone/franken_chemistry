@@ -96,7 +96,7 @@ page({
   title: "FrankenChemistry · Know which numbers you can build on",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
-  head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
 });
 
 /* The lab notebook */

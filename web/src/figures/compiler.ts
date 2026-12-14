@@ -9,8 +9,7 @@ const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigit
 export default async function compiler(root: HTMLElement) {
   const e = await engine();
   const pre = $(root, "[data-toml]");
-  const base = pre.textContent ?? "";
-  const lines = base.split("\n");
+  const lines = $$(pre, ".ln").map((l) => (l.textContent ?? "").trimEnd());
   const on = new Set<string>();
   const out = $(root, "[data-cmp]");
   const chip = $(out, "[data-chip]");
@@ -37,8 +36,11 @@ export default async function compiler(root: HTMLElement) {
   function run() {
     const marked = edit();
     pre.innerHTML = marked
-      .map(([line, how]) => (how === "same" ? esc(line) : how === "changed" ? `<mark>${esc(line)}</mark>` : `<del>${esc(line)}</del>`))
-      .join("\n");
+      .map(([line, how]) => {
+        const tag = how === "same" ? "span" : how === "changed" ? "mark" : "del";
+        return `<${tag} class="ln">${esc(line) || " "}</${tag}>`;
+      })
+      .join("");
     const doc = marked.filter(([, how]) => how !== "removed").map(([l]) => l).join("\n");
     const a = e.recipe(doc);
     const j = a.json as Record<string, any>;

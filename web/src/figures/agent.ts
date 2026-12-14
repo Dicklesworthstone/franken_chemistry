@@ -1,6 +1,6 @@
 /** An agent session: each command runs in FrankenChemistry's Rust in the page and prints the CLI's own JSON line. */
 import { engine } from "./engine";
-import { $, reduced } from "./lib";
+import { $, reduced, seen } from "./lib";
 import { AGENT_SCRIPT } from "./shared";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
@@ -59,4 +59,6 @@ export default async function agent(root: HTMLElement) {
     button.disabled = false;
   }
   button.addEventListener("click", run);
+  // The session plays once by itself the first time it scrolls into view; Run replays it.
+  seen(root, run);
 }

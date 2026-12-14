@@ -1,9 +1,9 @@
 /** The lab notebook: filter the gallery by verdict, and open the written report when a link points into it. */
 
-const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
+const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-verdict-filter]")];
 const empty = document.querySelector<HTMLElement>(".nb-empty");
 function show(verdict: string) {
-  for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.filter === verdict));
+  for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.verdictFilter === verdict));
   let any = false;
   for (const section of document.querySelectorAll<HTMLElement>(".nb-start, .nb-group")) {
     let shown = 0;
@@ -22,9 +22,9 @@ function show(verdict: string) {
   history.replaceState(null, "", url);
 }
 for (const b of buttons)
-  b.addEventListener("click", () => show(b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.filter!));
+  b.addEventListener("click", () => show(b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.verdictFilter!));
 const asked = new URL(location.href).searchParams.get("verdict");
-if (asked && buttons.some((b) => b.dataset.filter === asked && !b.disabled)) show(asked);
+if (asked && buttons.some((b) => b.dataset.verdictFilter === asked && !b.disabled)) show(asked);
 
 // A link to a heading inside the written report opens it first.
 const report = document.querySelector<HTMLDetailsElement>(".st-report details");
