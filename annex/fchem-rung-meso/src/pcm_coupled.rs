@@ -701,6 +701,9 @@ pub struct FiniteBathRecharge {
     stages: Vec<FiniteBathStage>,
     controls: CoupledControls,
     traces: Vec<FiniteBathTrace>,
+    // Retain the receiver's compensated increment and all specimen kinetics;
+    // rounded output temperatures and crystal fractions cannot restart a run.
+    checkpoint: Checkpoint,
 }
 impl FiniteBathRecharge {
     pub fn population(&self) -> &CoupledPopulation {
@@ -726,6 +729,37 @@ impl FiniteBathRecharge {
     }
     pub const fn admitted(&self) -> bool {
         false
+    }
+
+    /// Append contact stages while retaining the same specimen and receiver.
+    ///
+    /// Both energy references, the receiver's compensated temperature change,
+    /// nucleation depth, unfinished growth cohorts and growth clocks survive.
+    /// Controls, unique stage labels and stage/work allowances apply to the
+    /// complete history. A refused extension leaves this checkpoint unchanged.
+    pub fn continue_recharge(&self, stages: &[FiniteBathStage]) -> Result<Self> {
+        validate_finite_stages(stages, &self.stages)?;
+        let model = Prepared::new(&self.population)?;
+        let (additional_traces, checkpoint) = integrate_finite_stages(
+            &model,
+            &self.population,
+            &self.bath,
+            stages,
+            self.controls,
+            self.checkpoint.clone(),
+        )?;
+        let mut full_stages = self.stages.clone();
+        full_stages.extend_from_slice(stages);
+        let mut traces = self.traces.clone();
+        traces.extend(additional_traces);
+        Ok(Self {
+            population: self.population.clone(),
+            bath: self.bath.clone(),
+            stages: full_stages,
+            controls: self.controls,
+            traces,
+            checkpoint,
+        })
     }
 }
 struct NumericClass {
@@ -1646,10 +1680,40 @@ pub fn coupled_recharge_finite_bath(
     stages: &[FiniteBathStage],
     controls: CoupledControls,
 ) -> Result<FiniteBathRecharge> {
-    check_stages(stages.len(), controls)?;
+    controls.validate()?;
+    validate_finite_stages(stages, &[])?;
+    let model = Prepared::new(population)?;
+    let (traces, checkpoint) = integrate_finite_stages(
+        &model,
+        population,
+        bath,
+        stages,
+        controls,
+        Checkpoint::initial(&model),
+    )?;
+    Ok(FiniteBathRecharge {
+        population: population.clone(),
+        bath: bath.clone(),
+        stages: stages.to_vec(),
+        controls,
+        traces,
+        checkpoint,
+    })
+}
+
+fn validate_finite_stages(stages: &[FiniteBathStage], previous: &[FiniteBathStage]) -> Result<()> {
+    if stages.is_empty() || stages.len() > MAX_COUPLED_STAGES.saturating_sub(previous.len()) {
+        return Err(domain(
+            format!(
+                "a finite-bath recharge requires a nonempty extension and at most {MAX_COUPLED_STAGES} chronological stages in total"
+            ),
+            "Supply a bounded complete contact history; continuing a checkpoint does not reset its stage allowance.",
+        ));
+    }
     for (index, stage) in stages.iter().enumerate() {
-        if stages[..index]
+        if previous
             .iter()
+            .chain(stages[..index].iter())
             .any(|prior| prior.label == stage.label)
         {
             return Err(domain(
@@ -1658,6 +1722,17 @@ pub fn coupled_recharge_finite_bath(
             ));
         }
     }
+    Ok(())
+}
+
+fn integrate_finite_stages(
+    model: &Prepared,
+    population: &CoupledPopulation,
+    bath: &FiniteBath,
+    stages: &[FiniteBathStage],
+    controls: CoupledControls,
+    checkpoint: Checkpoint,
+) -> Result<(Vec<FiniteBathTrace>, Checkpoint)> {
     let schedule = stages
         .iter()
         .map(|stage| IntegrationStage {
@@ -1667,14 +1742,13 @@ pub fn coupled_recharge_finite_bath(
             conductance_w_k: &stage.conductance_w_k,
         })
         .collect::<Vec<_>>();
-    let model = Prepared::new(population)?;
     let integrated = integrate(
-        &model,
+        model,
         population,
         &schedule,
         Some(bath),
         controls,
-        Checkpoint::initial(&model),
+        checkpoint,
     )?;
     if integrated.traces.len() != integrated.bath_traces.len() {
         return Err(numerical("the finite receiver history is incomplete"));
@@ -1692,23 +1766,7 @@ pub fn coupled_recharge_finite_bath(
             joint_energy_residual_j: bath.joint_energy_residual_j,
         })
         .collect();
-    Ok(FiniteBathRecharge {
-        population: population.clone(),
-        bath: bath.clone(),
-        stages: stages.to_vec(),
-        controls,
-        traces,
-    })
-}
-fn check_stages(count: usize, controls: CoupledControls) -> Result<()> {
-    controls.validate()?;
-    if count == 0 || count > MAX_COUPLED_STAGES {
-        return Err(domain(
-            format!("a coupled recharge requires 1..={MAX_COUPLED_STAGES} chronological stages"),
-            "Supply a bounded complete bath history, including every earlier stage whose state must carry forward.",
-        ));
-    }
-    Ok(())
+    Ok((traces, integrated.checkpoint))
 }
 struct IntegrationStage<'a> {
     label: &'a str,

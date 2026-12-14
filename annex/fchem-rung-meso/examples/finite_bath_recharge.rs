@@ -64,66 +64,17 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 pub fn prepare(arguments: &[String]) -> Result<PreparedFiniteBath> {
     design::bounded_arguments(arguments)?;
     let mut cursor = 0;
-    let mut capacity = None;
-    let mut initial = None;
-    let mut domain = None;
-    let mut declaration = None;
-    let mut stages = Vec::new();
+    let mut receiver = ReceiverArguments::default();
     let population_arguments = loop {
         let flag = arguments
             .get(cursor)
             .ok_or_else(|| missing("--population"))?;
-        cursor += 1;
-        match flag.as_str() {
-            "--population" => break &arguments[cursor..],
-            "--bath-capacity-j-k" | "--bath-initial-temperature-k" => {
-                let target = if flag == "--bath-capacity-j-k" {
-                    &mut capacity
-                } else {
-                    &mut initial
-                };
-                set_once(
-                    target,
-                    sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                    flag,
-                )?;
-            }
-            "--bath-temperature-domain" => {
-                let values = take(arguments, &mut cursor, 2, flag)?;
-                set_once(
-                    &mut domain,
-                    RationalInterval::new(values[0].parse()?, values[1].parse()?)?,
-                    flag,
-                )?;
-            }
-            "--bath-assumption" => {
-                set_once(
-                    &mut declaration,
-                    take(arguments, &mut cursor, 1, flag)?[0].clone(),
-                    flag,
-                )?;
-            }
-            "--contact-stage" => {
-                let values = take(arguments, &mut cursor, 9, flag)?;
-                stages.push(FiniteBathStage::new(
-                    &values[0],
-                    sourced(&values[1..5])?,
-                    sourced(&values[5..9])?,
-                )?);
-            }
-            _ => {
-                return Err(invalid(format!(
-                    "unknown finite-bath option {flag:?}; population declarations follow --population"
-                )));
-            }
+        if flag == "--population" {
+            break &arguments[cursor + 1..];
         }
+        receiver.take(arguments, &mut cursor)?;
     };
-    let bath = FiniteBath::new(
-        capacity.ok_or_else(|| missing("--bath-capacity-j-k"))?,
-        initial.ok_or_else(|| missing("--bath-initial-temperature-k"))?,
-        domain.ok_or_else(|| missing("--bath-temperature-domain"))?,
-        declaration.ok_or_else(|| missing("--bath-assumption"))?,
-    )?;
+    let (bath, stages) = receiver.finish()?;
     let population = coupled::prepare(population_arguments)?;
     if !population.stages.is_empty() {
         return Err(invalid(
@@ -135,6 +86,90 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedFiniteBath> {
         bath,
         stages,
     })
+}
+
+/// Parse a receiver declaration without supplying a separate manual population.
+/// Recipe consumers use the same sourced quantities and contact-stage grammar,
+/// then bind this receiver to their conserved thermal inventory.
+pub fn prepare_receiver(arguments: &[String]) -> Result<(FiniteBath, Vec<FiniteBathStage>)> {
+    design::bounded_arguments(arguments)?;
+    let mut cursor = 0;
+    let mut receiver = ReceiverArguments::default();
+    while cursor < arguments.len() {
+        receiver.take(arguments, &mut cursor)?;
+    }
+    receiver.finish()
+}
+
+#[derive(Default)]
+struct ReceiverArguments {
+    capacity: Option<QuantityInput>,
+    initial: Option<QuantityInput>,
+    domain: Option<RationalInterval>,
+    declaration: Option<String>,
+    stages: Vec<FiniteBathStage>,
+}
+
+impl ReceiverArguments {
+    fn take(&mut self, arguments: &[String], cursor: &mut usize) -> Result<()> {
+        let flag = arguments
+            .get(*cursor)
+            .ok_or_else(|| missing("receiver option"))?;
+        *cursor += 1;
+        match flag.as_str() {
+            "--bath-capacity-j-k" | "--bath-initial-temperature-k" => {
+                let target = if flag == "--bath-capacity-j-k" {
+                    &mut self.capacity
+                } else {
+                    &mut self.initial
+                };
+                set_once(target, sourced(take(arguments, cursor, 4, flag)?)?, flag)?;
+            }
+            "--bath-temperature-domain" => {
+                let values = take(arguments, cursor, 2, flag)?;
+                set_once(
+                    &mut self.domain,
+                    RationalInterval::new(values[0].parse()?, values[1].parse()?)?,
+                    flag,
+                )?;
+            }
+            "--bath-assumption" => {
+                set_once(
+                    &mut self.declaration,
+                    take(arguments, cursor, 1, flag)?[0].clone(),
+                    flag,
+                )?;
+            }
+            "--contact-stage" => {
+                let values = take(arguments, cursor, 9, flag)?;
+                self.stages.push(FiniteBathStage::new(
+                    &values[0],
+                    sourced(&values[1..5])?,
+                    sourced(&values[5..9])?,
+                )?);
+            }
+            _ => {
+                return Err(invalid(format!(
+                    "unknown finite-bath option {flag:?}; population declarations follow --population"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<(FiniteBath, Vec<FiniteBathStage>)> {
+        let bath = FiniteBath::new(
+            self.capacity
+                .ok_or_else(|| missing("--bath-capacity-j-k"))?,
+            self.initial
+                .ok_or_else(|| missing("--bath-initial-temperature-k"))?,
+            self.domain
+                .ok_or_else(|| missing("--bath-temperature-domain"))?,
+            self.declaration
+                .ok_or_else(|| missing("--bath-assumption"))?,
+        )?;
+        Ok((bath, self.stages))
+    }
 }
 
 fn input(value: &QuantityInput, unit: &str) -> String {

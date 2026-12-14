@@ -486,6 +486,187 @@ fn scaling_both_bodies_exotherm_and_conductance_preserves_temperatures_and_fract
 }
 
 #[test]
+fn checkpoint_continuation_preserves_growing_cohorts_and_both_thermal_states_exactly() {
+    let initial = model(
+        "7",
+        "2",
+        "295",
+        "1/60",
+        GrowthLaw::Linear {
+            duration_s: q("90"),
+            valid_temperature_k: bounds("280", "320"),
+        },
+    );
+    let entry = initial.classes()[0]
+        .clone()
+        .with_growth_clock(ExponentialGrowthClock {
+            reference_temperature_k: q("295"),
+            temperature_scale_k: q("3"),
+            assumption: "SYNTHETIC independent growth clock".into(),
+        })
+        .unwrap();
+    let population = CoupledPopulation::new(
+        vec![entry],
+        initial.crystallization_energy_j().clone(),
+        initial.energy_allocation_assumption(),
+        initial.body().clone(),
+    )
+    .unwrap();
+    let receiver = bath("5", "292");
+    let contacts = [
+        stage("first contact", "30", "2/5"),
+        stage("detached", "15", "0"),
+        stage("recontact", "30", "4/5"),
+    ];
+    let mut numeric = controls();
+    numeric.maximum_step_s = 2.0;
+    numeric.temperature_tolerance_k = 1e-3;
+    numeric.fraction_tolerance = 1e-3;
+    numeric.maximum_work = 10_000_000;
+    let whole = coupled_recharge_finite_bath(&population, &receiver, &contacts, numeric).unwrap();
+    let first =
+        coupled_recharge_finite_bath(&population, &receiver, &contacts[..1], numeric).unwrap();
+    let snapshot = first.clone();
+    assert!(first.final_trace().specimen.classes[0].nucleated_growing_fraction > 0.0);
+    assert!(first.final_trace().bath_temperature_change_k > 0.0);
+    let resumed = first.continue_recharge(&contacts[1..]).unwrap();
+    // Equal stage schedules use identical adaptive boundaries. Compare the
+    // private checkpoint via PartialEq as well as every public ledger/trace.
+    assert_eq!(resumed, whole);
+    assert_eq!(first, snapshot);
+    assert_eq!(resumed.final_trace().specimen.elapsed_s, r("75"));
+    assert!(
+        resumed.final_trace().specimen.classes[0]
+            .effective_growth_time_s
+            .unwrap()
+            > first.final_trace().specimen.classes[0]
+                .effective_growth_time_s
+                .unwrap()
+    );
+    assert!(
+        resumed.final_trace().specimen.diagnostics.work_evaluations
+            > first.final_trace().specimen.diagnostics.work_evaluations
+    );
+}
+
+#[test]
+fn checkpoint_retains_sub_ulp_receiver_energy_beside_an_independent_exchange_solution() {
+    let population = instantaneous("5", "2", "305", "0");
+    let receiver = FiniteBath::new(
+        q("1000000000000000000"),
+        q("295"),
+        bounds("295", "295.0000000000000001"),
+        "SYNTHETIC finite receiver with a sub-ulp thermal domain",
+    )
+    .unwrap();
+    let contacts = [stage("first", "10", "2/5"), stage("second", "20", "2/5")];
+    let first =
+        coupled_recharge_finite_bath(&population, &receiver, &contacts[..1], controls()).unwrap();
+    let resumed = first.continue_recharge(&contacts[1..]).unwrap();
+    let whole =
+        coupled_recharge_finite_bath(&population, &receiver, &contacts, controls()).unwrap();
+    assert_eq!(resumed, whole);
+    let trace = resumed.final_trace();
+    assert_eq!(trace.bath_temperature_k, 295.0);
+    assert!(trace.bath_temperature_change_k > first.final_trace().bath_temperature_change_k);
+    // The Cb/Cs=5e17 limit differs from a thermostat by less than the
+    // comparison tolerance, while the finite receiver still owns all this heat.
+    let released_sensible = 20.0 * (1.0 - (-6.0_f64).exp());
+    near(
+        trace.specimen.temperature_k,
+        295.0 + 10.0 * (-6.0_f64).exp(),
+        1e-10,
+    );
+    near(trace.bath_sensible_energy_change_j, released_sensible, 1e-9);
+    near(
+        trace.bath_temperature_change_k,
+        released_sensible / 1e18,
+        1e-27,
+    );
+    near(trace.joint_energy_residual_j, 0.0, 1e-8);
+}
+
+#[test]
+fn refused_continuation_keeps_the_original_receiver_and_checkpoint_reusable() {
+    let population = instantaneous("5", "4", "305", "0");
+    let receiver = FiniteBath::new(
+        q("6"),
+        q("290"),
+        bounds("290", "294"),
+        "SYNTHETIC receiver calibrated only below 294 K",
+    )
+    .unwrap();
+    // The receiver's whole reachable-temperature envelope is checked before
+    // any contact step. Start detached, then refuse the unsupported contact.
+    let first_stage = stage("first", "1", "0");
+    let first = coupled_recharge_finite_bath(
+        &population,
+        &receiver,
+        std::slice::from_ref(&first_stage),
+        controls(),
+    )
+    .unwrap();
+    let snapshot = first.clone();
+    let unsupported = stage("domain exit", "20", "1");
+    assert_eq!(
+        first.continue_recharge(&[unsupported]).unwrap_err().code,
+        RefusalCode::NetworkDomain
+    );
+    assert!(first.continue_recharge(&[]).is_err());
+    assert!(
+        first
+            .continue_recharge(&[stage("first", "1", "0")])
+            .is_err()
+    );
+    assert!(
+        first
+            .continue_recharge(&[stage("repeat", "1", "0"), stage("repeat", "1", "0")])
+            .is_err()
+    );
+    assert_eq!(first, snapshot);
+    let detached = stage("detached", "20", "0");
+    let resumed = first
+        .continue_recharge(std::slice::from_ref(&detached))
+        .unwrap();
+    let whole =
+        coupled_recharge_finite_bath(&population, &receiver, &[first_stage, detached], controls())
+            .unwrap();
+    assert_eq!(resumed, whole);
+    assert_eq!(
+        resumed.final_trace().bath_temperature_change_k,
+        first.final_trace().bath_temperature_change_k
+    );
+}
+
+#[test]
+fn continuation_cannot_reset_stage_or_numerical_work_allowances() {
+    let population = instantaneous("5", "1", "295", "0");
+    let receiver = bath("1", "295");
+    let contacts = (0..MAX_COUPLED_STAGES)
+        .map(|i| stage(&format!("stage {i}"), "1", "0"))
+        .collect::<Vec<_>>();
+    let first =
+        coupled_recharge_finite_bath(&population, &receiver, &contacts[..1], controls()).unwrap();
+    let filled = first.continue_recharge(&contacts[1..]).unwrap();
+    assert_eq!(filled.stages().len(), MAX_COUPLED_STAGES);
+    assert!(
+        filled
+            .continue_recharge(&[stage("one too many", "1", "0")])
+            .is_err()
+    );
+    let used = first.final_trace().specimen.diagnostics.work_evaluations;
+    assert!(used > 0);
+    let mut exact_allowance = controls();
+    exact_allowance.maximum_work = used;
+    let exhausted =
+        coupled_recharge_finite_bath(&population, &receiver, &contacts[..1], exact_allowance)
+            .unwrap();
+    let snapshot = exhausted.clone();
+    assert!(exhausted.continue_recharge(&contacts[1..2]).is_err());
+    assert_eq!(exhausted, snapshot);
+}
+
+#[test]
 fn unsupported_receiver_inputs_and_ambiguous_stage_labels_refuse() {
     for capacity in ["0", "-1"] {
         assert_eq!(
