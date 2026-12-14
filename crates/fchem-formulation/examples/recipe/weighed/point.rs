@@ -26,6 +26,7 @@ pub(super) struct Selected<'a> {
     selection: &'a BalanceSelection,
     point: &'a WeighedFeedPoint,
     article: Option<(Rational, &'a ArticlePoint)>,
+    partial_retention: bool,
 }
 
 impl<'a> Selection<'a> {
@@ -88,6 +89,7 @@ impl<'a> Selection<'a> {
         digest: &str,
         render: impl Fn(Option<Selected<'_>>) -> FormulationResult<String>,
     ) -> FormulationResult<String> {
+        let partial_retention = article.is_some_and(|a| !a.partial_retention().is_empty());
         let (composition, save, readings, final_bytes) = match &self {
             Self::Single(None) => return render(None),
             Self::Single(Some(row)) => {
@@ -107,6 +109,7 @@ impl<'a> Selection<'a> {
                     selection,
                     point,
                     article: row.article_g.zip(finished.as_ref()),
+                    partial_retention,
                 }));
             }
             Self::Counted(source, rows, save) => {
@@ -158,6 +161,7 @@ impl<'a> Selection<'a> {
                     selection: row.selection,
                     point: row.feed,
                     article: Some((row.indicated_g, &row.article)),
+                    partial_retention,
                 }))?);
             }
         } else {
@@ -169,6 +173,7 @@ impl<'a> Selection<'a> {
                     selection,
                     point,
                     article: None,
+                    partial_retention,
                 }))?);
             }
         }
@@ -305,16 +310,32 @@ impl Selected<'_> {
                     .retained_fractions
                     .iter()
                     .map(|(slot, fraction)| {
+                        if self.partial_retention {
+                            return format!(
+                                r#"{{"slot":{},"fraction":"{}","retained_mass_g":"{}","outgoing_mass_g":"{}"}}"#,
+                                string(slot), fraction, p.retained_mass_g[slot], p.outgoing_mass_g[slot],
+                            );
+                        }
                         format!(r#"{{"slot":{},"fraction":"{}"}}"#, string(slot), fraction)
                     })
                     .collect::<Vec<_>>()
                     .join(",");
+                let loss = if self.partial_retention {
+                    format!(r#","net_loss_g":"{}""#, p.net_loss_g)
+                } else {
+                    String::new()
+                };
                 format!(
                     concat!(
                         r#","article":{{"indicated_g":"{}","corrected_g":"{}","unassigned_net_loss_g":"{}","#,
-                        r#""retained":[{}],"remainder_fraction":"{}"}}"#
+                        r#""retained":[{}],"remainder_fraction":"{}"{}}}"#
                     ),
-                    reading, p.article_mass_g, p.net_loss_g, retained, p.remainder_fraction,
+                    reading,
+                    p.article_mass_g,
+                    p.unassigned_loss_g,
+                    retained,
+                    p.remainder_fraction,
+                    loss,
                 )
             }
         };

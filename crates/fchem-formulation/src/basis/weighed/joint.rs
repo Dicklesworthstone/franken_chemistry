@@ -255,7 +255,8 @@ impl<'a> JointLaw<'a> {
         mean_share(
             members,
             self.count,
-            self.observations().map(|(_, p, n)| (p, p.total_g, n)),
+            self.observations()
+                .map(|(_, p, n)| (&p.mass_g, p.total_g, n)),
         )
     }
 }
@@ -278,19 +279,23 @@ impl<'a> FinishedLaw<'a> {
         &self,
         members: &BTreeSet<String>,
     ) -> FormulationResult<Rational> {
-        let retained = &self.article.record().retained_slots;
+        let retained = &self.article.bounds().retained_fractions;
         if members.is_empty() || !members.iter().all(|k| retained.contains_key(k)) {
             return Err(invalid(
                 "missing or unretained slot in finished sample fraction",
-                "Select one or more dispensed slots with sourced full mass retention.",
+                "Select one or more dispensed slots with sourced complete or partial retention.",
             ));
         }
         mean_share(
             members,
             self.law.count,
-            self.observations
-                .iter()
-                .map(|r| (r.feed, r.article.article_mass_g, r.count)),
+            self.observations.iter().map(|r| {
+                (
+                    &r.article.retained_mass_g,
+                    r.article.article_mass_g,
+                    r.count,
+                )
+            }),
         )
     }
 }
@@ -298,13 +303,13 @@ impl<'a> FinishedLaw<'a> {
 fn mean_share<'a>(
     members: &BTreeSet<String>,
     count: u64,
-    points: impl Iterator<Item = (&'a WeighedFeedPoint, Rational, u32)>,
+    points: impl Iterator<Item = (&'a BTreeMap<String, Rational>, Rational, u32)>,
 ) -> FormulationResult<Rational> {
     let mut total = Rational::ZERO;
-    for (feed, denominator, times) in points {
+    for (masses, denominator, times) in points {
         let mut mass = Rational::ZERO;
         for k in members {
-            let value = feed.mass_g.get(k).ok_or_else(|| {
+            let value = masses.get(k).ok_or_else(|| {
                 invalid(
                     "incomplete feed point",
                     "Supply all selected slot readings.",

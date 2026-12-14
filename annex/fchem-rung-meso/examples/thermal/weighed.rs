@@ -75,6 +75,22 @@ pub(super) fn report(
         quantity(article.net_loss_g, "g"),
         quantity(article.remainder_fraction, "1"),
     );
+    if !input.partial_retention.is_empty() {
+        let retained = input.partial_retention.iter().map(|(slot, declaration)| {
+            format!(
+                r#"{{"slot":{},"source":{},"retained_input_fraction":"{}","conditional":true,"retained_mass":{},"outgoing_mass":{}}}"#,
+                string(slot), string(&declaration.source), declaration.fraction,
+                quantity(article.retained_mass_g[slot], "g"), quantity(article.outgoing_mass_g[slot], "g"),
+            )
+        }).collect::<Vec<_>>().join(",");
+        write!(
+            out,
+            r#","partial_retention":[{}],"unassigned_loss":{}"#,
+            retained,
+            quantity(article.unassigned_loss_g, "g")
+        )
+        .unwrap();
+    }
     if let Some((_, point)) = selection {
         write!(
             out,
@@ -82,6 +98,14 @@ pub(super) fn report(
             point.net_loss_g, point.remainder_fraction
         )
         .unwrap();
+        if !input.partial_retention.is_empty() {
+            write!(
+                out,
+                r#","selected_unassigned_loss_g":"{}""#,
+                point.unassigned_loss_g
+            )
+            .unwrap();
+        }
     }
     if let Some(pu) = &input.pu {
         let achieved = input
@@ -115,10 +139,7 @@ pub(super) fn report(
         }
         out.push('}');
         if checks.co2 {
-            let finished = input
-                .feed
-                .finish_article(input.article.clone())
-                .map_err(formulation_error)?;
+            let finished = input.finish_article().map_err(formulation_error)?;
             let check = achieved.check_co2(&finished).map_err(formulation_error)?;
             let minimum = check.minimum().map_err(formulation_error)?;
             write!(out, r#","co2_check":{}"#, command::co2(minimum)).unwrap();

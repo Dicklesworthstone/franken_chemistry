@@ -153,6 +153,17 @@ impl JointLaw<'_> {
             binding.str_field(slot);
             binding.str_field(source);
         }
+        // Keep the legacy full-retention binding byte-identical. A partial
+        // declaration adds its own versioned preimage, including every source.
+        if !article.partial_retention().is_empty() {
+            binding.str_field("org.franken-chemistry.partial-retention.v1");
+            binding.field(&(article.partial_retention().len() as u32));
+            for (slot, declaration) in article.partial_retention() {
+                binding.str_field(slot);
+                binding.field(&declaration.fraction);
+                binding.str_field(&declaration.source);
+            }
+        }
         let digest = fs_blake3::hash_domain("fchem.finished-sample.v1", &binding.finish());
         let mut out = Encoder::new();
         out.str_field("org.franken-chemistry.finished-sample-replay.v1");

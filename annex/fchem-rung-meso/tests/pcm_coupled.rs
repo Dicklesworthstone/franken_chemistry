@@ -2,7 +2,8 @@ use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::pcm_coupled::{
     CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
-    ExponentialGrowthClock, ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK, coupled_recharge,
+    ExponentialGrowthClock, ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK,
+    coupled_recharge,
 };
 use fchem_rung_meso::pcm_population::{
     CapsuleClass, CapsulePopulation, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
@@ -1251,17 +1252,25 @@ fn clock(reference: &str, scale: &str) -> ExponentialGrowthClock {
 #[test]
 fn constant_temperature_scales_growth_independently_of_nucleation() {
     let entry = linear_class("growing", "1", "1/30", "20", "5")
-        .with_growth_clock(clock("293", "2")).unwrap();
+        .with_growth_clock(clock("293", "2"))
+        .unwrap();
     let model = population(vec![entry], "0", "1", "295");
     let result = coupled_recharge(
-        &model, &[stage("hold", "80", "295", "0")], growth_controls(),
-    ).unwrap();
+        &model,
+        &[stage("hold", "80", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
     let (s, x, growing) = linear_exact(1.0 / 30.0, 20.0 * 1.0_f64.exp(), 80.0);
     let row = &result.final_trace().classes[0];
     near(row.survival, s, 1e-13);
     near(row.crystallized_fraction, x, 1e-12);
     near(row.nucleated_growing_fraction, growing, 1e-12);
-    near(row.effective_growth_time_s.unwrap(), 80.0 * (-1.0_f64).exp(), 1e-12);
+    near(
+        row.effective_growth_time_s.unwrap(),
+        80.0 * (-1.0_f64).exp(),
+        1e-12,
+    );
 }
 
 #[test]
@@ -1286,29 +1295,50 @@ fn thermal_clock_matches_independent_adiabatic_time_integral_after_maturation() 
     let mut hi = 60.0;
     for _ in 0..50 {
         let mid = (hi + lo) / 2.0;
-        if physical_time(mid) < 60.0 { lo = mid; } else { hi = mid; }
+        if physical_time(mid) < 60.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
     assert!(lo > duration);
     let expected = linear_exact(rate, duration, (hi + lo) * 0.5);
     let entry = linear_class("growing", "1", "1/30", "15", "2")
-        .with_growth_clock(clock("295", "2")).unwrap();
+        .with_growth_clock(clock("295", "2"))
+        .unwrap();
     let model = population(vec![entry], "5", "1", "295");
     let result = coupled_recharge(
         &model,
-        &[stage("first", "15", "295", "0"), stage("continued", "45", "295", "0")],
+        &[
+            stage("first", "15", "295", "0"),
+            stage("continued", "45", "295", "0"),
+        ],
         CoupledControls {
             fraction_tolerance: 1e-4,
             temperature_tolerance_k: 1e-4,
             ..growth_controls()
         },
-    ).unwrap();
+    )
+    .unwrap();
     let trace = result.final_trace();
-    near(trace.classes[0].effective_growth_time_s.unwrap(), (hi + lo) * 0.5, 0.005);
+    near(
+        trace.classes[0].effective_growth_time_s.unwrap(),
+        (hi + lo) * 0.5,
+        0.005,
+    );
     near(trace.classes[0].survival, expected.0, 5e-5);
     near(trace.crystallized_energy_fraction, expected.1, 5e-5);
-    near(trace.classes[0].nucleated_growing_fraction, expected.2, 5e-5);
+    near(
+        trace.classes[0].nucleated_growing_fraction,
+        expected.2,
+        5e-5,
+    );
     near(trace.temperature_k, 295.0 + rise * expected.1, 3e-4);
-    near(trace.sensible_energy_change_j, trace.released_crystallization_energy_j, 1e-8);
+    near(
+        trace.sensible_energy_change_j,
+        trace.released_crystallization_energy_j,
+        1e-8,
+    );
 }
 
 #[test]
@@ -1319,8 +1349,11 @@ fn thermal_growth_requires_a_sourced_positive_scale_and_an_in_domain_reference()
     let mut unsupported = clock("295", "1");
     unsupported.temperature_scale_k = uncertain("1", "2");
     assert!(finite.with_growth_clock(unsupported).is_err());
-    assert!(class("instant", "1", "0.000005", "1/30")
-        .with_growth_clock(clock("295", "2")).is_err());
+    assert!(
+        class("instant", "1", "0.000005", "1/30")
+            .with_growth_clock(clock("295", "2"))
+            .is_err()
+    );
 }
 
 #[test]
@@ -1340,7 +1373,8 @@ fn dormant_growth_clocks_preserve_exact_newton_cooling_and_unreleased_inventory(
         ("295", "2", "1000"),
     ] {
         let entry = linear_class("dormant", "1", "0", "20", "2")
-            .with_growth_clock(clock(reference, scale)).unwrap();
+            .with_growth_clock(clock(reference, scale))
+            .unwrap();
         let model = population(vec![entry], energy, "1", "300");
         let run = coupled_recharge(&model, &[stage("cool", "1", "290", "0.2")], numeric).unwrap();
         let trace = run.final_trace();
@@ -1349,7 +1383,10 @@ fn dormant_growth_clocks_preserve_exact_newton_cooling_and_unreleased_inventory(
         assert_eq!(trace.classes[0].survival, 1.0);
         assert_eq!(trace.crystallized_energy_fraction, 0.0);
         assert_eq!(trace.released_crystallization_energy_j, 0.0);
-        assert_eq!(trace.remaining_crystallization_energy_j, energy.parse::<f64>().unwrap());
+        assert_eq!(
+            trace.remaining_crystallization_energy_j,
+            energy.parse::<f64>().unwrap()
+        );
         assert_eq!(trace.diagnostics.attempted_steps, 1);
         assert_eq!(trace.diagnostics.accepted_substeps, 2);
     }
@@ -1358,7 +1395,8 @@ fn dormant_growth_clocks_preserve_exact_newton_cooling_and_unreleased_inventory(
 #[test]
 fn small_positive_hazard_retains_exposure_without_forcing_unobservable_fraction_precision() {
     let entry = linear_class("slow", "1", "1/1000000000", "20", "2")
-        .with_growth_clock(clock("295", "2")).unwrap();
+        .with_growth_clock(clock("295", "2"))
+        .unwrap();
     let model = population(vec![entry], "0", "1", "300");
     let numeric = CoupledControls {
         maximum_step_s: 1.0,
@@ -1375,4 +1413,218 @@ fn small_positive_hazard_retains_exposure_without_forcing_unobservable_fraction_
     let exposure = row.effective_growth_time_s.unwrap();
     let speed = |t: f64| (-(t - 295.0) / 2.0).exp();
     assert!(speed(300.0) < exposure && exposure < speed(trace.temperature_k));
+}
+
+#[test]
+fn continuation_retains_original_thermal_reference_against_newton_cooling() {
+    let model = population(
+        vec![class("inactive", "1", "0.000005", "0")],
+        "5",
+        "4",
+        "305",
+    );
+    let history = [
+        stage("cool", "10", "290", "1"),
+        stage("warm", "5", "300", "2"),
+        stage("cool-again", "7", "296", "1"),
+    ];
+    let whole = coupled_recharge(&model, &history, controls()).unwrap();
+    let first = coupled_recharge(&model, &history[..1], controls()).unwrap();
+    let second = first.continue_recharge(&history[1..2]).unwrap();
+    let continued = second.continue_recharge(&history[2..]).unwrap();
+    assert_eq!(continued, whole);
+    assert_eq!(&continued.traces()[..1], first.traces());
+    assert_eq!(continued.population(), &model);
+    assert_eq!(continued.controls(), controls());
+    assert_eq!(continued.stages(), &history);
+    let t1 = 290.0 + 15.0 * (-2.5_f64).exp();
+    let t2 = 300.0 + (t1 - 300.0) * (-2.5_f64).exp();
+    let expected = 296.0 + (t2 - 296.0) * (-1.75_f64).exp();
+    let last = continued.final_trace();
+    near(last.temperature_k, expected, 1e-11);
+    near(last.boundary_heat_j, 4.0 * (expected - 305.0), 1e-10);
+    near(last.sensible_energy_change_j, last.boundary_heat_j, 1e-10);
+    assert_eq!(last.elapsed_s, r("22"));
+    assert_eq!(last.remaining_crystallization_energy_j, 5.0);
+    assert_eq!(last.released_crystallization_energy_j, 0.0);
+    assert!(last.diagnostics.work_evaluations > first.final_trace().diagnostics.work_evaluations);
+    assert_eq!(continued.model_status(), "Estimated");
+    assert!(!continued.admitted());
+}
+
+#[test]
+fn continuation_retains_finite_birth_cohorts_against_independent_convolution() {
+    let model = population(
+        vec![linear_class("finite", "1", "1/30", "30", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let history = [
+        stage("nucleate", "13", "295", "0"),
+        stage("grow", "17", "295", "0"),
+        stage("mature", "31", "295", "0"),
+    ];
+    let whole = coupled_recharge(&model, &history, growth_controls()).unwrap();
+    let first = coupled_recharge(&model, &history[..1], growth_controls()).unwrap();
+    assert!(first.final_trace().classes[0].nucleated_uncrystallized_fraction > 0.0);
+    let continued = first.continue_recharge(&history[1..]).unwrap();
+    assert_eq!(continued, whole);
+    let (survival, crystal, growing) = linear_exact(1.0 / 30.0, 30.0, 61.0);
+    let row = &continued.final_trace().classes[0];
+    near(row.survival, survival, 1e-13);
+    near(row.crystallized_fraction, crystal, 1e-12);
+    near(row.nucleated_growing_fraction, growing, 1e-12);
+    near(row.uncrystallized_fraction, 1.0 - crystal, 1e-12);
+    assert_eq!(row.effective_growth_time_s, Some(61.0));
+}
+
+#[test]
+fn continuation_preserves_mixed_classes_growth_clocks_and_latent_feedback_bit_for_bit() {
+    let clocked = linear_class("clocked", "1/2", "1/30", "25", "4")
+        .with_growth_clock(clock("295", "2"))
+        .unwrap();
+    let model = population(
+        vec![
+            clocked,
+            class("instant", "1/4", "0.000005", "1/50"),
+            class("dormant", "1/4", "0.000005", "0"),
+        ],
+        "3",
+        "2",
+        "298",
+    );
+    let history = [
+        stage("nucleate", "12", "292", "0.2"),
+        stage("warmer", "30", "300", "0.1"),
+        stage("cooler", "18", "289", "0.3"),
+    ];
+    let numeric = CoupledControls {
+        maximum_step_s: 2.0,
+        // This control checks exact checkpoint equivalence, not a new solver
+        // accuracy claim. Keep the cohort workload bounded across three baths.
+        temperature_tolerance_k: 1e-3,
+        fraction_tolerance: 1e-3,
+        ..growth_controls()
+    };
+    let whole = coupled_recharge(&model, &history, numeric).unwrap();
+    let first = coupled_recharge(&model, &history[..1], numeric).unwrap();
+    let frozen_first = first.clone();
+    let second = first.continue_recharge(&history[1..2]).unwrap();
+    let continued = second.continue_recharge(&history[2..]).unwrap();
+    assert_eq!(continued, whole);
+    assert_eq!(first, frozen_first);
+    let last = continued.final_trace();
+    assert_eq!(last.elapsed_s, r("60"));
+    assert!(last.energy_residual_j.abs() < numeric.energy_tolerance_j);
+    near(
+        last.sensible_energy_change_j,
+        last.released_crystallization_energy_j + last.boundary_heat_j,
+        numeric.energy_tolerance_j,
+    );
+    near(
+        last.remaining_crystallization_energy_j + last.released_crystallization_energy_j,
+        3.0,
+        1e-12,
+    );
+    let row = last
+        .classes
+        .iter()
+        .find(|row| row.name == "clocked")
+        .unwrap();
+    assert!((row.effective_growth_time_s.unwrap() - 60.0).abs() > 0.1);
+    assert!(
+        last.diagnostics.accepted_substeps > second.final_trace().diagnostics.accepted_substeps
+    );
+    assert!(last.diagnostics.work_evaluations > second.final_trace().diagnostics.work_evaluations);
+}
+
+#[test]
+fn refused_continuations_leave_the_checkpoint_available_for_a_supported_branch() {
+    let model = one("5");
+    let first_stage = stage("first", "10", "295", "0");
+    let next_stage = stage("next", "10", "295", "0");
+    let first = coupled_recharge(&model, std::slice::from_ref(&first_stage), controls()).unwrap();
+    let original = first.clone();
+    assert!(first.continue_recharge(&[]).is_err());
+    // The bath is outside the declared domain: preflight refuses all new stages.
+    let error = first
+        .continue_recharge(&[next_stage.clone(), stage("outside", "1", "330", "0")])
+        .unwrap_err();
+    assert_eq!(error.code, RefusalCode::NetworkDomain);
+    // This bath passes its exact domain check, but its whole-release thermal
+    // envelope cannot be certified. The preceding successful stage is not published.
+    let error = first
+        .continue_recharge(&[
+            next_stage.clone(),
+            stage("unbounded-release", "1", "320", "1"),
+        ])
+        .unwrap_err();
+    assert_eq!(error.code, RefusalCode::NetworkDomain);
+    assert_eq!(first, original);
+    let continued = first
+        .continue_recharge(std::slice::from_ref(&next_stage))
+        .unwrap();
+    let whole = coupled_recharge(&model, &[first_stage, next_stage], controls()).unwrap();
+    assert_eq!(continued, whole);
+}
+
+#[test]
+fn continuation_work_allowance_is_cumulative_and_cannot_restart_per_call() {
+    let model = population(
+        vec![class("inactive", "1", "0.000005", "0")],
+        "5",
+        "1",
+        "295",
+    );
+    let history = [stage("hold", "1", "295", "0")];
+    let reference = coupled_recharge(&model, &history, controls()).unwrap();
+    let cost = reference.final_trace().diagnostics.work_evaluations;
+    assert!(cost > 0);
+    let numeric = CoupledControls {
+        maximum_work: 2 * cost,
+        ..controls()
+    };
+    let first = coupled_recharge(&model, &history, numeric).unwrap();
+    let second = first.continue_recharge(&history).unwrap();
+    assert_eq!(second.final_trace().diagnostics.work_evaluations, 2 * cost);
+    let original = second.clone();
+    assert_eq!(
+        second.continue_recharge(&history).unwrap_err().code,
+        RefusalCode::NetworkDomain
+    );
+    assert_eq!(second, original);
+    // A fresh run has enough work for this same stage. Its success is not a
+    // licence to reset the budget of the already-running physical history.
+    assert!(coupled_recharge(&model, &history, numeric).is_ok());
+    let three = [history[0].clone(), history[0].clone(), history[0].clone()];
+    assert!(coupled_recharge(&model, &three, numeric).is_err());
+}
+
+#[test]
+fn continuation_stage_limit_covers_the_entire_retained_history() {
+    let model = population(
+        vec![class("inactive", "1", "0.000005", "0")],
+        "0",
+        "1",
+        "295",
+    );
+    let history: Vec<_> = (0..MAX_COUPLED_STAGES)
+        .map(|index| stage(&format!("hold-{index}"), "1", "295", "0"))
+        .collect();
+    let first = coupled_recharge(&model, &history[..MAX_COUPLED_STAGES - 1], controls()).unwrap();
+    assert!(first.continue_recharge(&history[..2]).is_err());
+    let continued = first
+        .continue_recharge(&history[MAX_COUPLED_STAGES - 1..])
+        .unwrap();
+    assert_eq!(continued.stages().len(), MAX_COUPLED_STAGES);
+    assert_eq!(
+        continued.final_trace().elapsed_s,
+        Rational::integer(MAX_COUPLED_STAGES as i128)
+    );
+    assert!(continued.continue_recharge(&history[..1]).is_err());
+    assert_eq!(
+        continued,
+        coupled_recharge(&model, &history, controls()).unwrap()
+    );
 }

@@ -385,6 +385,13 @@ explicit retained-batch, transport-domain and mass-accounting contracts.
 An optional sourced random-scission declaration now carries damaged-network sol into the same migration path.
 Original chemical conversion, surviving bond occupancy and the full precursor inventory stay separate and visible.
 
+`recipe_film_migration` carries that same recipe-derived inventory into finite concentration profiles and explicit
+receivers on both faces. It retains the original mass supports, scission and excluded-ingredient accounting while
+requiring a selected realization, sourced diffusion/stability declarations and complete boundary conditions.
+New external species may enter from charged receivers without replacing the recipe's initial inventory. See the
+[recipe finite-film guide](docs/implementation/RECIPE_FILM_TRANSPORT.md) for a complete synthetic run and its
+independent scission and finite-partition conservation controls.
+
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,
 back-transfer and externally supplied species entering an initially empty film.

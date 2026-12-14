@@ -4,9 +4,11 @@ use crate::domain;
 use crate::pcm_history::{HistoryRecharge, HistorySegment, prescribed_recharge};
 use crate::pcm_population::CapsulePopulation;
 use fchem_formulation::basis::weighed::{
-    ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticleRecord, WeighedArticle,
+    ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticleRecord, RetainedFraction,
+    WeighedArticle,
 };
 use fchem_formulation::{CoreDscCard, FormulationResult, FormulationSpec};
+use std::collections::BTreeMap;
 
 /// The original full-transition projections and the share made available for
 /// the next melt by each prescribed hold. A weighing records mass only; intact
@@ -14,6 +16,7 @@ use fchem_formulation::{CoreDscCard, FormulationResult, FormulationSpec};
 pub struct WeighedHistoryRecharge {
     binding: PopulationMaterialBinding,
     article: ArticleRecord,
+    partial_retention: BTreeMap<String, RetainedFraction>,
     article_bounds: ArticleBounds,
     transfer: ArticleDscTransfer,
     melting_card: CoreDscCard,
@@ -65,6 +68,7 @@ impl WeighedHistoryRecharge {
         Ok(Self {
             binding,
             article: article.record().clone(),
+            partial_retention: article.partial_retention().clone(),
             article_bounds: article.bounds().clone(),
             transfer: transfer.clone(),
             melting_card: card.clone(),
@@ -84,6 +88,10 @@ impl WeighedHistoryRecharge {
 
     pub fn article_bounds(&self) -> &ArticleBounds {
         &self.article_bounds
+    }
+
+    pub fn partial_retention(&self) -> &BTreeMap<String, RetainedFraction> {
+        &self.partial_retention
     }
 
     pub fn transfer(&self) -> &ArticleDscTransfer {

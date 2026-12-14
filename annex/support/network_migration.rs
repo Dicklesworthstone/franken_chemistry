@@ -379,8 +379,6 @@ struct TransportArgs {
     max_fourier: Option<Rational>,
     fixed_domain: Option<FixedDomain>,
     experiment_source: Option<String>,
-    inventory_source: Option<String>,
-    retained_batch_source: Option<String>,
     point: bool,
 }
 
@@ -388,8 +386,6 @@ struct TransportInput {
     experiment: SinkExperiment,
     time: Rational,
     point: bool,
-    inventory_source: String,
-    retained_batch_source: String,
 }
 
 impl TransportArgs {
@@ -423,12 +419,11 @@ impl TransportArgs {
                 };
                 set_once(target, value, flag)?;
             }
-            "--state" | "--experiment-source" | "--inventory-source" => {
+            "--state" | "--experiment-source" => {
                 let value = take(arguments, cursor, 1, flag)?[0].clone();
                 let target = match flag {
                     "--state" => &mut self.state,
-                    "--experiment-source" => &mut self.experiment_source,
-                    _ => &mut self.inventory_source,
+                    _ => &mut self.experiment_source,
                 };
                 set_once(target, value, flag)?;
             }
@@ -449,16 +444,6 @@ impl TransportArgs {
                     )?,
                     flag,
                 )?;
-            }
-            "--film-basis" => {
-                let values = take(arguments, cursor, 2, flag)?;
-                if values[0] != "retained-batch" {
-                    return Err(invalid(
-                        "this workflow requires --film-basis retained-batch SOURCE; drying, gas loss and aliquot scaling require a separately conserved physical binding",
-                    ));
-                }
-                text(&values[1], "full retained-batch mass premise")?;
-                set_once(&mut self.retained_batch_source, values[1].clone(), flag)?;
             }
             _ => return Ok(false),
         }
@@ -499,12 +484,6 @@ impl TransportArgs {
             )?,
             time,
             point: self.point,
-            inventory_source: self
-                .inventory_source
-                .ok_or_else(|| missing("--inventory-source"))?,
-            retained_batch_source: self
-                .retained_batch_source
-                .ok_or_else(|| missing("--film-basis retained-batch SOURCE"))?,
         })
     }
 }
@@ -521,11 +500,197 @@ pub struct PreparedMigration {
     pub point: bool,
 }
 
+/// Complete recipe-bound mobile inventory before choosing a transport model.
+/// This carries the original sourced recipe and excluded-slot accounting. A
+/// finite-film consumer selects a realization inside these retained supports;
+/// it never substitutes a separately authored inventory for the recipe.
+pub struct PreparedInventory {
+    pub design_record: String,
+    pub(crate) route: bound_pu::InputRoute,
+    pub retained_batch_source: String,
+    pub excluded_slots: Vec<ExcludedSlot>,
+    pub bridge: NetworkMobileInventory,
+}
+
+impl PreparedInventory {
+    /// Exact-zero network-sol bins may be absent from the active inventory,
+    /// but their declared names still belong to the original recipe binding.
+    pub fn declared_bin_ids(&self) -> BTreeSet<String> {
+        self.bridge
+            .assignments()
+            .values()
+            .map(|item| item.bin_id())
+            .chain(self.bridge.declared_non_sol().iter().map(|item| item.id()))
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct RecipeInventoryArgs {
+    network: NetworkArgs,
+    scission: ScissionArgs,
+    mobile: MobileArgs,
+    inventory_source: Option<String>,
+    retained_batch_source: Option<String>,
+}
+
+impl RecipeInventoryArgs {
+    fn consume(&mut self, flag: &str, arguments: &[String], cursor: &mut usize) -> Result<bool> {
+        if self.network.consume(flag, arguments, cursor)?
+            || self.scission.consume(flag, arguments, cursor)?
+            || self.mobile.consume(flag, arguments, cursor)?
+        {
+            return Ok(true);
+        }
+        match flag {
+            "--inventory-source" => set_once(
+                &mut self.inventory_source,
+                take(arguments, cursor, 1, flag)?[0].clone(),
+                flag,
+            )?,
+            "--film-basis" => {
+                let values = take(arguments, cursor, 2, flag)?;
+                if values[0] != "retained-batch" {
+                    return Err(invalid(
+                        "this workflow requires --film-basis retained-batch SOURCE; initial drying, gas loss and aliquot scaling require a separately conserved physical binding",
+                    ));
+                }
+                text(&values[1], "full retained-batch mass premise")?;
+                set_once(&mut self.retained_batch_source, values[1].clone(), flag)?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn finish(self, pu_args: &[String]) -> Result<PreparedInventory> {
+        if pu_args.first().is_none_or(|flag| flag != "--recipe") {
+            return Err(invalid(
+                "--bound-pu must be followed by --recipe FILE and its physical binding declarations",
+            ));
+        }
+        let binding = self.network.finish()?;
+        let scission = self.scission.finish()?;
+        let mobile = self.mobile.finish()?;
+        let inventory_source = self
+            .inventory_source
+            .ok_or_else(|| missing("--inventory-source"))?;
+        let retained_batch_source = self
+            .retained_batch_source
+            .ok_or_else(|| missing("--film-basis retained-batch SOURCE"))?;
+        let input = bound_pu::compile_input(pu_args)?;
+        let bound = binding.compile(&input.bound)?;
+        let BoundMobiles {
+            assignments,
+            supplements,
+            excluded_slots,
+        } = mobile.bind(&bound)?;
+        let film_mass_kg = input
+            .bound
+            .batch_mass_g()
+            .checked_div(Rational::integer(1000))?;
+        let bridge = match scission {
+            Some(declaration) => NetworkMobileInventory::from_scission(
+                &bound,
+                &solve_scission(bound.input(), &declaration)?,
+                film_mass_kg,
+                assignments,
+                supplements,
+                inventory_source,
+            )?,
+            None => NetworkMobileInventory::from_network(
+                &bound,
+                &solve(bound.input())?,
+                film_mass_kg,
+                assignments,
+                supplements,
+                inventory_source,
+            )?,
+        };
+        Ok(PreparedInventory {
+            design_record: input.design_record,
+            route: input.route,
+            retained_batch_source,
+            excluded_slots,
+            bridge,
+        })
+    }
+}
+
+/// Prepare a conserved recipe-derived inventory without imposing an analytic
+/// sink experiment. All recipe binding flags follow the final --bound-pu.
+pub fn prepare_inventory(arguments: &[String]) -> Result<PreparedInventory> {
+    design::bounded_arguments(arguments)?;
+    let mut inventory = RecipeInventoryArgs::default();
+    let mut cursor = 0;
+    loop {
+        let flag = arguments
+            .get(cursor)
+            .ok_or_else(|| missing("--bound-pu --recipe FILE"))?;
+        cursor += 1;
+        if flag == "--bound-pu" {
+            return inventory.finish(&arguments[cursor..]);
+        }
+        if !inventory.consume(flag, arguments, &mut cursor)? {
+            return Err(invalid(format!("unknown recipe inventory option {flag:?}")));
+        }
+    }
+}
+
+/// Locate the finite-film section only at an option boundary. Source text,
+/// slot names and file paths equal to "--film" remain values. The recipe-file
+/// binding grammar owns its complete prefix and rejects chemistry overrides.
+pub fn prepare_inventory_for_film(arguments: &[String]) -> Result<(PreparedInventory, usize)> {
+    design::bounded_arguments(arguments)?;
+    let mut inventory = RecipeInventoryArgs::default();
+    let mut cursor = 0;
+    let pu_start = loop {
+        let flag = arguments
+            .get(cursor)
+            .ok_or_else(|| missing("--bound-pu --recipe FILE"))?;
+        cursor += 1;
+        if flag == "--bound-pu" {
+            break cursor;
+        }
+        if !inventory.consume(flag, arguments, &mut cursor)? {
+            return Err(invalid(format!("unknown recipe inventory option {flag:?}")));
+        }
+    };
+    if arguments.get(cursor).is_none_or(|flag| flag != "--recipe") {
+        return Err(invalid("--bound-pu must begin with --recipe FILE"));
+    }
+    cursor += 1;
+    take(arguments, &mut cursor, 1, "--recipe")?;
+    loop {
+        let boundary = cursor;
+        let flag = arguments
+            .get(cursor)
+            .ok_or_else(|| missing("--film followed by finite-film declarations"))?;
+        cursor += 1;
+        if flag == "--film" {
+            if cursor == arguments.len() {
+                return Err(missing("finite-film declarations after --film"));
+            }
+            return Ok((inventory.finish(&arguments[pu_start..boundary])?, boundary));
+        }
+        let count = match flag.as_str() {
+            "--batch-g" | "--expect-formulation" => 1,
+            "--residual-water-g" => 4,
+            "--exclude" => 2,
+            _ => {
+                return Err(invalid(format!(
+                    "unknown recipe binding option {flag:?}; chemistry, index and route come from the file and cannot be overridden",
+                )));
+            }
+        };
+        take(arguments, &mut cursor, count, flag)?;
+    }
+}
+
 pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     design::bounded_arguments(arguments)?;
-    let mut network = NetworkArgs::default();
-    let mut scission = ScissionArgs::default();
-    let mut mobile = MobileArgs::default();
+    let mut inventory = RecipeInventoryArgs::default();
     let mut transport = TransportArgs::default();
     let mut cursor = 0;
     let pu_args = loop {
@@ -536,64 +701,31 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
         if flag == "--bound-pu" {
             break &arguments[cursor..];
         }
-        if network.consume(flag, arguments, &mut cursor)?
-            || scission.consume(flag, arguments, &mut cursor)?
-            || mobile.consume(flag, arguments, &mut cursor)?
-            || transport.consume(flag, arguments, &mut cursor)?
+        if !inventory.consume(flag, arguments, &mut cursor)?
+            && !transport.consume(flag, arguments, &mut cursor)?
         {
-            continue;
+            return Err(invalid(format!(
+                "unknown recipe-network migration option {flag:?}"
+            )));
         }
-        return Err(invalid(format!(
-            "unknown recipe-network migration option {flag:?}"
-        )));
     };
-    if pu_args.first().is_none_or(|flag| flag != "--recipe") {
-        return Err(invalid(
-            "--bound-pu must be followed by --recipe FILE and its physical binding declarations",
-        ));
-    }
-    let binding = network.finish()?;
-    let scission = scission.finish()?;
-    let mobile = mobile.finish()?;
     let transport = transport.finish()?;
-    let input = bound_pu::compile_input(pu_args)?;
-    let bound = binding.compile(&input.bound)?;
-    let BoundMobiles {
-        assignments,
-        supplements,
+    let PreparedInventory {
+        design_record,
+        route,
+        retained_batch_source,
         excluded_slots,
-    } = mobile.bind(&bound)?;
-    let film_mass_kg = input
-        .bound
-        .batch_mass_g()
-        .checked_div(Rational::integer(1000))?;
-    let bridge = match scission {
-        Some(declaration) => NetworkMobileInventory::from_scission(
-            &bound,
-            &solve_scission(bound.input(), &declaration)?,
-            film_mass_kg,
-            assignments,
-            supplements,
-            transport.inventory_source,
-        )?,
-        None => NetworkMobileInventory::from_network(
-            &bound,
-            &solve(bound.input())?,
-            film_mass_kg,
-            assignments,
-            supplements,
-            transport.inventory_source,
-        )?,
-    };
+        bridge,
+    } = inventory.finish(pu_args)?;
     let result = if transport.point {
         point_accumulation(bridge.inventory(), &transport.experiment, transport.time)?
     } else {
         accumulate(bridge.inventory(), &transport.experiment, transport.time)?
     };
     Ok(PreparedMigration {
-        design_record: input.design_record,
-        route: input.route,
-        retained_batch_source: transport.retained_batch_source,
+        design_record,
+        route,
+        retained_batch_source,
         excluded_slots,
         bridge,
         result,
@@ -844,11 +976,17 @@ fn transport_json(result: &AccumulationResult, point: bool) -> String {
     )
 }
 
-pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> {
-    let bridge = &prepared.bridge;
+fn inventory_fields(
+    arguments: &[String],
+    design_record: &str,
+    route: &bound_pu::InputRoute,
+    retained_batch_source: &str,
+    excluded_slots: &[ExcludedSlot],
+    bridge: &NetworkMobileInventory,
+) -> Result<String> {
     let inventory = bridge.inventory();
     let bound = bridge.bound();
-    let route_id = match &prepared.route {
+    let route_id = match route {
         bound_pu::InputRoute::Recipe(route) => route
             .as_ref()
             .map_or_else(|| "null".into(), |route| string(&route.id().display())),
@@ -870,20 +1008,19 @@ pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<Stri
         .join(",");
     Ok(format!(
         concat!(
-            r#"{{"schema":"fchem.recipe-network-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"#,
             r#""arguments":{},"bound_pu":{},"physical_binding":{{"film_basis":"retained-batch","mass_premise":{},"batch_mass":{},"#,
             r#""participating_precursor_mass":{},"retained_network_excluded_mass":{},"film_mass":{},"excluded_slots":{},"route_id":{},"route_executed":false}},"#,
             r#""network":{},"mobile_inventory":{{"source":{},"film_mass":{},"declared_chemical_sol_mass":{},"feasible_chemical_sol_mass":{},"#,
-            r#""chemical_sol_fraction_of_full_film":{},"underidentified":{},"bins":[{}]}},"transport":{},"scope_limits":{}}}"#
+            r#""chemical_sol_fraction_of_full_film":{},"underidentified":{},"bins":[{}]}}"#
         ),
         strings(arguments.iter().map(String::as_str)),
-        bound_pu::balance_json(bound.pu(), prepared.design_record.clone()),
-        string(&prepared.retained_batch_source),
+        bound_pu::balance_json(bound.pu(), design_record.to_owned()),
+        string(retained_batch_source),
         rational(bound.pu().batch_mass_g(), "g"),
         rational(bound.input().total_mass_g(), "g"),
         rational(excluded_mass, "g"),
         rational(inventory.film_mass_kg(), "kg"),
-        excluded_json(&prepared.excluded_slots),
+        excluded_json(excluded_slots),
         route_id,
         network_json(bridge)?,
         string(inventory.source()),
@@ -893,6 +1030,31 @@ pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<Stri
         quantity(inventory.chemical_sol_fraction()?, "1"),
         inventory.is_underidentified(),
         bins,
+    ))
+}
+
+/// Complete original binding and uncertainty support, independent of a later
+/// transport scenario. Selecting profiles never upgrades these model outputs.
+pub fn inventory_report(arguments: &[String], prepared: &PreparedInventory) -> Result<String> {
+    Ok(format!(
+        r#"{{"schema":"fchem.recipe-network-inventory.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"scope_limits":{}}}"#,
+        inventory_fields(arguments, &prepared.design_record, &prepared.route,
+            &prepared.retained_batch_source, &prepared.excluded_slots, &prepared.bridge)?,
+        strings([
+            "the full physical recipe batch defines the initial film; no initial drying, gas escape or implicit aliquot scaling",
+            "all excluded physical slots retain explicit mobile and immobile mass accounting",
+            "precursor mass boxes and their shared sol total are an outer relaxation of the original conversion and scission correlations",
+            "scission changes connectivity before transport and preserves original chemical conversion and precursor mass; no continuing reaction, kinetic or fragment-size law is inferred",
+            "transport selections are conditional scenarios inside this retained support; source text establishes no empirical admission",
+        ].into_iter()),
+    ))
+}
+
+pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> {
+    Ok(format!(
+        r#"{{"schema":"fchem.recipe-network-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"transport":{},"scope_limits":{}}}"#,
+        inventory_fields(arguments, &prepared.design_record, &prepared.route,
+            &prepared.retained_batch_source, &prepared.excluded_slots, &prepared.bridge)?,
         transport_json(&prepared.result, prepared.point),
         strings([
             "the whole physical recipe batch remains in the film; no evaporation, gas escape, drying or implicit aliquot scaling",

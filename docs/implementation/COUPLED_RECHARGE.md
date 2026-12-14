@@ -198,6 +198,26 @@ value remains `derived`. In this mode both `--crystallization-energy-j` and
 override the bound values. This API does not derive an exotherm from a melting
 card or certify the caller's specimen binding.
 
+## Continue a population without resetting it
+
+`CoupledRecharge::continue_recharge` appends bath stages to a completed in-memory result:
+
+```rust,ignore
+let first = coupled_recharge(&population, &[cooling_stage], controls)?;
+let continued = first.continue_recharge(&[storage_stage, recharge_stage])?;
+```
+
+The result retains the complete history and the original population, thermal reference and numerical controls.
+Its private checkpoint includes unfinished crystal-growth cohorts, integrated nucleation hazard, compensated
+crystal and growth-clock sums, boundary heat, exact elapsed time and cumulative diagnostics. A public final trace
+contains insufficient information to reconstruct that state. A continuation follows the same stage integrator as
+an uninterrupted history and retains its original initial-temperature energy reference.
+
+The maximum of 64 stages and the configured work limit apply across the successful accumulated history. An empty,
+out-of-domain or over-budget continuation refuses, leaving the previous result usable. Callers remain responsible
+for charging failed attempts and separate branches to their enclosing runtime resource contract. This API retains
+state in memory; it does not serialize a checkpoint, remelt the material, infer retained seeds or admit the result.
+
 ## Numerical contract
 
 For a trial duration `h`, the solver brackets one implicit scalar latent release

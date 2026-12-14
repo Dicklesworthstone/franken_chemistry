@@ -82,10 +82,7 @@ pub(super) fn report(
         ));
     }
     let finished = article
-        .map(|input| {
-            feed.finish_article(input.record)
-                .map(|article| (article, input.latent))
-        })
+        .map(|input| input.bind(&feed).map(|article| (article, input.latent)))
         .transpose()?;
     let achieved = pu
         .as_ref()

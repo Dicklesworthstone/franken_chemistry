@@ -109,10 +109,7 @@ impl Sample {
             .realize(None, Some(receipt))
             .map_err(formulation_error)?;
         let law = state.law().ok_or_else(|| missing("joint sample"))?;
-        let article = input
-            .feed
-            .finish_article(input.article.clone())
-            .map_err(formulation_error)?;
+        let article = input.finish_article().map_err(formulation_error)?;
         let readings = self
             .rows
             .iter()
