@@ -144,6 +144,12 @@ The retained core still supplies 1,275 J of crystallization heat. Inspect
 `foam.point.reaction` for the stream balance and `selected_realization` for
 the mass used by the thermal model.
 
+Pass this JSON directly to the [foam contact example](../delivery/BD-554/README.md#from-a-foam-reaction-to-the-next-contact)
+to compare a finite probe with a fixed hot face. Both start from the final bath temperature and
+use the recovered melting inventory once. The recipe path needs no balance record.
+The same reader can [search the recorded bath stages](../delivery/BD-554/README.md#which-tested-rest-is-long-enough)
+or start at one earlier stage with `--after-stage adiabatic`. Retain the entire Rust report for either use.
+
 For the same composition without an allocation, substitute
 `--point 1.980405 0.85` for the entire `--reaction-point` group. This supplies
 only a gas loss and core share. Both paths retain the full melting reference.
@@ -300,6 +306,10 @@ or experimental validation. The result is Estimated and carries no grants.
 The solver runs once per label in sorted order, sharing one `MAX_WORK`
 allowance. A count changes the weight only. An invalid row or exhausted
 allowance returns a typed refusal for the entire sample without partial means.
+
+Feed the complete JSON report to the [next heating exposure](../delivery/BD-554/README.md#can-a-finite-probe-melt-the-recovered-inventory).
+The reference follows each article from its final bath temperature through contact with a fixed hot
+face or a cooling probe. It accepts the original observation counts and both melting endpoints.
 
 ## Library path and verification
 

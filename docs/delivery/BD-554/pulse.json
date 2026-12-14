@@ -1,0 +1,7 @@
+{
+  "skin": "interface",
+  "body": "body",
+  "interrupt_knot": 2,
+  "minimum_skin_recovery": 0.5,
+  "minimum_body_retention": 0.1
+}

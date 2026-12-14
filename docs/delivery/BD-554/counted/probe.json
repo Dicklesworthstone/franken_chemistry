@@ -1,0 +1,5 @@
+{
+  "source": "Illustrative insulated 2 mm probe with fixed properties and no internal heat source.",
+  "thickness_m": 0.002, "cells": 12,
+  "k_W_mK": 0.4, "rho_kg_m3": 1000, "cp_J_kgK": 3500
+}

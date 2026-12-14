@@ -12,7 +12,9 @@ Two other results change which experiments are worth doing.
   Read this before interpreting gel recovery as strength recovery.
 - **[Cooling on reuse](cooling-rate/RESULTS.md)** shows a reversal. With the assumed slow freezing rate,
   PW05 absorbs 2.54 kJ/m² more than P05 on first contact and 1.08 kJ/m² less on the third.
-  The result changes with recovery time. Those contact differences are simulated.
+  The result changes with recovery time. [Check how much transition energy returns during rest](../delivery/BD-554/README.md#how-much-transition-energy-returns-during-rest)
+  to see why high heat uptake can coexist with incomplete recharge and how a finer grid changes the
+  simulated result at 47 minutes.
 
 All model outputs here are **Estimated**. No new substance was synthesized, no manufacturing route
 qualified and no validation grant issued. The studies used published data, illustrative inputs and
@@ -52,6 +54,7 @@ The results include controls, failures and follow-up work.
 | Can connectivity return during a hot hold? | [Kinetic study](coating-kinetics/coating-study.html) · [Study sequence](coating-kinetics/REPLAY.md) | [Protocol](coating-kinetics/protocol.md) · [Initial scores](coating-kinetics/scores.json) · [Transfer test](coating-kinetics/transfer-score.json) · [Hold histories](coating-kinetics/dwell.json) |
 | Can a layer switch twice? | [Two transitions](reversible-coating/RESULTS.md) | [Criteria](reversible-coating/criteria.md) · [Original forecasts](reversible-coating/sealed.json) · [Scores](reversible-coating/scores.txt) · [960 scenarios](reversible-coating/robust.json) |
 | Which original strands survive? | [Mechanical interpretation](coating-mechanics/RESULTS.md) | [Pulse](coating-mechanics/pulse.json) · [Recovery](coating-mechanics/rest.json) · [Tensile ranks](coating-mechanics/ranks.txt) · [Checks on 1,712 scenarios](coating-mechanics/proof.txt) |
+| Does the same pulse pass on a finer grid? | [Run the synthetic coating example](../delivery/BD-554/README.md#coating-pulse) | [Recovery and retention criteria](../delivery/BD-554/pulse.json) |
 
 ### Liquid mixtures and transfer tests
 

@@ -326,6 +326,130 @@ class PublishedFoam(unittest.TestCase):
             self.assertEqual(min(retained), (row["minimum_fraction_of_first"], row["fraction_limiting_freeze_s"],
                                              row["fraction_limiting_use"]))
 
+    def test_recovery_keeps_the_paired_load_and_phase_history_for_every_rate(self):
+        case, model = pu_case()
+        original = deepcopy(case)
+        for curve, transport in (("secant", "fixed_diffusivity"), ("rational", "fixed_k")):
+            compression = dict(model, curve=curve, transport=transport)
+            result = foam["recovery"](self.report, "PUF-PCM5.0", case, [90, 20], [1200, 0, 60],
+                                      compression=compression, minimum_transition=1, recharge_fraction=.1)
+            for row in result["schedules"]:
+                transitions, released = [], []
+                for history in row["histories"]:
+                    rate = history["freeze_s"]
+                    duty = dict(case, protocol=dict(case["protocol"], rest_s=row["rest_s"]),
+                                relaxation=dict(case["relaxation"], freeze_s=rate))
+                    run = self.simulate("PUF-PCM5.0", **duty, compression=compression)
+                    for key in ("load", "foil_load", "compression"):
+                        self.assertEqual(result[key], run[key])
+                    for use, (session, actual, phase) in enumerate(zip(
+                        run["sessions"], history["contacts"], history["phase_by_use"], strict=True
+                    ), 1):
+                        end, rest = session["contact"][-1], session["after_rest"]
+                        self.assertEqual(actual, {k: end[k] for k in actual})
+                        self.assertEqual(phase["transition_J_m2"], end["transition_J_m2"])
+                        self.assertAlmostEqual(phase["recharged_J_m2"], -rest["transition_J_m2"])
+                        transitions.append((end["transition_J_m2"], rate, use))
+                        if use < len(run["sessions"]):
+                            released.append((-rest["transition_J_m2"]/end["inventory_J_m2"], rate, use))
+                phase = row["phase"]
+                t, rate, use = min(transitions)
+                self.assertEqual(phase["minimum_transition_J_m2"], t)
+                self.assertEqual(phase["transition_limit"], {"freeze_s": rate, "use": use})
+                f, rate, use = min(released)
+                self.assertAlmostEqual(phase["minimum_recharge_fraction"], f)
+                self.assertEqual(phase["recharge_limit"], {"freeze_s": rate, "after_use": use})
+                self.assertEqual(row["meets_targets"], row["meets_heat_targets"] and t >= 1 and f >= .1)
+        self.assertEqual(case, original)
+
+    def test_only_independent_rate_histories_count_against_step_limit(self):
+        case = short_case()
+        # Use a deliberately invalid first temperature to stop before solving.
+        # At 30,000 rest steps, 2 rates plus 3 controls and 2 uses already
+        # exceed 300,000 once contact steps are included. A shorter rest fits.
+        case["hot_K"] = 0
+        step = case["protocol"]["rest_step_s"]
+        with self.assertRaisesRegex(ValueError, "reduce the recovery grid"):
+            foam["recovery"](self.report, "PW05", case, [30000*step], [100, 200])
+        with self.assertRaisesRegex(ValueError, "warmer probe"):
+            foam["recovery"](self.report, "PW05", case, [25000*step], [100, 200])
+
+    def test_refinement_detects_the_47_minute_recharge_reversal(self):
+        case = foam["cycles"]["read"](HERE/"foam_contact.json")
+        before = deepcopy(case)
+        result = foam["recovery"](self.report, "PW05", case, [2880, 2820], [1200], retain_fraction=.9,
+                                  minimum_transition=7000, recharge_fraction=.9, refine_by=2)
+        fine = result["refinement"]
+        self.assertEqual(case, before)
+        self.assertEqual(result["shortest_sampled_rest_s"], 2820)
+        self.assertEqual(fine["shortest_sampled_rest_s"], 2880)
+        self.assertEqual(fine["shortest_on_both_s"], 2880)
+        self.assertEqual([r["changed_freeze_s"] for r in fine["schedules"]], [[1200], []])
+        self.assertGreater(result["schedules"][0]["phase"]["minimum_recharge_fraction"], .9)
+        self.assertLess(fine["schedules"][0]["phase"]["minimum_recharge_fraction"], .9)
+        for grid in (result, fine):
+            self.assertTrue(all(r["meets_heat_targets"] for r in grid["schedules"]))
+            self.assertFalse(grid["admitted"] or grid["grants"])
+            self.assertEqual(grid["colour"], "Estimated")
+
+    def test_refined_pressure_matches_standalone_and_refuses_misaligned_rates(self):
+        case, model = pu_case()
+        base = foam["recovery"](self.report, "PUF-PCM5.0", case, [40, 20], [600, 0],
+                                compression=model, refine_by=2)
+        fine = base["refinement"]
+        duty = dict(case["protocol"], probe=dict(case["protocol"]["probe"], cells=24), rest_step_s=1)
+        test = dict(case, cells=16, step_s=1, protocol=duty)
+        self.assertEqual(fine["base_test"], test)
+        direct = foam["recovery"](self.report, "PUF-PCM5.0", test, [20, 40], [0, 600], compression=model)
+        for field in ("compression", "load", "foil_load", "shortest_sampled_rest_s"):
+            self.assertEqual(fine[field], direct[field])
+        for row, ref in zip(fine["schedules"], direct["schedules"], strict=True):
+            for h, expected in zip(row["histories"], ref["histories"], strict=True):
+                self.assertEqual({k: h[k] for k in expected}, expected)
+                self.assertEqual(h["meets_targets"], all(c["minus_foil_front_J_m2"] > 0 for c in h["contacts"]))
+            row["histories"].reverse()
+        changes = [r["changed_freeze_s"] for r in fine["schedules"]]
+        foam["compare_rates"](base, fine, [0, 600])
+        self.assertEqual(changes, [r["changed_freeze_s"] for r in fine["schedules"]])
+        for incorrect in ([0, 0], [0], [0, 601]):
+            bad = deepcopy(fine)
+            bad["schedules"][0]["histories"] = [dict(freeze_s=t, meets_targets=True) for t in incorrect]
+            with self.assertRaisesRegex(ValueError, "align freezing times"):
+                foam["compare_rates"](base, bad, [0, 600])
+        fine["schedules"][0]["rest_s"] += 1
+        with self.assertRaisesRegex(ValueError, "align rest times"):
+            foam["compare_rates"](base, fine, [0, 600])
+
+    def test_refinement_preflights_combined_cost(self):
+        case = short_case()
+        case["hot_K"] = 0  # Reaching the solver would fail on this instead.
+        rests = [11000*case["protocol"]["rest_step_s"]]
+        with self.assertRaisesRegex(ValueError, "warmer probe"):
+            foam["recovery"](self.report, "PW05", case, rests, [60, 1200])
+        with self.assertRaisesRegex(ValueError, "reduce the recovery grid"):
+            foam["recovery"](self.report, "PW05", case, rests, [60, 1200], refine_by=2)
+        for factor in (True, 1, 5, 1.5):
+            with self.assertRaisesRegex(ValueError, "refine-by"):
+                foam["recovery"](self.report, "PW05", case, [20], refine_by=factor)
+        with self.assertRaisesRegex(ValueError, "refined cell counts"):
+            foam["recovery"](self.report, "PW05", dict(case, cells=600), [20], refine_by=2)
+
+    def test_transition_requirement_changes_first_passing_rest(self):
+        case = short_case()
+        case.update(times_s=[0, 50, 300], step_s=3)
+        case["protocol"].update(rest_step_s=6, cycles=3)
+        result = foam["recovery"](self.report, "PW05", case, [1200, 3600], [60, 1200], retain_fraction=.9,
+                                  minimum_transition=7000, recharge_fraction=.9)
+        early, late = result["schedules"]
+        self.assertTrue(early["meets_heat_targets"])
+        self.assertFalse(early["meets_targets"])
+        self.assertTrue(late["meets_targets"])
+        self.assertEqual(result["shortest_sampled_rest_s"], 3600)
+        for wrong in (dict(minimum_transition=-1), dict(minimum_transition=float("nan")),
+                      dict(recharge_fraction=True), dict(recharge_fraction=1.1)):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                foam["recovery"](self.report, "PW05", case, [1200], **wrong)
+
     def test_nonmonotone_advantage_and_fresh_heat_requirement(self):
         case = short_case()
         case.update(times_s=[0, 50, 300], step_s=3)

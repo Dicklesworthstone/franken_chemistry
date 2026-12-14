@@ -1,9 +1,12 @@
 """Drive a one-sided heating experiment from an issued blend or recharged article."""
 import argparse
 import json
+from itertools import pairwise
 from math import ceil, fsum, isclose
 from pathlib import Path
 import runpy
+
+import numpy as np
 
 slab = runpy.run_path(str(Path(__file__).with_name("slab.py")))
 m = slab["common"]
@@ -44,15 +47,154 @@ def article_layers(initial_K, thickness_m, k_W_mK, cells, resistance_before, rho
 def heating(initial_K, hot_K, times_s, step_s, thickness_m, k_W_mK, cells, resistance_before,
             rho_kg_m3, cp_J_kgK, stack):
     """Include a matched sensible-only calculation at identical transport properties."""
-    check(positive(hot_K) and hot_K > initial_K, "expected a warmer face")
     layers = article_layers(initial_K, thickness_m, k_W_mK, cells, resistance_before, rho_kg_m3, cp_J_kgK, stack)
-    forcing = [[t, hot_K, initial_K] for t in times_s]
-    sensible = slab["simulate"]([dict(layer, melt=None) for layer in layers], forcing, step_s)
-    model = slab["simulate"](layers, forcing, step_s)
-    for r, control in zip(model["history"], sensible["history"], strict=True):
-        r["sensible_control_front_J_m2"] = control["front_J_m2"]
-        r["incremental_front_J_m2"] = r["front_J_m2"] - control["front_J_m2"]
-    return dict(**model, layers=layers, hot_K=hot_K, step_s=step_s)
+    return heat_cases([layers], initial_K, hot_K, times_s, step_s)[0]
+
+
+def probe_equilibrium(pad, plate):
+    """Closed pair at a common temperature. The timescale is outside this energy balance."""
+    cold, hot = pad["initial_K"], plate["initial_K"]
+    mass = 1000*pad["rho_kg_m3"]*pad["thickness_m"]
+    article_c = mass*pad["cp_J_kgK"]/1000
+    probe_c = plate["rho_kg_m3"]*plate["cp_J_kgK"]*plate["thickness_m"]
+    total = article_c + probe_c
+    initial = probe_c*(hot-cold)
+    melted = 0.
+    fraction = thickness = None
+    if pad.get("melt"):
+        # Add the probe's sensible storage to the chart before inversion.
+        # A vertical segment can store energy at exactly one temperature.
+        h, q, _, _ = slab["chart"](pad["melt"], total/mass, cold)
+        specific = float(np.interp(initial/mass, h, q))
+        melted = mass*specific
+        fraction = specific/float(q[-1])
+        end = next(t for t, v in pad["melt"] if v == q[-1])
+        if hot > end:
+            required = article_c*(end-cold) + mass*float(q[-1])
+            thickness = required/((hot-end)*plate["rho_kg_m3"]*plate["cp_J_kgK"])
+            check(positive(thickness), "unresolved probe thickness")
+    temperature = cold+(initial-melted)/total
+    check(positive(temperature) and cold <= temperature <= hot, "unresolved probe equilibrium")
+    return dict(temperature_K=temperature, transition_J_m2=melted, fraction_of_recovered=fraction,
+                minimum_probe_thickness_for_full_melt_m=thickness)
+
+
+def operating_window(chart, recovered, face_K, margin_K, targets):
+    """The margin applies to the pad face. Melting a fraction of the chart does not recharge it."""
+    limit = face_K - margin_K
+    check(positive(limit), "the transfer margin leaves no physical interface temperature")
+    lower, upper = (float(slab["Layer"].at_temperature(limit, chart, side)) for side in (False, True))
+    result = dict(margin_K=margin_K, limit_K=limit, melt_fraction_at_limit=dict(lo=lower, hi=upper),
+                  recovered_fraction=recovered)
+    if targets is not None:
+        melt, recover = targets
+        # Exactly on a latent jump, temperature alone may not settle this comparison.
+        result.update(minimum_melt_fraction=melt, minimum_recovered_fraction=recover,
+                      meets_melt=True if lower >= melt else False if upper < melt else None,
+                      meets_recovery=recovered >= recover)
+    return result
+
+
+class ContactTrace:
+    """Track surface and whole-pad extrema in constant space, excluding the initial discontinuity."""
+    def __init__(self):
+        self.hottest = None
+        self.peak = 0.
+        self.peak_time = None
+        self.first_full = None
+
+    def __call__(self, col, t0, t1, front, rear):
+        pad, sl = col.layers[-1], col.slices[-1]
+        j = sl.start
+        left = col.t[j-1] if j else front
+        flux = (left-col.t[j])*col.g[j]
+        face = col.t[j]+pad.half*flux
+        opposing = left-col.layers[0].half*flux if j else front
+        if pad.contact == 0:
+            face = opposing
+        if self.hottest is None or face > self.hottest["article_face_K"]:
+            self.hottest = dict(time_s=t1, article_face_K=face, opposing_face_K=opposing, front_W_m2=flux)
+        if pad.capacity > 0:
+            full = bool((col.q[sl] == pad.capacity).all())
+            if full and self.first_full is None:
+                self.first_full = [t0, t1]
+            amount = pad.mass*(pad.n*pad.capacity if full else col.q[sl].sum())
+            if amount > self.peak:
+                self.peak, self.peak_time = amount, t1
+
+    def summary(self, chart, recovered, margin, targets):
+        return dict(hottest_contact=self.hottest, peak_transition_J_m2=self.peak, peak_transition_s=self.peak_time,
+                    first_full_interval_s=self.first_full,
+                    **operating_window(chart, recovered, self.hottest["article_face_K"], margin, targets))
+
+
+def probe_contact(layers, probe, forcing, step_s, observe, rear_resistance):
+    """Unpowered probe, one contact. Report the inner interface, not the insulated back."""
+    check(len(layers) == 1 and layers[0]["name"] == "article", "expected one recharged article")
+    plate = dict(probe, name="probe", initial_K=forcing[0][1])
+    plate.pop("source")
+    column = slab["Column"]([plate, *layers], rear_resistance, front_insulated=True)
+    result = slab["drive"](column, forcing, step_s, on_step=observe)
+    rows = []
+    for state in result["history"]:
+        sensor, pad = state["layers"]["probe"], state["layers"]["article"]
+        check(sensor["front_J_m2"] == 0 and sensor["rear_J_m2"] == pad["front_J_m2"]
+              and (rear_resistance is not None or pad["rear_J_m2"] == 0),
+              "inconsistent probe and article transfers")
+        rows.append(dict(time_s=state["time_s"], layers=state["layers"], probe_center_K=sensor["center_K"],
+                         probe_mean_K=sensor["mean_K"], probe_sensible_J_m2=sensor["sensible_J_m2"],
+                         **{k: pad[k] for k in ("front_W_m2", "front_J_m2", "sensible_J_m2", "transition_J_m2",
+                                                "rear_J_m2", "residual_J_m2")}))
+    equilibrium = probe_equilibrium(layers[0], plate) if rear_resistance is None else None
+    return dict(result, probe=probe, equilibrium=equilibrium, history=rows)
+
+
+def heat_cases(cases, initial_K, hot_K, times_s, step_s, probe=None, window=None, support=None):
+    """Only the melting chart may change between cases sharing a control."""
+    check(positive(hot_K) and hot_K > initial_K, "expected a warmer face")
+    back = initial_K if support is None else support["temperature_K"]
+    rear_resistance = None if support is None else support["resistance_m2K_W"]
+    forcing = [[t, hot_K, back] for t in times_s]
+    reference = [dict(layer, melt=None) for layer in cases[0]]
+
+    def solve(layers, observe=None):
+        if probe is not None:
+            return probe_contact(layers, probe, forcing, step_s, observe, rear_resistance)
+        return slab["drive"](slab["Column"](layers, rear_resistance), forcing, step_s, on_step=observe)
+
+    sensible = solve(reference)
+    results = []
+    for layers in cases:
+        check([dict(layer, melt=None) for layer in layers] == reference, "different sensible control")
+        trace = ContactTrace() if window is not None else None
+        model = solve(layers, trace)
+        if trace is not None:
+            model["operating_window"] = trace.summary(*window)
+        if support is not None:
+            model["support"] = support
+        for r, control in zip(model["history"], sensible["history"], strict=True):
+            r["sensible_control_front_J_m2"] = control["front_J_m2"]
+            r["incremental_front_J_m2"] = r["front_J_m2"] - control["front_J_m2"]
+            if probe is not None:
+                r["sensible_control_probe_mean_K"] = control["probe_mean_K"]
+            if support is not None:
+                pad = r["layers"]["article"]
+                check(isclose(pad["rear_K"]-back, rear_resistance*pad["rear_W_m2"], abs_tol=1e-9, rel_tol=1e-10),
+                      "inconsistent support temperature or flux")
+                r.update(rear_W_m2=pad["rear_W_m2"], control_sensible_J_m2=control["sensible_J_m2"],
+                         control_rear_J_m2=control["rear_J_m2"],
+                         incremental_sensible_J_m2=r["sensible_J_m2"]-control["sensible_J_m2"],
+                         incremental_rear_J_m2=r["rear_J_m2"]-control["rear_J_m2"])
+            if trace is not None and r["time_s"] > 0:
+                opposing = r["layers"]["probe"]["rear_K"] if probe else hot_K
+                pad = r["layers"]["article"]
+                check(isclose(opposing-pad["front_K"], layers[0]["resistance_before"]*pad["front_W_m2"],
+                              abs_tol=1e-9, rel_tol=1e-10), "inconsistent contact resistance or flux")
+                r.update(article_face_K=pad["front_K"], opposing_face_K=opposing,
+                         sensible_control_article_face_K=control["layers"]["article"]["front_K"],
+                         sensible_control_front_W_m2=control["layers"]["article"]["front_W_m2"])
+        results.append(dict(**model, layers=layers, hot_K=hot_K, step_s=step_s))
+    return results
 
 
 def first_melt(pure, grams, cold, hot):
@@ -260,15 +402,103 @@ def blend(record, cards, test, weighing=None, activity=None):
     return dict(**heating(**params), **source)
 
 
+def inside(value, bounds, unit):
+    lo, hi = interval(bounds, unit)
+    check(lo <= value <= hi, "selection outside reported support")
+    return value
+
+
+def check_reaction(gas, reaction, escaped):
+    """Replay the PU-CONV-1 allocation at one point. No allocation follows from gas loss alone."""
+    receipt = gas["generation_receipt"]
+    bounds = m["unique"]((row["name"], row["quantity"]) for row in receipt["inputs"])
+    water, other, nco = (inside(rational(reaction[k+"_eq"]), bounds[k], "eq")
+                         for k in ("water_demand", "nonwater_demand", "supplied_nco"))
+    extent = inside(rational(reaction["water_extent_mol"]), gas["water_extent"], "mol")
+    retention = inside(rational(reaction["retained_fraction"]), gas["retained_co2_fraction"]["quantity"], "1")
+    reacted = min(water+other, nco)
+    generated = extent*rational("44.009")
+    retained = generated*retention
+    check(receipt["authority"] == "unadmitted" and receipt["convention"]["id"] == "PU-CONV-1"
+          and receipt["output"] == gas["generated_co2"]
+          and all(bounds[k] == gas[k] for k in ("nonwater_demand", "supplied_nco"))
+          and gas["water_reaction"] == "exhaust-limiting-reagent" and gas["loss_model"] == "co2-only"
+          and min(water, other, nco) >= 0 and 0 <= retention <= 1 and 0 <= 2*extent <= water
+          and 0 <= reacted-2*extent <= other
+          and rational(reaction["reacted_nonwater_eq"]) == reacted-2*extent
+          and rational(reaction["remaining_nco_eq"]) == nco-reacted
+          and rational(reaction["generated_co2_g"]) == inside(generated, gas["generated_co2"], "g")
+          and rational(reaction["retained_co2_g"]) == inside(retained, gas["retained_co2"], "g")
+          and rational(reaction["escaped_co2_g"]) == generated-retained == escaped,
+          "inconsistent reaction allocation or gas balance")
+
+
+def recipe_inventory(report, link):
+    """Reconstruct a conditional foam point from the embedded recipe, with no weighing or sample law."""
+    foam, binding, selected = report["foam"], report["binding"], report["selected_realization"]
+    bound, composition, point = foam["bound_pu"], foam["composition"], foam["point"]
+    design = bound["design"]
+    doc = design["recipe_document"]
+    slot, formulation = binding["capsule_slot"], binding["formulation_id"]
+    check(all(item["ok"] is True and item["authority"] == "unadmitted"
+              for item in (report, foam, bound, design, doc))
+          and doc["admitted"] is False and doc["input"]["source_documents_verified"] is False
+          and design["grants"] == [] and design["physical_batch"]["weighed"] is False
+          and report["capsule_state"]["conserved_core_is_a_model_assumption"] is True
+          and selected["original_supports_retained"] is True
+          and selected["uncertainty_propagated_through_thermal_history"] is False
+          and foam["schema"] == "fchem.foam.v1" and doc["schema"] == "fchem.recipe.report.v1"
+          and link["recipe_blake3"] == doc["input"]["document_blake3"]
+          and isinstance(selected["source"], str) and selected["source"].strip()
+          and doc["formulation_id"] == bound["expected_formulation"] == design["recipe"]["id"] == formulation
+          and link["capsule_slot"] == slot == composition["capsule_slot"], "different recipe or foam binding")
+    entries = m["unique"]((s["name"], s) for s in doc["slots"])
+    ingredient = entries[slot]["ingredient"]
+    model = m["unique"]((s["name"], s) for s in design["recipe"]["slots"])[slot]
+    check(model["role"] == "pcm-capsule" and model["ingredient"]["kind"] == "pcm-subassembly"
+          and model["ingredient"]["core_mass_fraction"] == ingredient["subassembly"]["core_mass_fraction"],
+          "different modeled capsule")
+    scale = rational(design["physical_batch"]["grams_per_entry_unit"])
+    masses = {k: rational(v["commanded_amount"]["value"])*scale for k, v in entries.items()}
+    feed, capsule = sum(masses.values()), masses[slot]
+    check(scale > 0 and min(masses.values()) >= 0 and composition["basis"] == "final-after-co2"
+          and all(v["commanded_amount"]["unit"] == doc["entry_basis"]["amount_unit"] for v in entries.values())
+          and feed == rational(composition["feed_mass_g"]) == rational(bound["batch_mass_g"])
+          == rational(design["physical_batch"]["mass_g"])
+          and masses == {k: rational(v) for k, v in bound["slot_masses_g"].items()}
+          and capsule == rational(composition["capsule_mass_g"]) and ingredient["kind"] == "pcm-subassembly"
+          and link["capsule_id"] == binding["capsule_id"] == ingredient["id"], "inconsistent commanded batch")
+    support = composition["joint_support"]
+    escaped = inside(rational(selected["escaped_co2_mass_g"]), support["escaped_co2_mass"], "g")
+    share = inside(rational(selected["capsule_core_share"]), support["capsule_core_share"], "1")
+    inside(escaped, foam["gas"]["escaped_co2"], "g")
+    inside(share, ingredient["subassembly"]["core_mass_fraction"], "1")
+    mass, core = feed-escaped, capsule*share
+    parts = dict(core=core, shell=capsule-core, matrix=mass-capsule)
+    check(support["law"] is None and 0 < core <= capsule <= mass <= feed
+          and mass == rational(selected["final_mass_g"])
+          and all(v == rational(selected[k+"_mass_g"]) for k, v in parts.items()),
+          "inconsistent selected foam masses")
+    if point is not None:
+        check(escaped == rational(point["escaped_co2_g"]) and share == rational(point["capsule_core_share"])
+              and mass == rational(point["final_mass_g"]) and capsule/mass == rational(point["capsule_fraction"])
+              and all(v == rational(point[k+"_mass_g"]) and v/mass == rational(point[k+"_fraction"])
+                      for k, v in parts.items()), "different foam and thermal selections")
+        if "reaction" in point:
+            check_reaction(foam["gas"], point["reaction"], escaped)
+    latent, scan = foam["latent_budget"], report["melting_dsc"]
+    check(latent["point"] is None and latent["joint_segment"] is None and latent["authority"] == "unadmitted"
+          and latent["core"] == scan["core"] and latent["card"]["branch"] == "melting"
+          and model["ingredient"]["core"] == scan["core"]
+          and latent["card"]["document_blake3"] == scan["document_blake3"]
+          and latent["card"]["enthalpy"] == scan["enthalpy"]["quantity"], "different melting reference")
+    return mass, core
+
+
 def selected_inventory(report):
     """Recompute the mass denominator at the single shared calibration point."""
     r, w = report["selected_realization"], report["weighing"]
     composition, original = report["composition"], report["original_inventory"]
-
-    def inside(value, bounds, unit):
-        lo, hi = interval(bounds, unit)
-        check(lo <= value <= hi, "selection outside reported support")
-        return value
 
     a = inside(rational(r["scale"]), w["scale"], "1")
     offset = inside(rational(r["offset_g"]), w["offset"], "g")
@@ -284,23 +514,28 @@ def selected_inventory(report):
           and sum(feed.values())-article == rational(composition["selected_net_loss_g"])
           and 1-feed[report["capsule_slot"]]/article == rational(composition["selected_remainder_fraction"]),
           "inconsistent joint feed, article or retained core")
-    selected = report["selected_inventory"]
-    cp = inside(rational(r["sensible_j_per_g_k"]), report["specific_sensible_capacity"]["quantity"], "J/(g K)")
+    return article, core, feed
+
+
+def melting_inventory(report, article, core, recipe):
+    selected = report["thermal_inventory" if recipe else "selected_inventory"]
+    r = report["selected_realization"]
+    key = "specific_sensible_capacity_j_per_g_k" if recipe else "sensible_j_per_g_k"
+    cp = inside(rational(r[key]), report["specific_sensible_capacity"]["quantity"], "J/(g K)")
     dsc = report["melting_dsc"]
     full = tuple(core*h for h in interval(dsc["enthalpy"]["quantity"], "J/g-core"))
     specific = tuple(h/article for h in full)
     check(cp > 0 and full[0] > 0 and dsc["branch"] == "melting"
-          and full == interval(selected["full_melting"], "J")
-          and specific == interval(selected["full_melting_per_finished_mass"], "J/g-final-article")
+          and full == interval(selected["selected_full_melting_capacity" if recipe else "full_melting"], "J")
+          and specific == interval(selected["selected_full_melting_per_final_mass" if recipe
+                                           else "full_melting_per_finished_mass"], "J/g-final-article")
           and (cp*article,)*2 == interval(selected["sensible_capacity"]["quantity"], "J/K")
           == interval(report["coupled"]["thermal_body"]["sensible_heat_capacity"]["quantity"], "J/K"),
           "inconsistent selected melting or sensible capacity")
-    return float(article), tuple(map(float, specific))
+    return tuple(map(float, specific))
 
 
-def recovered_fraction(report, mass, specific):
-    coupled = report["coupled"]
-    last = coupled["stages"][-1]
+def recovered_fraction(report, mass, specific, last, stage):
     shares = m["unique"]((s["name"], rational(s["melting_capacity_share"]))
                          for s in report["binding"]["class_melting_shares"])
     fractions = m["unique"]((s["name"], s["crystallized_fraction"]) for s in last["classes"])
@@ -308,48 +543,394 @@ def recovered_fraction(report, mass, specific):
           and all(type(v) in (int, float) and 0 <= v <= 1 for v in fractions.values()),
           "inconsistent class shares or crystallized fractions")
     frac = fsum(float(s)*fractions[name] for name, s in shares.items())
-    cap, stage = report["final_next_melt_capacity"], report["stage_capacities"][-1]
-    check(stage["label"] == last["label"] and stage["elapsed_s"] == last["elapsed_s"]
-          and cap == stage["next_melt_capacity"], "different final recharge stage")
-    for field, factor, unit in (("available_total", mass, "J"), ("available_per_final_mass", 1, "J/g-final-article")):
-        row = cap[field]
-        check(row["unit"] == unit and row["lo"] <= row["hi"] and all(
-            isclose(row[k], factor*h*frac, abs_tol=1e-9, rel_tol=1e-10)
-            for k, h in zip(("lo", "hi"), specific)), "next-melt inventory does not close")
+    remaining = fsum(float(s)*(1-fractions[name]) for name, s in shares.items())
+    cap = stage["next_melt_capacity"]
+    check(stage["label"] == last["label"] and stage["elapsed_s"] == last["elapsed_s"], "different recharge stage")
+    for part, share in (("available", frac), ("unrecharged", remaining)):
+        for key, factor, unit in (("_total", mass, "J"), ("_per_final_mass", 1, "J/g-final-article")):
+            row = cap[part+key]
+            check(row["unit"] == unit and slab["nonnegative"](row["lo"]) and slab["nonnegative"](row["hi"])
+                  and row["lo"] <= row["hi"] and all(
+                isclose(row[k], factor*h*share, abs_tol=1e-9, rel_tol=1e-10)
+                for k, h in zip(("lo", "hi"), specific)), "next-melt inventory does not close")
+    residual = cap["capacity_balance_residual"]
+    check(residual["unit"] == "J" and slab["real"](residual["lo"]) and slab["real"](residual["hi"])
+          and residual["lo"] <= 0 <= residual["hi"], "inconsistent capacity balance residual")
     return frac
 
 
-def recharge(report, test):
+def prepare_reheat(report, test, after_stage):
     params = dict(test)
     coupled = report["coupled"]
-    check(report["schema"] == "fchem.weighed-article-coupled-recharge.v1" and report["ok"] is True
+    recipe = report["schema"] == "fchem.recipe-coupled-recharge.v1"
+    check((recipe or report["schema"] == "fchem.weighed-article-coupled-recharge.v1") and report["ok"] is True
+          and report["authority"] == "unadmitted" and report["source_documents_verified"] is False
           and all(r["admitted"] is False and r["grants"] == [] and r["model_status"] == "Estimated"
                   for r in (report, coupled)), "expected an unadmitted coupled recharge report")
-    link = {k: params.pop(k) for k in ("recipe_blake3", "weighing_record_blake3", "capsule_id")}
-    check(all(isinstance(v, str) and v.strip() and v == report[k] for k, v in link.items())
-          and all(len(v) == 64 and all(c in "0123456789abcdef" for c in v)
-                  for k, v in link.items() if k.endswith("_blake3")), "different article")
+    binding = "capsule_slot" if recipe else "weighing_record_blake3"
+    link = {k: params.pop(k, None) for k in ("recipe_blake3", binding, "capsule_id")}
+    check(all(isinstance(v, str) and v.strip() for v in link.values())
+          and "weighing_record_blake3" not in params and "capsule_slot" not in params
+          and all(m["digest"](v) for k, v in link.items() if k.endswith("_blake3")), "different article binding")
+    if recipe:
+        article, core = recipe_inventory(report, link)
+        feed, origin = None, "computed"
+        link.update(formulation_id=report["binding"]["formulation_id"],
+                    selected_realization=report["selected_realization"],
+                    reaction=(report["foam"]["point"] or {}).get("reaction"))
+    else:
+        check(all(v == report[k] for k, v in link.items()), "different article")
+        article, core, feed = selected_inventory(report)
+        origin = report["origin"]
     source = params.pop("heating_source")
     area, shape = params.pop("area_m2"), params.pop("melt_fraction")
     body = coupled["thermal_body"]
     onset, upper = interval(body["melting_onset"]["quantity"], "K")
     lo, hi = interval(body["temperature_domain"], "K")
-    initial = coupled["stages"][-1]["temperature_k"]
+    stages = coupled["stages"]
+    check(isinstance(stages, list) and 1 <= len(stages) <= 64, "expected 1 to 64 coupled bath stages")
+    index = -1
+    if after_stage is not None:
+        found = [i for i, s in enumerate(stages) if s["label"] == after_stage]
+        check(isinstance(after_stage, str) and after_stage.strip() and len(found) == 1,
+              "select one unique cooling stage label")
+        index = found[0]
+        link["after_stage"] = dict(label=after_stage, elapsed_s=stages[index]["elapsed_s"])
+    initial = stages[index]["temperature_k"]
     check(isinstance(source, str) and source.strip() and positive(area) and positive(params["thickness_m"])
           and positive(initial) and lo <= initial <= hi and initial < onset == upper
+          and all(s["temperature_k"] < onset for s in stages)
           and shape[0] == [float(onset), 0] and shape[-1][1] == 1,
           "need a sourced heating model and a normalized melting chart starting at the stated onset")
     slab["chart"](shape, 1., initial)
-    mass, specific = selected_inventory(report)
-    frac = recovered_fraction(report, mass, specific)
+    specific = melting_inventory(report, article, core, recipe)
+    check(report["final_next_melt_capacity"] == report["stage_capacities"][-1]["next_melt_capacity"],
+          "different final recharge stage")
+    mass = float(article)
+    fractions = [recovered_fraction(report, mass, specific, stage, capacity)
+                 for stage, capacity in zip(stages, report["stage_capacities"], strict=True)]
+    check_cooling(report, recipe)
     density = mass / (1000*area*params["thickness_m"])
-    endpoints = []
-    for h in specific:
-        curve = [[t, f*h*frac] for t, f in shape] if frac else []
-        endpoints.append(heating(initial_K=initial, rho_kg_m3=density, stack=[("article", 1., curve)], **params))
-    return dict(colour="Estimated", admitted=False, grants=[], **link, origin=report["origin"],
-                heating_source=source, area_m2=area, article_mass_g=mass, full_J_g=specific,
-                recovered_fraction=frac, scenarios=endpoints)
+    duty = {k: params.pop(k) for k in ("hot_K", "times_s", "step_s")}
+
+    def at_stage(i=None):
+        """Reuse one checked inventory. Materialize only the requested thermal state."""
+        k = index if i is None else i
+        start, frac = stages[k]["temperature_k"], fractions[k]
+        cases = []
+        for h in specific:
+            curve = [[t, f*h*frac] for t, f in shape] if frac else []
+            cases.append(article_layers(initial_K=start, rho_kg_m3=density, stack=[("article", 1., curve)], **params))
+        details = dict(colour="Estimated", admitted=False, grants=[], **link, origin=origin,
+                       heating_source=source, area_m2=area, article_mass_g=mass, full_J_g=specific,
+                       recovered_fraction=frac)
+        return details, dict(cases=cases, initial_K=start, **duty)
+
+    return at_stage, feed, article
+
+
+def common_recharge(report):
+    """The weighing, material, class model and bath program must be shared across observations."""
+    def without(data, key):
+        return {k: v for k, v in data.items() if k != key}
+
+    coupled = report["coupled"]
+    common = {k: report[k] for k in ("origin", "formulation_id", "capsule_slot", "weighing", "binding",
+                                     "melting_dsc", "crystallization_dsc", "specific_sensible_capacity",
+                                     "original_inventory")}
+    return dict(**common, programmed=report["composition"]["programmed_g"],
+                indications={k: v["indicated_support"] for k, v in report["selected_realization"]["feed_readings"].items()},
+                body=without(coupled["thermal_body"], "sensible_heat_capacity"),
+                classes=[without(c, "full_crystallization_energy_j") for c in coupled["classes"]],
+                controls=without(coupled["controls"], "maximum_work"),
+                bath=[{k: s[k] for k in ("label", "elapsed_s", "duration", "bath_temperature", "conductance")}
+                      for s in coupled["stages"]])
+
+
+def check_cooling(report, recipe):
+    """Check the selected cooling ledger separately from the next melting budget."""
+    coupled, point = report["coupled"], report["selected_realization"]
+    body, card = coupled["thermal_body"], report["crystallization_dsc"]
+    lo, hi = interval(card["enthalpy"]["quantity"], "J/g-core")
+    heat = rational(point["crystallization_enthalpy_j_per_g_core" if recipe else "crystallization_j_per_g_core"])
+    full = heat*rational(point["core_mass_g"])
+    inventory = report["thermal_inventory" if recipe else "selected_inventory"]
+    check(coupled["initial_state"] == "fully-remelted" and coupled["physical_uncertainty_enclosure"] is False
+          and card["branch"] == "crystallization" and card["core"] == report["melting_dsc"]["core"]
+          and lo <= heat <= hi and full > 0
+          and interval(coupled["crystallization_energy"]["quantity"], "J/specimen") == (full, full)
+          and interval(inventory["crystallization_energy"]["quantity"], "J") == (full, full),
+          "inconsistent crystallization input")
+    weights = m["unique"]((c["name"], rational(c["crystallization_energy_share"])) for c in coupled["classes"])
+    check(sum(weights.values()) == 1 and min(weights.values()) >= 0
+          and all(rational(c["full_crystallization_energy_j"]) == full*weights[c["name"]]
+                  for c in coupled["classes"]), "inconsistent crystallization shares")
+    start, upper = interval(body["initial_temperature"]["quantity"], "K")
+    low, high = interval(body["temperature_domain"], "K")
+    check(0 < low <= start == upper <= high, "invalid starting temperature")
+    capacity = float(interval(body["sensible_heat_capacity"]["quantity"], "J/K")[0])
+    tolerance = coupled["controls"]["energy_tolerance_j"]
+    check(positive(tolerance), "invalid cooling energy tolerance")
+    previous = dict.fromkeys(weights, 0.)
+    elapsed = 0
+    for stage in coupled["stages"]:
+        lo, hi = interval(stage["duration"]["quantity"], "s")
+        elapsed += lo
+        check(0 < lo == hi and rational(stage["elapsed_s"]) == elapsed, "different bath duration or elapsed time")
+        temp = stage["temperature_k"]
+        states = {c["name"]: c["crystallized_fraction"] for c in stage["classes"]}
+        check(positive(temp) and low <= temp <= high and states.keys() == weights.keys()
+              and all(previous[k] <= states[k] for k in weights), "inconsistent cooling history")
+        previous = states
+        fraction = fsum(float(w)*states[k] for k, w in weights.items())
+        released = float(full)*fraction
+        sensible = capacity*(temp-float(start))
+        residual = stage["energy_residual_j"]
+        check(slab["real"](residual) and abs(residual) <= tolerance, "cooling residual exceeds tolerance")
+        for name, expected in (("crystallized_energy_fraction", fraction),
+                               ("released_crystallization_energy_j", released),
+                               ("sensible_energy_change_j", sensible),
+                               ("boundary_heat_into_specimen_j", sensible-released-residual)):
+            check(slab["real"](stage[name]) and isclose(stage[name], expected, rel_tol=1e-10, abs_tol=1e-8),
+                  "inconsistent stage heat or temperature")
+
+
+def check_stage_means(sample, rows):
+    """Compare the native outward-rounded means with the supplied individual trajectories."""
+    stages = sample["stage_means"]
+    check(isinstance(stages, list) and len(stages) == len(rows[0]["report"]["coupled"]["stages"]),
+          "incomplete counted stage means")
+    for i, mean in enumerate(stages):
+        traces = [r["report"]["coupled"]["stages"][i] for r in rows]
+        capacities = [r["report"]["stage_capacities"][i]["next_melt_capacity"] for r in rows]
+        stage = traces[0]
+        check(mean["label"] == stage["label"] and mean["elapsed_s"] == stage["elapsed_s"],
+              "different bath stage or elapsed time")
+        for field, unit, key in (("temperature", "K", "temperature_k"),
+                                 ("released_crystallization_energy", "J", "released_crystallization_energy_j"),
+                                 ("available_total", "J", None),
+                                 ("available_per_final_mass", "J/g-final-article", None)):
+            span = mean[field]
+            check(span["unit"] == unit and span["lo"] <= span["hi"], "wrong counted stage unit or interval")
+            for side in ("lo", "hi"):
+                values = [t[key] for t in traces] if key else [c[field][side] for c in capacities]
+                check(all(map(slab["nonnegative"], values)) and slab["nonnegative"](span[side]),
+                      "need finite nonnegative stage quantities")
+                value = fsum(r["count"]/sample["count"]*x for r, x in zip(rows, values, strict=True))
+                check(isclose(value, span[side], abs_tol=1e-9, rel_tol=1e-10), "inconsistent counted stage mean")
+
+
+def prepare_counted(sample, test, after_stage):
+    """Bind the entire Rust sample before beginning any new heating solve."""
+    identifier = runpy.run_path(str(Path(__file__).with_name("joint.py")))["identifier"]
+    records = sample["observations"]
+    check(sample["ok"] is True and sample["authority"] == "unadmitted" and sample["admitted"] is False
+          and sample["model_status"] == "Estimated" and sample["grants"] == []
+          and sample["scope"] == "declared finite sample only" and identifier(sample["source"])
+          and isinstance(records, list) and type(sample["distinct"]) is int
+          and 1 <= len(records) == sample["distinct"] <= 64, "expected a counted recharge sample")
+    distinct = m["unique"]((r["source"], r) for r in records)
+    check(all(identifier(k) and k != "modeled-window-extreme" and type(r["count"]) is int
+              and 1 <= r["count"] <= 2**32-1 for k, r in distinct.items())
+          and type(sample["count"]) is int and sum(r["count"] for r in records) == sample["count"],
+          "invalid counted recharge labels or counts")
+    rows = [distinct[k] for k in sorted(distinct)]
+    common = common_recharge(rows[0]["report"])
+    slot = sample["capsule_slot"]
+    limit = sample["maximum_work"]
+    check(type(limit) is int and limit > 0, "invalid recharge work allowance")
+    used = 0
+    feed_share = article_share = 0
+    prepared = []
+    for row in rows:
+        r = row["report"]
+        coupled = r["coupled"]
+        check(r["schema"] == "fchem.weighed-article-coupled-recharge.v1"
+              and r["selected_realization"]["source"] == row["source"] and r["capsule_slot"] == slot
+              and common_recharge(r) == common, "different weighing, observation or recharge program")
+        remaining = coupled["controls"]["maximum_work"]
+        cost = coupled["stages"][-1]["numerical_diagnostics"]["work_evaluations"]
+        check(type(remaining) is int and remaining == limit-used and type(cost) is int and 0 < cost <= remaining,
+              "inconsistent shared recharge work")
+        used += cost
+        at_stage, feed, article = prepare_reheat(r, test, after_stage)
+        feed_share += row["count"]*feed[slot]/sum(feed.values())
+        article_share += row["count"]*feed[slot]/article
+        prepared.append((row["source"], row["count"], at_stage))
+    means = sample["mean_capsule_fraction"]
+    check(type(sample["work_evaluations"]) is int and sample["work_evaluations"] == used,
+          "inconsistent cumulative recharge work")
+    check(feed_share/sample["count"] == rational(means["feed"])
+          and article_share/sample["count"] == rational(means["finished"]), "inconsistent capsule fraction means")
+    check_stage_means(sample, rows)
+    return prepared
+
+
+def check_sample_cost(test, cases, probe, factors):
+    """Charge two DSC endpoints and their common control on every requested grid."""
+    times, step, cells = test["times_s"], test["step_s"], test["cells"]
+    sensor = probe["cells"] if probe is not None else 0
+    check(type(cells) is int and 1 <= cells and max(cells, sensor)*max(factors) <= 1024 and positive(step)
+          and 2 <= len(times) and cases*len(times)*len(factors) <= 10000 and all(map(slab["nonnegative"], times))
+          and times[0] == 0 and all(a < b for a, b in pairwise(times)), "check counted heating grid")
+    work = cell_steps = 0
+    for factor in factors:
+        dt = step/factor
+        check(positive(dt), "unresolved heating step")
+        steps = sum(max(1, ceil((b-a)/dt)) for a, b in pairwise(times))
+        work += cases*steps
+        cell_steps += cases*steps*(cells+sensor)*factor
+    check(work <= 300000 and cell_steps <= 40000000, "reduce the counted heating grid")
+
+
+def counted_reheat(report, test, probe, rows):
+    means = []
+    for i, side in enumerate(("lo", "hi")):
+        histories = [r["report"]["scenarios"][i]["history"] for r in rows]
+        history = []
+        for states in zip(*histories, strict=True):
+            mean = dict(time_s=states[0]["time_s"])
+            pairs = list(zip(rows, states, strict=True))
+            if probe is not None:
+                for field in ("probe_center_K", "probe_mean_K", "sensible_control_probe_mean_K"):
+                    mean[field] = fsum(r["count"]/report["count"]*s[field] for r, s in pairs)
+            energy = ("front_J_m2", "sensible_control_front_J_m2", "incremental_front_J_m2", "transition_J_m2")
+            if "control_rear_J_m2" in states[0]:
+                energy += ("rear_J_m2", "sensible_J_m2", "control_sensible_J_m2", "control_rear_J_m2",
+                           "incremental_sensible_J_m2", "incremental_rear_J_m2")
+            for field in energy:
+                mean[field] = fsum(r["count"]/report["count"]*s[field] for r, s in pairs)
+                if field in ("incremental_front_J_m2", "transition_J_m2"):
+                    mean[field.removesuffix("_m2")+"_g_finished"] = fsum(
+                        r["count"]/report["count"]*s[field]*test["area_m2"]/r["report"]["article_mass_g"]
+                        for r, s in pairs)
+            history.append(mean)
+        means.append(dict(melting_endpoint=side, history=history))
+    return dict(colour="Estimated", admitted=False, grants=[], scope=report["scope"], source=report["source"],
+                count=report["count"], distinct=len(rows), observations=rows, scenario_means=means)
+
+
+def compare_heat(base, fine):
+    """A mean can hide a missed transition in one article. Compare before aggregation."""
+    changes = []
+    for side, left, right in zip(("lo", "hi"), base["scenarios"], fine["scenarios"], strict=True):
+        pairs = list(zip(left["history"], right["history"], strict=True))
+        check(all(a["time_s"] == b["time_s"] for a, b in pairs), "unaligned exposure grids")
+        flips = [dict(time_s=a["time_s"], base_J_m2=a["transition_J_m2"], refined_J_m2=b["transition_J_m2"])
+                 for a, b in pairs if (a["transition_J_m2"] > 0) != (b["transition_J_m2"] > 0)]
+        changes.append(dict(
+            melting_endpoint=side, transition_changes=flips,
+            max_transition_delta_J_m2=max(abs(a["transition_J_m2"]-b["transition_J_m2"]) for a, b in pairs),
+            max_gain_delta_J_m2=max(abs(a["incremental_front_J_m2"]-b["incremental_front_J_m2"]) for a, b in pairs)))
+    return changes
+
+
+def joint_decision(checks):
+    """A definite miss settles a conjunction, even with a temperature on a latent jump."""
+    outcomes = set(checks)
+    return False if False in outcomes else None if None in outcomes else True
+
+
+def contact_decision(rows, floor):
+    cases = []
+    for row in rows:
+        for side, model in zip(("lo", "hi"), row["report"]["scenarios"], strict=True):
+            window = model["operating_window"]
+            end = model["history"][-1]
+            gain = float(end["incremental_front_J_m2"])
+            checks = dict(melt=window["meets_melt"], recovery=window["meets_recovery"], gain=gain > floor)
+            cases.append(dict(source=row["source"], count=row["count"], melting_endpoint=side,
+                              recovered_fraction=window["recovered_fraction"],
+                              melt_fraction_at_limit=window["melt_fraction_at_limit"],
+                              incremental_front_J_m2=gain, transition_J_m2=end["transition_J_m2"],
+                              checks=checks, meets_targets=joint_decision(checks.values())))
+    return dict(cases=cases, meets_targets=joint_decision(c["meets_targets"] for c in cases))
+
+
+def select_rest(stages, factors, evaluate, floor):
+    """Check all stages in time order. Neither surface gain nor window coverage has to be monotone."""
+    labels = [stage["label"] for stage in stages]
+    check(all(isinstance(k, str) and k.strip() for k in labels) and len(set(labels)) == len(labels),
+          "rest search needs distinct nonempty bath labels")
+    results = []
+    first = None
+    for i, stage in enumerate(stages):
+        grids = [dict(factor=f, **contact_decision(evaluate(f, i), floor)) for f in factors]
+        meets = joint_decision(g["meets_targets"] for g in grids)
+        key = dict(label=stage["label"], elapsed_s=stage["elapsed_s"])
+        if first is None and meets is True:
+            first = key
+        results.append(dict(**key, grids=grids, meets_targets=meets))
+    return dict(earliest_tested=first, stages=results)
+
+
+def recharge(report, test, probe=None, refine_by=None, *, margin_K=None, targets=None, after_stage=None, support=None,
+             select_above=None):
+    search = select_above is not None
+    check(not search or (slab["nonnegative"](select_above) and targets is not None and after_stage is None),
+          "rest search requires a nonnegative heat gain floor, window targets and no fixed stage")
+    if support is not None:
+        check(isinstance(support, dict) and support.keys() == {"temperature_K", "resistance_m2K_W", "source"}
+              and positive(support["temperature_K"]) and slab["nonnegative"](support["resistance_m2K_W"])
+              and isinstance(support["source"], str) and support["source"].strip(), "check the rear support properties")
+    check(margin_K is None or slab["nonnegative"](margin_K), "supply a nonnegative heat-transfer margin in K")
+    check(targets is None or (margin_K is not None and isinstance(targets, (tuple, list)) and len(targets) == 2
+                              and all(slab["nonnegative"](x) and x <= 1 for x in targets)),
+          "window targets require --window-margin-K and two fractions in [0,1]")
+    if probe is not None:
+        fields = {"cells", "k_W_mK", "thickness_m", "cp_J_kgK", "rho_kg_m3", "source"}
+        check(isinstance(probe, dict) and probe.keys() == fields and type(probe["cells"]) is int
+              and 1 <= probe["cells"] <= 1024 and isinstance(probe["source"], str) and probe["source"].strip()
+              and all(positive(probe[k]) for k in fields-{"cells", "source"}), "check the finite probe properties")
+    check(refine_by is None or (type(refine_by) is int and 2 <= refine_by <= 4), "use --refine-by 2, 3 or 4")
+    counted = report["schema"] == "fchem.counted-article-coupled-recharge.v1"
+    if counted:
+        prepared = prepare_counted(report, test, after_stage)
+        first = report["observations"][0]["report"]
+    else:
+        at_stage, _, _ = prepare_reheat(report, test, after_stage)
+        prepared = [(report["selected_realization"]["source"], 1, at_stage)]
+        first = report
+    stages = first["coupled"]["stages"]
+    factors = [1] if refine_by is None else [1, refine_by]
+    if counted or refine_by is not None or search:
+        solves = 3*len(prepared)*(len(stages) if search else 1)
+        check_sample_cost(test, solves, probe, factors)
+
+    def evaluate(factor, stage=None):
+        sensor = dict(probe, cells=probe["cells"]*factor) if probe else None
+        rows = []
+        for source, count, materialize in prepared:
+            info, args = materialize(stage)
+            if factor != 1:
+                cases = [[dict(p, cells=p["cells"]*factor) for p in layers] for layers in args["cases"]]
+                args = dict(args, cases=cases, step_s=args["step_s"]/factor)
+            window = None if margin_K is None else (test["melt_fraction"], info["recovered_fraction"], margin_K, targets)
+            row = dict(**info, scenarios=heat_cases(**args, probe=sensor, window=window, support=support))
+            rows.append(dict(source=source, count=count, report=row))
+        return rows
+
+    if search:
+        evidence = select_rest(stages, factors, evaluate, select_above)
+        return dict(colour="Estimated", admitted=False, grants=[], scope="tested bath endpoints only",
+                    test=test, probe=probe, support=support, window_margin_K=margin_K,
+                    minimum_melt_fraction=targets[0], minimum_recovered_fraction=targets[1],
+                    gain_above_J_m2=select_above, **evidence)
+
+    def summarize(rows):
+        result = counted_reheat(report, test, probe, rows) if counted else rows[0]["report"]
+        if counted and after_stage is not None:
+            result["after_stage"] = rows[0]["report"]["after_stage"]
+        return result
+
+    rows = evaluate(1)
+    base = summarize(rows)
+    if refine_by is not None:
+        refined = evaluate(refine_by)
+        differences = [dict(source=a["source"], scenarios=compare_heat(a["report"], b["report"]))
+                       for a, b in zip(rows, refined, strict=True)]
+        base["refinement"] = dict(factor=refine_by, report=summarize(refined), differences=differences)
+    return base
 
 
 def main():
@@ -362,19 +943,31 @@ def main():
     b.add_argument("--weighed", help="Individual weighing report, or - for stdin")
     b.add_argument("--activity")
     r = modes.add_parser("recharge")
-    r.add_argument("report")
+    r.add_argument("report", help="Recipe, single or counted Rust coupled recharge report, or - for stdin")
     r.add_argument("test")
+    r.add_argument("--probe", help="Use an insulated finite probe initially at hot_K instead of a fixed face")
+    r.add_argument("--support", help="JSON with rear temperature_K, resistance_m2K_W and source (default insulated)")
+    r.add_argument("--refine-by", type=int, help="Repeat with 2, 3 or 4 times the cells and time resolution")
+    r.add_argument("--after-stage", help="Begin heating after this cooling stage label (default: last stage)")
+    r.add_argument("--select-rest-above-J-m2", type=float, dest="select_above", metavar="GAIN",
+                   help="Find the first bath meeting both window targets and strictly exceeding this end gain everywhere")
+    r.add_argument("--window-margin-K", type=float, help="Read the melt chart below the hottest resolved pad face")
+    r.add_argument("--window-targets", type=float, nargs=2, metavar=("MIN_MELT", "MIN_RECOVERY"),
+                   help="Compare two declared fractions separately, with --window-margin-K")
     args = cli.parse_args()
     try:
         if args.mode == "blend":
             result = blend(read(args.recipe), read(args.cards), read(args.test),
                            m["read_observations"](args.weighed), read_optional(args.activity))
         else:
-            result = recharge(read(args.report), read(args.test))
+            result = recharge(m["read_observations"](args.report), read(args.test), read_optional(args.probe),
+                              refine_by=args.refine_by, margin_K=args.window_margin_K, targets=args.window_targets,
+                              after_stage=args.after_stage, support=read_optional(args.support),
+                              select_above=args.select_above)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-RUNG-OUT-OF-DOMAIN", reason=str(err), admitted=False, grants=[],
-                              repair="Check the issued report and matched balance selection. Measure heating "
+                              repair="Check the issued report and matched recipe or balance selection. Measure heating "
                                      "enthalpy, conductivity and contact resistance for this specimen.")))
         raise SystemExit(2) from err
 

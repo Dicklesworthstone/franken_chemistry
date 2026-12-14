@@ -397,7 +397,9 @@ def bind(record, weighing, amounts):
         readings.append(bounds)
     require(interval(weighing["corrected_total"], "g") == tuple(
         sum(r[i] * scale[i] + offset[i] for r in readings) for i in (0, 1)), "inconsistent total")
-    if "normalization" in weighing:
+    if ("basis_steps" in record or "normalization" in weighing or "method" in weighing
+            or "residual_gap" in weighing or any("fraction_projection" in s for s in slots.values())):
+        require("normalization" in weighing, "missing normalization for balance groups and projections")
         check_normalization(record, weighing, slots, (dict(zip(amounts, readings)), scale, offset))
     if "article" in weighing:
         check_article(weighing, dict(zip(amounts, readings)), scale, offset)
@@ -531,6 +533,41 @@ def transitions(cells, weights, species, activity):
     return out
 
 
+def check_command_bases(record, slots, amounts):
+    """Rebuild the gram simplices before the route can combine any premixes."""
+    bases = record["bases"]
+    expected = {"feed": amounts}
+    for name, slot in slots.items():
+        package = slot["package"]
+        if package is not None:
+            require(isinstance(package, str) and package.strip(), "expected a named package")
+            expected.setdefault("package-" + package, {})[name] = amounts[name]
+
+    # A compact feed can give just the feed simplex and optional weighing groups.
+    # An issued recipe records every basis, even when the last operation pools them.
+    issued = "schema" in record["input"] or "authority" in record
+    require(not issued or record["input"].get("schema") == "fchem.recipe.v1", "expected a recipe v1 input")
+    if issued or "amount_unit" in record["entry_basis"]:
+        require(record["entry_basis"].get("amount_unit") == "g", "expected gram recipe input")
+    steps = None
+    if issued or bases.keys() != {"feed"} or (len(expected) > 1 and "basis_steps" in record):
+        require(isinstance(record.get("basis_steps"), list), "missing commanded basis steps")
+        steps = unique((step["basis"], step) for step in record["basis_steps"])
+        require(steps.keys() == bases.keys() == expected.keys(), "inconsistent commanded package bases")
+    for key, basis in bases.items():
+        members = expected[key]
+        total = sum(members.values())
+        require(basis["amount_unit"] == "g" and rational(basis["total"]) == total
+                and {k: rational(x) for k, x in basis["fractions"].items()}
+                == {k: mass / total for k, mass in members.items()},
+                f"inconsistent gram basis {key}. Regenerate the report from the original recipe")
+        if steps is not None:
+            step = steps[key]
+            require(isinstance(step["members"], list) and len(step["members"]) == len(members)
+                    and set(step["members"]) == members.keys() and rational(step["total"]) == total,
+                    f"inconsistent commanded basis step {key}")
+
+
 def mass_feed(record):
     """Return the exact command and isolated premixes before attaching any property model."""
     require(isinstance(record["formulation_id"], str) and record["formulation_id"].strip()
@@ -548,11 +585,8 @@ def mass_feed(record):
                 and amount["unit"] == "g" and amount["mode"] == "exact_command",
                 "expected intact neat components and exact gram commands")
         amounts[name] = rational(amount["value"])
-    feed = record["bases"]["feed"]
-    total = sum(amounts.values())
-    require(min(amounts.values()) > 0 and feed["amount_unit"] == "g" and rational(feed["total"]) == total
-            and {k: rational(x) for k, x in feed["fractions"].items()}
-            == {k: m / total for k, m in amounts.items()}, "inconsistent gram feed")
+    require(min(amounts.values()) > 0, "expected positive gram commands")
+    check_command_bases(record, slots, amounts)
     groups = compartments(slots, record["route"])
     return amounts, groups, slots
 

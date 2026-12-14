@@ -1,0 +1,5 @@
+{
+  "source": "Synthetic thermostated backing with constant contact resistance over the full pad.",
+  "temperature_K": 294,
+  "resistance_m2K_W": 0.005
+}

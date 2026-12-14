@@ -25,13 +25,17 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | What happens when a finite probe touches a compressed sample repeatedly? | [`cycles.py`](#finite-contact-rest-and-reuse) |
 | What if some whole-batch observations occur more often? | [Run the counted example](counted/README.md) with `cycles.py blend` or use `reversible.py --empirical` |
 | How do final mass and retained loading affect heat uptake? | [Run the finished article example](counted/README.md#using-the-finished-weighing) with `cycles.py blend` |
+| Can the next contact use all of a recharged article's melting capacity? | [Compare a hot face and an insulated probe](#can-a-finite-probe-melt-the-recovered-inventory) on a counted Rust sample |
+| Which rest times work for every counted batch on two grids? | [Test heat gain and retention together](counted/README.md#how-much-rest-does-each-batch-need) with `cycles.py blend --rest-grid-s` |
 | Does transition heat still help on the third use of a published foam? | [`foam_contact.py`](#published-foam-comparisons) |
 | How long should the sample rest between uses? | [Compare recovery intervals](#compare-recovery-intervals) against the unfilled foam |
+| How much of the stored transition energy leaves during rest? | [Check uptake and recharge separately](#how-much-transition-energy-returns-during-rest) for each use and freezing rate |
 | Does moving the same phase-change material to the front help? | [Compare layers at fixed inventory](#compare-layers-at-fixed-inventory) |
 | Does pressure change that choice? | [Use measured compression inputs](#load-the-published-pu-foams) |
 | Can earlier temperatures distinguish a later heat gain from a loss? | [Test a paired probe experiment](#predict-the-last-use-from-earlier-temperatures) |
 | What does a sensor below the surface measure? | [`sensor.py` and `contact_replay.py`](#buried-sensor-and-real-robot-contacts) |
 | Does a heated layer stay connected through its original bonds or through replacements? | [`reversible.py`](#reversible-coatings) |
+| Can the skin disconnect and recover while the body keeps its original network? | [Score the same pulse across whole batches](#coating-pulse) |
 
 ## Run
 
@@ -51,6 +55,8 @@ python3 -I -B "$D/test_foam_contact.py"
 python3 -I -B "$D/test_reversible.py"
 python3 -I -B "$D/test_joint.py"
 python3 -I -B "$D/test_liquid_response.py"
+python3 -I -B "$D/test_ternary_response.py"
+python3 -I -B "$D/test_probe_study.py"
 ```
 
 For a new blend, use a directory on the build SSD and choose a fresh output path for each report.
@@ -69,8 +75,11 @@ path must point to a JSON object with unique keys and finite numbers. An empty p
 only `null` causes a refusal. A field inside an object can still be null where the protocol allows it.
 
 Use only intact, nonreacting, nonvolatile molecular ingredients with positive mass. Supply trusted compiler
-reports. The tool checks slot maps, grams, totals, calibration support, formulation and recipe bindings.
-It cannot authenticate JSON or establish the applicability of the supplied pure properties.
+reports. Before running a route, the reader rebuilds the gram totals and fractions for the feed
+and each package from the commanded slots. It checks the recorded members and totals even if
+the final operation pools all packages. A weighing must also agree with those groups and the
+shared calibration. Regenerate inconsistent reports from the original recipe and balance record.
+These checks cannot authenticate JSON or establish the applicability of the supplied pure properties.
 
 * With no packages or route, assume one liquid. A single explicit mix of every slot works too.
 * To model physically isolated cells, use one complete `premix` per package, such as
@@ -186,6 +195,70 @@ not measure mechanical memory, stress relaxation, exchange between neighboring c
   first loss in the unbroken network. These are elapsed program seconds. A null interval with
   `above_at_reference` true means no loss during observation. With false, there was no initial network
   to lose. These intervals describe the numerical grid and carry no experimental uncertainty estimate.
+
+### Coating pulse
+
+Apply the [coating notebook](../../lab-notebook/coating-mechanics/RESULTS.md) decision rule
+to a [synthetic film and plate program](pulse-study.json) with [explicit thresholds](pulse.json).
+The front plate reaches 380 K and the back reaches 280 K. Both return to 298.15 K in 10 seconds.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/reversible.py" "$D/pulse-study.json" --pulse "$D/pulse.json" --refine-by 2 |
+  jq '{base: .pulse.first_shared_knot, fine: .refinement.refined.pulse.first_shared_knot,
+       both: .refinement.joint.first_shared_knot,
+       last: .refinement.joint.observations[-1].cases[0].command.layered}'
+```
+
+**The 10-cell result disappears at 20 cells.** Only the base grid finds a common recovery at
+knot 6 (36,160 s). At zero loss the finer grid still has skin strands at 150 s. The weakest cell
+alone would have suggested complete interruption. The same failure appears with 30 and 40 cells.
+
+With `--refine-by 2`, `3` or `4`, the solver multiplies each layer's cell count and divides the
+maximum time step and probe interval by that factor. It checks both grids against the combined
+24-solve and 48,000-probe-interval limits before starting. Each grid may contain up to 48 cells.
+`refinement.refined` contains the second run. `refinement.joint` lists changed conditions and requires
+matching successes on **both** grids, including the same draw for each occurrence counted.
+Agreement on two grids does not establish convergence. For example, ending the hold at 180 s and
+shifting all later knots by 30 s gives a common result on 10 and 20 cells that fails on 30 cells.
+
+The zero-based `interrupt_knot` must follow `track_from_knot` (default 0) and leave at least one
+later observation. Both named layers must have strands in every cell at the reference. Every skin
+cell must have zero strands at interruption. At each later knot, compare each cell with its own
+reference. The example requires at least 50% current skin strands and at least 10% original body
+strands in the weakest cells. Setting both minima to zero still requires positive strands throughout
+both layers. A missing reference ratio stays null and cannot pass.
+
+Every observation reports the command and each intact draw separately for every ineffective fraction.
+`layered_only` means the layered film passes and its matched pooled control fails at that knot.
+`first_shared_knot` requires one observation that works across the command, all draws and all losses.
+Null means none of the sampled knots met that rule. Only `--empirical` supplies occurrence counts.
+Its `empirical_fraction` excludes the command and counts whole draws separately at each loss and time.
+Neither the observations nor the weights establish a population probability, strength, adhesion or tack.
+
+#### Compare hold times
+
+Supply absolute end times in seconds from program start. Each candidate changes only the duration of
+the constant-temperature segment ending at `interrupt_knot`. Both plates must be steady during that
+segment. The ramp down and all later observations move together.
+
+```sh
+python3 -IB "$D/reversible.py" "$D/pulse-study.json" --pulse "$D/pulse.json" --refine-by 2 \
+  --hold-ends-s 150 180 200 |
+  jq '{earliest, results: [.candidates[] | .refinement.joint | {interrupt_s, first_shared_knot}]}'
+```
+
+Only 180 s meets the joint rule here, at 36,190 s from program start. With `--refine-by 4`, none of
+these three programs passes on both grids. These are illustrative settings, with no measured material
+response implied.
+
+* `candidates` retains each complete run, including any refinement and unsuccessful controls. Only
+  the requested end times are run. The top-level `protocol` is the input template.
+* `earliest` selects the first common observation in elapsed seconds for each comparison. Equal times
+  favor the shorter hold. The search never combines passing conditions from different knots or programs.
+* List 1–12 strictly increasing end times. All candidate runs together share the same solve and interval
+  limits as a single study. A program must still fit in 86,400 s. Invalid requests return a typed refusal
+  before integration.
 
 ### Conditional frozen shear
 
@@ -643,6 +716,187 @@ selected weighing. They are conditional simulations, with no general enclosure o
 interpretation. The remaining material stays uncrystallized during heating. Neither the paired
 rest observation nor the crystallization energy fraction supplies the melting inventory.
 
+### Can a finite probe melt the recovered inventory?
+
+The [counted Rust example](../../implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles)
+produces two synthetic articles weighing 50 g and 75 g, with counts 1 and 3. Save its JSON output as
+`coupled-counted.json`, or substitute `-` for the report path to read up to 16 MiB of JSON from stdin.
+Both commands also take a single weighed article.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+C="$D/counted"
+python3 -IB "$D/exposure.py" recharge coupled-counted.json "$C/reheat.json"
+python3 -IB "$D/exposure.py" recharge coupled-counted.json "$C/reheat.json" --probe "$C/probe.json"
+```
+
+The [heating example](counted/reheat.json) assumes a 0.1 m² pad, 10 mm thick, with constant heating
+properties and a linear melting ramp from 330 to 335 K. The two articles start at the end of their own
+bath histories. Their recovered shares of full melting capacity are 17.07% and 16.66%. The volume
+is the same, so the masses imply different densities. The fixed face stays at 340 K. With
+`--probe`, only the **initial** probe temperature is 340 K. Both outer faces are insulated.
+`resistance_before` applies once at the probe–pad interface. The [probe](counted/probe.json) covers
+the pad and has no heat supply. There is no compression model in this contact.
+
+| Heat source | Mean gain over sensible control at 1,200 s (J/m²) | Recovered inventory melted in 50 g pad | In 75 g pad |
+|---|---:|---:|---:|
+| Fixed face | 3,806 / 4,229 | 100% / 100% | 100% / 100% |
+| 2 mm probe | 2,447 / 2,694 | 100% / 100% | 68.69% / 67.94% |
+| 3 mm probe | 3,454 / 3,837 | 100% / 100% | 100% / 100% |
+
+The two values in each cell use the low and high melting enthalpies respectively. For the third
+row change `thickness_m` to 0.003 and `cells` to 18 in a copy of the probe file. Doubling both
+cell counts and halving the time step changed each mean gain by less than 0.25 J/m².
+
+**Longer contact makes little difference for the 75 g pad with the 2 mm probe.** The calculated
+equilibrium fractions are 68.90% and 68.19%. The probe must supply both the sensible energy to
+reach 335 K and the recovered transition energy. Dividing this sum per area by the probe's
+volumetric heat capacity and its 5 K temperature drop gives 2.797 and 2.823 mm respectively.
+These are equilibrium requirements under the assumed model. They do not specify a finite contact time.
+
+Read `observations[].report.scenarios[].equilibrium` for that balance. The thickness is `null` if
+the probe starts too cold or there is no recovered inventory. The history reports cumulative heat
+entering the article at the interface. The probe's mean temperature drop times its areal heat capacity
+gives the same transfer. For the melted fraction divide the article layer's `transition_J_m2` by
+`full_transition_J_m2` when positive. The heating chart uses only recovered inventory and assumes
+that same curve for any local cooling.
+
+`scenario_means` weights the simulated histories by occurrence count. For `incremental_front_J_g_finished`
+the calculation converts each article's heat gain to J/g **before** weighting. A count never multiplies
+solver work. The two melting cases share one sensible control per article. All labels together may use
+300,000 nominal steps, 40 million cell steps and 10,000 output times across these solves. Inconsistent
+samples refuse as a whole. These are **Estimated** results. The example needs independent heating curves,
+thermal properties, probe calibration and matched contact measurements to test its predictions.
+
+### How much of the melting window does contact reach?
+
+Use the named bath stages from the counted example above. Omit `--after-stage` for the final bath.
+Selecting an earlier stage changes the starting temperature and the recovered inventory together.
+The reader still checks the complete history, including the later stages and the unrecharged part
+of the reference capacity. Each contact is a separate alternative starting from the selected bath.
+
+```sh
+python3 -IB "$D/exposure.py" recharge coupled-counted.json "$C/reheat.json" \
+  --after-stage cooled --probe "$C/probe.json" --window-margin-K 1 --window-targets 0.9 0.9 |
+  jq '.observations[] | [.source, .report.recovered_fraction, .report.scenarios[].operating_window]'
+```
+
+The two example targets are illustrative. `meets_melt` compares the fraction of the normalized chart
+at the hottest resolved **pad face** minus the specified margin against the first target.
+`meets_recovery` compares the recovered share of full melting capacity against the second. It uses the
+original class melting shares, even when their crystallization heat shares differ. Omit
+`--window-targets` to see the fractions alone. A target inside an isothermal jump gives `null` if
+temperature cannot decide it. This calculation has no measured crystallization onset or service verdict.
+
+The probe starts at 340 K. For the 75 g article, the hottest pad face is only 335.65–335.66 K,
+at 28 s on the example grid. After subtracting 1 K, the chart gives about 93% at both endpoints.
+Only 16.66% of the original inventory had recovered, and about 68% of **that** melts by 1,200 s.
+Those three fractions answer different questions.
+
+With a margin supplied, `operating_window` tracks every accepted step, including subdivisions.
+The hottest temperature can fall between output times. `peak_transition_J_m2` is the greatest
+stored transition energy in the whole pad. `first_full_interval_s` brackets the first step ending
+with the entire recovered inventory melted. It is null without recovery or without a full melt.
+These are discrete diagnostics. Use `--refine-by` to check resolution. At each positive requested time,
+`article_face_K` and `opposing_face_K` differ by contact resistance times `front_W_m2`.
+The stored initial state has no mesh-independent instantaneous flux.
+
+### Which tested rest is long enough?
+
+Try two explicit example targets, 90% of the melting chart and 15% recovery, together with
+a final front heat gain **above** 2,000 J/m² compared with the sensible control.
+
+```sh
+python3 -IB "$D/exposure.py" recharge coupled-counted.json "$C/reheat.json" \
+  --probe "$C/probe.json" --window-margin-K 1 --window-targets 0.9 0.15 \
+  --select-rest-above-J-m2 2000 --refine-by 2 |
+  jq '{earliest_tested, stages: [.stages[] | {label, elapsed_s, meets_targets}]}'
+```
+
+The lowest gain across the two pads, both melting endpoints and both grids is 847 J/m² after the
+60 s adiabatic stage and 2,359 J/m² after the 120 s cooled stage. Only the latter meets all three
+targets together. Add `--support "$C/support.json"` and neither stage qualifies. The backing
+changes the heat transfer enough to reverse the choice.
+
+The search checks each recorded bath endpoint in chronological order. It never interpolates a rest
+time or assumes that a longer rest always works better. Each stage must satisfy the targets for
+**every** article, DSC endpoint and requested resolution. Counts cannot hide a miss. Both fraction
+tests include equality. The heat gain must strictly exceed the floor. A definite miss gives
+`meets_targets: false`. With no miss, an unresolved chart jump gives `null`. Inspect
+`stages[].grids[].cases[]` for the individual checks and end energies. A null `earliest_tested`
+means no shared passing stage was demonstrated. Rerun a label with `--after-stage` in place of
+`--select-rest-above-J-m2` for full histories. All stages share the work limits above.
+
+These are conditional model comparisons on synthetic data. The targets confer no authority and
+the selected label gives no guarantee about intermediate times, untested articles or other protocols.
+
+### How much heat passes through the backing?
+
+Add `--support "$C/support.json"` to any recharge command. The [example backing](counted/support.json)
+holds 294 K behind a 0.005 m² K/W contact resistance. A positive `rear_J_m2` leaves the pad.
+A negative value means the support has supplied heat. The unpowered probe still has an insulated
+outer face. Its `equilibrium` field is null because the two bodies can exchange heat with the support.
+
+The following are count-weighted energies at 1,200 s for the final bath and lower melting endpoint,
+in **J/m²**. The control has identical transport and boundary conditions with no phase change.
+
+| Heat source with backing | Entering front | Stored sensible | Stored transition | Leaving rear | Front gain over control |
+|---|---:|---:|---:|---:|---:|
+| Fixed face | 227,721 | 22,497 | 571 | 204,653 | 516 |
+| 2 mm probe | 157,298 | 10,989 | 0 | 146,309 | −9 |
+
+About 90% of the fixed-face input passes through to the backing. The total front heat is a poor
+substitute for PCM uptake. With the probe, some near-surface melting occurs early, yet none remains at
+1,200 s on this reversible chart. Doubling resolution changed the two final gains to 517 and −9 J/m²
+when rounded. The small sign difference in the probe case carries no experimental significance.
+The model uses one constant heat capacity for the pad. It cannot split sensible heat by phase.
+
+### From a foam reaction to the next contact
+
+Save the JSON output of the [synthetic reaction example](../../implementation/RECIPE_COUPLED_RECHARGE.md#carry-a-foam-reaction-into-recharge)
+as `reaction.json`. Use the same pad and probe as above. This pad comes from a recipe, so bind its
+capsule slot in place of a weighing record. In Bash or Zsh with `jq`, run the following from the repository root.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+C="$D/counted"
+python3 -IB "$D/exposure.py" recharge reaction.json \
+  <(jq 'del(.weighing_record_blake3) + {capsule_slot:"mpcm"}' "$C/reheat.json") --probe "$C/probe.json"
+```
+
+The recipe generates 3.96081 g of CO₂ and loses half. The resulting 162.348 g pad contains 12.75 g of
+core. The final bath leaves it at 295.079 K with 17.37% of full melting capacity recovered. The contact
+model uses its own assumed heating capacity of 1.5 J/(g K). The 10 J/(g K) selected for cooling applies
+only to the original bath calculation.
+
+**A cold equilibrium can hide brief melting at the surface.** In this synthetic example the 2 mm
+probe leaves 67 and 71 J/m² in the transition at 60 s at the two melting endpoints. By 300 s both
+are zero. The insulated pair equilibrates at 328.406 K, below the 330 K onset. Omit `--probe` to
+hold the face at 340 K. At 1,200 s the pad then stores all 3,987 and 4,208 J/m² of recovered
+transition energy. The transient assumes a reversible heating curve, including on local cooling.
+Measurements on the actual pad would be needed to assess hysteresis and kinetics.
+
+**Check the early readings with `--refine-by 4`.** At 10 s the example grid reports zero stored
+transition energy. With four times the cells in each body and one quarter the step it gives
+20.4 and 21.5 J/m². A separate check through 300 s with 384 pad cells, 192 probe cells and
+a 0.0625 s step gives 21.9 and 23.1 J/m² at 10 s, 69.9 and 73.7 J/m² at 60 s and zero at
+300 s. An early zero on the example grid alone is poor evidence for absence of melting.
+
+The optional `--refine-by` accepts 2, 3 or 4 with any `recharge` input and either heat source.
+The base fields stay unchanged. `refinement.report` contains the second run. For each article and
+melting endpoint, `refinement.differences[].scenarios[]` gives the largest absolute changes in stored
+transition energy and incremental heat gain over the requested times. `transition_changes` lists
+the times where only one grid found positive stored transition energy. Both grids share the
+counted work and output limits above. Agreement does not certify numerical accuracy.
+
+The reader checks the commanded masses, gas loss, core and shell fractions, both thermal inventories
+and the cooling stages. It carries the selected allocation in `reaction`. A `--point` or
+`--physical-point` report can supply the same composition, but the allocation stays `null`.
+These **Estimated** histories describe one selected realization. They imply no weighing, population
+law, physical enclosure or validation.
+
 ### Replay the published panel experiment
 
 Download the original `Dataset.txt` from [Fantucci, Goia, Perino and Serra (2018), version 1](https://data.mendeley.com/datasets/ygxk82g498/1)
@@ -908,6 +1162,76 @@ and 1,200 s preserve all four signs. These are discrete sensitivity checks. Neit
 rest nor long-term service performance follows. A useful bench comparison would measure both samples
 on contacts three and four after 60 s rests, and repeat through contact ten after 1,200 s rests.
 
+### How much transition energy returns during rest?
+
+**PW05 retained 94% of first-use heat uptake after 1,200 s of rest, while the weakest rest
+released only 61% of the transition energy stored at unloading.** The two percentages answer
+different questions. Repeat the comparison with two extra illustrative requirements.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+python3 -IB "$D/foam_contact.py" PW05 "$D/foam_contact.json" \
+  --rest-grid-s 60 120 300 450 600 900 1200 1800 2400 3600 \
+  --freeze-grid-s 60 600 1200 --retain-fraction .9 \
+  --minimum-transition-J-m2 7000 --recharge-fraction .9
+```
+
+- `--minimum-transition-J-m2` requires at least the specified **net increase** in stored transition
+  energy during each contact, including the last. The front heat also includes sensible storage
+  and rear export. Either can change independently of the transition.
+- `--recharge-fraction` compares the net transition energy released during each **intervening** rest
+  with the inventory at the start of that rest, including energy carried over from earlier uses.
+  Each fraction must reach the stated minimum. A negative value means uptake continued during rest.
+  The last rest is reported for inspection and has no subsequent use to qualify.
+
+| Rest (s) | Weakest contact uptake relative to first | Least transition uptake (J/m²) | Least fraction released | All targets |
+|---:|---:|---:|---:|:---|
+| 1,200 | 94.0% | 7,189 | 61.5% | No |
+| 1,800 | 96.5% | 7,995 | 76.6% | No |
+| 2,400 | 98.0% | 8,439 | 85.8% | No |
+| 3,600 | 99.3% | 8,850 | 94.8% | Yes |
+
+Each column takes its own minimum over three uses or two intervening rests and all three assumed
+freezing times. At 1,200 s the slowest model limits transition uptake on use three and release after
+use two. For each schedule, see `phase.transition_limit`, `phase.recharge_limit` and each history's
+`phase_by_use`. The solver checks front heat against the sum of sensible storage, transition storage
+and rear export during contact and again during rest. Only the three controls independent of freezing
+time share results across rates at the same rest. The filled sample gets a fresh history for each pair.
+
+For ten uses, set `protocol.cycles` to 10 and select `--rest-grid-s 2400 3600`. Only 3,600 s still
+passes. Repeating 3,600 s alone with twice the article and probe cells and half both time steps
+gives 94.77% minimum release, compared with 94.78% on the original grid. These are **Estimated**
+responses on sampled schedules with assumed kinetics. The fractions describe the energy chart.
+Determining crystallized mass and the actual recovery time needs cooling calorimetry and repeated
+contact tests on the same specimens.
+
+Both options work independently in this search and the [counted blend](counted/README.md#check-transition-uptake-and-recharge).
+For an inventory at or below `1e-7 + 1e-10 × chart capacity` in J/m² the fraction is undefined
+(`null`). Requiring that fraction on such an interval causes a refusal.
+
+**A finer grid changes the decision at 47 minutes.** Try two closer intervals within the
+40 to 60 minute gap above, using the original three contacts.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+python3 -IB "$D/foam_contact.py" PW05 "$D/foam_contact.json" \
+  --rest-grid-s 2820 2880 --freeze-grid-s 60 600 1200 --retain-fraction .9 \
+  --minimum-transition-J-m2 7000 --recharge-fraction .9 --refine-by 2
+```
+
+| Rest | Minimum released on original grid | Minimum released on finer grid | All targets on both |
+|---:|---:|---:|:---|
+| 47 min | 90.006% | 89.981% | No |
+| 48 min | 90.494% | 90.469% | Yes |
+
+`--refine-by 2` doubles the article and probe cell counts and halves the contact and rest time steps.
+In `refinement.schedules`, `changed_freeze_s` lists the freezing times whose decision changed.
+Only the 1,200 s case changes at 47 minutes. Read `refinement.shortest_on_both_s` for the first
+sampled interval that passes every scenario at both resolutions. Here that is 2,880 s.
+Agreement at 48 minutes establishes neither numerical convergence nor a measured recovery time.
+
 ### Compare layers at fixed inventory
 
 Use [these volume profiles](foam_layout.json) with the published foam pairs above. The two constituents
@@ -1007,7 +1331,7 @@ conductivity assumptions are in the input files. The physical thickness of the p
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 D=docs/delivery/BD-554
 python3 -IB "$D/probe_study.py" PUF-PCM5.0 "$D/foam_pu.json" "$D/foam_layout.json" "$D/foam_probe.json" \
-  --compression "$D/foam_compression.json" --refine
+  --compression "$D/foam_compression.json" --refine --plan-readings
 ```
 
 - The profile's possible probe resistances are `face_grid_m2K_W`. The uniform control keeps
@@ -1029,6 +1353,13 @@ python3 -IB "$D/probe_study.py" PUF-PCM5.0 "$D/foam_pu.json" "$D/foam_layout.jso
   uses all eligible observations through that use. `best_single_sample` maximizes the smallest
   separation of opposing cases over the sampled channels and times. A zero gap means an exact tie.
   When the simulated cases all give the same answer there are no opposing pairs to distinguish.
+- `--plan-readings` picks the fewest paired observations that still separate every opposing pair
+  distinguishable with the full schedule. See `reading_plan.samples` for the use, channel and
+  time within that stage. Ties favor finishing earlier. Planning uses all scenarios, even when
+  `--readings` filters the forecast, and requires 1 to 16 resolved sampling times common to the grids.
+  An empty list can mean either no opposing pairs or no separable pairs. Check `opposite_pairs`
+  and `indistinguishable_pairs`. The [50 kPa example](../../lab-notebook/cooling-rate/PROBES.md#which-readings-can-we-leave-out)
+  shows why a finer grid can leave more cases ambiguous.
 - Add `--readings readings.json` to filter cases using paired readings. The following abbreviated
   example shows the format for the 50 kPa study. Match the specimen, selected profile, pressure,
   contact duration and rest duration. Use the same geometry, preparation and boundary conditions.

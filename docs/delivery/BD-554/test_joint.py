@@ -261,6 +261,51 @@ class RecoveryTests(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / (name + ".json")).read_bytes())
 
+    def test_heat_and_transition_success_must_belong_to_the_same_finished_article(self):
+        report = self.solver(self.recipe, self.cards, self.test, self.protocol, 4, self.receipt,
+                             counted=True, relaxation=json.loads(self.rates.read_bytes()), rests=[1200],
+                             retain_fraction=.962, minimum_transition=11900)
+        row, = report["schedules"]
+        self.assertEqual(row["heat_passing_fraction"], "3/4")
+        self.assertEqual(row["phase"]["passing_fraction"], "1/4")
+        self.assertEqual(row["passing_fraction"], "0")
+        self.assertIsNone(report["shortest_sampled_rest_s"])
+        for key, passed in row["heat_passes_by_point"].items():
+            self.assertNotEqual(passed, row["phase"]["passes_by_point"][key])
+
+    def test_finished_search_checks_recharge_independently_on_both_grids(self):
+        report = self.solver(self.recipe, self.cards, self.test, self.protocol, 4, self.receipt,
+                             counted=True, relaxation=json.loads(self.rates.read_bytes()), rests=[1200, 2400],
+                             minimum_gain=9500, retain_fraction=.95, minimum_transition=11500,
+                             recharge_fraction=.95, refine_by=2)
+        self.assertEqual(report["refinement"]["shortest_on_both_s"], 2400)
+        for grid in (report, report["refinement"]):
+            short, long = grid["schedules"]
+            self.assertEqual(short["heat_passing_fraction"], "1")
+            self.assertEqual(short["passing_fraction"], "0")
+            self.assertLess(short["phase"]["minimum_recharge_fraction"], .9)
+            self.assertGreater(short["phase"]["minimum_transition_J_m2"], 11500)
+            self.assertEqual(long["passing_fraction"], "1")
+            self.assertEqual(grid["shortest_sampled_rest_s"], 2400)
+            for first, last in short["phase"]["by_point_and_use"].values():
+                self.assertAlmostEqual(last["start_inventory_J_m2"], first["after_rest_inventory_J_m2"])
+                self.assertAlmostEqual(first["recharged_J_m2"], -first["rest"]["transition_J_m2"])
+
+    def test_rate_lag_and_matched_pool_are_scored_separately(self):
+        other = self.read("pooled-recipe"), self.read("pooled-observations")
+        other[1]["sample"]["reports"].reverse()
+        result = self.solver(self.recipe, self.cards, self.read("article"), self.protocol, 4,
+                             self.read("observations"), counted=True, pooled=other,
+                             relaxation=json.loads(self.rates.read_bytes()), rests=[120, 600],
+                             minimum_gain=90, retain_fraction=.5, minimum_transition=100, recharge_fraction=.05)
+        early, late = result["schedules"]
+        self.assertEqual(early["heat_passing_fraction"], "1")
+        self.assertLess(early["phase"]["minimum_recharge_fraction"], 0.)
+        self.assertEqual(early["passing_fraction"], "0")
+        self.assertEqual(late["passing_fraction"], "7/10")
+        self.assertEqual(result["pooled_control"]["schedules"][1]["phase"]["passing_fraction"], "0")
+        self.assertIsNone(result["shortest_sampled_rest_s"])
+
     def test_joint_success_is_per_history_and_counted_once(self):
         record, receipt = fixture()
         receipt["counts"]["row-2"] = 2**32-1
@@ -289,14 +334,18 @@ class RecoveryTests(unittest.TestCase):
             score(law, 300, {"row-2": rows["row-2"]}, 5, .8)
 
     def test_finished_pipe_matches_individual_rest_runs_and_keeps_both_limits(self):
-        command = [sys.executable, "-IB", "-W", "error", HERE / "cycles.py", "blend",
-                   self.folder / "recipe.json", self.folder / "synthetic-cards.json",
-                   self.folder / "finished.json", self.folder / "protocol.json", "--freeze-shift-K", "4",
-                   "--relaxation", self.rates, "--empirical", "-", "--minimum-gain-J-m2", "9500",
-                   "--retain-fraction", ".95"]
+        inputs = [self.folder / "recipe.json", self.folder / "synthetic-cards.json",
+                  self.folder / "finished.json", self.folder / "protocol.json", "--freeze-shift-K", "4",
+                  "--relaxation", self.rates]
+        targets = ["--empirical", "-", "--minimum-gain-J-m2", "9500", "--retain-fraction", ".95"]
         payload = json.dumps(self.receipt).encode()
-        run = subprocess.run([*command, "--rest-grid-s", "1800", "900", "1200"], input=payload,
-                             stdout=subprocess.PIPE, check=True, timeout=30)
+
+        def launch(*options, check=True):
+            return subprocess.run([sys.executable, "-IB", "-W", "error", HERE / "cycles.py", "blend",
+                                   *inputs, *options], input=payload, stdout=subprocess.PIPE,
+                                  check=check, timeout=30)
+
+        run = launch(*targets, "--rest-grid-s", "1800", "900", "1200")
         result = json.loads(run.stdout)
         self.assertEqual((result["colour"], result["admitted"], result["grants"]), ("Estimated", False, []))
         self.assertEqual(result["shortest_sampled_rest_s"], 1200)
@@ -315,12 +364,16 @@ class RecoveryTests(unittest.TestCase):
                     self.assertEqual(actual["front_J_m2"], last["front_J_m2"])
                     self.assertEqual(actual["incremental_front_J_m2"],
                                      last["front_J_m2"]-last["sensible_control_front_J_m2"])
-        for extra in ([], ["--rest-grid-s", "1200", "1200"], ["--rest-grid-s", "300", "nan"]):
-            failed = subprocess.run(command+extra, input=payload, stdout=subprocess.PIPE, timeout=30)
-            self.assertEqual(failed.returncode, 2)
-            refusal = json.loads(failed.stdout)
-            self.assertIn("refusal", refusal)
-            self.assertNotIn("schedules", refusal)
+        for options in (targets, [*targets, "--rest-grid-s", "1200", "1200"],
+                        [*targets, "--rest-grid-s", "300", "nan"], ["--refine-by", "2"],
+                        ["--sample", "-", "--rest-grid-s", "900"]):
+            with self.subTest(options=options):
+                failed = launch(*options, check=False)
+                self.assertEqual(failed.returncode, 2)
+                refusal = json.loads(failed.stdout)
+                self.assertEqual(refusal["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+                self.assertEqual((refusal["admitted"], refusal["grants"]), (False, []))
+                self.assertNotIn("schedules", refusal)
 
     def test_pooled_route_pairs_by_label_and_longer_rest_can_fail(self):
         other = self.read("pooled-recipe"), self.read("pooled-observations")
@@ -338,8 +391,56 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pair the same"):
             self.solver(*args, **options, rests=[120])
 
+    def test_refinement_exposes_a_reversal_and_keeps_both_routes(self):
+        article = self.read("article")
+        result = self.solver(self.recipe, self.cards, article, self.protocol, 4, self.read("observations"),
+                             counted=True, pooled=(self.read("pooled-recipe"), self.read("pooled-observations")),
+                             relaxation=json.loads(self.rates.read_bytes()), rests=[900, 120],
+                             minimum_gain=90, retain_fraction=.5, refine_by=3)
+        self.assertEqual((article, self.protocol), (self.read("article"), self.read("protocol")))
+        fine = result["refinement"]
+        self.assertEqual(fine["article"], dict(article, cells=30, step_s=1, grid_K=.1/3))
+        self.assertEqual(fine["base_protocol"], dict(self.protocol, rest_step_s=5,
+                                                      probe=dict(self.protocol["probe"], cells=18)))
+        self.assertEqual(result["shortest_sampled_rest_s"], 120)
+        self.assertEqual(fine["shortest_sampled_rest_s"], 900)
+        self.assertEqual(fine["shortest_on_both_s"], 900)
+        self.assertIsNone(fine["pooled_control"]["shortest_on_both_s"])
+        self.assertEqual(fine["schedules"][0]["changed_points"], sorted(result["empirical"]["counts"]))
+        self.assertEqual(fine["schedules"][1]["changed_points"], [])
+        self.assertEqual([s["passing_fraction_on_both"] for s in fine["schedules"]], ["0", "1"])
+        for i, row in enumerate(fine["schedules"]):
+            other = fine["pooled_control"]["schedules"][i]
+            for k, contacts in row["by_point_and_use"].items():
+                expected = [x["front_J_m2"]-y["front_J_m2"]
+                            for x, y in zip(contacts, other["by_point_and_use"][k], strict=True)]
+                self.assertEqual(row["split_minus_pooled_front_J_m2"]["by_point_and_use"][k], expected)
+
+    def test_identical_frequencies_do_not_imply_same_successes(self):
+        record, receipt = fixture()
+        receipt["counts"]["row-2"] = 1
+        law = bind(record, receipt)
+
+        def selection(point):
+            events = {k: k == point for k in law.counts}
+            return dict(schedules=[dict(rest_s=300, passes_by_point=events, passing_fraction=law.frequency(events))])
+
+        original, finer = selection("row--2"), selection("row-2")
+        compare = probe["c"]["compare_resolution"]
+        compare(law, original, finer)
+        self.assertEqual(original["schedules"][0]["passing_fraction"], "1/2")
+        self.assertEqual(finer["schedules"][0]["passing_fraction"], "1/2")
+        self.assertEqual(finer["schedules"][0]["passing_fraction_on_both"], "0")
+        self.assertEqual(finer["schedules"][0]["changed_points"], sorted(law.counts))
+        finer["schedules"][0]["rest_s"] += 1
+        with self.assertRaisesRegex(ValueError, "align"):
+            compare(law, original, finer)
+
     def test_limits_apply_to_whole_grid_before_thermal_solve(self):
         for options in (dict(rests=[]), dict(rests=[True]), dict(rests=list(range(1, 66))),
+                        dict(recharge_fraction=.5), dict(minimum_transition=1),
+                        dict(rests=[30], minimum_transition=True), dict(rests=[30], recharge_fraction=-.1),
+                        dict(refine_by=2), dict(rests=[1], refine_by=5), dict(rests=[1], refine_by=2.5),
                         dict(rests=[1], minimum_gain=-1), dict(rests=[1], retain_fraction=1.1)):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.solver(self.recipe, self.cards, self.test, self.protocol, 4, self.receipt,
@@ -352,6 +453,10 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reduce the joint"):
             self.solver(self.recipe, self.cards, self.test, self.protocol, 1000, self.receipt,
                         counted=True, rests=list(range(30000, 30030)))
+        # 100,000 and 200,000 steps plus contacts. Only their sum exceeds the budget.
+        with self.assertRaisesRegex(ValueError, "reduce the joint"):
+            self.solver(self.recipe, self.cards, self.test, self.protocol, 1000, self.receipt,
+                        counted=True, rests=[187500], refine_by=2)
 
 
 class JointTests(unittest.TestCase):

@@ -365,6 +365,16 @@ class Recipes(unittest.TestCase):
         self.assertLess(a["incremental_front_J_m2"], a["transition_J_m2"])
         self.assertAlmostEqual(b["incremental_front_J_m2"], 10)
 
+def stage_budget(available, mass):
+    def exact(x, unit):
+        return dict(lo=x, hi=x, unit=unit)
+    # Both test articles have 2 g core with 100 J/g of full melting capacity.
+    return dict(available_total=exact(available, "J"), available_per_final_mass=exact(available/mass, "J/g-final-article"),
+                unrecharged_total=exact(200-available, "J"),
+                unrecharged_per_final_mass=exact((200-available)/mass, "J/g-final-article"),
+                capacity_balance_residual=exact(0, "J"))
+
+
 def article():
     def span(x, unit):
         return dict(lo=str(x), hi=str(x), unit=unit)
@@ -379,29 +389,40 @@ def article():
     # 4 g capsules at 50% loading in 10 g. Melting 100 J/g core.
     # Only class A has crystallized. It has 1/4 of melting capacity.
     authority = dict(model_status="Estimated", admitted=False, grants=[])
-    cap = dict(available_total=dict(lo=50., hi=50., unit="J"),
-               available_per_final_mass=dict(lo=5., hi=5., unit="J/g-final-article"))
+    cap = stage_budget(50., 10)
     end = dict(label="last", elapsed_s="100")
-    body = dict(temperature_domain=span(300, "K"), melting_onset=dict(quantity=span(301, "K")),
+    body = dict(temperature_domain=dict(lo="300", hi="301", unit="K"), initial_temperature=dict(quantity=span(300, "K")),
+                melting_onset=dict(quantity=span(301, "K")),
                 sensible_heat_capacity=dict(quantity=span(10, "J/K")))
-    last = dict(**end, temperature_k=300, crystallized_energy_fraction=.8,
+    last = dict(**end, temperature_k=300, crystallized_energy_fraction=.5, duration=dict(quantity=span(100, "s")),
+                conductance=dict(quantity=span(1, "W/K")), bath_temperature=dict(quantity=span(290, "K")),
+                numerical_diagnostics=dict(work_evaluations=10), released_crystallization_energy_j=80,
+                energy_residual_j=0, boundary_heat_into_specimen_j=-80, sensible_energy_change_j=0,
                 classes=[dict(name="b", crystallized_fraction=0), dict(name="a", crystallized_fraction=1)])
+    classes = [dict(name=k, crystallization_energy_share="1/2", full_crystallization_energy_j="80") for k in ("a", "b")]
+    core = dict(kind="molecule", id="test")
     shares = [dict(name="a", melting_capacity_share="1/4"), dict(name="b", melting_capacity_share="3/4")]
     report = dict(**link, **authority, ok=True, schema="fchem.weighed-article-coupled-recharge.v1",
+                  authority="unadmitted", source_documents_verified=False, formulation_id="test",
                   origin="illustrative", capsule_slot="capsules", binding=dict(class_melting_shares=shares),
                   weighing=dict(scale=span(2, "1"), offset=span(0, "g"), indicated_article=span(5, "g")),
                   composition=dict(programmed_g={"capsules": "4", "carrier": "8"},
                                    selected_net_loss_g="2", selected_remainder_fraction="3/5"),
                   original_inventory=dict(capsule_core_share=span("1/2", "1")),
                   selected_realization=dict(scale="2", offset_g="0", indicated_article_g="5", article_mass_g="10",
-                                            uncertainty_propagated_through_thermal_history=False,
+                                            uncertainty_propagated_through_thermal_history=False, source="light",
+                                            crystallization_j_per_g_core="80",
                                             capsule_core_share="1/2", core_mass_g="2", sensible_j_per_g_k="1",
                                             feed_readings=dict(capsules=reading(2), carrier=reading(4))),
                   specific_sensible_capacity=dict(quantity=span(1, "J/(g K)")),
-                  melting_dsc=dict(branch="melting", enthalpy=dict(quantity=span(100, "J/g-core"))),
-                  selected_inventory=dict(full_melting=span(200, "J"), sensible_capacity=dict(quantity=span(10, "J/K")),
+                  melting_dsc=dict(core=core, branch="melting", enthalpy=dict(quantity=span(100, "J/g-core"))),
+                  crystallization_dsc=dict(core=core, branch="crystallization", enthalpy=dict(quantity=span(80, "J/g-core"))),
+                  selected_inventory=dict(crystallization_energy=dict(quantity=span(160, "J")),
+                                          full_melting=span(200, "J"), sensible_capacity=dict(quantity=span(10, "J/K")),
                                           full_melting_per_finished_mass=span(20, "J/g-final-article")),
-                  coupled=dict(**authority, stages=[last], thermal_body=body),
+                  coupled=dict(**authority, stages=[last], thermal_body=body, initial_state="fully-remelted",
+                               controls=dict(maximum_work=1000, energy_tolerance_j=1e-6), classes=classes,
+                               physical_uncertainty_enclosure=False, crystallization_energy=dict(quantity=span(160, "J/specimen"))),
                   stage_capacities=[dict(**end, next_melt_capacity=deepcopy(cap))], final_next_melt_capacity=cap)
     return report, spec
 
@@ -456,7 +477,504 @@ class Meter(unittest.TestCase):
             meter["score_panels"](forecasts, targets[:-1], True)
 
 
+def counted_articles():
+    """Two synthetic whole articles. The second has more mass but less recovered energy."""
+    def span(lo, hi, unit):
+        return dict(lo=lo, hi=hi, unit=unit)
+
+    def exact(x, unit):
+        return span(str(x), str(x), unit)
+
+    first, spec = article()
+    first["weighing"]["indicated_article"]["hi"] = "11/2"
+    other = deepcopy(first)
+    other["selected_realization"].update(source="heavy", indicated_article_g="11/2", article_mass_g="11")
+    other["composition"].update(selected_net_loss_g="1", selected_remainder_fraction="7/11")
+    other["selected_inventory"].update(full_melting_per_finished_mass=exact("200/11", "J/g-final-article"),
+                                       sensible_capacity=dict(quantity=exact(11, "J/K")))
+    other["coupled"]["thermal_body"]["sensible_heat_capacity"]["quantity"] = exact(11, "J/K")
+    # Native rows charge solver work in label order, independent of JSON array order.
+    first["coupled"]["controls"]["maximum_work"] = 990
+    stage = other["coupled"]["stages"][0]
+    stage["classes"][1]["crystallized_fraction"] = .5
+    stage.update(temperature_k=300.5, crystallized_energy_fraction=.25, released_crystallization_energy_j=40,
+                 boundary_heat_into_specimen_j=-34.5, sensible_energy_change_j=5.5)
+    cap = stage_budget(25, 11)
+    other["final_next_melt_capacity"] = cap
+    other["stage_capacities"][0]["next_melt_capacity"] = deepcopy(cap)
+    mean = dict(label="last", elapsed_s="100", temperature=span(300.375, 300.375, "K"),
+                released_crystallization_energy=span(50, 50, "J"), available_total=span(31.25, 31.25, "J"),
+                available_per_final_mass=span(65/22, 65/22, "J/g-final-article"))
+    return dict(schema="fchem.counted-article-coupled-recharge.v1", ok=True, authority="unadmitted",
+                admitted=False, grants=[], model_status="Estimated", source="synthetic counts",
+                scope="declared finite sample only", capsule_slot="capsules", count=4, distinct=2,
+                observations=[dict(source="light", count=1, report=first), dict(source="heavy", count=3, report=other)],
+                mean_capsule_fraction=dict(feed="1/3", finished="41/110"), maximum_work=1000, work_evaluations=20,
+                stage_means=[mean]), spec
+
+
 class Recharged(unittest.TestCase):
+    def test_rest_search_requires_every_member_and_grid_at_the_same_stage(self):
+        sample, test = counted_articles()
+        test.update(times_s=[0, 2])
+        base = api["recharge"](sample, test, margin_K=1, targets=[.8, .1], refine_by=2, after_stage="last")
+        out = api["recharge"](sample, test, margin_K=1, targets=[.8, .1], refine_by=2, select_above=1.9)
+        self.assertIsNone(out["earliest_tested"])
+        stage, = out["stages"]
+        self.assertFalse(stage["meets_targets"])
+        self.assertEqual([g["meets_targets"] for g in stage["grids"]], [False, True])
+        for grid, direct in zip(stage["grids"], (base, base["refinement"]["report"]), strict=True):
+            self.assertTrue(all(m["history"][-1]["incremental_front_J_m2"] > 1.9 for m in direct["scenario_means"]))
+            self.assertEqual([v["source"] for v in grid["cases"]], ["heavy", "heavy", "light", "light"])
+            self.assertEqual([v["incremental_front_J_m2"] for v in grid["cases"]],
+                             [s["history"][-1]["incremental_front_J_m2"] for r in direct["observations"]
+                              for s in r["report"]["scenarios"]])
+        self.assertEqual(stage["grids"][0]["cases"][0]["checks"], dict(melt=True, recovery=True, gain=False))
+        approved = api["recharge"](sample, test, margin_K=1, targets=[.8, .1], refine_by=2, select_above=1.8)
+        self.assertEqual(approved["earliest_tested"], dict(label="last", elapsed_s="100"))
+        self.assertEqual(approved["grants"], [])
+
+    def test_rest_search_keeps_ambiguous_jumps_and_charges_every_bath(self):
+        r, test = article()
+        r["coupled"]["stages"][0]["duration"]["quantity"].update(lo="50", hi="50")
+        for collection in (r["coupled"]["stages"], r["stage_capacities"]):
+            early = deepcopy(collection[0])
+            early.update(label="early", elapsed_s="50")
+            collection.insert(0, early)
+        search = dict(margin_K=4, targets=[.9, .25], select_above=0)
+        result = api["recharge"](r, test, **search)
+        self.assertIsNone(result["earliest_tested"])
+        self.assertEqual([s["meets_targets"] for s in result["stages"]], [None, None])
+        gain = result["stages"][0]["grids"][0]["cases"][0]["incremental_front_J_m2"]
+        equal = api["recharge"](r, test, **dict(search, select_above=gain))
+        self.assertFalse(equal["stages"][0]["meets_targets"])
+        clear = api["recharge"](r, test, **dict(search, margin_K=3))
+        self.assertEqual(clear["earliest_tested"], dict(label="early", elapsed_s="50"))
+        self.assertEqual(len(clear["stages"]), 2)
+        for change in (dict(after_stage="last"), dict(targets=None), dict(select_above=-1),
+                       dict(select_above=True), dict(select_above=float("nan"))):
+            with self.assertRaisesRegex(ValueError, "rest search"):
+                api["recharge"](r, test, **dict(search, **change))
+        with self.assertRaisesRegex(ValueError, "heating grid"):
+            api["recharge"](r, dict(test, hot_K=0, times_s=[0, 50001]), **search)
+        for collection in (r["coupled"]["stages"], r["stage_capacities"]):
+            collection[0]["label"] = "last"
+        with self.assertRaisesRegex(ValueError, "distinct nonempty"):
+            api["recharge"](r, test, **search)
+
+    def test_support_reaches_series_resistance_limit_and_can_return_heat(self):
+        report, test = article()
+        support = dict(temperature_K=299, resistance_m2K_W=1, source="synthetic")
+        out = api["recharge"](report, test, support=support)["scenarios"][0]
+        self.assertFalse(out["rear_insulated"])
+        end = out["history"][-1]
+        # 6 K between plates, 2 m² K/W in the film, 1 at the support.
+        self.assertAlmostEqual(end["front_W_m2"], 2)
+        self.assertAlmostEqual(end["rear_W_m2"], 2)
+        self.assertAlmostEqual(end["layers"]["article"]["mean_K"], 303)
+        self.assertAlmostEqual(end["sensible_J_m2"], 3)
+        self.assertAlmostEqual(end["transition_J_m2"], 5)
+        self.assertAlmostEqual(end["front_J_m2"]-end["rear_J_m2"], 8)
+        self.assertGreater(end["rear_J_m2"], 90)
+        warm = api["recharge"](report, test, support=dict(support, temperature_K=303))
+        self.assertLess(warm["scenarios"][0]["history"][1]["rear_J_m2"], 0)
+        for change in (dict(temperature_K=True), dict(temperature_K=0), dict(resistance_m2K_W=-1),
+                       dict(source=" "), dict(resistance_m2K_W=float("inf")), dict(back_K=303)):
+            with self.assertRaisesRegex(ValueError, "support"):
+                api["recharge"](report, test, support=dict(support, **change))
+
+    def test_probe_support_conserves_heat_by_article_and_in_the_mean(self):
+        sample, test = counted_articles()
+        probe = dict(cells=2, thickness_m=.001, k_W_mK=.0005, rho_kg_m3=1, cp_J_kgK=1000, source="synthetic")
+        support = dict(temperature_K=299, resistance_m2K_W=0, source="thermostat")
+        result = api["recharge"](sample, test, probe, support=support, refine_by=2, after_stage="last")
+        for grid in (result, result["refinement"]["report"]):
+            for i, mean in enumerate(grid["scenario_means"]):
+                cases = [row["report"]["scenarios"][i] for row in grid["observations"]]
+                for case in cases:
+                    self.assertIsNone(case["equilibrium"])
+                    self.assertFalse(case["rear_insulated"])
+                    self.assertEqual(case["support"], support)
+                    for s in case["history"]:
+                        self.assertAlmostEqual(s["layers"]["article"]["rear_K"], 299)
+                        self.assertAlmostEqual(305-s["probe_mean_K"], s["front_J_m2"])
+                for j, v in enumerate(mean["history"]):
+                    heavy, light = [case["history"][j] for case in cases]
+                    for field in ("rear_J_m2", "sensible_J_m2", "incremental_front_J_m2", "control_rear_J_m2"):
+                        self.assertAlmostEqual(v[field], (3*heavy[field]+light[field])/4)
+                    self.assertAlmostEqual(v["front_J_m2"]-v["rear_J_m2"], v["sensible_J_m2"]+v["transition_J_m2"])
+                    self.assertAlmostEqual(v["incremental_front_J_m2"], v["incremental_rear_J_m2"]
+                                           +v["incremental_sensible_J_m2"]+v["transition_J_m2"])
+
+    def test_earlier_stage_uses_its_own_temperature_and_melting_shares(self):
+        for temp in (299.5, 300.5):
+            r, test = article()
+            r["coupled"]["thermal_body"]["temperature_domain"]["lo"] = "299"
+            stages = r["coupled"]["stages"]
+            prefix = deepcopy(stages[0])
+            prefix["classes"][1]["crystallized_fraction"] = .25
+            prefix.update(label="earlier", elapsed_s="40", temperature_k=temp, crystallized_energy_fraction=.125,
+                          released_crystallization_energy_j=20, sensible_energy_change_j=10*(temp-300),
+                          boundary_heat_into_specimen_j=10*(temp-300)-20)
+            prefix["duration"]["quantity"].update(lo="40", hi="40")
+            stages[0]["duration"]["quantity"].update(lo="60", hi="60")
+            stages.insert(0, prefix)
+            r["stage_capacities"].insert(0, dict(label="earlier", elapsed_s="40", next_melt_capacity=stage_budget(12.5, 10)))
+            selected = api["recharge"](r, test, after_stage="earlier", margin_K=1)
+            self.assertEqual(selected["after_stage"], {"label": "earlier", "elapsed_s": "40"})
+            self.assertEqual(selected["recovered_fraction"], .0625)
+            self.assertEqual(selected["scenarios"][0]["layers"][0]["initial_K"], temp)
+            self.assertAlmostEqual(selected["scenarios"][0]["history"][-1]["transition_J_m2"], 1.25)
+            self.assertEqual(api["recharge"](r, test)["recovered_fraction"], .25)
+            only = deepcopy(r)
+            only["coupled"]["stages"] = stages[:1]
+            only["stage_capacities"] = r["stage_capacities"][:1]
+            only["final_next_melt_capacity"] = stage_budget(12.5, 10)
+            self.assertEqual(selected["scenarios"], api["recharge"](only, test, margin_K=1)["scenarios"])
+            for bad in ("unknown", "EARLIER", "", 1):
+                with self.assertRaisesRegex(ValueError, "unique cooling"):
+                    api["recharge"](r, test, after_stage=bad)
+            stages[-1]["label"] = "earlier"
+            with self.assertRaisesRegex(ValueError, "unique cooling"):
+                api["recharge"](r, test, after_stage="earlier")
+            stages[-1]["label"] = "last"
+            stages[-1]["boundary_heat_into_specimen_j"] = -20
+            with self.assertRaisesRegex(ValueError, "stage heat"):
+                api["recharge"](r, test, after_stage="earlier")
+
+    def test_stage_selection_keeps_the_whole_counted_inventory(self):
+        sample, test = counted_articles()
+        expected = api["recharge"](sample, test)
+        out = api["recharge"](sample, test, after_stage="last", refine_by=2)
+        self.assertEqual(out["scenario_means"], expected["scenario_means"])
+        for grid in (out, out["refinement"]["report"]):
+            self.assertEqual(grid["after_stage"], {"label": "last", "elapsed_s": "100"})
+            for item in grid["observations"]:
+                self.assertEqual(item["report"]["after_stage"], grid["after_stage"])
+        for field, value in (("unrecharged_total", 170), ("unrecharged_per_final_mass", 15),
+                             ("capacity_balance_residual", -1)):
+            bad = deepcopy(sample)
+            r = bad["observations"][-1]["report"]
+            for cap in (r["final_next_melt_capacity"], r["stage_capacities"][0]["next_melt_capacity"]):
+                cap[field].update(lo=value, hi=value)
+            with self.assertRaisesRegex(ValueError, "inventory|capacity balance"):
+                api["recharge"](bad, test, after_stage="last")
+        # Sorted label order is heavy, light. Change the second article in that order.
+        sample["observations"][0]["report"]["coupled"]["stages"][0]["label"] = "different"
+        with self.assertRaisesRegex(ValueError, "different weighing"):
+            api["recharge"](sample, test, after_stage="last")
+
+    def test_gf55_window_distinguishes_melt_and_recovery_and_leaves_jumps_open(self):
+        # Synthetic 34 °C interface, 1 K margin and 30 min at 22 °C. All three
+        # scan onsets exceed the return temperature. They cannot decide both counters.
+        fast = 1-exp(-1800/60)
+        mixed = (fast+1-exp(-1800/7500))/2
+        self.assertAlmostEqual(mixed, .607, places=3)
+        for onset, recovered, expected in ((312.15, fast, (False, True)), (300.15, fast, (True, True)),
+                                           (300.15, mixed, (True, False))):
+            result = api["operating_window"]([[onset, 0], [onset+2, 1]], recovered, 307.15, 1, [.9, .9])
+            self.assertEqual((result["meets_melt"], result["meets_recovery"]), expected)
+
+        r, test = article()
+        a = api["recharge"](r, test, margin_K=4, targets=[.5, .5])["scenarios"][0]["operating_window"]
+        self.assertEqual(a["melt_fraction_at_limit"], {"lo": 0, "hi": 1})
+        self.assertIsNone(a["meets_melt"])
+        self.assertFalse(a["meets_recovery"])  # .25 of melting capacity, .5 of crystallization heat
+        self.assertEqual(a["first_full_interval_s"], [1, 2])
+        self.assertEqual(a["peak_transition_J_m2"], 5)
+        for args in (dict(margin_K=True), dict(margin_K=-1), dict(margin_K=400), dict(targets=[0, 0]),
+                     dict(margin_K=0, targets=[1.1, .1]), dict(margin_K=1, targets=[0, True])):
+            with self.assertRaises(ValueError):
+                api["recharge"](r, test, **args)
+
+    def test_surface_extrema_use_accepted_steps_and_the_pad_side(self):
+        r, test = article()
+        test.update(cells=4, times_s=[0, 50], step_s=.25, resistance_before=.2, melt_fraction=[[301, 0], [303, 1]])
+        probe = dict(cells=4, thickness_m=.001, k_W_mK=.0005, rho_kg_m3=1, cp_J_kgK=1000, source="synthetic")
+        sparse = api["recharge"](r, test, probe, margin_K=.2, targets=[.5, .2], refine_by=2)
+        for factor, out in ((1, sparse), (2, sparse["refinement"]["report"])):
+            mesh = dict(test, cells=4*factor, step_s=.25/factor, times_s=[i/(4*factor) for i in range(200*factor+1)])
+            dense = api["recharge"](r, mesh, dict(probe, cells=4*factor))["scenarios"][0]["history"][1:]
+            hottest = max(dense, key=lambda s: s["layers"]["article"]["front_K"])
+            case = out["scenarios"][0]
+            window = case["operating_window"]
+            peak = window["hottest_contact"]
+            self.assertNotIn("article_face_K", case["history"][0])
+            self.assertLess(peak["time_s"], 50)
+            self.assertEqual(peak["time_s"], hottest["time_s"])
+            self.assertEqual(peak["article_face_K"], hottest["layers"]["article"]["front_K"])
+            self.assertEqual(peak["opposing_face_K"], hottest["layers"]["probe"]["rear_K"])
+            self.assertAlmostEqual(peak["opposing_face_K"]-peak["article_face_K"], .2*peak["front_W_m2"])
+            self.assertAlmostEqual(window["peak_transition_J_m2"], max(r["transition_J_m2"] for r in dense))
+            self.assertAlmostEqual(window["melt_fraction_at_limit"]["lo"], (peak["article_face_K"]-.2-301)/2)
+            self.assertTrue(window["meets_recovery"])
+            self.assertIsNone(window["first_full_interval_s"])
+        sample, spec = counted_articles()
+        paired = api["recharge"](sample, spec, margin_K=1, targets=[.5, .2])
+        self.assertEqual([row["report"]["scenarios"][0]["operating_window"]["meets_recovery"]
+                          for row in paired["observations"]], [False, True])
+
+    def test_refinement_finds_a_missed_transition_on_each_boundary(self):
+        r, test = article()
+        test.update(step_s=.05, times_s=[0, .05, .1, .15, .2, .25, .5, 1, 2])
+        probe = dict(cells=1, thickness_m=.001, k_W_mK=.0005, rho_kg_m3=1, cp_J_kgK=1000, source="synthetic")
+        for plate in (None, probe):
+            result = api["recharge"](r, test, plate, refine_by=4)
+            refinement = result.pop("refinement")
+            self.assertEqual(result, api["recharge"](r, test, plate))
+            fine = api["recharge"](r, dict(test, cells=4, step_s=.0125), dict(plate, cells=4) if plate else None)
+            self.assertEqual(refinement["report"], fine)
+            self.assertEqual(refinement["factor"], 4)
+            diffs, = refinement["differences"]
+            self.assertEqual(diffs["source"], "light")
+            for i, comparison in enumerate(diffs["scenarios"]):
+                changes = comparison["transition_changes"]
+                self.assertEqual(changes[0]["time_s"], .05)
+                self.assertEqual(changes[0]["base_J_m2"], 0)
+                self.assertGreater(changes[0]["refined_J_m2"], 0)
+                rows = zip(result["scenarios"][i]["history"], fine["scenarios"][i]["history"], strict=True)
+                self.assertEqual(comparison["max_gain_delta_J_m2"],
+                                 max(abs(a["incremental_front_J_m2"]-b["incremental_front_J_m2"]) for a, b in rows))
+                if plate:
+                    self.assertEqual(result["scenarios"][i]["equilibrium"], fine["scenarios"][i]["equilibrium"])
+
+    def test_refinement_keeps_counted_means_and_preflights_combined_work(self):
+        sample, test = counted_articles()
+        refined = api["recharge"](sample, test, refine_by=3)["refinement"]
+        self.assertEqual(refined["report"], api["recharge"](sample, dict(test, cells=3, step_s=1/3)))
+        self.assertEqual([row["source"] for row in refined["differences"]], ["heavy", "light"])
+        for factor in (True, 1, 2., 5):
+            with self.assertRaisesRegex(ValueError, "refine-by"):
+                api["recharge"](sample, test, refine_by=factor)
+        # The first three pairs exceed a step, cell-step or output limit only together.
+        # The last case exceeds the layer cell cap on the finer grid alone.
+        # hot_K=0 would fail for a different reason if either solver were started.
+        for change in (dict(times_s=[0, 20000]), dict(cells=300, times_s=[0, 5000]),
+                       dict(times_s=list(range(850))), dict(cells=513)):
+            with self.assertRaisesRegex(ValueError, "counted heating grid"):
+                api["recharge"](sample, dict(test, hot_K=0, **change), refine_by=2)
+
+    def test_reaction_allocation_closes_before_escape(self):
+        def span(lo, hi, unit):
+            return dict(lo=lo, hi=hi, unit=unit)
+
+        inputs = [dict(name=k, quantity=span("0", "1", "eq"))
+                  for k in ("water_demand", "nonwater_demand", "supplied_nco")]
+        mass = span("0", "5", "g")
+        receipt = dict(authority="unadmitted", convention=dict(id="PU-CONV-1"), inputs=inputs, output=mass)
+        gas = dict(generation_receipt=receipt, nonwater_demand=inputs[1]["quantity"], supplied_nco=inputs[2]["quantity"],
+                   water_reaction="exhaust-limiting-reagent", loss_model="co2-only", water_extent=span("0", "1", "mol"),
+                   retained_co2_fraction=dict(quantity=span("0", "1", "1")), generated_co2=mass, retained_co2=mass)
+        reaction = dict(water_demand_eq="0.2", nonwater_demand_eq="0.175", supplied_nco_eq="0.335",
+                        water_extent_mol="0.09", retained_fraction="0.5", reacted_nonwater_eq="0.155",
+                        remaining_nco_eq="0", generated_co2_g="3.96081", retained_co2_g="1.980405", escaped_co2_g="1.980405")
+        escaped = api["rational"]("396081/200000")
+        check = api["check_reaction"]
+        check(gas, reaction, escaped)
+        # Excess supply leaves 0.025 eq NCO after consuming every demand.
+        check(gas, dict(reaction, water_demand_eq="0.18", supplied_nco_eq="0.38",
+                        reacted_nonwater_eq="0.175", remaining_nco_eq="0.025"), escaped)
+        for k, v in (("water_demand_eq", "0.17"), ("nonwater_demand_eq", "0.15"),
+                     ("supplied_nco_eq", "0.32"), ("water_extent_mol", "0.1"), ("remaining_nco_eq", "0.001"),
+                     ("retained_fraction", "0.6"), ("retained_co2_g", "1.9804050000000000001"),
+                     ("generated_co2_g", "3.96082"), ("escaped_co2_g", "1.980404")):
+            with self.subTest(field=k), self.assertRaises(ValueError):
+                check(gas, dict(reaction, **{k: v}), escaped)
+
+    def test_recipe_reheat_binds_core_gas_and_thermal_selection(self):
+        weighed, test = article()
+        expected = api["recharge"](weighed, test)
+        test.pop("weighing_record_blake3")
+        test["capsule_slot"] = "capsules"
+        issued = dict(ok=True, authority="unadmitted")
+        loss = dict(lo="1", hi="3", unit="g")
+        share = weighed["original_inventory"]["capsule_core_share"]
+        core = dict(kind="molecule", id="test")
+        model = dict(name="capsules", role="pcm-capsule",
+                     ingredient=dict(kind="pcm-subassembly", core=core, core_mass_fraction=share))
+        ingredient = dict(kind="pcm-subassembly", id="core", subassembly=dict(core_mass_fraction=share))
+        masses = weighed["composition"]["programmed_g"]
+        slots = [dict(name=k, commanded_amount=dict(value=v, unit="g"), ingredient=ingredient if k == "capsules" else {})
+                 for k, v in masses.items()]
+        doc = dict(**issued, admitted=False, schema="fchem.recipe.report.v1", formulation_id="test", slots=slots,
+                   entry_basis=dict(amount_unit="g"), input=dict(document_blake3="a"*64, source_documents_verified=False))
+        design = dict(**issued, grants=[], recipe_document=doc, recipe=dict(id="test", slots=[model]),
+                      physical_batch=dict(weighed=False, grams_per_entry_unit="1", mass_g="12"))
+        bound = dict(**issued, design=design, expected_formulation="test", batch_mass_g="12", slot_masses_g=masses)
+        support = dict(escaped_co2_mass=loss, capsule_core_share=share, law=None)
+        composition = dict(basis="final-after-co2", capsule_slot="capsules", feed_mass_g="12", capsule_mass_g="4",
+                           joint_support=support)
+        scan = dict(weighed["melting_dsc"], document_blake3="d"*64)
+        card = dict(scan, enthalpy=scan["enthalpy"]["quantity"])
+        latent = dict(authority="unadmitted", point=None, joint_segment=None, core=scan["core"], card=card)
+        foam = dict(**issued, schema="fchem.foam.v1", bound_pu=bound, composition=composition, point=None,
+                    gas=dict(escaped_co2=loss), latent_budget=latent)
+        parts = dict(capsule_core_share="1/2", final_mass_g="10", core_mass_g="2", shell_mass_g="2", matrix_mass_g="6")
+        selected = dict(**parts, source="synthetic selection", escaped_co2_mass_g="2", original_supports_retained=True,
+                        uncertainty_propagated_through_thermal_history=False, specific_sensible_capacity_j_per_g_k="1",
+                        crystallization_enthalpy_j_per_g_core="80")
+        inv = dict(weighed["selected_inventory"])
+        inv.update(selected_full_melting_capacity=inv.pop("full_melting"),
+                   selected_full_melting_per_final_mass=inv.pop("full_melting_per_finished_mass"))
+        report = {k: weighed[k] for k in ("admitted", "grants", "model_status", "coupled", "specific_sensible_capacity",
+                                          "crystallization_dsc", "final_next_melt_capacity", "stage_capacities")}
+        report.update(**issued, schema="fchem.recipe-coupled-recharge.v1", foam=foam, source_documents_verified=False,
+                      binding=dict(weighed["binding"], formulation_id="test", capsule_slot="capsules", capsule_id="core"),
+                      capsule_state=dict(conserved_core_is_a_model_assumption=True), selected_realization=selected,
+                      melting_dsc=scan, thermal_inventory=inv)
+        direct = api["recharge"](report, test)
+        self.assertEqual(direct["scenarios"], expected["scenarios"])
+        self.assertEqual(direct["origin"], "computed")
+        self.assertIsNone(direct["reaction"])
+        self.assertNotIn("weighing_record_blake3", direct)
+        foam["point"] = dict(**parts, escaped_co2_g="2", capsule_fraction="2/5", core_fraction="1/5",
+                             shell_fraction="1/5", matrix_fraction="3/5")
+        self.assertEqual(api["recharge"](report, test), direct)
+        for obj, key, value in ((design["physical_batch"], "weighed", True), (doc["input"], "document_blake3", "b"*64),
+                                (core, "id", "other"), (card, "document_blake3", "a"*64),
+                                (support, "law", "uniform"), (foam["point"], "shell_fraction", "0.20000000000000001"),
+                                (selected, "core_mass_g", "3"), (selected, "escaped_co2_mass_g", "1"),
+                                (selected, "source", ""), (test, "capsule_slot", "different")):
+            old, obj[key] = obj[key], value
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                api["recharge"](report, test)
+            obj[key] = old
+        with self.assertRaises(ValueError):
+            api["recharge"](report, dict(test, weighing_record_blake3="b"*64))
+
+    def test_finite_probe_stops_on_plateau_and_matches_the_sensible_limit(self):
+        report, test = article()
+        probe = dict(cells=1, thickness_m=.001, k_W_mK=.0005, rho_kg_m3=1, cp_J_kgK=1000, source="synthetic")
+        result = api["recharge"](report, test, probe)
+        for scenario in result["scenarios"]:
+            last = scenario["history"][-1]
+            # Each body has an areal heat capacity of 1 J/(m² K). The probe gives
+            # up four joules, one heats the article and three go into the plateau.
+            self.assertAlmostEqual(last["probe_mean_K"], 301)
+            self.assertAlmostEqual(last["sensible_control_probe_mean_K"], 302.5)
+            self.assertAlmostEqual(last["front_J_m2"], 4)
+            self.assertAlmostEqual(last["transition_J_m2"], 3)
+            self.assertAlmostEqual(last["incremental_front_J_m2"], 1.5)
+            limit = scenario["equilibrium"]
+            self.assertAlmostEqual(limit["temperature_K"], 301)
+            self.assertAlmostEqual(limit["transition_J_m2"], 3)
+            self.assertAlmostEqual(limit["fraction_of_recovered"], .6)
+            self.assertAlmostEqual(limit["minimum_probe_thickness_for_full_melt_m"], .0015)
+        below = api["recharge"](report, dict(test, hot_K=300.8), probe)
+        end = below["scenarios"][0]["history"][-1]
+        self.assertAlmostEqual(end["probe_mean_K"], 300.4)
+        self.assertEqual(end["incremental_front_J_m2"], 0)
+        self.assertEqual(end["transition_J_m2"], 0)
+        self.assertIsNone(below["scenarios"][0]["equilibrium"]["minimum_probe_thickness_for_full_melt_m"])
+        for bad in (dict(source=""), dict(cells=True), dict(cp_J_kgK=0), dict(initial_K=400),
+                    dict(resistance_before=.02), dict(melt=[[300, 0], [301, 1]])):
+            with self.assertRaisesRegex(ValueError, "probe"):
+                api["recharge"](report, test, dict(probe, **bad))
+
+    def test_analytic_probe_limit_on_a_ramp_and_without_recovered_heat(self):
+        report, test = article()
+        probe = dict(cells=4, thickness_m=.001, k_W_mK=.01, rho_kg_m3=1, cp_J_kgK=1000, source="synthetic")
+        test.update(times_s=[0, 1, 500], melt_fraction=[[301, 0], [303, 1], [310, 1]])
+        result = api["recharge"](report, test, probe)
+        case = result["scenarios"][0]
+        # 5 = 2*(T-300) + 5*(T-301)/2. The chart is already saturated at 303 K.
+        q = case["equilibrium"]
+        self.assertAlmostEqual(q["temperature_K"], 301+2/3)
+        self.assertAlmostEqual(q["fraction_of_recovered"], 1/3)
+        self.assertAlmostEqual(q["minimum_probe_thickness_for_full_melt_m"], .004)
+        self.assertAlmostEqual(q["temperature_K"], case["history"][-1]["probe_mean_K"])
+        for thickness, fraction in ((.00399, False), (.004, True), (.00401, True)):
+            out = api["recharge"](report, test, dict(probe, thickness_m=thickness))
+            self.assertEqual(out["scenarios"][0]["equilibrium"]["fraction_of_recovered"] == 1, fraction)
+        stage = report["coupled"]["stages"][0]
+        stage["classes"][1]["crystallized_fraction"] = 0
+        stage.update(crystallized_energy_fraction=0, released_crystallization_energy_j=0, boundary_heat_into_specimen_j=0)
+        for cap in (report["final_next_melt_capacity"], report["stage_capacities"][0]["next_melt_capacity"]):
+            cap.update(stage_budget(0, 10))
+            self.assertEqual(cap["available_total"]["hi"], 0)
+        empty = api["recharge"](report, test, probe, margin_K=1)["scenarios"][0]
+        self.assertIsNone(empty["operating_window"]["first_full_interval_s"])
+        self.assertIsNone(empty["operating_window"]["peak_transition_s"])
+        self.assertNotIn("meets_melt", empty["operating_window"])
+        self.assertIsNone(empty["equilibrium"]["fraction_of_recovered"])
+        self.assertIsNone(empty["equilibrium"]["minimum_probe_thickness_for_full_melt_m"])
+        self.assertTrue(all(r["incremental_front_J_m2"] == 0 for r in empty["history"]))
+
+    def test_counted_probe_conserves_each_article_and_shares_only_its_own_control(self):
+        sample, test = counted_articles()
+        test.update(cells=5, resistance_before=.05)
+        probe = dict(cells=4, thickness_m=.001, k_W_mK=.001, rho_kg_m3=1, cp_J_kgK=2000, source="synthetic")
+        result = api["recharge"](sample, test, probe)
+        for row in result["observations"]:
+            direct = next(r["report"] for r in sample["observations"] if r["source"] == row["source"])
+            self.assertEqual(row["report"], api["recharge"](direct, test, probe))
+            for run in row["report"]["scenarios"]:
+                self.assertEqual(run["cells"], 9)
+                for state in run["history"]:
+                    sensor = state["layers"]["probe"]
+                    pad = state["layers"]["article"]
+                    q = state["front_J_m2"]
+                    self.assertAlmostEqual(q, 2*(305-sensor["mean_K"]))
+                    self.assertAlmostEqual(q, pad["sensible_J_m2"]+pad["transition_J_m2"])
+                    self.assertAlmostEqual(sensor["rear_K"]-pad["front_K"], .05*state["front_W_m2"])
+                    self.assertEqual((sensor["front_J_m2"], pad["rear_J_m2"]), (0, 0))
+        for mean in result["scenario_means"]:
+            for s in mean["history"]:
+                self.assertAlmostEqual(s["incremental_front_J_m2"],
+                                       2*(s["sensible_control_probe_mean_K"]-s["probe_mean_K"]))
+        with self.assertRaisesRegex(ValueError, "counted heating grid"):
+            api["recharge"](sample, dict(test, hot_K=0, times_s=[0, 10000]), dict(probe, cells=700))
+
+    def test_counted_reheat_matches_separate_articles_and_normalizes_before_averaging(self):
+        sample, test = counted_articles()
+        before = deepcopy((sample, test))
+        out = api["recharge"](sample, test)
+        self.assertEqual((sample, test), before)
+        self.assertEqual(out["colour"], "Estimated")
+        self.assertFalse(out["admitted"] or out["grants"])
+        self.assertEqual(out["count"], 4)
+        light, heavy = [api["recharge"](r["report"], test) for r in sample["observations"]]
+        self.assertEqual([r["report"] for r in out["observations"]], [heavy, light])
+        self.assertEqual([r["recovered_fraction"] for r in (light, heavy)], [.25, .125])
+        self.assertEqual([m["melting_endpoint"] for m in out["scenario_means"]], ["lo", "hi"])
+        for i, mean in enumerate(out["scenario_means"]):
+            for j, row in enumerate(mean["history"]):
+                a, b = [x["scenarios"][i]["history"][j] for x in (light, heavy)]
+                for k in ("front_J_m2", "incremental_front_J_m2", "transition_J_m2"):
+                    self.assertAlmostEqual(row[k], (a[k]+3*b[k])/4)
+                self.assertAlmostEqual(row["transition_J_g_finished"],
+                                       (a["transition_J_m2"]/10+3*b["transition_J_m2"]/11)*10/4)
+            self.assertAlmostEqual(mean["history"][-1]["transition_J_g_finished"], 65/22)
+            self.assertNotAlmostEqual(mean["history"][-1]["transition_J_g_finished"], (50+75)/(10+33))
+        sample["observations"].reverse()
+        self.assertEqual(out, api["recharge"](sample, test))
+
+    def test_counted_reheat_refuses_mixed_histories_and_oversized_work_before_solving(self):
+        sample, test = counted_articles()
+        for path, value in (("count", 3), ("distinct", True), ("admitted", True), ("work_evaluations", 11),
+                            ("observations.1.source", "light"), ("observations.0.count", True),
+                            ("mean_capsule_fraction.finished", "16/43"), ("stage_means.0.temperature.lo", 300),
+                            ("stage_means.0.elapsed_s", "99"), ("stage_means.0.available_per_final_mass.hi", 3),
+                            ("observations.1.report.formulation_id", "other"),
+                            ("observations.1.report.coupled.stages.0.temperature_k", 300.25),
+                            ("observations.1.report.coupled.stages.0.bath_temperature.quantity.hi", "291"),
+                            ("observations.1.report.coupled.stages.0.released_crystallization_energy_j", 39),
+                            ("observations.1.report.coupled.controls.maximum_work", 999),
+                            ("observations.1.report.selected_realization.source", "light"),
+                            ("observations.1.report.selected_realization.core_mass_g", "1"),
+                            ("observations.1.report.selected_realization.crystallization_j_per_g_core", "81"),
+                            ("observations.1.report.coupled.grants", ["pass"])):
+            bad = deepcopy(sample)
+            obj = bad
+            *keys, leaf = path.split(".")
+            for k in keys:
+                obj = obj[int(k) if k.isdigit() else k]
+            obj[leaf] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                api["recharge"](bad, test)
+        with self.assertRaisesRegex(ValueError, "counted heating grid"):
+            api["recharge"](sample, dict(test, hot_K=0, times_s=[0, 50001]))
+
     def test_class_weighted_available_inventory_and_cold_control(self):
         r, spec = article()
         result = api["recharge"](r, spec)
@@ -467,7 +985,14 @@ class Recharged(unittest.TestCase):
             self.assertEqual(below["history"][-1]["transition_J_m2"], 0.)
 
     def test_inconsistent_report(self):
+        r, spec = article()
+        r["coupled"]["stages"][0].update(energy_residual_j=1, boundary_heat_into_specimen_j=-81)
+        with self.assertRaisesRegex(ValueError, "residual exceeds tolerance"):
+            api["recharge"](r, spec)
         for path, value in (("admitted", True), ("coupled.grants", ["pass"]), ("capsule_id", "other"),
+                            ("coupled.classes.1.full_crystallization_energy_j", "81"),
+                            ("coupled.stages.0.boundary_heat_into_specimen_j", -78),
+                            ("coupled.stages.0.duration.quantity.lo", "98"),
                             ("selected_realization.scale", "1"), ("selected_realization.core_mass_g", "3"),
                             ("composition.selected_net_loss_g", "5"), ("melting_dsc.branch", "freezing"),
                             ("selected_inventory.full_melting.unit", "J/g-core"),

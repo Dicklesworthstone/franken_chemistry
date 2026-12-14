@@ -1,4 +1,5 @@
 """Run with python3 -I -B docs/delivery/BD-554/test_melt.py."""
+from copy import deepcopy
 from fractions import Fraction as F
 from io import StringIO
 from itertools import product
@@ -33,6 +34,63 @@ def direct(solids, masses, t):
 
 
 class PhaseTests(unittest.TestCase):
+    def test_slot_and_route_swap_cannot_override_recorded_premixes(self):
+        folder = HERE / "counted"
+        cards = m["read"](folder / "synthetic-cards.json")
+        for prefix in ("", "pooled-"):
+            recipe = m["read"](folder / (prefix + "recipe.json"))
+            row = m["read"](folder / (prefix + "observations.json"))["sample"]["reports"][0]
+            baseline = m["simulate"](recipe, cards, 295, 307, row)
+            recipe["basis_steps"].reverse()
+            for step in recipe["basis_steps"]:
+                step["members"].reverse()
+            self.assertEqual(baseline, m["simulate"](recipe, cards, 295, 307, row))
+            # The route still agrees with the slots and the whole feed is unchanged.
+            # Package A now receives B's hexadecanoic acid instead of A's dodecanoic acid.
+            a, b = recipe["route"]["operations"][:2]
+            a["inputs"][1], b["inputs"][1] = b["inputs"][1], a["inputs"][1]
+            first, second = recipe["slots"][1::2]
+            first["package"], second["package"] = second["package"], first["package"]
+            for selection in (None, row):
+                with self.subTest(prefix=prefix, selected=selection is not None), self.assertRaisesRegex(
+                    ValueError, "package-A"
+                ):
+                    m["simulate"](recipe, cards, 295, 307, selection)
+
+    def test_commanded_bases_must_close_exactly_before_rounding(self):
+        original = m["read"](HERE / "counted/recipe.json")
+        # Keep the shares summing to one and both binary64 values unchanged.
+        def drift(report):
+            shares = report["bases"]["package-A"]["fractions"]
+            for name, sign in zip(shares, (1, -1), strict=True):
+                exact = F(shares[name])
+                wrong = exact + F(sign, 10**24)
+                self.assertEqual(float(wrong), float(exact))
+                shares[name] = str(wrong)
+
+        for change in (drift, lambda r: r["entry_basis"].update(amount_unit="kg"),
+                       lambda r: r["bases"]["package-A"].update(total="50.145000000000000001"),
+                       lambda r: r["bases"]["package-B"].update(amount_unit="mg"),
+                       lambda r: r["bases"].pop("package-B"), lambda r: r.pop("basis_steps"),
+                       lambda r: r["basis_steps"].append(r["basis_steps"][0]),
+                       lambda r: r["basis_steps"][1]["members"].append("A_decanoic"),
+                       lambda r: r["basis_steps"][1].update(total="50"),
+                       lambda r: r["basis_steps"][2].update(members=["B_decanoic", "A_decanoic"])):
+            report = deepcopy(original)
+            change(report)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                m["mass_feed"](report)
+
+    def test_support_alone_cannot_bypass_missing_normalization(self):
+        recipe = m["read"](HERE / "counted/recipe.json")
+        support = m["read"](HERE / "counted/observations.json")["sample"]["reports"][0]
+        support.pop("balance_point")
+        amounts = m["mass_feed"](recipe)[0]
+        m["bind"](recipe, support, amounts)
+        support.pop("normalization")
+        with self.assertRaisesRegex(ValueError, "normalization"):
+            m["bind"](recipe, support, amounts)
+
     def test_explicit_input_cannot_be_an_absent_document(self):
         self.assertIsNone(m["read_optional"](None))
         self.assertEqual(m["document"](StringIO('{"contact":null}')), {"contact": None})

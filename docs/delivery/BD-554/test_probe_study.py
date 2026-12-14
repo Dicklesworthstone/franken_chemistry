@@ -1,7 +1,9 @@
 """Finite sensor physics, matched histories and pre-final discrimination."""
+import json
 import runpy
 import unittest
 from copy import deepcopy
+from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -158,8 +160,72 @@ class FiniteProbe(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             foam["layouts"](self.pack, "PUF-PCM5.0", self.test, design, compression=self.compression)
 
+    def test_reading_plan_preserves_forecast_and_excludes_unresolved_or_final_samples(self):
+        args = self.pack, "PUF-PCM5.0", self.test, self.layout, self.options, self.compression
+        for refine in (False, True):
+            expected = study["run"](*args, refine=refine)
+            planned = study["run"](*args, refine=refine, plan_readings=True)
+            plan = planned.pop("reading_plan")
+            self.assertEqual(planned, expected)
+            self.assertEqual(plan["eligible"], 6)
+            for sample in plan["samples"]:
+                self.assertIn(sample["use"], (1, 2))
+                self.assertIn((sample["channel"], sample["time_s"]),
+                              (("probe_center", 10), ("probe_center", 40), ("rest_face", 20)))
+
 
 class SignalComparison(unittest.TestCase):
+    def test_smallest_schedule_preserves_the_same_opposing_pairs_on_both_grids(self):
+        archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
+        runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]
+        grids = [([c["gain_J_m2"][-1] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
+                 for run in runs]
+        error = runs[0]["study"]["error_K"]
+        plan = study["minimum_samples"](grids, error)
+        chosen = [(s["use"], s["channel"], s["time_s"]) for s in plan["samples"]]
+        self.assertEqual(chosen, [(1, "probe_center", 60), (1, "rest_face", 300)])
+        (base, x), (fine, y) = grids
+        pos = [i for i, v in enumerate(base) if max(v, fine[i]) > 0]
+        neg = [i for i, v in enumerate(base) if min(v, fine[i]) <= 0]
+
+        def ambiguous(keys):
+            # For each grid pair intersect the closed observation intervals directly.
+            return {(i, j) for i, j in product(pos, neg) for a, b in product((x, y), repeat=2)
+                    if all(abs(u-v) <= 2*error for k in keys for u, v in zip(a[k][i], b[k][j], strict=True))}
+
+        self.assertEqual(len(pos)*len(neg), plan["opposite_pairs"])
+        all_samples = ambiguous(x)
+        self.assertEqual(len(all_samples), 384)
+        self.assertEqual(len(all_samples), plan["indistinguishable_pairs"])
+        self.assertEqual(ambiguous(chosen), all_samples)
+        for key in x:
+            self.assertGreater(ambiguous([key]), all_samples)
+
+    def test_readings_do_not_switch_grids_and_ties_keep_the_earliest_finish(self):
+        first, second = (1, "probe_center", 60), (1, "rest_face", 300)
+        clear = [(300, 300), (300, 301)]
+        touching = [(300, 300), (300.5, 300)]
+        x = {first: clear, second: touching}
+        y = {first: touching, second: clear}
+        plan = study["minimum_samples"]
+        result = plan([([1, 0], x), ([1, -1], y)], .25)
+        self.assertEqual(result["indistinguishable_pairs"], 0)
+        self.assertEqual(len(result["samples"]), 2)
+        self.assertEqual(plan([([1, 0], {second: clear, first: clear})], .25)["samples"],
+                         [dict(use=1, channel="probe_center", time_s=60)])
+        for gains in ([1, 0], [0, -1]):
+            self.assertEqual(plan([(gains, {first: touching})], .25)["samples"], [])
+        # No single case changes histories between samples, even on a sign reversal.
+        flipped = plan([([1, 0], x), ([-1, 0], x)], .25)
+        self.assertEqual((flipped["opposite_pairs"], flipped["indistinguishable_pairs"]), (2, 1))
+        self.assertEqual(len(flipped["samples"]), 1)
+        common = plan([([1, 0], x), ([1, 0], {second: clear})], .25)
+        self.assertEqual((common["eligible"], common["indistinguishable_pairs"]), (1, 1))
+        with self.assertRaisesRegex(ValueError, "align"):
+            plan([([1], x)], .25)
+        with self.assertRaisesRegex(ValueError, "1 to 16"):
+            plan([([1, 0], {(1, "probe_center", t): clear for t in range(2, 19)})], .25)
+
     def test_closed_error_intervals_and_persistent_pair_identity(self):
         columns = {(1, "probe_center", 6): [(300, 300), (300.5, 300), (301, 300)],
                    (1, "rest_face", 9): [(293, 293), (294, 293), (293, 293)]}

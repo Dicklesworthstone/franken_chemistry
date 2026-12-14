@@ -37,7 +37,9 @@
 > under explicit melting and freezing time assumptions. A separate calibrated sensor model achieved 0.150 K mean absolute
 > temperature error over 240 held-out robot contacts in one session.
 > The [reversible coating example](docs/delivery/BD-554/README.md#reversible-coatings) compares
-> isolated premixes with a uniform film of the same mass. It estimates local network transitions.
+> isolated premixes with a uniform film of the same mass. The [pulse test](docs/delivery/BD-554/README.md#coating-pulse)
+> checks whether the skin reconnects while the body retains its original strands and shows when
+> this result changes on a finer grid.
 > Adhesion, clean release and coating lifetime remain unmeasured.
 >
 > **M0 exit (BD-075) remains open.** The [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) gate records in
@@ -245,6 +247,8 @@ To [save and replay a counted batch](docs/delivery/BD-554/counted/README.md#save
 put `--save-sample NEW_FILE` before `--empirical`. Reuse the exact recipe and weighing files with
 `--replay-sample FILE` to recalculate the report, including any finished article. You can add
 checks on replay. The saved file holds the inputs, so the checks use the original readings.
+Pipe the report into [a repeated-contact study](docs/delivery/BD-554/counted/README.md#how-much-rest-does-each-batch-need)
+to see which batches need more rest and whether a finer numerical grid changes the answer.
 
 Rust callers can save a weighed feed with `RealizedComposition::to_replay_bytes()` and restore it
 with `feed.joint_support().replay(&bytes)`. Replay requires the same batch source, recipe, programmed
@@ -304,11 +308,21 @@ material identities and distinct class allocations remain attached. See the
 Use [`--thermal-point` with a foam reaction](docs/implementation/RECIPE_COUPLED_RECHARGE.md#carry-a-foam-reaction-into-recharge)
 to derive escaped CO₂ and final article mass from the selected water reaction and gas retention. The report keeps
 the reaction balance alongside the temperature history and next-melt capacity.
+The [foam contact example](docs/delivery/BD-554/README.md#from-a-foam-reaction-to-the-next-contact)
+uses that history to show how brief melting can occur even when the final temperature is below onset.
 
 For a [counted sample of weighed articles](docs/implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles),
 use `--empirical` in the coupled command. Each observation keeps its own feed and finished mass readings, calibration
 and temperature history. The report averages J/g after dividing by each article's mass and retains the individual
 reports. All observations share one solver work allowance.
+The [next-contact example](docs/delivery/BD-554/README.md#can-a-finite-probe-melt-the-recovered-inventory)
+uses that report directly. In the synthetic comparison a 2 mm probe melts all the recovered inventory
+in a 50 g pad and only about 68% in a 75 g pad.
+The [contact and backing examples](docs/delivery/BD-554/README.md#how-much-of-the-melting-window-does-contact-reach)
+separate the pad surface temperature, the amount recharged, the energy actually stored and the heat
+that passes through to the support.
+[Search the recorded rest times](docs/delivery/BD-554/README.md#which-tested-rest-is-long-enough)
+for the first stage meeting explicit targets on every pad, melting endpoint and requested grid.
 
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed

@@ -313,8 +313,8 @@ def simulate(layers, forcing, step_s, rear_resistance=None):
     return drive(Column(layers, rear_resistance), forcing, step_s)
 
 
-def drive(col, forcing, step_s):
-    """Run one stage from a newly assembled or continued column."""
+def drive(col, forcing, step_s, *, on_step=None):
+    """Observe accepted states, including subdivisions, without adding forcing knots."""
     check(not col.iterations, "each stage requires a fresh energy ledger")
     check(positive(step_s) and 2 <= len(forcing) <= 10000, "need positive step and 2 to 10000 forcing knots")
     times, faces, backs = numeric_rows(forcing, 3)
@@ -334,6 +334,8 @@ def drive(col, forcing, step_s):
         front, rear = (v[i-1]+w*(v[i]-v[i-1]) for v in (faces, backs))
         if col.step(t1-t0, front, rear):
             steps += 1
+            if on_step is not None:
+                on_step(col, t0, t1, front, rear)
         else:
             mid = t0+(t1-t0)/2
             advance(t0, mid, i, depth+1)

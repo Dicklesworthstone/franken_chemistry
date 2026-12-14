@@ -3,7 +3,7 @@ import argparse
 import json
 import runpy
 from itertools import pairwise
-from math import ceil, fsum, isfinite, sqrt
+from math import ceil, fsum, isclose, isfinite, sqrt
 from pathlib import Path
 
 ex = runpy.run_path(str(Path(__file__).with_name("exposure.py")))
@@ -118,6 +118,137 @@ def step_count(times, step, rest, rest_step):
     return max(1, ceil(rest/rest_step)) + sum(max(1, ceil((b-a)/step)) for a, b in pairwise(times))
 
 
+def resolution_grids(test, protocol, refine_by):
+    """Refine the numerical discretization, keeping specimen and duty unchanged."""
+    probe = protocol["probe"]
+    check(all(type(n) is int and 1 <= n <= 1024 for n in (test["cells"], probe["cells"])),
+          "check article and probe cell counts")
+    grids = [(test, protocol)]
+    if refine_by is not None:
+        check(type(refine_by) is int and 2 <= refine_by <= 4, "use --refine-by 2, 3 or 4 with --rest-grid-s")
+        check(max(test["cells"], probe["cells"])*refine_by <= 1024, "reduce the refined cell counts")
+        finer = dict(test, cells=test["cells"]*refine_by, step_s=test["step_s"]/refine_by)
+        if "grid_K" in test:
+            check(positive(test["grid_K"]), "check the transition chart spacing")
+            finer["grid_K"] = test["grid_K"]/refine_by
+        fine_probe = dict(probe, cells=probe["cells"]*refine_by)
+        grids.append((finer, dict(protocol, probe=fine_probe, rest_step_s=protocol["rest_step_s"]/refine_by)))
+    return grids
+
+
+def check_grid_cost(grids, rests, *, outputs, solves, message, limit_steps=True):
+    """Count independent trajectories separately from reported cases."""
+    work = node_steps = observations = 0
+    for article, schedule in grids:
+        times, uses = article["times_s"], schedule["cycles"]
+        steps = sum(step_count(times, article["step_s"], rest, schedule["rest_step_s"]) for rest in rests)
+        cost = solves*steps*uses
+        work += cost
+        node_steps += cost*(article["cells"]+schedule["probe"]["cells"])
+        observations += outputs*uses*len(times)*len(rests)
+    check(node_steps <= 40000000 and observations <= 10000 and (not limit_steps or work <= 300000), message)
+
+
+def energy_rows(sessions):
+    """Check the cold-start article across alternating loaded contacts and unloaded rests."""
+    check(sessions, "expected a contact and rest history")
+    prior = 0.
+    capacity = sessions[0]["contact"][0]["remaining_chart_J_m2"]
+
+    def agrees(a, b):
+        return isclose(a, b, rel_tol=1e-10, abs_tol=1e-7)
+
+    fields = ("front_J_m2", "sensible_J_m2", "transition_J_m2", "rear_J_m2")
+    for session in sessions:
+        start, end = session["contact"][0], session["contact"][-1]
+        rest = session["after_rest"]
+        check(not end["cell_scale_unresolved"], "need a resolved contact endpoint")
+        check(agrees(prior, start["inventory_J_m2"]), "transition inventory changed between uses")
+        for state in (start, end, rest):
+            stored, available = state["inventory_J_m2"], state["remaining_chart_J_m2"]
+            check(nonnegative(stored) and nonnegative(available) and agrees(stored + available, capacity),
+                  "transition capacity changed between stages")
+        inventory = prior
+        for stage in (end, rest):
+            front, sensible, transition, rear = (float(stage[k]) for k in fields)
+            tolerance = 1e-5 + 1e-7*fsum(map(abs, (front, sensible, transition, rear)))
+            check(abs(front-rear-sensible-transition) <= tolerance and isfinite(tolerance),
+                  "contact or rest heat balance failed")
+            inventory += transition
+            check(agrees(inventory, stage["inventory_J_m2"]), "transition inventory does not close")
+        prior = rest["inventory_J_m2"]
+        row = {k: float(end[k]) for k in fields}
+        row.update(after_rest_available_J_m2=float(rest["remaining_chart_J_m2"]),
+                   recharged_J_m2=float(end["inventory_J_m2"]-rest["inventory_J_m2"]))
+        yield row
+
+
+def phase_targets(minimum_transition, recharge_fraction):
+    if minimum_transition is None and recharge_fraction is None:
+        return None
+    check(minimum_transition is None or nonnegative(minimum_transition), "require nonnegative transition heat")
+    check(recharge_fraction is None or (nonnegative(recharge_fraction) and recharge_fraction <= 1),
+          "require a recharge fraction in [0,1]")
+    return dict(minimum_transition_J_m2=minimum_transition, recharge_fraction=recharge_fraction)
+
+
+def phase_history(sessions):
+    """Release a fraction of the inventory at unloading, including any carry from earlier uses."""
+    rows = list(energy_rows(sessions))
+    for row, session in zip(rows, sessions, strict=True):
+        end = session["contact"][-1]
+        rest = session["after_rest"]
+        stored = float(end["inventory_J_m2"])
+        # A denominator below the inventory comparison tolerance cannot support a ratio.
+        tolerance = 1e-7 + 1e-10*(stored + end["remaining_chart_J_m2"])
+        row.update(start_inventory_J_m2=float(session["contact"][0]["inventory_J_m2"]),
+                   end_inventory_J_m2=stored,
+                   after_rest_inventory_J_m2=float(rest["inventory_J_m2"]),
+                   rest={k: float(rest[k]) for k in ("front_J_m2", "sensible_J_m2", "transition_J_m2", "rear_J_m2")},
+                   recharge_fraction=row["recharged_J_m2"]/stored if stored > tolerance else None)
+    return rows
+
+
+def phase_score(histories, targets, axis):
+    """Apply uptake on every use and recharge only where a later contact consumes it."""
+    uptake, recharge = targets["minimum_transition_J_m2"], targets["recharge_fraction"]
+    transitions, fractions, passed = [], [], {}
+    check(histories, "expected transition histories")
+    for key, rows in histories.items():
+        check(len(rows) >= 2, "recharge requires repeated contacts")
+        passed[key] = True
+        for use, row in enumerate(rows, 1):
+            heat = row["transition_J_m2"]
+            transitions.append((heat, key, use))
+            if uptake is not None and heat < uptake:
+                passed[key] = False
+            if use == len(rows):
+                continue
+            fraction = row["recharge_fraction"]
+            check(fraction is not None or recharge is None,
+                  "cannot score recharge without resolved transition inventory at release")
+            if fraction is not None:
+                fractions.append((fraction, key, use))
+                if recharge is not None and fraction < recharge:
+                    passed[key] = False
+    heat, key, use = min(transitions)
+    summary = dict(minimum_transition_J_m2=heat, transition_limit={axis: key, "use": use},
+                   minimum_recharge_fraction=None, recharge_limit=None, meets_targets=all(passed.values()))
+    if len(fractions) == len(transitions)-len(histories):
+        fraction, key, use = min(fractions)
+        summary.update(minimum_recharge_fraction=fraction, recharge_limit={axis: key, "after_use": use})
+    return summary, passed
+
+
+def add_recovery_options(parser):
+    parser.add_argument("--retain-fraction", type=float, help="Require at least this fraction of first-contact heat")
+    parser.add_argument("--refine-by", type=int, help="Repeat the rest search with 2, 3 or 4 times the resolution")
+    parser.add_argument("--minimum-transition-J-m2", type=float,
+                        help="Require at least this net transition uptake on every contact")
+    parser.add_argument("--recharge-fraction", type=float,
+                        help="Require this share of stored transition energy released between uses")
+
+
 def compare(layers, hot_K, times_s, step_s, protocol):
     with_pcm = history(layers, hot_K, times_s, step_s, **protocol)
     control = [dict(p, melt=None, freeze=None, initial_J_g=None, relaxation=None) for p in layers]
@@ -166,7 +297,8 @@ def contact_run(params, protocol, freeze_shift_K, relaxation):
 
 
 def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxation=None, *,
-           counted=False, pooled=None, rests=None, minimum_gain=None, retain_fraction=None):
+           counted=False, pooled=None, rests=None, minimum_gain=None, retain_fraction=None, refine_by=None,
+           minimum_transition=None, recharge_fraction=None):
     """Propagate each complete balance record, including its own thermal history."""
     coexist = runpy.run_path(str(Path(__file__).with_name("coexist.py")))
     amounts, groups, _ = ex["m"]["mass_feed"](record)
@@ -191,6 +323,7 @@ def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxat
     times, uses = test["times_s"], protocol["cycles"]
     check(type(uses) is int and 1 <= uses <= 20 and 2 <= len(times) <= 500
           and positive(protocol["rest_s"]), "check contact times, cycles and base rest")
+    targets = phase_targets(minimum_transition, recharge_fraction)
     grid = [protocol["rest_s"]]
     if rests is not None:
         check(counted and uses >= 2, "recovery needs counted observations and at least two uses")
@@ -203,43 +336,64 @@ def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxat
         check(nonnegative(minimum_gain) and nonnegative(retain_fraction) and retain_fraction <= 1,
               "require a nonnegative gain and a retained fraction in [0,1]")
     else:
-        check(minimum_gain is None and retain_fraction is None, "supply --rest-grid-s with recovery targets")
-    cells = test["cells"], protocol["probe"]["cells"]
-    check(all(type(n) is int and n > 0 for n in cells), "check article and probe cell counts")
-    steps = sum(step_count(times, test["step_s"], rest, protocol["rest_step_s"]) for rest in grid)
+        check(minimum_gain is None and retain_fraction is None and targets is None,
+              "supply --rest-grid-s with recovery targets")
+    check(refine_by is None or rests is not None, "use --refine-by with --rest-grid-s")
+    resolutions = resolution_grids(test, protocol, refine_by)
     runs = 3 if relaxation is not None else 2
     histories = len(draws) * (2 if pooled is not None else 1)
-    work = histories*steps*uses*runs
-    check(work*sum(cells) <= 40000000 and histories*uses*len(times)*len(grid) <= 10000
-          and (rests is None or work <= 300000),
-          "reduce the joint sample or thermal grid")
+    check_grid_cost(resolutions, grid, outputs=histories, solves=histories*runs,
+                    message="reduce the joint sample or thermal grid", limit_steps=rests is not None)
 
     if rests is not None:
-        def search(recipe, distribution):
+        def search(recipe, distribution, article, schedule):
             # Material properties and balance selections do not change with the rest.
-            prepared = [ex["blend_input"](recipe, cards, test, row, activity)
+            prepared = [ex["blend_input"](recipe, cards, article, row, activity)
                         for row in distribution.sample["reports"]]
             schedules = []
             for rest in grid:
-                duty = dict(protocol, rest_s=rest)
-                ends = {}
+                duty = dict(schedule, rest_s=rest)
+                ends, phases = {}, {}
                 for params, binding in prepared:
                     run = contact_run(params, duty, shift, relaxation)
                     ends[binding["point"]] = [s["contact"][-1] for s in run["sessions"]]
-                schedules.append(recovery_score(distribution, rest, ends, minimum_gain, retain_fraction))
+                    if targets is not None:
+                        phases[binding["point"]] = phase_history(run["sessions"])
+                row = recovery_score(distribution, rest, ends, minimum_gain, retain_fraction)
+                if targets is not None:
+                    row["phase"], passed = phase_score(phases, targets, "point")
+                    row["phase"].update(by_point_and_use=phases, passes_by_point=passed,
+                                        passing_fraction=distribution.frequency(passed))
+                    row["heat_passing_fraction"] = row["passing_fraction"]
+                    row["heat_passes_by_point"] = row["passes_by_point"]
+                    joint_pass = {k: decision and passed[k] for k, decision in row["passes_by_point"].items()}
+                    row.update(passes_by_point=joint_pass, passing_fraction=distribution.frequency(joint_pass),
+                               meets_targets=all(joint_pass.values()))
+                schedules.append(row)
             shortest = next((s["rest_s"] for s in schedules if s["meets_targets"]), None)
             return dict(empirical=distribution.summary, schedules=schedules, shortest_sampled_rest_s=shortest)
 
-        result = dict(colour="Estimated", admitted=False, grants=[], base_protocol=protocol,
-                      article=test, assumed_freeze_shift_K=shift, relaxation=relaxation, activity=activity,
-                      minimum_gain_J_m2=minimum_gain, retain_fraction=retain_fraction,
-                      **search(record, law))
-        if pooled is not None:
-            reference = search(other, control)
-            result["pooled_control"] = reference
-            for a, b in zip(result["schedules"], reference["schedules"], strict=True):
-                a["split_minus_pooled_front_J_m2"] = paired_difference(
-                    law, a["by_point_and_use"], b["by_point_and_use"])
+        def evaluate_grid(article, schedule):
+            result = dict(base_protocol=schedule, article=article, **search(record, law, article, schedule))
+            if pooled is not None:
+                reference = search(other, control, article, schedule)
+                result["pooled_control"] = reference
+                for a, b in zip(result["schedules"], reference["schedules"], strict=True):
+                    a["split_minus_pooled_front_J_m2"] = paired_difference(
+                        law, a["by_point_and_use"], b["by_point_and_use"])
+            return result
+
+        result = dict(colour="Estimated", admitted=False, grants=[], assumed_freeze_shift_K=shift,
+                      relaxation=relaxation, activity=activity, minimum_gain_J_m2=minimum_gain,
+                      retain_fraction=retain_fraction, **evaluate_grid(test, protocol))
+        if targets is not None:
+            result["phase_targets"] = targets
+        if refine_by is not None:
+            fine = evaluate_grid(*resolutions[1])
+            compare_resolution(law, result, fine)
+            if pooled is not None:
+                compare_resolution(control, result["pooled_control"], fine["pooled_control"])
+            result["refinement"] = dict(factor=refine_by, **fine)
         return result
 
     def evaluate(recipe, selections, distribution):
@@ -326,7 +480,21 @@ def recovery_score(law, rest, ends, minimum_gain, retain_fraction):
     return dict(rest_s=rest, by_point_and_use=by_point, minimum_increment_J_m2=gain,
                 limiting_point=label, limiting_use=use, minimum_fraction_of_first=fraction,
                 fraction_limiting_point=other, fraction_limiting_use=other_use,
-                passing_fraction=law.frequency(passed), meets_targets=all(passed.values()))
+                passes_by_point=passed, passing_fraction=law.frequency(passed), meets_targets=all(passed.values()))
+
+
+def compare_resolution(law, base, fine):
+    """Join by batch before counting. Equal marginal frequencies can hide different failures."""
+    fine["shortest_on_both_s"] = None
+    for a, b in zip(base["schedules"], fine["schedules"], strict=True):
+        x, y = a["passes_by_point"], b["passes_by_point"]
+        check(a["rest_s"] == b["rest_s"] and x.keys() == y.keys() == law.counts.keys(),
+              "align the rest and counted batch labels on both grids")
+        both = {k: x[k] and y[k] for k in law.counts}
+        b["changed_points"] = sorted(k for k in law.counts if x[k] != y[k])
+        b["passing_fraction_on_both"] = law.frequency(both)
+        if all(both.values()) and fine["shortest_on_both_s"] is None:
+            fine["shortest_on_both_s"] = b["rest_s"]
 
 
 def counted_contacts(law, reports, finite_rate):
@@ -367,7 +535,7 @@ def main():
                    help="Compare against a final mix of the same packages and counted selections")
     b.add_argument("--rest-grid-s", nargs="+", type=float, help="Test each listed rest with --empirical")
     b.add_argument("--minimum-gain-J-m2", type=float, help="Strict lower limit on gain over the sensible control")
-    b.add_argument("--retain-fraction", type=float, help="Require at least this fraction of each first contact")
+    add_recovery_options(b)
     b.add_argument("--activity")
     b.add_argument("--relaxation", help="JSON by layer with melt_s, freeze_s and source")
     args = cli.parse_args()
@@ -380,10 +548,12 @@ def main():
                             read_optional(args.relaxation), counted=True,
                             pooled=tuple(map(read, args.pooled_control)) if args.pooled_control else None,
                             rests=args.rest_grid_s, minimum_gain=args.minimum_gain_J_m2,
-                            retain_fraction=args.retain_fraction)
+                            retain_fraction=args.retain_fraction, refine_by=args.refine_by,
+                            minimum_transition=args.minimum_transition_J_m2, recharge_fraction=args.recharge_fraction)
         else:
             check(args.pooled_control is None, "use --pooled-control with --empirical")
-            check(args.rest_grid_s is None and args.minimum_gain_J_m2 is None and args.retain_fraction is None,
+            check(args.rest_grid_s is None and args.minimum_gain_J_m2 is None and args.retain_fraction is None
+                  and args.refine_by is None and args.minimum_transition_J_m2 is None and args.recharge_fraction is None,
                   "use --empirical for a recovery search")
             run = sample if args.sample is not None else blend
             selection = args.sample if args.sample is not None else args.weighed

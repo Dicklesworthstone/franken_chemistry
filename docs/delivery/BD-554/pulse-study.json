@@ -1,0 +1,26 @@
+{
+  "source": "Illustrative two-channel coating. Synthetic inputs for numerical exploration only.",
+  "precursors": [
+    {"id": "A", "functionality": 2, "g_per_mol_sites": 200},
+    {"id": "B", "functionality": 4, "g_per_mol_sites": 250}
+  ],
+  "layers": [
+    {"name": "interface", "slots": ["skin_A", "skin_B"], "cells": 2, "resistance_before": 0},
+    {"name": "body", "slots": ["body_A", "body_B"], "cells": 8, "resistance_before": 0}
+  ],
+  "illustrative_g": {"skin_A": 6, "skin_B": 16, "body_A": 37, "body_B": 51},
+  "area_m2": 0.1,
+  "material": {"rho_kg_m3": 1100, "cp_J_kgK": 1600, "k_W_mK": 0.2, "initial_K": 298.15},
+  "rear_resistance": 0,
+  "channels": [
+    {"ln_Af_kg_mol_s": 14, "Ef_kJ_mol": 60, "ln_Ar_per_s": 30, "Er_kJ_mol": 108},
+    {"ln_Af_kg_mol_s": 15, "Ef_kJ_mol": 65, "ln_Ar_per_s": 32, "Er_kJ_mol": 122}
+  ],
+  "age_s": 86400,
+  "plates_s_K_K": [
+    [0,298.15,298.15], [60,380,280], [150,380,280], [160,298.15,298.15],
+    [7360,298.15,298.15], [18160,298.15,298.15], [36160,298.15,298.15]
+  ],
+  "probe_s": 120,
+  "ineffective": [0, 0.05, 0.07]
+}

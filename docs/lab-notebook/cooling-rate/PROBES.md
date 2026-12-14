@@ -57,6 +57,26 @@ Its smallest separation was 0.055 K. We added the second grid after noticing the
 interval around the reversal. It contains the exact first-contact tie above. Even with all
 earlier probe and rest samples, the closest opposing pair differed by at most 0.0044 K.
 
+### Which readings can we leave out?
+
+**Two of the eight paired observations kept every distinction available in the full schedule**
+on the eleven closely spaced resistances. Read both probe midpoints 60 s into the first contact,
+then both exposed foam surfaces at the end of the first 300 s rest. This takes four temperatures.
+None of the eight observations sufficed alone. The comparison still needs a third contact to test
+the prediction against independent heat measurements.
+
+Here we keep both heat predictions for each case across the two numerical grids. A case that
+changes sign appears on both sides of the comparison. For each positive versus nonpositive pair
+we check all four combinations of grids, keeping each temperature history on one grid throughout.
+If even one combination fits the same error intervals on every reading, the pair remains ambiguous.
+That leaves **384 of 4,608** opposing pairs ambiguous, including four cases that disagree with
+themselves on refinement. Both the full and reduced schedules separate the same 4,224 pairs.
+
+The result depends on which resistances we sample. With only the seven original values, one
+pair of probe midpoint readings 10 s into the first contact separates all 1,440 opposing pairs
+on both grids. The [replay](#replay) prints the schedule for the selected inputs. Choose
+line 4 for the closely spaced resistances or line 1 for the original seven values.
+
 ### Cross-grid predictions
 
 We treated each finer simulation's earlier readings as synthetic input to the base grid. One
@@ -67,6 +87,7 @@ We scored the sign only after matching. All 132 cases had at least one match.
 |---|---:|---:|---:|---:|
 | First probe trace | 60 | 0 | 72 | 2 |
 | First probe trace and first rest face | 88 | 0 | 44 | 6 |
+| First probe at 60 s and first rest face | 88 | 0 | 44 | 6 |
 | Both earlier probe traces | 84 | 0 | 48 | 6 |
 | Both earlier probe traces and rest faces | 88 | 0 | 44 | 6 |
 
@@ -97,11 +118,12 @@ Every line includes inputs, publication evidence and the control and candidate t
 The base uses 24 article cells and 12 probe cells, with 1 s contact and 2 s rest steps.
 Each refinement doubles the cells and halves the time steps. Lines 1, 2, 4 and 7 include
 the additional `--refine` result. Only temperatures before use three enter the matcher.
-Run from the repository root and replace 7 with the desired line.
+Run from the repository root and replace 4 with the desired line. The reading plan is calculated
+from the full set of scenarios before comparing the original report to the archive.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-python3 -IB -Werror - 7 <<'PY'
+python3 -IB -Werror - 4 <<'PY'
 import json, runpy, sys
 from pathlib import Path
 
@@ -113,7 +135,8 @@ row = json.loads(rows[line-1])
 probe = runpy.run_path("docs/delivery/BD-554/probe_study.py")
 actual = probe["run"](probe["foam"]["inventory"](), row["specimen"], row["base_test"], row["layout"],
                       row["study"], row["compression"]["assumptions"], row["readings"],
-                      refine="refinement" in row)
+                      refine="refinement" in row, plan_readings=True)
+print(actual.pop("reading_plan"))
 print(actual["refinement"]["combined"] if "refinement" in actual else actual["compatible"])
 if actual != row:
     raise SystemExit("replay differs, check source identity and numerical differences")
@@ -121,8 +144,8 @@ PY
 ```
 
 To reproduce the cross-grid table directly from the archived histories, run the following
-from the same directory. The two inner loops change the number of earlier uses and whether
-to include the article's face temperature after rest.
+from the same directory. Each row selects the number of earlier uses, whether to include
+the surface temperatures after rest and whether to keep only the 60 s probe sample.
 
 ```sh
 python3 -IB -Werror - <<'PY'
@@ -137,18 +160,18 @@ def channels(run):
     return probe["signals"](run["cases"], run["uniform"])
 predicted, readings = channels(base), channels(fine)
 gains = [c["gain_J_m2"][-1] for c in base["cases"]]
-for uses in (1, 2):
-    for rest in (False, True):
-        counts = Counter()
-        for i, case in enumerate(fine["cases"]):
-            samples = [dict(use=u, channel=c, time_s=t, candidate_K=v[i][0], uniform_K=v[i][1])
-                       for (u,c,t),v in readings.items() if u <= uses and (rest or c == "probe_center")]
-            result = probe["compatible"](gains, predicted, base["study"]["error_K"], samples)
-            actual = case["gain_J_m2"][-1]
-            answer = "positive" if actual > 0 else "nonpositive"
-            said = result["last_use"]
-            counts["ambiguous" if said == "ambiguous" else "correct" if said == answer else "wrong"] += 1
-            counts["outside"] += int(not result["minimum_gain_J_m2"] <= actual <= result["maximum_gain_J_m2"])
-        print(uses, rest, counts)
+for uses, rest, single in [(1, False, False), (1, True, False), (1, True, True), (2, False, False), (2, True, False)]:
+    counts = Counter()
+    for i, case in enumerate(fine["cases"]):
+        samples = [dict(use=u, channel=c, time_s=t, candidate_K=v[i][0], uniform_K=v[i][1])
+                   for (u,c,t),v in readings.items() if u <= uses and
+                   (rest if c == "rest_face" else not single or t == 60)]
+        result = probe["compatible"](gains, predicted, base["study"]["error_K"], samples)
+        actual = case["gain_J_m2"][-1]
+        answer = "positive" if actual > 0 else "nonpositive"
+        said = result["last_use"]
+        counts["ambiguous" if said == "ambiguous" else "correct" if said == answer else "wrong"] += 1
+        counts["outside"] += int(not result["minimum_gain_J_m2"] <= actual <= result["maximum_gain_J_m2"])
+    print(uses, rest, single, counts)
 PY
 ```

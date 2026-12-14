@@ -221,10 +221,12 @@ def freezing_times(law, freezing):
     return sorted(rates)
 
 
-def recovery(report, specimen, test, rests, freezing=None, minimum_gain=0., retain_fraction=0., compression=None):
+def recovery(report, specimen, test, rests, freezing=None, minimum_gain=0., retain_fraction=0., compression=None,
+             *, minimum_transition=None, recharge_fraction=None, refine_by=None):
     """Shortest sampled rest with an advantage over the unfilled foil on every use and rate."""
     protocol, law = test["protocol"], test["relaxation"]
     rates = freezing_times(law, freezing)
+    targets = cycles["phase_targets"](minimum_transition, recharge_fraction)
     times, uses = test["times_s"], protocol["cycles"]
     check(cycles["nonnegative"](retain_fraction) and retain_fraction <= 1, "require a fraction from zero to one")
     check(type(uses) is int and 2 <= uses <= 20 and positive(protocol["rest_s"])
@@ -232,26 +234,69 @@ def recovery(report, specimen, test, rests, freezing=None, minimum_gain=0., reta
           "supply at least two uses, a valid rest schedule and a nonnegative heat target")
     check(isinstance(rests, (tuple, list)) and 1 <= len(rests) <= 64 and all(map(positive, rests))
           and len(set(rests)) == len(rests), "need distinct positive rest times")
-    check(type(test["cells"]) is int and type(protocol["probe"]["cells"]) is int, "check cell counts")
-    steps = sum(cycles["step_count"](times, test["step_s"], rest, protocol["rest_step_s"]) for rest in rests)
-    # PCM, sensible, instantaneous and actual unfilled foil, each with its own history.
-    work = 4*steps*uses*len(rates)
-    check(work <= 300000 and work*(test["cells"]+protocol["probe"]["cells"]) <= 40000000
-          and uses*len(rates)*len(rests)*len(times) <= 10000, "reduce the recovery grid")
-    fields = ("front_J_m2", "foil_front_J_m2", "minus_foil_front_J_m2", "incremental_front_J_m2",
-              "instant_control_front_J_m2")
+    grids = cycles["resolution_grids"](test, protocol, refine_by)
+    # One filled history per rate. The sensible, instantaneous and unfilled controls
+    # each need a separate history per rest but none depends on the freezing time.
+    cycles["check_grid_cost"](grids, rests, outputs=len(rates), solves=len(rates)+3,
+                              message="reduce the recovery grid")
+
+    def evaluate(article, duty):
+        return _recovery_grid(report, specimen, dict(article, protocol=duty), rests, rates, minimum_gain,
+                              retain_fraction, compression, targets, compare_grids=refine_by is not None)
+
+    base = evaluate(*grids[0])
+    if refine_by is not None:
+        fine = evaluate(*grids[1])
+        compare_rates(base, fine, rates)
+        base["refinement"] = dict(factor=refine_by, **fine)
+    return base
+
+
+def compare_rates(base, fine, rates):
+    """Pair each assumed time with itself. The scenarios have no occurrence weights."""
+    def outcomes(row):
+        histories = row["histories"]
+        passed = {h["freeze_s"]: h["meets_targets"] for h in histories}
+        check(len(histories) == len(rates) and passed.keys() == set(rates), "align freezing times on both grids")
+        check(all(passed.values()) == row["meets_targets"], "inconsistent recovery results across freezing times")
+        return passed
+
+    fine["shortest_on_both_s"] = None
+    for a, b in zip(base["schedules"], fine["schedules"], strict=True):
+        check(a["rest_s"] == b["rest_s"], "align rest times on both grids")
+        x, y = outcomes(a), outcomes(b)
+        b["changed_freeze_s"] = [tau for tau in rates if x[tau] != y[tau]]
+        if a["meets_targets"] and b["meets_targets"] and fine["shortest_on_both_s"] is None:
+            fine["shortest_on_both_s"] = b["rest_s"]
+
+
+def _recovery_grid(report, specimen, test, rests, rates, minimum_gain, retain_fraction, compression, targets,
+                   *, compare_grids):
+    protocol, law, times = test["protocol"], test["relaxation"], test["times_s"]
     schedules = []
     for rest in sorted(rests):
         histories, scores, retained = [], [], []
+        phases = {}
+        params = dict(test, protocol=dict(protocol, rest_s=rest), relaxation=dict(law, freeze_s=rates[0]))
+        run = simulate(report, specimen, compression=compression, **params)
+        layer, = run["layers"]
         for tau in rates:
-            params = dict(test, protocol=dict(protocol, rest_s=rest), relaxation=dict(law, freeze_s=tau))
-            run = simulate(report, specimen, compression=compression, **params)
+            sessions = run["sessions"]
+            if tau != rates[0]:
+                filled = dict(layer, relaxation=dict(law, freeze_s=tau))
+                sessions = cycles["history"]([filled], run["hot_K"], times, run["step_s"], **run["protocol"])
             rows = []
-            for use, session in enumerate(run["sessions"], 1):
+            heat_pass = True
+            for use, (session, reference) in enumerate(zip(sessions, run["sessions"], strict=True), 1):
                 end = session["contact"][-1]
-                check(not end["cell_scale_unresolved"] and all(isfinite(end[k]) for k in fields),
+                controls = reference["contact"][-1]
+                heat, foil = end["front_J_m2"], controls["foil_front_J_m2"]
+                row = dict(front_J_m2=float(heat), foil_front_J_m2=float(foil),
+                           minus_foil_front_J_m2=float(heat-foil),
+                           incremental_front_J_m2=float(heat-controls["sensible_control_front_J_m2"]),
+                           instant_control_front_J_m2=float(controls["instant_control_front_J_m2"]))
+                check(not end["cell_scale_unresolved"] and all(map(isfinite, row.values())),
                       "need a resolved finite contact endpoint")
-                row = {key: float(end[key]) for key in fields}
                 rows.append(row)
                 first_heat = rows[0]["front_J_m2"]
                 check(first_heat > 0, "need positive first-contact heat for the recovery fraction")
@@ -259,18 +304,35 @@ def recovery(report, specimen, test, rests, freezing=None, minimum_gain=0., reta
                 check(isfinite(fraction), "nonfinite recovery fraction")
                 scores.append((row["minus_foil_front_J_m2"], tau, use))
                 retained.append((fraction, tau, use))
-            histories.append(dict(freeze_s=tau, contacts=rows))
+                heat_pass &= row["minus_foil_front_J_m2"] > minimum_gain and fraction >= retain_fraction
+            history = dict(freeze_s=tau, contacts=rows)
+            if compare_grids:
+                history["meets_targets"] = heat_pass
+            if targets is not None:
+                phases[tau] = cycles["phase_history"](sessions)
+                history["phase_by_use"] = phases[tau]
+            histories.append(history)
         value, freeze, weakest = min(scores)
         fraction, slow, use = min(retained)
-        schedules.append(dict(rest_s=rest, minimum_minus_foil_J_m2=value, limiting_freeze_s=freeze,
-                              limiting_use=weakest, minimum_fraction_of_first=fraction,
-                              fraction_limiting_freeze_s=slow, fraction_limiting_use=use,
-                              meets_targets=value > minimum_gain and fraction >= retain_fraction, histories=histories))
+        row = dict(rest_s=rest, minimum_minus_foil_J_m2=value, limiting_freeze_s=freeze,
+                   limiting_use=weakest, minimum_fraction_of_first=fraction,
+                   fraction_limiting_freeze_s=slow, fraction_limiting_use=use,
+                   meets_targets=value > minimum_gain and fraction >= retain_fraction, histories=histories)
+        if targets is not None:
+            row["phase"], phase_pass = cycles["phase_score"](phases, targets, "freeze_s")
+            row["meets_heat_targets"] = row["meets_targets"]
+            row["meets_targets"] = row["meets_heat_targets"] and row["phase"]["meets_targets"]
+            if compare_grids:
+                for history in histories:
+                    history["meets_targets"] &= phase_pass[history["freeze_s"]]
+        schedules.append(row)
     # No interpolation or assumption that every longer rest succeeds.
     first = next((r["rest_s"] for r in schedules if r["meets_targets"]), None)
     advantage = next((r["rest_s"] for r in schedules if r["minimum_minus_foil_J_m2"] > minimum_gain), None)
-    loads = {k: run[k] for k in ("compression", "load", "foil_load") if k in run}
-    return dict(colour="Estimated", admitted=False, grants=[], specimen=specimen, foil=run["foil"], **loads,
+    details = {k: run[k] for k in ("compression", "load", "foil_load") if k in run}
+    if targets is not None:
+        details["phase_targets"] = targets
+    return dict(colour="Estimated", admitted=False, grants=[], specimen=specimen, foil=run["foil"], **details,
                 evidence=run["evidence"], phase_model=run["phase_model"], base_test=test,
                 target_J_m2=minimum_gain, retain_fraction=retain_fraction, schedules=schedules,
                 shortest_for_gain_alone_s=advantage, shortest_sampled_rest_s=first)
@@ -319,21 +381,10 @@ def layout_contacts(layers, test, inventory, load=None, *, record_probe=False):
           "layout changed material inventory")
     history = cycles["history"](layers, test["hot_K"], test["times_s"], test["step_s"],
                                 record_probe=record_probe, **conditions(test["protocol"], layers, load))
-    contacts, prior = [], 0.
-    for session in history:
-        start, end = session["contact"][0], session["contact"][-1]
-        rest = session["after_rest"]
-        check(not end["cell_scale_unresolved"], "need a resolved contact endpoint")
-        row = {k: float(end[k]) for k in ("front_J_m2", "sensible_J_m2", "transition_J_m2", "rear_J_m2")}
-        row.update(after_rest_available_J_m2=float(rest["remaining_chart_J_m2"]),
-                   recharged_J_m2=float(end["inventory_J_m2"]-rest["inventory_J_m2"]))
-        check(all(isfinite(v) for v in row.values())
-              and isclose(prior, start["inventory_J_m2"], rel_tol=1e-10, abs_tol=1e-7)
-              and isclose(prior+end["transition_J_m2"]+rest["transition_J_m2"],
-                          rest["inventory_J_m2"], rel_tol=1e-10, abs_tol=1e-7),
-              "invalid contact heat, phase carry or recharge balance")
-        prior = rest["inventory_J_m2"]
-        if record_probe:
+    contacts = list(cycles["energy_rows"](history))
+    if record_probe:
+        for row, session in zip(contacts, history, strict=True):
+            rest = session["after_rest"]
             # The initial condition is discontinuous. Keep only positive-time readings,
             # including the resolution flag that determines their eligibility.
             fields = ("time_s", "probe_center_K", "probe_mean_K", "probe_face_K", "article_face_K",
@@ -346,7 +397,6 @@ def layout_contacts(layers, test, inventory, load=None, *, record_probe=False):
             rest_s = test["protocol"]["rest_s"]
             row.update(rest_s=rest_s, after_rest_face_K=float(rest["article_face_K"]),
                        rest_unresolved=bool(rest_s <= 1 or sqrt(alpha*rest_s) <= test["protocol"]["cell_size_m"]))
-        contacts.append(row)
     return contacts
 
 
@@ -471,7 +521,7 @@ if __name__ == "__main__":
     cli.add_argument("--rest-grid-s", nargs="+", type=float, help="compare these constant rests between uses")
     cli.add_argument("--freeze-grid-s", nargs="+", type=float, help="test each assumed freezing time at every rest")
     cli.add_argument("--minimum-gain-J-m2", type=float, help="require strictly more than this gain over the foil")
-    cli.add_argument("--retain-fraction", type=float, help="require at least this fraction of first-contact heat")
+    cycles["add_recovery_options"](cli)
     cli.add_argument("--layout", help="compare volume profiles with a uniform article of equal inventory")
     cli.add_argument("--compression", help="JSON assumptions for reversible compression of the paired PU foams")
     args = cli.parse_args()
@@ -479,6 +529,9 @@ if __name__ == "__main__":
         test = cycles["read"](args.test)
         compression = cycles["read_optional"](args.compression)
         check("compression" not in test, "supply the compression model only through --compression")
+        check((args.minimum_transition_J_m2 is None and args.recharge_fraction is None and args.refine_by is None)
+              or (args.rest_grid_s is not None and args.layout is None),
+              "supply --rest-grid-s without --layout for transition targets or refinement")
         if args.layout is not None:
             check(args.rest_grid_s is None and args.minimum_gain_J_m2 is None and args.retain_fraction is None,
                   "compare layouts at a fixed duty without recovery search options")
@@ -492,7 +545,8 @@ if __name__ == "__main__":
             target = 0. if args.minimum_gain_J_m2 is None else args.minimum_gain_J_m2
             retain = 0. if args.retain_fraction is None else args.retain_fraction
             result = recovery(inventory(), args.specimen, test, args.rest_grid_s, args.freeze_grid_s, target, retain,
-                              compression)
+                              compression, minimum_transition=args.minimum_transition_J_m2,
+                              recharge_fraction=args.recharge_fraction, refine_by=args.refine_by)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ImportError, subprocess.SubprocessError, ArithmeticError, KeyError, TypeError,
             IndexError, AttributeError, ValueError, RuntimeError) as err:

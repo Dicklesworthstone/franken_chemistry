@@ -1,0 +1,10 @@
+{
+  "recipe_blake3": "5ada06bd1d5ea5978e2673cc292437ddc8188876076b0c0fb7088cbc9943e533",
+  "weighing_record_blake3": "a7c672d1e975690eb34d37440c8228963211d03c399953d5070f857778a2c5b3",
+  "capsule_id": "fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0",
+  "heating_source": "Synthetic uniform pad, constant heating properties over 290 to 340 K and linear melting. No observations.",
+  "area_m2": 0.1, "thickness_m": 0.01, "cells": 24,
+  "k_W_mK": 0.04, "resistance_before": 0.005, "cp_J_kgK": 1500,
+  "hot_K": 340, "melt_fraction": [[330, 0], [335, 1]],
+  "times_s": [0, 10, 60, 120, 300, 600, 1200], "step_s": 1
+}

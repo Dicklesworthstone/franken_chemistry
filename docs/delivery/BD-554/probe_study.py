@@ -3,6 +3,7 @@ import argparse
 import json
 import runpy
 import subprocess
+from itertools import product
 from math import isfinite
 from pathlib import Path
 
@@ -36,6 +37,57 @@ def signals(cases, controls):
 
 def distance(a, b):
     return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
+
+
+def minimum_samples(grids, error):
+    """Preserve every distinguishable opposing pair with the fewest paired observations."""
+    check(1 <= len(grids) <= 2 and cycles["nonnegative"](error) and isfinite(2*error),
+          "supply one or two grids and a finite absolute sensor error")
+    keys = sorted(set.intersection(*(set(columns) for _, columns in grids)))
+    check(1 <= len(keys) <= 16, "plan readings with 1 to 16 common resolved sampling times")
+    n = len(grids[0][0])
+    wins, losses, sensors = set(), set(), []
+    for gains, columns in grids:
+        check(0 < n <= 512 and len(gains) == n and all(map(isfinite, gains))
+              and all(len(columns[k]) == n for k in keys), "align the sensor cases")
+        # A change of sign puts the same case on both sides, as in refinement().
+        for i, gain in enumerate(gains):
+            (wins if gain > 0 else losses).add(i)
+        sensors.append([columns[k] for k in keys])
+
+    # A bit represents one paired measurement. For a fixed pair of histories,
+    # taking only overlapping readings cannot separate them. Each history stays
+    # on one grid throughout, though the two histories may use different grids.
+    full = (1 << len(keys)) - 1
+    insufficient = bytearray(full+1)
+    ambiguous = 0
+    for i, j in product(wins, losses):
+        overlaps = []
+        for left, right in product(sensors, repeat=2):
+            overlap = sum(1 << k for k in range(len(keys)) if distance(left[k][i], right[k][j]) <= 2*error)
+            if overlap == full:
+                # Even the full schedule cannot distinguish this pair.
+                ambiguous += 1
+                break
+            overlaps.append(overlap)
+        else:
+            for mask in overlaps:
+                insufficient[mask] = 1
+
+    # Subsets of an insufficient schedule also fail. Descending order propagates
+    # every exclusion once, then the lowest mask breaks ties by earliest finish.
+    best = full
+    for mask in range(full, -1, -1):
+        if insufficient[mask]:
+            bits = mask
+            while bits:
+                insufficient[mask ^ (bits & -bits)] = 1
+                bits &= bits-1
+        elif mask.bit_count() <= best.bit_count():
+            best = mask
+    samples = [dict(use=u, channel=c, time_s=t) for k, (u, c, t) in enumerate(keys) if best & (1 << k)]
+    return dict(eligible=len(keys), samples=samples, opposite_pairs=len(wins)*len(losses),
+                indistinguishable_pairs=ambiguous)
 
 
 def discrimination(gains, columns, error):
@@ -169,16 +221,18 @@ def refinement(base, fine):
             "fine_compatible": fine["compatible"], "combined": range_summary(keep, values)}
 
 
-def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False):
+def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False, plan_readings=False):
     base = forecast(report, specimen, test, layout, study, compression, readings)
+    grids = [base]
     if refine:
-        protocol = test["protocol"]
-        probe = protocol["probe"]
-        finer = dict(test, cells=test["cells"]*2, step_s=test["step_s"]/2,
-                     protocol=dict(protocol, probe=dict(probe, cells=probe["cells"]*2),
-                                   rest_step_s=protocol["rest_step_s"]/2))
-        fine = forecast(report, specimen, finer, layout, study, compression, readings)
+        finer, protocol = cycles["resolution_grids"](test, test["protocol"], 2)[1]
+        fine = forecast(report, specimen, dict(finer, protocol=protocol), layout, study, compression, readings)
         base["refinement"] = refinement(base, fine)
+        grids.append(fine)
+    if plan_readings:
+        inputs = [([c["gain_J_m2"][-1] for c in grid["cases"]], signals(grid["cases"], grid["uniform"]))
+                  for grid in grids]
+        base["reading_plan"] = minimum_samples(inputs, study["error_K"])
     return base
 
 
@@ -191,11 +245,14 @@ if __name__ == "__main__":
     cli.add_argument("--compression", help="optional reversible compression model")
     cli.add_argument("--readings", help="paired probe midpoint or rest face temperatures from earlier uses")
     cli.add_argument("--refine", action="store_true", help="also evaluate twice the cells at half the time steps")
+    cli.add_argument("--plan-readings", action="store_true",
+                     help="find the fewest paired readings preserving every separable last-use sign comparison")
     args = cli.parse_args()
     try:
         read, optional = cycles["read"], cycles["read_optional"]
         result = run(foam["inventory"](), args.specimen, read(args.test), read(args.layout), read(args.study),
-                     optional(args.compression), optional(args.readings), refine=args.refine)
+                     optional(args.compression), optional(args.readings), refine=args.refine,
+                     plan_readings=args.plan_readings)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ImportError, subprocess.SubprocessError, ArithmeticError, KeyError, TypeError,
             IndexError, AttributeError, ValueError, RuntimeError) as err:

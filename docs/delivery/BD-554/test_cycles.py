@@ -1,4 +1,5 @@
 """Independent contact solutions, conservation and reversal tests."""
+from copy import deepcopy
 import runpy
 import unittest
 from math import pi, sqrt
@@ -23,6 +24,62 @@ def protocol(**params):
 
 
 class ContactTests(unittest.TestCase):
+    def test_transition_accounting_preserves_signed_rest_and_carried_energy(self):
+        # Delayed melting continues during an insulated rest. On reuse the
+        # denominator includes stored energy from the previous contact.
+        pad = dict(sample, melt=[[302, 0], [302, 4]],
+                   relaxation=dict(melt_s=100, freeze_s=30, source="finite test"))
+        history = c["history"]([pad], 340, [0, 10], 1, **protocol())
+        a, b = c["phase_history"](history)
+        self.assertLess(a["recharged_J_m2"], 0)
+        self.assertLess(a["recharge_fraction"], 0)
+        self.assertEqual(b["start_inventory_J_m2"], a["after_rest_inventory_J_m2"])
+        self.assertGreater(b["end_inventory_J_m2"], b["transition_J_m2"])
+        for row in (a, b):
+            self.assertAlmostEqual(row["recharged_J_m2"], -row["rest"]["transition_J_m2"])
+            self.assertAlmostEqual(row["recharge_fraction"], row["recharged_J_m2"]/row["end_inventory_J_m2"])
+        summary, passed = c["phase_score"]({"pad": [a, b]}, c["phase_targets"](None, 0), "point")
+        self.assertFalse(passed["pad"])
+        self.assertEqual(summary["recharge_limit"], {"point": "pad", "after_use": 1})
+
+    def test_transition_and_recharge_keep_their_own_denominators_and_last_use(self):
+        score = c["phase_score"]
+        targets = c["phase_targets"](5, .75)
+        rows = [dict(transition_J_m2=6, recharge_fraction=.75),
+                dict(transition_J_m2=5, recharge_fraction=-.5)]
+        summary, passed = score({"pad": rows}, targets, "point")
+        self.assertTrue(passed["pad"])
+        self.assertEqual(summary["minimum_recharge_fraction"], .75)
+        self.assertEqual(summary["transition_limit"], {"point": "pad", "use": 2})
+        rows[-1]["transition_J_m2"] = 4.99
+        self.assertFalse(score({"pad": rows}, targets, "point")[0]["meets_targets"])
+        rows.append(dict(transition_J_m2=6, recharge_fraction=1))
+        summary, _ = score({"pad": rows}, c["phase_targets"](None, 0), "point")
+        self.assertFalse(summary["meets_targets"])
+        self.assertEqual(summary["recharge_limit"]["after_use"], 2)
+
+    def test_unresolved_inventory_and_inconsistent_stages(self):
+        for pad in (sample, dict(sample, melt=[[301, 0], [301, 1e-9]])):
+            sessions = c["history"]([pad], 340, [0, 10], 1, **protocol())
+            rows = c["phase_history"](sessions)
+            self.assertIsNone(rows[0]["recharge_fraction"])
+            summary, _ = c["phase_score"]({"x": rows}, c["phase_targets"](1, None), "point")
+            self.assertIsNone(summary["minimum_recharge_fraction"])
+            self.assertFalse(summary["meets_targets"])
+            with self.assertRaisesRegex(ValueError, "resolved transition inventory"):
+                c["phase_score"]({"x": rows}, c["phase_targets"](None, 0), "point")
+        for change, message in (
+            (lambda s: s[0]["after_rest"].update(front_J_m2=1), "heat balance"),
+            (lambda s: s[0]["contact"][-1].update(rear_J_m2=1), "heat balance"),
+            (lambda s: s[0]["contact"][-1].update(transition_J_m2=1, rear_J_m2=-1), "inventory"),
+            (lambda s: s[1]["contact"][0].update(inventory_J_m2=1), "between uses"),
+            (lambda s: s[1]["after_rest"].update(remaining_chart_J_m2=2), "capacity"),
+        ):
+            bad = deepcopy(sessions)
+            change(bad)
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                c["phase_history"](bad)
+
     def test_total_preserves_joint_draw_across_contacts(self):
         def draw(values):
             return dict(sessions=[dict(contact=[dict(front_J_m2=v, incremental_front_J_m2=v-3,
