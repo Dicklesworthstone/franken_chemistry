@@ -1386,10 +1386,50 @@ a.tag:hover {
   padding-top: 1.1rem;
   border-top: 1px solid var(--line);
 }
-.prose > h2:first-child {
+.prose > h2:first-child,
+.prose > .cv:first-child > h2:first-child {
   margin-top: 0;
   border-top: 0;
   padding-top: 0;
+}
+/* A plan page's prose comes in runs of whole blocks (src/plan.ts), which keep the spacing of one flat column: no
+   block ends in a bottom margin, and each run after the first opens 1.1em down, like every block after another.
+   The browser laid out and watched every line and link of a long page at load and on every scroll frame; a run is
+   now skipped until it comes near the window, holding a guessed height (--d desktop, --p phone) until it has been
+   drawn once, after which the browser remembers its real one (site.js draws each run once while the page is idle).
+   Containment clips a run's painting to its box; the clip margin leaves room for the headings' # links, which hang
+   to the left. Browsers without overflow-clip-margin, and pages without scripts (nothing would draw the runs to
+   learn their heights), keep the runs as plain blocks. */
+.prose > .cv {
+  max-width: none;
+  margin: 0;
+}
+.cv > * {
+  max-width: 47rem;
+}
+.cv > .wide {
+  max-width: none;
+}
+.cv > * + *,
+:where(.cv + .cv) > :first-child {
+  margin-top: 1.1em;
+}
+@supports (overflow-clip-margin: 1px) {
+  .js .prose > .cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--d, 2000px);
+    overflow-clip-margin: 3rem;
+  }
+  @media (max-width: 599px) {
+    .js .prose > .cv {
+      contain-intrinsic-size: auto var(--p, 4000px);
+    }
+  }
+}
+@media print {
+  .js .prose > .cv {
+    content-visibility: visible;
+  }
 }
 .prose h3 {
   font-size: 1.22rem;

@@ -107,6 +107,36 @@ new ResizeObserver(() => {
 // layout (often a whole-page one, just after a web font arrived) inside the script's own task.
 frame();
 
+/* Long pages skip what is far from the window (content-visibility: auto; a plan page's runs of prose in site.css),
+   and each skipped block holds a guessed height until it is first drawn. Once the page has loaded, each is drawn
+   once while the browser is idle, one per frame from the top, so the browser remembers its real height
+   (contain-intrinsic-size: auto): the page's length, the scrollbar and the progress bar are then exact, and a block
+   coming into view later needs no fresh layout. */
+const skippable = $$(".prose > .cv, main > *");
+if (skippable.length && CSS.supports("overflow-clip-margin", "1px")) {
+  const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
+  let skipped = [];
+  let next = 0;
+  // Drawn with the containment it has when on screen, so margins stay inside it and the height it keeps is the same.
+  const draw = () => {
+    const block = skipped[next++];
+    if (!block) return;
+    block.style.contain = "layout style paint";
+    block.style.contentVisibility = "visible";
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        block.style.contentVisibility = block.style.contain = "";
+        idle(draw);
+      }),
+    );
+  };
+  const loaded = new Promise((r) => (document.readyState === "complete" ? r() : addEventListener("load", r, { once: true })));
+  Promise.all([loaded, document.fonts.ready]).then(() => {
+    skipped = skippable.filter((block) => getComputedStyle(block).contentVisibility === "auto");
+    idle(draw);
+  });
+}
+
 const menu = $(".menu");
 if (menu) {
   addEventListener("click", (event) => {

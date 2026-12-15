@@ -1,7 +1,9 @@
 import { blurbs } from "./blurbs";
 import { escape } from "./layout";
 import { icon, title as heading } from "./parts";
-import { entries, groups, groupSlug, ref, version, words, type Entry } from "./plan";
+import { entries, groups, groupSlug, ref, render, version, words, type Entry } from "./plan";
+
+type Token = Entry["body"][number];
 
 const n = (v: number) => v.toLocaleString("en-US");
 const short = (g: string) => g.split(" · ")[0]!;
@@ -16,6 +18,71 @@ const contents = (entry: Entry) =>
   outline(entry)
     .map((s) => `<a href="#${s.id}"${s.level === 3 ? ' class="h3"' : ""}>${escape(s.title)}</a>`)
     .join("");
+
+/** The prose cut into runs of whole top-level blocks: a run starts at each top-level heading (or at the rule just
+ *  before one) and at the next block once a run holds about RUN characters of text. The browser laid out a long
+ *  chapter whole at load and watched every one of its links on every scroll frame; site.css skips each run until
+ *  it comes near the window (content-visibility: auto), holding the height `size` guesses until it has been drawn.
+ *  No run ends in a rule, the one block with a bottom margin, so the runs keep the spacing of one flat column. */
+const RUN = 6000;
+function runs(body: Token[]) {
+  const out: Token[][] = [];
+  let run: Token[] = [];
+  let text = 0;
+  const heading = (k: number) => body[k]?.type === "heading_open" && body[k]!.level === 0;
+  for (const [i, t] of body.entries()) {
+    const afterRule = run.at(-1)?.type === "hr";
+    const top = t.level === 0 && t.nesting >= 0 && run.length > 0;
+    if (top && (((heading(i) || text >= RUN) && !afterRule) || (t.type === "hr" && heading(i + 1)))) {
+      out.push(run);
+      run = [];
+      text = 0;
+    }
+    run.push(t);
+    if (t.type === "inline" || t.type === "fence" || t.type === "code_block") text += t.content.length;
+  }
+  if (run.length) out.push(run);
+  return out;
+}
+/** A first guess at a run's height in pixels on a desktop (--d) and a phone (--p), fitted to the heights Chrome
+ *  draws at 1440 and 390 px wide; the browser keeps the real height once it has drawn the run. */
+type Fit = [base: number, prose: number, table: number, block: number, row: number, line: number, heading: number];
+const FIT: { d: Fit; p: Fit } = {
+  d: [-117, 0.317, 0.221, 26, 49, 25, 194],
+  p: [5, 0.672, 0.225, 38, 52, 24, 7],
+};
+/** Counted from a run's HTML: characters of text outside and inside tables (which keep their width and scroll on a
+ *  phone), blocks, table rows, code lines and headings. */
+export const runFeatures = (html: string) => {
+  const code = (html.match(/<pre[\s\S]*?<\/pre>/g) ?? []).join("");
+  const tables = (html.match(/<table[\s\S]*?<\/table>/g) ?? []).join("");
+  const text = (s: string) => s.replace(/<[^>]*>/g, "").length;
+  return [
+    1,
+    text(html.replace(/<pre[\s\S]*?<\/pre>|<table[\s\S]*?<\/table>/g, "")),
+    text(tables),
+    (html.match(/<(?:p|li|h[2-6]|blockquote|div class="(?:code|tablewrap))\b/g) ?? []).length,
+    (html.match(/<tr\b/g) ?? []).length,
+    (code.match(/\n/g) ?? []).length,
+    (html.match(/<h[2-6]\b/g) ?? []).length,
+  ];
+};
+function size(html: string) {
+  const f = runFeatures(html);
+  const px = (fit: Fit) => Math.max(0, Math.round(fit.reduce((s, k, i) => s + k * f[i]!, 0)));
+  return `--d:${px(FIT.d)}px;--p:${px(FIT.p)}px`;
+}
+/** The prose, as plan.ts renders it, in runs. Rendered one by one, the runs must add up to exactly the same text. */
+function prose(entry: Entry, html: string) {
+  const all = runs(entry.body);
+  // A closing rule stays outside the runs, so its bottom margin still merges with the margins below the prose.
+  const last = all.at(-1)!;
+  const tail = last.length > 1 && last.at(-1)!.type === "hr" ? [last.pop()!] : [];
+  const parts = all.map((run) => render({ ...entry, body: run }).html);
+  const end = tail.length ? render({ ...entry, body: tail }).html : "";
+  if (parts.join("") + end !== html) throw Error(`${entry.url}: the prose's runs do not add up to its text`);
+  return parts.map((h) => `<div class="cv" style="${size(h)}">${h}</div>`).join("") + end;
+}
 
 export function reader(entry: Entry, html: string) {
   const i = entries.indexOf(entry);
@@ -43,7 +110,7 @@ export function reader(entry: Entry, html: string) {
     toc
       ? `<details class="inline-toc" id="contents" data-pagefind-ignore><summary>On this page<small>${outline(entry).length}</small></summary><div>${toc}</div></details>`
       : `<span id="contents"></span>`
-  }<div class="prose">${html}</div><nav class="neighbors" aria-label="Previous and next" data-pagefind-ignore>${
+  }<div class="prose">${prose(entry, html)}</div><nav class="neighbors" aria-label="Previous and next" data-pagefind-ignore>${
     before ? `<a class="prev" href="${before.url}" rel="prev"><small>Previous · ${escape(before.label)}</small>${escape(before.title)}</a>` : ""
   }${
     after ? `<a class="next" href="${after.url}" rel="next"><small>Next · ${escape(after.label)}</small>${escape(after.title)}</a>` : ""
