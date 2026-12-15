@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license-file = "../../LICENSE"
 publish = false
-description = "The frankenchemistry.com figures' bridge to FrankenChemistry's own Rust: the formula, pu and recipe CLI examples and the SMILES reader, compiled unchanged to wasm32 exports."
+description = "The frankenchemistry.com figures' bridge to FrankenChemistry's own Rust: the formula, pu and recipe CLI examples (with the batch-weighing check), the SMILES reader, GPC moments, K-VER admission and exposure-history identity, compiled unchanged to wasm32 exports."
 
 # Its own workspace: the root workspace lists its members explicitly and excludes nothing here, so this table keeps
 # `cargo` from treating web/wasm as a member it has to resolve.
@@ -19,6 +19,12 @@ fchem-elements = { path = "../../crates/fchem-elements" }
 fchem-formula = { path = "../../crates/fchem-formula" }
 fchem-formulation = { path = "../../crates/fchem-formulation" }
 fchem-molgraph = { path = "../../crates/fchem-molgraph" }
+fchem-polymer = { path = "../../crates/fchem-polymer" }
+fchem-admit = { path = "../../crates/fchem-admit" }
+fchem-claim = { path = "../../crates/fchem-claim" }
+fchem-specimen = { path = "../../crates/fchem-specimen" }
+# The colour and envelope types K-VER admits; the same pinned FrankenSim rev as every other fs-* crate here.
+fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 # The recipe example's counted-sample codec hashes with it; the same pinned FrankenSim rev as the root workspace.
 fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 

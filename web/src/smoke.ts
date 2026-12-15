@@ -29,6 +29,9 @@ try {
   await page.locator("#fig-hero[data-ready]").waitFor({ timeout: 20_000 });
   const hero = page.locator("#fig-hero");
   assert.match(await hero.locator("[data-n=iso]").innerText(), /^\d+\.\d–\u2060?\d+\.\d$/);
+  // The 3D scene draws, and its pins carry the same dose.
+  await hero.locator(".hero-stage[data-live]").waitFor({ timeout: 20_000 });
+  assert.match(await hero.locator('[data-pin="iso"] b').innerText(), /^\d+\.\d–\u2060?\d+\.\d g$/);
   // The four receipts carry the calculator's numbers, and a refusal greys them out.
   assert.deepEqual(
     (await hero.locator(".receipts [data-v]").allInnerTexts()).map((t) => /\d/.test(t)),
@@ -53,9 +56,16 @@ try {
   await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
   assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
 
+  /* The rigor section: two ladders whose first two steps run today, one card per bead program FW-56 to FW-62, and a nav link. */
+  const rigor = page.locator("#rigor");
+  assert.equal(await rigor.locator(".rg-ladder").count(), 2);
+  assert.equal(await rigor.locator(".rg-ladder li.today").count(), 4);
+  assert.deepEqual(await rigor.locator(".rg-bead").allTextContents(), ["FW-56", "FW-57", "FW-58", "FW-59", "FW-60", "FW-61", "FW-62"]);
+  assert.equal(await page.locator('header nav.chapters a[data-spy="rigor"]').count(), 1);
+
   /* Every figure mounts when it comes on screen, without an error. */
   const ids = await page.locator("[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 8);
+  assert.equal(ids.length, 13);
   for (const id of ids) {
     await page.evaluate((x) => document.getElementById(x)!.scrollIntoView({ block: "center", behavior: "instant" }), id);
     await page.locator(`#${id}[data-ready]`).waitFor({ timeout: 20_000 }).catch(() => {
@@ -63,18 +73,96 @@ try {
     });
   }
 
-  /* The bench: a hydrate is exact, a made-up element is refused with its code, and a reaction balances. */
-  const bench = page.locator("#fig-bench");
-  await bench.locator("#bench-input").fill("Xx2O");
-  await bench.locator("#bench-input").press("Enter");
-  await bench.locator("[data-chip]", { hasText: "FCHEM-ID-UNKNOWN-ELEMENT" }).waitFor({ timeout: 5_000 });
-  await bench.locator("[data-seg=mode] button", { hasText: "Balance" }).click();
-  await bench.locator("[data-presets] button").nth(1).click();
-  await bench.locator("[data-facts]", { hasText: /2.*16.*2.*2.*5.*8/s }).waitFor({ timeout: 5_000 });
-  await bench.locator("[data-seg=mode] button", { hasText: "SMILES" }).click();
-  await bench.locator("#bench-input").fill("C1CC");
-  await bench.locator("#bench-input").press("Enter");
-  await bench.locator("[data-chip]", { hasText: /^Refused · FCHEM-IO-SMILES/ }).waitFor({ timeout: 5_000 });
+  /* Molecules: four spellings of TDI share one ID, the mirror image of L-alanine does not, and five bonds on a carbon are refused. */
+  const mol = page.locator("#fig-molecules");
+  await mol.locator(".mol-view[data-live]").waitFor({ timeout: 20_000 });
+  assert.equal(await mol.locator(".spell-list li.same").count(), 3);
+  await mol.locator("[data-mol=lala]").click();
+  await mol.locator(".spell-list li.diff", { hasText: "C[C@H](C(=O)O)N" }).waitFor({ timeout: 5_000 });
+  assert.equal(await mol.locator(".spell-list li.same").count(), 2);
+  await mol.locator("[data-mol=ala]").click();
+  await mol.locator(".mol-facts .warn", { hasText: "unstated" }).waitFor({ timeout: 5_000 });
+  await mol.locator("[data-mol=valence]").click();
+  await mol.locator(".refusal-card .rc", { hasText: "FCHEM-IO-SMILES-VALENCE" }).waitFor({ timeout: 5_000 });
+  await mol.locator("#mol-input").fill("OCC(O)CO");
+  await mol.locator("#mol-input").press("Enter");
+  await mol.locator(".mol-formula", { hasText: "C3H8O3" }).waitFor({ timeout: 5_000 });
+
+  /* The balancer: permanganate balances with its charges, and an ambiguous pair is refused. */
+  const bal = page.locator("#fig-balance");
+  await bal.locator("[data-reaction]", { hasText: "Permanganate" }).click();
+  await bal.locator(".ledger li.charge", { hasText: /17\s*=\s*17/ }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(await bal.locator(".bal-eq .coef").allInnerTexts(), ["", "5", "8", "", "5", "4"]);
+  await bal.locator("[data-reaction]", { hasText: "Two reactions" }).click();
+  await bal.locator(".refusal-card .rc", { hasText: "FCHEM-ID-COMPOSITION-UNCLOSED" }).waitFor({ timeout: 5_000 });
+  await bal.locator("[name=lhs]").fill("C6H12O6 + O2");
+  await bal.locator("[name=rhs]").fill("CO2 + H2O");
+  await bal.locator("[name=rhs]").press("Enter");
+  assert.deepEqual(await bal.locator(".bal-eq .coef").allInnerTexts(), ["", "6", "6", "6"]);
+
+  /* GPC: exact moments on the number basis, a different Mn on the weight basis, and a missing calibration refused. */
+  const gpc = page.locator("#fig-gpc");
+  const mn = () => gpc.locator('.gpc-read[data-m="mn"] b').innerText();
+  const number = await mn();
+  assert.match(number, /^\d{1,3}(,\d{3})*/);
+  await gpc.locator("[data-seg=basis] button", { hasText: "Weight" }).click();
+  assert.notEqual(await mn(), number);
+  await gpc.locator("[data-seg=calibration] button", { hasText: "Not stated" }).click();
+  await gpc.locator(".refusal-card .rc", { hasText: "FCHEM-IO-MWD-INVALID" }).waitFor({ timeout: 5_000 });
+  await gpc.locator("[data-seg=calibration] button", { hasText: "Polystyrene" }).click();
+  await gpc.locator("[data-seg=basis] button", { hasText: "Number" }).click();
+  assert.equal(await mn(), number);
+
+  /* Exposure histories: the default order and its reverse are two identities; a palindrome is one. */
+  const hx = page.locator("#fig-history");
+  await hx.locator(".hx-row.a .hx-id").waitFor({ timeout: 10_000 });
+  assert.notEqual(await hx.locator(".hx-row.a .hx-id").innerText(), await hx.locator(".hx-row.b .hx-id").innerText());
+  await hx.locator("[data-clear]").click();
+  await hx.locator('[data-add="uv"]').click();
+  assert.equal(await hx.locator(".hx-row.a .hx-id").innerText(), await hx.locator(".hx-row.b .hx-id").innerText());
+  await hx.locator('[data-add="rest"]').click();
+  await hx.locator('[data-add="uv"]').click();
+  assert.equal(await hx.locator(".hx-row.a .hx-id").innerText(), await hx.locator(".hx-row.b .hx-id").innerText(), "UV, rest, UV reads the same both ways");
+  await hx.locator('[data-add="sebum"]').click();
+  assert.notEqual(await hx.locator(".hx-row.a .hx-id").innerText(), await hx.locator(".hx-row.b .hx-id").innerText());
+
+  /* The admission gate: its own interval is Verified with a receipt; wider, narrower, shifted or model-made is denied. */
+  const ag = page.locator("#fig-admit");
+  await ag.locator('[data-submit="wide"]').click();
+  await ag.locator(".refusal-card .rc", { hasText: "FCHEM-CLM-VERIFIER-DENY" }).waitFor({ timeout: 10_000 });
+  assert.equal(await ag.getAttribute("data-denied"), "");
+  for (const forged of ["narrow", "shift", "model"]) {
+    await ag.locator(`[data-submit="${forged}"]`).click();
+    assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-CLM-VERIFIER-DENY", forged);
+  }
+  await ag.locator('[data-submit="honest"]').click();
+  assert.match(await ag.locator(".ag-out .mol-id").first().innerText(), /^fchem:admission-receipt:/);
+  await ag.locator('[data-formula="H2O"]').click();
+  assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
+  await ag.locator('[data-formula="Xx2O"]').click();
+  assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-UNKNOWN-ELEMENT");
+
+  /* Batch weighing: the record as written is consistent; one milligram more water passes alone but not together. */
+  const wg = page.locator("#fig-weigh");
+  await wg.locator(".wg-out .cs.verified").waitFor({ timeout: 10_000 });
+  const water = (mg: string) =>
+    wg.locator('[data-range="water"] input').evaluate((el: HTMLInputElement, v) => {
+      el.value = v;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, mg);
+  await water("61");
+  assert.equal(await wg.getAttribute("data-outcome"), "joint");
+  assert.equal(await wg.locator("[data-water-line]").innerText(), "0.061");
+  assert.equal(await wg.locator(".wg-slots li.out").count(), 0);
+  await water("78");
+  assert.equal(await wg.getAttribute("data-outcome"), "alone");
+  assert.equal(await wg.locator(".wg-slots li.out .wg-name").innerText(), "Water");
+  await water("60");
+  assert.equal(await wg.getAttribute("data-outcome"), "ok");
+  assert.match(await wg.locator(".wg-out").innerText(), /scale 1, offset 0 g/);
+
+  /* The molecule card carries an interval molar mass. */
+  assert.match(await page.locator("#fig-molecules .mol-mm").innerText(), /^\d+\.\d{4}–\d+\.\d{4} g\/mol/);
 
   /* The compiler: the recipe is coloured, deleting the water line is refused and marked, and changing the index changes the formulation ID. */
   const cmp = page.locator("#fig-compiler");

@@ -79,7 +79,7 @@ function share(id: string, alt: string): Shell["share"] {
   const home = {
     src: file("home") ?? "/media/share/home.jpg",
     wide: file("home-wide"),
-    alt: "A flask of rising foam beside the headline: Know which numbers you can build on. FrankenChemistry, a virtual chemistry lab in Rust.",
+    alt: "A beaker of rising foam beside the headline: Every number in the lab, with its receipts. FrankenChemistry, a virtual chemistry lab in pure Rust.",
   };
   if (id === "home") return home;
   const src = file(id);
@@ -93,7 +93,7 @@ const js = `<script>document.documentElement.classList.add("js")</script>`;
 page({
   path: "/",
   share: share("home", ""),
-  title: "FrankenChemistry · Know which numbers you can build on",
+  title: "FrankenChemistry · Every number in the lab, with its receipts",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
   head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
@@ -105,7 +105,7 @@ page({
   path: "/notebook/",
   share: share("notebook", "The lab notebook: forecasts written down before the answers, with each study’s verdict."),
   title: "Lab notebook",
-  description: `${cards.length} studies on cooling materials, reversible coatings and liquid mixtures. Forecasts frozen before the published measurements were opened, scored against them and against simple controls, with the misses kept.`,
+  description: `${cards.length} studies on cooling materials, reversible coatings and liquid mixtures. Forecasts frozen before the published measurements were opened, scored against them and against simple controls, with every result on the record.`,
   body: keep(gallery()),
   head: notebookHead,
   solid: true,

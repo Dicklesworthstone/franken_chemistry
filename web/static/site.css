@@ -1870,3 +1870,11 @@ b.rc {
   --vd-reversed: #c4a7ff;
   --vd-open: #7cc4ff;
 }
+/* The home page's bar holds nine links (eight chapters and Rigor): between 1000px and 1100px they draw closer still. */
+@media (min-width: 1000px) and (max-width: 1100px) {
+  .chapters a {
+    gap: 0.35rem;
+    padding-inline: 0.3rem;
+    font-size: 0.78rem;
+  }
+}

@@ -1,11 +1,15 @@
 /**
- * FrankenChemistry's own Rust, compiled to WebAssembly (web/wasm). The module imports nothing and exports four calls,
+ * FrankenChemistry's own Rust, compiled to WebAssembly (web/wasm). The module imports nothing and exports eight calls,
  * each returning the CLI's exit status and its one JSON line:
  *
  *   formula(args)  = cargo run -p fchem-formula --example formula -- <args>
  *   pu(args)       = cargo run -p fchem-formulation --example pu -- <args>
  *   recipe(toml)   = cargo run -p fchem-formulation --example recipe -- -   (document on standard input)
- *   smiles(text)   = fchem_molgraph::read_smiles, canonical SMILES, MoleculeId and formula
+ *   smiles(text)   = fchem_molgraph::read_smiles, canonical SMILES, MoleculeId, formula and the graph to draw
+ *   mwd(text)      = fchem_polymer::Mwd from a GPC trace: exact Mn, Mw and dispersity
+ *   admit(text)    = fchem_admit K-VER: admit a molar-mass claim as Verified, or the typed denial
+ *   history(text)  = fchem_specimen::ExposureHistory: the identity of an ordered list of exposure segments
+ *   weighed(text)  = the recipe example's weighed mode: a batch record checked against its recipe
  */
 
 export interface Answer {
@@ -24,6 +28,10 @@ interface Exports {
   fc_pu(): number;
   fc_recipe(): number;
   fc_smiles(): number;
+  fc_mwd(): number;
+  fc_admit(): number;
+  fc_history(): number;
+  fc_weighed(): number;
   fc_output_ptr(): number;
   fc_output_len(): number;
 }
@@ -33,6 +41,11 @@ export interface Engine {
   pu(args: string[]): Answer;
   recipe(document: string): Answer;
   smiles(text: string): Answer;
+  /** A GPC trace: the basis ("number" or "weight"), the calibration standard, then "molar_mass amount" per line. */
+  mwd(trace: string): Answer;
+  admit(text: string): Answer;
+  history(text: string): Answer;
+  weighed(text: string): Answer;
   /** Microseconds the last call took. */
   lastMicros: number;
 }
@@ -49,6 +62,10 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     pu: (args) => call(x.fc_pu, args.join(SEP)),
     recipe: (doc) => call(x.fc_recipe, doc),
     smiles: (text) => call(x.fc_smiles, text),
+    mwd: (trace) => call(x.fc_mwd, trace),
+    admit: (text) => call(x.fc_admit, text),
+    history: (text) => call(x.fc_history, text),
+    weighed: (text) => call(x.fc_weighed, text),
   };
   function call(fn: () => number, text: string): Answer {
     const bytes = encoder.encode(text);

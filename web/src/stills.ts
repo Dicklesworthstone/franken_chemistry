@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { escape, mark } from "./layout";
-import { codes, crates } from "./facts";
+import { codes, crates, tests } from "./facts";
 import { cards, featuredCards, glance, GROUPS, VERDICTS } from "./notebook";
 import { icon } from "./parts";
 import { entries } from "./plan";
@@ -36,17 +36,25 @@ const server = Bun.serve({
 const base = `http://127.0.0.1:${server.port}`;
 const browser = await chromium.launch({ channel: "chrome" });
 
-/* ---------- The reaction, photographed from the hero ---------- */
+/* ---------- The reaction, photographed from the hero's 3D scene ---------- */
 async function reactor() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.addStyleTag({
-    content: `header.top,.skip{visibility:hidden!important}body::after{display:none!important}.hero{background:#05050b!important}`,
+    content: `header.top,.skip,.hero-stage .pins{visibility:hidden!important}body::after{display:none!important}.hero{background:#05050b!important}`,
   });
   await page.waitForSelector("#fig-hero[data-ready]");
   await page.waitForTimeout(3500);
-  const png = await page.locator(".reactor").screenshot({ type: "png" });
+  await page.waitForSelector(".hero-stage[data-live]");
+  // A square around the beaker, which sits at the middle of the stage, a little below centre.
+  const box = (await page.locator(".hero-stage").boundingBox())!;
+  const w = Math.min(620, box.width);
+  const h = Math.min(500, box.height);
+  const png = await page.screenshot({
+    type: "png",
+    clip: { x: box.x + box.width * 0.502 - w / 2, y: box.y + box.height * 0.53 - h / 2, width: w, height: h },
+  });
   const dose = ((await page.textContent('[data-n="iso"]')) ?? "").trim();
   await page.close();
   return { img: `data:image/png;base64,${png.toString("base64")}`, dose };
@@ -103,6 +111,7 @@ h1 em.g{font-style:normal;background:linear-gradient(92deg,#5cc8ff,#6ee7b7 40%,#
 .sc-photo img{display:block;width:100%}
 .sc-dose{display:flex;margin-top:14px;align-self:flex-start;align-items:baseline;gap:10px;padding:12px 16px;border:1px solid rgb(206 214 255/.18);border-radius:14px;background:rgb(8 9 18/.86);font:500 15px/1 var(--mono);color:#aab0cc}
 .sc-dose b{white-space:nowrap;font:700 28px/1 var(--mono);letter-spacing:-.03em;color:#fbbf24}
+.sc-photo .sc-dose{position:absolute;left:16px;bottom:16px;margin:0;backdrop-filter:blur(8px)}
 .sc-panel{position:relative;padding:26px 28px 28px;border:1px solid rgb(206 214 255/.16);border-radius:24px;background:linear-gradient(180deg,rgb(255 255 255/.04),transparent 40%),rgb(9 10 20/.86);box-shadow:0 30px 80px -30px #000,0 0 90px -30px color-mix(in srgb,var(--tone) 60%,transparent)}
 .sc-panel::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--tone),transparent)}
 .sc-panel .vd{font-size:15px}
@@ -191,7 +200,7 @@ list.push({
   name: "library",
   kick: "The plan",
   title: `Every section of *the plan.*`,
-  sub: "The bets, the gates and the criteria that would stop the work, readable and searchable section by section.",
+  sub: "The bets, the gates and the acceptance criteria, readable and searchable section by section.",
   art: `<div class="sc-panel sc-stats"><p><b>${entries.length - 1}</b>sections and appendices</p><p><b>${n(Math.round(words / 1000))}k</b>words</p><p><b>${n(tables)}</b>tables</p></div>`,
   chips: ["Every gate", "Every kill criterion", "Markdown download"],
   tone: "#a8e1ff",
@@ -237,10 +246,10 @@ if (all || only?.includes("home") || !existsSync(homePath)) {
   list.unshift({
     name: "home",
     kick: "Virtual chemistry lab · Pure Rust",
-    title: "Know which numbers you can *build on.*",
-    sub: "Every result says whether it is exact, estimated or measured. A refusal names the measurement that would answer.",
-    art: `<div class="sc-photo"><img src="${shot.img}" alt=""></div><p class="sc-dose"><b>${escape(shot.dose)} g</b>TDI per 100 g polyol, computed</p>`,
-    chips: [`${codes.size} refusal codes`, `${cards.length} studies`, `${crates.length} crates`],
+    title: "Every number in the lab, with its *receipts.*",
+    sub: "Molecules, reactions, recipes and polymers, computed exactly and labelled with what each result may be used for.",
+    art: `<div class="sc-photo"><img src="${shot.img}" alt=""><p class="sc-dose"><b>${escape(shot.dose)} g</b>TDI per 100 g polyol, computed</p></div>`,
+    chips: [`${tests.toLocaleString("en-US")} tests`, `${codes.size} refusal codes`, `${crates.length} crates`],
     wide: 560,
   });
 }

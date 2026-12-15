@@ -1,4 +1,6 @@
 /** Inputs shared by the build (which runs them once for the page's first paint) and the figures (which run them live). */
+import { escape } from "../html";
+import type { Engine } from "./engine";
 
 /** An exact fraction such as "87151535349/2098471270", as a number for display. */
 export const frac = (s: string) => {
@@ -142,4 +144,458 @@ export function chem(s: string) {
   return s
     .replace(/\[(\d+)\]/g, (_, d: string) => [...d].map((c) => SUP[Number(c)]).join(""))
     .replace(/([A-Za-z)\]])(\d+)/g, (_, a: string, d: string) => a + [...d].map((c) => SUB[Number(c)]).join(""));
+}
+
+/* ---------- Molecule identity ---------- */
+/** Element colours for the molecule view, and its key. */
+export const COLOUR: Record<string, string> = {
+  C: "#97a0c8",
+  H: "#eef1fb",
+  N: "#5cc8ff",
+  O: "#ff6b81",
+  S: "#fbbf24",
+  P: "#fb923c",
+  F: "#86efac",
+  Cl: "#4ade80",
+  Br: "#e0703a",
+  I: "#a78bfa",
+  Si: "#e2c08d",
+  B: "#fca5a5",
+  "*": "#f0abfc",
+};
+export const colourOf = (el: string) => COLOUR[el] ?? "#c4a7ff";
+export const colourKey = () =>
+  '<ul class="mol-key" aria-hidden="true">' +
+  ["C", "H", "N", "O"].map((el) => `<li style="--k:${COLOUR[el]}">${el}</li>`).join("") +
+  '<li class="ring" style="--k:#fbbf24">Stereo unstated</li><li class="ring" style="--k:#6ee7b7">Stereo stated</li></ul>';
+/** Presets for the molecule figure: a structure, and other ways to write it. `differs` marks a spelling that is meant to read as a different molecule. */
+export interface MoleculePreset {
+  id: string;
+  label: string;
+  smiles: string;
+  spellings: { text: string; note: string; differs?: boolean }[];
+  refuses?: boolean;
+}
+export const MOLECULES: MoleculePreset[] = [
+  {
+    id: "tdi",
+    label: "2,4-TDI",
+    smiles: "Cc1ccc(N=C=O)cc1N=C=O",
+    spellings: [
+      { text: "O=C=Nc1ccc(C)c(N=C=O)c1", note: "atoms in another order" },
+      { text: "C1=CC(=C(C=C1N=C=O)N=C=O)C", note: "Kekulé, not aromatic" },
+      { text: "c1(N=C=O)ccc(C)c(N=C=O)c1", note: "starting from the ring" },
+    ],
+  },
+  {
+    id: "mdi",
+    label: "4,4′-MDI",
+    smiles: "O=C=Nc1ccc(Cc2ccc(N=C=O)cc2)cc1",
+    spellings: [
+      { text: "C(c1ccc(N=C=O)cc1)c1ccc(N=C=O)cc1", note: "from the bridging carbon" },
+      { text: "c1cc(ccc1Cc1ccc(cc1)N=C=O)N=C=O", note: "ring numbers reused" },
+    ],
+  },
+  {
+    id: "glycerol",
+    label: "Glycerol",
+    smiles: "OCC(O)CO",
+    spellings: [
+      { text: "C(C(CO)O)O", note: "branch first" },
+      { text: "OC(CO)CO", note: "from the middle" },
+    ],
+  },
+  {
+    id: "furfuryl",
+    label: "Furfuryl alcohol",
+    smiles: "OCc1ccco1",
+    spellings: [
+      { text: "c1cc(oc1)CO", note: "ring first" },
+      { text: "C1=COC(=C1)CO", note: "Kekulé, not aromatic" },
+    ],
+  },
+  {
+    id: "pmi",
+    label: "N-Phenylmaleimide",
+    smiles: "O=C1C=CC(=O)N1c1ccccc1",
+    spellings: [
+      { text: "c1ccc(cc1)N1C(=O)C=CC1=O", note: "from the phenyl ring" },
+      { text: "C1=CC(=O)N(C1=O)C1=CC=CC=C1", note: "Kekulé, not aromatic" },
+    ],
+  },
+  {
+    id: "caffeine",
+    label: "Caffeine",
+    smiles: "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+    spellings: [
+      { text: "CN1C=NC2=C1C(=O)N(C(=O)N2C)C", note: "Kekulé, not aromatic" },
+      { text: "O=c1n(C)c(=O)c2n(C)cnc2n1C", note: "from a carbonyl" },
+    ],
+  },
+  {
+    id: "lala",
+    label: "L-Alanine",
+    smiles: "C[C@@H](C(=O)O)N",
+    spellings: [
+      { text: "N[C@@H](C)C(=O)O", note: "same centre, read from N" },
+      { text: "OC(=O)[C@H](C)N", note: "same centre, read from the acid" },
+      { text: "C[C@H](C(=O)O)N", note: "the mirror image, D-alanine", differs: true },
+    ],
+  },
+  {
+    id: "ala",
+    label: "Alanine, stereo unstated",
+    smiles: "CC(N)C(=O)O",
+    spellings: [{ text: "C[C@@H](C(=O)O)N", note: "with the centre stated", differs: true }],
+  },
+  { id: "valence", label: "Five-bonded carbon", smiles: "C(C)(C)(C)(C)C", spellings: [], refuses: true },
+];
+
+/** A formula such as "H6C9N2O2" in Hill order (C, H, then A–Z) with its counts, for display. */
+export function hill(formula: string) {
+  const counts = [...formula.matchAll(/([A-Z][a-z]?)(\d*)/g)].map((m) => [m[1]!, m[2] ? Number(m[2]) : 1] as const);
+  const has = (el: string) => counts.some(([e]) => e === el);
+  const order = (el: string) => (has("C") ? (el === "C" ? "0" : el === "H" ? "1" : "2" + el) : el);
+  return [...counts].sort((a, b) => order(a[0]).localeCompare(order(b[0])));
+}
+export const hillHtml = (formula: string) =>
+  hill(formula)
+    .map(([el, n]) => `${el}${n > 1 ? `<sub>${n}</sub>` : ""}`)
+    .join("");
+
+/* ---------- Reaction balancing ---------- */
+export interface ReactionPreset {
+  label: string;
+  reactants: string[];
+  products: string[];
+  refuses?: boolean;
+}
+export const REACTIONS: ReactionPreset[] = [
+  { label: "Foam blowing: TDI + water", reactants: ["C9H6N2O2", "H2O"], products: ["C7H10N2", "CO2"] },
+  { label: "Urethane link: MDI + glycol", reactants: ["C15H10N2O2", "C2H6O2"], products: ["C17H16N2O4"] },
+  { label: "Permanganate, with charges", reactants: ["MnO4-1", "Fe+2", "H+1"], products: ["Mn+2", "Fe+3", "H2O"] },
+  { label: "Glucose burns", reactants: ["C6H12O6", "O2"], products: ["CO2", "H2O"] },
+  { label: "Dichromate volcano", reactants: ["(NH4)2Cr2O7"], products: ["Cr2O3", "N2", "H2O"] },
+  { label: "Blue vitriol dries out", reactants: ["CuSO4·5H2O"], products: ["CuSO4", "H2O"] },
+  { label: "Two reactions at once", reactants: ["H2", "O2"], products: ["H2O", "H2O2"], refuses: true },
+  { label: "CO₂ left out", reactants: ["C9H6N2O2", "H2O"], products: ["C7H10N2"], refuses: true },
+];
+export const balanceArgs = (reactants: string[], products: string[]) => ["--balance", ...reactants, "--to", ...products];
+/** A formula as typed, with counts as subscripts and a trailing charge as a superscript. */
+export const formulaHtml = (f: string) => {
+  const charge = f.match(/([+-])(\d*)$/);
+  const body = charge ? f.slice(0, -charge[0].length) : f;
+  const html = body
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/(?<=[A-Za-z)\]])(\d+)/g, "<sub>$1</sub>");
+  return charge ? `${html}<sup>${charge[2] && charge[2] !== "1" ? charge[2] : ""}${charge[1] === "-" ? "−" : "+"}</sup>` : html;
+};
+
+/* ---------- Molar-mass distributions ---------- */
+export const GPC = {
+  /** log10 of the lightest and heaviest slice, g/mol. */
+  lo: 2.6,
+  hi: 6.1,
+  peak: 4.35,
+  breadth: 0.24,
+  shoulder: 0.3,
+  calibrations: [
+    ["polystyrene", "Polystyrene standards"],
+    ["MALS", "Light scattering"],
+    ["", "Not stated"],
+  ] as [string, string][],
+};
+/**
+ * The slice masses: ten round numbers a decade (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6 and 8). Their only prime factors are
+ * 2, 3 and 5, so the exact sums the Rust forms over 1/M keep small denominators on either basis.
+ */
+export const GPC_MASSES = (() => {
+  const out: number[] = [];
+  for (let d = 2; d <= 6; d++)
+    for (const n of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) {
+      const m = Math.round(n * 10 ** d);
+      const x = Math.log10(m);
+      if (x >= GPC.lo - 1e-9 && x <= GPC.hi + 1e-9) out.push(m);
+    }
+  return out;
+})();
+/** A synthetic trace: a main peak and a high-mass shoulder, as integer molar masses and integer amounts. */
+export function gpcTrace(o: { peak: number; breadth: number; shoulder: number }) {
+  return GPC_MASSES.map((m): [number, number] => {
+    const x = Math.log10(m);
+    const main = Math.exp(-0.5 * ((x - o.peak) / o.breadth) ** 2);
+    const tail = o.shoulder * Math.exp(-0.5 * ((x - (o.peak + 0.8)) / (o.breadth * 0.85)) ** 2);
+    return [m, Math.round(1000 * (main + tail))];
+  });
+}
+export const gpcText = (basis: string, calibration: string, trace: [number, number][]) =>
+  [basis, calibration, ...trace.map(([m, a]) => `${m} ${a}`)].join("\n");
+/** An exact fraction "p/q" as a rounded decimal, computed with integers so nothing is lost before the last digit. */
+export function decimal(s: string, digits: number) {
+  const [p, q = "1"] = s.split("/");
+  const P = BigInt(p!);
+  const Q = BigInt(q);
+  const scale = 10n ** BigInt(digits);
+  const v = (P * scale * 2n + Q) / (2n * Q);
+  const whole = Number(v / scale).toLocaleString("en-US");
+  return digits ? `${whole}.${(v % scale).toString().padStart(digits, "0")}` : whole;
+}
+
+/* ---------- What the figures print, the same at build time and live ---------- */
+type Json = Record<string, any>;
+const time = (micros?: number) =>
+  micros === undefined
+    ? `<span class="mol-time">computed when this page was built</span>`
+    : `<span class="mol-time">${micros < 1000 ? `${micros} µs` : `${(micros / 1000).toFixed(1)} ms`} in your browser</span>`;
+const refusalHtml = (j: Json) =>
+  `<div class="refusal-card"><code class="rc">${escape(String(j.code ?? "refused"))}</code><p>${escape(String(j.reason ?? ""))}</p>${j.next_actions?.[0] ? `<p class="next"><b>Next:</b> ${escape(j.next_actions[0])}</p>` : ""}</div>`;
+/** "fchem:molecule:cc3507be…3cc0". */
+export const shortId = (id: string) => {
+  const cut = id.lastIndexOf(":");
+  const hash = id.slice(cut + 1);
+  return `${id.slice(0, cut)}:${hash.slice(0, 8)}…${hash.slice(-4)}`;
+};
+
+/** An interval rounded outward to four decimals, so the printed range still encloses the exact one. */
+export function enclosureText(lo: number, hi: number) {
+  const a = (Math.floor(lo * 1e4) / 1e4).toFixed(4);
+  const b = (Math.ceil(hi * 1e4) / 1e4).toFixed(4);
+  return `${a}–${b}`;
+}
+export function moleculeCard(j: Json, micros?: number) {
+  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused, not repaired</span>${time(micros)}</div>${refusalHtml(j)}`;
+  const hydrogens = (j.atoms as Json[]).reduce((s, a) => s + a.h, 0);
+  const aromatic = (j.bonds as Json[]).some((b) => b.aromatic);
+  const sizes = j.ring_sizes as number[];
+  const rings = sizes.length
+    ? `${sizes.length} · ${[...new Set(sizes)].sort((a, b) => a - b).join(", ")}-membered${aromatic ? ", aromatic" : ""}`
+    : "none";
+  const st = j.stereo as Json[];
+  const open = st.filter((s) => s.state === "unspecified").length;
+  const stated = st.length - open;
+  const stereo = !st.length ? "none" : [stated ? `${stated} stated` : "", open ? `${open} left unstated, flagged` : ""].filter(Boolean).join(" · ");
+  const mm = j.molar_mass ? enclosureText(j.molar_mass.lo_f64, j.molar_mass.hi_f64) : "";
+  return `<div class="mol-verdict"><span class="cs verified">Exact identity</span>${time(micros)}</div><p class="mol-formula">${hillHtml(j.formula)}</p><dl class="mol-facts"><div><dt>MoleculeId</dt><dd><code class="mol-id" title="${escape(j.molecule_id)}">${escape(shortId(j.molecule_id))}</code></dd></div><div><dt>Canonical SMILES</dt><dd><code>${escape(j.canonical)}</code></dd></div>${mm ? `<div><dt>Molar mass</dt><dd class="mol-mm">${mm}<span> g/mol, exact enclosure</span></dd></div>` : ""}<div><dt>Atoms</dt><dd>${j.heavy_atoms} heavy · ${hydrogens} hydrogen</dd></div><div><dt>Rings</dt><dd>${rings}</dd></div><div><dt>Stereo</dt><dd${open ? ' class="warn"' : ""}>${stereo}</dd></div></dl>`;
+}
+
+/** The spellings list: each string, what is different about it, the ID it reads as, and whether that matches. */
+export function spellHtml(rows: { text: string; note: string; j: Json }[]) {
+  const base = rows[0]?.j.molecule_id as string | undefined;
+  return rows
+    .map((r, i) => {
+      const id = r.j.ok ? (r.j.molecule_id as string) : "";
+      const same = i > 0 && id === base;
+      const mark = i === 0 ? "As typed" : same ? "Same ID" : "Different ID";
+      const hash = id.slice(id.lastIndexOf(":") + 1, id.lastIndexOf(":") + 9);
+      return `<li class="${i === 0 ? "first" : same ? "same" : "diff"}"><code class="in">${escape(r.text)}</code><span class="note">${escape(r.note)}</span><code class="id">${id ? escape(hash) : "refused"}</code><span class="mark">${mark}</span></li>`;
+    })
+    .join("");
+}
+
+/** A reaction balanced by the Rust, with an element-by-element ledger computed from its own formula parser. */
+export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants: string[], products: string[], live = false) {
+  const a = e.formula(balanceArgs(reactants, products));
+  // Read before the ledger's own formula calls overwrite it.
+  const took = live ? e.lastMicros : undefined;
+  const j = a.json as Json;
+  const side = (list: string[], coefs: string[]) =>
+    list
+      .map((f, i) => `<span class="bt"><b class="coef">${coefs[i] === "1" ? "" : escape(coefs[i] ?? "?")}</b><span class="f">${formulaHtml(f)}</span></span>`)
+      .join('<span class="plus">+</span>');
+  const eq = (cr: string[], cp: string[]) => `<p class="bal-eq">${side(reactants, cr)}<span class="arrow" aria-label="gives">→</span>${side(products, cp)}</p>`;
+  if (!j.ok)
+    return {
+      ok: false,
+      line: a.line,
+      html: `${eq(reactants.map(() => "?"), products.map(() => "?"))}<div class="mol-verdict"><span class="cs refused">Refused, not guessed</span>${time(took)}</div>${refusalHtml(j)}`,
+    };
+  const cr = (j.reactants as Json[]).map((t) => String(t.coefficient));
+  const cp = (j.products as Json[]).map((t) => String(t.coefficient));
+  const tally = new Map<string, [number, number]>();
+  const charge: [number, number] = [0, 0];
+  const count = (list: string[], coefs: string[], k: 0 | 1) =>
+    list.forEach((f, i) => {
+      const fj = e.formula([f]).json as Json;
+      const c = Number(coefs[i]);
+      for (const at of fj.atoms as Json[]) {
+        const t = tally.get(at.symbol) ?? [0, 0];
+        t[k] += Number(at.count) * c;
+        tally.set(at.symbol, t);
+      }
+      charge[k] += Number(fj.charge) * c;
+    });
+  count(reactants, cr, 0);
+  count(products, cp, 1);
+  const els = hill([...tally.keys()].join(""));
+  const max = Math.max(...[...tally.values()].flat(), 1);
+  const row = (label: string, [l, r]: [number, number], cls = "") =>
+    `<li class="${cls}"><span class="el">${label}</span><span class="lg l"><i style="--w:${(Math.abs(l) / max).toFixed(3)}"></i></span><b>${l}</b><span class="eqs">${l === r ? "=" : "≠"}</span><b>${r}</b><span class="lg r"><i style="--w:${(Math.abs(r) / max).toFixed(3)}"></i></span></li>`;
+  const ledger = els.map(([el]) => row(el, tally.get(el)!)).join("") + (charge[0] || charge[1] ? row("charge", charge, "charge") : "");
+  const hash = (j.certificate?.hash as string) ?? "";
+  return {
+    ok: true,
+    line: a.line,
+    html: `${eq(cr, cp)}<div class="mol-verdict"><span class="cs verified">Balanced · exact integers</span>${time(took)}</div><ol class="ledger" aria-label="Atoms on each side">${ledger}</ol><p class="bal-cert"><span>BLAKE3 certificate</span><code title="${escape(hash)}">${escape(hash.slice(0, 24))}…</code></p>`,
+  };
+}
+
+/** The moments of a trace on both bases, from the Rust: what the GPC figure prints. */
+export function gpcAnswers(e: Pick<Engine, "mwd">, trace: [number, number][], calibration: string) {
+  return {
+    number: e.mwd(gpcText("number", calibration, trace)).json as Json,
+    weight: e.mwd(gpcText("weight", calibration, trace)).json as Json,
+  };
+}
+export function gpcHtml(n: Json, w: Json, basis: "number" | "weight", micros?: number) {
+  const j = basis === "number" ? n : w;
+  const other = basis === "number" ? w : n;
+  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
+  const read = (k: string, label: string, unit: string, digits: number) =>
+    `<div class="gpc-read" data-m="${k}"><small>${label}</small><b>${decimal(j[k].lo, digits)}<i>${unit}</i></b><code title="The exact value FrankenChemistry computed">= ${escape(j[k].lo)}</code></div>`;
+  return `<div class="mol-verdict"><span class="cs verified">Exact · ${basis} basis</span>${time(micros)}</div><div class="gpc-reads">${read("mn", "Mn", " g/mol", 0)}${read("mw", "Mw", " g/mol", 0)}${read("dispersity", "Đ = Mw/Mn", "", 3)}</div><p class="gpc-other">Read as <b>${basis === "number" ? "weight" : "number"} fractions</b> instead, the same trace gives Mn <b>${decimal(other.mn.lo, 0)}</b> and Mw <b>${decimal(other.mw.lo, 0)}</b> g/mol.</p>`;
+}
+
+/* ---------- The admission gate ---------- */
+export const ADMIT_SUBMIT: [id: string, label: string, note: string][] = [
+  ["honest", "K-VER’s own interval", "Exactly the enclosure the gate recomputes"],
+  ["wide", "One step wider", "The lower bound moved down by one floating-point step"],
+  ["narrow", "One step narrower", "The lower bound moved up by one floating-point step"],
+  ["shift", "Shifted by its width", "The same width, slid up the axis"],
+  ["model", "Same interval, from a model", "Identical numbers, with a model card attached"],
+];
+export const admitText = (formula: string, submit: string) => `formula ${formula}\nunit g/mol\nsubmit ${submit}`;
+const sci = (v: number) => {
+  if (v === 0) return "0";
+  const e = Math.floor(Math.log10(Math.abs(v)));
+  const m = v / 10 ** e;
+  const sup = String(e).replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]!);
+  return `${m.toFixed(2)} × 10${sup}`;
+};
+export function admitHtml(j: Json, micros?: number) {
+  const unit = (j.unit as string) ?? "g/mol";
+  const rec = j.recomputed as Json | undefined;
+  const sub = j.submitted as Json | undefined;
+  // Both intervals on one axis, padded so a one-step difference is visible as a label rather than a gap.
+  let axis = "";
+  if (rec && sub) {
+    const lo = Math.min(rec.lo, sub.lo);
+    const hi = Math.max(rec.hi, sub.hi);
+    const pad = (hi - lo || 1) * 0.12;
+    const x = (v: number) => (((v - lo + pad) / (hi - lo + 2 * pad)) * 100).toFixed(3);
+    const bar = (cls: string, a: number, b: number, label: string) =>
+      `<div class="ag-bar ${cls}"><span class="ag-label">${label}</span><span class="ag-track"><i style="left:${x(a)}%;width:${(Number(x(b)) - Number(x(a))).toFixed(3)}%"></i></span></div>`;
+    const dlo = sub.lo - rec.lo;
+    const dhi = sub.hi - rec.hi;
+    const diff =
+      dlo === 0 && dhi === 0
+        ? (sub.model_cards as string[]).length
+          ? `Same bounds, bit for bit. Only the origin differs: a model card, <code>${escape((sub.model_cards as string[])[0]!)}</code>.`
+          : "Same bounds, bit for bit."
+        : `Bounds differ by ${dlo !== 0 ? `${sci(Math.abs(dlo))} ${unit} at the bottom` : ""}${dlo !== 0 && dhi !== 0 ? " and " : ""}${dhi !== 0 ? `${sci(Math.abs(dhi))} ${unit} at the top` : ""}.`;
+    axis = `<div class="ag-axis">${bar("rec", rec.lo, rec.hi, "Recomputed by K-VER")}${bar("sub", sub.lo, sub.hi, "Submitted")}<p class="ag-diff">${diff}</p></div>`;
+  }
+  const range = (a: number, b: number) => `${a.toFixed(5)}–${b.toFixed(5)}`;
+  if (!j.ok)
+    return `<div class="mol-verdict"><span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
+  return `<div class="mol-verdict"><span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
+}
+
+/* ---------- Exposure histories ---------- */
+/** Segments: id, label, short label, tone, and the CLI line (kind, seconds, kelvin, RH fraction, medium, strain, W/m²). */
+export const SEGMENTS: [id: string, label: string, short: string, tone: string, line: string][] = [
+  ["damp", "Damp heat · 85 °C, 85 % RH, 7 days", "Damp heat", "#5cc8ff", "exposure 604800 358.15 0.85 air 0 0"],
+  ["bake", "Dry bake · 80 °C, 2 h", "Dry bake", "#fbbf24", "exposure 7200 353.15 0 air 0 0"],
+  ["uv", "UV-A · 60 W/m² at 60 °C, 24 h", "UV-A", "#c4a7ff", "exposure 86400 333.15 0.1 air 0 60"],
+  ["sebum", "Skin oil · artificial sebum, 32 °C, 24 h", "Skin oil", "#ff8f70", "exposure 86400 305.15 0.5 artificial-sebum 0 0"],
+  ["rest", "Recovery · 23 °C, 50 % RH, 24 h", "Recovery", "#6ee7b7", "recovery 86400 296.15 0.5 air 0 0"],
+];
+export const historyText = (ids: string[]) => ids.map((id) => SEGMENTS.find((s) => s[0] === id)![4]).join("\n");
+const hours = (s: string) => {
+  const [p, q = "1"] = s.split("/");
+  const h = Number(p) / Number(q) / 3600;
+  return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+};
+export function historyHtml(order: string[], a: Json, b: Json, micros?: number) {
+  const strip = (ids: string[], label: string, j: Json, cls: string) => {
+    const total = ids.reduce((s, id) => s + Number(SEGMENTS.find((x) => x[0] === id)![4].split(" ")[1]), 0) || 1;
+    return `<div class="hx-row ${cls}"><p class="hx-name">${label}</p><div class="hx-strip">${ids
+      .map((id) => {
+        const s = SEGMENTS.find((x) => x[0] === id)!;
+        const secs = Number(s[4].split(" ")[1]);
+        return `<span style="--k:${s[3]};flex-grow:${Math.max(0.12, Math.sqrt(secs / total)).toFixed(3)}" title="${escape(s[1])}">${escape(s[2])}</span>`;
+      })
+      .join("")}</div><code class="hx-id">${j.ok ? escape(String(j.id).slice(-16)) : "refused"}</code></div>`;
+  };
+  const reversed = [...order].reverse();
+  const same = a.ok && b.ok && a.id === b.id;
+  const verdict = !a.ok
+    ? `<span class="cs refused">Refused</span>`
+    : same
+      ? `<span class="cs computed">Same identity</span>`
+      : `<span class="cs verified">Two different specimens</span>`;
+  const note = !order.length
+    ? "Add a step to start a history. The empty history is the specimen as made."
+    : same
+      ? "Reversed, this sequence is unchanged, so it is the same history."
+      : `Same steps, same total time${a.ok && a.total_duration_s ? ` (${hours(a.total_duration_s)})` : ""}, same dose. Different order, so a different identity, and a result measured on one is never filed under the other.`;
+  return `<div class="mol-verdict">${verdict}${time(micros)}</div>${strip(order, "As built", a, "a")}${strip(reversed, "Reversed", b, "b")}<p class="hx-note">${note}</p>${a.ok ? "" : refusalHtml(a)}`;
+}
+
+/* ---------- Batch weighing ---------- */
+/** Slots of the illustrative coating's weighing record: id, label, colour. */
+export const WEIGH_SLOTS: [id: string, label: string, tone: string][] = [
+  ["polyester_diol", "Polyester diol", "#fbbf24"],
+  ["triol", "Triol", "#bef264"],
+  ["solvent", "Solvent", "#9ba1be"],
+  ["hdi_trimer", "HDI trimer", "#ff8f70"],
+  ["catalyst", "Catalyst", "#c4a7ff"],
+  ["water", "Water", "#5cc8ff"],
+];
+export const WEIGH = { min: 45, max: 80, record: 60 };
+/** The water reading in grams for a reading in milligrams, written as the record writes it ("0.06", "0.061"). */
+export const waterText = (mg: number) => String(Number((mg / 1000).toFixed(3)));
+/** The weighed-mode input: the recipe, then the record with the chosen water reading, then the check to run. */
+export function weighText(recipe: string, record: string, mg: number) {
+  const line = 'water = "0.06"';
+  if (!record.includes(line)) throw Error("the weighing record no longer has the water line the figure edits");
+  return `${recipe}\n%%RECORD%%\n${record.replace(line, `water = "${waterText(mg)}"`)}\n%%ARGS%%\n--check-command`;
+}
+/** Outcome of one check: the batch is consistent, every reading passes alone but not together, or a reading fails alone. */
+export function weighOutcome(j: Json): "ok" | "joint" | "alone" | "refused" {
+  if (!j.ok) return "refused";
+  const cm = j.command_match;
+  if (cm.status === "compatible") return "ok";
+  return cm.all_slots_individually_compatible ? "joint" : "alone";
+}
+const grams = (s: string, digits = 4) => {
+  const v = frac(s);
+  return Number(v.toFixed(digits)).toString();
+};
+export function weighHtml(j: Json, mg: number, micros?: number) {
+  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
+  const cm = j.command_match;
+  const outcome = weighOutcome(j);
+  const failing = (cm.projections as Json[]).filter((p) => !p.contains_programmed).map((p) => WEIGH_SLOTS.find((s) => s[0] === p.slot)?.[1] ?? p.slot);
+  const head =
+    outcome === "ok"
+      ? `<span class="cs verified">Consistent</span><b>One calibration explains every reading.</b>`
+      : outcome === "joint"
+        ? `<span class="cs refused">Flagged</span><b>Each reading passes alone. No single calibration explains them all.</b>`
+        : `<span class="cs refused">Flagged</span><b>${escape(failing.join(", "))} ${failing.length > 1 ? "fail" : "fails"} on ${failing.length > 1 ? "their" : "its"} own.</b>`;
+  const witness = cm.witness
+    ? `<div><dt>Shared calibration</dt><dd>scale ${escape(cm.witness.scale)}, offset ${escape(cm.witness.offset_g)} g</dd></div>`
+    : `<div><dt>Shared calibration</dt><dd>none inside the balance’s spec</dd></div>`;
+  const ai = j.pu?.achieved_index;
+  const slots = (cm.projections as Json[])
+    .map((p) => {
+      const s = WEIGH_SLOTS.find((x) => x[0] === p.slot);
+      const slot = (j.slots as Json[]).find((x) => x.slot === p.slot);
+      const reading = slot ? (slot.indicated.lo === slot.indicated.hi ? grams(slot.indicated.lo) : `${grams(slot.indicated.lo)}–${grams(slot.indicated.hi)}`) : "";
+      return `<li class="${p.contains_programmed ? "in" : "out"}${p.slot === "water" ? " live" : ""}" style="--k:${s?.[2] ?? "#9ba1be"}"><i aria-hidden="true"></i><span class="wg-name">${escape(s?.[1] ?? p.slot)}</span><span class="wg-read">${reading} g</span><span class="wg-alone">${p.contains_programmed ? "fits alone" : "fails alone"}</span></li>`;
+    })
+    .join("");
+  return `<div class="mol-verdict wg-verdict">${head}${time(micros)}</div><ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
+    ai ? `<div><dt>Achieved index</dt><dd>${frac(ai.lo).toFixed(2)}–${frac(ai.hi).toFixed(2)}</dd></div>` : ""
+  }<div><dt>Water reading</dt><dd>${waterText(mg)} g${mg === WEIGH.record ? " (as recorded)" : ""}</dd></div><div><dt>Record BLAKE3</dt><dd><code class="mol-id">${escape(String(j.weighing_record_blake3).slice(0, 16))}…</code></dd></div></dl>`;
 }

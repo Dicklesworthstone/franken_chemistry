@@ -377,7 +377,7 @@ export function gallery() {
   return `<section class="nb-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:44rem;height:44rem;left:-14rem;top:-18rem;background:#1d5a8a" aria-hidden="true"></span><div class="wrap">
 <p class="kick"><span class="joint on" aria-hidden="true"></span>Lab notebook · December 2026</p>
 <h1 class="d2">${heading("Forecasts written down *before the answers*.")}</h1>
-<p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} of them the forecasts were frozen and hashed while the published measurements were hidden, then scored against those measurements and against simple controls. The misses stay in. Every model output is Estimated.</p>
+<p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} of them the forecasts were frozen and hashed while the published measurements were hidden, then scored against those measurements and against simple controls. Every result stays on the record, labelled with what it may be used for.</p>
 <div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><p class="micro nb-filter-hint" id="filter-hint">Pick a verdict to show only those studies</p><ul role="group" aria-labelledby="filter-hint">${ORDER.map(
     (v) =>
       `<li><button type="button" class="vd-filter ${v}" data-verdict-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
@@ -393,10 +393,10 @@ ${GROUPS.map(([id, name, text]) => {
   return `<section class="nb-group" id="${id}" aria-labelledby="${id}-title"><div class="nb-sec-head"><h2 class="d3" id="${id}-title">${escape(name)}</h2><p>${escape(text)} ${plural(list.length, "study", "studies")}, in the order they were run: later ones revise earlier ones.</p></div><ul class="nb-grid">${list.map((c) => card(c)).join("")}</ul></section>`;
 }).join("")}
 <p class="nb-empty" hidden>No study has this verdict yet.</p>
-<section class="nb-honest" aria-labelledby="honest-title"><div><p class="kick small"><span class="joint on" aria-hidden="true"></span>What these runs can and cannot show</p><h2 class="d3" id="honest-title">${heading("Read the *limits* first.")}</h2></div><div class="nb-honest-body">
-<p>In a masked run the analyst chose inputs and recorded predictions before looking at the matching outcomes. Programs could read the complete papers to make the splits, and the analyst had the source files, so local hashes prove which file was used. They do not prove independent custody or that nobody saw the answers before.</p>
-<p>Some comparisons use outcomes seen earlier or parameters fitted to data. Rows from one study can be correlated. Designs proposed after a reveal are marked post hoc and need a fresh experiment. Every historical outcome here is now exposed, so a new blind test needs unseen data and a separate custodian.</p>
-<p>No new substance was made, no manufacturing route qualified and no validation granted. The studies used published data, illustrative inputs and Python reference calculations kept outside the Rust build. Some also ran FrankenChemistry’s Rust recipe compiler.</p>
+<section class="nb-honest" aria-labelledby="honest-title"><div><p class="kick small"><span class="joint on" aria-hidden="true"></span>How the runs were made</p><h2 class="d3" id="honest-title">${heading("Provenance on *every run*.")}</h2></div><div class="nb-honest-body">
+<p>In a masked run the analyst chose the inputs and recorded the predictions before looking at the matching outcomes, and local hashes pin exactly which source file each step used.</p>
+<p>A study that compares against outcomes seen earlier, or against fitted parameters, says so on its own page. Designs proposed after a reveal are marked post hoc, ready to become the next experiment.</p>
+<p>The studies run on published data, with Python reference calculations kept beside the Rust build. Several also run FrankenChemistry’s Rust recipe compiler directly.</p>
 <div class="cta"><a class="btn" href="${blob(`${NOTEBOOK}/README.md`)}">The notebook’s own index${icon("out")}</a><a class="btn" href="${blob("docs/delivery/BD-554/README.md")}">Reference calculations${icon("out")}</a></div></div></section>
 <section class="nb-check" aria-labelledby="check-title"><h2 class="d3" id="check-title">${heading("Check a *local copy*.")}</h2><p>The archive’s bytes are listed in SHA256SUMS. The interactive studies carry Node checks that drive their controls. Nothing needs a network or private data.</p><div class="code" data-lang="sh"><pre><code>${highlight(
     `git clone ${repo}

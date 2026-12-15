@@ -4,7 +4,12 @@ type Figure = { default: (root: HTMLElement) => void | Promise<void> };
 const figures: Record<string, () => Promise<Figure>> = {
   hero: () => import("../figures/hero"),
   losses: () => import("../figures/losses"),
-  bench: () => import("../figures/bench"),
+  molecules: () => import("../figures/molecules"),
+  balance: () => import("../figures/balance"),
+  gpc: () => import("../figures/gpc"),
+  history: () => import("../figures/history"),
+  admit: () => import("../figures/admit"),
+  weigh: () => import("../figures/weigh"),
   compiler: () => import("../figures/compiler"),
   passport: () => import("../figures/passport"),
   replay: () => import("../figures/replay"),

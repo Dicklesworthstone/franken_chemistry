@@ -685,7 +685,7 @@ svg.chart {
   .hero .pill {
     flex-wrap: nowrap;
     padding-inline: 0.8rem;
-    font-size: min(0.625rem, (100vw - 2 * var(--gutter) - 4.75rem) / 31);
+    font-size: min(0.625rem, (100vw - 2 * var(--gutter) - 4.75rem) / 34);
     letter-spacing: 0.03em;
     white-space: nowrap;
   }

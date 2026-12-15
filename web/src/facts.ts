@@ -15,6 +15,8 @@ const sources = (dir: string): string[] =>
     e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith(".rs") ? [join(dir, e.name)] : [],
   );
 const rust = crates.flatMap((c) => sources(join(root, "crates", c)));
+/** Lines of Rust in the crates, tests included. */
+export const lines = rust.reduce((n, f) => n + readFileSync(f, "utf8").split("\n").length, 0);
 /** Test functions in the crates' sources and test files. */
 export const tests = rust.reduce((n, f) => n + (readFileSync(f, "utf8").match(/#\[test\]/g)?.length ?? 0), 0);
 /** Refusal codes spelled in a match arm: the canonical `as_str` tables, not mentions in comments. */
@@ -74,5 +76,10 @@ export function rustAtBuild() {
   }
   return engine;
 }
+/** The engine's size as the browser downloads it, gzipped, in KB. */
+export const engineKB = Math.round(Bun.gzipSync(new Uint8Array(readFileSync(wasm))).length / 1024);
 export const recipePath = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
 export const recipeToml = read(recipePath);
+/** The synthetic weighing record for the same coating, checked against the recipe by the batch figure. */
+export const weighingPath = "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml";
+export const weighingToml = read(weighingPath);
