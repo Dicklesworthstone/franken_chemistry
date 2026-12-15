@@ -215,6 +215,43 @@ fn rebuild(p: Parts) -> EvidenceActionPlan {
     }
 }
 
+#[test]
+fn unchecked_totals_do_not_imply_a_proven_cost_mismatch() {
+    let honest = product_plan();
+    let reg = register();
+    let cases: [(Edit, PlanDefect); 3] = [
+        (
+            |p| p.steps[0].cost.range = None,
+            PlanDefect::CostWithoutRange { step: 1 },
+        ),
+        (
+            |p| {
+                p.steps[0].cost.unit.push_str("-other");
+                p.steps[0].cost.expected = Rational::integer(100_000);
+            },
+            PlanDefect::MixedUnits { step: 1 },
+        ),
+        (
+            |p| {
+                for cost in p.steps.iter_mut().map(|s| &mut s.cost) {
+                    let big = Rational::integer(i128::MAX);
+                    cost.expected = big;
+                    cost.range = Some((big, big));
+                }
+            },
+            PlanDefect::CostSumOverflow { step: 2 },
+        ),
+    ];
+    for (edit, expected) in cases {
+        let mut p = parts(&honest);
+        edit(&mut p);
+        let defects = resolvable::check(&rebuild(p), &reg).unwrap_err();
+        assert!(defects.contains(&expected), "{defects:?}");
+        assert!(!defects.contains(&PlanDefect::TotalMismatch), "{defects:?}");
+        assert!(!defects.contains(&PlanDefect::NotCheapestFirst { step: 2 }));
+    }
+}
+
 /// Each malformed plan fails the check with its own defect, "resolves" included; the assembled plan passes.
 #[test]
 fn the_check_rejects_each_malformed_plan_and_accepts_the_assembled_one() {

@@ -157,6 +157,9 @@ pub enum PlanDefect {
         step: usize,
     },
     TotalWithoutRange,
+    CostSumOverflow {
+        step: usize,
+    },
     TotalMismatch,
     ContingencyNamesNoStep {
         index: usize,
@@ -197,6 +200,12 @@ impl fmt::Display for PlanDefect {
                 )
             }
             Self::TotalWithoutRange => write!(f, "the plan's total cost has no range"),
+            Self::CostSumOverflow { step } => {
+                write!(
+                    f,
+                    "cannot check the total: exact cost arithmetic overflowed at step {step}"
+                )
+            }
             Self::TotalMismatch => write!(f, "the plan's total cost is not the sum of its steps"),
             Self::ContingencyNamesNoStep { index } => {
                 write!(f, "contingency {index} follows no step of the plan")
@@ -278,23 +287,32 @@ pub fn check(
         }
         if &m.cost.unit != unit {
             defects.push(PlanDefect::MixedUnits { step: n });
+            // Neither the ordering nor the sum is comparable across cost units.
+            previous = None;
+            sum = None;
+            continue;
         }
         if previous.is_some_and(|p| m.cost.expected < p) {
             defects.push(PlanDefect::NotCheapestFirst { step: n });
         }
         previous = Some(m.cost.expected);
         sum = match (sum, m.cost.range) {
-            (Some(acc), Some(range)) => add(acc, m.cost.expected, range),
+            (Some(acc), Some(range)) => {
+                let next = add(acc, m.cost.expected, range);
+                if next.is_none() {
+                    defects.push(PlanDefect::CostSumOverflow { step: n });
+                }
+                next
+            }
             _ => None,
         };
     }
     match plan.cost().range {
         None => defects.push(PlanDefect::TotalWithoutRange),
-        Some((lo, hi)) => {
-            if sum != Some((plan.cost().expected, lo, hi)) {
-                defects.push(PlanDefect::TotalMismatch);
-            }
+        Some((lo, hi)) if sum.is_some_and(|actual| actual != (plan.cost().expected, lo, hi)) => {
+            defects.push(PlanDefect::TotalMismatch);
         }
+        Some(_) => {}
     }
     let labels: Vec<&str> = steps.iter().map(PlannedAction::label).collect();
     for (i, c) in plan.contingencies().iter().enumerate() {
