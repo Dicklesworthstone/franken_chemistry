@@ -14,32 +14,95 @@ const SEARCH_ICON =
 
 /* ---------- Header ---------- */
 const bar = $(".progress i");
-// The flask's surface sways and its bubbles rise as the page scrolls; without scripts it stands still.
-const flasks = $$(".top .mark");
-function pour(mark, y) {
+/* The flask's surface sways and its bubbles rise as the page scrolls; without scripts, or with reduced motion, it
+   stands still. Changing SVG geometry (a path's d, a circle's cy, even a CSS transform inside the svg) costs a layout
+   on every scroll frame, and d or cy a repaint of the page as well, so the moving parts change only opacity and
+   transform, each in its own compositor layer (site.css, .flask): the surface is a flipbook of SWAY swells of which one
+   is shown at a time, and each bubble rides in its own copy of the flask's viewBox laid over the glass, which it never
+   overlaps. */
+const SVG = "http://www.w3.org/2000/svg";
+const SWAY = 9;
+const swell = (a) =>
+  `M14.6 21 C17.6 ${(21 - a).toFixed(2)} 19.9 ${(21 + a).toFixed(2)} 21 21 S24.4 ${(21 - a).toFixed(2)} 27.4 21 L31.3 29.4 Q32.3 31.6 29.9 31.6 H12.1 Q9.7 31.6 10.7 29.4 Z`;
+function rig(mark) {
+  const flask = { frames: [], shown: -1, bubbles: [] };
   const liquid = mark.querySelector(".liquid");
-  const a = 0.9 * Math.sin(y / 70);
-  if (liquid)
-    liquid.setAttribute(
-      "d",
-      `M14.6 21 C17.6 ${(21 - a).toFixed(2)} 19.9 ${(21 + a).toFixed(2)} 21 21 S24.4 ${(21 - a).toFixed(2)} 27.4 21 L31.3 29.4 Q32.3 31.6 29.9 31.6 H12.1 Q9.7 31.6 10.7 29.4 Z`,
-    );
-  mark.querySelectorAll(".bubble").forEach((b, i) => {
+  if (liquid) {
+    // Each swell is a .liquid of its own, so the one shown carries the liquid's opacity itself: a translucent group
+    // around them would cost the compositor an offscreen pass on every frame.
+    for (let k = 0; k < SWAY; k++) {
+      const frame = document.createElementNS(SVG, "path");
+      frame.setAttribute("class", "liquid sway");
+      frame.setAttribute("d", swell(0.9 * ((2 * k) / (SWAY - 1) - 1)));
+      flask.frames.push(frame);
+    }
+    // Above the glass rather than under it: liquid and glass share one colour, so the flask looks the same either way,
+    // and nothing painted after the swells has to be lifted into a layer of its own.
+    liquid.remove();
+    mark.append(...flask.frames);
+  }
+  const box = el("span", { class: "flask" });
+  mark.replaceWith(box);
+  box.append(mark);
+  for (const bubble of mark.querySelectorAll(".bubble")) {
+    const layer = document.createElementNS(SVG, "svg");
+    layer.setAttribute("class", "mark rise");
+    layer.setAttribute("viewBox", mark.getAttribute("viewBox"));
+    layer.setAttribute("aria-hidden", "true");
+    layer.append(bubble);
+    box.append(layer);
+    flask.bubbles.push({ layer, cy: Number(bubble.getAttribute("cy")), lift: "", fade: "" });
+  }
+  return flask;
+}
+const flasks = calm ? [] : $$(".top .mark").map(rig);
+function pour(flask, y) {
+  // The surface's amplitude is 0.9 sin(y / 70); the nearest of the SWAY swells, 0.225 apart, stands in for it.
+  const k = Math.round(((Math.sin(y / 70) + 1) * (SWAY - 1)) / 2);
+  if (k !== flask.shown && flask.frames.length) {
+    if (flask.shown >= 0) flask.frames[flask.shown].classList.remove("on");
+    flask.frames[k].classList.add("on");
+    flask.shown = k;
+  }
+  flask.bubbles.forEach((b, i) => {
     const t = (y / 9 + i * 4.3) % 9;
-    b.setAttribute("cy", (29.6 - t).toFixed(2));
-    b.setAttribute("opacity", (t < 7.5 ? 1 : (9 - t) / 1.5).toFixed(2));
+    // A lift of d viewBox units is d / 34 of the layer's height.
+    const lift = `translateY(${((+(29.6 - t).toFixed(2) - b.cy) / 0.34).toFixed(3)}%)`;
+    const fade = (t < 7.5 ? 1 : (9 - t) / 1.5).toFixed(2);
+    if (lift !== b.lift) b.layer.style.transform = b.lift = lift;
+    if (fade !== b.fade) b.layer.style.opacity = b.fade = fade;
   });
 }
+/* Each scroll frame reads first and then writes only what changed. The scrollable height is read again only when the
+   page or the window changes size, not on every frame. */
 let queued = 0;
+let room = 0;
+let stale = true;
+let lit = false;
+let fill = "";
+const frame = () => (queued ||= requestAnimationFrame(scrolled));
+const measure = () => {
+  stale = false;
+  room = document.documentElement.scrollHeight - innerHeight;
+};
 function scrolled() {
   queued = 0;
-  document.body.classList.toggle("scrolled", scrollY > 24);
-  const room = document.documentElement.scrollHeight - innerHeight;
-  if (bar) bar.style.transform = `scaleX(${room > 0 ? Math.min(1, scrollY / room) : 0})`;
-  if (calm) return;
-  for (const mark of flasks) pour(mark, scrollY);
+  const y = scrollY;
+  if (stale) measure();
+  if (y > 24 !== lit) document.body.classList.toggle("scrolled", (lit = !lit));
+  const scale = `scaleX(${room > 0 ? Math.min(1, y / room) : 0})`;
+  if (bar && scale !== fill) bar.style.transform = fill = scale;
+  for (const flask of flasks) pour(flask, y);
 }
-addEventListener("scroll", () => (queued ||= requestAnimationFrame(scrolled)), { passive: true });
+addEventListener("scroll", frame, { passive: true });
+addEventListener("resize", () => {
+  stale = true;
+  frame();
+});
+new ResizeObserver(() => {
+  measure();
+  frame();
+}).observe(document.documentElement);
 scrolled();
 
 const menu = $(".menu");

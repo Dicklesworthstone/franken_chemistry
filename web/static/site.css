@@ -461,6 +461,32 @@ code {
 .mark .bubble {
   fill: var(--life-2);
 }
+/* With motion, site.js wraps the header flask in .flask: its surface becomes a stack of swells (.sway) of which one is
+   shown (.on), and each bubble rides in its own copy of the flask (.rise) laid exactly over it. Each sits in its own
+   compositor layer, so swaying and rising while the page scrolls never lays out or repaints the page. The flask paints
+   last in the header (z-index), so no header content painted after its layers has to be lifted into a layer too. */
+.flask {
+  position: relative;
+  display: flex;
+  z-index: 1;
+  margin-left: -0.4rem;
+}
+.brand .flask .mark {
+  margin-left: 0;
+  max-width: none;
+}
+.flask .rise {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+.flask .sway {
+  will-change: opacity;
+}
+.flask .sway:not(.on) {
+  opacity: 0;
+}
 .chapters {
   grid-column: 2;
   display: flex;
