@@ -317,9 +317,34 @@ pub struct CompiledEmergentPathway {
     pub ts_imag_freq_cm_inv: Option<f64>,
     pub ts_barrier_kj_mol: Option<f64>,
     pub k_298k_si: Option<f64>,
-    pub proceeds_at_298k: bool,
     pub ts_note: String,
     pub reactor_sweep: Vec<ReactorTempPoint>,
+}
+
+/// The scout's reporting threshold, not a claim that a reaction is impossible below it.
+const RATE_THRESHOLD_SI: f64 = 1.0e-6;
+
+fn reportable_rate(confirmed: bool, rate: Option<f64>) -> Option<(f64, bool)> {
+    rate.filter(|k| confirmed && k.is_finite() && *k > 0.0)
+        .map(|k| (k, k >= RATE_THRESHOLD_SI))
+}
+
+fn rate_fields(confirmed: bool, rate: Option<f64>) -> String {
+    // Preserve the exact side of the decision threshold across JSON round trips.
+    let (value, decision) = match reportable_rate(confirmed, rate) {
+        Some((k, decision)) => (format!("{k:e}"), decision.to_string()),
+        None => ("null".to_owned(), "null".to_owned()),
+    };
+    format!(
+        r#""k_298k_si":{value},"proceeds_at_298k":{decision},"rate_threshold_si":{RATE_THRESHOLD_SI:e}"#
+    )
+}
+
+impl CompiledEmergentPathway {
+    /// None when the transition state or the estimated rate is unavailable.
+    pub fn proceeds_at_298k(&self) -> Option<bool> {
+        reportable_rate(self.ts_confirmed, self.k_298k_si).map(|(_, decision)| decision)
+    }
 }
 
 /// Complete unfiltered receipt for one *de novo* precursor soup experiment.
@@ -357,6 +382,8 @@ pub struct SoupDiscoveryReport {
     pub n_passed_dft_screen: usize,
     pub n_refused_mlip_ood: usize,
     pub n_deferred_budget: usize,
+    pub n_compile_attempts: usize,
+    pub max_events_to_compile: usize,
     pub ood_rejection_rate: f64,
     pub n_mlip_survivor_confirmed_ts: usize,
     pub n_pure_dft_reopt_confirmed_ts: usize,
@@ -839,7 +866,6 @@ fn compile_and_run_dft_pathway(
     let mut ts_imag = None;
     let mut ts_barrier = None;
     let mut k_298 = None;
-    let mut proceeds_298 = false;
     let mut reactor_sweep = Vec::new();
     let mut ts_note = "TS confirmation not reached within single-run step cap".to_owned();
 
@@ -963,9 +989,8 @@ fn compile_and_run_dft_pathway(
                             QuasiRrhoMode::default(),
                             true,
                         ) {
-                            let kv = lk298.exp();
-                            k_298 = if kv.is_finite() { Some(kv) } else { None };
-                            proceeds_298 = kv.is_finite() && kv >= 1.0e-6;
+                            k_298 =
+                                reportable_rate(ts_confirmed, Some(lk298.exp())).map(|(k, _)| k);
                         }
                         ts_note = if molecularity_mode == "unimolecular_ideal_gas" {
                             "Confirmed exact n_imag=1 saddle with +/-IRC basin match (unimolecular ideal-gas TST)".to_owned()
@@ -1077,7 +1102,6 @@ fn compile_and_run_dft_pathway(
         ts_imag_freq_cm_inv: ts_imag,
         ts_barrier_kj_mol: ts_barrier,
         k_298k_si: k_298,
-        proceeds_at_298k: proceeds_298,
         ts_note,
         reactor_sweep,
     })
@@ -1389,6 +1413,8 @@ pub fn run_soup_discovery<P: ConservativePotential>(
         n_passed_dft_screen: n_passed,
         n_refused_mlip_ood: n_ood,
         n_deferred_budget: n_def,
+        n_compile_attempts: compile_attempts,
+        max_events_to_compile: cfg.max_events_to_compile,
         ood_rejection_rate: ood_rate,
         n_mlip_survivor_confirmed_ts,
         n_pure_dft_reopt_confirmed_ts,
@@ -1546,7 +1572,7 @@ pub fn format_soup_report_json(r: &SoupDiscoveryReport) -> String {
                 })
                 .collect();
             format!(
-                "{{\"reaction_key\":{},\"source_class\":{},\"molecularity_mode\":{},\"method\":{},\"basis\":{},\"n_atoms\":{},\"reactant_formula\":{},\"product_formula\":{},\"reactant_basin_id\":{},\"product_basin_id\":{},\"reactant_card_blake3\":{},\"product_card_blake3\":{},\"max_nasa9_seam_err\":{},\"delta_h_298k_kj_mol\":{},\"exothermic_298k\":{},\"ts_confirmed\":{},\"ts_imag_freq_cm_inv\":{},\"ts_barrier_kj_mol\":{},\"k_298k_si\":{},\"proceeds_at_298k\":{},\"ts_note\":{},\"reactor_sweep\":[{}]}}",
+                "{{\"reaction_key\":{},\"source_class\":{},\"molecularity_mode\":{},\"method\":{},\"basis\":{},\"n_atoms\":{},\"reactant_formula\":{},\"product_formula\":{},\"reactant_basin_id\":{},\"product_basin_id\":{},\"reactant_card_blake3\":{},\"product_card_blake3\":{},\"max_nasa9_seam_err\":{},\"delta_h_298k_kj_mol\":{},\"exothermic_298k\":{},\"ts_confirmed\":{},\"ts_imag_freq_cm_inv\":{},\"ts_barrier_kj_mol\":{},{},\"ts_note\":{},\"reactor_sweep\":[{}]}}",
                 jesc(&p.reaction_key),
                 jesc(p.source_class),
                 jesc(p.molecularity_mode),
@@ -1565,8 +1591,7 @@ pub fn format_soup_report_json(r: &SoupDiscoveryReport) -> String {
                 p.ts_confirmed,
                 jopt_f64(p.ts_imag_freq_cm_inv),
                 jopt_f64(p.ts_barrier_kj_mol),
-                jopt_f64(p.k_298k_si),
-                p.proceeds_at_298k,
+                rate_fields(p.ts_confirmed, p.k_298k_si),
                 jesc(&p.ts_note),
                 sw.join(","),
             )
@@ -1575,7 +1600,7 @@ pub fn format_soup_report_json(r: &SoupDiscoveryReport) -> String {
     let surv: Vec<String> = r.mlip_screened_mechanism_ids.iter().map(|s| jesc(s)).collect();
     let excl: Vec<String> = r.ood_excluded_ids.iter().map(|s| jesc(s)).collect();
     format!(
-        "{{\"soup_id\":{},\"claim_class\":\"Estimated\",\"provenance\":{},\"admitted\":false,\"writes_to_chemdb\":false,\"gas_phase_caveat\":{},\"discovery_status\":{},\"precursors\":[{}],\"total_atoms\":{},\"target_temp_k\":{},\"mean_temp_k\":{},\"r_outer_ang\":{},\"r_inner_ang\":{},\"seed\":{},\"steps_executed\":{},\"termination\":{},\"min_distance_seen_ang\":{},\"max_force_seen_ev_ang\":{},\"hills_deposited\":{},\"inventory_checked_frames\":{},\"trace_digest\":{},\"ledger\":{{\"n_raw_events\":{},\"n_unique_molecules\":{},\"n_emergent_molecules\":{},\"n_unique_reactions\":{},\"n_screened_dft\":{},\"n_passed_dft_screen\":{},\"n_refused_mlip_ood\":{},\"n_deferred_budget\":{},\"ood_rejection_rate\":{},\"n_mlip_survivor_confirmed_ts\":{},\"n_pure_dft_reopt_confirmed_ts\":{},\"n_confirmed_ts\":{},\"n_compiled_nasa9_cards\":{}}},\"mlip_screened_mechanism_ids\":[{}],\"ood_excluded_ids\":[{}],\"species_catalog\":[{}],\"screened_events\":[{}],\"compiled_pathways\":[{}]}}",
+        "{{\"soup_id\":{},\"claim_class\":\"Estimated\",\"provenance\":{},\"admitted\":false,\"writes_to_chemdb\":false,\"gas_phase_caveat\":{},\"discovery_status\":{},\"precursors\":[{}],\"total_atoms\":{},\"target_temp_k\":{},\"mean_temp_k\":{},\"r_outer_ang\":{},\"r_inner_ang\":{},\"seed\":{},\"steps_executed\":{},\"termination\":{},\"min_distance_seen_ang\":{},\"max_force_seen_ev_ang\":{},\"hills_deposited\":{},\"inventory_checked_frames\":{},\"trace_digest\":{},\"ledger\":{{\"n_raw_events\":{},\"n_unique_molecules\":{},\"n_emergent_molecules\":{},\"n_unique_reactions\":{},\"n_screened_dft\":{},\"n_passed_dft_screen\":{},\"n_refused_mlip_ood\":{},\"n_deferred_budget\":{},\"n_compile_attempts\":{},\"max_events_to_compile\":{},\"n_compiled_pathways\":{},\"ood_rejection_rate\":{},\"n_mlip_survivor_confirmed_ts\":{},\"n_pure_dft_reopt_confirmed_ts\":{},\"n_confirmed_ts\":{},\"n_compiled_nasa9_cards\":{}}},\"mlip_screened_mechanism_ids\":[{}],\"ood_excluded_ids\":[{}],\"species_catalog\":[{}],\"screened_events\":[{}],\"compiled_pathways\":[{}]}}",
         jesc(&r.soup_id),
         jesc(r.provenance),
         jesc(r.gas_phase_caveat),
@@ -1602,6 +1627,9 @@ pub fn format_soup_report_json(r: &SoupDiscoveryReport) -> String {
         r.n_passed_dft_screen,
         r.n_refused_mlip_ood,
         r.n_deferred_budget,
+        r.n_compile_attempts,
+        r.max_events_to_compile,
+        r.compiled_pathways.len(),
         jf64_fix(r.ood_rejection_rate, 6),
         r.n_mlip_survivor_confirmed_ts,
         r.n_pure_dft_reopt_confirmed_ts,
@@ -1613,4 +1641,28 @@ pub fn format_soup_report_json(r: &SoupDiscoveryReport) -> String {
         screened.join(","),
         pathways.join(","),
     )
+}
+
+#[test]
+fn pathway_rate_json_distinguishes_unknown_from_below_threshold() {
+    for (confirmed, k) in [
+        (false, Some(1.0)),
+        (true, None),
+        (true, Some(f64::NAN)),
+        (true, Some(f64::INFINITY)),
+        (true, Some(0.0)),
+        (true, Some(-1.0)),
+    ] {
+        assert_eq!(
+            rate_fields(confirmed, k),
+            r#""k_298k_si":null,"proceeds_at_298k":null,"rate_threshold_si":1e-6"#
+        );
+    }
+    for (k, expected) in [(1e-6_f64.next_down(), false), (1e-6, true), (2e-6, true)] {
+        let fields = rate_fields(true, Some(k));
+        assert_eq!(
+            fields,
+            format!(r#""k_298k_si":{k:e},"proceeds_at_298k":{expected},"rate_threshold_si":1e-6"#)
+        );
+    }
 }
