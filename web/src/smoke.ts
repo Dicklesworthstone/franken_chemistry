@@ -29,9 +29,27 @@ try {
   await page.locator("#fig-hero[data-ready]").waitFor({ timeout: 20_000 });
   const hero = page.locator("#fig-hero");
   assert.match(await hero.locator("[data-n=iso]").innerText(), /^\d+\.\d–\u2060?\d+\.\d$/);
+  // The four receipts carry the calculator's numbers, and a refusal greys them out.
+  assert.deepEqual(
+    (await hero.locator(".receipts [data-v]").allInnerTexts()).map((t) => /\d/.test(t)),
+    [true, true, true, true],
+  );
+  // They follow the controls: 2.0 g of water is 2 / 9.0075 = 0.2220 equivalents.
+  const slide = (name: string, value: string) =>
+    hero.locator(`[data-range="${name}"] input`).evaluate((el: HTMLInputElement, v) => {
+      el.value = v;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+  await slide("water", "2");
+  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.2220");
+  await slide("water", "3.5");
+  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.3886");
   await hero.locator("[data-toggle=dry]").click();
   assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
+  assert.equal(await hero.getAttribute("data-refused"), "");
+  assert.equal(await hero.locator(".receipts li.off").count(), 4);
   await hero.locator("[data-toggle=dry]").click();
+  assert.equal(await hero.getAttribute("data-refused"), null);
   await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
   assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
 
@@ -58,13 +76,16 @@ try {
   await bench.locator("#bench-input").press("Enter");
   await bench.locator("[data-chip]", { hasText: /^Refused · FCHEM-IO-SMILES/ }).waitFor({ timeout: 5_000 });
 
-  /* The compiler: deleting the water line is refused; changing the index changes the formulation ID. */
+  /* The compiler: the recipe is coloured, deleting the water line is refused and marked, and changing the index changes the formulation ID. */
   const cmp = page.locator("#fig-compiler");
+  assert.ok((await cmp.locator(".toml .tk-key").count()) > 10, "the recipe has no key colours");
   const id0 = await cmp.locator('[data-id="formulation"]').innerText();
   await cmp.locator("[data-toggle=index]").click();
   assert.notEqual(await cmp.locator('[data-id="formulation"]').innerText(), id0);
   await cmp.locator("[data-toggle=nowater]").click();
   await cmp.locator("[data-chip]", { hasText: "FCHEM-CLM-UNSTATED-UNCERTAINTY" }).waitFor({ timeout: 5_000 });
+  assert.ok((await cmp.locator(".toml del.ln").count()) > 0, "the deleted water line is not marked");
+  assert.ok((await cmp.locator(".toml del.ln .tk-key").count()) > 0, "a marked line lost its colours");
 
   /* The passport: asking for Validated is denied. */
   const pp = page.locator("#fig-passport");
@@ -118,6 +139,9 @@ try {
   /* The library and the search page. */
   await page.goto("/plan/");
   assert((await page.locator('a[href^="/plan/"]').count()) >= 70);
+  // The plan's Rust is coloured at build time.
+  await page.goto("/plan/8/");
+  assert((await page.locator('.code[data-lang="rust"] .tk-k').count()) > 0, "the plan's Rust has no keyword colours");
   await page.goto("/search/?q=supercooling");
   const hit = page.locator("#results a").first();
   await hit.waitFor({ timeout: 20_000 });
@@ -185,6 +209,9 @@ try {
       await phone.waitForTimeout(60);
     }
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways by ${await overflow(phone)} px`);
+    // A phone widens its layout viewport to fit content that will not shrink, which hides the overflow from scrollWidth.
+    const vw = await phone.evaluate(() => innerWidth);
+    assert(vw === 390, `${path} lays out ${vw} px wide on a 390 px phone`);
     await phone.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await phone.locator(".menu summary").click();
     assert(await phone.locator(".menu nav").isVisible());

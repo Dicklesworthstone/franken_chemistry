@@ -1,15 +1,12 @@
 /** An agent session: each command runs in FrankenChemistry's Rust in the page and prints the CLI's own JSON line. */
+import { highlight } from "../highlight";
 import { engine } from "./engine";
 import { $, reduced, seen } from "./lib";
 import { AGENT_SCRIPT } from "./shared";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
-/** A JSON line with its keys, strings and the refusal code told apart. */
-const paint = (line: string) =>
-  esc(line)
-    .replace(/&quot;([a-z_]+)&quot;:/g, '<i class="k">"$1"</i>:')
-    .replace(/:&quot;(FCHEM-[A-Z0-9-]+)&quot;/g, ':<b class="rc">"$1"</b>')
-    .replace(/:(true|false)/g, ':<i class="b$1">$1</i>');
+/** A JSON line with its keys, strings, numbers and refusal code told apart. */
+const paint = (line: string) => highlight(line, "json");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, reduced ? 0 : ms));
 
 export default async function agent(root: HTMLElement) {

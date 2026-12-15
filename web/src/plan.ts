@@ -1,3 +1,4 @@
+import { highlight, language } from "./highlight";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import MarkdownIt from "markdown-it";
@@ -269,30 +270,13 @@ rules.table_open = (ts, i) => {
 };
 rules.table_close = () => "</table></div></div>\n";
 
-const KEYWORDS: Record<string, string> = {
-  rust: "pub|fn|struct|enum|impl|trait|for|let|mut|const|type|use|where|match|if|else|return|self|Self|mod|crate|as|in|ref|move|dyn|static|loop|while|unsafe|async|await",
-  c: "void|int|uint|float|double|struct|const|static|inline|if|else|for|while|return|kernel|device|constant|threadgroup",
-};
-/** Comments, strings, numbers and keywords. Enough to read by, and it never changes the text. */
-function paint(code: string, lang: string) {
-  const kind = /^(rust|rs)$/.test(lang) ? "rust" : /^(c|cpp|metal|cuda|wgsl|glsl)$/.test(lang) ? "c" : lang;
-  const comment = kind === "rust" || kind === "c" || kind === "jsonc" ? "//[^\\n]*" : /^(sh|bash|toml|yaml|python|py)$/.test(kind) ? "#[^\\n]*" : "(?!)";
-  if (!kind || /^(text|txt|ebnf)$/.test(kind)) return escape(code);
-  const words = KEYWORDS[kind];
-  const re = new RegExp(`(${comment})|("(?:\\\\.|[^"\\\\\\n])*")|(\\b\\d[\\d_.]*(?:e-?\\d+)?\\b)${words ? `|\\b(${words})\\b` : ""}`, "g");
-  let out = "";
-  let last = 0;
-  for (const m of code.matchAll(re)) {
-    out += escape(code.slice(last, m.index));
-    out += `<span class="tk-${m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : "k"}">${escape(m[0])}</span>`;
-    last = m.index + m[0].length;
-  }
-  return out + escape(code.slice(last));
-}
+/** Comments, strings, numbers, keywords and names, from the site's shared highlighter. */
+const paint = (code: string, lang: string) => highlight(code, lang);
 rules.fence = rules.code_block = (ts, i) => {
   const t = ts[i]!;
   const lang = (t.info ?? "").trim().split(/\s+/)[0] ?? "";
-  return `<div class="code wide"><button type="button" class="copy" data-pagefind-ignore hidden>Copy</button><pre tabindex="0"><code>${paint(t.content, lang)}</code></pre></div>\n`;
+  const name = language(lang);
+  return `<div class="code wide"${name ? ` data-lang="${name}"` : ""}><button type="button" class="copy" data-pagefind-ignore hidden>Copy</button><pre tabindex="0"><code>${paint(t.content, lang)}</code></pre></div>\n`;
 };
 
 /** One paragraph of the plan's own Markdown, with its identifiers linked. */

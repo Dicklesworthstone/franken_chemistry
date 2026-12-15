@@ -1,4 +1,5 @@
 /** The home page's chapters: what goes wrong with chemistry numbers, and what FrankenChemistry does about each. */
+import { highlight } from "./highlight";
 import { escape } from "./html";
 import { blob } from "./layout";
 import { cards, featuredCards, GROUPS, notebookCard, tallyOf, VERDICTS } from "./notebook";
@@ -16,7 +17,7 @@ export const chapters: Chapter[] = [
     colour: "#fbbf24",
     title: "A number forgets *where it came from*.",
     thesis:
-      "Each hard step in virtual chemistry has a good tool. The trouble is between them: a value leaves one tool as a bare number and enters the next without its method, its state, its uncertainty or the range it was valid for. Nothing errors. The answer is just wrong.",
+      "Each step in virtual chemistry has a good tool. Between tools a value travels as a bare number, without its method, state, uncertainty or valid range, and nothing raises an error.",
     sections: [["losses", "Four quiet failures"]],
   },
   {
@@ -28,7 +29,7 @@ export const chapters: Chapter[] = [
     colour: "#5cc8ff",
     title: "Recipes in the units *formulators use*.",
     thesis:
-      "Grams, pphp, OH numbers, NCO content and index go in. Exact fractions come out, each with a receipt naming the formula and convention that produced it. Formulas, reactions and molecules are checked the same way. The figures below run that Rust in your browser.",
+      "Grams, pphp, OH numbers, NCO content and index go in. Exact fractions come out, each with a receipt naming the formula that produced it. The figures below run that Rust in your browser.",
     sections: [
       ["bench", "Formulas, reactions, molecules"],
       ["compiler", "The recipe compiler"],
@@ -43,7 +44,7 @@ export const chapters: Chapter[] = [
     colour: "#6ee7b7",
     title: "Every number says *what it is*.",
     thesis:
-      "A result carries three separate labels: where it came from (computed, calibrated or measured), what form it takes (a prior, a ranking, a difference from an anchor, an absolute value) and what it may be used for. Ranking two candidates needs less evidence than setting a pass threshold, and the labels say which use is allowed.",
+      "A result carries three labels: where it came from, what form it takes and what it may be used for. Ranking two candidates needs less evidence than setting a pass threshold, and the labels say which use is allowed.",
     sections: [["passport", "The claim passport"]],
   },
   {
@@ -55,7 +56,7 @@ export const chapters: Chapter[] = [
     colour: "#ff8f70",
     title: "When it can’t answer, it says *what to measure*.",
     thesis:
-      "A refusal is a result: a typed code, the reason, and the measurements that would settle the question, cheapest first. Ask whether a coating will stay non-sticky for years and you get a refusal, because no model maps chamber hours to years of hand use, plus six experiments that would narrow the question.",
+      "A refusal is a result: a typed code, the reason, and the measurements that would settle the question, cheapest first.",
     sections: [
       ["replay", "A refusal, replayed"],
       ["codes", "Shortcuts with a name"],
@@ -70,7 +71,7 @@ export const chapters: Chapter[] = [
     colour: "#c4a7ff",
     title: "Forecasts are sealed *before the lab*.",
     thesis:
-      "Virtual tests run as protocol runs, with the lab’s own parameters. A forecast is hashed before the measurement exists and scored against it afterwards, beside null arms: what you would have predicted with no model at all. Planted foils check that a verdict cannot be passed by a candidate built to game it.",
+      "A forecast is hashed before the measurement exists, then scored beside null arms: what you would have predicted with no model at all. Planted foils check that a verdict cannot be gamed.",
     sections: [
       ["nulls", "Beat the null"],
       ["foils", "Planted foils"],
@@ -84,7 +85,7 @@ export const chapters: Chapter[] = [
     icon: "book",
     colour: "#2dd4bf",
     title: "The method, run on *real data*.",
-    thesis: `${cards.length} studies from December 2026 put the method to work on published measurements: cooling materials, reversible coatings and liquid mixtures. None passed every test it set itself. The misses are kept beside the passes, and several changed which experiment is worth running.`,
+    thesis: `${cards.length} studies put the method to work on published measurements of cooling materials, reversible coatings and liquid mixtures. None passed every test it set itself, and the misses are kept beside the passes.`,
     sections: [["studies", "Start with three"]],
   },
   {
@@ -95,7 +96,7 @@ export const chapters: Chapter[] = [
     icon: "agent",
     colour: "#f0abfc",
     title: "Built for agents *and* auditors.",
-    thesis: `Pure Rust in ${crates.length} crates${safe === crates.length ? ", every one of which forbids unsafe code" : ""}. Each command answers with one JSON line, refusals included, so an agent can act on next_actions without parsing prose. Every run has to fit one machine: 16 GiB of memory, 8 cores and an hour.`,
+    thesis: `Pure Rust in ${crates.length} crates${safe === crates.length ? ", each of which forbids unsafe code" : ""}. Each command answers with one JSON line, refusals included, and every run has to fit one machine: 16 GiB, 8 cores and an hour.`,
     sections: [
       ["agent", "The CLI, in your browser"],
       ["stack", "What is in the box"],
@@ -194,7 +195,7 @@ function losses() {
       "decades between one molecular dynamics run (1–5 ns) and the stiffness a lab measures at 1 Hz and 32 °C",
       `<div class="decades" role="img" aria-label="About eight factors of ten separate the simulated and measured timescales.">${Array.from(
         { length: 9 },
-        (_, i) => `<i class="${i < 7 ? "full" : i === 7 ? "part" : "maybe"}"><span>×10</span></i>`,
+        (_, i) => `<i class="${i < 7 ? "full" : i === 7 ? "part" : "maybe"}" style="--d:${i * 90}"><span>×10</span></i>`,
       ).join("")}</div><p class="micro asis decades-key"><span>1–5 ns simulated</span><span>1 Hz measured</span></p>`,
       "Each box is ten times longer than the last. A simulation can be right about nanoseconds and still say nothing about how a coating feels under a finger.",
       `The plan’s scale ladder tags each number with the rung that produced it. An input outside a rung’s validity domain gets ${code("FCHEM-RUNG-OUT-OF-DOMAIN")} instead of an answer.`,
@@ -213,17 +214,11 @@ function losses() {
   ];
   return figure({
     name: "losses",
-    todo: "Pick a failure",
-    kind: "live",
-    body: `${seg(
-      "loss",
-      "Failure",
-      panels.map(([id, tab]) => [id, tab]),
-      "water",
-    )}<div class="losses">${panels
+    todo: "Four ways a correct-looking number goes wrong",
+    body: `<div class="losses">${panels
       .map(
-        ([id, , stat, label, visual, text, ours, cite]) =>
-          `<section class="loss" data-loss="${id}"${id === "water" ? "" : ' data-off'} aria-label="${escape(label)}"><div class="loss-stat"><b>${stat}</b><p>${label}</p></div><div class="loss-vis">${visual}</div><div class="loss-text"><p>${text}</p><p class="ours"><span class="micro">What FrankenChemistry does</span>${ours}</p><p class="cite">Source: plan evidence ${cite}</p></div></section>`,
+        ([id, tab, stat, label, visual, text, ours, cite]) =>
+          `<article class="loss" data-loss="${id}" aria-label="${escape(tab)}"><header class="loss-head"><p class="micro">${escape(tab)}</p><p class="cite">Source: ${cite}</p></header><div class="loss-stat"><b>${stat}</b><p>${label}</p></div><div class="loss-vis">${visual}</div><p class="loss-text">${text}</p><p class="ours"><span class="micro">What FrankenChemistry does</span>${ours}</p></article>`,
       )
       .join("")}</div>`,
     note: "Figures and sources are from the README and the plan’s evidence register. The aging curves are illustrative; the water numbers are computed.",
@@ -252,7 +247,7 @@ function bench() {
 <div class="presets" data-presets>${BENCH.formula.presets
       .map((p, i) => `<button type="button" class="tag${p.refuses ? " refuses" : ""}" data-input="${escape(p.input)}" aria-pressed="${i === 0}">${escape(p.label)}</button>`)
       .join("")}</div>
-<div class="bench-out" data-out aria-live="polite"><div class="bench-verdict"><span class="cs verified" data-chip>Exact · ${escape((out.json.canonical as string) ?? "")}</span><span class="bench-time" data-time>computed when this page was built</span></div><dl class="bench-facts" data-facts><div><dt>Canonical</dt><dd>H10O9SCu</dd></div><div><dt>Charge</dt><dd>0</dd></div><div><dt>Scope</dt><dd>composition identity only</dd></div></dl><details class="raw"><summary>The JSON line the CLI prints</summary><pre data-raw>${escape(out.line)}</pre></details></div></div>`,
+<div class="bench-out" data-out aria-live="polite"><div class="bench-verdict"><span class="cs verified" data-chip>Exact · ${escape((out.json.canonical as string) ?? "")}</span><span class="bench-time" data-time>computed when this page was built</span></div><dl class="bench-facts" data-facts><div><dt>Canonical</dt><dd>H10O9SCu</dd></div><div><dt>Charge</dt><dd>0</dd></div><div><dt>Scope</dt><dd>composition identity only</dd></div></dl><details class="raw"><summary>The JSON line the CLI prints</summary><pre data-raw>${highlight(out.line, "json")}</pre></details></div></div>`,
     note: "Every answer here is exact arithmetic on element counts and charge. A balanced equation says nothing about whether the reaction happens; the JSON says so in its own limitations field.",
   });
 }
@@ -269,7 +264,12 @@ function compiler() {
     name: "compiler",
     todo: "Change the recipe and compile it again",
     kind: "engine",
-    body: `<div class="compiler"><div class="cmp-src"><p class="micro">${escape(recipePath.split("/").pop()!)} · all values illustrative</p><div class="toggles">${toggle("dry", "Declare it dry (water 0 g)")}${toggle("nowater", "Delete the water line")}${toggle("index", "Index 95 instead of 105")}${toggle("wide", "Wider triol OH range")}</div><pre class="toml" data-toml>${lines.join("\n").trim().split("\n").map((l) => `<span class="ln">${escape(l) || " "}</span>`).join("")}</pre></div>
+    body: `<div class="compiler"><div class="cmp-src"><p class="micro">Edit the recipe</p><div class="toggles">${toggle("dry", "Declare it dry (water 0 g)")}${toggle("nowater", "Delete the water line")}${toggle("index", "Index 95 instead of 105")}${toggle("wide", "Wider triol OH range")}</div><div class="editor"><div class="editor-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tab">${escape(recipePath.split("/").pop()!)}</span><span class="lang">TOML · all values illustrative</span></div><pre class="toml" data-toml tabindex="0">${lines
+      .join("\n")
+      .trim()
+      .split("\n")
+      .map((l) => `<span class="ln" data-src="${escape(l)}">${highlight(l, "toml") || " "}</span>`)
+      .join("")}</pre></div></div>
 <div class="cmp-out" data-cmp aria-live="polite"><div class="bench-verdict"><span class="cs computed" data-chip>Compiled · conditional arithmetic</span><span class="bench-time" data-time>computed when this page was built</span></div><div class="reads">${read("iso", "Isocyanate (part B)", `${g(frac(iso), 2)} g`, `exactly ${iso} g`)}${read(
       "index",
       "Achieved index",
@@ -434,8 +434,8 @@ const SHORTCUTS: [attempt: string, code: string, why: string][] = [
 function shortcuts() {
   return `<ul class="cuts">${SHORTCUTS.map(
     ([attempt, c, why]) =>
-      `<li><details><summary><span class="cut-try">${escape(attempt)}</span><span class="cut-tap" aria-hidden="true">${icon("cross")}</span></summary><div class="cut-out">${code(c)}<p>${escape(why)}</p></div></details></li>`,
-  ).join("")}</ul><p class="cuts-note">${codes.size} distinct refusal codes are spelled out in the Rust today. Each is a value an agent can match on, not a sentence it has to parse.</p>`;
+      `<li><p class="cut-try"><span class="cut-x" aria-hidden="true">${icon("cross")}</span>${escape(attempt)}</p>${code(c)}<p class="cut-why">${escape(why)}</p></li>`,
+  ).join("")}</ul><p class="cuts-note">${codes.size} distinct refusal codes are spelled out in the Rust today. An agent can act on the code without parsing the message.</p>`;
 }
 
 /* ---------- 05 · The gym ---------- */
@@ -534,7 +534,7 @@ export function renderChapters(ref: Refs) {
         id: "losses",
         eyebrow: "Where numbers go wrong",
         title: "Four *quiet* failures.",
-        kicker: "Each comes from the plan’s evidence register, with its source. None of them raises an error. Each one changes the answer.",
+        kicker: "From the plan’s evidence register. None raises an error, and each changes the answer.",
         more: ["Read the thesis", "1"],
         body: losses(),
         ref,
@@ -545,7 +545,7 @@ export function renderChapters(ref: Refs) {
         id: "bench",
         eyebrow: "Formulas, reactions, molecules",
         title: "Type it in. Get it *checked*.",
-        kicker: "The formula parser, the reaction balancer and the SMILES reader from the repository, compiled to WebAssembly. Try the examples that fail: they are refused with a code and a next step, never patched up.",
+        kicker: "The formula parser, reaction balancer and SMILES reader, compiled to WebAssembly. Try the examples that fail: they come back refused with a code and a next step.",
         more: ["SR0 identity in the plan", "13"],
         body: bench(),
         layout: "split",
@@ -555,7 +555,7 @@ export function renderChapters(ref: Refs) {
         id: "compiler",
         eyebrow: "The recipe compiler",
         title: "A recipe file, *compiled*.",
-        kicker: "A recipe is ingredients, amounts and the route that turns them into a coating. The compiler solves the isocyanate from the target index, gives every ingredient and route a content ID and refuses a recipe that leaves water unstated.",
+        kicker: "The compiler solves the isocyanate from the target index, gives every ingredient and route a content ID, and refuses a recipe that leaves water unstated.",
         more: ["Formulator-native representation", "31"],
         body: compiler(),
         ref,
@@ -586,10 +586,9 @@ export function renderChapters(ref: Refs) {
         id: "codes",
         eyebrow: "Ways to get refused",
         title: "Shortcuts with a *name*.",
-        kicker: "Each of these is a shortcut that produces a plausible number. Open one to see the code it gets.",
+        kicker: "Shortcuts that each produce a plausible number, and the refusal code each one gets.",
         more: ["Refusals in the plan", "29"],
         body: shortcuts(),
-        layout: "split",
         ref,
       }) +
       chapterClose,
@@ -607,7 +606,7 @@ export function renderChapters(ref: Refs) {
         id: "foils",
         eyebrow: "Planted foils",
         title: "Candidates built to *fail*.",
-        kicker: "J-B-02 declares three candidates engineered to pass a careless test: a coating so hard it is never sticky, a gel that feels soft and sticks to everything, a card with every uncertainty unstated. A verdict that lets one through is broken. The gym harness that runs them is planned for M1.",
+        kicker: "J-B-02 plants three candidates built to pass a careless test. A verdict that lets one through is broken. The gym harness that runs them is planned for M1.",
         more: ["The foil audit", "28"],
         body: foils(),
         layout: "split",
@@ -619,7 +618,7 @@ export function renderChapters(ref: Refs) {
         id: "studies",
         eyebrow: "Start here",
         title: "Three results that change *the next experiment*.",
-        kicker: "A coating that recovers its gel but not its strength, a cooling foam whose advantage reverses on the third use, and a failed prediction that led to a new formulation worth testing.",
+        kicker: "A coating that recovers its gel but not its strength, a cooling foam whose edge reverses on the third use, and a failed prediction that pointed to a new formulation.",
         body: studies(),
         ref,
       }) +

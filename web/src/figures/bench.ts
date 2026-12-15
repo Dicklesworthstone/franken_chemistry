@@ -1,4 +1,5 @@
 /** Formulas, reactions and molecules, checked by FrankenChemistry's own parsers running in the page. */
+import { highlight } from "../highlight";
 import { engine, type Answer } from "./engine";
 import { $, seg } from "./lib";
 import { BENCH, benchArgs, chem, sides, type BenchMode } from "./shared";
@@ -30,7 +31,7 @@ export default async function bench(root: HTMLElement) {
     const j = a.json as Record<string, any>;
     const ms = e.lastMicros < 1000 ? `${e.lastMicros} µs` : `${(e.lastMicros / 1000).toFixed(1)} ms`;
     time.textContent = `${ms} in your browser`;
-    raw.textContent = a.line;
+    raw.innerHTML = highlight(a.line, "json");
     if (a.status !== 0) {
       chip.className = "cs refused";
       chip.textContent = `Refused · ${j.code ?? "no answer"}`;

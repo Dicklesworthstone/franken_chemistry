@@ -23,6 +23,59 @@ export const foamArgs = (water: number | null, index: number, iso: string) => [
   String(index),
 ];
 
+type Q = { lo: string; hi: string; unit?: string };
+/** What the hero shows, read from one `pu` answer: masses, equivalents, what they make, and the four receipts. */
+export function foamView(json: unknown, index: number) {
+  const j = json as { quantities: Record<string, Q>; receipts: { operation: string; output: Q }[] };
+  const q = j.quantities;
+  const r = (k: string) => [frac(q[k]!.lo), frac(q[k]!.hi)] as [number, number];
+  const oh = r("hydroxyl_equivalents");
+  const water = r("water_equivalents")[0];
+  const nco = r("required_nco_equivalents");
+  const active = r("total_active_h_equivalents");
+  return {
+    iso: r("required_isocyanate_mass"),
+    oh,
+    water,
+    nco,
+    ew: r("nco_equivalent_weight"),
+    // One mole of water takes two NCO groups and gives one urea link and one CO2.
+    urea: water / 2,
+    co2: water / 2,
+    // Above index 100 some NCO is left over; below it, some active hydrogen goes unreacted.
+    spare: ((active[0] + active[1]) / 2) * Math.abs(index / 100 - 1),
+    share: water / (water + (oh[0] + oh[1]) / 2),
+    receipts: j.receipts.map((x) => {
+      // A trailing "; note" or "(note)" is shown under the formula.
+      const m = x.operation.match(/^(.*?)(?:;\s*(.+)|\s+\(([a-z][^()=*/+]*)\))$/);
+      const op = m ? m[1]! : x.operation;
+      const note = m ? (m[2] ?? m[3] ?? "") : "";
+      return { op, note, lo: frac(x.output.lo), hi: frac(x.output.hi), unit: x.output.unit ?? "" };
+    }),
+  };
+}
+export type FoamView = ReturnType<typeof foamView>;
+/** A range of two numbers, or one when they agree at this precision. */
+export const span = (v: [number, number] | number, d = 1) => {
+  const f = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  if (typeof v === "number") return f(v);
+  return f(v[0]) === f(v[1]) ? f(v[0]) : `${f(v[0])}–${f(v[1])}`;
+};
+/** A formula from a receipt, coloured: names, numbers and operators. Escapes its input. */
+export const paintOp = (s: string) =>
+  s.replace(/([A-Za-z_][A-Za-z0-9_]*)|(\d+(?:\.\d+)?)|([=*/+()-])|([&<>"])/g, (m, id, num, op, bad) =>
+    id
+      ? `<i class="t-id">${id}</i>`
+      : num
+        ? `<i class="t-num">${num}</i>`
+        : op
+          ? `<i class="t-op">${op === "*" ? "×" : op}</i>`
+          : `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[bad as "&"]};`,
+  );
+
+/** A receipt's value as the hero shows it: equivalents to four places, weights and masses to one. */
+export const receiptValue = (r: { lo: number; hi: number }, i: number) => span([r.lo, r.hi], [4, 4, 1, 1][i] ?? 2);
+
 export interface BenchPreset {
   label: string;
   input: string;

@@ -1,5 +1,6 @@
 /** The recipe compiler: edit an illustrative two-component coating and compile it with FrankenChemistry's Rust. */
 import { engine } from "./engine";
+import { highlight } from "../highlight";
 import { $, $$ } from "./lib";
 import { frac } from "./shared";
 
@@ -9,7 +10,8 @@ const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigit
 export default async function compiler(root: HTMLElement) {
   const e = await engine();
   const pre = $(root, "[data-toml]");
-  const lines = $$(pre, ".ln").map((l) => (l.textContent ?? "").trimEnd());
+  // The source text of each line, kept apart from its colours.
+  const lines = $$(pre, ".ln").map((l) => l.dataset.src ?? "");
   const on = new Set<string>();
   const out = $(root, "[data-cmp]");
   const chip = $(out, "[data-chip]");
@@ -38,7 +40,7 @@ export default async function compiler(root: HTMLElement) {
     pre.innerHTML = marked
       .map(([line, how]) => {
         const tag = how === "same" ? "span" : how === "changed" ? "mark" : "del";
-        return `<${tag} class="ln">${esc(line) || " "}</${tag}>`;
+        return `<${tag} class="ln" data-src="${esc(line)}">${highlight(line, "toml") || " "}</${tag}>`;
       })
       .join("");
     const doc = marked.filter(([, how]) => how !== "removed").map(([l]) => l).join("\n");

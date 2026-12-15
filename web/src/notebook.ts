@@ -2,6 +2,7 @@
 import MarkdownIt from "markdown-it";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
+import { highlight, language } from "./highlight";
 import { escape } from "./html";
 import { blob, repo } from "./layout";
 import { icon, title as heading } from "./parts";
@@ -269,6 +270,11 @@ function href(path: string, anchor = "") {
 }
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
+md.renderer.rules.fence = md.renderer.rules.code_block = (ts, i) => {
+  const t = ts[i]!;
+  const lang = language((t.info ?? "").trim().split(/\s+/)[0] ?? "");
+  return `<div class="code"${lang ? ` data-lang="${lang}"` : ""}><pre tabindex="0"><code>${highlight(t.content, lang)}</code></pre></div>\n`;
+};
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
 /** Renders one of the archive's Markdown reports with its links pointing where they work. */
 function report(path: string) {
@@ -392,11 +398,24 @@ ${GROUPS.map(([id, name, text]) => {
 <p>Some comparisons use outcomes seen earlier or parameters fitted to data. Rows from one study can be correlated. Designs proposed after a reveal are marked post hoc and need a fresh experiment. Every historical outcome here is now exposed, so a new blind test needs unseen data and a separate custodian.</p>
 <p>No new substance was made, no manufacturing route qualified and no validation granted. The studies used published data, illustrative inputs and Python reference calculations kept outside the Rust build. Some also ran FrankenChemistry’s Rust recipe compiler.</p>
 <div class="cta"><a class="btn" href="${blob(`${NOTEBOOK}/README.md`)}">The notebook’s own index${icon("out")}</a><a class="btn" href="${blob("docs/delivery/BD-554/README.md")}">Reference calculations${icon("out")}</a></div></div></section>
-<section class="nb-check" aria-labelledby="check-title"><h2 class="d3" id="check-title">${heading("Check a *local copy*.")}</h2><p>The archive’s bytes are listed in SHA256SUMS. The interactive studies carry Node checks that drive their controls. Nothing needs a network or private data.</p><pre><code>git clone ${repo}
+<section class="nb-check" aria-labelledby="check-title"><h2 class="d3" id="check-title">${heading("Check a *local copy*.")}</h2><p>The archive’s bytes are listed in SHA256SUMS. The interactive studies carry Node checks that drive their controls. Nothing needs a network or private data.</p><div class="code" data-lang="sh"><pre><code>${highlight(
+    `git clone ${repo}
 cd franken_chemistry/docs/lab-notebook
 shasum -a 256 -c SHA256SUMS
-(cd surface &amp;&amp; node check.cjs)</code></pre></section>
+(cd surface && node check.cjs)`,
+    "sh",
+  )}</code></pre></div></section>
 </div>`;
+}
+
+/**
+ * A paragraph's first sentence, to set in bold, and the rest. Only a stop before a space and a capital, digit or
+ * bracket ends a sentence, so decimals do not; "et al." and the like do not either. A paragraph that is one long
+ * sentence gets no lead: all of it in bold reads as shouting.
+ */
+function leadSentence(p: string): [string, string] {
+  const m = p.match(/^(.{20,}?(?<!\b(?:al|e\.g|i\.e|vs|cf|ca|Fig|Figs|Eq|Ref|No))[.?!])\s+(?=[A-Z0-9“"(])/);
+  return m && m[1]!.length <= 240 ? [m[1]!, p.slice(m[0].length)] : ["", p];
 }
 
 export function study(c: Card) {
@@ -427,8 +446,13 @@ export function study(c: Card) {
     .map((n) => `<li><b>${escape(n.value)}</b><span>${escape(n.label)}</span><small>${sources(n.source)}</small></li>`)
     .join("")}</ul></section>
 <div class="st-charts">${c.charts.map((ch, k) => chart(ch, k)).join("")}</div>
-<section class="st-story" aria-labelledby="story-title"><h2 class="d3" id="story-title">${heading("What *happened*.")}</h2><div class="prose">${c.story.map((p) => `<p>${escape(p)}</p>`).join("")}</div></section>
-<section class="st-lessons" aria-labelledby="lessons-title"><div><h2 class="d3" id="lessons-title">${heading("What it *changes*.")}</h2><ol>${c.lessons.map((l) => `<li>${escape(l)}</li>`).join("")}</ol></div><aside class="st-next"><p class="micro">The next experiment</p><p>${escape(c.next)}</p></aside></section>
+<div class="st-flow" style="--vd:var(--vd-${c.verdict})"><section class="st-story" aria-labelledby="story-title"><h2 class="d3" id="story-title">${heading("What *happened*.")}</h2><ol class="st-steps">${c.story
+    .map((p, i) => {
+      const [lead, rest] = leadSentence(p);
+      return `<li><span class="n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span><p>${lead ? `<b>${escape(lead)}</b> ` : ""}${escape(rest)}</p></li>`;
+    })
+    .join("")}</ol></section>
+<aside class="st-side"><section class="st-lessons" aria-labelledby="lessons-title"><h2 class="d3" id="lessons-title">${heading("What it *changes*.")}</h2><ol>${c.lessons.map((l) => `<li>${escape(l)}</li>`).join("")}</ol></section><section class="st-next" aria-labelledby="next-title"><h2 class="micro" id="next-title">The next experiment</h2><p>${escape(c.next)}</p></section></aside></div>
 ${
   c.interactive
     ? `<section class="st-live" aria-labelledby="live-title" data-pagefind-ignore><div class="st-live-head"><h2 class="d3" id="live-title">${heading("The *interactive report*.")}</h2><a class="btn sm" href="${href(c.interactive)}" target="_blank" rel="noopener">Open full page${icon("out")}</a></div><p>The study’s own report from the archive, unchanged apart from its links. It runs in your browser and loads nothing from other sites.</p><div class="st-frame"><iframe src="${href(c.interactive)}" title="${escape(`${c.title}: interactive report`)}" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div></section>`

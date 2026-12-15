@@ -1,6 +1,6 @@
 import { chapters, renderChapters } from "./chapters";
 import { codes, crates, rustAtBuild } from "./facts";
-import { FOAM, foamArgs, frac } from "./figures/shared";
+import { FOAM, foamArgs, foamView, paintOp, receiptValue, span } from "./figures/shared";
 import { escape } from "./html";
 import { repo } from "./layout";
 import { cards } from "./notebook";
@@ -19,20 +19,24 @@ const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigit
 
 function hero() {
   const e = rustAtBuild();
-  const q = (e.pu(foamArgs(FOAM.water, FOAM.index, "tdi")).json as { quantities: Record<string, { lo: string; hi: string }> }).quantities;
-  const lo = frac(q.required_isocyanate_mass!.lo);
-  const hi = frac(q.required_isocyanate_mass!.hi);
-  const water = frac(q.water_equivalents!.lo);
-  const oh = (frac(q.hydroxyl_equivalents!.lo) + frac(q.hydroxyl_equivalents!.hi)) / 2;
-  const share = water / (water + oh);
+  const v = foamView(e.pu(foamArgs(FOAM.water, FOAM.index, "tdi")).json, FOAM.index);
+  const receipts = v.receipts
+    .map(
+      (r, i) =>
+        `<li data-r="${i}"><span class="rc-n">Receipt ${i + 1}</span><code>${paintOp(r.op)}</code><b><span data-v>${receiptValue(r, i)}</span> <small>${escape(r.unit)}</small></b>${r.note ? `<span class="rc-note">${escape(r.note)}</span>` : ""}</li>`,
+    )
+    .join("");
   return `
 <section class="hero" aria-labelledby="hero-title" id="fig-hero" data-fig="hero">
-<div class="beaker" aria-hidden="true"><canvas></canvas></div>
-<div class="wrap hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Virtual chemistry lab<i></i>Pure Rust<i></i>Built in the open</p>
+<div class="wrap hero-grid">
+<div class="hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Virtual chemistry lab<i></i>Pure Rust<i></i>Built in the open</p>
 <h1 class="d1" id="hero-title"><span>Know which</span> <span>numbers you can</span> <span><em class="g">build on</em>.</span></h1>
-<p class="lede">FrankenChemistry is a virtual lab for formulators and materials scientists. It works in recipe units, runs the lab’s standard tests on a computer and labels every result as exact, estimated or measured. When it can’t answer, it refuses with a code that names the measurement that would.</p>
+<p class="lede">A virtual lab for formulators and materials scientists, in pure Rust. Every result says whether it is exact, estimated or measured. When it can’t answer, it refuses with a code that names the measurement that would.</p>
 <div class="cta"><a class="btn go" href="/notebook/">Open the lab notebook${icon("right")}</a><a class="btn" href="#problem">See how it works${icon("down")}</a></div></div>
-<div class="wrap console-wrap"><div class="console"><div class="console-place"><p class="micro">Isocyanate</p>${seg(
+<div class="hero-art"><div class="reactor" role="img" aria-label="Reactants on the left flow into products on the right: polyol and water react with isocyanate to make urethane links, urea links and carbon dioxide. The amounts are computed live by the polyurethane calculator."><canvas></canvas></div>
+<div class="receipts-head"><p class="micro">The receipts behind the dose</p><span class="cs computed">Computed · exact interval</span></div><ol class="receipts" aria-label="Receipts from the calculator">${receipts}</ol></div>
+</div>
+<div class="wrap console-wrap"><div class="console"><div class="console-place"><p class="micro">Pick an isocyanate</p>${seg(
     "iso",
     "Isocyanate",
     [
@@ -48,8 +52,8 @@ function hero() {
     1,
     FOAM.index,
     String(FOAM.index),
-  )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso">${g(lo)}–${g(hi)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
-<p class="console-note"><span class="cs computed">Computed · exact interval</span><span data-note>FrankenChemistry’s polyurethane calculator, compiled from the repository’s Rust and running in this page. The answer is an interval because the polyol’s OH number is a range (54–58). The foam is a drawing.</span></p></div></section>`;
+  )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso">${span(v.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
+<p class="console-note">Drag a slider. The amounts come from FrankenChemistry’s polyurethane calculator, compiled from the repository’s Rust and running in this page. They are intervals because the polyol’s OH number is a range (54–58).</p></div></section>`;
 }
 
 /** Counts taken from the repository when the site is built, each opening the part of the page that shows it. */
@@ -60,19 +64,17 @@ const stats = (): [n: string, label: string, note: string, to: string][] => [
   ["0", "claims admitted as Validated", "That gate denies every request until lab evidence exists.", "#passport"],
 ];
 
-const running: [string, string][] = [
-  ["Exact identity", "Elements with pinned atomic weights, formulas, reaction balancing with a certificate, molecular graphs and SMILES, polymers."],
-  ["Formulator recipes", "Water-aware polyurethane balance, a recipe compiler with content-addressed ingredients and routes, and exact receipts."],
-  ["Claims and admission", "Origin, form and permission labels. Verified only for recomputed, model-free values; every other admission denied."],
-  ["Data packs", "Four sealed CC-BY-4.0 literature packs, licence tiers and quarantine. Computed values cannot enter."],
-  ["Journeys", "J-A-01, J-B-01 and J-B-02 run end to end and write replayable receipts, with missing stages marked absent."],
+/** Milestones from §54 of the plan: months, theme, and the strongest claim allowed at the exit. */
+const MILESTONES: [m: string, months: string, theme: string, claim: string][] = [
+  ["M0", "0–2", "Identity, authority, firewall", "Exact arithmetic marked Verified, typed refusals, model outputs only as Estimated priors."],
+  ["M1", "2–6", "Worker, first gym, first public journeys", "Rankings, marked Estimated, printed beside a no-model null."],
+  ["M2", "6–12", "The physics that decides both flagships", "Estimates scored against benchmarks, where licensed data sets exist."],
+  ["M3", "12–18", "Molecular admission and mechanism discrimination", "Mechanisms told apart from measured markers."],
+  ["M4", "18–24", "Blind rankings and the first tries at Validated", "Claims put through fchem-admit on a cohort fixed before its data, or a recorded reason why none were."],
+  ["M5", "24–30", "Checkpoint forecasts", "Durability forecasts sealed, then scored."],
+  ["M6", "30–36", "The horizon", "Durability over a fully observed horizon. Never a service life."],
 ];
-const designed: [string, string][] = [
-  ["The scale ladder", "Group contribution, network statistics, mesoscale and molecular dynamics, each a rung with its own domain."],
-  ["The gym", "Virtual protocol runs with null arms, foil audits and sealed forecasts scored against returned lab data."],
-  ["The agent surface", "One CLI, a daemon and MCP, with capability checks and estimates before every run."],
-  ["The lab round trip", "Lab sheets out, measured results in, each scored against the forecast sealed before it."],
-];
+const BUILT = ["Exact identity", "Water-aware recipes", "Recipe compiler", "Claim labels", "Admission gate", "Sealed data packs", "Three journeys"];
 
 const roles: [name: string, pages: [string, string][], text: string][] = [
   ["You formulate", [["Recipes", "31"], ["J-A foam", "38"], ["J-B coating", "39"], ["Durability", "9"]], "Recipe units, the two flagship journeys and what may be said about aging."],
@@ -83,7 +85,12 @@ const roles: [name: string, pages: [string, string][], text: string][] = [
 
 const close = (ref: Refs, sections: number, words: string) => `
 <section class="libcta" aria-labelledby="lib-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><div class="reveal"><p class="kick"><span class="joint on" aria-hidden="true"></span>Designed in the open</p><h2 class="d2" id="lib-title">${title("Follow *the build*.")}</h2><p class="lede">FrankenChemistry is at its first milestone. The foundation runs today and the physics is designed. The whole plan is here to read and search: ${sections} sections and appendices, about ${words} words, with every bet, gate and kill criterion.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Star on GitHub</a><a class="btn" href="/plan/">Read the plan${icon("right")}</a><a class="btn" href="/search/" data-palette>${icon("search")}Search it</a></div></div>
-<div class="status reveal"><div><p class="micro"><span class="dot run" aria-hidden="true"></span>Running today</p><ul>${running.map(([h, p]) => `<li><b>${h}</b><span>${p}</span></li>`).join("")}</ul></div><div><p class="micro"><span class="dot design" aria-hidden="true"></span>Designed, not built</p><ul>${designed.map(([h, p]) => `<li><b>${h}</b><span>${p}</span></li>`).join("")}</ul><a class="btn sm" href="${ref("54")}">Milestones M0–M6${icon("right")}</a></div></div>
+<ol class="track reveal" aria-label="Milestones M0 to M6">${MILESTONES.map(
+  ([m, months, theme, claim], i) =>
+    `<li${i === 0 ? ' class="now"' : ""}><p class="m">${m}<small>months ${months}</small>${i === 0 ? "<em>Running now</em>" : ""}</p><h3>${theme}</h3><p><b>Strongest claim at exit</b>${claim}</p>${
+      i === 0 ? `<p class="built">${BUILT.map((b) => `<span>${b}</span>`).join("")}</p>` : ""
+    }</li>`,
+).join("")}</ol><p class="track-more"><a class="more" href="${ref("54")}">Milestones in the plan, with every exit gate${icon("right")}</a></p>
 <div class="paths">${roles
   .map(
     ([name, pages, text]) =>

@@ -609,6 +609,20 @@
 .nb-check p {
   color: var(--soft);
 }
+/* Grid children shrink to the column, so a long command scrolls inside its block. */
+.nb-check > *,
+.nb-prose .code {
+  min-width: 0;
+}
+.nb-check .code[data-lang] pre,
+.nb-prose .code[data-lang] pre {
+  padding-top: 2.1rem;
+}
+.nb-check .code[data-lang]::before,
+.nb-prose .code[data-lang]::before {
+  top: 0.75rem;
+  left: 1rem;
+}
 .nb-check pre,
 .nb-prose pre {
   overflow-x: auto;
@@ -991,4 +1005,93 @@
 }
 .nb-filter-hint + ul {
   margin-top: 0.7rem;
+}
+
+/* ---------- Study: what happened, as steps, beside what it changes ---------- */
+.st-flow {
+  display: grid;
+  gap: clamp(2.4rem, 5vw, 3.4rem) clamp(2rem, 4vw, 3.6rem);
+  margin-top: clamp(3rem, 7vw, 5rem);
+}
+.st-flow .st-story,
+.st-flow .st-lessons {
+  display: block;
+  margin: 0;
+}
+.st-flow .st-lessons ol {
+  margin-top: 1.5rem;
+}
+.st-steps {
+  position: relative;
+  display: grid;
+  gap: 1.15rem;
+  margin-top: 1.5rem;
+}
+.st-steps::before {
+  content: "";
+  position: absolute;
+  left: 1.05rem;
+  top: 1.2rem;
+  bottom: 1.2rem;
+  width: 1px;
+  background: linear-gradient(180deg, var(--vd, var(--life)), var(--line) 80%);
+  opacity: 0.6;
+}
+.st-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.st-steps .n {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--ink);
+  font: 600 0.7rem/1 var(--mono);
+  color: var(--vd, var(--life));
+}
+.st-steps p {
+  padding: 0.85rem 1rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: rgb(8 9 18 / 0.6);
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: var(--muted);
+}
+.st-steps p b {
+  font-weight: 600;
+  color: #fff;
+}
+.st-side {
+  display: grid;
+  gap: 1.2rem;
+  align-content: start;
+}
+.st-side .st-next {
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--line-2);
+  border-left: 2px solid var(--vd, var(--life));
+  border-radius: 0 0.9rem 0.9rem 0;
+  background: rgb(8 9 18 / 0.7);
+}
+.st-side .st-next p {
+  margin-top: 0.45rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--soft);
+}
+@media (min-width: 1000px) {
+  .st-flow {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .st-side {
+    position: sticky;
+    top: 6rem;
+  }
 }

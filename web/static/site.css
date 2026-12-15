@@ -1423,17 +1423,70 @@ a.tag:hover {
   position: relative;
   max-width: none !important;
 }
+/* Syntax colours, shared by the plan, the notebook and the recipe editor. */
 .tk-c {
-  color: #8f94b0;
+  color: #6b7194;
+  font-style: italic;
 }
 .tk-s {
-  color: #c9eeff;
+  color: #a5e8b8;
 }
 .tk-n {
-  color: #8fd6fb;
+  color: #ffb86b;
 }
 .tk-k {
-  color: #a8e1ff;
+  color: #c4a7ff;
+}
+.tk-key {
+  color: #7cc4ff;
+}
+.tk-h {
+  color: #f0abfc;
+  font-weight: 600;
+}
+.tk-b {
+  color: #ff8fa3;
+}
+.tk-p {
+  color: #8086a3;
+}
+.tk-t {
+  color: #fcd68a;
+}
+.tk-f {
+  color: #7ee0f5;
+}
+.tk-m {
+  color: #ff9e64;
+}
+.tk-a,
+.tk-l {
+  color: #9aa5ce;
+}
+.tk-v,
+.tk-flag {
+  color: #fbbf24;
+}
+.tk-rc {
+  color: #ff9f84;
+  font-weight: 600;
+}
+.tk-hash {
+  color: #7f8db0;
+}
+.code[data-lang] pre {
+  padding-top: 2.3rem;
+}
+.code[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0.8rem;
+  left: 1.25rem;
+  font: 600 0.62rem/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5d6382;
+  pointer-events: none;
 }
 .code .copy {
   position: absolute;
