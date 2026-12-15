@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "The pure-input model passed its first two vapor screens with 2.11 and 1.79 percentage-point MAE, missed both close-boiling follow-ups, and 0 of 5 recovery designs met the 3-point target on the measured curves.",
   "headline": {
+    "variants": ["Ethyl acetate + isooctane", "Ethyl acetate + heptane", "Methyl butyrate + heptane", "Methyl formate + pentane", "Propyl acetate + heptane"],
     "value": "0 / 5",
     "label": "solvent-recovery designs within 3 percentage points of target on the measured vapor curves"
   },
@@ -97,7 +98,7 @@
       "kind": "bars",
       "title": "Recovery designs on the measured curves",
       "caption": "Worst departure of the measured vapor curve from each design target across the feed window, interpolated between published points and copied from the report table. The model had forecast 1.06 points for methyl formate with pentane.",
-      "source": "docs/lab-notebook/vapor/report.html:51",
+      "source": "docs/lab-notebook/vapor/report.html:52",
       "unit": "percentage points",
       "items": [
         {

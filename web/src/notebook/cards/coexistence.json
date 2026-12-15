@@ -7,8 +7,9 @@
   "verdict": "mixed",
   "verdict_line": "Dortmund UNIFAC met both frozen screens on 3 of 4 mixing-heat papers (pooled error 140.723 J/mol against 720.155 for zero excess) and failed the 10 MPa paper and the heat-capacity test; the revised design cleared 60 J/g in 120 of 120 selection scenarios and in 48 of 128 historical-input combinations.",
   "headline": {
+    "variants": ["Dortmund UNIFAC", "Zero excess"],
     "value": "140.723 J/mol",
-    "label": "Dortmund UNIFAC mean error on 738 masked mixing heats (zero-excess control: 720.155 J/mol)"
+    "label": "Dortmund UNIFAC mean absolute error on 738 masked mixing heats (zero-excess control 720.155 J/mol)"
   },
   "summary": "The study replaced the ideal liquid with original and Dortmund UNIFAC activity models, scored both against masked mixing heats, heat capacities and liquid–liquid splits, then rechecked the two-cell melting design. Dortmund UNIFAC predicted mixing heats and liquid splits well but failed at 10 MPa and on heat-capacity curvature. A model-guided revision passed all 120 scenarios used to select it; an independent calorimetry falsifier is still open.",
   "story": [

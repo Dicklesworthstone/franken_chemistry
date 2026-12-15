@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "The no-fit model met the frozen eutectic screen on the primary table (0.91 °C mean error, 3 of 3 within 3 °C) and both pressure series (42 of 42 and 76 of 77), missed the 5-point composition target and two older eutectic sources, and the two-window heat split remains an untested estimate.",
   "headline": {
+    "variants": ["Pressure model"],
     "value": "1.10 °C",
     "label": "mean absolute error for a previously unscored pair under pressure, 42 of 42 rows within 3 °C"
   },

@@ -2,9 +2,22 @@ import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { host, origin } from "./layout";
+import { checkClaims, checkEvidence, evidencePage } from "./claims";
+import { checkLanguage } from "./claim-language";
+import { checkContactChart } from "./contact";
+import { wasmBytes } from "./facts";
+import { cards as studies, checkForecastScopes, checkPublishedChoices } from "./notebook";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
+checkEvidence();
+checkLanguage(out);
+const landing = readFileSync(join(out, "index.html"), "utf8");
+checkClaims(landing);
+const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];
+assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloadable module differs from the checked module");
+assert(readFileSync(join(out, "evidence/index.html"), "utf8").includes(`<main id="main">${evidencePage(engine)}</main>`),
+  "The published evidence differs from the checked examples");
 const source = readFileSync(join(root, "../COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"));
 assert(
   source.equals(readFileSync(join(out, "plan.md"))),
@@ -12,6 +25,11 @@ assert(
 );
 
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
+for (const path of ["lab-notebook/NOVELTY_LOG.md", "lab-notebook/TRIALS.toml", "rigor/STATEMENTS.md", "rigor/TRUST_MODEL.md"]) {
+  const download = path.replace(/^lab-notebook\//, "notebook/");
+  assert(readFileSync(join(root, "../docs", path)).equals(readFileSync(join(out, download))),
+    `Different archive bytes in ${download}`);
+}
 let chapters = 0;
 for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   // The archive's own interactive reports are copied as they are, apart from their links.
@@ -50,7 +68,11 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
       },
     })
     .transform(new Response(Bun.file(join(out, path))));
-  await page.text();
+  const html = await page.text();
+  const study = /^\/notebook\/([^/]+)\/$/.exec(url);
+  if (study) checkForecastScopes(study[1]!, html);
+  if (url === "/notebook/contact/") checkContactChart(html);
+  if (study || url === "/notebook/") checkPublishedChoices(html, study?.[1]);
   assert.equal(titles, 1, url + " needs one document title.");
   for (const key of ["og:image", "twitter:image"]) {
     const card = cards.get(key) ?? "";
@@ -62,6 +84,7 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   pages.set(url, { links, ids });
 }
 
+for (const study of studies) assert(pages.has(`/notebook/${study.slug}/`), `Missing notebook study ${study.slug}`);
 let checked = 0;
 for (const [sourcePath, { links }] of pages) {
   for (const link of links) {

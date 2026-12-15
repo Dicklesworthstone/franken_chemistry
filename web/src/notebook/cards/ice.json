@@ -7,6 +7,7 @@
   "verdict": "missed",
   "verdict_line": "Neither ice-curve model met the pre-stated test of MAE ≤1.00 K and 20% better than the dilute rule (ideal 2.246 °C against 1.756 °C on 15 glycol and glycerol samples), and the chosen 17/36 wt% split's weaker band fell from 37.45 J/g forecast to 15.88 J/g on a measured curve.",
   "headline": {
+    "variants": ["UNIFAC", "Tsurko"],
     "value": "37.45 → 15.88 J/g",
     "label": "weaker-band melting heat of the chosen split, forecast curves versus the Tsurko measured ice curve"
   },

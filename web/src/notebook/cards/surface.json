@@ -2,18 +2,19 @@
   "slug": "surface",
   "group": "liquids",
   "order": 1,
-  "title": "Two feeds at constant surface tension",
+  "title": "Can two feeds hold surface tension steady?",
   "question": "Which predictions transfer to new mixtures, and can they pick a coating feed whose glycol content changes while surface tension stays near 30 mN/m?",
   "verdict": "mixed",
   "verdict_line": "Surface tension met the frozen 2 mN/m screen in 1 of 4 groups, and the feed path the ideal model picked measured 23.00–25.44 mN/m against a 28–32 mN/m requirement, while UNIFAC bubble points passed in 4 of 5 systems.",
   "headline": {
+    "variants": ["Ideal Butler"],
     "value": "23.00–25.44 mN/m",
     "label": "measured on the feed path the ideal model picked at 29.24–31.08 mN/m (required 28–32 mN/m)"
   },
-  "summary": "Five published papers supplied 1,565 measured outcomes for four frozen forecasts of surface tension, density, boiling behavior and refractive index in glycol, alcohol and water mixtures. The bubble-point forecasts mostly passed, the ideal Butler surface model overpredicted all 225 measured tensions, and neither model-selected feed path met the 28–32 mN/m requirement. A new feed pair was then designed from the measured curve and needs a fresh experiment.",
+  "summary": "Five papers supplied 1,565 measurements for four retrospective comparisons of surface tension, density, boiling behavior and refractive index. The bubble-point forecasts mostly passed. The ideal Butler model overpredicted all 225 measured tensions. Both model-selected feed paths missed the 28–32 mN/m requirement. The revised pair came from the measured curve and needs a separate experiment.",
   "story": [
     "A droplet or coating experiment is easier to interpret if the propylene glycol (PG) content can change while surface tension and density stay nearly fixed. The study asked whether pure-component properties and general interfacial thermodynamics could predict the liquid–air surface tension of isopropanol (IPA), PG and water mixtures well enough to pick such a two-feed mixing line, and whether related predictions would carry over to fresh papers.",
-    "Four forecasts were frozen in sequence on five published studies: 225 surface tensions and densities, 36 bubble points, a transfer test on two further papers and a refractive index test. Scripts withheld mixture values from the predictor, and forecast hashes were recorded before scoring. Tension forecasts had to reach a mean absolute error (MAE) of 2 mN/m or less and 25% below the better linear baseline in every group; a selected feed path needed every measured point within 28–32 mN/m and a range of 2 mN/m or less. The same operator could access the files, so this was local retrospective masking.",
+    "The analyst reports freezing four forecasts before scoring them. Scripts withheld mixture values from the predictor. The analyst could access the files. The comparisons covered 225 surface tensions and densities, 36 bubble points, transfer to two further papers and a refractive index test. In every group the tension forecasts needed a mean absolute error (MAE) of at most 2 mN/m and at least 25% below the better linear baseline. A selected feed path needed every measurement within 28–32 mN/m and a range of at most 2 mN/m.",
     "Surface tension failed. Pooled MAE was 3.259 mN/m for the ideal Butler model and 2.399 mN/m with UNIFAC activities, and only IPA / PG passed. The ideal model's selected path predicted 29.24–31.08 mN/m and measured 23.00–25.44 mN/m; the UNIFAC path predicted 30.19–30.44 mN/m and measured 24.35–27.00 mN/m. Vapor forecasts did better: UNIFAC bubble points passed in 4 of 5 frozen systems, and the ideal model put 90 of 93 propanediol isomer boiling temperatures within 2 K.",
     "After the reveal, a search of 4,967 endpoint pairs on the measured tension surface produced a feed pair that changes PG by 31.1 mass percentage points at an estimated 29.40–30.71 mN/m and 977.4–985.5 kg/m³. This design is post hoc and depends on the same measurements it was built from. A leave-one-out interpolation check gave a worst error of 1.42 mN/m, enough to overturn the apparent success.",
     "The decisive experiment tests the five feed ratios in randomized order, three independent batches each, with a separately prepared midpoint control. It measures equilibrium Wilhelmy-plate tension and density at 298.15 K, keeps the original 28–32 mN/m and 2 mN/m requirements and adds a density spread limit of 10 kg/m³."
@@ -810,7 +811,7 @@
     "Ideal mixing of empirical pure vapor-pressure curves predicted propanediol isomer boiling temperatures with 0.835 K MAE and no fitted mixture parameter.",
     "Measured mixture density cut optical MAE in all four fresh diol families, yet only 1,2-ethanediol met the 0.0005 target."
   ],
-  "next": "Measure equilibrium surface tension and density of the five post-reveal feed ratios at 298.15 K, three independent batches each, against 28–32 mN/m, a 2 mN/m range and a 10 kg/m³ density spread.",
+  "next": "Measure tension and density at 298.15 K for the five planned ratios and controls, three independent batches each. Require 28–32 mN/m throughout, with spreads at most 2 mN/m and 10 kg/m³ on the revised path. Two extra slider settings test the lowest estimated tension (55% feed B) and highest estimated density (72.5% feed B). Across 41 settings, opposing errors beyond about ±0.346 mN/m or ±1.000 kg/m³ could break those limits. The 1.42 mN/m interpolation miss exceeded the tension margin.",
   "read_first": "docs/lab-notebook/surface/RESULTS.md",
   "interactive": "docs/lab-notebook/surface/research.html",
   "evidence": [
@@ -833,6 +834,10 @@
     {
       "label": "41 post-reveal blends",
       "path": "docs/lab-notebook/surface/design.json"
+    },
+    {
+      "label": "Two-feed calculator and separate measurement plan",
+      "path": "docs/delivery/BD-554/README.md#two-feed-surface-trial"
     },
     {
       "label": "Four forecast and score pairs",

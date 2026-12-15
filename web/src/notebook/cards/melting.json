@@ -7,8 +7,9 @@
   "verdict": "mixed",
   "verdict_line": "Of three masked liquidus sets, hexadecane passed only with UNIFAC (96 of 98 rows within 3 K), the alcohol set passed with both models, and the three-acid ternary failed both with 10 of 20 rows within 3 K.",
   "headline": {
-    "value": "85.32 J/g",
-    "label": "estimated heat in the 27–29 °C window after revising the warm cell (original design: 0 J/g)"
+    "variants": ["Straight line", "Ideal solution", "UNIFAC"],
+    "value": "10 → 69 → 96 / 98",
+    "label": "hexadecane rows within 3 K using a straight line, the ideal model and UNIFAC"
   },
   "summary": "The study scored an ideal model and the original UNIFAC activity model against 161 masked liquidus temperatures from three papers, then used them to revise a two-cell fatty-acid design. UNIFAC fixed large errors for acids in hexadecane but did not help the three-acid ternary. The revised warm cell puts an estimated 85.32 J/g into the 27–29 °C window, where the original design and the pooled control had none.",
   "story": [

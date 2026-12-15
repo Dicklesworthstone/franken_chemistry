@@ -8,6 +8,8 @@
  */
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright-core";
+import { checkNotebook } from "./check-notebook";
+import robot from "../../docs/lab-notebook/contact/robot.json";
 
 const base = new URL(process.argv[2] ?? "http://localhost:8787").origin;
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -64,6 +66,12 @@ try {
   assert.equal(await page.locator('header nav.chapters a[data-spy="rigor"]').count(), 1);
 
   /* Every figure mounts when it comes on screen, without an error. */
+  // Restore a value before this offscreen figure has attached its input listener.
+  const wg = page.locator("#fig-weigh");
+  await wg.locator('[data-range="water"] input').evaluate((el: HTMLInputElement) => {
+    el.value = "61";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const ids = await page.locator("[data-fig]").evaluateAll((all) => all.map((e) => e.id));
   assert.equal(ids.length, 13);
   for (const id of ids) {
@@ -141,23 +149,44 @@ try {
   assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
   await ag.locator('[data-formula="Xx2O"]').click();
   assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-UNKNOWN-ELEMENT");
+  const admissionHelp = page.locator("#admit .rg-claims");
+  await admissionHelp.locator(":scope > summary").click();
+  assert.match(await admissionHelp.innerText(), /match that calculation bit for bit/);
+  await admissionHelp.locator("details summary").click();
+  assert.match(await admissionHelp.locator('[data-dependency="mass"]').innerText(), /same molar mass code/);
+  await admissionHelp.locator(":scope > summary").click();
 
   /* Batch weighing: the record as written is consistent; one milligram more water passes alone but not together. */
-  const wg = page.locator("#fig-weigh");
-  await wg.locator(".wg-out .cs.verified").waitFor({ timeout: 10_000 });
+  assert.equal(await wg.getAttribute("data-outcome"), "joint", "initial verdict must use the restored 61 mg reading");
+  assert.equal(await wg.locator("[data-water-line]").innerText(), "0.061");
   const water = (mg: string) =>
     wg.locator('[data-range="water"] input').evaluate((el: HTMLInputElement, v) => {
       el.value = v;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }, mg);
+  await water("60");
+  assert.equal(await wg.locator(".wg-out .cs.verified").count(), 1);
   await water("61");
   assert.equal(await wg.getAttribute("data-outcome"), "joint");
   assert.equal(await wg.locator("[data-water-line]").innerText(), "0.061");
   assert.equal(await wg.locator(".wg-slots li.out").count(), 0);
+  assert.deepEqual(await wg.locator(".wg-slots [data-cited] .wg-name").allTextContents(), ["Catalyst", "Water"]);
+  const reason = wg.locator(".wg-why");
+  assert.match(await reason.innerText(), /scale ≥ 99\/100/);
+  assert.match(await reason.innerText(), /scale ≤ 10\/11/);
+  const weighingHelp = page.locator("#weigh .rg-claims");
+  await weighingHelp.locator(":scope > summary").click();
+  assert.match((await weighingHelp.innerText()).replaceAll("\u00a0", " "), /0\.061 g.*no common calibration/);
+  assert.equal(await wg.getAttribute("data-outcome"), "joint");
+  await weighingHelp.locator(":scope > summary").click();
   await water("78");
   assert.equal(await wg.getAttribute("data-outcome"), "alone");
   assert.equal(await wg.locator(".wg-slots li.out .wg-name").innerText(), "Water");
+  assert.equal(await wg.locator(".wg-slots [data-cited] .wg-name").innerText(), "Water");
+  assert.match(await reason.innerText(), /scale ≤ 35\/39/);
   await water("60");
+  assert.equal(await reason.count(), 0);
+  assert.equal(await wg.locator(".wg-slots [data-cited]").count(), 0);
   assert.equal(await wg.getAttribute("data-outcome"), "ok");
   assert.match(await wg.locator(".wg-out").innerText(), /scale 1, offset 0 g/);
 
@@ -180,10 +209,31 @@ try {
   await pp.locator("[data-ask]").click();
   await pp.locator('[data-card="ask"]', { hasText: "FCHEM-CLM-VERIFIER-DENY" }).waitFor({ timeout: 5_000 });
 
-  /* The sealed null comparison opens. */
+  /* The pooled error is descriptive. Each pine test must beat both foils. */
   const nulls = page.locator("#fig-nulls");
   await nulls.locator("[data-reveal]").click();
   await page.waitForFunction(() => document.querySelector("#fig-nulls")!.hasAttribute("data-open"));
+  for (const [key, mae, limit] of [["all", "0.150", ""], ["M", "0.140", "0.500"], ["W", "0.094", "0.221"], ["CW", "0.213", "0.500"]]) {
+    const selector = nulls.locator(`button[data-v="${key}"]`);
+    await selector.click();
+    assert.equal(await selector.getAttribute("aria-pressed"), "true");
+    const panel = nulls.locator("[data-condition]:visible");
+    assert.equal(await panel.getAttribute("data-condition"), key);
+    assert.equal(await panel.locator(".hb").count(), 6);
+    assert.equal(await panel.locator('[data-method="primary"] b').innerText(), mae + " K");
+    for (const [method, score] of Object.entries(robot.scores[key as keyof typeof robot.scores])) {
+      if (method !== "passes") {
+        assert(score && typeof score !== "boolean");
+        assert.equal(await panel.locator(`[data-method="${method}"] b`).innerText(), score.mae.toFixed(3) + " K");
+      }
+    }
+    assert.equal(await panel.locator(".tk s").count(), limit ? 6 : 0);
+    if (limit) assert((await panel.innerText()).includes(limit + " K limit"));
+  }
+  await nulls.locator("[data-reveal]").click();
+  assert.equal(await nulls.locator("#contact-scores").getAttribute("aria-hidden"), "true");
+  await nulls.locator('button[data-v="all"]').click();
+  assert.equal(await nulls.locator("#contact-scores").getAttribute("aria-hidden"), "false");
 
   /* The agent session prints a refusal line. */
   await page.locator("#fig-agent .t-out.refused").first().waitFor({ timeout: 30_000 });
@@ -207,22 +257,14 @@ try {
   await page.keyboard.press("Escape");
   await palette.waitFor({ state: "hidden" });
 
-  /* The notebook: the filter keeps only one verdict, survives a reload, and a study embeds its report. */
-  await page.goto("/notebook/");
-  const all = await page.locator(".nb-group .nb-card").count();
-  assert(all >= 20, `${all} studies`);
-  await page.locator('[data-verdict-filter="reversed"]').click();
-  const kept = await page.locator(".nb-group .nb-card:visible").count();
-  assert(kept > 0 && kept < all);
-  assert.equal(await page.locator('.nb-group .nb-card:visible:not([data-verdict="reversed"])').count(), 0);
-  await page.reload();
-  assert.equal(await page.locator(".nb-group .nb-card:visible").count(), kept);
-  await page.goto("/notebook/surface/");
-  const frame = page.locator(".st-frame iframe");
-  await frame.scrollIntoViewIfNeeded();
-  await page.frameLocator(".st-frame iframe").locator("h1").waitFor({ timeout: 20_000 });
-  await page.locator(".st-report summary").click();
-  assert((await page.locator(".st-report .nb-prose").innerText()).length > 2000);
+  await page.locator('[data-proof="nulls"]').click();
+  await page.waitForURL("**/evidence/#nulls");
+  assert((await page.locator("#nulls").innerText()).includes("Pooled error cannot decide"));
+  await page.locator("#nulls summary").click();
+  assert.match(await page.locator("#nulls details").innerText(), /contact\/robot\.json\s+[a-f0-9]{64}/);
+  await page.locator("#nulls a.proof-link").click();
+  await page.waitForURL("**/#nulls");
+  await checkNotebook(page);
 
   /* The library and the search page. */
   await page.goto("/plan/");
@@ -288,8 +330,19 @@ try {
 
   /* Phones: no sideways scrolling anywhere, and the menu opens. */
   const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
-  for (const path of ["/", "/notebook/", "/notebook/coating-mechanics/", "/plan/", "/plan/31/", "/search/"]) {
+  for (const path of ["/", "/evidence/", "/notebook/", "/notebook/contact/", "/notebook/coating-mechanics/", "/plan/", "/plan/31/", "/search/"]) {
     await phone.goto(path);
+    if (path === "/evidence/") await phone.locator("#materials summary").click();
+    if (path === "/notebook/contact/") {
+      const data = phone.locator(".nb-chart.grouped .ch-data").first();
+      await data.locator("summary").click();
+      assert.equal(await data.locator("tbody td").count(), 21);
+      const last = await data.locator(".datawrap").evaluate(el => {
+        el.scrollLeft = el.scrollWidth;
+        return el.querySelector("tbody tr:last-child td:last-child")!.getBoundingClientRect().right;
+      });
+      assert(last <= 390, "Last contact control must be reachable on a phone");
+    }
     await phone.evaluate(() => document.fonts.ready);
     const end = await phone.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < Math.min(end, 40_000); y += 2500) {
@@ -300,6 +353,27 @@ try {
     // A phone widens its layout viewport to fit content that will not shrink, which hides the overflow from scrollWidth.
     const vw = await phone.evaluate(() => innerWidth);
     assert(vw === 390, `${path} lays out ${vw} px wide on a 390 px phone`);
+    if (path === "/") {
+      const contacts = phone.locator("#fig-nulls");
+      await contacts.scrollIntoViewIfNeeded();
+      await phone.locator("#fig-nulls[data-armed]").waitFor();
+      await contacts.locator('button[data-v="CW"]').click();
+      assert.equal(await contacts.locator('[data-condition="CW"] .hb:visible').count(), 6);
+      assert((await overflow(phone)) <= 0, "The cold pine comparisons scroll sideways");
+      const figure = phone.locator("#fig-weigh");
+      await figure.scrollIntoViewIfNeeded();
+      await phone.locator("#fig-weigh[data-ready]").waitFor();
+      await figure.locator(".cs.verified").waitFor();
+      for (const mg of ["61", "78", "50"]) {
+        await figure.locator('[data-range="water"] input').evaluate((el: HTMLInputElement, v) => {
+          el.value = v;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }, mg);
+        await figure.locator(".wg-why").waitFor();
+        assert.equal(await phone.evaluate(() => innerWidth), 390);
+        assert((await overflow(phone)) <= 0, `weighing at ${mg} mg scrolls sideways`);
+      }
+    }
     await phone.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await phone.locator(".menu summary").click();
     assert(await phone.locator(".menu nav").isVisible());
@@ -311,6 +385,9 @@ try {
   await text.goto("/");
   assert((await text.locator("main").innerText()).length > 8000);
   assert.match(await text.locator("#fig-hero [data-n=iso]").innerText(), /^\d+\.\d–\u2060?\d+\.\d$/);
+  assert.equal(await text.locator("#fig-nulls .hb:visible").count(), 24);
+  await text.locator('[data-proof="materials"]').click();
+  assert((await text.locator("#materials").innerText()).includes("60 kJ/kg of composite"));
   await text.goto("/notebook/");
   assert((await text.locator(".nb-card:visible").count()) >= 20);
   await text.goto("/plan/31/");

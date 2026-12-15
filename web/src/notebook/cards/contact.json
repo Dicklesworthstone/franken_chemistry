@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "A sensor model fitted on 30 aluminum contacts predicted 240 held-out robot contacts with 0.150 K mean absolute error and met the 0.5 K limit in all three conditions; the phase-chart model failed both calorimetry criteria on 42 masked acid mixtures, with 0/42 onsets within 2 K.",
   "headline": {
+    "variants": ["Transfer forecast", "Unchanged sensor"],
     "value": "0.150 K",
     "label": "mean absolute error over 240 held-out robot contacts; an unchanged-sensor forecast scored 1.035 K"
   },
@@ -21,7 +22,7 @@
     "masked": true,
     "sources": "Kant et al. 2016 acid calorimetry and a public robot thermal-contact dataset",
     "scored": "42 masked acid mixtures; 240 held-out robot contacts at 1,000 readings each",
-    "controls": "unchanged sensor, metal-only transfer, nominal and rough property forecasts; lowest pure melting point and mean pure fusion heat"
+    "controls": "unchanged sensor, metal-only transfer, nominal and rough property forecasts, perfect contact, lowest pure melting point and mean pure fusion heat"
   },
   "numbers": [
     {
@@ -59,16 +60,28 @@
       ],
       "series": [
         {
-          "label": "Calibrated model",
+          "label": "Calibrated sensor model",
           "values": [0.140, 0.094, 0.213]
         },
         {
-          "label": "Unchanged sensor",
+          "label": "Unchanged reading",
           "values": [1.290, 0.294, 1.605]
         },
         {
-          "label": "Nominal published properties",
+          "label": "Metal response for all materials",
+          "values": [0.140, 1.011, 4.085]
+        },
+        {
+          "label": "Nominal sensor",
           "values": [1.581, 0.776, 3.034]
+        },
+        {
+          "label": "Rough property estimates",
+          "values": [1.445, 0.810, 3.185]
+        },
+        {
+          "label": "Perfect contact",
+          "values": [5.270, 1.551, 6.419]
         }
       ]
     },

@@ -3,16 +3,18 @@
  * shrinks it with `wasm-opt -Oz` and writes web/wasm/pkg/engine.wasm, which src/build.ts fingerprints into
  * out/assets/.
  *
- * The cargo build goes through RCH when it is installed (AGENTS.md: never bypass the rch cargo shim). RCH may run it
+ * The plain cargo command goes through the RCH shim. RCH may run it
  * on a worker and copy the artefact back, so the script checks that the .wasm it reads was written by this build.
  * The target directory follows AGENTS.md: under ${RCH_TARGET_BASE:-${TMPDIR:-/tmp}}, never a bare /tmp.
  *
  *   bun run wasm            build, optimise, write pkg/engine.wasm
  *   bun run wasm --no-opt   skip wasm-opt (copies the raw module)
  */
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { wrap } from "./figures/engine";
+import { weighingStrip } from "./figures/shared";
 
 const web = resolve(import.meta.dir, "..");
 const repo = resolve(web, "..");
@@ -40,6 +42,7 @@ const started = Date.now();
 const cargo = [
   "cargo",
   "build",
+  "--locked",
   "--release",
   "-j",
   "1",
@@ -48,12 +51,8 @@ const cargo = [
   "--manifest-path",
   manifest,
 ];
-if (which("rch")) {
-  // Run from the repo root so RCH syncs crates/fchem-* alongside web/wasm; a long sync needs the longer timeout.
-  await sh(["env", "RCH_SYNC_TIMEOUT_MS=400000", "rch", "exec", "--", "env", `CARGO_TARGET_DIR=${targetDir}`, ...cargo], repo);
-} else {
-  await sh(cargo, repo, { CARGO_TARGET_DIR: targetDir });
-}
+// Run from the repo root so the shim syncs crates/fchem-* alongside the bridge.
+await sh(cargo, repo, { RCH_SYNC_TIMEOUT_MS: "400000", CARGO_TARGET_DIR: targetDir });
 if (!existsSync(built)) throw Error(`the build reported success but ${built} is missing (did RCH copy it back?)`);
 // A no-op rebuild leaves an older file in place; that is fine when the sources are older still.
 const age = statSync(built).mtimeMs;
@@ -78,15 +77,22 @@ const features = [
   "--enable-reference-types",
   "--enable-sign-ext",
 ];
+let candidate = built;
 if (wasmOpt && !process.argv.includes("--no-opt")) {
-  await sh([wasmOpt, "-Oz", ...features, "--strip-debug", "--strip-producers", built, "-o", out], crate);
+  candidate = join(mkdtempSync(join(targetDir, "optimized-")), "engine.wasm");
+  await sh([wasmOpt, "-Oz", ...features, "--strip-debug", "--strip-producers", built, "-o", candidate], crate);
 } else {
   if (!process.argv.includes("--no-opt")) console.warn("wasm-opt not found; writing the unoptimised module");
-  await Bun.write(out, Bun.file(built));
 }
-const bytes = await Bun.file(out).arrayBuffer();
+const bytes = await Bun.file(candidate).arrayBuffer();
 const mod = new WebAssembly.Module(bytes);
 const imports = WebAssembly.Module.imports(mod);
 if (imports.length) throw Error("the engine must import nothing, but imports " + JSON.stringify(imports));
+// Test the actual shipping bytes before replacing the last working module. A new build cannot
+// rely on the diagram's explanation for older engines that returned no certificate.
+const fixture = (dir: string) =>
+  Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
+weighingStrip(wrap(new WebAssembly.Instance(mod)), await fixture("recipes"), await fixture("weighings"), true);
+await Bun.write(out, bytes);
 const gz = Bun.gzipSync(new Uint8Array(bytes)).length;
-console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} after wasm-opt, ${kb(gz)} gzipped -> ${out}`);
+console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} packaged, ${kb(gz)} gzipped -> ${out}`);

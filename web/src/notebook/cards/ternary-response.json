@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "Carrying a speed ratio across temperature cut sound-speed MAE on 728 masked changes from 3.98 to 2.20 m/s, but the molar interior correction beat raw corrections only on index, and volume coordinates raised pooled density MAE from 0.355 to 0.380 kg/m³.",
   "headline": {
+    "variants": ["Compression", "Ratio"],
     "value": "3.98 → 2.20 m/s",
     "label": "sound-speed MAE on 728 masked temperature changes, with all five studies improved"
   },

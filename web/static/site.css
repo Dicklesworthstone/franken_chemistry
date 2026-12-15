@@ -195,6 +195,44 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.proof-link {
+  display: inline-block;
+  color: var(--life);
+  font-size: .85rem;
+  margin-top: .65rem;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.proofs.wrap {
+  max-width: 48rem;
+  padding-block: 8rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.proofs h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  letter-spacing: -.04em;
+}
+.proofs section {
+  padding-block: 1.75rem;
+  border-bottom: 1px solid var(--line-2);
+  scroll-margin-top: 5rem;
+}
+.proofs section:target h2 {
+  color: var(--lime);
+}
+.proofs p {
+  margin-block: .65rem;
+  color: var(--soft);
+}
+.proofs a {
+  color: var(--life);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.proofs summary {
+  cursor: pointer;
+}
 .wrap {
   width: 100%;
   max-width: calc(var(--wide) + 2 * var(--gutter));

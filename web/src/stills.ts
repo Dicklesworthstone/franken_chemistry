@@ -16,8 +16,8 @@ import { icon } from "./parts";
 import { entries } from "./plan";
 
 const root = resolve(import.meta.dir, "..");
-const out = join(root, "out");
-const dir = join(root, "media", "share");
+const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
+const dir = join(process.env.MEDIA_DIR ? resolve(process.env.MEDIA_DIR) : join(root, "media"), "share");
 mkdirSync(dir, { recursive: true });
 const all = process.argv.includes("--all");
 /** --only=home,notebook redraws just those cards. */
@@ -163,8 +163,8 @@ const count = (v: string) => cards.filter((c) => c.verdict === v).length;
 list.push({
   name: "notebook",
   kick: "Lab notebook",
-  title: "Forecasts written down *before the answers.*",
-  sub: `${cards.length} studies on cooling materials, reversible coatings and liquid mixtures, each scored against published measurements.`,
+  title: "How well did the *forecasts hold up?*",
+  sub: `${cards.length} studies on cooling materials, reversible coatings and liquid mixtures, with the evidence behind each verdict.`,
   art: `<div class="sc-panel"><div class="sc-bars">${ORDER.filter(count)
     .map((v) => `<i style="flex:${count(v)};background:${tone[v]}"></i>`)
     .join("")}</div><div class="sc-tally">${ORDER.filter(count)
@@ -173,7 +173,7 @@ list.push({
     .slice(0, 3)
     .map((c) => `<p><i style="background:${tone[c.verdict]};box-shadow:0 0 10px ${tone[c.verdict]}"></i><span>${escape(c.title)}</span></p>`)
     .join("")}</div></div>`,
-  chips: ["Frozen before scoring", "Null arms", "Misses kept"],
+  chips: ["Forecast records", "Controls", "Misses kept"],
   tone: "#2dd4bf",
 });
 const chartOf = (c: (typeof cards)[number]) => c.charts.find((x) => x.kind !== "tally");
@@ -241,7 +241,7 @@ const seen: Record<string, string> = existsSync(sums) ? JSON.parse(readFileSync(
 const page: Page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 let drawn = 0;
 const homePath = join(dir, "home.jpg");
-if (all || only?.includes("home") || !existsSync(homePath)) {
+if (all || only?.includes("home") || (!only && !existsSync(homePath))) {
   const shot = await reactor();
   list.unshift({
     name: "home",

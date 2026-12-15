@@ -7,8 +7,9 @@
   "verdict": "mixed",
   "verdict_line": "Adding binary excess volumes cut primary index MAE from 0.00810 to 0.00119 and passed the optical screen, density missed with 5.43 kg/m³ MAE against 5 kg/m³, and 2 of 3 blind pair choices stayed within 0.001 at both wavelengths.",
   "headline": {
+    "variants": ["Ethylene glycol (356 pairs)"],
     "value": "0.00062",
-    "label": "largest measured index gap at 670 and 925 nm for the blind ethylene glycol pair, an estimated 52.6 kg/m³ apart (limit 0.001)"
+    "label": "largest measured index gap at 670 and 925 nm for the selected ethylene glycol pair, an estimated 52.6 kg/m³ apart (limit 0.001)"
   },
   "summary": "Frozen models predicted refractive index and density for water, ethanol and glycol mixtures from three published studies, then chose liquid pairs blind. Accounting for volume change on mixing passed the optical screen, density narrowly missed, and two of three blind pair choices met the 0.001 index limit. A fixed-glycol two-stock gradient was proposed after the reveal for a bench test.",
   "story": [

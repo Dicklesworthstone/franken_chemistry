@@ -1454,6 +1454,7 @@ button.tag.refuses::after {
 }
 .nl-step {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
   font-size: 0.88rem;
@@ -1462,25 +1463,24 @@ button.tag.refuses::after {
 .nl-step b {
   color: var(--muted);
 }
-.nl-step .n {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  border: 1px solid var(--line-2);
-  font: 700 0.75rem/1 var(--mono);
-}
 .nl-step.on {
   color: var(--soft);
 }
 .nl-step.on b {
   color: #fff;
 }
-.nl-step.on .n {
-  border-color: var(--chapter);
-  background: color-mix(in srgb, var(--chapter) 18%, transparent);
-  color: #fff;
+.nl .seg {
+  justify-self: start;
+}
+.js #fig-nulls:not([data-armed]) .nl-panel:not([data-condition="all"]),
+html:not(.js) .nl :is(.seg, [data-reveal]) {
+  display: none;
+}
+html:not(.js) .nl-panel + .nl-panel {
+  margin-top: 2rem;
+}
+.nl-panel .nl-take {
+  margin-top: 1rem;
 }
 .nl-steps .btn {
   margin-left: auto;
@@ -3032,6 +3032,36 @@ button.tag.refuses::after {
 .wg-slots li.live {
   border-color: rgb(92 200 255 / 0.4);
 }
+.wg-why {
+  border-left: 2px solid #ff8f70;
+  background: rgb(255 143 112 / 0.055);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.wg-why > div {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.wg-why :is(ul, p) {
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+.wg-why li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+}
+.wg-why strong {
+  font-family: var(--mono);
+  color: #ffd2c5;
+  overflow-wrap: anywhere;
+}
+.wg-slots li[data-cited] {
+  border-color: var(--k);
+  background-color: color-mix(in srgb, var(--k) 9%, transparent);
+}
 .wg-slots i {
   grid-area: dot;
   width: 0.65rem;
@@ -3168,6 +3198,34 @@ button.tag.refuses::after {
 .rigor .lede {
   max-width: 48rem;
   margin-top: 1rem;
+}
+.rg-claims {
+  margin-top: 1rem;
+  padding: 0.8rem 1.1rem;
+  border-inline-start: 2px solid #6ee7b7;
+  background: rgb(110 231 183 / 0.045);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rg-claims summary {
+  cursor: pointer;
+  color: #a0efcf;
+  font-weight: 600;
+}
+.rg-claims :is(article, details) {
+  max-width: 78ch;
+  margin-block: 1.2rem;
+}
+.rg-claims article + article {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.rg-claims :is(h4, p) {
+  margin: 0.5rem 0;
+}
+.rg-claims .rg-counter b {
+  color: #fbbf24;
 }
 .rg-ladders {
   display: grid;

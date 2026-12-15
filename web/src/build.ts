@@ -1,17 +1,30 @@
 import { blurbs } from "./blurbs";
+import { checkClaims, checkEvidence, evidencePage, landingPage } from "./claims";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { home, homeNav } from "./home";
+import { homeNav } from "./home";
+import { wasmBytes } from "./facts";
 import { keep } from "./html";
 import { host, origin, shell, type Shell } from "./layout";
-import { cards, gallery, reports, study, untracked, VERDICTS } from "./notebook";
-import { bytes, definitions, entries, ref, render, version, words } from "./plan";
+import { cards, gallery, readNotebookRecord, reports, study, untracked, VERDICTS } from "./notebook";
+import { bytes, definitions, entries, render, version } from "./plan";
 import { library, missing, reader, readerDock, search } from "./reader";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
-// Pagefind leaves content-addressed shards from previous runs in its output directory.
-if (existsSync(out)) rmSync(out, { recursive: true, force: true });
+const media = process.env.MEDIA_DIR ? resolve(process.env.MEDIA_DIR) : join(root, "media");
+// Pagefind needs a fresh directory. Only the conventional web/out is disposable.
+if (process.env.OUT_DIR !== undefined) {
+  if (!process.env.OUT_DIR || (existsSync(out) && readdirSync(out).length))
+    throw Error("OUT_DIR must name a new or empty preview directory");
+}
+
+// The home figures check the shipping engine, including every permitted water reading.
+// A failed certificate check must leave the last build intact and the preview path reusable.
+checkEvidence();
+const landing = landingPage();
+checkClaims(`<main>${landing}</main>`);
+if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
   const dest = join(out, path);
@@ -42,9 +55,6 @@ function asset(file: string) {
 
 /* ---------- The engine ---------- */
 // FrankenChemistry's own Rust, compiled to WebAssembly by `bun run wasm`. The figures find it through a meta tag.
-const wasmFile = join(root, "wasm/pkg/engine.wasm");
-if (!existsSync(wasmFile)) throw Error("The engine is not built: run `bun run wasm` first.");
-const wasmBytes = readFileSync(wasmFile);
 const engine = `/assets/engine-${hash(wasmBytes)}.wasm`;
 
 /* ---------- Scripts ---------- */
@@ -73,7 +83,7 @@ if (!client || !notebookClient) throw Error("Missing the home or notebook bundle
 function share(id: string, alt: string): Shell["share"] {
   const file = (name: string) => {
     const path = `/media/share/${name}.jpg`;
-    const disk = join(root, path);
+    const disk = join(media, "share", `${name}.jpg`);
     return existsSync(disk) ? `${path}?v=${hash(readFileSync(disk))}` : undefined;
   };
   const home = {
@@ -87,25 +97,26 @@ function share(id: string, alt: string): Shell["share"] {
   return src ? { src, alt, wide: file(`${id}-wide`) } : home;
 }
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
-const round = (v: number) => (Math.round(v / 1000) * 1000).toLocaleString("en-US");
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
 const js = `<script>document.documentElement.classList.add("js")</script>`;
 page({
   path: "/",
   share: share("home", ""),
   title: "FrankenChemistry · Every number in the lab, with its receipts",
-  body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
+  body: landing,
   nav: homeNav,
   head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
 });
+
+page({ path: "/evidence/", share: share("home", ""), title: "How we know", body: evidencePage(engine), solid: true });
 
 /* The lab notebook */
 const notebookHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><script type="module" src="${notebookClient}"></script>`;
 page({
   path: "/notebook/",
-  share: share("notebook", "The lab notebook: forecasts written down before the answers, with each study’s verdict."),
+  share: share("notebook", "The lab notebook shows the mix of verdicts and three featured studies."),
   title: "Lab notebook",
-  description: `${cards.length} studies on cooling materials, reversible coatings and liquid mixtures. Forecasts frozen before the published measurements were opened, scored against them and against simple controls, with every result on the record.`,
+  description: `Explore ${cards.length} studies of cooling materials, reversible coatings and liquid mixtures. Inspect the forecasts, scores, controls and limits of each comparison.`,
   body: keep(gallery()),
   head: notebookHead,
   solid: true,
@@ -148,6 +159,10 @@ emit("404.html", shell({ path: "/404/", share: share("home", ""), title: "Page n
 
 /* ---------- Files ---------- */
 emit("plan.md", bytes);
+emit("notebook/NOVELTY_LOG.md", readNotebookRecord("NOVELTY_LOG.md"));
+emit("notebook/TRIALS.toml", readNotebookRecord("TRIALS.toml"));
+for (const doc of ["STATEMENTS.md", "TRUST_MODEL.md"])
+  emit(`rigor/${doc}`, readFileSync(join(root, "../docs/rigor", doc)));
 // What the search palette can jump to without reading the index.
 const NUMBERED = /^(\d+[A-Z]?(?:\.\d+)+|[A-K]\.\d+(?:\.\d+)*)\.?\s+(.+)$/;
 const jumps = entries.flatMap((e) => [
@@ -161,7 +176,7 @@ emit("jump.json", JSON.stringify({ sections: jumps, ids: Object.fromEntries([...
 cpSync(join(root, "static"), out, { recursive: true, filter: (from) => !from.startsWith(figDir) });
 for (const [file, data] of built) emit(file, data);
 emit(engine, wasmBytes);
-if (existsSync(join(root, "media"))) cpSync(join(root, "media"), join(out, "media"), { recursive: true });
+if (existsSync(media)) cpSync(media, join(out, "media"), { recursive: true });
 for (const [font, pkg, file] of [
   ["inter-latin", "inter", "inter-latin-opsz-normal"],
   ["inter-greek", "inter", "inter-greek-opsz-normal"],

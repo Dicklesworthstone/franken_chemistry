@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "Finite-rate kinetics predicted six gel temperatures with 3.43 °C MAE (limit 5 °C) against 5.36 °C at equilibrium, but the ideal-topology conversion test missed (0.0761 against 0.0629 for a bond-count comparator) and the unchanged model averaged 9.52 °C error, worst 18.04 °C, in a second laboratory.",
   "headline": {
+    "variants": ["Finite ramp"],
     "value": "3.43 → 9.52 °C",
     "label": "gel-temperature MAE, first paper (passed, limit 5 °C) versus second-laboratory transfer (failed)"
   },

@@ -1,6 +1,7 @@
 /** Inputs shared by the build (which runs them once for the page's first paint) and the figures (which run them live). */
 import { escape } from "../html";
-import type { Engine } from "./engine";
+import type { Engine, ScaleBound } from "./engine";
+import { explanation, isMilligrams, type Explanation } from "./weigh-evidence";
 
 /** An exact fraction such as "87151535349/2098471270", as a number for display. */
 export const frac = (s: string) => {
@@ -572,7 +573,61 @@ const grams = (s: string, digits = 4) => {
   const v = frac(s);
   return Number(v.toFixed(digits)).toString();
 };
+/** Check every record the control can submit, including the printed witness and the cited constraints.
+ * A rebuilt module must provide evidence on every negative answer. Never mix report formats. */
+export function weighingStrip(e: Pick<Engine, "weighed">, recipe: string, record: string, requireCertificate: boolean) {
+  const map: string[] = [];
+  let source: Explanation["source"] | undefined;
+  for (let mg = WEIGH.min; mg <= WEIGH.max; mg++) {
+    const answer = e.weighed(weighText(recipe, record, mg));
+    if (answer.status !== 0 || answer.json.ok !== true) throw Error(`Weighing refused at ${mg} mg`);
+    const proof = readingProof(answer.json, mg, requireCertificate);
+    if (proof) {
+      if (source && proof.source !== source) throw Error(`Mixed weighing evidence at ${mg} mg`);
+      source = proof.source;
+    }
+    const outcome = weighOutcome(answer.json);
+    if ((mg === WEIGH.record) !== (outcome === "ok")) throw Error(`Unexpected weighing verdict at ${mg} mg`);
+    map.push(outcome);
+  }
+  if (!map.includes("joint") || !map.includes("alone")) throw Error("Missing weighing conflict case");
+  return map;
+}
+
+function reasonHtml({ source, conflict: c }: Explanation) {
+  const label = (id: string | null) => id === null ? "Offset limit" : WEIGH_SLOTS.find(([k]) => k === id)?.[1] ?? id;
+  const bound = (b: ScaleBound, sign: string) => {
+    const from = b.source === "calibration" ? "Balance" : [label(b.lower.slot), label(b.upper.slot)].join(" + ");
+    return `<li><span>${escape(from)}</span><strong>scale ${sign} ${escape(b.scale)}</strong></li>`;
+  };
+  const message = c.kind === "parallel"
+    ? `<p>${escape(label(c.lower.slot))} and ${escape(label(c.upper.slot))} have the same indication but different targets. Their lines never meet.</p>`
+    : `<ul>${bound(c.floor, "≥")}${bound(c.ceiling, "≤")}</ul>`;
+  return `<div class="wg-why" data-source="${source}"><div>${source === "engine" ? "Engine certificate" : "Geometry from the readings"}</div>${message}</div>`;
+}
+
+function readingProof(j: Json, mg: number, requireCertificate: boolean) {
+  const proof = explanation(j, requireCertificate);
+  if (j.ok) {
+    const slots = new Map((j.slots as Json[]).map((slot) => [slot.slot, slot]));
+    if (slots.size !== WEIGH_SLOTS.length || WEIGH_SLOTS.some(([id]) => !slots.has(id)))
+      throw Error("The weighing record does not match the plotted ingredients");
+    const water = slots.get("water")!.indicated;
+    if (water.lo !== water.hi || !isMilligrams(water.lo, mg)) throw Error("The water reading does not match the slider");
+  }
+  return proof;
+}
+
+export function weighView(j: Json, mg: number, micros?: number, requireCertificate = false) {
+  const proof = readingProof(j, mg, requireCertificate);
+  return { html: renderWeighing(j, mg, micros, proof), cited: proof?.conflict.slots ?? [] };
+}
+
 export function weighHtml(j: Json, mg: number, micros?: number) {
+  return weighView(j, mg, micros).html;
+}
+
+function renderWeighing(j: Json, mg: number, micros: number | undefined, proof: Explanation | undefined) {
   if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
   const cm = j.command_match;
   const outcome = weighOutcome(j);
@@ -592,10 +647,11 @@ export function weighHtml(j: Json, mg: number, micros?: number) {
       const s = WEIGH_SLOTS.find((x) => x[0] === p.slot);
       const slot = (j.slots as Json[]).find((x) => x.slot === p.slot);
       const reading = slot ? (slot.indicated.lo === slot.indicated.hi ? grams(slot.indicated.lo) : `${grams(slot.indicated.lo)}–${grams(slot.indicated.hi)}`) : "";
-      return `<li class="${p.contains_programmed ? "in" : "out"}${p.slot === "water" ? " live" : ""}" style="--k:${s?.[2] ?? "#9ba1be"}"><i aria-hidden="true"></i><span class="wg-name">${escape(s?.[1] ?? p.slot)}</span><span class="wg-read">${reading} g</span><span class="wg-alone">${p.contains_programmed ? "fits alone" : "fails alone"}</span></li>`;
+      const cited = proof?.conflict.slots.includes(p.slot) ? ' data-cited' : "";
+      return `<li class="${p.contains_programmed ? "in" : "out"}${p.slot === "water" ? " live" : ""}"${cited} style="--k:${s?.[2] ?? "#9ba1be"}"><i aria-hidden="true"></i><span class="wg-name">${escape(s?.[1] ?? p.slot)}</span><span class="wg-read">${reading} g</span><span class="wg-alone">${p.contains_programmed ? "fits alone" : "fails alone"}</span></li>`;
     })
     .join("");
-  return `<div class="mol-verdict wg-verdict">${head}${time(micros)}</div><ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
+  return `<div class="mol-verdict wg-verdict">${head}${time(micros)}</div>${proof ? reasonHtml(proof) : ""}<ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
     ai ? `<div><dt>Achieved index</dt><dd>${frac(ai.lo).toFixed(2)}–${frac(ai.hi).toFixed(2)}</dd></div>` : ""
   }<div><dt>Water reading</dt><dd>${waterText(mg)} g${mg === WEIGH.record ? " (as recorded)" : ""}</dd></div><div><dt>Record BLAKE3</dt><dd><code class="mol-id">${escape(String(j.weighing_record_blake3).slice(0, 16))}…</code></dd></div></dl>`;
 }

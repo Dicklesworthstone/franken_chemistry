@@ -467,9 +467,25 @@ mod tests {
     fn weighing_check_runs_on_the_repository_records() {
         let recipe = include_str!("../../../crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml");
         let record = include_str!("../../../crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml");
-        let (out, status) = weighed(&format!("{recipe}\n%%RECORD%%\n{record}\n%%ARGS%%\n--check-command"));
-        assert_eq!(status, 0, "{out}");
-        assert!(out.contains("command_match"), "{out}");
+        let run = |text: &str| {
+            let (out, status) = weighed(&format!("{recipe}\n%%RECORD%%\n{text}\n%%ARGS%%\n--check-command"));
+            assert_eq!(status, 0, "{out}");
+            assert!(out.contains(r#""command_match":{"#), "{out}");
+            out
+        };
+        let original = run(record);
+        assert!(original.contains(r#""witness":{"scale":"1","offset_g":"0""#), "{original}");
+        assert!(!original.contains(r#""conflict":"#), "{original}");
+        for (water, slots, ceiling) in [
+            ("0.061", r#"["catalyst","water"]"#, "10/11"),
+            ("0.078", r#"["water"]"#, "35/39"),
+        ] {
+            let out = run(&record.replace(r#"water = "0.06""#, &format!(r#"water = "{water}""#)));
+            assert!(out.contains(r#""status":"incompatible","feasible_scale":null,"witness":null"#), "{out}");
+            assert!(out.contains(&format!(r#""conflict":{{"kind":"crossing","slots":{slots},"#)), "{out}");
+            assert!(out.contains(r#""floor":{"source":"calibration","scale":"99/100"}"#), "{out}");
+            assert!(out.contains(&format!(r#""ceiling":{{"source":"pair","scale":"{ceiling}""#)), "{out}");
+        }
     }
 
     #[test]

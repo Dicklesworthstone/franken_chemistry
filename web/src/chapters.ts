@@ -1,7 +1,9 @@
 /** The home page's chapters: what goes wrong with chemistry numbers, and what FrankenChemistry does about each. */
 import { highlight } from "./highlight";
+import { nulls } from "./contact";
 import { escape } from "./html";
 import { blob } from "./layout";
+import { checkAdmissionSource, claimDetails } from "./rigor";
 import { cards, featuredCards, GROUPS, notebookCard, tallyOf, VERDICTS } from "./notebook";
 import { chapterClose, chapterOpen, figure, icon, range, read, section, seg, toggle, type Chapter, type Refs } from "./parts";
 import { codes, crates, description, jb02, recipePath, recipeToml, rustAtBuild, safe, tests, weighingPath, weighingToml } from "./facts";
@@ -10,6 +12,7 @@ import {
   WEIGH_SLOTS,
   waterText,
   weighHtml,
+  weighingStrip,
   weighOutcome,
   weighText,
   ADMIT_SUBMIT,
@@ -41,7 +44,7 @@ export const chapters: Chapter[] = [
     colour: "#fbbf24",
     title: "A number forgets *where it came from*.",
     thesis:
-      "Each step in virtual chemistry has a good tool. Between tools a value travels as a bare number, without its method, state, uncertainty or valid range. FrankenChemistry keeps all four attached, from the first gram to the final verdict.",
+      "A number can lose its method, state, uncertainty or valid range when it moves between tools. Try four examples where that missing information matters.",
     sections: [["losses", "Four quiet failures"]],
   },
   {
@@ -51,9 +54,9 @@ export const chapters: Chapter[] = [
     short: "Chemistry",
     icon: "scale",
     colour: "#5cc8ff",
-    title: "Molecules, reactions and recipes, *exactly*.",
+    title: "From a structure to a *weighed batch*.",
     thesis:
-      "Every structure gets a content-addressed identity, every reaction balances in whole numbers with a certificate, and every recipe compiles in the units formulators use. Each figure below runs FrankenChemistry’s Rust in your browser.",
+      "Use the Rust calculators to compare molecular IDs, balance a reaction in whole numbers and compile an illustrative recipe. Try an ambiguous reaction to see why it gets refused.",
     sections: [
       ["molecules", "Molecule identity"],
       ["balance", "Reaction balancer"],
@@ -70,7 +73,7 @@ export const chapters: Chapter[] = [
     colour: "#bef264",
     title: "Materials that remember *how they were made*.",
     thesis:
-      "A polymer’s averages depend on how its trace is read, and a specimen’s properties on everything it has been through. FrankenChemistry carries the basis, the calibration and the ordered exposure history with every value, so two different things never share a number.",
+      "Changing the basis of a polymer trace can change its averages. Reordering the same conditioning steps can change an exposure ID. Try both examples.",
     sections: [
       ["gpc", "Moments from a trace"],
       ["history", "Exposure histories"],
@@ -85,7 +88,7 @@ export const chapters: Chapter[] = [
     colour: "#6ee7b7",
     title: "Every number says *what it is*.",
     thesis:
-      "A result carries three labels: where it came from, what form it takes and what it may be used for. Ranking two candidates needs less evidence than setting a pass threshold, and the labels say which use is allowed.",
+      "A result carries three labels: where it came from, what form it takes and what it may be used for. Ranking and deciding a pass threshold need separate evidence, and the labels say which use is allowed.",
     sections: [
       ["passport", "The claim passport"],
       ["admit", "The admission gate"],
@@ -100,7 +103,7 @@ export const chapters: Chapter[] = [
     colour: "#ff8f70",
     title: "When it can’t answer, it says *what to measure*.",
     thesis:
-      "A refusal is a result an agent can act on: a typed code, the reason, and the measurements that would settle the question, cheapest first.",
+      "A refusal can give a reason and a next action. The coating example pairs a service-life refusal with a measurement plan.",
     sections: [
       ["replay", "A refusal, replayed"],
       ["codes", "Shortcuts with a name"],
@@ -113,9 +116,9 @@ export const chapters: Chapter[] = [
     short: "Gym",
     icon: "test",
     colour: "#c4a7ff",
-    title: "Forecasts are sealed *before the lab*.",
+    title: "How well did the *forecast* do?",
     thesis:
-      "A forecast is hashed before the measurement exists, then scored beside null arms, the predictions you would make with no model at all. Planted foils check that a verdict cannot be gamed.",
+      "Published data can test a prediction against a simple control. The analyst reports masking outcomes in this study. The archive cannot establish when someone first saw them.",
     sections: [
       ["nulls", "Beat the null"],
       ["foils", "Planted foils"],
@@ -129,7 +132,7 @@ export const chapters: Chapter[] = [
     icon: "book",
     colour: "#2dd4bf",
     title: "The method, run on *real data*.",
-    thesis: `${cards.length} studies put the method to work on published measurements of cooling materials, reversible coatings and liquid mixtures. Each forecast is frozen before scoring, then checked against the data and against simple controls.`,
+    thesis: `${cards.length} studies explore cooling materials, reversible coatings and liquid mixtures. See how forecasts compare with published measurements and simple controls, and which trials the analyst reports masking.`,
     sections: [["studies", "Start with three"]],
   },
   {
@@ -140,7 +143,7 @@ export const chapters: Chapter[] = [
     icon: "agent",
     colour: "#f0abfc",
     title: "Built for agents *and* auditors.",
-    thesis: `Pure Rust in ${crates.length} crates${safe === crates.length ? ", each of which forbids unsafe code" : ""}. Each command answers with one JSON line, refusals included, and every run has to fit one machine: 16 GiB, 8 cores and an hour.`,
+    thesis: `Pure Rust in ${crates.length} crates${safe === crates.length ? ", each of which forbids unsafe code" : ""}. The project budget per run is 16 GiB, 8 cores and one hour. Enforcement depends on the host.`,
     sections: [
       ["agent", "The CLI, in your browser"],
       ["stack", "What is in the box"],
@@ -218,7 +221,7 @@ function losses() {
       "97.2%",
       "of the uncertainty fields in FrankenSim’s seed corpus are marked unstated",
       `${uncertaintyGrid()}<ul class="ch-key"><li style="--k:#3b3f57">Unstated</li><li style="--k:#fbbf24">States a value</li></ul>`,
-      "No polymer, foam, elastomer or coating pack in that corpus has a stated uncertainty row. A downstream calculation treats each of those values as exact.",
+      "In the inspected seed corpus, the polymer, foam, elastomer and coating packs lack stated uncertainty. Treating an unstated uncertainty as zero can overstate precision.",
       `A claim without stated uncertainty is refused with ${code("FCHEM-CLM-UNSTATED-UNCERTAINTY")}, and the next action says which bound to supply.`,
       "E013, C025",
     ],
@@ -228,15 +231,15 @@ function losses() {
       `${Math.round(share * 100)}%`,
       "of the reactive hydrogen in this flexible-foam recipe comes from 3.5 g of water",
       `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${g(wl)}–${g(wh)} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${g(dl)}–${g(dh)} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
-      `Water reacts with isocyanate too, so a calculation that counts only the polyol doses about ${Math.round(wl / dl)} times too little. The foam never cures properly, and the arithmetic gave no warning.`,
+      `With water included, the lower dose bound is about ${(wl / dl).toFixed(1)} times the dry bound. This calculation alone cannot establish cure.`,
       `The pu calculator will not run without a water amount: ${code("FCHEM-ID-MISSING-AXIS")}. Zero is accepted only as an explicit dry assumption.`,
       "README, IW-05",
     ],
     [
       "timescale",
       "Timescale gap",
-      "7.5–8.2",
-      "decades between one molecular dynamics run (1–5 ns) and the stiffness a lab measures at 1 Hz and 32 °C",
+      `${Math.log10(1 / (2 * Math.PI * 5e-9)).toFixed(1)}–${Math.log10(1 / (2 * Math.PI * 1e-9)).toFixed(1)}`,
+      "decades from a 1–5 ns simulation to the time for one radian at 1 Hz (about 0.16 s)",
       `<div class="decades" role="img" aria-label="About eight factors of ten separate the simulated and measured timescales.">${Array.from(
         { length: 9 },
         (_, i) => `<i class="${i < 7 ? "full" : i === 7 ? "part" : "maybe"}" style="--d:${i * 90}"><span>×10</span></i>`,
@@ -249,9 +252,9 @@ function losses() {
       "aging",
       "Two-channel aging",
       "50–332×",
-      "how far a single Arrhenius fit overstates life at 25 °C when two degradation channels compete",
+      "overestimate at 25 °C in the plan’s two-channel aging examples",
       arrhenius(),
-      `The curvature test meant to catch this has power 0.053–0.068, so it almost never fires. In the schematic pair drawn here the straight line overstates life about ${Math.round(overstated)}×.`,
+      `The reported power of the curvature test in these examples was 0.053–0.068. In the schematic pair drawn here the straight line overstates life about ${Math.round(overstated)}×.`,
       `Below the lowest tested temperature the answer is ${code("FCHEM-DUR-BELOW-TESTED-T")}. A service-life question gets ${code("FCHEM-DUR-SERVICE-LIFE")}.`,
       "C141, C142",
     ],
@@ -398,10 +401,8 @@ function weighFig() {
   const first = e.weighed(weighText(recipeToml, weighingToml, WEIGH.record));
   if (weighOutcome(first.json) !== "ok") throw Error(`The repository's weighing record no longer passes: ${first.line.slice(0, 300)}`);
   // The outcome at every reading the slider offers, computed here so the strip under it shows where the batch passes.
-  const map: string[] = [];
-  for (let mg = WEIGH.min; mg <= WEIGH.max; mg++) map.push(weighOutcome(e.weighed(weighText(recipeToml, weighingToml, mg)).json));
-  if (map.filter((m) => m === "ok").length !== 1) throw Error("The weighing figure expects exactly one consistent water reading");
-  if (!map.includes("joint") || !map.includes("alone")) throw Error("The weighing figure expects all three outcomes on the slider");
+  const requireCertificate = process.env.FCHEM_PUBLICATION === "1";
+  const map = weighingStrip(e, recipeToml, weighingToml, requireCertificate);
   // The record's calibration and readings, as the figure shows them; the water line updates as the slider moves.
   const all = weighingToml.split("\n");
   const start = all.indexOf("[indicated_g]");
@@ -415,7 +416,7 @@ function weighFig() {
         : `<span class="ln">${highlight(l, "toml") || " "}</span>`,
     )
     .join("");
-  const src = JSON.stringify({ recipe: recipeToml, record: weighingToml }).replace(/</g, "\\u003c");
+  const src = JSON.stringify({ recipe: recipeToml, record: weighingToml, requireCertificate }).replace(/</g, "\\u003c");
   return figure({
     name: "weigh",
     todo: "Move the water reading and watch the shared calibration",
@@ -424,7 +425,7 @@ function weighFig() {
 ${range("water", "Water reading", WEIGH.min, WEIGH.max, 1, WEIGH.record, `${waterText(WEIGH.record)} g`)}<div class="wg-map" aria-hidden="true"><div class="wg-cells">${map.map((m) => `<i class="c-${m}"></i>`).join("")}</div><b style="left:${(((WEIGH.record - WEIGH.min) / (WEIGH.max - WEIGH.min)) * 100).toFixed(2)}%"></b></div><p class="wg-key"><span class="c-ok">Consistent</span><span class="c-joint">Each passes, flagged together</span><span class="c-alone">A reading fails alone</span></p></div>
 <div class="wg-res"><div class="wg-plot"><canvas aria-label="Each reading as a band of balance calibrations that would explain it, with the balance's spec box; the batch passes where every band meets inside the box"></canvas><p class="wg-axes"><span>offset ↕</span><span>scale ↔</span></p></div><div class="wg-out" data-out aria-live="polite">${weighHtml(first.json, WEIGH.record)}</div></div>
 <script type="application/json" data-src>${src}</script></div>`,
-    note: "The record and recipe are the repository’s illustrative two-component coating. Each coloured band is the set of balance calibrations that would turn that reading into its programmed mass; the green dot is the calibration the Rust found. Catalyst and water were read as single values, so they draw lines.",
+    note: "Each band shows the calibrations that could produce one target mass. The green dot marks a common calibration. Highlighted bands explain a conflict. At 61 mg the water and catalyst readings differ by 11 mg, but their targets differ by 10 mg. Subtracting cancels the offset, so the required scale is 10/11, below the balance minimum of 99/100.",
   });
 }
 
@@ -522,9 +523,9 @@ function passport() {
     ).join("")}<article class="pp-card validated" data-card="ask" hidden><header><span class="cs validated">Validated · locked</span><h4>Promote the surface temperature to Validated</h4></header><pre class="pp-deny">→ promote  surface temperature 31.2 °C  to Validated
 ← Refused  ${code("FCHEM-CLM-VERIFIER-DENY")}
   K-OBS (measured evidence) and K-PROMO (promotion)
-  deny every request. K-VER admits exact,
-  model-free values only.</pre><p>Validated is minted in one place, the admission crate, and only against measured evidence for a stated regime. A model output cannot talk its way past the gate, however good it looks.</p></article></div></div>`,
-    note: "The values and blockers are worked examples from the README’s target-state walkthrough. The labels themselves are implemented in the claim and admission crates. Verified means exact and model-free, Estimated is every model output, Measured is cited lab data, and Refused means no honest number exists.",
+  deny every request. K-VER checks
+  model-free enclosures.</pre><p>Validation requires measured evidence for the stated use and regime. The current admission verifier refuses every request for validation.</p></article></div></div>`,
+    note: "The values and blockers are worked examples from the README’s target-state walkthrough. Verified is reserved for model-free enclosures. Models yield Estimated results. The Measured card illustrates the planned evidence path. A refusal says why the requested use is blocked.",
   });
 }
 
@@ -541,6 +542,7 @@ function admitFig() {
   const first = ADMIT_FORMULAS[0]![1];
   const a = e.admit(admitText(first, "honest"));
   if (a.status !== 0) throw Error(`K-VER did not admit ${first}: ${a.line}`);
+  checkAdmissionSource(a.json);
   for (const [id] of ADMIT_SUBMIT.slice(1))
     if (e.admit(admitText(first, id)).status === 0) throw Error(`K-VER admitted the ${id} submission`);
   return figure({
@@ -567,7 +569,7 @@ const STAGE_TEXT: Record<string, [string, string]> = {
   dur0_screen: ["Durability screen", "Reports itself absent rather than inventing a result."],
   measurement_plan: ["Write the measurement plan", "Six steps, cheapest first, with what to do depending on what each step shows."],
   passport: ["Issue a passport", "Absent: there is no number to label."],
-  receipt: ["Seal the receipt", "The whole run is hashed into a receipt that replays identically."],
+  receipt: ["Seal the receipt", "The transcript records the receipt stage. This view plays back the recorded stages."],
 };
 
 function replay() {
@@ -618,30 +620,6 @@ function shortcuts() {
 }
 
 /* ---------- 06 · The gym ---------- */
-function nulls() {
-  const contact = cards.find((c) => c.slug === "contact")!;
-  const rows: [string, number, string][] = [
-    ["Calibrated sensor model", 0.15, "pass"],
-    ["Assume the sensor reading stays unchanged", 1.035, "control"],
-    ["Published properties, nominal sensor", 1.824, "fail"],
-    ["Rough property guesses", 1.859, "fail"],
-  ];
-  const max = 2;
-  return figure({
-    name: "nulls",
-    todo: "Seal the forecasts, then open the measurements",
-    kind: "live",
-    body: `<div class="nl"><div class="nl-steps"><p class="nl-step on" data-nl="seal"><span class="n">1</span><span><b>Sealed</b> 240 forecasts hashed before scoring</span></p><p class="nl-step" data-nl="reveal"><span class="n">2</span><span><b>Revealed</b> 1,000 sensor readings per contact</span></p><button type="button" class="btn sm go" data-reveal>Open the measurements${icon("right")}</button></div>
-<div class="nl-bars">${rows
-      .map(
-        ([label, v, tone]) =>
-          `<div class="hb ${tone}"><p><span>${escape(label)}</span><b data-v="${v}">${v.toFixed(3)} K</b></p><span class="tk"><i style="left:0;width:${((v / max) * 100).toFixed(1)}%"></i><s style="left:${((0.5 / max) * 100).toFixed(1)}%" aria-hidden="true"></s></span></div>`,
-      )
-      .join("")}<p class="ch-th"><s aria-hidden="true"></s>Dashed line: the 0.5 K limit set before scoring</p></div>
-<p class="nl-take">The calibrated model passed. Two forecasts built from published material properties did <em>worse</em> than assuming nothing changes, and the null arm caught them.</p></div>`,
-    note: `Mean absolute error over 240 held-out robot contacts, from the [repeated-contact study](/notebook/${contact.slug}/). Published data, masked by the analyst before scoring.`,
-  });
-}
 
 function foils() {
   return `<div class="foils">${jb02.foils
@@ -677,7 +655,7 @@ function agent() {
     todo: "Watch an agent use the CLI",
     kind: "engine",
     body: `<div class="term"><div class="term-bar"><span></span><span></span><span></span><p>agent session · fchem examples compiled to WebAssembly</p><button type="button" class="btn sm" data-run>${icon("play")}Run again</button></div><div class="term-body" data-term tabindex="0" role="log" aria-label="Agent session output"><p class="t-dim"># The session starts when it scrolls into view. Each command goes to FrankenChemistry’s Rust in this page and prints its one JSON line.</p></div></div>`,
-    note: "The commands are the repository’s own CLI examples, compiled unchanged. An agent reads ok, code and next_actions and decides what to do next.",
+    note: "The browser runs a scripted sequence. Inspect ok, code and next_actions to see how a caller can handle a refusal.",
   });
 }
 
@@ -701,7 +679,7 @@ function stack() {
       (c) =>
         `<li><a href="${blob(`crates/${c}`).replace("/blob/", "/tree/")}"><b>${escape(c)}</b><strong>${escape(roles[c] ?? "")}</strong><span>${escape(description(c).replace(/\s*\((?:plan |BD-)[^)]*\)\s*$/, "").replace(/; K-OBS and K-PROMO deny-all$/, ""))}</span></a></li>`,
     )
-    .join("")}</ul><p class="crates-note">${safe} of ${crates.length} crates forbid unsafe code at the root. ${tests.toLocaleString("en-US")} test functions across them.</p>`;
+    .join("")}</ul><p class="crates-note">${safe} of ${crates.length} crates forbid unsafe code at the root. ${tests.toLocaleString("en-US")} standalone #[test] lines in their Rust source files.</p>`;
 }
 
 /* ---------- Assembly ---------- */
@@ -726,7 +704,8 @@ export function renderChapters(ref: Refs) {
         title: "One molecule, *one ID*.",
         kicker: "The SMILES reader builds the molecular graph, finds a Kekulé structure, and hashes the canonical form into a MoleculeId. Spell the same structure four ways and the ID does not move; flip one stereocentre and it does.",
         more: ["SR0 identity in the plan", "13"],
-        body: molecules(),
+        body: molecules() + claimDetails("Where the molar mass interval comes from",
+          "standard-atomic-weight-interval", "molar-mass-enclosure", "kver-unit-conversion"),
         ref,
       }) +
       section({
@@ -735,7 +714,7 @@ export function renderChapters(ref: Refs) {
         title: "Balanced in *whole numbers*.",
         kicker: "Coefficients come from exact integer arithmetic, with a BLAKE3 certificate anyone can recheck. A reaction with two valid balances, or none, is refused instead of guessed.",
         more: ["Exact numerics", "45"],
-        body: balance(),
+        body: balance() + claimDetails("What a balance certificate can establish", "kver-balance"),
         ref,
       }) +
       section({
@@ -744,7 +723,9 @@ export function renderChapters(ref: Refs) {
         title: "A recipe file, *compiled*.",
         kicker: "The compiler solves the isocyanate from the target index, gives every ingredient and route a content ID, and refuses a recipe that leaves water unstated. Flip the switches to recompile it live.",
         more: ["Formulator-native representation", "31"],
-        body: compiler(),
+        body: compiler() + claimDetails("How the recipe totals, dose and index are calculated",
+          "composition-closure", "pcm-capsule-feed-mass-fraction", "active-hydrogen-equivalents",
+          "commanded-isocyanate-index", "kver-exact-ratio"),
         ref,
       }) +
       section({
@@ -753,7 +734,7 @@ export function renderChapters(ref: Refs) {
         title: "Every line passes. *Does the batch?*",
         kicker: "fchem-formulation checks a weighed batch against its recipe as a whole: is there one balance calibration, inside the balance’s spec, that explains every reading at once? Move the water reading by a single milligram and the answer changes, though each line still passes on its own.",
         more: ["Formulator-native representation", "31"],
-        body: weighFig(),
+        body: weighFig() + claimDetails("Why six individual checks can miss a conflict", "weighing-command-match"),
         ref,
       }) +
       chapterClose,
@@ -762,7 +743,7 @@ export function renderChapters(ref: Refs) {
         id: "gpc",
         eyebrow: "Moments from a trace",
         title: "Same trace, *two answers*.",
-        kicker: "Read one GPC trace as number fractions and as weight fractions, and the averages move by a factor of two. The Rust computes both exactly and refuses a trace that does not say how it was calibrated.",
+        kicker: "Read one GPC trace as number fractions and as weight fractions, and both averages change by more than a factor of two at the initial settings. The Rust computes both exactly and refuses a trace that does not say how it was calibrated.",
         more: ["Polymers in SR0 identity", "13"],
         body: gpc(),
         ref,
@@ -771,7 +752,7 @@ export function renderChapters(ref: Refs) {
         id: "history",
         eyebrow: "Exposure histories",
         title: "Same steps, *different specimen*.",
-        kicker: "A week of damp heat and then a bake is not the same specimen as a bake and then damp heat, though the dose is identical. fchem-specimen hashes the steps in order, so a result measured on one is never reused for the other.",
+        kicker: "A week of damp heat and then a bake is not the same specimen as a bake and then damp heat, though the dose is identical. The two sequences have the same duration and different exposure IDs.",
         more: ["Specimens and state", "24"],
         body: historyFig(),
         ref,
@@ -790,10 +771,10 @@ export function renderChapters(ref: Refs) {
       section({
         id: "admit",
         eyebrow: "The admission gate",
-        title: "Verified means *recomputed*.",
+        title: "Check a *model-free enclosure*.",
         kicker: "fchem-admit recomputes a molar mass from the pinned atomic-weight table and admits a claim only if it states exactly that enclosure, with nothing but arithmetic behind it. Widen it by one floating-point step, or attach a model, and the gate says no.",
         more: ["Admission", "7"],
-        body: admitFig(),
+        body: admitFig() + claimDetails("Why even a wider interval can be refused", "kver-molar-mass"),
         ref,
       }) +
       chapterClose,
@@ -802,7 +783,7 @@ export function renderChapters(ref: Refs) {
         id: "replay",
         eyebrow: "Journey J-B-02, replayed",
         title: "“Won’t turn sticky *over time*.”",
-        kicker: "The owner’s own question, run end to end by the journey runner on 5 December 2026. The answer is a refusal with a six-step plan to settle it, sealed into a receipt that replays bit for bit.",
+        kicker: "Read the recorded coating journey. The service-life request was refused. The six proposed steps describe measurements that still need to be made.",
         more: ["J-B in the plan", "39"],
         body: replay(),
         ref,
@@ -822,7 +803,7 @@ export function renderChapters(ref: Refs) {
         id: "nulls",
         eyebrow: "Beat the null",
         title: "A model has to beat *doing nothing*.",
-        kicker: "Every verdict prints its null arms beside it, so a model gets credit only for what it adds. In one notebook study, forecasts built from textbook properties lost to the simplest guess there is.",
+        kicker: "A calibrated model predicted sensor temperatures after contact. How much better was it than leaving the reading unchanged or treating every surface as metal?",
         more: ["Tasks and null comparators", "25"],
         body: nulls(),
         ref,
@@ -831,7 +812,7 @@ export function renderChapters(ref: Refs) {
         id: "foils",
         eyebrow: "Planted foils",
         title: "Candidates built to *fail*.",
-        kicker: "J-B-02 plants three candidates built to pass a careless test. A verdict that lets one through is broken, so every journey carries its own traps.",
+        kicker: "J-B-02 plants three candidates built to pass a careless test. See which shortcut each candidate targets.",
         more: ["The foil audit", "28"],
         body: foils(),
         layout: "split",
@@ -843,7 +824,7 @@ export function renderChapters(ref: Refs) {
         id: "studies",
         eyebrow: "Start here",
         title: "Three results that change *the next experiment*.",
-        kicker: "A coating that regains its gel but not its strength, a cooling foam whose edge reverses on the third use, and a sealed forecast whose miss pointed straight to a new formulation.",
+        kicker: "A simulated coating can regain its gel while strength remains uncertain. A foam’s predicted cooling advantage reverses on the third use. Two failed feed predictions suggest another blend to test.",
         body: studies(),
         ref,
       }) +
@@ -852,8 +833,8 @@ export function renderChapters(ref: Refs) {
       section({
         id: "agent",
         eyebrow: "The same Rust, in your browser",
-        title: "Run the *CLI* here.",
-        kicker: "The commands run in this page, with no server or account. Each prints the same JSON line as the command line, refusals included.",
+        title: "Inspect the *browser response*.",
+        kicker: "These browser examples run locally. Inspect the JSON for a result or a refusal.",
         more: ["The agent surface", "29"],
         body: agent(),
         ref,

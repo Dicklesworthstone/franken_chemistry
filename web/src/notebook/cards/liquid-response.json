@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "One binary measurement per pair put 699 of 702 mixtures inside all three tolerances, but its 1.472 m/s sound-speed MAE did not beat a raw one-point correction at 1.450 m/s, and binary edges alone gave 361 of 621 joint hits for three-component liquids.",
   "headline": {
+    "variants": ["Reduced molar departure"],
     "value": "699 / 702",
     "label": "two-component mixtures within all three tolerances after one binary measurement per pair"
   },

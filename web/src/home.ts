@@ -47,7 +47,7 @@ function hero() {
 <div class="wrap hero-grid">
 <div class="hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Virtual chemistry lab<i></i>Pure Rust<i></i>Runs in your browser</p>
 <h1 class="d1" id="hero-title"><span>Every number</span> <span>in the lab, with</span> <span>its <em class="g">receipts</em>.</span></h1>
-<p class="lede">FrankenChemistry is a virtual chemistry lab written in pure Rust. It computes recipes, molecules and polymers exactly, labels every result with what it can be used for, and when a question needs data, names the measurement that would answer it.</p>
+<p class="lede">Try the Rust calculators in your browser. Balance reactions, check a batch against its recipe and see which assumptions change a result. The notebook compares predictions with published measurements.</p>
 <div class="cta"><a class="btn go" href="#chemistry">Try the live lab${icon("down")}</a><a class="btn" href="/notebook/">Open the lab notebook${icon("right")}</a><a class="btn" href="${repo}">${icon("star")}Star on GitHub</a></div></div>
 </div>
 <div class="wrap console-wrap"><div class="console"><div class="console-place"><p class="micro">Pick an isocyanate</p>${seg(
@@ -67,18 +67,18 @@ function hero() {
     FOAM.index,
     String(FOAM.index),
   )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso">${span(v.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
-<p class="console-note">Drag a slider and the foam follows. FrankenChemistry’s polyurethane calculator, compiled from the repository’s Rust to WebAssembly, computes every number on this beaker in your browser. Amounts are exact intervals because the polyol’s OH number is a range.</p>
+<p class="console-note">The Rust calculator uses the stated OH and NCO ranges to bound the dose. The beaker shows rounded values. Its animation illustrates the recipe and cannot predict foam rise or cure.</p>
 <div class="receipts-head"><p class="micro">The receipts behind the dose</p><span class="cs computed">Computed · exact interval</span></div><ol class="receipts" aria-label="Receipts from the calculator">${receipts}</ol></div></section>`;
 }
 
 /** Counts taken from the repository when the site is built, each opening the part of the page that shows it. */
 const stats = (): [n: string, label: string, note: string, to: string][] => [
   [`${Math.round(lines / 1000)}k`, "lines of Rust", `In ${crates.length} crates${safe === crates.length ? ", every one with unsafe code forbidden" : ""}.`, "#stack"],
-  [tests.toLocaleString("en-US"), "tests", "Exact arithmetic, refusals and identities, checked on every change.", "#stack"],
-  [String(codes.size), "refusal codes", "Each names what was missing and the measurement that settles it.", "#codes"],
-  [String(cards.length), "lab notebook studies", "Forecasts sealed first, then scored against published data.", "/notebook/"],
-  ["8", "Rust engines in this page", "Molecules, reactions, recipes, batches, polymers, histories and the admission gate.", "#glance"],
-  [`${engineKB} KB`, "the whole engine, gzipped", "Compiled to WebAssembly. No server, no account, no upload.", "#agent"],
+  [tests.toLocaleString("en-US"), "standalone test attributes", "Counted in Rust source. See the test runs for execution results.", "#stack"],
+  [String(codes.size), "refusal codes", "Distinct codes in the Rust match arms. Inspect example refusals.", "#codes"],
+  [String(cards.length), "lab notebook studies", "Explore the forecasts, scores and controls for each study.", "/notebook/"],
+  ["8", "Rust operations", "One WebAssembly module handles all eight operations on this page.", "#glance"],
+  [`${engineKB} KiB`, "compressed module", "Gzip size at build time. Calculator inputs stay in the browser.", "#agent"],
 ];
 
 const roles: [name: string, pages: [string, string][], text: string][] = [
@@ -89,7 +89,7 @@ const roles: [name: string, pages: [string, string][], text: string][] = [
 ];
 
 const close = (ref: Refs, sections: number, words: string) => `
-<section class="libcta" aria-labelledby="lib-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><div class="reveal"><p class="kick"><span class="joint on" aria-hidden="true"></span>Open source, built in the open</p><h2 class="d2" id="lib-title">${title("Bring your *hardest number*.")}</h2><p class="lede">Start with the live lab, read the notebook, or go deep on the design: ${sections} sections and appendices, about ${words} words, with every bet, gate and acceptance criterion, all of it searchable.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Star on GitHub</a><a class="btn" href="/plan/">Read the plan${icon("right")}</a><a class="btn" href="/search/" data-palette>${icon("search")}Search it</a></div></div>
+<section id="library" class="libcta" aria-labelledby="lib-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><div class="reveal"><p class="kick"><span class="joint on" aria-hidden="true"></span>Open source, built in the open</p><h2 class="d2" id="lib-title">${title("Bring your *hardest number*.")}</h2><p class="lede">Start with the live lab, read the notebook, or go deep on the design: ${sections} sections and appendices, about ${words} words, with every bet, gate and acceptance criterion, all of it searchable.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Star on GitHub</a><a class="btn" href="/plan/">Read the plan${icon("right")}</a><a class="btn" href="/search/" data-palette>${icon("search")}Search it</a></div></div>
 <div class="paths">${roles
   .map(
     ([name, pages, text]) =>
@@ -98,7 +98,7 @@ const close = (ref: Refs, sections: number, words: string) => `
   .join("")}</div></div></section>`;
 
 export function home(o: { ref: Refs; sections: number; words: string }) {
-  return `${hero()}<div class="wrap"><ul class="stats">${stats()
+  return `${hero()}<div id="stats" class="wrap"><ul class="stats">${stats()
     .map(([n, label, note, to]) => `<li><a href="${to}"><b>${n}</b><strong>${label}</strong><span>${note}</span></a></li>`)
     .join("")}</ul></div>${glance()}${audiences()}${renderChapters(o.ref)}${rigor(o.ref)}${roadmap(o.ref)}${close(o.ref, o.sections, o.words)}`;
 }

@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import surface from "../../docs/lab-notebook/surface/design.json";
+
+/** The same checks run against the local build and any preview passed to the site smoke test. */
+export async function checkNotebook(page: Page) {
+  await page.goto("/notebook/");
+  const all = await page.locator(".nb-group .nb-card").count();
+  assert(all >= 20, `${all} studies`);
+  await page.locator('[data-verdict-filter="reversed"]').click();
+  const kept = await page.locator(".nb-group .nb-card:visible").count();
+  assert(kept > 0 && kept < all);
+  assert.equal(await page.locator('.nb-group .nb-card:visible:not([data-verdict="reversed"])').count(), 0);
+  await page.reload();
+  assert.equal(await page.locator(".nb-group .nb-card:visible").count(), kept, "verdict filter lost on reload");
+  await page.locator('[data-verdict-filter="reversed"]').click();
+  assert.equal(await page.locator(".nb-group .nb-card:visible").count(), all, "clearing the filter lost studies");
+  await page.locator('.nb-group a[href="/notebook/surface/"]').click();
+  assert.equal(await page.locator("h1").first().innerText(), "Can two feeds hold surface tension steady?");
+  assert.match(await page.locator(".st-summary").innerText(), /Both model-selected feed paths missed/);
+  const prior = page.getByRole("complementary", { name: "Prior work" });
+  assert.match(await prior.innerText(), /chose the mixing line after seeing results/);
+  assert.match(await prior.locator("p a").getAttribute("href") ?? "", /10\.1111\/jace\.70654$/);
+  await page.locator(".st-forecasts summary").click();
+  const trials = page.locator(".st-forecasts li");
+  assert.equal(await trials.count(), 4, "surface trial count");
+  const tension = page.locator('[data-trial="surface/tension"]');
+  assert.match(await tension.innerText(), /Order reported by analyst/, "surface forecast order disclosure");
+  assert.match(await tension.locator(".st-scope").innerText(), /ethanol with glycerol.*225 interior.*294–\u2060?328\.15\sK/);
+  assert.match(await tension.getByText("Scope source", { exact: true }).getAttribute("href") ?? "", /surface\/PROTOCOL\.md$/);
+  assert.match(await tension.getByText("Forecast", { exact: true }).getAttribute("href") ?? "",
+    /surface\/forecast\.json$/, "surface forecast file");
+  assert.match(await tension.getByText("Score summary").getAttribute("href") ?? "",
+    /surface\/scores\.json$/, "surface score file");
+  const choices = page.locator(".st-choices");
+  assert.match(await choices.innerText(), /5 comparisons[\s\S]*161 paths[\s\S]*four distinct choices failed/);
+  await choices.locator("summary").click();
+  assert.equal(await choices.locator("li").count(), 5);
+  assert.match(await choices.innerText(), /Ideal Butler · headline\s*3\.259/);
+  assert.match(await choices.innerText(), /Mole average\s*9\.698/);
+  assert.match(await page.locator(".st-next").innerText(), /55% feed B.*72\.5% feed B/);
+  assert.equal(await page.locator('.st-evidence a[href$="README.md#two-feed-surface-trial"]').count(), 1);
+  const frame = page.locator(".st-frame iframe");
+  await frame.scrollIntoViewIfNeeded();
+  const explorer = page.frameLocator(".st-frame iframe");
+  await explorer.locator("h1").waitFor({ timeout: 20_000 });
+  const ratio = explorer.getByRole("slider", { name: "Fraction of second feed" });
+  assert.equal(surface.line.length, 41);
+  for (const [i, sample] of surface.line.entries()) {
+    await ratio.press(i === 0 ? "Home" : "ArrowRight");
+    const state = await explorer.locator("body").evaluate((body) => ({
+      fraction: body.querySelector("#fraction")!.textContent,
+      masses: [...body.querySelectorAll("#ingredients b")].map((el) => parseFloat(el.textContent!)),
+      range: body.querySelector("#range")!.textContent,
+      density: body.querySelector("#density")!.textContent,
+    }));
+    const where = `surface blend ${i}`;
+    assert.equal(state.fraction, (sample.f * 100).toFixed(1) + "%", where + " feed");
+    assert.equal(state.masses.length, sample.wt.length, where + " components");
+    for (const [j, weight] of sample.wt.entries())
+      assert(Math.abs(state.masses[j]! - 100 * weight) <= 0.00501, where + " component " + j);
+    assert(Math.abs(state.masses.reduce((a, b) => a + b, 0) - 100) < 0.02, where + " mass balance");
+    const interval = (column: number, places: number) => {
+      const values = [sample.linear, sample.pchip, sample.corrected].map((row) => row[column]!);
+      return Math.min(...values).toFixed(places) + "–" + Math.max(...values).toFixed(places);
+    };
+    assert.equal(state.range, interval(0, 2), where + " surface tension");
+    assert.equal(state.density, interval(1, 1) + " kg/m³", where + " density");
+  }
+  for (const [i, bars] of [5, 4, 4, 4].entries()) {
+    const tab = explorer.locator("#tabs button").nth(i);
+    await tab.click();
+    assert.equal(await tab.getAttribute("aria-pressed"), "true", `surface comparison ${i} selection`);
+    assert.equal(await explorer.locator("#bars .bench").count(), bars, `surface comparison ${i} controls`);
+  }
+  await page.locator(".st-report summary").click();
+  assert((await page.locator(".st-report .nb-prose").innerText()).length > 2000);
+}

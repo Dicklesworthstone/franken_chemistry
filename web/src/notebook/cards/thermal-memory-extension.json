@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "Chain-length estimates of withheld pure properties put 24 of 31 new liquidus rows within 3 K at 1.79 K mean error; eutectic temperatures failed at 3.77 K, a masked short-chain test put 0 of 57 rows within 3 K, and the original pressure gate stays failed.",
   "headline": {
+    "variants": ["Estimated properties", "Nearest homolog"],
     "value": "24 / 31",
     "label": "new interior liquidus rows within 3 K with each target's pure properties withheld and estimated, 1.79 K mean error (nearest homolog: 9.01 K)"
   },

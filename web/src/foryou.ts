@@ -15,19 +15,19 @@ const TILES: [group: string, glyph: Icon, name: string, line: string, to: string
   ["Recipes", "engine", "Recipe compiler", "A TOML recipe becomes an exact dose, the achieved index range and content IDs for every ingredient and step.", "#compiler", true],
   ["Recipes", "drill", "Batch weighing check", "Does one balance calibration explain every reading in a batch record? A yes or no, exactly.", "#weigh", true],
   ["Recipes", "redo", "Exposure histories", "Conditioning steps hashed in order, so damp-then-hot and hot-then-damp are different specimens.", "#history", true],
-  ["Evidence", "claim", "Claim passports", "Origin, form and permission on every number: whether it may rank candidates, compare them or clear a threshold.", "#passport", false],
-  ["Evidence", "evidence", "The admission gate", "Verified is minted only by recomputing the value. A model output cannot be passed off as one.", "#admit", true],
-  ["Evidence", "cross", "Typed refusals", `${codes.size} codes, each naming what was missing and the cheapest measurement that settles it.`, "#codes", false],
-  ["Evidence", "decide", "Measurement plans", "A question the data cannot answer comes back with a measurement plan, cheapest step first.", "#replay", false],
-  ["Testing", "test", "Sealed forecasts", "Predictions hashed before the data exists, then scored beside the null arms they have to beat.", "#nulls", false],
-  ["Testing", "crash", "Planted foils", "Candidates built to fool a careless verdict run first, so a score cannot be gamed.", "#foils", false],
+  ["Evidence", "claim", "Claim passports", "Explore examples of origin, mathematical form and permitted use.", "#passport", false],
+  ["Evidence", "evidence", "The admission gate", "The verifier recomputes a model-free mass enclosure. A model output cannot qualify.", "#admit", true],
+  ["Evidence", "cross", "Typed refusals", `${codes.size} distinct match-arm codes. Inspect the reason for a refusal.`, "#codes", false],
+  ["Evidence", "decide", "Measurement plans", "The coating example includes a six-step plan with illustrative costs.", "#replay", false],
+  ["Testing", "test", "Forecast comparisons", "Test a sensor prediction against two controls on three contact conditions.", "#nulls", false],
+  ["Testing", "crash", "Planted foils", "Three misleading coating examples expose shortcuts in a verdict.", "#foils", false],
   ["Testing", "book", "Lab notebook", "Two dozen studies on published data: phase-change cooling, reversible coatings and liquid mixtures.", "#studies", false],
-  ["Automation", "agent", "Agent-ready CLI", "One JSON line per command, refusals included, the same on a workstation and in a browser tab.", "#agent", true],
+  ["Automation", "agent", "Agent-ready CLI", "Try formula and reaction commands in the browser and read their JSON responses.", "#agent", true],
 ];
 const TONE: Record<string, string> = { Identity: "#5cc8ff", Recipes: "#fbbf24", Evidence: "#6ee7b7", Testing: "#c4a7ff", Automation: "#f0abfc" };
 
 export function glance() {
-  return `<section class="glance" id="glance" aria-labelledby="glance-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>What’s in the lab</p><h2 class="d2" id="glance-title">${title("Everything a number needs, *built in*.")}</h2><p class="lede">Sixteen capabilities across identity, recipes, evidence, testing and automation, all in one Rust codebase. The ten marked Live run on this page; pick one to jump to it.</p></div></div>
+  return `<section class="glance" id="glance" aria-labelledby="glance-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>What’s in the lab</p><h2 class="d2" id="glance-title">${title("What can you *try here*?")}</h2><p class="lede">Sixteen capabilities across identity, recipes, evidence, testing and automation, all in one Rust codebase. The ten marked Live run on this page; pick one to jump to it.</p></div></div>
 <ul class="gl-grid">${TILES.map(
     ([group, glyph, name, line, to, live]) =>
       `<li class="gl-tile reveal" style="--t:${TONE[group]}"><a href="${to}"><span class="gl-top"><span class="gl-ico" aria-hidden="true">${icon(glyph)}</span><span class="gl-group">${group}</span>${live ? '<span class="gl-live">Live</span>' : ""}</span><b>${escape(name)}</b><span class="gl-line">${escape(line)}</span></a></li>`,
@@ -54,28 +54,28 @@ const AUDIENCES: [who: string, glyph: Icon, tone: string, blurb: string, before:
     "Researchers and materials scientists",
     "test",
     "#5cc8ff",
-    "Identity and provenance that survive every hand-off.",
+    "Track what distinguishes two specimens.",
     "A molar mass, an Mn and a modulus, none saying how it was obtained.",
-    "Every value tied to its structure, basis, calibration and history, with exact arithmetic underneath.",
+    "Compare molecular structures, trace conventions and exposure histories.",
     [
-      ["One MoleculeId however the SMILES is written", "#molecules"],
+      ["Compare MoleculeIds across supported SMILES spellings", "#molecules"],
       ["Mn, Mw and Đ that state their basis and calibration", "#gpc"],
       ["Exposure histories where the order of conditioning counts", "#history"],
-      ["Forecasts sealed before the data, scored against null arms", "#nulls"],
+      ["Published forecasts compared with simple controls", "#nulls"],
     ],
   ],
   [
     "Chemical companies and R&D leaders",
     "claim",
     "#6ee7b7",
-    "Numbers you can put in front of a customer or an auditor.",
+    "See what evidence supports a number before sharing it.",
     "A model’s estimate pasted into a spec sheet as if someone had measured it.",
     "Labels that say which decisions a number supports, and one gate that admits only what it can recompute.",
     [
       ["Passports that separate ranking from pass–fail use", "#passport"],
-      ["An admission gate that cannot be talked past", "#admit"],
-      ["Refusals that come with a costed measurement plan", "#replay"],
-      ["Content IDs and receipts that replay bit for bit", "#compiler"],
+      ["An admission check that rejects a changed interval", "#admit"],
+      ["A costed measurement plan for coating tests", "#replay"],
+      ["Content IDs and arithmetic receipts for a recipe", "#compiler"],
     ],
   ],
   [
@@ -84,11 +84,11 @@ const AUDIENCES: [who: string, glyph: Icon, tone: string, blurb: string, before:
     "#c4a7ff",
     "An interface built to be driven by software.",
     "Free-text errors, and numbers with no rule about what they may be used for.",
-    "One JSON line per call, typed codes with next actions, and receipts an agent can replay.",
+    "The command examples return JSON, including typed refusal codes and next actions.",
     [
-      ["The same CLI in a terminal and in this page", "#agent"],
+      ["Try the browser command examples", "#agent"],
       [`${codes.size} refusal codes an agent can branch on`, "#codes"],
-      ["Null arms and foils, so an optimiser cannot game the score", "#foils"],
+      ["Controls and foils that expose false positives", "#foils"],
       ["Budgets that fit one machine: 16 GiB, 8 cores, an hour", "#stack"],
     ],
   ],

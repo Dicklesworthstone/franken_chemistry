@@ -21,6 +21,15 @@ export interface Answer {
   line: string;
 }
 
+/** Exact rational strings from the recipe CLI. A null slot is a calibration offset bound. */
+export type OffsetLine = { slot: string | null; mass_g: string; reading_g: string };
+export type ScaleBound =
+  | { source: "calibration"; scale: string }
+  | { source: "pair"; scale: string; lower: OffsetLine; upper: OffsetLine };
+export type CommandConflict =
+  | { kind: "parallel"; slots: string[]; lower: OffsetLine; upper: OffsetLine }
+  | { kind: "crossing"; slots: string[]; floor: ScaleBound; ceiling: ScaleBound };
+
 interface Exports {
   memory: WebAssembly.Memory;
   fc_input(len: number): number;

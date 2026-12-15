@@ -8,35 +8,44 @@
  */
 import { engine } from "./engine";
 import { $, fit, range } from "./lib";
-import { WEIGH, WEIGH_SLOTS, frac, waterText, weighHtml, weighOutcome, weighText } from "./shared";
+import { WEIGH, WEIGH_SLOTS, frac, waterText, weighOutcome, weighText, weighView } from "./shared";
 
 type Json = Record<string, any>;
 
 export default async function weigh(root: HTMLElement) {
   const e = await engine();
-  const src = JSON.parse($(root, "script[data-src]").textContent!) as { recipe: string; record: string };
+  const src = JSON.parse($(root, "script[data-src]").textContent!) as { recipe: string; record: string; requireCertificate: boolean };
   const out = $(root, "[data-out]");
   const line = root.querySelector<HTMLElement>("[data-water-line]");
   const marker = root.querySelector<HTMLElement>(".wg-map b");
   const canvas = $<HTMLCanvasElement>(root, ".wg-plot canvas");
   const ctx = canvas.getContext("2d")!;
   const mono = getComputedStyle(document.documentElement).getPropertyValue("--mono") || "ui-monospace, monospace";
-  let mg = WEIGH.record;
   let j: Json = {};
+  let cited: string[] = [];
 
-  function run() {
-    const a = e.weighed(weighText(src.recipe, src.record, mg));
-    j = a.json;
-    out.innerHTML = weighHtml(j, mg, e.lastMicros);
-    root.dataset.outcome = weighOutcome(j);
+  function run(mg: number) {
     if (line) line.textContent = waterText(mg);
     if (marker) marker.style.left = `${(((mg - WEIGH.min) / (WEIGH.max - WEIGH.min)) * 100).toFixed(2)}%`;
+    try {
+      const a = e.weighed(weighText(src.recipe, src.record, mg));
+      if ((a.status === 0) !== (a.json.ok === true)) throw Error("Inconsistent weighing status");
+      const view = weighView(a.json, mg, e.lastMicros, src.requireCertificate);
+      j = a.json;
+      cited = view.cited;
+      out.innerHTML = view.html;
+      root.dataset.outcome = weighOutcome(j);
+    } catch (error) {
+      // A previous witness belongs to a different reading. Clear both the text and the plot.
+      j = {};
+      cited = [];
+      out.textContent = "This reading could not be checked. Reload the page to try again.";
+      root.dataset.outcome = "refused";
+      console.error("Weighing evidence unavailable", error);
+    }
     draw();
   }
-  range(root, "water", (v) => `${waterText(v)} g`, (v) => {
-    mg = Math.round(v);
-    run();
-  });
+  const slider = range(root, "water", (v) => `${waterText(v)} g`, run);
 
   let W = 0;
   let H = 0;
@@ -56,20 +65,24 @@ export default async function weigh(root: HTMLElement) {
     }
     ctx.clip();
     // Each reading [a, b] of a slot programmed at p: the calibrations with s·r + o = p for some r in [a, b].
-    for (const [id, , tone] of WEIGH_SLOTS) {
+    // Draw the conflicting bands last so the other four cannot cover their edges.
+    const priority = (id: string) => Number(cited.includes(id));
+    for (const [id, , tone] of [...WEIGH_SLOTS].sort(([a], [b]) => priority(a) - priority(b))) {
       const slot = (j.slots as Json[]).find((q) => q.slot === id);
       if (!slot) continue;
       const p = frac(slot.programmed_g);
       const a = frac(slot.indicated.lo);
       const b = frac(slot.indicated.hi);
       const pass = (j.command_match.projections as Json[]).find((q) => q.slot === id)?.contains_programmed;
-      ctx.globalAlpha = 1;
+      const focus = cited.includes(id);
+      const muted = cited.length > 0 && !focus;
+      ctx.globalAlpha = muted ? 0.22 : 1;
       ctx.beginPath();
       ctx.moveTo(x(v.s0), y(p - v.s0 * a));
       ctx.lineTo(x(v.s1), y(p - v.s1 * a));
       if (a === b) {
         ctx.strokeStyle = tone;
-        ctx.lineWidth = id === "water" ? 2.5 : 2;
+        ctx.lineWidth = focus ? 3 : id === "water" ? 2.5 : 2;
         if (!pass) ctx.setLineDash([5, 4]);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -78,11 +91,11 @@ export default async function weigh(root: HTMLElement) {
         ctx.lineTo(x(v.s0), y(p - v.s0 * b));
         ctx.closePath();
         ctx.fillStyle = tone;
-        ctx.globalAlpha = zoom ? 0.1 : 0.13;
+        ctx.globalAlpha = focus ? 0.28 : muted ? 0.035 : zoom ? 0.1 : 0.13;
         ctx.fill();
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = focus ? 1 : muted ? 0.18 : 0.55;
         ctx.strokeStyle = tone;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = focus ? 2 : 1;
         ctx.stroke();
       }
     }
@@ -156,12 +169,14 @@ export default async function weigh(root: HTMLElement) {
     ctx.fillStyle = "rgba(240,243,255,0.7)";
     ctx.fillText("balance spec", x(spec.s0) + 6, y(spec.o1) + 14);
 
-    // A tenfold zoom on the middle of the spec box, where every reading has to meet, in the bottom-right corner.
-    const zs = ds / 20;
-    const zo = dO / 20;
+    // The inset spans one tenth of each axis. Follow water when its line leaves the central window.
+    const zs = (v.s1 - v.s0) / 20;
+    const zo = (v.o1 - v.o0) / 20;
     const cs = (spec.s0 + spec.s1) / 2;
-    const co = (spec.o0 + spec.o1) / 2;
-    const zv = { s0: cs - zs * 3, s1: cs + zs * 3, o0: co - zo * 3, o1: co + zo * 3 };
+    const water = (j.slots as Json[]).find((row) => row.slot === "water")!;
+    const required = frac(water.programmed_g) - cs * frac(water.indicated.lo);
+    const co = Math.max(v.o0 + zo, Math.min(v.o1 - zo, Math.abs(required) < 1.8 * zo ? required / 2 : required));
+    const zv = { s0: cs - zs, s1: cs + zs, o0: co - zo, o1: co + zo };
     const zw = Math.min(box.w * 0.36, 190);
     const zh = Math.min(box.h * 0.42, 120);
     const zb = { l: box.l + box.w - zw - 8, t: box.t + box.h - zh - 8, w: zw, h: zh };
@@ -183,5 +198,6 @@ export default async function weigh(root: HTMLElement) {
     ratio = r;
     draw();
   });
-  run();
+  // The browser can restore a value before the engine has loaded.
+  run(slider.value);
 }

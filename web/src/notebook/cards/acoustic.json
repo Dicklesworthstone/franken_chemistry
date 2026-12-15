@@ -7,8 +7,9 @@
   "verdict": "mixed",
   "verdict_line": "Only additive density beat its arithmetic controls in the first freeze, every locked liquid-pair choice missed, relied on a disputed source or passed by less than the measurement uncertainty, and stock-based ternary forecasts met timing and impedance together on 11 of 66 states.",
   "headline": {
-    "value": "11 / 66",
-    "label": "ternary states where stock-based forecasts met both the 0.020 µs timing and 1% impedance limits"
+    "variants": ["Pure inputs", "Measured stocks"],
+    "value": "1 → 19 / 66",
+    "label": "ternary states within all three property limits using pure ingredients and measured stocks"
   },
   "summary": "Three frozen tests on nine published papers scored 1,556 targets to see whether pure-liquid data could predict mixtures and pick liquid pairs with different sound speeds at matched index or impedance. The locked pair choices did not hold up, and a measured binary stock improved ternary forecasts without making them usable for timing. A three-cell ethyl lactate formulation was chosen after scoring and remains untested.",
   "story": [

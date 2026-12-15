@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "The chosen pair got all six published phase states right with a 2.35 K smallest margin, but the frozen temperature rule passed on 4 of 6 papers and a later erythritol and xylitol eutectic missed by 7.92 K.",
   "headline": {
+    "variants": ["Signed margin"],
     "value": "6 / 6",
     "label": "phase states correct for the chosen pair, smallest margin 2.35 K (bar: 1 K)"
   },

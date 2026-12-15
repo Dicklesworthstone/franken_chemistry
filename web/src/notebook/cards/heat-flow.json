@@ -7,6 +7,7 @@
   "verdict": "missed",
   "verdict_line": "Only 1 of 4 measured panel runs met both frozen targets, a core error of 1 K or less and at least 25% below a sensible-heat-only control; pooled core error was 0.9681 K, 28.4% below sensible-only.",
   "headline": {
+    "variants": ["Separate branches"],
     "value": "1 / 4",
     "label": "measured panel runs meeting both pre-stated targets"
   },

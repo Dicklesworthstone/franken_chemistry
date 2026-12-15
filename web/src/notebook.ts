@@ -1,5 +1,6 @@
 /** The lab notebook: one gallery and one page per study, drawn from the study cards and the archive in docs/lab-notebook. */
 import MarkdownIt from "markdown-it";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { highlight, language } from "./highlight";
@@ -29,7 +30,7 @@ export interface Card {
   question: string;
   verdict: Verdict;
   verdict_line: string;
-  headline: { value: string; label: string };
+  headline: { value: string; label: string; variants?: string[] };
   summary: string;
   story: string[];
   method: { masked: boolean; sources: string; scored: string | null; controls: string };
@@ -192,7 +193,7 @@ function lines(c: Extract<Chart, { kind: "lines" }>) {
     .join("")}</div><p class="xy-x">${escape(c.x_label)}</p></div>`;
 }
 /** A table of the same numbers, for screen readers and for anyone who wants to copy them. */
-function table(c: Chart) {
+function table(c: Chart, index: number) {
   const rows: string[][] =
     c.kind === "bars"
       ? c.items.map((i) => [i.label, `${num(i.value)}${unit(c.unit)}`])
@@ -203,7 +204,7 @@ function table(c: Chart) {
           : c.series.flatMap((s) => s.points.map(([x, y]) => [s.label, num(x), num(y)]));
   const head =
     c.kind === "grouped" ? ["", ...c.series.map((s) => s.label)] : c.kind === "lines" ? ["Series", c.x_label, c.y_label] : ["", "Value"];
-  return `<details class="ch-data"><summary>The numbers</summary><div class="datawrap"><table class="data"><thead><tr>${head
+  return `<details class="ch-data"><summary>The numbers</summary><div class="datawrap" role="region" aria-labelledby="chart-${index}" tabindex="0"><table class="data"><thead><tr>${head
     .map((h) => `<th scope="col">${escape(h)}</th>`)
     .join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${escape(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;
 }
@@ -220,7 +221,7 @@ function sources(s: string) {
 }
 export function chart(c: Chart, n: number) {
   const body = c.kind === "bars" ? bars(c) : c.kind === "grouped" ? grouped(c) : c.kind === "tally" ? tally(c) : lines(c);
-  return `<figure class="nb-chart ${c.kind}" aria-labelledby="chart-${n}"><h3 id="chart-${n}">${escape(c.title)}</h3><div class="ch-body">${body}</div><figcaption><p>${escape(c.caption)}</p><p class="ch-src">Source: ${sources(c.source)}</p></figcaption>${table(c)}</figure>`;
+  return `<figure class="nb-chart ${c.kind}" aria-labelledby="chart-${n}"><h3 id="chart-${n}">${escape(c.title)}</h3><div class="ch-body">${body}</div><figcaption><p>${escape(c.caption)}</p><p class="ch-src">Source: ${sources(c.source)}</p></figcaption>${table(c, n)}</figure>`;
 }
 /** A study's first chart in miniature, for the gallery: the shape of the result, without its words. */
 function glance(c: Chart) {
@@ -279,7 +280,7 @@ md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
 /** Renders one of the archive's Markdown reports with its links pointing where they work. */
 function report(path: string) {
   const base = dirname(path);
-  const tokens = md.parse(readFileSync(join(root, path), "utf8"), {});
+  const tokens = md.parse(readNotebookRecord(path.slice(NOTEBOOK.length + 1)).toString(), {});
   let first = true;
   // GitHub's heading anchors, so links into this report, from itself or from another study, land on the heading.
   const slugs = new Map<string, number>();
@@ -332,19 +333,16 @@ function report(path: string) {
 /** The archive's HTML reports, copied to /notebook/files/ with their relative links pointing where they work. */
 export function reports() {
   const out = new Map<string, string>();
-  const walk = (dir: string): string[] =>
-    readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith(".html") ? [`${dir}/${e.name}`] : [],
-    );
-  for (const path of walk(NOTEBOOK)) {
-    const base = dirname(path);
-    const html = readFileSync(join(root, path), "utf8").replace(/href="([^"#:][^":]*?)(#[^"]*)?"/g, (whole, file: string, anchor = "") => {
+  for (const name of sums.keys()) {
+    if (!name.endsWith(".html")) continue;
+    const base = dirname(`${NOTEBOOK}/${name}`);
+    const html = readNotebookRecord(name).toString().replace(/href="([^"#:][^":]*?)(#[^"]*)?"/g, (whole, file: string, anchor = "") => {
       if (file.startsWith("/")) return whole;
       const target = normalize(join(base, file));
       return `href="${target.endsWith(".html") ? file : href(target, anchor)}${target.endsWith(".html") ? anchor : ""}"`;
     });
     // Links open outside the frame the report is shown in.
-    out.set(`notebook/files/${path.slice(NOTEBOOK.length + 1)}`, html.replace(/<head>/i, '<head><base target="_blank">'));
+    out.set(`notebook/files/${name}`, html.replace(/<head>/i, '<head><base target="_blank">'));
   }
   return out;
 }
@@ -355,10 +353,241 @@ const count = (v: Verdict) => cards.filter((c) => c.verdict === v).length;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 function card(c: Card, big = false) {
-  return `<li class="nb-card${big ? " big" : ""}" data-verdict="${c.verdict}"><a href="/notebook/${c.slug}/"><span class="row">${chip(c.verdict)}<span class="grp">${escape(GROUPS.find((g) => g[0] === c.group)![1].split(" ")[0]!)}</span></span><strong>${escape(c.title)}</strong><span class="ask">${escape(c.question)}</span><span class="hl"><b>${escape(c.headline.value)}</b><span>${escape(c.headline.label)}</span></span>${c.charts[0] ? glance(c.charts[0]) : ""}<span class="go">Open the study${icon("right")}</span></a></li>`;
+  return `<li class="nb-card${big ? " big" : ""}" data-verdict="${c.verdict}"><a href="/notebook/${c.slug}/"><span class="row">${chip(c.verdict)}<span class="grp">${escape(GROUPS.find((g) => g[0] === c.group)![1].split(" ")[0]!)}</span></span><strong>${escape(c.title)}</strong><span class="ask">${escape(c.question)}</span>${headline(c, "hl")}${c.charts[0] ? glance(c.charts[0]) : ""}<span class="go">Open the study${icon("right")}</span></a></li>`;
 }
 
-/** The steps every study took, in order. */
+export type Trial = {
+  id: string;
+  page: string;
+  scope: { population: string; conditions: string; source: string };
+  freeze: "asserted" | "git";
+  prediction: { path: string; sha256: string; lock?: string; symbol?: string };
+  score: { path: string; sha256: string };
+  score_kind: "summary" | "report" | "outcomes";
+};
+
+// Only read records in the public archive. A local copy of a withheld file is not a publication.
+const sums = new Map<string, string>();
+export function readNotebookRecord(name: string, declared?: string) {
+  const digest = sums.get(name);
+  if (!digest) throw Error(`No public notebook checksum for ${name}`);
+  const data = readFileSync(join(root, NOTEBOOK, name));
+  if (createHash("sha256").update(data).digest("hex") !== digest || (declared !== undefined && declared !== digest))
+    throw Error(`Notebook SHA-256 mismatch for ${name}`);
+  return data;
+}
+function indexChecksums(bytes: Buffer, directory = "") {
+  for (const line of bytes.toString().trimEnd().split("\n")) {
+    const match = /^([a-f0-9]{64})  (.+)$/.exec(line);
+    if (!match) throw Error(`Malformed checksum in ${directory}SHA256SUMS`);
+    const name = directory + match[2]!;
+    if (sums.has(name) || name.startsWith("/") || normalize(name) !== name || name === ".." || name.startsWith("../"))
+      throw Error(`Invalid or duplicate notebook path ${name}`);
+    sums.set(name, match[1]!);
+    if (name.endsWith("/SHA256SUMS")) indexChecksums(readNotebookRecord(name), dirname(name) + "/");
+  }
+}
+indexChecksums(readFileSync(join(root, NOTEBOOK, "SHA256SUMS")));
+// Show the same prior-work comparisons in the report and on the study page.
+const comparisons = new Map<string, string>();
+const review = readNotebookRecord("NOVELTY_LOG.md").toString();
+for (const [, slug, paragraph] of review.matchAll(/^### ([a-z-]+)\n\n([^\n]+)/gm)) {
+  if (!slug || !paragraph || !cards.some((c) => c.slug === slug) || comparisons.has(slug))
+    throw Error(`Unexpected prior-work comparison for ${slug}`);
+  comparisons.set(slug, md.renderInline(paragraph));
+}
+for (const slug of ["surface", "acoustic", "thermal-memory"])
+  if (!comparisons.has(slug)) throw Error(`Missing prior-work comparison for ${slug}`);
+
+function priorWork(slug: string) {
+  const paragraph = comparisons.get(slug);
+  return paragraph ? `<aside class="st-prior" aria-label="Prior work"><h2 class="micro">What was already known</h2>
+<p>${paragraph}</p><a class="more" download href="/notebook/NOVELTY_LOG.md">Searches and limits (Markdown)${icon("out")}</a></aside>` : "";
+}
+const manifest = `${NOTEBOOK}/FREEZES.toml`;
+const { trial: trials } = Bun.TOML.parse(readNotebookRecord("FREEZES.toml").toString()) as { trial: Trial[] };
+const byStudy = new Map<Card, Trial[]>();
+const seen = new Set<string>();
+for (const trial of trials) {
+  if (!/^[\w/-]+$/.test(trial.id) || !/^[a-f0-9]{64}$/.test(trial.prediction.sha256) || !/^[a-f0-9]{64}$/.test(trial.score.sha256))
+    throw Error(`${trial.id}: invalid trial identifier or SHA-256`);
+  // Match the exact study directory. An extension has its own card and several reports.
+  const owners = cards.filter((c) => dirname(c.read_first) === `${NOTEBOOK}/${dirname(trial.page)}`);
+  if (owners.length !== 1 || !owners[0]!.method.masked || seen.has(trial.id))
+    throw Error(`${trial.id}: expected one unique trial on a masked study`);
+  seen.add(trial.id);
+  const owner = owners[0]!;
+  if (!byStudy.has(owner)) byStudy.set(owner, []);
+  byStudy.get(owner)!.push(trial);
+  if (!["asserted", "git"].includes(trial.freeze) || !["report", "summary", "outcomes"].includes(trial.score_kind)
+      || (trial.freeze === "git" && (trial.score_kind !== "outcomes" || trial.prediction.lock)))
+    throw Error(`${trial.id}: unsupported forecast order or score kind`);
+  // check_freezes.py additionally verifies which entry in a shared lock belongs to this trial.
+  if (trial.prediction.lock) readNotebookRecord(trial.prediction.lock);
+  else readNotebookRecord(trial.prediction.path, trial.prediction.sha256);
+  readNotebookRecord(trial.score.path, trial.score.sha256);
+  if (!trial.scope?.population.trim() || !trial.scope.conditions.trim() ||
+      dirname(trial.scope.source) !== dirname(trial.page) || dirname(trial.id) !== dirname(trial.page))
+    throw Error(`${trial.id}: missing or mismatched forecast scope`);
+  readNotebookRecord(trial.scope.source);
+  readNotebookRecord(trial.page);
+}
+for (const c of cards) {
+  if (c.method.masked && !byStudy.has(c)) throw Error(`${c.slug}: missing forecast records`);
+  for (const file of [c.read_first, c.interactive]) {
+    if (file && (!file.startsWith(NOTEBOOK + "/") || !sums.has(file.slice(NOTEBOOK.length + 1))))
+      throw Error(`${c.slug}: unpublished report ${file}`);
+  }
+}
+
+function scopeLink(source: string) {
+  return source.endsWith(".html") ? `/notebook/files/${source}` : blob(`${NOTEBOOK}/${source}`);
+}
+
+export type Choice = {
+  value: string;
+  label: string;
+  sources: string[];
+  metric: string;
+  n: number;
+  rule: string;
+  scores: Record<string, string>;
+  later?: string[];
+};
+
+export function checkChoice(c: Card, choice?: Choice) {
+  const { value, label, variants } = c.headline;
+  if (!c.method.masked) {
+    if (choice || variants) throw Error(`${c.slug}: unmasked headline with masked comparisons`);
+    return;
+  }
+  if (!choice || choice.value !== value || choice.label !== label)
+    throw Error(`${c.slug}: missing or changed headline comparison`);
+  const { n, rule, scores, later = [], sources } = choice;
+  if (!choice.metric?.trim() || !n || !scores || typeof scores !== "object" || Array.isArray(scores) ||
+      Object.keys(scores).length !== n || Object.entries(scores).some(([k, v]) => !k.trim() || typeof v !== "string" || !v.trim()))
+    throw Error(`${c.slug}: incomplete comparison scores`);
+  if (!rule?.trim()) throw Error(`${c.slug}: missing selection rule`);
+  if (!Array.isArray(variants) || !variants.length || new Set(variants).size !== variants.length ||
+      !Array.isArray(later) || [...variants, ...later].some((v) => typeof v !== "string" || !Object.hasOwn(scores, v)))
+    throw Error(`${c.slug}: unlisted or repeated variant`);
+  if (variants.some((v) => later.includes(v)))
+    throw Error(`${c.slug}: post hoc variant needs fresh confirmation`);
+  if (!Array.isArray(sources) || !sources.length) throw Error(`${c.slug}: missing score source`);
+  for (const path of sources) {
+    if (`${NOTEBOOK}/${dirname(path)}` !== dirname(c.read_first)) throw Error(`${c.slug}: foreign score source`);
+    readNotebookRecord(path);
+  }
+}
+
+const choices = new Map(Object.entries(Bun.TOML.parse(readNotebookRecord("TRIALS.toml").toString()) as Record<string, Choice>));
+for (const c of cards) checkChoice(c, choices.get(c.slug));
+if (choices.size !== cards.filter((c) => c.method.masked).length) throw Error("Unknown headline comparison");
+
+function headline(c: Card, style: "hl" | "st-headline") {
+  const { value, label } = c.headline;
+  const choice = choices.get(c.slug);
+  const basis = choice ? plural(choice.n, "recorded comparison") :
+    c.slug === "coating-mechanics" ? "Retrospective simulation" : "Calculation only";
+  return `<span class="${style}" data-study="${c.slug}"><b>${escape(value)}</b><span>${escape(label)}</span><small>${basis}</small></span>`;
+}
+
+function comparisonDetails(c: Card) {
+  const choice = choices.get(c.slug);
+  if (!choice) return "";
+  const { metric, n, rule, scores, sources, later = [] } = choice;
+  return `<div class="st-choices"><p><strong>How we chose what to report</strong> · ${plural(n, "comparison")}</p>
+<p>${escape(rule)}</p>
+<details><summary>${escape(metric)}</summary><ul>${Object.entries(scores).map(([name, score]) => {
+    const note = later.includes(name) ? " · post hoc" : c.headline.variants!.includes(name) ? " · headline" : "";
+    return `<li><span>${escape(name)}${note}</span><b>${escape(score)}</b></li>`;
+  }).join("")}</ul>
+<p>Reconstructed from the recorded comparisons for this endpoint. Unrecorded trials cannot be counted.</p>
+${sources.map((path) => `<a href="${escape(scopeLink(path))}">${escape(path)}</a>`).join(" · ")} · <a href="/notebook/TRIALS.toml">All comparisons</a></details></div>`;
+}
+
+// Check the built gallery, including repeat appearances under “Start here”, and the study itself.
+export function checkPublishedChoices(html: string, slug?: string) {
+  if (slug && !cards.some(c => c.slug === slug)) throw Error("Unknown notebook study " + slug);
+  const printed = html.replaceAll("\u00a0", " ").replaceAll("\u2060", "");
+  for (const c of cards) {
+    if (slug && c.slug !== slug) continue;
+    const expected = headline(c, slug ? "st-headline" : "hl");
+    const copies = !slug && FEATURED.includes(c.slug) ? 2 : 1;
+    if (printed.split(expected).length !== copies + 1) throw Error(`${c.slug}: missing or changed published headline`);
+    if (slug && !printed.includes(comparisonDetails(c))) throw Error(`${slug}: changed selection rule or scores`);
+  }
+}
+
+function forecastRecords(card: Card) {
+  const rows = byStudy.get(card);
+  if (!rows) return "";
+  return `<details class="st-forecasts"><summary>Inspect ${plural(rows.length, "forecast record", "forecast records")}</summary>
+<p>The analyst reports masking the outcomes. A hash identifies a file. It cannot establish when someone first saw the measurements. A later score can still be a summary of data available earlier.</p>
+<p>For trials with order reported by the analyst, we reconstructed the scope from archived protocols and reports after scoring. This cannot show what was specified in advance.</p>
+<ul>${rows.map(({ id, scope, prediction, score, score_kind, freeze }) => {
+    const file = prediction.lock ?? prediction.path;
+    const label = prediction.lock ? "Digest only" : "Forecast";
+    const order = freeze === "asserted" ? "Order reported by analyst" : "Git order claimed";
+    return `<li data-trial="${escape(id)}">
+<strong>${escape(id)}</strong><span>${order}</span>
+<p class="st-scope">${escape(scope.population)} ${escape(scope.conditions)}</p>
+<a href="${escape(scopeLink(scope.source))}">Scope source</a>
+<a href="${href(`${NOTEBOOK}/${file}`)}">${label}${prediction.symbol ? " · " + escape(prediction.symbol) : ""}</a>
+<a data-score href="${href(`${NOTEBOOK}/${score.path}`)}">Score ${escape(score_kind)}</a>
+<code>python3 -IB planning/tools/check_freezes.py --trial ${escape(id)}</code></li>`;
+  }).join("")}</ul><a href="${href(manifest)}">All trials and SHA-256 digests</a></details>`;
+}
+
+/** Compare the published text and score links against the archive, after HTML generation.
+ * A separately labelled subset may be discussed without inheriting a full-trial score. */
+export function checkForecastScopes(slug: string, html: string) {
+  const card = cards.find((c) => c.slug === slug);
+  if (!card) throw Error("Unknown notebook study " + slug);
+  const expected = new Map((byStudy.get(card) ?? []).map((t) => [t.id, t]));
+  let current: { trial: Trial; text: string; links: string[]; scores: string[]; paragraphs: number } | undefined;
+  new HTMLRewriter()
+    .on("li[data-trial]", {
+      element(el) {
+        const id = el.getAttribute("data-trial")!;
+        const trial = expected.get(id);
+        if (!trial || current) throw Error(`${slug}: unexpected or duplicate trial ${id}`);
+        const row = current = { trial, text: "", links: [] as string[], scores: [] as string[], paragraphs: 0 };
+        el.onEndTag(() => {
+          const { scope, score } = trial;
+          // The page formatter keeps numbers with their units and protects ranges from line breaks.
+          const printed = row.text.replaceAll("\u00a0", " ").replaceAll("\u2060", "");
+          const full = printed === escape(scope.population + " " + scope.conditions);
+          const scoreLink = href(`${NOTEBOOK}/${score.path}`);
+          if (row.paragraphs !== 1 || !row.links.includes(scopeLink(scope.source)))
+            throw Error(`${id}: missing scope or source`);
+          if (full) {
+            if (row.scores.length !== 1 || row.scores[0] !== scoreLink)
+              throw Error(`${id}: missing or foreign score`);
+          } else if (!/^Post hoc · \S/.test(row.text) || row.scores.length ||
+                     row.links.some((link) => link.split(/[?#]/)[0] === scoreLink)) {
+            throw Error(`${id}: changed scope must be labelled post hoc and cannot reuse the trial score`);
+          }
+          expected.delete(id);
+          current = undefined;
+        });
+      },
+    })
+    .on("li[data-trial] .st-scope", {
+      element() { current!.paragraphs++; },
+      text(chunk) { current!.text += chunk.text; },
+    })
+    .on("li[data-trial] a", {
+      element(el) {
+        const link = el.getAttribute("href") ?? "";
+        current!.links.push(link);
+        if (el.hasAttribute("data-score")) current!.scores.push(link);
+      },
+    }).transform(html);
+  if (expected.size) throw Error(`${slug}: missing forecast scope for ${[...expected.keys()].join(", ")}`);
+}
+
+/** The intended procedure for the masked runs. */
 const STEPS: [string, string][] = [
   ["Ask", "A question a lab could settle, with the measurement named."],
   ["Freeze", "Inputs, criteria and controls written down first."],
@@ -376,15 +605,15 @@ export function gallery() {
   const featured = FEATURED.map((s) => cards.find((c) => c.slug === s)!).filter(Boolean);
   return `<section class="nb-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:44rem;height:44rem;left:-14rem;top:-18rem;background:#1d5a8a" aria-hidden="true"></span><div class="wrap">
 <p class="kick"><span class="joint on" aria-hidden="true"></span>Lab notebook · December 2026</p>
-<h1 class="d2">${heading("Forecasts written down *before the answers*.")}</h1>
-<p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} of them the forecasts were frozen and hashed while the published measurements were hidden, then scored against those measurements and against simple controls. Every result stays on the record, labelled with what it may be used for.</p>
+<h1 class="d2">${heading("How well did the *forecasts hold up*?")}</h1>
+<p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} studies the analyst reports masking outcomes for at least one trial. Explore the forecasts, the controls and the misses. Each study explains what the evidence supports.</p>
 <div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><p class="micro nb-filter-hint" id="filter-hint">Pick a verdict to show only those studies</p><ul role="group" aria-labelledby="filter-hint">${ORDER.map(
     (v) =>
       `<li><button type="button" class="vd-filter ${v}" data-verdict-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
   ).join("")}</ul></div>
 </div></section>
 <div class="wrap nb-body">
-<section class="nb-steps" aria-labelledby="steps-title"><h2 class="sr" id="steps-title">How each study ran</h2><ol>${STEPS.map(
+<section class="nb-steps" aria-labelledby="steps-title"><h2 class="sr" id="steps-title">Intended procedure for masked trials</h2><ol>${STEPS.map(
     ([h, p], i) => `<li><span class="n">${i + 1}</span><b>${h}</b><span>${p}</span></li>`,
   ).join("")}</ol></section>
 <section class="nb-start" aria-labelledby="start-title"><div class="nb-sec-head"><p class="kick small"><span class="joint on" aria-hidden="true"></span>Start here</p><h2 class="d3" id="start-title">${heading("Three results that change *what to test next*.")}</h2></div><ul class="nb-grid three">${featured.map((c) => card(c, true)).join("")}</ul></section>
@@ -394,7 +623,7 @@ ${GROUPS.map(([id, name, text]) => {
 }).join("")}
 <p class="nb-empty" hidden>No study has this verdict yet.</p>
 <section class="nb-honest" aria-labelledby="honest-title"><div><p class="kick small"><span class="joint on" aria-hidden="true"></span>How the runs were made</p><h2 class="d3" id="honest-title">${heading("Provenance on *every run*.")}</h2></div><div class="nb-honest-body">
-<p>In a masked run the analyst chose the inputs and recorded the predictions before looking at the matching outcomes, and local hashes pin exactly which source file each step used.</p>
+<p>The analyst had access to the source papers. The <a href="${href(manifest)}">trial index</a> identifies ${trials.length} forecasts, including ${trials.filter((t) => t.prediction.lock).length} preserved only as digests. File history cannot independently establish when the analyst first saw the outcomes.</p>
 <p>A study that compares against outcomes seen earlier, or against fitted parameters, says so on its own page. Designs proposed after a reveal are marked post hoc, ready to become the next experiment.</p>
 <p>The studies run on published data, with Python reference calculations kept beside the Rust build. Several also run FrankenChemistry’s Rust recipe compiler directly.</p>
 <div class="cta"><a class="btn" href="${blob(`${NOTEBOOK}/README.md`)}">The notebook’s own index${icon("out")}</a><a class="btn" href="${blob("docs/delivery/BD-554/README.md")}">Reference calculations${icon("out")}</a></div></div></section>
@@ -425,7 +654,7 @@ export function study(c: Card) {
   const after = list[i + 1];
   const group = GROUPS.find((g) => g[0] === c.group)!;
   const method: [string, string][] = [
-    ["Masked before scoring", c.method.masked ? "Yes. Forecasts were frozen before the outcomes were opened." : "No. The inputs or outcomes were seen first."],
+    ["Outcome masking", c.method.masked ? "Reported by the analyst for at least one trial. Timing was not independently verified." : "No masked trial reported."],
     ["Data", c.method.sources],
     ["Scored", c.method.scored ?? "Nothing yet. No outcome in this study was scored against measured data."],
     ["Compared with", c.method.controls],
@@ -436,12 +665,13 @@ export function study(c: Card) {
 <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><a href="/notebook/">Lab notebook</a><span aria-hidden="true">/</span><a href="/notebook/#${group[0]}">${escape(group[1])}</a></nav>
 <h1 class="d2" data-pagefind-meta="title">${escape(c.title)}</h1>
 <p class="lede st-q">${escape(c.question)}</p>
-<div class="st-top"><div class="st-verdict">${chip(c.verdict)}<p>${escape(c.verdict_line)}</p></div><div class="st-headline"><b>${escape(c.headline.value)}</b><span>${escape(c.headline.label)}</span></div></div>
+<div class="st-top"><div class="st-verdict">${chip(c.verdict)}<p>${escape(c.verdict_line)}</p></div>${headline(c, "st-headline")}</div>
 <ul class="tags" aria-label="Labels">${c.tags.map((t) => `<li class="tag${t === "Estimated" ? " est" : ""}">${escape(t)}</li>`).join("")}</ul>
 </div></header>
 <div class="wrap st-body">
-<section class="st-method" aria-label="Method"><dl>${method.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("")}</dl></section>
+<section class="st-method" aria-label="Method"><dl>${method.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("")}</dl>${forecastRecords(c)}${comparisonDetails(c)}</section>
 <section class="st-summary"><h2 class="sr">Summary</h2><p>${escape(c.summary)}</p></section>
+${priorWork(c.slug)}
 <section class="st-numbers" aria-labelledby="numbers-title"><h2 class="micro" id="numbers-title">The numbers</h2><ul>${c.numbers
     .map((n) => `<li><b>${escape(n.value)}</b><span>${escape(n.label)}</span><small>${sources(n.source)}</small></li>`)
     .join("")}</ul></section>
@@ -467,7 +697,10 @@ ${
     { label: "Read first", path: c.read_first },
     ...c.evidence,
   ]
-    .map((e) => `<li><a href="${href(e.path.replace(/[#:].*$/, ""))}"><b>${escape(e.label)}</b><span>${escape(e.path.replace(`${NOTEBOOK}/`, ""))}</span>${icon("right")}</a></li>`)
+    .map((e) => {
+      const link = href(e.path.replace(/[#:].*$/, ""), e.path.match(/#.*$/)?.[0]);
+      return `<li><a href="${escape(link)}"><b>${escape(e.label)}</b><span>${escape(e.path.replace(`${NOTEBOOK}/`, ""))}</span>${icon("right")}</a></li>`;
+    })
     .join("")}</ul></section>
 <nav class="neighbors" aria-label="Previous and next study" data-pagefind-ignore>${
     before ? `<a class="prev" href="/notebook/${before.slug}/" rel="prev"><small>Previous · ${VERDICTS[before.verdict][0]}</small>${escape(before.title)}</a>` : `<a class="prev" href="/notebook/"><small>Back</small>All studies</a>`

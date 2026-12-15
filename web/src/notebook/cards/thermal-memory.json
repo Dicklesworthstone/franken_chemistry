@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "The no-fit model met the frozen 3 K screen on all six atmospheric papers (130 of 135 survey rows within 3 K) and failed the pressure test with 76 of 117 rows within 3 K, short of the 75% bar.",
   "headline": {
+    "variants": ["Ideal solution"],
     "value": "130 / 135",
     "label": "survey liquidus rows within 3 K, 0.98 K mean error (bar: 75%)"
   },

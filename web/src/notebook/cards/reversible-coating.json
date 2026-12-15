@@ -7,6 +7,7 @@
   "verdict": "mixed",
   "verdict_line": "Masked gel-temperature forecasts for eight published formulations met every pre-stated limit (8/8 in range, MAE 2.10 K, worst 3.30 K, rank correlation 1.0), but the time-dependent model failed the separate 20% improvement test against plain equilibrium, which scored 1.92 K.",
   "headline": {
+    "variants": ["Coupled kinetics", "Equilibrium"],
     "value": "2.10 K vs 1.92 K",
     "label": "gel-temperature MAE, coupled kinetic model versus equilibrium, eight masked formulations"
   },

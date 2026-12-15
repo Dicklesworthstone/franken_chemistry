@@ -16,9 +16,9 @@ const sources = (dir: string): string[] =>
   );
 const rust = crates.flatMap((c) => sources(join(root, "crates", c)));
 /** Lines of Rust in the crates, tests included. */
-export const lines = rust.reduce((n, f) => n + readFileSync(f, "utf8").split("\n").length, 0);
-/** Test functions in the crates' sources and test files. */
-export const tests = rust.reduce((n, f) => n + (readFileSync(f, "utf8").match(/#\[test\]/g)?.length ?? 0), 0);
+export const lines = rust.reduce((n, f) => n + readFileSync(f, "utf8").split(/\n(?!$)/).length, 0);
+/** Count standalone test attributes in Rust source, irrespective of target or feature selection. */
+export const tests = rust.reduce((n, f) => n + (readFileSync(f, "utf8").match(/^\s*#\[test\]\s*(?:\/\/.*)?$/gm)?.length ?? 0), 0);
 /** Refusal codes spelled in a match arm: the canonical `as_str` tables, not mentions in comments. */
 export const codes = new Set(
   rust
@@ -26,7 +26,7 @@ export const codes = new Set(
     .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/=>\s*(?:Some\()?"(FCHEM-[A-Z0-9]+(?:-[A-Z0-9]+)+)"/g)].map((m) => m[1]!)),
 );
 /** Crates whose root forbids unsafe code. */
-export const safe = crates.filter((c) => /forbid\(unsafe_code\)/.test(read(`crates/${c}/src/lib.rs`))).length;
+export const safe = crates.filter((c) => /^#!\[forbid\(unsafe_code\)\]/m.test(read(`crates/${c}/src/lib.rs`))).length;
 /** The crate's Cargo description, or else the first sentence of its crate documentation. */
 export const description = (crate: string) =>
   read(`crates/${crate}/Cargo.toml`).match(/^description\s*=\s*"(.*)"/m)?.[1] ??
@@ -67,17 +67,20 @@ if (jb02.stages.length < 5 || !jb02.stages.some((s) => s.refusal === "FCHEM-DUR-
 
 /* ---------- The engine, at build time ---------- */
 const wasm = join(import.meta.dir, "../wasm/pkg/engine.wasm");
+if (!existsSync(wasm)) throw Error("The engine is not built: run `bun run wasm` first.");
+// The static answers, the checked module and the downloadable asset must use the same bytes.
+export const wasmBytes = readFileSync(wasm);
 let engine: Engine | undefined;
 /** FrankenChemistry's Rust, run once here so the page shows real output before any script loads. */
 export function rustAtBuild() {
   if (!engine) {
-    const module = new WebAssembly.Module(readFileSync(wasm));
+    const module = new WebAssembly.Module(wasmBytes);
     engine = wrap(new WebAssembly.Instance(module, {}));
   }
   return engine;
 }
-/** The engine's size as the browser downloads it, gzipped, in KB. */
-export const engineKB = Math.round(Bun.gzipSync(new Uint8Array(readFileSync(wasm))).length / 1024);
+/** The module compressed locally at build time, in KiB. */
+export const engineKB = Math.round(Bun.gzipSync(wasmBytes).length / 1024);
 export const recipePath = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
 export const recipeToml = read(recipePath);
 /** The synthetic weighing record for the same coating, checked against the recipe by the batch figure. */

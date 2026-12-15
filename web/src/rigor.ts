@@ -1,9 +1,53 @@
 /** The home page's rigor section: the rules the code enforces today, and the FW-56 to FW-62 bead programs that extend them. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { escape } from "./html";
 import { icon, title } from "./parts";
 
 type Ref = (id: string) => string;
 type Step = [bead: string, name: string, line: string];
+
+type Statement = {
+  title: string; docs: string; domain: string; proposition: string; convention: string;
+  excludes: string; refused: string; family?: string;
+};
+const { statement, pack } = Bun.TOML.parse(
+  readFileSync(join(import.meta.dir, "../../registries/claim_statements.toml"), "utf8"),
+) as { statement: Record<string, Statement>; pack: { ciaaw: { edition: string; blake3: string } } };
+const { component, uses } = Bun.TOML.parse(
+  readFileSync(join(import.meta.dir, "../../registries/trust_model.toml"), "utf8"),
+) as { component: Record<string, { shared: string; residual: string }>; uses: Record<string, string[]> };
+
+/** A previously built module can still run after the data behind the figures have changed. */
+export function checkAdmissionSource(result: Record<string, unknown>) {
+  if (result.ok !== true || result.colour !== "Verified" || result.semantics !== "CertifiedEnclosure" ||
+      result.table !== `${pack.ciaaw.edition}@${pack.ciaaw.blake3}`)
+    throw Error("The K-VER receipt does not identify a verified enclosure from the pinned CIAAW table");
+}
+
+/** Keep the assumptions available beside the corresponding live result, including without JavaScript. */
+export function claimDetails(label: string, ...ids: string[]) {
+  const rows = ids.map((id) => {
+    const s = statement[id];
+    if (!s) throw Error(`Missing claim statement ${id}`);
+    return `<article data-statement="${escape(id)}"><h4>${s.family ? "K-VER · " : ""}${escape(s.title)}</h4>
+<p>${escape(s.docs)}</p><p>${escape(s.domain)}</p><p>${escape(s.proposition)}</p><p>${escape(s.convention)}</p>
+<p>${escape(s.excludes)}</p><p class="rg-counter"><b>Incorrect inference</b> “${escape(s.refused)}”</p></article>`;
+  });
+  const sources = new Set(ids.flatMap((id) => {
+    if (!uses[id]?.length) throw Error(`Missing trust record for ${id}`);
+    return uses[id];
+  }));
+  const notes = [...sources].map((key) => {
+    const item = component[key];
+    if (!item) throw Error(`Missing trust component ${key}`);
+    return `<p data-dependency="${escape(key)}">${escape(item.shared)} ${escape(item.residual)}</p>`;
+  });
+  return `<details class="rg-claims"><summary>${escape(label)}</summary>
+${rows.join("")}<a class="more" download href="/rigor/STATEMENTS.md">Definitions and refusal tests (Markdown)${icon("out")}</a>
+<details><summary>Which checks share code or data?</summary>${notes.join("")}
+<a class="more" download href="/rigor/TRUST_MODEL.md">Dependencies and assumptions (Markdown)${icon("out")}</a></details></details>`;
+}
 
 /** Two claims followed up the evidence ladder. A step whose bead is "" runs today; the rest are planned beads. */
 const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
@@ -12,7 +56,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
     "The interval on the molecule card and in the admission gate",
     "#6ee7b7",
     [
-      ["", "Exact arithmetic", "Rational endpoints from the CIAAW 2024 intervals and CODATA 2022 M_u, then rounded outward to floating point."],
+      ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step."],
       ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match."],
       ["FW-58", "A second checker", "Written separately, from its own transcription of the tables. The two must agree exactly."],
       ["FW-59", "A Lean proof", "The interval rules behind the enclosure, proved for every input instead of sampled."],
@@ -39,14 +83,14 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "claim",
     "Verified is reserved for model-free enclosures. A claim one floating-point step wider or narrower than the recomputed interval is denied.",
     ["Try the admission gate", "#admit"],
-    "An exact written statement for every Verified family, a map of what each one trusts, and a lint for any status field a caller could set directly.",
+    "The notes beneath the figures show the limits of each claim and where checks share code or data. A planned lint will flag status fields a caller could set directly.",
     "#6ee7b7",
   ],
   [
     "FW-57",
-    "Every “no” carries its reason",
+    "Look for evidence behind a refusal",
     "answer",
-    "Refusals are typed and name the evidence that would settle the question. A consistent batch carries its witness.",
+    "The batch example shows a feasible calibration or explains a conflict. The preview distinguishes a graphical deduction from a certificate returned by Rust.",
     ["Weigh a batch", "#weigh"],
     "A checkable certificate for every negative verdict, and an audit of every refusal code for the evidence behind it.",
     "#fbbf24",
@@ -71,29 +115,29 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
   ],
   [
     "FW-60",
-    "Every gate is seen failing",
+    "Check whether a gate can fail",
     "test",
-    "Each registered gate arm has a liveness pair: a planted defect it must catch and a clean case it must pass.",
+    "The weighing tests exercise both feasible batches and readings that conflict. The full audit remains open.",
     ["The gates", "50"],
     "Measured detection floors, false-alarm counts on thousands of clean variants, and a mutation audit of the crates behind this page.",
     "#ff8f70",
   ],
   [
     "FW-61",
-    "Predictions are frozen first",
+    "Forecasts and scores can be traced",
     "evidence",
-    "Notebook studies score masked forecasts and held-out structures against controls, and keep the misses.",
+    "The notebook shows recorded alternatives, selection rules and misses. Masking is reported by the analyst.",
     ["Lab notebook", "/notebook/"],
-    "Freeze order proven from git history, every scored variant counted, dead ends kept with the evidence that would reopen them, and two results replicated from the protocol alone.",
+    "Compare forecast and outcome file histories, and replicate two results using only the protocols and inputs.",
     "#bef264",
   ],
   [
     "FW-62",
     "Public sentences are checked too",
     "book",
-    "This page refuses to build if a live demo stops matching its description.",
-    ["How it is built", "#glance"],
-    "Every strong word here tied to the check behind it, and a failed build when the artifact a sentence describes changes.",
+    "How we know links the examples to checks, data and limitations. Changed evidence needs review before publication.",
+    ["Inspect the checks", "/evidence/"],
+    "Extend the checks to more user interfaces as they ship.",
     "#f0abfc",
   ],
 ];
@@ -114,8 +158,8 @@ export function rigor(ref: Ref) {
     ([bead, rule, glyph, today, [label, to], next, tone]) =>
       `<li class="rg-rule reveal" style="--t:${tone}"><div class="rg-top"><span class="rg-icon" aria-hidden="true">${icon(glyph)}</span><span class="rg-bead">${bead}</span></div><h3>${escape(rule)}</h3><div class="road-ba"><p><span class="micro">Today</span>${escape(today)} <a href="${href(to, ref)}">${escape(label)}${icon("right")}</a></p><p class="to"><span class="micro">On the bench</span>${escape(next)}</p></div></li>`,
   ).join("");
-  const tasks = 38;
-  return `<section class="rigor" id="rigor" data-chapter="rigor" aria-labelledby="rigor-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Rigor</p><h2 class="d2" id="rigor-title">${title("Labels point at *evidence*.")}</h2><p class="lede">A status word on a FrankenChemistry result points to a check that ran. Each card pairs a rule with what the code already does and the work program, FW-56 to FW-62, that takes it further: certificates for every “no”, a second independently written checker, Lean proofs for the arithmetic, and gates measured for what they can and cannot see.</p></div><a class="more" href="${ref("6")}">How claims work${icon("right")}</a></div>
+  const programs = RULES.length;
+  return `<section class="rigor" id="rigor" data-chapter="rigor" aria-labelledby="rigor-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Rigor</p><h2 class="d2" id="rigor-title">${title("Labels point at *evidence*.")}</h2><p class="lede">Each card separates current behavior from planned work. The examples below show where calculations share assumptions and what still needs a separate check.</p></div><a class="more" href="${ref("6")}">How claims work${icon("right")}</a></div>
 <div class="rg-ladders">${ladders}</div>
-<ul class="rg-rules">${rules}<li class="rg-sum reveal"><b>${tasks}</b><strong>tasks in seven programs</strong><span>Each is a bead in the repository’s tracker, with its tests, its run log and the evidence that closes it. Steps marked “Runs today” run in the code now; “On the bench” marks planned work.</span></li></ul></div></section>`;
+<ul class="rg-rules">${rules}<li class="rg-sum reveal"><b>${programs}</b><strong>areas of work</strong><span> “Runs today” marks implemented steps. “On the bench” describes goals.</span></li></ul></div></section>`;
 }
