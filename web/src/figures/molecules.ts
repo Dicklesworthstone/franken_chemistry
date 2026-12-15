@@ -4,7 +4,7 @@
  * spellings of the same structure are read too, to show they land on the same ID.
  */
 import { engine } from "./engine";
-import { $, $$, fit, loop, reduced } from "./lib";
+import { $, $$, fit, loop, pause, reduced } from "./lib";
 import { molview, type Graph } from "./molview";
 import { MOLECULES, moleculeCard, spellHtml } from "./shared";
 
@@ -20,6 +20,9 @@ export default async function molecules(root: HTMLElement) {
   const canvas = $<HTMLCanvasElement>(stage, "canvas");
   const empty = $(stage, "[data-empty]");
 
+  // The figure starts while the page scrolls towards it, so it starts in steps, each its own task: the WebGL view, then
+  // the first molecule read and drawn. Done in one task, the start held the page for a frame or more on a phone.
+  await pause();
   let view: ReturnType<typeof molview> | undefined;
   try {
     view = molview(canvas);
@@ -27,6 +30,8 @@ export default async function molecules(root: HTMLElement) {
     console.warn("The molecule view needs WebGL", error);
     stage.classList.add("flat");
   }
+  // The controls come alive in the same task as the first read, so a click cannot land between them.
+  await pause();
 
   function read(text: string, presetId?: string) {
     const a = e.smiles(text);

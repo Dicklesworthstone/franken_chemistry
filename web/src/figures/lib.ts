@@ -3,6 +3,13 @@
 // The figures are also imported by tests and by the stills script, where there is no window.
 export const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Ends the current task and continues in a new one, so a figure that starts in steps lets the page draw a frame and
+ *  answer a tap between them. */
+export const pause = (): Promise<void> => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return s?.yield ? s.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+};
+
 export const $ = <T extends Element = HTMLElement>(root: ParentNode, selector: string): T => {
   const el = root.querySelector<T>(selector);
   if (!el) throw Error("Missing " + selector);
