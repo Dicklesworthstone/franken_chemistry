@@ -1,0 +1,32 @@
+/**
+ * The engine console on the home page: one text box whose SMILES, formula or reaction goes to the Rust compiled to
+ * WebAssembly. The build runs the first example through the same module, so the section shows a real answer before
+ * any script loads; src/figures/console.ts takes over once the section nears the window or is used.
+ * The text box has no name, so a form sent before the script runs carries nothing of what was typed.
+ */
+import { escape } from "../html";
+import { rustAtBuild } from "../facts";
+import { icon, title } from "../parts";
+import { detect, hintHtml } from "./console-kind";
+import { ask, PRESETS, timing } from "./console-view";
+
+export function consoleSection() {
+  const start = PRESETS[0]!;
+  const r = ask(rustAtBuild(), start.input);
+  if (!r.ok) throw Error(`The console's opening example is refused: ${r.say}`);
+  const chips = PRESETS.map(
+    (p, i) =>
+      `<button type="button" class="tag${p.refuses ? " refuses" : ""}" data-input="${escape(p.input)}" aria-pressed="${i === 0}">${escape(p.label)}</button>`,
+  ).join("");
+  return `<section class="sec cx" id="try" aria-labelledby="try-title" data-console><div class="wrap">
+<div class="sec-head wide"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Live engine console</p><h2 class="d2" id="try-title">${title("Type chemistry. *The Rust answers.*")}</h2>
+<p class="lede">Paste a SMILES string, a formula or a reaction. FrankenChemistry’s own Rust, compiled to WebAssembly, answers right here in your browser: a canonical MoleculeId, molar-mass bounds written as fractions, whole-number coefficients with a BLAKE3 certificate, or a typed refusal instead of a guess. Nothing you type leaves this tab.</p></div></div>
+<figure class="fig cx-fig" id="fig-try"><header class="fig-head"><p class="todo">Type an input, or pick an example</p><span class="tagged engine">Runs FrankenChemistry’s Rust in your browser</span></header>
+<div class="fig-body"><div class="cx-grid"><div class="cx-in">
+<form class="cx-form" data-cx-form><label class="cx-label" for="cx-input">SMILES, formula or reaction</label><div class="cx-line"><input id="cx-input" value="${escape(start.input)}" aria-describedby="cx-kind" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="400"><button type="submit" class="btn go sm">Run${icon("right")}</button></div><p class="cx-kind" id="cx-kind" data-kind>${hintHtml(detect(start.input))}</p></form>
+<p class="cx-label" id="cx-examples">Examples</p><div class="presets cx-presets" role="group" aria-labelledby="cx-examples">${chips}</div></div>
+<div class="cx-out"><p class="cx-meta" aria-live="polite" aria-atomic="true"><span class="sr" data-say>${escape(r.say)}</span> <span data-time>${timing(null)}</span></p><div class="cx-card" data-card>${r.html}</div>
+<details class="raw cx-raw" data-raw-box><summary>JSON the Rust returned</summary><div data-raw>${r.raw}</div></details></div>
+<div class="cx-how"><p class="cx-label">How it picks the operation</p><ul class="cx-rules"><li><code>-&gt;</code> or a spaced <code>=</code> makes a reaction for the balancer.</li><li>A middle dot, an H outside brackets or a trailing charge such as <code>Fe+2</code> makes a formula.</li><li>Bond symbols, bracket atoms and aromatic atoms make SMILES.</li><li>Of the rest, element symbols such as <code>Cu</code> and lone counts such as the 2 in <code>CO2</code> make a formula, and everything else goes to the SMILES reader.</li><li>Write a hydrate with a middle dot, and a charge with its sign before the number, as in <code>CuSO4·5H2O</code> or <code>SO4-2</code>. Typed as <code>Fe2+</code>, iron(II) reads as two iron atoms with a charge of +1.</li></ul></div></div></div>
+<figcaption class="fig-foot">Molar masses use the CIAAW atomic-weight intervals, so each is a range with fractional bounds. The timing is measured with performance.now() around the engine calls in your tab.</figcaption></figure></div></section>`;
+}

@@ -9,7 +9,7 @@
   "web/src/facts.ts": "b858c66435f315cbacb413556544e172567a3e13de2dc15de6c76a5a62fce454",
   "docs/lab-notebook/TRIALS.toml": "b61d9213a3ea345d1f01df0596627d03ddf669c1f2550e2216e0c4493032f675",
   "web/src/notebook.ts": "09ac9915f77ecd4bf83d7e5bed7ed18e6aab69b9a3b03a025ddea166c2576866",
-  "glance": "b009817b227516c8584fe6c1d69274cb9a2ca47b781394a1468bb89ceece9770",
+  "glance": "5b89f364f8a1d5d59f8da86b4d9d7e2e3e629889c611882b30fa6fa1849079b4",
   "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml": "6198088fc22dcc7678dcc05b5ca042b1fabec555a031837542da053856ed291b",
   "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml": "1f3a3b14be917379c58c620b6b1333d4dd5f8714a6b5728ab5558dbf878fae52",
   "web/src/figures/weigh-evidence.ts": "826c100b58958fbb1e9ce3cd3e6e95c164a47a82550dce287ab888a9cb7f26db",
@@ -72,5 +72,10 @@
   "library": "546a66ddf1e4ddfbe210827643a6ba3509419c50d3f6b31a8cb8e531c722cbe3",
   "web/src/plan.ts": "3b066c9277548a9e89f3b1edeef23312fd0b055ca11958eb8bd3bdbe39d3859a",
   "readme": "279e466d63408b98d4ce4a49b4f3ded92f5fbe57b39d3acae4ce87c72927f905",
-  "docs/delivery/BD-056/seal_record.toml": "06164ab5837a6feab86804edbb6588ec2e283b4259ae0f095fd736e4e50b4f9b"
+  "docs/delivery/BD-056/seal_record.toml": "06164ab5837a6feab86804edbb6588ec2e283b4259ae0f095fd736e4e50b4f9b",
+  "try": "1662688b3da505045bec28487a3951adbc8f42452c58c2683d8fc791d1e6522b",
+  "web/src/figures/console-kind.ts": "374189cd1e5caa4b25caa03f8391797b3a950f623e350086cd80f5a055e85633",
+  "web/src/figures/console-view.ts": "8632ca10b915764440a60c75ea724b3b63dd2cf415825dc10659bc0d2cc8ddd7",
+  "web/src/figures/console-section.ts": "ee833e405f7d84b5b44608d9dc691be57c57562a92e1903a3d4376e29a1c6025",
+  "web/src/figures/console.test.ts": "1dc8613d1276ca0acc8cb2c43262b147ffcc78c5a8257b31d1fa3d9d0e2f74a4"
 }

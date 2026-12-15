@@ -1,0 +1,130 @@
+import { expect, test } from "bun:test";
+import { rustAtBuild } from "../facts";
+import { detect, species } from "./console-kind";
+import { ask, PRESETS, timing } from "./console-view";
+
+test("the console reads each input as SMILES, a formula or a reaction", () => {
+  const cases: [input: string, kind: string][] = [
+    ["", "empty"],
+    ["   ", "empty"],
+    // SMILES: bond marks, aromatic atoms, bracket atoms, paired ring numbers, bare organic chains.
+    ["CC(=O)Oc1ccccc1C(=O)O", "smiles"],
+    ["O=C=NCCCCCCN=C=O", "smiles"],
+    ["O=C=O", "smiles"],
+    ["C#N", "smiles"],
+    ["c1ccccc1", "smiles"],
+    ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "smiles"],
+    ["CSc1ccccc1", "smiles"],
+    ["C[C@@H](C(=O)O)N", "smiles"],
+    ["[NH4+]", "smiles"],
+    ["[Na+].[Cl-]", "smiles"],
+    ["C1CC1", "smiles"],
+    ["OCCO", "smiles"],
+    ["CCO", "smiles"],
+    ["CC(=O)Oc1ccccc1C(=O)O!", "smiles"],
+    ["aspirin", "smiles"],
+    // Formulas: hydrates, H outside brackets, isotope labels, charges, metals, lone counts.
+    ["CuSO4·5H2O", "formula"],
+    ["CuSO4.5H2O", "formula"],
+    ["C9H8O4", "formula"],
+    ["H2O", "formula"],
+    ["[2]H2O", "formula"],
+    ["SO4-2", "formula"],
+    ["MnO4-", "formula"],
+    ["Fe+2", "formula"],
+    ["NaCl", "formula"],
+    ["Al2(SO4)3", "formula"],
+    ["CO2", "formula"],
+    ["CCl4", "formula"],
+    ["N2", "formula"],
+    ["Xx2O", "formula"],
+    // Reactions: an arrow, or an "=" with a space beside it or a "+" outside brackets.
+    ["C8H18 + O2 -> CO2 + H2O", "reaction"],
+    ["C6H12O6 = C2H5OH + CO2", "reaction"],
+    ["H2+O2=H2O", "reaction"],
+    ["H2 + O2 → H2O", "reaction"],
+    ["N2 + 3H2 <=> NH3", "reaction"],
+    ["C8H18 + O2 ->", "reaction"],
+  ];
+  for (const [input, kind] of cases) expect([input, detect(input).kind]).toEqual([input, kind]);
+});
+
+test("a reaction's species are split as typed, charges kept, and an incomplete one is not sent", () => {
+  expect(detect("MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O")).toEqual({
+    kind: "reaction",
+    reactants: ["MnO4-", "Fe+2", "H+"],
+    products: ["Mn+2", "Fe+3", "H2O"],
+    note: undefined,
+  });
+  expect(species("H2+O2")).toEqual(["H2", "O2"]);
+  expect(species("Fe+3+H2O")).toEqual(["Fe+3", "H2O"]);
+  expect(species("CuSO4·5H2O")).toEqual(["CuSO4·5H2O"]);
+  expect(detect("C8H18 + O2 ->").note).toBe("Add the products after the arrow.");
+  expect(detect("-> CO2").note).toBe("Add the reactants before the arrow.");
+  expect(detect("A -> B -> C").note).toBe("Use one arrow: reactants, then products.");
+  expect(detect("2H2 + O2 -> 2H2O").note).toBe("Leave the coefficients out. The balancer finds them.");
+  expect(detect("C8H18 + O2").note).toBe("Add -> and the products to balance this.");
+  const e = rustAtBuild();
+  for (const text of ["C8H18 + O2 ->", "A -> B -> C"]) expect(ask(e, text)).toMatchObject({ ok: false, ms: null, calls: 0 });
+});
+
+test("every console example reaches its operation and returns what the page shows", () => {
+  const e = rustAtBuild();
+  const got = PRESETS.map((p) => {
+    const r = ask(e, p.input);
+    expect(r.ok).toBe(!p.refuses);
+    expect(r.ms).toBeGreaterThanOrEqual(0);
+    const j = r.json!;
+    if (!r.ok) return [r.kind, j.code];
+    if (r.kind === "smiles") return [r.kind, j.formula, String(j.molecule_id).slice(15, 23), (j.stereo as { state: string }[]).map((s) => s.state).join()];
+    if (r.kind === "formula") return [r.kind, j.canonical];
+    return [r.kind, [...j.reactants, ...j.products].map((t: { coefficient: string }) => t.coefficient).join(" "), j.certificate.hash.slice(0, 12)];
+  });
+  expect(got).toEqual([
+    ["smiles", "H8C9O4", "5daae193", ""],
+    ["smiles", "H10C8N4O2", "c35007e1", ""],
+    ["smiles", "H18C13O2", "7667b937", "unspecified"],
+    ["smiles", "H6C9N2O2", "cc3507be", ""],
+    ["smiles", "H12C8N2O2", "bc1bfbb0", ""],
+    ["formula", "H10O9SCu"],
+    ["reaction", "2 25 16 18", "7421ce3d896b"],
+    ["reaction", "1 5 8 1 5 4", "142c3f85e7a6"],
+    ["reaction", "1 2 2", "f04c6e9f4fda"],
+    ["smiles", "FCHEM-IO-SMILES-SYNTAX"],
+    ["reaction", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ]);
+
+  // What the cards print: the fractions, the flagged stereocentre, the K-VER enclosure and the pointed-at byte.
+  const aspirin = ask(e, PRESETS[0]!.input);
+  expect(aspirin.html).toContain("<code>9007261995496369/50000000000000</code>");
+  expect(aspirin.html).toContain("180.1452–180.1684");
+  expect(aspirin.say).toBe("Read as SMILES: C9H8O4, MoleculeId fchem:molecule:5daae193…d2b8.");
+  expect(ask(e, PRESETS[2]!.input).html).toContain('<dd class="warn">1 stereocentre left unstated, flagged and not guessed</dd>');
+  const vitriol = ask(e, "CuSO4·5H2O");
+  expect(vitriol.calls).toBe(2);
+  expect(vitriol.html).toContain("<code>49934333975032833/200000000000000</code>");
+  expect(vitriol.html).toContain("249.6716–249.7041");
+  expect(vitriol.raw).toContain("fc_admit");
+  expect(ask(e, "SO4-2").html).toContain("FCHEM-ID-COMPOSITION-UNCLOSED");
+  // The page asks for the sign before the number, because "Fe2+" is read as two iron atoms with a charge of +1.
+  const ferrous = JSON.parse(e.formula(["Fe2+"]).line);
+  expect([ferrous.atoms, ferrous.charge]).toEqual([[{ symbol: "Fe", isotope: null, count: "2" }], "1"]);
+  expect(ask(e, "Fe2+").html).toContain("<dd>Fe&thinsp;2</dd></div><div><dt>Charge</dt><dd>+1</dd>");
+  expect(ask(e, PRESETS[9]!.input).html).toContain("<mark>!</mark></code><span>byte 21</span>");
+  expect(ask(e, "CuSO4.5H2O").html).toContain("<mark>.</mark>");
+  expect(ask(e, "C8H18 + O2 -> CO2 + H2O").say).toBe("Balanced: 2 C8H18 + 25 O2 → 16 CO2 + 18 H2O.");
+});
+
+test("the timing line reports the measurement, rounded up and never faked", () => {
+  expect(timing(null)).toBe("Computed by this same engine when the page was built.");
+  expect(timing(0)).toBe("Answered by the Rust engine in this tab within one tick of this browser’s timer.");
+  expect(timing(0.1)).toBe("Answered in 0.1 ms by the Rust engine in this tab.");
+  expect(timing(0.10000000001)).toBe("Answered in 0.1 ms by the Rust engine in this tab.");
+  expect(timing(0.341)).toBe("Answered in 0.35 ms by the Rust engine in this tab.");
+  expect(timing(12.01, 2)).toBe("Answered in 12.1 ms by the Rust engine in this tab (2 calls).");
+  // Only the engine calls are timed: a clock that ticks once per reading counts one interval per call made.
+  let t = 0;
+  const clock = () => t++;
+  expect(ask(rustAtBuild(), "C9H8O4", clock).ms).toBe(1);
+  expect(ask(rustAtBuild(), "C8H18 + O2 -> CO2 + H2O", clock).ms).toBe(1);
+});

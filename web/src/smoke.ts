@@ -405,6 +405,67 @@ try {
   assert((await text.locator("main").innerText()).length > 10_000);
   await plain.close();
 
+  /* The engine console: a SMILES, a formula and a reaction typed into one box, each answered by the Rust in this tab. */
+  const answered =
+    /^Answered (?:in \d+(?:\.\d+)? ms by the Rust engine in this tab|by the Rust engine in this tab within one tick of this browser’s timer)(?: \(2 calls\))?\.$/;
+  const consoleRun = async (cx: Page, text: string, say: string) => {
+    await cx.locator("#cx-input").fill(text);
+    await cx.locator("#cx-input").press("Enter");
+    await cx.waitForFunction((s) => document.querySelector("#try [data-say]")?.textContent?.includes(s), say, { timeout: 5_000 });
+  };
+  const cx = watch(await browser.newPage({ baseURL: base, viewport: { width: 1280, height: 900 } }));
+  await cx.goto("/");
+  const tryBox = cx.locator("#try");
+  await tryBox.scrollIntoViewIfNeeded();
+  await cx.locator("#try[data-ready]").waitFor({ timeout: 20_000 });
+  // Near the window, the opening example is answered again in the tab, replacing the build's line with a measured one.
+  assert.match(await tryBox.locator("[data-time]").innerText(), answered);
+  await consoleRun(cx, "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "C13H18O2");
+  assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as SMILES · sent to fc_smiles/);
+  assert.equal(await tryBox.locator(".mol-formula").innerText(), "C13H18O2");
+  assert.match(await tryBox.locator(".cx-id").innerText(), /^fchem:molecule:7667b937[0-9a-f]{56}$/);
+  assert.equal(await tryBox.locator(".mol-facts .warn").innerText(), "1 stereocentre left unstated, flagged and not guessed");
+  assert.match(await tryBox.locator("[data-time]").innerText(), answered);
+  await consoleRun(cx, "CuSO4·5H2O", "249.6716–249.7041 g/mol");
+  assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as a formula · sent to fc_formula \+ fc_admit/);
+  assert.match(await tryBox.locator(".cx-frac").first().innerText(), /^49934333975032833\/200000000000000 to 124852015324615239\/500000000000000$/);
+  assert.match(await tryBox.locator("[data-time]").innerText(), /\(2 calls\)\.$/);
+  assert.equal(await tryBox.locator(".mol-facts .cs.verified").innerText(), "Verified");
+  await consoleRun(cx, "C8H18 + O2 -> CO2 + H2O", "Balanced: 2 C8H18 + 25 O2 → 16 CO2 + 18 H2O.");
+  assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as a reaction · sent to fc_formula --balance/);
+  assert.deepEqual(await tryBox.locator(".bal-eq .coef").allInnerTexts(), ["2", "25", "16", "18"]);
+  assert.match(await tryBox.locator(".bal-cert code").innerText(), /^7421ce3d896b3c6d55f3de20…$/);
+  await tryBox.locator("details summary").click();
+  assert.match(await tryBox.locator("[data-raw] pre").innerText(), /"schema":"fchem\.balance\.v1"/);
+  // A refusal names its code and points at the byte; an unfinished reaction is not sent at all.
+  await tryBox.locator("button[data-input]", { hasText: "stray" }).click();
+  await cx.waitForFunction(() => document.querySelector("#try [data-say]")?.textContent === "Refused with FCHEM-IO-SMILES-SYNTAX.");
+  assert.equal(await tryBox.locator(".refusal-card .rc").innerText(), "FCHEM-IO-SMILES-SYNTAX");
+  assert.equal(await tryBox.locator(".cx-at mark").innerText(), "!");
+  assert.equal(await tryBox.locator("button[data-input][aria-pressed=true]").textContent(), "Aspirin with a stray !");
+  await consoleRun(cx, "C8H18 + O2 ->", "Add the products after the arrow.");
+  assert.equal(await tryBox.locator("[data-time]").innerText(), "");
+  await cx.close();
+  // On a phone the widest answers stay inside the window.
+  const cxPhone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  await cxPhone.goto("/");
+  await cxPhone.locator("#try").scrollIntoViewIfNeeded();
+  await cxPhone.locator("#try[data-ready]").waitFor({ timeout: 20_000 });
+  for (const [text, say] of [["CuSO4·5H2O", "249.6716"], ["MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O", "Balanced: MnO4- + 5 Fe+2"], ["CC(=O)Oc1ccccc1C(=O)O!", "Refused"]]) {
+    await consoleRun(cxPhone, text!, say!);
+    assert.equal(await cxPhone.evaluate(() => innerWidth), 390);
+    assert((await overflow(cxPhone)) <= 0, `the console answer to ${text} scrolls sideways`);
+  }
+  await cxPhone.close();
+  // Without scripts, the build's answer for the opening example is on the page.
+  const cxPlain = await browser.newContext({ javaScriptEnabled: false, baseURL: base });
+  const cxText = await cxPlain.newPage();
+  await cxText.goto("/");
+  assert.equal(await cxText.locator("#try .mol-formula").innerText(), "C9H8O4");
+  assert.equal(await cxText.locator("#try [data-time]").innerText(), "Computed by this same engine when the page was built.");
+  assert.match(await cxText.locator("#try .cx-frac").innerText(), /^9007261995496369\/50000000000000 to 22521045058554717\/125000000000000$/);
+  await cxPlain.close();
+
   assert.deepEqual(errors, []);
   console.log(`Verified ${ids.length} figures, the notebook, the palette, search, share cards, headings and phone layout at ${base}`);
 } finally {

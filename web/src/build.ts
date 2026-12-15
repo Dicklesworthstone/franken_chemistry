@@ -64,7 +64,8 @@ const engine = `/assets/engine-${hash(wasmBytes)}.wasm`;
 
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
-  entrypoints: ["home", "notebook"].map((entry) => join(root, `src/client/${entry}.ts`)),
+  // The engine console (src/figures/console.ts) wires itself, as its own entry, beside the home page's figures.
+  entrypoints: [...["home", "notebook"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -75,13 +76,15 @@ const bundle = await Bun.build({
 if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
 let client = "";
 let notebookClient = "";
+let consoleClient = "";
 for (const file of bundle.outputs) {
   const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
   if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/notebook-")) notebookClient = path;
+  if (file.kind === "entry-point" && path.startsWith("/assets/console-")) consoleClient = path;
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
-if (!client || !notebookClient) throw Error("Missing the home or notebook bundle");
+if (!client || !notebookClient || !consoleClient) throw Error("Missing the home, notebook or console bundle");
 
 /* ---------- Pages ---------- */
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
@@ -110,7 +113,7 @@ page({
   title: "FrankenChemistry · Every number in the lab, with its receipts",
   body: landing,
   nav: homeNav,
-  head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}<meta name="fchem-engine" content="${engine}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script><script type="module" src="${consoleClient}"></script>`,
 });
 
 page({ path: "/evidence/", share: share("home", ""), title: "How we know", body: evidencePage(engine), solid: true });

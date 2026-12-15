@@ -3,6 +3,7 @@ import { audiences, glance, roadmap } from "./foryou";
 import { rigor } from "./rigor";
 import { codes, crates, engineKB, lines, rustAtBuild, safe, tests } from "./facts";
 import { FOAM, foamArgs, foamView, paintOp, receiptValue, span } from "./figures/shared";
+import { consoleSection } from "./figures/console-section";
 import { escape } from "./html";
 import { repo } from "./layout";
 import { cards } from "./notebook";
@@ -100,5 +101,5 @@ const close = (ref: Refs, sections: number, words: string) => `
 export function home(o: { ref: Refs; sections: number; words: string }) {
   return `${hero()}<div id="stats" class="wrap"><ul class="stats">${stats()
     .map(([n, label, note, to]) => `<li><a href="${to}"><b>${n}</b><strong>${label}</strong><span>${note}</span></a></li>`)
-    .join("")}</ul></div>${glance()}${audiences()}${renderChapters(o.ref)}${rigor(o.ref)}${roadmap(o.ref)}${close(o.ref, o.sections, o.words)}`;
+    .join("")}</ul></div>${consoleSection()}${glance()}${audiences()}${renderChapters(o.ref)}${rigor(o.ref)}${roadmap(o.ref)}${close(o.ref, o.sections, o.words)}`;
 }
