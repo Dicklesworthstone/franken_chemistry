@@ -90,14 +90,23 @@ export interface Loop {
   poke(): void;
 }
 
-/** Calls draw on every frame while `root` is on screen and the page is visible. */
-export function loop(root: Element, draw: (dt: number, now: number) => void, running = !reduced): Loop {
+/** Calls draw on every frame while `root` is on screen and the page is visible. With `fps`, the frames drawn only
+ *  because the loop is running (slow ambient motion) come at most that often, on the display's frames; a poke still
+ *  draws at the next frame. Motion is timed by `dt`, so it moves at the same speed at either rate. (Sleeping on a
+ *  timer between ambient frames saves nothing: the browser answers a late request with the frame it just skipped.) */
+export function loop(root: Element, draw: (dt: number, now: number) => void, running = !reduced, fps = 0): Loop {
   let raf = 0;
   let last = 0;
   let shown = false;
   let once = false;
+  const gap = fps ? 1000 / fps : 0;
   const tick = (now: number) => {
     raf = 0;
+    // An ambient frame that is not yet due passes; the next one is asked for.
+    if (gap && !once && now - last < gap - 4) {
+      raf = requestAnimationFrame(tick);
+      return;
+    }
     once = false;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;

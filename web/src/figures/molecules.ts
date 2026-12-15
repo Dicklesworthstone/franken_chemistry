@@ -83,10 +83,17 @@ export default async function molecules(root: HTMLElement) {
     };
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
-    drawing = loop(stage, (dt) => {
-      v.frame(dt, !reduced);
-      if (v.busy(!reduced)) drawing?.poke();
-    });
+    // Once a molecule has grown in, all that moves is its slow rocking and the halos' pulse: 30 frames a second carry
+    // that with half the drawing. Growing in and dragging poke every frame.
+    drawing = loop(
+      stage,
+      (dt) => {
+        v.frame(dt, !reduced);
+        if (v.busy(!reduced)) drawing?.poke();
+      },
+      !reduced,
+      30,
+    );
   }
   const first = MOLECULES.find((m) => m.id === root.dataset.start) ?? MOLECULES[0]!;
   read(first.smiles, first.id);
