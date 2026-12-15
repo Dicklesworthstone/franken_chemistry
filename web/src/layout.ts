@@ -57,13 +57,32 @@ const expect = (body: string) => {
   return `<link rel="expect" href="#${id}" blocking="render">`;
 };
 
+/** The web fonts the first layout needs, preloaded so they arrive with the stylesheet instead of being found during
+ *  that layout. Chrome lays out the whole page at once, and a face that arrives after it makes the browser lay out
+ *  every line again and redraw the text in the new face. Every page sets mono text on its first screen. A Greek face
+ *  is needed when Greek letters appear in rendered prose (Inter) or code (JetBrains Mono); text in scripts,
+ *  templates and closed details is not laid out at load. */
+const GREEK = /[\u0370-\u03ff]/;
+const CODE = /<(pre|code|kbd|samp)\b[\s\S]*?<\/\1>/gi;
+const CLOSED = /<details\b(?![^>]*\sopen\b)[^>]*>([\s\S]*?)<\/details>/gi;
+const TAG = /<[^>]*>/g;
+const fonts = (body: string) => {
+  const shown = body.replace(INERT, " ").replace(CLOSED, (_, inner: string) => inner.match(/<summary\b[\s\S]*?<\/summary>/i)?.[0] ?? " ");
+  const code = (shown.match(CODE) ?? []).join(" ").replace(TAG, " ");
+  const prose = shown.replace(CODE, " ").replace(TAG, " ");
+  return ["inter-latin", "mono-latin", GREEK.test(prose) && "inter-greek", GREEK.test(code) && "mono-greek"]
+    .filter(Boolean)
+    .map((face) => `<link rel="preload" href="/fonts/${face}.woff2" as="font" type="font/woff2" crossorigin>`)
+    .join("");
+};
+
 export const DESCRIPTION =
   "Explore Rust chemistry calculators in your browser. Check a reaction, a polymer trace or a weighed batch, then compare research forecasts with published results.";
 
 export function shell(o: Shell) {
   const description = o.description ?? DESCRIPTION;
   const full = o.path === "/" ? o.title : `${o.title} · FrankenChemistry`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05050b">${expect(o.body)}<title>${escape(full)}</title><meta name="description" content="${escape(description)}"><link rel="canonical" href="${origin + o.path}"><meta property="og:type" content="website"><meta property="og:site_name" content="FrankenChemistry"><meta property="og:title" content="${escape(full)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${host + o.path}"><meta property="og:image" content="${host + o.share.src}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escape(o.share.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(full)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${host + (o.share.wide ?? o.share.src)}"><meta name="twitter:image:alt" content="${escape(o.share.alt)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05050b">${expect(o.body)}<title>${escape(full)}</title><meta name="description" content="${escape(description)}"><link rel="canonical" href="${origin + o.path}"><meta property="og:type" content="website"><meta property="og:site_name" content="FrankenChemistry"><meta property="og:title" content="${escape(full)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${host + o.path}"><meta property="og:image" content="${host + o.share.src}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escape(o.share.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(full)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${host + (o.share.wide ?? o.share.src)}"><meta name="twitter:image:alt" content="${escape(o.share.alt)}"><link rel="icon" href="/icon.svg" type="image/svg+xml">${fonts(o.body)}<link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
 <body class="${[o.solid && "solid", o.dock && "docked"].filter(Boolean).join(" ")}"><a class="skip" href="#main">Skip to content</a><header class="top"><div class="bar"><a href="/" class="brand">${mark}FrankenChemistry</a><nav class="chapters" aria-label="${o.nav ? "Chapters" : "Site"}">${o.nav ?? site(o.path)}</nav><div class="tools"><a class="find" href="/search/" data-palette aria-label="Search the plan and the lab notebook">${icon("search")}<span>Search</span><kbd>/</kbd></a><a class="btn go sm" href="${repo}">GitHub${icon("out")}</a><details class="menu"><summary aria-label="Menu">${icon("menu")}</summary><nav aria-label="Menu">${o.nav ? o.nav + site("", true) : site(o.path, true)}<a class="btn go" href="${repo}">GitHub${icon("out")}</a></nav></details></div></div><span class="progress" aria-hidden="true"><i></i></span></header>
 <main id="main">${o.body}</main><footer class="end" id="end"><div class="wrap"><a href="/" class="brand">${mark}FrankenChemistry</a><span>The calculators run Rust in your browser. The lab notebook reports recorded studies.</span><a href="/notebook/">Lab notebook</a><a href="/plan/">The plan</a><a href="/plan.md" download>Markdown</a><a href="${repo}">GitHub</a></div></footer>${o.dock ? `<nav class="dock" aria-label="Quick navigation"><ul>${o.dock}</ul></nav>` : ""}</body></html>`;
 }
