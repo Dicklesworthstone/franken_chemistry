@@ -660,6 +660,13 @@ kbd {
   .menu summary::-webkit-details-marker {
     display: none;
   }
+  /* Until its summary is parsed the menu holds the browser's own "▶ Details", which a browser that paints a page
+     before it has all arrived would show for a frame; the hidden box keeps the summary's place. */
+  .menu:not(:has(> summary)) {
+    visibility: hidden;
+    width: 2.15rem;
+    height: 2.75rem;
+  }
   .menu summary svg {
     width: 1.5rem;
     height: 1.5rem;
