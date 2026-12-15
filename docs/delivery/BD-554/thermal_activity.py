@@ -14,6 +14,69 @@ def pair_check(pair):
           and pair[0] != pair[1], "expected two distinct species")
 
 
+def eutectic_contrast(pair, pressure_Pa, molar_mass_g_mol, low_x_first, high_x_first,
+                      mass_fraction_error=0, target_x_first=None):
+    """Maximize the smaller primary solid mass just above each proposed simple eutectic."""
+    pair_check(pair)
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(molar_mass_g_mol, dict)
+          and molar_mass_g_mol.keys() == set(pair)
+          and all(bounded(v, 1e-6, 1e9) for v in molar_mass_g_mol.values()),
+          "invalid comparison pressure or molar masses",
+          "Supply one pressure and a positive molar mass in g/mol for each named species.")
+    fix = ("Resolve separate eutectic liquid mole fraction ranges at the same pressure. "
+           "Measure actual feed composition and identify the coexisting solids.")
+    check(all(isinstance(row, list) and len(row) == 2 and all(bounded(x, 0, 1) for x in row)
+              and 0 < row[0] <= row[1] < 1 for row in (low_x_first, high_x_first))
+          and low_x_first[1] < high_x_first[0], "need disjoint ordered eutectic hypotheses", fix)
+    check(bounded(mass_fraction_error, 0, 1), "expected absolute mass fraction error", fix)
+    a, b = (Fraction(molar_mass_g_mol[k]) for k in pair)
+    error = Fraction(mass_fraction_error)
+
+    def mass(x):
+        x = Fraction(x)
+        return a*x / (a*x + b*(1-x))
+
+    lower, left = map(mass, low_x_first)
+    right, upper = map(mass, high_x_first)
+    check(right-left > 2*error, "no separating feed at this weighing precision", fix)
+
+    def evaluate(w):
+        lo, hi = w-error, w+error
+        x = float(b*w / (b*w + a*(1-w)))
+        check(left < lo and hi < right and low_x_first[1] < x < high_x_first[0],
+              "feed does not resolve both proposed last solids", fix)
+        # At E+ the only residual crystal is pure. Apply the lever rule on a
+        # mass basis. Both extrema occur at corners by monotonicity.
+        first = [eq.outward((lo-left)/(1-left), True), eq.outward((hi-lower)/(1-lower), False)]
+        second = [eq.outward((right-hi)/right, True), eq.outward((upper-lo)/upper, False)]
+        return dict(x_first=x, mass_fraction_first=float(w),
+                    low_switch=dict(last_solid=pair[0], primary_mass_fraction=first),
+                    high_switch=dict(last_solid=pair[1], primary_mass_fraction=second),
+                    minimum_primary_mass_fraction=min(first[0], second[0]))
+
+    # The first lower bound rises and the second falls. Their unique intersection
+    # maximizes the smaller one. Evaluate the actual displayed mass set point.
+    center = (right + error*(right+left-1)) / (1-left+right)
+    result = report(pair=pair, pressure_Pa=pressure_Pa, molar_mass_g_mol=molar_mass_g_mol,
+                    low_x_first=low_x_first, high_x_first=high_x_first,
+                    mass_fraction_error=mass_fraction_error, maximin=evaluate(Fraction(float(center))),
+                    basis="Conditional equilibrium limit from above each hypothesis's own eutectic. "
+                          "One liquid and separate pure crystals, no material loss. "
+                          "Primary mass is not an assay, a finite-temperature prediction or a detection limit.")
+    if target_x_first is not None:
+        check(bounded(target_x_first, 0, 1) and low_x_first[1] < target_x_first < high_x_first[0],
+              "invalid comparison feed", fix)
+        target = Fraction(float(mass(target_x_first)))
+        # A nominal comparison can lose its contrast before the optimal feed
+        # does. Keep the usable design and scope this refusal to the comparison.
+        if left < target-error and target+error < right:
+            result["target"] = evaluate(target)
+        else:
+            result["target"] = report(refusal="FCHEM-RUNG-OUT-OF-DOMAIN", x_first=target_x_first,
+                                      cause="comparison feed spans a proposed eutectic", fix=fix)
+    return result
+
+
 def eutectic_requirements(pair, pressure_Pa, phases, temperature_interval_K, x_first_interval):
     """Necessary activity and regular-solution conditions for two coexisting pure solids."""
     pair_check(pair)

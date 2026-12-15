@@ -86,6 +86,18 @@ reports the exact count-weighted mean of the finished masses, losses and within-
 The example gives 95.722175 g mean finished mass and 4.323825 g mean loss. Net loss alone cannot
 identify what left the batch.
 
+For **partial retention**, the weighing report must give a sourced, conditional
+`retained_input_fraction` for each affected slot. The thermal reader recomputes its retained
+and outgoing masses using the same calibration as the whole article. It checks the support
+and each selected observation separately. Leave a slot with zero retention out of
+`retained_pcm.slots`. Every listed active slot must contribute positive retained mass.
+
+For a dispensed mass m and a declared fraction q, only qm contributes to the active mixture.
+Selective loss therefore changes the mole fractions inside a premix as well as the amount of
+active material in the article. The original `dispensed_masses_g` remain available for comparison.
+The counted summary reports `mean_net_loss_g` as the sum of `mean_assigned_outgoing_g` and
+`mean_unassigned_net_loss_g`. The balance cannot independently establish the declared q values.
+
 On the supplied grid, mean front heat uptake is about 18.46 and 18.20 kJ/m² for contacts one
 and two. Quadrupling the article and probe cell counts and dividing both time steps and
 `grid_K` by four gives 18.56 and 18.31 kJ/m². These estimates test numerical sensitivity only.

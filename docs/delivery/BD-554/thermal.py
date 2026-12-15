@@ -308,6 +308,7 @@ def calculate(op, args):
                  "phase_witness": witness.phase_witness,
                  "phase_design": witness.phase_design,
                  "eutectic_requirements": activity.eutectic_requirements,
+                 "eutectic_contrast": activity.eutectic_contrast,
                  "branch_consistency": activity.branch_consistency,
                  "liquid_support": activity.liquid_support,
                  "liquidus_from_gibbs": activity.liquidus_from_gibbs,

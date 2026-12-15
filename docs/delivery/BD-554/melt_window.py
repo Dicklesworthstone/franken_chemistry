@@ -47,9 +47,11 @@ class Solid:
 
 def equilibrium(solids, grams, t):
     """Solve L = sum(min(n_i, s_i L)) on the stable branch, per compartment."""
-    require(len(grams) == len(solids) and all(g > 0 and isfinite(g) for g in grams),
+    require(isfinite(t) and t > 0, "expected a positive kelvin temperature")
+    require(len(grams) == len(solids) > 0 and all(g > 0 and isfinite(g) for g in grams),
             "expected strictly positive component masses")
     n = [g / p.g_mol for g, p in zip(grams, solids)]
+    require(all(x > 0 and isfinite(x) for x in n), "unresolved component mole amount")
     s, h = zip(*(p.at(t) for p in solids))
     require(abs(fsum(s) - 1) > 1e-10, "coexistence at endpoint needs a phase fraction or shifted temperature")
     liquid = [0.] * len(n)
@@ -58,9 +60,10 @@ def equilibrium(solids, grams, t):
         available = set(range(len(n)))
         for _ in n:
             free = fsum(n[i] for i in available)
-            denom = 1 - fsum(x for i, x in enumerate(s) if i not in available)
+            denom = fsum([1., *(-x for i, x in enumerate(s) if i not in available)])
             require(denom > 0 and free > 0, "ill-conditioned liquid fraction")
             total = free / denom
+            require(isfinite(total), "unresolved liquid mole total")
             excess = {i for i in available if n[i] > total * s[i]}
             if not excess:
                 liquid = [min(amount, total * x) for amount, x in zip(n, s)]
@@ -68,7 +71,7 @@ def equilibrium(solids, grams, t):
                 break
             available -= excess
         else:
-            raise ValueError("no stable partition")
+            raise ValueError(f"unresolved liquid partition after {len(n)} active-set passes")
     return fsum(m * d for m, d in zip(liquid, h)), fsum(m * p.g_mol for m, p in zip(liquid, solids))
 
 
@@ -83,31 +86,107 @@ def state(cells, weights, t):
                 liquid_mass_fraction=min(1., fraction))
 
 
-def branches(cell, t, size):
-    """All possible solid sets at t. Each gives linear inequalities and an enthalpy form."""
-    import numpy as np
+def dot(x, y):
+    return sum((a * b for a, b in zip(x, y, strict=True) if a and b), Fraction(0))
 
-    rows = np.zeros((len(cell), size))
-    for k, (p, indices) in enumerate(cell):
-        rows[k, indices] = 1 / p.g_mol
-    s, h = map(np.array, zip(*(p.at(t) for p, _ in cell)))
+
+def scaled(a, row):
+    return tuple(a * x for x in row)
+
+
+def combine(rows):
+    return tuple(map(sum, zip(*rows, strict=True)))
+
+
+def difference(x, y):
+    return tuple(a - b for a, b in zip(x, y, strict=True))
+
+
+def check_certificate(A, b, multipliers, objective=None, point=None):
+    """Check against the input inequalities, independently of any tableau or pivot decisions."""
+    require(len(multipliers) == len(b) and min(multipliers) >= 0, "invalid inequality multipliers")
+    lhs = tuple(dot(multipliers, col) for col in zip(*A, strict=True))
+    rhs = dot(multipliers, b)
+    if point is None:
+        # x >= 0 cannot satisfy 0 <= (lambda A)x <= lambda b < 0.
+        require(min(lhs) >= 0 and rhs < 0, "unresolved phase exclusion")
+    else:
+        require(min(point) >= 0 and all(dot(row, point) <= bound for row, bound in zip(A, b, strict=True))
+                and min(difference(lhs, objective)) >= 0 and rhs == dot(objective, point),
+                "unresolved phase optimum")
+
+
+def region_extrema(A, b, cost, budget):
+    """Min and max witnesses for Ax <= b, x >= 0. Only a checked contradiction returns None."""
+    n, m = len(cost), len(A)
+    # Slack columns start as I and track the multipliers on the original rows.
+    rows = [list(map(Fraction, row)) + [Fraction(i == k) for k in range(m)] + [Fraction(bound)]
+            for i, (row, bound) in enumerate(zip(A, b, strict=True))]
+    basis = list(range(n, n + m))
+
+    def pivot(i, j):
+        require(next(budget, None) is not None, "phase pivot limit exhausted")
+        rows[i] = [a / rows[i][j] for a in rows[i]]
+        for k, row in enumerate(rows):
+            if k != i and row[j]:
+                rows[k] = [a - row[j] * v if v else a for a, v in zip(row, rows[i], strict=True)]
+        basis[i] = j
+
+    # Dual simplex with zero cost. Break ties by variable index (Bland's rule).
+    while True:
+        i = min((k for k, row in enumerate(rows) if row[-1] < 0), key=basis.__getitem__, default=None)
+        if i is None:
+            break
+        j = next((k for k, a in enumerate(rows[i][:-1]) if a < 0), None)
+        if j is None:
+            check_certificate(A, b, rows[i][n:-1])
+            return None
+        pivot(i, j)
+
+    def maximize(objective):
+        while True:
+            # Reduced costs of the slacks give the dual multipliers.
+            reduced = [-x for x in objective] + [Fraction(0)] * m
+            for basic, row in zip(basis, rows, strict=True):
+                if basic < n and objective[basic]:
+                    for k, a in enumerate(row[:-1]):
+                        if a:
+                            reduced[k] += objective[basic] * a
+            j = next((k for k, a in enumerate(reduced) if a < 0), None)
+            if j is None:
+                point = [Fraction(0)] * n
+                for basic, row in zip(basis, rows, strict=True):
+                    if basic < n:
+                        point[basic] = row[-1]
+                check_certificate(A, b, reduced[n:], objective, point)
+                return point
+            leaving = [(row[-1] / row[j], basis[i], i) for i, row in enumerate(rows) if row[j] > 0]
+            require(leaving, "unresolved unbounded phase objective")
+            pivot(min(leaving)[2], j)
+
+    return maximize(scaled(-1, cost)), maximize(cost)
+
+
+def branches(cell, t, moles):
+    """Linear phase constraints for the binary64 saturation values, held fixed."""
+    s, h = [tuple(map(Fraction, values)) for values in zip(*(p.at(t) for p, _ in cell))]
     require(abs(fsum(s) - 1) > 1e-10, "ambiguous phase fraction")
-    if fsum(s) < 1:
-        yield frozenset(range(len(cell))), [], np.zeros(size)
+    if sum(s) < 1:
+        yield frozenset(range(len(cell))), [], scaled(0, moles[0])
         return
-    # For the set S of species with crystals remaining, n_liq_i = s_i L in S
-    # and n_liq_i = n_i elsewhere. The material balance determines L.
     for flags in product(*[(False, True) if x < 1 else (False,) for x in s]):
         active = frozenset(i for i, flag in enumerate(flags) if flag)
-        denom = 1 - fsum(s[i] for i in active)
+        denom = Fraction(1) - sum(s[i] for i in active)
+        # L * denom equals the positive free inventory. All-active would require sum(s) = 1.
         if denom <= 0:
             continue
-        require(denom > 1e-11, "ill-conditioned saturation boundary")
-        total = rows[np.logical_not(flags)].sum(axis=0) / denom
-        sat = s[:, None] * total
-        residuals = [sat[i] - row if i in active else row - sat[i]
-                     for i, row in enumerate(rows)]
-        yield active, residuals, h @ np.where(np.array(flags)[:, None], sat, rows)
+        free = combine(row for i, row in enumerate(moles) if i not in active)
+        liquid = scaled(1 / denom, free)
+        sat = [scaled(x, liquid) for x in s]
+        residuals = [difference(sat[i], row) if i in active else difference(row, sat[i])
+                     for i, row in enumerate(moles)]
+        yield active, residuals, combine(scaled(h[i], sat[i] if i in active else row)
+                                         for i, row in enumerate(moles))
 
 
 def window(cells, masses, cold, hot):
@@ -117,90 +196,133 @@ def window(cells, masses, cold, hot):
     return dict(cold=a, hot=b, window_J_g=heat)
 
 
-def optimize(cells, names, support, cold, hot):
-    """Linear-fractional optimization on every feasible pair of phase regions."""
-    import numpy as np
-    from scipy.optimize import linprog
-
+def optimize(cells, names, support, cold, hot, *, pivot_limit=50000):
+    """Optimize both temperatures on the same balance, including interior phase boundaries."""
+    require(isfinite(cold) and isfinite(hot) and 0 < cold < hot, "expected increasing kelvin endpoints")
     readings, scale, offset = support
-    ratios = [float(d / a) for d, a in product(offset, scale)]
+    groups = [indices for cell in cells for _, indices in cell]
+    require(0 < len(groups) <= 10 and all(cells), "expected one to ten components for phase enumeration")
+    require(len(names) == len(readings) == len(set(names)) and all(groups)
+            and sorted(j for group in groups for j in group) == list(range(len(names))),
+            "phase groups must partition the feed slots")
+    require(0 < scale[0] <= scale[1] and offset[0] <= offset[1], "invalid calibration")
+    ratios = [Fraction(d) / Fraction(a) for d, a in product(offset, scale)]
     u_lo, u_hi = min(ratios), max(ratios)
-    # z_i = (reading_i + u) w, w = 1 / sum(reading_i + u), v = u w.
-    # Normalize the mass scale so the optimization is invariant to batch size.
-    ref = float(sum(hi for _, hi in readings))
-    require(ref > 0 and isfinite(ref), "invalid reference mass")
-    size = len(names) + 2
-    z = np.eye(size)
-    w, v = z[-2:]
-    limits = [u_lo / ref * w - v, v - u_hi / ref * w]
-    for i, (lo, hi) in enumerate(readings):
-        limits.extend([float(lo) / ref * w + v - z[i], z[i] - float(hi) / ref * w - v])
-    require(sum(len(c) for c in cells) <= 10, "too many components for phase enumeration")
+    require(all(0 <= lo <= hi and lo + u_lo > 0 for lo, hi in readings), "invalid weighing box")
+    # Normalize by M = sum(reading_i + u), u = offset/scale. Nonnegative variables
+    # are the group mass fractions, w = 1/M and v = (u - u_lo)/M. One common
+    # interpolation within each group's intervals attains every intermediate sum.
+    size = len(groups) + 2
+    unit = [tuple(Fraction(i == j) for j in range(size)) for i in range(size)]
+    w, v = unit[-2:]
+    total = combine(unit[:-2])
+    limits = [total, scaled(-1, total), difference(v, scaled(u_hi - u_lo, w))]
+    bounds = [1, -1, 0]
+    mass_box = []
+    for row, group in zip(unit[:-2], groups, strict=True):
+        adjusted = difference(row, scaled(len(group), v))
+        low, high = [sum(readings[i][k] + u_lo for i in group) for k in (0, 1)]
+        mass_box.append((low, high + len(group) * (u_hi - u_lo)))
+        limits.extend([difference(scaled(low, w), adjusted), difference(adjusted, scaled(high, w))])
+        bounds.extend([0, 0])
+
+    def contradicts_box(row):
+        # Divide by positive w. Even letting every group choose its own offset,
+        # this phase inequality must be <= 0 somewhere. Equality stays in play.
+        return sum(c * (lo if c > 0 else hi)
+                   for c, (lo, hi) in zip(row[:-2], mass_box, strict=True) if c) > 0
+
     options = []
+    fractions = iter(unit[:-2])
     for cell in cells:
-        low, high = [list(branches(cell, t, size)) for t in (cold, hot)]
-        # As T rises, every saturation limit rises and the liquid inventory cannot fall.
-        options.append([(a + b, y - x) for start, a, x in low for end, b, y in high
-                        if end <= start])
-        require(prod(map(len, options)) <= 4096, "phase enumeration exceeds 4096 regions")
-    extrema = {}
+        moles = [scaled(1 / Fraction(p.g_mol), next(fractions)) for p, _ in cell]
+        low, high = [list(branches(cell, t, moles)) for t in (cold, hot)]
+        pairs = []
+        cap = 4096 // prod(map(len, options))
+        for start, a, x in low:
+            for end, b, y in high:
+                # Positive fusion heats imply nondecreasing saturations and liquid inventory.
+                if end <= start:
+                    require(len(pairs) < cap, "phase enumeration exceeds 4096 regions")
+                    pairs.append((a + b, difference(y, x)))
+        require(pairs, "unresolved phase enumeration")
+        options.append(pairs)
+
+    regions = prod(map(len, options))
+    budget = iter(range(pivot_limit))
+    best = {}
     feasible = 0
-    for branch in product(*options):
-        constraints = np.array(limits + [row for rr, _ in branch for row in rr])
-        norm = np.abs(constraints).max(axis=1)
-        constraints = constraints[norm > 0] / norm[norm > 0, None]
-        objective = sum(h for _, h in branch)
-        require(np.isfinite(objective).all() and np.isfinite(constraints).all(), "nonfinite phase region")
-        for sign, label in ((1, "min"), (-1, "max")):
-            result = linprog(sign * objective / max(1., abs(objective).max()),
-                             A_ub=constraints, b_ub=np.zeros(len(constraints)),
-                             A_eq=[z[:-2].sum(axis=0)], b_eq=[1.],
-                             bounds=[(0, None)] * (size - 1) + [(None, None)],
-                             method="highs", options={"primal_feasibility_tolerance": 1e-9,
-                                                      "dual_feasibility_tolerance": 1e-9})
-            if sign == 1 and result.status == 2:
-                break
-            require(result.success, "phase region optimization failed")
-            answer = witness(result.x, ref, support, names, u_lo, u_hi)
-            value = window(cells, list(answer["mass_g"].values()), cold, hot)["window_J_g"]
-            require(abs(value - objective @ result.x) <= 2e-6 * max(1, abs(value)),
-                    "phase solution disagrees with direct mass balance")
-            if label not in extrema or sign * value < sign * extrema[label]["window_J_g"]:
-                extrema[label] = dict(window_J_g=value, **answer)
-        else:
-            feasible += 1
-    require(feasible > 0, "no feasible weighing realization")
-    return dict(regions=prod(map(len, options)), feasible=feasible, **extrema)
+    for index, branch in enumerate(product(*options), 1):
+        phase = [row for rows, _ in branch for row in rows]
+        if any(contradicts_box(row) for row in phase):
+            continue
+        cost = combine(h for _, h in branch)
+        try:
+            points = region_extrema(limits + phase, bounds + [0] * len(phase), cost, budget)
+        except (ArithmeticError, ValueError) as err:
+            raise ValueError(f"unresolved phase region {index}/{regions} after {feasible} feasible "
+                             f"solutions, withholding partial extrema ({err})") from err
+        if points is None:
+            continue
+        feasible += 1
+        for label, sign, point in zip(("min", "max"), (1, -1), points, strict=True):
+            value = dot(cost, point)
+            if label not in best or sign * value < sign * best[label][0]:
+                best[label] = value, point
+    require(feasible, "unresolved partition of a positive weighing box")
+    result = dict(regions=regions, feasible=feasible, excluded=regions - feasible)
+    for label, (value, point) in best.items():
+        answer = witness(point, groups, support, names, u_lo)
+        replay = window(cells, list(answer["mass_g"].values()), cold, hot)["window_J_g"]
+        require(isfinite(float(value)) and abs(replay - float(value)) <= 2e-6 * max(1, abs(replay)),
+                "phase solution disagrees with direct mass balance")
+        result[label] = dict(window_J_g=float(value), replay_J_g=replay, **answer)
+    return result
 
 
-def witness(solution, ref, support, names, u_lo, u_hi):
+def witness(point, groups, support, names, u_lo):
     readings, scale, offset = support
-    w, v = solution[-2:]
+    w, v = point[-2:]
     require(w > 0, "nonpositive normalization")
-    u = min(u_hi, max(u_lo, float(v * ref / w)))
-    # Intersect the calibration box with offset = u * scale.
-    a = float(scale[0])
+    u = u_lo + v / w
+    a = Fraction(scale[0])
     if u:
-        a = min(float(scale[1]), max(a, min(float(d) / u for d in offset)))
-    # Produce a replayable choice on a fixed decimal grid. Keep non-grid support
-    # endpoints exact and check that snapping didn't change the result.
-    def select(value, bounds):
-        return min(bounds[1], max(bounds[0], Fraction(round(value * 10**9), 10**9)))
+        a = max(a, min(d / u for d in offset))
+    require(a <= scale[1] and offset[0] <= a * u <= offset[1], "unresolved shared calibration")
 
+    def select(value, bounds):
+        # Keep support endpoints exact. Shorten interior readings to a relative
+        # decimal grid for recipe arguments, even for sub-nanogram supports.
+        lo, hi = bounds
+        require(lo <= value <= hi, "witness outside support")
+        if value in bounds or not value:
+            return Fraction(value)
+        digits = len(str(value.denominator)) - len(str(abs(value.numerator)))
+        factor = 10 ** max(0, 12 + digits)
+        return min(hi, max(lo, Fraction(round(value * factor), factor)))
+
+    d = select(a * u, offset)
     a = select(a, scale)
-    d = select(float(a) * u, offset)
+    indicated = [None] * len(names)
+    for fraction, group in zip(point[:-2], groups, strict=True):
+        low = sum(readings[i][0] + u for i in group)
+        width = sum(readings[i][1] - readings[i][0] for i in group)
+        excess = fraction / w - low
+        require(0 <= excess <= width, "unresolved group indication")
+        position = excess / width if width else Fraction(0)
+        for i in group:
+            lo, hi = readings[i]
+            indicated[i] = select(lo + position * (hi - lo), readings[i])
     args = ["--balance-point", str(a), str(d), "modeled-window-extreme"]
-    indicated = {}
-    corrected = {}
-    for name, (lo, hi), z in zip(names, readings, solution[:-2]):
-        g = select(float(z * ref / w - u), (lo, hi))
-        args.extend(["--feed-reading", name, str(g)])
-        indicated[name], corrected[name] = str(g), float(g * a + d)
-    total = fsum(corrected.values())
-    require(total > 0 and all(abs(m / total - z) < 1e-7
-                              for m, z in zip(corrected.values(), solution[:-2])),
+    masses = [g * a + d for g in indicated]
+    total = sum(masses)
+    require(min(masses) > 0 and all(abs(sum(masses[i] for i in group) / total - x) < Fraction(1, 10**7)
+                                    for x, group in zip(point[:-2], groups, strict=True)),
             "could not replay the weighing witness")
-    return dict(scale=str(a), offset_g=str(d), indicated_g=indicated, mass_g=corrected, recipe_args=args)
+    for name, g in zip(names, indicated, strict=True):
+        args.extend(["--feed-reading", name, str(g)])
+    return dict(scale=str(a), offset_g=str(d), indicated_g=dict(zip(names, map(str, indicated))),
+                mass_g=dict(zip(names, map(float, masses))), recipe_args=args)
 
 
 def unique(pairs):
@@ -320,25 +442,47 @@ def check_article(weighing, readings, scales, offsets):
     mass = tuple(indicated[i]*scales[i] + offsets[i] for i in (0, 1))
     require(indicated[0] >= 0 and mass[0] > 0 and interval(article["corrected_mass"], "g") == mass,
             "inconsistent or nonpositive article mass support")
-    # Each feed indication has an offset, the whole article has just one.
-    # The raw difference can change sign so test both scale endpoints.
-    def loss(i, choose):
-        delta = sum(r[i] for r in readings.values()) - indicated[1-i]
-        return choose(a*delta for a in scales) + (len(readings)-1)*offsets[i]
-
-    losses = loss(0, min), loss(1, max)
-    require(losses[0] >= 0 and interval(article["unassigned_net_loss"], "g") == losses,
-            "inconsistent net loss or possible mass gain")
     require(isinstance(article["retained"], list), "expected retained article slots")
     retained = unique((r["slot"], r) for r in article["retained"])
     require(retained.keys() <= readings.keys() and all(sourced(r["retention_source"]) for r in retained.values()),
             "unknown retained slot or missing retention source")
+    partial = {}
+    fields = {"retained_input_fraction", "conditional", "retained_mass_projection", "outgoing_mass_projection"}
+    for name, row in retained.items():
+        if not fields.intersection(row):
+            continue
+        require(fields <= row.keys() and row["conditional"] is True, "incomplete partial retention declaration")
+        q = rational(row["retained_input_fraction"])
+        require(0 <= q <= 1, "invalid partial retention fraction")
+        partial[name] = q
+        original = tuple(readings[name][i]*scales[i] + offsets[i] for i in (0, 1))
+        require(interval(row["retained_mass_projection"], "g") == tuple(q*x for x in original)
+                and interval(row["outgoing_mass_projection"], "g") == tuple((1-q)*x for x in original),
+                "inconsistent partial retention mass projections")
+
+    def loss(weights):
+        # Compute feed minus article on the same balance, subtracting assigned
+        # outgoing mass before projection. The offset coefficient may be negative.
+        coefficient = sum(weights.values()) - 1
+        def bound(i, choose):
+            delta = sum(q*readings[k][i] for k, q in weights.items()) - indicated[1-i]
+            return choose(a*delta + coefficient*d for a, d in product(scales, offsets))
+        return bound(0, min), bound(1, max)
+
+    require(("net_loss" in article) == bool(partial), "missing or unexpected partial retention net loss")
+    if partial:
+        require(interval(article["net_loss"], "g") == loss(dict.fromkeys(readings, 1)),
+                "inconsistent total net loss")
+    losses = loss({k: partial.get(k, 1) for k in readings})
+    require(losses[0] >= 0 and interval(article["unassigned_net_loss"], "g") == losses,
+            "inconsistent net loss or possible mass gain")
 
     def projection(names):
         # At fixed readings this ratio is monotone or constant in offset/scale.
+        weight = sum(partial.get(k, 1) for k in names)
         def bound(i, choose):
-            raw = sum(readings[k][i] for k in names)
-            return choose((a*raw + len(names)*d)/(a*indicated[1-i] + d)
+            raw = sum(partial.get(k, 1)*readings[k][i] for k in names)
+            return choose((a*raw + weight*d)/(a*indicated[1-i] + d)
                           for a, d in product(scales, offsets))
         return bound(0, min), bound(1, max)
 
@@ -353,23 +497,40 @@ def check_article(weighing, readings, scales, offsets):
 def check_article_point(article, point):
     """Call only after replaying every feed reading and the article support."""
     selected = point["article"]
-    require(isinstance(selected, dict) and selected.keys() == {
-        "indicated_g", "corrected_g", "unassigned_net_loss_g", "retained", "remainder_fraction"},
-        "expected only final readings and whole-article fractions")
+    keys = {"indicated_g", "corrected_g", "unassigned_net_loss_g", "retained", "remainder_fraction"}
+    fields = {"slot", "fraction"}
+    if "net_loss" in article:
+        keys.add("net_loss_g")
+        fields.update(("retained_mass_g", "outgoing_mass_g"))
+    require(isinstance(selected, dict) and selected.keys() == keys,
+            "expected only final readings and whole-article fractions")
     raw = rational(selected["indicated_g"])
     lo, hi = interval(article["indicated"], "g")
     mass = raw*rational(point["scale"]) + rational(point["offset_g"])
     feed = {s["slot"]: rational(s["corrected_g"]) for s in point["slots"]}
+    net_loss = sum(feed.values()) - mass
     require(lo <= raw <= hi and mass == rational(selected["corrected_g"])
-            and sum(feed.values()) - mass == rational(selected["unassigned_net_loss_g"]),
+            and ("net_loss" not in article or net_loss == rational(selected["net_loss_g"])),
             "inconsistent article reading, corrected mass or net loss")
     require(isinstance(selected["retained"], list) and all(
-        isinstance(s, dict) and s.keys() == {"slot", "fraction"} for s in selected["retained"]),
-        "expected selected retained slots")
-    shares = unique((r["slot"], rational(r["fraction"])) for r in selected["retained"])
-    require(shares == {r["slot"]: feed[r["slot"]]/mass for r in article["retained"]}
-            and sum(shares.values()) + rational(selected["remainder_fraction"]) == 1,
-            "inconsistent retained fractions or article remainder")
+        isinstance(s, dict) and s.keys() == fields for s in selected["retained"]), "expected selected retained slots")
+    rows = unique((r["slot"], r) for r in selected["retained"])
+    require(rows.keys() == {r["slot"] for r in article["retained"]}, "different retained slots")
+    total = outgoing = Fraction(0)
+    for declaration in article["retained"]:
+        name = declaration["slot"]
+        row = rows[name]
+        kept = feed[name] * rational(declaration.get("retained_input_fraction", "1"))
+        lost = feed[name] - kept
+        if "net_loss" in article:
+            require(kept == rational(row["retained_mass_g"]) and lost == rational(row["outgoing_mass_g"]),
+                    "inconsistent selected retained or outgoing mass")
+        require(kept / mass == rational(row["fraction"]), "inconsistent retained fraction")
+        total += kept
+        outgoing += lost
+    require(net_loss - outgoing == rational(selected["unassigned_net_loss_g"]) >= 0
+            and 1 - total / mass == rational(selected["remainder_fraction"]) >= 0,
+            "inconsistent unassigned loss or article remainder")
 
 
 def bind(record, weighing, amounts):
@@ -631,6 +792,13 @@ def simulate(record, cards, cold, hot, weighing=None, activity=None):
         else:
             support = bind(record, weighing, amounts)
             result["weighed"] = optimize(cells, names, support, cold, hot)
+            if "article" in weighing:
+                # check_article already verified every joint combination. Heat is
+                # per gram of feed, so any supported final indication is a witness.
+                # Use the lower endpoint exactly and let the balance apply its offset once.
+                raw, _ = interval(weighing["article"]["indicated"], "g")
+                for label in ("min", "max"):
+                    result["weighed"][label]["recipe_args"].extend(["--article-reading", str(raw)])
     return result
 
 
@@ -640,7 +808,7 @@ def main():
     cli.add_argument("pure_cards")
     cli.add_argument("cold_K", type=float)
     cli.add_argument("hot_K", type=float)
-    cli.add_argument("--weighed", help="JSON from recipe weighed, or - for stdin (requires SciPy)")
+    cli.add_argument("--weighed", help="JSON from recipe weighed, or - for stdin")
     cli.add_argument("--activity", help="Optional original UNIFAC input for a separate last-solid comparison")
     args = cli.parse_args()
     try:

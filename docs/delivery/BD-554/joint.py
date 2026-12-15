@@ -66,11 +66,19 @@ class Empirical:
             return str(sum(n*value(k) for k, n in self.counts.items()) / self.total)
 
         sources = {s["slot"]: s["retention_source"] for s in article["retained"]}
-        return dict(source=article["source"], retention_sources=sources,
-                    mean_finished_g=mean(lambda k: Fraction(points[k]["corrected_g"])),
-                    mean_net_loss_g=mean(lambda k: Fraction(points[k]["unassigned_net_loss_g"])),
-                    mean_remainder_fraction=mean(lambda k: Fraction(points[k]["remainder_fraction"])),
-                    mean_retained_fraction={s: mean(lambda k: fractions[k][s]) for s in sources})
+        unassigned = mean(lambda k: Fraction(points[k]["unassigned_net_loss_g"]))
+        result = dict(source=article["source"], retention_sources=sources,
+                      mean_finished_g=mean(lambda k: Fraction(points[k]["corrected_g"])),
+                      mean_net_loss_g=unassigned,
+                      mean_remainder_fraction=mean(lambda k: Fraction(points[k]["remainder_fraction"])),
+                      mean_retained_fraction={s: mean(lambda k: fractions[k][s]) for s in sources})
+        if "net_loss" in article:
+            net = mean(lambda k: Fraction(points[k]["net_loss_g"]))
+            result.update(mean_net_loss_g=net, mean_unassigned_net_loss_g=unassigned,
+                          mean_assigned_outgoing_g=str(Fraction(net) - Fraction(unassigned)),
+                          conditional_retention={r["slot"]: r["retained_input_fraction"]
+                                                 for r in article["retained"] if "retained_input_fraction" in r})
+        return result
 
     def mean(self, values):
         require(values.keys() == self.counts.keys() and all(isfinite(v) for v in values.values()),

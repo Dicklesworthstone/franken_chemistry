@@ -1,6 +1,7 @@
 """Conditional finite-sample arithmetic and full thermal and network predictions."""
 from copy import deepcopy
 from fractions import Fraction
+from itertools import product
 import json
 from pathlib import Path
 import runpy
@@ -61,7 +62,162 @@ def finished():
     return recipe, receipt
 
 
+def partial_article(*, first=Fraction(1, 2), article_range=(59, 60)):
+    """Derive support independently from all 128 corners of a synthetic common-balance experiment."""
+    folder = HERE / "counted"
+    recipe = json.loads((folder / "recipe.json").read_bytes())
+    receipt = json.loads((folder / "finished-observations.json").read_bytes())
+    sample = receipt["sample"]
+    sample["weighing_record_blake3"] = "e" * 64
+    model = sample["reports"][0]
+    names = [s["slot"] for s in model["slots"]]
+    factors = {"A_decanoic": first, "A_dodecanoic": Fraction(1), "B_decanoic": Fraction(1, 2)}
+
+    def balance(scale, offset, raw, indications):
+        mass = raw*scale + offset
+        feed = {name: x*scale + offset for name, x in zip(names, indications, strict=True)}
+        kept = {k: feed[k]*q for k, q in factors.items()}
+        lost = {k: feed[k]-v for k, v in kept.items()}
+        net = sum(feed.values()) - mass
+        return dict(raw=raw, mass=mass, net=net, unassigned=net-sum(lost.values()),
+                    kept=kept, lost=lost, remainder=(mass-sum(kept.values()))/mass)
+
+    def ends(interval):
+        return (Fraction(interval["lo"]), Fraction(interval["hi"]))
+
+    cal = model["calibration"]
+    corners = [balance(a, d, g, xs) for a, d, g, *xs in product(
+        ends(cal["scale"]), ends(cal["offset"]), article_range, *(ends(s["indicated"]) for s in model["slots"]))]
+
+    def span(fn, unit="g"):
+        values = [fn(c) for c in corners]
+        return dict(lo=str(min(values)), hi=str(max(values)), unit=unit)
+
+    for row, g in zip(sample["reports"], article_range, strict=True):
+        row["weighing_record_blake3"] = sample["weighing_record_blake3"]
+        article = row["article"]
+        article.update(source="synthetic selective loss", indicated=span(lambda c: c["raw"]),
+                       corrected_mass=span(lambda c: c["mass"]), net_loss=span(lambda c: c["net"]),
+                       unassigned_net_loss=span(lambda c: c["unassigned"]),
+                       remainder_fraction_projection=span(lambda c: c["remainder"], "1"))
+        for part in article["retained"]:
+            k = part["slot"]
+            part["fraction_projection"] = span(lambda c: c["kept"][k]/c["mass"], "1")
+            if factors[k] != 1:
+                part.update(retention_source="synthetic declared retention", conditional=True,
+                            retained_input_fraction=str(factors[k]),
+                            retained_mass_projection=span(lambda c: c["kept"][k]),
+                            outgoing_mass_projection=span(lambda c: c["lost"][k]))
+        p = row["balance_point"]
+        raw = {s["slot"]: Fraction(s["indicated_g"]) for s in p["slots"]}
+        c = balance(Fraction(p["scale"]), Fraction(p["offset_g"]), g, [raw[k] for k in names])
+        p["article"] = dict(indicated_g=str(g), corrected_g=str(c["mass"]), net_loss_g=str(c["net"]),
+                            unassigned_net_loss_g=str(c["unassigned"]), remainder_fraction=str(c["remainder"]),
+                            retained=[dict(slot=k, fraction=str(v/c["mass"]), retained_mass_g=str(v),
+                                           outgoing_mass_g=str(c["lost"][k])) for k, v in c["kept"].items()])
+    return recipe, receipt
+
+
 class FinishedTests(unittest.TestCase):
+    def test_partial_retention_changes_composition_and_closes_the_counted_balance(self):
+        recipe, receipt = partial_article()
+        folder = HERE / "counted"
+        cmd = [sys.executable, "-IB", "-Werror", HERE / "cycles.py", "blend", folder / "recipe.json",
+               folder / "synthetic-cards.json", folder / "finished.json", folder / "protocol.json",
+               "--freeze-shift-K", "4", "--empirical", "-"]
+        output = subprocess.run(cmd, input=json.dumps(receipt).encode(), stdout=subprocess.PIPE, timeout=30)
+        report = json.loads(output.stdout)
+        self.assertEqual(output.returncode, 0, report.get("reason"))
+        means = report["empirical"]["article"]
+        self.assertEqual(means, bind(recipe, receipt).summary["article"])
+        self.assertFalse(report["admitted"])
+        self.assertEqual(report["grants"], [])
+        net = assigned = Fraction(0)
+        m = materials["m"]
+        cards = m["read"](folder / "synthetic-cards.json")
+        for row in receipt["sample"]["reports"]:
+            p = row["balance_point"]
+            count = receipt["counts"][p["source"]]
+            draw = report["draws"][p["source"]]
+            dispensed = {s["slot"]: Fraction(s["corrected_g"]) for s in p["slots"]}
+            kept = {s["slot"]: Fraction(s["retained_mass_g"]) for s in p["article"]["retained"]}
+            finished_mass = Fraction(p["article"]["corrected_g"])
+            net += count*(sum(dispensed.values())-finished_mass)
+            assigned += count*sum(dispensed[k]-v for k, v in kept.items())
+            self.assertEqual(draw["dispensed_masses_g"], {k: float(v) for k, v in dispensed.items()})
+            self.assertEqual(Fraction(draw["active_mass_g"]), sum(kept.values()))
+            self.assertEqual(draw["conditional_retention"]["A_decanoic"], "1/2")
+            # Compare with the retained active blend on its own mass basis, then
+            # dilute by the independently calculated finished article loading.
+            active = set(kept)
+            amounts, _, cells, _ = m["prepare"](recipe, cards, active_slots=active)
+            def heat(weights):
+                masses = [float(weights.get(k, 0)) for k in amounts]
+                result = m["window"](cells, masses, 295.15, 307.15)
+                return result["window_J_g"]*float(sum(kept.values())/finished_mass)
+            final = draw["layers"][0]["melt"][-1][1]
+            self.assertAlmostEqual(final, heat(kept))
+            self.assertGreater(abs(final-heat({k: dispensed[k] for k in active})), .01)
+        total = sum(receipt["counts"].values())
+        self.assertEqual(Fraction(means["mean_net_loss_g"]), net/total)
+        self.assertEqual(Fraction(means["mean_assigned_outgoing_g"]), assigned/total)
+        self.assertEqual(Fraction(means["mean_unassigned_net_loss_g"]), (net-assigned)/total)
+
+    def test_zero_retention_is_valid_for_balance_but_cannot_supply_transition_heat(self):
+        recipe, receipt = partial_article(first=Fraction(0), article_range=(42, 43))
+        summary = bind(recipe, receipt).summary["article"]
+        self.assertEqual(summary["mean_retained_fraction"]["A_decanoic"], "0")
+        folder = HERE / "counted"
+        cards = json.loads((folder / "synthetic-cards.json").read_bytes())
+        test = json.loads((folder / "finished.json").read_bytes())
+        row = receipt["sample"]["reports"][0]
+        blend_input = probe["c"]["ex"]["blend_input"]
+        with self.assertRaisesRegex(ValueError, "positive retention"):
+            blend_input(recipe, cards, test, row)
+        test["retained_pcm"]["slots"].remove("A_decanoic")
+        _, source = blend_input(recipe, cards, test, row)
+        self.assertNotIn("A_decanoic", source["compartments"][0])
+
+    def test_partial_loss_uses_the_signed_offset_coefficient(self):
+        # One 16 g reading less a declared half loss, against an 8 g article.
+        # Offset d enters the unassigned balance as -d/2. The article can gain
+        # mass at d=1 even though both ends show a positive total loss of 8 g.
+        def span(lo, hi, unit="g"):
+            return dict(lo=str(lo), hi=str(hi), unit=unit)
+
+        part = dict(slot="a", retention_source="synthetic", conditional=True, retained_input_fraction="1/2",
+                    retained_mass_projection=span(8, "17/2"), outgoing_mass_projection=span(8, "17/2"),
+                    fraction_projection=span("17/18", 1, "1"))
+        article = dict(basis="whole-finished-article", admitted=False, residual_gap="0",
+                       method="shared-calibration-loss-and-retention-extrema", source="test",
+                       feed_source="feed", calibration_source="common", indicated=span(8, 8),
+                       corrected_mass=span(8, 9), net_loss=span(8, 8), unassigned_net_loss=span("-1/2", 0),
+                       retained=[part], remainder_fraction_projection=span(0, "1/18", "1"))
+        weighing = dict(article=article, source="feed", calibration=dict(source="common"))
+        with self.assertRaisesRegex(ValueError, "mass gain"):
+            materials["m"]["check_article"](weighing, {"a": (16, 16)}, (1, 1), (0, 1))
+
+    def test_partial_support_and_selected_loss_must_both_reconcile(self):
+        recipe, receipt = partial_article()
+        for mutate in (
+            lambda a, p: a.pop("net_loss"),
+            lambda a, p: a["net_loss"].update(lo="0"),
+            lambda a, p: a["unassigned_net_loss"].update(lo="0"),
+            lambda a, p: a["retained"][0].update(conditional=1),
+            lambda a, p: a["retained"][0].update(retained_input_fraction="3/2"),
+            lambda a, p: a["retained"][0]["outgoing_mass_projection"].update(hi="0"),
+            lambda a, p: a["retained"][0]["retained_mass_projection"].update(lo="0"),
+            lambda a, p: p["retained"][0].update(outgoing_mass_g="0"),
+            lambda a, p: p["retained"][1].update(retained_mass_g="0"),
+            lambda a, p: p.update(net_loss_g=p["unassigned_net_loss_g"]),
+            lambda a, p: p.update(unassigned_net_loss_g=p["net_loss_g"]),
+        ):
+            altered = deepcopy(receipt)
+            for row in altered["sample"]["reports"]:
+                mutate(row["article"], row["balance_point"]["article"])
+            with self.subTest(line=mutate.__code__.co_firstlineno), self.assertRaises(ValueError):
+                bind(recipe, altered)
+
     def test_regular_contacts_with_one_remaining_pure_compartment(self):
         folder = HERE / "counted"
         command = [sys.executable, "-IB", "-W", "error", HERE / "cycles.py", "blend",

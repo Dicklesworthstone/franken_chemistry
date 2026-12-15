@@ -52,6 +52,83 @@ def grouped(xs, a=None, b=None):
     return req
 
 
+class EutecticContrast(unittest.TestCase):
+    @staticmethod
+    def request(**changes):
+        args = dict(pair=["A", "B"], pressure_Pa=100000, molar_mass_g_mol={"A": 100, "B": 200},
+                    low_x_first=[.2, .4], high_x_first=[.6, .75], target_x_first=.5,
+                    mass_fraction_error=.01)
+        return dict(operation="eutectic_contrast", inputs=args | changes)
+
+    def test_cli_conserves_both_components_at_every_corner(self):
+        out = run_cli(self.request())
+        self.assertEqual((out["colour"], out["admitted"], out["grants"]), ("Estimated", False, []))
+        self.assertAlmostEqual(out["target"]["mass_fraction_first"], 1/3)
+        for case in ("target", "maximin"):
+            result = out[case]
+            w = result["mass_fraction_first"]
+            self.assertAlmostEqual(result["x_first"], 2*w/(1+w))
+            for key, switches, pure in (("low_switch", [.2, .4], 1), ("high_switch", [.6, .75], 0)):
+                branch = result[key]
+                self.assertEqual(branch["last_solid"], "A" if pure else "B")
+                fractions = []
+                for x in switches:
+                    liquid = x/(2-x)
+                    for feed in (w-.01, w+.01):
+                        # One unit of feed = primary crystal + eutectic liquid.
+                        quantity = (feed-liquid)/(pure-liquid)
+                        self.assertAlmostEqual(quantity*(1-pure)+(1-quantity)*(1-liquid), 1-feed)
+                        fractions.append(quantity)
+                lo, hi = branch["primary_mass_fraction"]
+                self.assertAlmostEqual(lo, min(fractions))
+                self.assertAlmostEqual(hi, max(fractions))
+        opt = out["maximin"]
+        self.assertAlmostEqual(opt["low_switch"]["primary_mass_fraction"][0],
+                               opt["high_switch"]["primary_mass_fraction"][0])
+        self.assertGreater(opt["minimum_primary_mass_fraction"], out["target"]["minimum_primary_mass_fraction"])
+
+    def test_species_swap_and_worst_case_optimum(self):
+        base = thermal.estimate(self.request())["maximin"]
+        reverse = thermal.estimate(self.request(pair=["B", "A"], low_x_first=[.25, .4],
+                                                high_x_first=[.6, .8]))["maximin"]
+        self.assertAlmostEqual(base["x_first"] + reverse["x_first"], 1)
+        self.assertAlmostEqual(base["mass_fraction_first"] + reverse["mass_fraction_first"], 1)
+        self.assertAlmostEqual(base["minimum_primary_mass_fraction"], reverse["minimum_primary_mass_fraction"])
+        for i in range(1001):
+            w = i/1000
+            # Closest proposed liquid mass fractions are 1/4 and 3/7.
+            floor = min((w-.01-1/4)/(3/4), (3/7-w-.01)/(3/7))
+            self.assertLessEqual(floor, base["minimum_primary_mass_fraction"] + 1e-14)
+
+    def test_uncertain_comparison_cannot_mask_a_resolvable_design(self):
+        # At +/- 0.125 mass fraction, 0.375 touches 0.25 but 0.5
+        # stays strictly between 0.25 and 0.75 throughout the interval.
+        result = run_cli(self.request(molar_mass_g_mol={"A": 1, "B": 1},
+                                      low_x_first=[.25, .25], high_x_first=[.75, .75],
+                                      target_x_first=.375, mass_fraction_error=.125))
+        self.assertEqual(result["maximin"]["mass_fraction_first"], .5)
+        self.assertAlmostEqual(result["maximin"]["minimum_primary_mass_fraction"], 1/6)
+        self.assertEqual(result["target"]["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertNotIn("low_switch", result["target"])
+        self.assertNotIn("high_switch", result["target"])
+
+    def test_touching_hypotheses_and_weighing_limits_do_not_resolve_identity(self):
+        for change in (dict(low_x_first=[.3, .6]), dict(high_x_first=[.3, .9]),
+                       dict(low_x_first=[.4, .3]), dict(target_x_first=.4),
+                       dict(mass_fraction_error=.1), dict(mass_fraction_error=True),
+                       dict(molar_mass_g_mol={"A": 100, "C": 200}), dict(pressure_Pa=0)):
+            with self.subTest(change=change), self.assertRaises(DomainError) as caught:
+                thermal.estimate(self.request(**change))
+            self.assertIs(caught.exception.detail["admitted"], False)
+            self.assertEqual(caught.exception.detail["grants"], [])
+        # Exactly touching intervals after weighing uncertainty leave zero signal.
+        args = dict(molar_mass_g_mol={"A": 1, "B": 1}, low_x_first=[.25, .25], high_x_first=[.75, .75])
+        with self.assertRaisesRegex(DomainError, "weighing precision"):
+            thermal.estimate(self.request(**args, mass_fraction_error=.25))
+        self.assertAlmostEqual(thermal.estimate(self.request(**args, mass_fraction_error=0))
+                               ["maximin"]["minimum_primary_mass_fraction"], 1/3)
+
+
 class EutecticRequirements(unittest.TestCase):
     @staticmethod
     def probe(qa, qb):

@@ -1,0 +1,210 @@
+"""Replay user commands against public data and shipped virtual protocols, without network access."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+HERE = Path(__file__).resolve().parent
+NOTEBOOK = HERE.parents[1] / "lab-notebook"
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def phase_design():
+    # Public cold-start predictions (not observations). Same species order as design.py.
+    archive = NOTEBOOK / "thermal-memory"
+    extension = archive / "extension"
+    pair = read(archive / "routes.json")["split"]["species"]
+    rows = read(extension / "cold.json")["rows"]
+    phases = {}
+    for key, molecule in zip(pair, ("CCCCCCCCCCCC(=O)O", "CCCCCCCCCCCCCCO"), strict=True):
+        def card(kind):
+            value, = {r["card"] for r in rows if r["target"] == molecule and r["kind"] == kind}
+            return value
+
+        # Constant enthalpy of fusion, G_liquid - G_crystal = H_fus (1 - T/T_m).
+        h = card("fusion_J_mol")
+        g = h * (1 - 150 / card("tm_K"))
+        phases[key] = dict(grid_K=[150, 500], pressure_Pa=94600,
+                           liquid=dict(g_ref_J_mol=[g, g], h_J_mol=[[h, h], [h, h]]),
+                           crystals={"high": dict(g_ref_J_mol=[0, 0], h_J_mol=[[0, 0], [0, 0]])})
+    return dict(recipe=read(extension / "split-report.json"), packages=["A", "B"], pair=pair,
+                phases=phases, molar_masses_g_mol=dict(zip(pair, [200.322, 214.393], strict=True)),
+                hot_K=315.15, read_K=305.15, guard_K=1, separation_K=4, hot_s=60,
+                exchange_g_s=1, increment_g=.001, source="Archived cold-start forecasts, constant fusion enthalpy")
+
+
+class ResearchCommands(unittest.TestCase):
+    def invoke(self, script, *args, request=None, status=0):
+        result = subprocess.run(
+            [sys.executable, "-IB", "-Werror", HERE / script, *args],
+            input="" if request is None else json.dumps(request, allow_nan=False),
+            cwd=HERE, text=True, capture_output=True, timeout=45, check=False,
+        )
+        self.assertEqual(result.returncode, status, (script, result.stderr, result.stdout[:600]))
+        return result
+
+    def estimate(self, script, *args, request=None, refused=False):
+        result = self.invoke(script, *args, request=request, status=2 if refused else 0)
+        report = json.loads(result.stdout)
+        self.assertIs(report["admitted"], False)
+        self.assertEqual(report["grants"], [])
+        if refused:
+            self.assertEqual(report["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        else:
+            self.assertNotIn("refusal", report)
+            self.assertEqual(report["colour"], "Estimated")
+        return report
+
+    def test_sealed_specimens_keep_units_uncertainty_and_method(self):
+        script = "../FW-50/inspect_anchors.py"
+        foam = ("--json", "--specimen", "PUF-PCM5.0", "--property", "latent_heat_melting_dsc",
+                "--property", "specific_heat_capacity_sensible")
+        report = json.loads(self.invoke(script, *foam).stdout)
+        self.assertEqual(report["grants"], [])
+        source, = report["sources"]
+        self.assertEqual((source["journey"], source["doi"]), ("J-A-01", "10.3390/ma11101896"))
+        rows = {row["property"]: row for row in source["rows"]}
+        self.assertEqual(len(source["rows"]), 2)
+        heat, capacity = rows["latent_heat_melting_dsc"], rows["specific_heat_capacity_sensible"]
+        self.assertEqual({heat["specimen"], capacity["specimen"]}, {"PUF-PCM5.0"})
+        self.assertEqual((heat["claim"], heat["value"], heat["unit"]), ("claim-49", "5242.0", "m^2*s^-2"))
+        self.assertEqual(heat["uncertainty"], {
+            "half_width": "126.6", "unit": heat["unit"],
+            "confidence": "0.682689492137086", "confidence_unit": "1",
+        }, "claim-49 must preserve its published uncertainty and the curator's one-sigma convention")
+        self.assertEqual((capacity["value"], capacity["unit"]), ("1620.0", "m^2*s^-2*K^-1"))
+        self.assertIsNone(capacity["uncertainty"])
+
+        models = json.loads(self.invoke(script, "--json", "--specimen", "SUPUR-1", "--model-only").stdout)
+        self.assertEqual(models["grants"], [])
+        self.assertEqual(models["seal"], report["seal"])
+        coating, = models["sources"]
+        self.assertEqual((coating["journey"], coating["pmcid"]), ("J-B-01", "PMC9319899"))
+        self.assertCountEqual([(r["specimen"], r["model"], r["value"], r["unit"]) for r in coating["rows"]],
+                              [("SUPUR-1", "affine elasticity at 10 Hz", "3900.0", "m^-3*mol"),
+                               ("SUPUR-1", "Flory-Rehner in toluene at 295 K", "2200.0", "m^-3*mol")])
+
+        # A partial match must not masquerade as a complete measurement set.
+        missing = "crosslink_density_dma_10Hz_affine"
+        failure = self.invoke(script, *foam, "--property", missing, status=1)
+        self.assertEqual(failure.stdout, "")
+        self.assertIn("No matching sealed literature row " + missing, failure.stderr)
+
+    def test_recovery_replays_published_foil_reversal(self):
+        args = ("PW05", "foam_contact.json", "--rest-grid-s", "300", "1800", "--freeze-grid-s", "600")
+        report = self.estimate("foam_contact.py", *args)
+        self.assertEqual((report["specimen"], report["foil"]), ("PW05", "P05"))
+        self.assertEqual(report["evidence"]["doi"], "10.3390/polym13121987")
+        # The archive is a numerical regression reference, not an independent physical measurement.
+        archive = NOTEBOOK / "cooling-rate" / "study3.jsonl"
+        records = [json.loads(line) for line in archive.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([r["rest_s"] for r in report["schedules"]], [300, 1800])
+        for schedule in report["schedules"]:
+            rest = schedule["rest_s"]
+            reference, = (r for r in records if r["material"] == "PW05" and r["refinement"] == 1
+                          and r["rest"] == rest and r["freeze"] == 600)
+            history, = schedule["histories"]
+            self.assertEqual(history["freeze_s"], 600)
+            self.assertEqual(len(history["contacts"]), 3)
+            for contact, front, gain in zip(history["contacts"], reference["front"], reference["foil"], strict=True):
+                self.assertAlmostEqual(contact["front_J_m2"], front, delta=1e-5)
+                self.assertAlmostEqual(contact["minus_foil_front_J_m2"], gain, delta=1e-5)
+                self.assertAlmostEqual(contact["front_J_m2"] - contact["foil_front_J_m2"], gain, delta=1e-5)
+            self.assertEqual(schedule["meets_targets"], min(reference["foil"]) > 0)
+        short, long = report["schedules"]
+        self.assertEqual(short["limiting_use"], 3)
+        self.assertLess(short["minimum_minus_foil_J_m2"], 0)
+        self.assertGreater(long["minimum_minus_foil_J_m2"], 0)
+        self.assertEqual(report["shortest_sampled_rest_s"], 1800)
+        invalid = self.estimate("foam_contact.py", "P05", "foam_contact.json", refused=True)
+        self.assertIn("paired foam", invalid["reason"])
+
+    def test_split_recipe_rejects_late_exchange_despite_pooled_clearance(self):
+        inputs = phase_design()
+        request = dict(operation="phase_design", inputs=inputs)
+        early = self.estimate("thermal.py", "-", request=request)
+        split = read(NOTEBOOK / "thermal-memory" / "routes.json")["split"]
+        self.assertEqual(early["command"]["route_id"], split["route"])
+        self.assertEqual(early["command"]["candidate_design_id"], split["candidate"])
+        self.assertEqual(early["command"]["grams"], [[3.796, 45.651], [40.201, 10.352]])
+        self.assertAlmostEqual(sum(map(sum, early["proposed_g"])), 100)
+        self.assertTrue(early["meets_design_screen"])
+        self.assertGreater(early["proposed"]["partial"]["margin_interval_K"][0], 0)
+        self.assertTrue(0 < early["delay_limit_s"] < 20)
+
+        inputs["delay_s"] = 20
+        late = self.estimate("thermal.py", "-", request=request)
+        self.assertEqual(late["proposed_g"], early["proposed_g"])
+        self.assertEqual(late["proposed"]["contact_s"], 40)
+        self.assertEqual(late["proposed"]["pooled"]["status"], "meets")
+        self.assertEqual(late["proposed"]["partial"]["status"], "misses")
+        self.assertLess(late["proposed"]["partial"]["margin_interval_K"][1], 0)
+        self.assertFalse(late["meets_design_screen"])
+        # Same contact dose requires proportionally more throughput after the delay.
+        self.assertAlmostEqual(late["proposed_contact"]["entry_g_s"] * 40,
+                               early["proposed_contact"]["entry_g_s"] * 60)
+        inputs["phases"][inputs["pair"][0]]["pressure_Pa"] = 96000
+        error = self.estimate("thermal.py", "-", request=request, refused=True)
+        self.assertIn("pressure", error["fix"])
+        self.assertNotIn("proposed_g", error)
+
+    def test_liquid_binary_control_reconstructs_acoustic_and_optical_observables(self):
+        # The supplied protocol uses a single midpoint. At x=1/4, reduced interpolation
+        # is the quadratic through the two pure controls and that midpoint. Apply
+        # Lagrange weights to extensive molar responses, never to speed or index.
+        source = read(HERE / "liquid_response.json")
+        self.assertEqual(source["x"], {"A": .25, "B": .75})
+        pair, = source["pairs"]
+        middle, = pair["samples"]
+        self.assertEqual((pair["ids"], middle["x"]), (["A", "B"], .5))
+        a, b = (source["components"][key] for key in ("A", "B"))
+        ma, mb = a["kg_mol"], b["kg_mol"]
+        mass = .25 * ma + .75 * mb
+        points = [(-1/8, ma, a), (3/8, mb, b), (3/4, (ma + mb) / 2, middle)]
+        weights = [(w * m / row["rho"], row) for w, m, row in points]
+        volume = sum(v for v, _ in weights)
+        compressibility = sum(v / (r["rho"] * r["c"]**2) for v, r in weights) / volume
+        refraction = sum(v * (r["n"]**2 - 1) / (r["n"]**2 + 2) for v, r in weights) / volume
+
+        report = self.estimate("liquid_response.py", "liquid_response.json")
+        self.assertEqual(report["mole_fractions"], source["x"])
+        self.assertEqual(report["frequency_MHz"], source["frequency_MHz"])
+        predicted = report["estimates"]
+        self.assertAlmostEqual(predicted["rho"], mass / volume)
+        self.assertAlmostEqual(predicted["c"], (volume / (mass * compressibility))**.5)
+        self.assertAlmostEqual(predicted["n"]**2, (1 + 2 * refraction) / (1 - refraction))
+        self.assertAlmostEqual(predicted["c"] * predicted["delay_10mm_us"], 10_000)
+        self.assertAlmostEqual(predicted["impedance_Rayl"], predicted["c"] * predicted["rho"])
+
+    def test_coating_reconnection_requires_an_interruption_on_both_grids(self):
+        result = self.estimate("reversible.py", "pulse-study.json", "--pulse", "pulse.json", "--refine-by", "2")
+        refinement = result["refinement"]
+        self.assertEqual(refinement["factor"], 2)
+        for run in (result, refinement["refined"]):
+            self.assertEqual(run["inputs"]["basis"], "illustrative")
+            criteria = run["pulse"]["criteria"]
+            times = run["pulse"]["observations"]
+            self.assertEqual([row["time_s"] for row in times], [160, 7360, 18160, 36160])
+            first, last = [row["cases"][0]["command"]["layered"] for row in (times[0], times[-1])]
+            self.assertFalse(first["skin_recovered"])
+            self.assertGreater(last["skin_recovery"], criteria["minimum_skin_recovery"])
+            self.assertGreater(last["body_retention"], criteria["minimum_body_retention"])
+            self.assertLess(last["body_retention"], first["body_retention"])
+            self.assertEqual(last["passes"], last["all_skin_off"])
+
+        def final(pulse):
+            return pulse["observations"][-1]["cases"][0]["command"]["layered"]
+
+        self.assertTrue(final(result["pulse"])["passes"])
+        self.assertFalse(final(refinement["refined"]["pulse"])["passes"])
+        joint = final(refinement["joint"])
+        self.assertCountEqual(joint["changed"], ["all_skin_off", "passes"])
+        self.assertFalse(joint["passes"])
+
+
+if __name__ == "__main__":
+    unittest.main()

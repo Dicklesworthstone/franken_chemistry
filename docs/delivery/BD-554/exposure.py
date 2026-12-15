@@ -357,6 +357,7 @@ def blend_input(record, cards, test, weighing=None, activity=None):
                       origin=weighing["origin"], weighing_record_blake3=weighing["weighing_record_blake3"])
     params = dict(test)
     grid = params.pop("grid_K")
+    source["masses_g" if active_slots is None else "dispensed_masses_g"] = dict(zip(amounts, weights))
     if active_slots is None:
         active = params.pop("active_mass_fraction")
     else:
@@ -365,11 +366,19 @@ def blend_input(record, cards, test, weighing=None, activity=None):
         model = params.pop("retained_pcm")
         article = weighing["balance_point"]["article"]
         retained = {s["slot"]: rational(s["fraction"]) for s in article["retained"]}
-        check(active_slots <= retained.keys() and positive(params["thickness_m"]),
-              "require full retention for each active slot and a positive thickness")
+        check(active_slots <= retained.keys() and all(retained[s] > 0 for s in active_slots)
+              and positive(params["thickness_m"]),
+              "require positive retention for each active slot and a positive thickness")
         share = sum(retained[s] for s in active_slots)
         active = float(share)
         mass = rational(article["corrected_g"])
+        if "net_loss_g" in article:
+            # Recompute within-cell mole ratios too. Changing only the loading
+            # would preserve the original feed's melting curve after selective loss.
+            weights = [float(retained[k]*mass) if k in active_slots else 0. for k in amounts]
+            source["conditional_retention"] = {r["slot"]: r["retained_input_fraction"]
+                                               for r in weighing["article"]["retained"]
+                                               if "retained_input_fraction" in r}
         params["rho_kg_m3"] = float(mass)/(1000*model["area_m2"]*params["thickness_m"])
         check(positive(params["rho_kg_m3"]), "invalid mass per article volume")
         source.update(basis="whole-finished-article", article_source=weighing["article"]["source"],
@@ -389,7 +398,6 @@ def blend_input(record, cards, test, weighing=None, activity=None):
             locations.append((name, [cell], fraction))
     stack = [(name, fraction, blend_curve(region, weights, species, params["initial_K"], params["hot_K"],
                                          active, grid, activity)) for name, region, fraction in locations]
-    source["masses_g" if active_slots is None else "dispensed_masses_g"] = dict(zip(amounts, weights))
     source.update(active_mass_fraction=active, grid_K=grid,
                   model="ideal with first-melt jumps" if activity is None else "sampled "+activity["model"])
     if activity is not None and activity["model"] == "regular":

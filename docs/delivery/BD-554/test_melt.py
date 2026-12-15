@@ -133,6 +133,126 @@ class PhaseTests(unittest.TestCase):
         self.assertLess(max(corners), 160)
         self.assertTrue(1 < F(answer["max"]["indicated_g"]["A"]) < 6)
 
+    def test_distinguish_boundary_contact_from_strictly_empty_region(self):
+        # At this mass ratio A just saturates the liquid. No float conversion
+        # of the indication can distinguish these three supports.
+        sat = F(a.at(305)[0])
+        edge = 3 * sat / (1 - sat)
+        eps = F(1, 10**30)
+        self.assertEqual(float(edge - eps), float(edge + eps))
+        for lo, count in ((edge - eps, 2), (edge, 2), (edge + eps, 1)):
+            support = ([(lo, edge + 2 * eps), (3, 3)], (1, 1), (0, 0))
+            with self.subTest(lo=lo):
+                result = m["optimize"]([[(a, [0]), (a, [1])]], ["A", "B"], support, 280, 305)
+                self.assertEqual((result["feasible"], result["excluded"]), (count, 3 - count))
+                for label in ("min", "max"):
+                    self.assertTrue(lo <= F(result[label]["indicated_g"]["A"]) <= edge + 2 * eps)
+
+    def test_tiny_contradiction_and_bad_certificates(self):
+        # Neither inequality alone excludes the nonnegative quadrant.
+        A = [(1, 1), (-1, -1)]
+        costs = [2, 1]
+        limit = F(1, 2)
+        eps = F(1, 10**30)
+        solve = m["region_extrema"]
+        lower, upper = solve(A, [limit, -limit], costs, iter(range(20)))
+        self.assertEqual((lower, upper), ([0, limit], [limit, 0]))
+        self.assertIsNone(solve(A, [limit, -limit - eps], costs, iter(range(20))))
+        check = m["check_certificate"]
+        with self.assertRaisesRegex(ValueError, "exclusion"):
+            check(A, [limit, -limit], [1, 1])
+        with self.assertRaisesRegex(ValueError, "exclusion"):
+            check(A, [limit, -limit - eps], [0, 1])
+        with self.assertRaisesRegex(ValueError, "multipliers"):
+            check(A, [limit, -limit], [-1, 0])
+        with self.assertRaisesRegex(ValueError, "optimum"):
+            check(A, [limit, -limit], [2, 0], costs, lower)
+        with self.assertRaisesRegex(ValueError, "optimum"):
+            check(A, [limit, -limit], [1, 0], costs, lower)
+
+    def test_unsolved_later_region_withholds_earlier_extrema(self):
+        support = ([(1, 6), (3, 3)], (1, 1), (0, 0))
+        cells = [[(a, [0]), (a, [1])]]
+        self.assertEqual(m["optimize"](cells, ["A", "B"], support, 280, 305)["feasible"], 3)
+        with self.assertRaisesRegex(ValueError, "unresolved phase region .* after 1 feasible .*pivot limit"):
+            m["optimize"](cells, ["A", "B"], support, 280, 305, pivot_limit=8)
+
+    def test_sub_nanogram_interior_maximum_replays(self):
+        unit = F(1, 10**12)
+        support = ([(unit, 6 * unit), (3 * unit, 3 * unit)], (1, 1), (0, 0))
+        cells = [[(a, [0]), (a, [1])]]
+        peak = m["optimize"](cells, ["A", "B"], support, 280, 305)["max"]
+        self.assertEqual(peak["window_J_g"], 200)
+        self.assertTrue(unit < F(peak["indicated_g"]["A"]) < 6 * unit)
+        self.assertAlmostEqual(peak["replay_J_g"], 200)
+        with self.assertRaisesRegex(ValueError, "unresolved component mole"):
+            equilibrium([a], [5e-324], 280)
+
+    def test_full_counted_boxes_cover_the_selected_feed_and_replay(self):
+        folder = HERE / "counted"
+        cards = m["read"](folder / "synthetic-cards.json")
+        for prefix in ("", "pooled-"):
+            recipe = m["read"](folder / (prefix + "recipe.json"))
+            row = m["read"](folder / (prefix + "observations.json"))["sample"]["reports"][0]
+            selected = m["simulate"](recipe, cards, 295, 307, row)["selected"]["window_J_g"]
+            row.pop("balance_point")
+            report = m["simulate"](recipe, cards, 295, 307, row)
+            self.assertEqual((report["colour"], report["admitted"], report["grants"]), ("Estimated", False, []))
+            box = report["weighed"]
+            self.assertLessEqual(box["min"]["window_J_g"], selected)
+            self.assertGreaterEqual(box["max"]["window_J_g"], selected)
+            amounts, _, cells, _ = m["prepare"](recipe, cards)
+            readings, scales, offsets = m["bind"](recipe, row, amounts)
+            for label in ("min", "max"):
+                item = box[label]
+                args = item["recipe_args"]
+                scale, offset = map(F, args[1:3])
+                self.assertTrue(scales[0] <= scale <= scales[1] and offsets[0] <= offset <= offsets[1])
+                raw = dict(zip(args[5::3], map(F, args[6::3]), strict=True))
+                masses = []
+                for name, (lo, hi) in zip(amounts, readings, strict=True):
+                    self.assertTrue(lo <= raw[name] <= hi)
+                    masses.append(float(raw[name] * scale + offset))
+                self.assertAlmostEqual(window(cells, masses, 295, 307)["window_J_g"], item["window_J_g"])
+
+    def test_finished_checkpoints_have_replayable_readings_without_changing_feed_heat(self):
+        folder = HERE / "counted"
+        recipe = m["read"](folder / "recipe.json")
+        cards = m["read"](folder / "synthetic-cards.json")
+        row = m["read"](folder / "finished-observations.json")["sample"]["reports"][0]
+        row.pop("balance_point")
+        feed = dict(row)
+        article = feed.pop("article")
+        baseline = m["simulate"](recipe, cards, 295, 307, feed)["weighed"]
+        result = m["simulate"](recipe, cards, 295, 307, row)
+        self.assertEqual((result["colour"], result["admitted"], result["grants"]), ("Estimated", False, []))
+        for label in ("min", "max"):
+            item = result["weighed"][label]
+            args = item["recipe_args"]
+            self.assertEqual(item["window_J_g"], baseline[label]["window_J_g"])
+            self.assertEqual(args[:-2], baseline[label]["recipe_args"])
+            self.assertNotIn("--article-reading", args[:-2])
+            self.assertEqual(args[-2], "--article-reading")
+            raw = F(args[-1])
+            scale, offset = map(F, args[1:3])
+            final = raw * scale + offset
+            masses = {name: F(g) * scale + offset for name, g in zip(args[5:-2:3], args[6:-2:3], strict=True)}
+            def contains(box, value):
+                self.assertTrue(F(box["lo"]) <= value <= F(box["hi"]), (label, box, value))
+            contains(article["indicated"], raw)
+            contains(article["corrected_mass"], final)
+            contains(article["unassigned_net_loss"], sum(masses.values()) - final)
+            remainder = F(1)
+            for part in article["retained"]:
+                fraction = masses[part["slot"]] / final
+                contains(part["fraction_projection"], fraction)
+                remainder -= fraction
+            contains(article["remainder_fraction_projection"], remainder)
+
+        article["retained"][0]["retained_input_fraction"] = "1/2"
+        with self.assertRaisesRegex(ValueError, "partial retention"):
+            m["simulate"](recipe, cards, 295, 307, row)
+
     def test_replay_joint_extrema_and_scale_invariance(self):
         names = list("abcd")
         cells = [[(a, [0, 2]), (b, [1]), (Solid(90, 310, 22000), [3])]]

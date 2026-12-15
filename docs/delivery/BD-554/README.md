@@ -14,6 +14,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 
 | Question | Program |
 |---|---|
+| Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Which measurements would resolve incomplete mixing? | [Guard bands, recovery limits, delayed opening and masked tests](../../lab-notebook/thermal-memory/extension/CHALLENGE.md) · [Try the planner](../../lab-notebook/thermal-memory/extension/design.html) |
 | Can both cells clear after finite contact? | [Check the whole exchange path and optimize a split](../../lab-notebook/thermal-memory/extension/CONTACT.md#calculator) · [Check whether one set of pure properties can explain both branches](../../lab-notebook/thermal-memory/extension/CONTACT.md#shared-pure-properties) |
@@ -23,6 +24,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can the components share a crystal lattice? | [Calculate a liquidus from phase functions](../../lab-notebook/thermal-memory/extension/PARAFFINS.md#calculator) · [Two masked alkane diagrams](../../lab-notebook/thermal-memory/extension/PARAFFINS.md) |
 | Can a different crystal model explain the errors? | [Fifteen binary diagrams](../../lab-notebook/thermal-memory/extension/LATTICES.md) · [Test liquid activity and predict solid compositions](../../lab-notebook/thermal-memory/extension/LATTICES.md#calculator) |
 | What do liquid free energies imply about melting? | [Compute activity and a melting bracket](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) · [Nine masked diacid diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md) |
+| Which mixture leaves the most solid for distinguishing two proposed eutectics? | [Compare both primary crystal masses](#how-much-crystal-could-we-identify) |
 | How much melts between two temperatures, including possible weighing extremes? | `melt_window.py` for ideal liquids |
 | What is the last-solid temperature? | `liquidus.py` for one liquid |
 | What are the excess energy and heat capacity of a homogeneous liquid? | `mixing.py` |
@@ -50,13 +52,55 @@ law, a measurement or a grant. It has no dependency on a literature database.
 
 ## Run
 
-Python 3.10+ suffices for ideal point estimates, mixing and ideal equilibrium screening. For heat flow, coexistence,
-balance optimization and tests use NumPy and SciPy with HiGHS. Set numerical thread counts to one.
-From the project root run
+Python 3.10+ suffices for ideal point estimates, ideal weighing ranges, mixing and ideal equilibrium screening.
+Heat flow, coexistence and the full test suite also use NumPy and SciPy.
+
+Run the offline research checks from the project root before accepting changes to the calculators or notebook.
+Use Python 3.11+, NumPy, SciPy, Git and `b3sum` with the full project history. Set `BUILD_SSD` to a volume with
+a writable `scratch/` directory for the Git fixtures. The runner limits numerical libraries to one thread and
+runs four test files at a time. Use `-j 1` for serial execution or `--junit NEW_DIRECTORY` for per-file reports.
+It fails on an empty group, a skipped test or a failing test.
+
+```sh
+python3 -IB -Werror planning/tools/check_research_suite.py
+```
+
+This includes the literature reader, the evidence and forecast history checks, and the individual commands
+below. The CLI regressions use the public archive and illustrative protocols.
+
+To rerun original comparisons as well, add one `--replay STUDY=DIR` per study. Use directories outside
+the repository. The surface replay uses `inputs/` and `src/`. The others use `quarantine/`. To repeat the
+melting-point study and the two acid checks with existing archives, run
+
+```sh
+python3 -IB -Werror planning/tools/check_research_suite.py \
+  --replay "crystal=${CRYSTAL_DIR:?}" --replay "acid=${ACID_DIR:?}" --replay "acid-sources=$ACID_DIR"
+```
+
+| Study | Inputs and comparison |
+|---|---|
+| `contact` | Supply [the 270 robot trials](../../lab-notebook/contact/precontact.md) under `quarantine/robot_study/test/`. The replay checks the file set, refits the 30 calibration contacts, then requires the frozen forecast digest and every archived score for the other 240 contacts. |
+| `surface` | [Four forecast hashes](../../lab-notebook/surface/REPLAY.md). Supply the original `inputs/` and `src/` directories. The score tables are excluded. |
+| `crystal` | [Frozen melting predictions, WebBook and Bradley panels, mixtures and controls](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#replay) |
+| `acid`, `acid-sources` | [Equilibrium diagnostic and separate C22 source check](../../lab-notebook/thermal-memory/extension/ACIDS.md#replay), both require `pdftotext` |
+| `diacid` | [Nine binary diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#replay). Supply the original `quarantine/` and `isolated/` directories. Checks the frozen prediction, all 139 rows, failed eutectics and the subsequent experiment design. |
+| `thermal` | [Eight source files and 116 CLI comparisons](../../lab-notebook/thermal-memory/extension/REPLAY.md#replay-eight-quarantined-source-files) |
+| `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
+| `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
+| `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |
+
+The runner never requests downloads. The three mixture replays create fresh private scratch directories.
+Each requested replay runs serially after the public tests, with a five-minute limit. A failure makes the
+command fail. The separate `source-replays.xml` under `--junit` records study names and outcomes and omits
+private paths and child output. Use the linked commands in private scratch for detailed diagnostics.
+Reproduction checks the calculation on previously exposed data. It cannot establish blinding or validate a model.
+
+To run individual calculator tests, set numerical thread counts to one.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 D=docs/delivery/BD-554
+python3 -I -B "$D/test_research_cli.py"
 python3 -I -B "$D/test_melt.py"
 python3 -I -B "$D/test_thermal.py"
 python3 -I -B "$D/test_thermal_crystal.py"
@@ -314,6 +358,11 @@ arguments to the same Rust `recipe weighed` invocation. Pass the resulting JSON 
 The tool checks its exact rational balance and returns `selected` for that point. A point report does
 not request optimization. These witnesses describe possible weighings, without assigning likelihoods.
 
+For a whole-article checkpoint, both replay commands include `--article-reading` at the lower
+supported indication. The same scale and offset apply to the feed and the final weighing.
+This calculation still reports heat per gram of dispensed feed. For a finished article, the
+[contact model](counted/README.md#using-the-finished-weighing) uses each slot's retained mass.
+
 For constant fusion heat the ideal liquid saturation is
 `s_i = exp[ΔH_i/R (1/Tm_i − 1/T)]`. For constant ΔCp integrate the same differential relation with
 `ΔH_i(T) = ΔH_i(Tm_i) + ΔCp_i (T − Tm_i)`. The liquid inventory satisfies
@@ -328,10 +377,86 @@ its enthalpy are linear in component inventories. With `u = offset / scale`, nor
 linear program. The same realization drives **both temperatures and every cell**. A phase boundary can
 cut through the interior of the weighing box. Original box corners alone can miss a maximum.
 
-Each extreme is replayed by the point solver after snapping to a rational reading. HiGHS, phase
-classification and replay use floating point. These are numerical extrema estimates, with no outward
-rounding or proof of optimality. The search is capped at ten summed component counts across the cells
-and 4096 paired regions. Excludes solid solutions, compound crystals, hysteresis and kinetics.
+Within a cell, repeated slots for one species enter only through their sum. Moving each reading the
+same fraction of the way from its lower to its upper limit realizes every possible sum. Each slot
+still gets its own copy of the common offset. Different cells keep separate inventories.
+
+The optimizer holds the numerical saturation and fusion values fixed and uses rational arithmetic
+on those coefficients and the balance bounds. It excludes a region only when an inequality fails
+even on a larger box, or when a nonnegative sum of inequalities would force a nonnegative quantity
+below zero. For both extrema it checks feasible weights and matching dual bounds against the original
+inequalities. An unresolved region withholds the entire range. The limits are ten components summed
+across cells, 4096 paired regions and 50,000 simplex pivots shared across the search.
+
+`window_J_g` gives the model extremum. `replay_J_g` comes from the point solver using the supplied
+`recipe_args`. Interior readings may be shortened for replay, so the last digits can differ.
+The tool checks the reconstructed mass fractions and heat before returning either witness.
+Saturation, replay and display still use floating point. These estimates do not enclose property
+or model error. The model excludes solid solutions, compound crystals, hysteresis and kinetics.
+
+## How much crystal could we identify?
+
+The original [adipic–sebacic test](../../lab-notebook/thermal-memory/extension/ACTIVITY.md) chooses the
+midpoint between proposed eutectic compositions to maximize separation in mole fraction. If an assay
+needs enough crystal to identify, we can instead maximize the smaller residual solid mass. These
+estimates take the limit from just above **each diagram's own eutectic temperature**.
+
+| Adipic mole fraction | Adipic mass fraction | Adipic crystal under the two models | Sebacic crystal under the abstract's diagram |
+|---:|---:|---:|---:|
+| 0.45545 | 0.37670 | 8.03–9.78% | 13.04% |
+| 0.46937 | 0.38993 | 9.98–11.69% | 9.98% |
+
+Masses are percentages of the whole sample. At the second feed the ideal and group models predict
+last-crystal temperatures of 397.98 K and 399.91 K respectively. These are post-reveal calculations.
+Neither composition has an independent equilibrium phase assay here. Recoverable crystal mass,
+the detection threshold and how far above the transition a sample can be held remain unknown.
+
+By [mass balance on a tie line](https://www.princeton.edu/~maelabs/mae324/09/09mae_27.htm),
+let L and H be the nearest proposed **mass** fractions of adipic acid in the two eutectic liquids,
+L < H. For feed fraction w with absolute error at most e, the limiting lower bounds are
+(w − e − L)/(1 − L) for pure adipic crystal and (H − w − e)/H for pure sebacic crystal.
+One rises as the other falls. Their intersection maximizes the smaller bound. If H − L ≤ 2e,
+weighing uncertainty alone prevents a guaranteed contrast. The table uses e = 0 and nominal molar
+masses. The spread of model switches is not an experimental uncertainty interval.
+
+The low-switch range covers the ideal and original UNIFAC calculations. The high switch uses the
+[Wang and Hu abstract](https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00628.html) at face value.
+The [Garkushin diagram on p. 116](https://butlerov.com/files/reports/2015/vol42/6/115/115-116.pdf#page=2)
+labels the sebacic branch on the low-adipic side. The markers bracketing the proposed feeds are near
+30 and 46.3 mass percent adipic acid, outside the disputed interval of about 32.23–43.32 mass percent.
+The study reports seven compositions and heating at 8 K/min. Interpolating the drawn curve cannot
+supply an independently measured solid identity.
+
+For the separate C8/C10 discrepancy, [ThermoML data block 29](https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00628.json)
+labels the structured entry a direct DTA eutectic temperature and lists liquid and both crystals.
+Its uncertainty is compiler-evaluated. The abstract mentions both measurement and correlation
+without attributing the individual value to either. Blocks 30 and 31 are separate liquidus series.
+The original paper's table and method notes are still needed to resolve the discrepancy.
+
+To run the comparison using the [private archive](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#replay),
+set `DIACID_DIR` to its absolute path. Use `--mass-fraction-error 0.005` for a half percentage point of
+weighing uncertainty, or `--audit` to include all the original scores.
+
+```sh
+design="$PWD/docs/delivery/BD-554/diacid_design.py"
+(cd "${DIACID_DIR:?}" && python3 -IB -Werror "$design")
+```
+
+The standalone `eutectic_contrast` operation takes two disjoint ranges of first-species **liquid mole
+fraction** at the proposed eutectics. Supply the absolute feed **mass fraction** error if known.
+Optional `target_x_first` evaluates another feed. If its error band reaches a proposed eutectic,
+the `target` field reports a refusal while a separating `maximin` feed remains available.
+To reproduce the comparison, pipe this request to
+`python3 -IB docs/delivery/BD-554/thermal.py -`.
+
+```json
+{"operation":"eutectic_contrast","inputs":{
+  "pair":["adipic","sebacic"],"pressure_Pa":100000,
+  "molar_mass_g_mol":{"adipic":146.142,"sebacic":202.25},
+  "low_x_first":[0.3824541600403919,0.3969065726117478],"high_x_first":[0.514,0.514],
+  "mass_fraction_error":0,"target_x_first":0.4554532863058739
+}}
+```
 
 ## Test a nonideal liquid separately
 
@@ -385,6 +510,75 @@ the residual free energy have temperature derivatives determined by the weighted
 of `A − C T²`. Subtract each pure-component reference at the same temperature. This implements
 `Hᴱ = Gᴱ − T ∂Gᴱ/∂T` and `Cpᴱ = ∂Hᴱ/∂T` at fixed composition. Cp here excludes changes in phase amounts.
 The `split` command minimizes free energy at the supplied binary feed, with only liquids allowed.
+
+## Two-feed surface trial
+
+From the repository root run `python3 -IB docs/delivery/BD-554/surface_trial.py compare`. This uses only
+public files. It repeats the [ranking rule](../../lab-notebook/surface/PROTOCOL.md) on all 161 paths for
+each of five forecasts, then attaches the archived outcomes. They selected four distinct paths. All missed.
+The revised feed pair came from a later search over 4,967 pairs using the revealed data.
+
+The revised calculation keeps linear, cubic and residual-corrected estimates separate from the
+uncalibrated model, which misses both requirements. Across the 41 ratios, the outer limits of the three
+interpolators leave room for only **±0.346 mN/m** and **±1.000 kg/m³** of additional opposing error
+at different points. A spread can increase by twice the per-point error. These are approximate
+sensitivity limits. The historical worst interpolation error, 1.42 mN/m, exceeds the tension margin.
+The lowest tension estimate is at 55% feed B and the highest density estimate at 72.5%. Both fall
+between the planned quarter points. The extra readings test the estimates at those two ratios only.
+
+### Score a separately held panel
+
+Keep plans, observations and results outside Git. The full historical forecast supplies the actual
+control compositions. The public forecast omits them. A custodian chooses the study ID, seed, source
+and quality limits before seeing observations. This example illustrates the input format. Its limits
+do not specify instrument performance.
+
+```json
+{"study":"illustrative","seed":"example","source":"illustrative limits","extend_grid":true,
+ "mass_closure_g":0.02,"component_error_g":0.02,"mass_change_g":0.02,"temperature_error_K":0.1}
+```
+
+Save this as `settings.json` in a fresh private directory. Set `FORECAST` to the complete original
+`forecast.json`. From the repository root, with `PANEL` pointing to the private directory, run
+
+```sh
+cmd="$PWD/docs/delivery/BD-554/surface_trial.py"
+cd "${PANEL:?}"
+python3 -IB "$cmd" plan settings.json "${FORECAST:?}" > plan.json
+python3 -IB "$cmd" sheet settings.json "$FORECAST" > blank.json
+```
+
+Keep the plan and its `commitment` separately before acquiring data. Use a fresh, private seed for
+each study. A change in settings, source forecast or design changes the sample codes. The blank
+sheet omits the assignment key. Someone with the settings and forecast can reconstruct it.
+The five revised mass fractions, independent direct midpoint and four original compositions for each
+of the two Butler routes take three independently identified batches apiece, 42 in all. Setting
+`extend_grid` adds six batches, scored separately. The original interior controls are the archived
+compositions near each line. Replacing them by linearly interpolated points would change the experiment.
+
+Fill a copy of the sheet in the assigned order. Set `origin` to `illustrative` or `reported`, record the
+source and a distinct batch identifier per row. Each pair is [reading, positive absolute uncertainty]
+in the indicated units. Include component masses on the 100 g basis, specimen masses and temperatures
+before and after the observation, equilibrium Wilhelmy-plate tension and density at 298.15 K.
+Use the separately retained digest as `COMMITMENT` when running
+
+```sh
+python3 -IB "$cmd" score settings.json "$FORECAST" "${COMMITMENT:?}" observations.json
+```
+
+The calculator reconstructs the plan from the original inputs and code. A changed commitment, missing
+row or reused batch ID stops scoring. It checks component targets, total mass against both 100 g and
+the starting mass, mass drift and both temperatures over the supplied bounds. A quality failure keeps
+the observation visible and leaves the affected comparison unresolved.
+
+Every tension must lie in 28–32 mN/m and the extreme point means must differ by at most 2 mN/m.
+For the revised path, density means must also span at most 10 kg/m³. The direct midpoint is a separate
+comparison. The calculation reports whether all, none or some combinations inside the uncertainty boxes
+meet the limits. It assumes no statistical independence and does not divide away shared errors.
+`exact_worst_margins` preserves signed rational distances to the limits when rounded displays
+coincide. A negative distance rules out a robust pass. The data can still be inconclusive.
+These are conditional screens. The digest cannot prove blinding, instrument calibration or batch
+independence. A result gives no evidence about an unsampled interval, dynamic wetting or printing.
 
 ## Liquid response
 
