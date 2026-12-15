@@ -103,7 +103,9 @@ new ResizeObserver(() => {
   measure();
   frame();
 }).observe(document.documentElement);
-scrolled();
+// The first reading waits for the next frame: read while this script runs, scrollY and the height forced the page's
+// layout (often a whole-page one, just after a web font arrived) inside the script's own task.
+frame();
 
 const menu = $(".menu");
 if (menu) {
@@ -497,13 +499,15 @@ if (article) {
     const l = link.getBoundingClientRect();
     if (l.top < b.top + 40 || l.bottom > b.bottom - 60) box.scrollTop += l.top - b.top - b.height * 0.35;
   };
+  // Both rails are first placed in the next frame, not while this script runs, so their measuring does not force a
+  // layout of the page inside the script's task.
   if (links.length) {
     addEventListener("scroll", () => (waiting ||= requestAnimationFrame(follow)), { passive: true });
-    follow();
+    waiting = requestAnimationFrame(follow);
   }
   const part = $(".rail.part");
   const here = part && $("[aria-current]", part);
-  if (here) keep(part, here);
+  if (here) requestAnimationFrame(() => keep(part, here));
 
   // Definitions: what an identifier means, without leaving the page.
   let cards;

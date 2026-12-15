@@ -52,25 +52,31 @@ const sleep = new IntersectionObserver((entries) => {
 });
 for (const el of document.querySelectorAll("#glance, #fig-agent")) sleep.observe(el);
 
-// Marks the chapter being read, in the header and in the dock.
+// Marks the chapter being read, in the header and in the dock: the one crossing a line 42% of the way down the window.
+// Measuring the chapters from script forced the page's layout inside this script while it loaded, and a style pass on
+// scroll frames; an observer whose root is shrunk to that line hears from each chapter as it starts or stops touching
+// it, after the browser's own layout.
 const spies = [...document.querySelectorAll<HTMLElement>("[data-spy]")];
 const chapters = [...document.querySelectorAll<HTMLElement>("[data-chapter]")];
+const touching = new Set<Element>();
 let current = "";
-let queued = 0;
-const spy = () => {
-  queued = 0;
-  const line = innerHeight * 0.42;
-  const hit = chapters.find((c) => {
-    const box = c.getBoundingClientRect();
-    return box.top <= line && box.bottom > line;
-  });
-  const id = hit?.dataset.chapter ?? "";
-  if (id === current) return;
-  current = id;
-  for (const a of spies) {
-    if (a.dataset.spy === id) a.setAttribute("aria-current", "true");
-    else a.removeAttribute("aria-current");
-  }
-};
-addEventListener("scroll", () => (queued ||= requestAnimationFrame(spy)), { passive: true });
-spy();
+const line = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) touching.add(e.target);
+      else touching.delete(e.target);
+    }
+    // Where one chapter ends exactly on the line and the next begins there, both touch it; the next is being read.
+    let hit: HTMLElement | undefined;
+    for (const c of chapters) if (touching.has(c)) hit = c;
+    const id = hit?.dataset.chapter ?? "";
+    if (id === current) return;
+    current = id;
+    for (const a of spies) {
+      if (a.dataset.spy === id) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    }
+  },
+  { rootMargin: "-42% 0px -58% 0px" },
+);
+for (const c of chapters) line.observe(c);
