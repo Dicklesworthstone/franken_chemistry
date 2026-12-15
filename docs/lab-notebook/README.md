@@ -26,6 +26,10 @@ off-graph Python reference calculations. Some also exercised issued Rust recipes
 Each row links to the report and the associated files. Within each group, read down to see how later
 tests revised earlier conclusions. The protocols describe what the analyst intended to predict.
 The results include controls, failures and follow-up work.
+Before retrying a failed prediction, check [what evidence would change the result](NEGATIVE_RESULTS.md).
+Run `python3 -IB planning/tools/check_negative_results.py` from the project root to check the evidence
+hashes, Bead references and page against the [source list](NEGATIVE_RESULTS.toml). The check appends
+its result to the [FW-61 log](../delivery/FW-61/log.jsonl).
 
 ### Cooling and phase change
 
@@ -34,9 +38,13 @@ The results include controls, failures and follow-up work.
 | Can two blends remember a mixing event? | [Six-paper test and candidate](thermal-memory/RESULTS.md) · [Interactive readout](thermal-memory/explorer.html) | [First freeze](thermal-memory/protocol.md) · [Transfer and pressure](thermal-memory/transfer.md) · [Replay](thermal-memory/REPLAY.md) |
 | Could a slow or incomplete phase change fool the readout? | [Three more papers and a two-reading control](thermal-memory/extension/RESULTS.md) · [Trial planner](thermal-memory/extension/design.html) | [Missing-property test](thermal-memory/extension/plan.md) · [Assays and replay](thermal-memory/extension/REPLAY.md) |
 | Can the split tolerate a late opening? | [Rebalanced loads, pressure sensitivity and two masked forecasts](thermal-memory/extension/CHALLENGE.md) | [Replay seven sources](thermal-memory/extension/CHALLENGE.md#reproduce) · [CLI examples](thermal-memory/extension/REPLAY.md#additional-challenge-operations) |
+| Does changing the split solve the mixing problem? | [Four loads and a conflict between melting observations](thermal-memory/extension/CONTACT.md) | [Calculate a split](thermal-memory/extension/CONTACT.md#calculator) · [Replay](thermal-memory/extension/CONTACT.md#replay) |
 | How accurately can we predict a pure melting point? | [Twenty structures, five papers and a mixture diagnostic](thermal-memory/extension/CRYSTAL.md) | [Replay the temperature comparisons](thermal-memory/extension/CRYSTAL.md#replay) · [Scores](thermal-memory/extension/crystal-scores.json) |
 | Does the prediction transfer to new molecules and mixtures? | [19 held-out structures and six binary curves](thermal-memory/extension/TRANSFER.md) | [Replay and negative controls](thermal-memory/extension/TRANSFER.md#replay) · [Scores](thermal-memory/extension/transfer-checks.json) |
 | Why did two acids miss? | [Equilibrium limits and specimen identity](thermal-memory/extension/ACIDS.md) | [Replay](thermal-memory/extension/ACIDS.md#replay) · [Checks](thermal-memory/extension/acid-checks.json) |
+| Can we predict two alkane phase diagrams? | [31 masked interior temperatures and two eutectics](thermal-memory/extension/PARAFFINS.md) | [Run the solver](thermal-memory/extension/PARAFFINS.md#calculator) · [Replay](thermal-memory/extension/PARAFFINS.md#replay) |
+| Can changing the crystals alone rescue the predictions? | [346 masked mixture observations and 15 eutectics](thermal-memory/extension/LATTICES.md) | [Activity and solid composition](thermal-memory/extension/LATTICES.md#calculator) · [Replay](thermal-memory/extension/LATTICES.md#replay) |
+| Can we predict which crystal melts last? | [Nine diacid diagrams and a test for adipic and sebacic acids](thermal-memory/extension/ACTIVITY.md) | [Liquid free energies](thermal-memory/extension/ACTIVITY.md#calculator) · [Replay](thermal-memory/extension/ACTIVITY.md#replay) |
 | Which published values can distinguish two foams? | [Precision and rounding](examples/foam-precision.html) | [Specimens and claim IDs](examples/literature.html) · [Estimates](examples/foamEstimate.json) |
 | Can two ester blends distinguish three pressures? | [575 temperatures and a separate polyol test](pressure/RESULTS.md) · [Explorer](pressure/indicator.html) | [Replay](pressure/REPLAY.md) · [Controls](pressure/audit.json) · [Mixed-crystal model](../delivery/BD-554/README.md#allow-mixed-crystals) |
 | Does separating the same inventory give two melting windows? | [Phase diagram](phase/report.html) | [Protocol](phase/protocol.md) · [Challenge](phase/challenge.md) · [Estimates](phase/predictions.json) · [Pressure test](phase/pressure_scores.json) |
@@ -77,8 +85,18 @@ The results include controls, failures and follow-up work.
 
 ## What was held out
 
-In a masked run, the analyst selected inputs and recorded predictions before inspecting the corresponding
-outcomes. Programs could read the complete papers to make those splits. The analyst had access to the
+**Forecast order is asserted for all 54 records on 23 study pages.** The [trial list](FREEZES.toml)
+distinguishes archived predictions from digests and scored summaries from the actual outcomes.
+Run `python3 -IB planning/tools/check_freezes.py` to check the recorded bytes, page disclosures
+and commit order. A score committed later would still leave the date of access to the observations
+unknown. The [cold-start forecast](thermal-memory/extension/cold.json) is the one such case.
+Its bytes appear in `a23ab12`, ahead of the [scores](thermal-memory/extension/cold-scores.json) in
+`b1cf043`. The other 42 archived forecasts lack strict precedence. Eleven more have only a digest.
+The checks record local results in [FW-61](../delivery/FW-61/log.jsonl).
+No external timestamp was requested (owner decision `fc-bd-001-bixl3`).
+
+In a masked run, the intended procedure was to select inputs and record predictions before inspecting
+the corresponding outcomes. Programs could read the complete papers to make those splits. The analyst had access to the
 source files. Local hashes establish identity, not independent custody or the absence of prior exposure.
 Some comparisons use previously seen outcomes or empirical parameters. Rows from one study can be
 correlated. The **1,565 scalar outcomes** in the surface study come from five papers.

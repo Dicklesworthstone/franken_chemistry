@@ -1,5 +1,8 @@
 # Can a coating lose connectivity twice during a heating cycle?
 
+> Forecast order is asserted for transfer.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **Estimated, off-graph, no grants.** The best result is a falsifiable processing hypothesis for a known chemistry.
 Neither material novelty, patentability, adhesion, actual separation, recovery of strength nor reuse was established.
 No material was synthesized. No raw measurements were added to the project's data stores.

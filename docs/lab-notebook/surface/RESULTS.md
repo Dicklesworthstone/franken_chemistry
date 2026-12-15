@@ -1,5 +1,8 @@
 # Two feeds for a coating experiment
 
+> Forecast order is asserted for tension, bubbles, transfer, index.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 [Interactive experiment](research.html) · [First frozen protocol](PROTOCOL.md) · [Replay instructions](REPLAY.md)
 
 **Decision.** Keep one mixture as a lead for testing. Both model-selected paths failed the

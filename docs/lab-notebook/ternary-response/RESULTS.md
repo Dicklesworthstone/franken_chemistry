@@ -1,5 +1,8 @@
 # Which mixture errors can we fix?
 
+> Forecast order is asserted for interior, temperature, volume.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 13 December 2026 · [Run the calculations](../../delivery/BD-554/README.md#liquid-response) · [Earlier failures](../liquid-response/RESULTS.md)
 
 **Temperature transfer was the clearest fix.** On 728 previously masked temperature changes, sound-speed

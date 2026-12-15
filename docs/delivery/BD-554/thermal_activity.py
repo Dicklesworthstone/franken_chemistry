@@ -1,0 +1,453 @@
+"""Binary activities from liquid Gibbs energies, relative to pure liquids at the same T,P."""
+from fractions import Fraction
+from math import fsum, log, log1p
+
+from thermal_estimates import R, DomainError, check, bounded, report
+from thermal_crystal import activity
+from liquidus import Groups
+from mixing import Mixture
+import thermal_equilibrium as eq
+
+
+def pair_check(pair):
+    check(isinstance(pair, list) and len(pair) == 2 and all(eq.identifier(k) for k in pair)
+          and pair[0] != pair[1], "expected two distinct species")
+
+
+def eutectic_requirements(pair, pressure_Pa, phases, temperature_interval_K, x_first_interval):
+    """Necessary activity and regular-solution conditions for two coexisting pure solids."""
+    pair_check(pair)
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(phases, dict) and phases.keys() == set(pair)
+          and all(eq.valid_phase_data(p) and p["pressure_Pa"] == pressure_Pa for p in phases.values()),
+          "incompatible phase identities or pressures", eq.REPAIR)
+    xs = x_first_interval
+    ts = temperature_interval_K
+    check(isinstance(ts, list) and len(ts) == 2 and all(bounded(t, 1e-6, 1e6) for t in ts)
+          and ts[0] <= ts[1] and isinstance(xs, list) and len(xs) == 2
+          and all(bounded(x, 0, 1) for x in xs) and 0 < xs[0] <= xs[1] < 1,
+          "invalid binary eutectic observation",
+          "Supply ordered kelvin and first-component liquid mole fraction intervals at coexistence.")
+    rows, limits = [], []
+    for i, key in enumerate(pair):
+        # Positive fusion enthalpies make saturation activity nondecreasing
+        # throughout the range, even when the most stable crystal changes.
+        cold, hot = eq.phase_activity(key, phases[key], ts)["points"]
+        low = Fraction(cold["ln_activity_interval"][0])
+        high = Fraction(hot["ln_activity_interval"][1])
+        shifts = [eq.mixing_shift(x, i) for x in xs]
+        a = low-max(s[1] for s in shifts)/Fraction(R)
+        b = high-min(s[0] for s in shifts)/Fraction(R)
+        # For g_excess = Omega*x*(1-x), ln gamma_i = Omega*x_other²/(R*T).
+        other = [Fraction(x) if i else 1-Fraction(x) for x in xs]
+        ratios = [v/z**2 for v in (a, b) for z in other]
+        check(max(map(abs, ratios)) < 10**300, "unresolved dilute regular-solution limit",
+              "Resolve the dilute limit separately or narrow the composition interval.")
+        limits.append((min(ratios), max(ratios)))
+        rows.append(dict(species=key, ln_gamma_interval=[eq.outward(a, True), eq.outward(b, False)],
+                         omega_over_RT_interval=[eq.outward(min(ratios), True), eq.outward(max(ratios), False)],
+                         above_pure_liquid=low > 0))
+    left = max(lo for lo, _ in limits)
+    right = min(hi for _, hi in limits)
+    return report(pair=pair, pressure_Pa=pressure_Pa, temperature_interval_K=ts, x_first_interval=xs,
+                  components=rows, pure_reference_conflict=any(r["above_pure_liquid"] for r in rows),
+                  ideal_excluded=not left <= 0 <= right, regular_intervals_disjoint=left > right,
+                  basis="Two pure solids in equilibrium with one stable liquid. Necessary conditions only. "
+                        "Overlapping intervals cannot establish a shared interaction or a stable phase. "
+                        "Confirm pressure, last-solid identity, composition and equilibrium independently.")
+
+
+def _project_heat(halfplanes, constrain):
+    """Eliminate H from inequalities a*H + b*omega <= c, retaining the source rows."""
+    lower, upper = [], []
+    for a, b, c, trace in halfplanes:
+        if a == 0:
+            constrain(b, c, trace)
+        else:
+            (lower if a < 0 else upper).append((-b/a, c/a, trace))
+    for ml, cl, left in lower:
+        for mu, cu, right in upper:
+            constrain(ml-mu, cu-cl, left | right)
+
+
+def branch_consistency(pair, pressure_Pa, pure, observations):
+    """Can ONE pair of pure reference states satisfy all the assigned last-solid observations?"""
+    pair_check(pair)
+    fix = ("Supply common-pressure fusion heat and melting intervals and one to 24 liquid compositions "
+           "with assigned pure last crystals and temperature intervals.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(pure, dict) and pure.keys() == set(pair)
+          and isinstance(observations, list) and 1 <= len(observations) <= 24,
+          "invalid branch comparison", fix)
+
+    def positive(values):
+        check(isinstance(values, list) and len(values) == 2 and all(bounded(v, 1e-6, 1e12) for v in values)
+              and values[0] <= values[1], "expected a positive interval", fix)
+        return tuple(map(Fraction, values))
+
+    # Only the most restrictive half-lines matter after projecting onto Omega.
+    lo = hi = None
+    left = right = impossible = None
+
+    def constrain(b, c, trace):
+        nonlocal lo, hi, left, right, impossible
+        if b == 0:
+            if c < 0 and impossible is None:
+                impossible = trace
+        elif b > 0:
+            if hi is None or c/b < hi:
+                hi, right = c/b, trace
+        elif lo is None or c/b > lo:
+            lo, left = c/b, trace
+
+    for i, key in enumerate(pair):
+        card = pure[key]
+        check(isinstance(card, dict) and card.keys() == {"tm_K", "fusion_J_mol"}, "invalid pure bounds", fix)
+        t0, t1 = positive(card["tm_K"])
+        h0, h1 = positive(card["fusion_J_mol"])
+        zero = Fraction(0)
+        planes = [(-1, zero, -h0, set()), (1, zero, h1, set())]
+        # S = H/Tm is common to all rows for this solid. Each affine
+        # bound on S is specified by H coefficient, Omega coefficient, offset.
+        lower = [(1/t1, zero, zero, set())]
+        upper = [(1/t0, zero, zero, set())]
+        for j, row in enumerate(observations):
+            check(isinstance(row, dict) and row.keys() == {"pressure_Pa","temperature_K","x_first","crystal"}
+                  and bounded(row["pressure_Pa"], 1e-9, 1e12) and row["pressure_Pa"] == pressure_Pa
+                  and row["crystal"] in pair,
+                  "inconsistent pressure, composition or solid", fix)
+            cold, warm = positive(row["temperature_K"])
+            x = row["x_first"]
+            xs = x if isinstance(x, list) else [x, x]
+            check(len(xs) == 2 and all(bounded(v, 0, 1) for v in xs) and 0 < xs[0] <= xs[1] < 1,
+                  "expected interior mole fractions in ascending order", fix)
+            # At the actual transition, convexity makes each chemical
+            # potential nondecreasing in its own mole fraction. At fixed
+            # composition D_i = H_i - T*S_i + RT ln(x_i) + Omega*x_j²
+            # decreases with T. Thus use the lean end at warm for both
+            # solids and the rich end at cold for the assigned crystal.
+            lean, rich = xs[0], xs[1]
+            if i:
+                lean, rich = rich, lean
+            far = (Fraction(lean) if i else 1-Fraction(lean))**2
+            near = (Fraction(rich) if i else 1-Fraction(rich))**2
+            lower.append((1/warm, far/warm, eq.mixing_shift(lean, i)[0], {j}))
+            if row["crystal"] == key:
+                upper.append((1/cold, near/cold, eq.mixing_shift(rich, i)[1], {j}))
+            # Necessary relaxed constraints for ordinary fusion at this
+            # composition and liquid convexity at the actual crossing.
+            planes.append((-1, -near, zero, {j}))
+            constrain(1, 2*Fraction(R)*warm, {j})
+        for a, b, c, first in lower:
+            for d, e, f, second in upper:
+                planes.append((a-d, b-e, f-c, first | second))
+        _project_heat(planes, constrain)
+
+    conflict = impossible is not None or lo > hi
+    witness = impossible if impossible is not None else left | right if conflict else set()
+    return report(pair=pair, pressure_Pa=pressure_Pa, count=len(observations),
+                  ideal_excluded=conflict or not lo <= 0 <= hi, regular_excluded=conflict,
+                  necessary_interaction_J_mol=None if conflict else [eq.outward(lo, True), eq.outward(hi, False)],
+                  conflicting_rows=sorted(witness), lower_rows=sorted(left), upper_rows=sorted(right),
+                  basis="Point or interval mole fractions, one constant fusion heat per pure solid, ordinary fusion, "
+                        "convex liquid with one temperature-independent regular interaction. Zero-based rows. "
+                        "Nonempty projections are necessary only. No interaction estimated or fitted.")
+
+
+def cell_energies(cells, pressure, t):
+    """Evaluate relative Gibbs energies with fixed total molecule count."""
+    fix = ("Supply both pure endpoints and each mixed inventory once, with the same cell size, "
+           "energy reference, pressure and microstate counting convention.")
+    check(isinstance(cells, list) and 3 <= len(cells) <= 1026, "invalid cell table", fix)
+    spectra = {}
+    size = None
+    for cell in cells:
+        check(isinstance(cell, dict) and cell.keys() == {"counts", "states"}
+              and isinstance(cell["counts"], list) and len(cell["counts"]) == 2
+              and all(type(n) is int and 0 <= n <= 10**6 for n in cell["counts"]),
+              "invalid binary inventory", fix)
+        a, b = cell["counts"]
+        if size is None:
+            size = a+b
+        check(size == a+b and 2 <= size <= 10**6 and a not in spectra, "inconsistent cell inventory", fix)
+        spectra[a] = eq.spectrum(cell["states"], pressure)
+    check(0 in spectra and size in spectra, "missing pure cell reference", fix)
+    # Remove a linear combination of the pure baselines while the energies
+    # are still rational. A large molecular zero cancels before exponentiation.
+    ha, hb = (min(h for h, _ in spectra[i]) for i in (size, 0))
+
+    def gibbs(n):
+        zero = (n*ha+(size-n)*hb)/size
+        return eq.state_sum(spectra[n], [t], size, zero)["g_ref_J_mol"][0]
+
+    ga, gb = gibbs(size), gibbs(0)
+    rows = []
+    for n in sorted(spectra):
+        if n in (0, size):
+            continue
+        x = n/size
+        value = fsum((gibbs(n), -x*ga, -((size-n)/size)*gb))
+        rows.append(dict(x_first=x, mixing_G_J_mol=[value, value]))
+    return rows
+
+
+def convex_table(samples):
+    """Greatest convex minorant of upper limits must meet all lower limits."""
+    fix = ("Supply stable liquid mixing Gibbs energies relative to the two pure liquids, "
+           "including mixing entropy. Resolve demixing or inconsistent uncertainties.")
+    check(isinstance(samples, list) and 1 <= len(samples) <= 1024, "invalid Gibbs table size", fix)
+    table = {Fraction(0): (0, 0), Fraction(1): (0, 0)}
+    for row in samples:
+        check(isinstance(row, dict) and row.keys() == {"x_first", "mixing_G_J_mol"}
+              and bounded(row["x_first"], 0, 1) and 0 < row["x_first"] < 1,
+              "expected interior liquid samples", fix)
+        x = Fraction(row["x_first"])
+        check(x not in table, "duplicate liquid composition", fix)
+        table[x] = eq.interval(row["mixing_G_J_mol"])
+    hull = []
+    for x in sorted(table):
+        g = table[x][1]
+        while len(hull) >= 2:
+            (a, ga), (b, gb) = hull[-2:]
+            if (gb-ga)*(x-b) < (g-gb)*(b-a):
+                break
+            hull.pop()
+        hull.append((x, g))
+    segment = 1
+    for x in sorted(table):
+        while x > hull[segment][0]:
+            segment += 1
+        (a, ga), (b, gb) = hull[segment-1:segment+1]
+        check(table[x][0]*(b-a) <= ga*(b-x)+gb*(x-a), "no convex liquid fits the table", fix)
+    return table
+
+
+def limits(x, table):
+    # Lowering g(x) can force a chord from x to a more distant upper
+    # limit below a neighboring lower limit. Each such chord gives a
+    # necessary lower bound. Together they suffice by convex_table.
+    g = table[x][0]
+    if g < table[x][1]:
+        for z, (floor, _) in table.items():
+            if z in (0, x, 1):
+                continue
+            for w, (_, cap) in table.items():
+                if w < z < x or x < z < w:
+                    g = max(g, floor+(floor-cap)*(x-z)/(z-w))
+    # A supporting line g + m*(z-x) lies below every upper limit.
+    # The outer intercept extrema occur at the smallest feasible g.
+    left = max((g-hi)/(x-z) for z, (_, hi) in table.items() if z < x)
+    right = min((hi-g)/(z-x) for z, (_, hi) in table.items() if z > x)
+    check(max(abs(left), abs(right)) < 10**290, "unresolved slope at trace composition",
+          "Rescale the energy inputs or resolve the dilute limit separately.")
+    return g, left, right
+
+
+def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, cells=None):
+    """Necessary bounds for partial chemical potentials, without a mixing law."""
+    pair_check(pair)
+    check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1e-6, 1e6)
+          and bounded(x_first, 0, 1) and 0 < x_first < 1, "invalid state or mole fraction")
+    check((samples is None) != (cells is None), "supply either liquid Gibbs samples or cell spectra")
+    if cells is not None:
+        samples = cell_energies(cells, pressure_Pa, T_K)
+    table = convex_table(samples)
+    x = Fraction(x_first)
+    check(x in table, "missing target composition", "Calculate a liquid energy interval at the target.")
+    g, left, right = limits(x, table)
+    rt = Fraction(R)*Fraction(T_K)
+    if phases is not None:
+        check(isinstance(phases, dict) and phases.keys() == set(pair)
+              and all(eq.valid_phase_data(v) and v["pressure_Pa"] == pressure_Pa for v in phases.values()),
+              "incompatible phase identities or pressures", eq.REPAIR)
+    components = []
+    a, b = left, right
+    for i, (key, arm) in enumerate(zip(pair, (1-x, -x), strict=True)):
+        low, high = sorted(((g+arm*left)/rt, (g+arm*right)/rt))
+        shift_lo, shift_hi = eq.mixing_shift(x_first, i)
+        row = dict(species=key, ln_activity_interval=[eq.outward(low, True), eq.outward(high, False)],
+                   ln_gamma_interval=[eq.outward(low-shift_hi/Fraction(R), True),
+                                      eq.outward(high-shift_lo/Fraction(R), False)])
+        if phases is not None:
+            point, = eq.phase_activity(key, phases[key], [T_K])["points"]
+            sat = row["ln_saturation_interval"] = point["ln_activity_interval"]
+            row["below_saturation"] = high < sat[0]
+            # Both chemical potentials must come from one line. Check
+            # the most permissive crystal limits, including their uncertainties.
+            bound = (Fraction(sat[1])*rt-g)/arm
+            if i:
+                a = max(a, bound)
+            else:
+                b = min(b, bound)
+        components.append(row)
+    extra = {}
+    if phases is not None:
+        status = "unresolved"
+        if a > b:
+            status = "liquid_excluded"
+        elif all(r["below_saturation"] for r in components):
+            status = "undersaturated"
+        extra["pure_crystals"] = status
+    return report(pair=pair, pressure_Pa=pressure_Pa, T_K=T_K, x_first=x_first, components=components,
+                  inputs=("finite-cell spectra, bulk convergence untested" if cells is not None
+                          else "molar mixing Gibbs energies"),
+                  minimum_mixing_G_J_mol=eq.outward(g, True),
+                  slope_interval_J_mol=[eq.outward(left, True), eq.outward(right, False)], **extra,
+                  basis="Outer bounds from stable liquid Gibbs energies on a single pure-liquid reference. "
+                        "Intervals are simultaneous input assumptions. Mixed solids and kinetics excluded.")
+
+
+def liquidus_from_gibbs(pair, pressure_Pa, x_first, phases, temperatures_K, tables=None, cells=None):
+    """Bracket a last-solid transition without differentiating or fitting noisy liquid energies."""
+    fix = ("Supply increasing temperatures at one pressure, both pure phase functions and "
+           "either one Gibbs table per temperature or fixed cell spectra.")
+    check(isinstance(temperatures_K, list) and 2 <= len(temperatures_K) <= 256
+          and all(bounded(t, 1e-6, 1e6) for t in temperatures_K)
+          and all(a < b for a, b in zip(temperatures_K, temperatures_K[1:]))
+          and isinstance(phases, dict) and ((tables is None) != (cells is None))
+          and (tables is None or (isinstance(tables, list) and len(tables) == len(temperatures_K)
+                                  and all(isinstance(table, list) for table in tables))),
+          "invalid temperature series or liquid data", fix)
+    states = []
+    lower = upper = None
+    previous = [None, None]
+    for index, t in enumerate(temperatures_K):
+        state = liquid_support(pair, pressure_Pa, t, x_first,
+                               samples=None if tables is None else tables[index], cells=cells, phases=phases)
+        for i, row in enumerate(state["components"]):
+            # At fixed liquid x, ln(a/a_sat) decreases with T if the
+            # partial molar liquid enthalpy exceeds that of the crystal.
+            al, ah = map(Fraction, row["ln_activity_interval"])
+            sl, sh = map(Fraction, row["ln_saturation_interval"])
+            if previous[i] is not None:
+                check(al-sh <= previous[i], "driving force contradicts ordinary fusion",
+                      "Check reference states, sampling and possible reentrant transitions.")
+            previous[i] = ah-sl if previous[i] is None else min(ah-sl, previous[i])
+        if state["pure_crystals"] == "liquid_excluded":
+            lower = t
+        elif state["pure_crystals"] == "undersaturated" and upper is None:
+            upper = t
+        states.append(state["pure_crystals"])
+    check(lower is not None and upper is not None and lower < upper,
+          "no single bracket resolved from liquid free energies",
+          "Extend the temperature range, resolve reentry or refine compositions and energy intervals.")
+    return report(pair=pair, pressure_Pa=pressure_Pa, x_first=x_first, liquidus_interval_K=[lower, upper],
+                  temperatures_K=temperatures_K, pure_crystals=states,
+                  basis="Conditional on positive partial fusion enthalpies through the bracket, "
+                        "one homogeneous liquid and separate pure crystals. No interpolation. "
+                        "Finite-cell, phase selection and sampling errors are outside these estimates.")
+
+
+def group_models(pair, counts, parameters):
+    check(isinstance(counts, dict) and counts.keys() == set(pair)
+          and all(isinstance(row, dict) and row and all(type(n) is int and 1 <= n <= 10000
+                  for n in row.values()) for row in counts.values()),
+          "expected subgroup counts keyed by the two species")
+    data = activity([counts[k] for k in pair], parameters)
+    check(all(isinstance(row, dict) for row in data["interaction_K"].values()),
+          "invalid interaction row")
+    return Groups(**data), Mixture(**data)
+
+
+def group_support(pair, pressure, t, x, models):
+    """Cross-check analytical activities against independent bulk Gibbs evaluations."""
+    groups, mixture = models
+    check(1e-8 <= x <= 1-1e-8, "unresolved trace liquid composition",
+          "Use pure endpoints or calculate a dilute-solution limit.")
+    step = min(.001, min(x, 1-x)/4)
+    xs = {x-step, x, x+step, *(i/16 for i in range(1, 16))}
+    # Avoid nearly coincident samples in the numerical convexity check.
+    profile = mixture.at(t)
+    table = []
+    for y in sorted(xs):
+        if y not in (x-step, x, x+step) and abs(y-x) <= 1.01*step:
+            continue
+        g = profile([y, 1-y])[0]+R*t*(y*log(y)+(1-y)*log1p(-y))
+        table.append(dict(x_first=y, mixing_G_J_mol=[g, g]))
+    rows = liquid_support(pair, pressure, t, x, table)["components"]
+    gammas = groups.log_gamma([x, 1-x], t)
+    for v, row in zip(gammas, rows, strict=True):
+        a, b = row["ln_gamma_interval"]
+        check(a <= v <= b, "group activity contradicts the liquid Gibbs surface",
+              "Check directed parameters and investigate phase separation.")
+    return gammas
+
+
+def group_phase_curve(pair, phases, target_x, counts, parameters):
+    """Empirical comparison. Assume one convex liquid and ordinary fusion for every branch."""
+    pair_check(pair)
+    check(isinstance(phases, dict) and phases.keys() == set(pair) and
+          all(eq.valid_phase_data(v) for v in phases.values()), "invalid phase functions", eq.REPAIR)
+    check(isinstance(target_x, list) and 1 <= len(target_x) <= 1024
+          and all(bounded(x, 0, 1) for x in target_x), "invalid liquid fractions")
+    prepared = [eq.prepare(k, **phases[k]) for k in pair]
+    pressure = prepared[0][2]["pressure_Pa"]
+    cold, hot = (float(prepared[0][0][i]) for i in [0, -1])
+    other, _, origin = prepared[1]
+    check(pressure == origin["pressure_Pa"] and cold == other[0] and hot == other[-1],
+          "incompatible phase ranges or pressures", eq.REPAIR)
+    pure = [eq.pure_result(*p) for p in prepared]
+    models = group_models(pair, counts, parameters)
+    fix = "Extend phase data or check liquid stability, fusion heats and directed interactions."
+
+    def crossings(x, i, side):
+        fraction = x if i == 0 else 1-x
+        if not fraction:
+            return cold
+        shift = log(x) if not i else log1p(-x)
+        forms = prepared[i][1]
+
+        def gap(t):
+            d = max(curves[side].at(Fraction(t)) for curves in forms.values())
+            return float(d/R) + shift + models[0].log_gamma([x, 1-x], t)[i]
+
+        if gap(cold) <= 0:
+            return cold
+        check(gap(hot) < 0, "solid persists at upper bound", fix)
+        root = brentq(gap, cold, hot, xtol=1e-11)
+        check(abs(gap(root)) < 1e-8, "unresolved group liquidus", fix)
+        return root
+
+    def boundary(left, right):
+        # The first pure-solid saturation T increases with x. The second
+        # decreases. Their intersection is the eutectic for a convex liquid.
+        def difference(x):
+            return crossings(x, 0, left)-crossings(x, 1, right)
+        x = brentq(difference, 0, 1, xtol=1e-14)
+        t = crossings(x, 0, left)
+        check(t > cold and abs(difference(x)) < 1e-7, "unresolved group eutectic", fix)
+        group_support(pair, pressure, t, x, models)
+        return t, x
+
+    def point(x):
+        if x in (0, 1):
+            return eq.liquidus(prepared, x)
+        lo, hi = (max(crossings(x, i, side) for i in (0, 1)) for side in (0, 1))
+        check(cold < lo <= hi, "unresolved group liquidus bounds", fix)
+        gamma = group_support(pair, pressure, lo, x, models)
+        if hi != lo:
+            group_support(pair, pressure, hi, x, models)
+        possible = []
+        for i, name in enumerate(pair):
+            shift = gamma[i]+(log(x) if not i else log1p(-x))
+            for form, (_, upper) in sorted(prepared[i][1].items()):
+                if float(upper.at(Fraction(lo))/R)+shift >= -1e-8:
+                    possible.append(dict(smiles=name, crystal=form))
+        check(possible, "no solid resolved at upper driving force", fix)
+        return dict(x_first=x, liquidus_interval_K=[lo, hi], possible_last_solids=possible)
+
+    try:
+        from scipy.optimize import brentq
+        low, _ = boundary(0, 0)
+        high, _ = boundary(1, 1)
+        _, xmin = boundary(1, 0)
+        _, xmax = boundary(0, 1)
+        check(low <= high and xmin <= xmax, "inverted group boundary", fix)
+        points = [point(x) for x in target_x]
+    except DomainError:
+        raise
+    except (ImportError, ArithmeticError, ValueError, RuntimeError) as error:
+        raise DomainError("unresolved empirical phase curve", fix+" This operation requires SciPy.") from error
+    return report(pair=pair, pressure_Pa=pressure, pure=pure, points=points,
+                  eutectic=dict(temperature_interval_K=[low, high], x_first_interval=[xmin, xmax]),
+                  basis="Original UNIFAC, separate pure solids. Conditional on a convex homogeneous liquid "
+                        "and positive partial fusion heats. Sampled stability checks cannot establish either "
+                        "over the continuum. No parameter or model error included.")

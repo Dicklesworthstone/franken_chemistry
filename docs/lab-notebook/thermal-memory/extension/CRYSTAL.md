@@ -1,5 +1,8 @@
 # Predicting crystal melting points from neighboring chain lengths
 
+> Forecast order is asserted for webbook, bradley.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **Estimated · 14 December 2026 · No validation or operation grant**
 
 [Scores and hashes](crystal-scores.json) · [Run the calculator](#run-the-calculator) ·

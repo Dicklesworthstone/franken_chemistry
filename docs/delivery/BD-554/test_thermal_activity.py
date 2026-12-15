@@ -1,0 +1,308 @@
+"""Independent chemical potential identities and end-to-end activity tests."""
+from copy import deepcopy
+from io import StringIO
+import json
+from math import comb, log
+from pathlib import Path
+import random
+import subprocess
+import sys
+import unittest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import thermal
+from thermal_activity import group_models, group_support
+from thermal_estimates import DomainError, R
+from test_thermal_phase_curve import branch, pure, request
+
+
+def run_cli(cmd):
+    raw = subprocess.check_output([sys.executable, "-IB", "-Werror", str(HERE/"thermal.py"), "-"],
+                                  input=json.dumps(cmd, allow_nan=False), text=True, timeout=10)
+    # Require the public reader's finite JSON and unique keys in the response too.
+    return thermal.model.mw["document"](StringIO(raw))
+
+
+def sample(x, lo, hi=None):
+    return dict(x_first=x, mixing_G_J_mol=[lo, lo if hi is None else hi])
+
+
+def liquid(x, **kwargs):
+    return dict(operation="liquid_support", inputs=dict(pair=["A", "B"], pressure_Pa=100000,
+                                                       T_K=250, x_first=x, **kwargs))
+
+
+def ideal(x):
+    return R*250*(x*log(x)+(1-x)*log(1-x))
+
+
+def cells(n, *, shift=0):
+    # Exact lattice counting, including one state per placement.
+    return [dict(counts=[a, n-a], states=[dict(energy_eV=shift*(2*a-n), volume_A3=100*n,
+                                              degeneracy=comb(n, a))]) for a in range(n+1)]
+
+
+def grouped(xs, a=None, b=None):
+    req = request(a or pure(), b or pure(2000), xs)
+    req.update(operation="group_phase_curve")
+    req["inputs"].update(counts={"A": {"CH2": 1}, "B": {"CH3": 1}},
+                         parameters=dict(subgroups={k: ["1", 1, 1] for k in ("CH2", "CH3")},
+                                         interaction_K={"1": {}}))
+    return req
+
+
+class EutecticRequirements(unittest.TestCase):
+    @staticmethod
+    def probe(qa, qb):
+        # At 250 K the Gibbs cost of pure fusion is 1.25*g_ref - 3000.
+        # Prescribe independent partial excess costs, allowing a tiny T
+        # interval for the rounded logarithms used to construct this input.
+        def phase(x, q):
+            log_a = log(x)+q*(1-x)**2
+            return pure((3000-250*R*log_a)/1.25)
+        return dict(operation="eutectic_requirements", inputs=dict(
+            pair=["A", "B"], phases=dict(A=phase(.25, qa), B=phase(.75, qb)), pressure_Pa=100000,
+            temperature_interval_K=[249.999999, 250.000001], x_first_interval=[.25, .25]))
+
+    def test_recover_interaction_and_swap(self):
+        for q in (-.7, 0, .8):
+            cmd = self.probe(q, q)
+            result = thermal.estimate(cmd)
+            self.assertFalse(result["regular_intervals_disjoint"])
+            self.assertEqual(result["ideal_excluded"], q != 0)
+            for row in result["components"]:
+                lo, hi = row["omega_over_RT_interval"]
+                self.assertTrue(lo <= q <= hi and hi-lo < 1e-5)
+            cmd["inputs"].update(pair=["B", "A"], x_first_interval=[.75, .75])
+            self.assertEqual(result["components"], thermal.estimate(cmd)["components"][::-1])
+
+    def test_opposite_and_unequal_same_sign_cli(self):
+        for a, b in ((-.6, .2), (-.6, -.2)):
+            cmd = self.probe(a, b)
+            narrow = run_cli(cmd)
+            self.assertFalse(narrow["admitted"] or narrow["grants"] or narrow["pure_reference_conflict"])
+            self.assertTrue(narrow["regular_intervals_disjoint"])
+            cmd["inputs"].update(x_first_interval=[.15, .5], temperature_interval_K=[230, 270])
+            wide = thermal.estimate(cmd)
+            self.assertFalse(wide["regular_intervals_disjoint"])
+            for before, after in zip(narrow["components"], wide["components"], strict=True):
+                a, b = before["omega_over_RT_interval"]
+                lo, hi = after["omega_over_RT_interval"]
+                self.assertTrue(lo < a < b < hi)
+
+    def test_pure_conflict_and_invalid_observations(self):
+        self.assertTrue(thermal.estimate(self.probe(3, 3))["pure_reference_conflict"])
+        for change in [dict(pressure_Pa=1), dict(x_first_interval=[0, .5]), dict(x_first_interval=[.3, .2]),
+                       dict(temperature_interval_K=[250, 201]), dict(temperature_interval_K=[150, 250])]:
+            cmd = self.probe(0, 0)
+            cmd["inputs"].update(change)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+
+
+class LiquidSupport(unittest.TestCase):
+    def test_ideal_slope_convergence_and_exchange(self):
+        x = .25
+        width = 1e6
+        for n in [8, 64, 1024]:
+            table = [sample(z, ideal(z)) for z in (x+1/n, x, x-1/n)]
+            result = thermal.estimate(liquid(x, samples=table))
+            a, b = result["components"]
+            for point, z in zip((a, b), (x, 1-x), strict=True):
+                lo, hi = point["ln_activity_interval"]
+                self.assertTrue(lo < log(z) < hi)
+                low, high = point["ln_gamma_interval"]
+                self.assertTrue(low < 0 < high)
+            self.assertLess(hi-lo, width)
+            width = hi-lo
+            for row in table:
+                row["x_first"] = 1-row["x_first"]
+            swapped = thermal.estimate(liquid(1-x, samples=table))
+            self.assertEqual(swapped["components"][0]["ln_activity_interval"], b["ln_activity_interval"])
+
+    def test_all_relative_bounds_against_linear_programs(self):
+        # Solve directly for all sampled ordinates and a supporting slope,
+        # without using the production convex-chain or extrapolation logic.
+        from scipy.optimize import linprog
+        rng = random.Random(451)
+        for _ in range(12):
+            xs = [i/8 for i in range(1, 8)]
+            table = [sample(x, ideal(x)-rng.uniform(0, 500), ideal(x)+rng.uniform(0, 500)) for x in xs]
+            j = rng.randrange(1, 8)
+            x = j/8
+            result = thermal.estimate(liquid(x, samples=table))
+            bounds = [(0, 0), *(r["mixing_G_J_mol"] for r in table), (0, 0), (None, None)]
+            constraints = []
+            for i in range(1, 8):
+                row = [0.0]*10
+                row[i-1:i+2] = [-1, 2, -1]
+                constraints.append(row)
+            for i in range(9):
+                row = [0.0]*10
+                row[j] += 1
+                row[i] -= 1
+                row[-1] = i/8-x
+                constraints.append(row)
+            for k, arm in enumerate([1-x, -x]):
+                for direction, edge in [(1, 0), (-1, 1)]:
+                    cost = [0.0]*10
+                    cost[j], cost[-1] = direction, direction*arm
+                    opt = linprog(cost, A_ub=constraints, b_ub=[0]*len(constraints), bounds=bounds)
+                    self.assertTrue(opt.success)
+                    self.assertAlmostEqual(opt.fun*direction/(R*250),
+                                           result["components"][k]["ln_activity_interval"][edge], places=10)
+
+    def test_neighboring_lower_limits_tighten_weak_center(self):
+        rows = [sample(.25, -400), sample(.5, -2000, 0), sample(.75, -400)]
+        result = thermal.estimate(liquid(.5, samples=rows))
+        self.assertEqual(result["minimum_mixing_G_J_mol"], -800)
+        self.assertEqual(result["slope_interval_J_mol"], [-1600, 1600])
+
+    def test_joint_crystal_exclusion(self):
+        # At 250 K each pure form lies 2000 J/mol below pure liquid.
+        # A single sample at -1500 permits either pure stability inequality
+        # separately but no slope can satisfy both at once.
+        phases = dict(A=pure(), B=pure())
+        for value, status in [(-1500, "liquid_excluded"), (-2000, "unresolved")]:
+            row = thermal.estimate(liquid(.5, samples=[sample(.5, value)], phases=phases))
+            self.assertEqual(row["pure_crystals"], status)
+            for c in row["components"]:
+                self.assertLess(c["ln_activity_interval"][0], c["ln_saturation_interval"][0])
+        samples = [sample(x, -2500) for x in (.25, .5, .75)]
+        self.assertEqual(thermal.estimate(liquid(.5, samples=samples, phases=phases))["pure_crystals"],
+                         "undersaturated")
+        phases["A"]["pressure_Pa"] = 1
+        with self.assertRaises(DomainError):
+            thermal.estimate(liquid(.5, samples=samples, phases=phases))
+
+    def test_cells_asymptotic_ideal_and_energy_zeros(self):
+        for n in (8, 32, 128, 512):
+            out = thermal.estimate(liquid(.5, cells=cells(n)))
+            lo, hi = out["components"][0]["ln_activity_interval"]
+            # Exact insertion/removal costs from the factorial ratios.
+            self.assertAlmostEqual(lo, -log(comb(n, n//2))/n-.5*log(1+2/n), places=11)
+            self.assertAlmostEqual(hi-lo, log(1+2/n), places=11)
+            if n <= 32:
+                self.assertEqual(out, thermal.estimate(liquid(.5, cells=cells(n, shift=1000000))))
+        self.assertLess(abs(hi-log(.5)), .01)
+        self.assertLess(abs(lo-log(.5)), .01)
+
+    def test_cell_pressure_work_and_cli(self):
+        batch = cells(2)
+        batch[1]["states"][0]["volume_A3"] += 25
+        cmd = liquid(.5, cells=batch)
+        result = run_cli(cmd)
+        self.assertFalse(result["admitted"])
+        self.assertEqual(result["grants"], [])
+        self.assertEqual(result["colour"], "Estimated")
+        self.assertAlmostEqual(result["minimum_mixing_G_J_mol"],
+                               (25e-30*100000*6.02214076e23-R*250*log(2))/2)
+
+    def test_malformed_and_thermodynamically_inconsistent_inputs(self):
+        s = sample(.5, -1)
+        for table in [[], [s, s], [sample(.5, 1)], [sample(.5, -2, -3)], [sample(True, 1)],
+                      [sample(.25, -2)], [sample(.25, -10), s, sample(.75, -10)]]:
+            with self.subTest(table=table), self.assertRaises(DomainError):
+                thermal.estimate(liquid(.5, samples=table))
+        for batch in [[], cells(3), cells(4)[1:], cells(2)+cells(4), cells(2)+cells(2)]:
+            with self.assertRaises(DomainError):
+                thermal.estimate(liquid(.5, cells=batch))
+        with self.assertRaises(DomainError):
+            thermal.estimate(liquid(.5, samples=[s], cells=cells(2)))
+
+
+class TemperatureSeries(unittest.TestCase):
+    @staticmethod
+    def series(temps, **options):
+        return thermal.estimate(dict(operation="liquidus_from_gibbs",
+                                     inputs=dict(pair=["A", "B"], pressure_Pa=100000, x_first=.5,
+                                                 phases=dict(A=pure(), B=pure()), temperatures_K=temps, **options)))
+
+    def test_bracket_convergence_from_samples_and_cells(self):
+        temps = [230, 260, 262, 262.5, 262.8, 263, 265, 280]
+        expected = 12000/(40+R*log(2))
+        tables = [[sample(x, ideal(x)*t/250) for x in (.4999, .5, .5001)] for t in temps]
+        bounds = self.series(temps, tables=tables)["liquidus_interval_K"]
+        self.assertTrue(bounds[0] < expected < bounds[1])
+        self.assertEqual(bounds, [262, 262.5])
+        result = self.series(temps, cells=cells(256))
+        # The finite-cell entropy of mixing is below the bulk limit.
+        entropy = log(comb(256, 128))/256
+        first_possible = 12000/(40+R*entropy)
+        all_slopes = 12000/(40+R*(entropy-.5*log(1+2/256)))
+        self.assertTrue(262.5 < first_possible < 262.8 < all_slopes < 263)
+        self.assertEqual(result["liquidus_interval_K"], [262.5, 263])
+        self.assertEqual(result["pure_crystals"][4], "unresolved")
+        self.assertEqual(result["pure_crystals"][-1], "undersaturated")
+
+    def test_refuse_reentrant_missing_and_unbracketed_states(self):
+        with self.assertRaisesRegex(DomainError, "driving force"):
+            self.series([250, 251], tables=[[sample(x, value) for x in (.4, .5, .6)]
+                                           for value in (-3000, -100)])
+        for temps, inputs in [([250, 250], dict(cells=cells(8))), ([270, 280], dict(tables=[[]])),
+                              ([250, 270], dict(tables=[[], []], cells=cells(4))),
+                              ([201, 204], dict(cells=cells(16)))]:
+            with self.assertRaises(DomainError):
+                self.series(temps, **inputs)
+
+
+class GroupCurve(unittest.TestCase):
+    def test_uncertain_references_cover_corner_roots(self):
+        a = pure()
+        a["liquid"]["g_ref_J_mol"] = [3700, 4200]
+        xs = [.2, .4, .9]
+        bounds = thermal.estimate(grouped(xs, a=a))
+        for g in (3700, 3900, 4200):
+            check = thermal.estimate(grouped(xs, a=pure(g)))
+            for name, (lo, hi) in bounds["eutectic"].items():
+                self.assertTrue(lo <= check["eutectic"][name][0] <= hi)
+            for pt, actual in zip(bounds["points"], check["points"], strict=True):
+                lo, hi = pt["liquidus_interval_K"]
+                self.assertTrue(lo <= actual["liquidus_interval_K"][0] <= hi)
+
+    def test_identical_groups_reproduce_ideal_with_polymorphs(self):
+        a = pure()
+        a["crystals"]["beta"] = branch(1400, 5400)
+        xs = [0, .1, .45, .8, 1]
+        expected = thermal.estimate(request(a, pure(2000), xs))
+        actual = thermal.estimate(grouped(xs, a))
+        for p, q in zip(actual["points"], expected["points"], strict=True):
+            self.assertEqual(p["possible_last_solids"], q["possible_last_solids"])
+            self.assertAlmostEqual(p["liquidus_interval_K"][0], q["liquidus_interval_K"][0], places=9)
+        for key, bounds in actual["eutectic"].items():
+            for v, w in zip(bounds, expected["eutectic"][key], strict=True):
+                self.assertAlmostEqual(v, w, places=9)
+
+    def test_asymmetric_group_surface_and_swapped_names(self):
+        cmd = grouped([.25, .75])
+        args = cmd["inputs"]
+        args["counts"]["B"] = {"COOH": 1}
+        args["parameters"]["subgroups"]["COOH"] = ["20", 1.2, 1.3]
+        args["parameters"]["interaction_K"] = {"1": {"20": 20}, "20": {"1": -90}}
+        models = group_models(args["pair"], args["counts"], args["parameters"])
+        gamma = group_support(args["pair"], 100000, 250, .25, models)
+        ge = models[1].at(250)
+        h = 1e-5
+        slope = (ge([.25+h, .75-h])[0]-ge([.25-h, .75+h])[0])/(2*h)
+        self.assertAlmostEqual((gamma[0]-gamma[1])*250*R, slope, places=6)
+        forward = thermal.estimate(cmd)
+        args["pair"].reverse()
+        reverse = thermal.estimate(cmd)
+        for p, q in zip(forward["points"], reversed(reverse["points"]), strict=True):
+            self.assertAlmostEqual(p["liquidus_interval_K"][0], q["liquidus_interval_K"][1], places=8)
+        self.assertAlmostEqual(forward["eutectic"]["x_first_interval"][0] +
+                               reverse["eutectic"]["x_first_interval"][1], 1, places=10)
+
+    def test_invalid_counts_and_interactions(self):
+        cmd = grouped([.5])
+        for counts in [{"A": {}}, {"A": {"CH2": True}, "B": {"CH3": 1}},
+                       {"A": {"XYZ": 2}, "B": {"CH3": 1}}, {"A": {"OH": 1}, "B": {"CH3": 1}}]:
+            copy = deepcopy(cmd)
+            copy["inputs"]["counts"] = counts
+            with self.assertRaises(DomainError):
+                thermal.estimate(copy)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -56,10 +56,18 @@ Three usable Bradley records contain two distinct values separated by 5 K. Recor
 share the lower value. Record 20339 is higher. Omitting one at a time changes the absolute error from
 2.38 to 4.88 K across the three trials. No omission changes the published score.
 
+The original [Bradley data book, PDF page 505](https://www.nature.com/articles/npre.2011.6229.1.pdf#page=505)
+matches all three entries for CSID 7923. It identifies 15763's source as Oxford University MSDS
+and 20339's as PHYSPROP. The book reports a mean. Against that printed value the miss is 3.21 K.
+The frozen test uses the workbook median. The [book's methods](https://www.nature.com/articles/npre.2011.6229.1.pdf#page=2)
+warn that identical values can share an origin. We lack independent lot records.
+
 The supplier link in record 6406 identifies [Alfa Aesar A12850](https://www.thermofisher.com/order/catalog/product/A12850.0I).
-Its [current specification](https://assets.thermofisher.com/chem-specs-pdf/retrievePdf?rootSku=A12850&sku=A12850.0B)
-describes technical-grade material and a clear-melt range. It cannot establish the historical lot,
-the other low record's origin, the mole fractions or an equilibrium transition. A mixture's last
+The [older catalog, PDF page 132](https://documents.thermofisher.com/TFS-Assets/LCD/brochures/alfa-aesar-biochemicals-brochure.pdf#page=132)
+lists a technical grade and a melting range whose midpoint matches 6406. The catalog file dates
+from 2012, after the 2011 compilation. This match cannot establish how the entry was extracted.
+The [current specification](https://assets.thermofisher.com/chem-specs-pdf/retrievePdf?rootSku=A12850&sku=A12850.0B)
+uses a different clear-melt range. Neither identifies the historical lot or mole fractions. A mixture's last
 crystal disappears where μᵢ(s) = μᵢ(mix). A pure substance melts where μᵢ(s) = μᵢ(pure liquid).
 Treating the two observables as interchangeable can introduce a systematic difference.
 [Wilson and Chickos](https://hero.epa.gov/reference/4891587/) resolved separate solid and fusion events
@@ -68,9 +76,30 @@ Neither a mistaken solid transition nor impurity depression of exactly 4.05 K is
 A decisive test needs a traceable lot, composition, crystal assignment and separate equilibrium,
 onset and clear-melt measurements with pressure and thermal history.
 
+### What would those temperatures require?
+
+At equilibrium, the activity relative to pure liquid must satisfy
+ln(a) = (Gₛ−Gₗ)/(RT) for the stable solid. Stable equilibrium requires a ≤ 1.
+Using the [Wilson and Chickos record](https://trc.nist.gov/ThermoML/10.1021/je300902c.json)
+at one atmosphere with constant phase enthalpies, both low entries require a = 0.815.
+Varying the fusion and transition temperatures and heats across all 16 corners of the ThermoML
+expanded uncertainty ranges gives 0.791–0.840. The high entry requires 1.126 (1.095–1.158).
+Thus the high reading conflicts with this equilibrium interpretation. All readings select the
+higher-temperature solid phase. The activity of the low entries is compatible with a depressed
+transition, but cannot establish the composition, cause or actual measurement event.
+
+These are **inverse diagnostics** from measured pure data. They hold the reported compilation
+temperatures fixed and assume the same pressure, pure solid phases and negligible changes in
+fusion heat. The ranges exclude errors in those assumptions and have no joint confidence level.
+Use `operation="phase_activity"` with `smiles`, `phase_data` and an array `temperatures_K` for
+the underlying natural log activity intervals. A positive lower endpoint is flagged and preserved.
+With liquid compositions at a common pressure, a [separate ordering test](LATTICES.md#removing-the-pure-inputs)
+can check ideality even without a measured pure melting point.
+
 ## Fixed-pressure calculator
 
-The [solver](../../../delivery/BD-554/thermal_equilibrium.py) accepts two independent input formats.
+The [solver](../../../delivery/BD-554/thermal_equilibrium.py) accepts spectra or molar phase functions.
+The [binary example](PARAFFINS.md#calculator) uses the same data to calculate full curves.
 The following synthetic example exercises the finite-cell calculation. Here `smiles` only identifies
 the specimen. It generates no phase information.
 
@@ -85,7 +114,7 @@ JSON
 python3 -IB -Werror "$B/test_thermal_equilibrium.py"
 ```
 
-* For [discrete states at fixed pressure](https://www.mit.edu/`jgt/Content-Web/Teaching/8333/8333%202025%20Recitation%207.pdf#page=4),
+* For [discrete states at fixed pressure](https://www.mit.edu/%7Ejgt/Content-Web/Teaching/8333/8333%202025%20Recitation%207.pdf#page=4),
   supply whole-cell energies E, volumes V and multiplicities d on the same energy zero and counting
   measure, with N molecules in each cell. For each phase, Z = Σ d exp[−(E+pV)/(kᴮT)],
   G = −RT ln(Z)/N and H = Nₐ ⟨E+pV⟩/N per mole of molecules. The crossing compares restricted phase
@@ -113,6 +142,23 @@ can be passed directly to `operation="liquidus_constraint"`. Explicit `reference
 the historical empirical comparison. These require `reference_pressure_Pa` for an evidence check.
 The two calculation routes cannot be combined.
 
+### Thermodynamic integration
+
+For a phase lacking a target Gibbs energy at the first grid point, replace `g_ref_J_mol` with
+`"linear_coupling":{"g0_J_mol":[lo,hi],"lambda":[0,0.5,1],"mean_delta_u_J_mol":[[lo,hi],[lo,hi],[lo,hi]]}`.
+Use the same pressure, temperature, phase restriction, degrees of freedom and counting measure
+throughout. Supply the normalized reference Gibbs energy and bounds on **ensemble means** of
+U₁−U₀ in J/mol at increasing couplings including both endpoints. Enthalpy bounds at each grid
+temperature still refer to the target phase at λ = 1.
+
+For the classical path Uλ = U₀+λ(U₁−U₀), [thermodynamic integration](https://cersonsky-lab.github.io/cbe710-notes/lecture_files/Lecture15.html)
+gives dG/dλ = ⟨U₁−U₀⟩. For the whole cell, differentiating the normalized weights gives
+d²G/dλ² = −Var(U₁−U₀)/(kᴮT) ≤ 0. The solver bounds each integral using the right and left
+endpoint means and propagates the resulting interval through phase competition. A synthetic
+two-level partition function checks the integral independently. Raw frame extrema, biased
+sampling, nonlinear coupling and unknown reference normalizations do not satisfy this contract.
+The caller must establish ensemble uncertainty, bulk convergence and the underlying Hamiltonian.
+
 ## Replay
 
 Follow the [scratch setup](CRYSTAL.md#replay) for the Bradley workbook, the two WebBook pages
@@ -124,3 +170,8 @@ and the linked supplier specification as `A12850.pdf`. With `pdftotext` availabl
 The script checks the frozen forecast, study hash, specimen identifiers, pressure, phase assignments,
 uncertainty fields and supplier metadata. The supplier PDF may be regenerated. Review changed
 content before comparing results. Keep all downloaded files outside Git.
+
+For the additional C22 check, also place the linked catalog, data book and Wilson and Chickos
+ThermoML JSON under `quarantine/` as `alfa-biochemicals.pdf`, `onsmp029.pdf` and `je300902c.json`.
+Run `python3 -IB -Werror "$E/acid_equilibrium.py" --sources`. This verifies all three input hashes
+and compares the phase calculation to the analytic equilibrium equation for each corner.

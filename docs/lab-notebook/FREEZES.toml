@@ -1,0 +1,490 @@
+# Paths relative to this notebook. Score files are disclosed summaries or reports.
+# A lock names a digest-only prediction. Such a record cannot prove ordering.
+# A scorer absent from the checkout must resolve in sources.tsv.
+# Actual scoring inputs would require score_kind = "outcomes".
+
+[[trial]]
+id = "surface/tension"
+page = "surface/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "surface/forecast.json", sha256 = "ad9e34b6e12b267abc48959c173886c969b737e41d3e55e35794949410e67896" }
+score = { path = "surface/scores.json", sha256 = "39604f5116fb368521b5bfe31fa26d5e47ddff156809a69ba1ec58ff78a0a994" }
+score_kind = "summary"
+scorer = { path = "surface/score.py", sha256 = "62b30a5563e8a254937d865c21fb2b37e0a24164c826f1ac10c11c24e6b129e4" }
+
+[[trial]]
+id = "surface/bubbles"
+page = "surface/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "surface/bubbles.json", sha256 = "4e14012709051b4df67fbb96dbda6309dd41779253a32b15318e4b261f7bbf7d" }
+score = { path = "surface/vle.json", sha256 = "8b46ec136f15a59b5045f70526ce2e6f504fd28cf8aff39efb657359270f943a" }
+score_kind = "summary"
+scorer = { path = "surface/phase_score.py", sha256 = "18b3069443ffdfd27e78a42be4e6406195b15577c9bf277a7290c201a388bc74" }
+
+[[trial]]
+id = "surface/transfer"
+page = "surface/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "surface/transfer.json", sha256 = "acfebc65ac41e1383cb32f9aa2803fa83ca3df3cea324a7356f2d1b2a3ade379" }
+score = { path = "surface/transfer_scores.json", sha256 = "d6507e8a0e7b01d72df2d222a73c309eded3f38067d1619ad3ac181e1b1d3c66" }
+score_kind = "summary"
+scorer = { path = "surface/transfer_score.py", sha256 = "a92115094d242da187720a8d9a96171eecdd59c60d29d0a5b829a35c127936e3" }
+
+[[trial]]
+id = "surface/index"
+page = "surface/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "surface/opt.json", sha256 = "dce9f4bed4b80cc3f6d6ab15678312cacd4afcf27bf665ad3b641ab591723cbe" }
+score = { path = "surface/optical.json", sha256 = "9dd4149bd55150e26ea68a1c9d01a249a20923657eeb11071fc4b26d389c6d1a" }
+score_kind = "summary"
+scorer = { path = "surface/opt_score.py", sha256 = "bcc3e17b2db1c166f7fdb73683c770dd01702fa1bf20c2970004d0e8462826b6" }
+
+[[trial]]
+id = "phase/melting"
+page = "phase/report.html"
+freeze = "asserted"
+prediction = { path = "phase/predictions.json", sha256 = "0f4fc7b4dfc106825d8a6bb0768cca3c71038ba14b1fe653c95800e033a0788e" }
+score = { path = "phase/scores.json", sha256 = "00ae9df1c23bfc8fac37929f9d803b650b2694c0496de0fb08dc217c60bb11a1" }
+score_kind = "summary"
+scorer = { path = "phase/score.py", sha256 = "0d59d2dec18fdfe29a2f327204a88adf2bb8caa11363d43ecadbe16f1ff8e211" }
+
+[[trial]]
+id = "phase/curve"
+page = "phase/report.html"
+freeze = "asserted"
+prediction = { path = "phase/curve_estimates.json", sha256 = "9cf036617e5e67bb2d1e7a87e2bd38bd7435fa94fe9d232755226ba50b0e67d2" }
+score = { path = "phase/scores.json", sha256 = "00ae9df1c23bfc8fac37929f9d803b650b2694c0496de0fb08dc217c60bb11a1" }
+score_kind = "summary"
+scorer = { path = "phase/score.py", sha256 = "0d59d2dec18fdfe29a2f327204a88adf2bb8caa11363d43ecadbe16f1ff8e211" }
+
+[[trial]]
+id = "phase/pressure"
+page = "phase/report.html"
+freeze = "asserted"
+prediction = { path = "phase/pressure_estimates.json", sha256 = "1429d957fa582c2e357785b2fa515f3bba0ba2f78aedc0dc427996f2d5461ec2" }
+score = { path = "phase/pressure_scores.json", sha256 = "17e1265e9ceeea8eb8b562ba2c906ba57e39a1166aafca2dee049ef912ce5b3d" }
+score_kind = "summary"
+scorer = { path = "phase/pressure_score.py", sha256 = "4acdbdea0a4728ac480282d879e26bfd22bed57eb848f0341d25990edb5c3705" }
+
+[[trial]]
+id = "melting/windows"
+page = "melting/report.html"
+freeze = "asserted"
+prediction = { path = "melting/forecasts.json", sha256 = "605cc691a1aaf9346424a00dfa01677a96232f8d300525e1aef5af64ec1b5336" }
+score = { path = "melting/final-scores.txt", sha256 = "a9791b9d5f3d980c87d127be4ea10104c4b0dfd3762bc146dffb06bafcf0382c" }
+score_kind = "summary"
+scorer = { path = "melting/score.py", sha256 = "f5ee0b31a79fcff07b12d405ca0e333074616e384ef7634b9ad60d19a5130526" }
+
+[[trial]]
+id = "coexistence/heat"
+page = "coexistence/work.md"
+freeze = "asserted"
+prediction = { path = "coexistence/predictions.json", sha256 = "d40e860604fcfeefcb1273e9926a2f75a2741f05df6f548da2c18e0459b8869f" }
+score = { path = "coexistence/scores.txt", sha256 = "6680b521823bde8a5fba4e64b04566df511e3501774307231ed34f651099c835" }
+score_kind = "summary"
+scorer = { path = "coexistence/score.py", sha256 = "4b824cb665df714e4153ce38b26cde806677139e0c75dcf67288461f72ca69d2" }
+
+[[trial]]
+id = "coexistence/separation"
+page = "coexistence/work.md"
+freeze = "asserted"
+prediction = { path = "coexistence/quarantine/separation.json", sha256 = "26aabb58d2f2b2f9473230ca8087f1b45b2507d6e486256f4f1ba95128c725fc", lock = "coexistence/original/split.sha256" }
+score = { path = "coexistence/lle.txt", sha256 = "cbe8bc3fddfa7e7a558575d9af9026628979d71c5c296367a33330914f1a9364" }
+score_kind = "summary"
+scorer = { path = "coexistence/lle_score.py", sha256 = "d52106318a9b46e5129d9827408a0d7dceba5f697eb77182934e61b89952000c" }
+
+[[trial]]
+id = "heat-flow/panel"
+page = "heat-flow/work.md"
+freeze = "asserted"
+prediction = { path = "heat-flow/panel1.json", sha256 = "ef6704f0edc06449815f43e2d5ed742b4b0002c65a3982146ff4e3aa3ecefb64" }
+score = { path = "heat-flow/scores.txt", sha256 = "44f0613ff6c855c0f8f06555b9100c2055e220a8a5d1d1d27d2a5634325382aa" }
+score_kind = "summary"
+scorer = { path = "heat-flow/score.py", sha256 = "96432e1df19f0c42933074211a69e8117872ef0d2c99a92597ec1f1fc2fa3afb" }
+
+[[trial]]
+id = "contact/robot"
+page = "contact/work.md"
+freeze = "asserted"
+prediction = { path = "contact/fit.json", sha256 = "31140a7a613e5e2e89ed546b4a20cab654f190c9e82bcfc3f923188abc41d9de" }
+score = { path = "contact/robot.json", sha256 = "81a04cd74172c5fcfec953e4ccdbf9c314c96190b70719f0e04fc034c3c1a787" }
+score_kind = "summary"
+scorer = { path = "contact/score.py", sha256 = "9233fe95472ccdb0985ef0877543eacc371398ff3be8f08ca927dac7da97781a" }
+
+[[trial]]
+id = "contact/acids"
+page = "contact/work.md"
+freeze = "asserted"
+prediction = { path = "contact/acid-predictions.json", sha256 = "84c3f350bb898d37ca60d2c3db097860a87650c27f205b694d623cb054db7a64" }
+score = { path = "contact/acid-score.json", sha256 = "a6e68b23948e7f586f640b2a8abfa900743168e8458e84150254faa139f16049" }
+score_kind = "summary"
+scorer = { path = "contact/acid_score.py", sha256 = "3f45a99d0e050feddb9305a3a19a457935f2f1d3d5a12ffac6e573b28452c508" }
+
+[[trial]]
+id = "ice/freezing"
+page = "ice/research.html"
+freeze = "asserted"
+prediction = { path = "ice/forecasts.csv", sha256 = "c212e26daa12d07e96c4af6a6e5d03f4491dd77ea2e23cac11848861c3f6e8b2" }
+score = { path = "ice/metrics.json", sha256 = "dd79b96da8140995a7c94b1ddf9cf67447cd1ad659172368e5a04f790ae0cb55" }
+score_kind = "summary"
+scorer = { path = "ice/score.py", sha256 = "0b6c4a69e198be51f1f071877ca7cbb8fed1698d6375c2d75911f1ef78ea3011" }
+
+[[trial]]
+id = "ice/activity"
+page = "ice/research.html"
+freeze = "asserted"
+prediction = { path = "ice/activity.csv", sha256 = "4bb1fc1d5ad0d88db64d8875127dcbbceef4a233e35bad4b920e37f8bd9caefb" }
+score = { path = "ice/aw-metrics.json", sha256 = "f6d66fe65de38b2cbd5a45b6e9573906e5b8b22ed686f5dbd976087821df966c" }
+score_kind = "summary"
+scorer = { path = "ice/awscore.py", sha256 = "304eb5f086649bc14562ca4e1a51681dfdf9ed137b65c060254b7161a97d8099" }
+
+[[trial]]
+id = "ice/boiling"
+page = "ice/research.html"
+freeze = "asserted"
+prediction = { path = "ice/boiling.csv", sha256 = "c09df7322dd09c61f17b502e798939c7b46cb7e0dbc0a733372ec563ef27b72f" }
+score = { path = "ice/boil-metrics.json", sha256 = "7294f14e6b9344696976b5f0bf0636c25a090ba3eb679fde465ad1024c944bfa" }
+score_kind = "summary"
+scorer = { path = "ice/boilscore.py", sha256 = "32a7cb546eb1f5608eb67b729fdd3ca57591f314f63e48df4b157c4c6cfad268" }
+
+[[trial]]
+id = "ice/esters"
+page = "ice/research.html"
+freeze = "asserted"
+prediction = { path = "ice/esters.csv", sha256 = "71a21eef0b248ca7b2aa095a5357bbd23a98f1e33f0f5fe2d93d201846d4dd21" }
+score = { path = "ice/ester-metrics.json", sha256 = "c0ddd992f86d2cf920f0b45f4f2b1cb81a6ef1f26e4f0c10140339f0ea413de8" }
+score_kind = "summary"
+scorer = { path = "ice/esterscore.py", sha256 = "3003ce1acf6e4e6606b4c41e37eb3a10cd8c3f64113745b0e580f8dd2c295f6c" }
+
+[[trial]]
+id = "coating-kinetics/onset"
+page = "coating-kinetics/coating-study.html"
+freeze = "asserted"
+prediction = { path = "coating-kinetics/forecast.json", sha256 = "dd13cd50710366ed53b5148e854a18091b8327beecbb2b3d10b0644d6c58fd6d" }
+score = { path = "coating-kinetics/scores.json", sha256 = "fc7953ef2382959fe91ce66c41cbae0bf3eb34cd73d0474f14a203becc6f54c3" }
+score_kind = "summary"
+scorer = { path = "coating-kinetics/score.py", sha256 = "6593edfbc6f03ef80e4e61404ad4bc874c21662b6f6c1bbfc58883a91ca75414" }
+
+[[trial]]
+id = "coating-kinetics/transfer"
+page = "coating-kinetics/coating-study.html"
+freeze = "asserted"
+prediction = { path = "coating-kinetics/transfer.json", sha256 = "107cc1fe679bd97b042827a14e460016e335df2538901e67ed1a4eedc1204466" }
+score = { path = "coating-kinetics/transfer-score.json", sha256 = "cb6ee64bf023321812fdb77933553c8a72c5dcac0bcc729a08b573ac6719c9bd" }
+score_kind = "summary"
+scorer = { path = "coating-kinetics/score_transfer.py", sha256 = "36821adb3aa1629d714f452c84a44211057132d402b4ee791bc32f15d72483b8" }
+
+[[trial]]
+id = "reversible-coating/transfer"
+page = "reversible-coating/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "reversible-coating/sealed.json", sha256 = "8164804c1e68c8d2a3c5d0abfef6021e42d42878ae390247d2ebea32b547f794" }
+score = { path = "reversible-coating/scores.txt", sha256 = "621c188f9624503648cda7cbe9e9ceea724d9f842f70d71a83265405a4268a19" }
+score_kind = "summary"
+scorer = { path = "reversible-coating/score.py", sha256 = "001ffa3b5ae409e9f5817282ce8c70fdae30b15539142a2c96564f2dee205c8c" }
+
+[[trial]]
+id = "optics/ideal"
+page = "optics/report.html"
+freeze = "asserted"
+prediction = { path = "optics/locked/ideal.json", sha256 = "b700c8a63be219b85607e27cb4ca572ad43d0c01210b595b41c1848cec1befb6" }
+score = { path = "optics/scores.json", sha256 = "98e942a5baa2d193f6d78cb2ceec90ba2b1278b8d1e91b65d7129a451b9ae2b9" }
+score_kind = "summary"
+scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf1915c1ce342eb664c6dc4ab3085c8a31eb9" }
+
+[[trial]]
+id = "optics/pair"
+page = "optics/report.html"
+freeze = "asserted"
+prediction = { path = "optics/locked/pair.json", sha256 = "94204d1bc575cdd4cd289e22c78272a15268bd0982a8130763335414e52f1b0e" }
+score = { path = "optics/scores.json", sha256 = "98e942a5baa2d193f6d78cb2ceec90ba2b1278b8d1e91b65d7129a451b9ae2b9" }
+score_kind = "summary"
+scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf1915c1ce342eb664c6dc4ab3085c8a31eb9" }
+
+[[trial]]
+id = "optics/design"
+page = "optics/report.html"
+freeze = "asserted"
+prediction = { path = "optics/locked/design.json", sha256 = "4989f0ea51e494df3bd98a71a692653a55b3f6d36842185973744f14bc8bba97" }
+score = { path = "optics/scores.json", sha256 = "98e942a5baa2d193f6d78cb2ceec90ba2b1278b8d1e91b65d7129a451b9ae2b9" }
+score_kind = "summary"
+scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf1915c1ce342eb664c6dc4ab3085c8a31eb9" }
+
+[[trial]]
+id = "optics/viscosity"
+page = "optics/report.html"
+freeze = "asserted"
+prediction = { path = "optics/locked/flow_predictions.json", sha256 = "6a31576da992743b30d4432f0a01e5f95c937bd309614064f98a79b18a10f888", lock = "optics/original/viscosity.sha256" }
+score = { path = "optics/flow_stats.json", sha256 = "27036dd3f215e59abad2b2b20d3f2e10d89ae5b0a0b4b60164076834772e9af0" }
+score_kind = "summary"
+scorer = { path = "optics/flow_score.py", sha256 = "be60c5134e7e0b6a4ba20af1d7783a8b49704fce76f4e4f415040c4199fda643" }
+
+[[trial]]
+id = "vapor/study"
+page = "vapor/report.html"
+freeze = "asserted"
+prediction = { path = "vapor/freeze/prediction.json", sha256 = "af9fe6821da444e9196a2035665a7f6eeec3c47358a22059c37ba3b82a1082b5" }
+score = { path = "vapor/results.json", sha256 = "c9e34154490b83404e8fec4cb3e635c8578a3971742f66256435b4ce0bb0c6d3" }
+score_kind = "summary"
+scorer = { path = "vapor/score.py", sha256 = "b2de8f0dc08824eb87a518ea13abb8a8404e6fd05351fafb89bcd3904ab48314" }
+
+[[trial]]
+id = "vapor/transfer"
+page = "vapor/report.html"
+freeze = "asserted"
+prediction = { path = "vapor/transfer/freeze/prediction.json", sha256 = "8c1458d32b9a2b0ce3a8cc1a796d6b60ccf2f3e51f2880d37a2bc71fe68c8fde" }
+score = { path = "vapor/results.json", sha256 = "c9e34154490b83404e8fec4cb3e635c8578a3971742f66256435b4ce0bb0c6d3" }
+score_kind = "summary"
+scorer = { path = "vapor/score.py", sha256 = "b2de8f0dc08824eb87a518ea13abb8a8404e6fd05351fafb89bcd3904ab48314" }
+
+[[trial]]
+id = "vapor/matched"
+page = "vapor/report.html"
+freeze = "asserted"
+prediction = { path = "vapor/matched/freeze/prediction.json", sha256 = "450c12b4e4c50c31509d5cf55f4660db1687b852b701e2d75e9a915876a9dfa5" }
+score = { path = "vapor/extra_results.json", sha256 = "758eeec62f2f58adeb977ad141e2e12e55bc9ad5ef110f95991b358862db5b89" }
+score_kind = "summary"
+scorer = { path = "vapor/extra_score.py", sha256 = "5b6ec23d850663173f141746d84e3403eb6c8e0f7504657bea4840693b3b632a" }
+
+[[trial]]
+id = "vapor/acetates"
+page = "vapor/report.html"
+freeze = "asserted"
+prediction = { path = "vapor/acetates/freeze/prediction.json", sha256 = "08fbe0238e99b562de456ce44ab1efc59a43ac2da00f49133943d9167e5d54fe" }
+score = { path = "vapor/cross_results.json", sha256 = "88fe12b95555796d60a1d31690535de0cd9019ead91023a2e710d07fe9f05401" }
+score_kind = "summary"
+scorer = { path = "vapor/cross_score.py", sha256 = "28ed29b50b1fa561e035baee1b8ff6289ab274dab393ca684f83a05d9afc81ac" }
+
+[[trial]]
+id = "vapor/formates"
+page = "vapor/report.html"
+freeze = "asserted"
+prediction = { path = "vapor/formates/freeze/prediction.json", sha256 = "f670f2864b9955f24e8d1ff268d050c2a515277ef1a62ea1fbb38083cdbc0b2b" }
+score = { path = "vapor/cross_results.json", sha256 = "88fe12b95555796d60a1d31690535de0cd9019ead91023a2e710d07fe9f05401" }
+score_kind = "summary"
+scorer = { path = "vapor/cross_score.py", sha256 = "28ed29b50b1fa561e035baee1b8ff6289ab274dab393ca684f83a05d9afc81ac" }
+
+[[trial]]
+id = "acoustic/primary"
+page = "acoustic/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "acoustic/isolated/predictions.json", sha256 = "830ac25dc50015e5a0d9eade00e1fd5cbff86a9c7cec307bf0335d860908f1ca" }
+score = { path = "acoustic/scores.json", sha256 = "d413e6b68514e51abb52a98df634efea9d5fb876964a941509aff2efb8098cea" }
+score_kind = "summary"
+scorer = { path = "acoustic/score.py", sha256 = "459b7c1677ca0379c8702ff71f558f4ec91aa9037942a3d6c1c1988f17f07430" }
+
+[[trial]]
+id = "acoustic/transfer"
+page = "acoustic/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "acoustic/isolated/transfer_predictions.json", sha256 = "0919d644f44155198552094d800dba736243bea8efc353a419080f5db1b10bab" }
+score = { path = "acoustic/transfer_scores.json", sha256 = "1976e8b30d54b87b7db6f47a9acef607f9eec6a679527e99e878018af28b0414" }
+score_kind = "summary"
+scorer = { path = "acoustic/transfer_score.py", sha256 = "2805c0dbe80d1acd42fa9f2999f9ed7aa6de4d9bcabb416d0d874e92e2910b4e" }
+
+[[trial]]
+id = "acoustic/ternary"
+page = "acoustic/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "acoustic/isolated/ternary_predictions.json", sha256 = "77640e9997d046abf62a37a04755b4af102698d2958089d42f3adca685d8a25e" }
+score = { path = "acoustic/ternary_scores.json", sha256 = "6d8eb2dc86e908ede7d61a4696e954f3c79aea0a3e55f73b5b059a8f5501166d" }
+score_kind = "summary"
+scorer = { path = "acoustic/ternary_score.py", sha256 = "0b21b71083221fd6d78a76028189dfc4fd1c525c2b00c6920ad01216fa3780b1" }
+
+[[trial]]
+id = "acoustic/secondary"
+page = "acoustic/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "acoustic/isolated/secondary.json", sha256 = "f5de64934400460088e04b2e10ddb8a19b4757c5bfd876c31ab1cb48435b1c2f" }
+score = { path = "acoustic/scores.json", sha256 = "d413e6b68514e51abb52a98df634efea9d5fb876964a941509aff2efb8098cea" }
+score_kind = "summary"
+scorer = { path = "acoustic/score.py", sha256 = "459b7c1677ca0379c8702ff71f558f4ec91aa9037942a3d6c1c1988f17f07430" }
+
+[[trial]]
+id = "acoustic/bridge"
+page = "acoustic/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "acoustic/isolated/bridge.json", sha256 = "2156d3b9db3b6e79848d832f5430f6adac9521dd0c0b2231536f7da4acb1ea61" }
+score = { path = "acoustic/transfer_scores.json", sha256 = "1976e8b30d54b87b7db6f47a9acef607f9eec6a679527e99e878018af28b0414" }
+score_kind = "summary"
+scorer = { path = "acoustic/transfer_score.py", sha256 = "2805c0dbe80d1acd42fa9f2999f9ed7aa6de4d9bcabb416d0d874e92e2910b4e" }
+
+[[trial]]
+id = "liquid-response/ternary"
+page = "liquid-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "liquid-response/forecast.json", sha256 = "c48c9bd8319f44fb450e90884efdd58a735dbd1c785b5428a6fcb7b7c03f18b7" }
+score = { path = "liquid-response/scores.json", sha256 = "49d8d312b47985191c268fa3b08fb75c3e2f463022b25a75d2f832c811df20b7" }
+score_kind = "summary"
+scorer = { path = "liquid-response/score.py", sha256 = "2c4733ac236c437e3333cac0c364cb746d88d8db5f5ff5dfd4c8ca3814409b06" }
+
+[[trial]]
+id = "liquid-response/sparse"
+page = "liquid-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "liquid-response/sparse_forecasts.json", sha256 = "e78cb771759c8fc1287ca9ccaed39bded8a299f1bebc03b483760f8c81a029c8" }
+score = { path = "liquid-response/sparse_scores.json", sha256 = "f49acfc9be2885e5e5352bf063dc9b3eac8b736e41cea65d4f4899a95179b119" }
+score_kind = "summary"
+scorer = { path = "liquid-response/sparse_score.py", sha256 = "c01a158164a4e50eee8e137d79b267b705bb4a442cfc0006725cd2a9138feeb7" }
+
+[[trial]]
+id = "liquid-response/stress"
+page = "liquid-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "liquid-response/stress_forecasts.json", sha256 = "aab6bb81e380dc1a67af16f9cb651aec6ad2087fb7db90cd210a429878de7d73" }
+score = { path = "liquid-response/stress_scores.json", sha256 = "82aadc148b6a5c7a155e36f93060e7f26201ff246710f7da75eb879ce5071117" }
+score_kind = "summary"
+scorer = { path = "liquid-response/sparse_score.py", sha256 = "c01a158164a4e50eee8e137d79b267b705bb4a442cfc0006725cd2a9138feeb7" }
+
+[[trial]]
+id = "ternary-response/interior"
+page = "ternary-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "ternary-response/forecasts.json", sha256 = "20d2fbf8fc8490b3e32a58c86b042900c30557bbe6f795a409851be7d0408872" }
+score = { path = "ternary-response/scores.json", sha256 = "f6c92cdd9476b967118f618e66c285d35196a6553f83b3a1fcff953ede320ddb" }
+score_kind = "summary"
+scorer = { path = "ternary-response/score.py", sha256 = "4575ae3a608be3eded952efd8c27e6110f693c8e683580fd7187e52f02163a20" }
+
+[[trial]]
+id = "ternary-response/temperature"
+page = "ternary-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "ternary-response/thermal_forecasts.json", sha256 = "9122b3a0d1ab7722b75f917ae374049daeb9f6d09a549199f8a1fd2cb606809a" }
+score = { path = "ternary-response/thermal_scores.json", sha256 = "9d652bfbb7439a4570fe0fc70a169245085859cef9e1e3ce84c14fbfc5cb9d24" }
+score_kind = "summary"
+scorer = { path = "ternary-response/thermal_score.py", sha256 = "30645d99f62071ae5ca3704936d3f51688d27f22cfbbaa459cdbfb223838a137" }
+
+[[trial]]
+id = "ternary-response/volume"
+page = "ternary-response/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "ternary-response/size_forecasts.json", sha256 = "f738ad7f9b604afe59a83692e29b1606ba71ef22b609dfaa163b3df0f9f49027" }
+score = { path = "ternary-response/size_scores.json", sha256 = "b946a2c9d1ac0f99f276b53fbac808e07327e8d81de59dd6cc03489d2009846d" }
+score_kind = "summary"
+scorer = { path = "ternary-response/size_score.py", sha256 = "4257da0caef1c77b3cecb424172d85772dc95f444a72af021d346b4996933391" }
+
+[[trial]]
+id = "pressure/primary"
+page = "pressure/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "pressure/isolated/forecasts.json", sha256 = "b3d24134478c05f28187f7002f22865edc9a89ad63e133e4cfba5ee06b199463", lock = "pressure/lock.sha256" }
+score = { path = "pressure/scores.json", sha256 = "3069657b2d4659317831669df96bafde6069ec16dfdc4c162d6948913314ce0b" }
+score_kind = "summary"
+scorer = { path = "pressure/score.py", sha256 = "4a66a4693e0de0d12cf58bea84c33fef1cd1ac7b045826c2133c0aeff9850695" }
+
+[[trial]]
+id = "pressure/extra"
+page = "pressure/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "pressure/isolated/extra.json", sha256 = "c442253def5b65733f376b20339559c31ba8c36a6b35c1ce36c8c94da1ed69a9", lock = "pressure/extra.sha256" }
+score = { path = "pressure/curve-score.json", sha256 = "b8333e88f309a008badb4ddd77831c1895a8eeae8a76811ac86cf0bf09f8519e" }
+score_kind = "summary"
+scorer = { path = "pressure/check_curve.py", sha256 = "b31b21f99e7c5d71430aeedfb1d77cdfc0567562f692035bb823dd8b505b6a38" }
+
+[[trial]]
+id = "thermal-memory/primary"
+page = "thermal-memory/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/predictions.json", sha256 = "c5a634493aa0e628e3d31b011394596208e623043183696ba491f1bdd47dc1b9" }
+score = { path = "thermal-memory/scores.json", sha256 = "2ef5b5eb0ffb923472ed501af10886efe262fa1038f97dae85d26752a0075bd8" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/score.py", sha256 = "6dc3b9481e135204238fcbd6fb3f35eee3883bda41388c388b10517961dd44ad" }
+
+[[trial]]
+id = "thermal-memory/transfer"
+page = "thermal-memory/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/transfer-predictions.json", sha256 = "533844a0832f82754ce03f28676529d8df2d2f1ac826f4185482ec2c019b4969" }
+score = { path = "thermal-memory/transfer-scores.json", sha256 = "9597fd3973a8594980a4d3947660dee78c42715833eb936af4a5c82a1400ceee" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/transfer_score.py", sha256 = "664be2ce93263a6f2f28d90d65141d02d82ee8d729a52ae0e4238c8e65e84403" }
+
+[[trial]]
+id = "thermal-memory/extension/cold"
+page = "thermal-memory/extension/RESULTS.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/cold.json", sha256 = "c28272258f60dc5d6cea939b9935c0ae1497187a1710a0e1734717ad19e96739" }
+score = { path = "thermal-memory/extension/cold-scores.json", sha256 = "216bd8014c584a1271010b017c1463f726da00b2c53f5ff67cc9623f75463687" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/cold_score.py", sha256 = "d536158a96aee74f3a160fdeb3516fa732d8d28fa348efe4b00fcaf761f170e1" }
+
+[[trial]]
+id = "thermal-memory/extension/short"
+page = "thermal-memory/extension/CHALLENGE.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/short-forecast.json", sha256 = "901ee07f07b11ae2b2d082a0da56fb4fa4a819c6d3b9ce0cddcf85650b1e873d" }
+score = { path = "thermal-memory/extension/short-scores.json", sha256 = "5267f3916040ac516aa4529ee0a744649f9008c300e2f468f70a537de23b2313" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/short_score.py", sha256 = "1fd3936f6706d9ddda159c1a622087df67d191e61394dc8c6cb50165c415da85" }
+
+[[trial]]
+id = "thermal-memory/extension/heat"
+page = "thermal-memory/extension/CHALLENGE.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/heat-forecast.json", sha256 = "3dd28612f2ea796de2cbdef26c936ea15661879dcb7774d0cd7a5958a06add53" }
+score = { path = "thermal-memory/extension/challenge.json", sha256 = "23c53b5585b9ac00dcc44c2d25ce6ee880d90372241dce64fd74f81728d60dc5" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/challenge.py", sha256 = "ae3660b82ee119e56811d76a8d0b4602e6f567e45e003b7bbce75cef8be5b7cc" }
+
+[[trial]]
+id = "thermal-memory/extension/webbook"
+page = "thermal-memory/extension/CRYSTAL.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/crystal-forecast.json", sha256 = "479fd3776c867f30a2566eae279fa70b7c62a917b6c2ab360f82675fee062d5a", lock = "thermal-memory/extension/crystal_score.py" }
+score = { path = "thermal-memory/extension/crystal-scores.json", sha256 = "5d2987a0d556a208ab96c08123b3d2849be4ef15b126491df29abd2bfc862b26" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/crystal_score.py", sha256 = "23c28f02dd2dd88b806ae59b80ddec5ca40ffb495b3143f9ba233688f0092605" }
+
+[[trial]]
+id = "thermal-memory/extension/bradley"
+page = "thermal-memory/extension/CRYSTAL.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/crystal-transfer.json", sha256 = "536ca519a9b5a27b64ebfc618d87d7abaf1194f50d442d389c90f88c7c0a1b03", lock = "thermal-memory/extension/crystal_score.py" }
+score = { path = "thermal-memory/extension/crystal-scores.json", sha256 = "5d2987a0d556a208ab96c08123b3d2849be4ef15b126491df29abd2bfc862b26" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/crystal_score.py", sha256 = "23c28f02dd2dd88b806ae59b80ddec5ca40ffb495b3143f9ba233688f0092605" }
+
+[[trial]]
+id = "thermal-memory/extension/series"
+page = "thermal-memory/extension/TRANSFER.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/series-forecast.json", sha256 = "3b6cfcfe5c3328adbb7fd67406212766b007352213fdcb122a4fa5820ff79635", lock = "thermal-memory/extension/transfer_score.py" }
+score = { path = "thermal-memory/extension/transfer-checks.json", sha256 = "1ceec6d314d72a25e6ae7fdd3b75f94038bacb8da76c2fedf61467bbf9fd67da" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/transfer_score.py", sha256 = "7f2b458265cade29f052f91882a6b55a2b37dcc6d08127264ddfb4689ec96485" }
+
+[[trial]]
+id = "thermal-memory/extension/mixture"
+page = "thermal-memory/extension/TRANSFER.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/mixture-forecast.json", sha256 = "dbf660171de9460e1055e7f79905a573be21db509ed80f41d3c3609e18f6f923", lock = "thermal-memory/extension/transfer_score.py" }
+score = { path = "thermal-memory/extension/transfer-checks.json", sha256 = "1ceec6d314d72a25e6ae7fdd3b75f94038bacb8da76c2fedf61467bbf9fd67da" }
+score_kind = "summary"
+scorer = { path = "thermal-memory/extension/transfer_score.py", sha256 = "7f2b458265cade29f052f91882a6b55a2b37dcc6d08127264ddfb4689ec96485" }
+
+[[trial]]
+id = "thermal-memory/extension/paraffin"
+page = "thermal-memory/extension/PARAFFINS.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/paraffin-forecast.json", sha256 = "442756ad4cb83c648916de15c2b3b04e918d2e41157604f035a14a455b67df6f", lock = "thermal-memory/extension/paraffin_score.py" }
+score = { path = "thermal-memory/extension/PARAFFINS.md", sha256 = "1ca2b5ad296b1fd5f8dad051ff095d579c504bfaf52a648171d4ce3cb049ff9d" }
+score_kind = "report"
+scorer = { path = "thermal-memory/extension/paraffin_score.py", sha256 = "7890326876f5a1ec38cfd454fd6254193c10b8dd009ab7aae44164e12388e131" }
+
+[[trial]]
+id = "thermal-memory/extension/lattices"
+page = "thermal-memory/extension/LATTICES.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/lattice-forecast.json", sha256 = "3ac221f471a94fc2b3e7e85fc9337d1cc5eaa7bb18c6fc38dd4a1741374069b0", lock = "thermal-memory/extension/lattice_score.py" }
+score = { path = "thermal-memory/extension/LATTICES.md", sha256 = "7e8c52fb51fb070611ae8d67108e5bf1633b10ec45290f31810cd7835f2facda" }
+score_kind = "report"
+scorer = { path = "thermal-memory/extension/lattice_score.py", sha256 = "dfcce9a3d386f43d08c2c505df59ba21a4168a0ee63e4be08922314131e540e9" }
+
+[[trial]]
+id = "thermal-memory/extension/diacid"
+page = "thermal-memory/extension/ACTIVITY.md"
+freeze = "asserted"
+prediction = { path = "thermal-memory/extension/diacid-forecast.json", sha256 = "6880745900b61c502ea6bac2fb6dc8d18960377e9e8ab6072e2ebc7c01fddc59", lock = "thermal-memory/extension/diacid_score.py" }
+score = { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece" }
+score_kind = "report"
+scorer = { path = "thermal-memory/extension/diacid_score.py", sha256 = "ff2b424b47335538cc7614a9eded8a3536e6196a153026028da25b19dae77df4" }

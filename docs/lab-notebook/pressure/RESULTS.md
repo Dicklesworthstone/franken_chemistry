@@ -1,5 +1,8 @@
 # Can two ester blends distinguish three pressures?
 
+> Forecast order is asserted for primary, extra.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **Estimated · 13 December 2026 · fc-bd-001-wv2oh**
 
 [Explore the predictions](indicator.html) · [Replay](REPLAY.md) · [Original protocol](PROTOCOL.md) · [Second prediction](extra.md)

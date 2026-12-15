@@ -12,14 +12,14 @@ OFFSET = 5.0
 
 def activity(counts, parameters):
     """Bind only the subgroups used by this pair. Never fill a missing directed coefficient."""
-    expected = {"CH3": "1", "CH2": "1", "OH": "5", "ACH": "3", "AC": "3", "COOH": "20"}
+    expected = {"CH3": "1", "CH2": "1", "OH": "5", "ACH": "3", "AC": "3", "COOH": "20", "HCOOH": "20"}
     fix = "Supply original UNIFAC subgroup [main group string, R, Q] and both directions in kelvin."
     check(isinstance(parameters, dict) and parameters.keys() == {"subgroups", "interaction_K"}
           and all(isinstance(v, dict) for v in parameters.values()), "invalid parameter tables", fix)
     groups, interactions = {}, parameters["interaction_K"]
     for name in sorted(set().union(*counts)):
         entry = parameters["subgroups"].get(name)
-        check(isinstance(entry, list) and len(entry) == 3 and entry[0] == expected[name]
+        check(name in expected and isinstance(entry, list) and len(entry) == 3 and entry[0] == expected[name]
               and all(bounded(v, 1e-6, 100) for v in entry[1:]), "missing or mismatched subgroup", fix)
         groups[name] = entry
     main = {g[0] for g in groups.values()}

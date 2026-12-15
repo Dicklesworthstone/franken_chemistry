@@ -4,7 +4,8 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 from math import exp, fsum, inf, log, nextafter
 
-from thermal_estimates import R, bounded, check, report
+from regular import Phase
+from thermal_estimates import R, DomainError, bounded, check, report
 
 
 REPAIR = ("Calculate liquid and competing crystal Gibbs energies at the first grid temperature "
@@ -135,7 +136,7 @@ def state_sum(spectrum, grid, count, zero):
     return dict(g_ref_J_mol=[gibbs, gibbs], h_J_mol=means)
 
 
-def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, **extra):
+def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, *, keep_forms=False, **extra):
     """Gibbs–Helmholtz bounds over the named condensed phases of one substance."""
     check(identifier(smiles) and bounded(pressure_Pa, 1e-9, 1e12), "invalid substance or fixed pressure", REPAIR)
     check(isinstance(grid_K, list) and 2 <= len(grid_K) <= 256
@@ -164,8 +165,9 @@ def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, **extra):
               "Refine the temperature grid and phase energies or investigate reentrant transitions.")
         # A solid with strictly higher initial G and no higher H throughout
         # than another form stays dominated. The liquid term cancels.
-        if any(solid_g[0] > other[1] and all(a <= b for a, b in zip(s_hi[1:], h_min[:-1], strict=True))
-               for other, h_min, _ in solids.values()):
+        # A dominated pure form can still coexist in a *shared* lattice.
+        if not keep_forms and any(solid_g[0] > other[1] and all(a <= b for a, b in zip(
+                s_hi[1:], h_min[:-1], strict=True)) for other, h_min, _ in solids.values()):
             continue
         drives[name] = (Drive(grid, (g[0]-solid_g[1])/grid[0], most),
                         Drive(grid, (g[1]-solid_g[0])/grid[0], least))
@@ -256,8 +258,8 @@ def phase_activity(smiles, phase_data, temperatures_K):
                         "No mole fraction or assay inferred.")
 
 
-def eutectic(prepared):
-    """The two saturation mole fractions sum to one at the ideal eutectic."""
+def eutectic(prepared, liquid=(0, 0)):
+    """Lowest temperature at which any composition can remain liquid."""
     grid = prepared[0][0]
 
     def drive(i, t, side):
@@ -270,6 +272,14 @@ def eutectic(prepared):
 
     def bracket(side):
         def liquid_possible(t):
+            if liquid[side]:
+                # The liquid free energy relative to the two stable pure
+                # solids has its minimum where both chemical potentials
+                # have the same offset from their respective solids.
+                a, b = drive(0, t, side), drive(1, t, side)
+                chi = float(liquid[side]/(Fraction(R)*t))
+                intercept = Phase(1, chi).support(-float(abs(a-b)))[0]
+                return min(a, b) <= -intercept
             return saturation(drive(0, t, side)) + saturation(drive(1, t, side)) >= 1
 
         a, b = grid[0], grid[-1]
@@ -288,6 +298,14 @@ def eutectic(prepared):
         ctx.prec = 48
         low, _ = bracket(0)
         _, high = bracket(1)
+        if any(liquid):
+            # At coexistence logit(x) + chi*(1-2*x) = D_B - D_A.
+            tilt_low = drive(1, high, 0) - drive(0, low, 1)
+            tilt_high = drive(1, low, 1) - drive(0, high, 0)
+            chis = [w/(Fraction(R)*t) for w in liquid for t in (low, high)]
+            xs, = contact_ranges(float(tilt_low), float(tilt_high), float(min(chis)), float(max(chis)))
+            return dict(temperature_interval_K=[outward(low, True), outward(high, False)],
+                        x_first_interval=xs)
         # Saturation increases with T and decreases with the pure-phase drive.
         x_min = saturation(drive(0, low, 1))
         x_max = saturation(drive(0, high, 0))
@@ -295,31 +313,239 @@ def eutectic(prepared):
                     x_first_interval=[outward(x_min, True), outward(x_max, False)])
 
 
-def phase_curve(pair, phases, target_x):
-    """Direct phase competition in an ideal binary liquid. Keep the complete uncertainty intervals."""
+def contact_ranges(tilt_low, tilt_high, chi_low, chi_high):
+    """Enclose stable end-member fractions. Keep disconnected wells separate."""
+    # Minimize g_mix(y)/RT - tilt*y. The selected fraction increases with
+    # tilt and moves away from 1/2 with increasing repulsion at fixed tilt.
+    intervals = []
+    if tilt_low <= 0:
+        left = Phase(1, chi_high).support(tilt_low)[1]
+        right = Phase(1, chi_low).support(min(0, tilt_high))[1]
+        # Numerically indistinguishable roots can round in either order.
+        intervals.append(sorted((left, right)))
+    if tilt_high >= 0:
+        left = Phase(1, chi_low).support(max(0, tilt_low))[2]
+        right = Phase(1, chi_high).support(tilt_high)[2]
+        left, right = sorted((left, right))
+        if intervals and left <= intervals[0][1]:
+            intervals[0][1] = max(intervals[0][1], right)
+        else:
+            intervals.append([left, right])
+    return intervals
+
+
+def mixed_liquidus(prepared, x, interactions):
+    """First stable substitutional crystal at fixed liquid composition."""
+    (grid, first, _), (_, second, _) = prepared
+    if x in (0, 1):
+        state = prepared[1-int(x)]
+        result = pure_result(*state)
+        names = result["possible_last_solids"]
+        return dict(x_first=x, liquidus_interval_K=result["tm_interval_K"], possible_lattices=names,
+                    solid_compositions=[dict(lattice=k, x_first_intervals=[[x, x]]) for k in names])
+    shifts = [mixing_shift(x, i) for i in range(2)]
+
+    def drive(i, name, side, t):
+        return ((first, second)[i][name][side].at(t)+shifts[i][side])/Fraction(R)
+
+    def crossing(name, side):
+        # A larger mixing penalty lowers the crossing. At zero penalty,
+        # retain the direct sum of Boltzmann factors for the ideal solid.
+        omega = interactions[name][1-side]
+
+        def unstable(t):
+            if omega:
+                a, b = drive(0, name, side, t), drive(1, name, side, t)
+                # Subtract the larger endpoint first. This leaves a
+                # nonpositive tilt and avoids loss of small differences.
+                chi = float(omega/(Fraction(R)*t))
+                intercept = Phase(1, chi).support(-float(abs(a-b)))[0]
+                return max(a, b) >= intercept
+            total = Decimal(0)
+            for i in (0, 1):
+                d = drive(i, name, side, t)
+                if d >= 0:
+                    return True
+                total += (Decimal(d.numerator)/Decimal(d.denominator)).exp()
+            return total >= 1
+
+        lo, hi = grid[0], grid[-1]
+        check(not unstable(hi), "mixed crystal persists at the upper endpoint",
+              "Calculate all phase functions to higher temperature or tighten the energy bounds.")
+        if not unstable(lo):
+            return lo
+        for _ in range(72):
+            mid = (lo+hi)/2
+            if unstable(mid):
+                lo = mid
+            else:
+                hi = mid
+        return hi if side else lo
+
+    with localcontext() as ctx:
+        ctx.prec = 48
+        roots = {s: (crossing(s, 0), crossing(s, 1)) for s in first}
+    interval_K, possible = last_crossing(roots, grid[0])
+    compositions = []
+    start = max(a for a, _ in roots.values())
+    for name in possible:
+        stop = roots[name][1]
+        # For a candidate to be last its crossing must lie in [start, stop].
+        # Each individual drive decreases in T. The difference need not.
+        low = drive(0, name, 0, stop) - drive(1, name, 1, start)
+        high = drive(0, name, 1, start) - drive(1, name, 0, stop)
+        w_min, w_max = interactions[name]
+        ranges = contact_ranges(float(low), float(high), float(w_min/(Fraction(R)*stop)),
+                                float(w_max/(Fraction(R)*start)))
+        compositions.append(dict(lattice=name, x_first_intervals=ranges))
+    return dict(x_first=x, liquidus_interval_K=interval_K, possible_lattices=possible,
+                solid_compositions=compositions)
+
+
+def interaction_bounds(prepared, supplied):
+    """Require monotonicity of the support gap in reciprocal temperature."""
+    first, second = (p[1] for p in prepared)
+    fix = ("Give each common lattice a nonnegative [low, high] mixing energy coefficient in J/mol. "
+           "Use independent solid free energies at known composition.")
+    check(isinstance(supplied, dict) and supplied.keys() == first.keys(), "missing or extra lattice interaction", fix)
+    bounds = {}
+    for name, values in supplied.items():
+        check(isinstance(values, list) and len(values) == 2 and all(bounded(v, 0, 1e15) for v in values)
+              and values[0] <= values[1], "invalid solid interaction bounds", fix)
+        lo, hi = map(Fraction, values)
+        # At fixed y the derivative is y*dH_A + (1-y)*dH_B - omega*y*(1-y).
+        h_min = min(min(first[name][1].heat), min(second[name][1].heat))
+        check(hi < 4*h_min, "a single last-crystal crossing is unresolved",
+              "Refine enthalpy and interaction bounds or investigate reentrant phase transitions.")
+        bounds[name] = lo, hi
+    return bounds
+
+
+def liquid_bounds(prepared, supplied, interactions):
+    if supplied is None:
+        return (0, 0)
+    low, high = interval(supplied)
+    check(high < 2*Fraction(R)*prepared[0][0][0], "liquid convexity unresolved",
+          "Use a single-phase range or calculate the liquid miscibility gap.")
+    for _, forms, _ in prepared:
+        for name, (_, upper) in forms.items():
+            penalty = interactions[name][1]/4 if interactions else 0
+            check(min(upper.heat)+min(0, low) > penalty, "mixing may reverse the fusion heat",
+                  "Refine enthalpy and mixing bounds or investigate reentrant phase transitions.")
+    return low, high
+
+
+def at_composition(prepared, x, liquid):
+    """At fixed x, add partial excess enthalpies to both G and H of the liquid."""
+    if not any(liquid) or x in (0, 1):
+        return prepared
+    adjusted = []
+    for (grid, forms, origin), other in zip(prepared, (1-Fraction(x), Fraction(x)), strict=True):
+        shifts = [w*other**2 for w in liquid]
+        adjusted_forms = {}
+        for name, curves in forms.items():
+            adjusted_forms[name] = tuple(Drive(grid, -d.loss[0]+delta/grid[0], [v+delta for v in d.heat])
+                                         for d, delta in zip(curves, shifts, strict=True))
+        adjusted.append((grid, adjusted_forms, origin))
+    return adjusted
+
+
+def prepare_binary(pair, phases, solid_model, solid_interaction_J_mol, liquid_interaction_J_mol):
+    """Use the same phases and stability conditions for temperature and composition searches."""
     check(isinstance(pair, list) and len(pair) == 2 and all(identifier(k) for k in pair)
           and pair[0] != pair[1] and isinstance(phases, dict) and phases.keys() == set(pair),
           "expected two distinct species and phase data keyed by those species", REPAIR)
-    check(isinstance(target_x, list) and 1 <= len(target_x) <= 1024
-          and all(bounded(x, 0, 1) for x in target_x), "invalid first-component mole fractions")
+    check(solid_model in ("separate", "shared_lattices", "regular_lattices"), "unknown solid model",
+          "Choose separate, shared_lattices or regular_lattices.")
+    regular = solid_model == "regular_lattices"
+    check(regular == (solid_interaction_J_mol is not None), "interaction inputs and solid model disagree",
+          "Supply solid_interaction_J_mol only with regular_lattices.")
+    shared = solid_model != "separate"
     prepared = []
     for k in pair:
         check(valid_phase_data(phases[k]), "expected only phase data for each component", REPAIR)
-        prepared.append(prepare(k, **phases[k]))
+        prepared.append(prepare(k, keep_forms=shared, **phases[k]))
     (a, _, first), (b, _, second) = prepared
     check(first["pressure_Pa"] == second["pressure_Pa"] and (a[0], a[-1]) == (b[0], b[-1]),
           "phase pressures or temperature limits disagree",
           "Use one pressure and the same lower and upper calculation temperatures for both species.")
     pure = [pure_result(*state) for state in prepared]
-    return report(pair=pair, pressure_Pa=first["pressure_Pa"], pure=pure, eutectic=eutectic(prepared),
-                  points=[liquidus(prepared, x) for x in target_x],
-                  basis="Ideal homogeneous liquid, separate pure crystals, no compounds or solid solutions. "
-                        "Conditional phase bounds exclude model, sampling and finite-size error.")
+    interactions = {}
+    if shared:
+        check(prepared[0][1].keys() == prepared[1][1].keys(), "different lattice sets",
+              "Supply both end members for each common lattice or choose separate solids.")
+        interactions = (interaction_bounds(prepared, solid_interaction_J_mol) if regular
+                        else {name: (0, 0) for name in prepared[0][1]})
+    liquid = liquid_bounds(prepared, liquid_interaction_J_mol, interactions)
+    return prepared, interactions, liquid, pure
+
+
+def binary_point(prepared, interactions, liquid, x):
+    state = at_composition(prepared, x, liquid)
+    return mixed_liquidus(state, x, interactions) if interactions else liquidus(state, x)
+
+
+def phase_curve(pair, phases, target_x, *, solid_model="separate", solid_interaction_J_mol=None,
+                liquid_interaction_J_mol=None):
+    """Direct phase competition in a convex binary liquid."""
+    check(isinstance(target_x, list) and 1 <= len(target_x) <= 1024
+          and all(bounded(x, 0, 1) for x in target_x), "invalid first-component mole fractions")
+    prepared, interactions, liquid, pure = prepare_binary(
+        pair, phases, solid_model, solid_interaction_J_mol, liquid_interaction_J_mol)
+    first = prepared[0][2]
+    extra = {"liquid_interaction_J_mol": liquid_interaction_J_mol} if any(liquid) else {}
+    description = "Convex regular liquid" if any(liquid) else "Ideal homogeneous liquid"
+    try:
+        if not interactions:
+            boundary = eutectic(prepared, liquid)
+        points = [binary_point(prepared, interactions, liquid, x) for x in target_x]
+        if not interactions:
+            return report(pair=pair, pressure_Pa=first["pressure_Pa"], pure=pure,
+                          eutectic=boundary, points=points, **extra,
+                          basis=f"{description}, separate pure crystals, no compounds or solid solutions. "
+                                "Conditional phase bounds exclude model, sampling and finite-size error.")
+        return report(pair=pair, pressure_Pa=first["pressure_Pa"], pure=pure, solid_model=solid_model,
+                      points=points, solid_interaction_J_mol=solid_interaction_J_mol, **extra,
+                      basis=f"{description} and substitutional solids on each assumed common lattice. "
+                            "Intervals describe possible first crystal compositions, not proportions. "
+                            "No concentration-dependent excess terms beyond the supplied regular interaction.")
+    except ImportError as error:
+        raise DomainError("missing support solver", "Install SciPy for regular solutions.") from error
 
 
 def valid_phase_data(data):
     required = {"pressure_Pa", "grid_K", "liquid", "crystals"}
     return isinstance(data, dict) and required <= data.keys() <= required | {"molecules_per_cell"}
+
+
+def activity_contrast(temperatures, fractions):
+    """Strongest two-row lower bound on gamma(warm)/gamma(cold)."""
+    # Along pure-crystal saturation d ln(a)/dT = H_fus/(RT²) > 0.
+    # For each warm row, among strictly colder rows only the largest
+    # lower mole fraction can maximize x(cold)/x(warm).
+    order = sorted(range(len(temperatures)), key=lambda i: temperatures[i][1])
+    cursor, cold, best = 0, None, None
+    for warm in sorted(order, key=lambda i: temperatures[i][0]):
+        while cursor < len(order) and temperatures[order[cursor]][1] < temperatures[warm][0]:
+            i = order[cursor]
+            if cold is None or fractions[i][0] > fractions[cold][0]:
+                cold = i
+            cursor += 1
+        if cold is not None and fractions[cold][0] >= fractions[warm][1]:
+            ratio = fractions[cold][0]/fractions[warm][1]
+            if best is None or ratio > best[0]:
+                best = ratio, cold, warm
+    if best is None:
+        return None
+    ratio, cold, warm = best
+    # The ratio itself can overflow for trace components.
+    with localcontext() as ctx:
+        ctx.prec = 48
+        quotient = Decimal(ratio.numerator)/Decimal(ratio.denominator)
+        log_bound = max(0, quotient.next_minus().ln().next_minus())
+    return dict(colder_index=cold, warmer_index=warm,
+                temperature_gap_K=outward(temperatures[warm][0]-temperatures[cold][1], True),
+                ln_gamma_warm_over_cold_lower=outward(log_bound, True))
 
 
 def liquidus_constraint(smiles, pressure_Pa, observations):
@@ -328,16 +554,33 @@ def liquidus_constraint(smiles, pressure_Pa, observations):
     check(identifier(smiles) and bounded(pressure_Pa, 1e-9, 1e12)
           and isinstance(observations, list) and 1 <= len(observations) <= 4096,
           "expected pure-crystal liquidus observations", fix)
-    bounds = []
+    include_x = any(isinstance(row, dict) and "x_interval" in row for row in observations)
+    fields = {"pure_crystal", "pressure_Pa", "T_K", "uncertainty_K"}
+    if include_x:
+        fields.add("x_interval")
+        fix += " Include the named species' liquid mole fraction interval on every row."
+    bounds, fractions = [], []
     for row in observations:
-        check(isinstance(row, dict) and row.keys() == {"pure_crystal", "pressure_Pa", "T_K", "uncertainty_K"}
+        check(isinstance(row, dict) and row.keys() == fields
               and row["pure_crystal"] == smiles and bounded(row["pressure_Pa"], 1e-9, 1e12)
               and row["pressure_Pa"] == pressure_Pa and bounded(row["T_K"], 1e-6, 1e6)
               and bounded(row["uncertainty_K"], 0, row["T_K"]) and row["uncertainty_K"] < row["T_K"],
               "incompatible phase, pressure or uncertainty", fix)
-        bounds.append(Fraction(row["T_K"]) - Fraction(row["uncertainty_K"]))
+        t, u = Fraction(row["T_K"]), Fraction(row["uncertainty_K"])
+        bounds.append((t-u, t+u))
+        if include_x:
+            xs = row["x_interval"]
+            check(isinstance(xs, list) and len(xs) == 2 and all(bounded(v, 0, 1) for v in xs)
+                  and xs[0] <= xs[1] and xs[1] > 0, "invalid liquid mole fraction bounds", fix)
+            fractions.append(tuple(map(Fraction, xs)))
+    extra = {}
+    if include_x:
+        extra["ideality_conflict"] = activity_contrast(bounds, fractions)
+        extra["activity_basis"] = ("Positive fusion enthalpy throughout, stable pure crystals at one pressure. "
+                                   "Indices start at zero. A witness excludes ideal liquid under these conditions. "
+                                   "Absence of a witness cannot establish ideality.")
     return report(smiles=smiles, pressure_Pa=pressure_Pa, rows=len(bounds),
                   nominal_floor_K=max(row["T_K"] for row in observations),
-                  conditional_floor_K=outward(max(bounds), True),
+                  conditional_floor_K=outward(max(a for a, _ in bounds), True), **extra,
                   basis="Necessary if the named pure crystal is at stable equilibrium and all stated limits hold. "
                         "No simultaneous confidence or upper limit inferred.")

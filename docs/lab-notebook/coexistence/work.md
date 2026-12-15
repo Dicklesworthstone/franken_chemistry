@@ -1,5 +1,8 @@
 # FrankenChemistry · BD-554.01 · nonideal melting windows
 
+> Forecast order is asserted for heat, separation.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 [Interactive scenario comparison](report.html) • [Revised feed](lever.toml) • [Pooled feed](mixed.toml) • [Revised simulation rows](lever1.json)
 
 **Estimated. No admission.** The candidate is a simulated two-cell arrangement of known substances. We have no new compound, demonstrated novelty, verified mechanism, measured blend heat, durability evidence or foam performance. This is an off-graph research calculation with issued Rust recipe reports. The product has no new Rust thermodynamics or law grant.

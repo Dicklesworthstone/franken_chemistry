@@ -1,5 +1,8 @@
 # Thermal memory after the first six papers
 
+> Forecast order is asserted for cold.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **14 December 2026 · Estimated · No validation grant**
 
 [Try the offline trial planner](design.html) · [Pre-reveal decisions](plan.md) ·

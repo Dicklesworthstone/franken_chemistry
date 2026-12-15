@@ -103,7 +103,8 @@ def rebalance(grams, acid_window, hold_s):
         return dict(grams=rows, margin=min(pool-lo, hi-pool), contact=result)
 
     # A moves up by p*(pool-a) while B moves down by p*(b-pool).
-    # Equalize the required p's. This minimizes progress, not necessarily elapsed time.
+    # Equalize the required p's. For constant exchange this also minimizes
+    # the required contact time at fixed rate (see thermal_witness.phase_design).
     share = (lo-a) / ((lo-a) + (b-hi))
     return report(simultaneous=load(a + (b-a)*share), centered=load((lo+hi)/2),
                   basis="new inventories at fixed total mass and feed fractions, recheck after weighing")

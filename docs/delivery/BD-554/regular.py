@@ -1,6 +1,6 @@
 """Binary symmetric regular solutions. Equilibrium only, referenced to separate pure crystals."""
 from dataclasses import dataclass
-from math import acosh, exp, fsum, isfinite, log, sqrt, tanh
+from math import asinh, exp, fsum, isfinite, log, sqrt, tanh
 from pathlib import Path
 import runpy
 
@@ -35,8 +35,21 @@ class Phase:
             ratio = exp(-bias)
             minor = ratio / (1 + ratio)
         else:
-            lo = 2 * acosh(sqrt(chi / 2)) if chi > 2 else 0.
-            odds = root(lambda y: y - chi * tanh(y/2) - bias, lo, bias + max(chi, 0.) + 1)
+            # acosh(sqrt(chi/2)) rounds to zero one float above the
+            # critical point, admitting the unstable central stationary point.
+            lo = 2 * asinh(sqrt((chi-2)/2)) if chi > 2 else 0.
+
+            def residual(y):
+                z = y/2
+                if z < .01 and 1 < chi < 3:
+                    # Resolve z - tanh(z) without subtracting near equals.
+                    # The omitted O(z^13) term is below 1e-18 of z^3 here.
+                    q = z*z
+                    tail = 1/3 + q*(-2/15 + q*(17/315 + q*(-62/2835 + q*1382/155925)))
+                    return (2-chi)*z + chi*z*q*tail - bias
+                return y - chi*tanh(z) - bias
+
+            odds = root(residual, lo, bias + max(chi, 0.) + 1)
             ratio = exp(-odds)
             minor = ratio / (1 + ratio)
         major = 1 - minor

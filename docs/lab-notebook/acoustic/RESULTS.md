@@ -1,5 +1,8 @@
 # Three liquids for a timing check at nearly constant acoustic impedance
 
+> Forecast order is asserted for primary, transfer, ternary, secondary, bridge.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **13 December 2026 · Research note · [Replay and sources](REPLAY.md)**
 
 Can we vary the time an ultrasound pulse takes through a liquid while changing the acoustic load very little?

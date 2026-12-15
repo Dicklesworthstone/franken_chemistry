@@ -1,0 +1,247 @@
+[[route]]
+group = "Acids and crystals"
+title = "Hexanoic acid"
+bead = "fc-bd-001-acpag"
+failure = "The extrapolation missed Bradley by 5.03 K and missed all five WebBook fusion entries by more than 3 K."
+retry = "Predict the liquid and competing crystal free energies independently, with convergence tight enough to resolve 3 K."
+evidence = [
+  { path = "thermal-memory/extension/ACIDS.md", sha256 = "fe30933267bea79710cc9bfec2689af07bede9b357180d10ae23d312f0c5be73" },
+  { path = "thermal-memory/extension/acid-checks.json", sha256 = "9954d5cb81bb7369f59a041892c6fb7efd0efac034c321b887c18f5aeb58c148" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Docosanoic acid"
+bead = "fc-bd-001-ghp1f"
+failure = "The forecast missed Bradley by 4.88 K. The WebBook comparison differs from Bradley by 4.05 K."
+retry = "Establish the specimen, purity and transition behind the low reports and separate solid transitions from fusion before rescoring."
+evidence = [
+  { path = "thermal-memory/extension/TRANSFER.md", sha256 = "8500b7e0fcbf8f68a73d2ebec36c48c236337b552ddccd64cf2753f1ca2da3fd" },
+  { path = "thermal-memory/extension/ACIDS.md", sha256 = "fe30933267bea79710cc9bfec2689af07bede9b357180d10ae23d312f0c5be73" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Short-chain extrapolation"
+bead = "fc-bd-001-t0w3r"
+failure = "The unrestricted slope missed C8 by 19.93 K. Damping was chosen after that miss."
+retry = "Lock the domain and extrapolation rule before testing a new shorter series against the same baselines."
+evidence = [
+  { path = "thermal-memory/extension/CRYSTAL.md", sha256 = "708b2ae213c9681f0bb0926dd2f6969b6f753f77ce8f637c43e552f9785ab60d" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Odd acids"
+bead = "fc-bd-001-t0w3r"
+failure = "Damping lost to a straight line on both Bradley and WebBook."
+retry = "Test separately measured odd-acid transitions with a prespecified comparator and solid identities."
+evidence = [
+  { path = "thermal-memory/extension/TRANSFER.md", sha256 = "8500b7e0fcbf8f68a73d2ebec36c48c236337b552ddccd64cf2753f1ca2da3fd" },
+  { path = "thermal-memory/extension/transfer-checks.json", sha256 = "1ceec6d314d72a25e6ae7fdd3b75f94038bacb8da76c2fedf61467bbf9fd67da" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Paraffins"
+bead = "fc-bd-001-3hxpf"
+failure = "Only 20 of 31 temperatures fell within 3 K. Both eutectic compositions missed."
+retry = "Obtain phase-resolved solid compositions and activities on new odd and even pairs before choosing a common lattice."
+evidence = [
+  { path = "thermal-memory/extension/PARAFFINS.md", sha256 = "1ca2b5ad296b1fd5f8dad051ff095d579c504bfaf52a648171d4ce3cb049ff9d" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Changing only the crystals"
+bead = "fc-bd-001-16wyt"
+failure = "The separate-crystal model reached 234 of 346 temperatures within 3 K. Adding crystals cannot lower the pure-crystal floor at fixed liquid energy."
+retry = "Measure liquid activities and coexisting solid compositions at the same temperatures and pressures."
+evidence = [
+  { path = "thermal-memory/extension/LATTICES.md", sha256 = "7e8c52fb51fb070611ae8d67108e5bf1633b10ec45290f31810cd7835f2facda" },
+]
+
+[[route]]
+group = "Acids and crystals"
+title = "Diacid eutectics"
+bead = "fc-bd-001-gcasx"
+failure = "Both models missed the eutectic criterion despite 116 of 121 ideal-liquid interior hits."
+retry = "Identify the last crystals in the gap between the two adipic and sebacic predictions before selecting either model."
+evidence = [
+  { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Shared calibration"
+bead = "fc-bd-001-dxtsz"
+failure = "One common regular liquid interaction and two bounded pure references cannot meet the assigned branches jointly at the reported temperature widths and nominal compositions."
+retry = "Measure composition and the final crystal around the conflicting group 19 and 20 rows on the same pressure series."
+evidence = [
+  { path = "thermal-memory/extension/CONTACT.md", sha256 = "47ed9592541b7b6b4b2b612f091bee33e16b3cdf768448ace5c606821b9f305c" },
+  { path = "thermal-memory/extension/phase_witness.py", sha256 = "6f6c00cfa6250286218344261b935d381c0e67d73c9229e3a6a1f33b89656fed" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Contact delay"
+bead = "fc-bd-001-f4vl4"
+failure = "A pooled pass hid a partially mixed failure. At the limiting interaction the revised load has less than 0.06 K margin."
+retry = "Measure the opening delay, recover and assay each cell, and compare coded partial, pooled and intact preparations."
+evidence = [
+  { path = "thermal-memory/extension/CONTACT.md", sha256 = "47ed9592541b7b6b4b2b612f091bee33e16b3cdf768448ace5c606821b9f305c" },
+  { path = "thermal-memory/extension/challenge.json", sha256 = "23c53b5585b9ac00dcc44c2d25ce6ee880d90372241dce64fd74f81728d60dc5" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Clear cell as evidence of mixing"
+bead = "fc-bd-001-f4vl4"
+failure = "An unmixed cell that never nucleates can look clear on warming."
+retry = "Require a cold crystal observation and independently measured cell composition, contrast and hysteresis."
+evidence = [
+  { path = "thermal-memory/extension/RESULTS.md", sha256 = "3cad11d54b47aad5c23555f5529807cb5ca65d68e8b797ba0a96f68c2ad289d4" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Pressure extrapolation"
+bead = "fc-bd-001-t0w3r"
+failure = "Individual slopes put 76 of 117 temperatures within 3 K and lost to the common slope on pressure shifts."
+retry = "Test a fixed pressure law against the common slope on separately held pressure series with matching methods."
+evidence = [
+  { path = "thermal-memory/RESULTS.md", sha256 = "59ae247c70abebb76e9ca86a34f978f7440f473dd6f723c6ab98e8adcab2a7dd" },
+  { path = "thermal-memory/extension/CHALLENGE.md", sha256 = "41b03e2b931459b76b12afb386b42fb8e4e1d53666b941b81164bb587f2b75fe" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Fusion heat"
+bead = "fc-bd-001-jxys2"
+failure = "The latent heat estimate was 14.7% high despite a close comparison with the melting endpoint."
+retry = "Obtain independent matched calorimetry with scan convention, composition, history and sensible heat baseline."
+evidence = [
+  { path = "thermal-memory/RESULTS.md", sha256 = "59ae247c70abebb76e9ca86a34f978f7440f473dd6f723c6ab98e8adcab2a7dd" },
+  { path = "thermal-memory/extension/RESULTS.md", sha256 = "3cad11d54b47aad5c23555f5529807cb5ca65d68e8b797ba0a96f68c2ad289d4" },
+]
+
+[[route]]
+group = "Thermal memory"
+title = "Missing pure properties"
+bead = "fc-bd-001-t0w3r"
+failure = "The eutectic temperature screen failed. Octanol recovery missed the eutectic by 15.75 K."
+retry = "Withhold a new family, measure its pure transitions independently and compare measured-input and missing-input predictions."
+evidence = [
+  { path = "thermal-memory/extension/RESULTS.md", sha256 = "3cad11d54b47aad5c23555f5529807cb5ca65d68e8b797ba0a96f68c2ad289d4" },
+  { path = "thermal-memory/extension/cold-scores.json", sha256 = "216bd8014c584a1271010b017c1463f726da00b2c53f5ff67cc9623f75463687" },
+]
+
+[[route]]
+group = "Cooling and coatings"
+title = "Reuse of PW05"
+bead = "fc-bd-001-7olb8"
+failure = "The simulated advantage over P05 became a deficit on use three under slow freezing."
+retry = "Measure freezing kinetics and heat uptake through at least the third use at the stated rest time."
+evidence = [
+  { path = "cooling-rate/RESULTS.md", sha256 = "c8312bd4b7c62a25c64dbb79d7753edde858126671043431f671dca330ad9f02" },
+  { path = "cooling-rate/study3.jsonl", sha256 = "2eada8d281d5296ee6d4b4cca54e889a8e205937f6c229d7722cc061213f8a23" },
+]
+
+[[route]]
+group = "Cooling and coatings"
+title = "Short rest"
+bead = "fc-bd-001-7olb8"
+failure = "With 60 s rests and 1,200 s freezing, a three-use gain became a fourth-use loss."
+retry = "Record at least four consecutive matched contacts, including recovery heat and the retained fraction."
+evidence = [
+  { path = "cooling-rate/recovery.json", sha256 = "3139cf31911487deaf74c6e6b0a9a995f409d84fcd87979cb98748b38c84eed1" },
+  { path = "cooling-rate/recovery-ten.json", sha256 = "1a711422aa68963d48806e49927bfef2072a42ce52563d0c819455384f36f9c9" },
+]
+
+[[route]]
+group = "Cooling and coatings"
+title = "Filled face under load"
+bead = "fc-bd-001-0qgnf"
+failure = "A first-use advantage reversed on subsequent contacts when surface resistances differed."
+retry = "Measure both face resistances under load and compare equal-inventory coupons over repeated contacts."
+evidence = [
+  { path = "cooling-rate/COMPRESSION.md", sha256 = "45046f98eba9651297b6e9fc96fd0f286032af2ace38a69b3af93774899c8914" },
+  { path = "cooling-rate/compression.jsonl", sha256 = "7e400e925000536091a5080a0eae1de0fc14918a0f5d92d34b3aa18e9038acc8" },
+]
+
+[[route]]
+group = "Cooling and coatings"
+title = "First probe trace"
+bead = "fc-bd-001-7mx84"
+failure = "Indistinguishable first contacts were compatible with opposite third-use outcomes."
+retry = "Add both end-of-rest face temperatures with measured sensor uncertainty and test predictions against the third contact."
+evidence = [
+  { path = "cooling-rate/PROBES.md", sha256 = "d6d73ea128832036a7de658d16162a4999aacb844983c8a307807de11139afab" },
+  { path = "cooling-rate/probe.jsonl", sha256 = "15d657465a99e2fbc5060c8358d97086833281b21eb8346a7442a4a0232e5fd6" },
+]
+
+[[route]]
+group = "Cooling and coatings"
+title = "Coating strength"
+bead = "fc-bd-001-jacox"
+failure = "Replacement bonds restored connectivity while original strands were lost. Reconnection alone cannot establish strength retention."
+retry = "Measure strand survival and mechanical response on the same specimen under the complete pulse and recovery history."
+evidence = [
+  { path = "coating-mechanics/RESULTS.md", sha256 = "dd44ebcd0dc4f1cd4d3ec2c1466d0f6a2ae3243d73a24a5d3fe70a1a6a57d7a3" },
+  { path = "coating-mechanics/comparison.json", sha256 = "4afb3bca278047d0b4795fa01059b74e13d8a3ec39c09c7c3b0b4853cf9df094" },
+]
+
+[[route]]
+group = "Liquid transfer"
+title = "Two coating feeds"
+bead = "fc-bd-001-5pbxb"
+failure = "The ideal and group Butler paths both missed the surface tension target. The revised pair used disclosed data."
+retry = "Test both original paths and the fixed revision on independent tension and density readings across the same feed grid."
+evidence = [
+  { path = "surface/RESULTS.md", sha256 = "204b2fbc6da1c453e64eee90c0bcff284714c5b6e2c5ca681876ab7d0dc42cae" },
+  { path = "surface/scores.json", sha256 = "39604f5116fb368521b5bfe31fa26d5e47ddff156809a69ba1ec58ff78a0a994" },
+]
+
+[[route]]
+group = "Liquid transfer"
+title = "Acoustic source identity"
+bead = "fc-bd-001-yzzdo"
+failure = "Conflicting species assignments and duplicate series prevent treating the selected matches as independent confirmation."
+retry = "Recover unambiguous sample identities and deduplicate the series before using a match as a control."
+evidence = [
+  { path = "acoustic/RESULTS.md", sha256 = "b4587d85e0fbc95d7bfc9ed394a43f237ffbb7ce2a9798891e8e3efd41464385" },
+  { path = "acoustic/audit.json", sha256 = "0cee857450d49de0e4eddb32ed5fb6969034e67b89a1a0d7df07a19cc1d911fe" },
+]
+
+[[route]]
+group = "Liquid transfer"
+title = "Acoustic timing"
+bead = "fc-bd-001-6kfag"
+failure = "The joint timing and impedance requirement failed on 55 of 66 states in a separate ternary test."
+retry = "Measure density and sound speed together at independently prepared endpoints and the proposed midpoint."
+evidence = [
+  { path = "acoustic/RESULTS.md", sha256 = "b4587d85e0fbc95d7bfc9ed394a43f237ffbb7ce2a9798891e8e3efd41464385" },
+  { path = "acoustic/ternary_scores.json", sha256 = "6d8eb2dc86e908ede7d61a4696e954f3c79aea0a3e55f73b5b059a8f5501166d" },
+]
+
+[[route]]
+group = "Liquid transfer"
+title = "Ternary correction"
+bead = "fc-bd-001-nd6uq"
+failure = "Even with three interior observations only 175 of 225 states met both density and index conditions."
+retry = "Freeze the correction and its simpler comparator before testing jointly held ternary interiors."
+evidence = [
+  { path = "ternary-response/RESULTS.md", sha256 = "ef0da6fdbe70c6b6d9d220925dd83541545daddbfae1fe8e79a16106ecd67f5c" },
+  { path = "ternary-response/scores.json", sha256 = "f6c92cdd9476b967118f618e66c285d35196a6553f83b3a1fcff953ede320ddb" },
+]
+
+[[route]]
+group = "Liquid transfer"
+title = "Optical transfer"
+bead = "fc-bd-001-im6z6"
+failure = "Three refractive index misses remained in the cycloalkane study."
+retry = "Test the same binary calibration against independently held compositions and temperatures with known optical precision."
+evidence = [
+  { path = "liquid-response/RESULTS.md", sha256 = "2b9173c821e041c9f42aa9dd1a511f12b24b119337bcdbc0bbde21be1513c6ba" },
+  { path = "liquid-response/sparse_scores.json", sha256 = "f49acfc9be2885e5e5352bf063dc9b3eac8b736e41cea65d4f4899a95179b119" },
+]

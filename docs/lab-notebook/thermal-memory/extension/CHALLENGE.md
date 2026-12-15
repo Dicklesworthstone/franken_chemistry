@@ -1,10 +1,14 @@
 # Which thermal memory experiments are worth running?
 
+> Forecast order is asserted for short, heat.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **14 December 2026 · Estimated · No validation or operation grant**
 
 [Offline trial planner](design.html) · [All scores and scenarios](challenge.json) · [Reproduce](#reproduce)
 · [Earlier tests](RESULTS.md) · [Original design](../RESULTS.md)
 · [Follow-up melting predictions with the same fusion heats](CRYSTAL.md)
+· [Follow-up with crystal competition during finite contact](CONTACT.md)
 
 **Test the split that brings both cell means into range together against a pure-component split.**
 At simultaneous entry both means have zero clearance. Assay both cells and check recovery on

@@ -1,5 +1,8 @@
 # What extra measurements buy us in liquid prediction
 
+> Forecast order is asserted for ternary, sparse, stress.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **13 December 2026** · [Run the model](../../delivery/BD-554/README.md#liquid-response) · [Replay and data sources](REPLAY.md)
 
 A single binary measurement made the biggest difference for the least work. With one three-property

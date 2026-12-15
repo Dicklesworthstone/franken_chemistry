@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
 import thermal_crystal as crystal
 import thermal_equilibrium as equilibrium
+import thermal_activity as activity
 import thermal_history as history
+import thermal_witness as witness
 
 
 def scan_cycle(heating_C, cooling_C, cold_C, hot_C, guard_K, source):
@@ -70,11 +72,12 @@ def estimate(request):
                 and isinstance(request["inputs"], dict), "expected operation and inputs")
     op, args = request["operation"], dict(request["inputs"])
     if "recipe" in args:
-        model.check(op in ("history", "exchange", "infer_exchange", "lamella", "rebalance", "assay_window")
+        model.check(op in ("history", "exchange", "infer_exchange", "lamella", "rebalance", "assay_window",
+                           "phase_witness", "phase_design")
                     and "grams" not in args,
                     "use either a two-cell recipe or explicit grams for a mixing calculation")
         command = recipe_feed(args.pop("recipe"), args.pop("packages"), args["pair"])
-        if op != "history":
+        if op not in ("history", "phase_witness", "phase_design"):
             args.pop("pair")
         result = calculate(op, dict(args, grams=command["grams"]))
         return dict(result, command=command)
@@ -301,6 +304,14 @@ def calculate(op, args):
         return history.history(props, **args)
     supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
                  "phase_curve": equilibrium.phase_curve,
+                 "phase_window": witness.phase_window,
+                 "phase_witness": witness.phase_witness,
+                 "phase_design": witness.phase_design,
+                 "eutectic_requirements": activity.eutectic_requirements,
+                 "branch_consistency": activity.branch_consistency,
+                 "liquid_support": activity.liquid_support,
+                 "liquidus_from_gibbs": activity.liquidus_from_gibbs,
+                 "group_phase_curve": activity.group_phase_curve,
                  "phase_activity": equilibrium.phase_activity,
                  "liquidus_constraint": equilibrium.liquidus_constraint,
                  "crystal_curve": crystal_curve,

@@ -16,9 +16,13 @@ law, a measurement or a grant. It has no dependency on a literature database.
 |---|---|
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Which measurements would resolve incomplete mixing? | [Guard bands, recovery limits, delayed opening and masked tests](../../lab-notebook/thermal-memory/extension/CHALLENGE.md) · [Try the planner](../../lab-notebook/thermal-memory/extension/design.html) |
+| Can both cells clear after finite contact? | [Check the whole exchange path and optimize a split](../../lab-notebook/thermal-memory/extension/CONTACT.md#calculator) · [Check whether one set of pure properties can explain both branches](../../lab-notebook/thermal-memory/extension/CONTACT.md#shared-pure-properties) |
 | Can neighboring molecules predict a crystal melting point? | [One or two references, held-out structures and mixture errors](../../lab-notebook/thermal-memory/extension/CRYSTAL.md) · [Run the calculator](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#run-the-calculator) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
+| Can the components share a crystal lattice? | [Calculate a liquidus from phase functions](../../lab-notebook/thermal-memory/extension/PARAFFINS.md#calculator) · [Two masked alkane diagrams](../../lab-notebook/thermal-memory/extension/PARAFFINS.md) |
+| Can a different crystal model explain the errors? | [Fifteen binary diagrams](../../lab-notebook/thermal-memory/extension/LATTICES.md) · [Test liquid activity and predict solid compositions](../../lab-notebook/thermal-memory/extension/LATTICES.md#calculator) |
+| What do liquid free energies imply about melting? | [Compute activity and a melting bracket](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) · [Nine masked diacid diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md) |
 | How much melts between two temperatures, including possible weighing extremes? | `melt_window.py` for ideal liquids |
 | What is the last-solid temperature? | `liquidus.py` for one liquid |
 | What are the excess energy and heat capacity of a homogeneous liquid? | `mixing.py` |
@@ -57,6 +61,10 @@ python3 -I -B "$D/test_melt.py"
 python3 -I -B "$D/test_thermal.py"
 python3 -I -B "$D/test_thermal_crystal.py"
 python3 -I -B "$D/test_thermal_equilibrium.py"
+python3 -I -B "$D/test_thermal_phase_curve.py"
+python3 -I -B "$D/test_thermal_lattices.py"
+python3 -I -B "$D/test_thermal_activity.py"
+python3 -I -B "$D/test_thermal_witness.py"
 python3 -I -B "$D/test_coexist.py"
 python3 -I -B "$D/test_screen.py"
 python3 -I -B "$D/test_slab.py"

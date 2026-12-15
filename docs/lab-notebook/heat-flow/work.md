@@ -1,5 +1,8 @@
 # FrankenChemistry thermal experiment · 13 December 2026 UTC
 
+> Forecast order is asserted for panel.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 [Model comparisons](replay2.json). All simulation outputs are **Estimated**, with zero admission grants.
 The [protocol](trial.md) and [prediction manifest](original/freeze.sha256) predate unmasking in this local workflow.
 They carry no external timestamp or independent custody claim.

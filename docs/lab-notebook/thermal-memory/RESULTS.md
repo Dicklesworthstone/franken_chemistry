@@ -1,5 +1,8 @@
 # A blend that remembers mixing
 
+> Forecast order is asserted for primary, transfer.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **14 December 2026 · Estimated · No synthesis or validation grant**
 
 [Try the offline experiment](explorer.html) · [First protocol](protocol.md) · [Transfer protocol](transfer.md) · [Replay](REPLAY.md)

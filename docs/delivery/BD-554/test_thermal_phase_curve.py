@@ -1,6 +1,7 @@
 """Independent thermodynamic identities for the fixed-pressure CLI. Inputs are synthetic."""
 from copy import deepcopy
 from itertools import product
+from io import StringIO
 import json
 from math import exp, log
 from pathlib import Path
@@ -10,6 +11,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import regular
 import thermal
 from thermal_estimates import DomainError, R
 
@@ -50,6 +52,45 @@ def coupled(n):
 
 
 class PhaseCurve(unittest.TestCase):
+    def test_shared_lattice_matches_common_tangent(self):
+        # Cross-check with the independent convex-envelope solver.
+        xs = [0, .1, .25, .5, .9, 1]
+        cmd = request(pure(), pure(2000), xs)
+        cmd["inputs"]["solid_model"] = "shared_lattices"
+        out = thermal.estimate(cmd)
+        self.assertNotIn("eutectic", out)
+        solids = [thermal.model.Solid(100, t, 12000) for t in [300, 240]]
+        for x, pt in zip(xs, out["points"], strict=True):
+            if x in (0, 1):
+                expected = solids[1-int(x)].tm_K
+            else:
+                mix = regular.Regular(0, 0).bind(solids, [x, 1-x])
+                expected = mix.transitions(200, 400)["liquidus_K"]
+            for v in pt["liquidus_interval_K"]:
+                self.assertAlmostEqual(v, expected, places=9)
+        cmd["inputs"].update(phases={"A": pure(), "B": pure()})
+        for pt in thermal.estimate(cmd)["points"]:
+            self.assertAlmostEqual(pt["liquidus_interval_K"][0], 300, places=10)
+
+    def test_common_lattice_preserves_metastable_endmember(self):
+        a, b = pure(), pure()
+        a["crystals"]["beta"] = branch(100, 0)
+        b["crystals"]["beta"] = branch(0, 0)
+        b["crystals"]["alpha"] = branch(2000, 0)
+        cmd = request(a, b, [.4])
+        cmd["inputs"]["solid_model"] = "shared_lattices"
+        point, = thermal.estimate(cmd)["points"]
+        self.assertEqual(point["possible_lattices"], ["beta"])
+        t = point["liquidus_interval_K"][0]
+        # H_beta(A) = 0, so its G/T offset stays at 100/200 J/(mol K).
+        self.assertAlmostEqual(.4*exp((12000-40.5*t)/(R*t))+.6*exp((12000-40*t)/(R*t)), 1)
+        a["crystals"]["beta"]["g_ref_J_mol"] = [80, 120]
+        low, high = thermal.estimate(cmd)["points"][0]["liquidus_interval_K"]
+        self.assertTrue(low < t < high)
+        b["crystals"]["beta2"] = branch(0, 0)
+        with self.assertRaisesRegex(DomainError, "lattice"):
+            thermal.estimate(cmd)
+
     def test_coupling_compared_with_closed_partition_sum(self):
         expected = 3200 - R*200*log((1+exp(-1800/(R*200)))/2)
         widths = []
@@ -162,7 +203,7 @@ class PhaseCurve(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-IB", "-Werror", str(HERE/"thermal.py"), "-"],
                                   input=json.dumps(payload), capture_output=True, text=True, check=False, timeout=10)
             self.assertEqual(proc.returncode, code, proc.stdout+proc.stderr)
-            result = json.loads(proc.stdout)
+            result = thermal.model.mw["document"](StringIO(proc.stdout))
             if code:
                 self.assertIn("refusal", result)
                 self.assertNotIn("points", result)

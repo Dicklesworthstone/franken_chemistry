@@ -1,5 +1,8 @@
 # Finite contact and repeated cooling
 
+> Forecast order is asserted for robot, acids.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 13 December 2026. Estimates only. These are research calculations beside the Rust workspace.
 There is no validation grant, new measured card, comfort score, new substance or verified manufacturing route.
 [Ten-use input](ten-PB.json) · [Predicted sessions](ten-PB-replay.json)

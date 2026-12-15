@@ -1,5 +1,8 @@
 # Where melting predictions transfer
 
+> Forecast order is asserted for series, mixture.
+> Git history cannot establish that these predictions preceded access to the outcomes.
+
 **Estimated · 14 December 2026 · No admission or operation grants**
 
 [Scores and hashes](transfer-checks.json) · [Earlier experiments](CRYSTAL.md) ·
@@ -115,7 +118,8 @@ temperature and intercept `−(Hf/Tm + Ht/Tt)/R`. The scorer checks the piecewis
 Six UNIFAC predictions change. Eicosane with 1-octadecanol improves from 7/10 to 10/10 within
 3 K. Neither component of eicosane with 1-eicosanol has such an input, leaving 5/10 within 3 K.
 Overall MAE is 1.347 K with 53/58 hits. **This diagnostic used revealed outcomes.** Keep the
-50/58 frozen score. Next test both branches on untouched data with documented solid phases.
+50/58 frozen score. The [two-alkane-pair trial](PARAFFINS.md) later tested competing pure
+phases on masked response values under an ideal liquid assumption.
 The calculation assumes one homogeneous liquid and pure solids, neglecting heat-capacity changes,
 mixed crystals, liquid separation and kinetics.
 
