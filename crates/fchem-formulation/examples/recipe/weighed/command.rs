@@ -1,7 +1,10 @@
 //! Optional balance checks shared by the recipe and both article recharge reports.
 
 use super::{quantity, string};
-use fchem_formulation::basis::weighed::{Co2LossBound, SelectedCo2Balance, WeighedFeed};
+use fchem_formulation::basis::weighed::{
+    Co2LossBound, CommandConflict, CommandVerdict, OffsetLine, ScaleBound, SelectedCo2Balance,
+    WeighedFeed,
+};
 use fchem_formulation::{FormulationCode, FormulationRefusal, FormulationResult};
 
 #[derive(Clone, Copy, Default)]
@@ -86,6 +89,18 @@ fn render_co2(row: Co2LossBound, scenario: &str) -> String {
 }
 
 pub(super) fn render(feed: &WeighedFeed) -> FormulationResult<String> {
+    render_verdict(feed, feed.match_command()?)
+}
+
+fn render_verdict(feed: &WeighedFeed, verdict: CommandVerdict) -> FormulationResult<String> {
+    // A failed check yields a refusal before the CLI or WASM can emit any part of the report.
+    if let Err(why) = feed.check_command(&verdict) {
+        return Err(FormulationRefusal::new(
+            FormulationCode::CompositionEnclosure,
+            format!("the command-match verdict failed its separate check: {why}"),
+            "Report this as a defect. No command-match verdict is issued for this record.",
+        ));
+    }
     let mut projections = Vec::new();
     let mut all_individual = true;
     for mass in feed.masses() {
@@ -99,8 +114,8 @@ pub(super) fn render(feed: &WeighedFeed) -> FormulationResult<String> {
             contains
         ));
     }
-    let result = match feed.match_command()? {
-        Some(found) => {
+    let result = match verdict {
+        CommandVerdict::Compatible(found) => {
             let readings = found
                 .readings_g
                 .iter()
@@ -118,7 +133,10 @@ pub(super) fn render(feed: &WeighedFeed) -> FormulationResult<String> {
                 readings
             )
         }
-        None => r#""status":"incompatible","feasible_scale":null,"witness":null"#.to_owned(),
+        CommandVerdict::Incompatible(conflict) => format!(
+            r#""status":"incompatible","feasible_scale":null,"witness":null,"conflict":{}"#,
+            conflict_json(&conflict)
+        ),
     };
     Ok(format!(
         concat!(
@@ -129,4 +147,87 @@ pub(super) fn render(feed: &WeighedFeed) -> FormulationResult<String> {
         projections.join(","),
         result
     ))
+}
+
+fn line_json(line: &OffsetLine) -> String {
+    format!(
+        r#"{{"slot":{},"mass_g":{},"reading_g":{}}}"#,
+        line.slot
+            .as_deref()
+            .map_or_else(|| "null".to_owned(), string),
+        string(&line.mass_g.to_string()),
+        string(&line.reading_g.to_string())
+    )
+}
+
+fn bound_json(bound: &ScaleBound) -> String {
+    match bound {
+        ScaleBound::Calibration(scale) => {
+            format!(
+                r#"{{"source":"calibration","scale":{}}}"#,
+                string(&scale.to_string())
+            )
+        }
+        ScaleBound::Pair {
+            lower,
+            upper,
+            scale,
+        } => format!(
+            r#"{{"source":"pair","scale":{},"lower":{},"upper":{}}}"#,
+            string(&scale.to_string()),
+            line_json(lower),
+            line_json(upper)
+        ),
+    }
+}
+
+/// The certificate behind "incompatible": the record constraints that contradict each other on their own.
+fn conflict_json(conflict: &CommandConflict) -> String {
+    let slots = conflict
+        .slots()
+        .into_iter()
+        .map(string)
+        .collect::<Vec<_>>()
+        .join(",");
+    match conflict {
+        CommandConflict::Parallel { lower, upper } => format!(
+            r#"{{"kind":"parallel","slots":[{}],"lower":{},"upper":{}}}"#,
+            slots,
+            line_json(lower),
+            line_json(upper)
+        ),
+        CommandConflict::Crossing { floor, ceiling } => format!(
+            r#"{{"kind":"crossing","slots":[{}],"floor":{},"ceiling":{}}}"#,
+            slots,
+            bound_json(floor),
+            bound_json(ceiling)
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fchem_formulation::RecipeDecl;
+    use fchem_formulation::recipe::weighed::WeighedBatchInput;
+
+    #[test]
+    fn mismatched_verdict_is_refused_before_serialization() {
+        let recipe = include_str!("../../../tests/data/recipes/illustrative-2k-pu-a.toml");
+        let record = include_str!("../../../tests/data/weighings/illustrative-2k-pu-a.toml");
+        let altered = record.replace(r#"water = "0.06""#, r#"water = "0.061""#);
+        let declared = RecipeDecl::from_toml(recipe).unwrap();
+        let a = WeighedBatchInput::from_toml(&declared, record)
+            .unwrap()
+            .feed;
+        let b = WeighedBatchInput::from_toml(&declared, &altered)
+            .unwrap()
+            .feed;
+        for (feed, other) in [(&a, &b), (&b, &a)] {
+            let wrong = other.match_command().unwrap();
+            let error = render_verdict(feed, wrong).unwrap_err();
+            assert_eq!(error.code.as_str(), "FCHEM-DATA-COMPOSITION-ENCLOSURE");
+            assert!(error.reason.contains("command-match verdict failed"));
+        }
+    }
 }

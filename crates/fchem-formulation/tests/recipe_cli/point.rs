@@ -224,7 +224,34 @@ fn one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_m
     assert_eq!(format!("{prefix}}}"), run(&shifted, "").output);
     assert!(result.contains(r#""all_slots_individually_compatible":true"#));
     assert_eq!(result.matches(r#""contains_programmed":true"#).count(), 6);
-    assert!(result.ends_with(r#""status":"incompatible","feasible_scale":null,"witness":null}}"#));
+    // Catalyst's lower line and water's upper line need 11/1000·s <= 1/100, so s <= 10/11; the balance
+    // says s >= 99/100. The certificate names exactly those three constraints.
+    assert!(
+        result.ends_with(concat!(
+            r#""status":"incompatible","feasible_scale":null,"witness":null,"#,
+            r#""conflict":{"kind":"crossing","slots":["catalyst","water"],"#,
+            r#""floor":{"source":"calibration","scale":"99/100"},"#,
+            r#""ceiling":{"source":"pair","scale":"10/11","#,
+            r#""lower":{"slot":"catalyst","mass_g":"1/20","reading_g":"1/20"},"#,
+            r#""upper":{"slot":"water","mass_g":"3/50","reading_g":"61/1000"}}}}}"#
+        )),
+        "{result}"
+    );
+
+    let outside = BATCH.replace(r#"water = "0.06""#, r#"water = "0.078""#);
+    let beyond = run(&outside, "--check-command");
+    assert_eq!(beyond.exit_code, 0, "{}", beyond.output);
+    assert!(
+        beyond.output.contains(concat!(
+            r#""conflict":{"kind":"crossing","slots":["water"],"#,
+            r#""floor":{"source":"calibration","scale":"99/100"},"#,
+            r#""ceiling":{"source":"pair","scale":"35/39","#,
+            r#""lower":{"slot":null,"mass_g":"-1/100","reading_g":"0"},"#,
+            r#""upper":{"slot":"water","mass_g":"3/50","reading_g":"39/500"}}}"#
+        )),
+        "{}",
+        beyond.output
+    );
 
     let outside = BATCH.replace(r#"water = "0.06""#, r#"water = "0.08""#);
     let checked = run(&outside, "--check-command");
@@ -241,6 +268,14 @@ fn one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_m
             .count(),
         1
     );
+    // At 80 mg water alone contradicts the balance: o >= -1/100 and o <= 3/50 - 2/25·s need s <= 7/8.
+    assert!(checked.output.contains(concat!(
+        r#""conflict":{"kind":"crossing","slots":["water"],"#,
+        r#""floor":{"source":"calibration","scale":"99/100"},"#,
+        r#""ceiling":{"source":"pair","scale":"7/8","#,
+        r#""lower":{"slot":null,"mass_g":"-1/100","reading_g":"0"},"#,
+        r#""upper":{"slot":"water","mass_g":"3/50","reading_g":"2/25"}}}"#
+    )));
 }
 
 #[test]

@@ -304,17 +304,23 @@ Run `cargo run --locked -p fchem-formulation --example recipe -- weighed RECIPE.
 Add `--check-command` immediately after the second path for a joint test of the exact programmed feed.
 `WeighedFeed::masses` links each slot to its indication, programmed grams, record source and shared balance.
 `WeighedMass::corrected_g` projects a single slot. Even when all these projections contain their targets,
-`WeighedFeed::match_command` can return `Ok(None)` because the calibration must agree across slots.
+`WeighedFeed::match_command` can return `Ok(CommandVerdict::Incompatible(conflict))` because the calibration
+must agree across slots.
 
 For each target m and indicated interval [l,h], the offset lies between m − h×scale and m − l×scale.
 Include the balance's own offset limits. Each lower line must be at or below every upper line, giving at
 most 65² inequalities with the 64-slot limit. Their intersection with the allowed scale range is exact.
-`Ok(Some(CommandMatch))` gives that scale interval and a witness at its lower endpoint. Replay it with
+`Ok(CommandVerdict::Compatible(m))` gives that scale interval and a witness at its lower endpoint. Replay it with
 `feed.evaluate(&m.readings_g, m.feasible_scale.lo(), m.offset_g)` for a returned match `m`.
 This tests possibility under the recorded assumptions. It says nothing about tolerances, an actual dispense,
 an article or a selected `--balance-point`. The original report stays intact. The CLI appends
 `command_match.status` (`compatible` or `incompatible`), marginal checks and the feasible scale and witness
-(both null if incompatible). Arithmetic exhaustion returns a typed refusal and no partial report.
+(both null if incompatible). A conflict cites either parallel offset constraints that cannot meet or a
+required minimum scale greater than the allowed maximum. Each scale bound comes from a calibration limit
+or two offset constraints. Slot names and exact grams identify the original readings. Before reporting,
+`WeighedFeed::check_command` checks those constraints directly, or substitutes the witness and checks both
+extrema using the tight constraints. A failed check or arithmetic exhaustion returns a typed refusal and no
+partial report.
 
 For the dispensed feed, `joint_support().realize(nominal, sample)` uses the original formulation ID.
 It replays every selection with a single shared calibration and checks the complete weighing record.

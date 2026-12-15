@@ -3,6 +3,7 @@
 //! a declared box conditional on that calibration. There is no probability law.
 
 mod article;
+mod check;
 mod co2;
 mod command;
 mod joint;
@@ -15,7 +16,9 @@ pub use article::{
     RetainedFraction, WeighedArticle,
 };
 pub use co2::{Co2LossBound, Co2LossCheck, SelectedCo2Balance};
-pub use command::{CommandMatch, WeighedMass};
+pub use command::{
+    CommandConflict, CommandMatch, CommandVerdict, OffsetLine, ScaleBound, WeighedMass,
+};
 pub use joint::{
     BalanceSelection, FinishedLaw, FinishedObservation, JointLaw, JointSampleReceipt, JointSupport,
     RealizedComposition,
