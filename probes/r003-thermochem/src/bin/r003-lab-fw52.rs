@@ -596,7 +596,8 @@ SUBCOMMANDS:
   peninsula    H2/O2 explosion peninsula grid (--t-min --t-max --p-min --p-max
                [--nt N] [--np N] [--bath ar|n2|h2o] [--wall-gamma G] [--svg PATH])
   flash        Real-gas Peng-Robinson PT flash (--spec PATH | --mix --t-k --p-pa)
-  mix          NRTL / UNIQUAC excess-Gibbs, azeotrope & LLE (--spec PATH | --model --system --t-k)
+  mix          NRTL / UNIQUAC local stability and azeotrope scan
+               (--spec PATH | --model --system --t-k --x1 --p-pa)
   cure         Kamal-Sourour + DiBenedetto thermoset cure ODE (--spec PATH | --thickness-mm)
   bz           Field-Noyes stiff Oregonator BZ oscillator (--f F [--t-end T] [--solver bdf|radau])
   titrate      Multiprotic aqueous pH titration (--spec PATH | --acid --c-acid-m [--equiv E])
@@ -3342,7 +3343,7 @@ fn run_flash(args: &[String]) -> Result<VerbOutput, RefusalError> {
 }
 
 // ---------------------------------------------------------------------------
-// 5. mix (NRTL / UNIQUAC excess Gibbs, azeotrope & LLE, FW-52.06)
+// 5. mix (NRTL / UNIQUAC excess Gibbs, local stability and azeotrope scan, FW-52.06)
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy)]
@@ -3373,70 +3374,167 @@ fn binary_gamma_factor<M: ExcessGibbsModelV1>(model: &M, t_k: f64, x1: f64) -> R
     Ok(1.0 + x1 * x2 * (dlng1 - dlng2))
 }
 
-fn find_azeotrope_1atm<M: ExcessGibbsModelV1>(
+/// A failed or skipped evaluation is never evidence that a phase is absent.
+enum AzeotropeScan {
+    NoVaporPressureLaws,
+    Unbracketed {
+        gaps: usize,
+    },
+    NoCrossing,
+    Candidate {
+        x: f64,
+        t: f64,
+        pressure_error: f64,
+        composition_error: f64,
+    },
+}
+
+fn scan_error(message: String) -> RefusalError {
+    RefusalError::refusal(
+        "FCHEM-CLM-OUT-OF-REGIME",
+        message,
+        "Check the mixture parameters and supply vapor-pressure and equilibrium data covering the requested range.",
+        None,
+    )
+}
+
+fn scan_mix<M: ExcessGibbsModelV1>(
     model: &M,
-    l1: Antoine,
-    l2: Antoine,
-    p_pa: f64,
-) -> Option<(f64, f64)> {
-    let diff = |x1: f64| -> Option<(f64, f64)> {
+    t_k: f64,
+    laws: Option<(Antoine, Antoine)>,
+    pressure: f64,
+) -> Result<(f64, AzeotropeScan), RefusalError> {
+    let mut min_gamma = f64::INFINITY;
+    for k in 1..100 {
+        let x = f64::from(k) / 100.0;
+        let gamma = binary_gamma_factor(model, t_k, x)
+            .map_err(|e| scan_error(format!("thermodynamic factor at x1={x}: {e}")))?;
+        if !gamma.is_finite() {
+            return Err(scan_error(format!(
+                "nonfinite thermodynamic factor at x1={x}"
+            )));
+        }
+        min_gamma = min_gamma.min(gamma);
+    }
+    let Some((l1, l2)) = laws else {
+        return Ok((min_gamma, AzeotropeScan::NoVaporPressureLaws));
+    };
+    // Equal liquid and vapor composition at the bubble pressure gives an
+    // azeotrope candidate. This does not test competing liquid phases.
+    let bubble = |x1: f64| -> Result<Option<(f64, f64, f64)>, RefusalError> {
         let x = [x1, 1.0 - x1];
-        let (mut lo, mut hi) = (310.0_f64, 415.0_f64);
-        let p_of = |tk: f64| -> Option<(f64, f64)> {
-            let ev = model.evaluate(Temperature::new(tk), &x).ok()?;
+        let p_of = |tk: f64| -> Result<(f64, f64), RefusalError> {
+            let ev = model
+                .evaluate(Temperature::new(tk), &x)
+                .map_err(|e| scan_error(format!("bubble point at x1={x1}, T={tk} K: {e}")))?;
             let g = ev.activity_coefficients();
             let p1 = x[0] * g[0] * l1.psat_pa(tk);
             let p2 = x[1] * g[1] * l2.psat_pa(tk);
-            Some((p1 + p2, p1 / (p1 + p2)))
+            let total = p1 + p2;
+            if !(p1 > 0.0 && p2 > 0.0 && total.is_finite()) {
+                return Err(scan_error(format!(
+                    "invalid partial pressures at x1={x1}, T={tk} K"
+                )));
+            }
+            Ok((total, p1 / total))
         };
-        let (pl, _) = p_of(lo)?;
-        let (ph, _) = p_of(hi)?;
-        if pl > p_pa || ph < p_pa {
-            return None;
+        let (mut lo, mut hi) = (310.0, 415.0);
+        let (p_lo, y_lo) = p_of(lo)?;
+        let (p_hi, y_hi) = p_of(hi)?;
+        if p_lo == pressure {
+            return Ok(Some((y_lo - x1, lo, 0.0)));
+        }
+        if p_hi == pressure {
+            return Ok(Some((y_hi - x1, hi, 0.0)));
+        }
+        if (p_lo < pressure) == (p_hi < pressure) {
+            return Ok(None);
         }
         for _ in 0..70 {
             let mid = 0.5 * (lo + hi);
-            let (pm, _) = p_of(mid)?;
-            if pm < p_pa {
+            if mid == lo || mid == hi {
+                break;
+            }
+            if (p_of(mid)?.0 < pressure) == (p_lo < pressure) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
-        let tb = 0.5 * (lo + hi);
-        let (_, y1) = p_of(tb)?;
-        Some((y1 - x1, tb))
+        let t = 0.5 * (lo + hi);
+        let (p, y1) = p_of(t)?;
+        let residual = (p - pressure).abs() / pressure;
+        if residual > 1e-10 {
+            return Err(scan_error(format!(
+                "unresolved bubble pressure at x1={x1}, relative error {residual}"
+            )));
+        }
+        Ok(Some((y1 - x1, t, residual)))
     };
-    let n = 80usize;
-    let mut prev: Option<(f64, f64)> = None;
-    for i in 1..n {
-        let x = (i as f64) / (n as f64);
-        let Some((d, _)) = diff(x) else {
-            prev = None;
+
+    let mut previous: Option<(f64, f64)> = None;
+    let mut gaps = 0;
+    for k in 1..80 {
+        let x = f64::from(k) / 80.0;
+        let Some((d, t, pressure_error)) = bubble(x)? else {
+            // Never bracket a composition crossing across a missing bubble point.
+            gaps += 1;
+            previous = None;
             continue;
         };
-        if let Some((px, pd)) = prev
-            && pd * d <= 0.0
+        if d == 0.0 {
+            return Ok((
+                min_gamma,
+                AzeotropeScan::Candidate {
+                    x,
+                    t,
+                    pressure_error,
+                    composition_error: 0.0,
+                },
+            ));
+        }
+        if let Some((mut a, left)) = previous
+            && d.is_sign_negative() != left.is_sign_negative()
         {
-            let (mut a, mut b) = (px, x);
-            let mut da = pd;
+            let mut b = x;
             for _ in 0..60 {
                 let m = 0.5 * (a + b);
-                let (dm, _) = diff(m)?;
-                if da * dm <= 0.0 {
-                    b = m;
-                } else {
+                let (dm, tm, residual) = bubble(m)?
+                    .ok_or_else(|| scan_error(format!("lost the bubble bracket at x1={m}")))?;
+                if dm == 0.0 || ((b - a) <= 1e-12 && dm.abs() <= 1e-10) {
+                    return Ok((
+                        min_gamma,
+                        AzeotropeScan::Candidate {
+                            x: m,
+                            t: tm,
+                            pressure_error: residual,
+                            composition_error: dm.abs(),
+                        },
+                    ));
+                }
+                if m == a || m == b {
+                    break;
+                }
+                if dm.is_sign_negative() == left.is_sign_negative() {
                     a = m;
-                    da = dm;
+                } else {
+                    b = m;
                 }
             }
-            let x_az = 0.5 * (a + b);
-            let (_, t_az) = diff(x_az)?;
-            return Some((x_az, t_az));
+            return Err(scan_error(format!(
+                "unresolved composition crossing in [{a}, {b}]"
+            )));
         }
-        prev = Some((x, d));
+        previous = Some((x, d));
     }
-    None
+    Ok((
+        min_gamma,
+        if gaps == 0 {
+            AzeotropeScan::NoCrossing
+        } else {
+            AzeotropeScan::Unbracketed { gaps }
+        },
+    ))
 }
 
 fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
@@ -3548,13 +3646,7 @@ fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
             let ge = ev.reduced_excess_gibbs();
             let eu = (x[0] * lng[0] + x[1] * lng[1] - ge).abs();
             let gd = ev.gibbs_duhem_column_residuals().iter().map(|v| v.abs()).fold(0.0, f64::max);
-            let mut mg = f64::INFINITY;
-            for k in 1..100 {
-                if let Ok(gf) = binary_gamma_factor(&m, t_k, (k as f64) / 100.0) {
-                    mg = mg.min(gf);
-                }
-            }
-            let az = if check_etoh { find_azeotrope_1atm(&m, etoh_ant, h2o_ant, p_pa) } else { None };
+            let (mg, az) = scan_mix(&m, t_k, check_etoh.then_some((etoh_ant, h2o_ant)), p_pa)?;
             (ge, lng, gam, ev.excess_enthalpy_j_per_mol(), eu, gd, mg, az)
         }
         "uniquac" => {
@@ -3585,13 +3677,7 @@ fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
             let ge = ev.reduced_excess_gibbs();
             let eu = (x[0] * lng[0] + x[1] * lng[1] - ge).abs();
             let gd = ev.gibbs_duhem_column_residuals().iter().map(|v| v.abs()).fold(0.0, f64::max);
-            let mut mg = f64::INFINITY;
-            for k in 1..100 {
-                if let Ok(gf) = binary_gamma_factor(&m, t_k, (k as f64) / 100.0) {
-                    mg = mg.min(gf);
-                }
-            }
-            let az = if check_etoh { find_azeotrope_1atm(&m, etoh_ant, h2o_ant, p_pa) } else { None };
+            let (mg, az) = scan_mix(&m, t_k, check_etoh.then_some((etoh_ant, h2o_ant)), p_pa)?;
             (ge, lng, gam, ev.excess_enthalpy_j_per_mol(), eu, gd, mg, az)
         }
         other => {
@@ -3602,12 +3688,44 @@ fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
         }
     };
     let spinodal_unstable = min_gamma < 0.0;
-    let az_json = match az_opt {
-        Some((xa, ta)) => format!("{{\"found\":true,\"p_pa\":{},\"t_az_k\":{},\"x1_az\":{}}}", fnum(p_pa), fnum(ta), fnum(xa)),
-        None => "{\"found\":false}".to_owned(),
+    let (az_json, az_summary) = match az_opt {
+        AzeotropeScan::NoVaporPressureLaws => (
+            r#"{"found":null,"status":"not_evaluated"}"#.to_owned(),
+            "not evaluated: no vapor-pressure pair configured".to_owned(),
+        ),
+        AzeotropeScan::Unbracketed { gaps } => (
+            format!(
+                r#"{{"found":null,"p_pa":{},"status":"incomplete","unbracketed_points":{gaps}}}"#,
+                fnum(p_pa)
+            ),
+            format!("incomplete: {gaps}/79 bubble points not bracketed in 310–415 K"),
+        ),
+        AzeotropeScan::NoCrossing => (
+            format!(
+                r#"{{"found":false,"p_pa":{},"status":"not_found_in_scan"}}"#,
+                fnum(p_pa)
+            ),
+            "no crossing found on the 79-point composition grid".to_owned(),
+        ),
+        AzeotropeScan::Candidate {
+            x,
+            t,
+            pressure_error,
+            composition_error,
+        } => (
+            format!(
+                r#"{{"abs_y1_minus_x1":{},"found":true,"p_pa":{},"pressure_relative_error":{},"status":"candidate","t_az_k":{},"x1_az":{}}}"#,
+                fnum(composition_error),
+                fnum(p_pa),
+                fnum(pressure_error),
+                fnum(t),
+                fnum(x),
+            ),
+            format!("candidate x1={x:.4}, T={t:.3} K at {p_pa} Pa"),
+        ),
     };
     let payload_json = format!(
-        "{{\"activity_coefficients\":[{},{}],\"azeotrope\":{az_json},\"excess_enthalpy_j_mol\":{},\"g_ex_over_rt\":{},\"ln_gamma\":[{},{}],\"min_thermo_factor_gamma\":{},\"model\":{},\"scope_disclosures\":[\"Non-electrolyte equal-pressure excess-Gibbs model (no psi_network term; OPEN-RUNG-50).\",\"Gamma < 0 indicates spinodal demixing instability, NOT negative Fick diffusivity.\"],\"spinodal_unstable\":{spinodal_unstable},\"system\":{},\"t_k\":{},\"units\":{{\"H_ex\":\"J/mol\",\"P\":\"Pa\",\"T\":\"K\"}},\"x\":[{},{}]}}",
+        "{{\"activity_coefficients\":[{},{}],\"azeotrope\":{az_json},\"excess_enthalpy_j_mol\":{},\"g_ex_over_rt\":{},\"ln_gamma\":[{},{}],\"min_thermo_factor_gamma\":{},\"model\":{},\"scope_disclosures\":[\"Non-electrolyte equal-pressure excess-Gibbs model (no psi_network term; OPEN-RUNG-50).\",\"Gamma < 0 at a sampled composition indicates local spinodal instability. A nonnegative minimum over 99 samples cannot establish stability between them. This test does not measure Fick diffusivity.\"],\"spinodal_unstable\":{spinodal_unstable},\"system\":{},\"t_k\":{},\"units\":{{\"H_ex\":\"J/mol\",\"P\":\"Pa\",\"T\":\"K\"}},\"x\":[{},{}]}}",
         fnum(gam[0]), fnum(gam[1]), fnum(he_j_mol), fnum(ge_rt), fnum(lng[0]), fnum(lng[1]),
         fnum(min_gamma), json_escape(&model_kind), json_escape(&sys_name), fnum(t_k), fnum(x[0]), fnum(x[1]),
     );
@@ -3616,8 +3734,8 @@ fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
         ("T / x1".to_owned(), format!("{t_k:.2} K / {x1:.4}")),
         ("gamma".to_owned(), format!("[{:.6}, {:.6}]", gam[0], gam[1])),
         ("gE/RT / hE".to_owned(), format!("{ge_rt:.6} / {he_j_mol:.2} J/mol")),
-        ("min Gamma".to_owned(), format!("{min_gamma:.6} (unstable={spinodal_unstable})")),
-        ("azeotrope".to_owned(), az_opt.map(|(xa, ta)| format!("x1={xa:.4}, T={ta:.3} K")).unwrap_or_else(|| "none".to_owned())),
+        ("min Gamma (99 samples)".to_owned(), format!("{min_gamma:.6} (negative sample={spinodal_unstable})")),
+        ("azeotrope".to_owned(), az_summary),
     ];
     Ok(VerbOutput {
         command: vec!["mix".to_owned()],
@@ -3626,8 +3744,12 @@ fn run_mix(args: &[String]) -> Result<VerbOutput, RefusalError> {
             population: format!("Binary non-electrolyte liquid mixture ({sys_name})"),
             protocol: format!("{model_kind} excess-Gibbs evaluation + spinodal scan + optional bubble-T azeotrope"),
             regime: "Equal-pressure liquid T in [273.15, 423.15] K, zero polymer-network term".to_owned(),
-            uncertainty: "Estimated published textbook binary interaction parameters (not chemdb)".to_owned(),
-            stopping_policy: "Exact analytic excess Gibbs; 60-step bisection on azeotrope".to_owned(),
+            uncertainty: if custom_params.is_some() {
+                "Estimated with caller-supplied binary interaction parameters".to_owned()
+            } else {
+                "Estimated with textbook binary interaction parameters (not chemdb)".to_owned()
+            },
+            stopping_policy: "Gamma at x1=k/100 for k=1..99. For ethanol/water only, sample x1=k/80 for k=1..79 until the first candidate. Up to 70 bubble steps in 310..415 K and 60 composition steps. A finite scan can miss roots and unstable intervals.".to_owned(),
         },
         residuals: vec![
             ResidualEntry { name: "euler_abs_err".to_owned(), value: euler_err, unit: "1", tolerance: Some(1e-13) },

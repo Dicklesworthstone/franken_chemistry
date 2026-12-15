@@ -52,6 +52,104 @@ fn parse_and_check_envelope(line: &str, expect_claim: &str) -> JsonValue {
 }
 
 #[test]
+fn mix_reports_the_scope_of_the_azeotrope_search() {
+    fn mixture(args: &[&str]) -> JsonValue {
+        let mut flags = vec!["--format", "json", "mix"];
+        flags.extend_from_slice(args);
+        let out = run_bin(&flags);
+        assert_eq!(code_of(&out), 0, "{out:?}");
+        let result = parse_and_check_envelope(&stdout_str(&out), "Estimated");
+        let payload = result.get("payload").unwrap();
+        let gamma = payload
+            .get("min_thermo_factor_gamma")
+            .and_then(JsonValue::as_f64)
+            .unwrap();
+        assert_eq!(
+            payload
+                .get("spinodal_unstable")
+                .and_then(JsonValue::as_bool),
+            Some(gamma < 0.0)
+        );
+        payload.clone()
+    }
+
+    fn scan(args: &[&str]) -> JsonValue {
+        mixture(args).get("azeotrope").unwrap().clone()
+    }
+
+    for model in ["nrtl", "uniquac"] {
+        let candidate = scan(&["--model", model, "--system", "etoh-h2o"]);
+        assert_eq!(
+            candidate.get("status").and_then(JsonValue::as_str),
+            Some("candidate")
+        );
+        assert_eq!(
+            candidate.get("found").and_then(JsonValue::as_bool),
+            Some(true)
+        );
+        let x = candidate.get("x1_az").and_then(JsonValue::as_f64).unwrap();
+        assert!((0.80..0.97).contains(&x));
+        // Re-evaluate at the reported candidate and test the two component
+        // conditions directly, independently of the solver's residual fields.
+        let t = candidate.get("t_az_k").and_then(JsonValue::as_f64).unwrap();
+        let at_root = mixture(&[
+            "--model",
+            model,
+            "--x1",
+            &x.to_string(),
+            "--t-k",
+            &t.to_string(),
+        ]);
+        let activity = at_root
+            .get("activity_coefficients")
+            .and_then(JsonValue::as_arr)
+            .unwrap();
+        for (i, (a, b, c)) in [(8.20417, 1642.89, 230.300), (8.07131, 1730.63, 233.426)]
+            .into_iter()
+            .enumerate()
+        {
+            let psat_mmhg = 10.0_f64.powf(a - b / (t - 273.15 + c));
+            let ratio = activity[i].as_f64().unwrap() * psat_mmhg / 760.0;
+            assert!((ratio - 1.0).abs() < 1e-8, "{model} component {i}: {ratio}");
+        }
+        for key in ["pressure_relative_error", "abs_y1_minus_x1"] {
+            let error = candidate.get(key).and_then(JsonValue::as_f64).unwrap();
+            assert!((0.0..=1e-10).contains(&error));
+        }
+        let skipped = scan(&["--model", model, "--system", "h2o-1buoh"]);
+        assert_eq!(
+            skipped.get("status").and_then(JsonValue::as_str),
+            Some("not_evaluated")
+        );
+        assert_eq!(skipped.get("found"), Some(&JsonValue::Null));
+        let incomplete = scan(&["--model", model, "--p-pa", "1000000000"]);
+        assert_eq!(
+            incomplete.get("status").and_then(JsonValue::as_str),
+            Some("incomplete")
+        );
+        assert_eq!(incomplete.get("found"), Some(&JsonValue::Null));
+        assert_eq!(
+            incomplete
+                .get("unbracketed_points")
+                .and_then(JsonValue::as_f64),
+            Some(79.0)
+        );
+    }
+
+    // Zero interactions give the ideal-liquid control. Both vapor pressures
+    // bracket a bubble point, but their ratio never crosses one on this grid.
+    let ideal = scan(&["--spec", "tests/data/ideal-azeotrope-scan.json"]);
+    assert_eq!(
+        ideal.get("status").and_then(JsonValue::as_str),
+        Some("not_found_in_scan")
+    );
+    assert_eq!(ideal.get("found").and_then(JsonValue::as_bool), Some(false));
+    let table = run_bin(&["--format", "table", "mix", "--system", "h2o-1buoh"]);
+    assert_eq!(code_of(&table), 0);
+    assert!(stdout_str(&table).contains("not evaluated"));
+}
+
+#[test]
 fn compiled_binary_all_8_subcommands_table_and_exit_codes() {
     let seq = RUN_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = env::temp_dir().join(format!("r003_lab_e2e_{}_{}", process::id(), seq));

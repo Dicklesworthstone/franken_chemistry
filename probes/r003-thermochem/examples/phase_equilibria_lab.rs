@@ -356,6 +356,9 @@ fn solve_bubble_t<M: ExcessGibbsModelV1>(
         let g = ev.activity_coefficients();
         let p1 = x[0] * g[0] * law1.psat_pa(t_k);
         let p2 = x[1] * g[1] * law2.psat_pa(t_k);
+        if !(p1 > 0.0 && p2 > 0.0 && (p1 + p2).is_finite()) {
+            return Err(format!("invalid partial pressures at x1={x1}, T={t_k} K"));
+        }
         Ok((p1 + p2, p1 / (p1 + p2), g[0], g[1]))
     };
     let (p_lo, _, _, _) = eval_p(lo)?;
@@ -380,7 +383,16 @@ fn solve_bubble_t<M: ExcessGibbsModelV1>(
     let tm = 0.5 * (lo + hi);
     let (pm, y1, g1, g2) = eval_p(tm)?;
     let rel_err = (pm - pressure_pa).abs() / pressure_pa;
+    if !rel_err.is_finite() || rel_err > 1e-10 {
+        return Err(format!(
+            "unresolved bubble pressure at x1={x1}, relative error {rel_err}"
+        ));
+    }
     Ok((tm, y1, g1, g2, rel_err))
+}
+
+fn brackets_zero(a: f64, b: f64) -> bool {
+    a == 0.0 || b == 0.0 || a.is_sign_negative() != b.is_sign_negative()
 }
 
 fn find_binary_azeotrope<M: ExcessGibbsModelV1>(
@@ -400,7 +412,7 @@ fn find_binary_azeotrope<M: ExcessGibbsModelV1>(
         let cur_x = 0.005 + 0.99 * (i as f64) / (n_grid as f64);
         let (_, cur_y, _, _, _) = solve_bubble_t(model, law1, law2, cur_x, pressure_pa)?;
         let cur_diff = cur_y - cur_x;
-        if prev_diff * cur_diff <= 0.0 {
+        if brackets_zero(prev_diff, cur_diff) {
             let mut a = prev_x;
             let mut b = cur_x;
             let mut fa = prev_diff;
@@ -408,7 +420,7 @@ fn find_binary_azeotrope<M: ExcessGibbsModelV1>(
                 let m = 0.5 * (a + b);
                 let (_, ym, _, _, _) = solve_bubble_t(model, law1, law2, m, pressure_pa)?;
                 let fm = ym - m;
-                if fa * fm <= 0.0 {
+                if brackets_zero(fa, fm) {
                     b = m;
                 } else {
                     a = m;
@@ -421,6 +433,11 @@ fn find_binary_azeotrope<M: ExcessGibbsModelV1>(
             let x_az = 0.5 * (a + b);
             let (t_az, y_az, g1, g2, rel_p) =
                 solve_bubble_t(model, law1, law2, x_az, pressure_pa)?;
+            if (y_az - x_az).abs() > 1e-10 {
+                return Err(format!(
+                    "unresolved composition crossing at x1={x_az}, y1={y_az}"
+                ));
+            }
             return Ok(AzeotropeResult {
                 found: true,
                 x1_az: Some(x_az),
@@ -489,10 +506,46 @@ fn binary_thermo_factor<M: ExcessGibbsModelV1>(
     let dlng2 = j10 - j11;
     let d2_ex = dlng1 - dlng2;
     let gamma_factor = 1.0 + x1 * x2 * d2_ex;
+    if !gamma_factor.is_finite() {
+        return Err(format!("nonfinite thermodynamic factor at x1={x1}"));
+    }
     let g_mix_rt = x1 * x1.ln() + x2 * x2.ln() + ev.reduced_excess_gibbs();
     let ln_act = [x1.ln() + lng[0], x2.ln() + lng[1]];
     let d_ln_act_dx1 = [1.0 / x1 + dlng1, -1.0 / x2 + dlng2];
     Ok((gamma_factor, g_mix_rt, ln_act, d_ln_act_dx1))
+}
+
+fn spinodal_interval(
+    min_gamma: f64,
+    x_min: f64,
+    roots: &[f64],
+) -> Result<Option<(f64, f64)>, String> {
+    if min_gamma >= 0.0 {
+        return Ok(None);
+    }
+    match roots {
+        &[a, b] if a < x_min && x_min < b => Ok(Some((a, b))),
+        _ => Err(format!(
+            "negative curvature at x1={x_min} but the 499-point scan resolved {} roots instead of one enclosing spinodal pair",
+            roots.len()
+        )),
+    }
+}
+
+#[test]
+fn finite_screens_preserve_inconclusive_results() {
+    let tiny = 1e-200;
+    assert!(!brackets_zero(tiny, tiny));
+    assert!(brackets_zero(-tiny, tiny));
+    assert!(brackets_zero(tiny, 0.0));
+    assert_eq!(spinodal_interval(1.0, 0.5, &[]), Ok(None));
+    assert_eq!(
+        spinodal_interval(-1.0, 0.5, &[0.2, 0.8]),
+        Ok(Some((0.2, 0.8)))
+    );
+    for roots in [&[][..], &[0.2], &[0.2, 0.3], &[0.2, 0.3, 0.8]] {
+        assert!(spinodal_interval(-1.0, 0.5, roots).is_err());
+    }
 }
 
 fn solve_binary_lle<M: ExcessGibbsModelV1>(model: &M, temp_k: f64) -> Result<LleResult, String> {
@@ -514,14 +567,14 @@ fn solve_binary_lle<M: ExcessGibbsModelV1>(model: &M, temp_k: f64) -> Result<Lle
 
     let mut sp_roots = Vec::new();
     for i in 0..xs.len() - 1 {
-        if gams[i] == 0.0 || gams[i] * gams[i + 1] < 0.0 {
+        if brackets_zero(gams[i], gams[i + 1]) {
             let mut a = xs[i];
             let mut b = xs[i + 1];
             let mut fa = gams[i];
             for _ in 0..70 {
                 let m = 0.5 * (a + b);
                 let (fm, _, _, _) = binary_thermo_factor(model, temp_k, m)?;
-                if fa * fm <= 0.0 {
+                if brackets_zero(fa, fm) {
                     b = m;
                 } else {
                     a = m;
@@ -538,7 +591,7 @@ fn solve_binary_lle<M: ExcessGibbsModelV1>(model: &M, temp_k: f64) -> Result<Lle
         }
     }
 
-    if sp_roots.len() < 2 || min_gam >= 0.0 {
+    let Some((sp_a, sp_b)) = spinodal_interval(min_gam, x_at_min, &sp_roots)? else {
         return Ok(LleResult {
             demixed: false,
             temperature_k: temp_k,
@@ -551,10 +604,7 @@ fn solve_binary_lle<M: ExcessGibbsModelV1>(model: &M, temp_k: f64) -> Result<Lle
             max_isoactivity_err: None,
             delta_g_demix_over_rt: None,
         });
-    }
-
-    let sp_a = sp_roots[0];
-    let sp_b = *sp_roots.last().expect("len >= 2");
+    };
 
     // Seed binodal outside [sp_a, sp_b] via coarse K-value Rachford-Rice / successive substitution,
     // then polish to < 1e-13 via safeguarded 2D Newton on exact log-isoactivity residuals.
@@ -1136,6 +1186,7 @@ fn run_phase_equilibria_lab() -> Result<PhaseLabOutput, String> {
     json.push_str("    \"writes_to_chemdb\": false\n");
     json.push_str("  },\n");
     json.push_str("  \"scope_disclosures\": [\n");
+    json.push_str("    \"Azeotrope crossings use 200 intervals over x1=0.005..0.995 at fixed pressure. LLE screens 499 interior x1=k/500 samples. Negative screens can miss intervening transitions.\",\n");
     json.push_str("    \"NRTL and UNIQUAC are non-electrolyte equal-pressure liquid excess-Gibbs models (no polymer-network elastic term psi_network; see OPEN-RUNG-50).\",\n");
     json.push_str("    \"Negative thermodynamic factor Gamma = x1*x2*d2(g/RT)/dx1^2 < 0 is spinodal instability, never a negative Fick diffusivity.\",\n");
     json.push_str("    \"Critical constants, binary k_ij, NRTL/UNIQUAC parameters, and Antoine constants are caller-supplied textbook literature values (Poling et al. 2001; Knapp et al. 1982; Gmehling & Onken 1977; Renon & Prausnitz 1968; Abrams & Prausnitz 1975); zero entries written to data/chemdb/.\"\n");

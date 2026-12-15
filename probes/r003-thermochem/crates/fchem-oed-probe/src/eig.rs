@@ -315,7 +315,7 @@ pub struct NullBaselineConfig {
     pub enable_null1_heuristic: bool,
     /// Number of seeded random draws averaged for `NULL-0` expectation (`>= 1`).
     pub null0_trials: usize,
-    /// Optional total cost ceiling for discrete/batch selection.
+    /// Optional total cost ceiling, per protocol or for the whole requested batch.
     pub cost_budget: Option<f64>,
     /// Must remain `false` — costs inform search/scheduling ONLY, never hypothesis acceptance.
     pub allow_cost_acceptance: bool,
@@ -341,8 +341,8 @@ impl Default for NullBaselineConfig {
 pub struct ObservabilityThresholds {
     /// Minimum required `EIG` in bits (default `0.05` bits per `FW-53.03`).
     pub min_eig_bits: f64,
-    /// Pairwise model mean separation at or below this value is treated as exact overlap
-    /// (`FCHEM-GYM-UNOBSERVABLE`); larger separation buried in noise yields `FCHEM-DUR-UNPOWERED-DETECTOR`.
+    /// Tolerance for mean separation at evaluated designs. Equal means alone
+    /// cannot establish identical predictive distributions.
     pub zero_signal_eps: f64,
 }
 
@@ -479,7 +479,10 @@ pub struct BatchSelectionReport {
     pub null1_heuristic_batch: BaselineSummary,
 }
 
-fn validate_baselines(cfg: Option<&NullBaselineConfig>) -> Result<NullBaselineConfig, OedRefusal> {
+fn validate_baselines(
+    cfg: Option<&NullBaselineConfig>,
+    thresholds: ObservabilityThresholds,
+) -> Result<NullBaselineConfig, OedRefusal> {
     let Some(&c) = cfg else {
         return Err(OedRefusal::new(
             "FCHEM-GYM-NULL-MISSING",
@@ -512,6 +515,18 @@ fn validate_baselines(cfg: Option<&NullBaselineConfig>) -> Result<NullBaselineCo
             "FCHEM-GYM-BASELINE-INPUT-LEAK",
             "null baselines may not access privileged outcome or ground-truth model labels",
             "Strip outcome/label fields from baseline inputs.",
+            None,
+        ));
+    }
+    if [thresholds.min_eig_bits, thresholds.zero_signal_eps]
+        .into_iter()
+        .chain(c.cost_budget)
+        .any(|value| !value.is_finite() || value < 0.0)
+    {
+        return Err(OedRefusal::new(
+            "FCHEM-IO-SCHEMA-INVALID",
+            "invalid observability threshold or cost ceiling",
+            "Supply finite nonnegative EIG and separation thresholds and a finite nonnegative budget, or omit the budget.",
             None,
         ));
     }
@@ -1084,20 +1099,45 @@ fn compute_scalar_finite_evsi(
     })
 }
 
+fn per_cost(information: f64, cost: f64) -> Result<f64, OedRefusal> {
+    let score = information / cost;
+    if !score.is_finite() || !cost.is_finite() || cost <= 0.0 {
+        return Err(OedRefusal::new(
+            "FCHEM-NUM-NONFINITE",
+            "information per cost is not representable",
+            "Rescale the cost units and the budget, and check the information estimate.",
+            None,
+        ));
+    }
+    Ok(score)
+}
+
 fn check_observability(
+    scope: &str,
     best_eig_bits: f64,
     max_sep_any: f64,
     max_snr_any: f64,
     thresh: ObservabilityThresholds,
 ) -> Result<(), OedRefusal> {
-    if best_eig_bits + 1.0e-12 >= thresh.min_eig_bits {
+    if ![best_eig_bits, max_sep_any, max_snr_any]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        return Err(OedRefusal::new(
+            "FCHEM-NUM-NONFINITE",
+            format!("nonfinite observability summary for {scope}"),
+            "Check the predicted response scales and observation noise.",
+            None,
+        ));
+    }
+    if best_eig_bits >= thresh.min_eig_bits {
         return Ok(());
     }
     if max_sep_any <= thresh.zero_signal_eps {
         Err(OedRefusal::new(
             "FCHEM-GYM-UNOBSERVABLE",
             format!(
-                "competing mechanisms overlap across entire design space (max EIG={best_eig_bits:.4e} bits < {:.4e}, max|Δμ|={max_sep_any:.3e})",
+                "{scope}: mean separation within tolerance at the evaluated designs (estimated EIG={best_eig_bits:.4e} bits < {:.4e}, max|Δμ|={max_sep_any:.3e})",
                 thresh.min_eig_bits
             ),
             "Add a genuinely discriminating observable axis or widen the physical stimulus range.",
@@ -1107,7 +1147,7 @@ fn check_observability(
         Err(OedRefusal::new(
             "FCHEM-DUR-UNPOWERED-DETECTOR",
             format!(
-                "detector noise buries mechanism separation (max EIG={best_eig_bits:.4e} bits < {:.4e}, max|Δμ|={max_sep_any:.3e}, max SNR={max_snr_any:.3e})",
+                "{scope}: estimated information below threshold under the specified observation model (EIG={best_eig_bits:.4e} bits < {:.4e}, max|Δμ|={max_sep_any:.3e}, max SNR={max_snr_any:.3e})",
                 thresh.min_eig_bits
             ),
             "Reduce instrument noise σ, increase independent replicates, or choose a higher-SNR sensor.",
@@ -1127,7 +1167,7 @@ pub fn select_discrete_experiment(
     payoff: Option<&DecisionPayoffMatrix>,
     seed: u64,
 ) -> Result<DiscreteSelectionReport, OedRefusal> {
-    let base_cfg = validate_baselines(baselines)?;
+    let base_cfg = validate_baselines(baselines, thresholds)?;
     if candidates.is_empty() {
         return Err(OedRefusal::new(
             "FCHEM-IO-SCHEMA-INVALID",
@@ -1182,8 +1222,8 @@ pub fn select_discrete_experiment(
             id: c.id.clone(),
             design: c.design.clone(),
             cost: c.cost,
-            eig_bits_per_cost: eig.eig_bits / c.cost,
-            eig_nats_per_cost: eig.eig_nats / c.cost,
+            eig_bits_per_cost: per_cost(eig.eig_bits, c.cost)?,
+            eig_nats_per_cost: per_cost(eig.eig_nats, c.cost)?,
             eig,
             pareto_optimal: true,
             finite_evsi: finite_evsi_val,
@@ -1199,7 +1239,17 @@ pub fn select_discrete_experiment(
     }
 
     // Check observability / detector power before returning recommendation.
-    check_observability(max_eig_bits_any, max_sep_any, max_snr_any, thresholds)?;
+    check_observability(
+        &format!(
+            "{} of {} discrete protocols within budget",
+            scored.len(),
+            candidates.len()
+        ),
+        max_eig_bits_any,
+        max_sep_any,
+        max_snr_any,
+        thresholds,
+    )?;
 
     // Mark Pareto-optimal frontier over (minimize cost, maximize eig_bits).
     let m = scored.len();
@@ -1349,7 +1399,7 @@ where
     Fc: Fn(&[f64]) -> f64,
     Fs: Fn(&[f64]) -> Vec<f64>,
 {
-    let base_cfg = validate_baselines(baselines)?;
+    let base_cfg = validate_baselines(baselines, thresholds)?;
     let dim = spec.bounds.len();
     if dim == 0 || dim > 10 {
         return Err(OedRefusal::new(
@@ -1363,8 +1413,16 @@ where
             None,
         ));
     }
+    if u32::try_from(spec.n_init).is_err() {
+        return Err(OedRefusal::new(
+            "FCHEM-WK-BUDGET",
+            "initial design count exceeds the Sobol index range",
+            "Reduce the initial trial count.",
+            None,
+        ));
+    }
     for (ax, &(lo, hi)) in spec.bounds.iter().enumerate() {
-        if !lo.is_finite() || !hi.is_finite() || lo >= hi {
+        if !lo.is_finite() || !hi.is_finite() || lo >= hi || !(hi - lo).is_finite() {
             return Err(OedRefusal::new(
                 "FCHEM-IO-SCHEMA-INVALID",
                 format!("invalid bound on axis {ax}: ({lo}, {hi})"),
@@ -1398,6 +1456,7 @@ where
     let mut max_snr_any = 0.0_f64;
     let mut max_eig_bits_any = 0.0_f64;
     let mut feasible_best: Option<(Vec<f64>, f64, f64)> = None;
+    let mut evaluated = 0usize;
     let mut eval_obj = |u: &[f64]| -> f64 {
         let d = to_phys(u);
         let cost = cost_fn(&d);
@@ -1420,10 +1479,19 @@ where
         let sig = sigma_fn(&d);
         match compute_eig(models, &d, &sig, spec.loq, bank) {
             Ok(ev) => {
+                evaluated += 1;
                 max_sep_any = max_sep_any.max(ev.max_mean_separation);
                 max_snr_any = max_snr_any.max(ev.max_snr);
                 max_eig_bits_any = max_eig_bits_any.max(ev.eig_bits);
-                let bpc = ev.eig_bits / cost;
+                // The optimizer requires a finite objective. Propagate the
+                // original refusal after the callback, as for a failed EIG.
+                let bpc = match per_cost(ev.eig_bits, cost) {
+                    Ok(score) => score,
+                    Err(err) => {
+                        first_err.get_or_insert(err);
+                        return 0.0;
+                    }
+                };
                 if feasible_best.as_ref().is_none_or(|b| bpc > b.2) {
                     feasible_best = Some((d, cost, bpc));
                 }
@@ -1445,13 +1513,25 @@ where
     let Some((best_design, best_cost, best_bpc)) = feasible_best else {
         return Err(OedRefusal::new(
             "FCHEM-WK-BUDGET",
-            "no continuous BO design fit within declared cost_budget",
+            format!(
+                "none of {} continuous search trials fit the cost budget",
+                rep.x.len()
+            ),
             "Increase cost_budget or widen the design region.",
             None,
         ));
     };
     let best_eig = compute_eig(models, &best_design, &sigma_fn(&best_design), spec.loq, bank)?;
-    check_observability(max_eig_bits_any, max_sep_any, max_snr_any, thresholds)?;
+    check_observability(
+        &format!(
+            "{evaluated} affordable evaluations in {} continuous search trials",
+            rep.x.len()
+        ),
+        max_eig_bits_any,
+        max_sep_any,
+        max_snr_any,
+        thresholds,
+    )?;
 
     let trace_bpc: Vec<f64> = rep.best_trace.iter().map(|&v| -v).collect();
 
@@ -1491,13 +1571,13 @@ where
         s_bits += ev.eig_bits;
         s_nats += ev.eig_nats;
         s_cost += c;
-        s_bpc += ev.eig_bits / c;
+        s_bpc += per_cost(ev.eig_bits, c)?;
         n0_done += 1;
     }
     if n0_done == 0 {
         return Err(OedRefusal::new(
             "FCHEM-WK-BUDGET",
-            "NULL-0 baseline found no feasible design within cost_budget",
+            format!("none of {max_attempts} NULL-0 random trials fit the cost budget"),
             "Increase cost_budget or verify cost_fn over bounds.",
             None,
         ));
@@ -1553,13 +1633,16 @@ where
         n1_sum_bits += ev.eig_bits;
         n1_sum_nats += ev.eig_nats;
         n1_sum_cost += c;
-        n1_sum_bpc += ev.eig_bits / c;
+        n1_sum_bpc += per_cost(ev.eig_bits, c)?;
         n1_done += 1;
     }
     if n1_done == 0 {
         return Err(OedRefusal::new(
             "FCHEM-WK-BUDGET",
-            "NULL-1 OFAT baseline found no feasible design within cost_budget",
+            format!(
+                "none of {} NULL-1 OFAT trials fit the cost budget",
+                ofat_pts.len()
+            ),
             "Increase cost_budget or verify cost_fn over bounds.",
             None,
         ));
@@ -1743,6 +1826,23 @@ fn evaluate_batch_joint_eig(
     Ok(total_nats.clamp(0.0, init.h_prior))
 }
 
+// With positive additive costs, the cheapest unused protocols give the least
+// expensive completion of any prefix. The first q cheapest indices suffice,
+// even when some have already been selected. Sum in the same order for every
+// permutation, including when reporting the final batch cost.
+fn completion_cost(candidates: &[DiscreteCandidate], cheapest: &[usize], prefix: &[usize]) -> f64 {
+    let mut costs = [0.0; 5];
+    let completion = cheapest.iter().filter(|&i| !prefix.contains(i));
+    for (slot, &ci) in costs
+        .iter_mut()
+        .zip(prefix.iter().chain(completion).take(cheapest.len()))
+    {
+        *slot = candidates[ci].cost;
+    }
+    costs[..cheapest.len()].sort_by(f64::total_cmp);
+    costs.into_iter().sum()
+}
+
 /// Greedy submodular batch selector (`q = 1..=5`) accounting for conditional redundancy via
 /// deterministic fantasized Bayesian belief updates, with mandatory `NULL-0` and `NULL-1` batches.
 pub fn select_greedy_batch(
@@ -1753,7 +1853,7 @@ pub fn select_greedy_batch(
     baselines: Option<&NullBaselineConfig>,
     thresholds: ObservabilityThresholds,
 ) -> Result<BatchSelectionReport, OedRefusal> {
-    let base_cfg = validate_baselines(baselines)?;
+    let base_cfg = validate_baselines(baselines, thresholds)?;
     let q_batch = batch_cfg.q_batch;
     let seed = batch_cfg.seed;
     if !(1..=5).contains(&q_batch) {
@@ -1781,9 +1881,6 @@ pub fn select_greedy_batch(
         theta_lw: &init_theta_lw,
     };
 
-    let mut all_preds = Vec::with_capacity(candidates.len());
-    let mut max_sep_any = 0.0_f64;
-    let mut max_snr_any = 0.0_f64;
     for c in candidates {
         if !c.cost.is_finite() || c.cost <= 0.0 {
             return Err(OedRefusal::new(
@@ -1826,18 +1923,45 @@ pub fn select_greedy_batch(
                 ));
             }
         }
-        let pr = eval_model_predictions(models, &c.design, c.obs_sigma.len())?;
-        let (sep, snr) = mean_separation_and_snr(models, &pr, &c.obs_sigma);
-        max_sep_any = max_sep_any.max(sep);
-        max_snr_any = max_snr_any.max(snr);
-        all_preds.push(pr);
+    }
+    let mut cheapest: Vec<usize> = (0..candidates.len()).collect();
+    cheapest.sort_by(|&a, &b| candidates[a].cost.total_cmp(&candidates[b].cost));
+    cheapest.truncate(q_batch);
+    let budget = base_cfg.cost_budget.unwrap_or(f64::MAX);
+    let minimum = completion_cost(candidates, &cheapest, &[]);
+    if !minimum.is_finite() {
+        return Err(OedRefusal::new(
+            "FCHEM-NUM-OVERFLOW",
+            "the cheapest batch cost overflowed",
+            "Rescale the cost units and the budget.",
+            None,
+        ));
+    }
+    if minimum > budget {
+        return Err(OedRefusal::new(
+            "FCHEM-WK-BUDGET",
+            format!(
+                "cheapest q={q_batch} batch in the {} supplied protocols costs {minimum}, above {budget}",
+                candidates.len()
+            ),
+            "Raise the cost budget, reduce q or supply lower-cost protocols.",
+            None,
+        ));
+    }
+    let fits = |prefix: &[usize]| completion_cost(candidates, &cheapest, prefix) <= budget;
+    let mut all_preds = Vec::with_capacity(candidates.len());
+    for (ci, c) in candidates.iter().enumerate() {
+        // Impossible candidates cannot be selected by any of the three policies.
+        all_preds.push(if fits(&[ci]) {
+            eval_model_predictions(models, &c.design, c.obs_sigma.len())?
+        } else {
+            Vec::new()
+        });
     }
 
     let mut chosen: Vec<usize> = Vec::with_capacity(q_batch);
     let mut steps: Vec<BatchStep> = Vec::with_capacity(q_batch);
     let mut cum_nats = 0.0_f64;
-    let mut total_cost = 0.0_f64;
-
     for step in 0..q_batch {
         let mut best_ci: Option<usize> = None;
         let mut best_marg_nats = -1.0_f64;
@@ -1846,13 +1970,11 @@ pub fn select_greedy_batch(
             if chosen.contains(&ci) {
                 continue;
             }
-            if let Some(budget) = base_cfg.cost_budget
-                && total_cost + candidates[ci].cost > budget
-            {
-                continue;
-            }
             let mut trial = chosen.clone();
             trial.push(ci);
+            if !fits(&trial) {
+                continue;
+            }
             let joint_nats = evaluate_batch_joint_eig(
                 &init_belief,
                 &trial,
@@ -1862,7 +1984,7 @@ pub fn select_greedy_batch(
                 bank,
             )?;
             let marg_nats = (joint_nats - cum_nats).max(0.0);
-            let score = (marg_nats / LN_2) / candidates[ci].cost;
+            let score = per_cost(marg_nats / LN_2, candidates[ci].cost)?;
             let better = match best_ci {
                 None => true,
                 Some(prev) => {
@@ -1880,14 +2002,13 @@ pub fn select_greedy_batch(
         let Some(ci) = best_ci else {
             return Err(OedRefusal::new(
                 "FCHEM-WK-BUDGET",
-                format!("cannot complete q={q_batch} batch within cost_budget at step {step}"),
+                format!("greedy q={q_batch} search stalled after {step} selections"),
                 "Increase cost_budget or reduce batch size q.",
                 None,
             ));
         };
         chosen.push(ci);
         cum_nats = (cum_nats + best_marg_nats).min(init_h);
-        total_cost += candidates[ci].cost;
         let marg_bits = best_marg_nats / LN_2;
         steps.push(BatchStep {
             step: step + 1,
@@ -1895,13 +2016,48 @@ pub fn select_greedy_batch(
             cost: candidates[ci].cost,
             marginal_eig_nats: best_marg_nats,
             marginal_eig_bits: marg_bits,
-            marginal_bits_per_cost: marg_bits / candidates[ci].cost,
+            marginal_bits_per_cost: per_cost(marg_bits, candidates[ci].cost)?,
             cumulative_eig_bits: cum_nats / LN_2,
         });
     }
 
     let cum_bits = cum_nats / LN_2;
-    check_observability(cum_bits, max_sep_any, max_snr_any, thresholds)?;
+    let total_cost = completion_cost(candidates, &cheapest, &chosen);
+    let mut max_sep_any = 0.0_f64;
+    let mut max_snr_any = 0.0_f64;
+    for &ci in &chosen {
+        let (sep, snr) = mean_separation_and_snr(models, &all_preds[ci], &candidates[ci].obs_sigma);
+        max_sep_any = max_sep_any.max(sep);
+        max_snr_any = max_snr_any.max(snr);
+    }
+    check_observability(
+        &format!(
+            "one greedy batch of {q_batch} from {} protocols",
+            candidates.len()
+        ),
+        cum_bits,
+        max_sep_any,
+        max_snr_any,
+        thresholds,
+    )?;
+
+    let baseline_batch = |order: Vec<usize>| -> Result<Vec<usize>, OedRefusal> {
+        let mut pick = Vec::with_capacity(q_batch);
+        for ci in order {
+            pick.push(ci);
+            if !fits(&pick) {
+                pick.pop();
+            } else if pick.len() == q_batch {
+                return Ok(pick);
+            }
+        }
+        Err(OedRefusal::new(
+            "FCHEM-WK-BUDGET",
+            "baseline ordering did not yield a complete batch",
+            "Check the candidate costs and budget.",
+            None,
+        ))
+    };
 
     // NULL-0 batch: seeded random distinct q-subset respecting `cost_budget` (equal-cost BET-13 contract).
     let n_trials = base_cfg.null0_trials.min(24);
@@ -1915,39 +2071,8 @@ pub fn select_greedy_batch(
             let j = i + ((rng.next_u64() as usize) % (pool.len() - i));
             pool.swap(i, j);
         }
-        let mut pick: Vec<usize> = Vec::with_capacity(q_batch);
-        let mut csum = 0.0_f64;
-        for &ci in &pool {
-            if pick.len() == q_batch {
-                break;
-            }
-            if base_cfg
-                .cost_budget
-                .is_none_or(|b| csum + candidates[ci].cost <= b)
-            {
-                pick.push(ci);
-                csum += candidates[ci].cost;
-            }
-        }
-        if pick.len() < q_batch {
-            // Greedy fallback: sort by ascending cost so a feasible q-subset is always found if one exists.
-            pick.clear();
-            csum = 0.0;
-            let mut by_cost: Vec<usize> = (0..candidates.len()).collect();
-            by_cost.sort_by(|&a, &b| candidates[a].cost.total_cmp(&candidates[b].cost));
-            for ci in by_cost {
-                if pick.len() == q_batch {
-                    break;
-                }
-                if base_cfg
-                    .cost_budget
-                    .is_none_or(|b| csum + candidates[ci].cost <= b)
-                {
-                    pick.push(ci);
-                    csum += candidates[ci].cost;
-                }
-            }
-        }
+        let pick = baseline_batch(pool)?;
+        let csum = completion_cost(candidates, &cheapest, &pick);
         let jn = evaluate_batch_joint_eig(
             &init_belief,
             &pick,
@@ -1972,15 +2097,13 @@ pub fn select_greedy_batch(
         total_cost: avg_cost,
         eig_bits: avg_bits,
         eig_nats: avg_nats,
-        eig_bits_per_cost: avg_bits / avg_cost.max(1.0e-12),
+        eig_bits_per_cost: per_cost(avg_bits, avg_cost)?,
         trials: n_trials,
         saw_privileged_outcomes: false,
     };
 
     // NULL-1 batch: evenly strided heuristic indices respecting `cost_budget`.
     let stride = (candidates.len() / q_batch).max(1);
-    let mut h_pick = Vec::with_capacity(q_batch);
-    let mut h_cost = 0.0_f64;
     let mut order = Vec::with_capacity(candidates.len());
     let mut idx = 0usize;
     while order.len() < candidates.len() {
@@ -1992,36 +2115,8 @@ pub fn select_greedy_batch(
             idx = (idx + 1) % candidates.len();
         }
     }
-    for ci in order {
-        if h_pick.len() == q_batch {
-            break;
-        }
-        if base_cfg
-            .cost_budget
-            .is_none_or(|b| h_cost + candidates[ci].cost <= b)
-        {
-            h_pick.push(ci);
-            h_cost += candidates[ci].cost;
-        }
-    }
-    if h_pick.len() < q_batch {
-        h_pick.clear();
-        h_cost = 0.0;
-        let mut by_cost: Vec<usize> = (0..candidates.len()).collect();
-        by_cost.sort_by(|&a, &b| candidates[a].cost.total_cmp(&candidates[b].cost));
-        for ci in by_cost {
-            if h_pick.len() == q_batch {
-                break;
-            }
-            if base_cfg
-                .cost_budget
-                .is_none_or(|b| h_cost + candidates[ci].cost <= b)
-            {
-                h_pick.push(ci);
-                h_cost += candidates[ci].cost;
-            }
-        }
-    }
+    let h_pick = baseline_batch(order)?;
+    let h_cost = completion_cost(candidates, &cheapest, &h_pick);
     let h_nats = evaluate_batch_joint_eig(
         &init_belief,
         &h_pick,
@@ -2038,7 +2133,7 @@ pub fn select_greedy_batch(
         total_cost: h_cost,
         eig_bits: h_bits,
         eig_nats: h_nats,
-        eig_bits_per_cost: h_bits / h_cost.max(1.0e-12),
+        eig_bits_per_cost: per_cost(h_bits, h_cost)?,
         trials: 1,
         saw_privileged_outcomes: false,
     };

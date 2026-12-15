@@ -390,6 +390,61 @@ fn fw53_03_discrete_fs_voi_continuous_fs_bo_and_q3_batch() {
 }
 
 #[test]
+fn affordable_completion_is_reserved_for_the_selector_and_both_baselines() {
+    let bank = CrnQmcBank::new(11, 1, 32, 24).unwrap();
+    let models = [
+        DesignMechanism::point_mass("A", 0.5, |_| Ok(vec![0.0])),
+        DesignMechanism::point_mass("B", 0.5, |d| {
+            assert_ne!(d[0], 100.0, "cannot belong to any affordable pair");
+            Ok(vec![d[0]])
+        }),
+    ];
+    let protocol = |id: &str, cost, signal| DiscreteCandidate {
+        id: id.to_owned(),
+        cost,
+        design: vec![signal],
+        obs_sigma: vec![0.1],
+        loq: None,
+    };
+    let pool = [
+        protocol("expensive", 3.0, 100.0),
+        protocol("b", 2.0, 1.0),
+        protocol("c", 2.0, 0.5),
+    ];
+    let run = |budget| {
+        select_greedy_batch(
+            &models,
+            &pool,
+            BatchConfig {
+                q_batch: 2,
+                n_fantasies: 16,
+                seed: 42,
+            },
+            &bank,
+            Some(&NullBaselineConfig {
+                cost_budget: Some(budget),
+                null0_trials: 2,
+                ..Default::default()
+            }),
+            ObservabilityThresholds::default(),
+        )
+    };
+    let receipt = run(4.0).unwrap();
+    assert_eq!(receipt.total_cost, 4.0);
+    assert_eq!(receipt.steps.len(), 2);
+    assert_ne!(receipt.steps[0].candidate_id, receipt.steps[1].candidate_id);
+    for baseline in [&receipt.null0_random_batch, &receipt.null1_heuristic_batch] {
+        assert_eq!(baseline.total_cost, 4.0);
+        assert_eq!(baseline.selected_ids.len(), 2);
+        assert!(!baseline.selected_ids.iter().any(|id| id == "expensive"));
+    }
+    let under = run(4.0_f64.next_down()).unwrap_err();
+    assert_eq!(under.code, "FCHEM-WK-BUDGET");
+    assert!(under.what.contains("cheapest q=2"));
+    assert_eq!(run(f64::NAN).unwrap_err().code, "FCHEM-IO-SCHEMA-INVALID");
+}
+
+#[test]
 fn fw53_03_planted_negatives_and_governance_refusals() {
     let bank = CrnQmcBank::new(11, 1, 32, 24).unwrap();
     let cands = vec![
@@ -425,6 +480,79 @@ fn fw53_03_planted_negatives_and_governance_refusals() {
     )
     .expect_err("overlapping models must refuse");
     assert_eq!(e_pn1.code, "FCHEM-GYM-UNOBSERVABLE");
+    assert!(e_pn1.what.contains("2 of 2 discrete protocols"));
+    let restricted = [
+        DesignMechanism::point_mass("M1", 0.5, |_| Ok(vec![0.0])),
+        DesignMechanism::point_mass("M2", 0.5, |d| Ok(vec![d[0] - 1.0])),
+    ];
+    let limit = NullBaselineConfig {
+        cost_budget: Some(1.0),
+        ..Default::default()
+    };
+    let limited = select_discrete_experiment(
+        &restricted,
+        &cands,
+        &bank,
+        Some(&limit),
+        ObservabilityThresholds::default(),
+        None,
+        1,
+    )
+    .unwrap_err();
+    assert_eq!(limited.code, "FCHEM-GYM-UNOBSERVABLE");
+    assert!(limited.what.contains("1 of 2 discrete protocols"));
+    assert!(!limited.what.contains("entire design space"));
+    let unrestricted = select_discrete_experiment(
+        &restricted,
+        &cands,
+        &bank,
+        Some(&NullBaselineConfig::default()),
+        ObservabilityThresholds::default(),
+        None,
+        1,
+    )
+    .unwrap();
+    assert_eq!(unrestricted.best_id, "d2");
+    let tiny_cost = DiscreteCandidate {
+        cost: f64::from_bits(1),
+        ..cands[1].clone()
+    };
+    let overflow = select_discrete_experiment(
+        &restricted,
+        &[tiny_cost],
+        &bank,
+        Some(&limit),
+        ObservabilityThresholds::default(),
+        None,
+        1,
+    )
+    .unwrap_err();
+    assert_eq!(overflow.code, "FCHEM-NUM-NONFINITE");
+    let invalid = ObservabilityThresholds {
+        zero_signal_eps: f64::NAN,
+        ..Default::default()
+    };
+    let error = select_discrete_experiment(&overlap, &cands, &bank, Some(&limit), invalid, None, 1)
+        .unwrap_err();
+    assert_eq!(error.code, "FCHEM-IO-SCHEMA-INVALID");
+    let continuous = select_continuous_experiment_bo(
+        &overlap,
+        &ContinuousBoSpec {
+            bounds: vec![(0.0, 1.0)],
+            n_init: 4,
+            n_iters: 1,
+            loq: None,
+            seed: 17,
+        },
+        |_| 1.0,
+        |_| vec![0.1],
+        &bank,
+        Some(&limit),
+        ObservabilityThresholds::default(),
+    )
+    .unwrap_err();
+    assert_eq!(continuous.code, "FCHEM-GYM-UNOBSERVABLE");
+    assert!(continuous.what.contains("continuous search trials"));
 
     // Planted negative 2: omit NULL-0/NULL-1 config -> FCHEM-GYM-NULL-MISSING.
     let separated = vec![
