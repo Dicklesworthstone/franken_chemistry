@@ -685,3 +685,46 @@ svg.chart {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Rendering containment ---------- */
+/* The page is about 31,000 px tall on a desktop and 50,000 on a phone, and the browser laid out every section before
+   the first paint. The sections after the first screen are skipped until they come near the window, each holding
+   the height it has at a phone's (--cv-p), a tablet's (--cv-t) and a desktop's (--cv-d) width, measured in Chrome
+   with every figure drawn, until it has been drawn once; the browser then remembers its real height, and site.js
+   draws each once while the page is idle. Containment clips painting to a section's box, with a margin for anything
+   that spills over its edge. Browsers without overflow-clip-margin, and pages without scripts, lay out the whole page as before. */
+@supports (overflow-clip-margin: 1px) {
+  .js main > :is([data-chapter], #glance, #for, #next, #library) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--cv-p);
+    overflow-clip-margin: 3rem;
+  }
+  @media (min-width: 600px) {
+    .js main > :is([data-chapter], #glance, #for, #next, #library) {
+      contain-intrinsic-size: auto var(--cv-t);
+    }
+  }
+  @media (min-width: 1100px) {
+    .js main > :is([data-chapter], #glance, #for, #next, #library) {
+      contain-intrinsic-size: auto var(--cv-d);
+    }
+  }
+}
+@media print {
+  .js main > :is([data-chapter], #glance, #for, #next, #library) {
+    content-visibility: visible;
+  }
+}
+#glance { --cv-p: 3191px; --cv-t: 1610px; --cv-d: 1207px; }
+#for { --cv-p: 2956px; --cv-t: 1780px; --cv-d: 1410px; }
+[data-chapter="problem"] { --cv-p: 3440px; --cv-t: 2500px; --cv-d: 2331px; }
+[data-chapter="chemistry"] { --cv-p: 8512px; --cv-t: 5940px; --cv-d: 5752px; }
+[data-chapter="materials"] { --cv-p: 3823px; --cv-t: 2900px; --cv-d: 2967px; }
+[data-chapter="claims"] { --cv-p: 4529px; --cv-t: 3010px; --cv-d: 2967px; }
+[data-chapter="refusals"] { --cv-p: 4765px; --cv-t: 3100px; --cv-d: 2883px; }
+[data-chapter="gym"] { --cv-p: 2663px; --cv-t: 2150px; --cv-d: 2342px; }
+[data-chapter="notebook"] { --cv-p: 2206px; --cv-t: 1650px; --cv-d: 1549px; }
+[data-chapter="build"] { --cv-p: 3339px; --cv-t: 2340px; --cv-d: 2347px; }
+[data-chapter="rigor"] { --cv-p: 4398px; --cv-t: 2490px; --cv-d: 1787px; }
+#next { --cv-p: 2620px; --cv-t: 1430px; --cv-d: 1113px; }
+#library { --cv-p: 1387px; --cv-t: 940px; --cv-d: 900px; }

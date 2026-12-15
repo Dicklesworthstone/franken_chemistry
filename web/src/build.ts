@@ -48,8 +48,13 @@ built.set(
 const versions = new Map<string, string>();
 /** A static file's address, with its content hash so that a deploy never mixes two versions. */
 function asset(file: string) {
-  if (!versions.has(file))
-    versions.set(file, `${file}?v=${hash(built.get(file) ?? readFileSync(join(root, "static", file)))}`);
+  if (!versions.has(file)) {
+    const data = built.get(file) ?? readFileSync(join(root, "static", file));
+    const dot = file.lastIndexOf(".");
+    const path = `/assets${file.slice(0, dot)}-${hash(data)}${file.slice(dot)}`;
+    emit(path, data);
+    versions.set(file, path);
+  }
   return versions.get(file)!;
 }
 

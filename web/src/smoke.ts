@@ -25,6 +25,12 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 try {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
+  /* Sections far from the window are skipped by content-visibility, and Chrome's innerText is empty there until a
+     frame has drawn them, so a figure is brought into view and drawn before it is read, as a reader would see it. */
+  const look = async (figure: ReturnType<typeof page.locator>) => {
+    await figure.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
 
   /* The hero: the dose comes from the Rust, and leaving the water out is refused. */
   await page.goto("/");
@@ -110,6 +116,7 @@ try {
 
   /* GPC: exact moments on the number basis, a different Mn on the weight basis, and a missing calibration refused. */
   const gpc = page.locator("#fig-gpc");
+  await look(gpc);
   const mn = () => gpc.locator('.gpc-read[data-m="mn"] b').innerText();
   const number = await mn();
   assert.match(number, /^\d{1,3}(,\d{3})*/);
@@ -123,6 +130,7 @@ try {
 
   /* Exposure histories: the default order and its reverse are two identities; a palindrome is one. */
   const hx = page.locator("#fig-history");
+  await look(hx);
   await hx.locator(".hx-row.a .hx-id").waitFor({ timeout: 10_000 });
   assert.notEqual(await hx.locator(".hx-row.a .hx-id").innerText(), await hx.locator(".hx-row.b .hx-id").innerText());
   await hx.locator("[data-clear]").click();
@@ -157,6 +165,7 @@ try {
   await admissionHelp.locator(":scope > summary").click();
 
   /* Batch weighing: the record as written is consistent; one milligram more water passes alone but not together. */
+  await look(wg);
   assert.equal(await wg.getAttribute("data-outcome"), "joint", "initial verdict must use the restored 61 mg reading");
   assert.equal(await wg.locator("[data-water-line]").innerText(), "0.061");
   const water = (mg: string) =>
@@ -191,10 +200,12 @@ try {
   assert.match(await wg.locator(".wg-out").innerText(), /scale 1, offset 0 g/);
 
   /* The molecule card carries an interval molar mass. */
+  await look(mol);
   assert.match(await page.locator("#fig-molecules .mol-mm").innerText(), /^\d+\.\d{4}–\d+\.\d{4} g\/mol/);
 
   /* The compiler: the recipe is coloured, deleting the water line is refused and marked, and changing the index changes the formulation ID. */
   const cmp = page.locator("#fig-compiler");
+  await look(cmp);
   assert.ok((await cmp.locator(".toml .tk-key").count()) > 10, "the recipe has no key colours");
   const id0 = await cmp.locator('[data-id="formulation"]').innerText();
   await cmp.locator("[data-toggle=index]").click();
