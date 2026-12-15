@@ -1,0 +1,7 @@
+# CODATA 2022 molar mass constant M_u, clean-room transcription (bead FW-58.01). See SOURCES.md.
+# Source: https://physics.nist.gov/cgi-bin/cuu/Value?mu ("Source: 2022 CODATA"), retrieved 2026-12-15T15:14:09Z
+# Digits copied verbatim from the page; the only change is that digit-grouping spaces are removed and the page's
+# "x 10^-3" is written as "e-3". value and standard_uncertainty are in `unit`. concise is the page's "Concise form"
+# with grouping spaces removed. relative_standard_uncertainty is the page's value, verbatim.
+quantity	symbol	value	standard_uncertainty	unit	concise	relative_standard_uncertainty	source
+molar mass constant	M_u	1.00000000105e-3	0.00000000031e-3	kg mol^-1	1.00000000105(31)e-3	3.1e-10	https://physics.nist.gov/cgi-bin/cuu/Value?mu
