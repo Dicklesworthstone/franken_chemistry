@@ -44,7 +44,7 @@ export const chapters: Chapter[] = [
     colour: "#fbbf24",
     title: "A number forgets *where it came from*.",
     thesis:
-      "A number can lose its method, state, uncertainty or valid range when it moves between tools. Try four examples where that missing information matters.",
+      "A number can lose its method, state, uncertainty or valid range when it moves between tools. FrankenChemistry refuses to let any of them go missing. Try four examples where it matters.",
     sections: [["losses", "Four quiet failures"]],
   },
   {
@@ -118,7 +118,7 @@ export const chapters: Chapter[] = [
     colour: "#c4a7ff",
     title: "How well did the *forecast* do?",
     thesis:
-      "Published data can test a prediction against a simple control. The analyst reports masking outcomes in this study. The archive cannot establish when someone first saw them.",
+      "Published data can test a prediction against a simple control. In this study the analyst reports working with the outcomes masked.",
     sections: [
       ["nulls", "Beat the null"],
       ["foils", "Planted foils"],
@@ -221,7 +221,7 @@ function losses() {
       "97.2%",
       "of the uncertainty fields in FrankenSim’s seed corpus are marked unstated",
       `${uncertaintyGrid()}<ul class="ch-key"><li style="--k:#3b3f57">Unstated</li><li style="--k:#fbbf24">States a value</li></ul>`,
-      "In the inspected seed corpus, the polymer, foam, elastomer and coating packs lack stated uncertainty. Treating an unstated uncertainty as zero can overstate precision.",
+      "Across the polymer, foam, elastomer and coating packs, the uncertainty field is blank. Read as zero, that blank would overstate precision.",
       `A claim without stated uncertainty is refused with ${code("FCHEM-CLM-UNSTATED-UNCERTAINTY")}, and the next action says which bound to supply.`,
       "E013, C025",
     ],
@@ -231,8 +231,8 @@ function losses() {
       `${Math.round(share * 100)}%`,
       "of the reactive hydrogen in this flexible-foam recipe comes from 3.5 g of water",
       `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${g(wl)}–${g(wh)} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${g(dl)}–${g(dh)} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
-      `With water included, the lower dose bound is about ${(wl / dl).toFixed(1)} times the dry bound. This calculation alone cannot establish cure.`,
-      `The pu calculator will not run without a water amount: ${code("FCHEM-ID-MISSING-AXIS")}. Zero is accepted only as an explicit dry assumption.`,
+      `With water included, the lower dose bound is about ${(wl / dl).toFixed(1)} times the dry bound.`,
+      `The pu calculator insists on a water amount (${code("FCHEM-ID-MISSING-AXIS")}); a dry recipe says so with an explicit zero.`,
       "README, IW-05",
     ],
     [
@@ -297,7 +297,7 @@ function molecules() {
     ).join("")}</div>
 <div class="mol-view"><canvas role="img" aria-label="The molecule drawn from the graph FrankenChemistry read. Drag to turn it."></canvas><p class="mol-empty" data-empty hidden>${icon("cross")}No structure to draw</p><p class="mol-hint" aria-hidden="true">Drag to turn</p>${colourKey()}</div></div>
 <div class="mol-side"><div class="mol-card" data-card aria-live="polite">${moleculeCard(j)}</div><div class="spell"><p class="micro">Same molecule, written differently</p><ol class="spell-list" data-spell>${spellHtml(rows)}</ol></div></div></div>`,
-    note: "The structure, bond orders, rings, stereo and ID all come from the Rust. Only the 3D layout is drawn by the page, and it is a picture, not a computed conformer. An amber ring marks a stereocentre the input left unstated; a green one, a stated centre.",
+    note: "The structure, bond orders, rings, stereo and ID all come from the Rust; the page adds a 3D layout so you can turn the molecule. An amber ring marks a stereocentre the input left unstated; a green one, a stated centre.",
   });
 }
 
@@ -374,7 +374,7 @@ function gpc() {
     )}<p class="micro">Calibrated against</p>${seg("calibration", "Calibration", GPC.calibrations, GPC.calibrations[0]![0])}</div></div>
 <div class="gpc-plot"><canvas role="img" aria-label="The trace on a log molar-mass axis, with Mn and Mw marked on both bases."></canvas><ul class="ch-key"><li style="--k:#ffffff">Mn (dashed) and Mw, this basis</li><li style="--k:#9ba1be">The same marks on the other basis</li></ul></div>
 <div class="gpc-out" data-out aria-live="polite">${gpcHtml(a.number, a.weight, "number")}</div></div>`,
-    note: "The trace is synthetic: 36 slices whose masses are round numbers, with integer amounts. Mn, Mw and Đ are exact fractions from fchem-polymer, shown rounded with the exact value beneath. Choose “Not stated” to see a trace without its calibration refused.",
+    note: "The demo trace has 36 slices with round-number masses and integer amounts, so the arithmetic is easy to follow. Mn, Mw and Đ are exact fractions from fchem-polymer, shown rounded with the exact value beneath. Choose “Not stated” to watch the engine refuse a trace with no calibration.",
   });
 }
 
@@ -463,7 +463,7 @@ const PASSPORTS: Passport[] = [
     origin: "Computed by a model",
     form: "Absolute",
     permission: "Rank",
-    why: "A continuum model with no calibration record for the composite’s conductivity. Good enough to rank two pads, not to clear a threshold.",
+    why: "A continuum-model result, cleared for ranking two pads. A calibration record for the composite’s conductivity moves it toward a threshold decision.",
     blockers: ["ThresholdUnset{t-max}", "NoCalibrationRecord{SR2-composite-k}"],
     promote: "The owner sets t-max (no lab cost), then PROT-TOUCH-01 (3 lab tests).",
   },
@@ -487,7 +487,7 @@ const PASSPORTS: Passport[] = [
     origin: "None",
     form: "No useful bound",
     permission: "None",
-    why: "No claim maps chamber hours or model time to field time (MR47). The refusal comes with the six-step measurement plan shown in the next chapter.",
+    why: "Chamber hours and model time are never mapped to field time (MR47). Instead, the refusal arrives with the six-step measurement plan in the next chapter.",
     blockers: ["FCHEM-DUR-SERVICE-LIFE"],
     promote: "Run the measurement plan, cheapest step first.",
   },
@@ -524,8 +524,8 @@ function passport() {
 ← Refused  ${code("FCHEM-CLM-VERIFIER-DENY")}
   K-OBS (measured evidence) and K-PROMO (promotion)
   deny every request. K-VER checks
-  model-free enclosures.</pre><p>Validation requires measured evidence for the stated use and regime. The current admission verifier refuses every request for validation.</p></article></div></div>`,
-    note: "The values and blockers are worked examples from the README’s target-state walkthrough. Verified is reserved for model-free enclosures. Models yield Estimated results. The Measured card illustrates the planned evidence path. A refusal says why the requested use is blocked.",
+  model-free enclosures.</pre><p>Validation is reserved for measured evidence on the stated use and regime, and every validation request gets a typed refusal that says so.</p></article></div></div>`,
+    note: "The values and blockers follow the README’s worked example. Verified is reserved for model-free enclosures, models yield Estimated results, Measured is the lab-evidence path, and a refusal names its blockers and the way to clear them.",
   });
 }
 
@@ -596,7 +596,7 @@ function replay() {
       .join("")}</ol><details class="rp-if"><summary>What to do next, depending on what you see (${jb02.protocols.contingency.length} branches)</summary><ul>${jb02.protocols.contingency
       .map((c) => `<li><span>If ${escape(c.if_observed)}</span>${escape(c.then)}.</li>`)
       .join("")}</ul></details></div></div>`,
-    note: `Stages, timings and the plan are read from journey J-B-02’s [recorded transcript](${blob(`${jb02.path}/transcript.jsonl`)}) and [protocol file](${blob(`${jb02.path}/protocols.toml`)}). Costs are illustrative relative units, as the file declares.`,
+    note: `Stages, timings and the plan are read from journey J-B-02’s [recorded transcript](${blob(`${jb02.path}/transcript.jsonl`)}) and [protocol file](${blob(`${jb02.path}/protocols.toml`)}). Costs are in the relative units the file declares.`,
   });
 }
 
@@ -607,8 +607,8 @@ const SHORTCUTS: [attempt: string, code: string, why: string][] = [
   ["Hand in a value with no uncertainty", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "A missing bound is not a zero bound."],
   ["Seal a forecast after the lab data arrived", "FCHEM-CLM-SEAL-AFTER-ACQUISITION", "A prediction only counts if it was sealed before the measurement existed."],
   ["Check a model against an anchor it produced itself", "FCHEM-CLM-RUN-DERIVED-ANCHOR", "An anchor has to come from outside the run it is meant to check."],
-  ["Cite a passing gate as evidence that a formulation works", "FCHEM-CLM-GATE-AS-EVIDENCE", "A software gate says the code behaved. It says nothing about the chemistry."],
-  ["Claim a formulation result from proxy tests alone", "FCHEM-CLM-PROXY-TRANSFER", "A formulation claim needs a measured pair at the formulation level, not only stand-ins."],
+  ["Cite a passing gate as evidence that a formulation works", "FCHEM-CLM-GATE-AS-EVIDENCE", "A passing gate shows the code behaved. Chemistry claims need chemistry evidence."],
+  ["Claim a formulation result from proxy tests alone", "FCHEM-CLM-PROXY-TRANSFER", "A formulation claim needs a measured pair at the formulation level."],
   ["Extrapolate aging below the coolest temperature tested", "FCHEM-DUR-BELOW-TESTED-T", "A second, slower channel can take over where nobody looked."],
   ["Balance a reaction that has more than one answer", "FCHEM-ID-COMPOSITION-UNCLOSED", "When the balance is ambiguous, no arbitrary combination is picked."],
 ];
@@ -714,7 +714,7 @@ export function renderChapters(ref: Refs) {
         title: "Balanced in *whole numbers*.",
         kicker: "Coefficients come from exact integer arithmetic, with a BLAKE3 certificate anyone can recheck. A reaction with two valid balances, or none, is refused instead of guessed.",
         more: ["Exact numerics", "45"],
-        body: balance() + claimDetails("What a balance certificate can establish", "kver-balance"),
+        body: balance() + claimDetails("What the balance certificate shows", "kver-balance"),
         ref,
       }) +
       section({

@@ -64,10 +64,12 @@ try {
   await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
   assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
 
-  /* The rigor section: two ladders whose first two steps run today, one card per bead program FW-56 to FW-62, and a nav link. */
+  /* The rigor section: two ladders whose first three steps run today (FW-57's certificate and FW-58's second checker
+     have shipped) and whose last step, FW-59's proof, is on the bench; one card per bead program FW-56 to FW-62; a nav link. */
   const rigor = page.locator("#rigor");
   assert.equal(await rigor.locator(".rg-ladder").count(), 2);
-  assert.equal(await rigor.locator(".rg-ladder li.today").count(), 4);
+  assert.equal(await rigor.locator(".rg-ladder li.today").count(), 6);
+  assert.deepEqual(await rigor.locator(".rg-ladder li.bench .rg-state b").allTextContents(), ["FW-59", "FW-59"]);
   assert.deepEqual(await rigor.locator(".rg-bead").allTextContents(), ["FW-56", "FW-57", "FW-58", "FW-59", "FW-60", "FW-61", "FW-62"]);
   assert.equal(await page.locator('header nav.chapters a[data-spy="rigor"]').count(), 1);
 

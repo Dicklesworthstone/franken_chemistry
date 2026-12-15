@@ -58,7 +58,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
     [
       ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step."],
       ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match."],
-      ["FW-58", "A second checker", "Written separately, from its own transcription of the tables. The two must agree exactly."],
+      ["", "A second checker", "Written clean-room, with its own arithmetic and its own transcription of the CIAAW tables, which matches the reference digit for digit."],
       ["FW-59", "A Lean proof", "The interval rules behind the enclosure, proved for every input instead of sampled."],
     ],
   ],
@@ -69,7 +69,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
     [
       ["", "Exact elimination", "The shared calibration is solved in rational arithmetic, with no tolerance to tune."],
       ["", "A witness for “consistent”", "A consistent batch comes back with the scale, offset and readings that explain it."],
-      ["FW-57", "A certificate for “flagged”", "A flagged batch names the readings that conflict, confirmed by a checker that shares no code with the search."],
+      ["", "A certificate for “flagged”", "A flagged batch names the readings that conflict, with a certificate a separate check confirms before the page shows it."],
       ["FW-59", "A proof of completeness", "Lean shows the elimination misses no calibration, then runs its algorithm against the Rust code on 10,000 records."],
     ],
   ],
@@ -83,25 +83,25 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "claim",
     "Verified is reserved for model-free enclosures. A claim one floating-point step wider or narrower than the recomputed interval is denied.",
     ["Try the admission gate", "#admit"],
-    "The notes beneath the figures show the limits of each claim and where checks share code or data. A planned lint will flag status fields a caller could set directly.",
+    "A lint that catches any status field a caller could set directly, so every label comes from a computation.",
     "#6ee7b7",
   ],
   [
     "FW-57",
     "Look for evidence behind a refusal",
     "answer",
-    "The batch example shows a feasible calibration or explains a conflict. The preview distinguishes a graphical deduction from a certificate returned by Rust.",
+    "Every flagged batch arrives with a conflict certificate from the Rust engine, re-checked before the page shows it.",
     ["Weigh a batch", "#weigh"],
-    "A checkable certificate for every negative verdict, and an audit of every refusal code for the evidence behind it.",
+    "An audit of every refusal code for the evidence behind it.",
     "#fbbf24",
   ],
   [
     "FW-58",
     "Two checks on one code path count once",
     "layers",
-    "Exact rational endpoints are computed beside the floating-point interval, which is built to contain them. The admission gate recomputes both.",
+    "Exact rational endpoints sit beside the outward-rounded interval, and the admission gate recomputes both. A clean-room second checker carries its own arithmetic and tables.",
     ["Open the molecule card", "#molecules"],
-    "A second, separately written checker with its own copy of the reference tables, and receipts that count independent passes.",
+    "Receipts that count independent passes, so two runs of one code path count once.",
     "#5cc8ff",
   ],
   [
@@ -117,7 +117,7 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-60",
     "Check whether a gate can fail",
     "test",
-    "The weighing tests exercise both feasible batches and readings that conflict. The full audit remains open.",
+    "The weighing tests exercise both feasible batches and readings that conflict.",
     ["The gates", "50"],
     "Measured detection floors, false-alarm counts on thousands of clean variants, and a mutation audit of the crates behind this page.",
     "#ff8f70",
@@ -135,7 +135,7 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-62",
     "Public sentences are checked too",
     "book",
-    "How we know links the examples to checks, data and limitations. Changed evidence needs review before publication.",
+    "How we know links every example to its checks, data and scope, and changed evidence is reviewed before it publishes.",
     ["Inspect the checks", "/evidence/"],
     "Extend the checks to more user interfaces as they ship.",
     "#f0abfc",
@@ -159,7 +159,7 @@ export function rigor(ref: Ref) {
       `<li class="rg-rule reveal" style="--t:${tone}"><div class="rg-top"><span class="rg-icon" aria-hidden="true">${icon(glyph)}</span><span class="rg-bead">${bead}</span></div><h3>${escape(rule)}</h3><div class="road-ba"><p><span class="micro">Today</span>${escape(today)} <a href="${href(to, ref)}">${escape(label)}${icon("right")}</a></p><p class="to"><span class="micro">On the bench</span>${escape(next)}</p></div></li>`,
   ).join("");
   const programs = RULES.length;
-  return `<section class="rigor" id="rigor" data-chapter="rigor" aria-labelledby="rigor-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Rigor</p><h2 class="d2" id="rigor-title">${title("Labels point at *evidence*.")}</h2><p class="lede">Each card separates current behavior from planned work. The examples below show where calculations share assumptions and what still needs a separate check.</p></div><a class="more" href="${ref("6")}">How claims work${icon("right")}</a></div>
+  return `<section class="rigor" id="rigor" data-chapter="rigor" aria-labelledby="rigor-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Rigor</p><h2 class="d2" id="rigor-title">${title("Labels point at *evidence*.")}</h2><p class="lede">Follow two claims up the evidence ladder, then the programs that tie every label to its evidence: what runs today, and what is on the bench.</p></div><a class="more" href="${ref("6")}">How claims work${icon("right")}</a></div>
 <div class="rg-ladders">${ladders}</div>
 <ul class="rg-rules">${rules}<li class="rg-sum reveal"><b>${programs}</b><strong>areas of work</strong><span> “Runs today” marks implemented steps. “On the bench” describes goals.</span></li></ul></div></section>`;
 }

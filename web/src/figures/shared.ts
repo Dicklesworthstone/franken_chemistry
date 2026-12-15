@@ -120,7 +120,9 @@ export const BENCH: Record<BenchMode, { hint: string; presets: BenchPreset[] }> 
 /** A reaction typed as "A + B → C + D" split into its two sides. */
 export const sides = (input: string) => {
   const [left = "", right = ""] = input.split(/→|->|=>|=/);
-  const side = (s: string) => s.split(/\s\+\s|\s*\+\s*(?=[A-Z(\[0-9])/).map((t) => t.trim()).filter(Boolean);
+  // A plus between terms has a space before it (" + ", " +2H2O") or is followed by a formula ("A+B"). A plus glued to
+  // a number with no space before it is a charge ("Fe+2") and stays with its formula.
+  const side = (s: string) => s.split(/\s+\+\s*|\+\s*(?=[A-Z(\[])/).map((t) => t.trim()).filter(Boolean);
   return [side(left), side(right)] as const;
 };
 /** The bench's mode and input as the CLI arguments the engine takes. */
@@ -496,7 +498,8 @@ export function admitHtml(j: Json, micros?: number) {
         : `Bounds differ by ${dlo !== 0 ? `${sci(Math.abs(dlo))} ${unit} at the bottom` : ""}${dlo !== 0 && dhi !== 0 ? " and " : ""}${dhi !== 0 ? `${sci(Math.abs(dhi))} ${unit} at the top` : ""}.`;
     axis = `<div class="ag-axis">${bar("rec", rec.lo, rec.hi, "Recomputed by K-VER")}${bar("sub", sub.lo, sub.hi, "Submitted")}<p class="ag-diff">${diff}</p></div>`;
   }
-  const range = (a: number, b: number) => `${a.toFixed(5)}–${b.toFixed(5)}`;
+  // Rounded outward, so the printed range always contains the certified enclosure.
+  const range = (a: number, b: number) => `${(Math.floor(a * 1e5) / 1e5).toFixed(5)}–${(Math.ceil(b * 1e5) / 1e5).toFixed(5)}`;
   if (!j.ok)
     return `<div class="mol-verdict"><span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
   return `<div class="mol-verdict"><span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;

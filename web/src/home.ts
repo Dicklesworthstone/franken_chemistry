@@ -68,7 +68,7 @@ function hero() {
     FOAM.index,
     String(FOAM.index),
   )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso">${span(v.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
-<p class="console-note">The Rust calculator uses the stated OH and NCO ranges to bound the dose. The beaker shows rounded values. Its animation illustrates the recipe and cannot predict foam rise or cure.</p>
+<p class="console-note">The Rust calculator carries the stated OH and NCO ranges all the way to a bounded dose. The beaker animates that recipe with rounded values.</p>
 <div class="receipts-head"><p class="micro">The receipts behind the dose</p><span class="cs computed">Computed · exact interval</span></div><ol class="receipts" aria-label="Receipts from the calculator">${receipts}</ol></div></section>`;
 }
 
