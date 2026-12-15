@@ -23,6 +23,14 @@ match and `density` is a **refractive index estimate** using the measured mixtur
 
 ## Reproduce the original forecast hashes
 
+For all four forecasts, run `python3 -IB docs/delivery/BD-554/surface_replay.py "$ARCHIVE"` from
+the repository root. The private archive must contain the `inputs/` and `src/` directories described
+below. The command checks the exact source and input versions before running the predictors in fresh
+private scratch. It verifies the public transfer adaptation and its additional coefficient input
+separately. The command also runs through `check_research_suite.py --replay "surface=$ARCHIVE"`.
+Use the [two-feed calculator](../../delivery/BD-554/README.md#two-feed-surface-trial) to re-rank the
+public predictions or prepare a separate comparison.
+
 To inspect the archived results, no private data are needed. To regenerate them, use Bash in a fresh
 shell from the repository root with Python 3.15, NumPy 2.5.4 and SciPy 1.18.1 as in the study.
 Set `PRIVATE_INPUTS` to a private directory containing the seven original JSON input files listed below.

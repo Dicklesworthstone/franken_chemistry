@@ -2,7 +2,7 @@
 
 These are the December 2026 research runs on cooling materials, reversible coatings and liquid mixtures.
 Start with the **[two-feed experiment](surface/RESULTS.md)**. It shows how a failed prediction led to
-a new formulation to test. Open the [blend explorer](surface/research.html) in a browser from a local
+a follow-up formulation chosen after seeing the results. Open the [blend explorer](surface/research.html) from a local
 checkout to move between the feeds. The plots work offline. A Git hosting site may display HTML as source.
 
 Two other results change which experiments are worth doing.
@@ -20,6 +20,8 @@ All model outputs here are **Estimated**. No new substance was synthesized, no m
 qualified and no validation grant issued. The studies used published data, illustrative inputs and
 off-graph Python reference calculations. Some also exercised issued Rust recipes. The
 [reference guide](../delivery/BD-554/README.md) explains the boundary and gives runnable examples.
+The [prior work comparison](NOVELTY_LOG.md) separates what was already published about the ingredients
+from the proposed experiments on mixing, thermal memory and acoustic timing.
 
 ## Finding an experiment
 
@@ -94,6 +96,33 @@ Its bytes appear in `a23ab12`, ahead of the [scores](thermal-memory/extension/co
 `b1cf043`. The other 42 archived forecasts lack strict precedence. Eleven more have only a digest.
 The checks record local results in [FW-61](../delivery/FW-61/log.jsonl).
 No external timestamp was requested (owner decision `fc-bd-001-bixl3`).
+
+Use `--json` for the individual records, or inspect one after checking the whole notebook.
+For example, from the project root run
+
+```sh
+python3 -IB planning/tools/check_freezes.py --trial thermal-memory/extension/cold
+```
+
+Read `history` alongside `score_kind`. Here the forecast precedes a **summary**, so
+`outcomes_ordered` is false. A digest-only record names a public checksum list or a specific
+constant in the scoring program. It does not require access to a quarantined file.
+Use `--log PATH` to write a separate receipt to a new file. Existing files are left untouched.
+
+The [headline comparisons](TRIALS.toml) list the scores, controls and selection rule for each
+reported masked comparison in the gallery. The count is specific to the stated endpoint.
+Design searches have separate denominators. The list was reconstructed from the archived reports
+and cannot establish that an unrecorded alternative was never tried. Later analyses need separate
+confirmation. The other cards identify their calculations or retrospective comparisons explicitly.
+
+Each of the 54 records also gives the population, conditions and source for its scope.
+These summaries were reconstructed after scoring from the archived protocols and reports.
+They cannot establish what was specified in advance. The checker verifies the public checksums
+of those sources and reports. The website build compares the scope printed next to each score
+with its record. A narrower comparison must be marked post hoc and cannot reuse the original score.
+For a future Git-backed trial, include the trial ID, population and conditions verbatim on three
+consecutive lines in the protocol. Its bytes must be present with the earliest forecast and stay
+unchanged. The outcomes must appear later. These checks establish file order only.
 
 In a masked run, the intended procedure was to select inputs and record predictions before inspecting
 the corresponding outcomes. Programs could read the complete papers to make those splits. The analyst had access to the

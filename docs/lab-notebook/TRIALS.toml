@@ -1,0 +1,234 @@
+# Reconstructed from public records after scoring. Each section covers the named
+# endpoint of one headline. N counts displayed comparisons, including controls.
+# The rule gives the size of any design search. "later" marks retrospective
+# alternatives ineligible for the headline. Nothing here certifies timing.
+
+[acoustic]
+value = "1 → 19 / 66"
+label = "ternary states within all three property limits using pure ingredients and measured stocks"
+sources = ["acoustic/ternary_scores.json"]
+metric = "States within all three property limits out of 66"
+rule = "Report both input regimes on the same ternary states. The separate timing and impedance calculation uses different endpoints."
+n = 2
+[acoustic.scores]
+"Pure inputs" = "1"
+"Measured stocks" = "19"
+
+[coating-kinetics]
+value = "3.43 → 9.52 °C"
+label = "gel-temperature MAE, first paper (passed, limit 5 °C) versus second-laboratory transfer (failed)"
+sources = ["coating-kinetics/scores.json", "coating-kinetics/transfer-score.json"]
+metric = "Gel temperature mean absolute error (°C), six formulations then 20 transfer pairs"
+rule = "Carry the finite ramp model unchanged to the second laboratory. Only the ramp and equilibrium models have scores at both laboratories. The one-day calculation missed two formulations."
+n = 5
+[coating-kinetics.scores]
+"Finite ramp" = "3.432 → 9.518"
+"Equilibrium" = "5.358 → 10.303"
+"One day (4 of 6)" = "3.128"
+"Soak" = "3.880"
+"Imposed" = "3.444"
+
+[coexistence]
+value = "140.723 J/mol"
+label = "Dortmund UNIFAC mean absolute error on 738 masked mixing heats (zero-excess control 720.155 J/mol)"
+sources = ["coexistence/scores.txt"]
+metric = "Mean absolute error on 738 mixing heats (J/mol)"
+rule = "Compare both activity models to zero excess. The headline contrasts Dortmund with zero across all papers. Dortmund failed at 10 MPa."
+n = 3
+[coexistence.scores]
+"Zero excess" = "720.155"
+"Original UNIFAC" = "453.700"
+"Dortmund UNIFAC" = "140.723"
+
+[contact]
+value = "0.150 K"
+label = "mean absolute error over 240 held-out robot contacts; an unchanged-sensor forecast scored 1.035 K"
+sources = ["contact/robot.json"]
+metric = "Mean absolute error over 240 robot contacts (K)"
+rule = "Use the same primary transfer forecast for every contact and compare it with leaving the sensor unchanged. No per-material selection."
+n = 6
+[contact.scores]
+"Transfer forecast" = "0.150"
+"Unchanged sensor" = "1.035"
+"Ideal" = "4.306"
+"Rough" = "1.859"
+"Nominal" = "1.824"
+"Metal only" = "1.946"
+
+[heat-flow]
+value = "1 / 4"
+label = "measured panel runs meeting both pre-stated targets"
+sources = ["heat-flow/scores.txt"]
+metric = "Mean absolute core error over 1,040 readings (K)"
+rule = "Count a run only if the separate heating and cooling branches meet both targets, at most 1 K error and at least 25% below sensible heat alone. The finer grid checks numerical sensitivity."
+n = 4
+[heat-flow.scores]
+"Sensible only" = "1.3524"
+"Equilibrium" = "1.0909"
+"Separate branches" = "0.9681"
+"Finer grid" = "0.9691"
+
+[ice]
+value = "37.45 → 15.88 J/g"
+label = "weaker-band melting heat of the chosen split, forecast curves versus the Tsurko measured ice curve"
+sources = ["ice/stress.json"]
+metric = "Estimated heat in the weaker band at the selected split (J/g)"
+rule = "Maximize the minimum over two bands and two forecasts across 459 splits and 45 single concentrations. A rounding difference broke an eleven-way tie. Compare the weaker forecast with the lowest of six estimates from published ice curves for that split. None measures heat directly."
+n = 8
+[ice.scores]
+"Ideal" = "37.70"
+"UNIFAC" = "37.45"
+"Lane" = "21.57"
+"Olsen" = "20.47"
+"Bureau" = "19.88"
+"Feldman" = "19.33"
+"Spangler" = "18.76"
+"Tsurko" = "15.88"
+
+[liquid-response]
+value = "699 / 702"
+label = "two-component mixtures within all three tolerances after one binary measurement per pair"
+sources = ["liquid-response/sparse_scores.json"]
+metric = "Joint hits out of 702 states"
+rule = "Use the reduced molar departure method throughout. Exclude the single calibration state for each pair and require all three tolerances at once."
+n = 6
+[liquid-response.scores]
+"Reduced molar departure" = "699"
+"Linear molar" = "689"
+"Direct" = "643"
+"Additive" = "374"
+"Volume" = "357"
+"Mole" = "239"
+
+[melting]
+value = "10 → 69 → 96 / 98"
+label = "hexadecane rows within 3 K using a straight line, the ideal model and UNIFAC"
+sources = ["melting/final-scores.txt"]
+metric = "Hexadecane mixtures within 3 K out of 98"
+rule = "Show all three methods for the hexadecane series. We revised the warm cell after seeing results. Its estimated heat still needs independent calorimetry."
+n = 3
+[melting.scores]
+"Straight line" = "10"
+"Ideal solution" = "69"
+"UNIFAC" = "96"
+
+[optics]
+value = "0.00062"
+label = "largest measured index gap at 670 and 925 nm for the selected ethylene glycol pair, an estimated 52.6 kg/m³ apart (limit 0.001)"
+sources = ["optics/scores.json"]
+metric = "Maximum index gap at two wavelengths, selected pair versus family median"
+rule = "Within each family require 50 kg/m³ estimated density contrast, minimize the larger predicted gap, then maximize contrast. The primary ethylene glycol choice ranked seventh of 356. Diethylene glycol missed the limit and has repeated readings across wavelengths."
+n = 3
+[optics.scores]
+"Ethylene glycol (356 pairs)" = "0.00062 vs 0.016515"
+"Diethylene glycol (364 pairs)" = "0.00213 vs 0.019385"
+"Triethylene glycol (68 pairs)" = "0.00041 vs 0.020825"
+
+[phase]
+value = "1.10 °C"
+label = "mean absolute error for a previously unscored pair under pressure, 42 of 42 rows within 3 °C"
+sources = ["phase/pressure_scores.json"]
+metric = "Mean absolute temperature error on 42 rows (°C)"
+rule = "Report the full pressure model on the entire previously unscored series. Keep the extrapolation stress test separate."
+n = 5
+[phase.scores]
+"Pressure model" = "1.097"
+"Flat" = "10.618"
+"Linear" = "4.647"
+"Extrapolated" = "1.154"
+"Original" = "11.331"
+
+[pressure]
+value = "6 / 6"
+label = "phase states correct for the chosen pair, smallest margin 2.35 K (bar: 1 K)"
+sources = ["pressure/RESULTS.md"]
+metric = "Correct states out of six for each chosen pair"
+rule = "Among 154 pairs maximize the minimum signed margin, then the sum. Seven cleared 1 K. Alternative ranking methods were applied after seeing results. They require fresh confirmation."
+n = 4
+later = ["Weighted pure", "Log approximation", "Ignore pressure"]
+[pressure.scores]
+"Signed margin" = "6"
+"Weighted pure" = "4"
+"Log approximation" = "6"
+"Ignore pressure" = "4"
+
+[reversible-coating]
+value = "2.10 K vs 1.92 K"
+label = "gel-temperature MAE, coupled kinetic model versus equilibrium, eight masked formulations"
+sources = ["reversible-coating/scores.txt"]
+metric = "Mean absolute gel temperature error (K)"
+rule = "Compare the coupled model with its equilibrium limit on all eight formulations. Include the incomplete alternative and sensitivity checks separately."
+n = 7
+[reversible-coating.scores]
+"Coupled kinetics" = "2.0976"
+"Equilibrium" = "1.9194"
+"Midpoint" = "8.8"
+"Supplement (6 of 8)" = "1.7734"
+"Ramp" = "2.313"
+"Figure 9A reading" = "2.9572"
+"Nearest K" = "2.0726"
+
+[surface]
+value = "23.00–25.44 mN/m"
+label = "measured on the feed path the ideal model picked at 29.24–31.08 mN/m (required 28–32 mN/m)"
+sources = ["surface/scores.json"]
+metric = "Mean absolute tension error over 225 points (mN/m)"
+rule = "Each model ranked 161 paths by smallest worst departure from 30 mN/m, then smallest spread, largest glycol span, most points and endpoint IDs. We report the ideal model’s path. All four distinct choices failed. Even a hindsight search found no passing path. The later design from 4,967 pairs needs a separate experiment."
+n = 5
+[surface.scores]
+"Ideal Butler" = "3.259"
+"UNIFAC Butler" = "2.399"
+"Mole average" = "9.698"
+"Volume average" = "4.977"
+"Fourth power" = "3.672"
+
+[ternary-response]
+value = "3.98 → 2.20 m/s"
+label = "sound-speed MAE on 728 masked temperature changes, with all five studies improved"
+sources = ["ternary-response/thermal_scores.json"]
+metric = "Mean absolute speed error over 728 temperature changes (m/s)"
+rule = "Compare compression with the ratio correction on five transfer studies. Exclude the paper used to choose the correction."
+n = 4
+[ternary-response.scores]
+"Compression" = "3.977"
+"Pure volume" = "7.241"
+"Offset" = "2.257"
+"Ratio" = "2.201"
+
+[thermal-memory]
+value = "130 / 135"
+label = "survey liquidus rows within 3 K, 0.98 K mean error (bar: 75%)"
+sources = ["thermal-memory/scores.json"]
+metric = "Survey liquidus rows within 3 K out of 135"
+rule = "Use the ideal solution throughout the survey. The transfer studies are scored separately."
+n = 4
+[thermal-memory.scores]
+"Ideal solution" = "130"
+"Size correction" = "119"
+"Higher pure" = "24"
+"Linear" = "19"
+
+[thermal-memory-extension]
+value = "24 / 31"
+label = "new interior liquidus rows within 3 K with each target's pure properties withheld and estimated, 1.79 K mean error (nearest homolog: 9.01 K)"
+sources = ["thermal-memory/extension/cold-scores.json"]
+metric = "Liquidus rows within 3 K out of 31"
+rule = "Withhold each target’s pure properties. Compare estimates with the nearest homolog on the same interior rows."
+n = 2
+[thermal-memory-extension.scores]
+"Estimated properties" = "24"
+"Nearest homolog" = "10"
+
+[vapor]
+value = "0 / 5"
+label = "solvent-recovery designs within 3 percentage points of target on the measured vapor curves"
+sources = ["vapor/report.html"]
+metric = "Worst departure from target on published vapor curves (percentage points)"
+rule = "For each pair minimize worst forecast error across a ±5 point window, then center error. Count every design against the 3 point limit. Four simulated stages were a later check."
+n = 5
+[vapor.scores]
+"Ethyl acetate + isooctane" = "5.09"
+"Ethyl acetate + heptane" = "6.99"
+"Methyl butyrate + heptane" = "5.62"
+"Methyl formate + pentane" = "5.31"
+"Propyl acetate + heptane" = "5.92"

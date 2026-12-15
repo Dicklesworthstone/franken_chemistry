@@ -1,4 +1,5 @@
-"""Build small synthetic commit graphs in fresh bare repositories on the scratch volume."""
+"""Exercise forecast history on isolated Git graphs and the real public notebook."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +9,83 @@ import tomllib
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_freezes import BOOK, ROOT, History, validate
+from check_freezes import BOOK, ROOT, History, validate, verify_lock
+
+
+class ForecastRecords(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = {row["id"]: row for row in tomllib.loads((BOOK / "FREEZES.toml").read_text())["trial"]}
+
+    def test_shared_scorer_cannot_substitute_a_sibling_forecast(self):
+        for left, right in (("webbook", "bradley"), ("series", "mixture")):
+            a, b = (self.rows["thermal-memory/extension/" + key]["prediction"] for key in (left, right))
+            self.assertEqual(a["lock"], b["lock"])
+            data = (BOOK / a["lock"]).read_bytes()
+            for item, sibling in ((a, b), (b, a)):
+                with self.subTest(symbol=item["symbol"]):
+                    verify_lock(item, data)
+                    with self.assertRaisesRegex(ValueError, "forecast digest"):
+                        verify_lock(dict(item, sha256=sibling["sha256"]), data)
+
+    def test_lock_list_requires_the_output_path_and_a_single_digest(self):
+        item = self.rows["pressure/primary"]["prediction"]
+        data = (BOOK / item["lock"]).read_bytes()
+        verify_lock(item, data)
+        for bad in (data + b"\n" + data, data.replace(b"isolated/forecasts.json", b"isolated/other.json")):
+            with self.assertRaisesRegex(ValueError, "forecast digest"):
+                verify_lock(item, bad)
+
+    def test_forecast_cli_distinguishes_summary_order_from_outcomes_and_logs_the_run(self):
+        folder = Path(tempfile.mkdtemp(prefix="forecast-cli.", dir=Path(os.environ["BUILD_SSD"]) / "scratch"))
+
+        def run(*args):
+            return subprocess.run([sys.executable, "-IB", "-Werror", ROOT / "planning/tools/check_freezes.py",
+                                   *args], cwd=folder, capture_output=True, text=True, timeout=60)
+
+        ok = run("--json", "--log", "all.jsonl")
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        output = json.loads(ok.stdout)
+        receipt = json.loads((folder / "all.jsonl").read_text())
+        self.assertEqual((receipt["outcome"], receipt["detail"]["exit_code"]), ("PASS", 0))
+        self.assertEqual(receipt["git_rev"], output["revision"])
+        self.assertEqual(receipt["stage"], "FW-61.01/forecast-history")
+        self.assertEqual(receipt["grants"], [])
+        self.assertIn("docs/lab-notebook/FREEZES.toml", receipt["inputs"])
+        self.assertEqual(receipt["detail"]["history"], output["notebook"]["history"])
+        self.assertEqual(receipt["detail"]["trials"], len(self.rows))
+        self.assertCountEqual([r["id"] for r in output["records"]], self.rows.keys())
+        for record in output["records"]:
+            source = self.rows[record["id"]]
+            for key in ("score_kind", "freeze", "prediction", "score", "scope"):
+                self.assertEqual(record[key], source[key], (record["id"], key))
+            self.assertEqual(record["scope_origin"], "reconstructed after scoring")
+            if source["score_kind"] != "outcomes":
+                self.assertIs(record["outcomes_ordered"], False, record["id"])
+            self.assertEqual(record["history"] == "digest only", "lock" in source["prediction"])
+
+        self.assertEqual(output["notebook"]["reconstructed_scopes"], len(self.rows))
+        key = "thermal-memory/extension/cold"
+        single = run("--trial", key, "--log", "one.jsonl")
+        self.assertEqual(single.returncode, 0, single.stderr)
+        self.assertEqual(json.loads(single.stdout)["records"], [r for r in output["records"] if r["id"] == key])
+        self.assertIn(key, json.loads((folder / "one.jsonl").read_text())["detail"]["command"])
+
+        bad = run("--trial", key + "-missing", "--log", "missing.jsonl")
+        self.assertEqual((bad.returncode, bad.stdout), (1, ""))
+        self.assertIn("unknown trial", bad.stderr)
+        failure = json.loads((folder / "missing.jsonl").read_text())
+        self.assertEqual((failure["outcome"], failure["detail"]["exit_code"]), ("FAIL", 1))
+
+
+    def test_scope_requires_both_axes_and_a_published_source_in_its_study(self):
+        row = self.rows["surface/tension"]
+        for field, bad in (("conditions", " "), ("population", ""), ("source", "ice/protocol.md"),
+                           ("source", "surface/absent.md")):
+            with self.subTest(field=field, bad=bad):
+                changed = dict(row, scope={**row["scope"], field: bad})
+                with self.assertRaisesRegex(ValueError, "scope|public checksum"):
+                    validate([changed], BOOK, None, set())
 
 
 class Order(unittest.TestCase):
@@ -37,6 +114,28 @@ class Order(unittest.TestCase):
     def test_correct(self):
         first = self.commit({"p": b"pred"})
         self.assertEqual(self.check_tip(self.commit({"p": b"pred", "s": b"data"}, first)), "ordered")
+
+    def test_late_scope_cannot_turn_an_earlier_forecast_into_a_scoped_trial(self):
+        early = self.commit({"p": b"pred"})
+        later = self.commit({"p": b"pred", "scope": b"A and B"}, early)
+        history = self.check_tip(self.commit({"p": b"pred", "scope": b"A and B", "s": b"data"}, later))
+        self.assertEqual(history, "ordered")
+        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+                         "scope absent at prediction")
+
+    def test_scope_narrowed_and_restored_is_still_a_change(self):
+        full = {"p": b"pred", "scope": b"A and B"}
+        early = self.commit(full)
+        narrow = self.commit(dict(full, scope=b"A"), early)
+        self.check_tip(self.commit(dict(full, s=b"data"), narrow))
+        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+                         "scope changed")
+
+    def test_protocol_present_with_first_forecast_and_unchanged(self):
+        full = {"p": b"pred", "scope": b"A and B"}
+        self.check_tip(self.commit(dict(full, s=b"data"), self.commit(full)))
+        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+                         "ordered")
 
     def test_reverse(self):
         first = self.commit({"s": b"data"})

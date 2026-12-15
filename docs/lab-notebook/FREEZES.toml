@@ -1,10 +1,14 @@
 # Paths relative to this notebook. Score files are disclosed summaries or reports.
 # A lock names a digest-only prediction. Such a record cannot prove ordering.
+# A symbol selects the forecast digest in a Python lock shared by multiple trials.
 # A scorer absent from the checkout must resolve in sources.tsv.
 # Actual scoring inputs would require score_kind = "outcomes".
+# These scope summaries were reconstructed from the cited protocols and reports
+# after scoring. File identity does not establish when a scope was chosen.
 
 [[trial]]
 id = "surface/tension"
+scope = { population = "Isopropanol and water each with propylene glycol, the three together, plus ethanol with glycerol. 225 interior points per property.", conditions = "Surface tension and density at 294–328.15 K across four groups. Pure endpoints excluded.", source = "surface/PROTOCOL.md" }
 page = "surface/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "surface/forecast.json", sha256 = "ad9e34b6e12b267abc48959c173886c969b737e41d3e55e35794949410e67896" }
@@ -14,6 +18,7 @@ scorer = { path = "surface/score.py", sha256 = "62b30a5563e8a254937d865c21fb2b37
 
 [[trial]]
 id = "surface/bubbles"
+scope = { population = "All 36 states of isopropanol, water and propylene glycol in Chang set 13.", conditions = "Bubble temperature and both reported vapor fractions at the supplied liquid fractions and pressures.", source = "surface/PHASE.md" }
 page = "surface/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "surface/bubbles.json", sha256 = "4e14012709051b4df67fbb96dbda6309dd41779253a32b15318e4b261f7bbf7d" }
@@ -23,6 +28,7 @@ scorer = { path = "surface/phase_score.py", sha256 = "18b3069443ffdfd27e78a42be4
 
 [[trial]]
 id = "surface/transfer"
+scope = { population = "Propanediol isomers and three isopropanol systems with water or 1,3-propanediol.", conditions = "93 boiling rows, 54 and 432 optical rows, 54 density rows and 68 vapor–liquid pairs at 101.3 kPa.", source = "surface/TRANSFER.md" }
 page = "surface/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "surface/transfer.json", sha256 = "acfebc65ac41e1383cb32f9aa2803fa83ca3df3cea324a7356f2d1b2a3ade379" }
@@ -32,6 +38,7 @@ scorer = { path = "surface/transfer_score.py", sha256 = "a92115094d242da187720a8
 
 [[trial]]
 id = "surface/index"
+scope = { population = "Water with each of the four straight C2–C5 terminal diols. All 238 interior states.", conditions = "Sodium D-line refractive index at matching temperature. The conditional estimate also uses mixture density.", source = "surface/OPTICS.md" }
 page = "surface/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "surface/opt.json", sha256 = "dce9f4bed4b80cc3f6d6ab15678312cacd4afcf27bf665ad3b641ab591723cbe" }
@@ -41,6 +48,7 @@ scorer = { path = "surface/opt_score.py", sha256 = "bcc3e17b2db1c166f7fdb73683c7
 
 [[trial]]
 id = "phase/melting"
+scope = { population = "Straight, even C8–C18 fatty acids. The grid includes 35 binaries and ternaries.", conditions = "Eutectic temperatures. Exclude C10/C14, C10/C16, C10 ternaries and the two previously exposed sources from scoring.", source = "phase/protocol.md" }
 page = "phase/report.html"
 freeze = "asserted"
 prediction = { path = "phase/predictions.json", sha256 = "0f4fc7b4dfc106825d8a6bb0768cca3c71038ba14b1fe653c95800e033a0788e" }
@@ -50,6 +58,7 @@ scorer = { path = "phase/score.py", sha256 = "0d59d2dec18fdfe29a2f327204a88adf2b
 
 [[trial]]
 id = "phase/curve"
+scope = { population = "Costa calorimetry series, 54 mixed states including nine crystal-composition rows.", conditions = "Ambient melting boundary. Liquid compositions form the primary comparison and crystal compositions stay separate.", source = "phase/report.html" }
 page = "phase/report.html"
 freeze = "asserted"
 prediction = { path = "phase/curve_estimates.json", sha256 = "9cf036617e5e67bb2d1e7a87e2bd38bd7435fa94fe9d232755226ba50b0e67d2" }
@@ -59,6 +68,7 @@ scorer = { path = "phase/score.py", sha256 = "0d59d2dec18fdfe29a2f327204a88adf2b
 
 [[trial]]
 id = "phase/pressure"
+scope = { population = "Octanoic with myristic acid and lauric with myristic acid, 119 states.", conditions = "High-pressure microscopy at each reported composition and pressure. The lauric pair is a repeat.", source = "phase/report.html" }
 page = "phase/report.html"
 freeze = "asserted"
 prediction = { path = "phase/pressure_estimates.json", sha256 = "1429d957fa582c2e357785b2fa515f3bba0ba2f78aedc0dc427996f2d5461ec2" }
@@ -68,6 +78,7 @@ scorer = { path = "phase/pressure_score.py", sha256 = "4acdbdea0a4728ac480282d87
 
 [[trial]]
 id = "melting/windows"
+scope = { population = "98 alkane, 43 alcohol and 20 ternary liquidus rows from three studies.", conditions = "Interior liquid mole fractions, including complex solids. Exclude 18 pure endpoints and separate invariant-point measurements.", source = "melting/trial.md" }
 page = "melting/report.html"
 freeze = "asserted"
 prediction = { path = "melting/forecasts.json", sha256 = "605cc691a1aaf9346424a00dfa01677a96232f8d300525e1aef5af64ec1b5336" }
@@ -77,6 +88,7 @@ scorer = { path = "melting/score.py", sha256 = "f5ee0b31a79fcff07b12d405ca0e3330
 
 [[trial]]
 id = "coexistence/heat"
+scope = { population = "738 mixing enthalpies across four studies and 270 decanol–heptane heat capacities.", conditions = "Score at the reported states, with the 10 MPa study treated as extrapolation and ternaries reported separately.", source = "coexistence/trial.md" }
 page = "coexistence/work.md"
 freeze = "asserted"
 prediction = { path = "coexistence/predictions.json", sha256 = "d40e860604fcfeefcb1273e9926a2f75a2741f05df6f548da2c18e0459b8869f" }
@@ -86,6 +98,7 @@ scorer = { path = "coexistence/score.py", sha256 = "4b824cb665df714e4153ce38b26c
 
 [[trial]]
 id = "coexistence/separation"
+scope = { population = "31 liquid coexistence pairs across TAME, butanol, diisopropyl ether, ethyl acetate and butyl ethanoate.", conditions = "Predict both phase compositions at the tabulated conditions and retain failures to separate.", source = "coexistence/work.md" }
 page = "coexistence/work.md"
 freeze = "asserted"
 prediction = { path = "coexistence/quarantine/separation.json", sha256 = "26aabb58d2f2b2f9473230ca8087f1b45b2507d6e486256f4f1ba95128c725fc", lock = "coexistence/original/split.sha256" }
@@ -95,6 +108,7 @@ scorer = { path = "coexistence/lle_score.py", sha256 = "d52106318a9b46e5129d9827
 
 [[trial]]
 id = "heat-flow/panel"
+scope = { population = "All four Fantucci heat-flow histories with 260 time points each.", conditions = "Drive with hot and cold plate temperatures. Compare three sensor temperatures and two fluxes per history.", source = "heat-flow/trial.md" }
 page = "heat-flow/work.md"
 freeze = "asserted"
 prediction = { path = "heat-flow/panel1.json", sha256 = "ef6704f0edc06449815f43e2d5ed742b4b0002c65a3982146ff4e3aa3ecefb64" }
@@ -104,6 +118,7 @@ scorer = { path = "heat-flow/score.py", sha256 = "96432e1df19f0c42933074211a69e8
 
 [[trial]]
 id = "contact/robot"
+scope = { population = "270 robot trials. Use 30 ambient metal traces to calibrate, then test 60 metal, 90 ambient pine and 90 cold pine traces.", conditions = "Same-session contact temperatures. Exclude human trials.", source = "contact/precontact.md" }
 page = "contact/work.md"
 freeze = "asserted"
 prediction = { path = "contact/fit.json", sha256 = "31140a7a613e5e2e89ed546b4a20cab654f190c9e82bcfc3f923188abc41d9de" }
@@ -113,6 +128,7 @@ scorer = { path = "contact/score.py", sha256 = "9233fe95472ccdb0985ef0877543eacc
 
 [[trial]]
 id = "contact/acids"
+scope = { population = "43 CLS and CPS ternary acid blends. One exposed composition is excluded from the 42-row primary comparison.", conditions = "First DSC onset and summed peak areas in each family using the earlier pure inputs.", source = "contact/work.md" }
 page = "contact/work.md"
 freeze = "asserted"
 prediction = { path = "contact/acid-predictions.json", sha256 = "84c3f350bb898d37ca60d2c3db097860a87650c27f205b694d623cb054db7a64" }
@@ -122,6 +138,7 @@ scorer = { path = "contact/acid_score.py", sha256 = "3f45a99d0e050feddb9305a3a19
 
 [[trial]]
 id = "ice/freezing"
+scope = { population = "Binary aqueous solutes in the dairy, Tsurko, handbook and DSC series, including sorbitol, sucrose and glycols.", conditions = "Freezing or ice depression near 1 atm, above 0 through 40 wt% solute. Exclude ambiguous hydrates and supercooling minima.", source = "ice/protocol.md" }
 page = "ice/research.html"
 freeze = "asserted"
 prediction = { path = "ice/forecasts.csv", sha256 = "c212e26daa12d07e96c4af6a6e5d03f4491dd77ea2e23cac11848861c3f6e8b2" }
@@ -131,6 +148,7 @@ scorer = { path = "ice/score.py", sha256 = "0b6c4a69e198be51f1f071877ca7cbb8fed1
 
 [[trial]]
 id = "ice/activity"
+scope = { population = "All interior glycerol–water compositions in the cited Table 1.", conditions = "Water activity using reported glycerol mole fraction at 27 °C, with a separate 25 °C sensitivity calculation.", source = "ice/activity-plan.md" }
 page = "ice/research.html"
 freeze = "asserted"
 prediction = { path = "ice/activity.csv", sha256 = "4bb1fc1d5ad0d88db64d8875127dcbbceef4a233e35bad4b920e37f8bd9caefb" }
@@ -140,6 +158,7 @@ scorer = { path = "ice/awscore.py", sha256 = "304eb5f086649bc14562ca4e1a51681dfd
 
 [[trial]]
 id = "ice/boiling"
+scope = { population = "Glycerol with water (73 rows) or ethanol (69 rows).", conditions = "Boiling temperature at each liquid composition and pressure. Evaluate solvents separately.", source = "ice/boil-plan.md" }
 page = "ice/research.html"
 freeze = "asserted"
 prediction = { path = "ice/boiling.csv", sha256 = "c09df7322dd09c61f17b502e798939c7b46cb7e0dbc0a733372ec563ef27b72f" }
@@ -149,6 +168,7 @@ scorer = { path = "ice/boilscore.py", sha256 = "32a7cb546eb1f5608eb67b729fdd3ca5
 
 [[trial]]
 id = "ice/esters"
+scope = { population = "Ethanol with ethyl stearate (82 rows) or ethyl palmitate (110 rows).", conditions = "Boiling temperature at reported pressures. Retain failures and score each ester separately.", source = "ice/ester-plan.md" }
 page = "ice/research.html"
 freeze = "asserted"
 prediction = { path = "ice/esters.csv", sha256 = "71a21eef0b248ca7b2aa095a5357bbd23a98f1e33f0f5fe2d93d201846d4dd21" }
@@ -158,6 +178,7 @@ scorer = { path = "ice/esterscore.py", sha256 = "3003ce1acf6e4e6606b4c41e37eb3a1
 
 [[trial]]
 id = "coating-kinetics/onset"
+scope = { population = "Seven thiol–epoxy group ratios and six DPBM–F400 formulations.", conditions = "Epoxy conversion at gelation and measured gel temperature on the reported thermal schedules.", source = "coating-kinetics/protocol.md" }
 page = "coating-kinetics/coating-study.html"
 freeze = "asserted"
 prediction = { path = "coating-kinetics/forecast.json", sha256 = "dd13cd50710366ed53b5148e854a18091b8327beecbb2b3d10b0644d6c58fd6d" }
@@ -167,6 +188,7 @@ scorer = { path = "coating-kinetics/score.py", sha256 = "6593edfbc6f03ef80e4e614
 
 [[trial]]
 id = "coating-kinetics/transfer"
+scope = { population = "Stoichiometric F4D2000 with DPBMI, HBMI or PPO3BMI.", conditions = "20 complete cooling and heating pairs across sweep rates, with equilibrium entries assessed separately.", source = "coating-kinetics/transfer-plan.md" }
 page = "coating-kinetics/coating-study.html"
 freeze = "asserted"
 prediction = { path = "coating-kinetics/transfer.json", sha256 = "107cc1fe679bd97b042827a14e460016e335df2538901e67ed1a4eedc1204466" }
@@ -176,6 +198,7 @@ scorer = { path = "coating-kinetics/score_transfer.py", sha256 = "36821adb3aa162
 
 [[trial]]
 id = "reversible-coating/transfer"
+scope = { population = "All eight distinct concentration and functionality combinations in the Terryn study.", conditions = "First distinct measured rheometry gel temperature for each. Repeated rows count once.", source = "reversible-coating/criteria.md" }
 page = "reversible-coating/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "reversible-coating/sealed.json", sha256 = "8164804c1e68c8d2a3c5d0abfef6021e42d42878ae390247d2ebea32b547f794" }
@@ -185,6 +208,7 @@ scorer = { path = "reversible-coating/score.py", sha256 = "001ffa3b5ae409e9f5817
 
 [[trial]]
 id = "optics/ideal"
+scope = { population = "Water, ethanol and ethylene, diethylene or triethylene glycol. 176 optical and 34 density rows.", conditions = "Interior refractive index at 670 and 925 nm and ethylene glycol ternary density at 298.15 K. Pure inputs only.", source = "optics/protocol.md" }
 page = "optics/report.html"
 freeze = "asserted"
 prediction = { path = "optics/locked/ideal.json", sha256 = "b700c8a63be219b85607e27cb4ca572ad43d0c01210b595b41c1848cec1befb6" }
@@ -194,6 +218,7 @@ scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf191
 
 [[trial]]
 id = "optics/pair"
+scope = { population = "The same 176 optical and 34 density rows for water, ethanol and the three glycols.", conditions = "670 and 925 nm optical data and 298.15 K density. Permit the four aqueous binary density series as inputs.", source = "optics/protocol.md" }
 page = "optics/report.html"
 freeze = "asserted"
 prediction = { path = "optics/locked/pair.json", sha256 = "94204d1bc575cdd4cd289e22c78272a15268bd0982a8130763335414e52f1b0e" }
@@ -203,6 +228,7 @@ scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf191
 
 [[trial]]
 id = "optics/design"
+scope = { population = "Candidate pairs on the water–ethanol grid for each of the three glycol families.", conditions = "Compare optical mismatch at both wavelengths subject to at least 50 kg/m³ predicted density contrast.", source = "optics/protocol.md" }
 page = "optics/report.html"
 freeze = "asserted"
 prediction = { path = "optics/locked/design.json", sha256 = "4989f0ea51e494df3bd98a71a692653a55b3f6d36842185973744f14bc8bba97" }
@@ -212,6 +238,7 @@ scorer = { path = "optics/reveal.py", sha256 = "52ae536d202d65502be91e6e45ecf191
 
 [[trial]]
 id = "optics/viscosity"
+scope = { population = "All 34 ternary viscosity measurements in the follow-up study.", conditions = "Capillary viscometry as the target, with predicted molar volumes and separate binary inputs.", source = "optics/report.html" }
 page = "optics/report.html"
 freeze = "asserted"
 prediction = { path = "optics/locked/flow_predictions.json", sha256 = "6a31576da992743b30d4432f0a01e5f95c937bd309614064f98a79b18a10f888", lock = "optics/original/viscosity.sha256" }
@@ -221,6 +248,7 @@ scorer = { path = "optics/flow_score.py", sha256 = "be60c5134e7e0b6a4ba20af1d778
 
 [[trial]]
 id = "vapor/study"
+scope = { population = "Six ester mixture curves in the initial recovery study, 194 interior settings.", conditions = "Equilibrium temperature and vapor ester fraction at 100 or 1500 kPa, excluding pure endpoints.", source = "vapor/plan.md" }
 page = "vapor/report.html"
 freeze = "asserted"
 prediction = { path = "vapor/freeze/prediction.json", sha256 = "af9fe6821da444e9196a2035665a7f6eeec3c47358a22059c37ba3b82a1082b5" }
@@ -230,6 +258,7 @@ scorer = { path = "vapor/score.py", sha256 = "b2de8f0dc08824eb87a518ea13abb8a840
 
 [[trial]]
 id = "vapor/transfer"
+scope = { population = "Five additional binary ester curves, 152 settings.", conditions = "Equilibrium temperature and vapor composition at 101.325 kPa. Keep recovery choices separate from point errors.", source = "vapor/report.html" }
 page = "vapor/report.html"
 freeze = "asserted"
 prediction = { path = "vapor/transfer/freeze/prediction.json", sha256 = "8c1458d32b9a2b0ce3a8cc1a796d6b60ccf2f3e51f2880d37a2bc71fe68c8fde" }
@@ -239,6 +268,7 @@ scorer = { path = "vapor/score.py", sha256 = "b2de8f0dc08824eb87a518ea13abb8a840
 
 [[trial]]
 id = "vapor/matched"
+scope = { population = "Both matched binary series 12 and 34, 69 settings.", conditions = "Vapor composition and temperature given the reported pressure and liquid composition.", source = "vapor/report.html" }
 page = "vapor/report.html"
 freeze = "asserted"
 prediction = { path = "vapor/matched/freeze/prediction.json", sha256 = "450c12b4e4c50c31509d5cf55f4660db1687b852b701e2d75e9a915876a9dfa5" }
@@ -248,6 +278,7 @@ scorer = { path = "vapor/extra_score.py", sha256 = "5b6ec23d850663173f141746d84e
 
 [[trial]]
 id = "vapor/acetates"
+scope = { population = "Five acetate series 12 through 16, 154 settings.", conditions = "Equilibrium outcomes and presence or absence of a sampled vapor–liquid crossing on each curve.", source = "vapor/report.html" }
 page = "vapor/report.html"
 freeze = "asserted"
 prediction = { path = "vapor/acetates/freeze/prediction.json", sha256 = "08fbe0238e99b562de456ce44ab1efc59a43ac2da00f49133943d9167e5d54fe" }
@@ -257,6 +288,7 @@ scorer = { path = "vapor/cross_score.py", sha256 = "28ed29b50b1fa561e035baee1b8f
 
 [[trial]]
 id = "vapor/formates"
+scope = { population = "Three formate series 21, 31 and 41, 72 settings.", conditions = "Equilibrium outcomes and crossing classification on each measured composition grid.", source = "vapor/report.html" }
 page = "vapor/report.html"
 freeze = "asserted"
 prediction = { path = "vapor/formates/freeze/prediction.json", sha256 = "f670f2864b9955f24e8d1ff268d050c2a515277ef1a62ea1fbb38083cdbc0b2b" }
@@ -266,6 +298,7 @@ scorer = { path = "vapor/cross_score.py", sha256 = "28ed29b50b1fa561e035baee1b8f
 
 [[trial]]
 id = "acoustic/primary"
+scope = { population = "All 337 interior binary states in six papers.", conditions = "Density, sound speed and optical index at matching temperature, nominal atmospheric pressure and reported sound frequency where available.", source = "acoustic/protocol.md" }
 page = "acoustic/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "acoustic/isolated/predictions.json", sha256 = "830ac25dc50015e5a0d9eade00e1fd5cbff86a9c7cec307bf0335d860908f1ca" }
@@ -275,6 +308,7 @@ scorer = { path = "acoustic/score.py", sha256 = "459b7c1677ca0379c8702ff71f558f4
 
 [[trial]]
 id = "acoustic/transfer"
+scope = { population = "88 lactate and 57 ether states at 298.15 K.", conditions = "Density and sound speed throughout, plus index for the ether states. Methanol exclusion applies only to design selection.", source = "acoustic/transfer.md" }
 page = "acoustic/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "acoustic/isolated/transfer_predictions.json", sha256 = "0919d644f44155198552094d800dba736243bea8efc353a419080f5db1b10bab" }
@@ -284,6 +318,7 @@ scorer = { path = "acoustic/transfer_score.py", sha256 = "2805c0dbe80d1acd42fa9f
 
 [[trial]]
 id = "acoustic/ternary"
+scope = { population = "All 66 strictly interior alcohol and ether ternary states in the third study.", conditions = "Three properties at nominal 298.15 K near atmospheric pressure. No values from ternary blocks supplied.", source = "acoustic/ternary.md" }
 page = "acoustic/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "acoustic/isolated/ternary_predictions.json", sha256 = "77640e9997d046abf62a37a04755b4af102698d2958089d42f3adca685d8a25e" }
@@ -293,6 +328,7 @@ scorer = { path = "acoustic/ternary_score.py", sha256 = "0b21b71083221fd6d78a760
 
 [[trial]]
 id = "acoustic/secondary"
+scope = { population = "Two additional binary-pair selections from the 298.15 K grid, using an optical margin or a common ingredient.", conditions = "Require index mismatch at most 0.001 and directed speed difference at least 30 m/s. Choices followed inspection of predictions.", source = "acoustic/protocol.md" }
 page = "acoustic/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "acoustic/isolated/secondary.json", sha256 = "f5de64934400460088e04b2e10ddb8a19b4757c5bfd876c31ab1cb48435b1c2f" }
@@ -302,6 +338,7 @@ scorer = { path = "acoustic/score.py", sha256 = "459b7c1677ca0379c8702ff71f558f4
 
 [[trial]]
 id = "acoustic/bridge"
+scope = { population = "Two selected lactate mixtures and a proposed intermediate blend.", conditions = "Equal 10 mm paths at 298.15 K and 3 MHz. The midpoint is a design calculation without a measured third-cell outcome.", source = "acoustic/transfer.md" }
 page = "acoustic/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "acoustic/isolated/bridge.json", sha256 = "2156d3b9db3b6e79848d832f5430f6adac9521dd0c0b2231536f7da4acb1ea61" }
@@ -311,6 +348,7 @@ scorer = { path = "acoustic/transfer_score.py", sha256 = "2805c0dbe80d1acd42fa9f
 
 [[trial]]
 id = "liquid-response/ternary"
+scope = { population = "Six ternary studies with pure and binary controls.", conditions = "Interior predictions at matching reported temperature and 100–101.325 kPa. Hold out the ternary blocks including their edges.", source = "liquid-response/protocol.md" }
 page = "liquid-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "liquid-response/forecast.json", sha256 = "c48c9bd8319f44fb450e90884efdd58a735dbd1c785b5428a6fcb7b7c03f18b7" }
@@ -320,6 +358,7 @@ scorer = { path = "liquid-response/score.py", sha256 = "2c4733ac236c437e3333cac0
 
 [[trial]]
 id = "liquid-response/sparse"
+scope = { population = "35 binary pairs from four additional papers.", conditions = "One near-equimolar control per pair near 298.15 K. Test remaining compositions and temperatures with pure controls.", source = "liquid-response/sparse.md" }
 page = "liquid-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "liquid-response/sparse_forecasts.json", sha256 = "e78cb771759c8fc1287ca9ccaed39bded8a299f1bebc03b483760f8c81a029c8" }
@@ -329,6 +368,7 @@ scorer = { path = "liquid-response/sparse_score.py", sha256 = "c01a158164a4e50ee
 
 [[trial]]
 id = "liquid-response/stress"
+scope = { population = "20 binary systems from five further alcohol studies.", conditions = "Three controls nearest mole fractions 0.2, 0.5 and 0.8 at 298.15 K. Compare with a midpoint-only control.", source = "liquid-response/stress.md" }
 page = "liquid-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "liquid-response/stress_forecasts.json", sha256 = "aab6bb81e380dc1a67af16f9cb651aec6ad2087fb7db90cd210a429878de7d73" }
@@ -338,6 +378,7 @@ scorer = { path = "liquid-response/sparse_score.py", sha256 = "c01a158164a4e50ee
 
 [[trial]]
 id = "ternary-response/interior"
+scope = { population = "Five papers with ternary interior targets, including the two more challenging studies.", conditions = "Withhold three anchors nearest permutations of (0.6, 0.2, 0.2) near 298.15 K from scoring. Keep other temperatures.", source = "ternary-response/protocol.md" }
 page = "ternary-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "ternary-response/forecasts.json", sha256 = "20d2fbf8fc8490b3e32a58c86b042900c30557bbe6f795a409851be7d0408872" }
@@ -347,6 +388,7 @@ scorer = { path = "ternary-response/score.py", sha256 = "4575ae3a608be3eded952ef
 
 [[trial]]
 id = "ternary-response/temperature"
+scope = { population = "17 binary systems from five single-pressure studies with paired density and speed.", conditions = "Exclude the three composition anchors per system nearest 298.15 K and evaluate reference and changed temperatures separately.", source = "ternary-response/thermal.md" }
 page = "ternary-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "ternary-response/thermal_forecasts.json", sha256 = "9122b3a0d1ab7722b75f917ae374049daeb9f6d09a549199f8a1fd2cb606809a" }
@@ -356,6 +398,7 @@ scorer = { path = "ternary-response/thermal_score.py", sha256 = "30645d99f62071a
 
 [[trial]]
 id = "ternary-response/volume"
+scope = { population = "Five small-molecule and three ionic-liquid–alcohol systems across two new papers.", conditions = "Three density and speed controls per binary at 298.15 K, with pure components at each temperature.", source = "ternary-response/size.md" }
 page = "ternary-response/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "ternary-response/size_forecasts.json", sha256 = "f738ad7f9b604afe59a83692e29b1606ba71ef22b609dfaa163b3df0f9f49027" }
@@ -365,6 +408,7 @@ scorer = { path = "ternary-response/size_score.py", sha256 = "4257da0caef1c77b3c
 
 [[trial]]
 id = "pressure/primary"
+scope = { population = "Six studies of esters, hydrocarbon mixtures, sugar alcohols and fatty acids.", conditions = "555 interior liquidus rows and 20 separate eutectic temperatures across the reported pressures. Exclude pure points and the triple point.", source = "pressure/PROTOCOL.md" }
 page = "pressure/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "pressure/isolated/forecasts.json", sha256 = "b3d24134478c05f28187f7002f22865edc9a89ad63e133e4cfba5ee06b199463", lock = "pressure/lock.sha256" }
@@ -374,6 +418,7 @@ scorer = { path = "pressure/score.py", sha256 = "4a66a4693e0de0d12cf58bea84c33fe
 
 [[trial]]
 id = "pressure/extra"
+scope = { population = "Ten sugar-alcohol pair curves forecast. Only erythritol with xylitol targeted for scoring.", conditions = "1 atm ideal curves on a 0.001 mole-fraction grid. Compare the named pair to the first eligible study.", source = "pressure/extra.md" }
 page = "pressure/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "pressure/isolated/extra.json", sha256 = "c442253def5b65733f376b20339559c31ba8c36a6b35c1ce36c8c94da1ed69a9", lock = "pressure/extra.sha256" }
@@ -383,6 +428,7 @@ scorer = { path = "pressure/check_curve.py", sha256 = "b31b21f99e7c5d71430aeedfb
 
 [[trial]]
 id = "thermal-memory/primary"
+scope = { population = "Three studies covering acids with alcohols, saturated and unsaturated acids, and tripalmitin mixtures.", conditions = "37, 54 and 44 interior liquidus targets, respectively. Keep the proposed 32 °C two-cell readout separate.", source = "thermal-memory/protocol.md" }
 page = "thermal-memory/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/predictions.json", sha256 = "c5a634493aa0e628e3d31b011394596208e623043183696ba491f1bdd47dc1b9" }
@@ -392,6 +438,7 @@ scorer = { path = "thermal-memory/score.py", sha256 = "6dc3b9481e135204238fcbd6f
 
 [[trial]]
 id = "thermal-memory/transfer"
+scope = { population = "Three transfer studies of alcohol and acid mixtures. No octanol input for 13 rows and one eutectic.", conditions = "149 atmospheric liquidus rows. Test the pressure projection on 117 rows at 40, 60 and 80 MPa, apart from the 20 MPa input boundary.", source = "thermal-memory/transfer.md" }
 page = "thermal-memory/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/transfer-predictions.json", sha256 = "533844a0832f82754ce03f28676529d8df2d2f1ac826f4185482ec2c019b4969" }
@@ -401,6 +448,7 @@ scorer = { path = "thermal-memory/transfer_score.py", sha256 = "664be2ce93263a6f
 
 [[trial]]
 id = "thermal-memory/extension/cold"
+scope = { population = "Decanoic and dodecanoic acid with octadecane, tetradecanol with butyl octadecanoate, and the octanol–decanol recovery.", conditions = "58 forecast entries including pure properties, 44 liquidus points and eutectic quantities. Report recovered data separately.", source = "thermal-memory/extension/plan.md" }
 page = "thermal-memory/extension/RESULTS.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/extension/cold.json", sha256 = "c28272258f60dc5d6cea939b9935c0ae1497187a1710a0e1734717ad19e96739" }
@@ -410,6 +458,7 @@ scorer = { path = "thermal-memory/extension/cold_score.py", sha256 = "d536158a96
 
 [[trial]]
 id = "thermal-memory/extension/short"
+scope = { population = "Short-chain C8 and C10 linear acids and alcohols, excluding both binary members from calibration.", conditions = "Four pure temperatures, four fusion enthalpies, 57 interior liquidus rows and five eutectic temperatures.", source = "thermal-memory/extension/CHALLENGE.md" }
 page = "thermal-memory/extension/CHALLENGE.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/extension/short-forecast.json", sha256 = "901ee07f07b11ae2b2d082a0da56fb4fa4a819c6d3b9ce0cddcf85650b1e873d" }
@@ -419,6 +468,7 @@ scorer = { path = "thermal-memory/extension/short_score.py", sha256 = "1fd3936f6
 
 [[trial]]
 id = "thermal-memory/extension/heat"
+scope = { population = "Even C10–C18 linear acids and C8, C10 and C12 primary alcohols.", conditions = "Eight pure molar fusion enthalpies, with reference molecules identified for each estimate.", source = "thermal-memory/extension/CHALLENGE.md" }
 page = "thermal-memory/extension/CHALLENGE.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/extension/heat-forecast.json", sha256 = "3dd28612f2ea796de2cbdef26c936ea15661879dcb7774d0cd7a5958a06add53" }
@@ -428,63 +478,70 @@ scorer = { path = "thermal-memory/extension/challenge.py", sha256 = "ae3660b82ee
 
 [[trial]]
 id = "thermal-memory/extension/webbook"
+scope = { population = "Even C6–C24 straight-chain acids and primary alcohols. WebBook has 19 of 20 values, missing the C24 alcohol.", conditions = "Use average fusion temperature or the median of tabulated values. Keep the original slope and the separate ketone–alcohol challenge.", source = "thermal-memory/extension/CRYSTAL.md" }
 page = "thermal-memory/extension/CRYSTAL.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/crystal-forecast.json", sha256 = "479fd3776c867f30a2566eae279fa70b7c62a917b6c2ab360f82675fee062d5a", lock = "thermal-memory/extension/crystal_score.py" }
+prediction = { path = "thermal-memory/extension/crystal-forecast.json", sha256 = "479fd3776c867f30a2566eae279fa70b7c62a917b6c2ab360f82675fee062d5a", lock = "thermal-memory/extension/crystal_score.py", symbol = "LOCK" }
 score = { path = "thermal-memory/extension/crystal-scores.json", sha256 = "5d2987a0d556a208ab96c08123b3d2849be4ef15b126491df29abd2bfc862b26" }
 score_kind = "summary"
 scorer = { path = "thermal-memory/extension/crystal_score.py", sha256 = "23c28f02dd2dd88b806ae59b80ddec5ca40ffb495b3143f9ba233688f0092605" }
 
 [[trial]]
 id = "thermal-memory/extension/bradley"
+scope = { population = "All 20 even C6–C24 straight-chain acids and primary alcohols in Bradley, including hexanoic and docosanoic acids. A separate five-paper panel covers 16 measurements of eight structures.", conditions = "Melting temperatures with the target excluded by structure. Retain both Bradley misses at the 3 K tolerance despite differing sources. Keep the two panels separate.", source = "thermal-memory/extension/CRYSTAL.md" }
 page = "thermal-memory/extension/CRYSTAL.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/crystal-transfer.json", sha256 = "536ca519a9b5a27b64ebfc618d87d7abaf1194f50d442d389c90f88c7c0a1b03", lock = "thermal-memory/extension/crystal_score.py" }
+prediction = { path = "thermal-memory/extension/crystal-transfer.json", sha256 = "536ca519a9b5a27b64ebfc618d87d7abaf1194f50d442d389c90f88c7c0a1b03", lock = "thermal-memory/extension/crystal_score.py", symbol = "TRANSFER_LOCK" }
 score = { path = "thermal-memory/extension/crystal-scores.json", sha256 = "5d2987a0d556a208ab96c08123b3d2849be4ef15b126491df29abd2bfc862b26" }
 score_kind = "summary"
 scorer = { path = "thermal-memory/extension/crystal_score.py", sha256 = "23c28f02dd2dd88b806ae59b80ddec5ca40ffb495b3143f9ba233688f0092605" }
 
 [[trial]]
 id = "thermal-memory/extension/series"
+scope = { population = "Odd acids and primary alcohols at C7, C11, C15 and C19, plus 11 withheld straight alkanes from C6–C24.", conditions = "Same-family and same-parity references. Compare melting temperatures by family and source without pooling repeated molecules.", source = "thermal-memory/extension/TRANSFER.md" }
 page = "thermal-memory/extension/TRANSFER.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/series-forecast.json", sha256 = "3b6cfcfe5c3328adbb7fd67406212766b007352213fdcb122a4fa5820ff79635", lock = "thermal-memory/extension/transfer_score.py" }
+prediction = { path = "thermal-memory/extension/series-forecast.json", sha256 = "3b6cfcfe5c3328adbb7fd67406212766b007352213fdcb122a4fa5820ff79635", lock = "thermal-memory/extension/transfer_score.py", symbol = "SERIES_LOCK" }
 score = { path = "thermal-memory/extension/transfer-checks.json", sha256 = "1ceec6d314d72a25e6ae7fdd3b75f94038bacb8da76c2fedf61467bbf9fd67da" }
 score_kind = "summary"
 scorer = { path = "thermal-memory/extension/transfer_score.py", sha256 = "7f2b458265cade29f052f91882a6b55a2b37dcc6d08127264ddfb4689ec96485" }
 
 [[trial]]
 id = "thermal-memory/extension/mixture"
+scope = { population = "All 58 interior liquid mole fractions across six Boudouh binary pairs.", conditions = "Liquidus temperatures at 100 kPa, with measured pure melting temperatures and fusion enthalpies in the primary comparison.", source = "thermal-memory/extension/TRANSFER.md" }
 page = "thermal-memory/extension/TRANSFER.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/mixture-forecast.json", sha256 = "dbf660171de9460e1055e7f79905a573be21db509ed80f41d3c3609e18f6f923", lock = "thermal-memory/extension/transfer_score.py" }
+prediction = { path = "thermal-memory/extension/mixture-forecast.json", sha256 = "dbf660171de9460e1055e7f79905a573be21db509ed80f41d3c3609e18f6f923", lock = "thermal-memory/extension/transfer_score.py", symbol = "MIX_LOCK" }
 score = { path = "thermal-memory/extension/transfer-checks.json", sha256 = "1ceec6d314d72a25e6ae7fdd3b75f94038bacb8da76c2fedf61467bbf9fd67da" }
 score_kind = "summary"
 scorer = { path = "thermal-memory/extension/transfer_score.py", sha256 = "7f2b458265cade29f052f91882a6b55a2b37dcc6d08127264ddfb4689ec96485" }
 
 [[trial]]
 id = "thermal-memory/extension/paraffin"
+scope = { population = "Dodecane with tetradecane and tridecane with pentadecane.", conditions = "Both eutectics and all 31 interior temperatures at the published liquid mass fractions.", source = "thermal-memory/extension/PARAFFINS.md" }
 page = "thermal-memory/extension/PARAFFINS.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/paraffin-forecast.json", sha256 = "442756ad4cb83c648916de15c2b3b04e918d2e41157604f035a14a455b67df6f", lock = "thermal-memory/extension/paraffin_score.py" }
+prediction = { path = "thermal-memory/extension/paraffin-forecast.json", sha256 = "442756ad4cb83c648916de15c2b3b04e918d2e41157604f035a14a455b67df6f", lock = "thermal-memory/extension/paraffin_score.py", symbol = "FORECAST" }
 score = { path = "thermal-memory/extension/PARAFFINS.md", sha256 = "1ca2b5ad296b1fd5f8dad051ff095d579c504bfaf52a648171d4ce3cb049ff9d" }
 score_kind = "report"
 scorer = { path = "thermal-memory/extension/paraffin_score.py", sha256 = "7890326876f5a1ec38cfd454fd6254193c10b8dd009ab7aae44164e12388e131" }
 
 [[trial]]
 id = "thermal-memory/extension/lattices"
+scope = { population = "346 interior states across octadecane–dodecanol, adipic, benzoic and glutaric acids, diphenyl ether–biphenyl and C1–C5 acids.", conditions = "Temperature and solid identity across four studies at 84.5–101 kPa. Keep the two butanoic mixtures in the comparison.", source = "thermal-memory/extension/LATTICES.md" }
 page = "thermal-memory/extension/LATTICES.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/lattice-forecast.json", sha256 = "3ac221f471a94fc2b3e7e85fc9337d1cc5eaa7bb18c6fc38dd4a1741374069b0", lock = "thermal-memory/extension/lattice_score.py" }
+prediction = { path = "thermal-memory/extension/lattice-forecast.json", sha256 = "3ac221f471a94fc2b3e7e85fc9337d1cc5eaa7bb18c6fc38dd4a1741374069b0", lock = "thermal-memory/extension/lattice_score.py", symbol = "FORECAST" }
 score = { path = "thermal-memory/extension/LATTICES.md", sha256 = "7e8c52fb51fb070611ae8d67108e5bf1633b10ec45290f31810cd7835f2facda" }
 score_kind = "report"
 scorer = { path = "thermal-memory/extension/lattice_score.py", sha256 = "dfcce9a3d386f43d08c2c505df59ba21a4168a0ee63e4be08922314131e540e9" }
 
 [[trial]]
 id = "thermal-memory/extension/diacid"
+scope = { population = "Nine binary systems of straight C6–C10 dicarboxylic acids.", conditions = "121 interior liquidus temperatures and solid assignments. Evaluate eutectics separately, including the sparse adipic–sebacic gap.", source = "thermal-memory/extension/ACTIVITY.md" }
 page = "thermal-memory/extension/ACTIVITY.md"
 freeze = "asserted"
-prediction = { path = "thermal-memory/extension/diacid-forecast.json", sha256 = "6880745900b61c502ea6bac2fb6dc8d18960377e9e8ab6072e2ebc7c01fddc59", lock = "thermal-memory/extension/diacid_score.py" }
+prediction = { path = "thermal-memory/extension/diacid-forecast.json", sha256 = "6880745900b61c502ea6bac2fb6dc8d18960377e9e8ab6072e2ebc7c01fddc59", lock = "thermal-memory/extension/diacid_score.py", symbol = "FORECAST" }
 score = { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece" }
 score_kind = "report"
 scorer = { path = "thermal-memory/extension/diacid_score.py", sha256 = "ff2b424b47335538cc7614a9eded8a3536e6196a153026028da25b19dae77df4" }
