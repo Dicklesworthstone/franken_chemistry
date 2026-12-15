@@ -89,7 +89,7 @@ fn run_matching_pass(structures: &[(String, String)]) -> Vec<StructureMatchRecor
         let mol = read_smiles(psmiles).expect("validated PSMILES");
         let mut row_counts = Vec::with_capacity(compiled.len());
         for &(pat_id, ref pat) in &compiled {
-            let summary = match_smarts(&mol, pat);
+            let summary = match_smarts(&mol, pat).unwrap();
             row_counts.push((
                 pat_id.to_owned(),
                 summary.embedding_count(),

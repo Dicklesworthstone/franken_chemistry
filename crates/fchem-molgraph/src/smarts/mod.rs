@@ -192,7 +192,8 @@ impl SmartsPattern {
 
     /// Match this pattern against a perceived [`Molecule`] under
     /// [`crate::AROMATICITY_MODEL`] and [`crate::H_CONVENTION`].
-    pub fn matches(&self, molecule: &Molecule) -> MatchSummary {
+    /// Stereo predicates require a target within the canonicalization size cap.
+    pub fn matches(&self, molecule: &Molecule) -> Result<MatchSummary, Refusal> {
         matcher::match_smarts(molecule, self)
     }
 
@@ -279,6 +280,7 @@ pub fn parse_smarts(input: &str) -> Result<SmartsPattern, Refusal> {
 
 /// Match a parsed [`SmartsPattern`] against a perceived [`Molecule`] under
 /// [`crate::AROMATICITY_MODEL`] and [`crate::H_CONVENTION`].
-pub fn match_smarts(molecule: &Molecule, pattern: &SmartsPattern) -> MatchSummary {
+/// Returns `FCHEM-IO-GRAPH-SIZE-CAP` when stereo classification would exceed its cap.
+pub fn match_smarts(molecule: &Molecule, pattern: &SmartsPattern) -> Result<MatchSummary, Refusal> {
     pattern.matches(molecule)
 }

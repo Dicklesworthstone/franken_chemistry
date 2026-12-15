@@ -10,12 +10,16 @@ use support::{Input, Log, Rng, input_digest, json_str, master_seed};
 
 /// Planted defect #1: stops after the very first embedding (always returns <= 1).
 fn planted_first_hit_only(molecule: &Molecule, pattern: &SmartsPattern) -> usize {
-    match_smarts(molecule, pattern).embedding_count().min(1)
+    match_smarts(molecule, pattern)
+        .unwrap()
+        .embedding_count()
+        .min(1)
 }
 
 /// Planted defect #2: only probes vertex 0 as the match for query atom 0.
 fn planted_first_position_only(molecule: &Molecule, pattern: &SmartsPattern) -> usize {
     match_smarts(molecule, pattern)
+        .unwrap()
         .embeddings
         .into_iter()
         .filter(|m| m.atoms.first() == Some(&0))
@@ -33,8 +37,8 @@ fn match_invariance_planted_defects_are_caught_and_honest_control_passes() {
     let pat = parse_smarts("[O]").unwrap();
 
     // Honest control: 2 matches in both orders.
-    let honest_o = match_smarts(&o_first, &pat);
-    let honest_c = match_smarts(&c_first, &pat);
+    let honest_o = match_smarts(&o_first, &pat).unwrap();
+    let honest_c = match_smarts(&c_first, &pat).unwrap();
     assert_eq!(honest_o.embedding_count(), 2);
     assert_eq!(honest_c.embedding_count(), 2);
     assert_eq!(honest_o.unique_match_count(), 2);
@@ -134,8 +138,8 @@ fn metamorphic_1000_seeded_atom_renumbering_invariance() {
         let perm = rng.permutation(mol.graph().vertex_count());
         let relabeled = Molecule::perceive(mol.graph().relabeled(&perm).unwrap()).unwrap();
 
-        let a = match_smarts(&mol, pat);
-        let b = match_smarts(&relabeled, pat);
+        let a = match_smarts(&mol, pat).unwrap();
+        let b = match_smarts(&relabeled, pat).unwrap();
         assert_eq!(
             (a.embedding_count(), a.unique_match_count()),
             (b.embedding_count(), b.unique_match_count()),
@@ -179,23 +183,33 @@ fn vismara_cage_and_macrocycle_renumbering_invariance() {
     assert_eq!(aza_top.id().unwrap(), aza_bot.id().unwrap());
     for sm in ["[N;R3]", "[N;R2]", "[R3]", "[R2]", "[r4]"] {
         let pat = parse_smarts(sm).unwrap();
-        let a = match_smarts(&aza_top, &pat);
-        let b = match_smarts(&aza_bot, &pat);
+        let a = match_smarts(&aza_top, &pat).unwrap();
+        let b = match_smarts(&aza_bot, &pat).unwrap();
         assert_eq!(
             (a.embedding_count(), a.unique_match_count()),
             (b.embedding_count(), b.unique_match_count()),
             "aza-pentaprismane mismatch on {sm}"
         );
     }
-    assert_eq!(match_smarts(&aza_top, &parse_smarts("[N;R3]").unwrap()).embedding_count(), 1);
-    assert_eq!(match_smarts(&aza_bot, &parse_smarts("[N;R3]").unwrap()).embedding_count(), 1);
+    assert_eq!(
+        match_smarts(&aza_top, &parse_smarts("[N;R3]").unwrap())
+            .unwrap()
+            .embedding_count(),
+        1
+    );
+    assert_eq!(
+        match_smarts(&aza_bot, &parse_smarts("[N;R3]").unwrap())
+            .unwrap()
+            .embedding_count(),
+        1
+    );
 
     let f_top = read_smiles("FC12C3C4C5C1C6C5C4C3C26").unwrap();
     let f_bot = read_smiles("C12C3C4C5C1C6C5C4C3C26F").unwrap();
     assert_eq!(f_top.id().unwrap(), f_bot.id().unwrap());
     let cf_r3 = parse_smarts("[C;R3]F").unwrap();
-    assert_eq!(match_smarts(&f_top, &cf_r3).embedding_count(), 1);
-    assert_eq!(match_smarts(&f_bot, &cf_r3).embedding_count(), 1);
+    assert_eq!(match_smarts(&f_top, &cf_r3).unwrap().embedding_count(), 1);
+    assert_eq!(match_smarts(&f_bot, &cf_r3).unwrap().embedding_count(), 1);
 
     // Random permutations across pentaprismane, aza-pentaprismane, hexaprismane, and the
     // 256-relevant-macrocycle 8-square ring.
@@ -218,7 +232,7 @@ fn vismara_cage_and_macrocycle_renumbering_invariance() {
         let baseline: Vec<(usize, usize)> = pats
             .iter()
             .map(|(_, p)| {
-                let m = match_smarts(&base, p);
+                let m = match_smarts(&base, p).unwrap();
                 (m.embedding_count(), m.unique_match_count())
             })
             .collect();
@@ -226,7 +240,7 @@ fn vismara_cage_and_macrocycle_renumbering_invariance() {
             let perm = rng.permutation(base.graph().vertex_count());
             let relabeled = Molecule::perceive(base.graph().relabeled(&perm).unwrap()).unwrap();
             for ((pat_s, pat), &exp) in pats.iter().zip(baseline.iter()) {
-                let got = match_smarts(&relabeled, pat);
+                let got = match_smarts(&relabeled, pat).unwrap();
                 assert_eq!(
                     (got.embedding_count(), got.unique_match_count()),
                     exp,

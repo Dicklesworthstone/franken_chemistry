@@ -16,10 +16,39 @@ use support::{Input, Log, Rng, input_digest, json_str, master_seed};
 fn run_match(smiles: &str, smarts: &str) -> (usize, usize) {
     let mol = read_smiles(smiles).unwrap_or_else(|e| panic!("bad SMILES {smiles:?}: {e}"));
     let pat = parse_smarts(smarts).unwrap_or_else(|e| panic!("bad SMARTS {smarts:?}: {e}"));
-    let res = match_smarts(&mol, &pat);
+    let res = match_smarts(&mol, &pat).unwrap();
     assert_eq!(res.aromaticity_model(), AROMATICITY_MODEL);
     assert_eq!(res.h_convention(), H_CONVENTION);
     (res.embedding_count(), res.unique_match_count())
+}
+
+#[test]
+fn stereo_cap_is_neither_a_negative_match_nor_a_positive_under_negation() {
+    use fchem_molgraph::{IoCode, SIZE_CAP_HEAVY_ATOMS, canonicalization_entries};
+
+    let chain = "C".repeat(SIZE_CAP_HEAVY_ATOMS);
+    let at_cap = read_smiles(&chain).unwrap();
+    let above = read_smiles(&format!("{chain}C")).unwrap();
+    let stereo = parse_smarts("F[C@H](Cl)Br").unwrap();
+    assert!(stereo.matches(&at_cap).unwrap().is_empty());
+    let before = canonicalization_entries();
+    for query in [
+        stereo,
+        parse_smarts("[!@]").unwrap(),
+        parse_smarts("[!$(F[C@H](Cl)Br)]").unwrap(),
+    ] {
+        let refusal = match_smarts(&above, &query).unwrap_err();
+        assert_eq!(refusal.code, IoCode::GraphSizeCap);
+    }
+    assert_eq!(canonicalization_entries(), before);
+    assert_eq!(
+        parse_smarts("C")
+            .unwrap()
+            .matches(&above)
+            .unwrap()
+            .embedding_count(),
+        SIZE_CAP_HEAVY_ATOMS + 1
+    );
 }
 
 #[test]
@@ -268,7 +297,7 @@ fn property_1000_seeded_pattern_self_match() {
         let pat = parse_smarts(&smarts).unwrap_or_else(|e| {
             panic!("seed={seed} case={case} failed to parse self-pattern {smarts:?}: {e}")
         });
-        let res = match_smarts(&mol, &pat);
+        let res = match_smarts(&mol, &pat).unwrap();
         assert!(
             res.unique_match_count() >= 1 && res.embedding_count() >= 1,
             "seed={seed} case={case} self-pattern {smarts:?} failed to match source graph"

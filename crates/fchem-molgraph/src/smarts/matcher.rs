@@ -13,16 +13,25 @@ use super::{
     AtomExpr, AtomPrimitive, BondExpr, BondPrimitive, ElementAromaticity, MatchSummary, QueryBond,
     QueryLigand, SmartsMatch, SmartsPattern,
 };
-use crate::aromaticity::kekulize;
 use crate::graph::{BondOrder, Chirality, Ligand, MolGraph, TetrahedralSpec, Vertex};
-use crate::id::SIZE_CAP_HEAVY_ATOMS;
+use crate::id::check_size_cap;
 use crate::perceive::Molecule;
+use crate::refusal::Refusal;
 use crate::rings::{RingInfo, perceive_rings};
 use crate::stereo::{StereoElement, StereoState, classify};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub(crate) fn match_smarts(molecule: &Molecule, pattern: &SmartsPattern) -> MatchSummary {
-    let ctx = MatchContext::build(molecule, pattern.contains_chirality());
+pub(crate) fn match_smarts(
+    molecule: &Molecule,
+    pattern: &SmartsPattern,
+) -> Result<MatchSummary, Refusal> {
+    let need_stereo = pattern.contains_chirality();
+    if need_stereo {
+        // Treating skipped classification as false would also turn a negated
+        // predicate into a false positive, including inside recursive SMARTS.
+        check_size_cap(molecule.graph())?;
+    }
+    let ctx = MatchContext::build(molecule, need_stereo)?;
     let mut cache: BTreeMap<(usize, usize), bool> = BTreeMap::new();
     let mut raw_embeddings: Vec<Vec<usize>> = Vec::new();
     search_pattern(&ctx, pattern, None, false, &mut cache, &mut raw_embeddings);
@@ -39,10 +48,10 @@ pub(crate) fn match_smarts(molecule: &Molecule, pattern: &SmartsPattern) -> Matc
         embeddings.push(SmartsMatch { atoms });
     }
 
-    MatchSummary {
+    Ok(MatchSummary {
         embeddings,
         unique_atom_sets: unique_sets.into_iter().collect(),
-    }
+    })
 }
 
 struct MatchContext<'a> {
@@ -58,7 +67,7 @@ struct MatchContext<'a> {
 }
 
 impl<'a> MatchContext<'a> {
-    fn build(molecule: &'a Molecule, need_stereo: bool) -> Self {
+    fn build(molecule: &'a Molecule, need_stereo: bool) -> Result<Self, Refusal> {
         let graph = molecule.graph();
         let n = graph.vertex_count();
         let rings = perceive_rings(graph);
@@ -79,8 +88,7 @@ impl<'a> MatchContext<'a> {
         let (smallest_ring_size, relevant_ring_count) = compute_canonical_ring_metrics(graph, &rings);
 
         // Total valence from Kekulé bond orders + counted hydrogens.
-        let kekule = kekulize(graph).ok();
-        let valence_graph = kekule.as_ref().unwrap_or(graph);
+        let valence_graph = molecule.kekule_graph()?;
         let mut total_valence = vec![0u8; n];
         let mut total_hydrogens = vec![0u8; n];
         for v in 0..n {
@@ -102,7 +110,9 @@ impl<'a> MatchContext<'a> {
                         valence_graph.bonds()[b_idx]
                             .order
                             .kekule_valence()
-                            .unwrap_or(1),
+                            .ok_or_else(|| {
+                                Refusal::valence(Some(v), "unresolved aromatic bond order")
+                            })?,
                     );
                 }
                 total_valence[v] = u8::try_from(val).unwrap_or(u8::MAX);
@@ -110,7 +120,7 @@ impl<'a> MatchContext<'a> {
         }
 
         let mut specified_tetrahedral = BTreeMap::new();
-        if need_stereo && graph.heavy_atom_count() <= SIZE_CAP_HEAVY_ATOMS {
+        if need_stereo {
             let classified = classify(graph);
             let specified_centers: BTreeSet<usize> = classified
                 .assignments
@@ -128,7 +138,7 @@ impl<'a> MatchContext<'a> {
             }
         }
 
-        Self {
+        Ok(Self {
             graph,
             rings,
             is_aromatic_atom,
@@ -138,7 +148,7 @@ impl<'a> MatchContext<'a> {
             total_valence,
             total_hydrogens,
             specified_tetrahedral,
-        }
+        })
     }
 }
 
