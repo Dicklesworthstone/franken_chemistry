@@ -2455,6 +2455,11 @@ html:not(.js) .nl-panel + .nl-panel {
     animation: none;
   }
 }
+/* Off screen (home.ts marks the block .asleep) the endless pulse and blink stop: running, they restyled every frame. */
+.asleep .gl-live::before,
+.asleep .t-cursor::after {
+  animation: none;
+}
 .gl-tile b {
   margin-top: 0.25rem;
   font-size: 1.05rem;

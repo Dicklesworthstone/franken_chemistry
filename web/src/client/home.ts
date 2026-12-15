@@ -1,4 +1,5 @@
-/** The home page's behaviour: entrances, the chapter marker, and figures that load as they come near. */
+/** The home page's behaviour: figures that load as they come near, endless pulses that sleep off screen, and the
+ *  chapter marker. */
 
 type Figure = { default: (root: HTMLElement) => void | Promise<void> };
 const figures: Record<string, () => Promise<Figure>> = {
@@ -44,17 +45,12 @@ const near = new IntersectionObserver(
 );
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
 
-const shown = new IntersectionObserver(
-  (entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      shown.unobserve(e.target);
-      e.target.classList.add("seen");
-    }
-  },
-  { rootMargin: "0px 0px -6% 0px", threshold: 0.02 },
-);
-for (const el of document.querySelectorAll(".reveal, .fig")) shown.observe(el);
+// The Live badges' pulse and the terminal cursor's blink repeat forever, and even off screen they restyled the page
+// every frame; their blocks sleep (no animation, static/fig/10-chem.css) while out of view.
+const sleep = new IntersectionObserver((entries) => {
+  for (const e of entries) e.target.classList.toggle("asleep", !e.isIntersecting);
+});
+for (const el of document.querySelectorAll("#glance, #fig-agent")) sleep.observe(el);
 
 // Marks the chapter being read, in the header and in the dock.
 const spies = [...document.querySelectorAll<HTMLElement>("[data-spy]")];

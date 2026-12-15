@@ -1,17 +1,7 @@
-/* ---------- Motion on scroll ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  .js .reveal {
-    opacity: 0;
-    transform: translateY(26px);
-    transition:
-      opacity 0.9s var(--ease),
-      transform 0.9s var(--ease);
-  }
-  .js .reveal.seen {
-    opacity: 1;
-    transform: none;
-  }
-}
+/* ---------- Motion on scroll ----------
+   None: headings, cards and figures (class .reveal) are simply there. Fading each one in as it arrived showed
+   half-drawn text and blank figures popping in while reading, and every entrance put its block on a layer of its
+   own and repainted the page twice; started early enough to finish out of sight, it bought nothing visible. */
 
 .stats {
   display: grid;
