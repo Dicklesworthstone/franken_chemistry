@@ -13,8 +13,19 @@ const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigit
 /** The CO₂ from 5 g of water, the top of the slider: the foam's full rise. */
 const MAX_CO2 = 5 / 9.0075 / 2;
 
+/** Ends the task the hero is starting in and goes on in a new one, so a tap or a paint can run in between. */
+const pause = (): Promise<void> => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return s?.yield ? s.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+};
+
 export default async function hero(root: HTMLElement) {
-  const e = await engine();
+  // The hero starts in steps, each its own task, so that the first seconds of the page answer a tap: the calculator
+  // downloads and compiles while the beaker is built, and is waited for before anything is computed.
+  const ready = engine();
+  ready.catch(() => {}); // Awaited below; this only keeps an early failure from being reported as unhandled first.
+  // This module and three.js have just been evaluated in this task; the beaker is built in the next.
+  await pause();
   const stage = $(root, ".hero-stage");
   const canvas = $<HTMLCanvasElement>(stage, "canvas");
   const pins = new Map($$(stage, "[data-pin]").map((el) => [el.dataset.pin!, el]));
@@ -37,6 +48,11 @@ export default async function hero(root: HTMLElement) {
     console.warn("The beaker needs WebGL", error);
     stage.classList.add("flat");
   }
+  await pause();
+  // The shaders compile in the GPU process while the controls are wired up; the first frame waits for them, not on them.
+  const compiled = gl?.compile();
+  await pause();
+  const e = await ready;
 
   /** One readout: its value, and the tag that says what kind of number it is. */
   const pin = (id: string, value: string, tag: "input" | "computed" | "refused", label?: string) => {
@@ -149,8 +165,16 @@ export default async function hero(root: HTMLElement) {
   for (const p of placed) sizes.observe(p.el, { box: "border-box" });
   addEventListener("resize", remeasure);
   document.fonts.addEventListener("loadingdone", remeasure);
+  await pause();
+  await compiled;
+  /** Until the first frame the canvas is empty; that frame fades in rather than cutting in whole. */
+  let first = true;
   const drawing = loop(stage, (dt) => {
     scene.frame(dt, at, !reduced);
+    if (first) {
+      first = false;
+      if (!reduced) canvas.animate({ opacity: [0, 1] }, { duration: 600, easing: "ease-out" });
+    }
     if (stale) {
       stale = false;
       for (const p of placed) p.w = p.el.offsetWidth;

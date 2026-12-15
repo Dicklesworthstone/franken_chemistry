@@ -362,6 +362,10 @@ export function beaker(canvas: HTMLCanvasElement, small: boolean) {
   return {
     size,
     frame,
+    /** Starts compiling every shader the scene draws with and resolves once they are ready. Where the browser compiles
+     *  them in parallel (KHR_parallel_shader_compile) the page is free meanwhile, and the first frame no longer stops to
+     *  wait for them; the programs are the ones that frame would have built. */
+    compile: () => renderer.compileAsync(scene, camera),
     set(look: BeakerLook) {
       Object.assign(want, look);
     },
