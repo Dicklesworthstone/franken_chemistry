@@ -1,0 +1,75 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "diagnostic": {
+  "22": {
+   "distinct_values": 2,
+   "local_weight": 0.2,
+   "median_minus_webbook_K": -4.050000000000011,
+   "omit_one_abs_error_K": [
+    2.383591321693757,
+    4.883591321693757
+   ],
+   "records": 3,
+   "reference_carbons": [
+    16,
+    18
+   ],
+   "signed_vs_bradley_K": 4.883591321693757,
+   "signed_vs_webbook_K": {
+    "fixed_K": 0.8996296296296578,
+    "local_K": 0.5694380899500402,
+    "tm_K": 0.8335913216937456
+   },
+   "source_spread_K": 5.0,
+   "within_3K": 1
+  },
+  "6": {
+   "distinct_values": 2,
+   "local_weight": 0.2,
+   "median_minus_webbook_K": 0.9499999999999886,
+   "omit_one_abs_error_K": [
+    5.030835040176328,
+    5.030835040176328
+   ],
+   "records": 5,
+   "reference_carbons": [
+    10,
+    12
+   ],
+   "signed_vs_bradley_K": -5.030835040176328,
+   "signed_vs_webbook_K": {
+    "fixed_K": -3.64545454545447,
+    "local_K": -5.822357019063929,
+    "tm_K": -4.080835040176339
+   },
+   "source_spread_K": 1.0,
+   "within_3K": 0
+  }
+ },
+ "grants": [],
+ "label_scope": "Compilation comparisons only. No phase-resolved pure specimen identified by the sheet.",
+ "liquidus": {
+  "branches": 14,
+  "c6_interior": 10,
+  "conditional_excess_K": 0.48083504017637324,
+  "conditional_excess_over_stress_K": -1.0986755201865321,
+  "interior": 110,
+  "nominal_below_pure": 14,
+  "nominal_excess_K": 2.4808350401763732,
+  "pure_controls": 7,
+  "pure_minus_prediction_K": 5.580835040176339,
+  "study_sha256": "e105a5a7d69850762ea520360532acb930c1c5e8a38911f6ec81fed9265de5e2"
+ },
+ "original_lock": "536ca519a9b5a27b64ebfc618d87d7abaf1194f50d442d389c90f88c7c0a1b03",
+ "supplier": {
+  "historical_lot_known": false,
+  "historical_measurement_protocol_known": false,
+  "is_lowest": true,
+  "observable": "clear melt",
+  "record": 6406,
+  "shares_low_value_with": 1,
+  "sku": "A12850",
+  "technical_grade": true
+ }
+}

@@ -1,7 +1,9 @@
 """Replay the locked temperature study. Source bytes and individual observations stay in quarantine."""
 from collections import defaultdict
 from hashlib import sha256
+from hmac import compare_digest
 from html import unescape
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import re
@@ -14,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import crystal_trial as trial
 import crystal_transfer as transfer
-from cold_start import digest, library, model, save
+from cold_start import library, model, save
 import short_chain
 from short_score import LOCK as SHORT_LOCK
 from thermal import fragment_pair
@@ -24,15 +26,31 @@ LOCK = "479fd3776c867f30a2566eae279fa70b7c62a917b6c2ab360f82675fee062d5a"
 TRANSFER_LOCK = "536ca519a9b5a27b64ebfc618d87d7abaf1194f50d442d389c90f88c7c0a1b03"
 
 
+def pinned(path, expected):
+    """The parser must consume the same bytes that were checked."""
+    raw = path.read_bytes()
+    if not compare_digest(sha256(raw).hexdigest(), expected):
+        raise ValueError(f"Source changed: {path}")
+    return raw
+
+
+def document(raw):
+    return model.mw["document"](StringIO(raw.decode("utf-8")))
+
+
 def fingerprint(obj):
     return sha256((json.dumps(obj, allow_nan=False, sort_keys=True, indent=1) + "\n").encode()).hexdigest()
 
 
-def webbook(page, cas, key):
+def webbook(page, cas, key, *, individual_only=False):
     """Check exact chain connectivity and CAS. Only Tfus in K, never a triple point."""
-    n, suffix = trial.chain(key)
+    n, suffix = trial.chain(key, exploratory=True)
     path = "-".join(map(str, range(1, n + 1)))
-    if suffix == "O":
+    if not suffix:
+        # The two ends of a linear alkane get the lowest InChI indices.
+        path = "-".join(map(str, [*range(1, n+1, 2), *range(n-n%2, 0, -2)]))
+        identity = f"C{n}H{2*n+2}/c{path}"
+    elif suffix == "O":
         identity = f"C{n}H{2*n+2}O/c{path}-{n+1}"
     else:
         identity = f"C{n}H{2*n}O2/c{path}({n+1}){n+2}"
@@ -50,6 +68,9 @@ def webbook(page, cas, key):
         assert 150 < value < 400
         (averages if cells[3] == "AVG" else individual).append(value)
     assert len(averages) <= 1
+    if individual_only:
+        assert individual and not averages
+        return individual
     if averages:
         return "average", averages[0]
     if individual:
@@ -127,23 +148,27 @@ def mixtures(data, test):
                 pairs_beating_linear=sum(s["reciprocal"]["mae_K"] < s["linear"]["mae_K"] for s in per_pair))
 
 
-def activity_inputs():
-    """Original UNIFAC only. Read the four subgroups and three directed pairs in quarantine."""
-    page = Path("quarantine/unifac.html").read_text(encoding="utf-8")
-    groups = {"CH3": "[1]CH2", "CH2": "[1]CH2", "OH": "[5]OH", "CH3CO": "[9]CH2CO"}
+def activity_inputs(groups=None):
+    """Read the requested original UNIFAC subgroups and both directions of every interaction."""
+    path = Path("quarantine/unifac.html")
+    page = pinned(path, "3c876c0e64f614adee34e3bfac72abbb86bf2151dd404ef9d70d99958cc3e9ad").decode("utf-8")
+    if groups is None:
+        groups = {"CH3": "[1]CH2", "CH2": "[1]CH2", "OH": "[5]OH", "CH3CO": "[9]CH2CO"}
+    main = {k: re.fullmatch(r"\[([0-9]+)\].+", v)[1] for k, v in groups.items()}
     subgroups = {}
-    interactions = {k: {} for k in ("1", "5", "9")}
+    interactions = {k: {} for k in sorted(set(main.values()))}
     for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page, re.S):
         cells = [c.strip() for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
         if len(cells) == 5 and cells[1] in groups:
             _, name, group, r, q = cells
             assert groups[name] == group and name not in subgroups
-            subgroups[name] = [group[1], float(r), float(q)]
+            subgroups[name] = [main[name], float(r), float(q)]
         if len(cells) == 4 and all(k in interactions for k in cells[:2]):
             a, b, ab, ba = cells
             assert a != b and a not in interactions[b]
             interactions[a][b], interactions[b][a] = float(ab), float(ba)
-    assert subgroups.keys() == groups.keys() and all(len(v) == 2 for v in interactions.values())
+    assert subgroups.keys() == groups.keys()
+    assert all(v.keys() == interactions.keys() - {k} for k, v in interactions.items())
     return dict(subgroups=subgroups, interaction_K=interactions)
 
 
@@ -216,11 +241,10 @@ def exposed(anchors):
         values["HS"] = model.chain_card(key, others)["card"]["tm_K"]
         training.append({k: v-card.tm_K for k, v in values.items()})
     design = short_chain.mask()
-    assert digest(HERE/"short-forecast.json") == SHORT_LOCK
-    original = json.loads((HERE/"short-forecast.json").read_bytes())
+    original = document(pinned(HERE/"short-forecast.json", SHORT_LOCK))
     assert design["sha256"] == original["source_sha256"]
     groups = {g["nPureOrMixtureDataNumber"]: g for g in
-              json.loads(short_chain.SOURCE.read_bytes())["PureOrMixtureData"]}
+              document(pinned(short_chain.SOURCE, design["sha256"]))["PureOrMixtureData"]}
     panels = defaultdict(list)
     for row, old in zip(design["rows"], original["rows"], strict=True):
         kind, keys, x = row["kind"], row["keys"], row["x"]
@@ -239,11 +263,10 @@ def exposed(anchors):
     return dict(development=scores(training), short={k: scores(v) for k, v in panels.items()})
 
 
-def bradley(panel):
-    """Read only the pinned legacy spreadsheet. Drop flagged entries before grouping by structure."""
+def bradley_records(panel):
+    """Keep provenance and specimen ambiguity available before any historical aggregation."""
     path = Path("quarantine/BradleyMeltingPointDataset.xlsx")
-    assert digest(path) == transfer.BRADLEY
-    with ZipFile(path) as z:
+    with ZipFile(BytesIO(pinned(path, transfer.BRADLEY))) as z:
         strings = ["".join(s.itertext()) for s in ElementTree.fromstring(z.read("xl/sharedStrings.xml"))]
         rows = ElementTree.fromstring(z.read("xl/worksheets/sheet1.xml")).findall(".//{*}row")
     assert len(rows) == 28646
@@ -257,23 +280,32 @@ def bradley(panel):
         return out
 
     header = cells(rows[0])
-    assert [header[k] for k in "CDHI"] == ["smiles", "mpC", "donotuse", "donotusebecause"]
+    assert [header[k] for k in "ACDFGHI"] == ["key", "smiles", "mpC", "link", "source",
+                                             "donotuse", "donotusebecause"]
     aliases = {key: key for key in panel}
     for key in panel:
-        n, group = trial.chain(key)
+        n, group = trial.chain(key, exploratory=True)
         if group == "(=O)O":
             aliases["O=C(O)" + "C"*(n-1)] = key
             aliases["C"*n + "(O)=O"] = key
-        else:
+        elif group == "O":
             aliases["O" + "C"*n] = key
     observations = defaultdict(list)
     for row in rows[1:]:
         fields = cells(row)
         key = aliases.get(fields.get("C"))
         if key and not fields.get("H") and not fields.get("I"):
-            observations[key].append(float(fields["D"]) + 273.15)
-    assert observations.keys() == panel.keys()
-    return {k: median(v) for k, v in observations.items()}, sum(map(len, observations.values()))
+            observations[key].append(dict(record=int(fields["A"]), source=fields.get("G"),
+                                          link=fields.get("F"), value_K=float(fields["D"]) + 273.15))
+    assert observations.keys() == set(panel)
+    return dict(observations)
+
+
+def bradley(panel):
+    """Legacy scoring convention only. Identical structures need not be identical specimens."""
+    observations = bradley_records(panel)
+    return ({k: median(row["value_K"] for row in v) for k, v in observations.items()},
+            sum(map(len, observations.values())))
 
 
 def paper_values(panel):
@@ -287,8 +319,9 @@ def paper_values(panel):
     hashes, labels = {}, []
     for doi, count in transfer.PAPERS.items():
         path = Path("quarantine", doi.split("/")[-1] + ".json")
-        hashes[doi] = digest(path)
-        doc = json.loads(path.read_bytes())
+        raw = path.read_bytes()
+        hashes[doi] = sha256(raw).hexdigest()
+        doc = document(raw)
         assert doc["Citation"]["sDOI"] == doi
         names = {v["RegNum"]["nOrgNum"]: keys.get(v["sStandardInChIKey"]) for v in doc["Compound"]}
         values = {}
@@ -353,7 +386,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--save"]:
         save(Path("crystal-scores.json"), run())
     elif len(sys.argv) == 1:
-        if run() != json.loads((HERE/"crystal-scores.json").read_bytes()):
+        if run() != document((HERE/"crystal-scores.json").read_bytes()):
             raise ValueError("Crystal replay mismatch")
         print("Matched temperature predictions, WebBook observations, mixture panels and controls.")
     else:

@@ -4,6 +4,7 @@
 
 [Offline trial planner](design.html) · [All scores and scenarios](challenge.json) · [Reproduce](#reproduce)
 · [Earlier tests](RESULTS.md) · [Original design](../RESULTS.md)
+· [Follow-up melting predictions with the same fusion heats](CRYSTAL.md)
 
 **Test the split that brings both cell means into range together against a pure-component split.**
 At simultaneous entry both means have zero clearance. Assay both cells and check recovery on

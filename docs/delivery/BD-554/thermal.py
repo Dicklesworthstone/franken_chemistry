@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
 import thermal_crystal as crystal
+import thermal_equilibrium as equilibrium
 import thermal_history as history
 
 
@@ -80,26 +81,138 @@ def estimate(request):
     return calculate(op, args)
 
 
-def melting(smiles, references_K):
-    """Retain interpolation, damp the correction to the nearest fixed-offset estimate outside."""
-    fit = crystal.melting(smiles, references_K)
-    if len(references_K) == 1 or not fit["extrapolated"]:
-        return fit
+def melting_request(smiles, *, liquidus_evidence=None, **options):
+    """Keep phase calculations and the explicit empirical reference path disjoint."""
+    if "phase_data" in options:
+        phase_data = options.pop("phase_data")
+        model.check(not options and equilibrium.valid_phase_data(phase_data),
+                    "supply phase data alone, without homologs or a target melting point", equilibrium.REPAIR)
+        estimate = equilibrium.fusion(smiles, **phase_data)
+        pressure = phase_data["pressure_Pa"]
+        upper = estimate["tm_interval_K"][1]
+    else:
+        model.check("references_K" in options, "molecular identity alone does not specify phase free energies",
+                    equilibrium.REPAIR)
+        pressure = options.pop("reference_pressure_Pa", None)
+        model.check(pressure is None or model.bounded(pressure, 1e-9, 1e12), "invalid reference pressure")
+        estimate = melting(smiles, **options)
+        estimate["reference_pressure_Pa"] = pressure
+        estimate["basis"] = "Empirical homolog comparison, no free-energy calculation or pressure correction."
+        upper = estimate["tm_K"]
+    if liquidus_evidence is not None:
+        model.check(isinstance(liquidus_evidence, dict)
+                    and liquidus_evidence.keys() == {"pressure_Pa", "observations"},
+                    "supply a pressure and pure-crystal liquidus observations")
+        constraint = equilibrium.liquidus_constraint(smiles, **liquidus_evidence)
+        model.check(pressure == constraint["pressure_Pa"], "missing or mismatched pressure",
+                    "Use phase calculations or explicit reference_pressure_Pa at the observation pressure.")
+        model.check(upper >= constraint["conditional_floor_K"],
+                    "melting result lies below the pure-crystal equilibrium constraint",
+                    "Check crystal identity, pressure and equilibrium. Recalculate liquid and solid free energies.")
+        estimate["liquidus_check"] = constraint
+    return estimate
+
+
+def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5, max_reference_shift_K=None):
+    n, family = crystal.chain(smiles, exploratory=exploratory)
+    model.check(not (n % 2 and family == "(=O)O"), "odd acids failed the held-out melting comparison",
+                "Supply a measured fusion temperature for the exact acid and solid form in crystal_curve.")
+    return _trial_melting(smiles, references_K, exploratory=exploratory, reference_error_K=reference_error_K,
+                          max_reference_shift_K=max_reference_shift_K)
+
+
+def _trial_melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5, max_reference_shift_K=None):
+    """Optionally refuse excessive input sensitivity. This does not bound model error."""
+    fit = crystal.melting(smiles, references_K, exploratory=exploratory, reference_error_K=reference_error_K)
+    if exploratory:
+        n, suffix = crystal.chain(smiles, exploratory=True)
+        fit.update(family={"": "alkane", "O": "alcohol", "(=O)O": "acid"}[suffix],
+                   parity="odd" if n % 2 else "even", exploratory=True,
+                   scope="Same-parity extrapolation is experimental. Measure the specific solid before use.")
+        if n % 2 and suffix == "(=O)O":
+            fit["scope"] = "Odd acids failed the held-out comparison. Use independent calorimetry."
+    if len(references_K) == 2 and fit["extrapolated"]:
+        fit = damped(smiles, references_K, fit, exploratory)
+    if max_reference_shift_K is not None:
+        model.check(model.bounded(max_reference_shift_K, 0, 250), "invalid reference shift limit")
+        shift = max(abs(t - fit["tm_K"]) for t in fit["reference_stress_K"])
+        model.check(shift <= max_reference_shift_K, "reference sensitivity exceeds the requested limit",
+                    "Measure a closer same-parity neighbor, bracket the target or measure its own melting point.")
+        fit.update(max_reference_shift_K=max_reference_shift_K, worst_reference_shift_K=shift)
+    return fit
+
+
+def damped(smiles, references_K, fit, exploratory):
+    """Damp the correction to the nearest fixed-offset estimate outside the references."""
     n = fit["carbon"]
     i, j = fit["reference_carbons"]
     # Inverse L1 norm of the extrapolation weights. Both predictions increase
     # with the nearer T, so their extreme sensitivity corners coincide.
     weight = (j - i) / (abs(n - i) + abs(n - j))
-    near = min(references_K, key=lambda k: abs(crystal.chain(k)[0] - n))
-    base = crystal.melting(smiles, {near: references_K[near]})
+    near = min(references_K, key=lambda k: abs(crystal.chain(k, exploratory=exploratory)[0] - n))
+    base = crystal.melting(smiles, {near: references_K[near]}, exploratory=exploratory,
+                           reference_error_K=fit["reference_error_K"])
 
     def blend(a, b):
         return a + weight * (b - a)
 
     bounds = [blend(a, b) for a, b in zip(base["reference_stress_K"], fit["reference_stress_K"])]
-    return dict(fit, method="damped reciprocal gap", local_weight=weight,
+    return dict(fit, method="damped reciprocal gap", local_weight=weight, nearest_carbon_distance=min(abs(n-i), abs(n-j)),
                 fixed_K=base["tm_K"], local_K=fit["tm_K"],
                 tm_K=blend(base["tm_K"], fit["tm_K"]), reference_stress_K=bounds)
+
+
+def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exploratory=False,
+                  solid_transitions=None):
+    """Compare ideal and original UNIFAC liquidus temperatures at first-component mole fractions."""
+    model.check(all(isinstance(v, list) and len(v) == 2 for v in (pair, temperatures, fusion_J_mol))
+                and pair[0] != pair[1] and isinstance(exploratory, bool)
+                and all(model.bounded(h, 1000, 500000) for h in fusion_J_mol),
+                "expected two distinct species, two temperature inputs and two fusion heats in J/mol")
+    model.check(isinstance(target_x, list) and 1 <= len(target_x) <= 1024
+                and all(model.bounded(x, 0, 1) for x in target_x), "invalid first-component mole fractions")
+    counts, pure = [], []
+    for key, spec in zip(pair, temperatures):
+        model.check(isinstance(spec, dict), "expected one temperature specification per component")
+        if key == "c1ccccc1-c2ccccc2":
+            counts.append({"ACH": 10, "AC": 2})
+        else:
+            n, suffix = crystal.chain(key, exploratory=exploratory)
+            counts.append({"": {"CH3": 2, "CH2": n-2},
+                           "O": {"CH3": 1, "CH2": n-1, "OH": 1},
+                           "(=O)O": {"CH3": 1, "CH2": n-2, "COOH": 1}}[suffix])
+        if spec.keys() == {"tm_K"}:
+            model.check(model.bounded(spec["tm_K"], 150, 500), "invalid supplied melting point")
+            pure.append(dict(tm_K=spec["tm_K"], origin="supplied"))
+        else:
+            refs = spec.get("references_K")
+            model.check(isinstance(refs, dict) and all(s not in refs for s in pair)
+                        and spec.keys() <= {"references_K", "reference_error_K", "max_reference_shift_K"},
+                        "supply tm_K or a reference map excluding both targets")
+            pure.append(melting(key, exploratory=exploratory, **spec))
+    activity = crystal.activity(counts, parameters)
+    tm = [p["tm_K"] for p in pure]
+    alternate = (None if solid_transitions is None
+                 else crystal.second_crystals(tm, fusion_J_mol, solid_transitions))
+    ideal, corrected = [], []
+    for x in target_x:
+        if x in (0, 1):
+            ideal.append(tm[1-int(x)])
+            corrected.append(ideal[-1])
+        else:
+            try:
+                out = model.forecast([x, 1-x], tm, fusion_J_mol, [150., 500.], activity=activity)
+                if alternate:
+                    other = model.forecast([x, 1-x], *alternate, [150., 500.], activity=activity)
+                    for key in ("ideal_K", "unifac_K"):
+                        out[key] = max(out[key], other[key])
+            except (ValueError, ArithmeticError) as error:
+                raise model.DomainError("unresolved liquidus", "Check the parameters and measure the phase boundary.") from error
+            ideal.append(out["ideal_K"])
+            corrected.append(out["unifac_K"])
+    return model.report(pair=pair, temperatures=pure, target_x=target_x, ideal_K=ideal, unifac_K=corrected,
+                        solid_transitions=solid_transitions, fusion_J_mol=fusion_J_mol,
+                        basis="one homogeneous liquid, pure crystals and supplied constant fusion heats")
 
 
 def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=None):
@@ -164,7 +277,7 @@ def calculate(op, args):
         cards = {k: model.Solid(**v) for k, v in library.items()}
         if op in ("chain", "mixture"):
             compare = args.pop("include_crystal", False)
-            model.check(type(compare) is bool, "include_crystal must be boolean")
+            model.check(isinstance(compare, bool), "include_crystal must be boolean")
             if op == "chain":
                 partner = None
                 result = model.chain_card(library=cards, **args)
@@ -186,7 +299,11 @@ def calculate(op, args):
             model.check(set(cards) == set(args["anchors"]), "pressure anchors and library must match")
             return model.pressure(props, pair, family_cards=cards, **args)
         return history.history(props, **args)
-    supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting,
+    supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
+                 "phase_curve": equilibrium.phase_curve,
+                 "phase_activity": equilibrium.phase_activity,
+                 "liquidus_constraint": equilibrium.liquidus_constraint,
+                 "crystal_curve": crystal_curve,
                  "scan": scan_cycle, "transport": history.diffusion,
                  "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
                  "induction": history.induction, "photos": history.read_photos,

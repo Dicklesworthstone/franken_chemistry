@@ -1,4 +1,4 @@
-"""Conditional pure melting estimates for even, linear primary alcohols and acids."""
+"""Conditional melting estimates for straight chains, with parity-matched references."""
 from math import fsum
 import re
 
@@ -10,24 +10,68 @@ LIMIT_K = 414.3
 OFFSET = 5.0
 
 
-def chain(smiles):
+def activity(counts, parameters):
+    """Bind only the subgroups used by this pair. Never fill a missing directed coefficient."""
+    expected = {"CH3": "1", "CH2": "1", "OH": "5", "ACH": "3", "AC": "3", "COOH": "20"}
+    fix = "Supply original UNIFAC subgroup [main group string, R, Q] and both directions in kelvin."
+    check(isinstance(parameters, dict) and parameters.keys() == {"subgroups", "interaction_K"}
+          and all(isinstance(v, dict) for v in parameters.values()), "invalid parameter tables", fix)
+    groups, interactions = {}, parameters["interaction_K"]
+    for name in sorted(set().union(*counts)):
+        entry = parameters["subgroups"].get(name)
+        check(isinstance(entry, list) and len(entry) == 3 and entry[0] == expected[name]
+              and all(bounded(v, 1e-6, 100) for v in entry[1:]), "missing or mismatched subgroup", fix)
+        groups[name] = entry
+    main = {g[0] for g in groups.values()}
+    for i in main:
+        row = interactions.get(i, {})
+        check(isinstance(row, dict) and all(bounded(row.get(j), -10000, 10000) for j in main if i != j),
+              "missing or invalid directed interaction", fix)
+    return dict(counts=counts, subgroups=groups, interaction_K=interactions)
+
+
+def second_crystals(tm, heats, transitions):
+    """Equivalent intercepts and slopes for low-temperature crystal branches at constant heats."""
+    fix = "Use separate calorimetric transition data below fusion, or null for a component with no second form."
+    check(isinstance(transitions, list) and len(transitions) == 2 and any(t is not None for t in transitions),
+          "expected two entries and at least one solid transition", fix)
+    alternate_tm, alternate_heats = list(tm), list(heats)
+    for i, item in enumerate(transitions):
+        if item is None:
+            continue
+        check(isinstance(item, dict) and item.keys() == {"transition_K", "transition_J_mol"},
+              "expected one solid transition per specified component", fix)
+        tt, ht = item["transition_K"], item["transition_J_mol"]
+        check(bounded(tt, 150, tm[i]) and tt < tm[i] and bounded(ht, 1, 500000),
+              "solid transition must be below fusion with positive heating enthalpy", fix)
+        # Add ht/R * (1/T - 1/tt) to the pure-solid drive. The original
+        # (high-temperature) form still competes and wins for T above tt.
+        alternate_heats[i] = heats[i] + ht
+        alternate_tm[i] = alternate_heats[i] / (heats[i]/tm[i] + ht/tt)
+    return alternate_tm, alternate_heats
+
+
+def chain(smiles, *, exploratory=False):
     # Broader than the fragment-card domain. Do not extrapolate the heat model here.
-    match = isinstance(smiles, str) and re.fullmatch(r"(C{6,24})(O|\(=O\)O)", smiles)
-    check(match and len(match[1]) % 2 == 0, "unsupported crystal series",
-          "Use even C6–C24 straight primary alcohols or acids, or measure the exact solid form.")
+    check(isinstance(exploratory, bool), "exploratory must be boolean")
+    match = isinstance(smiles, str) and re.fullmatch(r"(C{6,24})((?:O|\(=O\)O)?)", smiles)
+    check(match and (exploratory or (match[2] and len(match[1]) % 2 == 0)), "unsupported crystal series",
+          "Use even C6–C24 straight alcohols or acids. Odd chains and n-alkanes require exploratory mode.")
     return len(match[1]), match[2]
 
 
-def melting(smiles, references_K):
+def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5):
     """Use one fixed offset or interpolate the reciprocal temperature gap with two anchors."""
-    n, family = chain(smiles)
-    fix = "Supply one or two different nearby members of the same series, with comparable melting points in K."
+    n, family = chain(smiles, exploratory=exploratory)
+    check(bounded(reference_error_K, 0, 10), "expected a reference perturbation from 0 to 10 K")
+    fix = "Supply one or two nearby members of the same family and carbon parity with comparable melting points in K."
     check(isinstance(references_K, dict) and 1 <= len(references_K) <= 2 and smiles not in references_K,
           "expected one or two homologs excluding the target", fix)
     values = {}
     for key, t in references_K.items():
-        count, group = chain(key)
-        check(group == family and bounded(t, 150, 400), "reference family or temperature mismatch", fix)
+        count, group = chain(key, exploratory=exploratory)
+        check(group == family and n % 2 == count % 2 and bounded(t, 150, 400),
+              "reference family, parity or temperature mismatch", fix)
         values[count] = t
     counts = sorted(values)
     distances = [abs(n - i) for i in counts]
@@ -40,7 +84,8 @@ def melting(smiles, references_K):
             return LIMIT_K - (LIMIT_K - values[counts[0]] - delta) * scale
     else:
         i, j = counts
-        check(values[j] - values[i] > 1, "melting trend unresolved under ±0.5 K perturbations", fix)
+        check(values[j] - values[i] > max(1, 2 * reference_error_K),
+              "melting trend unresolved under reference perturbations", fix)
         weights = ((j - n) / (j - i), (n - i) / (j - i))
 
         def predict(delta):
@@ -51,10 +96,10 @@ def melting(smiles, references_K):
             check(gap > 0, "reciprocal-gap extrapolation crosses a pole", fix)
             return LIMIT_K - 1 / gap
 
-    low, tm, high = (predict(d) for d in (-.5, 0, .5))
+    low, tm, high = (predict(d) for d in (-reference_error_K, 0, reference_error_K))
     check(150 <= low <= tm <= high <= 400, "unsupported melting range under input perturbations", fix)
     return report(tm_K=tm, reference_carbons=counts, carbon=n, limit_K=LIMIT_K,
                   extrapolated=not counts[0] < n < counts[-1],
                   method="fixed offset 5" if len(counts) == 1 else "local reciprocal gap",
-                  reference_stress_K=[low, high],
-                  warning="±0.5 K reference sensitivity only. Model error and crystal form require independent DSC.")
+                  reference_error_K=reference_error_K, reference_stress_K=[low, high],
+                  warning=f"±{reference_error_K:g} K reference sensitivity only. Model error and crystal form require independent DSC.")

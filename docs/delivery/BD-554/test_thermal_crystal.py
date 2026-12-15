@@ -1,5 +1,6 @@
 """Synthetic limits and end-to-end checks for the pure melting models. No source downloads."""
 from itertools import product
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -144,6 +145,119 @@ class Crystal(unittest.TestCase):
             with self.assertRaises(model.DomainError):
                 run("chain", include_crystal=1, **args)
 
+    def test_exploratory_parity_does_not_extend_fragment_or_default_domains(self):
+        for make, n in ((alcohol, 11), (acid, 15), (lambda i: "C"*i, 18)):
+            key = make(n)
+            refs = {make(i): finite(i) for i in (n-2, n+2)}
+            with self.assertRaises(model.DomainError):
+                thermal.melting(key, refs)
+            with self.assertRaises(model.DomainError):
+                model.fragments(key)
+            if make == acid:
+                with self.assertRaisesRegex(model.DomainError, "odd acids failed"):
+                    run("melting", smiles=key, references_K=refs, exploratory=True)
+                fit = thermal._trial_melting(key, refs, exploratory=True)
+            else:
+                fit = run("melting", smiles=key, references_K=refs, exploratory=True)
+            self.assertAlmostEqual(fit["tm_K"], finite(n))
+            self.assertTrue(fit["exploratory"])
+            self.assertFalse(fit["admitted"])
+            if make == acid:
+                self.assertIn("failed", fit["scope"])
+            for other in ({make(n-1): 300}, {key: 300}, {"C"*n+"(=O)OC": 300}):
+                with self.assertRaises(model.DomainError):
+                    thermal.melting(key, other, exploratory=True)
+        with self.assertRaises(model.DomainError):
+            thermal.melting(alcohol(11), {acid(9): 270}, exploratory=True)
+        with self.assertRaises(model.DomainError):
+            thermal.melting("C"*11, {"C"*9: 270}, exploratory=1)
+
+    def test_custom_reference_error_and_worst_shift_guard(self):
+        key = alcohol(6)
+        refs = {alcohol(10): 280, alcohol(12): 304}
+        fit = thermal.melting(key, refs, max_reference_shift_K=3)
+        shift = fit["worst_reference_shift_K"]
+        self.assertLess(shift, 3)
+        self.assertGreater(shift, 2.4)
+        self.assertGreater(fit["reference_stress_K"][1]-fit["reference_stress_K"][0], 3)
+        with self.assertRaises(model.DomainError):
+            thermal.melting(key, refs, max_reference_shift_K=shift-.001)
+        for change in (dict(reference_error_K=1, max_reference_shift_K=3),
+                       dict(reference_error_K=-1), dict(reference_error_K=True),
+                       dict(max_reference_shift_K=float("nan"))):
+            with self.assertRaises(model.DomainError):
+                thermal.melting(key, refs, **change)
+        for n in (6, 12, 18):
+            corners = [thermal.melting(alcohol(n), {alcohol(10): 280+a, alcohol(14): 303+b},
+                                       reference_error_K=0)["tm_K"] for a, b in product((-1, 1), repeat=2)]
+            fit = thermal.melting(alcohol(n), {alcohol(10): 280, alcohol(14): 303}, reference_error_K=1)
+            for expected, actual in zip([min(corners), max(corners)], fit["reference_stress_K"]):
+                self.assertAlmostEqual(expected, actual)
+
+    def test_curve_mixed_measured_and_estimated_temperature(self):
+        # Illustrative parameters only. The study replay checks the published coefficients.
+        params = dict(subgroups={"CH3": ["1", .9, .8], "CH2": ["1", .7, .5], "OH": ["5", 1., 1.2]},
+                      interaction_K={"1": {"5": 410}, "5": {"1": 230}})
+        specs = [dict(tm_K=300), dict(references_K={alcohol(14): 310, alcohol(16): 320})]
+        args = dict(pair=["C"*20, alcohol(18)], temperatures=specs, fusion_J_mol=[54000, 60000],
+                    target_x=[0., .27, 1.], exploratory=True, parameters=params)
+        result = run("crystal_curve", **args)
+        self.assertFalse(result["admitted"])
+        reverse = run("crystal_curve", **dict(args, pair=args["pair"][::-1], temperatures=specs[::-1],
+                                              fusion_J_mol=args["fusion_J_mol"][::-1], target_x=[1., .73, 0.]))
+        for method in ("ideal_K", "unifac_K"):
+            self.assertEqual(result[method][0], result["temperatures"][1]["tm_K"])
+            self.assertEqual(result[method][-1], 300)
+            for t, u in zip(result[method], reverse[method]):
+                self.assertAlmostEqual(t, u)
+        self.assertNotEqual(result["ideal_K"][1], result["unifac_K"][1])
+        for changes in (dict(temperatures=[specs[0], dict(tm_K=330, **specs[1])]),
+                        dict(temperatures=[specs[0], dict(references_K={alcohol(18): 310})]),
+                        dict(pair=[alcohol(14), alcohol(18)]), dict(target_x=[True]),
+                        dict(fusion_J_mol=[55000, 0]), dict(parameters=dict(params, interaction_K={"1": {"5": 410}})),
+                        dict(parameters=dict(params, subgroups=dict(params["subgroups"], OH=["1", 1, 1]))),
+                        dict(temperatures=[specs[0], dict(specs[1], max_reference_shift_K=0)])):
+            with self.assertRaises(model.DomainError):
+                run("crystal_curve", **(args | changes))
+
+    def test_failed_odd_acid_family_requires_measured_input_on_both_paths(self):
+        refs = {acid(9): 286, acid(13): 312}
+        params = dict(subgroups={"CH3": ["1", .9, .8], "CH2": ["1", .7, .5], "COOH": ["20", 1., 1.2]},
+                      interaction_K={"1": {"20": 410}, "20": {"1": 230}})
+        args = dict(pair=[acid(7), "C"*20], fusion_J_mol=[18000, 53000], target_x=[.3],
+                    exploratory=True, parameters=params)
+        for operation, inputs in [("melting", dict(smiles=acid(7), references_K=refs, exploratory=True)),
+                                  ("crystal_curve", dict(args, temperatures=[dict(references_K=refs), dict(tm_K=313)]))]:
+            with self.assertRaisesRegex(model.DomainError, "odd acids failed") as caught:
+                run(operation, **inputs)
+            self.assertIn("measured fusion", caught.exception.detail["fix"])
+        result = run("crystal_curve", **args, temperatures=[dict(tm_K=262), dict(tm_K=313)])
+        self.assertEqual(result["temperatures"][0]["origin"], "supplied")
+        self.assertFalse(result["admitted"])
+
+    def test_solid_branch_matches_piecewise_equilibrium(self):
+        from math import log
+        params = dict(subgroups={"CH3": ["1", .9, .8], "CH2": ["1", .7, .5]}, interaction_K={})
+        args = dict(pair=["C"*16, "C"*18], fusion_J_mol=[10000, 10000], target_x=[0, .5, .99, 1],
+                    temperatures=[dict(tm_K=330), dict(tm_K=330)], exploratory=True, parameters=params)
+        branch = dict(transition_K=320, transition_J_mol=20000)
+        base = run("crystal_curve", **args)
+        result = run("crystal_curve", **args, solid_transitions=[branch, None])
+        expected = 30000/(10000/330 + 20000/320 - 8.31446261815324*log(.5))
+        self.assertAlmostEqual(result["ideal_K"][1], expected)
+        reverse = run("crystal_curve", **dict(args, pair=args["pair"][::-1], target_x=[1, .5, .01, 0]),
+                      solid_transitions=[None, branch])
+        for key in ("ideal_K", "unifac_K"):
+            self.assertGreater(result[key][1], base[key][1])
+            self.assertEqual(result[key][2:], base[key][2:])
+            self.assertEqual(result[key][0], 330)
+            for a, b in zip(result[key], reverse[key]):
+                self.assertAlmostEqual(a, b)
+        for bad in ([None], [None, None], [branch, 3], [dict(branch, transition_K=330), None],
+                    [dict(branch, transition_K=True), None], [dict(branch, transition_J_mol=-1), None]):
+            with self.assertRaises(model.DomainError):
+                run("crystal_curve", **args, solid_transitions=bad)
+
     def test_cli_json_and_duplicate_rejection(self):
         request = json.dumps(dict(operation="melting", inputs=dict(smiles=acid(14), references_K={acid(12): 318})))
         for raw, code in ((request, 0), (request.replace("318", "true"), 2),
@@ -151,7 +265,7 @@ class Crystal(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-IB", "-Werror", str(HERE/"thermal.py"), "-"],
                                   text=True, input=raw, capture_output=True, timeout=10)
             self.assertEqual(proc.returncode, code, proc.stderr)
-            report = json.loads(proc.stdout)
+            report = model.mw["document"](StringIO(proc.stdout))
             self.assertEqual(report["colour"], "Estimated")
             if code:
                 self.assertTrue(report["refusal"].startswith("FCHEM-"))
