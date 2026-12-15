@@ -26,6 +26,8 @@ export default async function hero(root: HTMLElement) {
   const state = { water: FOAM.water, index: FOAM.index, iso: "tdi", dry: false };
   /** The drawing loop; set once the scene exists. Changes before then are drawn by its first frame. */
   let view: { poke(): void } | undefined;
+  /** Set when a pin's width may have changed (new text, a resize, a font); the next frame measures them again. */
+  let stale = true;
 
   let gl: ReturnType<typeof beaker> | undefined;
   try {
@@ -46,6 +48,7 @@ export default async function hero(root: HTMLElement) {
     t.className = `tag ${tag}`;
     t.textContent = tag === "input" ? "Input" : tag === "computed" ? "Computed" : "Refused";
     el.classList.toggle("off", tag === "refused");
+    stale = true;
   };
 
   function compute() {
@@ -136,16 +139,36 @@ export default async function hero(root: HTMLElement) {
     },
     { passive: true },
   );
+  // Each pin's width is read only after something that can change it, and all of them before any pin is moved, so a
+  // frame never forces a style pass between pins; a pin is written only when where it sits or whether it shows changes.
+  const placed = [...pins].map(([id, el]) => ({ id, el, left: el.classList.contains("l"), w: 0, moved: "" }));
+  const remeasure = () => {
+    stale = true;
+  };
+  const sizes = new ResizeObserver(remeasure);
+  for (const p of placed) sizes.observe(p.el, { box: "border-box" });
+  addEventListener("resize", remeasure);
+  document.fonts.addEventListener("loadingdone", remeasure);
   const drawing = loop(stage, (dt) => {
     scene.frame(dt, at, !reduced);
-    for (const [id, el] of pins) {
-      const p = at[id];
-      if (!p) continue;
+    if (stale) {
+      stale = false;
+      for (const p of placed) p.w = p.el.offsetWidth;
+    }
+    for (const p of placed) {
+      const a = at[p.id];
+      if (!a) continue;
       // The dot sits 0.42rem inside the pill's end, which the CSS translate accounts for.
-      const w = el.offsetWidth;
-      const x = el.classList.contains("l") ? Math.max(p.x, minX + w - 7) : Math.min(p.x, maxX - w + 7);
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
-      el.hidden = p.hidden;
+      const x = p.left ? Math.max(a.x, minX + p.w - 7) : Math.min(a.x, maxX - p.w + 7);
+      const moved = `translate3d(${x.toFixed(1)}px, ${a.y.toFixed(1)}px, 0)`;
+      if (moved !== p.moved) {
+        p.el.style.transform = moved;
+        p.moved = moved;
+      }
+      if (p.el.hidden !== a.hidden) {
+        p.el.hidden = a.hidden;
+        stale = true;
+      }
     }
     // With reduced motion the scene jumps to each new state, so one more frame settles it.
     if (reduced && !scene.settled()) drawing.poke();
