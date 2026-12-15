@@ -48,7 +48,7 @@ impl Dirs {
 /// One arm: a libtest test in a package's integration-test target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Arm {
-    /// The package (`xtask`, `fchem-runtime`).
+    /// The workspace package containing this integration test.
     pub package: &'static str,
     /// The `[[test]]` target (`tests/<target>.rs`).
     pub target: &'static str,
@@ -101,17 +101,16 @@ pub struct Entry {
 }
 
 const fn x(target: &'static str, test: &'static str, dirs: Dirs) -> Arm {
-    Arm {
-        package: "xtask",
-        target,
-        test,
-        dirs,
-    }
+    arm("xtask", target, test, dirs)
 }
 
 const fn rt(target: &'static str, test: &'static str, dirs: Dirs) -> Arm {
+    arm("fchem-runtime", target, test, dirs)
+}
+
+const fn arm(package: &'static str, target: &'static str, test: &'static str, dirs: Dirs) -> Arm {
     Arm {
-        package: "fchem-runtime",
+        package,
         target,
         test,
         dirs,
@@ -662,6 +661,89 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     },
+    // Run the user-facing integration targets too. A successful journey does not exercise
+    // a malformed CLI invocation, a foreign weighing record or reordered exposures.
+    Entry {
+        name: "formula-balance",
+        lane: Lane::Merge,
+        kind: Kind::Battery {
+            package: "fchem-formula",
+            tests: &["formula_cli"],
+        },
+        bead: "BD-034",
+        ids: "§13.2; reaction balance and refusal",
+        timeout_s: 1800,
+        arms: &[
+            arm(
+                "fchem-formula",
+                "formula_cli",
+                "balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate",
+                Honest,
+            ),
+            arm(
+                "fchem-formula",
+                "formula_cli",
+                "balance_cli_refuses_ambiguity_unused_species_duplicate_compositions_and_wrong_sides",
+                Planted,
+            ),
+        ],
+    },
+    Entry {
+        name: "weighed-recipe",
+        lane: Lane::Merge,
+        kind: Kind::Battery {
+            package: "fchem-formulation",
+            tests: &["recipe_cli", "weighed_feed"],
+        },
+        bead: "BD-554",
+        ids: "§31.8; shared calibration and article accounting",
+        timeout_s: 1800,
+        arms: &[
+            arm(
+                "fchem-formulation",
+                "recipe_cli",
+                "weighed_command_reconciles_a_whole_article_and_its_retained_components",
+                Both,
+            ),
+            arm(
+                "fchem-formulation",
+                "weighed_feed",
+                "shared_calibration_returns_sharp_bounds_and_feasible_joint_points",
+                Honest,
+            ),
+            arm(
+                "fchem-formulation",
+                "weighed_feed",
+                "mismatched_records_and_nonphysical_supports_refuse",
+                Planted,
+            ),
+        ],
+    },
+    Entry {
+        name: "exposure-history",
+        lane: Lane::Merge,
+        kind: Kind::Battery {
+            package: "fchem-specimen",
+            tests: &["exposure_history"],
+        },
+        bead: "BD-045",
+        ids: "ExposureHistoryId; ordered specimen exposure",
+        timeout_s: 1800,
+        arms: &[
+            arm(
+                "fchem-specimen",
+                "exposure_history",
+                "exposure_metamorphic_reorder_changes_the_cache_key",
+                Honest,
+            ),
+            arm(
+                "fchem-specimen",
+                "exposure_history",
+                "exposure_unit_segment_refusals",
+                Planted,
+            ),
+        ],
+    },
     Entry {
         name: "journeys",
         lane: Lane::Merge,
@@ -670,6 +752,26 @@ pub const REGISTRY: &[Entry] = &[
         ids: "§37.0; D-002; INV-WEDGE-03",
         timeout_s: 3000,
         arms: &[
+            x(
+                "ci_registry",
+                "merge_runs_the_user_workflow_integration_targets",
+                Honest,
+            ),
+            x(
+                "ci_registry",
+                "a_battery_cannot_claim_unscheduled_arms",
+                Planted,
+            ),
+            x(
+                "journey_e2e",
+                "illustrative_quantities_and_withholding_survive_the_json_boundary",
+                Both,
+            ),
+            x(
+                "journey_e2e",
+                "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities",
+                Both,
+            ),
             x("ci_journeys", "red_receipts_are_red", Planted),
             x(
                 "ci_journeys",
@@ -1138,6 +1240,9 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "plan-check"),
     (Lane::Merge, "plan-schedule"),
     (Lane::Merge, "no-github-actions"),
+    (Lane::Merge, "formula-balance"),
+    (Lane::Merge, "weighed-recipe"),
+    (Lane::Merge, "exposure-history"),
     (Lane::Merge, "journeys"),
     (Lane::Nightly, "envelope-battery"),
     (Lane::Nightly, "lab-battery"),
@@ -1173,6 +1278,18 @@ pub fn self_check(registry: &[Entry], expected: &[(Lane, &str)]) -> Vec<String> 
         }
         if matches!(e.kind, Kind::Missing { .. }) {
             continue;
+        }
+        // Batteries do not get a second arm run. An omitted target cannot supply evidence,
+        // even if a different binary happens to print a passing test with the same name.
+        if let Kind::Battery { package, tests } = e.kind {
+            for a in e.arms {
+                if a.package != package || !tests.contains(&a.target) {
+                    findings.push(format!(
+                        "registry: `{}` does not run {}::{} for arm {}",
+                        e.name, a.package, a.target, a.test
+                    ));
+                }
+            }
         }
         if !e.arms.iter().any(|a| a.dirs.planted()) {
             findings.push(format!(

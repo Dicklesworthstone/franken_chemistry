@@ -85,6 +85,85 @@ fn every_check_that_exists_today_is_registered_with_its_invocation() {
 }
 
 #[test]
+fn merge_runs_the_user_workflow_integration_targets() {
+    use xtask::ci::run::cargo_test_args;
+
+    let merge = registry::lane_entries(REGISTRY, Lane::Merge);
+    let entry = |name: &str| *merge.iter().find(|e| e.name == name).unwrap();
+    const CASES: &[(&str, &str, &[&str])] = &[
+        ("formula-balance", "fchem-formula", &["formula_cli"]),
+        (
+            "weighed-recipe",
+            "fchem-formulation",
+            &["recipe_cli", "weighed_feed"],
+        ),
+        ("exposure-history", "fchem-specimen", &["exposure_history"]),
+    ];
+    for &(name, package, required) in CASES {
+        let Kind::Battery {
+            package: actual,
+            tests,
+        } = entry(name).kind
+        else {
+            panic!("{name} should run the integration tests");
+        };
+        let args = cargo_test_args(actual, &tests.iter().copied().collect());
+        assert!(
+            args.windows(2).any(|w| w[0] == "-p" && w[1] == package),
+            "{args:?}"
+        );
+        for &target in required {
+            assert!(
+                args.windows(2).any(|w| w[0] == "--test" && w[1] == target),
+                "{args:?}"
+            );
+        }
+    }
+
+    let journeys = entry("journeys");
+    assert_eq!(journeys.kind, Kind::Journeys);
+    for test in [
+        "illustrative_quantities_and_withholding_survive_the_json_boundary",
+        "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities",
+    ] {
+        assert!(
+            journeys
+                .arms
+                .iter()
+                .any(|a| a.package == "xtask" && a.target == "journey_e2e" && a.test == test),
+            "{test}"
+        );
+    }
+}
+
+#[test]
+fn a_battery_cannot_claim_unscheduled_arms() {
+    let mut entry = *REGISTRY
+        .iter()
+        .find(|e| e.name == "weighed-recipe")
+        .unwrap();
+    for kind in [
+        Kind::Battery {
+            package: "fchem-formulation",
+            tests: &["recipe_cli"],
+        },
+        Kind::Battery {
+            package: "fchem-formula",
+            tests: &["recipe_cli", "weighed_feed"],
+        },
+    ] {
+        entry.kind = kind;
+        let findings = self_check(&[entry], &[]);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.contains("does not run fchem-formulation::weighed_feed")),
+            "{findings:?}"
+        );
+    }
+}
+
+#[test]
 fn checks_that_do_not_exist_yet_are_missing_with_their_owners() {
     let owner = |name: &str| match REGISTRY
         .iter()
