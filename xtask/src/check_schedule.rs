@@ -1181,7 +1181,8 @@ mod tests {
         let verdict = evaluate_schedule(&schedule, &meta, &BTreeSet::new());
         assert!(verdict.is_ok(), "unexpected findings: {verdict}");
         assert_eq!(verdict.breadth_count, 0);
-        assert_eq!(verdict.closed_limit, 12);
+        // M0 closes at 13: the 12 of ADR-016.9 plus fchem-xcheck (owner ruling 2026-12-15, FW-58.02).
+        assert_eq!(verdict.closed_limit, 13);
         assert!(!verdict.has_rule(RuleKind::KillPort02));
     }
 
@@ -1208,7 +1209,7 @@ mod tests {
     #[test]
     fn rule_kill_port_02_fires_when_more_crates_than_closed_count() {
         let mut schedule = committed_schedule();
-        // Add a 13th crate onto open M0 without raising M0's closed count (12).
+        // Add a 14th crate onto open M0 without raising M0's closed count (13).
         schedule.rows[0]
             .crates
             .push(crate::schedule::ScheduledCrate {
@@ -1225,8 +1226,8 @@ mod tests {
         let verdict = evaluate_schedule(&schedule, &meta, &BTreeSet::new());
         assert!(!verdict.is_ok());
         assert!(verdict.has_rule(RuleKind::KillPort02));
-        assert_eq!(verdict.breadth_count, 13);
-        assert_eq!(verdict.closed_limit, 12);
+        assert_eq!(verdict.breadth_count, 14);
+        assert_eq!(verdict.closed_limit, 13);
     }
 
     #[test]
@@ -1393,7 +1394,7 @@ mod tests {
 
     #[test]
     fn rule_adr_118_extraction_record_admits_fchem_core_without_breadth_count() {
-        // All 12 M0 crates + extracted fchem-core (13 crates total + xtask).
+        // All 13 M0 crates + extracted fchem-core (14 crates total + xtask).
         let base = committed_schedule();
         let mut pkgs = vec![pkg("xtask", "xtask/Cargo.toml", &[])];
         for c in &base.rows[0].crates {
@@ -1410,12 +1411,12 @@ mod tests {
         pkgs.push(pkg("fchem-core", "crates/fchem-core/Cargo.toml", &[]));
         let meta = metadata_from_pkgs(pkgs);
 
-        // Without the extraction record: fails as off-row + KILL-PORT-02 (and exceeds 12).
+        // Without the extraction record: fails as off-row + KILL-PORT-02 (and exceeds 13).
         let v_without = evaluate_schedule(&base, &meta, &BTreeSet::new());
         assert!(!v_without.is_ok());
         assert!(v_without.has_rule(RuleKind::OffRowCrate));
         assert!(v_without.has_rule(RuleKind::KillPort02));
-        assert_eq!(v_without.breadth_count, 13);
+        assert_eq!(v_without.breadth_count, 14);
 
         // With the pre-approved ADR-118 extraction record: accepted and NOT counted as breadth.
         let mut with_extraction = base;
@@ -1439,8 +1440,8 @@ mod tests {
             Schedule::parse(&with_extraction.to_toml_string()).expect("extraction round-trips");
         let v_with = evaluate_schedule(&roundtripped, &meta, &BTreeSet::new());
         assert!(v_with.is_ok(), "ADR-118 extraction should pass: {v_with}");
-        assert_eq!(v_with.breadth_count, 12);
-        assert_eq!(v_with.closed_limit, 12);
+        assert_eq!(v_with.breadth_count, 13);
+        assert_eq!(v_with.closed_limit, 13);
     }
 
     #[test]

@@ -13,6 +13,7 @@ members = [
     "crates/fchem-runtime",
     "crates/fchem-specimen",
     "crates/fchem-vv",
+    "crates/fchem-xcheck",
     "xtask",
 ]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]

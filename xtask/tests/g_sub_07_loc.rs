@@ -368,7 +368,8 @@ fn cli_loc_runs_on_real_workspace_and_writes_dated_receipt() {
     validate_kill_sub_04_json(&obj["kill_sub_04"])
         .expect("live KILL-SUB-04 satisfies §54.0 rule 7");
     let crates = obj["crates"].as_array().unwrap();
-    assert_eq!(crates.len(), 36, "all 36 §44.2 rows must appear in receipt");
+    // The 36 rows of §44.2 plus fchem-xcheck, admitted by owner ruling 2026-12-15 (FW-58.02).
+    assert_eq!(crates.len(), 37, "all 36 §44.2 rows and fchem-xcheck must appear in receipt");
 }
 
 /// BD-027.20. Use two actual commits, including a module move, with no

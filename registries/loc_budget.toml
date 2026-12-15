@@ -30,7 +30,7 @@ paths = ["data", "xtask/tests/fixtures", "crates/fchem-elements/data"]
 note = "Recalibrated M0 TARGET baseline (OWNER-RULING-001 / ADR-124, custody: cooperative) after landing the four curated CC-BY data/chemdb/ packs, data/chemreg/, and data/journeys/ (604,138 B in data/, 145,041 B in xtask/tests/fixtures/, 22,636 B in crates/fchem-elements/data/; prior bootstrap baseline was 89,222 B before data/chemdb populated), keeping the exact 1.15x ceiling ratio"
 
 # =============================================================================
-# M0 (12 main crates + xtask)
+# M0 (13 main crates + xtask: the 12 of ADR-016 plus fchem-xcheck by owner ruling 2026-12-15)
 # =============================================================================
 
 [[crate]]
@@ -188,6 +188,19 @@ reserved = false
 slice_by_row = { M0 = { low = 4000, high = 8000 } }
 charter = "Gauntlet drivers, planted fixtures, fchem-claims.json, fs-vvreg wrapper and M0 journey harness (exempt from 14-day freeze, CGR-06)"
 families = ["claims", "fixtures", "gauntlet", "harness", "journey", "planted", "refusal", "vvreg"]
+
+[[crate]]
+name = "fchem-xcheck"
+row = "M0"
+workspace = "main"
+target_low = 800
+target_high = 1600
+ceiling = 1840
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 800, high = 1600 } }
+charter = "Clean-room second molar-mass enclosure checker: own rational arithmetic, formula reader and CIAAW 2024 / CODATA 2022 transcription, sharing no code with fchem-elements or fchem-formula (owner ruling 2026-12-15; FW-58.02)"
+families = ["data", "error", "formula", "rational"]
 
 [[crate]]
 name = "xtask"

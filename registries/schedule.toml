@@ -169,8 +169,8 @@ exits_at = "G-WEDGE-00"
 latest_close_month = 2
 status = "open"
 closed = "yes"
-cumulative_main_crates = 12
-cumulative_note = "12 + xtask (closed minimum per ADR-016.9)"
+cumulative_main_crates = 13
+cumulative_note = "13 + xtask: the 12 of ADR-016.9 plus fchem-xcheck, admitted by owner ruling 2026-12-15 (FW-58.02)"
 worker_crates = 0
 mcp_crates = 0
 worker_mcp_note = "0 / 0"
@@ -188,6 +188,7 @@ crates = [
   { name = "fchem-packs", layer = "L1", adr = "ADR-006, ADR-016.13", condition = "thin M0 slice; evidence_bridge split with fchem-claim" },
   { name = "fchem-runtime", layer = "L0", adr = "ADR-016.13", condition = "thin M0 slice; sole Cx constructor" },
   { name = "fchem-vv", layer = "UTIL", adr = "ADR-016.7", condition = "exempt from 14-day freeze (CGR-06)" },
+  { name = "fchem-xcheck", layer = "L0", adr = "ADR-016", condition = "owner ruling 2026-12-15 (FW-58.02): clean-room second molar-mass checker; no fchem-* dependencies" },
 ]
 
 [[row]]
@@ -197,8 +198,8 @@ exits_at = "G-WEDGE-01"
 latest_close_month = 6
 status = "gated"
 closed = "yes"
-cumulative_main_crates = 22
-cumulative_note = "22 + xtask"
+cumulative_main_crates = 23
+cumulative_note = "23 + xtask (22 + fchem-xcheck)"
 worker_crates = 1
 mcp_crates = 0
 worker_mcp_note = "1 (after G-WK-00) / 0"
@@ -223,8 +224,8 @@ exits_at = "G-WEDGE-02"
 latest_close_month = 12
 status = "gated"
 closed = "yes"
-cumulative_main_crates = 27
-cumulative_note = "27 + xtask (26 without io, or before process's data condition holds; 25 with both rows unopened)"
+cumulative_main_crates = 28
+cumulative_note = "28 + xtask (27 without io, or before process's data condition holds; 26 with both rows unopened; each counts fchem-xcheck)"
 worker_crates = 2
 mcp_crates = 1
 worker_mcp_note = "2 / 1"
@@ -244,8 +245,8 @@ exits_at = "G-WEDGE-03"
 latest_close_month = 18
 status = "gated"
 closed = "yes"
-cumulative_main_crates = 28
-cumulative_note = "28 + xtask (27 if KILL-RUNG-04 fired; the row then stays gated, never dropped)"
+cumulative_main_crates = 29
+cumulative_note = "29 + xtask (28 if KILL-RUNG-04 fired; the row then stays gated, never dropped; counts fchem-xcheck)"
 worker_crates = 2
 mcp_crates = 1
 worker_mcp_note = "2 / 1"
@@ -260,8 +261,8 @@ opens_at = "per-lane-gate"
 exits_at = "per-lane-exit"
 status = "gated"
 closed = "by construction"
-cumulative_main_crates = 28
-cumulative_note = "28 + [M]; [V] fchem-viz in adapters/viz/ outside main-workspace count"
+cumulative_main_crates = 29
+cumulative_note = "29 + [M] (counts fchem-xcheck); [V] fchem-viz in adapters/viz/ outside main-workspace count"
 worker_mcp_note = "—"
 condition = "[M] lanes, each only after its own gate (KILL-PORT-01; no QM crate before month 12, D-014); [V] fchem-viz only under OPEN-SUB-40 (b) (ADR-042), in its own workspace and outside the main-workspace count"
 crates = [

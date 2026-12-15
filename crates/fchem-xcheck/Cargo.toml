@@ -1,22 +1,15 @@
 [package]
 name = "fchem-xcheck"
-version = "0.1.0"
-edition = "2024"
-license-file = "../../LICENSE"
-repository = "https://github.com/Dicklesworthstone/franken_chemistry"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
 publish = false
 description = "A second molar-mass enclosure checker, written clean-room with its own rational arithmetic, formula reader and atomic-weight transcription."
 
-# Self-rooted on purpose (FW-58.02). The checker must share no code with the main workspace, and
-# `registries/schedule.toml` has no row or layer for it: as a main-workspace member it would fail
-# `check-layers/missing-layer` and the schedule's off-row and KILL-PORT-02 rules. Its own empty workspace
-# keeps it off the main graph. Run it with `cargo test --manifest-path crates/fchem-xcheck/Cargo.toml -j 1`.
-[workspace]
-
+# A main-workspace member by owner ruling (2026-12-15; FW-58.02), on the M0 row of registries/schedule.toml.
+# It must still share no code with the crates it checks: keep [dependencies] free of fchem-* crates.
 [dependencies]
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[profile.release]
-overflow-checks = true
+[lints]
+workspace = true

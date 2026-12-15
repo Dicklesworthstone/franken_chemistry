@@ -914,6 +914,8 @@ mod tests {
             ("fchem-packs", RowId::M0, 5000, 10000, false, false),
             ("fchem-runtime", RowId::M0, 2000, 5000, false, false),
             ("fchem-vv", RowId::M0, 4000, 8000, true, false),
+            // Admitted by owner ruling 2026-12-15 (FW-58.02); not in the §44.2 table.
+            ("fchem-xcheck", RowId::M0, 800, 1600, false, false),
             ("xtask", RowId::M0, 3000, 6000, true, false),
             ("fchem-rung-gc", RowId::M1, 4000, 8000, false, false),
             ("fchem-rung-network", RowId::M1, 6000, 12000, false, false),
@@ -972,10 +974,11 @@ mod tests {
             .filter(|c| c.workspace == "main")
             .map(|c| c.target_high)
             .sum();
-        assert_eq!((main_low, main_high), (133_500, 268_500));
+        // §44.2 totals plus the fchem-xcheck row (800-1,600) admitted by owner ruling 2026-12-15.
+        assert_eq!((main_low, main_high), (133_500 + 800, 268_500 + 1_600));
         let all_low: u64 = budget.crates.iter().map(|c| c.target_low).sum();
         let all_high: u64 = budget.crates.iter().map(|c| c.target_high).sum();
-        assert_eq!((all_low, all_high), (146_000, 295_500));
+        assert_eq!((all_low, all_high), (146_000 + 800, 295_500 + 1_600));
     }
 
     #[test]

@@ -1227,34 +1227,35 @@ mod tests {
         let reparsed = Schedule::parse(&serialized).expect("round-tripped schedule parses");
         assert_eq!(parsed, reparsed);
 
-        // Verify §44.3 row counts, Closed values, and §17.7 citation.
+        // Verify §44.3 row counts, Closed values, and §17.7 citation. M0 holds the 12 crates of ADR-016.9 plus
+        // fchem-xcheck, admitted by owner ruling 2026-12-15 (FW-58.02), so every cumulative count is one above §44.3.
         let m0 = parsed.row(RowId::M0).unwrap();
-        assert_eq!(m0.crates.len(), 12);
-        assert_eq!(m0.cumulative_main_crates, 12);
+        assert_eq!(m0.crates.len(), 13);
+        assert_eq!(m0.cumulative_main_crates, 13);
         assert_eq!(m0.closed, ClosedKind::Yes);
         assert_eq!(m0.worker_crates, Some(0));
         assert_eq!(m0.mcp_crates, Some(0));
 
         let m1 = parsed.row(RowId::M1).unwrap();
         assert_eq!(m1.crates.len(), 10);
-        assert_eq!(m1.cumulative_main_crates, 22);
+        assert_eq!(m1.cumulative_main_crates, 23);
         assert_eq!(m1.closed, ClosedKind::Yes);
         assert_eq!(m1.worker_crates, Some(1));
         assert_eq!(m1.mcp_crates, Some(0));
 
         let m2 = parsed.row(RowId::M2).unwrap();
         assert_eq!(m2.crates.len(), 5);
-        assert_eq!(m2.cumulative_main_crates, 27);
+        assert_eq!(m2.cumulative_main_crates, 28);
         assert_eq!(m2.closed, ClosedKind::Yes);
         assert_eq!(m2.worker_crates, Some(2));
         assert_eq!(m2.mcp_crates, Some(1));
+        assert!(m2.cumulative_note.contains("27"));
         assert!(m2.cumulative_note.contains("26"));
-        assert!(m2.cumulative_note.contains("25"));
         assert!(m2.condition.contains("ADR-040"));
 
         let m3 = parsed.row(RowId::M3).unwrap();
         assert_eq!(m3.crates.len(), 1);
-        assert_eq!(m3.cumulative_main_crates, 28);
+        assert_eq!(m3.cumulative_main_crates, 29);
         assert_eq!(m3.closed, ClosedKind::Yes);
         assert!(m3.condition.contains("BET-09"));
         assert!(m3.condition.contains("§17.7"));
@@ -1265,7 +1266,7 @@ mod tests {
         assert_eq!(m3_m6.closed, ClosedKind::ByConstruction);
         assert!(m3_m6.condition.contains("ADR-042"));
 
-        // Verify cumulative arithmetic and exact 28 main-workspace crates from §44.2-§44.3.
+        // Verify cumulative arithmetic: the 28 main-workspace crates of §44.2-§44.3 plus fchem-xcheck.
         assert_eq!(m0.crates.len(), m0.cumulative_main_crates);
         assert_eq!(m0.crates.len() + m1.crates.len(), m1.cumulative_main_crates);
         assert_eq!(
