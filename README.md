@@ -10,7 +10,12 @@
 [![runtime: asupersync](https://img.shields.io/badge/runtime-asupersync-orange.svg)](https://github.com/Dicklesworthstone/asupersync)
 [![deps: Franken-only runtime](https://img.shields.io/badge/deps-Franken--only_runtime-black.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 
-**A bottom-up virtual chemistry and materials-design system, and a gym for virtual experiments, in pure memory-safe Rust on asupersync, the franken suite and FrankenSim. Elements, molecules, polymers, formulations, process routes and specimens get exact, state-qualified identities. Virtual standard tests (DSC, DMA, contact transients, compression set, sorption and others) run on them through a scale ladder that reaches from group contribution to FrankenSim's continuum solvers; every result is scored against a requirement beside mandatory null comparators, and every task is audited against foil materials first. Every number is a typed claim (`Verified` only for model-free enclosures, `Estimated` for every model output, `Validated(regime)` only through one admission verifier, deny-all today) or a typed refusal that names the measurement or experiment set that would decide the question, or states that no available observable can. It extends FrankenSim's materials database with measured, licence-clean cards and never forks it. Built for formulators, materials scientists and product engineers, with AI design agents as the primary users.**
+**FrankenChemistry is a partly implemented Rust laboratory for materials design. Today you can balance a reaction, check a formulation against weighing records and trace why the coating example refuses to predict service life.** [How we know](web/src/claims.ts)
+
+The goal is to carry a material from molecules through processing and specimen history to virtual tests in
+FrankenSim. The plan calls for comparisons with simple alternatives and controls before a design earns a
+recommendation. A calculation alone cannot validate a material. Models yield `Estimated` results and the
+admission verifier currently denies validation.
 
 </div>
 
@@ -178,8 +183,17 @@ Each corrected mass is the scale times the indicated grams plus the offset in gr
 asks whether one calibration can reproduce **all** programmed feed masses. For this synthetic batch,
 `command_match` finds a possible weighing at scale 1 and offset 0 g. Changing only the water reading from
 0.060 to 0.061 g leaves each programmed mass inside its own range, yet no common calibration works.
+Subtracting the catalyst reading cancels the offset. The target difference is 10 mg and the indicated
+difference is 11 mg, so the scale would have to be 10/11. The balance allows only 99/100 through 101/100.
+On failure, `command_match.conflict` identifies the original constraints and their contradictory bounds.
 The check can run alone. An incompatible result still exits successfully. Read `command_match.status`
 to distinguish the outcomes.
+
+Run `bun web/src/weigh-oracle.ts` to compare the packaged WebAssembly module with exact vertex
+enumeration on 100,000 synthetic records. The default requires a certificate for each negative answer.
+For a local comparison with an older module, `bun web/src/weigh-oracle.ts 100000 --allow-legacy`
+reports the number of certificates separately. A preview can explain a contradiction from the
+displayed readings. Packaging and the publication build require the engine's own evidence.
 
 `--balance-point` selects a separate example inside the original support. Here the six feed
 weighings total 163.1661 g. The finished article weighs 126.24 g, leaving 36.9261 g of unassigned loss.
@@ -494,6 +508,12 @@ after rounding. It keeps the measurement uncertainties unstated.
 
 ## What "implemented" means here
 
+The [guide to calculation guarantees](docs/rigor/STATEMENTS.md) explains what each interval, balance and
+weighing verdict establishes. It includes the input assumptions, a nearby false inference and the tests
+that distinguish the two. The [trust model](docs/rigor/TRUST_MODEL.md) names checks that reuse the
+producer's code or data. Run `python3 -I planning/tools/check_trust_model.py` to check both guides against
+the claim registry, pinned tables, dependency locks and Rust declarations. This does not run the Rust tests.
+
 A capability is *implemented* only when all seven items of plan §0.2 hold:
 
 1. code in the crate the crate map assigns;
@@ -553,14 +573,13 @@ sealed before it existed, and FrankenSim's database gains a measured, licence-cl
 | Agents | `fchem` (JSON-lines robot CLI), `fchemd` (job daemon, single ledger writer) and `fchem-mcp` with the same verb schema. A Claim Passport on every number, mandatory dry runs, idempotency keys and `next_actions` (§29). |
 | Safety | Pure Rust. `#![forbid(unsafe_code)]` at every first-party crate root. No FFI, PyO3 bridge or runtime subprocess to external chemistry codes; external tools are offline oracles only (§47; NONGOAL-04). |
 
-**What is new, and what is not.** Provenance graphs and physical-property records are not new. AiiDA records data and
-process provenance and automates reproducible workflows; OpenFF Evaluator represents physical properties with
-thermodynamic state, uncertainty, source and parameter gradients (§1.2; Appendix I.4). The plan found no system that
-joins those records to the manufacturing route, with exact state-qualified identity from recipe to specimen history,
-one claim authority, lab-shaped virtual records, mandatory data-only comparators, sealed predictions and refusals that
-name the next measurement. It states its novelty as a falsifiable research claim, not a categorical one: composed,
-these pieces should improve formulation and process decisions at equal data and compute over the same pieces used
-separately (BET-42, BET-49). If BET-42 fails, the integrated graph stays a provenance view (§2).
+**What the integration should improve.** AiiDA records workflow provenance, OpenFF Evaluator represents
+physical properties and HELAO connects experiments with analysis. The [prior work comparison](docs/lab-notebook/NOVELTY_LOG.md)
+explains how these relate to the plan (§1.2 and Appendix I). FrankenChemistry aims to connect recipe, route
+and specimen history with sealed predictions, explicit permissions and refusals that name the next measurement.
+BET-180 compares decisions from the integrated system with decisions from the same parts used separately at
+equal budgets. BET-42 and BET-49 test individual families. A better decision would support usefulness.
+Historical priority requires separate evidence.
 
 ---
 
@@ -959,7 +978,7 @@ the latest a gate may close, and a kill whose measurement has not run by its dat
 |---|---|---|---|---|
 | Week 1 | week 1 | week-1 receipts | 0, plus two off-graph probes | none |
 | M0 | 0–2 | G-WEDGE-00 | 12 + `xtask` | `Verified` exact arithmetic and enclosures; `Estimated` Prior; typed refusals |
-| M1 | 2–6 | G-WEDGE-01 | 22 + `xtask` | "Tooling and PCM thermal handoff proven"; Rank-only `Estimated` beside R∅ |
+| M1 | 2–6 | G-WEDGE-01 | 22 + `xtask` | Demonstrate tooling and PCM thermal handoff; Rank-only `Estimated` beside R∅ |
 | M2 | 6–12 | G-WEDGE-02 | 27 | ER-E1 "Estimated, benchmark-scored" where rights-cleared sets exist; every planted service-life query refused |
 | M3 | 12–18 | G-WEDGE-03 | 28 + gated lanes | MechanismDiscrimination from measured markers; DUR1 measured; the MD per-slot decision recorded |
 | M4 | 18–24 | G-WEDGE-04 | 28 + graduated lanes | DUR2 comparisons; first ER-V attempts through `fchem-admit`, or the recorded no-ER-V disposition; BET-14 measured |
@@ -1185,6 +1204,25 @@ workspaces and `annex/` prototypes):
   ADR-103).
 
 See [`docs/implementation/SR0.md`](docs/implementation/SR0.md) for runnable M0 crate examples and `cargo xtask` checks.
+
+For changes to the calculators or notebook, run the [offline research checks](docs/delivery/BD-554/README.md)
+with `python3 -IB -Werror planning/tools/check_research_suite.py` from the project root. For the website,
+run `bun run test` in `web/`. After rendering the site, run `bun run test:browser` there with Chrome installed.
+The browser test serves `web/out/` (or `OUT_DIR`) on loopback, checks forecast links and drives all 41 blend settings.
+Run `bun run test:claims` to check the notebook and rendered site against the prior work review.
+For an isolated preview, set `OUT_DIR` to a new or empty directory before `bun run build`. The build, search
+indexer, checks, share-card renderer and browser test use that same preview. Set `MEDIA_DIR` to a separate
+media folder to stage share images. Run `bun run stills --only=notebook` against a preview to redraw just
+the two gallery images, then build into a fresh directory to pick up their new hashes.
+
+Set `FCHEM_PUBLICATION=1` for a preview that requires a Rust conflict certificate for every incompatible
+weighing. With an older engine, ordinary previews label the geometric explanation separately. The release
+build rejects a preview path because Wrangler publishes `web/out/`. To compare the packaged engine with
+independent integer arithmetic, run `bun src/weigh-oracle.ts 100000` in `web/`. Adding `--allow-legacy`
+after the count checks a pre-certificate module without qualifying it for publication.
+
+The [purpose map](purpose-map.json) lists the workflows and remaining gaps. Native qualification still
+requires the CI run above.
 
 ---
 

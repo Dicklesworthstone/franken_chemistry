@@ -1,0 +1,141 @@
+# Dependencies of the statements, not permissions to execute external programs.
+toolchain = "nightly-2026-08-31"
+frankensim = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+common = ["compiler", "rational"]
+site = ["abi", "optimizer", "browser"]
+
+# Union over the branches of each statement. File readers apply only on the corresponding entry paths.
+[uses]
+standard-atomic-weight-interval = ["ciaaw", "fs-blake3"]
+composition-closure = ["simplex", "recipe"]
+pcm-capsule-feed-mass-fraction = ["simplex", "recipe", "feed"]
+active-hydrogen-equivalents = ["recipe", "pu", "ciaaw", "fs-blake3"]
+commanded-isocyanate-index = ["recipe", "pu", "ciaaw", "fs-blake3"]
+molar-mass-enclosure = ["ciaaw", "mu", "fs-blake3", "fs-ivl", "mass"]
+weighing-command-match = ["recipe", "simplex", "fs-blake3", "weighing"]
+kver-molar-mass = ["formula", "ciaaw", "mu", "nuclides", "mass", "fs-ivl", "fs-blake3", "fs-qty", "admission"]
+kver-exact-ratio = ["simplex", "pu", "ciaaw", "fs-ivl", "fs-blake3", "fs-qty", "admission"]
+kver-balance = ["formula", "ciaaw", "fs-qty", "fs-ivl", "fs-blake3", "admission"]
+kver-unit-conversion = ["conversion", "fs-ivl", "fs-blake3", "fs-qty", "admission"]
+
+[component.compiler]
+title = "Rust compiler and target"
+trusted = "The compiler, target arithmetic and standard library are assumed to implement Rust semantics."
+shared = "The producer and Rust tests use the same toolchain."
+residual = "Running a test with that compiler cannot exclude a common miscompilation."
+
+[component.rational]
+title = "Rational and RationalInterval"
+checks = ["crates/fchem-elements/src/exact.rs::comparison_is_exact_at_i128_limits", "crates/fchem-elements/src/exact.rs::interval_bounds_are_exact_for_all_signs", "crates/fchem-elements/src/exact.rs::small_arithmetic_matches_integer_reference"]
+shared = "The tests exercise the production types, including comparison with a small integer reference."
+residual = "Boundary tests leave unexamined combinations of signs, cancellation and overflow."
+
+[component.ciaaw]
+title = "Atomic weights and the normal-material predicate"
+pack = "ciaaw"
+checks = ["crates/fchem-elements/tests/table.rs::planted_value_change_under_the_pinned_digest_refuses", "crates/fchem-elements/tests/table.rs::published_intervals_stay_intervals_and_uncertainty_values_become_their_interval"]
+shared = "Both paths use the same CIAAW transcription and parser."
+residual = "A digest preserves a transcription error and says nothing about the actual specimen."
+
+[component.mu]
+title = "CODATA 2022 molar mass constant Mᵤ"
+checks = ["crates/fchem-elements/tests/molar_mass.rs::molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant"]
+shared = "The scaling check reads the same Mᵤ row and uses the same rational operations."
+residual = "The result assumes the stated coverage interval for the constant."
+
+[component.nuclides]
+title = "Nuclide masses for explicitly labelled sites"
+pack = "nuclides"
+checks = ["crates/fchem-elements/tests/isotope.rs::planted_nuclide_table_defects_refuse_the_whole_table", "G-ID-92"]
+shared = "The isotope checks share the table, isotope labels and declaration rules."
+residual = "A formally consistent label cannot establish the composition of a real sample."
+
+[component.fs-blake3]
+title = "fs-blake3 and canonical identity bytes"
+checks = ["crates/fchem-elements/tests/table.rs::planted_value_change_under_the_pinned_digest_refuses", "crates/fchem-formulation/tests/recipe.rs::formulation_content_round_trips_through_the_codec"]
+shared = "The Rust paths share the encoding and hashing code. The guide also recomputes the pack digests with b3sum."
+residual = "Matching digests cannot reveal relevant fields omitted before hashing."
+
+[component.fs-ivl]
+title = "fs-ivl intervals and outward binary64 conversion"
+checks = ["crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds", "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value"]
+shared = "The tests reuse the implementation and table, with a hand sum for water and sampled rational points."
+residual = "Sampled containment leaves the full binary64 domain unproved."
+
+[component.mass]
+title = "Molar mass summation and scaling"
+checks = ["crates/fchem-elements/tests/molar_mass.rs::fixed_count_vectors_match_hand_sums", "crates/fchem-admit/tests/kver.rs::only_the_recomputed_interval_admits"]
+shared = "K-VER calls the same molar mass code as the calculator, with the same weights and scaling constant."
+residual = "A common arithmetic error can survive admission even when every receipt matches."
+
+[component.formula]
+title = "Formula grammar, labels and integer counts"
+checks = ["crates/fchem-formula/tests/formulas.rs::adduct_multiplicity_scales_atoms_and_charge", "crates/fchem-admit/tests/g_id_92.rs::g_id_92_isotope_convention_honest_enriched_lot_is_refused"]
+shared = "The checks exercise the production parser on fixed inputs."
+residual = "A shared mistake in parsing a group or label can give the wrong matrix or mass."
+
+[component.recipe]
+title = "Recipe TOML subset and decimal lexemes"
+checks = ["crates/fchem-formulation/tests/recipe.rs::the_toml_subset_reader_is_strict", "crates/fchem-formulation/tests/recipe.rs::the_strict_reader_refuses_and_never_repairs"]
+shared = "The command and tests use the same reader on the file path. Typed calls bypass parsing."
+residual = "A valid declaration can still misstate the unit, assay or intended basis."
+
+[component.simplex]
+title = "Exact closure and mass fractions"
+checks = ["crates/fchem-formulation/tests/formulation.rs::exact_simplex_rejects_nonclosure_and_negative_amounts", "crates/fchem-formulation/tests/formulation.rs::mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints"]
+shared = "The checks use production normalization and rational types."
+residual = "Arithmetic closure cannot establish which ingredients entered the batch."
+
+[component.feed]
+title = "Feed denominator and capsule identity"
+checks = ["crates/fchem-formulation/tests/kinds.rs::pcm_loading_on_the_feed_basis_and_core_loading"]
+shared = "The fixture exercises the same feed and core definitions."
+residual = "An incorrect capsule declaration can yield a correct ratio for the wrong material."
+
+[component.pu]
+title = "PU-CONV-1 conventions and equivalents"
+checks = ["crates/fchem-formulation/tests/formulation.rs::foam_nominal_counts_two_water_equivalents_and_deoa_nh", "crates/fchem-formulation/tests/kinds.rs::index_and_achieved_index_reproduce_the_committed_coating_dose"]
+shared = "The compiler and ratio recomputation share the constants and species accounting rules."
+residual = "Stoichiometric accounting leaves actual water, conversion and side reactions undetermined."
+
+[component.weighing]
+title = "Binding, common calibration and witness checking"
+checks = ["crates/fchem-formulation/tests/weighed_feed/command.rs::every_verdict_carries_evidence_that_a_separate_checker_confirms", "crates/fchem-formulation/tests/recipe_cli/point.rs::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses"]
+shared = "The separate witness checker still shares the bound record and rational type."
+residual = "A witness depends on the assumption that one common calibration applies throughout."
+
+[component.fs-qty]
+title = "fs-qty quantities and conservation"
+checks = ["crates/fchem-formula/tests/balance.rs::charge_balance_is_checked_alongside_element_balance", "crates/fchem-formula/tests/balance.rs::balanced_steps_certify_and_an_unbalanced_one_names_its_element"]
+shared = "The tests share the matrix and conservation code. These checks cover the balance branch."
+residual = "They do not independently verify every quantity kind carried by a claim."
+
+[component.conversion]
+title = "Mass unit conversion"
+checks = ["G-VV-CG3-04", "crates/fchem-elements/tests/cg3_04.rs::cg3_04_planted_gram_kilogram_mislabel_is_detected"]
+shared = "The gate and its planted test describe the same conversion check."
+residual = "A correctly converted number can start with a misdeclared unit."
+
+[component.admission]
+title = "fs-evidence AdmissionVerifier and the local Gate implementation"
+checks = ["crates/fchem-admit/src/verifier/tests.rs::gate_accepts_only_its_own_active_kver_receipt", "crates/fchem-admit/src/verifier/tests.rs::mint_refuses_an_unsound_bound_and_mints_the_declared_one"]
+shared = "The receipt tests share the local verifier, active policy and definition dispatch."
+residual = "A consistent receipt cannot detect a common mistake in the definition being recomputed."
+
+[component.abi]
+title = "wasm32-unknown-unknown and raw fc_* exports"
+trusted = "The Rust bridge and TypeScript reader must agree on UTF-8, lengths, status and JSON."
+shared = "The static page and interactive figures call the same WebAssembly module through the same adapter."
+residual = "A shared decoding error can affect both renderings."
+
+[component.optimizer]
+title = "Optional wasm-opt -Oz"
+trusted = "When enabled, the optimizer is assumed to preserve the raw module’s behavior."
+shared = "Both renderings use the shipped bytes. The build can also skip optimization."
+residual = "A working figure alone cannot establish equivalence with the unoptimized module."
+
+[component.browser]
+title = "Browser execution and rendering"
+trusted = "WebAssembly execution, binary64 values and the DOM are trusted on the reader’s platform."
+shared = "Browser and build checks use the same module, although their hosts can differ."
+residual = "A successful browser run leaves other browser versions and hardware untested."

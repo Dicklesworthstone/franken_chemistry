@@ -1,0 +1,422 @@
+{
+  "date": "2026-12-15",
+  "command": "python3 -IB -Werror planning/tools/check_research_suite.py",
+  "scope": "Local research and web checks. Browser checks require a built site and Chrome. Source-dependent replays and native DSR qualification run separately.",
+  "entries": [
+    {
+      "match": "docs/delivery/BD-554/*",
+      "action": "keep",
+      "reason": "The analytical checks and controls caught faults in the real calculators. The new CLI comparisons also cover the published reports."
+    },
+    {
+      "match": "docs/delivery/FW-50/*",
+      "action": "keep",
+      "reason": "The literature checks detect lost uncertainty and incomplete property selections."
+    }
+  ],
+  "method": "Isolated copies with SHA-256 of each original. The first ten faults ran through both the named test and the full 425-test Python suite. The next two ran through ForecastRecords with markers at the changed expressions. The final two ran in Chrome against built pages with the changed resource served, first through smoke and again through the browser test. Each of these four failed at the named assertion. The clean rerun combined the Python and web reports. The current run repeated the two ForecastRecords and two browser controls. The two affected browser inputs were byte-identical in the final preview. All four failed at the expected assertions, then passed on the original inputs. The ten earlier controls were not repeated in this run. The admission presets use independent integer arithmetic on the same table transcription. The WebAssembly module was prebuilt.",
+  "sources": {
+    "README.md": "ad10f5f566c802c4d475e1cb49df0351106289c7834532cde3b36a93b0e9587d",
+    "built/evidence/index.html": "9040f2350094f10e298e7d72cbf67e7e24913503822c6fc1707959c7ae9a633c",
+    "built/index.html": "2eb2840209575fad33ef3c08a7a7d99808c5f3d748cfcad7066886c4c8088fc6",
+    "built/notebook/TRIALS.toml": "b61d9213a3ea345d1f01df0596627d03ddf669c1f2550e2216e0c4493032f675",
+    "built/notebook/acoustic/index.html": "8a961e24fcd1b7a777a35859a1eb501b4a0948163f2e146a3ceae6c69a916de3",
+    "built/notebook/contact/index.html": "d75f76236a3bdbc2a1221d8fbe1289713bda16cd538b72853d201f1e93c8584b",
+    "built/notebook/files/surface/research.html": "44be9e17bbf48874d2e144196911ad5a42f583ded1802bbb8c67cf0b526bc842",
+    "built/notebook/index.html": "6f5a6eaf82b0955e6374bb6cc23fd5676299ad6b7bb5f5eafe9ed1370cfda48d",
+    "built/notebook/melting/index.html": "ed528fc484043007004e22b0941ab07f8ebd70a2590a60eb8e7483674e7794a6",
+    "built/notebook/surface/index.html": "e0e9710c3aade62237bebdf6b1d953945db9cd16b4f3fb95ac9d740d68946a97",
+    "docs/delivery/BD-554/README.md": "ce9e8488704b259f09a096a67b022a13691ab54a329bd32bc631d78195379907",
+    "docs/delivery/BD-554/contact_replay.py": "aa9c0f276c82b1a20d537d84d5a81034722a01cda5fc38e45ee2ed1150175d71",
+    "docs/delivery/BD-554/foam_contact.py": "6fed7a68e32837937844072ab61db33c4eb2ca58b54b59fba5ef6761533ea35b",
+    "docs/delivery/BD-554/liquid_response.py": "b9951271a6df3fc53c8c0793425ebee190a7192ac0ad2665963e109f6e41b90e",
+    "docs/delivery/BD-554/reversible.py": "2275f958639993615d1a1ab7c165aff99fbe5687c079bf2117358c257257b082",
+    "docs/delivery/BD-554/sensor.py": "826edf29df15a70fbf20689d617a294951373fc90e22bc730f6069dc8cff434c",
+    "docs/delivery/BD-554/surface_replay.py": "be57aa03faafbb037248cc813c49dce6704cf3bdb8df303f155ab6b5bf69ecbe",
+    "docs/delivery/BD-554/surface_trial.py": "1093178e57c7173d0e87112f3bd61e169c4aebd4c5f6d44ad12632bb4763a5e4",
+    "docs/delivery/BD-554/test_surface_trial.py": "43bff38c1586592359e184c6d2bf9a3a1a566d00615403020089704db14e99c4",
+    "docs/delivery/BD-554/thermal_witness.py": "4856fb2af71773120a342ff5a14ab1883f2afd77f4d53444c57b7a134cd248a2",
+    "docs/delivery/FW-50/inspect_anchors.py": "462a1ce657bed28da22716ac8be88e25fe72f13cf5e3f9359eba8ff9beea9185",
+    "docs/delivery/FW-62/log.jsonl": "e05dfd7b881211a72c4aead6ccb556b6b2a03743f143afb7ac3c07cf4f875341",
+    "docs/lab-notebook/FREEZES.toml": "11a9d8183ae463cc1e43e5c537dff1af4afe6f368e9e035a53968f4a8e04ad05",
+    "docs/lab-notebook/NOVELTY_LOG.md": "9828620fff8d883a424c0243c1d23ec42ee0629c2b238de989c887a544f5982c",
+    "docs/lab-notebook/SHA256SUMS": "2c1b807370e943df3c0f35a68f967b88ca256c8ea9e3657e874c14d2158828cf",
+    "docs/lab-notebook/TRIALS.toml": "b61d9213a3ea345d1f01df0596627d03ddf669c1f2550e2216e0c4493032f675",
+    "docs/lab-notebook/acoustic/ternary_scores.json": "6d8eb2dc86e908ede7d61a4696e954f3c79aea0a3e55f73b5b059a8f5501166d",
+    "docs/lab-notebook/coating-kinetics/scores.json": "fc7953ef2382959fe91ce66c41cbae0bf3eb34cd73d0474f14a203becc6f54c3",
+    "docs/lab-notebook/coating-kinetics/transfer-score.json": "cb6ee64bf023321812fdb77933553c8a72c5dcac0bcc729a08b573ac6719c9bd",
+    "docs/lab-notebook/coexistence/scores.txt": "6680b521823bde8a5fba4e64b04566df511e3501774307231ed34f651099c835",
+    "docs/lab-notebook/contact/fit.json": "31140a7a613e5e2e89ed546b4a20cab654f190c9e82bcfc3f923188abc41d9de",
+    "docs/lab-notebook/contact/original/frozen.sha256": "724734ce6e67163a3ec19226d41804a4ce6aaa59fa71f46d0b927aa6dd45455c",
+    "docs/lab-notebook/contact/precontact.md": "03159bea4321a716e44546cf5d2a25750974aaa226485d301072c86450308764",
+    "docs/lab-notebook/contact/robot.json": "81a04cd74172c5fcfec953e4ccdbf9c314c96190b70719f0e04fc034c3c1a787",
+    "docs/lab-notebook/heat-flow/scores.txt": "44f0613ff6c855c0f8f06555b9100c2055e220a8a5d1d1d27d2a5634325382aa",
+    "docs/lab-notebook/ice/stress.json": "9e7564ce089357d3598513638cec06f4277d61e9efe8203cb106eabd825f99e8",
+    "docs/lab-notebook/liquid-response/sparse_scores.json": "f49acfc9be2885e5e5352bf063dc9b3eac8b736e41cea65d4f4899a95179b119",
+    "docs/lab-notebook/melting/final-scores.txt": "a9791b9d5f3d980c87d127be4ea10104c4b0dfd3762bc146dffb06bafcf0382c",
+    "docs/lab-notebook/optics/scores.json": "98e942a5baa2d193f6d78cb2ceec90ba2b1278b8d1e91b65d7129a451b9ae2b9",
+    "docs/lab-notebook/phase/pressure_scores.json": "17e1265e9ceeea8eb8b562ba2c906ba57e39a1166aafca2dee049ef912ce5b3d",
+    "docs/lab-notebook/pressure/RESULTS.md": "326b7e93cb2889bc91384e55fb83517858cb0aceeb1fbd47fc5cc2d3f0d956ce",
+    "docs/lab-notebook/pressure/SHA256SUMS": "0bc76512a87d3ce483a64e8a3d8ebfa28da01771802f136c144f352513452075",
+    "docs/lab-notebook/reversible-coating/scores.txt": "621c188f9624503648cda7cbe9e9ceea724d9f842f70d71a83265405a4268a19",
+    "docs/lab-notebook/surface/REPLAY.md": "6fe84e81974b0f20fc890ecd0c868049a18d96daea1b6504f50f70b64816b0cb",
+    "docs/lab-notebook/surface/design.json": "cfeba715e395d7caec08f6cb9ecdb893ec8bb63403e1ab8887fa10133fd974ea",
+    "docs/lab-notebook/surface/forecast.json": "ad9e34b6e12b267abc48959c173886c969b737e41d3e55e35794949410e67896",
+    "docs/lab-notebook/surface/scores.json": "39604f5116fb368521b5bfe31fa26d5e47ddff156809a69ba1ec58ff78a0a994",
+    "docs/lab-notebook/ternary-response/thermal_scores.json": "9d652bfbb7439a4570fe0fc70a169245085859cef9e1e3ce84c14fbfc5cb9d24",
+    "docs/lab-notebook/thermal-memory/extension/cold-scores.json": "216bd8014c584a1271010b017c1463f726da00b2c53f5ff67cc9623f75463687",
+    "docs/lab-notebook/thermal-memory/scores.json": "2ef5b5eb0ffb923472ed501af10886efe262fa1038f97dae85d26752a0075bd8",
+    "docs/lab-notebook/vapor/report.html": "69854c08fe43daf32a98cbd8f7b6e5625ed29b0a6af511e67035f3b88debece7",
+    "docs/rigor/PUBLIC_CLAIMS.md": "25291ca0286c222371c5c559357ab9b9567ae1f773f0ec132c0085531176411d",
+    "planning/tools/check_freezes.py": "361ff13f409942dcab1c94fcae2ae75038d0f77e25652cb6c64269b5a1ef2446",
+    "planning/tools/check_novelty.py": "3a13294acbf215d261ffcfe86ca57a89320b6d8d18d3b4af2d5399e85bba24c1",
+    "planning/tools/check_research_suite.py": "7d8e1e28ee1eaec4b6eeed7607eea02716e9a40ba60c7b87219c909fee472213",
+    "planning/tools/check_statements.py": "a72343cb5cf5371077cfa8e40dfe4b420fdf1672fbb00a9f3bbd189fb421da42",
+    "planning/tools/check_trust_model.py": "73a7476656a6fb4629ba9c1d2df64d9fa4104f71e5541b8ac2fa211b6bee6656",
+    "planning/tools/notebook_log.py": "3770fbb503761a222592df0fa8df87ebcabec5d070dcc2ab11661aebc2715ea4",
+    "planning/tools/test_check_freezes.py": "295920d345e4750da985858f08628c8cfdba3234ef1a3198484496f11ab44413",
+    "planning/tools/test_check_research_suite.py": "98cf5667665db772623ee1449ddd2dab12174bc15800bda33d630d20d4496508",
+    "registries/claim_statements.toml": "ada816437fd377600e429f88e366e0bbcf96bf119c2806b8a9eb6fc7ea3d21d1",
+    "registries/trust_model.toml": "ea4b9285ef9f2f6eb55811641adfa84959c3fdb11811fb382b47208f6786339e",
+    "web/browser/notebook.test.ts": "117838e698701c06bda46001ede3a89b7b596290b6be6f15c12c4852bc6b24ca",
+    "web/package.json": "63b93f44b346f4215db60371e59541fd22d5df6e1ddb8ecaae2e12ba99b64055",
+    "web/src/build.ts": "c48d51af3de499034f4861b78962bd07929196e3b817b4e265b5cfb800f71dad",
+    "web/src/chapters.ts": "3233fd1b50362d15d122e1e47274c25eb53ddd356877c9eeadb2768fa2fa2a45",
+    "web/src/check-notebook.ts": "3cd82d128e051dfe11b2d4e4ccc026e7532fc7ef47df9a0927472d2386833ffb",
+    "web/src/check.ts": "fcbd252f850ee923eaf8d0d451522ed558a6a3f3b51777d1367eaab0ced22253",
+    "web/src/claim-checks.ts": "9f982163e66e32e767613933486944e67998ca96d731fa7148021ffe4c257986",
+    "web/src/claim-language.json": "90b9cb2f0bc06c5651f1d14835dfaa934be5412f18906d247a14912572ed10cd",
+    "web/src/claim-language.test.ts": "ecce9132c7c2de1ba0333f93377fa6d6825b309afc9820688102f20748390a4b",
+    "web/src/claim-language.ts": "ff1df208e2badf45805ab026e52723f1831b940728a1543826b7e50d7e85045c",
+    "web/src/claim-review.json": "9d02ee1923968ccf90aa7c389a73dd5e7f58e661dc075cdf1497a0883d7deab8",
+    "web/src/claims.test.ts": "8346cfa7321274053cf75b3208ad6032d42d56fbc6db93ac0fe116988c5205ab",
+    "web/src/claims.ts": "abf4d9180c724d3fe661d4ff49ec2e7d2b2c6b0333754fc9005e55fd3465b9a2",
+    "web/src/contact.test.ts": "2f882029d0499d000fd0558bb6fae4d4e57208ec15ad9fa5cff32baa7cd96edc",
+    "web/src/contact.ts": "1ce7fc2fb527a8ba82fc34ada7e9b038ebd2d67f9e8999fa65b7a93cf07325e8",
+    "web/src/facts.ts": "b858c66435f315cbacb413556544e172567a3e13de2dc15de6c76a5a62fce454",
+    "web/src/figures/engine.ts": "a06ba4a74d89e32bbda958ad7ebaf91e2da148cec78002100d06d96d76a2faae",
+    "web/src/figures/nulls.ts": "bcd14a8e63fc5140d5490b906d9e8b7372b3999c772211190416f280a5c2ef32",
+    "web/src/figures/shared.ts": "5779b75c5ca443a0088cf515ff08214b393d7c637ebc64bfee3f66e020accfde",
+    "web/src/figures/weigh-evidence.test.ts": "57373555f9688818aa5529c16e7c18c5703b250985d3e08c9631e04456359fc7",
+    "web/src/figures/weigh-evidence.ts": "826c100b58958fbb1e9ce3cd3e6e95c164a47a82550dce287ab888a9cb7f26db",
+    "web/src/figures/weigh.ts": "99aa526380158b84df88ec908d92dbb85671b0f66166806b53fd08d93c1b144f",
+    "web/src/foryou.ts": "7fe6428be833a62f81a4f54cd19e5f9d198e380bdf21090b35117fe420588562",
+    "web/src/home.ts": "9c8cb44f258b4491d9b1de87a071ec60917e94cebcb35fcfe143274930e1b717",
+    "web/src/layout.ts": "c4ce9721d542a4ee1021c54830a5dce0b3d92907c384387a59c424015cf5ecd3",
+    "web/src/notebook.test.ts": "3c5de3951963b0393914d0805d3ea73b1bcf4e55216a599fd74a0d0952267668",
+    "web/src/notebook.ts": "09ac9915f77ecd4bf83d7e5bed7ed18e6aab69b9a3b03a025ddea166c2576866",
+    "web/src/notebook/cards/acoustic.json": "99df908b818d29c213d899f2fedfab48152279e88d9e0dc98df5379241649d55",
+    "web/src/notebook/cards/coating-kinetics.json": "5a98e48240d2e72ff82764888c54bcb29b812c129c257cb065146507632a1780",
+    "web/src/notebook/cards/coexistence.json": "768047362581b44847ae6a4ab0ad161892076a5d2c4b703a63cabb79175e1788",
+    "web/src/notebook/cards/contact.json": "d0fbf999fc803161f4a069cf1f2de1f80baa54d5469a64e6d026f61bbba4c0a5",
+    "web/src/notebook/cards/heat-flow.json": "bbe3b69f2c953ce0878446dcf2b0210cd45c5741b1e18d8258207149c4648c7c",
+    "web/src/notebook/cards/ice.json": "8af79085163fd0161ba22761d99fc29a2e4120a61fa3561b23447131939c4add",
+    "web/src/notebook/cards/liquid-response.json": "0dbc0626d7a0297d6ac9ab782869fad029cabf8944e31ed83045d278d8f5594f",
+    "web/src/notebook/cards/melting.json": "eda9109f7777ca8f624060815acb189dd3d2af6534844bdce02746101592ee62",
+    "web/src/notebook/cards/optics.json": "6924acc64ce9ebc634ed2373f006ed082ac9597d40276c95bd7749f6c3ef9949",
+    "web/src/notebook/cards/phase.json": "dba42fd7a0a4a5fb6f94c0cbb58232ef796cd9149a03465c25f0cdf6fc8c6d21",
+    "web/src/notebook/cards/pressure.json": "d67ed68c3570fa7aee13a2b6e5ae0aa52d451b1e80859e4e3472db2a76e6fad7",
+    "web/src/notebook/cards/reversible-coating.json": "9e9d2044c2c4d22b00838d0cae2e870aa3f5b8c04c69fe20b0eea736485a846f",
+    "web/src/notebook/cards/surface.json": "44c3c4e780df759b1a0756c69ae7dea80b90184f867811a6bf46e2a16684677d",
+    "web/src/notebook/cards/ternary-response.json": "ae0c58bacb2a1adbf3557e7104100bf2799dfdf6b30d3502b7ef36595a6d05b5",
+    "web/src/notebook/cards/thermal-memory-extension.json": "5936de28b3759734fb2821ae95fc1ef20756a3c773309f7ebc55393211c89010",
+    "web/src/notebook/cards/thermal-memory.json": "7d2f07c712fe4741eedef762b7b56a62467666f4724c309f130cf07fb0c5d11d",
+    "web/src/notebook/cards/vapor.json": "1e1a0a87a819ba4f881f47d9e5d15e9059985a59d775d3c10538d3de74e2a79a",
+    "web/src/parts.ts": "6569b356edf56eda30d0f585df6c6be2600b1bbbf1fa8acb747b76bf6e23781f",
+    "web/src/rigor.test.ts": "d9775abd61446e255115aed827549fd99881a4179c0551e32dfe3fb7486e8c41",
+    "web/src/rigor.ts": "f4f88032501dabea2e5ac37d170826a1cfffd5173a4c4dc96d708d3db0da193e",
+    "web/src/smoke.ts": "3eda297592445f42237fd8528ba65408705325bad716b15733651708bca2fea2",
+    "web/src/weigh-oracle.ts": "8212266bef479a41203953e569d682c2b778ef9b2e29325e0e244c6b444db458",
+    "web/static/fig/10-chem.css": "233cc6ef4bd26f13cb78938a51931f7a2ad21adf94b4c9aee9daf3ff5e1ef93a",
+    "web/static/notebook.css": "e69588ae7457d60cf8ed6acc621859997050fbd0ce2a3c1b3965f24bf27a778b",
+    "web/static/site.css": "cb668152101c5b6ed9f4a08fc697ca0e7fcf5e1db20630ad93ef5098a0c5bbf4",
+    "web/wasm/Cargo.lock": "e4765e12a0940695f4226cdd6db16950558703c0a55086b19f7cad93a06b24f4",
+    "web/wasm/pkg/engine.wasm": "95f0352649dd67da0816dde8a7699cf644041765ab88f30f85a94b9af96c30eb"
+  },
+  "breaks": [
+    {
+      "id": "foam-best",
+      "file": "docs/delivery/BD-554/foam_contact.py",
+      "fault": "Use the best contact in the schedule in place of the weakest.",
+      "tripwire": true,
+      "suite_failures": 3,
+      "tests": {
+        "test_recovery_replays_published_foil_reversal": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "foam-control",
+      "file": "docs/delivery/BD-554/foam_contact.py",
+      "fault": "Use sensible heat of the filled material as the unfilled control.",
+      "tripwire": true,
+      "suite_failures": 5,
+      "tests": {
+        "test_recovery_replays_published_foil_reversal": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "liquid-curvature",
+      "file": "docs/delivery/BD-554/liquid_response.py",
+      "fault": "Apply linear interpolation to a reduced response request.",
+      "tripwire": true,
+      "suite_failures": 3,
+      "tests": {
+        "test_liquid_binary_control_reconstructs_acoustic_and_optical_observables": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "liquid-delay",
+      "file": "docs/delivery/BD-554/liquid_response.py",
+      "fault": "Convert the path length to a 1 mm acoustic delay for a 10 mm request.",
+      "tripwire": true,
+      "suite_failures": 3,
+      "tests": {
+        "test_liquid_binary_control_reconstructs_acoustic_and_optical_observables": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "phase-delay",
+      "file": "docs/delivery/BD-554/thermal_witness.py",
+      "fault": "Use the entire heating interval to size the exchange rate after a delayed start.",
+      "tripwire": true,
+      "suite_failures": 3,
+      "tests": {
+        "test_split_recipe_rejects_late_exchange_despite_pooled_clearance": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "phase-pooling",
+      "file": "docs/delivery/BD-554/thermal_witness.py",
+      "fault": "Accept the pooled phase decision alone.",
+      "tripwire": true,
+      "suite_failures": 2,
+      "tests": {
+        "test_split_recipe_rejects_late_exchange_despite_pooled_clearance": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "pulse-either",
+      "file": "docs/delivery/BD-554/reversible.py",
+      "fault": "Accept success on either spatial grid.",
+      "tripwire": true,
+      "suite_failures": 5,
+      "tests": {
+        "test_coating_reconnection_requires_an_interruption_on_both_grids": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "pulse-reconnect",
+      "file": "docs/delivery/BD-554/reversible.py",
+      "fault": "Drop the requirement for total skin disconnection.",
+      "tripwire": true,
+      "suite_failures": 10,
+      "tests": {
+        "test_coating_reconnection_requires_an_interruption_on_both_grids": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "seal-partial",
+      "file": "docs/delivery/FW-50/inspect_anchors.py",
+      "fault": "Return a partial selection when one of the requested properties is missing.",
+      "tripwire": true,
+      "suite_failures": 2,
+      "tests": {
+        "test_sealed_specimens_keep_units_uncertainty_and_method": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "seal-uncertainty",
+      "file": "docs/delivery/FW-50/inspect_anchors.py",
+      "fault": "Suppress all reported uncertainty intervals.",
+      "tripwire": true,
+      "suite_failures": 3,
+      "tests": {
+        "test_sealed_specimens_keep_units_uncertainty_and_method": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "summary-order",
+      "file": "planning/tools/check_freezes.py",
+      "fault": "Count a prediction that precedes a score summary as preceding actual outcomes.",
+      "tripwire": true,
+      "diagnostic": "True is not False : thermal-memory/extension/cold",
+      "tests": {
+        "test_forecast_cli_distinguishes_summary_order_from_outcomes_and_logs_the_run": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "receipt-omitted",
+      "file": "planning/tools/notebook_log.py",
+      "fault": "Record zero checked trials even when the command validated the entire notebook.",
+      "tripwire": true,
+      "diagnostic": "0 != 54",
+      "tests": {
+        "test_forecast_cli_distinguishes_summary_order_from_outcomes_and_logs_the_run": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "surface-fixed",
+      "file": "built/notebook/files/surface/research.html",
+      "fault": "Display the midpoint mixture at every slider position.",
+      "tripwire": true,
+      "diagnostic": "surface blend 0 component 0",
+      "tests": {
+        "the published notebook discloses forecast order and recomputes all 41 blends": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "surface-order",
+      "file": "built/notebook/surface/index.html",
+      "fault": "Present the analyst's statement as an independent blind trial.",
+      "tripwire": true,
+      "diagnostic": "surface forecast order disclosure",
+      "tests": {
+        "the published notebook discloses forecast order and recomputes all 41 blends": {
+          "reading": "NOTICED"
+        }
+      }
+    }
+  ],
+  "final": {
+    "tests": 529,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "named_not_passing": {},
+    "python": 492,
+    "web": 37,
+    "scope": "Local BD-554 rerun. 492 Python tests in 30 files and 37 web tests in eight files, including the prebuilt Rust WebAssembly weighing engine on a fresh preview. Ten exposed source replays counted separately. The previous mutation campaign and its original input hashes remain above. No native Rust build or independent experimental validation.",
+    "updated_sources": {
+      "Cargo.toml": "0cc0adf240bc3a0655dad1da45bc6763466ec0d6fc67fe043501264c4b370edb",
+      "built/evidence/index.html": "2ff4c091aa0115cc24fc7d14e2fb6d2771e8dc4a5f78adda873a8ce14f229478",
+      "built/index.html": "b2c485ef53d8d7e81095a4dcfe996fbf86d0e267083b355e6689a41b8db8fafb",
+      "built/notebook/acoustic/index.html": "3dead21ee49fcc20b3ae019f688e329466be10a8f5484c5f8baba6609e71c3e4",
+      "built/notebook/contact/index.html": "598e0268d60a57dd78c7ba98c638e8f9196d6c8a830a76bbffa2608bd36620de",
+      "built/notebook/index.html": "02e0df0eaece6fff8b88b519c425941f8c3d51d1f68b858682c64f67e310a13f",
+      "built/notebook/melting/index.html": "66aee2ec5263ac9c13fcfca4cec99f6fffdea3369730a8173062fd474b2bd023",
+      "built/notebook/surface/index.html": "2965aa22315756336e45dd65f36f14c2f9f805a5fd2d9a54a070b28abce405dc",
+      "docs/delivery/BD-554/README.md": "e0da95c1e9a04055b195e525401d9673063839a88ad6ed496aeb374e7978035b",
+      "docs/delivery/BD-554/counted/README.md": "fc979ca39aaf8e9336e240e5ec1ec4aa9e32c51b55dd5715b6958f5ea3237a07",
+      "docs/delivery/BD-554/diacid_design.py": "523aec6d752a0a846e95cf29ec70486db40312fa6e8fa581beebc6640f38dc42",
+      "docs/delivery/BD-554/exposure.py": "eb05045675e5f0d539fcbfbf0c143bb7cb11efee66d229d7d331330459f58d37",
+      "docs/delivery/BD-554/joint.py": "04c32283bdd6eaf92d4202d27a546f0d65ff4164573284b28b788d9807b670f7",
+      "docs/delivery/BD-554/melt_window.py": "680006c8fac193d290c26f35af99ea37f46910ba1d116c162afb1819f2940657",
+      "docs/delivery/BD-554/test_joint.py": "ee603e34b7d317f7e277328657593d356afa398719f332c91c6df825f154e90b",
+      "docs/delivery/BD-554/test_melt.py": "9e5124c499b8eadec8bb5edae1b76a08cd7a972ee8310d2280f8598fde4de1dd",
+      "docs/delivery/BD-554/test_thermal_activity.py": "fd5d7d62a6b90eefdcb465b18c624ba9e441fd48a289c58aade43c458ae0a7cc",
+      "docs/delivery/BD-554/thermal.py": "cc3bd478f83790b48c7467bea5524266a7ee9749de214a9c9fe4514f70bd127c",
+      "docs/delivery/BD-554/thermal_activity.py": "9bdc0e9af5626dda52d5605029def5cc72927f4ba8b6e76f5350089096dee22a",
+      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md": "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece",
+      "docs/lab-notebook/thermal-memory/extension/diacid_score.py": "ff2b424b47335538cc7614a9eded8a3536e6196a153026028da25b19dae77df4",
+      "docs/rigor/NEGATIVE_VERDICTS.md": "7ad5195200ac71ebf02824ff554134bf1defe3a8b4aa5f6148d5f6c52c0bf839",
+      "planning/tools/check_ciaaw_second.py": "e92db1100867aeb39a09f86a19d24e2d9e65336897c95c93dd6b62232307386d",
+      "planning/tools/check_negative_verdicts.py": "841a368166224db0ea9abff123c63acfdfc8fdffee478021565cba8e2cf5717e",
+      "planning/tools/check_research_suite.py": "5de800223eea38322c156a6fe69467b5da7d7b53fadfe18c91730c868f8fae59",
+      "planning/tools/test_check_ciaaw_second.py": "c6e30611ffe53bd3fea1a6771b0dee430557e0ca16189cbf0e6dce632093d59c",
+      "planning/tools/test_check_negative_verdicts.py": "8f24897857dddf06980453e8c1b87a50da976ece087f2a94f133703ab13983d6",
+      "planning/tools/test_check_research_suite.py": "5dac377bf4a47c2469a4389970130400a09fb1a11ac193c291b8cf66b85de7a6",
+      "web/src/build.ts": "3201f59e60d17d2492e44317c3d972d38a7c86303cba75834eae8971f16331ba",
+      "web/src/claim-review.json": "2a978b9126b0bf9f3c6e6ba05a2a7c2f2392be4df71d2e8c105fa66bc8cf8fe2",
+      "web/src/layout.ts": "65309847b58e95957ca02151f9f434774542d06fcdfed7c98da4fbbc7d73d099",
+      "web/src/smoke.ts": "312f6ca545ee62a9098cabef4d9f9acc6c4275fd22d2f6df46d2f1c60491567a",
+      "web/src/thermal-replay.test.ts": "a05209bf6e67281eeef40df179bab7e95c7e9c72e118b8c320c2d919a14157c4",
+      "web/static/fig/10-chem.css": "dccf88c109af3b9b1fbb2abb7d3b4c4d05dec0a840b67a9b6242dcece797760b",
+      "web/static/notebook.css": "97b36cf76264a3d17bfdd906d4d3bd054eb85375e1007deea8416f41be5bc670",
+      "web/static/site.css": "90c5b2502084ed91df606d40998ce14db43496fa94a1e5710a87401c2dcce789",
+      "web/wasm/pkg/engine.wasm": "e1d22e342e9698927f3d1c5e4b06ba66a31835525e4fd4901ffa4b505cb94095"
+    }
+  },
+  "web_command": "OUT_DIR=<built site> bun test web/src web/browser",
+  "local_source_replays": {
+    "selected": [
+      "acoustic",
+      "liquid-response",
+      "ternary-response",
+      "thermal",
+      "crystal",
+      "acid",
+      "acid-sources",
+      "surface",
+      "contact",
+      "diacid"
+    ],
+    "passed": 10,
+    "scope": "Opt-in local replays of exposed data, excluded from the public test count. See the Run section in docs/delivery/BD-554/README.md.",
+    "negative_control": "A separate invocation rejected the acoustic archive for crystal and an incomplete archive for acid-sources. The valid acid replay still passed. The command returned 1 and recorded both failures. The surface replay rejected a different solver revision and a modified masses input separately before prediction. The contact replay rejected one substituted trace among 270 and suppressed private paths in the failure report. The diacid runner rejected a missing archive, a changed forecast digest, a changed last-solid assignment and substitution of the abstract score for the original result."
+  },
+  "weighing_oracle": {
+    "command": "bun web/src/weigh-oracle.ts 100000 --allow-legacy",
+    "seed": 570002,
+    "cases": 100000,
+    "compatible": 29640,
+    "incompatible": 70360,
+    "certificates": 0,
+    "scope": "Comparison of the prebuilt module with independent integer polygon extrema on synthetic records. The module supplied no conflict certificates. Neither the new Rust checker nor a publication build is qualified by this run."
+  },
+  "purpose": {
+    "guarded": 7,
+    "total": 12,
+    "critical_guarded": 3,
+    "critical": 8,
+    "unproven": [
+      "balance",
+      "recipe",
+      "specimen",
+      "touch",
+      "network"
+    ],
+    "scope": "The five native workflows were matched to merge tests using locked Cargo metadata and source. No native run or native fault observations were available."
+  },
+  "notebook_comparisons": {
+    "studies": 24,
+    "with_masked_trials": 17,
+    "recorded_comparisons": 76,
+    "source_records": 18,
+    "scope": "Reported headline endpoints reconstructed from the public archive. File checks do not establish independent custody or reveal unrecorded variants."
+  },
+  "public_claims": {
+    "groups": 32,
+    "inputs": 42,
+    "checks": "docs/delivery/FW-62/CLOSEOUT.md",
+    "negative_controls": [
+      "deleted sentence",
+      "renamed test",
+      "changed weighing water",
+      "unreviewed promise"
+    ],
+    "build_refusals": 4,
+    "scope": "Review of public copy and existing evidence. The release build and clean-checkout rerun remain open."
+  },
+  "contact": {
+    "calibration": 30,
+    "test": 240,
+    "source_digest_field": "docs/lab-notebook/contact/robot.json#forecast_sha256",
+    "scope": "The private replay matched the archived forecast hash and complete score record. Browser smoke checked 24 values across three conditions and the descriptive pool. The notebook chart and table cover all six methods."
+  }
+}

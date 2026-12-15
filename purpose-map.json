@@ -1,0 +1,321 @@
+{
+  "purpose": "Let formulators and research agents identify materials, compare virtual experiments against controls and tell what the available evidence can establish.",
+  "sources": [
+    "README.md, AGENTS.md, plan §§6, 38–39 and docs/lab-notebook/README.md",
+    "Command and gate review, 2026-12-15",
+    "Owner confirmed project-wide scope on 2026-12-15"
+  ],
+  "flows": [
+    {
+      "id": "balance",
+      "name": "Balance and check a chemical reaction",
+      "priority": "critical",
+      "door": "cargo run --locked -p fchem-formula --example formula -- --balance",
+      "real_inputs": "Ordered reactant and product formulas with conserved isotopes and charge",
+      "effects": "Primitive coefficients verify against the manual certificate. Ambiguity refuses.",
+      "tests": [
+        {
+          "id": "crates/fchem-formula/tests/formula_cli.rs::balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate"
+        }
+      ],
+      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+    },
+    {
+      "id": "recipe",
+      "name": "Compile a water-accounted recipe and reconcile a weighed article",
+      "priority": "critical",
+      "door": "cargo run --locked -p fchem-formulation --example recipe",
+      "real_inputs": "Illustrative two-package PU recipe, weighed batch and retention observations",
+      "effects": "Read exact dose ranges, composition identities and achieved index, reject conflicting inventory.",
+      "tests": [
+        {
+          "id": "crates/fchem-formulation/tests/recipe_cli.rs::weighed_command_reconciles_a_whole_article_and_its_retained_components"
+        }
+      ],
+      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+    },
+    {
+      "id": "specimen",
+      "name": "Track the state of a specimen through exposure",
+      "priority": "critical",
+      "door": "fchem-specimen public Rust API",
+      "real_inputs": "Ordered exposure segments for one prepared material",
+      "effects": "Changed history changes the cache identity while preserving specimen references.",
+      "tests": [
+        {
+          "id": "crates/fchem-specimen/tests/exposure_history.rs::exposure_metamorphic_reorder_changes_the_cache_key"
+        }
+      ],
+      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+    },
+    {
+      "id": "touch",
+      "name": "Run the cooling journey without overclaiming capacity",
+      "priority": "critical",
+      "door": "cargo xtask journey run J-A-01",
+      "real_inputs": "Bundled capsule and matrix profiles",
+      "effects": "Check the receipt for the conditional energy budget and a withheld real-matrix result.",
+      "tests": [
+        {
+          "id": "xtask/tests/journey_e2e.rs::illustrative_quantities_and_withholding_survive_the_json_boundary"
+        }
+      ],
+      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+    },
+    {
+      "id": "network",
+      "name": "Check coating balance and refuse unsupported service life",
+      "priority": "critical",
+      "door": "cargo xtask journey run J-B-01 and J-B-02",
+      "real_inputs": "Bundled coating recipe, exposure and measurement requests",
+      "effects": "Read the stoichiometry, absent stages and typed refusal from the emitted receipts.",
+      "tests": [
+        {
+          "id": "xtask/tests/journey_e2e.rs::coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities"
+        }
+      ],
+      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+    },
+    {
+      "id": "packs",
+      "name": "Find comparable specimen measurements without confusing modeled values and measurements",
+      "priority": "critical",
+      "door": "docs/delivery/FW-50/inspect_anchors.py --json",
+      "real_inputs": "Four sealed literature packs, foam DSC and SUPUR method rows",
+      "effects": "Read specimen-filtered decimals, units, provenance, exclusions and missing uncertainties. Reject an incompatible selection.",
+      "tests": [
+        {
+          "id": "docs/delivery/BD-554/test_research_cli.py::ResearchCommands::test_sealed_specimens_keep_units_uncertainty_and_method",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "seal-partial",
+              "seal-uncertainty"
+            ],
+            "caught": [
+              "seal-partial",
+              "seal-uncertainty"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_sealed_specimens_keep_units_uncertainty_and_method"
+          }
+        },
+        {
+          "id": "docs/delivery/FW-50/test_inspect_anchors.py::Literature::test_foam_latent_heat_is_not_apparent_heat_capacity"
+        }
+      ]
+    },
+    {
+      "id": "foam",
+      "name": "Compare repeated thermal contacts against an unfilled control",
+      "priority": "critical",
+      "door": "docs/delivery/BD-554/foam_contact.py",
+      "real_inputs": "Sealed PW05 and P05 materials with the published example contact and rest protocol",
+      "effects": "Read per-use heat differences and confirm a sign reversal and its dependence on recovery.",
+      "tests": [
+        {
+          "id": "docs/delivery/BD-554/test_research_cli.py::ResearchCommands::test_recovery_replays_published_foil_reversal",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "foam-best",
+              "foam-control"
+            ],
+            "caught": [
+              "foam-best",
+              "foam-control"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_recovery_replays_published_foil_reversal"
+          }
+        },
+        {
+          "id": "docs/delivery/BD-554/test_foam_contact.py::PublishedFoam::test_direct_foil_and_recovery_use_their_own_loads"
+        }
+      ]
+    },
+    {
+      "id": "phase",
+      "name": "Decide if a two-cell thermal witness clears after partial exchange",
+      "priority": "critical",
+      "door": "docs/delivery/BD-554/thermal.py phase_design and phase_witness",
+      "real_inputs": "Archived Rust split report and cold-start predictions for lauric acid and 1-tetradecanol with separate crystals, finite exchange and a delayed start.",
+      "effects": "Read both partial and pooled decisions and retain adverse delay and refusal cases. No admission.",
+      "tests": [
+        {
+          "id": "docs/delivery/BD-554/test_research_cli.py::ResearchCommands::test_split_recipe_rejects_late_exchange_despite_pooled_clearance",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "phase-delay",
+              "phase-pooling"
+            ],
+            "caught": [
+              "phase-delay",
+              "phase-pooling"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_split_recipe_rejects_late_exchange_despite_pooled_clearance"
+          }
+        },
+        {
+          "id": "docs/delivery/BD-554/test_thermal_witness.py::Witness::test_archive_cli_order_unequal_masses_and_identity"
+        }
+      ]
+    },
+    {
+      "id": "coating",
+      "name": "Distinguish network reconnection from retained load-bearing strands",
+      "priority": "important",
+      "door": "docs/delivery/BD-554/reversible.py",
+      "real_inputs": "Bundled illustrative coating pulse, reconnection criteria and refinement protocol",
+      "effects": "Read connectivity and retention through the pulse and compare to the refined grid.",
+      "tests": [
+        {
+          "id": "docs/delivery/BD-554/test_research_cli.py::ResearchCommands::test_coating_reconnection_requires_an_interruption_on_both_grids",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "pulse-either",
+              "pulse-reconnect"
+            ],
+            "caught": [
+              "pulse-either",
+              "pulse-reconnect"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_coating_reconnection_requires_an_interruption_on_both_grids"
+          }
+        },
+        {
+          "id": "docs/delivery/BD-554/test_reversible.py::PulseTests::test_pulse_cli_and_duplicate_criteria_refusal"
+        }
+      ]
+    },
+    {
+      "id": "liquid",
+      "name": "Predict observable properties of a mixture",
+      "priority": "important",
+      "door": "docs/delivery/BD-554/liquid_response.py",
+      "real_inputs": "Bundled binary liquid protocol with two pure controls and a midpoint at one frequency. Illustrative inputs.",
+      "effects": "Read predicted density, acoustic response and index with the model assumptions.",
+      "tests": [
+        {
+          "id": "docs/delivery/BD-554/test_research_cli.py::ResearchCommands::test_liquid_binary_control_reconstructs_acoustic_and_optical_observables",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "liquid-curvature",
+              "liquid-delay"
+            ],
+            "caught": [
+              "liquid-curvature",
+              "liquid-delay"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_liquid_binary_control_reconstructs_acoustic_and_optical_observables"
+          }
+        },
+        {
+          "id": "docs/delivery/BD-554/test_liquid_response.py::TestLiquid::test_cli"
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "name": "Determine whether forecast order can be established",
+      "priority": "important",
+      "door": "planning/tools/check_freezes.py",
+      "real_inputs": "Indexed trials, archived predictions, disclosure pages and local Git history",
+      "effects": "Check coverage and ordering. A later score alone cannot establish outcome custody.",
+      "tests": [
+        {
+          "id": "planning/tools/test_check_freezes.py::ForecastRecords::test_forecast_cli_distinguishes_summary_order_from_outcomes_and_logs_the_run",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "summary-order",
+              "receipt-omitted"
+            ],
+            "caught": [
+              "summary-order",
+              "receipt-omitted"
+            ],
+            "report": "suite-ledger.json",
+            "name": "test_forecast_cli_distinguishes_summary_order_from_outcomes_and_logs_the_run"
+          }
+        },
+        {
+          "id": "planning/tools/test_check_freezes.py::Order::test_summary_never_proves_outcome_order",
+          "not_real": [
+            "Calls the history and validation functions directly, without reading back the CLI record."
+          ]
+        },
+        {
+          "id": "planning/tools/test_check_research_suite.py::LocalReplays::test_contact_replay_must_match_the_lock_and_each_archived_control",
+          "not_real": [
+            "Mutates a copy of the archived report. It cannot establish when the outcomes were first seen."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "site",
+      "name": "Read and explore the interactive materials notebook",
+      "priority": "minor",
+      "door": "Built site linked from web and interactive HTML under docs/lab-notebook",
+      "real_inputs": "Published studies, chapter assets and interactive controls",
+      "effects": "Read results after changing a control and verify links to the corresponding studies.",
+      "tests": [
+        {
+          "id": "web/browser/notebook.test.ts::the published notebook discloses forecast order and recomputes all 41 blends",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "surface-fixed",
+              "surface-order"
+            ],
+            "caught": [
+              "surface-fixed",
+              "surface-order"
+            ],
+            "report": "suite-ledger.json",
+            "name": "the published notebook discloses forecast order and recomputes all 41 blends"
+          }
+        },
+        {
+          "id": "web/src/notebook.test.ts::the published cooling table preserves the controls, unit conversion and reversal on reuse",
+          "not_real": [
+            "This checks rendered data. Interactive behavior is exercised separately by web/src/smoke.ts."
+          ]
+        },
+        {
+          "id": "web/src/contact.test.ts::the published contact chart and table include the metal and perfect-contact controls",
+          "not_real": [
+            "Uses archived scores. The optional contact replay reads the original 270 trials."
+          ]
+        },
+        {
+          "id": "web/src/claims.test.ts::an edited weighing record names the claims it affects before rendering",
+          "not_real": [
+            "Changes an in-memory copy. The isolated build experiment is recorded in docs/delivery/FW-62/CLOSEOUT.md."
+          ]
+        }
+      ]
+    }
+  ]
+}

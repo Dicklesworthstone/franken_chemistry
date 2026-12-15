@@ -1,0 +1,286 @@
+"""Run offline research tests and any explicitly requested local source replays."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from time import monotonic
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
+BOOK = ROOT / "docs/lab-notebook"
+THERMAL = BOOK / "thermal-memory/extension"
+MIXTURES = ("acoustic", "liquid-response", "ternary-response")
+REPLAYS = {
+    **{key: BOOK / key / "replay.py" for key in MIXTURES},
+    "surface": ROOT / "docs/delivery/BD-554/surface_replay.py",
+    "contact": ROOT / "docs/delivery/BD-554/contact_replay.py",
+    "thermal": THERMAL / "replay.py",
+    "crystal": THERMAL / "crystal_score.py",
+    "acid": THERMAL / "acid_equilibrium.py",
+    "acid-sources": THERMAL / "acid_equilibrium.py",
+    "diacid": ROOT / "docs/delivery/BD-554/diacid_design.py",
+}
+
+
+def check_contact(report):
+    """A new numerical fit cannot inherit the recorded transfer decision."""
+    contact = BOOK / "contact"
+    try:
+        locks = [line.partition("  ")[0] for line in (contact / "original/frozen.sha256").read_text().splitlines()
+                 if line.partition("  ")[2] == "quarantine/blind.json"]
+        if report.get("matches_frozen_bytes") is not True or locks != [report.get("forecast_sha256")]:
+            return "contact forecast differs from the single frozen prediction"
+        archived = json.loads((contact / "robot.json").read_bytes())
+        # Preserve every trial count, comparator, bias and worst trace. In particular
+        # a numeric 1 must never compare equal to a boolean pass.
+        if json.dumps(report, sort_keys=True, allow_nan=False) != json.dumps(archived, sort_keys=True, allow_nan=False):
+            return "contact replay differs from the archived calibration or scores"
+    except (OSError, ValueError):
+        return "unreadable contact evidence or non-finite result"
+    return None
+
+
+def check_diacid(report):
+    """Preserve the original structured-data failures separately from the abstract comparison."""
+    if (report.get("design_sha256") != "e67d23636f4ae74a37c7a7eb482963b24ab4f7b4025d80a564f6904817bce808"
+            or report.get("forecast_sha256") != "6880745900b61c502ea6bac2fb6dc8d18960377e9e8ab6072e2ebc7c01fddc59"):
+        return "diacid input or forecast differs from its original lock"
+    try:
+        pairs = report["pairs"]
+        rows = [row for pair in pairs for row in pair["rows"]]
+        inside = [row for row in rows if row["endpoint"] is False]
+        if (len(pairs) != 9 or len(inside) != 121 or sum(row["endpoint"] is True for row in rows) != 18
+                or len({(r["group"], r["index"]) for r in rows}) != len(rows) or len(rows) != 139):
+            return "diacid observation set changed"
+        for arm, hits in (("ideal", 116), ("group", 112)):
+            scores = report["interior"][arm]
+            misses = sorted(p["carbons"] for p in pairs if abs(p["signed_eutectic_K"][arm]) > 3)
+            if (scores["passed"] is not False or scores["n"] != 121 or scores["within_3K"] != hits
+                    or sum(abs(row["error_K"][arm]) <= 3 for row in inside) != hits
+                    or scores["species_correct"] != 121
+                    or any(r["candidates"][arm] != [r["assigned"]] for r in inside)
+                    or scores["eutectics"]["n"] != 9 or scores["eutectics"]["within_3K"] != 6
+                    or scores["secondary_abstract_K"]["within_3K"] != 7
+                    or misses != [[7, 9], [7, 10], [8, 10]]):
+                return f"diacid {arm} results differ from the original comparison"
+        audit = report["numerical_audit"]
+        if audit["n"] != 121 or audit["excluded"] != [] or audit["unresolved"] != []:
+            return "diacid chemical potential comparison incomplete"
+        experiment = report["post_reveal_experiment"]
+        signal = experiment["primary_mass"]
+        if (experiment["carbons"] != [6, 10] or signal["colour"] != "Estimated"
+                or signal["admitted"] is not False or signal["grants"] != []
+                or not 0 < signal["target"]["minimum_primary_mass_fraction"]
+                < signal["maximin"]["minimum_primary_mass_fraction"] < 1):
+            return "unexpected diacid post-reveal design"
+    except (KeyError, TypeError, ValueError):
+        return "incomplete diacid results"
+    return None
+
+
+def replay_sources(name, workspace):
+    """Return only a public diagnostic. Child output may contain paths or source material."""
+    command = [sys.executable, "-IB", "-Werror", str(REPLAYS[name])]
+    if name in MIXTURES:
+        # Without --raw the original scripts would download the studies.
+        command.extend(["--raw", str(workspace / "quarantine")])
+    elif name == "surface":
+        command.append(str(workspace))
+    elif name == "contact":
+        command.append(str(workspace / "quarantine/robot_study/test"))
+    elif name == "acid-sources":
+        command.append("--sources")
+    elif name == "diacid":
+        command.append("--audit")
+    try:
+        result = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=300)
+    except subprocess.TimeoutExpired:
+        return "source replay timed out"
+    except OSError:
+        return "could not start the replay in the private workspace"
+    if result.returncode:
+        return f"original replay exited {result.returncode}, check inputs and dependencies in the private workspace"
+    if not result.stdout.strip():
+        return "replay produced no result"
+    if name in ("acid", "acid-sources", "surface", "contact", "diacid"):
+        try:
+            report = json.loads(result.stdout)
+        except ValueError:
+            return f"invalid {name} report"
+        if not isinstance(report, dict) or report.get("admitted") is not False or report.get("grants") != [] \
+                or report.get("colour") != "Estimated":
+            return f"{name} replay exceeded its evidence"
+        if name == "contact":
+            return check_contact(report)
+        if name == "diacid":
+            return check_diacid(report)
+        if name == "surface":
+            expected = {}
+            for lock, output in (("freeze", "forecast"), ("phase", "bubbles"), ("transfer", "transfer"), ("opt", "opt")):
+                name_json = output + ".json"
+                lines = (BOOK / "surface/original" / (lock + ".sha256")).read_text().splitlines()
+                hashes = [line.split()[0] for line in lines if line.endswith("  " + name_json)]
+                if len(hashes) != 1:
+                    return "missing or ambiguous surface forecast lock"
+                expected[name_json] = hashes[0]
+            if report.get("forecasts") != expected or report.get("independent_custody_verified") is not False:
+                return "expected the four original surface forecasts under retrospective masking"
+        if name == "acid-sources" and (report.get("matched_book_rows") != 3
+                                       or report.get("independently_identified_lots") != 0):
+            return "expected three source rows with no independently identified lots"
+        if name == "acid" and report != json.loads((THERMAL / "acid-checks.json").read_bytes()):
+            return "replay differs from the archived acid diagnostic"
+    return None
+
+
+def run_replays(selected, output):
+    start = monotonic()
+    suite = ET.Element("testsuite", name="source-replays", tests=str(len(selected)))
+    failed = 0
+    for name, workspace in selected.items():
+        when = monotonic()
+        problem = replay_sources(name, workspace)
+        path = REPLAYS[name].relative_to(ROOT).as_posix()
+        case = ET.SubElement(suite, "testcase", file=path, name=name, time=str(monotonic() - when))
+        if problem:
+            failed += 1
+            ET.SubElement(case, "failure").text = problem
+            print(f"FAILED {name} ({path}): {problem}", file=sys.stderr)
+        else:
+            print(f"Reproduced {name} ({path})")
+    if output:
+        suite.attrib.update(time=str(monotonic() - start), failures=str(failed), errors="0", skipped="0")
+        with (output / "source-replays.xml").open("xb") as report:
+            ET.ElementTree(suite).write(report, encoding="utf-8", xml_declaration=True)
+    print(f"{len(selected)} local source replays, {failed} failed. These are previously exposed results.")
+    return failed
+
+
+class TimedResult(unittest.TextTestResult):
+    """Keep subtest failures attached to their containing test in JUnit."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.xml = ET.Element("testsuite")
+
+    def startTest(self, test):
+        self.started = monotonic()
+        self.case = ET.SubElement(self.xml, "testcase", classname=type(test).__qualname__,
+                                  name=test.id().split(".")[-1])
+        super().startTest(test)
+
+    def stopTest(self, test):
+        self.case.set("time", str(monotonic() - self.started))
+        super().stopTest(test)
+
+    def addFailure(self, test, err):
+        ET.SubElement(self.case, "failure").text = str(err[1])
+        super().addFailure(test, err)
+
+    def addUnexpectedSuccess(self, test):
+        ET.SubElement(self.case, "failure").text = "unexpected success"
+        super().addUnexpectedSuccess(test)
+
+    def addSubTest(self, test, subtest, err):
+        if err:
+            ET.SubElement(self.case, "failure").text = f"{subtest}: {err[1]}"
+        super().addSubTest(test, subtest, err)
+
+    def addError(self, test, err):
+        # A class/module setup error can occur before the first startTest.
+        if not isinstance(test, unittest.TestCase):
+            self.case = ET.SubElement(self.xml, "testcase", name=str(test))
+        ET.SubElement(self.case, "error").text = str(err[1])
+        super().addError(test, err)
+
+    def addSkip(self, test, reason):
+        if not isinstance(test, unittest.TestCase):
+            self.case = ET.SubElement(self.xml, "testcase", name=str(test))
+        ET.SubElement(self.case, "skipped", message=reason)
+        super().addSkip(test, reason)
+
+
+def run_file(task):
+    path, output = task
+    start = monotonic()
+    stream = io.StringIO()
+    suite = unittest.TestLoader().discover(str(path.parent), pattern=path.name)
+    result = unittest.TextTestRunner(stream=stream, resultclass=TimedResult).run(suite)
+    name = path.relative_to(ROOT).as_posix()
+    if not len(result.xml):
+        # A green empty XML report would contradict the command's failure.
+        case = ET.SubElement(result.xml, "testcase", name="discovery")
+        ET.SubElement(case, "error").text = "No tests discovered"
+        stream.write("No tests discovered\n")
+    if output:
+        for case in result.xml:
+            case.set("file", name)
+        result.xml.attrib.update(name=name, time=str(monotonic() - start), tests=str(len(result.xml)))
+        for tag, count in (("failure", "failures"), ("error", "errors"), ("skipped", "skipped")):
+            result.xml.set(count, str(sum(case.find(tag) is not None for case in result.xml)))
+        with (output / (name.replace("/", ".") + ".xml")).open("xb") as report:
+            ET.ElementTree(result.xml).write(report, encoding="utf-8", xml_declaration=True)
+    ok = result.wasSuccessful() and result.testsRun > 0 and not result.skipped
+    return name, result.testsRun, ok, stream.getvalue()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-j", type=int, default=4, choices=range(1, 5), help="parallel test files (default 4)")
+    parser.add_argument("--junit", type=Path, help="write one XML report per file to a new directory")
+    parser.add_argument("--replay", action="append", default=[], metavar="STUDY=DIR",
+                        help="also replay local sources (surface uses DIR/inputs and DIR/src, others DIR/quarantine), "
+                             "repeat for " + ", ".join(REPLAYS))
+    args = parser.parse_args()
+    selected = {}
+    for choice in args.replay:
+        name, _, folder = choice.partition("=")
+        if name not in REPLAYS or not folder or name in selected:
+            parser.error("each --replay needs a distinct study and a directory, see --help")
+        workspace = Path(folder).resolve()
+        for subdir in (("inputs", "src") if name == "surface" else ("quarantine",)):
+            raw = workspace / subdir
+            if not raw.is_dir() or raw.resolve().is_relative_to(ROOT):
+                parser.error(f"{name} needs a {subdir}/ directory outside the repository")
+        selected[name] = workspace
+    volume = os.getenv("BUILD_SSD")
+    if not volume or not (Path(volume) / "scratch").is_dir():
+        parser.error("set BUILD_SSD to a volume with a scratch/ directory for the Git history fixtures")
+    # A pool of tests should not also start a pool per numerical library.
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[variable] = "1"
+    files = []
+    for directory in DIRECTORIES:
+        group = sorted((ROOT / directory).glob("test_*.py"))
+        if not group:
+            parser.error(f"no tests discovered under {directory}")
+        files.extend(group)
+    if args.junit:
+        try:
+            args.junit.mkdir()
+        except OSError as error:
+            parser.error(f"cannot create a fresh JUnit directory: {error}")
+    start = monotonic()
+    total = failed = 0
+    # One interpreter per file keeps sys.path edits and imported study modules local.
+    with ProcessPoolExecutor(max_workers=args.j, max_tasks_per_child=1) as pool:
+        for name, count, ok, log in pool.map(run_file, [(path, args.junit) for path in files]):
+            total += count
+            if not ok:
+                failed += 1
+                print(f"FAILED {name}\n{log}", file=sys.stderr)
+    print(f"{total} tests in {len(files)} files, {failed} files failed or skipped, {monotonic() - start:.2f}s")
+    if selected:
+        failed += run_replays(selected, args.junit)
+    return int(failed != 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
