@@ -94,7 +94,7 @@ function share(id: string, alt: string): Shell["share"] {
   const home = {
     src: file("home") ?? "/media/share/home.jpg",
     wide: file("home-wide"),
-    alt: "A beaker of rising foam beside the headline: Every number in the lab, with its receipts. FrankenChemistry, a virtual chemistry lab in pure Rust.",
+    alt: "A beaker of rising foam beside the headline: Every number in the lab, with its receipts. Receipts from the Rust engine sit beside it: a balanced equation, a MoleculeId, a molar-mass range and a weighing verdict.",
   };
   if (id === "home") return home;
   const src = file(id);
@@ -149,7 +149,7 @@ for (const entry of entries) {
   emit(`${entry.url}definitions.json`, JSON.stringify(cards));
   page({
     path: entry.url,
-    share: share(entry.id, `${entry.label}, ${entry.title}. A flask beside the section’s name.`),
+    share: share(entry.id, `${entry.label}, ${entry.title}. The section number beside an excerpt from the section.`),
     title: `${entry.label} · ${entry.title}`,
     description: blurbs[entry.id] ?? (entry.summary || undefined),
     body: reader(entry, html),
