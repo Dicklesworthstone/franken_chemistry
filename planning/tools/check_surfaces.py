@@ -68,9 +68,10 @@ RUST_COMMENT = re.compile(r"//[^\n]*")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 PUB_FN = re.compile(r"^[ \t]*pub (?:const )?fn ([a-z_][a-z0-9_]*)", re.M)
 EXPORT = re.compile(r'pub extern "C" fn (fc_[a-z_]+)')
-# An engine method wraps an export inline (`formula: (args) => call(x.fc_formula, ...)`) or names a local function
-# whose body calls it (`admit: admission`).
-ENGINE_INLINE = re.compile(r"^\s*(\w+): \([^)]*\) => \w+\(x\.(fc_\w+)", re.M)
+# An engine method wraps an export inline on its own line, through an arrow or one arm of a ternary
+# (`formula: (args) => call(x.fc_formula, ...)`, `admit: mode === "installed" ? admission : text => call(x.fc_admit,
+# text)`), or names a local function whose body calls it (`admit: admission`).
+ENGINE_INLINE = re.compile(r"^[ \t]*(\w+):[^\n]*?\bx\.(fc_\w+)\b", re.M)
 ENGINE_NAMED = re.compile(r"^\s*(\w+): (\w+),\s*$", re.M)
 SELF = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
@@ -215,10 +216,11 @@ def self_test():
         "crates/fchem-demo/tests/t.rs": "fn t() { fchem_demo::used_by_test(); }\n",
         "crates/fchem-demo/Cargo.toml": '[[bin]]\nname = "fchem-planted"\npath = "src/bin/x.rs"\n',
         "web/wasm/src/lib.rs": 'pub extern "C" fn fc_planted() -> i32 { 0 }\npub extern "C" fn fc_used() -> i32 { 0 }\n'
-                               'pub extern "C" fn fc_named() -> i32 { 0 }\n',
+                               'pub extern "C" fn fc_named() -> i32 { 0 }\npub extern "C" fn fc_ternary() -> i32 { 0 }\n',
         "web/src/figures/engine.ts": "    used: (t) => guard(x.fc_used, t),\n    named: viaName,\n"
+                                     '    ternary: mode === "a" ? other : (t) => call(x.fc_ternary, t),\n'
                                      "  function viaName(t) {\n    return call(x.fc_named, t);\n  }\n",
-        "web/src/home.ts": "e.used(text);\n",
+        "web/src/home.ts": "e.used(text);\ne.ternary(text);\n",
         "web/src/x.test.ts": "e.named(text);\n",
         "registries/claim_statements.toml": '[statement.a]\nrust_fns = ["crates/fchem-demo/src/lib.rs::used_by_test"]\n',
         "Cargo.toml": "",
@@ -227,7 +229,7 @@ def self_test():
     want = {("pub fn", "planted_orphan"): ["nothing"], ("pub fn", "used_by_test"): ["test"],
             ("statement fn", "used_by_test"): ["test"], ("wasm export", "fc_planted"): ["nothing"],
             ("wasm export", "fc_used"): ["site"], ("wasm export", "fc_named"): ["test"],
-            ("binary", "fchem-planted"): ["nothing"]}
+            ("wasm export", "fc_ternary"): ["site"], ("binary", "fchem-planted"): ["nothing"]}
     bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
     # A dormant entry hides its surface from the nothing list only while nothing calls it.
     DORMANT["crates/fchem-demo/src/lib.rs::planted_orphan"] = ("planted", "self-test")
