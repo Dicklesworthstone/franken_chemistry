@@ -11,7 +11,7 @@ Claim crates (named by a statement's rust_fns): fchem-admit, fchem-elements, fch
 | wasm export | 11 | 0 | 0 |
 | binary | 3 | 0 | 0 |
 | statement fn | 29 | 0 | 0 |
-| pub fn | 2490 | 11 | 0 |
+| pub fn | 2499 | 11 | 0 |
 
 ## Nothing calls these
 
@@ -35,13 +35,12 @@ Nothing calls these; each records why and who would connect it.
 
 ## Reached only from other shipped code
 
-- wasm export `fc_input` at `web/wasm/src/lib.rs:339`
-- wasm export `fc_output_ptr` at `web/wasm/src/lib.rs:375`
-- wasm export `fc_output_len` at `web/wasm/src/lib.rs:379`
+- wasm export `fc_input` at `web/wasm/src/lib.rs:341`
+- wasm export `fc_output_ptr` at `web/wasm/src/lib.rs:377`
+- wasm export `fc_output_len` at `web/wasm/src/lib.rs:381`
 - pub fn `bound_claim` at `crates/fchem-admit/src/enclosure.rs:85`
 - pub fn `is_observational` at `crates/fchem-admit/src/verifier/evidence.rs:39`
 - pub fn `kekule_valence` at `crates/fchem-molgraph/src/graph.rs:68`
-- pub fn `is_ring_bond` at `crates/fchem-molgraph/src/rings.rs:50`
 - pub fn `atom_count` at `crates/fchem-molgraph/src/smarts/mod.rs:208`
 - pub fn `bond_count` at `crates/fchem-molgraph/src/smarts/mod.rs:212`
 - pub fn `numer` at `crates/fchem-xcheck/src/rational.rs:64`
@@ -109,7 +108,7 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `is_refusal_code` at `crates/fchem-vv/src/journey/mod.rs:136`
 - pub fn `allowed_at` at `crates/fchem-vv/src/journey/mod.rs:174`
 - pub fn `as_allowed` at `crates/fchem-vv/src/journey/mod.rs:231`
-- pub fn `admit_under` at `crates/fchem-vv/src/journey/recipe.rs:232`
+- pub fn `admit_under` at `crates/fchem-vv/src/journey/recipe.rs:265`
 - pub fn `from_stages` at `crates/fchem-vv/src/journey/ratchet.rs:57`
 - pub fn `execute_with` at `crates/fchem-vv/src/journey/entry.rs:172`
 - pub fn `relative_path` at `crates/fchem-vv/src/journey/receipt.rs:607`
@@ -186,14 +185,14 @@ Nothing calls these; each records why and who would connect it.
 
 | Surface | Name | By | Where |
 |---|---|---|---|
-| wasm export | `fc_formula` | test, check, site | `web/wasm/src/lib.rs:343` |
-| wasm export | `fc_pu` | check, site | `web/wasm/src/lib.rs:347` |
-| wasm export | `fc_recipe` | test, check, site | `web/wasm/src/lib.rs:351` |
-| wasm export | `fc_smiles` | test, check, site | `web/wasm/src/lib.rs:355` |
-| wasm export | `fc_admit` | test, check, site | `web/wasm/src/lib.rs:359` |
-| wasm export | `fc_history` | test, check, site | `web/wasm/src/lib.rs:363` |
-| wasm export | `fc_weighed` | test, check, site | `web/wasm/src/lib.rs:367` |
-| wasm export | `fc_mwd` | test, check, site | `web/wasm/src/lib.rs:371` |
+| wasm export | `fc_formula` | test, check, site | `web/wasm/src/lib.rs:345` |
+| wasm export | `fc_pu` | test, check, site | `web/wasm/src/lib.rs:349` |
+| wasm export | `fc_recipe` | test, check, site | `web/wasm/src/lib.rs:353` |
+| wasm export | `fc_smiles` | test, check, site | `web/wasm/src/lib.rs:357` |
+| wasm export | `fc_admit` | test, check, site | `web/wasm/src/lib.rs:361` |
+| wasm export | `fc_history` | test, check, site | `web/wasm/src/lib.rs:365` |
+| wasm export | `fc_weighed` | test, check, site | `web/wasm/src/lib.rs:369` |
+| wasm export | `fc_mwd` | test, check, site | `web/wasm/src/lib.rs:373` |
 | binary | `fchem-pack` | test, cli | `crates/fchem-packs/Cargo.toml` |
 | binary | `fchem-runtime-thread-env-fixture` | test | `crates/fchem-runtime/Cargo.toml` |
 | binary | `fchem-liveness` | test | `crates/fchem-vv/Cargo.toml` |
@@ -323,11 +322,12 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-formulation/src/route/flow.rs` (claim crate): test: duration_s, hold, interpolation, knots, label, new
 - `crates/fchem-formulation/src/simplex.rs` (claim crate): test: f64_view, fractions, from_masses, from_pphp, new
 - `crates/fchem-formulation/src/units.rs` (claim crate): test: at_nominal, bounds, command, derived, illustrative, input, kind, measured, new, nominal, source, specified, symbol, temperature_k, value, with_nominal
+- `crates/fchem-molgraph/examples/canonical_smiles.rs`: test: canonicalize
 - `crates/fchem-molgraph/src/canon.rs`: test: canonicalization_entries
 - `crates/fchem-molgraph/src/graph.rs`: test: add_atom, add_bond, add_double_bond_stereo, add_site, add_tetrahedral, atom, atomic_number, attachment_sites, bond_index, bond_order, bonds, code, component_count, components, degree, double_bond_specs, element, finish, flipped, h_convention, heavy_atom_count, hydrogens, indeterminacy, is_heavy_atom, is_hydrogen, is_site, isotope, neighbors, new, other, relabeled, set_charge, set_indeterminacy, symbol, tetrahedral_specs, vertex, vertex_count, vertices, with_charge, with_hydrogens, with_isotope
 - `crates/fchem-molgraph/src/perceive.rs`: test: formula, graph, id, into_graph, kekule_graph, perceive, rings, stereo_elements
 - `crates/fchem-molgraph/src/refusal.rs`: test: as_str
-- `crates/fchem-molgraph/src/rings.rs`: test: basis, basis_size, cyclomatic_number, is_ring_atom, perceive_rings, ring_atoms, ring_sizes
+- `crates/fchem-molgraph/src/rings.rs`: test: basis, basis_size, cyclomatic_number, is_ring_atom, is_ring_bond, perceive_rings, ring_atoms, ring_sizes
 - `crates/fchem-molgraph/src/smarts/mod.rs`: test: aromaticity_model, atoms, bonds, embedding_count, h_convention, is_empty, match_smarts, matches, other, parse, parse_smarts, recursion_depth, to_smarts, unique_match_count
 - `crates/fchem-molgraph/src/smiles/canonical.rs`: test: write_canonical_smiles
 - `crates/fchem-molgraph/src/smiles/mod.rs`: test: implicit_hydrogens
@@ -454,11 +454,11 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-vv/src/journey/ratchet.rs`: test: apply, closure, consumers, contexts, derive, invalidations, judge, order, with_contracts
 - `crates/fchem-vv/src/journey/reach.rs`: test: counts, crates_exercised
 - `crates/fchem-vv/src/journey/receipt.rs`: test: evaluation_coverage, parse, render, to_json, verdict, write
-- `crates/fchem-vv/src/journey/recipe.rs`: test: admit, claim, definitional, fraction
+- `crates/fchem-vv/src/journey/recipe.rs`: test: admit, claim, colour, definitional, fraction, hi, lo, policy, receipt, semantics
 - `crates/fchem-vv/src/journey/runner.rs`: test: admits, file, get, kind, label, parse, register, run, text
 - `crates/fchem-vv/src/journey/spec.rs`: test: from_bundle
 - `crates/fchem-vv/src/journey/stages.rs`: test: library
-- `crates/fchem-vv/src/journey/stoichiometry.rs`: test: check_reported, stoichiometry
+- `crates/fchem-vv/src/journey/stoichiometry.rs`: test: admitted_nominal, admitted_range, check_reported, stoichiometry
 - `crates/fchem-vv/src/planted/entries.rs`: test: registered_pairs
 - `crates/fchem-vv/src/planted/mod.rs`: test: canonical, combined, content_digest, gate_from_text, gates, label, listing, new, pairs, slug, test
 - `crates/fchem-xcheck/src/data.rs`: test: elements, get, molar_mass_constant, parse, table
