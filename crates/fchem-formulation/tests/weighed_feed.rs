@@ -1,5 +1,7 @@
 #[path = "weighed_feed/command.rs"]
 mod command;
+#[path = "weighed_feed/relations.rs"]
+mod relations;
 mod support;
 
 use std::collections::BTreeMap;
