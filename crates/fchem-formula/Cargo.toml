@@ -11,5 +11,10 @@ fchem-elements.workspace = true
 fs-qty.workspace = true
 fs-blake3.workspace = true
 
+# FW-58.03: the differential test against the clean-room checker. A test-only edge; fchem-xcheck itself depends on
+# no fchem-* crate.
+[dev-dependencies]
+fchem-xcheck.workspace = true
+
 [lints]
 workspace = true

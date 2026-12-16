@@ -501,6 +501,7 @@ name = "fchem-formula"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-xcheck",
  "fs-blake3",
  "fs-qty",
 ]
