@@ -1,0 +1,4639 @@
+[
+ {
+  "doi": "10.1002/admi.202101987",
+  "verdict": "nothing to compare",
+  "first_author": "Rahmanian",
+  "years": [
+   2022
+  ],
+  "title": "Enabling Modular Autonomous Feedback‐Loops in Materials Science through Hierarchical Experimental Laboratory Automation and Orchestration",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/NOVELTY_LOG.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1002/bimj.200610301",
+  "verdict": "match",
+  "first_author": "Gerds",
+  "years": [
+   2006
+  ],
+  "title": "Consistent Estimation of the Expected Brier Score in General Survival Models with Right‐Censored Event Times",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 855,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1002/mats.201500014",
+  "verdict": "nothing to compare",
+  "first_author": "Karimi",
+  "years": [
+   2015
+  ],
+  "title": "A Baseline Model for the Simulation of Polyurethane Foams via the Population Balance Equation",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 4157,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1002/qj.3115",
+  "verdict": "nothing to compare",
+  "first_author": "Ferro",
+  "years": [
+   2017
+  ],
+  "title": "Measuring forecast performance in the presence of observation error",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 978,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1007/s00161-022-01082-y",
+  "verdict": "match",
+  "first_author": "Possart",
+  "years": [
+   2022,
+   2024
+  ],
+  "title": "Water in polyurethane networks: physical and chemical ageing effects and mechanical parameters",
+  "sites": [
+   {
+    "path": "MOR_CASE.md",
+    "line": 165,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1007/s00348-016-2284-8",
+  "verdict": "nothing to compare",
+  "first_author": "Staat",
+  "years": [
+   2016,
+   2017
+  ],
+  "title": "Ultrafast imaging method to measure surface tension and viscosity of inkjet-printed droplets in flight",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 18,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1007/s10953-023-01317-9",
+  "verdict": "nothing to compare",
+  "first_author": "Dzingai",
+  "years": [
+   2023
+  ],
+  "title": "Correlating the Density and Refractive Index of Ternary Liquid Mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 35,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/0017-9310(86)90148-1",
+  "verdict": "match",
+  "first_author": "Ostrogorsky",
+  "years": [
+   1986
+  ],
+  "title": "Aging of polyurethane foams",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 195,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.applthermaleng.2011.01.008",
+  "verdict": "match",
+  "first_author": "Zuo",
+  "years": [
+   2011
+  ],
+  "title": "Thermal properties of lauric acid/1-tetradecanol binary system for energy storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
+    "line": 104,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.applthermaleng.2021.116751",
+  "verdict": "match",
+  "first_author": "Thonon",
+  "years": [
+   2021
+  ],
+  "title": "Analytical modelling of PCM supercooling including recalescence for complete and partial heating/cooling cycles",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 745,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.cpc.2017.03.010",
+  "verdict": "nothing to compare",
+  "first_author": "Karimi",
+  "years": [
+   2017
+  ],
+  "title": "PUFoam : A novel open-source CFD solver for the simulation of polyurethane foams",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 4157,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.egyr.2016.10.002",
+  "verdict": "match",
+  "first_author": "Kant",
+  "years": [
+   2016
+  ],
+  "title": "Ternary mixture of fatty acids as phase change materials for thermal energy storage applications",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/contact/work.md",
+    "line": 58,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.est.2024.110675",
+  "verdict": "nothing to compare",
+  "first_author": "Erkizia",
+  "years": [
+   2024
+  ],
+  "title": "Study of paraffinic and biobased microencapsulated PCMs with reduced graphene oxide as thermal energy storage elements in cement-based materials for building applications",
+  "sites": [
+   {
+    "path": "docs/implementation/SR0.md",
+    "line": 219,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.est.2026.125299",
+  "verdict": "match",
+  "first_author": "Xie",
+  "years": [
+   2027
+  ],
+  "title": "Binary eutectic mixtures of adipic−/suberic-sebacic acids as phase change materials for medium-temperature geothermal energy storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
+    "line": 84,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.eurpolymj.2024.113045",
+  "verdict": "match",
+  "first_author": "Belmonte",
+  "years": [
+   2024
+  ],
+  "title": "Analysis of the non-ideal crosslinking process in thiol-X “click” thermosets",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+    "line": 19,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/coating-kinetics/coating-study.html",
+    "line": 42,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/coating-kinetics/protocol.md",
+    "line": 5,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2005.06.027",
+  "verdict": "nothing to compare",
+  "first_author": "Boluda",
+  "years": [
+   2005
+  ],
+  "title": "The influence of temperature on the liquid–liquid–solid equilibria of the ternary system water+ethanol+1-dodecanol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/transfer.md",
+    "line": 7,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2005.08.001",
+  "verdict": "nothing to compare",
+  "first_author": "Kwaterski",
+  "years": [
+   2005
+  ],
+  "title": "Excess molar volumes and excess molar enthalpies of binary and ternary mixtures of (ethanol or 1-butanol), triethylamine and n-hexane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 24,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2007.02.007",
+  "verdict": "match",
+  "first_author": "Costa",
+  "years": [
+   2007
+  ],
+  "title": "High pressure solid–liquid equilibria of fatty acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 50,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2008.04.010",
+  "verdict": "nothing to compare",
+  "first_author": "Hwang",
+  "years": [
+   2008
+  ],
+  "title": "Liquid–liquid equilibria for the binary system of di-isopropyl ether (DIPE)+water in between 288.15 and 323.15K and the ternary systems of DIPE+water+C1–C4 alcohols at 298.15K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 27,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2009.10.009",
+  "verdict": "nothing to compare",
+  "first_author": "Domańska",
+  "years": [
+   2010
+  ],
+  "title": "Experimental solid–liquid phase equilibria of {cholesterol+binary solvent mixture: 1-Alcohol (C4–C10)+cyclohexane}",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
+    "line": 41,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2010.10.010",
+  "verdict": "nothing to compare",
+  "first_author": "Lee",
+  "years": [
+   2010
+  ],
+  "title": "Liquid–liquid equilibria for mixtures containing water, methanol, fatty acid methyl esters, and glycerol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/protocol.md",
+    "line": 14,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2013.10.024",
+  "verdict": "nothing to compare",
+  "first_author": "Robustillo",
+  "years": [
+   2014
+  ],
+  "title": "Solid–liquid equilibrium in ternary mixtures of ethyl laurate, ethyl palmitate and ethyl myristate",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/REPLAY.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2013.11.026",
+  "verdict": "match",
+  "first_author": "Fernández",
+  "years": [
+   2014
+  ],
+  "title": "Experimentation and thermodynamic representations of binaries containing compounds of low boiling points: Pentane and alkyl methanoates",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/vapor/report.html",
+    "line": 52,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/vapor/report.html",
+    "line": 75,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2014.01.004",
+  "verdict": "nothing to compare",
+  "first_author": "Maximo",
+  "years": [
+   2014
+  ],
+  "title": "On the solid–liquid equilibrium of binary mixtures of fatty alcohols and fatty acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/NOVELTY_LOG.md",
+    "line": 23,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2014.02.006",
+  "verdict": "match",
+  "first_author": "Lin",
+  "years": [
+   2014
+  ],
+  "title": "Isobaric vapor–liquid equilibria for the binary and ternary mixtures of 2-propanol, water, and 1,3-propanediol at P=101.3kPa: Effect of the 1,3-propanediol addition",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 120,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/research.html",
+    "line": 39,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2014.04.020",
+  "verdict": "nothing to compare",
+  "first_author": "Wei",
+  "years": [
+   2014
+  ],
+  "title": "Solid–liquid phase equilibrium study of binary mixtures of n-octadecane with capric, and lauric acid as phase change materials (PCMs)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/REPLAY.md",
+    "line": 194,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2014.09.007",
+  "verdict": "match",
+  "first_author": "Carareto",
+  "years": [
+   2014
+  ],
+  "title": "High pressure solid–liquid equilibrium of fatty acid ethyl esters binary systems",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/RESULTS.md",
+    "line": 20,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2014.12.040",
+  "verdict": "match",
+  "first_author": "Chang",
+  "years": [
+   2015
+  ],
+  "title": "Densities, surface tensions, and isobaric vapor–liquid equilibria for the mixtures of 2-propanol, water, and 1,2-propanediol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/PHASE.md",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/PROTOCOL.md",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 39,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 119,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 148,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/research.html",
+    "line": 39,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2015.09.038",
+  "verdict": "nothing to compare",
+  "first_author": "Robustillo",
+  "years": [
+   2016
+  ],
+  "title": "Solid-liquid equilibrium of binary and ternary systems formed by ethyl laurate, ethyl palmitate and dodecylcylohexane: Experimental data and thermodynamic modeling",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/REPLAY.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2016.01.011",
+  "verdict": "nothing to compare",
+  "first_author": "Maximo",
+  "years": [
+   2016
+  ],
+  "title": "Enhancing the description of SSLE data for binary and ternary fatty mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/melting/report.html",
+    "line": 27,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2016.01.044",
+  "verdict": "nothing to compare",
+  "first_author": "Robustillo",
+  "years": [
+   2016
+  ],
+  "title": "Solid–liquid equilibrium of binary and ternary systems formed by ethyl laurate, ethyl palmitate and n-decane: Experimental data and thermodynamic modeling",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/REPLAY.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2017.03.012",
+  "verdict": "match",
+  "first_author": "Boudouh",
+  "years": [
+   2017
+  ],
+  "title": "Solid-liquid equilibria of eicosane, tetracosane or biphenyl + 1-octadecanol, or + 1-eicosanol mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
+    "line": 75,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2017.04.007",
+  "verdict": "nothing to compare",
+  "first_author": "Pontes",
+  "years": [
+   2017
+  ],
+  "title": "Measurement and PC-SAFT modeling of solid-liquid equilibrium of deep eutectic solvents of quaternary ammonium chlorides and carboxylic acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
+    "line": 42,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2018.10.024",
+  "verdict": "nothing to compare",
+  "first_author": "Mohammadi",
+  "years": [
+   2019
+  ],
+  "title": "Densities, viscosities, and refractive indices of binary and ternary mixtures of methanol, acetone, and chloroform at temperatures from (298.15–318.15) K and ambient pressure",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2018.12.035",
+  "verdict": "match",
+  "first_author": "Noshadi",
+  "years": [
+   2019
+  ],
+  "title": "Differential scanning calorimetry determination of Solid−Liquid equilibria phase diagrams for binary monocarboxylic acids solutions",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
+    "line": 200,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
+    "line": 36,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2019.04.023",
+  "verdict": "match",
+  "first_author": "Shen",
+  "years": [
+   2019
+  ],
+  "title": "Experimental study and thermodynamic modeling of solid-liquid equilibrium of binary systems: Dodecane-tetradedcane and tridecane-pentadecane for cryogenic thermal energy storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/PARAFFINS.md",
+    "line": 16,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.fluid.2019.05.020",
+  "verdict": "nothing to compare",
+  "first_author": "Pelaquim",
+  "years": [
+   2019
+  ],
+  "title": "Solid-liquid phase equilibrium diagrams of binary mixtures containing fatty acids, fatty alcohol compounds and tripalmitin using differential scanning calorimetry",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/REPLAY.md",
+    "line": 35,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jcis.2004.08.046",
+  "verdict": "nothing to compare",
+  "first_author": "Zhang",
+  "years": [
+   2005
+  ],
+  "title": "Crystallization and prevention of supercooling of microencapsulated n-alkanes",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 294,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2003.12.005",
+  "verdict": "nothing to compare",
+  "first_author": "González",
+  "years": [
+   2004
+  ],
+  "title": "Dynamic viscosities of 2-butanol with alkanes (C8, C10, and C12) at several temperatures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 87,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2005.10.009",
+  "verdict": "nothing to compare",
+  "first_author": "Dzida",
+  "years": [
+   2006
+  ],
+  "title": "Excess molar heat capacities for (decan-1-ol +n-heptane) at temperatures from (290 to 318) K. Experimental results and theoretical description using the ERAS model",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 26,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2006.03.010",
+  "verdict": "nothing to compare",
+  "first_author": "Kadam",
+  "years": [
+   2006
+  ],
+  "title": "Densities, viscosities, and ultrasonic velocity studies of binary mixtures of trichloromethane with methanol, ethanol, propan-1-ol, and butan-1-ol at T= (298.15 and 308.15) K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2006.06.008",
+  "verdict": "nothing to compare",
+  "first_author": "González",
+  "years": [
+   2007
+  ],
+  "title": "Dynamic viscosities of binary mixtures of cycloalkanes with primary alcohols at T= (293.15, 298.15, and 303.15) K: New UNIFAC-VISCO interaction parameters",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2007.02.008",
+  "verdict": "match",
+  "first_author": "Pereiro",
+  "years": [
+   2007
+  ],
+  "title": "Mixing properties of binary mixtures presenting azeotropes at several temperatures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 45,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2007.05.016",
+  "verdict": "nothing to compare",
+  "first_author": "Dubey",
+  "years": [
+   2008
+  ],
+  "title": "Study of densities, viscosities, and speeds of sound of binary liquid mixtures of butan-1-ol with n-alkanes (C6, C8, and C10) at T= (298.15, 303.15, and 308.15) K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2008.02.005",
+  "verdict": "nothing to compare",
+  "first_author": "Dubey",
+  "years": [
+   2008
+  ],
+  "title": "Study of molecular interactions in binary liquid mixtures of 1-octanol with n-hexane, n-octane, and n-decane using volumetric, viscometric, and acoustic properties",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2009.08.016",
+  "verdict": "match",
+  "first_author": "Alfaro",
+  "years": [
+   2010
+  ],
+  "title": "Thermophysical properties of the binary mixtures (1,8-cineole + 1-alkanol) at T= (298.15 and 313.15) K and at atmospheric pressure",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 45,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2011.05.034",
+  "verdict": "match",
+  "first_author": "Sechenyh",
+  "years": [
+   2011
+  ],
+  "title": "Experimental and predicted refractive index properties in ternary mixtures of associated liquids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/optics/report.html",
+    "line": 40,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2011.06.016",
+  "verdict": "match",
+  "first_author": "Coelho",
+  "years": [
+   2011
+  ],
+  "title": "(Vapor + liquid) equilibrium for the binary systems {water + glycerol} and {ethanol + glycerol, ethyl stearate, and ethyl palmitate} at low pressures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ice/REPLAY.md",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/ice/research.html",
+    "line": 53,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2012.08.024",
+  "verdict": "match",
+  "first_author": "Quijada-Maldonado",
+  "years": [
+   2013
+  ],
+  "title": "Viscosity and density data for the ternary system water(1)–ethanol(2)–ethylene glycol(3) between 298.15 K and 328.15 K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/optics/protocol.md",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/optics/report.html",
+    "line": 43,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2012.09.019",
+  "verdict": "match",
+  "first_author": "Tadie",
+  "years": [
+   2013
+  ],
+  "title": "Solid–liquid equilibria measurements for binary systems comprising (butyric acid + propionic or pentanoic acid) and (heptanoic acid + propionic or butyric or pentanoic or hexanoic acid)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
+    "line": 38,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2013.01.019",
+  "verdict": "match",
+  "first_author": "Wei",
+  "years": [
+   2013
+  ],
+  "title": "Solid–liquid phase equilibrium study of n-octadecane + lauryl alcohol binary mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
+    "line": 33,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2013.08.021",
+  "verdict": "nothing to compare",
+  "first_author": "González",
+  "years": [
+   2014
+  ],
+  "title": "Physical properties of the pure 1-methyl-1-propylpyrrolidinium bis(trifluoromethylsulfonyl)imide ionic liquid and its binary mixtures with alcohols",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 117,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2014.03.029",
+  "verdict": "match",
+  "first_author": "Cabaleiro",
+  "years": [
+   2014
+  ],
+  "title": "(Solid + liquid) phase equilibria and heat capacity of (diphenyl ether + biphenyl) mixtures used as thermal energy storage materials",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
+    "line": 35,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2014.06.011",
+  "verdict": "nothing to compare",
+  "first_author": "Carareto",
+  "years": [
+   2014
+  ],
+  "title": "The binary (solid + liquid) phase diagrams of (caprylic or capric acid) + (1-octanol or 1-decanol)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
+    "line": 157,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2016.01.019",
+  "verdict": "match",
+  "first_author": "Rane",
+  "years": [
+   2016
+  ],
+  "title": "Excess properties and isobaric (vapor + liquid) equilibrium at sub-atmospheric pressures of binary (1,2-propanediol + 1,3-propanediol) system: Measurement and modelling",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 93,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/research.html",
+    "line": 39,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2016.05.008",
+  "verdict": "nothing to compare",
+  "first_author": "Wei",
+  "years": [
+   2016
+  ],
+  "title": "Solid–liquid phase equilibria of (n-octadecane with myristic, and palmitic acid) binary mixtures used as phase change materials (PCMs)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/REPLAY.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2016.06.010",
+  "verdict": "nothing to compare",
+  "first_author": "Li",
+  "years": [
+   2016
+  ],
+  "title": "(Liquid + liquid) equilibria of four alcohol–water systems containing 1,8-cineole at T= 298.15 K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 27,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2016.07.041",
+  "verdict": "nothing to compare",
+  "first_author": "Yin",
+  "years": [
+   2016
+  ],
+  "title": "Volumetric and viscometric properties of binary and ternary mixtures of 1-butyl-3-methylimidazolium tetrafluoroborate, monoethanolamine and water",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2016.09.007",
+  "verdict": "nothing to compare",
+  "first_author": "Bittencourt",
+  "years": [
+   2017
+  ],
+  "title": "Thermodynamic and spectroscopic properties of binary mixtures of n-butylammonium butanoate ionic liquid with alcohols at T= (293.15–313.15) K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 88,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.01.008",
+  "verdict": "nothing to compare",
+  "first_author": "Ma",
+  "years": [
+   2018
+  ],
+  "title": "Solid-liquid phase equilibria of stearic acid and dicarboxylic acids binary mixtures as low temperature thermal energy storage materials",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/transfer.md",
+    "line": 6,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.02.018",
+  "verdict": "nothing to compare",
+  "first_author": "Ouaar",
+  "years": [
+   2018
+  ],
+  "title": "Volumetric, acoustic and transport properties of mixtures containing dimethyl sulfoxide and some amines or alkanolamines: Measurement and correlation",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 89,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.02.022",
+  "verdict": "match",
+  "first_author": "Hoga",
+  "years": [
+   2018
+  ],
+  "title": "Thermodynamics properties of binary mixtures of aqueous solutions of glycols at several temperatures and atmospheric pressure",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/optics/report.html",
+    "line": 57,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.06.007",
+  "verdict": "nothing to compare",
+  "first_author": "Srivastava",
+  "years": [
+   2018
+  ],
+  "title": "Intermolecular interactions in binary mixtures of 2-diethylethanolamine with 1-propanol and 1-butanol at different temperatures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 90,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.07.013",
+  "verdict": "match",
+  "first_author": "Sánchez",
+  "years": [
+   2018
+  ],
+  "title": "Thermodynamic behaviour of alkyl lactate–alkanol systems",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/RESULTS.md",
+    "line": 26,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jct.2018.08.029",
+  "verdict": "nothing to compare",
+  "first_author": "Makhlouf",
+  "years": [
+   2019
+  ],
+  "title": "Density, speed of sound and refractive index of mixtures containing 2-phenoxyethanol with propanol or butanol at various temperatures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 81,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jmps.2007.11.010",
+  "verdict": "match",
+  "first_author": "Hong",
+  "years": [
+   2008
+  ],
+  "title": "A theory of coupled diffusion and large deformation in polymeric gels",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 156,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 736,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.jnnfm.2008.02.004",
+  "verdict": "match",
+  "first_author": "Renardy",
+  "years": [
+   2008
+  ],
+  "title": "On the use of Laplace transform inversion for reconstruction of relaxation spectra",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 1247,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 1247,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.matlet.2023.135166",
+  "verdict": "match",
+  "first_author": "Hu",
+  "years": [
+   2023
+  ],
+  "title": "Form-stable microencapsulated phase change materials for efficient solar thermal energy storage",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 740,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.mtcomm.2022.104058",
+  "verdict": "nothing to compare",
+  "first_author": "He",
+  "years": [
+   2022
+  ],
+  "title": "Preparation and characteristics of lauric acid-myristic acid-based ternary phase change materials for thermal storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 57,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.polymdegradstab.2022.109971",
+  "verdict": "match",
+  "first_author": "Taourit",
+  "years": [
+   2022
+  ],
+  "title": "Relationship between network structure and ultimate properties in polyurethane during a chain scission process",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/ADJ_cod1_X3.md",
+    "line": 95,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 191,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.polymdegradstab.2022.110095",
+  "verdict": "match",
+  "first_author": "Linde",
+  "years": [
+   2022
+  ],
+  "title": "Diffusion-limited hydrolysis in polymeric materials",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 746,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.polymer.2012.03.066",
+  "verdict": "match",
+  "first_author": "Choi",
+  "years": [
+   2012
+  ],
+  "title": "Effect of physical aging on the shape-memory behavior of amorphous networks",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 268,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.polymer.2026.130624",
+  "verdict": "nothing to compare",
+  "first_author": "Grzęda",
+  "years": [
+   2026
+  ],
+  "title": "Effect of tall oil-based bio-polyol content on the physico-chemical and morphological properties of viscoelastic polyurethane foams",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 486,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.polymertesting.2007.10.007",
+  "verdict": "match",
+  "first_author": "Marcilla",
+  "years": [
+   2008
+  ],
+  "title": "Migrability of PVC plasticizers",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 192,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.solmat.2015.05.003",
+  "verdict": "match",
+  "first_author": "Seki",
+  "years": [
+   2015
+  ],
+  "title": "Graphite nanoplates loading into eutectic mixture of Adipic acid and Sebacic acid as phase change material",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
+    "line": 47,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.solmat.2017.08.005",
+  "verdict": "match",
+  "first_author": "Gunasekara",
+  "years": [
+   2018
+  ],
+  "title": "The experimental phase diagram study of the binary polyols system erythritol-xylitol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/RESULTS.md",
+    "line": 115,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2005.03.009",
+  "verdict": "match",
+  "first_author": "Zhang",
+  "years": [
+   2005
+  ],
+  "title": "Molar excess enthalpies of ethyl acetate+alkanols at T=298.15K, p=10.0MPa",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 24,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2005.04.030",
+  "verdict": "match",
+  "first_author": "Arce",
+  "years": [
+   2005
+  ],
+  "title": "Physical and excess properties of binary and ternary mixtures of 1,1-dimethylethoxy-butane, methanol, ethanol and water at 298.15K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/RESULTS.md",
+    "line": 132,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2014.05.022",
+  "verdict": "nothing to compare",
+  "first_author": "Carareto",
+  "years": [
+   2014
+  ],
+  "title": "On the solid–liquid phase diagrams of binary mixtures of even saturated fatty alcohols: Systems exhibiting peritectic reaction",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/REPLAY.md",
+    "line": 36,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2014.11.009",
+  "verdict": "nothing to compare",
+  "first_author": "Bendiaf",
+  "years": [
+   2015
+  ],
+  "title": "Effects of alkyl group and temperature on the interactions between furfural and alcohol: Insight from density and sound velocity studies",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 91,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2015.12.010",
+  "verdict": "nothing to compare",
+  "first_author": "Palomo Del Barrio",
+  "years": [
+   2016
+  ],
+  "title": "Infrared thermography method for fast estimation of phase diagrams",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/pressure/REPLAY.md",
+    "line": 33,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2016.02.008",
+  "verdict": "nothing to compare",
+  "first_author": "Eckert",
+  "years": [
+   2016
+  ],
+  "title": "Solid liquid phase diagrams of binary fatty acid mixtures—Palmitic/stearic with oleic/linoleic/linolenic acid mixture",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/REPLAY.md",
+    "line": 35,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2017.03.015",
+  "verdict": "nothing to compare",
+  "first_author": "Eckert",
+  "years": [
+   2017
+  ],
+  "title": "Novel model for the prediction of SSLE temperatures and crystallization paths of any mixture containing palmitic, stearic, oleic, linoleic and linolenic acid",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/REPLAY.md",
+    "line": 36,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2017.07.006",
+  "verdict": "nothing to compare",
+  "first_author": "Huang",
+  "years": [
+   2017
+  ],
+  "title": "Preparation and Characterization of Microencapsulated Phase Change Materials with Binary Cores and Poly (allyl methacrylate) (PALMA) Shells Used for Thermo-regulated Fibers",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/REPLAY.md",
+    "line": 194,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2017.12.019",
+  "verdict": "nothing to compare",
+  "first_author": "Mitran",
+  "years": [
+   2018
+  ],
+  "title": "Improving thermal properties of shape-stabilized phase change materials containing lauric acid and mesocellular foam silica by assessing thermodynamic properties of the non-melting layer",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/REPLAY.md",
+    "line": 194,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/j.tca.2017.12.024",
+  "verdict": "nothing to compare",
+  "first_author": "Kahwaji",
+  "years": [
+   2018
+  ],
+  "title": "Prediction of the properties of eutectic fatty acid phase change materials",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
+    "line": 182,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/s0032-3861(97)85620-0",
+  "verdict": "nothing to compare",
+  "first_author": "Dounis",
+  "years": [
+   1997
+  ],
+  "title": "Structure-property relationships of flexible polyurethane foams",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 183,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1016/s0196-8904(03)00154-7",
+  "verdict": "match",
+  "first_author": "Sarı",
+  "years": [
+   2004
+  ],
+  "title": "Thermal properties and thermal reliability of eutectic mixtures of some fatty acids as latent heat storage materials",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 55,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.5b00330",
+  "verdict": "nothing to compare",
+  "first_author": "Dorighello Carareto",
+  "years": [
+   2015
+  ],
+  "title": "High Pressure Solid–Liquid Equilibrium of Fatty Alcohols Binary Systems from 1-Dodecanol, 1-Tetradecanol, 1-Hexadecanol, and 1-Octadecanol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/REPLAY.md",
+    "line": 36,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.5c00403",
+  "verdict": "match",
+  "first_author": "Tsurko",
+  "years": [
+   2026
+  ],
+  "title": "Thermodynamic Description of Aqueous Mixtures of New Antifreezes",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ice/REPLAY.md",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/ice/research.html",
+    "line": 46,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.6b00355",
+  "verdict": "nothing to compare",
+  "first_author": "Yui",
+  "years": [
+   2016,
+   2017
+  ],
+  "title": "Solid–Liquid Equilibria in the Binary Systems of Saturated Fatty Acids or Triglycerides (C12 to C18) + Hexadecane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/melting/report.html",
+    "line": 25,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.6b00526",
+  "verdict": "match",
+  "first_author": "Moosavi",
+  "years": [
+   2016,
+   2017
+  ],
+  "title": "Densities, Viscosities, Refractive Indices, and Excess Properties of Aqueous 1,2-Etanediol, 1,3-Propanediol, 1,4-Butanediol, and 1,5-Pentanediol Binary Mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 160,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/research.html",
+    "line": 39,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.6b00628",
+  "verdict": "match",
+  "first_author": "Wang",
+  "years": [
+   2017
+  ],
+  "title": "Solid–Liquid Equilibria of Nine Binary Systems with Dicarboxylic Acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
+    "line": 93,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.7b00429",
+  "verdict": "match",
+  "first_author": "Anwar",
+  "years": [
+   2018
+  ],
+  "title": "Excess Molar Volumes, Excess Molar Isentropic Compressibilities, Viscosity Deviations, and Activation Parameters for 1-Ethyl-3-methyl-imidazolium Trifluoro-methanesulfonate + Dimethyl Sulfoxide and/or Acetonitrile at <i>T</i> = 298.15 to 323.15 K and <i>P</i> = 0.1 MPa",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 43,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.8b00176",
+  "verdict": "match",
+  "first_author": "Fatima",
+  "years": [
+   2018
+  ],
+  "title": "Effect of Solvents and Temperature on Interactions in Binary and Ternary Mixtures of 1-Butyl-3-methylimidazolium Trifluoromethanesulfonate with Acetonitrile or/and <i>N</i>,<i>N</i>-Dimethylformamide",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 43,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.8b01006",
+  "verdict": "nothing to compare",
+  "first_author": "Hobi Bordón Sosa",
+  "years": [
+   2019
+  ],
+  "title": "Solid–Liquid Equilibrium of Binary Systems Containing Fatty Acids and Fatty Alcohols Using Differential Scanning Calorimetry",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/melting/report.html",
+    "line": 26,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jced.9b00668",
+  "verdict": "nothing to compare",
+  "first_author": "Susial Badajoz",
+  "years": [
+   2019
+  ],
+  "title": "Measurement of VLE Data by Using an Experimental Installation with Automatic Control: Modeling of Binary Systems of Methyl Acetate or Ethyl Acetate with <i>n</i>-Heptane or 2,2,4-Trimethylpentane at Both 0.1 and 1.5 MPa",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/vapor/plan.md",
+    "line": 2,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jchemed.4c00102.s001",
+  "verdict": "unresolved",
+  "sites": [
+   [
+    "docs/lab-notebook/ice/REPLAY.md",
+    9
+   ],
+   [
+    "docs/lab-notebook/ice/research.html",
+    47
+   ]
+  ],
+  "reason": "crossref HTTP 404; datacite HTTP 404"
+ },
+ {
+  "doi": "10.1021/acs.jcim.9b00725",
+  "verdict": "match",
+  "first_author": "Pritchard",
+  "years": [
+   2019
+  ],
+  "title": "New Basis Set Exchange: An Open, Up-to-Date Resource for the Molecular Sciences Community",
+  "sites": [
+   {
+    "path": "probes/r004-abinitio/data/basis/MANIFEST.toml",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "probes/r004-abinitio/src/basis.rs",
+    "line": 38,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jctc.3c00039",
+  "verdict": "match",
+  "first_author": "Boothroyd",
+  "years": [
+   2023
+  ],
+  "title": "Development and Benchmarking of Open Force Field 2.0.0: The Sage Small Molecule Force Field",
+  "sites": [
+   {
+    "path": "probes/w7-md-pilot/fixtures/ff/openff_sage_dev.toml",
+    "line": 13,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.jpcb.7b02194",
+  "verdict": "nothing to compare",
+  "first_author": "Godbole",
+  "years": [
+   2017
+  ],
+  "title": "Swelling of Random Copolymer Networks in Pure and Mixed Solvents: Multi-Component Flory–Rehner Theory",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 156,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.macromol.2c00434",
+  "verdict": "match",
+  "first_author": "Terryn",
+  "years": [
+   2022
+  ],
+  "title": "Structure–Property Relationships of Self-Healing Polymer Networks Based on Reversible Diels–Alder Chemistry",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-mechanics/RESULTS.md",
+    "line": 91,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/reversible-coating/RESULTS.md",
+    "line": 54,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/reversible-coating/criteria.md",
+    "line": 3,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acs.macromol.2c00434.s001",
+  "verdict": "unresolved",
+  "sites": [
+   [
+    "docs/lab-notebook/reversible-coating/RESULTS.md",
+    79
+   ]
+  ],
+  "reason": "crossref HTTP 404; datacite HTTP 404"
+ },
+ {
+  "doi": "10.1021/acs.macromol.3c02544",
+  "verdict": "nothing to compare",
+  "first_author": "Tsimouri",
+  "years": [
+   2024
+  ],
+  "title": "A Comparison between Predictions of the Miller–Macosko Theory, Estimates from Molecular Dynamics Simulations, and Long-Standing Experimental Data of the Shear Modulus of End-Linked Polymer Networks",
+  "sites": [
+   {
+    "path": "annex/fchem-rung-network/CONTRACT.md",
+    "line": 211,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/acscentsci.9b00476",
+  "verdict": "nothing to compare",
+  "first_author": "Lin",
+  "years": [
+   2019
+  ],
+  "title": "BigSMILES: A Structurally-Based Line Notation for Describing Macromolecules",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 1021,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je030117d",
+  "verdict": "match",
+  "first_author": "Ortega",
+  "years": [
+   2003
+  ],
+  "title": "Isobaric Vapor−Liquid Equilibria and Excess Properties for the Binary Systems of Methyl Esters + Heptane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/vapor/report.html",
+    "line": 74,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je030218b",
+  "verdict": "nothing to compare",
+  "first_author": "Resa",
+  "years": [
+   2004
+  ],
+  "title": "Density, Refractive Index, and Speed of Sound at 298.15 K and Vapor−Liquid Equilibria at 101.3 kPa for Binary Mixtures of Ethyl Acetate + 1-Pentanol and Ethanol + 2-Methyl-1-propanol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 79,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je0342825",
+  "verdict": "nothing to compare",
+  "first_author": "González",
+  "years": [
+   2004
+  ],
+  "title": "Dynamic Viscosities, Densities, and Speed of Sound and Derived Properties of the Binary Systems Acetic Acid with Water, Methanol, Ethanol, Ethyl Acetate and Methyl Acetate at <i>T </i>= (293.15, 298.15, and 303.15) K at Atmospheric Pressure",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 116,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050010l",
+  "verdict": "nothing to compare",
+  "first_author": "Chen",
+  "years": [
+   2005
+  ],
+  "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of Acetone, Ethanol, and 2,2,4-Trimethylpentane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050031f",
+  "verdict": "nothing to compare",
+  "first_author": "Ye",
+  "years": [
+   2005
+  ],
+  "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of Diisopropyl Ether, Ethanol, and Methylcyclohexane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 41,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je0500330",
+  "verdict": "nothing to compare",
+  "first_author": "Resa",
+  "years": [
+   2005
+  ],
+  "title": "Density, Refractive Index, Speed of Sound at 298.15 K, and Vapor−Liquid Equilibria at 101.3 kPa for Binary Mixtures of Methanol + 2-Methyl-1-butanol and Ethanol + 2-Methyl-1-butanol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 80,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050051h",
+  "verdict": "match",
+  "first_author": "del Carmen Grande",
+  "years": [
+   2005
+  ],
+  "title": "Liquid−Liquid Equilibria for Water + Benzonitrile + Ethyl Acetate or + Butyl Acetate",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 27,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je0502142",
+  "verdict": "nothing to compare",
+  "first_author": "Resa",
+  "years": [
+   2005,
+   2006
+  ],
+  "title": "Density, Refractive Index, Speed of Sound at 298.15 K, and Vapor−Liquid Equilibria at 101.3 kPa for Binary Mixtures of Propanol + 2-Methyl-1-butanol and Propanol + 3-Methyl-1-butanol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 78,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050262m",
+  "verdict": "nothing to compare",
+  "first_author": "Domańska",
+  "years": [
+   2005
+  ],
+  "title": "Experimental (Solid + Liquid) and (Liquid + Liquid) Equilibria and Excess Molar Volume of Alkanol + Acetonitrile, Propanenitrile, and Butanenitrile Mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050367p",
+  "verdict": "nothing to compare",
+  "first_author": "Chen",
+  "years": [
+   2005,
+   2006
+  ],
+  "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of Diisopropyl Ether, Ethanol, and 2,2,4-Trimethylpentane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 42,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je050538q",
+  "verdict": "nothing to compare",
+  "first_author": "Iloukhani",
+  "years": [
+   2006
+  ],
+  "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of\n                    <i>N,N</i>\n                    -Dimethylacetamide (1) + 2-Methylbutan-2-ol (2) + Ethyl Acetate (3) at 298.15 K for the Liquid Region and at Ambient Pressure",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je060052p",
+  "verdict": "nothing to compare",
+  "first_author": "Resa",
+  "years": [
+   2006
+  ],
+  "title": "Density, Refractive Index, Speed of Sound at 298.15 K, and Vapor−Liquid Equilibria at 101.3 kPa for Binary Mixtures of Ethyl Acetate + Ethyl Lactate and Methyl Acetate + Ethyl Lactate",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 76,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je060146z",
+  "verdict": "match",
+  "first_author": "Costa",
+  "years": [
+   2006,
+   2007
+  ],
+  "title": "Solid−Liquid Equilibrium of Binary Fatty Acid Mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 46,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 53,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je100725a",
+  "verdict": "nothing to compare",
+  "first_author": "Domańska",
+  "years": [
+   2010,
+   2011
+  ],
+  "title": "Measurements, Correlations, and Mod. UNIFAC (Do) Prediction of (Solid−Liquid) Phase Equilibria Diagrams in Binary Systems (Aliphatic Ketone + an Alcohol)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
+    "line": 183,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je100749m",
+  "verdict": "match",
+  "first_author": "Wang",
+  "years": [
+   2010
+  ],
+  "title": "Solid−Liquid Equilibria for Hexanedioic Acid + Benzoic Acid, Benzoic Acid + Pentanedioic Acid, and Hexanedioic Acid + Pentanedioic Acid",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
+    "line": 34,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je100832h",
+  "verdict": "nothing to compare",
+  "first_author": "Fernández",
+  "years": [
+   2010
+  ],
+  "title": "Measurements of the Excess Properties and Vapor−Liquid Equilibria at 101.32 kPa for Mixtures of Ethyl Ethanoate + Alkanes (from C<sub>5</sub> to C<sub>10</sub>)",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 24,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je201009c",
+  "verdict": "nothing to compare",
+  "first_author": "Chen",
+  "years": [
+   2012
+  ],
+  "title": "Densities, Viscosities, Refractive Indexes, and Surface Tensions for Mixtures of Ethanol, Benzyl Acetate, and Benzyl Alcohol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je201010s",
+  "verdict": "nothing to compare",
+  "first_author": "Navarro",
+  "years": [
+   2012
+  ],
+  "title": "Physical Properties of Binary and Ternary Mixtures of 2-Propanol, Water, and 1-Butyl-3-methylimidazolium Tetrafluoroborate Ionic Liquid",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 44,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je300902c",
+  "verdict": "match",
+  "first_author": "Wilson",
+  "years": [
+   2013
+  ],
+  "title": "Vapor Pressures and Vaporization, Sublimation, and Fusion Enthalpies of Some Fatty Acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
+    "line": 83,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
+    "line": 51,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
+    "line": 59,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je3011979",
+  "verdict": "match",
+  "first_author": "Fernández",
+  "years": [
+   2013
+  ],
+  "title": "Multiproperty Correlation of Experimental Data of the Binaries Propyl Ethanoate + Alkanes (Pentane to Decane). New Experimental Information for Vapor–Liquid Equilibrium and Mixing Properties",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/vapor/report.html",
+    "line": 76,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je5007604",
+  "verdict": "nothing to compare",
+  "first_author": "Varfolomeev",
+  "years": [
+   2014
+  ],
+  "title": "Speed of Sound, Density, and Related Thermodynamic Excess Properties of Binary Mixtures of Butan-2-one with C1–C4 <i>n</i>-Alkanols and Chloroform",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 64,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je5009334",
+  "verdict": "nothing to compare",
+  "first_author": "Alavianmehr",
+  "years": [
+   2015
+  ],
+  "title": "Measurement and Modeling of Volumetric Properties and Speeds of Sound of Several Mixtures of Alcohol Liquids Containing Butanediol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je700308j",
+  "verdict": "nothing to compare",
+  "first_author": "Chávez",
+  "years": [
+   2007
+  ],
+  "title": "Thermodynamics of Mixing Tetrahydrofuran with 1-Alkanols and Excess Enthalpies of Homomorphy-Related Systems",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 24,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je700626v",
+  "verdict": "nothing to compare",
+  "first_author": "Ku",
+  "years": [
+   2008
+  ],
+  "title": "Densities, Viscosities, Refractive Indexes, and Surface Tensions for Binary and Ternary Mixtures of Tetrahydofuran, 2-Propanol, and 2,2,4-Trimethylpentane",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ternary-response/RESULTS.md",
+    "line": 43,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je8004479",
+  "verdict": "match",
+  "first_author": "Alkindi",
+  "years": [
+   2008
+  ],
+  "title": "Physical Properties (Density, Excess Molar Volume, Viscosity, Surface Tension, and Refractive Index) of Ethanol + Glycerol",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/surface/RESULTS.md",
+    "line": 149,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/surface/research.html",
+    "line": 39,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je8006698",
+  "verdict": "nothing to compare",
+  "first_author": "Hwang",
+  "years": [
+   2008
+  ],
+  "title": "Binary Liquid−Liquid Equilibrium (LLE) for Methyl <i>tert</i>-Amyl Ether (TAME) + Water from (288.15 to 313.15) K and Ternary LLE for Systems of TAME + C<sub>1</sub>−C<sub>4</sub> Alcohols + Water at 298.15 K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coexistence/work.md",
+    "line": 27,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je8009336",
+  "verdict": "match",
+  "first_author": "Calvar",
+  "years": [
+   2009
+  ],
+  "title": "Density, Speed of Sound, and Refractive Index for Binary Mixtures Containing Cycloalkanes and Aromatic Compounds at <i>T</i> = 313.15 K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 45,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je900274n",
+  "verdict": "nothing to compare",
+  "first_author": "Gómez-Marigliano",
+  "years": [
+   2009,
+   2010
+  ],
+  "title": "Isobaric Vapor−Liquid Equilibria at 101.32 kPa and Densities, Speeds of Sound, and Refractive Indices at 298.15 K for MTBE or DIPE or TAME + 1-Propanol Binary Systems",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 83,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je900481e",
+  "verdict": "nothing to compare",
+  "first_author": "Resa",
+  "years": [
+   2009,
+   2010
+  ],
+  "title": "Density, Refractive Index, Speed of Sound at 298.15 K, and Vapor−Liquid Equilibrium at 101.3 kPa for Binary Mixtures of Methanol + Ethyl Lactate and 1-Propanol + Ethyl Lactate",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/acoustic/REPLAY.md",
+    "line": 77,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/je901020a",
+  "verdict": "match",
+  "first_author": "González",
+  "years": [
+   2010
+  ],
+  "title": "Density, Speed of Sound, and Refractive Index for Binary Mixtures Containing Cycloalkanes with <i>o</i>-Xylene, <i>m</i>-Xylene, <i>p</i>-Xylene, and Mesitylene at <i>T</i> = (298.15 and 313.15) K",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/liquid-response/REPLAY.md",
+    "line": 45,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/jp0477147",
+  "verdict": "nothing to compare",
+  "first_author": "Yeh",
+  "years": [
+   2004
+  ],
+  "title": "System-Size Dependence of Diffusion Coefficients and Viscosities from Molecular Dynamics Simulations with Periodic Boundary Conditions",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 172,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/jp712160k",
+  "verdict": "match",
+  "first_author": "Xie",
+  "years": [
+   2008
+  ],
+  "title": "Crystallization Behaviors of\n                    <i>n</i>\n                    -Octadecane in Confined Space: Crossover of Rotator Phase from Transient to Metastable Induced by Surface Freezing",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 3465,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_K-SCI2_LOG.md",
+    "line": 197,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 748,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 748,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 748,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6X.md",
+    "line": 3411,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R7.md",
+    "line": 3453,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1021/jp972543+",
+  "verdict": "match",
+  "first_author": "Martin",
+  "years": [
+   1998
+  ],
+  "title": "Transferable Potentials for Phase Equilibria. 1. United-Atom Description of\n                    <i>n</i>\n                    -Alkanes",
+  "sites": [
+   {
+    "path": "probes/w7-md-pilot/tests/fixtures/trappe_ua.toml",
+    "line": 11,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1039/b700551b",
+  "verdict": "match",
+  "first_author": "Moreno",
+  "years": [
+   2007
+  ],
+  "title": "Polymorphism of even saturated carboxylic acids from n-decanoic to n-eicosanoic acid",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/protocol.md",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/phase/report.html",
+    "line": 66,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1039/c7sm00134g",
+  "verdict": "match",
+  "first_author": "Houze",
+  "years": [
+   2017
+  ],
+  "title": "Predation with the tongue through viscous adhesion, a scaling approach",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 747,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1039/d0gc02938f",
+  "verdict": "nothing to compare",
+  "first_author": "Sridhar",
+  "years": [
+   2020
+  ],
+  "title": "Re-usable thermally reversible crosslinked adhesives from robust polyester and poly(ester urethane) Diels–Alder networks",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+    "line": 22,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1039/d1sm01343b",
+  "verdict": "match",
+  "first_author": "Punati",
+  "years": [
+   2022
+  ],
+  "title": "Modeling the drying of polymer coatings",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 738,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1063/1.1699711",
+  "verdict": "nothing to compare",
+  "first_author": "Fox",
+  "years": [
+   1950
+  ],
+  "title": "Second-Order Transition Temperatures and Related Properties of Polystyrene. I. Influence of Molecular Weight",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 190,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1063/1.2408420",
+  "verdict": "match",
+  "first_author": "Bussi",
+  "years": [
+   2007
+  ],
+  "title": "Canonical sampling through velocity rescaling",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 743,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1080/00218469908017233",
+  "verdict": "match",
+  "first_author": "Lakrout",
+  "years": [
+   1999
+  ],
+  "title": "Direct Observation of Cavitation and Fibrillation in a Probe Tack Experiment on Model Acrylic Pressure-Sensitive-Adhesives",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/ADJ_cod1_X3.md",
+    "line": 39,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 38,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/brenner/analyses/X4_cod1_on_B3.md",
+    "line": 40,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 320,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1088/0266-5611/16/5/324",
+  "verdict": "match",
+  "first_author": "Macdonald",
+  "years": [
+   2000
+  ],
+  "title": "On relaxation-spectrum estimation for decades of data: accuracy and sampling-localization considerations",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 958,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 958,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1088/1674-1137/abddaf",
+  "verdict": "nothing to compare",
+  "first_author": "Wang",
+  "years": [
+   2021
+  ],
+  "title": "The AME 2020 atomic mass evaluation (II). Tables, graphs and references*",
+  "sites": [
+   {
+    "path": "crates/fchem-elements/data/nuclide-masses-ame2020.tsv",
+    "line": 48,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1093/aje/kwn164",
+  "verdict": "match",
+  "first_author": "Cole",
+  "years": [
+   2008
+  ],
+  "title": "Constructing Inverse Probability Weights for Marginal Structural Models",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 836,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 836,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1111/1467-9868.00294",
+  "verdict": "nothing to compare",
+  "first_author": "Kennedy",
+  "years": [
+   2001,
+   2002
+  ],
+  "title": "Bayesian Calibration of Computer Models",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 1102,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1111/j.1467-9868.2007.00587.x",
+  "verdict": "nothing to compare",
+  "first_author": "Gneiting",
+  "years": [
+   2007
+  ],
+  "title": "Probabilistic Forecasts, Calibration and Sharpness",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 996,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1111/jace.70654",
+  "verdict": "nothing to compare",
+  "first_author": "Daviran",
+  "years": [
+   2026
+  ],
+  "title": "Inkjet Printing Towards Dense Spinel Protective Coatings for Solid Oxide Cell (SOC) Applications",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/NOVELTY_LOG.md",
+    "line": 11,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1134/s0036024416060091",
+  "verdict": "nothing to compare",
+  "first_author": "Kolyado",
+  "years": [
+   2016
+  ],
+  "title": "Phase diagram of a system of adipic, glutaric, and sebacic acids",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
+    "line": 88,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1209/0295-5075/ac535c",
+  "verdict": "match",
+  "first_author": "Müser",
+  "years": [
+   2022
+  ],
+  "title": "Crack and pull-off dynamics of adhesive, viscoelastic solids",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 737,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1287/ijoc.1080.0314",
+  "verdict": "match",
+  "first_author": "Frazier",
+  "years": [
+   2009
+  ],
+  "title": "The Knowledge-Gradient Policy for Correlated Normal Beliefs",
+  "sites": [
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 874,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R6X_deep_review_external.md",
+    "line": 874,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1371/journal.pcbi.1008618",
+  "verdict": "match",
+  "first_author": "Bracher",
+  "years": [
+   2021
+  ],
+  "title": "Evaluating epidemic forecasts in an interval format",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 854,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1371/journal.pcbi.1010592",
+  "verdict": "match",
+  "first_author": "Bracher",
+  "years": [
+   2022
+  ],
+  "title": "Correction: Evaluating epidemic forecasts in an interval format",
+  "sites": [
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 854,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1515/pac-2019-0603",
+  "verdict": "match",
+  "first_author": "Prohaska",
+  "years": [
+   2022
+  ],
+  "title": "Standard atomic weights of the elements 2021 (IUPAC Technical Report)",
+  "sites": [
+   {
+    "path": "crates/fchem-xcheck/data/SOURCES.md",
+    "line": 35,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.1590/0104-1428.01320",
+  "verdict": "nothing to compare",
+  "first_author": "Agner",
+  "years": [
+   2020
+  ],
+  "title": "Thermal performance of nanoencapsulated phase change material in high molecular weight polystyrene",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 249,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.1617/s11527-024-02556-y",
+  "verdict": "match",
+  "first_author": "Wadee",
+  "years": [
+   2024,
+   2025
+  ],
+  "title": "The effect of thermal cycling on the thermal and chemical stability of paraffin phase change materials (PCMs) composites",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 181,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.17632/24sshfrgvb.1",
+  "verdict": "nothing to compare",
+  "first_author": "zeinali",
+  "years": [
+   2025
+  ],
+  "title": "article1",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 394,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.17632/2sp8fyvhfm.3",
+  "verdict": "nothing to compare",
+  "first_author": "Pires da Silva",
+  "years": [
+   2023
+  ],
+  "title": "Aged PUF compression tests",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 509,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.17632/mkrm83dx6c.1",
+  "verdict": "nothing to compare",
+  "first_author": "Ling",
+  "years": [
+   2025
+  ],
+  "title": "Data of a helmet cooling patch based on a flexible composite phase change material",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 463,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.17632/mnc979ns38.1",
+  "verdict": "nothing to compare",
+  "first_author": "Alizadeh",
+  "years": [
+   2020
+  ],
+  "title": "Development and thermal performance of nanoencapsulated PCM/ plaster wallboard for thermal energy storage in buildings",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 302,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.17632/ygxk82g498.1",
+  "verdict": "mismatch",
+  "first_author": "Goia",
+  "years": [
+   2018
+  ],
+  "title": "Dynamic temperature profiles in a poly-carbonate panel filled with phase change materials under test in a Dynamic Heat Flow Meter Apparatus",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/heat-flow/trial.md",
+    "line": 3,
+    "verdict": "mismatch"
+   }
+  ]
+ },
+ {
+  "doi": "10.25442/hku.33049574.v1",
+  "verdict": "nothing to compare",
+  "first_author": "Chau",
+  "years": [
+   2026
+  ],
+  "title": "Supporting data for thesis: Novel polyurethane oligomers for 3D-printed dental aligners",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 601,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3168/jds.s0022-0302(84)81647-1",
+  "verdict": "nothing to compare",
+  "first_author": "Baer",
+  "years": [
+   1984
+  ],
+  "title": "Freezing Points of Bulking Agents Used in Manufacture of Low-Calorie Frozen Desserts",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ice/research.html",
+    "line": 46,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3389/fchem.2019.00731",
+  "verdict": "match",
+  "first_author": "Nakagawa",
+  "years": [
+   2019
+  ],
+  "title": "Molecular Basis of Water Activity in Glycerol–Water Mixtures",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/ice/REPLAY.md",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/ice/activity-plan.md",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/ice/research.html",
+    "line": 51,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3389/fmats.2021.660656",
+  "verdict": "match",
+  "first_author": "Valentini",
+  "years": [
+   2021
+  ],
+  "title": "Production and Characterization of TES-EPDM Foams With Paraffin for Thermal Management Applications",
+  "sites": [
+   {
+    "path": "data/chemreg/rights/sv-figshare-14439263.toml",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 255,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3389/fmats.2021.660656.s001",
+  "verdict": "nothing to compare",
+  "first_author": "",
+  "years": [],
+  "title": "Data_Sheet_1.PDF",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 256,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3389/fmats.2022.825809",
+  "verdict": "nothing to compare",
+  "first_author": "Heller",
+  "years": [
+   2022
+  ],
+  "title": "Quantifying the Influence of Out-Time on Prepreg Material Properties and Out-Of-Plane Steering Defects During Automated Fiber Placement",
+  "sites": [
+   {
+    "path": "data/chemreg/rights/sv-figshare-19769653.toml",
+    "line": 11,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3389/fmats.2022.825809.s001",
+  "verdict": "nothing to compare",
+  "first_author": "",
+  "years": [],
+  "title": "Table10.pdf",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 670,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/coatings9010013",
+  "verdict": "nothing to compare",
+  "first_author": "Brancart",
+  "years": [
+   2018
+  ],
+  "title": "Coupling the Microscopic Healing Behaviour of Coatings to the Thermoreversible Diels-Alder Network Formation",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+    "line": 22,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/en14154509",
+  "verdict": "nothing to compare",
+  "first_author": "Anand",
+  "years": [
+   2021
+  ],
+  "title": "Thermal Stability and Reliability Test of Some Saturated Fatty Acids for Low and Medium Temperature Thermal Energy Storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/protocol.md",
+    "line": 5,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ijms23147904",
+  "verdict": "match",
+  "first_author": "Kordován",
+  "years": [
+   2022
+  ],
+  "title": "Novel Polyurethane Scaffolds Containing Sucrose Crosslinker for Dental Application",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/examples/literature.html",
+    "line": 510,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemdb/fchem-pu-ijms23147904/manifest.tsv",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pu-ijms23147904.toml",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pu-ijms23147904.toml",
+    "line": 11,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ma11101896",
+  "verdict": "match",
+  "first_author": "Gama",
+  "years": [
+   2018
+  ],
+  "title": "Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/cooling-rate/LAYERS.md",
+    "line": 74,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/RESULTS.md",
+    "line": 37,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 9,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 9,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 12,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 12,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 13,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 13,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 14,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 14,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 15,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 15,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 16,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 16,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 17,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 17,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 18,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 18,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 19,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 19,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 20,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 20,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 21,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 21,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 22,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 22,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 23,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 23,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 24,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 24,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 25,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 25,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 26,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 26,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 27,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 27,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 28,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 28,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 29,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 29,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 30,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 30,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 31,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 31,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 32,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 32,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 33,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 33,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 34,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 34,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 35,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 35,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 36,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 36,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 37,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 37,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 38,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 38,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 39,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 39,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 40,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 40,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 41,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 41,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 42,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 42,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 43,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 43,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 44,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 44,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 45,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 45,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 46,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 46,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 47,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 47,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 48,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 48,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 49,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 49,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 50,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 50,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 51,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 51,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 52,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/compression.jsonl",
+    "line": 52,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 12,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 12,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 13,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 13,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/probe.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/examples/literature.html",
+    "line": 77,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemdb/fchem-pcm-ma11101896/manifest.tsv",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pcm-ma11101896.toml",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pcm-ma11101896.toml",
+    "line": 11,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ma14164707",
+  "verdict": "nothing to compare",
+  "first_author": "Duquesne",
+  "years": [
+   2021
+  ],
+  "title": "Characterization of Fatty Acids as Biobased Organic Materials for Latent Heat Storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/phase/protocol.md",
+    "line": 5,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ma6051608",
+  "verdict": "nothing to compare",
+  "first_author": "Silakhori",
+  "years": [
+   2013
+  ],
+  "title": "Accelerated Thermal Cycling Test of Microencapsulated Paraffin Wax/Polyaniline Made by Simple Preparation Method for Solar Thermal Energy Storage",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 371,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ma6104758",
+  "verdict": "nothing to compare",
+  "first_author": "Huang",
+  "years": [
+   2013
+  ],
+  "title": "Form-Stable Phase Change Materials Based on Eutectic Mixture of Tetradecanol and Fatty Acids for Building Energy Storage: Preparation and Performance Analysis",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/comparisons.py",
+    "line": 95,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/ma9110896",
+  "verdict": "nothing to compare",
+  "first_author": "Wang",
+  "years": [
+   2016
+  ],
+  "title": "A Study on a Novel Phase Change Material Panel Based on Tetradecanol/Lauric Acid/Expanded Perlite/Aluminium Powder for Building Heat Storage",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/witness.json",
+    "line": 34,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym11050825",
+  "verdict": "nothing to compare",
+  "first_author": "Nagy",
+  "years": [
+   2019
+  ],
+  "title": "Designed Polyurethanes for Potential Biomedical and Pharmaceutical Applications: Novel Synthetic Strategy for Preparing Sucrose Containing Biocompatible and Biodegradable Polyurethane Networks",
+  "sites": [
+   {
+    "path": "planning/tools/check_branch_input.py",
+    "line": 158,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym11060930",
+  "verdict": "match",
+  "first_author": "Strachota",
+  "years": [
+   2019
+  ],
+  "title": "Control of Gelation and Properties of Reversible Diels–Alder Networks: Design of a Self-Healing Network",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+    "line": 21,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13081255",
+  "verdict": "match",
+  "first_author": "Morales-Cerrada",
+  "years": [
+   2021
+  ],
+  "title": "Fully Bio-Based Thermosetting Polyurethanes from Bio-Based Polyols and Isocyanates",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/examples/literature.html",
+    "line": 369,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemdb/fchem-pu-polym13081255/manifest.tsv",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pu-polym13081255.toml",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pu-polym13081255.toml",
+    "line": 11,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13121987",
+  "verdict": "match",
+  "first_author": "Sobolčiak",
+  "years": [
+   2021
+  ],
+  "title": "Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/cooling-rate/LAYERS.md",
+    "line": 73,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/RESULTS.md",
+    "line": 36,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 3,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 5,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 6,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 7,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 9,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 9,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/layouts.jsonl",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/published.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/published.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery-fine.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery-fine.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery-ten.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery-ten.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/cooling-rate/recovery.json",
+    "line": 1,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/examples/foam-precision.html",
+    "line": 49,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/examples/foamEstimate.json",
+    "line": 2,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/examples/literature.html",
+    "line": 246,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemdb/fchem-pcm-polym13121987/manifest.tsv",
+    "line": 4,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pcm-polym13121987.toml",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/fchem-pcm-polym13121987.toml",
+    "line": 11,
+    "verdict": "match"
+   },
+   {
+    "path": "annex/fchem-rung-meso/CONTRACT.md",
+    "line": 59,
+    "verdict": "match"
+   },
+   {
+    "path": "annex/fchem-rung-meso/tests/thermal_cli.rs",
+    "line": 212,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13142328",
+  "verdict": "match",
+  "first_author": "Serrano",
+  "years": [
+   2021
+  ],
+  "title": "Effect of Foaming Formulation and Operating Pressure on Thermoregulating Polyurethane Foams",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 7863,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/beads/archive/BD-561.md",
+    "line": 63,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 1507,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R3.md",
+    "line": 6393,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R4.md",
+    "line": 6635,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R5.md",
+    "line": 6714,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6.md",
+    "line": 6747,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6X.md",
+    "line": 7712,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R7.md",
+    "line": 7820,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/leads/serrano-2021.v1.toml",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/lead-serrano-2021.toml",
+    "line": 10,
+    "verdict": "match"
+   },
+   {
+    "path": "xtask/tests/g_data_95_leads.rs",
+    "line": 147,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13152522",
+  "verdict": "match",
+  "first_author": "Safaei",
+  "years": [
+   2021
+  ],
+  "title": "The Influence of the Furan and Maleimide Stoichiometry on the Thermoreversible Diels–Alder Network Polymerization",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/coating-kinetics/REPLAY.md",
+    "line": 20,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13234256",
+  "verdict": "nothing to compare",
+  "first_author": "Wendels",
+  "years": [
+   2021
+  ],
+  "title": "Synthesis of Biobased and Hybrid Polyurethane Xerogels from Bacterial Polyester for Potential Biomedical Applications",
+  "sites": [
+   {
+    "path": "docs/implementation/SR0.md",
+    "line": 219,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym13244381",
+  "verdict": "nothing to compare",
+  "first_author": "Baek",
+  "years": [
+   2021
+  ],
+  "title": "Self-Healable and Recyclable Biomass-Derived Polyurethane Networks through Carbon Dioxide Immobilization",
+  "sites": [
+   {
+    "path": "docs/implementation/SR0.md",
+    "line": 219,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym14194058",
+  "verdict": "nothing to compare",
+  "first_author": "Bianchi",
+  "years": [
+   2022
+  ],
+  "title": "Thermo-Mechanical Behavior of Novel EPDM Foams Containing a Phase Change Material for Thermal Energy Storage Applications",
+  "sites": [
+   {
+    "path": "docs/implementation/SR0.md",
+    "line": 219,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym15051154",
+  "verdict": "match",
+  "first_author": "Palle",
+  "years": [
+   2023
+  ],
+  "title": "Effects of NCO/OH Ratios on Bio-Based Polyurethane Film Properties Made from Acacia mangium Liquefied Wood",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 7841,
+    "verdict": "match"
+   },
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 7862,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/beads/archive/BD-561.md",
+    "line": 58,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 1506,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R3.md",
+    "line": 6371,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R3.md",
+    "line": 6392,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R4.md",
+    "line": 6613,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R4.md",
+    "line": 6634,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R5.md",
+    "line": 6692,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R5.md",
+    "line": 6713,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6.md",
+    "line": 6725,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6.md",
+    "line": 6746,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6X.md",
+    "line": 7690,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6X.md",
+    "line": 7711,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R7.md",
+    "line": 7798,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R7.md",
+    "line": 7819,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/leads/palle-2023.v1.toml",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/lead-palle-2023.toml",
+    "line": 10,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3390/polym17060729",
+  "verdict": "match",
+  "first_author": "Vevere",
+  "years": [
+   2025
+  ],
+  "title": "Phase-Change Materials as Cryo-Shock Absorbers in Rigid Polyurethane Cryogenic Insulation Foams",
+  "sites": [
+   {
+    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+    "line": 7864,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/beads/archive/BD-561.md",
+    "line": 68,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/R3X_deep_review_external.md",
+    "line": 1508,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R3.md",
+    "line": 6394,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R4.md",
+    "line": 6636,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R5.md",
+    "line": 6715,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6.md",
+    "line": 6748,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R6X.md",
+    "line": 7713,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/reviews/snapshots/PLAN_R7.md",
+    "line": 7821,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/leads/vevere-2025.v1.toml",
+    "line": 8,
+    "verdict": "match"
+   },
+   {
+    "path": "data/chemreg/rights/lead-vevere-2025.toml",
+    "line": 10,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3758/bf03193662",
+  "verdict": "match",
+  "first_author": "Ho",
+  "years": [
+   2006
+  ],
+  "title": "Contribution of thermal cues to material discrimination and localization",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/ADJ_cod1_X3.md",
+    "line": 99,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 38,
+    "verdict": "match"
+   },
+   {
+    "path": "planning/brenner/analyses/B4_representation_and_durability.md",
+    "line": 193,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.3933/applrheol-19-62305",
+  "verdict": "nothing to compare",
+  "first_author": "Kroger, Martin",
+  "years": [
+   2009
+  ],
+  "title": "Rheology applied to investigate roofing membranes: The case of an ecological alternative",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/ADJ_cod1_X3.md",
+    "line": 37,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5061/dryad.zpc866t80",
+  "verdict": "match",
+  "first_author": "Niinivaara",
+  "years": [
+   2021
+  ],
+  "title": "How latex film formation and adhesion at the nanoscale correlate to performance of pressure sensitive adhesives with cellulose nanocrystals",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 646,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.15210035",
+  "verdict": "match",
+  "first_author": "Kunchapu",
+  "years": [
+   2025
+  ],
+  "title": "Curated Glass Transition Temperature for Polymers",
+  "sites": [
+   {
+    "path": "planning/brenner/analyses/ADJ_cc3_X2.md",
+    "line": 75,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.17199759",
+  "verdict": "nothing to compare",
+  "first_author": "Straže",
+  "years": [
+   2025
+  ],
+  "title": "Coatings - Impact of coating aging on acoustic properties of spruce - DATASET",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 739,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.17986282",
+  "verdict": "nothing to compare",
+  "first_author": "Ivdre",
+  "years": [
+   2025
+  ],
+  "title": "Rigid Polyurethane (PUR) Foams from Wood Processing and Wood Biorefinery Residues",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 440,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.20448892",
+  "verdict": "nothing to compare",
+  "first_author": "Czakaj",
+  "years": [
+   2026
+  ],
+  "title": "Slip-Stick Dynamics in Butyl Pressure-Sensitive Adhesive-Silicone Release Liner Systems: Data and Analysis Code",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 624,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.21980173",
+  "verdict": "nothing to compare",
+  "first_author": "Cottone",
+  "years": [
+   2026
+  ],
+  "title": "Innovative PCM-Integrated Calcium Silicate Panels for Thermal Regulation in Building Envelopes - Dataset 2: Tables",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 325,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.22013300",
+  "verdict": "nothing to compare",
+  "first_author": "Cottone",
+  "years": [
+   2026
+  ],
+  "title": "Innovative PCM-Integrated Calcium Silicate Panels for Thermal Regulation in Building Envelopes - Dataset 3: Experimental Data",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 348,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.22636251",
+  "verdict": "nothing to compare",
+  "first_author": "Koivisto",
+  "years": [
+   2026
+  ],
+  "title": "Material parameters including raw data for Archibiofoam EIC Patfinder project deliverable 1.1",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 417,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.23262871",
+  "verdict": "nothing to compare",
+  "first_author": "Skukis",
+  "years": [
+   2026
+  ],
+  "title": "Moisture-Dependent Viscoelastic and Mechanical Response of Thermoplastic Polyurethane after Five Years of Conditioning: Assessing Time–Temperature–Moisture Superposition",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 532,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.23689334",
+  "verdict": "nothing to compare",
+  "first_author": "Sklenickova",
+  "years": [
+   2025
+  ],
+  "title": "Insights on natural degradation in fully aliphatic biodegradable polyurethane foams",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 555,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5281/zenodo.24368178",
+  "verdict": "nothing to compare",
+  "first_author": "Morsch",
+  "years": [
+   2026
+  ],
+  "title": "Dataset for Interfacial Water Dynamics and Corrosion Resistance in Protective Polyurethane Coatings",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 716,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5286/isis.e.rb1910638",
+  "verdict": "nothing to compare",
+  "first_author": "Dr Richard Thompson",
+  "years": [
+   2019
+  ],
+  "title": "Influence of the polarity of plasticizer and degree of hydrolysis of Poly-Vinyl Acetate polymer matrix on the Segregation in Films",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 693,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.5683/sp3/e93e3u",
+  "verdict": "match",
+  "first_author": "Brassard",
+  "years": [
+   2024
+  ],
+  "title": "Dataset for the article \"Natural Wax Supported by Microporous Biochar to Create a Stable Phase Change Material\"",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 278,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.6084/m9.figshare.1031637.v2",
+  "verdict": "match",
+  "first_author": "Bradley",
+  "years": [
+   2014
+  ],
+  "title": "Jean-Claude Bradley Open Melting Point Dataset",
+  "sites": [
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
+    "line": 53,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
+    "line": 37,
+    "verdict": "match"
+   },
+   {
+    "path": "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
+    "line": 19,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
+  "doi": "10.6084/m9.figshare.14282933.v1",
+  "verdict": "nothing to compare",
+  "first_author": "Agner",
+  "years": [
+   2021
+  ],
+  "title": "Thermal performance of nanoencapsulated phase change material in high molecular weight polystyrene",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 233,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.6084/m9.figshare.5670838.v1",
+  "verdict": "nothing to compare",
+  "first_author": "Lemos",
+  "years": [
+   2017
+  ],
+  "title": "Evaluation of Filler Effects on the Dynamic Mechanical Behavior of HTPB-Elastomer Used as Binder in Exemplary Composite Formulations",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 578,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.6084/m9.figshare.7506545.v1",
+  "verdict": "nothing to compare",
+  "first_author": "Luiz Felipe Cannaval Sbegue",
+  "years": [
+   2018
+  ],
+  "title": "Comparative Assessment of stabilised Polybutadiene Binder under Accelerated Ageing",
+  "sites": [
+   {
+    "path": "data/chemreg/source-register.toml",
+    "line": 762,
+    "verdict": "bare"
+   }
+  ]
+ },
+ {
+  "doi": "10.6084/m9.figshare.978904_d12",
+  "verdict": "nothing to compare",
+  "first_author": "Raghunathan Ramakrishnan",
+  "years": [
+   2017
+  ],
+  "title": "Data for 133885 GDB-9 molecules",
+  "sites": [
+   {
+    "path": "data/chemreg/asks.toml",
+    "line": 30,
+    "verdict": "bare"
+   }
+  ]
+ }
+]

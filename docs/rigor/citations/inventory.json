@@ -1,11 +1,12 @@
 {
  "counts": {
   "files_scanned": 2830,
-  "files_with_citations": 391,
-  "distinct_dois": 226,
-  "distinct_urls": 577,
+  "files_with_citations": 388,
+  "distinct_dois": 210,
+  "distinct_urls": 573,
   "distinct_author_year": 49,
-  "malformed": 3
+  "malformed": 3,
+  "not_doi": 8
  },
  "files": {
   "CHANGELOG.md": {
@@ -14,7 +15,7 @@
    "author_year": 0
   },
   "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md": {
-   "dois": 12,
+   "dois": 11,
    "urls": 7,
    "author_year": 13
   },
@@ -679,7 +680,7 @@
    "author_year": 0
   },
   "docs/lab-notebook/liquid-response/curvature.py": {
-   "dois": 2,
+   "dois": 1,
    "urls": 0,
    "author_year": 0
   },
@@ -874,7 +875,7 @@
    "author_year": 0
   },
   "docs/lab-notebook/ternary-response/thermal_intake.py": {
-   "dois": 2,
+   "dois": 1,
    "urls": 0,
    "author_year": 0
   },
@@ -1071,11 +1072,6 @@
   "docs/templates/CONTRACT.md": {
    "dois": 0,
    "urls": 1,
-   "author_year": 0
-  },
-  "planning/beads/ROUND_3_cc_p4.md": {
-   "dois": 1,
-   "urls": 0,
    "author_year": 0
   },
   "planning/beads/archive/BD-008.md": {
@@ -1538,16 +1534,6 @@
    "urls": 1,
    "author_year": 0
   },
-  "planning/reviews/R7_FIX_F-SCI-B_LOG.md": {
-   "dois": 2,
-   "urls": 0,
-   "author_year": 0
-  },
-  "planning/reviews/R7_agy_1.md": {
-   "dois": 1,
-   "urls": 0,
-   "author_year": 0
-  },
   "planning/reviews/R7_agy_2.md": {
    "dois": 1,
    "urls": 0,
@@ -1599,7 +1585,7 @@
    "author_year": 13
   },
   "planning/reviews/snapshots/PLAN_R7.md": {
-   "dois": 12,
+   "dois": 11,
    "urls": 7,
    "author_year": 13
   },
@@ -2090,15 +2076,6 @@
    ]
   },
   {
-   "doi": "10.1016/j",
-   "sites": [
-    [
-     "docs/lab-notebook/ternary-response/thermal_intake.py",
-     11
-    ]
-   ]
-  },
-  {
    "doi": "10.1016/j.applthermaleng.2011.01.008",
    "sites": [
     [
@@ -2521,21 +2498,16 @@
      75
     ],
     [
-     "docs/lab-notebook/thermal-memory/extension/mixture_trial.py",
-     10
-    ]
-   ]
-  },
-  {
-   "doi": "10.1016/j.fluid.2017.03.012.json",
-   "sites": [
-    [
      "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
      76
     ],
     [
      "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
      173
+    ],
+    [
+     "docs/lab-notebook/thermal-memory/extension/mixture_trial.py",
+     10
     ]
    ]
   },
@@ -2605,17 +2577,12 @@
      36
     ],
     [
-     "docs/lab-notebook/thermal-memory/extension/lattice_trial.py",
-     21
-    ]
-   ]
-  },
-  {
-   "doi": "10.1016/j.fluid.2018.12.035.json",
-   "sites": [
-    [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      120
+    ],
+    [
+     "docs/lab-notebook/thermal-memory/extension/lattice_trial.py",
+     21
     ]
    ]
   },
@@ -2627,17 +2594,12 @@
      16
     ],
     [
-     "docs/lab-notebook/thermal-memory/extension/paraffin_trial.py",
-     13
-    ]
-   ]
-  },
-  {
-   "doi": "10.1016/j.fluid.2019.04.023.json",
-   "sites": [
-    [
      "docs/lab-notebook/thermal-memory/extension/PARAFFINS.md",
      59
+    ],
+    [
+     "docs/lab-notebook/thermal-memory/extension/paraffin_trial.py",
+     13
     ]
    ]
   },
@@ -2688,15 +2650,6 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      294
-    ]
-   ]
-  },
-  {
-   "doi": "10.1016/j.jct",
-   "sites": [
-    [
-     "docs/lab-notebook/liquid-response/curvature.py",
-     11
     ]
    ]
   },
@@ -2899,17 +2852,12 @@
      38
     ],
     [
-     "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
-     20
-    ]
-   ]
-  },
-  {
-   "doi": "10.1016/j.jct.2012.09.019.json",
-   "sites": [
-    [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      167
+    ],
+    [
+     "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
+     20
     ]
    ]
   },
@@ -4386,6 +4334,10 @@
    "doi": "10.1021/je300902c",
    "sites": [
     [
+     "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
+     83
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
      51
     ],
@@ -4396,15 +4348,6 @@
     [
      "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
      152
-    ]
-   ]
-  },
-  {
-   "doi": "10.1021/je300902c.json",
-   "sites": [
-    [
-     "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
-     83
     ]
    ]
   },
@@ -5028,15 +4971,23 @@
     [
      "docs/lab-notebook/ice/activity-plan.md",
      1
+    ],
+    [
+     "docs/lab-notebook/ice/research.html",
+     51
     ]
    ]
   },
   {
-   "doi": "10.3389/fchem.2019.00731/full",
+   "doi": "10.3389/fmats.2021.660656",
    "sites": [
     [
-     "docs/lab-notebook/ice/research.html",
-     51
+     "data/chemreg/rights/sv-figshare-14439263.toml",
+     11
+    ],
+    [
+     "data/chemreg/source-register.toml",
+     255
     ]
    ]
   },
@@ -5050,15 +5001,15 @@
    ]
   },
   {
-   "doi": "10.3389/fmats.2021.660656/supplementary-material/10.3389/fmats.2021.660656.s001",
+   "doi": "10.3389/fmats.2022.825809",
    "sites": [
     [
-     "data/chemreg/rights/sv-figshare-14439263.toml",
+     "data/chemreg/rights/sv-figshare-19769653.toml",
      11
     ],
     [
      "data/chemreg/source-register.toml",
-     255
+     669
     ]
    ]
   },
@@ -5068,19 +5019,6 @@
     [
      "data/chemreg/source-register.toml",
      670
-    ]
-   ]
-  },
-  {
-   "doi": "10.3389/fmats.2022.825809/supplementary-material/10.3389/fmats.2022.825809.s001",
-   "sites": [
-    [
-     "data/chemreg/rights/sv-figshare-19769653.toml",
-     11
-    ],
-    [
-     "data/chemreg/source-register.toml",
-     669
     ]
    ]
   },
@@ -5732,6 +5670,10 @@
     ],
     [
      "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+     1056
+    ],
+    [
+     "probes/r002-tierb/examples/pcm_touch_experiment.rs",
      1110
     ],
     [
@@ -5741,15 +5683,6 @@
     [
      "crates/fchem-packs/tests/fw50_emit_ccby_packs.rs",
      47
-    ]
-   ]
-  },
-  {
-   "doi": "10.3390/ma11101896\\",
-   "sites": [
-    [
-     "probes/r002-tierb/examples/pcm_touch_experiment.rs",
-     1056
     ]
    ]
   },
@@ -5779,6 +5712,10 @@
    "doi": "10.3390/ma6104758",
    "sites": [
     [
+     "docs/lab-notebook/thermal-memory/extension/comparisons.py",
+     95
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/witness.json",
      12
     ],
@@ -5793,15 +5730,6 @@
     [
      "docs/lab-notebook/thermal-memory/extension/witness.py",
      91
-    ]
-   ]
-  },
-  {
-   "doi": "10.3390/ma6104758/t5/unfilled",
-   "sites": [
-    [
-     "docs/lab-notebook/thermal-memory/extension/comparisons.py",
-     95
     ]
    ]
   },
@@ -5889,6 +5817,10 @@
     ],
     [
      "probes/r002-tierb/examples/jb_coating_dma_experiment.rs",
+     552
+    ],
+    [
+     "probes/r002-tierb/examples/jb_coating_dma_experiment.rs",
      597
     ],
     [
@@ -5906,15 +5838,6 @@
     [
      "crates/fchem-packs/tests/fw50_emit_ccby_packs.rs",
      69
-    ]
-   ]
-  },
-  {
-   "doi": "10.3390/polym13081255\\",
-   "sites": [
-    [
-     "probes/r002-tierb/examples/jb_coating_dma_experiment.rs",
-     552
     ]
    ]
   },
@@ -6147,6 +6070,10 @@
     ],
     [
      "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+     1057
+    ],
+    [
+     "probes/r002-tierb/examples/pcm_touch_experiment.rs",
      1164
     ],
     [
@@ -6160,15 +6087,6 @@
     [
      "annex/fchem-rung-meso/tests/thermal_cli.rs",
      212
-    ]
-   ]
-  },
-  {
-   "doi": "10.3390/polym13121987\\",
-   "sites": [
-    [
-     "probes/r002-tierb/examples/pcm_touch_experiment.rs",
-     1057
     ]
    ]
   },
@@ -6379,12 +6297,7 @@
     [
      "data/chemreg/source-register.toml",
      785
-    ]
-   ]
-  },
-  {
-   "doi": "10.3390/polym15051154\\",
-   "sites": [
+    ],
     [
      "xtask/tests/g_data_95_leads.rs",
      261
@@ -6487,12 +6400,7 @@
     [
      "planning/brenner/analyses/ADJ_cod1_X3.md",
      37
-    ]
-   ]
-  },
-  {
-   "doi": "10.3933/applrheol-19-62305/pdf?licensetype=open-access",
-   "sites": [
+    ],
     [
      "planning/brenner/analyses/B4_representation_and_durability.md",
      175
@@ -6868,40 +6776,6 @@
    ]
   },
   {
-   "doi": "10.560065/d",
-   "sites": [
-    [
-     "planning/reviews/R7_FIX_F-SCI-B_LOG.md",
-     33
-    ]
-   ]
-  },
-  {
-   "doi": "10.5601/d",
-   "sites": [
-    [
-     "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
-     3950
-    ],
-    [
-     "planning/beads/ROUND_3_cc_p4.md",
-     335
-    ],
-    [
-     "planning/reviews/R7_FIX_F-SCI-B_LOG.md",
-     129
-    ],
-    [
-     "planning/reviews/R7_agy_1.md",
-     349
-    ],
-    [
-     "planning/reviews/snapshots/PLAN_R7.md",
-     3935
-    ]
-   ]
-  },
-  {
    "doi": "10.5683/sp3/e93e3u",
    "sites": [
     [
@@ -7043,19 +6917,6 @@
    "url": "http://www.w3.org/2000/svg",
    "sites": [
     [
-     "web/static/icon.svg",
-     1
-    ],
-    [
-     "web/static/site.css",
-     129
-    ]
-   ]
-  },
-  {
-   "url": "http://www.w3.org/2000/svg\\",
-   "sites": [
-    [
      "probes/r003-thermochem/examples/h2o2_explosion_peninsula.rs",
      662
     ],
@@ -7074,6 +6935,14 @@
     [
      "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
      2710
+    ],
+    [
+     "web/static/icon.svg",
+     1
+    ],
+    [
+     "web/static/site.css",
+     129
     ]
    ]
   },
@@ -8346,7 +8215,7 @@
    ]
   },
   {
-   "url": "https://example.invalid/fs\\",
+   "url": "https://example.invalid/fs",
    "sites": [
     [
      "xtask/tests/cgo_01.rs",
@@ -8372,7 +8241,16 @@
    ]
   },
   {
-   "url": "https://example.invalid/x.git\\",
+   "url": "https://example.invalid/x",
+   "sites": [
+    [
+     "xtask/tests/cgo_01.rs",
+     426
+    ]
+   ]
+  },
+  {
+   "url": "https://example.invalid/x.git",
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
@@ -8381,15 +8259,6 @@
     [
      "xtask/tests/g_sub_105_integrity.rs",
      893
-    ]
-   ]
-  },
-  {
-   "url": "https://example.invalid/x\\",
-   "sites": [
-    [
-     "xtask/tests/cgo_01.rs",
-     426
     ]
    ]
   },
@@ -8746,7 +8615,7 @@
    ]
   },
   {
-   "url": "https://github.com/Dicklesworthstone/asupersync?rev={asu_mcp}#{asu_mcp}\\",
+   "url": "https://github.com/Dicklesworthstone/asupersync?rev={asu_mcp}#{asu_mcp",
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
@@ -9747,6 +9616,14 @@
      22
     ],
     [
+     "xtask/src/upstream_audit/mod.rs",
+     726
+    ],
+    [
+     "xtask/tests/check_slots.rs",
+     141
+    ],
+    [
      "xtask/tests/g_sub_03_stack_lock.rs",
      22
     ],
@@ -10068,19 +9945,6 @@
    ]
   },
   {
-   "url": "https://github.com/Dicklesworthstone/frankensim\\",
-   "sites": [
-    [
-     "xtask/src/upstream_audit/mod.rs",
-     726
-    ],
-    [
-     "xtask/tests/check_slots.rs",
-     141
-    ]
-   ]
-  },
-  {
    "url": "https://github.com/Healthcare-Robotics/thermal-ambiguity-ToH/tree/70dbe35c6096b3793ed0565656d6ff2a30fdcf5a/robot_study/test",
    "sites": [
     [
@@ -10216,6 +10080,10 @@
      269
     ],
     [
+     "crates/fchem-runtime/tests/types.rs",
+     141
+    ],
+    [
      "xtask/src/check_substrate/packages.rs",
      404
     ],
@@ -10272,15 +10140,6 @@
     [
      "planning/tools/verify_bd_005_010_closure.py",
      150
-    ]
-   ]
-  },
-  {
-   "url": "https://github.com/rust-lang/crates.io-index\\",
-   "sites": [
-    [
-     "crates/fchem-runtime/tests/types.rs",
-     141
     ]
    ]
   },
@@ -10582,21 +10441,16 @@
    "url": "https://json-schema.org/draft/2020-12/schema",
    "sites": [
     [
+     "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
+     650
+    ],
+    [
      "probes/r004-abinitio/tests/oracles/oracle_fixture_v1.schema.json",
      2
     ],
     [
      "registries/capability-maturity.schema.json",
      2
-    ]
-   ]
-  },
-  {
-   "url": "https://json-schema.org/draft/2020-12/schema\\",
-   "sites": [
-    [
-     "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
-     650
     ]
    ]
   },
@@ -14230,7 +14084,7 @@
    ]
   },
   {
-   "url": "https://x\\",
+   "url": "https://x",
    "sites": [
     [
      "crates/fchem-packs/tests/g_data_93.rs",
@@ -15421,6 +15275,48 @@
    "text": "10.1/e",
    "path": "xtask/tests/g_data_95_leads.rs",
    "line": 314
+  }
+ ],
+ "not_doi": [
+  {
+   "text": "10.5601/D",
+   "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
+   "line": 3950
+  },
+  {
+   "text": "10.1016/j.jct",
+   "path": "docs/lab-notebook/liquid-response/curvature.py",
+   "line": 11
+  },
+  {
+   "text": "10.1016/j",
+   "path": "docs/lab-notebook/ternary-response/thermal_intake.py",
+   "line": 11
+  },
+  {
+   "text": "10.5601/D",
+   "path": "planning/beads/ROUND_3_cc_p4.md",
+   "line": 335
+  },
+  {
+   "text": "10.560065/D",
+   "path": "planning/reviews/R7_FIX_F-SCI-B_LOG.md",
+   "line": 33
+  },
+  {
+   "text": "10.5601/D",
+   "path": "planning/reviews/R7_FIX_F-SCI-B_LOG.md",
+   "line": 129
+  },
+  {
+   "text": "10.5601/D",
+   "path": "planning/reviews/R7_agy_1.md",
+   "line": 349
+  },
+  {
+   "text": "10.5601/D",
+   "path": "planning/reviews/snapshots/PLAN_R7.md",
+   "line": 3935
   }
  ]
 }
