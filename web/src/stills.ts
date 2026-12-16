@@ -6,7 +6,8 @@
  *             card is drawn (share-home.ts) and counts read from the repository (facts.ts);
  *   a study   its verdict, its headline number and its first non-tally chart, drawn by the notebook's own renderer;
  *   the plan  the section's first typed listing or first table, drawn by the reader's own renderer (share-plan.ts);
- *   library   every section of the plan as a tile sized by its word count.
+ *   library   every section of the plan as a tile sized by its word count;
+ *   uses      a molecule the engine read, three of its balances and the page's counts (uses.ts).
  *
  *   bun run build && bun run stills          # whatever is missing or whose content has changed
  *   bun run stills --all                     # everything
@@ -21,6 +22,7 @@ import { icon } from "./parts";
 import { entries } from "./plan";
 import { checkCard, homeArt, homeReceipts } from "./share-home";
 import { partName, planFigure, planMap, toneOf } from "./share-plan";
+import { fhtml, usesData } from "./uses";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
@@ -316,6 +318,27 @@ for (const c of cards) {
     chips: c.tags.slice(0, 3).map(escape),
     tone: tone[c.verdict],
     wide: 470,
+  });
+}
+
+/* ---------- Uses ---------- */
+{
+  const u = usesData();
+  const pick = ["Foam blowing", "Haber-Bosch ammonia", "Dichromate titration"].map((name) => u.reactions.find((x) => x.name === name)!);
+  const side = (species: string[], coef: string[]) =>
+    species.map((x, i) => `${coef[i] === "1" ? "" : `<b style="color:#9ef0c8">${coef[i]}</b>`}${fhtml(x)}`).join(" + ");
+  const tdi = u.molecules[0]!;
+  list.push({
+    name: "uses",
+    kick: "Uses · computed by the Rust engine",
+    title: "What it does for *your lab.*",
+    sub: `${u.reactions.length} reactions balanced, ${u.molecules.length} molecules identified and ${u.catches.length} lab mistakes caught.`,
+    art: `<div class="sc-panel"><div style="display:grid;place-items:center;height:150px;margin:-6px 0 10px">${tdi.svg.replace('class="skel"', 'class="skel" style="max-height:150px;width:auto"')}</div><div class="sc-rows">${pick
+      .map((x) => `<p style="font:500 16px/1.3 var(--mono)"><i style="background:var(--tone)"></i><span>${side(x.left, x.coef)} → ${side(x.right, x.coef.slice(x.left.length))}</span></p>`)
+      .join("")}</div></div><style>.skel .bonds line{stroke:#d5dbf0;stroke-width:1.8;stroke-linecap:round}.skel text{font-family:var(--sans);font-weight:650;text-anchor:middle}.sc-rows sub{font-size:.7em;vertical-align:-.25em;line-height:0}.sc-rows sup{font-size:.7em;vertical-align:.45em;line-height:0}</style>`,
+    chips: ["Balanced with certificates", "MoleculeIds", "Typed refusals"].map(escape),
+    tone: "#fbbf24",
+    wide: 520,
   });
 }
 
