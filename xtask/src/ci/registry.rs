@@ -744,6 +744,32 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     },
+    // FW-64.01: the native twin of web/src/alkane-census.test.ts, so the count runs in CI.
+    Entry {
+        name: "alkane-census",
+        lane: Lane::Merge,
+        kind: Kind::Battery {
+            package: "fchem-molgraph",
+            tests: &["alkane_census"],
+        },
+        bead: "BD-182",
+        ids: "FW-64.01; MoleculeId over every C1-C12 alkane skeleton, OEIS A000602",
+        timeout_s: 1800,
+        arms: &[
+            arm(
+                "fchem-molgraph",
+                "alkane_census",
+                "all_acyclic_saturated_carbon_skeletons_through_c12_agree_with_a000602",
+                Honest,
+            ),
+            arm(
+                "fchem-molgraph",
+                "alkane_census",
+                "census_rejects_erased_branches_and_literal_input_identity",
+                Planted,
+            ),
+        ],
+    },
     Entry {
         name: "journeys",
         lane: Lane::Merge,
@@ -1293,6 +1319,7 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "formula-balance"),
     (Lane::Merge, "weighed-recipe"),
     (Lane::Merge, "exposure-history"),
+    (Lane::Merge, "alkane-census"),
     (Lane::Merge, "journeys"),
     (Lane::Nightly, "envelope-battery"),
     (Lane::Nightly, "lab-battery"),

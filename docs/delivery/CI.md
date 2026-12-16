@@ -100,7 +100,7 @@ Registered checks of the merge lane: check-schedule, check-scope, loc, check-con
 `check-tolerances --base HEAD`, check-closures, check-oracles, check-det-lints, check-cargo-env, check-color,
 check-substrate, check-runtime-identity, check-stack-lock, check-licenses, check-journey-coverage, check-ratchet,
 check-maturity, plan-check, plan-schedule, bundle-check, check-leads, check-gates, check-durability-horizon,
-no-github-actions, formula-balance, weighed-recipe, exposure-history and the journeys.
+no-github-actions, formula-balance, weighed-recipe, exposure-history, alkane-census and the journeys.
 A §47.5 check that does not exist yet is registered MISSING
 with its owning bead and fails every run until it exists. A check created later joins the registry in its own bead.
 
@@ -108,6 +108,12 @@ The three chemistry checks run the complete `formula_cli`, `recipe_cli`, `weighe
 `exposure_history` integration targets. The journeys step also requires the `journey_e2e` tests
 for J-A and J-B output when evidence is withheld or revoked. These tests check software behavior
 on illustrative records. They cannot establish material performance.
+
+`alkane-census` runs the `fchem-molgraph` `alkane_census` target (FW-64.01). It enumerates every
+acyclic saturated carbon skeleton with 1 to 12 carbons, writes several SMILES spellings of each, and
+counts distinct MoleculeIds against OEIS A000602. Its planted arm requires that a branch-erasing
+identity fails the count and that a literal-text identity fails invariance. The result covers only
+those skeletons. It says nothing about rings, heteroatoms or stereo.
 
 - `check-corpus-licenses` runs on every change under `data/` and on every merge (both through the merge lane), and before every `fchem-pack seal` (a seal proceeds only on the green receipt the check writes; §33.6, G-DATA-06).
 
