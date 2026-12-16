@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import liquidus
 import melt_window
+import thermal_crystal
 from thermal_estimates import check, report
 
 LIPID = "10.1021/acs.jced.8b01200"
@@ -140,15 +141,29 @@ class Sites:
         return [log(r/mean)+1-r/mean for r in self.sizes]
 
 
+def saturation(card, ln_activity):
+    """Highest saturation temperature among constant-heat crystal continuations."""
+    h = card["h"]
+    s = h/card["tm"] - melt_window.R*ln_activity
+    result = 1/(1/card["tm"]-melt_window.R*ln_activity/h)
+    path = card.get("transitions", [])
+    for step in path if isinstance(path, list) else [path]:
+        h += step["transition_J_mol"]
+        s += step["transition_J_mol"]/step["transition_K"]
+        result = max(result, h/s)
+    return result
+
+
 def predict(cards, x, model):
     check(model in MODELS, "unknown entropy model")
     tms, heats = ([c[k] for c in cards] for k in ("tm", "h"))
     sites = Sites(cards) if model == "sites" else None
-    temp = liquidus.liquidus(x, tms, heats, (1., max(tms)+1), groups=sites)
+    transitions = [c.get("transitions") for c in cards]
+    temp = thermal_crystal.path_liquidus(x, tms, heats, (1., max(tms)+1), groups=sites,
+                                         solid_transitions=transitions if any(p is not None for p in transitions) else None)
     # Closed form independently checks the zero found by chemical-potential bisection.
     gamma = sites.log_gamma(x, temp) if sites else [0]*len(x)
-    branches = [1/(1/tm-melt_window.R*(log(z)+g)/h)
-                for z, g, h, tm in zip(x, gamma, heats, tms, strict=True)]
+    branches = [saturation(c, log(z)+g) for c, z, g in zip(cards, x, gamma, strict=True)]
     check(isclose(temp, max(branches), rel_tol=1e-11), "inconsistent root")
     return round(temp, 8), branches
 

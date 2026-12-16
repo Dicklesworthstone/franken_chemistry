@@ -1,0 +1,351 @@
+# Can one liquid feed set three melting thresholds?
+
+**Estimated. The original design failed its experimental proxy test.** Swapping L-menthol
+for thymol changed the reported temperature at 20 mol% tripalmitin by **12.86 K**. Both
+models predicted exactly zero. The strongest lead uses that difference by keeping two
+domains separate. [Try the bath and its uncertainty](lipid_window.html).
+
+**Follow-up.** [Including solid transitions](#crystals-that-transform-before-melting) brought all 61
+naphthalene points within 3 K. A [separately masked wax study](#wax-transfer) reduced mean error by
+87% on the primary comparison and still missed its accuracy criterion. All predictions are Estimated.
+
+## What was predicted before unmasking
+
+The target was an equilibrium indicator for a heated surface. Three isolated cells would use
+trimyristin, tripalmitin and tristearin in that order. At 40, 50, 58 and 66 °C we wanted
+0, 1, 2 and 3 fully liquid cells, with at least 1 K to spare at every comparison. The proposed
+process makes an equimolar L-menthol and thymol stock separately and meters it onto the three
+solid fats. The intended advantage is a single liquid dispensing step for different thresholds.
+Stock must be liquid at 25 °C. Wetting, homogeneity, dissolution and optical readability remain
+experimental questions. A partly molten cell could already flow. A release valve would require
+a different endpoint.
+
+We used the [BD-554 reference solver](liquidus.py) with one liquid, competing pure crystals,
+constant heats of fusion and no pressure correction. The last solid disappears at the highest
+of the species' saturation temperatures. With mole fraction x and activity coefficient γ,
+
+`1/Tᵢ = 1/Tmᵢ − (R/ΔHᵢ) ln(xᵢ γᵢ)`.
+
+* **Ideal**, the primary calculation, sets γ to one.
+* **Sites** changes only the entropy of mixing. For an athermal lattice with rᵢ sites per molecule,
+  ln γᵢ = ln(rᵢ/r̄) + 1 − rᵢ/r̄, where r̄ is the mole-weighted mean. We used the count of non-hydrogen
+  atoms as a proxy for molecular volume. This approximation supplies no interaction energies.
+* The baselines interpolate the pure melting points by mole fraction or always take the higher one.
+
+The pure melting temperatures and molar fusion heats came from the same publication as each
+challenge. These calculations require measurements. They fit no mixture parameters. The code
+also runs [melt_window.py](melt_window.py) to check partial melting and component mass balance.
+For instance, the original middle cell is predicted to be 66% liquid by mass at 50 °C in the
+ideal model. Its last solid disappears over 4 K later.
+
+### Predictions for the unmeasured ternaries
+
+The original dose was four moles of carrier molecules per mole of lipid. A second search,
+also before reveal, scanned 801 doses from 1.00 to 9.00. It maximized the smallest margin
+over three ternaries, four corresponding binaries, both models and nominal and ±2% feed
+doses. Of the 801 settings, 108 reached the margin. The selected dose was 2.96 with a
+modeled worst margin of 2.02 K. Both models give a stock liquidus of 8.63 °C.
+
+| Lipid | 4.00 ideal °C | 4.00 sites °C | 2.96 ideal °C | 2.96 sites °C |
+|---|---:|---:|---:|---:|
+| Trimyristin | 46.50 | 42.45 | 47.88 | 44.74 |
+| Tripalmitin | 54.35 | 50.00 | 55.66 | 52.32 |
+| Tristearin | 62.27 | 57.94 | 63.46 | 60.16 |
+
+The sites model fails the original 1 K margin. Its middle prediction is just below 50 °C
+before rounding. The two models share assumptions, so agreement cannot establish robustness
+to omitted chemistry.
+
+## Masked experiments
+
+A search returned paper identifiers only. The project metadata reader screened compounds
+and fields before the outcome tables were opened. We excluded identifiers found in the checked
+project files or prior local quarantine filenames. Selection used the chain-length series and
+carrier swap in one paper, then two aromatic and alkane series with compatible inputs.
+The projection retained pure controls, sorted distinct liquid mole fractions, identities
+and nominal pressures. It omitted every mixture result, phase assignment, article abstract,
+eutectic coordinate and source order. Prediction ran from that projection in a separate
+directory. The scorer also strips responses and phase labels and reverses the group and
+point order before verifying identical inputs. This is a local, same-analyst mask on historical
+publications. There was no external custodian, independent timestamp or control over prior
+model-training exposure.
+
+The frozen criterion for each study was mean absolute error (MAE) ≤3 K, at least 80% within
+3 K and lower MAE than both baselines. All ten binaries are included. Eleven pure endpoints
+were excluded by composition alone. The 121 interior readings include 121 distinct conditions.
+Readings along a curve are correlated.
+
+| Published experiment | Ideal MAE (K) | Within 3 K | Sites MAE (K) | Within 3 K | Linear / higher pure MAE (K) |
+|---|---:|---:|---:|---:|---:|
+| [Monoterpenes and fats](https://trc.nist.gov/ThermoML/10.1021/acs.jced.8b01200.html), 94.6 kPa | **1.75** | **33/36** | 2.85 | 25/36 | 6.55 / 4.89 |
+| [Naphthalene and alkanes](https://trc.nist.gov/ThermoML/10.1016/j.tca.2006.03.011.html), 101 kPa | **1.42** | **56/61** | 2.13 | 45/61 | 7.16 / 18.44 |
+| [Indole and alkanes](https://trc.nist.gov/ThermoML/10.1016/j.tca.2016.10.003.html), 100 kPa | 6.82 | 9/24 | 7.08 | 8/24 | 5.40 / 8.86 |
+
+Ideal passed two studies. Sites passed none. The largest ideal error was 18.80 K on indole.
+The four explicitly tabulated lipid eutectic temperatures gave 1.91 K ideal MAE (3/4 within
+3 K) and 3.01 K sites MAE (2/4). These four measurements are separate from the 121.
+
+| Binary partner series, in order | Ideal MAE by pair (K) | Counts within 3 K |
+|---|---|---|
+| L-menthol with trimyristin, tripalmitin, tristearin | 0.84, 1.62, 1.22 | 9/9, 9/9, 9/9 |
+| Thymol with tripalmitin | 3.32 | 6/9 |
+| Naphthalene with C20, C25, C36 alkanes | 0.83, 1.38, 2.20 | 24/24, 18/18, 14/19 |
+| Indole with C20, C24, C50 alkanes | 8.21, 5.59, 6.67 | 3/8, 4/8, 2/8 |
+
+The ideal branch matched 116/121 recorded crystal identifiers. A post-reveal control always
+choosing the higher-melting pure substance matches 89/121, including the same 35/36 on lipids.
+A second implementation recalculated the roots directly and reproduced the scores. These
+identifiers do not establish actual crystal composition. The ThermoML records use method code
+DTA. The publications describe differential scanning calorimetry, with microscopy also
+reported for fats. The comparison uses reported equilibrium temperatures, not a simulated
+scan or an observed optical threshold.
+
+### Why the promising design failed
+
+At 80 mol% carrier, tripalmitin limits the two calculated binary liquidus temperatures.
+The two carriers also have the same number of heavy atoms. Both equations therefore predict
+carrier independence. This **zero-shift prediction** requires no fitted pure melting point
+or fusion heat once the common limiting branch is specified. It missed the measured shift
+by 12.86 K against a 1 K tolerance. The original paper's [Table 3](https://www.academia.edu/96617072/Phase_Equilibrium_of_Fats_and_Monoterpenes_and_How_It_Affects_Chocolate_Quality)
+also shows this difference.
+
+The application gate required every nearest binary to meet its stage with a 1 K margin and
+every prediction error to be ≤3 K. At dose 4 the four carrier fractions differ from the target
+by at most 0.001. The L-menthol readings met all three stage margins at their reported centers.
+The thymol reading missed its stage by 6.61 K and the ideal prediction by 10.96 K. Neither
+model passed the joint gate. At dose 2.96 the nearest fractions differ by 0.0075 to 0.0505.
+Three miss the 1 K margin, including one on the wrong side of its bath. This is a failed
+proxy test. None of the four binary curves directly measures a ternary cell.
+
+A stronger check uses [liquidus_transfer](thermal_activity.py) after reveal. Pretend we have
+no pure melting temperatures, no fusion heats and no crystal assignments. Assume stable
+separate pure solids, a single equilibrium liquid and positive fusion enthalpies. Species
+saturation activity then rises with temperature. For ThermoML group 14 row 8 to describe
+the warmer last-solid event, at least one of two species must saturate there.
+
+* L-menthol is more concentrated in the colder liquid in group 12 row 9.
+* Tripalmitin is equally concentrated in the colder liquid in group 18 row 8.
+
+Neither species could saturate on the warm row under ideal mixing without supersaturating a
+colder liquid. The lower temperature gaps are 8.97 and 8.95 K when treating the archive's
+expanded uncertainty bands as simultaneous. Fraction errors break the exact tie. Using
+group 18 row 7 instead survives a ±0.01 fraction stress but leaves only 0.05 K on the
+tripalmitin comparison. No joint confidence level is implied.
+
+Changing pure fusion parameters alone cannot fix this contradiction. The [fat study](https://doi.org/10.1021/acs.jced.8b01200)
+reports solid solutions. Liquid interactions, changes of crystal composition or event
+interpretation can matter. A separate [L-menthol and thymol study](https://doi.org/10.1021/acs.cgd.1c00306)
+reports cocrystals, so the simple carrier model is itself questionable. None of this
+identifies the mechanism for the missed temperature.
+
+## Divided reference
+
+**Post-reveal research proposal.** Keep exactly the original middle cell's inventory.
+Instead of distributing both carriers uniformly, put half the tripalmitin in each of two
+isolated domains and supply each with a different carrier at a 4:1 molar ratio. The mass
+balance, in grams per 100 g of active ingredients, is
+
+| Domain | L-menthol | Thymol | Tripalmitin |
+|---|---:|---:|---:|
+| M | 22.0048 | 0 | 28.4210 |
+| T | 0 | 21.1531 | 28.4210 |
+
+A prospective route is to pre-meter the same crystalline fat into two transparent wells,
+dose the carriers independently, seal against exchange and equilibrate each domain
+separately. Compare against separately homogenized and cooled binary controls and a
+pooled ternary with the identical total inventory. Confirm composition, mass loss, phase
+identity and thermal history before interpreting the readout. The manufacturing question is
+whether this loading order reproduces the binary transitions without changing solid form.
+
+The two observed limits leave a conditional bath interval (44.93, 53.88) °C. A ±1 K bath
+error shrinks the open interval to (45.93, 52.88) °C. At its midpoint, about 49.4 °C,
+T should be fully liquid while M retains solid. The remaining nominal margin is about 3.47 K.
+This would make a two-threshold temperature reference. It need not record an earlier excursion.
+
+**Decisive next test.** Randomize cell positions and blind the observer. Measure each domain
+by calorimetry and polarized microscopy on the same thermal program. Compare fresh samples
+and repeat cycles at 40, 49.4 and 60 °C, recording both directions, equilibration time, bath
+gradients and ambiguous readings. Include identical-cell negatives and an intentional
+exchange control. Reject the proposed indication if both domains give the same phase state
+at the middle bath or if microscopy cannot distinguish them. Test the ternary independently.
+The reported bands omit device-specific errors such as dose drift and leakage.
+
+**Prior work checked 2026-12-16.** The four binaries and their phase diagrams were published.
+[Lipid thermal indicators](https://patents.google.com/patent/US7036452B1/en) also predate this
+proposal. Web, publication and patent-index queries combined “tripalmitin”, “menthol”, “thymol”,
+“temperature indicator”, “phase change”, “two compartments” and “differential melting”.
+The limited search did not establish priority for the matched-inventory layout or its
+preparation. No synthesis, device performance, safety assessment or validation grant is claimed.
+
+## Crystals that transform before melting
+
+The earlier calculation continued the crystal adjacent to the melt all the way down in
+temperature. Below a solid transition a different crystal can have lower Gibbs energy.
+At fixed pressure, integrate the Gibbs–Helmholtz equation along the pure phase path. With
+constant enthalpy between events, the dimensionless drive for species i is
+
+```text
+ln(xᵢ γᵢ) + Hmᵢ/R (1/T − 1/Tmᵢ) + Σⱼ max(0, Hj/R (1/T − 1/Tj)).
+```
+
+Each j joins adjacent pure crystal forms on heating. Its positive enthalpy contributes
+only below its own temperature. At the transition the drive is continuous, while its
+slope changes. The last solid disappears when the maximum drive is zero. The code
+also solves for every possible crystal separately and checks the highest root.
+See the [solid-transition term in the fugacity balance](https://porousmedia.rice.edu/resources/david_ting_thesis.pdf#page=122).
+No mixture temperature enters the prediction.
+
+**Retrospective test.** We matched the heats and temperatures by the two pure phases they
+connect, ignoring source order. C25 and C36 each have two steps in the naphthalene study.
+C24 has one in the indole study. The other pure records supply none. We retained ideal liquid
+mixing, the same pure fusion values and no pressure correction. The four lipid eutectics and
+the two failed indicator designs are unchanged.
+
+| Study | Original MAE → corrected (K) | Within 3 K | Largest remaining error (K) |
+|---|---:|---:|---:|
+| Monoterpenes and fats | 1.75 → 1.75 | 33 → 33 of 36 | 10.96 |
+| Naphthalene and alkanes | 1.42 → 1.17 | 56 → 61 of 61 | 2.94 |
+| Indole and alkanes | 6.82 → 6.25 | 9 → 10 of 24 | 18.80 |
+| Pooled by reading | 2.59 → 2.35 | 98 → 104 of 121 | 18.80 |
+
+None matched to 10⁻⁶ K. Naphthalene with C36 accounted for the five recovered points
+in that study. The extra phases only raise the predicted limit at fixed liquid activity.
+They cannot lower a prediction that is already too warm.
+
+### Wax transfer
+
+For a fresh check, we selected the [Jennings and Weispfennig wax study](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.html)
+from identifiers and metadata. The study reports visual equilibrium readings at 101.3 kPa.
+Both C24 and C36 have independently reported transition sequences in the earlier studies.
+Toluene is the only common solvent. We used its [pure WebBook data](https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4)
+and neglected the small differences in nominal pressure between studies. The pressure error
+is unquantified. Mass fraction w gives wax mole fraction
+`x = (w/Mwax) / (w/Mwax + (1−w)/Msolvent)`.
+
+Bead `fc-bd-001-ncjm9` comments 1308–1310 record the criteria, selection and hashes before
+the first score in 1311. The search returned identifiers to the analyst. A projection removed
+temperatures, phase labels, abstracts and source order. The predictor received only pure inputs,
+identities, formulas and compositions in a separate directory. This was a same-analyst historical
+mask with no external custodian. Earlier mixtures were already known. No records were reclassified
+after reveal.
+
+| Comparison | Rows | Single-form ideal MAE (K) | All forms ideal MAE (K) | Within 3 K before → after | All forms sites MAE (K) |
+|---|---:|---:|---:|---:|---:|
+| C24 in toluene | 5 | 22.66 | 3.18 | 0 → 2 | 12.03 |
+| C36 in toluene | 8 | 14.60 | 1.67 | 0 → 7 | 14.78 |
+| **Primary, both in toluene** | **13** | **17.70** | **2.25** | **0 → 9** | **13.72** |
+| Wax saturation, all solvents including toluene | 52 | 13.82 | 4.82 | 2 → 18 | 15.55 |
+
+**The primary test failed.** It required at least 11 of 13 within 3 K. MAE passed 3 K
+and beat single-form ideal, linear (118.32 K) and higher pure (42.31 K). The four misses
+were 3.97, 3.66, 3.31 and 3.03 K in absolute value. Only the primary prediction included
+the solvent crystal. The wider test assumes the wax is the limiting solid. C36 in heptane
+reached 8/8, while C36 in carbon disulfide worsened from 6.14 to 8.62 K MAE.
+
+### Why an exact match is impossible under ideal mixing
+
+Consider the 47 C36 readings. Allow the reported temperature bands and, as a stress test,
+±5% relative error in each converted wax mole fraction. Assume one equilibrium liquid,
+accessible separate pure crystals and positive fusion heats. Saturation activity increases
+with temperature even across a change of solid form. Under ideal mixing this applies to
+mole fraction. A component saturating on a warm row cannot be more concentrated in a
+colder stable liquid.
+
+* In group 13 row 6 (1-methylnaphthalene), either the solvent or the wax must saturate.
+* Group 13 row 1 has more solvent and is colder by at least 12.2 K.
+* Group 9 row 7 (carbon disulfide) has more wax and is colder by at least 12.3 K.
+
+Both assignments fail. Expanding every temperature band by e on either side can close
+each gap by at most 2e. Thus **at least 6.10 K of extra error** is necessary somewhere,
+independent of any pure temperature, heat capacity or transition sequence. This argument
+uses no crystal assignments. There are 29 contradicted warm rows, with shared comparisons.
+Separately, **if** group 13 row 2 ends on pure C36, comparison to group 9 row 7 requires a
+warm-to-cold wax activity coefficient ratio greater than 9.39. These temperatures differ.
+
+### Which missing inputs matter?
+
+For a component present in a stable liquid, its chemical potential cannot exceed that
+of an accessible pure crystal. This necessary condition still holds if more solids are
+available. Let m be the pure melting point, H its fusion heat and c the lowest temperature
+to which positive fusion heat is required. Any constant liquid-minus-solid ΔCp must satisfy
+`ΔCp ≤ H/(m−c)` for c below m. For c ≤ T < m this gives
+
+```text
+(G°liquid − G°crystal)/(RT) ≥ H/R × [ln(m/T) − c(1/T − 1/m)] / (m−c).
+```
+
+Use the warm endpoint of each reading and take c as the smallest such endpoint on
+that binary curve. The bound tests the crystal adjacent to the melt, including its
+continuation below a solid transition. We assume that continuation exists and its fusion
+heat stays positive. A more stable solid only tightens the inequality. Combining the pure
+and mixture expanded uncertainty bands, 15 of 121 readings exclude ideality under these
+assumptions. Eleven persist with ±0.01 absolute mole-fraction stress, including all eight
+indole–C50 points and the 80 mol% thymol point. At the latter, tripalmitin needs a partial
+excess chemical potential at most −217 J/mol. The bands are simultaneous scenarios with
+no joint coverage claim. These are necessary corrections, never input parameters.
+
+The next discriminating evidence is a solvent-specific liquid free energy at independently
+verified composition, together with phase identification and a check for scan-rate dependence.
+The two C36 solvents above offer a large contrast. For the device, repeat the same measurement
+with tripalmitin in thymol and L-menthol. Check whether changing the thermal history changes
+the last solid. Pure calorimetry alone cannot identify molecular interactions or distinguish
+equilibrium from a kinetic endpoint.
+
+### Run the crystal calculation
+
+Send this synthetic request to `python3 -IB "$B/thermal.py" -`. The answer is about 302.919 K.
+
+```json
+{"operation":"transition_liquidus","inputs":{
+  "x":[0.5,0.5],"tm_K":[330,220],"fusion_J_mol":[15000,20000],"bracket_K":[150,400],
+  "solid_transitions":[[{"transition_K":315,"transition_J_mol":12000},
+                        {"transition_K":305,"transition_J_mol":8000}],null]}}
+```
+
+Give each species a single step, an array in descending temperature order, or null.
+Use a bracket containing one last-solid root in a homogeneous liquid. `crystal_curve` accepts
+the same steps. For independent molecular inputs, [`liquidus_from_gibbs`](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator)
+now accepts `calorimetry` in place of `phases`. Key the cards by component, each with `pressure_Pa`,
+`tm_K`, `fusion_J_mol` and optional `solid_transitions`. Supply independent liquid energy tables
+or cell spectra. In the [finite lattice test](test_lipid_physics.py) a change only in unlike-pair
+energy moves the bracket from 303–304 K to 301–302 K with identical pure inputs. The test
+demonstrates non-uniqueness. We have no converged molecular energy spectra for the actual mixtures.
+
+For the bounds above, `liquidus_transfer` accepts `error_floor: true`. In `liquid_stability`,
+use `positive_fusion_to_K` in place of `delta_cp_J_mol_K` on a pure card to allow either sign
+of constant ΔCp. Use an independently justified lower temperature for that assumption.
+
+## Replay
+
+Bead `fc-bd-001-x3qpx` comments 1300–1306 contain the protocol, supplement, hashes before
+reveal, second design and first score. The three source checksums are in [lipid_trial.py](lipid_trial.py).
+Keep source and working files outside Git. Set `B` to the absolute path to this directory
+and run from a fresh writable directory on the build SSD. The following uses the ThermoML
+JSON links from the papers above.
+
+```sh
+mkdir quarantine isolated
+for doi in 10.1021/acs.jced.8b01200 10.1016/j.tca.2006.03.011 10.1016/j.tca.2016.10.003
+do
+  curl -fsSL --max-time 45 "https://trc.nist.gov/ThermoML/$doi.json" -o "quarantine/${doi#*/}.json"
+done
+python3 -IB "$B/lipid_trial.py" project >isolated/projection.json
+(cd isolated && python3 -IB "$B/lipid_trial.py" predict <projection.json >forecast.json)
+(cd isolated && python3 -IB "$B/lipid_route.py" <projection.json >route.json)
+shasum -a 256 isolated/*.json
+python3 -IB "$B/lipid_score.py" >comparison.json
+python3 -IB "$B/lipid_window.py" >window.json
+shasum -a 256 comparison.json window.json
+```
+
+| File | SHA-256 |
+|---|---|
+| projection.json | `32a061cdcbef409cfe1c1d2ac81270e13839412124dfad77cae3557c323e370d` |
+| forecast.json | `e64c582136055c4e891827eeaca5a561474d9f1b5a68f7c19a8e43a3df0decbc` |
+| route.json | `64db3377ae946b56b31db703a8f21b45a6cb48e5db9800932e45715224a8e9e1` |
+| comparison.json | `65be3ccdcb6a2e494396bfac70949414ec943983c4b6fda83488acefb8f64346` |
+| window.json | `45690f376523ef25c32f9290855c6107c44c58b271c6c3f0fafc8db36ac81c8b` |
+
+Run [the suite](README.md#run) with `--replay lipid=DIR --replay lipid-window=DIR` using
+that directory. Replay checks archive bytes and regenerates the derived outputs. These
+sources have now been seen. Future independent tests require other data and separate custody.

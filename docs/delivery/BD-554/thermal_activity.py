@@ -4,7 +4,7 @@ from fractions import Fraction
 from math import fsum, log, log1p
 
 from thermal_estimates import R, DomainError, check, bounded, report
-from thermal_crystal import activity
+from thermal_crystal import activity, solid_steps
 from liquidus import Groups
 from mixing import Mixture
 import thermal_equilibrium as eq
@@ -217,6 +217,30 @@ def _card_drive(card, pressure, ts):
     return max(Fraction(0), lower/Fraction(R))
 
 
+def _positive_heat_drive(card, pressure, ts):
+    """Allow ANY constant ΔCp with ordinary fusion down to the specified temperature."""
+    fix = ("Provide melting and fusion intervals at this pressure. Confirm positive fusion heat "
+           "over the path from melting through the observation and down to positive_fusion_to_K.")
+    check(card.keys() == {"pressure_Pa", "tm_K", "fusion_J_mol", "positive_fusion_to_K"}
+          and card["pressure_Pa"] == pressure and bounded(card["positive_fusion_to_K"], 1e-6, ts[1]),
+          "invalid positive-heat range or pressure", fix)
+    m, high = _positive_interval(card["tm_K"], fix)
+    h, _ = _positive_interval(card["fusion_J_mol"], fix)
+    c, t = Fraction(card["positive_fusion_to_K"]), Fraction(ts[1])
+    if t >= m:
+        return Fraction(0)
+    # ΔCp <= Hm/(m-c). The least drive uses that limit and the
+    # warmest observation. After dividing out Hm/R it is
+    # integral_t^m (u-c)/u² du / (m-c). Its derivative in m has
+    # sign (m-c)f(m) - integral_t^m f(u)du, f(u)=(u-c)/u².
+    # This starts nonnegative and only decreases after m=2c.
+    # Thus there is no interior minimum, even with uncertain Tm.
+    def floor(u):
+        return (_ln_bound(u/t, False) - c*(1/t-1/u))/(u-c)
+
+    return max(Fraction(0), min(floor(m), floor(high))*h/Fraction(R))
+
+
 def _range(values):
     values = tuple(values)
     return min(values), max(values)
@@ -398,7 +422,7 @@ def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval
           and all(bounded(x, 0, 1) for x in xs) and xs[0] <= xs[1],
           "invalid liquid stability interval",
           "Supply ordered kelvin bounds and optionally the liquid mole fraction range, never a bulk feed.")
-    drives, competition = [], {}
+    drives, competition, positive_heat = [], {}, {}
     for key in pair:
         if cards is not None:
             card = cards[key]
@@ -406,6 +430,9 @@ def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval
                 forms = card["forms"]
                 competition[key] = _form_screen(forms, pressure_Pa, ts)
                 drives.append(max(_card_drive(p, pressure_Pa, ts) for p in forms.values()))
+            elif isinstance(card, dict) and "positive_fusion_to_K" in card:
+                drives.append(_positive_heat_drive(card, pressure_Pa, ts))
+                positive_heat[key] = card["positive_fusion_to_K"]
             else:
                 drives.append(_card_drive(card, pressure_Pa, ts))
             continue
@@ -420,6 +447,20 @@ def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval
     group = {}
     if counts is not None or parameters is not None:
         group["group_stability"] = _group_stability(pair, counts, parameters, drives, xs, ts[0])
+    if positive_heat:
+        # For each present component, μ_liq <= μ_pure competitor.
+        # Retain the least demanding composition and energy endpoints.
+        bounds = {}
+        for i, key in enumerate(pair):
+            shift = eq.mixing_shift(xs[i], i)
+            if shift is not None:
+                upper_log = -drives[i] - shift[0]/Fraction(R)
+                bounds[key] = dict(ln_gamma_upper=eq.outward(upper_log, False),
+                                   excess_mu_J_mol_upper=eq.outward(
+                                       upper_log*Fraction(R)*Fraction(ts[int(upper_log > 0)]), False))
+        group.update(positive_fusion_to_K=positive_heat, component_limits=bounds,
+                     heat_assumption="Constant liquid minus solid heat capacity difference of either sign. "
+                                     "Positive fusion heat through the observation and down to each stated floor.")
     # Multiply a dimensionless lower bound by the conservative RT endpoint.
     upper = -energy*Fraction(R)*Fraction(ts[0] if energy > 0 else ts[1])
     return report(pair=pair, pressure_Pa=pressure_Pa, temperature_interval_K=ts,
@@ -661,12 +702,38 @@ def _transfer_conflicts(rows, assigned, *, logarithms=False):
     return dict(excluded=bool(conflicts), conflicts=sorted(conflicts, key=lambda c:c["warmer_index"]))
 
 
-def liquidus_transfer(pressure_Pa, observations, counts=None, parameters=None):
+def _ideal_error_floor(rows, assigned):
+    """Necessary extra half-width even after allowing arbitrary positive fusion heat curves."""
+    best, witness = Fraction(0), None
+    for j, ((warm, _), components) in enumerate(rows):
+        blockers = {}
+        for name, (_, rich) in components.items():
+            if rich is None or assigned[j] not in (None, name):
+                continue
+            # Choose the lowest upper temperature among colder liquids
+            # guaranteed at least as rich, independent of row assignment.
+            cold, index = min(((hi, i) for i, ((_, hi), other) in enumerate(rows)
+                               if name in other and other[name][0] is not None and other[name][0] >= rich),
+                              default=(warm, None))
+            if cold >= warm:
+                break
+            blockers[name] = (warm-cold)/2, index
+        else:
+            # One warm species must saturate. Its required shift cannot
+            # be less than the smallest of the per-species requirements.
+            error = min(v[0] for v in blockers.values())
+            if error > best:
+                best = error
+                witness = dict(warmer_index=j, colder_indices={k: v[1] for k, v in blockers.items()})
+    return dict(additional_half_width_K_lower=eq.outward(best, True), witness=witness)
+
+
+def liquidus_transfer(pressure_Pa, observations, counts=None, parameters=None, *, error_floor=False):
     """Screen binary last-solid events sharing species, with optional assignments and no pure constants."""
     fix = ("Supply binary species pairs, liquid mole fractions and kelvin intervals at one pressure. "
            "Confirm common species identities, the thermal event and available pure forms independently.")
     check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
-          and 2 <= len(observations) <= 512, "invalid transfer readings", fix)
+          and 2 <= len(observations) <= 512 and isinstance(error_floor, bool), "invalid transfer readings", fix)
     rows, assigned = [], []
     for row in observations:
         fields = {"pair","pressure_Pa","temperature_K","x_first"}
@@ -690,8 +757,11 @@ def liquidus_transfer(pressure_Pa, observations, counts=None, parameters=None):
               "Provide one subgroup count table per species and one common original UNIFAC parameter set.")
         activities = [(ts, _group_activity_bounds(list(xs), counts, parameters, ts, xs)) for ts,xs in rows]
         group["unifac"] = _transfer_conflicts(activities, assigned, logarithms=True)
+    ideal = _transfer_conflicts(rows, assigned)
+    if error_floor:
+        ideal.update(_ideal_error_floor(rows, assigned))
     return report(pressure_Pa=pressure_Pa, readings=len(rows), assigned=sum(k is not None for k in assigned),
-                  ideal=_transfer_conflicts(rows, assigned), **group,
+                  ideal=ideal, **group,
                   basis="Necessary at equilibrium for one liquid, separate stable pure crystals and positive "
                         "fusion enthalpies throughout, including changes of stable form. Each warmer row "
                         "needs saturation of its named last solid or at least one species if unnamed. "
@@ -1127,12 +1197,13 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
           "Resolve demixing or inconsistent uncertainties on the pure-liquid energy reference.")
     check(x in table, "missing target composition", "Calculate a liquid energy interval at the target.")
     g, left, right = limits(x, table)
-    gas_constant = eq.CELL_R if cells is not None else Fraction(R)
-    rt = gas_constant*Fraction(T_K)
     if phases is not None:
         check(isinstance(phases, dict) and phases.keys() == set(pair)
               and all(eq.valid_phase_data(v) and v["pressure_Pa"] == pressure_Pa for v in phases.values()),
               "incompatible phase identities or pressures", eq.REPAIR)
+    spectral = cells is not None or (phases and any("molecules_per_cell" in v for v in phases.values()))
+    gas_constant = eq.CELL_R if spectral else Fraction(R)
+    rt = gas_constant*Fraction(T_K)
     components = []
     a, b = left, right
     for i, (key, arm) in enumerate(zip(pair, (1-x, -x), strict=True)):
@@ -1143,7 +1214,13 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
                                       eq.outward(high-shift_lo/gas_constant, False)])
         if phases is not None:
             point, = eq.phase_activity(key, phases[key], [T_K])["points"]
-            sat = row["ln_saturation_interval"] = point["ln_activity_interval"]
+            # The saturation and liquid sides must divide by the same RT.
+            # Molar phase data use the historical floating-point R, whereas
+            # a microscopic partition sum uses exact SI constants.
+            gas = eq.CELL_R if "molecules_per_cell" in phases[key] else Fraction(R)
+            sat = row["ln_saturation_interval"] = [
+                eq.outward(Fraction(v)*gas/gas_constant, i == 0)
+                for i, v in enumerate(point["ln_activity_interval"])]
             row["below_saturation"] = high < sat[0]
             # Both chemical potentials must come from one line. Check
             # the most permissive crystal limits, including their uncertainties.
@@ -1170,17 +1247,54 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
                         "Intervals are simultaneous input assumptions. Mixed solids and kinetics excluded.")
 
 
-def liquidus_from_gibbs(pair, pressure_Pa, x_first, phases, temperatures_K, tables=None, cells=None):
+def _calorimetry_phases(pair, pressure, temperatures, cards):
+    """Build all constant-heat crystal continuations relative to a pure-liquid zero."""
+    pair_check(pair)
+    fix = ("Use one fusion event and optionally an ordered sequence of lower-temperature solid "
+           "transitions per substance at the same pressure. Supply kelvin and J/mol.")
+    check(isinstance(cards, dict) and cards.keys() == set(pair) and bounded(pressure, 1e-9, 1e12),
+          "missing calorimetry or invalid pressure", fix)
+    grid = [temperatures[0], temperatures[-1]]
+    t0 = Fraction(grid[0])
+
+    def phase(h, s):
+        g = h - t0*s
+        return dict(g_ref_J_mol=[eq.outward(g, True), eq.outward(g, False)],
+                    h_J_mol=[[eq.outward(h, True), eq.outward(h, False)] for _ in grid])
+
+    result = {}
+    for key in pair:
+        card = cards[key]
+        required = {"tm_K", "fusion_J_mol", "pressure_Pa"}
+        check(isinstance(card, dict) and required <= card.keys() <= required | {"solid_transitions"}
+              and card["pressure_Pa"] == pressure and bounded(card["tm_K"], 1e-6, 1e6)
+              and bounded(card["fusion_J_mol"], 1e-6, 1e9), "incompatible pure calorimetry", fix)
+        trans = card.get("solid_transitions")
+        steps, = solid_steps([card["tm_K"]], [trans] if trans is not None else None)
+        h = s = Fraction(0)
+        crystals = {}
+        for i, (t, q) in enumerate(((card["tm_K"], card["fusion_J_mol"]), *steps), 1):
+            h -= Fraction(q)
+            s -= Fraction(q)/Fraction(t)
+            crystals[str(i)] = phase(h, s)
+        result[key] = dict(pressure_Pa=pressure, grid_K=grid, liquid=phase(0, 0), crystals=crystals)
+    return result
+
+
+def liquidus_from_gibbs(pair, pressure_Pa, x_first, phases=None, temperatures_K=None, tables=None, cells=None,
+                        *, calorimetry=None):
     """Bracket a last-solid transition without differentiating or fitting noisy liquid energies."""
     fix = ("Supply increasing temperatures at one pressure, both pure phase functions and "
            "either one Gibbs table per temperature or fixed cell spectra.")
     check(isinstance(temperatures_K, list) and 2 <= len(temperatures_K) <= 256
           and all(bounded(t, 1e-6, 1e6) for t in temperatures_K)
           and all(a < b for a, b in zip(temperatures_K, temperatures_K[1:]))
-          and isinstance(phases, dict) and ((tables is None) != (cells is None))
+          and ((phases is None) != (calorimetry is None)) and ((tables is None) != (cells is None))
           and (tables is None or (isinstance(tables, list) and len(tables) == len(temperatures_K)
                                   and all(isinstance(table, list) for table in tables))),
           "invalid temperature series or liquid data", fix)
+    if calorimetry is not None:
+        phases = _calorimetry_phases(pair, pressure_Pa, temperatures_K, calorimetry)
     states = []
     lower = upper = None
     previous = [None, None]
@@ -1204,9 +1318,10 @@ def liquidus_from_gibbs(pair, pressure_Pa, x_first, phases, temperatures_K, tabl
     check(lower is not None and upper is not None and lower < upper,
           "no single bracket resolved from liquid free energies",
           "Extend the temperature range, resolve reentry or refine compositions and energy intervals.")
+    source = ("Pure calorimetry with constant transition heats. " if calorimetry is not None else "")
     return report(pair=pair, pressure_Pa=pressure_Pa, x_first=x_first, liquidus_interval_K=[lower, upper],
                   temperatures_K=temperatures_K, pure_crystals=states,
-                  basis="Conditional on positive partial fusion enthalpies through the bracket, "
+                  basis=source+"Conditional on positive partial fusion enthalpies through the bracket, "
                         "one homogeneous liquid and separate pure crystals. No interpolation. "
                         "Finite-cell, phase selection and sampling errors are outside these estimates.")
 

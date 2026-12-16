@@ -295,8 +295,9 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
             pure.append(melting(key, exploratory=exploratory, **spec))
     activity = crystal.activity(counts, parameters)
     tm = [p["tm_K"] for p in pure]
-    alternate = (None if solid_transitions is None
-                 else crystal.second_crystals(tm, fusion_J_mol, solid_transitions))
+    paths = crystal.solid_steps(tm, solid_transitions)
+    model.check(all(t >= 150 and 1 <= h <= 500000 for path in paths for t, h in path),
+                "solid transition outside temperature or enthalpy range")
     ideal, corrected = [], []
     for x in target_x:
         if x in (0, 1):
@@ -304,11 +305,8 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
             corrected.append(ideal[-1])
         else:
             try:
-                out = model.forecast([x, 1-x], tm, fusion_J_mol, [150., 500.], activity=activity)
-                if alternate:
-                    other = model.forecast([x, 1-x], *alternate, [150., 500.], activity=activity)
-                    for key in ("ideal_K", "unifac_K"):
-                        out[key] = max(out[key], other[key])
+                out = crystal.path_forecast([x, 1-x], tm, fusion_J_mol, [150., 500.], activity=activity,
+                                            solid_transitions=solid_transitions)
             except (ValueError, ArithmeticError) as error:
                 raise model.DomainError("unresolved liquidus", "Check the parameters and measure the phase boundary.") from error
             ideal.append(out["ideal_K"])
@@ -497,6 +495,7 @@ def calculate(op, args):
                  "phase_activity": equilibrium.phase_activity,
                  "liquidus_constraint": equilibrium.liquidus_constraint,
                  "crystal_curve": crystal_curve,
+                 "transition_liquidus": crystal.path_forecast,
                  "scan": scan_cycle, "transport": history.diffusion,
                  "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
                  "induction": history.induction, "photos": history.read_photos,
