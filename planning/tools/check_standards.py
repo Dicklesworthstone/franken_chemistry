@@ -74,8 +74,10 @@ def hill_check(files):
     ])
     if "FCHEM_CENSUS_WASM" in os.environ or "FCHEM_CENSUS_SHA256" in os.environ:
         raise ValueError("run --hill without a candidate override to check the installed module")
+    # Bun omits "(pass)" lines when CLAUDECODE is set, which would fail the count below under an agent.
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"} | {"NO_COLOR": "1"}
     result = subprocess.run(["bun", "test", *tests], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, timeout=45, env=dict(os.environ, NO_COLOR="1"))
+                            text=True, timeout=45, env=env)
     print(result.stdout, end="")
     census = re.findall(r"^FW-64\.01 census (.+)$", result.stdout, re.M)
     if result.returncode or len(census) != 1 or result.stdout.count("(pass) FW-66.03") != 3:

@@ -75,6 +75,11 @@ need not retain the original chemical structure or underlying reason for refusal
   accepted by the historical module. The writer must propagate relative directions through shared
   single bonds. [OpenSMILES discusses coupled directions](https://github.com/opensmiles/OpenSMILES/blob/master/opensmiles.asciidoc#L1320-L1334).
 - The candidate installer exercises the independent controls before replacing the module. The current
-  bytes fail the first directional ring test as expected. Rust and rebuilt WebAssembly qualification
-  and clean-checkout closeout remain open.
+  bytes fail the first directional ring test as expected.
   See `fc-bd-001-9vlxm`, `fc-bd-001-5anyz` and FW-65.02, .04 and .05.
+
+## After the fix
+
+The rebuilt module `70059fcb…` passed every installer check, including 120/120 witnesses, and the
+native Rust tests passed. A rerun from a clean export reproduced the scored run above.
+[CLOSEOUT.md](CLOSEOUT.md) lists the commands, counts and hashes. The score above stays as recorded.
