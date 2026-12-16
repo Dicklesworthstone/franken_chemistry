@@ -44,7 +44,11 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 - `check_valence`, `ValenceTable`: the sourced table `src/valence_table.txt` (every row cites a source).
 - `read_smiles` / `parse_smiles`: OpenSMILES with `*` sites. Directional marks across a double bond on a ring of at
   most seven atoms set no configuration (the ring fixes it, and v1 hashes none there); conflicting marks there still
-  refuse. `write_smiles(molecule, AromaticForm)` → plain,
+  refuse. Either ring label can carry the direction of a single bond. With marks at both labels, the second
+  must reverse the first because it describes the opposite traversal. The writer prefers a tree bond and can
+  mark the opening label when needed. Shared marks constrain the relative orientations of neighbouring
+  configurations. The writer chooses one orientation per connected group and refuses inconsistent cycles.
+  `write_smiles(molecule, AromaticForm)` → plain,
   non-canonical text plus the atom order; it re-reads its own output and fails rather than emit a different graph.
   Writer output is never an identity.
 - `write_canonical_smiles(molecule, AromaticForm)` starts each component at its least canonical atom rank,
@@ -95,7 +99,7 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 |---|---|---|
 | `FCHEM-IO-SMILES-SYNTAX` | text outside the OpenSMILES subset: grammar errors, unclosed rings or branches, atom classes, `@AL/@SP/@TB/@OH`, isotope 0, `%(nnn)`, text after whitespace, SMARTS-only tokens, unknown elements | correct the text at the reported byte; write plain OpenSMILES |
 | `FCHEM-IO-SMILES-VALENCE` | an atom outside its valence-table row, an element or charge with no row, an aromatic system the model cannot kekulize | state H, charge or bond orders explicitly; supply a Kekulé form or `[nH]` |
-| `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end, a directional mark on a ring closure, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
+| `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end or across a ring bond, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
 | `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` or `write_canonical_smiles` | split into fragments or repeat units; the cap is a §46.4 budget |
 | `FCHEM-IO-SMARTS-UNSUPPORTED` | SMARTS token, syntax error, out-of-subset construct (component grouping, reaction `>`, atom map `:n`, `@?`/`@AL`/`@SP`/`@TB`/`@OH`, directional `/`/`\`, `%nn`), or `$(...)` recursion depth > `MAX_RECURSION_DEPTH` (8) | rewrite the pattern at the reported byte offset using the declared `fchem.smarts-subset.v1` grammar |
 

@@ -191,7 +191,9 @@ fn conflicting_or_unreadable_stereo_refuses_stereo_ambig() {
     let mut log = Log::new("bd036_07_stereo_ambig.jsonl", "BD-036.07");
     for (name, smiles) in [
         ("conflicting-marks", "F/C(\\F)=C/F"),
-        ("ring-closure-mark", "C/1=C/CCCCCC1"),
+        ("ring-closure-conflict", "C/1=C/CCCCCC/1"),
+        ("ring-closure-reverse-conflict", r"F\1.C\1=C/F"),
+        ("ring-and-chain-conflict", "F/1.C1(\\Cl)=C/F"),
         ("chiral-ch2", "F[C@H2]C"),
         ("chiral-three-ligands", "[C@H](C)=O"),
     ] {
@@ -207,6 +209,39 @@ fn conflicting_or_unreadable_stereo_refuses_stereo_ambig() {
         );
         assert!(ok, "{name} {smiles}: {result:?}");
     }
+    log.emit();
+}
+
+#[test]
+fn ring_label_directions_are_relative_to_the_atom_carrying_the_label() {
+    let mut log = Log::new("bd036_07_ring_directions.jsonl", "BD-036.07");
+    let id = |s: &str| read_smiles(s).unwrap().id().unwrap();
+    assert_ne!(id("F/C=C/F"), id(r"F/C=C\F"));
+    assert_ne!(id("F/C=C/F"), id("FC=CF"));
+    for (name, spelling, reference) in [
+        ("open", "F/1.C1=C/F", "F/C=C/F"),
+        ("close", r"F1.C\1=C/F", "F/C=C/F"),
+        ("both", r"F/1.C\1=C/F", "F/C=C/F"),
+        ("reverse", r"F\1.C/1=C/F", r"F/C=C\F"),
+        ("percent", "F%23.C/%23=C/F", r"F/C=C\F"),
+        ("partial", "F/1.C1=CF", "FC=CF"),
+        ("small-ring", "C/1=C/CCCCC1", "C1=CCCCCC1"),
+    ] {
+        let started = Instant::now();
+        let ok = id(spelling) == id(reference);
+        log.fixture(
+            &format!("smiles-reader/ring-direction-{name}"),
+            spelling,
+            ok,
+            None,
+            started,
+        );
+        assert!(ok, "{spelling} must agree with {reference}");
+    }
+    assert!(matches!(
+        read_smiles("C/1CCCCC=1"),
+        Err(r) if r.code == IoCode::SmilesSyntax
+    ));
     log.emit();
 }
 

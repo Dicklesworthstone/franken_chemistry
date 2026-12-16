@@ -8,8 +8,7 @@
 
 use super::read::parse_smiles;
 use super::{
-    Direction, Side, has_lowercase_organic, has_lowercase_symbol, implicit_hydrogens,
-    organic_valences, side_of,
+    Direction, has_lowercase_organic, has_lowercase_symbol, implicit_hydrogens, organic_valences,
 };
 use crate::graph::{
     BondOrder, DoubleBondConfig, Indeterminacy, Ligand, MolGraph, TetrahedralSpec, Vertex,
@@ -142,13 +141,6 @@ struct Writer<'a> {
     tetra: Vec<Option<TetrahedralSpec>>,
 }
 
-fn opposite(side: Side) -> Side {
-    match side {
-        Side::Up => Side::Down,
-        Side::Down => Side::Up,
-    }
-}
-
 impl<'a> Writer<'a> {
     fn new(g: &'a MolGraph) -> Self {
         let n = g.vertex_count();
@@ -230,106 +222,71 @@ impl<'a> Writer<'a> {
     }
 
     fn written_first(&self, bond: usize, end: usize) -> bool {
+        if !self.is_tree[bond] {
+            return self.openings[end].contains(&bond);
+        }
         let other = self.g.bonds()[bond].other(end);
         self.parent[other] == end && self.parent_bond[other] == bond
     }
 
-    /// Side of the reference ligand at `end` implied by already placed marks, checking
-    /// that the marks at `end` agree with each other.
-    fn existing_ref_side(
+    fn select_mark(
         &self,
         end: usize,
         partner: usize,
         reference: Ligand,
-    ) -> Result<Option<Side>, WriteError> {
-        let mut found: Option<(usize, Side)> = None;
-        for &(x, bond) in self.g.neighbors(end) {
-            if x == partner {
-                continue;
-            }
-            let Some(direction) = self.marks[bond] else {
-                continue;
-            };
-            let side = side_of(direction, self.written_first(bond, end));
-            if let Some((_, previous)) = found {
-                if previous == side {
-                    return Err(WriteError::StereoNotExpressible {
-                        atom: end,
-                        reason: "two marked neighbours fall on one side".to_string(),
-                    });
-                }
-                continue;
-            }
-            found = Some((x, side));
+        double_ends: &BTreeSet<usize>,
+        selected: &mut [bool],
+    ) -> Result<(), WriteError> {
+        if self
+            .g
+            .neighbors(end)
+            .iter()
+            .any(|&(_, bond)| selected[bond])
+        {
+            return Ok(());
         }
-        Ok(found.map(|(x, side)| {
-            if reference == Ligand::Vertex(x) {
-                side
-            } else {
-                opposite(side)
-            }
-        }))
+        // Preserve the existing spelling when a tree bond can carry the
+        // mark. The only single bond at a ring alkene may close the cycle.
+        let candidate = self
+            .g
+            .neighbors(end)
+            .iter()
+            .filter(|&&(x, bond)| x != partner && self.g.bonds()[bond].order == BondOrder::Single)
+            .min_by_key(|&&(x, bond)| {
+                (
+                    !self.is_tree[bond],
+                    double_ends.contains(&x),
+                    Ligand::Vertex(x) != reference,
+                    x,
+                    bond,
+                )
+            });
+        let Some(&(_, bond)) = candidate else {
+            return Err(WriteError::StereoNotExpressible {
+                atom: end,
+                reason: "no single bond at this double-bond end can carry a directional mark"
+                    .to_string(),
+            });
+        };
+        selected[bond] = true;
+        Ok(())
     }
 
-    fn place(
-        &mut self,
-        end: usize,
-        partner: usize,
-        reference: Ligand,
-        ref_side: Side,
-    ) -> Result<(), WriteError> {
-        let double_ends: BTreeSet<usize> = self
+    fn assign_marks(&mut self) -> Result<(), WriteError> {
+        let specs = self.g.double_bond_specs();
+        if specs.is_empty() {
+            return Ok(());
+        }
+        let heavy = heavy_adjacency(self.g);
+        let double_ends: BTreeSet<_> = self
             .g
             .bonds()
             .iter()
             .filter(|b| b.order == BondOrder::Double)
             .flat_map(|b| [b.a, b.b])
             .collect();
-        let mut candidates: Vec<(bool, bool, usize, usize)> = self
-            .g
-            .neighbors(end)
-            .iter()
-            .filter(|&&(x, bond)| {
-                x != partner
-                    && self.is_tree[bond]
-                    && self.g.bonds()[bond].order == BondOrder::Single
-            })
-            .map(|&(x, bond)| {
-                (
-                    double_ends.contains(&x),
-                    Ligand::Vertex(x) != reference,
-                    x,
-                    bond,
-                )
-            })
-            .collect();
-        candidates.sort_unstable();
-        let Some(&(_, _, x, bond)) = candidates.first() else {
-            return Err(WriteError::StereoNotExpressible {
-                atom: end,
-                reason: "no chain single bond at this double-bond end can carry a directional mark"
-                    .to_string(),
-            });
-        };
-        let side = if reference == Ligand::Vertex(x) {
-            ref_side
-        } else {
-            opposite(ref_side)
-        };
-        let first = self.written_first(bond, end);
-        let direction = if first == (side == Side::Up) {
-            Direction::Slash
-        } else {
-            Direction::Backslash
-        };
-        self.marks[bond] = Some(direction);
-        Ok(())
-    }
-
-    fn assign_marks(&mut self) -> Result<(), WriteError> {
-        let specs = self.g.double_bond_specs().to_vec();
-        let heavy = heavy_adjacency(self.g);
-        for spec in &specs {
+        let mut selected = vec![false; self.marks.len()];
+        for spec in specs {
             if self
                 .g
                 .bond_index(spec.begin, spec.end)
@@ -341,28 +298,83 @@ impl<'a> Writer<'a> {
                         .to_string(),
                 });
             }
-            let want = |side: Side| match spec.config {
-                DoubleBondConfig::Cis => side,
-                DoubleBondConfig::Trans => opposite(side),
-            };
-            let begin_side = self.existing_ref_side(spec.begin, spec.end, spec.begin_ref)?;
-            let end_side = self.existing_ref_side(spec.end, spec.begin, spec.end_ref)?;
-            match (begin_side, end_side) {
-                (Some(b), Some(e)) => {
-                    if want(b) != e {
-                        return Err(WriteError::StereoNotExpressible {
-                            atom: spec.begin,
-                            reason: "marks shared with a conjugated double bond fix the opposite configuration"
-                                .to_string(),
-                        });
+            self.select_mark(
+                spec.begin,
+                spec.end,
+                spec.begin_ref,
+                &double_ends,
+                &mut selected,
+            )?;
+            self.select_mark(
+                spec.end,
+                spec.begin,
+                spec.end_ref,
+                &double_ends,
+                &mut selected,
+            )?;
+        }
+
+        // Each configuration fixes its marks only up to a simultaneous flip.
+        // At a shared bond, flip[i] XOR flip[j] must equal the difference
+        // between the two local slash choices. Collect all such constraints
+        // before picking directions, including marks chosen by later neighbours.
+        let mut owner: Vec<Option<(usize, bool)>> = vec![None; selected.len()];
+        let mut links = vec![Vec::new(); specs.len()];
+        for (i, spec) in specs.iter().enumerate() {
+            for (end, reference, up) in [
+                (spec.begin, spec.begin_ref, true),
+                (spec.end, spec.end_ref, spec.config == DoubleBondConfig::Cis),
+            ] {
+                for &(x, bond) in self.g.neighbors(end) {
+                    if !selected[bond] {
+                        continue;
+                    }
+                    let ligand_up = up == (reference == Ligand::Vertex(x));
+                    let slash = self.written_first(bond, end) == ligand_up;
+                    if let Some((j, previous)) = owner[bond] {
+                        links[i].push((j, previous != slash));
+                        links[j].push((i, previous != slash));
+                    } else {
+                        owner[bond] = Some((i, slash));
                     }
                 }
-                (Some(b), None) => self.place(spec.end, spec.begin, spec.end_ref, want(b))?,
-                (None, Some(e)) => self.place(spec.begin, spec.end, spec.begin_ref, want(e))?,
-                (None, None) => {
-                    self.place(spec.begin, spec.end, spec.begin_ref, Side::Up)?;
-                    self.place(spec.end, spec.begin, spec.end_ref, want(Side::Up))?;
+            }
+        }
+        // Anchor only the first configuration of each connected component.
+        let mut flips = vec![None; specs.len()];
+        for root in 0..specs.len() {
+            if flips[root].is_some() {
+                continue;
+            }
+            flips[root] = Some(false);
+            let mut stack = vec![(root, false)];
+            while let Some((i, flip)) = stack.pop() {
+                for &(j, different) in &links[i] {
+                    let required = flip ^ different;
+                    match flips[j] {
+                        Some(existing) if existing != required => {
+                            return Err(WriteError::StereoNotExpressible {
+                                atom: specs[j].begin,
+                                reason: "inconsistent directions around a cycle of shared marks"
+                                    .to_string(),
+                            });
+                        }
+                        Some(_) => {}
+                        None => {
+                            flips[j] = Some(required);
+                            stack.push((j, required));
+                        }
+                    }
                 }
+            }
+        }
+        for (mark, choice) in self.marks.iter_mut().zip(owner) {
+            if let Some((i, slash)) = choice {
+                *mark = Some(if slash ^ flips[i].expect("all components were visited") {
+                    Direction::Slash
+                } else {
+                    Direction::Backslash
+                });
             }
         }
         // A double bond without a configuration must not end up with marks on both sides.
@@ -400,7 +412,7 @@ impl<'a> Writer<'a> {
         match b.order {
             BondOrder::Single => match self.marks[bond] {
                 Some(direction) => {
-                    // Marks are stored for the tree direction (parent written first).
+                    // The parent or ring opener is written first.
                     debug_assert!(self.written_first(bond, first));
                     match direction {
                         Direction::Slash => "/",
@@ -578,24 +590,13 @@ impl<'a> Writer<'a> {
             };
             in_use[digit as usize] = true;
             digit_of[bond] = digit;
-            out.push_str(self.bond_symbol_ring(bond));
+            out.push_str(self.bond_symbol(bond, v));
             push_digit(out, digit);
         }
         for digit in closing {
             in_use[digit as usize] = false;
         }
         Ok(())
-    }
-
-    fn bond_symbol_ring(&self, bond: usize) -> &'static str {
-        let b = self.g.bonds()[bond];
-        match b.order {
-            BondOrder::Single if self.aromatic[b.a] && self.aromatic[b.b] => "-",
-            BondOrder::Single | BondOrder::Aromatic => "",
-            BondOrder::Double => "=",
-            BondOrder::Triple => "#",
-            BondOrder::Quadruple => "$",
-        }
     }
 }
 

@@ -278,7 +278,25 @@ impl Parser<'_> {
                     format!("ring bond {digit} closes on the atom that opened it"),
                 ));
             }
-            let resolved = match (open.sym, sym) {
+            // add_bond stores the edge from opener to closer. A mark at the
+            // closing label describes the reverse traversal of that same edge.
+            let closing = match sym {
+                Some(BondSym::Directional(Direction::Slash)) => {
+                    Some(BondSym::Directional(Direction::Backslash))
+                }
+                Some(BondSym::Directional(Direction::Backslash)) => {
+                    Some(BondSym::Directional(Direction::Slash))
+                }
+                other => other,
+            };
+            let resolved = match (open.sym, closing) {
+                (Some(BondSym::Directional(a)), Some(BondSym::Directional(b))) if a != b => {
+                    return Err(Refusal::stereo(
+                        Some(current),
+                        format!("ring bond {digit} has conflicting directions"),
+                    )
+                    .at_offset(Some(start)));
+                }
                 (Some(a), Some(b)) if a != b => {
                     return Err(Refusal::syntax(
                         start,
@@ -287,13 +305,6 @@ impl Parser<'_> {
                 }
                 (a, b) => a.or(b),
             };
-            if matches!(resolved, Some(BondSym::Directional(_))) {
-                return Err(Refusal::stereo(
-                    Some(current),
-                    format!("directional bond on ring closure {digit} is not read"),
-                )
-                .at_offset(Some(start)));
-            }
             self.add_bond(open.atom, current, resolved, start)?;
             self.atoms[open.atom].ligands[open.slot] = Some(Ligand::Vertex(current));
             self.atoms[current]

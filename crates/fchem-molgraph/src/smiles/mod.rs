@@ -4,7 +4,8 @@
 //! exclusions, each refused `FCHEM-IO-SMILES-SYNTAX` rather than guessed: atom classes
 //! (`[CH4:1]`), non-tetrahedral chirality classes (`@AL`, `@SP`, `@TB`, `@OH`), isotope `0`,
 //! `%(nnn)` ring numbers, a title after whitespace, and SMARTS-only tokens. Directional
-//! bonds on ring closures refuse `FCHEM-IO-SMILES-STEREO-AMBIG`.
+//! marks may appear on either ring label. Contradictory directions refuse
+//! `FCHEM-IO-SMILES-STEREO-AMBIG`.
 //!
 //! Both directions share [`implicit_hydrogens`], so the writer emits an organic-subset atom
 //! exactly when the reader will recover the stored hydrogen count from it.

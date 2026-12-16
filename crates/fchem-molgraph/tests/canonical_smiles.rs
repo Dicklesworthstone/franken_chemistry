@@ -8,6 +8,70 @@ use fchem_molgraph::{
 use support::{Rng, master_seed};
 
 #[test]
+fn cyclooctene_directions_survive_a_walk_cut_at_the_alkene_ligand() {
+    let cis = read_smiles(r"C1CC/C=C\CCC1").unwrap();
+    let trans = read_smiles("C1CC/C=C/CCC1").unwrap();
+    let unspecified = read_smiles("C1CCC=CCCC1").unwrap().id().unwrap();
+    assert_ne!(cis.id().unwrap(), trans.id().unwrap());
+    for (reference, spellings) in [
+        (cis, ["C/1=C/CCCCCC1", r"C1=C/CCCCCC\1", r"C/1=C/CCCCCC\1"]),
+        (
+            trans,
+            [r"C\1=C/CCCCCC1", "C1=C/CCCCCC/1", r"C\1=C/CCCCCC/1"],
+        ),
+    ] {
+        let expected = reference.id().unwrap();
+        assert_ne!(expected, unspecified);
+        for form in [AromaticForm::Perceived, AromaticForm::Kekule] {
+            let canonical = write_canonical_smiles(&reference, form).unwrap().text;
+            assert_eq!(read_smiles(&canonical).unwrap().id().unwrap(), expected);
+            for input in spellings {
+                let molecule = read_smiles(input).unwrap();
+                assert_eq!(molecule.id().unwrap(), expected, "{input}");
+                let plain = write_smiles(&molecule, form).unwrap().text;
+                assert!(plain.contains("/1") || plain.contains(r"\1"), "{plain}");
+                assert_eq!(read_smiles(&plain).unwrap().id().unwrap(), expected);
+                assert_eq!(
+                    write_canonical_smiles(&molecule, form).unwrap().text,
+                    canonical
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_marks_propagate_across_a_triene_in_any_atom_order() {
+    let mut distinct = std::collections::BTreeSet::new();
+    for bits in 0..8 {
+        let mark = |mask| if bits & mask == 0 { '/' } else { '\\' };
+        let (a, b, c) = (mark(1), mark(2), mark(4));
+        let text = format!("F/C=C{a}C=C{b}C=C{c}Cl");
+        // Reversing the traversal and flipping all four directions cancel.
+        let reverse = format!("Cl{c}C=C{b}C=C{a}C=C/F");
+        let m = read_smiles(&text).unwrap();
+        let id = m.id().unwrap();
+        assert!(distinct.insert(id), "{text}");
+        let reordered = m.graph().relabeled(&[0, 1, 2, 6, 7, 3, 4, 5]).unwrap();
+        let form = AromaticForm::Perceived;
+        let expected = write_canonical_smiles(&m, form).unwrap().text;
+        assert_eq!(read_smiles(&expected).unwrap().id().unwrap(), id);
+        for alternative in [
+            read_smiles(&reverse).unwrap(),
+            Molecule::perceive(reordered).unwrap(),
+        ] {
+            assert_eq!(alternative.id().unwrap(), id);
+            let plain = write_smiles(&alternative, form).unwrap();
+            assert_eq!(read_smiles(&plain.text).unwrap().id().unwrap(), id);
+            assert_eq!(
+                write_canonical_smiles(&alternative, form).unwrap().text,
+                expected
+            );
+        }
+    }
+}
+
+#[test]
 fn one_thousand_permutations_preserve_text_and_input_atom_mapping() {
     let seed = master_seed(0x0bd1_8205);
     let mut rng = Rng::new(seed);
@@ -128,7 +192,10 @@ fn property_1000_seeded_canonical_smiles_roundtrip_and_smiles_codes_unchanged() 
 
     // Confirm existing OpenSMILES refusal codes are completely unchanged (BD-182.05 Done-when).
     assert_eq!(read_smiles("C(C").unwrap_err().code, IoCode::SmilesSyntax);
-    assert_eq!(read_smiles("[CH5]").unwrap_err().code, IoCode::SmilesValence);
+    assert_eq!(
+        read_smiles("[CH5]").unwrap_err().code,
+        IoCode::SmilesValence
+    );
     assert_eq!(
         read_smiles("F/C(\\F)=C/F").unwrap_err().code,
         IoCode::SmilesStereoAmbig
@@ -199,7 +266,10 @@ fn property_1000_seeded_canonical_smiles_roundtrip_and_smiles_codes_unchanged() 
         vec![
             ("cases".to_owned(), CASES.to_string()),
             ("roundtripped".to_owned(), roundtripped.to_string()),
-            ("non_representable".to_owned(), non_representable.to_string()),
+            (
+                "non_representable".to_owned(),
+                non_representable.to_string(),
+            ),
             ("generator".to_owned(), json_str("all-12-molgraph-classes")),
         ],
         "PASS",

@@ -104,7 +104,7 @@ impl Refusal {
             reason: reason.into(),
             next_actions: vec![
                 "Write one consistent configuration per stereo element, or omit the markers to state that the configuration is unspecified.".to_string(),
-                "Directional bonds belong on chain bonds next to the double bond, not on ring closures.".to_string(),
+                "Mark single bonds next to the double bond. If marking both ends of a ring bond, reverse the slash at the second label.".to_string(),
             ],
             offset: None,
             atom,
