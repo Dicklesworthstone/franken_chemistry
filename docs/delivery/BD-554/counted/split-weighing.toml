@@ -1,0 +1,14 @@
+# Illustrative tolerances for the two-cell split.toml. No experimental readings.
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "fchem:formulation:b8a366d087a9f59b391d52c1f12210bde206b2cc5a28417aa204fd7ebffaf55d"
+programmed_total_g = "100"
+source = "synthetic two-cell feed"
+calibration_source = "illustrative common scale and offset"
+scale = ["0.999", "1.001"]
+offset_g = ["-0.002", "0.002"]
+[indicated_g]
+A_acid = ["3.596", "3.996"]
+A_alcohol = ["45.451", "45.851"]
+B_acid = ["40.001", "40.401"]
+B_alcohol = ["10.152", "10.552"]

@@ -514,3 +514,228 @@ def group_phase_curve(pair, phases, target_x, counts, parameters):
                   basis="Original UNIFAC, separate pure solids. Conditional on a convex homogeneous liquid "
                         "and positive partial fusion heats. Sampled stability checks cannot establish either "
                         "over the continuum. No parameter or model error included.")
+
+
+def _partition(pair, masses, w, t, drives, pressure, models):
+    """Minimize total G per initial mole in RT units, relative to the two pure solids."""
+    from scipy.optimize import minimize_scalar
+    stock = (w, 1-w)
+    moles = [g/m for g,m in zip(stock, masses, strict=True)]
+    initial = sum(moles)
+    profile = models[1].at(t) if models else None
+    fix = "Resolve the temperature away from coexistence and check liquid stability and pure phase data."
+
+    def energy(i, removed):
+        remaining = list(moles)
+        remaining[i] *= 1-removed
+        n = sum(remaining)
+        x = [v/n for v in remaining]
+        excess = profile(x)[0]/(R*t) if profile else 0.
+        g = fsum([excess, *(v*(d+log(v)) for v,d in zip(x, drives, strict=True) if v)])
+        return g*n/initial
+
+    # At fixed liquid composition, total G is linear in liquid amount.
+    # The minimum is all solid or exhausts at least one stock into the liquid.
+    # On either resulting edge only one pure crystal can be present.
+    candidates = [(energy(0, 0), 0, 0.)]
+    for i in range(2):
+        result = minimize_scalar(lambda z: energy(i, z), bounds=(0., 1.), method="bounded",
+                                 options={"xatol": 1e-13})
+        check(result.success, "unresolved liquid partition", fix)
+        candidates.extend([(float(result.fun), i, float(result.x)), (energy(i, 1.), i, 1.)])
+    minimum, index, amount = min(candidates)
+    check(abs(minimum) > 1e-10, "indeterminate phase amounts near the eutectic", fix)
+    if minimum > 0:
+        solid = list(stock)
+        liquid_x = None
+    else:
+        # A bounded optimizer can stop a few ulps inside a liquid endpoint.
+        # Test the actual endpoint and require strictly negative potentials there.
+        if candidates[0][0]-minimum <= 1e-12:
+            amount = 0.
+        solid = [0., 0.]
+        solid[index] = amount*stock[index]
+        liquid = [(g-s)/m for g,s,m in zip(stock, solid, masses, strict=True)]
+        liquid_x = liquid[0]/sum(liquid)
+        check(1e-8 <= liquid_x <= 1-1e-8, "unresolved trace composition in liquid", fix)
+        gamma = group_support(pair, pressure, t, liquid_x, models) if models else (0., 0.)
+        # Check the minimizer against the separately computed chemical potentials.
+        for i, shift in enumerate((log(liquid_x), log1p(-liquid_x))):
+            gap = drives[i]+shift+gamma[i]
+            check((solid[i] > 1e-8 and abs(gap) < 1e-6) or (solid[i] == 0 and gap < -1e-8),
+                  "indeterminate phase amounts at a branch boundary", fix)
+    return dict(liquid_mass_fraction=1-sum(solid), liquid_x_first=liquid_x,
+                solid_mass_fractions=dict(zip(pair, solid, strict=True)))
+
+
+def phase_partition(pair, phases, molar_mass_g_mol, counts, parameters, mass_fraction_first, temperature_K):
+    """Calculate actual model amounts at a single bath temperature, with no switch inferred from a curve."""
+    prepared, _, _, _ = eq.prepare_binary(pair, phases, "separate", None, None)
+    pressure = prepared[0][2]["pressure_Pa"]
+    grid = prepared[0][0]
+    check(bounded(temperature_K, grid[0], grid[-1]) and bounded(mass_fraction_first, 0, 1)
+          and 0 < mass_fraction_first < 1, "expected interior binary feed and temperature on the phase grid")
+    check(isinstance(molar_mass_g_mol, dict) and molar_mass_g_mol.keys() == set(pair)
+          and all(bounded(v, 1e-6, 1e9) for v in molar_mass_g_mol.values()), "invalid molar masses")
+    t, drives = Fraction(temperature_K), []
+    for _, forms, _ in prepared:
+        lo, hi = [max(curves[side].at(t) for curves in forms.values()) for side in (0, 1)]
+        check(lo == hi, "a single phase partition needs point Gibbs differences",
+              "Evaluate distinct pure scenarios separately or use phase_contrast for intervals.")
+        drives.append(float(lo/R))
+    masses = [molar_mass_g_mol[k] for k in pair]
+    args = (pair, masses, mass_fraction_first, temperature_K, drives, pressure)
+    try:
+        models = group_models(pair, counts, parameters)
+        group_support(pair, pressure, temperature_K, (mass_fraction_first/masses[0]) /
+                      (mass_fraction_first/masses[0] + (1-mass_fraction_first)/masses[1]), models)
+        ideal = _partition(*args, None)
+        group = _partition(*args, models)
+    except DomainError:
+        raise
+    except (ImportError, ArithmeticError, ValueError, RuntimeError) as error:
+        raise DomainError("unresolved phase partition",
+                          "Check SciPy, liquid Gibbs parameters and the supplied calculation range.") from error
+    return report(pair=pair, pressure_Pa=pressure, mass_fraction_first=mass_fraction_first,
+                  temperature_K=temperature_K, ideal=ideal, group=group,
+                  basis="Equilibrium with separate pure crystals and one convex liquid. Mass fractions of "
+                        "the entire feed. Numerical minimization, no claim about rates or detectability.")
+
+
+def _contrast_limits(curves, coordinates):
+    """Allow one common bath across all supplied variants of the pure inputs."""
+    lo, hi, first, second = coordinates
+    above = max(c["eutectic"]["temperature_interval_K"][1] for c in curves)
+    clear = max(c["at"][x][1] for c in curves for x in (lo, hi))
+
+    def ceiling(x, i):
+        if x is None:
+            return None
+        # The lever-rule endpoint must still be on the specified branch.
+        # Using the other branch's temperature here creates a false solid.
+        for curve in curves:
+            left, right = curve["eutectic"]["x_first_interval"]
+            if (x-right if i == 0 else left-x) <= 1e-10:
+                return None
+        return min(c["at"][x][0] for c in curves)
+
+    return dict(above_eutectic_K=above, liquid_above_K=clear,
+                first_below_K=ceiling(first, 0), second_below_K=ceiling(second, 1))
+
+
+def _contrast_window(pair, ideal, group, error, opposite):
+    """For each pair of readouts intersect open bounds, then tolerate bath error."""
+    choices = [(0, 1), (1, 0)] if opposite else [(None, 0), (None, 1), (0, None), (1, None)]
+    best = None
+    for i, j in choices:
+        lower, upper = [], []
+        for model, index in ((ideal, i), (group, j)):
+            if index is None:
+                lower.append(model["liquid_above_K"])
+            else:
+                lower.append(model["above_eutectic_K"])
+                upper.append(model[("first_below_K", "second_below_K")[index]])
+        if None in upper:
+            continue
+        cold, hot = max(lower), min(upper)
+        mid = (cold+hot)/2
+        margin = min(mid-cold, hot-mid)-error
+        if best is None or margin > best["margin_K"]:
+            # Strictly inside the two boundaries, with a guard for numerical roots.
+            resolved = margin > 1e-7
+            best = dict(ideal_solid=None if i is None else pair[i], group_solid=None if j is None else pair[j],
+                        above_K=cold, below_K=hot, margin_K=margin, resolved=resolved,
+                        setpoint_K=mid if resolved else None)
+    return best
+
+
+def _opposite_cuts(rows, error):
+    """A feed at which neither required branch has headroom separates the two feasible sets."""
+    cuts = []
+    for first, second in (("ideal", "group"), ("group", "ideal")):
+        for row in rows:
+            a, b = row["limits"][first], row["limits"][second]
+            need = max(a["above_eutectic_K"], b["above_eutectic_K"]) + 2*error
+            # Decreasing the feed can only worsen the first requirement,
+            # increasing it can only worsen the second. A missing bound means
+            # the specified solid fraction cannot be resolved on that branch.
+            upper = (a["first_below_K"], b["second_below_K"])
+            if all(t is None or t <= need for t in upper):
+                cuts.append(dict(first_solid_model=first, second_solid_model=second,
+                                 mass_fraction_first=row["mass_fraction_first"]))
+                break
+    return cuts
+
+
+def phase_contrast(pair, scenarios, molar_mass_g_mol, counts, parameters, mass_fractions_first,
+                   mass_fraction_error, minimum_solid_mass_fraction, temperature_error_K):
+    """Compare ideal and group liquids at the same finite temperature and uncertain feed."""
+    pair_check(pair)
+    check(isinstance(scenarios, dict) and 1 <= len(scenarios) <= 16
+          and all(eq.identifier(k) for k in scenarios), "expected one to 16 named pure-phase scenarios")
+    check(isinstance(molar_mass_g_mol, dict) and molar_mass_g_mol.keys() == set(pair)
+          and all(bounded(v, 1e-6, 1e9) for v in molar_mass_g_mol.values()), "invalid molar masses")
+    check(bounded(mass_fraction_error, 0, 1) and bounded(minimum_solid_mass_fraction, 0, 1)
+          and minimum_solid_mass_fraction < 1 and bounded(temperature_error_K, 0, 1e6),
+          "expected absolute weighing and temperature errors and a solid fraction below one")
+    check(isinstance(mass_fractions_first, list) and 1 <= len(mass_fractions_first) <= 256
+          and all(bounded(v, 0, 1) for v in mass_fractions_first)
+          and len(set(mass_fractions_first)) == len(mass_fractions_first), "expected 1–256 distinct feed fractions")
+    a, b = (Fraction(molar_mass_g_mol[k]) for k in pair)
+    e, f = Fraction(mass_fraction_error), Fraction(minimum_solid_mass_fraction)
+
+    def mole(w):
+        if not 0 < w < 1:
+            return None
+        return float(w*b / (w*b + (1-w)*a))
+
+    feeds = []
+    for w in mass_fractions_first:
+        lo, hi = Fraction(w)-e, Fraction(w)+e
+        check(0 < lo <= hi < 1, "weighing band reaches a pure endpoint",
+              "Specify a resolved binary feed throughout the weighing range.")
+        # Removing mass fraction f of first or second pure crystal leaves
+        # mass 1-f of liquid. The lean end for each solid is limiting.
+        feeds.append((mole(lo), mole(hi), mole((lo-f)/(1-f)), mole(hi/(1-f))))
+    xs = sorted({x for feed in feeds for x in feed if x is not None})
+    check(xs[0] >= 1e-8 and xs[-1] <= 1-1e-8, "unresolved trace liquid composition",
+          "Choose a feed and solid detection limit farther from either pure endpoint.")
+    curves = {"ideal": [], "group": []}
+    pressure = None
+    for phases in scenarios.values():
+        ideal = eq.phase_curve(pair, phases, xs)
+        if pressure is None:
+            pressure = ideal["pressure_Pa"]
+        check(pressure == ideal["pressure_Pa"], "phase scenarios use different pressures")
+        group = group_phase_curve(pair, phases, xs, counts, parameters)
+        for name, curve in (("ideal", ideal), ("group", group)):
+            curves[name].append(dict(eutectic=curve["eutectic"],
+                                     at={p["x_first"]: p["liquidus_interval_K"] for p in curve["points"]}))
+    rows = []
+    for w, coords in zip(mass_fractions_first, feeds, strict=True):
+        limits = {name: _contrast_limits(data, coords) for name, data in curves.items()}
+        item = dict(mass_fraction_first=w, limits=limits)
+        for key in ("opposite", "one_liquid"):
+            item[key] = _contrast_window(pair, **limits, error=temperature_error_K, opposite=key == "opposite")
+        rows.append(item)
+    screens = {}
+    for key in ("opposite", "one_liquid"):
+        hits = [r for r in rows if r[key] and r[key]["resolved"]]
+        best = max(hits, key=lambda r: r[key]["margin_K"], default=None)
+        screens[key] = dict(resolved=len(hits), best=None if best is None else
+                            dict(mass_fraction_first=best["mass_fraction_first"], **best[key]))
+    cuts = _opposite_cuts(rows, temperature_error_K)
+    screens["opposite"]["cuts"] = cuts
+    for cut in cuts:
+        for item in rows:
+            choice = item["opposite"]
+            if choice and choice["resolved"]:
+                first = "ideal" if choice["ideal_solid"] == pair[0] else "group"
+                check(first != cut["first_solid_model"], "contradictory contrast bounds",
+                      "Check liquid convexity and temperature monotonicity.")
+    return report(pair=pair, pressure_Pa=pressure, scenarios=list(scenarios), feeds=rows, screens=screens,
+                  minimum_solid_mass_fraction=minimum_solid_mass_fraction, mass_fraction_error=mass_fraction_error,
+                  temperature_error_K=temperature_error_K,
+                  basis="Finite candidate list. One common bath for all named pure inputs. Null solid denotes liquid. "
+                        "Assumes one convex liquid, separate pure solids, positive partial fusion heats, equilibrium "
+                        "and no loss. Sampled UNIFAC stability checks only. No kinetic or optical guarantee.")

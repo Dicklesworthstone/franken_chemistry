@@ -137,14 +137,34 @@ def invariant(cards):
     return hi, fractions[0]
 
 
+def triglyceride(smiles):
+    """One explicit glycerol triester spelling, three identical unbranched acyl chains."""
+    if not isinstance(smiles, str) or not smiles.startswith("O=C(OCC("):
+        return None
+    match = re.fullmatch(r"O=C\(OCC\(OC\(=O\)(C{7,19}|C{1,16}/C=C\\C{1,16})\)COC\(=O\)\1\)\1", smiles)
+    check(match and 7 <= match[1].count("C") <= 19, "unsupported triglyceride",
+          "Use three identical C8–C20 acyl groups, saturated or with one explicit internal cis bond each.")
+    tail = match[1].count("C")
+    double = int("=" in match[1])
+    # Each CH2COO includes the carbonyl and the adjacent methylene.
+    groups = {"CH3": 3, "CH2": 2 + 3*(tail-2-2*double), "CH": 1, "CH2COO": 3}
+    if double:
+        groups["CH=CH"] = 3
+    c = 3 + 3*(tail+1)
+    h = 2*c - 4 - 6*double
+    return {"g_mol": 12.011*c + 1.008*h + 15.999*6, "groups": groups}
+
+
 def mixture(smiles, library, partner_smiles, partner, basis, target_fractions):
     """Predict an ideal binary curve with the missing molecule always in column one."""
     check(smiles not in library and partner_smiles != smiles, "target must be withheld",
           "Remove all records of the target and supply a different measured partner.")
-    check(isinstance(partner_smiles, str) and len(partner_smiles) <= 32, "invalid partner")
-    # Canonical straight-chain inputs only. Esters have the acyl chain first.
+    check(isinstance(partner_smiles, str) and len(partner_smiles) <= 96, "invalid partner")
+    triester = triglyceride(partner_smiles)
     ester = re.fullmatch(r"(C{2,20})\(=O\)O(C{1,12})", partner_smiles)
-    if ester or re.fullmatch(r"C{8,20}", partner_smiles):
+    if triester:
+        mass = triester["g_mol"]
+    elif ester or re.fullmatch(r"C{8,20}", partner_smiles):
         n = partner_smiles.count("C")
         mass = 12.011*n + 1.008*(2*n + (0 if ester else 2)) + (31.998 if ester else 0.)
     else:

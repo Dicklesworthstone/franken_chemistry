@@ -16,9 +16,13 @@ law, a measurement or a grant. It has no dependency on a literature database.
 |---|---|
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
+| Can a weighing reverse the mixing result? | [Compare a command, a selection, counted observations and continuous tolerances](counted/README.md#can-weighing-change-whether-both-cells-enter-the-window) |
+| Can a single recovered sample constrain both premixes? | [Check the joint acid balance across all supported weighings](counted/README.md#what-can-a-single-recovered-assay-establish) |
+| Can both cells look clear with the wrong composition? | [Score coded readings and compare intact, opened and pooled controls](counted/README.md#can-a-clear-reading-hide-incomplete-mixing) |
 | Which measurements would resolve incomplete mixing? | [Guard bands, recovery limits, delayed opening and masked tests](../../lab-notebook/thermal-memory/extension/CHALLENGE.md) · [Try the planner](../../lab-notebook/thermal-memory/extension/design.html) |
 | Can both cells clear after finite contact? | [Check the whole exchange path and optimize a split](../../lab-notebook/thermal-memory/extension/CONTACT.md#calculator) · [Check whether one set of pure properties can explain both branches](../../lab-notebook/thermal-memory/extension/CONTACT.md#shared-pure-properties) |
 | Can neighboring molecules predict a crystal melting point? | [One or two references, held-out structures and mixture errors](../../lab-notebook/thermal-memory/extension/CRYSTAL.md) · [Run the calculator](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#run-the-calculator) |
+| Can we predict which crystal remains in a triglyceride blend? | [Twelve mixtures, liquidus and eutectic errors, and a discriminating composition](TRIESTERS.md) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Can the components share a crystal lattice? | [Calculate a liquidus from phase functions](../../lab-notebook/thermal-memory/extension/PARAFFINS.md#calculator) · [Two masked alkane diagrams](../../lab-notebook/thermal-memory/extension/PARAFFINS.md) |
@@ -84,6 +88,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `crystal` | [Frozen melting predictions, WebBook and Bradley panels, mixtures and controls](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#replay) |
 | `acid`, `acid-sources` | [Equilibrium diagnostic and separate C22 source check](../../lab-notebook/thermal-memory/extension/ACIDS.md#replay), both require `pdftotext` |
 | `diacid` | [Nine binary diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#replay). Supply the original `quarantine/` and `isolated/` directories. Checks the frozen prediction, all 139 rows, failed eutectics and the subsequent experiment design. |
+| `triester` | [Two triglycerides with acids and alcohols](TRIESTERS.md#replay). Supply the five files under `quarantine/`. Recomputes the masked forecasts, eight comparisons and separate diagnostics. |
 | `thermal` | [Eight source files and 116 CLI comparisons](../../lab-notebook/thermal-memory/extension/REPLAY.md#replay-eight-quarantined-source-files) |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |

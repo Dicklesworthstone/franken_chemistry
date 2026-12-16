@@ -55,6 +55,7 @@ const weights = {
   H: [100784n, 100811n], O: [1599903n, 1599977n], N: [1400643n, 1400728n],
   C: [1200960n, 1201160n], S: [3205900n, 3207600n], Cu: [6354300n, 6354900n],
 } as const;
+const mu = [100000000105n - 5n * 31n, 100000000105n + 5n * 31n] as const; // 10^-11 g/mol
 const cases = [
   ["H2O", { H: 2, O: 1 }],
   ["C6H12O6", { C: 6, H: 12, O: 6 }],
@@ -65,7 +66,6 @@ const cases = [
 
 test("the admission presets enclose both exact mass endpoints and refuse altered claims", () => {
   const engine = rustAtBuild();
-  const mu = [100000000105n - 5n * 31n, 100000000105n + 5n * 31n] as const; // 10^-11 g/mol
   for (const [formula, counts] of cases) {
     const answer = engine.admit(admitText(formula, "honest"));
     expect(answer.status).toBe(0);
@@ -96,3 +96,49 @@ test("the admission presets enclose both exact mass endpoints and refuse altered
   }
   expect(engine.admit(admitText("Xx2O", "honest")).json.code).toBe("FCHEM-ID-UNKNOWN-ELEMENT");
 });
+
+test("FW-60.02 K-VER encloses the same homologues in grams and kilograms per mole", () => {
+  const engine = rustAtBuild();
+  const seen = new Set<string>();
+  const orders = ["012", "021", "102", "120", "201", "210"];
+  for (let n = 6; n <= 20; n += 2) {
+    for (const acid of [true, false]) {
+      const h = 2*n + (acid ? 0 : 2), o = acid ? 2 : 1;
+      const tokens = [`C${n}`, `H${h}`, acid ? "O2" : "O"];
+      for (const order of orders) {
+        const formula = Array.from(order, i => tokens[Number(i)]!).join("");
+        for (const unit of ["g/mol", "kg/mol"]) {
+          for (const fields of orders) {
+            const lines = ["formula " + formula, "unit " + unit, "submit honest"];
+            const input = Array.from(fields, i => lines[Number(i)]!).join("\n");
+            seen.add(input);
+            const answer = engine.admit(input);
+            expect(answer.status, input).toBe(0);
+            expect(answer.json.colour).toBe("Verified");
+            expect(answer.json.unit).toBe(unit);
+            const rational = answer.json.recomputed as { exact_lo: string; exact_hi: string };
+            const bounds = answer.json.admitted as { lo: number; hi: number };
+            const scale = unit === "g/mol" ? 10n ** 16n : 10n ** 19n;
+            for (const side of [0, 1] as const) {
+              const atoms = BigInt(n)*weights.C[side] + BigInt(h)*weights.H[side] + BigInt(o)*weights.O[side];
+              const exact = atoms * mu[side];
+              const fraction = side === 0 ? rational.exact_lo : rational.exact_hi;
+              const [num, den = "1"] = fraction.split("/");
+              expect(BigInt(num!) * scale, input).toBe(exact * BigInt(den));
+              // Every endpoint exceeds 1/16 kg/mol, hence scaling by 2^56 is exact and integral.
+              const actual = BigInt((side === 0 ? bounds.lo : bounds.hi) * 2**56) * scale;
+              const delta = (actual - (exact << 56n)) * (side === 0 ? -1n : 1n);
+              // Same two-epsilon allowance per operation as the presets, plus one unit conversion.
+              const steps = 3 * tokens.length + 2 + Number(unit === "kg/mol");
+              expect(delta >= 0n && delta <= BigInt(2 * steps) * (exact << 4n), input).toBe(true);
+            }
+          }
+          const model = engine.admit(`formula ${formula}\nunit ${unit}\nsubmit model`);
+          expect(model.status, model.line).toBe(2);
+          expect(model.json.code).toBe("FCHEM-CLM-VERIFIER-DENY");
+        }
+      }
+    }
+  }
+  expect(seen.size).toBe(1152);
+}, 30000);

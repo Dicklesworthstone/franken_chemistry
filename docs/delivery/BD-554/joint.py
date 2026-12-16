@@ -48,6 +48,7 @@ class Empirical:
             for name in grams:
                 shares[name] += counts[label] * grams[name] / total
         self.sample = sample
+        self.draws = draws  # Corrected grams in the caller's amounts order, after all support checks.
         self.summary = dict(source=receipt["source"], origin=sample["origin"], sample_source=sample["source"],
                             formulation_id=record["formulation_id"], recipe_blake3=record["input"]["document_blake3"],
                             weighing_record_blake3=sample["weighing_record_blake3"],

@@ -57,7 +57,8 @@ class LocalReplays(unittest.TestCase):
 
     def test_missing_sources_fail_separately_without_disclosing_paths(self):
         log = StringIO()
-        selected = {key: self.workspace for key in ("crystal", "acid-sources", "contact", "diacid")}
+        selected = {key: self.workspace for key in
+                    ("crystal", "acid-sources", "contact", "diacid", "triester", "triester-hold")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

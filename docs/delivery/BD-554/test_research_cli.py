@@ -123,6 +123,75 @@ class ResearchCommands(unittest.TestCase):
         invalid = self.estimate("foam_contact.py", "P05", "foam_contact.json", refused=True)
         self.assertIn("paired foam", invalid["reason"])
 
+    def test_coded_readout_scores_before_reveal_and_keeps_a_false_clear(self):
+        panel = read(HERE / "counted/readout.json")
+        inputs = panel["inputs"]
+        blind = self.estimate("thermal.py", "counted/readout.json")
+        self.assertNotIn("comparison", blind)
+        self.assertEqual(blind["origin"], "illustrative")
+        self.assertEqual(blind["clear_outside_window"], ["K29"])
+        for code, acid in (("K17", "inside"), ("K29", "outside")):
+            item = blind["specimens"][code]
+            self.assertEqual(item["optics"]["pattern"], "both cleared")
+            self.assertEqual(item["recovery"]["status"], acid)
+        roles = dict(K41="intact", K17="opened", K68="pooled", K29="partial")
+        inputs["reveal"] = dict(roles=roles, blind_sha256=blind["blind_sha256"])
+        inputs["specimens"] = dict(reversed(inputs["specimens"].items()))
+        scored = self.estimate("thermal.py", "-", request=panel)
+        self.assertEqual(scored["specimens"], blind["specimens"])
+        comparison = scored["comparison"]
+        self.assertEqual(comparison["thermal_optical_status"], "meets")
+        for value, target in zip(comparison["transmission_gap"], [.70, .78], strict=True):
+            self.assertAlmostEqual(value, target)
+        for role, expected in (("opened", [4.8, 5.8]), ("pooled", [4.5, 5.6])):
+            bounds = comparison["controls"][role]["separation_K"]
+            for value, target in zip(bounds, expected, strict=True):
+                self.assertAlmostEqual(value, target)
+        inputs["threshold"] = .69  # Same categories, different protocol.
+        denied = self.estimate("thermal.py", "-", request=panel, refused=True)
+        self.assertIn("blind score mismatch", denied["cause"])
+
+    def test_coded_readout_refuses_to_infer_mixing_from_a_single_bright_reading(self):
+        panel = read(HERE / "counted/readout.json")
+        inputs = panel["inputs"]
+        split = phase_design()
+        row = inputs["specimens"]["K29"]
+        inputs.update(pair=split["pair"], specimens={"K29": row})
+        feed = read(HERE / "counted/split-observations.json")["sample"]["reports"][1]
+        support = {k:v for k,v in feed.items() if k != "balance_point"}
+        row["inventory"] = dict(recipe=split["recipe"], support=support, inventory_error_g=0)
+        row["cells"]["A"]["assay"] = None
+        row["cells"]["B"]["assay"] = dict(fraction=.410, error=.001, unrecovered_g=0)
+        result = self.estimate("thermal.py", "-", request=panel)["specimens"]["K29"]
+        self.assertEqual(result["optics"]["pattern"], "both cleared")
+        self.assertEqual(result["recovery"]["status"], "unresolved")
+        self.assertEqual(result["recovery"]["command"]["route_id"], split["recipe"]["route"]["id"])
+        self.assertEqual(result["recovery"]["weighing_record_blake3"], feed["weighing_record_blake3"])
+        row["inventory"]["support"] = feed
+        denial = self.estimate("thermal.py", "-", request=panel, refused=True)
+        self.assertIn("selection", denial["cause"])
+
+    def test_equal_time_exchange_cannot_explain_both_bright_controls(self):
+        split = phase_design()
+        panel = read(HERE / "counted/readout.json")["inputs"]
+        trials = {}
+        for code in ("K17", "K29"):
+            cells = panel["specimens"][code]["cells"]
+            trials[code] = dict(liquid_s=[59,61], assays=[cells[p]["assay"] for p in split["packages"]])
+        inputs = {k:split[k] for k in ("pair", "recipe", "packages")}
+        inputs.update(trials=trials, acid_window=panel["acid_window"])
+        req = dict(operation="exchange_series", inputs=inputs)
+        result = self.estimate("thermal.py", "-", request=req)
+        self.assertEqual(result["status"], "incompatible")
+        self.assertIsNone(result["common_g_s"])
+        opened, partial = (result["trials"][k] for k in ("K17","K29"))
+        self.assertGreater(opened["lower_g_s"], 2.39)
+        self.assertIsNone(opened["upper_g_s"])
+        self.assertLess(partial["upper_g_s"], .301)
+        self.assertEqual([opened["bulk_status"], partial["bulk_status"]], ["inside","outside"])
+        trials["K29"]["liquid_s"] = [5,61]
+        self.assertEqual(self.estimate("thermal.py", "-", request=req)["status"], "compatible")
+
     def test_split_recipe_rejects_late_exchange_despite_pooled_clearance(self):
         inputs = phase_design()
         request = dict(operation="phase_design", inputs=inputs)

@@ -1,6 +1,7 @@
 """Run offline research tests and any explicitly requested local source replays."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
 import io
 import json
 import os
@@ -25,6 +26,8 @@ REPLAYS = {
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
     "diacid": ROOT / "docs/delivery/BD-554/diacid_design.py",
+    "triester": ROOT / "docs/delivery/BD-554/triester_score.py",
+    "triester-hold": ROOT / "docs/delivery/BD-554/triester_hold.py",
 }
 
 
@@ -109,7 +112,7 @@ def replay_sources(name, workspace):
         return f"original replay exited {result.returncode}, check inputs and dependencies in the private workspace"
     if not result.stdout.strip():
         return "replay produced no result"
-    if name in ("acid", "acid-sources", "surface", "contact", "diacid"):
+    if name in ("acid", "acid-sources", "surface", "contact", "diacid", "triester", "triester-hold"):
         try:
             report = json.loads(result.stdout)
         except ValueError:
@@ -121,6 +124,15 @@ def replay_sources(name, workspace):
             return check_contact(report)
         if name == "diacid":
             return check_diacid(report)
+        if name in ("triester", "triester-hold"):
+            # Reproduce every arm, miss, phase assignment summary and post-reveal
+            # diagnostic. The scorer independently checks the pre-reveal hashes.
+            expected = {
+                "triester": "926fe48985133d7994216902bfdb014f60998a4516ad64ab3eb733056ec15034",
+                "triester-hold": "2cce4a6c5999416462c949220660f97d1c489d7a0a2f6852c28ef9f61eda289c",
+            }[name]
+            if sha256(result.stdout).hexdigest() != expected:
+                return f"{name} comparison differs from the recorded replay"
         if name == "surface":
             expected = {}
             for lock, output in (("freeze", "forecast"), ("phase", "bubbles"), ("transfer", "transfer"), ("opt", "opt")):

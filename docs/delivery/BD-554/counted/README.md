@@ -24,6 +24,210 @@ The [article](article.json), [contact protocol](protocol.json) and [rate constan
 are assumptions. [synthetic-cards.json](synthetic-cards.json) uses round, invented parameters to make
 this example portable. Do not reuse them as material properties or expect the historical study values.
 
+## Can weighing change whether both cells enter the window?
+
+In the [two-cell split](../../../lab-notebook/thermal-memory/split.toml), the two stocks contain
+the same ingredients in different proportions. The exchange model holds each cell's total mass fixed
+and conserves each ingredient across the two cells. It assumes both cells stay liquid during contact.
+
+[The weighing record](split-weighing.toml) and [two counted selections](split-observations.json)
+are synthetic. This example uses a fixed open window (0.293, 0.476) in acid mass fraction and a
+60 s liquid hold. It tests sensitivity to weighing. It supplies no evidence of melting, crystal
+formation, optical contrast, or the rate achievable in a real device.
+
+```sh
+python3 -IB - <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+d = Path("docs/delivery/BD-554")
+n = Path("docs/lab-notebook/thermal-memory")
+def read(path):
+    return json.loads(path.read_text())
+inputs = dict(recipe=read(n/"extension/split-report.json"), packages=["A","B"],
+              pair=read(n/"routes.json")["split"]["species"], hold_s=60,
+              exchange_g_s=.96, acid_window=[.293,.476])
+sample = read(d/"counted/split-observations.json")
+higher = sample["sample"]["reports"][1]
+support = {k:v for k,v in higher.items() if k != "balance_point"}
+def run(operation="exchange", **changes):
+    request = dict(operation=operation, inputs=dict(inputs, **changes))
+    raw = subprocess.check_output([sys.executable, "-IB", str(d/"thermal.py"), "-"],
+                                  input=json.dumps(request), text=True)
+    return json.loads(raw)
+print(run()["contact"]["status"], run(weighed=higher)["contact"]["status"])
+print(run(empirical=sample)["empirical"]["contact"])
+print(run(empirical=sample, exchange_g_s=1.003)["empirical"]["contact"])
+for rate in (1.003, 1.0036, 1.006, 1.012):
+    screen = run("exchange_support", support=support, exchange_g_s=rate)
+    print(rate, screen["status"], screen["adverse"]["contact"]["entry_g_s"],
+          screen["sufficient_above_g_s"], screen["regions"])
+    if screen["status"] == "counterexample":
+        print(screen["adverse"]["recipe_args"])
+
+# An independent recovery question. No exchange rate or hold enters the calculation.
+inputs.pop("exchange_g_s")
+inputs.pop("hold_s")
+assay = dict(fraction=.410, error=.001, unrecovered_g=0)
+for feed in ({}, {"weighed":higher}, {"support":support}):
+    result = run("assay_window", assays=[None,assay], inventory_error_g=0,
+                 source="synthetic recovery", **feed)
+    print(result["status"], result["acid_fractions"])
+PY
+```
+
+| Rate | Result under these assumptions |
+|---|---|
+| 0.96 g/s | The commanded stocks enter the window. The higher-acid selection misses it. The two selections carry counts 1 and 3, so only 1/4 of the declared occurrences enter. |
+| 1.003 g/s | Both sampled selections enter. A permitted calibration and four simultaneous readings require more than 1.00350 g/s. Replay the returned `recipe_args` against the same split and weighing TOML. |
+| 1.0036 g/s | Sufficient after splitting the uncertainty range into smaller boxes. |
+| 1.006 g/s | Sufficient once the acid inventory constrains the total mass. The earlier bound using separate extrema left this unresolved. |
+| 1.012 g/s | Sufficient for the entire stated weighing range under the constant liquid exchange model. |
+
+Choose one input alongside `recipe`, ordered `packages` and ordered ingredient IDs in `pair`.
+
+* With no balance input, the calculation uses `command.grams`. The first ingredient is the one
+  being assayed. A `weighed` report with a selected balance point supplies `selected.grams` in the
+  same order. These are dispensed masses before any losses. This also works for `infer_exchange`,
+  `lamella`, `rebalance`, `assay_window`, `history`, `phase_witness` and `phase_design`.
+  A proposed redesign needs its own recipe.
+* Use `empirical` for a counted receipt from the recipe engine with `exchange`, `history` or
+  `phase_witness`. Each point keeps both cells together. The summaries count unresolved outcomes
+  and phase refusals separately. A missing or inconsistent row invalidates the sample. Recovered
+  assays belong to individual preparations. In `history`, check `both_visible_then_clear` for cold
+  visibility followed by warm clearance. The bounds average the per-selection joint bounds.
+* Use `support` with `exchange_support` or `assay_window` for the feed report before selecting any
+  point or attaching a finished article. The exchange calculation needs a positive hold and a resolved
+  pooled composition inside the window across the entire support. Generated examples carry no probability weight.
+
+### Why the rate has two limits
+
+For cell masses `m,n`, pooled fraction `p`, initial fraction `w`, rate `k` and hold `t`,
+the final fraction is `p + (w − p) exp(−kt/H)`, with `H = mn/(m+n)`. For window `(L,U)` the
+entry threshold is `H/t × log(1 + max(0, (L−w)/(p−L), (w−U)/(U−p)))`. Both cells must enter.
+A tie at a window edge stays unresolved.
+
+Holding the other five inputs fixed, each fraction is a ratio of affine functions of one
+reading, scale or offset with positive denominator. Its extrema occur at corners of the six-dimensional
+box. The reduced mass H increases with each mass. The largest rate among the 64 corners gives an
+attainable example. For a sufficient rate, the calculation separately bounds H, starting fractions
+and pooled margins, narrowing the window by 32 binary64 spacings at one to guard rounding.
+These extremes can require different calibrations. The resulting upper limit can be conservative.
+
+The inventory bound limits that overestimate. Write `H = M x(1−x)` for total mass M and cell mass share x.
+For a starting fraction w above U, the logarithm `f(p) = log((w−p)/(U−p))` increases with pooled fraction p
+and is convex. The mass multiplying it cannot exceed either the largest total mass or the maximum
+available acid mass divided by p. Up to the crossover of those limits, the largest product occurs at
+the crossover. Beyond it, `f(p)/p` takes its maximum at an endpoint by convexity. Apply the same argument
+to the other ingredient at the lower limit. This drops the sufficient rate from about 1.01159 to
+1.00367 g/s in the example.
+
+If the tested rate remains undecided, the calculator subdivides the box with the highest remaining
+bound, keeping all other boxes covered. The reported sufficient rate can tighten with the query.
+At 65 boxes an undecided case stays unresolved. Use `adverse.recipe_args` to replay the strongest
+example found. It can lie between the original corners, particularly for unequal stock masses.
+
+### What can a single recovered assay establish?
+
+In the example the simulated cell B assay is 41.0% ± 0.1 percentage point, with complete recovery
+and exact total acid. The command puts cell A inside the window, and the higher-acid selection puts
+it outside. With the full support, A can range from about 46.15% to 47.97%. The call is unresolved.
+
+For each cell of mass m, the possible recovered acid mass in the original cell ranges from
+`(m−d) max(0,y−e)` to `(m−d) min(1,y+e) + d` for reading y, absolute error e and missing mass bound d.
+The same two acid masses must sum to the dispensed acid within the inventory error. Both cell masses
+stay fixed for each weighing. The solver uses the displayed decimal assay inputs as rationals, shares one
+scale and offset, and divides all constraints by each cell mass in turn to optimize that cell's fraction.
+
+`extrema` gives the low and high examples for each cell in package order. Combining separate extrema
+can describe an impossible batch. A separate solve maximizes the shared clearance from all four limits
+in grams. A positive `max_joint_margin_g` gives a simultaneous interior example, zero allows only a boundary
+tie and a negative value excludes even the closed window. For the decision alone, a guard of 64 binary64
+spacings at the largest total mass keeps near ties unresolved. A conflict with every supported inventory
+produces a refusal. These are bulk compositions. The assay cannot establish spatial uniformity or
+identify the exchange mechanism.
+
+## Can a clear reading hide incomplete mixing?
+
+Yes in the [synthetic example](readout.json). K17 and K29 both appear cloudy cold and clear warm.
+The recovered acid fractions put K17 inside the specified window and K29 outside. Reject an optical-only
+composition call. Check spatial segregation, recovery and the assumed phase boundaries separately.
+
+Run from the repository root with Python and jq. Score the codes first, then supply the assignment.
+
+```sh
+D=docs/delivery/BD-554
+panel="$D/counted/readout.json"
+blind=$(python3 -IB "$D/thermal.py" "$panel")
+printf '%s\n' "$blind" | jq '{blind_sha256, clear_outside_window}'
+jq --arg hash "$(printf '%s\n' "$blind" | jq -r .blind_sha256)" '
+  .inputs.reveal = {blind_sha256: $hash,
+    roles: {K41: "intact", K17: "opened", K68: "pooled", K29: "partial"}}' "$panel" |
+  python3 -IB "$D/thermal.py" - | jq '{comparison, clear_outside_window}'
+```
+
+The weakest intact cell clears 4.8–5.8 K above the hottest opened cell and 4.5–5.6 K above the
+directly pooled control. Both comparisons meet the example's thermal and optical criteria.
+The partial control still contradicts the proposed inference from appearance to composition.
+
+* Label each specimen with a unique code and source record. Use `illustrative` for simulations.
+  A `batch_record` label is a declaration. The digest covers the parsed inputs and per-code scores.
+  It detects changes against a saved result, without proving when the assignments became known.
+  Keep the original records and have an independent custodian withhold the assignments.
+* Enter each cell by package name. Use the same optical path and a calibrated nominal 32 °C hold.
+  The reported temperature interval must contain 32 and lie strictly between 31 and 33 °C.
+  Supply unsaturated linear counts with a dark and clear reference and an absolute error per count.
+  A visible cold witness needs the entire normalized interval at or below the fixed threshold.
+  A clear warm reading must lie strictly above it. `transmission_gap` compares the lowest mixed warm
+  transmission with the highest expected visible reading across all primary controls, including cold.
+* Enter heating last-crystal bounds in °C or `null` if missing. The intact minimum must reach 33 °C,
+  each mixed maximum must stay at or below 31 °C, and each separation must reach 4 K.
+  The numerical guard leaves ties within 1e-8 K unresolved. All replicates count. A demonstrated
+  failure survives missing data elsewhere. The primary comparison excludes diagnostic controls
+  (`partial`, `pure`, `premature`, `no_nucleation`) and retains their individual scores.
+* The first ingredient is the acid. For a directly pooled control use two separately weighed aliquots.
+  Supply fixed isolated masses, total acid and inventory uncertainty in grams. For a split with stable
+  cell masses, `inventory` may instead contain `recipe`, `support` and `inventory_error_g` as in
+  `assay_window`. Use the compiler ingredient IDs for `pair` and a separate weighing record per specimen.
+  Use `null` for an unassayed cell, and for the inventory when neither cell was assayed.
+  Missing recovery supplies no composition evidence. The thermal and optical result grants no
+  authority over composition, trigger performance, novelty or practical use.
+
+### Could one exchange rate explain both clear specimens?
+
+As a falsification check, suppose K17 and K29 started with the same fixed split and each had
+59–61 s of liquid contact. The two illustrative observations then contradict a common constant
+exchange rate. To reproduce the calculation, keep the initial masses fixed and use the recovered
+fractions and loss bounds in the example. This calculation assumes exact total acid conservation.
+
+```sh
+D=docs/delivery/BD-554
+jq '.inputs | {
+  operation: "exchange_series",
+  inputs: {
+    grams: [[3.796, 45.651], [40.201, 10.352]],
+    acid_window,
+    trials: (.specimens | {K17,K29} | map_values({
+      liquid_s: [59,61], assays: [.cells.A.assay, .cells.B.assay]
+    }))
+  }
+}' "$D/counted/readout.json" | python3 -IB "$D/thermal.py" -
+```
+
+K17 needs at least about 2.39 g/s and permits arbitrarily fast exchange. K29 allows at most
+about 0.30 g/s. If K29 could have had just 5 s of liquid contact, the ranges overlap.
+Measure the time actually spent in liquid contact before attributing the difference to transport.
+
+For exchange rate k, liquid duration t and fixed cell masses a and b, the remaining fraction of
+the initial concentration contrast is exp(−kt(1/a + 1/b)). Both assays must agree on one progress
+value per specimen. One assay can be `null`. The inverse bounds kt in grams, divides by the
+opposite endpoints of the time interval, then intersects all rates. A null upper endpoint means
+unbounded. An incompatible series retains the two limiting source labels and every trial.
+An optional `acid_window` checks each recovered composition independently of the inferred rate.
+
+Treat this as a check of the fixed-mass model. Different preparations, loss before isolation,
+or a changing liquid geometry can also break it. For an uncertain initial inventory, run
+`assay_window` with `support` first. A selected weighing only describes that selection.
+
 ## Does keeping the premixes separate help?
 
 The [control recipe](../../../lab-notebook/melting/control.toml) adds one final mix.

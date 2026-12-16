@@ -12,6 +12,7 @@ import thermal_equilibrium as equilibrium
 import thermal_activity as activity
 import thermal_history as history
 import thermal_witness as witness
+import joint
 
 
 def scan_cycle(heating_C, cooling_C, cold_C, hot_C, guard_K, source):
@@ -28,8 +29,12 @@ def scan_cycle(heating_C, cooling_C, cold_C, hot_C, guard_K, source):
                         source=source, basis="scan-specific end temperatures, no hold-time inference")
 
 
-def recipe_feed(record, packages, pair):
-    """Bind row/column order explicitly. A compiler report supplies commands, never measured weights."""
+def _matrix(layout, masses):
+    return [[float(masses[name]) for name in row] for row in layout]
+
+
+def _recipe_layout(record, packages, pair):
+    """Bind both the command and any balance selection to the same package and ingredient axes."""
     def identifier(value, kind):
         prefix = f"fchem:{kind}:"
         return isinstance(value, str) and value.startswith(prefix) and model.mw["digest"](value[len(prefix):])
@@ -57,28 +62,127 @@ def recipe_feed(record, packages, pair):
                         and species.get(key, ref) == ref,
                         "the same two ingredients must occur once in each premix")
             species[key] = ref
-            row[key] = float(amounts[name])
+            row[key] = name
         cells[slots[group[0]]["package"]] = [row[k] for k in pair]
     model.check(cells.keys() == set(packages) and len(set(species.values())) == 2,
                 "package or molecule mismatch")
-    return dict(grams=[cells[k] for k in packages], packages=packages, pair=pair,
-                formulation_id=record["formulation_id"], candidate_design_id=record["candidate_design_id"],
-                route_id=record["route"]["id"], document_blake3=record["input"]["document_blake3"],
-                basis="supplied compiler commands, identities not independently authenticated")
+    layout = [cells[k] for k in packages]
+    command = dict(grams=_matrix(layout, amounts), packages=packages, pair=pair,
+                   formulation_id=record["formulation_id"], candidate_design_id=record["candidate_design_id"],
+                   route_id=record["route"]["id"], document_blake3=record["input"]["document_blake3"],
+                   basis="supplied compiler commands, identities not independently authenticated")
+    return command, amounts, layout
+
+
+def recipe_feed(record, packages, pair):
+    """Return only the commands, as used by the original notebook."""
+    return _recipe_layout(record, packages, pair)[0]
+
+
+def _selection(row, layout, amounts, masses):
+    point = row["balance_point"]
+    model.check(all(joint.identifier(s) for s in (row["source"], row["calibration"]["source"], point["source"])),
+                "identify the weighing, calibration and balance point",
+                "Supply the three source labels from the weighed-feed report.")
+    return dict(grams=_matrix(layout, dict(zip(amounts, masses, strict=True))), conditional=True,
+                source=point["source"], origin=row["origin"], weighing_source=row["source"],
+                calibration_source=row["calibration"]["source"], recipe_blake3=row["recipe_blake3"],
+                weighing_record_blake3=row["weighing_record_blake3"], scale=point["scale"],
+                offset_g=point["offset_g"], corrected_total_g=point["corrected_total_g"],
+                basis="conditional dispensed feed in command order, before any article losses")
+
+
+def _counted(op, args, receipt, record, command, amounts, layout):
+    """Keep cells paired through each nonlinear calculation, including the optical events."""
+    import coexist
+
+    model.check(op in ("exchange", "history", "phase_witness") and "recovery" not in args,
+                "counted feeds require a forward calculation without a shared recovered assay",
+                "Use exchange, history or phase_witness. Bind each assay to one selected feed separately.")
+    law = joint.Empirical(receipt, record, amounts, vars(coexist))
+    results = {}
+    for row in law.sample["reports"]:
+        label = row["balance_point"]["source"]
+        selected = _selection(row, layout, amounts, law.draws[label])
+        try:
+            result = calculate(op, dict(args, grams=selected["grams"]))
+        except model.DomainError as exc:
+            raise model.DomainError(f"{label}: {exc}", exc.detail["fix"]) from exc
+        results[label] = dict(result, selected=selected)
+
+    def frequencies(statuses, categories):
+        model.check(all(v in categories for v in statuses.values()), "unknown two-cell outcome")
+        return {name: law.frequency({k: v == name for k, v in statuses.items()}) for name in categories}
+
+    summary = dict(law.summary)
+    if op == "phase_witness":
+        for key in ("pooled", "partial"):
+            statuses = {k: "refused" if "refusal" in v[key] else v[key]["status"] for k, v in results.items()}
+            summary[key] = frequencies(statuses, ("meets", "misses", "unresolved", "refused"))
+    elif args.get("acid_window") is not None:
+        contacts = {k: (v["exchange"] if op == "history" else v)["contact"] for k, v in results.items()}
+        summary["contact"] = frequencies({k: v["status"] for k, v in contacts.items()},
+                                         ("inside", "outside", "unresolved"))
+        # Entry is into an open interval. Equality at a crossing is insufficient.
+        rates = [v["entry_g_s"] for v in contacts.values()]
+        summary["all_already_inside"] = all(v["already_inside"] for v in contacts.values())
+        summary["max_entry_g_s"] = None if None in rates else max(rates)
+    if op == "history":
+        if args.get("optics") is None:
+            summary["readout"] = next(iter(results.values()))["readout"]
+        else:
+            # Average conditional bounds *after* intersecting cells and time points within a draw.
+            summary["readout"] = {
+                event: [law.mean({k: v["readout"][event][i] for k, v in results.items()}) for i in (0, 1)]
+                for event in ("both_visible", "both_clear", "both_visible_then_clear")}
+    return model.report(command=command, empirical=summary, observations=results)
 
 
 def estimate(request):
     model.check(isinstance(request, dict) and request.keys() == {"operation", "inputs"}
                 and isinstance(request["inputs"], dict), "expected operation and inputs")
     op, args = request["operation"], dict(request["inputs"])
+    feeds = args.keys() & {"weighed", "empirical", "support"}
+    model.check(not feeds or (len(feeds) == 1 and "recipe" in args),
+                "supply a single feed input with its split recipe",
+                "Supply the matching compiler report, package names and ingredient pair.")
+    model.check(op == "assay_window" or ("support" in args) == (op == "exchange_support"),
+                "a feed tolerance range requires exchange_support or assay_window",
+                "Use support for a tolerance range, weighed for one selection or empirical for counts.")
     if "recipe" in args:
-        model.check(op in ("history", "exchange", "infer_exchange", "lamella", "rebalance", "assay_window",
-                           "phase_witness", "phase_design")
+        model.check(op in ("history", "exchange", "infer_exchange", "exchange_series", "lamella", "rebalance", "assay_window",
+                           "phase_witness", "phase_design", "exchange_support")
                     and "grams" not in args,
                     "use either a two-cell recipe or explicit grams for a mixing calculation")
-        command = recipe_feed(args.pop("recipe"), args.pop("packages"), args["pair"])
+        record = args.pop("recipe")
+        command, amounts, layout = _recipe_layout(record, args.pop("packages"), args["pair"])
         if op not in ("history", "phase_witness", "phase_design"):
             args.pop("pair")
+        if "support" in args:
+            row = args.pop("support")
+            model.check(isinstance(row, dict) and "balance_point" not in row and "article" not in row
+                        and joint.identifier(row.get("source")) and isinstance(row.get("calibration"), dict)
+                        and joint.identifier(row["calibration"].get("source")),
+                        "expected identified feed support without a selection or final article",
+                        "Generate the unselected balance report for the dispensed stocks alone.")
+            readings, scales, offsets = model.mw["bind"](record, row, amounts)
+            solve = history.assay_support if op == "assay_window" else history.exchange_support
+            result = solve(layout, dict(zip(amounts, readings, strict=True)), scales, offsets, **args)
+            return dict(result, command=command, origin=row["origin"], weighing_source=row["source"],
+                        calibration_source=row["calibration"]["source"],
+                        weighing_record_blake3=row["weighing_record_blake3"])
+        if "empirical" in args:
+            receipt = args.pop("empirical")
+            return _counted(op, args, receipt, record, command, amounts, layout)
+        if "weighed" in args:
+            row = args.pop("weighed")
+            model.check(isinstance(row, dict) and isinstance(row.get("balance_point"), dict),
+                        "need one selected balance point",
+                        "Supply a weighed-feed report with one shared calibration and all four readings.")
+            masses = model.mw["selected_feed"](record, row, amounts)
+            selected = _selection(row, layout, amounts, masses)
+            result = calculate(op, dict(args, grams=selected["grams"]))
+            return dict(result, command=command, selected=selected)
         result = calculate(op, dict(args, grams=command["grams"]))
         return dict(result, command=command)
     return calculate(op, args)
@@ -177,13 +281,7 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
     counts, pure = [], []
     for key, spec in zip(pair, temperatures):
         model.check(isinstance(spec, dict), "expected one temperature specification per component")
-        if key == "c1ccccc1-c2ccccc2":
-            counts.append({"ACH": 10, "AC": 2})
-        else:
-            n, suffix = crystal.chain(key, exploratory=exploratory)
-            counts.append({"": {"CH3": 2, "CH2": n-2},
-                           "O": {"CH3": 1, "CH2": n-1, "OH": 1},
-                           "(=O)O": {"CH3": 1, "CH2": n-2, "COOH": 1}}[suffix])
+        counts.append(crystal.groups(key, exploratory=exploratory))
         if spec.keys() == {"tm_K"}:
             model.check(model.bounded(spec["tm_K"], 150, 500), "invalid supplied melting point")
             pure.append(dict(tm_K=spec["tm_K"], origin="supplied"))
@@ -271,7 +369,58 @@ def compare_crystal(smiles, cards, result, partner=None):
     return result
 
 
+def liquid_contrast(pair, pressure_Pa, masses, ideal, group, error):
+    """Require the same opposite last solids across both composition ranges."""
+    low, high = sorted(((ideal, "ideal"), (group, "group")))
+    try:
+        # Avoid proposing an experiment on solver roundoff at the ideal
+        # composition closure tolerance, even for a perfect balance.
+        model.check(high[0][0] - low[0][1] > 1e-10, "overlapping or indistinguishable eutectic compositions",
+                    "Resolve the liquid compositions with independent measurements.")
+        design = activity.eutectic_contrast(pair, pressure_Pa, masses, low[0], high[0], error)
+        return dict(design, low_model=low[1], high_model=high[1])
+    except model.DomainError as exc:
+        return exc.detail
+
+
+def constant_phases(pair, cards, pressure_Pa):
+    phases = {}
+    for key, card in zip(pair, cards, strict=True):
+        model.solid(card)
+        # A common zero for the pure solid. With constant fusion heat,
+        # G_liquid - G_crystal = H_fus (1 - T/T_m).
+        h = card.fusion_J_mol
+        g = h * (1 - 150/card.tm_K)
+        phases[key] = dict(grid_K=[150, 500], pressure_Pa=pressure_Pa,
+                           liquid=dict(g_ref_J_mol=[g, g], h_J_mol=[[h, h], [h, h]]),
+                           crystals={"pure": dict(g_ref_J_mol=[0, 0], h_J_mol=[[0, 0], [0, 0]])})
+    return phases
+
+
+def group_mixture(result, partner, parameters, pressure_Pa, *, contrast_mass_fraction_error=None):
+    """Propagate the selected pure estimates through the existing liquid stability checks."""
+    pair = [result["target"], result["partner"]]
+    counts = {s: crystal.groups(s, exploratory=True) for s in pair}
+    pure = result["pure"]
+    source = "crystal" if "crystal" in pure else "card"
+    target = model.Solid(**pure[source])
+    phases = constant_phases(pair, (target, partner), pressure_Pa)
+    out = activity.group_phase_curve(pair, phases, result["target_x"], counts, parameters)
+    if contrast_mass_fraction_error is not None:
+        # Compare liquids with identical pure inputs. An unresolved weighing
+        # design does not invalidate either independently usable phase curve.
+        ideal = result["curves"][source]["eutectic_target_x"]
+        group = out["eutectic"]["x_first_interval"]
+        masses = {pair[0]: target.g_mol, pair[1]: partner.g_mol}
+        out["contrast"] = liquid_contrast(pair, pressure_Pa, masses, [ideal, ideal], group,
+                                           contrast_mass_fraction_error)
+    return dict(out, counts=counts, temperature_input=source)
+
+
 def calculate(op, args):
+    if op == "readout":
+        import thermal_readout
+        return thermal_readout.score(args, estimate)
     if op in ("chain", "mixture", "heat", "pressure", "history"):
         library = args.pop("library")
         model.check(isinstance(library, dict) and 1 <= len(library) <= 32
@@ -281,13 +430,24 @@ def calculate(op, args):
         if op in ("chain", "mixture"):
             compare = args.pop("include_crystal", False)
             model.check(isinstance(compare, bool), "include_crystal must be boolean")
+            group = None
             if op == "chain":
                 partner = None
                 result = model.chain_card(library=cards, **args)
             else:
+                if "group_liquid" in args:
+                    group = args.pop("group_liquid")
+                    required = {"parameters", "pressure_Pa"}
+                    model.check(isinstance(group, dict) and required <= group.keys() <= required | {"contrast_mass_fraction_error"}
+                                and model.bounded(group.get("contrast_mass_fraction_error", 0), 0, 1),
+                                "supply group parameters, pressure in Pa and optional absolute mass fraction error")
                 partner = model.Solid(**args.pop("partner"))
                 result = model.mixture(library=cards, partner=partner, **args)
-            return compare_crystal(args["smiles"], cards, result, partner) if compare else result
+            if compare:
+                result = compare_crystal(args["smiles"], cards, result, partner)
+            if group is not None:
+                result["group_liquid"] = group_mixture(result, partner, **group)
+            return result
         if op == "heat":
             target = model.Scan(**args.pop("target"))
             refs = args.pop("references", [])
@@ -304,6 +464,8 @@ def calculate(op, args):
         return history.history(props, **args)
     supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
                  "phase_curve": equilibrium.phase_curve,
+                 "phase_contrast": activity.phase_contrast,
+                 "phase_partition": activity.phase_partition,
                  "phase_window": witness.phase_window,
                  "phase_witness": witness.phase_witness,
                  "phase_design": witness.phase_design,
@@ -319,6 +481,7 @@ def calculate(op, args):
                  "scan": scan_cycle, "transport": history.diffusion,
                  "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
                  "induction": history.induction, "photos": history.read_photos,
+                 "exchange_series": history.exchange_series,
                  "exchange": history.exchange, "infer_exchange": history.infer_exchange}
     model.check(op in supported, "unsupported thermal operation")
     return supported[op](**args)

@@ -171,6 +171,47 @@ class Witness(unittest.TestCase):
         with self.assertRaises(DomainError):
             thermal.estimate(payload)
 
+    def test_selected_baseline_and_redesign_use_the_same_corrected_stocks(self):
+        read = thermal.model.mw["read"]
+        root = HERE.parents[1]/"lab-notebook"/"thermal-memory"
+        recipe = read(root/"extension"/"split-report.json")
+        names = read(root/"routes.json")["split"]["species"]
+        report = read(HERE/"counted"/"split-observations.json")["sample"]["reports"][0]
+        args = inputs(pair=names, phases={k: pure() for k in names},
+                      molar_masses_g_mol=dict.fromkeys(names, 100), grams=[[3.594,45.849],[39.999,10.55]])
+        for operation in ("phase_witness", "phase_design"):
+            if operation == "phase_design":
+                args["increment_g"] = .001
+            expected = thermal.estimate(dict(operation=operation, inputs=args))
+            bound = dict(args, recipe=recipe, packages=["A","B"], weighed=report)
+            bound.pop("grams")
+            result = run_cli(dict(operation=operation, inputs=bound))
+            self.assertEqual(result.pop("selected")["grams"], args["grams"])
+            self.assertEqual(result.pop("command")["grams"], [[3.796,45.651],[40.201,10.352]])
+            self.assertEqual(result, expected)
+
+    def test_counted_partial_crystal_refusals_are_distinct_from_misses(self):
+        read = thermal.model.mw["read"]
+        root = HERE.parents[1]/"lab-notebook"/"thermal-memory"
+        names = read(root/"routes.json")["split"]["species"]
+        args = inputs(pair=names, phases={k: pure() for k in names},
+                      molar_masses_g_mol=dict.fromkeys(names, 100), packages=["A","B"],
+                      recipe=read(root/"extension"/"split-report.json"),
+                      empirical=read(HERE/"counted"/"split-observations.json"))
+        args.pop("grams")
+        request = dict(operation="phase_witness", inputs=args)
+        self.assertEqual(run_cli(request)["empirical"]["partial"]["refused"], "0")
+        args.update(solid_model="shared_lattices", liquid_interaction_J_mol=[2500]*2,
+                    hot_K=310, exchange_g_s=4)
+        result = run_cli(request)
+        self.assertEqual(result["empirical"]["partial"],
+                         dict(meets="0", misses="0", unresolved="0", refused="1"))
+        for row in result["observations"].values():
+            self.assertIn("refusal", row["partial"])
+        args.update(recovery=dict(assays=[None,None], inventory_error_g=0, source="one batch"))
+        with self.assertRaisesRegex(DomainError, "shared recovered assay"):
+            thermal.estimate(request)
+
     def test_invalid_and_incompatible_inputs(self):
         phases = dict(A=pure(), B=dict(pure(), pressure_Pa=90000))
         for change in [dict(molar_masses_g_mol={"A":100,"C":100}), dict(phases=phases),

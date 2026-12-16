@@ -1,5 +1,8 @@
 """Isothermal two-cell mixing, nucleation and readout. All endpoints are conditional estimates."""
-from math import exp, expm1, fsum, isfinite, log, log1p, pi, ulp
+from decimal import Decimal, ROUND_CEILING, localcontext
+from fractions import Fraction
+from itertools import product
+from math import exp, expm1, fsum, inf, isfinite, log, log1p, nextafter, pi, ulp
 from pathlib import Path
 import sys
 
@@ -37,8 +40,9 @@ def _contact(grams, hold_s, acid_window, progress):
     # the later entry is the only crossing needed, even for unequal masses.
     crossings = [(lo-w)/(pool-w) if w <= lo else (w-hi)/(w-pool) if w >= hi else 0.
                  for w in starts]
-    boundary = max(crossings)
-    required = -log1p(-boundary) / fsum(1/sum(row) for row in grams)
+    # log(1 + excess / pooled margin) avoids subtracting a crossing very close to one.
+    excess = max(0., (lo-min(starts))/(pool-lo), (max(starts)-hi)/(hi-pool))
+    required = log1p(excess) / fsum(1/sum(row) for row in grams)
     already = all(lo < w < hi for w in starts)
     rate = required/hold_s if hold_s else (0. if already else None)
     check(rate is None or isfinite(rate), "unresolvable exchange threshold")
@@ -82,6 +86,125 @@ def exchange(grams, exchange_g_s, hold_s, acid_window=None):
     return result
 
 
+def _upper_rate(excess, reduced_mass, hold_s):
+    """Round up the positive ratio, logarithm and final conversion separately."""
+    if not excess:
+        return 0.
+    ratio = 1 + excess
+    with localcontext() as ctx:
+        ctx.prec, ctx.rounding = 40, ROUND_CEILING
+        x = Decimal(ratio.numerator) / Decimal(ratio.denominator)
+        # Decimal.ln rounds to nearest regardless of context rounding.
+        required_g = Fraction(x.ln().next_plus()) * reduced_mass
+    rate = nextafter(float(required_g / Fraction(hold_s)), inf)
+    check(isfinite(rate), "unresolvable exchange threshold")
+    return rate
+
+
+def _balance_args(names, scale, offset, values):
+    args = ["--balance-point", str(scale), str(offset), "modeled-window-extreme"]
+    for name, value in zip(names, values, strict=True):
+        args.extend(["--feed-reading", name, str(value)])
+    return args
+
+
+def _inventory_rate(total_max, component_max, share_factor, pool_max, start_max, limit, hold_s):
+    """Upper bound for one side of the window, treating the offending component as first."""
+    if start_max <= limit:
+        return 0.
+    # M p is the component inventory C. For an upper limit U and worst start w,
+    # L(p) = log((w-p)/(U-p)) is increasing and convex on p < U < w.
+    # Bound M L(p) by min(Mmax, Cmax/p) L(p). Up to Cmax/Mmax this increases.
+    # Beyond it the maximum of L(p)/p occurs at an endpoint: a line through
+    # the origin above both endpoint values of L dominates the convex curve.
+    switch = component_max / total_max
+    return max(_upper_rate((start_max-limit)/(limit-p), share_factor*component_max/p, hold_s)
+               for p in (switch, pool_max))
+
+
+def _box_rates(names, box, exchange_g_s, hold_s, acid_window):
+    pools, starts, reduced, shares = [], [], [], []
+    worst = None
+    # Each composition is a ratio of positive-denominator affine functions of any
+    # one input with the others fixed. Thus its own extrema occur at corners.
+    # The reduced mass increases in each stock mass. The rate need not be monotone.
+    for scale, offset, *values in product(*(dict.fromkeys(interval) for interval in box)):
+        a, b, c, d = [scale*v + offset for v in values]
+        m, n = a+b, c+d
+        pools.append((a+c)/(m+n))
+        starts.extend((a/m, c/n))
+        reduced.append(m*n/(m+n))
+        shares.append(m/(m+n))
+        grams = [[float(a), float(b)], [float(c), float(d)]]
+        contact = exchange(grams, exchange_g_s, hold_s, acid_window)["contact"]
+        if worst is None or contact["entry_g_s"] > worst["contact"]["entry_g_s"]:
+            worst = dict(grams=grams, contact=contact, recipe_args=_balance_args(names, scale, offset, values))
+
+    # Bound each factor independently. No one calibration need realize the upper bound.
+    # Shrink the open window slightly to keep numerical ties unresolved.
+    guard = Fraction(32*ulp(1.))
+    lo, hi = Fraction(acid_window[0])+guard, Fraction(acid_window[1])-guard
+    check(lo < min(pools) <= max(pools) < hi, "no resolved pooled margin over the weighing support",
+          "Narrow the balance support or measure a wider liquid region.")
+    excess = max(0, (lo-min(starts))/(min(pools)-lo), (max(starts)-hi)/(hi-max(pools)))
+    independent = _upper_rate(excess, max(reduced), hold_s)
+    # H = M x(1-x), x = mass share of the first stock. Both component maxima
+    # occur together at the all-high balance, so each switch is feasible.
+    x = min(max(shares), max(min(shares), Fraction(1, 2)))
+    largest = [box[0][1]*high+box[1][1] for _, high in box[2:]]
+    total = sum(largest)
+    acid = _inventory_rate(total, largest[0]+largest[2], x*(1-x), max(pools), max(starts), hi, hold_s)
+    other = _inventory_rate(total, largest[1]+largest[3], x*(1-x), 1-min(pools), 1-min(starts), 1-lo, hold_s)
+    inside = min(starts) > lo and max(starts) < hi
+    return dict(worst_corner=worst, separate_extrema_g_s=independent, inventory_bound_g_s=max(acid, other),
+                all_already_inside=inside, pooled_acid_fraction=[float(min(pools)), float(max(pools))])
+
+
+def exchange_support(layout, readings, scales, offsets, exchange_g_s, hold_s, acid_window):
+    """Bound the entry rate and replay an adverse weighing, including interior points."""
+    check(bounded(hold_s, 0, 1e8) and hold_s > 0 and isinstance(acid_window, (list, tuple))
+          and len(acid_window) == 2 and all(bounded(v, 0, 1) for v in acid_window)
+          and acid_window[0] < acid_window[1], "specify a positive hold and an ordered mass window")
+    names = [name for row in layout for name in row]
+    box = tuple(tuple(map(Fraction, r)) for r in (scales, offsets, *(readings[k] for k in names)))
+
+    def bounds(box):
+        screen = _box_rates(names, box, exchange_g_s, hold_s, acid_window)
+        return min(screen["separate_extrema_g_s"], screen["inventory_bound_g_s"]), screen
+
+    upper, screen = bounds(box)
+    adverse = screen["worst_corner"]
+    regions = [(upper, box)]
+    # Only subdivide if needed. Retain a cover of the entire support, including
+    # regions already settled. The budget limits precision, never the coverage.
+    while (len(regions) < 65 and not screen["all_already_inside"] and exchange_g_s <= upper
+           and adverse["contact"]["status"] != "outside"):
+        bound, box = max(regions)
+        # Bisect the input with the largest possible effect on total corrected grams.
+        weights = [sum(hi for _, hi in box[2:]), 4, *([box[0][1]]*4)]
+        span, i = max(((hi-lo)*w, i) for i, ((lo, hi), w) in enumerate(zip(box, weights, strict=True)))
+        if not span:
+            break
+        regions.remove((bound, box))
+        a, b = box[i]
+        mid = (a+b)/2
+        for half in ((a,mid), (mid,b)):
+            child = box[:i]+(half,)+box[i+1:]
+            limit, detail = bounds(child)
+            regions.append((min(bound, limit), child))
+            candidate = detail["worst_corner"]
+            if candidate["contact"]["entry_g_s"] > adverse["contact"]["entry_g_s"]:
+                adverse = candidate
+        upper = max(regions)[0]
+    status = ("counterexample" if adverse["contact"]["status"] == "outside" else
+              "sufficient" if screen["all_already_inside"] or exchange_g_s > upper else "unresolved")
+    return report(**screen, status=status, adverse=adverse, sufficient_above_g_s=upper, regions=len(regions),
+                  hold_s=hold_s, exchange_g_s=exchange_g_s, acid_window=acid_window,
+                  basis="Fixed liquid window, two well-mixed cells and continuous contact. "
+                        "The replay is a feasible weighing. The sufficient rate may be conservative. "
+                        "Neither supplies a frequency or establishes optical clearing.")
+
+
 def rebalance(grams, acid_window, hold_s):
     """Keep both feed compositions and total mass. Change the relative loading of the cells."""
     exchange(grams, 0, hold_s)
@@ -110,19 +233,38 @@ def rebalance(grams, acid_window, hold_s):
                   basis="new inventories at fixed total mass and feed fractions, recheck after weighing")
 
 
-def assay_window(grams, acid_window, assays, inventory_error_g, source):
-    """Bound both bulk means by recovery and conservation, without a rate or a mixing path."""
-    exchange(grams, 0, 0)
+def _check_assays(masses, acid_window, assays, inventory_error_g, source):
     check(isinstance(acid_window, (list, tuple)) and len(acid_window) == 2
           and all(bounded(w, 0, 1) for w in acid_window) and acid_window[0] < acid_window[1],
           "expected an ordered open interval of acid mass fractions")
-    masses = [sum(row) for row in grams]
-    total = sum(masses)
-    acid = fsum(row[0] for row in grams)
     check(isinstance(assays, list) and len(assays) == 2 and any(v is not None for v in assays)
-          and bounded(inventory_error_g, 0, total) and isinstance(source, str) and source.strip(),
+          and bounded(inventory_error_g, 0, sum(masses)) and isinstance(source, str) and source.strip(),
           "supply two assay slots, a total acid error in grams and a source",
           "Measure one or both recovered mixtures and bound total free acid at isolation.")
+    for mass, assay in zip(masses, assays):
+        if assay is None:
+            continue
+        check(isinstance(assay, dict) and assay.keys() == {"fraction", "error", "unrecovered_g"}
+              and all(bounded(assay[k], 0, 1) for k in ("fraction", "error"))
+              and bounded(assay["unrecovered_g"], 0, mass) and assay["unrecovered_g"] < mass,
+              "invalid recovered acid assay",
+              "Supply a representative recovered fraction, absolute error and missing mass bound per cell.")
+
+
+def assay_window(grams, acid_window, assays, inventory_error_g, source):
+    """Bound both bulk means by recovery and conservation, without a rate or a mixing path."""
+    exchange(grams, 0, 0)
+    return isolated_assay([sum(row) for row in grams], fsum(row[0] for row in grams),
+                          acid_window, assays, inventory_error_g, source)
+
+
+def isolated_assay(masses, acid, acid_window, assays, inventory_error_g, source):
+    """Use the isolated masses directly, including for a pool dispensed into two readout cells."""
+    check(len(masses) == 2 and all(bounded(v, 1e-6, 2e6) for v in masses)
+          and bounded(acid, 0, sum(masses)), "invalid isolated cell masses or acid inventory",
+          "Weigh both cells at isolation and bound the total acid mass in grams.")
+    _check_assays(masses, acid_window, assays, inventory_error_g, source)
+    total = sum(masses)
     # Widen before subtracting nearly equal inventories. No decisive call at roundoff distance.
     pad = 16 * ulp(total)
     low, high = max(0., acid-inventory_error_g-pad), min(total, acid+inventory_error_g+pad)
@@ -131,11 +273,6 @@ def assay_window(grams, acid_window, assays, inventory_error_g, source):
         if assay is None:
             bounds.append((0., mass))
             continue
-        check(isinstance(assay, dict) and assay.keys() == {"fraction", "error", "unrecovered_g"}
-              and all(bounded(assay[k], 0, 1) for k in ("fraction", "error"))
-              and bounded(assay["unrecovered_g"], 0, mass) and assay["unrecovered_g"] < mass,
-              "invalid recovered acid assay",
-              "Supply a representative recovered fraction, absolute error and missing mass bound per cell.")
         y, e, d = assay["fraction"], assay["error"], assay["unrecovered_g"]
         bounds.append((max(0., (mass-d)*max(0., y-e)-pad),
                        min(mass, (mass-d)*min(1., y+e)+d+pad)))
@@ -158,12 +295,117 @@ def assay_window(grams, acid_window, assays, inventory_error_g, source):
                   basis="fixed isolated cell masses, bounded free acid, bulk means only")
 
 
+def assay_support(layout, readings, scales, offsets, acid_window, assays, inventory_error_g, source):
+    """Project joint acid recovery over every possible weighing, with one scale and offset."""
+    names = [name for row in layout for name in row]
+    minimum = {k: scales[0]*lo + offsets[0] for k, (lo, _) in readings.items()}
+    check(all(minimum[k] >= Fraction(1, 10**6) and scales[1]*hi + offsets[1] <= 10**6
+              for k, (_, hi) in readings.items()), "unsupported gram range for the premixes")
+    mass_min = [sum(minimum[k] for k in row) for row in layout]
+    total_max = sum(scales[1]*hi + offsets[1] for _, hi in readings.values())
+    _check_assays(list(map(float, mass_min)), acid_window, assays, inventory_error_g, source)
+
+    # Homogeneous coordinates. In real units t=1. For each fractional objective
+    # divide every coordinate by that cell's mass instead, making its mass one.
+    # All variables are nonnegative, including the offset above its lower limit.
+    mul, sub, add = mw["scaled"], mw["difference"], mw["combine"]
+    unit = [tuple(Fraction(i == j) for i in range(10)) for j in range(10)]
+    feed = unit[:4]
+    scale, shift, qa, qb, gap, t = unit[4:]
+    mass = [add(feed[:2]), add(feed[2:])]
+    offset = add([shift, mul(offsets[0], t)])
+    rows = []
+
+    def at_most(left, right):
+        rows.append(sub(left, right))
+
+    at_most(mul(scales[0], t), scale)
+    at_most(scale, mul(scales[1], t))
+    at_most(shift, mul(offsets[1]-offsets[0], t))
+    for name, slot in zip(names, feed, strict=True):
+        lower, upper = readings[name]
+        at_most(mul(lower, scale), sub(slot, offset))
+        at_most(sub(slot, offset), mul(upper, scale))
+
+    def exact(value):
+        return Fraction(str(value))
+
+    delta = sub(add([qa, qb]), add([feed[0], feed[2]]))
+    error = mul(exact(inventory_error_g), t)
+    at_most(delta, error)
+    at_most(mul(-1, delta), error)
+    for q, m, assay in zip((qa, qb), mass, assays, strict=True):
+        at_most(q, m)
+        if assay is None:
+            continue
+        y, e, d = (exact(assay[k]) for k in ("fraction", "error", "unrecovered_g"))
+        missing = mul(d, t)
+        recovered = sub(m, missing)
+        at_most(mul(max(0, y-e), recovered), q)
+        at_most(q, add([mul(min(1, y+e), recovered), missing]))
+
+    budget = iter(range(5000))
+
+    def extrema(normalizer, cost):
+        return mw["region_extrema"](rows + [normalizer, mul(-1, normalizer)],
+                                    [0]*len(rows) + [1, -1], cost, budget)
+
+    def witness(point):
+        check(point[-1] > 0, "invalid assay normalization")
+        a, b, c, d, s, v, x, y, _, _ = (z/point[-1] for z in point)
+        off = offsets[0]+v
+        indicated = [(g-off)/s for g in (a,b,c,d)]
+        check(scales[0] <= s <= scales[1] and offsets[0] <= off <= offsets[1]
+              and all(readings[k][0] <= value <= readings[k][1] for k, value in zip(names, indicated)),
+              "unresolved assay balance replay")
+        return dict(grams=[[float(a),float(b)], [float(c),float(d)]], acid_g=[str(x),str(y)],
+                    acid_fractions=[float(x/(a+b)), float(y/(c+d))],
+                    recipe_args=_balance_args(names, s, off, indicated))
+
+    # The two extrema usually need different balances. Neither proves that both
+    # cells can satisfy the window on a single preparation.
+    limits, examples = [], []
+    for i, q in enumerate((qa, qb)):
+        points = extrema(mass[i], q)
+        check(points is not None, "acid assays conflict with every supported weighing",
+              "Recheck the common calibration, free acid inventory, recovery and assay errors.")
+        limits.append([mw["dot"](q, p) for p in points])
+        examples.append([witness(p) for p in points])
+
+    # Maximize a signed clearance, including when even the closed window is
+    # impossible. Shifting by the largest total keeps the LP variable nonnegative.
+    lo, hi = map(exact, acid_window)
+    clearance = sub(gap, mul(total_max, t))
+    for q, m in zip((qa, qb), mass):
+        at_most(clearance, sub(q, mul(lo, m)))
+        at_most(clearance, sub(mul(hi, m), q))
+    joint = extrema(t, gap)
+    check(joint is not None, "could not resolve joint recovery clearance")
+    margin = mw["dot"](clearance, joint[1])
+    # Keep the exact witnesses. Guard the decision against both 16-ulp fixed
+    # inventory/recovery pads and binary64 conversions at the largest load.
+    pad = 64 * ulp(float(total_max))
+    inside = all(min(low-lo, hi-high)*m > pad for (low, high), m in zip(limits, mass_min, strict=True))
+    return report(status="inside" if inside else "outside" if margin < -pad else "unresolved",
+                  acid_fractions=[list(map(float, row)) for row in limits],
+                  exact_fractions=[list(map(str, row)) for row in limits], extrema=examples,
+                  joint=None if margin < 0 else dict(witness(joint[1]), margin_g=str(margin)),
+                  max_joint_margin_g=str(margin), numerical_pad_g=pad,
+                  acid_window=list(acid_window), source=source,
+                  basis="Joint dispensed feed and recovered acid, fixed isolated cell masses per weighing. "
+                        "Decimal assay inputs, bulk means only. No assumption about exchange or visibility.")
+
+
 def infer_exchange(grams, hold_s, acid_fractions, absolute_errors, source, acid_window=None):
     """Intersect both concentration constraints on ONE shared progress variable before inversion."""
     exchange(grams, 0, hold_s)
     check(hold_s > 0 and len(acid_fractions) == len(absolute_errors) == 2 and
           all(bounded(v, 0, 1) for v in (*acid_fractions, *absolute_errors))
           and isinstance(source, str) and source.strip(), "expected two bounded acid assays and a positive hold")
+    return _inverse(grams, hold_s, list(zip(acid_fractions, absolute_errors)), source, acid_window)
+
+
+def _inverse(grams, hold_s, observations, source, acid_window):
     masses = list(map(sum, grams))
     initial = [row[0] / mass for row, mass in zip(grams, masses)]
     contrast = initial[1] - initial[0]
@@ -173,7 +415,7 @@ def infer_exchange(grams, hold_s, acid_fractions, absolute_errors, source, acid_
     # Expand in concentration space BEFORE dividing by the contrast. Even exact
     # simulated assays round independently after a series of sums and divisions.
     pad = 8 * ulp(1.)
-    for i, (value, err) in enumerate(zip(acid_fractions, absolute_errors)):
+    for i, (value, err) in enumerate(observations):
         change = (contrast if i == 0 else -contrast) * masses[1-i] / sum(masses)
         ends = [((value - initial[i]) + delta) / change for delta in (-err-pad, err+pad)]
         low, high = max(low, min(ends)), min(high, max(ends))
@@ -190,6 +432,58 @@ def infer_exchange(grams, hold_s, acid_fractions, absolute_errors, source, acid_
     if acid_window is not None:
         result["contact"] = _contact(grams, hold_s, acid_window, (low, high))
     return result
+
+
+def exchange_series(grams, trials, acid_window=None):
+    """Challenge a single exchange rate on separately recovered copies of one fixed split."""
+    from joint import identifier
+    from thermal_estimates import DomainError
+
+    check(isinstance(trials, dict) and 1 <= len(trials) <= 256 and all(map(identifier, trials)),
+          "supply 1 to 256 assay records keyed by distinct source labels")
+    results = {}
+    for source, row in sorted(trials.items()):
+        check(isinstance(row, dict) and row.keys() == {"liquid_s", "assays"},
+              f"{source}: supply a liquid duration interval and both assay slots")
+        times = row["liquid_s"]
+        check(isinstance(times, list) and len(times) == 2 and all(bounded(v, 0, 1e8) for v in times)
+              and 0 < times[0] <= times[1], f"{source}: need a positive liquid duration interval",
+              "Bound liquid contact after opening and before isolation, excluding any delay.")
+        try:
+            # The trajectory already conserves acid exactly, so the marginal
+            # projections lose no joint constraint along it. No free inventory slack.
+            recovery = assay_window(grams, [0, 1] if acid_window is None else acid_window,
+                                    row["assays"], 0, source)
+            observations = [((lo+hi)/2, (hi-lo)/2) for lo, hi in recovery["acid_fractions"]]
+            # With a unit time the inverse gives k*t in grams. Dividing by
+            # opposite ends of the actual duration gives the widest rate bounds.
+            exposure = _inverse(grams, 1., observations, source, None)
+        except DomainError as exc:
+            raise DomainError(f"{source}: {exc}", exc.detail["fix"]) from exc
+        low, high = exposure["lower_g_s"], exposure["upper_g_s"]
+        lower, upper = low/times[1], None if high is None else high/times[0]
+        check(isfinite(lower) and (upper is None or isfinite(upper)), f"{source}: unresolvable exchange rate")
+        point = dict(liquid_s=times, progress=exposure["progress"], integrated_exchange_g=[low, high],
+                     lower_g_s=lower, upper_g_s=upper, acid_fractions=recovery["acid_fractions"],
+                     numerical_pad_g=recovery["numerical_pad_g"],
+                     numerical_pad_mass_fraction=exposure["numerical_pad_mass_fraction"])
+        if acid_window is not None:
+            point["bulk_status"] = recovery["status"]
+        results[source] = point
+
+    first = max(results, key=lambda k: results[k]["lower_g_s"])
+    last = min((k for k in results if results[k]["upper_g_s"] is not None),
+               key=lambda k: results[k]["upper_g_s"], default=None)
+    low = results[first]["lower_g_s"]
+    high = None if last is None else results[last]["upper_g_s"]
+    status = "compatible"
+    if high is not None:
+        pad = 16 * ulp(max(low, high))
+        status = "incompatible" if low-high > pad else "unresolved" if high-low <= pad else "compatible"
+    return report(status=status, trials=results, common_g_s=None if status != "compatible" else [low, high],
+                  lower_source=first, upper_source=last, acid_window=acid_window,
+                  basis="Identical starting masses, closed acid inventory and a common constant liquid exchange "
+                        "rate. Per-trial bounded errors and durations may vary independently.")
 
 
 def lamella(grams, diffusivity_m2_s, thickness_m, hold_s, acid_window):
@@ -241,8 +535,12 @@ def induction(trials):
 
 def transmission(dark, clear, sample, error_counts):
     """Worst-case normalization over independent bounded detector errors, with shared dark level."""
-    check(all(bounded(v, 0, 1e12) for v in (dark, clear, sample, error_counts)) and
-          clear - dark > 2 * error_counts, "reference and dark intervals overlap",
+    readings = dark, clear, sample, error_counts
+    check(all(bounded(v, 0, 1e12) for v in readings), "invalid detector reading or error")
+    # Subtract and normalize the represented counts exactly. Even with integer
+    # counts a small error can disappear on addition before the threshold test.
+    dark, clear, sample, error_counts = map(Fraction, readings)
+    check(clear - dark > 2 * error_counts, "reference and dark intervals overlap",
           "Measure a dark and a resolved blank in the same unsaturated linear exposure.")
     # For physical T, sample = (1-T)*dark + T*clear. Independent bounded
     # errors contribute e + (1-T)*e + T*e = 2e counts to that residual.
@@ -252,25 +550,29 @@ def transmission(dark, clear, sample, error_counts):
     low, high = (signal - 2*error_counts)/span, (signal + 2*error_counts)/span
     check(low <= 1 and high >= 0, "signal incompatible with blank",
           "Check detector saturation, dark drift and the reference path.")
-    return report(lower=max(0., low), upper=min(1., high))
+    low, high = max(0, low), min(1, high)
+    a, b = float(low), float(high)
+    return report(lower=nextafter(a, -inf) if a > low else a,
+                  upper=nextafter(b, inf) if b < high else b)
 
 
 def read_photos(cold, warm, threshold, source):
     """A clear warm reading counts only after two resolved cold witnesses. Order A, B."""
     check(len(cold) == len(warm) == 2 and bounded(threshold, 0, 1)
           and isinstance(source, str) and source.strip(), "need two paired cold and warm readings")
-    def classify(row):
-        interval = transmission(**row)
+    def classify(interval):
         return ("visible" if interval["upper"] <= threshold else
                 "clear" if interval["lower"] > threshold else "ambiguous")
-    before, after = [list(map(classify, rows)) for rows in (cold, warm)]
+    intervals = {name: [transmission(**row) for row in rows]
+                 for name, rows in (("cold", cold), ("warm", warm))}
+    before, after = [list(map(classify, intervals[key])) for key in ("cold", "warm")]
     outcome = "unresolved"
     if before == ["visible"] * 2:
         if after == ["clear"] * 2:
             outcome = "both cleared"
         elif after == ["visible"] * 2:
             outcome = "both retained"
-    return report(cold=before, warm=after, pattern=outcome, source=source,
+    return report(cold=before, warm=after, pattern=outcome, source=source, transmission=intervals,
                   interpretation="optical pattern only, trigger and composition unverified")
 
 

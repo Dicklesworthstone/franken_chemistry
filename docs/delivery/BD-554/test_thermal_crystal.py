@@ -1,5 +1,6 @@
 """Synthetic limits and end-to-end checks for the pure melting models. No source downloads."""
 from itertools import product
+from copy import deepcopy
 from io import StringIO
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ sys.path.insert(0, str(HERE))
 import thermal
 import thermal_crystal as crystal
 import thermal_estimates as model
+import triester_score as study
 
 
 def acid(n):
@@ -33,6 +35,186 @@ def card(key):
 
 def run(operation, **inputs):
     return thermal.estimate(dict(operation=operation, inputs=inputs))
+
+
+def triester(tail):
+    return f"O=C(OCC(OC(=O){tail})COC(=O){tail}){tail}"
+
+
+class Triesters(unittest.TestCase):
+    def test_element_balance_in_both_group_and_molar_mass_paths(self):
+        # Count atoms from fragments, independently from the condensation
+        # of glycerol with three fatty acids and loss of three waters.
+        atoms = {"CH3": (1,3,0), "CH2": (1,2,0), "CH": (1,1,0), "CH=CH": (2,2,0), "CH2COO": (2,2,2)}
+        for n in range(8, 21):
+            for unsaturated, tail in enumerate(("C"*(n-1), "CCC/C=C\\"+"C"*(n-6))):
+                key = triester(tail)
+                counts = crystal.groups(key)
+                formula = tuple(sum(count*atoms[name][i] for name,count in counts.items()) for i in range(3))
+                self.assertEqual(formula, (3+3*n, 8+3*(2*n-2*unsaturated)-6, 3+3*2-3))
+                self.assertEqual(counts["CH2COO"], 3)
+                self.assertEqual(counts.get("CH=CH", 0), 3*unsaturated)
+                c, h, o = formula
+                self.assertAlmostEqual(model.triglyceride(key)["g_mol"], 12.011*c+1.008*h+15.999*o)
+                with self.assertRaises(model.DomainError):
+                    model.structure(key)
+
+    def test_ambiguous_isomers_and_mixed_chains_are_refused(self):
+        tail = "C"*11
+        for key in [triester(tail).replace(tail, tail+"C", 1), triester("CCC/C=C/CCCC"),
+                    triester("CCCC=CCCC"), triester("CC(C)CCCCCC"), triester("C"*6), triester("C"*20)]:
+            with self.subTest(key=key), self.assertRaises(model.DomainError):
+                crystal.groups(key)
+
+    @staticmethod
+    def inputs():
+        target = acid(12)
+        mass = 12.011*39 + 1.008*74 + 15.999*6
+        w = card(target)["g_mol"] / (mass + card(target)["g_mol"])
+        # Equal molecular R and Q, all interactions zero. Activity must be
+        # ideal for every fraction despite the very different structures.
+        names = {"CH2": "1", "CH3": "1", "CH": "1", "CH2COO": "11", "COOH": "20"}
+        subgroups = {k: [g, 1, 1] for k,g in names.items()}
+        subgroups["COOH"] = ["20", 25, 25]
+        keys = sorted(set(names.values()))
+        parameters = dict(subgroups=subgroups, interaction_K={i: {j: 0 for j in keys if j != i} for i in keys})
+        return dict(smiles=target, library={acid(i): card(acid(i)) for i in (8,10,14,16)},
+                    partner_smiles=triester("C"*11), partner=vars(model.Solid(mass, 320, 116000)),
+                    target_fractions=[0, w, .6, 1], basis="mass",
+                    group_liquid=dict(pressure_Pa=94600, parameters=parameters, contrast_mass_fraction_error=0))
+
+    def test_cli_ideal_limit_and_selection_of_the_underlying_pure_card(self):
+        for paired in (False, True):
+            inputs = dict(self.inputs(), include_crystal=paired)
+            result = subprocess.check_output([sys.executable, "-IB", "-Werror", str(HERE/"thermal.py"), "-"],
+                                             text=True, input=json.dumps(dict(operation="mixture", inputs=inputs)))
+            out = model.mw["document"](StringIO(result))
+            self.assertAlmostEqual(out["target_x"][1], .5)
+            group = out["group_liquid"]
+            tag = "crystal" if paired else "card"
+            self.assertEqual((group["temperature_input"], group["pressure_Pa"]), (tag, 94600))
+            self.assertEqual((group["colour"], group["admitted"], group["grants"]), ("Estimated", False, []))
+            self.assertIn("refusal", group["contrast"])
+            ideal = out["curves"][tag]
+            self.assertAlmostEqual(ideal["eutectic_K"], group["eutectic"]["temperature_interval_K"][0])
+            self.assertAlmostEqual(ideal["eutectic_target_x"], group["eutectic"]["x_first_interval"][0])
+            for x, point, y in zip(out["target_x"], group["points"], ideal["liquidus_K"], strict=True):
+                self.assertEqual(point["x_first"], x)
+                for t in point["liquidus_interval_K"]:
+                    self.assertAlmostEqual(t, y)
+
+    def test_nonideal_design_discriminates_both_species_or_refuses_only_the_design(self):
+        inputs = self.inputs()
+        group = inputs["group_liquid"]
+        group["parameters"]["subgroups"]["COOH"] = ["20", 1, 1]
+        out = run("mixture", **inputs)
+        contrast = out["group_liquid"]["contrast"]
+        x = contrast["maximin"]["x_first"]
+        inputs.update(target_fractions=[x], basis="mole")
+        group["contrast_mass_fraction_error"] = 1
+        check = run("mixture", **inputs)
+        self.assertIn("refusal", check["group_liquid"]["contrast"])
+        self.assertEqual(check["group_liquid"]["eutectic"], out["group_liquid"]["eutectic"])
+        last, = check["group_liquid"]["points"][0]["possible_last_solids"]
+        ideal = inputs["smiles"] if x > check["curves"]["card"]["eutectic_target_x"] else inputs["partner_smiles"]
+        self.assertNotEqual(ideal, last["smiles"])
+        for side in ("low", "high"):
+            expected = ideal if contrast[side+"_model"] == "ideal" else last["smiles"]
+            self.assertEqual(contrast["maximin"][side+"_switch"]["last_solid"], expected)
+
+    def test_no_default_for_unbound_chemistry(self):
+        for bad in ("mass", "group", "coefficient", "error", "null"):
+            inputs = self.inputs()
+            group = inputs["group_liquid"]
+            if bad == "mass":
+                inputs["partner"]["g_mol"] += 1
+            elif bad == "group":
+                group["parameters"]["subgroups"]["CH2COO"][0] = "1"
+            elif bad == "coefficient":
+                group["parameters"]["interaction_K"]["11"].pop("20")
+            elif bad == "error":
+                group["contrast_mass_fraction_error"] = False
+            else:
+                inputs["group_liquid"] = None
+            with self.subTest(bad=bad), self.assertRaises(model.DomainError):
+                run("mixture", **inputs)
+
+
+class MaskedStudy(unittest.TestCase):
+    @staticmethod
+    def group():
+        # Column 4 reports the partner. The property order and the pressure
+        # column order can both differ from the projected job order.
+        return dict(Component=[dict(RegNum=dict(nOrgNum=i)) for i in (3, 1)],
+                    Property=[{"nPropNumber": 2, "Property-MethodID": dict(
+                        PropertyGroup=dict(PhaseTransition=dict(ePropName=study.trial.SLE)))}],
+                    PhaseID=[dict(ePhase="Crystal", RegNum=dict(nOrgNum=3))],
+                    Variable=[dict(nVarNumber=4, VarPhaseID=dict(eVarPhase="Liquid"), VariableID=dict(
+                                  RegNum=dict(nOrgNum=1), VariableType=dict(eComponentComposition="Mole fraction"))),
+                              dict(nVarNumber=7, VariableID=dict(VariableType=dict(ePressure="Pressure, kPa")))],
+                    NumValues=[dict(VariableValue=[dict(nVarNumber=7, nVarValue=94.6), dict(nVarNumber=4, nVarValue=x)],
+                                    PropertyValue=[dict(nPropNumber=2, nPropValue=t)])
+                               for x,t in ((.9, 303), (.2, 310))])
+
+    def test_mask_hides_phase_and_temperature_but_preserves_complement_and_pressure(self):
+        g = self.group()
+        docs = dict(article=dict(Citation=dict(sDOI="example", sAbstract="revealed"), PureOrMixtureData=[g]))
+        cleaned = study.masked(docs)["article"]
+        self.assertEqual(cleaned["Citation"], {"sDOI": "example"})
+        projected, = cleaned["PureOrMixtureData"]
+        self.assertNotIn("PhaseID", projected)
+        self.assertTrue(all("PropertyValue" not in row for row in projected["NumValues"]))
+        self.assertEqual(list(study.trial.target_x(projected, 3)), [.1, .8])
+        self.assertEqual(list(study.trial.values(g)), [303, 310])
+        projected["Variable"].pop()
+        for row in projected["NumValues"]:
+            row["VariableValue"].pop(0)
+        projected["Constraint"] = [dict(ConstraintID=dict(ConstraintType=dict(ePressure="Pressure, kPa")),
+                                        nConstraintValue=94.6)]
+        self.assertEqual(list(study.trial.target_x(projected, 3)), [.1, .8])
+        projected["Constraint"][0]["nConstraintValue"] = 94600
+        with self.assertRaises(AssertionError):
+            list(study.trial.target_x(projected, 3))
+
+    def test_gate_needs_both_endpoints_all_arms_and_a_strict_win(self):
+        panel = {name:{arm:dict(n=n, within_3K=(3*n+3)//4, mae_K=4 if arm == "nearest" else 3)
+                       for arm in study.ARMS} for name,n in (("liquidus",109), ("eutectic",12))}
+        self.assertTrue(study.gate(panel))
+        for name in panel:
+            for arm, field, change in (("group","n",-1), ("crystal","within_3K",-1),
+                                       ("crystal","mae_K",.001), ("nearest","mae_K",-1)):
+                bad = deepcopy(panel)
+                bad[name][arm][field] += change
+                self.assertFalse(study.gate(bad))
+
+    def test_reveal_must_cover_each_locked_composition_once(self):
+        g = self.group()
+        # Endpoint labels participate in the orientation check even though
+        # endpoint temperatures are excluded from scoring.
+        first = deepcopy(g)
+        first["NumValues"] = first["NumValues"][:1]
+        first["NumValues"][0]["VariableValue"][1]["nVarValue"] = 1
+        first["PhaseID"][0]["RegNum"]["nOrgNum"] = 1
+        endpoint = deepcopy(first["NumValues"][0])
+        endpoint["VariableValue"][1]["nVarValue"] = 0
+        g["NumValues"].append(endpoint)
+        pure = []
+        for field in (study.trial.MELT, study.trial.HEAT, study.trial.EUTECTIC):
+            record = deepcopy(first)
+            if field != study.trial.EUTECTIC:
+                record["Component"].pop()
+            record["Property"][0]["Property-MethodID"]["PropertyGroup"]["PhaseTransition"]["ePropName"] = field
+            pure.append(record)
+        docs = dict(article=dict(PureOrMixtureData=[first, g, *pure]))
+        jobs = {"article-3": dict(target_fractions=[.1, .8])}
+        for _ in range(2):
+            g["NumValues"].reverse()
+            observed = study.observations(docs, jobs)
+            self.assertEqual(observed["article-3"][study.trial.SLE], [303,310])
+        for replacement in (.9, .3):
+            g["NumValues"][1]["VariableValue"][1]["nVarValue"] = replacement
+            with self.assertRaises(AssertionError):
+                study.observations(docs, jobs)
 
 
 class Crystal(unittest.TestCase):

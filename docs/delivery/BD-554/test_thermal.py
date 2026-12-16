@@ -2,8 +2,10 @@
 import itertools
 import json
 from copy import deepcopy
-from math import cos, exp, log, pi, sin
+from fractions import Fraction
+from math import cos, exp, log, nextafter, pi, sin
 from pathlib import Path
+from random import Random
 import subprocess
 import sys
 import unittest
@@ -188,6 +190,15 @@ class Protocol(unittest.TestCase):
         with self.assertRaises(m.DomainError):
             h.exchange(GRAMS, k, 60, [.55,.7])
 
+    def test_contact_rate_near_pool_uses_the_remaining_concentration_gap(self):
+        # Equal 8 g cells, w_B(t) = 1/2 + (3/8) exp(-kt/4).
+        # Rounding the crossing progress first would lose about 1.4e-8 g/s.
+        hi = .5 + 1e-9
+        k = log(.375/(hi-.5))
+        output = h.exchange([[1.,7.],[7.,1.]], k, 4, [.2,hi])
+        self.assertAlmostEqual(output["contact"]["entry_g_s"], k, places=12)
+        self.assertEqual(output["contact"]["status"], "unresolved")
+
     def test_layers_already_inside_need_no_mixing(self):
         initial = h.lamella(GRAMS, 1e-10, .1, 0., [.26,.53])
         self.assertFalse(initial["inside_window"])
@@ -215,6 +226,56 @@ class Protocol(unittest.TestCase):
         self.assertIsNone(r["upper_g_s"])
         with self.assertRaises(m.DomainError):
             h.infer_exchange(GRAMS, 60, [.3,.8], [.001,.001], "test")
+
+    def test_recovered_series_keeps_the_true_rate_under_selective_loss(self):
+        # Acid in the missing residue ranges from none to the whole missing mass.
+        for grams in ([[3.796,45.651], [40.201,10.352]], [[40.201,10.352], [3.796,45.651]]):
+            for k in (0., .01, .25, 1., 4.):
+                trials = {}
+                for i, t in enumerate((5, 20, 60, 200)):
+                    mixed = h.exchange(grams, k, t)["mixed_g"]
+                    assays = []
+                    for j, (a, b) in enumerate(mixed):
+                        residue = .03 if i % 2 == j else 0
+                        assays.append(dict(fraction=(a-residue)/(a+b-.03), error=0, unrecovered_g=.03))
+                    if i < 2:
+                        assays[i] = None
+                    trials[str(t)] = dict(liquid_s=[t-.2,t+.3], assays=assays)
+                result = h.exchange_series(grams, trials)
+                self.assertEqual(result["status"], "compatible")
+                lo, hi = result["common_g_s"]
+                self.assertLessEqual(lo, k)
+                self.assertGreaterEqual(hi, k)
+                self.assertLess(hi-lo, .5)
+                self.assertEqual(result, h.exchange_series(grams, dict(reversed(trials.items()))))
+
+    def test_time_uncertainty_can_explain_an_apparent_rate_change(self):
+        def sample(t, times):
+            rows = h.exchange(GRAMS, .7, t)["mixed_g"]
+            return dict(liquid_s=times, assays=[dict(fraction=a/(a+b), error=.001, unrecovered_g=0)
+                                                for a,b in rows])
+        trials = dict(early=sample(20, [20,20]), late=sample(40, [60,60]))
+        result = h.exchange_series(GRAMS, trials)
+        self.assertEqual(result["status"], "incompatible")
+        self.assertIsNone(result["common_g_s"])
+        self.assertEqual([result["lower_source"], result["upper_source"]], ["early", "late"])
+        trials["late"]["liquid_s"] = [40,60]
+        lo, hi = h.exchange_series(GRAMS, trials)["common_g_s"]
+        self.assertLess(lo, .7)
+        self.assertGreater(hi, .7)
+
+    def test_pooled_limit_and_bad_series(self):
+        pooled = dict(fraction=.44, error=.001, unrecovered_g=0)
+        trial = dict(liquid_s=[19,21], assays=[None, pooled])
+        result = h.exchange_series(GRAMS, {"only":trial})
+        self.assertGreater(result["common_g_s"][0], 0.)
+        self.assertIsNone(result["common_g_s"][1])
+        self.assertIsNone(result["upper_source"])
+        for args in (dict(liquid_s=[0,21]), dict(liquid_s=[21,19]), dict(liquid_s=[True,20]),
+                     dict(assays=[None,None]), dict(inventory_error_g=1),
+                     dict(assays=[dict(pooled, fraction=.01), None])):
+            with self.assertRaisesRegex(m.DomainError, "bad"):
+                h.exchange_series(GRAMS, {"bad":dict(trial, **args)})
 
     def test_exchange_exact_limits_and_subdivision(self):
         original = h.exchange(GRAMS, 0., 100)
@@ -310,6 +371,19 @@ class Protocol(unittest.TestCase):
         for sample in (7,113):
             with self.assertRaises(m.DomainError):
                 h.transmission(10, 110, sample, 1)
+
+    def test_detector_rounding_does_not_create_a_cold_witness(self):
+        edge = dict(dark=0, clear=10**12, sample=7*10**11, error_counts=1e-6)
+        bright = dict(edge, sample=10**12)
+        result = h.read_photos([edge]*2, [bright]*2, .7, "threshold stress")
+        self.assertEqual(result["cold"], ["ambiguous"]*2)
+        self.assertEqual(result["pattern"], "unresolved")
+        interval = result["transmission"]["cold"][0]
+        self.assertLess(interval["lower"], Fraction(7, 10))
+        self.assertGreater(interval["upper"], Fraction(7, 10))
+        # The reference and blank still must be separable at full precision.
+        with self.assertRaises(m.DomainError):
+            h.transmission(0, 100, 50, 50)
 
     def test_scan_order_and_span(self):
         r = scan_cycle([25,27,29], [24,22,19], 20, 40, 1, "scan")
@@ -471,12 +545,96 @@ class Challenges(unittest.TestCase):
                     self.assertEqual(r["status"] == "inside", all(.3 < x < .48 for x in truth))
 
 
+class Readout(unittest.TestCase):
+    def setUp(self):
+        self.panel = m.mw["read"](m.HERE/"counted"/"readout.json")
+        self.inputs = self.panel["inputs"]
+        self.rows = self.inputs["specimens"]
+        self.roles = dict(K41="intact", K17="opened", K68="pooled", K29="partial")
+
+    def compare(self):
+        blind = estimate(self.panel)
+        reveal = dict(blind_sha256=blind["blind_sha256"], roles=self.roles)
+        return estimate(dict(self.panel, inputs=dict(self.inputs, reveal=reveal)))["comparison"]
+
+    def test_worst_replicate_and_either_cell_can_fail_the_guard(self):
+        repeat = deepcopy(self.rows["K68"])
+        repeat["source"] = "separate replicate"
+        self.rows["K80"] = repeat
+        self.roles["K80"] = "pooled"
+        cell = repeat["cells"]["A"]
+        for bounds, expected in (([30.6, 30.7], "misses"), ([30.4, 30.4], "unresolved"),
+                                 ([30.0, 30.3], "meets"), (None, "unresolved")):
+            cell["last_crystal_C"] = bounds
+            self.rows["K41"]["cells"]["A"]["last_crystal_C"] = [34.4, 34.5]
+            result = self.compare()
+            self.assertEqual(result["thermal_optical_status"], expected)
+            self.assertEqual(result["controls"]["pooled"]["separation_status"], expected)
+            self.assertEqual(result["controls"]["pooled"]["status"], expected)
+            self.assertEqual(result["controls"]["opened"]["separation_status"], "meets")
+        self.rows["K68"]["cells"]["B"]["last_crystal_C"] = [30.8, 30.9]
+        self.assertEqual(self.compare()["thermal_optical_status"], "misses")
+
+    def test_individual_guards_and_cold_witness_are_required(self):
+        for code, span, target in (("K41", [32.8,32.9], "misses"), ("K41", [33,33.1], "unresolved"),
+                                   ("K17", [31,31], "unresolved"), ("K68", [31.2,31.3], "misses")):
+            cell = self.rows[code]["cells"]["B"]
+            previous, cell["last_crystal_C"] = cell["last_crystal_C"], span
+            arm = self.compare()["controls"][self.roles[code]]
+            self.assertEqual(arm["codes"][code]["thermal"][1], target)
+            cell["last_crystal_C"] = previous
+        cell = self.rows["K17"]["cells"]["A"]
+        cell["cold"]["sample"] = 105
+        self.assertEqual(self.compare()["thermal_optical_status"], "unresolved")
+        cell["cold"]["sample"] = 25
+        cell["warm"]["sample"] = 80
+        self.assertEqual(self.compare()["thermal_optical_status"], "unresolved")
+        cell["warm"]["sample"] = 25
+        self.assertEqual(self.compare()["thermal_optical_status"], "misses")
+        cell["warm"]["sample"] = 15
+        self.assertLess(self.compare()["transmission_gap"][1], 0)
+        cell["cold"]["sample"] = 80
+        self.assertEqual(self.compare()["thermal_optical_status"], "misses")
+
+    def test_missing_or_conflicting_assays_do_not_inherit_a_clear_call(self):
+        row = self.rows["K29"]
+        row["cells"]["A"]["assay"]["fraction"] = .99
+        with self.assertRaisesRegex(m.DomainError, "K29.*conflict"):
+            estimate(self.panel)
+        row["inventory"] = None
+        with self.assertRaisesRegex(m.DomainError, "without an inventory"):
+            estimate(self.panel)
+        for cell in row["cells"].values():
+            cell["assay"] = None
+        result = estimate(self.panel)
+        self.assertIsNone(result["specimens"]["K29"]["recovery"])
+        self.assertEqual(result["clear_outside_window"], [])
+
+    def test_code_integrity_and_temperature(self):
+        for change in (dict(source=self.rows["K17"]["source"]), dict(read_C=[31,32]),
+                       dict(read_C=[32.1,32.2]), dict(cells={"A": {}}), dict(inventory={"grams":[]}),
+                       dict(read_C=[32,True])):
+            original = self.rows["K29"]
+            self.rows["K29"] = dict(original, **change)
+            with self.assertRaises(m.DomainError):
+                estimate(self.panel)
+            self.rows["K29"] = original
+        original_roles = self.roles
+        for change in (dict(K41="partial"), dict(K90="partial"), dict(K29="other"), dict(K29=["partial"])):
+            self.roles = dict(original_roles, **change)
+            with self.assertRaisesRegex(m.DomainError, "control assignment"):
+                self.compare()
+
+
 class CompilerIntegration(unittest.TestCase):
     def setUp(self):
         self.split = json.loads((NOTEBOOK / "extension/split-report.json").read_bytes())
         self.pair = json.loads((NOTEBOOK / "routes.json").read_bytes())["split"]["species"]
         self.inputs = dict(recipe=self.split, packages=["A","B"], pair=self.pair)
         self.grams = [[3.796,45.651],[40.201,10.352]]
+        self.sample = m.mw["read"](m.HERE/"counted"/"split-observations.json")
+        self.row = self.sample["sample"]["reports"][1]
+        self.selected = [[3.998,45.453],[40.403,10.154]]
 
     def test_recipe_order_and_all_consumers(self):
         self.split["slots"].reverse()
@@ -502,9 +660,333 @@ class CompilerIntegration(unittest.TestCase):
                     plain["pair"] = self.pair
                 self.assertEqual(r, estimate(dict(operation=op, inputs=plain)))
                 self.assertFalse(r["admitted"])
+                observed = estimate(dict(operation=op, inputs=dict(self.inputs, weighed=self.row, **extra)))
+                self.assertEqual(observed.pop("command"), command)
+                selection = observed.pop("selected")
+                self.assertEqual(selection["grams"], self.selected)
+                self.assertEqual(selection["weighing_record_blake3"], self.sample["sample"]["weighing_record_blake3"])
+                self.assertEqual(selection["recipe_blake3"], command["document_blake3"])
+                self.assertEqual(observed, estimate(dict(operation=op, inputs=dict(plain, grams=self.selected))))
         swapped = dict(self.inputs, pair=self.pair[::-1], packages=["B","A"], hold_s=60, exchange_g_s=0)
         self.assertEqual(estimate(dict(operation="exchange", inputs=swapped))["mixed_g"],
                          [row[::-1] for row in self.grams[::-1]])
+        self.row["slots"].reverse()
+        self.row["balance_point"]["slots"].reverse()
+        self.assertEqual(estimate(dict(operation="exchange", inputs=dict(swapped, weighed=self.row)))["mixed_g"],
+                         [row[::-1] for row in self.selected[::-1]])
+
+    def test_refuse_mismatched_or_incomplete_selection_without_falling_back_to_commands(self):
+        inputs = dict(self.inputs, hold_s=60, exchange_g_s=0, weighed=self.row)
+        for change in (
+            lambda a: a.pop("recipe"),
+            lambda a: a.update(weighed=None),
+            lambda a: a.update(grams=self.grams),
+            lambda a: a["weighed"].pop("balance_point"),
+            lambda a: a["weighed"].pop("normalization"),
+            lambda a: a["weighed"].update(recipe_blake3="1"*64),
+            lambda a: a["weighed"].update(formulation_id="other"),
+            lambda a: a["weighed"].update(admitted=True),
+            lambda a: a["weighed"]["calibration"].update(source=" "),
+            lambda a: a["weighed"]["balance_point"].update(conditional=False),
+            lambda a: a["weighed"]["balance_point"].update(offset_g="0"),
+            lambda a: a["weighed"]["balance_point"]["slots"][1].update(slot="A_acid"),
+            lambda a: a["weighed"]["balance_point"]["groups"][0].update(corrected_g="50"),
+        ):
+            bad = deepcopy(inputs)
+            change(bad)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                estimate(dict(operation="exchange", inputs=bad))
+
+    def test_conditional_thresholds_keep_sample_counts_and_unresolved_boundary(self):
+        args = dict(self.inputs, empirical=self.sample, hold_s=60, exchange_g_s=.96, acid_window=[.293,.476])
+
+        def run(**changes):
+            return estimate(dict(operation="exchange", inputs=dict(args, **changes)))
+
+        result = run()
+        summary = result["empirical"]
+        self.assertEqual(summary["contact"], dict(inside="1/4", outside="3/4", unresolved="0"))
+        self.assertEqual((summary["count"], summary["scope"]), (4, "declared finite sample only"))
+        # Independent solution for the larger stock reaching the upper limit.
+        for label, ((a, b), (c, d)) in zip(("lower-acid", "higher-acid"),
+                                            ([[3.594,45.849],[39.999,10.55]], self.selected)):
+            pool = (a+c)/(a+b+c+d)
+            k = log((c/(c+d)-pool)/(.476-pool)) / (60*(1/(a+b)+1/(c+d)))
+            self.assertAlmostEqual(result["observations"][label]["contact"]["entry_g_s"], k)
+        self.assertAlmostEqual(summary["max_entry_g_s"], k)
+        self.assertEqual(run(exchange_g_s=k)["empirical"]["contact"]["unresolved"], "3/4")
+        self.assertEqual(run(exchange_g_s=k+1e-6)["empirical"]["contact"]["inside"], "1")
+        self.assertIsNone(run(hold_s=0)["empirical"]["max_entry_g_s"])
+        self.assertTrue(run(hold_s=0, acid_window=[0,1])["empirical"]["all_already_inside"])
+        self.sample["sample"]["reports"].reverse()
+        self.assertEqual(run(), result)
+
+    def test_a_sample_can_miss_an_attainable_exchange_failure(self):
+        inputs = dict(self.inputs, hold_s=60, exchange_g_s=1.003, acid_window=[.293,.476])
+        sample = estimate(dict(operation="exchange", inputs=dict(inputs, empirical=self.sample)))
+        self.assertEqual(sample["empirical"]["contact"]["inside"], "1")
+        support = deepcopy(self.row)
+        support.pop("balance_point")
+
+        def run(**changes):
+            args = dict(inputs, support=support)
+            args.update(changes)
+            return estimate(dict(operation="exchange_support", inputs=args))
+
+        screen = run()
+        self.assertEqual(screen["status"], "counterexample")
+        corner = screen["worst_corner"]
+        self.assertGreater(corner["contact"]["entry_g_s"], 1.003)
+        self.assertEqual(corner["contact"]["status"], "outside")
+        # Previously these separately maximized quantities left 1.006 unresolved.
+        self.assertAlmostEqual(screen["separate_extrema_g_s"], 1.0115870501784119)
+        self.assertGreater(screen["separate_extrema_g_s"], 1.006)
+        self.assertLess(screen["inventory_bound_g_s"], 1.006)
+        self.assertEqual(run(exchange_g_s=1.006)["status"], "sufficient")
+        refined = run(exchange_g_s=1.0036)
+        self.assertGreater(refined["inventory_bound_g_s"], 1.0036)
+        self.assertLess(refined["sufficient_above_g_s"], 1.0036)
+        self.assertEqual(refined["status"], "sufficient")
+        tied = run(exchange_g_s=corner["contact"]["entry_g_s"])
+        self.assertEqual(tied["status"], "unresolved")
+        self.assertGreaterEqual(tied["sufficient_above_g_s"], tied["exchange_g_s"])
+        self.assertEqual(run(exchange_g_s=1.012)["status"], "sufficient")
+        self.assertEqual(run(exchange_g_s=0, acid_window=[0,1])["status"], "sufficient")
+        self.assertEqual(run(packages=["B","A"])["worst_corner"]["grams"], corner["grams"][::-1])
+        self.assertAlmostEqual(run(pair=self.pair[::-1], acid_window=[.524,.707])["sufficient_above_g_s"],
+                               screen["sufficient_above_g_s"])
+        for change in (dict(support=self.row), dict(support=dict(support, article={})),
+                       dict(support=dict(support, recipe_blake3="2"*64)), dict(hold_s=0),
+                       dict(empirical=self.sample), dict(weighed=self.row), dict(acid_window=[.3,.44])):
+            with self.subTest(change=change.keys()), self.assertRaises(ValueError):
+                run(**change)
+
+    def test_continuous_support_against_direct_decay_on_interior_calibrations(self):
+        support = deepcopy(self.row)
+        support.pop("balance_point")
+        rng = Random(554)
+        # Stress opposite limiting stocks as well as both common calibration terms.
+        for lo, hi in ((.293,.476), (.421,.72)):
+            args = dict(self.inputs, support=support, hold_s=60, exchange_g_s=2., acid_window=[lo,hi])
+            screen = estimate(dict(operation="exchange_support", inputs=args))
+            rate = screen["sufficient_above_g_s"]
+            self.assertLessEqual(screen["worst_corner"]["contact"]["entry_g_s"], rate)
+            for _ in range(1000):
+                scale, offset = rng.uniform(.999,1.001), rng.uniform(-.002,.002)
+                a,b,c,d = [(v+rng.uniform(-.2,.2))*scale+offset for v in (3.796,45.651,40.201,10.352)]
+                pool = (a+c)/(a+b+c+d)
+                self.assertLessEqual(screen["pooled_acid_fraction"][0], pool)
+                self.assertLessEqual(pool, screen["pooled_acid_fraction"][1])
+                decay = exp(-60*rate*(1/(a+b)+1/(c+d)))
+                for w in (a/(a+b), c/(c+d)):
+                    self.assertTrue(lo < pool+(w-pool)*decay < hi)
+
+    def test_fixed_support_reduces_to_equal_mass_contact(self):
+        exact = lambda x: (Fraction(x), Fraction(x))
+        row = {k: exact(x) for k, x in zip("abcd", (4,46,40,10))}
+        k = log(4)/(.04*60)
+        screen = h.exchange_support(["ab","cd"], row, exact(1), exact(0), k, 60, [.26,.53])
+        self.assertEqual(screen["status"], "unresolved")
+        self.assertAlmostEqual(screen["worst_corner"]["contact"]["entry_g_s"], k)
+        self.assertAlmostEqual(screen["sufficient_above_g_s"], k, places=12)
+        self.assertGreaterEqual(screen["sufficient_above_g_s"], k)
+
+    def test_unequal_stocks_can_hide_a_failure_between_passing_corners(self):
+        # One gram of acid in the smaller stock. More diluent lowers the
+        # initial concentration but also slows the decay of the contrast.
+        def run(k):
+            rows = dict(a=(1,1), b=(Fraction(1,20),1), c=(40,40), d=(60,60))
+            return h.exchange_support(["ab","cd"], rows, (1,1), (0,0), k, 1, [.25,.42])
+
+        def direct(diluent, k):
+            mass = 1+diluent
+            pool = 41/(mass+100)
+            return pool + (1/mass-pool)*exp(-k*(1/mass+.01))
+
+        failed = run(4)
+        self.assertEqual(failed["worst_corner"]["contact"]["status"], "inside")
+        self.assertTrue(all(direct(d, 4) < .42 for d in (.05,1)))
+        self.assertEqual(failed["status"], "counterexample")
+        witness = failed["adverse"]
+        self.assertGreater(direct(witness["grams"][0][1], 4), .42)
+        self.assertEqual(witness["contact"]["status"], "outside")
+        self.assertEqual(witness["recipe_args"][-1], "60")
+        self.assertEqual(Fraction(witness["recipe_args"][9]), Fraction(21,40))
+        sufficient = run(4.15)
+        self.assertEqual(sufficient["status"], "sufficient")
+        self.assertLess(sufficient["sufficient_above_g_s"], 4.15)
+        self.assertGreater(sufficient["regions"], 1)
+        self.assertEqual(run(4.13224)["status"], "unresolved")
+        for i in range(1001):
+            value = direct(.05+.95*i/1000, sufficient["sufficient_above_g_s"])
+            self.assertTrue(.25 < value < .42)
+
+    def assay_inputs(self):
+        support = deepcopy(self.row)
+        support.pop("balance_point")
+        b = dict(fraction=.410, error=.001, unrecovered_g=0)
+        return dict(self.inputs, support=support, assays=[None, b], inventory_error_g=0,
+                    acid_window=[.293,.476], source="synthetic test")
+
+    def test_readout_uses_the_entire_bound_weighing_support(self):
+        args = self.assay_inputs()
+        panel = m.mw["read"](m.HERE/"counted"/"readout.json")
+        row = panel["inputs"]["specimens"]["K29"]
+        panel["inputs"].update(pair=self.pair, specimens={"K29": row})
+        row["source"] = args["source"]
+        row["inventory"] = {k:args[k] for k in ("support", "recipe", "inventory_error_g")}
+        for k, assay in zip(("A", "B"), args["assays"], strict=True):
+            row["cells"][k]["assay"] = assay
+        item = estimate(panel)["specimens"]["K29"]
+        self.assertEqual(item["recovery"], estimate(dict(operation="assay_window", inputs=args)))
+        self.assertEqual(item["recovery"]["status"], "unresolved")
+        self.assertEqual(item["assayed"], [False, True])
+        panel["inputs"]["specimens"]["second"] = dict(row, source="new label")
+        with self.assertRaisesRegex(m.DomainError, "weighing record reused"):
+            estimate(panel)
+        row["inventory"]["support"] = self.row
+        with self.assertRaisesRegex(m.DomainError, "selection"):
+            estimate(panel)
+
+    def test_one_recovery_can_reverse_the_nominal_call(self):
+        inputs = self.assay_inputs()
+
+        def run(**changes):
+            return estimate(dict(operation="assay_window", inputs=dict(inputs, **changes)))
+
+        support = inputs.pop("support")
+        self.assertEqual(run()["status"], "inside")
+        self.assertEqual(run(weighed=self.row)["status"], "outside")
+        result = run(support=support)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertGreater(Fraction(result["joint"]["margin_g"]), 0)
+        self.assertLess(result["acid_fractions"][0][0], .476)
+        self.assertGreater(result["acid_fractions"][0][1], .476)
+        self.assertEqual(result["exact_fractions"][1], ["409/1000","411/1000"])
+        self.assertEqual(result["weighing_record_blake3"], self.row["weighing_record_blake3"])
+        self.assertEqual((result["admitted"], result["grants"]), (False, []))
+        self.split["slots"].reverse()
+        support["slots"].reverse()
+        rev = run(support=support, packages=["B","A"], assays=inputs["assays"][::-1])
+        self.assertEqual(rev["exact_fractions"], result["exact_fractions"][::-1])
+        inv = run(support=support, pair=self.pair[::-1], acid_window=[.524,.707],
+                  assays=[None, dict(fraction=.590, error=.001, unrecovered_g=0)])
+        for row, original in zip(inv["exact_fractions"], result["exact_fractions"]):
+            self.assertEqual(list(map(Fraction, row)), [1-Fraction(x) for x in reversed(original)])
+
+    def test_assay_extrema_against_direct_conservation_with_losses(self):
+        inputs = self.assay_inputs()
+        inputs["inventory_error_g"] = .2
+        inputs["assays"][1].update(unrecovered_g=.1)
+        result = estimate(dict(operation="assay_window", inputs=inputs))
+        # Only B was assayed. In this example neither stock hits 0 or 1, so each
+        # endpoint is linear-fractional in any one reading with the rest fixed.
+        cases = []
+        for s,d,*shifts in itertools.product((999,1001), (-2,2), *[(-200,200)]*4):
+            a,b,c,e = [Fraction((v+r)*s+1000*d, 10**6)
+                       for v,r in zip((3796,45651,40201,10352), shifts)]
+            for delta, missing, reading in itertools.product((-1,1), (0,1), (409,411)):
+                q = (c+e-Fraction(1,10))*reading/1000 + Fraction(missing,10)
+                cases.append(((a+c+Fraction(delta,5)-q)/(a+b), q/(c+e)))
+        expected = [[str(min(v)),str(max(v))] for v in zip(*cases)]
+        self.assertEqual(result["exact_fractions"], expected)
+        for cell, ends in enumerate(result["extrema"]):
+            for side, point in enumerate(ends):
+                plain = h.assay_window(point["grams"], inputs["acid_window"], inputs["assays"],
+                                       inputs["inventory_error_g"], inputs["source"])
+                self.assertAlmostEqual(plain["acid_fractions"][cell][side], point["acid_fractions"][cell])
+
+    def test_assay_feasibility_can_require_an_interior_weighing(self):
+        inputs = self.assay_inputs()
+        inputs["assays"] = [dict(fraction=y, error=0, unrecovered_g=0) for y in (.47,.41)]
+        result = estimate(dict(operation="assay_window", inputs=inputs))
+        self.assertEqual(result["status"], "inside")
+        self.assertEqual(result["joint"]["acid_fractions"], [.47,.41])
+        # None of the calibration/indication corners has this inventory.
+        for s,d,*shifts in itertools.product((999,1001), (-2,2), *[(-200,200)]*4):
+            a,b,c,e = [(v+r)*s+1000*d for v,r in zip((3796,45651,40201,10352), shifts)]
+            self.assertNotEqual(47*(a+b)+41*(c+e), 100*(a+c))
+        inputs["assays"][0].update(fraction=.95)
+        with self.assertRaisesRegex(m.DomainError, "conflict"):
+            estimate(dict(operation="assay_window", inputs=inputs))
+
+    def test_assay_projections_alone_cannot_decide_the_joint_window(self):
+        inputs = self.assay_inputs()
+        inputs["assays"][1].update(fraction=.5, error=.5)
+        inputs["acid_window"] = [.2,.4]
+        result = estimate(dict(operation="assay_window", inputs=inputs))
+        self.assertTrue(all(a < .3 < b for a,b in result["acid_fractions"]))
+        self.assertEqual(result["status"], "outside")
+        self.assertIsNone(result["joint"])
+        self.assertLess(Fraction(result["max_joint_margin_g"]), -result["numerical_pad_g"])
+        inputs["acid_window"] = [.293,.476]
+        inputs["assays"][1].update(fraction=.476, error=0)
+        tied = estimate(dict(operation="assay_window", inputs=inputs))
+        self.assertEqual(tied["status"], "unresolved")
+        self.assertEqual(tied["joint"]["margin_g"], "0")
+        for change in (dict(assays=[None,None]), dict(inventory_error_g=-.01),
+                       dict(assays=[None,dict(fraction=.41,error=0,unrecovered_g=50.5)]),
+                       dict(support=self.row), dict(weighed=self.row), dict(grams=self.grams)):
+            with self.subTest(change=change.keys()), self.assertRaises(ValueError):
+                estimate(dict(operation="assay_window", inputs=dict(inputs, **change)))
+
+    def test_assay_support_keeps_one_spacing_from_the_edge_unresolved(self):
+        for direction, sign in ((0.,1), (1.,-1)):
+            args = self.assay_inputs()
+            value = nextafter(.476, direction)
+            args["assays"][1].update(fraction=value, error=0)
+            result = estimate(dict(operation="assay_window", inputs=args))
+            self.assertEqual(result["status"], "unresolved")
+            margin = Fraction(result["max_joint_margin_g"])
+            self.assertGreater(sign*margin, 0)
+            self.assertLess(abs(margin), result["numerical_pad_g"])
+            self.assertEqual(list(map(Fraction, result["exact_fractions"][1])), [Fraction(str(value))]*2)
+            args.pop("support")
+            replay = estimate(dict(operation="assay_window", inputs=dict(args, weighed=self.row)))
+            self.assertEqual(replay["status"], result["status"])
+
+    def test_optical_bounds_keep_the_same_two_cells_and_cold_control_in_each_draw(self):
+        args = dict(self.inputs, empirical=self.sample, library={k:vars(v) for k,v in zip(self.pair,CARDS)},
+                    hot_K=321, hot_s=60, exchange_g_s=.65, cold_K=288, cold_s=120, read_K=300.1, read_s=60,
+                    hazards_per_s=[.02,.02], growth_s=30, melt_s=10, source="synthetic",
+                    optics=dict(OPTICS, error=0), acid_window=[.293,.476])
+
+        def run(**changes):
+            return estimate(dict(operation="history", inputs=dict(args, **changes)))
+
+        result = run()
+        event = "both_visible_then_clear"
+        low = result["observations"]["lower-acid"]["readout"][event]
+        high = result["observations"]["higher-acid"]["readout"][event]
+        self.assertEqual(low, [0.,0.])
+        self.assertGreater(high[0], .7)
+        self.assertEqual(result["empirical"]["readout"][event], [3*v/4 for v in high])
+        self.assertEqual(result["empirical"]["contact"]["outside"], "1")
+        no_cold = run(cold_s=0)["empirical"]["readout"]
+        self.assertEqual(no_cold["both_clear"], [1.,1.])
+        self.assertEqual(no_cold[event], [0.,0.])
+        self.assertIn("refusal", run(optics=None)["empirical"]["readout"])
+
+    def test_counted_refusals_preserve_the_denominator(self):
+        args = dict(self.inputs, empirical=self.sample, hold_s=60, exchange_g_s=.96)
+        for change in (
+            lambda a: a.update(weighed=self.row),
+            lambda a: a.update(empirical=None),
+            lambda a: a["empirical"]["counts"].update({"higher-acid": True}),
+            lambda a: a["empirical"]["counts"].pop("lower-acid"),
+            lambda a: a["empirical"]["sample"]["reports"][1].update(weighing_record_blake3="7"*64),
+            lambda a: a["empirical"]["sample"]["reports"][1]["balance_point"].update(source="lower-acid"),
+            lambda a: a["empirical"]["sample"]["reports"][1]["balance_point"].update(source="modeled-window-extreme"),
+            lambda a: a["empirical"]["sample"]["reports"][1]["balance_point"].update(admitted=True),
+        ):
+            bad = deepcopy(args)
+            change(bad)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                estimate(dict(operation="exchange", inputs=bad))
+        with self.assertRaisesRegex(m.DomainError, "higher-acid"):
+            estimate(dict(operation="exchange", inputs=dict(args, acid_window=[.3,.44])))
+        with self.assertRaisesRegex(m.DomainError, "forward"):
+            estimate(dict(operation="infer_exchange", inputs=args))
 
     def test_partial_contact_and_assay_precision(self):
         assumptions = json.loads((NOTEBOOK / "extension/witness.json").read_bytes())

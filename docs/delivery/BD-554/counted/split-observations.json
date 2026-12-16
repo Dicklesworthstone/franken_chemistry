@@ -1,0 +1,360 @@
+{
+  "source": "synthetic two-cell counts",
+  "counts": {
+    "lower-acid": 1,
+    "higher-acid": 3
+  },
+  "sample": {
+    "source": "synthetic two-cell counts",
+    "origin": "illustrative",
+    "weighing_record_blake3": "b8ba2589b1f884035a77971facb86bc4630e7e9c55d038c322182f63ea8e9b31",
+    "reports": [
+      {
+        "schema": "fchem.weighed-feed.v1",
+        "ok": true,
+        "admitted": false,
+        "basis": "dispensed-feed",
+        "origin": "illustrative",
+        "source": "synthetic two-cell feed",
+        "formulation_id": "fchem:formulation:b8a366d087a9f59b391d52c1f12210bde206b2cc5a28417aa204fd7ebffaf55d",
+        "recipe_blake3": "823edc406dd1f988e638bb8b292be5058b07f46e2521bc70e861c5826f79298f",
+        "weighing_record_blake3": "b8ba2589b1f884035a77971facb86bc4630e7e9c55d038c322182f63ea8e9b31",
+        "calibration": {
+          "source": "illustrative common scale and offset",
+          "scale": {
+            "lo": "999/1000",
+            "hi": "1001/1000",
+            "unit": "1"
+          },
+          "offset": {
+            "lo": "-1/500",
+            "hi": "1/500",
+            "unit": "g"
+          }
+        },
+        "support": "one shared scale and offset; box of net indications",
+        "method": "exact-monotone-ratio-extrema",
+        "residual_gap": "0",
+        "corrected_total": {
+          "lo": "61933/625",
+          "hi": "63068/625",
+          "unit": "g"
+        },
+        "normalization": {
+          "class": "AffineOverPositiveAffine",
+          "offset_over_scale": {
+            "lo": "-2/999",
+            "hi": "2/999",
+            "unit": "g"
+          },
+          "total_over_scale_min_g": "495464/4995",
+          "groups": [
+            {
+              "group": "package-A",
+              "members": [
+                "A_acid",
+                "A_alcohol"
+              ],
+              "feed_fraction": {
+                "lo": "48993953/99892000",
+                "hi": "49801153/99908000",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            },
+            {
+              "group": "package-B",
+              "members": [
+                "B_acid",
+                "B_alcohol"
+              ],
+              "feed_fraction": {
+                "lo": "50106847/99908000",
+                "hi": "50898047/99892000",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            }
+          ]
+        },
+        "slots": [
+          {
+            "slot": "A_acid",
+            "programmed_g": "949/250",
+            "indicated": {
+              "lo": "899/250",
+              "hi": "999/250",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "897601/25072900",
+              "hi": "14903/371300",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "A_alcohol",
+            "programmed_g": "45651/1000",
+            "indicated": {
+              "lo": "45451/1000",
+              "hi": "45851/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "45407549/100307600",
+              "hi": "6543307/14213200",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_acid",
+            "programmed_g": "40201/1000",
+            "indicated": {
+              "lo": "40001/1000",
+              "hi": "40401/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "39962999/100307600",
+              "hi": "40358599/99492400",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_alcohol",
+            "programmed_g": "1294/125",
+            "indicated": {
+              "lo": "1269/125",
+              "hi": "1319/125",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "1267481/12536450",
+              "hi": "1317931/12438550",
+              "unit": "1"
+            }
+          }
+        ],
+        "balance_point": {
+          "source": "lower-acid",
+          "conditional": true,
+          "admitted": false,
+          "scale": "1",
+          "offset_g": "-1/500",
+          "corrected_total_g": "12499/125",
+          "groups": [
+            {
+              "group": "package-A",
+              "corrected_g": "49443/1000",
+              "feed_fraction": "49443/99992"
+            },
+            {
+              "group": "package-B",
+              "corrected_g": "50549/1000",
+              "feed_fraction": "50549/99992"
+            }
+          ],
+          "slots": [
+            {
+              "slot": "A_acid",
+              "indicated_g": "899/250",
+              "corrected_g": "1797/500",
+              "fraction": "1797/49996"
+            },
+            {
+              "slot": "A_alcohol",
+              "indicated_g": "45851/1000",
+              "corrected_g": "45849/1000",
+              "fraction": "1581/3448"
+            },
+            {
+              "slot": "B_acid",
+              "indicated_g": "40001/1000",
+              "corrected_g": "39999/1000",
+              "fraction": "39999/99992"
+            },
+            {
+              "slot": "B_alcohol",
+              "indicated_g": "1319/125",
+              "corrected_g": "211/20",
+              "fraction": "5275/49996"
+            }
+          ]
+        }
+      },
+      {
+        "schema": "fchem.weighed-feed.v1",
+        "ok": true,
+        "admitted": false,
+        "basis": "dispensed-feed",
+        "origin": "illustrative",
+        "source": "synthetic two-cell feed",
+        "formulation_id": "fchem:formulation:b8a366d087a9f59b391d52c1f12210bde206b2cc5a28417aa204fd7ebffaf55d",
+        "recipe_blake3": "823edc406dd1f988e638bb8b292be5058b07f46e2521bc70e861c5826f79298f",
+        "weighing_record_blake3": "b8ba2589b1f884035a77971facb86bc4630e7e9c55d038c322182f63ea8e9b31",
+        "calibration": {
+          "source": "illustrative common scale and offset",
+          "scale": {
+            "lo": "999/1000",
+            "hi": "1001/1000",
+            "unit": "1"
+          },
+          "offset": {
+            "lo": "-1/500",
+            "hi": "1/500",
+            "unit": "g"
+          }
+        },
+        "support": "one shared scale and offset; box of net indications",
+        "method": "exact-monotone-ratio-extrema",
+        "residual_gap": "0",
+        "corrected_total": {
+          "lo": "61933/625",
+          "hi": "63068/625",
+          "unit": "g"
+        },
+        "normalization": {
+          "class": "AffineOverPositiveAffine",
+          "offset_over_scale": {
+            "lo": "-2/999",
+            "hi": "2/999",
+            "unit": "g"
+          },
+          "total_over_scale_min_g": "495464/4995",
+          "groups": [
+            {
+              "group": "package-A",
+              "members": [
+                "A_acid",
+                "A_alcohol"
+              ],
+              "feed_fraction": {
+                "lo": "48993953/99892000",
+                "hi": "49801153/99908000",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            },
+            {
+              "group": "package-B",
+              "members": [
+                "B_acid",
+                "B_alcohol"
+              ],
+              "feed_fraction": {
+                "lo": "50106847/99908000",
+                "hi": "50898047/99892000",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            }
+          ]
+        },
+        "slots": [
+          {
+            "slot": "A_acid",
+            "programmed_g": "949/250",
+            "indicated": {
+              "lo": "899/250",
+              "hi": "999/250",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "897601/25072900",
+              "hi": "14903/371300",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "A_alcohol",
+            "programmed_g": "45651/1000",
+            "indicated": {
+              "lo": "45451/1000",
+              "hi": "45851/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "45407549/100307600",
+              "hi": "6543307/14213200",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_acid",
+            "programmed_g": "40201/1000",
+            "indicated": {
+              "lo": "40001/1000",
+              "hi": "40401/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "39962999/100307600",
+              "hi": "40358599/99492400",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_alcohol",
+            "programmed_g": "1294/125",
+            "indicated": {
+              "lo": "1269/125",
+              "hi": "1319/125",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "1267481/12536450",
+              "hi": "1317931/12438550",
+              "unit": "1"
+            }
+          }
+        ],
+        "balance_point": {
+          "source": "higher-acid",
+          "conditional": true,
+          "admitted": false,
+          "scale": "1",
+          "offset_g": "1/500",
+          "corrected_total_g": "12501/125",
+          "groups": [
+            {
+              "group": "package-A",
+              "corrected_g": "49451/1000",
+              "feed_fraction": "49451/100008"
+            },
+            {
+              "group": "package-B",
+              "corrected_g": "50557/1000",
+              "feed_fraction": "50557/100008"
+            }
+          ],
+          "slots": [
+            {
+              "slot": "A_acid",
+              "indicated_g": "999/250",
+              "corrected_g": "1999/500",
+              "fraction": "1999/50004"
+            },
+            {
+              "slot": "A_alcohol",
+              "indicated_g": "45451/1000",
+              "corrected_g": "45453/1000",
+              "fraction": "15151/33336"
+            },
+            {
+              "slot": "B_acid",
+              "indicated_g": "40401/1000",
+              "corrected_g": "40403/1000",
+              "fraction": "40403/100008"
+            },
+            {
+              "slot": "B_alcohol",
+              "indicated_g": "1269/125",
+              "corrected_g": "5077/500",
+              "fraction": "5077/50004"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

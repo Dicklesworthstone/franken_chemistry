@@ -2,7 +2,7 @@
 from math import fsum
 import re
 
-from thermal_estimates import bounded, check, report
+from thermal_estimates import bounded, check, report, triglyceride
 
 # Broadhurst's n-alkane limit and offset, transferred here as hypotheses.
 # See docs/lab-notebook/thermal-memory/extension/CRYSTAL.md for falsification tests.
@@ -12,7 +12,8 @@ OFFSET = 5.0
 
 def activity(counts, parameters):
     """Bind only the subgroups used by this pair. Never fill a missing directed coefficient."""
-    expected = {"CH3": "1", "CH2": "1", "OH": "5", "ACH": "3", "AC": "3", "COOH": "20", "HCOOH": "20"}
+    expected = {"CH3": "1", "CH2": "1", "CH": "1", "CH=CH": "2", "CH2COO": "11",
+                "OH": "5", "ACH": "3", "AC": "3", "COOH": "20", "HCOOH": "20"}
     fix = "Supply original UNIFAC subgroup [main group string, R, Q] and both directions in kelvin."
     check(isinstance(parameters, dict) and parameters.keys() == {"subgroups", "interaction_K"}
           and all(isinstance(v, dict) for v in parameters.values()), "invalid parameter tables", fix)
@@ -58,6 +59,18 @@ def chain(smiles, *, exploratory=False):
     check(match and (exploratory or (match[2] and len(match[1]) % 2 == 0)), "unsupported crystal series",
           "Use even C6–C24 straight alcohols or acids. Odd chains and n-alkanes require exploratory mode.")
     return len(match[1]), match[2]
+
+
+def groups(smiles, *, exploratory=False):
+    if smiles == "c1ccccc1-c2ccccc2":
+        return {"ACH": 10, "AC": 2}
+    triester = triglyceride(smiles)
+    if triester:
+        return triester["groups"]
+    n, suffix = chain(smiles, exploratory=exploratory)
+    return {"": {"CH3": 2, "CH2": n-2},
+            "O": {"CH3": 1, "CH2": n-1, "OH": 1},
+            "(=O)O": {"CH3": 1, "CH2": n-2, "COOH": 1}}[suffix]
 
 
 def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5):
