@@ -128,6 +128,16 @@ assert.deepEqual(pageCheck.problems, [], "A page disagrees with the engine answe
 assert(pageCheck.intervals >= 12, `Only ${pageCheck.intervals} tagged intervals across the site`);
 assert(pageCheck.verdicts >= 6, `Only ${pageCheck.verdicts} tagged verdicts across the site`);
 if (process.env.FW69_LOG) logPageCheck(process.env.FW69_LOG);
+
+// Every DOI a built page shows is in the resolved citation cache, and an unresolved or mismatched one has a dated
+// erratum (FW-67.04). The check and its planted self-test live in check_citations.py, which the inventory shares.
+{
+  const repo = resolve(root, "..");
+  const dois = Bun.spawnSync(["python3", "-IB", "planning/tools/check_citations.py", "pages", out], { cwd: repo });
+  const said = dois.stdout.toString() + dois.stderr.toString();
+  assert.equal(dois.exitCode, 0, "A page shows a DOI that is not resolved, or a bad one with no erratum (FW-67.04):\n" + said);
+  console.log(said.trim());
+}
 console.log(
   `Checked ${pageCheck.intervals} displayed intervals and ${pageCheck.verdicts} verdicts (${pageCheck.refusals} refusals) on ${pageCheck.pages} pages against the engine answers they carry.`,
 );

@@ -399,6 +399,23 @@ for (const [, slug, paragraph] of review.matchAll(/^### ([a-z-]+)\n\n([^\n]+)/gm
 for (const slug of ["surface", "acoustic", "thermal-memory"])
   if (!comparisons.has(slug)) throw Error(`Missing prior-work comparison for ${slug}`);
 
+/** Dated corrections to citations in the notebook's frozen records (FW-67.04), shown on the study whose records they
+ * correct. Every erratum must land on a study page, or the build stops. */
+type Erratum = { doi: string; date: string; sites: string[]; finding: string; correction: string };
+const errata = ((Bun.TOML.parse(readFileSync(join(root, "docs/rigor/citations/errata.toml"), "utf8")) as { erratum?: Erratum[] }).erratum ?? []);
+const studyDir = (c: Card) => c.read_first.slice(0, c.read_first.lastIndexOf("/") + 1);
+for (const e of errata)
+  if (!cards.some((c) => e.sites.some((s) => s.startsWith(studyDir(c)))))
+    throw Error(`Erratum for ${e.doi} corrects no study's records: ${e.sites.join(", ")}`);
+function citationErrata(c: Card) {
+  const mine = errata.filter((e) => e.sites.some((s) => s.startsWith(studyDir(c))));
+  if (!mine.length) return "";
+  const site = (s: string) => escape(s.slice(studyDir(c).length));
+  return `<aside class="st-prior st-errata" aria-label="Citation errata"><h2 class="micro">Citation ${mine.length === 1 ? "erratum" : "errata"}</h2>${mine
+    .map((e) => `<p><b>${escape(e.date)}</b>, ${e.sites.map(site).join(", ")}: <code>${escape(e.doi)}</code>. ${escape(e.finding)} ${escape(e.correction)}</p>`)
+    .join("")}</aside>`;
+}
+
 function priorWork(slug: string) {
   const paragraph = comparisons.get(slug);
   return paragraph ? `<aside class="st-prior" aria-label="Prior work"><h2 class="micro">What was already known</h2>
@@ -671,7 +688,7 @@ export function study(c: Card) {
 <div class="wrap st-body">
 <section class="st-method" aria-label="Method"><dl>${method.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("")}</dl>${forecastRecords(c)}${comparisonDetails(c)}</section>
 <section class="st-summary"><h2 class="sr">Summary</h2><p>${escape(c.summary)}</p></section>
-${priorWork(c.slug)}
+${priorWork(c.slug)}${citationErrata(c)}
 <section class="st-numbers" aria-labelledby="numbers-title"><h2 class="micro" id="numbers-title">The numbers</h2><ul>${c.numbers
     .map((n) => `<li><b>${escape(n.value)}</b><span>${escape(n.label)}</span><small>${sources(n.source)}</small></li>`)
     .join("")}</ul></section>

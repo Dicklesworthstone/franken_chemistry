@@ -1646,6 +1646,22 @@
   ]
  },
  {
+  "doi": "10.1021/acs.jchemed.4c00102",
+  "verdict": "match",
+  "first_author": "Schwab",
+  "years": [
+   2024
+  ],
+  "title": "Glycerol as a Cryoprotectant: An Undergraduate Experiment Using Differential Scanning Calorimetry to Study Glycerol–Water Mixtures",
+  "sites": [
+   {
+    "path": "docs/rigor/citations/errata.toml",
+    "line": 12,
+    "verdict": "match"
+   }
+  ]
+ },
+ {
   "doi": "10.1021/acs.jchemed.4c00102.s001",
   "verdict": "unresolved",
   "sites": [
@@ -1656,6 +1672,10 @@
    [
     "docs/lab-notebook/ice/research.html",
     47
+   ],
+   [
+    "docs/rigor/citations/errata.toml",
+    9
    ]
   ],
   "reason": "crossref HTTP 404; datacite HTTP 404"
@@ -1736,6 +1756,11 @@
     "path": "docs/lab-notebook/reversible-coating/criteria.md",
     "line": 3,
     "verdict": "match"
+   },
+   {
+    "path": "docs/rigor/citations/errata.toml",
+    "line": 19,
+    "verdict": "match"
    }
   ]
  },
@@ -1746,6 +1771,10 @@
    [
     "docs/lab-notebook/reversible-coating/RESULTS.md",
     79
+   ],
+   [
+    "docs/rigor/citations/errata.toml",
+    16
    ]
   ],
   "reason": "crossref HTTP 404; datacite HTTP 404"
@@ -2816,6 +2845,11 @@
     "path": "docs/lab-notebook/heat-flow/trial.md",
     "line": 3,
     "verdict": "mismatch"
+   },
+   {
+    "path": "docs/rigor/citations/errata.toml",
+    "line": 27,
+    "verdict": "match"
    }
   ]
  },

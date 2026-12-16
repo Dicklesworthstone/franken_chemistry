@@ -12,7 +12,12 @@ data, caches every answer (a not-found included) in docs/rigor/citations/metadat
 years and title words with the in-text citation at each site: match, mismatch, unresolved, or nothing to compare. A
 calibration plants a wrong year at every matched site that states one and requires every plant to be caught.
 
+`pages DIR` (FW-67.04) reads every built page under DIR and fails on a DOI that is not in the resolution, or one
+resolved as unresolved or mismatched with no dated entry in docs/rigor/citations/errata.toml; an erratum that no longer
+covers a bad DOI fails too. The site build runs it on web/out.
+
 Usage: python3 -IB planning/tools/check_citations.py inventory|resolve [--log] [--offline]
+       python3 -IB planning/tools/check_citations.py pages DIR [--log]
 No-claim: an inventory lists citations and checks none of them; a match shows a paper exists as cited, not that it
 supports our use of it (FW-67.03).
 """
@@ -20,6 +25,7 @@ import argparse
 import json
 import re
 import sys
+import tomllib
 from collections import defaultdict
 from pathlib import Path
 from time import monotonic
@@ -34,6 +40,7 @@ SOURCES = ("*.md", "docs/**/*", "planning/**/*", "data/**/*", "probes/**/*", "we
            "crates/**/*", "annex/**/*", "xtask/**/*", "scripts/**/*", "registries/**/*")
 SUFFIXES = {".md", ".py", ".ts", ".rs", ".toml", ".tsv", ".json", ".html", ".svg", ".txt", ".css", ".jsonl", ".csv"}
 SKIP = ("/target/", "/node_modules/", "/.rch-tmp/", "/docs/delivery/", "/docs/rigor/citations/")
+ERRATA_REL = "docs/rigor/citations/errata.toml"
 TRAIL = ".,;:)]}>'\"`*_\\"
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>\]`|]+")
 DOI_INTRO = re.compile(r"(?:\bdoi:\s*|\bDOI\s+|doi\.org/)(\S+)", re.I)
@@ -47,7 +54,8 @@ def files(root):
     for pattern in SOURCES:
         for p in sorted(root.glob(pattern)):
             rel = p.relative_to(root).as_posix()
-            if p.is_file() and p.suffix in SUFFIXES and not any(s in "/" + rel for s in SKIP) and rel not in seen and rel != SELF:
+            skipped = any(s in "/" + rel for s in SKIP) and rel != ERRATA_REL  # the errata cite corrections, so they count
+            if p.is_file() and p.suffix in SUFFIXES and not skipped and rel not in seen and rel != SELF:
                 seen.add(rel)
                 yield rel, p
 
@@ -395,7 +403,100 @@ def calibrate(result, records):
     return planted, caught
 
 
+ERRATA = ROOT / ERRATA_REL
+OK_VERDICTS = ("match", "nothing to compare")
+DATE = re.compile(r"^20\d\d-[01]\d-[0-3]\d$")
+
+
+def load_errata(text):
+    """The errata, keyed by lower-cased DOI, and what is wrong with the file."""
+    entries, problems = {}, []
+    for n, e in enumerate(tomllib.loads(text).get("erratum", [])):
+        missing = [k for k in ("doi", "date", "sites", "finding", "correction") if not e.get(k)]
+        if missing:
+            problems.append(f"erratum {n} lacks {', '.join(missing)}")
+            continue
+        if not DATE.match(str(e["date"])):
+            problems.append(f"erratum {e['doi']}: date {e['date']!r} is not YYYY-MM-DD")
+        entries[e["doi"].lower()] = e
+    return entries, problems
+
+
+def check_pages(pages, verdicts, errata):
+    """pages: (name, html) pairs; verdicts: lower-cased DOI -> verdict. Returns problems and counts."""
+    seen = defaultdict(set)
+    for name, html in pages:
+        for raw in DOI.findall(html):
+            doi = clean_doi(raw)
+            # As the inventory does: a suffix with no digit is a fraction (`10.5601/D`), not a DOI.
+            if re.search(r"\d", doi.split("/", 1)[1]):
+                seen[doi.lower()].add(name)
+    problems = []
+    for doi, where in sorted(seen.items()):
+        first = sorted(where)[0] + (f" and {len(where) - 1} more" if len(where) > 1 else "")
+        verdict = verdicts.get(doi)
+        if verdict is None:
+            problems.append(f"{doi} on {first}: not in the resolved cache; run check_citations.py inventory and resolve")
+        elif verdict not in OK_VERDICTS and doi not in errata:
+            problems.append(f"{doi} on {first}: {verdict}, and no erratum in {ERRATA.relative_to(ROOT)}")
+    for doi in sorted(errata):
+        if verdicts.get(doi, "match") in OK_VERDICTS:
+            problems.append(f"erratum for {doi} covers nothing: it resolves and matches, or is no longer cited; remove it")
+    counts = dict(pages=len(pages), dois=len(seen), errata=len(errata),
+                  bad=sum(verdicts.get(d) not in OK_VERDICTS for d in seen))
+    return problems, counts
+
+
+def pages_self_test():
+    """Each planted page fails for its reason, and an honest one passes."""
+    verdicts = {"10.1234/ok1": "match", "10.1234/bare2": "nothing to compare", "10.1234/gone3": "unresolved", "10.1234/wrong4": "mismatch"}
+    fixed = {"10.1234/gone3": {}, "10.1234/wrong4": {}}
+    honest = [("a.html", '<a href="https://doi.org/10.1234/ok1">x</a> 10.1234/bare2. 10.1234/gone3 10.1234/wrong4.html; MFPT 10.5601/D')]
+    cases = {
+        "honest": (honest, fixed, 0),
+        "unknown DOI": ([("b.html", "doi:10.1234/new5")], {}, 1),
+        "unresolved without erratum": ([("c.html", "10.1234/gone3")], {}, 1),
+        "mismatch without erratum": ([("d.html", "(10.1234/wrong4)")], {}, 1),
+        "stale erratum": ([("e.html", "10.1234/ok1")], {"10.1234/ok1": {}}, 1),
+    }
+    bad = {name: len(check_pages(pages, verdicts, errata)[0]) for name, (pages, errata, want) in cases.items()
+           if len(check_pages(pages, verdicts, errata)[0]) != want}
+    _, problems = load_errata('[[erratum]]\ndoi = "10.1234/x"\ndate = "16 Dec"\nsites = ["a:1"]\nfinding = "f"\ncorrection = "c"\n')
+    if not problems:
+        bad["undated erratum accepted"] = 0
+    return bad
+
+
+def pages(argv, out_dir, log, start):
+    bad = pages_self_test()
+    if bad:
+        print("self-test FAILED:", bad, file=sys.stderr)
+    out = Path(out_dir)
+    built = [(p.relative_to(out).as_posix(), p.read_text(encoding="utf-8", errors="replace")) for p in sorted(out.rglob("*.html"))]
+    if not built:
+        print(f"no built pages under {out}", file=sys.stderr)
+        return 2
+    verdicts = {r["doi"].lower(): r["verdict"] for r in json.loads(RESOLUTION.read_text(encoding="utf-8"))}
+    errata, problems = load_errata(ERRATA.read_text(encoding="utf-8"))
+    found, counts = check_pages(built, verdicts, errata)
+    problems += found
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    status = 1 if bad or problems else 0
+    print(("FAIL" if status else "PASS") + " page DOIs (FW-67.04): " + json.dumps(counts))
+    if log:
+        record_check(__file__, "FW-67.04", "page-dois", start, status, [RESOLUTION, ERRATA], default_log=LOG,
+                     plan_bead="BD-001", arguments=argv, planted_caught=not bad, problems=len(problems), **counts)
+    return status
+
+
 def main(argv):
+    if argv[:1] == ["pages"]:
+        rest = [a for a in argv[1:] if a != "--log"]
+        if len(rest) != 1:
+            print("usage: check_citations.py pages DIR [--log]", file=sys.stderr)
+            return 2
+        return pages(argv, rest[0], "--log" in argv, monotonic())
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("command", choices=["inventory", "resolve"])
     ap.add_argument("--log", action="store_true", help=f"append a run row to {LOG.relative_to(ROOT)}")

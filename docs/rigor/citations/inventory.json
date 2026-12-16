@@ -1,10 +1,10 @@
 {
  "counts": {
-  "files_scanned": 2830,
-  "files_with_citations": 388,
-  "distinct_dois": 210,
+  "files_scanned": 2853,
+  "files_with_citations": 389,
+  "distinct_dois": 211,
   "distinct_urls": 573,
-  "distinct_author_year": 49,
+  "distinct_author_year": 50,
   "malformed": 3,
   "not_doi": 8
  },
@@ -1068,6 +1068,11 @@
    "dois": 5,
    "urls": 5,
    "author_year": 1
+  },
+  "docs/rigor/citations/errata.toml": {
+   "dois": 6,
+   "urls": 0,
+   "author_year": 4
   },
   "docs/templates/CONTRACT.md": {
    "dois": 0,
@@ -3781,6 +3786,15 @@
    ]
   },
   {
+   "doi": "10.1021/acs.jchemed.4c00102",
+   "sites": [
+    [
+     "docs/rigor/citations/errata.toml",
+     12
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/acs.jchemed.4c00102.s001",
    "sites": [
     [
@@ -3790,6 +3804,10 @@
     [
      "docs/lab-notebook/ice/research.html",
      47
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     9
     ]
    ]
   },
@@ -3838,6 +3856,10 @@
     [
      "docs/lab-notebook/reversible-coating/criteria.md",
      3
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     19
     ]
    ]
   },
@@ -3847,6 +3869,10 @@
     [
      "docs/lab-notebook/reversible-coating/RESULTS.md",
      79
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     16
     ]
    ]
   },
@@ -4940,6 +4966,14 @@
     [
      "docs/lab-notebook/heat-flow/trial.md",
      3
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     23
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     27
     ]
    ]
   },
@@ -6874,7 +6908,7 @@
    "sites": [
     [
      "web/src/smoke.ts",
-     14
+     17
     ]
    ]
   },
@@ -15061,6 +15095,19 @@
    ]
   },
   {
+   "ref": "Schwab et al. 2024",
+   "sites": [
+    [
+     "docs/rigor/citations/errata.toml",
+     12
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     13
+    ]
+   ]
+  },
+  {
    "ref": "Serrano et al. 2021",
    "sites": [
     [
@@ -15156,6 +15203,14 @@
   {
    "ref": "Terryn et al. 2022",
    "sites": [
+    [
+     "docs/rigor/citations/errata.toml",
+     19
+    ],
+    [
+     "docs/rigor/citations/errata.toml",
+     20
+    ],
     [
      "web/src/notebook/cards/reversible-coating.json",
      18

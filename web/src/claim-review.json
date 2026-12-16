@@ -8,7 +8,7 @@
   "stats": "1e0a8dbb53d76bab10282c54844f4ba41d1df259f3f988171a9b236de1cf0378",
   "web/src/facts.ts": "b858c66435f315cbacb413556544e172567a3e13de2dc15de6c76a5a62fce454",
   "docs/lab-notebook/TRIALS.toml": "b61d9213a3ea345d1f01df0596627d03ddf669c1f2550e2216e0c4493032f675",
-  "web/src/notebook.ts": "09ac9915f77ecd4bf83d7e5bed7ed18e6aab69b9a3b03a025ddea166c2576866",
+  "web/src/notebook.ts": "f90a1c6a043d470fa4cb738d4be6185a07e2fc69a71c23ec534fbbef49f1ba2d",
   "glance": "5b89f364f8a1d5d59f8da86b4d9d7e2e3e629889c611882b30fa6fa1849079b4",
   "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml": "6198088fc22dcc7678dcc05b5ca042b1fabec555a031837542da053856ed291b",
   "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml": "1f3a3b14be917379c58c620b6b1333d4dd5f8714a6b5728ab5558dbf878fae52",

@@ -1,0 +1,27 @@
+# Citation errata (FW-67.04). The notebook's records are frozen, so a wrong citation in one is corrected here, with a
+# date, and shown on its study page; the record itself is not edited.
+#
+# `python3 -IB planning/tools/check_citations.py pages web/out` fails the site build when a built page shows a DOI
+# that is not in docs/rigor/citations/resolution.json, or one resolved as unresolved or mismatched with no entry here.
+# An entry whose DOI now resolves and matches, or is no longer cited, fails too: remove it.
+
+[[erratum]]
+doi = "10.1021/acs.jchemed.4c00102.s001"
+date = "2026-12-16"
+sites = ["docs/lab-notebook/ice/REPLAY.md:9", "docs/lab-notebook/ice/research.html:47"]
+finding = "No DOI by this name exists: the doi.org handle lookup answers not found, and a Crossref lookup and a DataCite lookup answer 404. It names the supporting-information file of Schwab et al. 2024, 10.1021/acs.jchemed.4c00102, which resolves."
+correction = "Read it as the supporting information of Schwab et al. 2024. The DSC values taken from it are unchanged."
+
+[[erratum]]
+doi = "10.1021/acs.macromol.2c00434.s001"
+date = "2026-12-16"
+sites = ["docs/lab-notebook/reversible-coating/RESULTS.md:79"]
+finding = "No DOI by this name exists: the doi.org handle lookup answers not found, and a Crossref lookup and a DataCite lookup answer 404. It names the supporting-information file of Terryn et al. 2022, 10.1021/acs.macromol.2c00434, which resolves."
+correction = "Read it as the supporting information of Terryn et al. 2022. What the page takes from it is unchanged."
+
+[[erratum]]
+doi = "10.17632/ygxk82g498.1"
+date = "2026-12-16"
+sites = ["docs/lab-notebook/heat-flow/trial.md:3"]
+finding = "The protocol credits this dataset to Fantucci et al. DataCite lists one creator, Francesco Goia, and the year 2018."
+correction = "Cite it as Goia (2018), Mendeley Data, 10.17632/ygxk82g498.1. The four measured histories used are the same."
