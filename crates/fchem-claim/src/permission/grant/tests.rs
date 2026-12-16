@@ -719,6 +719,52 @@ fn gr7_threshold_from_the_kver_fixture_and_each_missing_condition() {
     crate::test_support::emit("bd450_04_gr7.jsonl", &lines);
 }
 
+/// FW-68.04: an endpoint narrowed to one population (`EndpointRequirement::with_population`, which nothing called
+/// before) is decided there and refused for the same grant and request when narrowed elsewhere. Without this test
+/// the endpoint's population was always `None`, so the narrowing clause in `authorize` never ran.
+#[test]
+fn fw_68_04_an_endpoint_narrowed_to_a_population_refuses_threshold_uses_outside_it() {
+    let molar = ClaimSpec {
+        key: "molar_mass.butanediol",
+        quantity: QuantityKind::Definitional,
+        numerical: NumericalKind::Enclosure,
+        value: 90.12,
+        seed: 50,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    let kver = fixture::kver(&molar, 90.114_86, 90.127_04, 1);
+    let request = GrantRequest {
+        scope: SR0_SCOPE,
+        kver: Some(&kver),
+        ..GrantRequest::default()
+    };
+    let set = grant(&molar, &request, &v1()).unwrap();
+    let key = fixture::key("molar_mass.butanediol");
+    let granted = TargetFrameRef::from_full_bytes([0x13; 32]);
+    let elsewhere = TargetFrameRef::from_full_bytes([0x14; 32]);
+    let threshold = UseRequest::Threshold {
+        endpoint: &key,
+        threshold: 90.0,
+        population: granted,
+    };
+    let accepting = || EndpointRequirement::accepting(&[UsePermission::AbsoluteThreshold]);
+
+    let here = set
+        .authorize(molar.id(), &threshold, &accepting().with_population(granted))
+        .unwrap();
+    assert_eq!(here.decision().unwrap().side(), super::super::Side::Above);
+
+    let refused = set
+        .authorize(molar.id(), &threshold, &accepting().with_population(elsewhere))
+        .unwrap_err();
+    assert_eq!(refused.code, RefusalCode::PermissionExceeded);
+
+    // Control: the identical request with no narrowing is decided, so the refusal comes from the endpoint's
+    // population alone. An authorizer that ignored that population would pass this line and fail the one above.
+    assert!(set.authorize(molar.id(), &threshold, &accepting()).is_ok());
+}
+
 #[test]
 fn gr0_no_useful_bound_out_of_domain_and_noclaim_each_refuse_with_no_grant() {
     let mut lines = Vec::new();

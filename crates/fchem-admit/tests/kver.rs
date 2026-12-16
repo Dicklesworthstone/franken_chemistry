@@ -341,6 +341,22 @@ fn caller_intervals_models_and_measurements_are_refused() {
     );
     let cases: Vec<(&str, ChemClaim<f64>, Definition, RefusalCode)> = vec![
         (
+            "reversed-endpoints",
+            // The convenience constructor sorts its arguments. Preserve the
+            // caller's order to exercise K-VER on an actually inverted claim.
+            with_numerical(
+                lo,
+                NumericalCertificate {
+                    lo: hi,
+                    hi: lo,
+                    ..NumericalCertificate::enclosure(lo, hi)
+                },
+                &[],
+            ),
+            def.clone(),
+            deny,
+        ),
+        (
             "widened",
             definitional("kver.value", lo, lo.next_down(), hi),
             def.clone(),

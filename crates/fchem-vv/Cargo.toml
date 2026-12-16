@@ -205,5 +205,15 @@ required-features = ["gauntlet"]
 name = "oc_envelope_e2e"
 required-features = ["gauntlet"]
 
+# FW-68.04: the registered OC records' printed tails, and the power-arm driver no test reached before.
+[[test]]
+name = "oc_power_arm"
+required-features = ["gauntlet"]
+
+# FW-68.04: the fchem-liveness binary's exit contract over the real registry and sources.
+[[test]]
+name = "liveness_cli"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true
