@@ -67,6 +67,20 @@ fn formula_case(input: &str, canonical: &str, outcome: &str) {
     check(crate::admit(&format!("formula {input}")), "colour", outcome);
 }
 
+/// A row naming the wrong refusal code, the wrong admission colour or the wrong answer fails, so a passing table
+/// is not a runner that accepts anything. The corrected row passes.
+#[test]
+fn planted_rows_with_wrong_expectations_fail() {
+    let fails = |input: &str, canonical: &str, outcome: &str| {
+        std::panic::catch_unwind(|| formula_case(input, canonical, outcome)).is_err()
+    };
+    let unknown = "FCHEM-ID-UNKNOWN-ELEMENT";
+    assert!(fails("Xx", "FCHEM-NUM-OVERFLOW", unknown));
+    assert!(fails("Xx", unknown, "FCHEM-NUM-OVERFLOW"));
+    assert!(fails("H2O", "H3O", "Verified"));
+    formula_case("Xx", unknown, unknown);
+}
+
 #[test]
 fn composition_and_mass() {
     let data = toml::parse(TABLE).unwrap();

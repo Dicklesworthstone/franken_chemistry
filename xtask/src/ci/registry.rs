@@ -50,7 +50,7 @@ impl Dirs {
 pub struct Arm {
     /// The workspace package containing this integration test.
     pub package: &'static str,
-    /// The `[[test]]` target (`tests/<target>.rs`).
+    /// The `[[test]]` target (`tests/<target>.rs`), or a bridge's test module (`src/<module>.rs`).
     pub target: &'static str,
     /// The test function.
     pub test: &'static str,
@@ -69,6 +69,17 @@ pub enum Kind {
         package: &'static str,
         /// Its test targets.
         tests: &'static [&'static str],
+    },
+    /// `cargo test -j 1 --locked --no-fail-fast --manifest-path <manifest> --lib <module>::` through the rch shim, for
+    /// a crate with its own workspace (the web/wasm bridge). libtest names its tests `<module>::<test>`, and so do its
+    /// arms; the arm sources are `<manifest dir>/src/<module>.rs`.
+    Bridge {
+        /// The crate's Cargo.toml, relative to the workspace root.
+        manifest: &'static str,
+        /// Its package name.
+        package: &'static str,
+        /// The test module inside its library.
+        module: &'static str,
     },
     /// The plan lists it; it does not exist yet (a named failure).
     Missing {
@@ -770,6 +781,32 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     },
+    // FW-63: one table through the library, the CLI examples and the bridge's own functions. The bridge has its own
+    // workspace, so the root workspace's batteries cannot reach it.
+    Entry {
+        name: "bridge-edges",
+        lane: Lane::Merge,
+        kind: Kind::Bridge {
+            manifest: "web/wasm/Cargo.toml",
+            package: "fchem-web",
+            module: "edges",
+        },
+        bead: "BD-001",
+        ids: "FW-63.01-.03; crates/fchem-elements/tests/data/edges.toml",
+        timeout_s: 1800,
+        arms: &[
+            arm("fchem-web", "edges", "edges::composition_and_mass", Honest),
+            arm("fchem-web", "edges", "edges::smiles_identity", Honest),
+            arm("fchem-web", "edges", "edges::declared_sides", Honest),
+            arm("fchem-web", "edges", "edges::shared_calibration", Honest),
+            arm(
+                "fchem-web",
+                "edges",
+                "edges::planted_rows_with_wrong_expectations_fail",
+                Planted,
+            ),
+        ],
+    },
     Entry {
         name: "journeys",
         lane: Lane::Merge,
@@ -1320,6 +1357,7 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "weighed-recipe"),
     (Lane::Merge, "exposure-history"),
     (Lane::Merge, "alkane-census"),
+    (Lane::Merge, "bridge-edges"),
     (Lane::Merge, "journeys"),
     (Lane::Nightly, "envelope-battery"),
     (Lane::Nightly, "lab-battery"),
@@ -1368,6 +1406,23 @@ pub fn self_check(registry: &[Entry], expected: &[(Lane, &str)]) -> Vec<String> 
                 }
             }
         }
+        if let Kind::Bridge {
+            package, module, ..
+        } = e.kind
+        {
+            for a in e.arms {
+                let named = a
+                    .test
+                    .strip_prefix(module)
+                    .and_then(|t| t.strip_prefix("::"));
+                if a.package != package || a.target != module || named.is_none_or(str::is_empty) {
+                    findings.push(format!(
+                        "registry: `{}` does not run {}::{} for arm {}",
+                        e.name, a.package, a.target, a.test
+                    ));
+                }
+            }
+        }
         if !e.arms.iter().any(|a| a.dirs.planted()) {
             findings.push(format!(
                 "registry: `{}` has no planted arm (CGR-06)",
@@ -1384,6 +1439,19 @@ pub fn self_check(registry: &[Entry], expected: &[(Lane, &str)]) -> Vec<String> 
 /// The source file of an arm, under the workspace root.
 #[must_use]
 pub fn arm_file(root: &Path, arm: &Arm) -> std::path::PathBuf {
+    for e in REGISTRY {
+        if let Kind::Bridge {
+            manifest, package, ..
+        } = e.kind
+            && package == arm.package
+        {
+            let dir = Path::new(manifest).parent().unwrap_or(Path::new(""));
+            return root
+                .join(dir)
+                .join("src")
+                .join(format!("{}.rs", arm.target));
+        }
+    }
     let base = if arm.package == "xtask" {
         root.join("xtask")
     } else {
@@ -1435,20 +1503,23 @@ pub fn check_arm_sources(root: &Path, registry: &[Entry]) -> Vec<String> {
                     e.name,
                     path.display()
                 )),
-                Ok(src) => match scan_test(&src, arm.test) {
-                    None => findings.push(format!(
-                        "{}: arm `{}::{}` is not a #[test] in {}",
-                        e.name,
-                        arm.target,
-                        arm.test,
-                        path.display()
-                    )),
-                    Some(true) => findings.push(format!(
-                        "{}: arm `{}::{}` is #[ignore]d (CGR-06)",
-                        e.name, arm.target, arm.test
-                    )),
-                    Some(false) => {}
-                },
+                // A bridge arm is named `<module>::<test>`, as libtest reports it; the source declares `fn <test>`.
+                Ok(src) => {
+                    match scan_test(&src, arm.test.rsplit("::").next().unwrap_or(arm.test)) {
+                        None => findings.push(format!(
+                            "{}: arm `{}::{}` is not a #[test] in {}",
+                            e.name,
+                            arm.target,
+                            arm.test,
+                            path.display()
+                        )),
+                        Some(true) => findings.push(format!(
+                            "{}: arm `{}::{}` is #[ignore]d (CGR-06)",
+                            e.name, arm.target, arm.test
+                        )),
+                        Some(false) => {}
+                    }
+                }
             }
         }
     }

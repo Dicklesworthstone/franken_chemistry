@@ -153,6 +153,24 @@ pub fn cargo_test_args(package: &str, targets: &BTreeSet<&str>) -> Vec<String> {
     args
 }
 
+/// The arguments of a [`Kind::Bridge`] run.
+#[must_use]
+pub fn bridge_test_args(manifest: &str, module: &str) -> Vec<String> {
+    [
+        "test",
+        "-j",
+        "1",
+        "--locked",
+        "--no-fail-fast",
+        "--manifest-path",
+        manifest,
+        "--lib",
+        &format!("{module}::"),
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
 fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
     let invocation = match entry.kind {
         Kind::Xtask(args) => {
@@ -188,6 +206,12 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
             program: cfg.cargo.clone(),
             args: cargo_test_args(package, &tests.iter().copied().collect()),
         },
+        Kind::Bridge {
+            manifest, module, ..
+        } => Invocation::Program {
+            program: cfg.cargo.clone(),
+            args: bridge_test_args(manifest, module),
+        },
         Kind::Missing { owner } => Invocation::Missing {
             owner: owner.to_owned(),
         },
@@ -208,6 +232,7 @@ fn kind_label(kind: &Kind) -> &'static str {
     match kind {
         Kind::Xtask(_) => "xtask",
         Kind::Battery { .. } => "battery",
+        Kind::Bridge { .. } => "bridge",
         Kind::Missing { .. } => "missing",
         Kind::NoGithubActions => "in-process",
         Kind::Journeys => "journeys",
@@ -388,10 +413,12 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
     // Arm runs: one `cargo test` per package over the suites of the checks that are not batteries (a battery's own run
     // carries its arms).
     let mut suites: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for e in entries
-        .iter()
-        .filter(|e| !matches!(e.kind, Kind::Battery { .. } | Kind::Missing { .. }))
-    {
+    for e in entries.iter().filter(|e| {
+        !matches!(
+            e.kind,
+            Kind::Battery { .. } | Kind::Bridge { .. } | Kind::Missing { .. }
+        )
+    }) {
         for a in e.arms {
             suites.entry(a.package).or_default().insert(a.target);
         }
@@ -443,7 +470,7 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
             continue;
         }
         let (source, source_outcome) = match e.kind {
-            Kind::Battery { .. } => (
+            Kind::Battery { .. } | Kind::Bridge { .. } => (
                 format!("{}{}", result.stdout, result.stderr),
                 result.outcome.clone(),
             ),
@@ -562,6 +589,9 @@ fn render_lines(
             Kind::Battery { package, tests } => {
                 format!("cargo test -p {package} --test {}", tests.join(" --test "))
             }
+            Kind::Bridge {
+                manifest, module, ..
+            } => format!("cargo test --manifest-path {manifest} --lib {module}::"),
             Kind::Missing { owner } => format!("missing (owner {owner})"),
             Kind::NoGithubActions => "in-process".to_owned(),
             Kind::Journeys => "xtask journey run (every EveryMerge journey)".to_owned(),
@@ -605,7 +635,9 @@ fn render_lines(
                 .render(),
         );
         let source = match e.kind {
-            Kind::Battery { .. } => format!("{}{}", j.result.stdout, j.result.stderr),
+            Kind::Battery { .. } | Kind::Bridge { .. } => {
+                format!("{}{}", j.result.stdout, j.result.stderr)
+            }
             _ => e
                 .arms
                 .iter()

@@ -50,6 +50,9 @@ fn listing(lane: Lane) -> String {
             Kind::Battery { package, tests } => {
                 format!("cargo test -p {package} --test {}", tests.join(" --test "))
             }
+            Kind::Bridge {
+                manifest, module, ..
+            } => format!("cargo test --manifest-path {manifest} --lib {module}::"),
             Kind::Missing { owner } => {
                 format!("MISSING (owner {owner}): fails every run until it exists")
             }

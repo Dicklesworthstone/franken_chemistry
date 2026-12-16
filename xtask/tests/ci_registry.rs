@@ -138,6 +138,68 @@ fn merge_runs_the_user_workflow_integration_targets() {
 }
 
 #[test]
+fn merge_runs_the_bridge_edge_tables_in_the_bridge_workspace() {
+    use xtask::ci::run::bridge_test_args;
+
+    let merge = registry::lane_entries(REGISTRY, Lane::Merge);
+    let entry = **merge.iter().find(|e| e.name == "bridge-edges").unwrap();
+    let Kind::Bridge {
+        manifest,
+        package,
+        module,
+    } = entry.kind
+    else {
+        panic!("bridge-edges should run the bridge's edge tables");
+    };
+    assert_eq!(
+        (manifest, package, module),
+        ("web/wasm/Cargo.toml", "fchem-web", "edges")
+    );
+    let args = bridge_test_args(manifest, module);
+    assert!(
+        args.windows(2)
+            .any(|w| w[0] == "--manifest-path" && w[1] == "web/wasm/Cargo.toml"),
+        "{args:?}"
+    );
+    assert!(
+        args.windows(2)
+            .any(|w| w[0] == "--lib" && w[1] == "edges::"),
+        "{args:?}"
+    );
+    for test in [
+        "composition_and_mass",
+        "smiles_identity",
+        "declared_sides",
+        "shared_calibration",
+    ] {
+        let name = format!("edges::{test}");
+        assert!(
+            entry.arms.iter().any(|a| a.test == name && a.dirs.honest()),
+            "{name}"
+        );
+    }
+
+    // An arm outside the module, or in another package, cannot supply evidence.
+    for (package, test) in [
+        ("fchem-web", "composition_and_mass"),
+        ("fchem-web", "more::composition_and_mass"),
+        ("fchem-formula", "edges::composition_and_mass"),
+    ] {
+        let arms: &'static [Arm] = Box::leak(Box::new([Arm {
+            package,
+            target: "edges",
+            test,
+            dirs: Dirs::Planted,
+        }]));
+        let findings = self_check(&[Entry { arms, ..entry }], &[]);
+        assert!(
+            findings.iter().any(|f| f.contains("does not run")),
+            "{package} {test}: {findings:?}"
+        );
+    }
+}
+
+#[test]
 fn a_battery_cannot_claim_unscheduled_arms() {
     let mut entry = *REGISTRY
         .iter()
