@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
 import thermal_crystal as crystal
 import thermal_equilibrium as equilibrium
+import thermal_pressure
 import thermal_activity as activity
 import thermal_history as history
 import thermal_witness as witness
@@ -464,6 +465,10 @@ def calculate(op, args):
         return history.history(props, **args)
     supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
                  "phase_curve": equilibrium.phase_curve,
+                 "pressure_consistency": thermal_pressure.pressure_consistency,
+                 "pressure_interval": thermal_pressure.pressure_interval,
+                 "pressure_branches": thermal_pressure.pressure_branches,
+                 "pressure_drift": thermal_pressure.pressure_drift,
                  "phase_contrast": activity.phase_contrast,
                  "phase_partition": activity.phase_partition,
                  "phase_readout": activity.phase_readout,

@@ -22,6 +22,9 @@ REPLAYS = {
     "surface": ROOT / "docs/delivery/BD-554/surface_replay.py",
     "contact": ROOT / "docs/delivery/BD-554/contact_replay.py",
     "thermal": THERMAL / "replay.py",
+    "pressure-transfer": ROOT / "docs/delivery/BD-554/pressure_transfer.py",
+    "pressure-missing": ROOT / "docs/delivery/BD-554/pressure_transfer.py",
+    "pressure-branches": ROOT / "docs/delivery/BD-554/pressure_transfer.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -43,6 +46,9 @@ REPLAYS = {
 # Exact reports include every miss and separate the locked comparison from
 # later diagnostics. Each scorer also checks its own source and prediction locks.
 REPORT_HASHES = {
+    "pressure-transfer": "15ff54d068c89da8fe2440b79bb65f014958854cddb4f0fdaa924fccbf155bec",
+    "pressure-missing": "bf7f80a1861e597067f8b795e3f142abc491c96ddabe388fc0f24d80dfee3f48",
+    "pressure-branches": "ae341caf5584b24c3660c8f4f873f1649767186240fa1c979da8ca22098a8115",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -128,6 +134,8 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
+    elif name in ("pressure-missing", "pressure-branches"):
+        command.append("--" + name.removeprefix("pressure-"))
     elif name in ("alcohol-forms", "alcohol-groups", "alcohol-transfer"):
         command.append("--" + name.removeprefix("alcohol-"))
     elif name == "triester-readout":

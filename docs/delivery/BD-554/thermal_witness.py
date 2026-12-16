@@ -15,9 +15,10 @@ class Isotherm:
         grid = prepared[0][0]
         check(bounded(temperature, grid[0], grid[-1]), "temperature outside phase data", eq.REPAIR)
         t = Fraction(temperature)
-        rt = Fraction(R)*t
+        gas = eq.gas_constant(prepared)
+        rt = gas*t
         self.chi = float(liquid[side]/rt)
-        self.drives = [{name: float(curves[side].at(t)/Fraction(R)) for name, curves in forms.items()}
+        self.drives = [{name: float(curves[side].at(t)/gas) for name, curves in forms.items()}
                        for _, forms, _ in prepared]
         # Larger liquid and smaller solid interactions favor precipitation
         # for every possible contact, including an off-composition crystal.
