@@ -40,14 +40,28 @@ pub struct Quantity {
     pub nominal: Rational,
     /// The exact interval over the datasheet ranges.
     pub range: (Rational, Rational),
-    /// The nominal claim's admission.
-    pub admitted_nominal: Admitted,
-    /// The range claim's admission.
-    pub admitted_range: Admitted,
+    /// The nominal claim's admission; read through [`Quantity::admitted_nominal`].
+    admitted_nominal: Admitted,
+    /// The range claim's admission; read through [`Quantity::admitted_range`].
+    admitted_range: Admitted,
     /// What the nominal value is conditional on: table version, predicate and input claims (BD-551.04; G-ID-92).
     pub conditional_nominal: String,
     /// What the range value is conditional on.
     pub conditional_range: String,
+}
+
+impl Quantity {
+    /// The nominal claim's admission (FW-56.03: read-only, so it can hold only what K-VER admitted).
+    #[must_use]
+    pub fn admitted_nominal(&self) -> &Admitted {
+        &self.admitted_nominal
+    }
+
+    /// The range claim's admission.
+    #[must_use]
+    pub fn admitted_range(&self) -> &Admitted {
+        &self.admitted_range
+    }
 }
 
 /// The stage's result.
@@ -451,12 +465,12 @@ impl StageImpl for StoichiometryStage {
                                  {}, {}, {}, {}; index at the nominals: {}; index over the ranges: {}; balance at the \
                                  nominals: {}; balance over the ranges: {}; {SCOPE_NOTE}",
                             s.isocyanate.0,
-                            s.index.admitted_nominal.semantics,
-                            s.index.admitted_range.semantics,
-                            s.index.admitted_nominal.receipt,
-                            s.index.admitted_range.receipt,
-                            s.equivalents.admitted_nominal.receipt,
-                            s.equivalents.admitted_range.receipt,
+                            s.index.admitted_nominal.semantics(),
+                            s.index.admitted_range.semantics(),
+                            s.index.admitted_nominal.receipt(),
+                            s.index.admitted_range.receipt(),
+                            s.equivalents.admitted_nominal.receipt(),
+                            s.equivalents.admitted_range.receipt(),
                             s.index.conditional_nominal,
                             s.index.conditional_range,
                             s.equivalents.conditional_nominal,
@@ -465,15 +479,15 @@ impl StageImpl for StoichiometryStage {
                     ),
                 ];
                 produced.extend(receipts.map(|(key, admission)| {
-                    (key.to_owned(), Value::Id(admission.receipt.clone()))
+                    (key.to_owned(), Value::Id(admission.receipt().to_owned()))
                 }));
                 StageReport {
                     outcome: StageOutcome::Evaluated,
                     produced,
                     consumed,
                     spans: Vec::new(),
-                    colour: Some(s.index.admitted_nominal.colour.into()),
-                    policy: Some(s.index.admitted_nominal.policy.clone()),
+                    colour: Some(s.index.admitted_nominal.colour().into()),
+                    policy: Some(s.index.admitted_nominal.policy().to_owned()),
                 }
             }
             Err(NotIdentified::Refused { by, code, decides }) => StageReport {

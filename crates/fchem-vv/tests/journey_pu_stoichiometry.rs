@@ -165,14 +165,14 @@ fn stage_two_gives_the_exact_index_and_balance_verified_through_kver() {
         );
         // §45.5 rule 3 (PD-483): the exact nominal is ExactValue; the datasheet-range interval is CertifiedEnclosure.
         assert_eq!(
-            (q.admitted_nominal.semantics, q.admitted_range.semantics),
+            (q.admitted_nominal().semantics(), q.admitted_range().semantics()),
             ("ExactValue", "CertifiedEnclosure"),
             "{what}"
         );
-        for a in [&q.admitted_nominal, &q.admitted_range] {
-            assert_eq!(a.colour, "Verified", "{what}");
+        for a in [&q.admitted_nominal(), &q.admitted_range()] {
+            assert_eq!(a.colour(), "Verified", "{what}");
             assert!(
-                a.policy.starts_with("b3:") && !a.receipt.is_empty(),
+                a.policy().starts_with("b3:") && !a.receipt().is_empty(),
                 "{what}"
             );
         }
@@ -188,14 +188,14 @@ fn stage_two_gives_the_exact_index_and_balance_verified_through_kver() {
         )
         .input(RECIPE, b3(&files[RECIPE]))
         .colour(Some("Verified"))
-        .and_then(|l| l.policy(Some(&s.index.admitted_nominal.policy)))
+        .and_then(|l| l.policy(Some(&s.index.admitted_nominal().policy())))
         .expect("log line")
         .extra("nco_oh_index", json_str(&s.index.nominal.to_string()))
         .extra(
             "exact_equivalents_balance",
             json_str(&s.equivalents.nominal.to_string()),
         )
-        .extra("kver_receipt", json_str(&s.index.admitted_nominal.receipt)),
+        .extra("kver_receipt", json_str(&s.index.admitted_nominal().receipt())),
     );
     log.finish();
 }
@@ -298,8 +298,8 @@ fn compile_index(files: &Files) -> Result<(Rational, String), NotIdentified> {
     let get = |p: &str| files.get(p).map(Vec::as_slice);
     let (_, compiled) = identity::compile(&get, None)?;
     let s = stoichiometry::stoichiometry(&compiled, compiled.spec.id().content_hash().0, [6; 32])?;
-    assert_eq!(s.index.admitted_nominal.colour, "Verified");
-    Ok((s.index.nominal, s.index.admitted_nominal.policy))
+    assert_eq!(s.index.admitted_nominal().colour(), "Verified");
+    Ok((s.index.nominal, s.index.admitted_nominal().policy().to_owned()))
 }
 
 /// `x` rounds to `tenths / 10` at one decimal: |x - tenths/10| < 1/20.
@@ -814,7 +814,7 @@ fn rescaling_and_reordering_keep_the_formulation_id_and_the_index() {
                 .input("seed", seed_input(seed))
                 .input(RECIPE, b3(&f[RECIPE]))
                 .colour(Some("Verified"))
-                .and_then(|l| l.policy(Some(&s.index.admitted_nominal.policy)))
+                .and_then(|l| l.policy(Some(&s.index.admitted_nominal().policy())))
                 .expect("log line")
                 .extra("relation", json_str("rescale"))
                 .extra("factor", json_str(&format!("{p}/{q}"))),

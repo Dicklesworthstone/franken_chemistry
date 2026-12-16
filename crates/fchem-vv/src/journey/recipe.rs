@@ -48,22 +48,55 @@ pub struct Fraction {
     pub basis: &'static str,
 }
 
-/// What K-VER admitted.
+/// What K-VER admitted. Only [`admit_under`] builds one, from an admission K-VER made and a receipt it stored, so
+/// the fields are private and read through getters (FW-56.03: a status is derived, never assigned).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Admitted {
+    colour: &'static str,
+    policy: String,
+    receipt: String,
+    lo: f64,
+    hi: f64,
+    semantics: &'static str,
+}
+
+impl Admitted {
     /// The admitted colour's name (`Verified`).
-    pub colour: &'static str,
+    #[must_use]
+    pub fn colour(&self) -> &'static str {
+        self.colour
+    }
+
     /// The admission policy fingerprint, `b3:<hex64>`.
-    pub policy: String,
+    #[must_use]
+    pub fn policy(&self) -> &str {
+        &self.policy
+    }
+
     /// The K-VER admission receipt id the admitter stored.
-    pub receipt: String,
-    /// The admitted interval.
-    pub lo: f64,
-    /// The admitted interval.
-    pub hi: f64,
+    #[must_use]
+    pub fn receipt(&self) -> &str {
+        &self.receipt
+    }
+
+    /// The admitted interval's lower end.
+    #[must_use]
+    pub fn lo(&self) -> f64 {
+        self.lo
+    }
+
+    /// The admitted interval's upper end.
+    #[must_use]
+    pub fn hi(&self) -> f64 {
+        self.hi
+    }
+
     /// K-VER's §45.5 numerical semantics of the recomputation: `ExactValue` (bound provenance `Proof`) for an exact
     /// point, `CertifiedEnclosure` (`VerifiedInterval`) for an interval (rule 3; PD-483).
-    pub semantics: &'static str,
+    #[must_use]
+    pub fn semantics(&self) -> &'static str {
+        self.semantics
+    }
 }
 
 /// The capsule's exact fraction on the declared mass basis, checked against the declared value.

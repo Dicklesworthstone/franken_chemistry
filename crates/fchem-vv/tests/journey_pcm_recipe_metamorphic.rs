@@ -265,7 +265,7 @@ fn exact_mass_rescaling_keeps_w_pcm_three_tenths_and_verified() {
         .unwrap_or_else(|e| panic!("{}", fail(&not_identified(&e))));
         let admitted = recipe::admit(&claim, &definition)
             .unwrap_or_else(|e| panic!("{}", fail(&not_identified(&e))));
-        assert_eq!(admitted.colour, "Verified", "{}", fail("not Verified"));
+        assert_eq!(admitted.colour(), "Verified", "{}", fail("not Verified"));
         log.push(
             LogLine::check("BD-067.06", "metamorphic", t)
                 .journey(&id, "fchem-vv")
@@ -273,7 +273,7 @@ fn exact_mass_rescaling_keeps_w_pcm_three_tenths_and_verified() {
                 .input("seed", seed_input(seed))
                 .input(RECIPE, b3(&f[RECIPE]))
                 .colour(Some("Verified"))
-                .and_then(|l| l.policy(Some(&admitted.policy)))
+                .and_then(|l| l.policy(Some(&admitted.policy())))
                 .expect("log line")
                 .extra("factor", format!("\"{}/{}\"", k.0, k.1))
                 .extra("w_pcm", format!("\"{}\"", w.w)),

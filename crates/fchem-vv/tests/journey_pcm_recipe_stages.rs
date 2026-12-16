@@ -655,14 +655,14 @@ fn w_pcm_is_three_tenths_exact_and_verified_only_through_kver() {
         let admitted = recipe::admit(&claim, &definition)
             .map_err(|e| not_identified(&e))
             .expect("K-VER");
-        assert_eq!(admitted.colour, "Verified");
+        assert_eq!(admitted.colour(), "Verified");
         assert!(
-            admitted.lo <= 0.3 && 0.3 <= admitted.hi,
+            admitted.lo() <= 0.3 && 0.3 <= admitted.hi(),
             "[{}, {}]",
-            admitted.lo,
-            admitted.hi
+            admitted.lo(),
+            admitted.hi()
         );
-        assert!(!admitted.receipt.is_empty());
+        assert!(!admitted.receipt().is_empty());
         log.push(
             line(
                 "BD-067.04",
@@ -674,13 +674,13 @@ fn w_pcm_is_three_tenths_exact_and_verified_only_through_kver() {
             )
             .input(&index.recipe, b3(get(&index.recipe).expect("recipe")))
             .colour(Some("Verified"))
-            .and_then(|l| l.policy(Some(&admitted.policy)))
+            .and_then(|l| l.policy(Some(&admitted.policy())))
             .expect("log line")
             .extra("profile", format!("\"{profile}\""))
             .extra("w_pcm", format!("\"{}\"", f.w))
-            .extra("kver_receipt", format!("\"{}\"", admitted.receipt)),
+            .extra("kver_receipt", format!("\"{}\"", admitted.receipt())),
         );
-        policies.push(admitted.policy);
+        policies.push(admitted.policy().to_owned());
     }
     let t = Instant::now();
     let receipt = run_profile(
