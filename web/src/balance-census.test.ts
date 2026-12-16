@@ -1,6 +1,6 @@
 /** FW-64.04. Finite bookkeeping test. No inference about whether a reaction occurs. */
 import { expect, test } from "bun:test";
-import { rustAtBuild } from "./facts";
+import { censusEngine } from "./census-engine";
 
 // The four columns after the two names are explicit H, C, N, O atom counts.
 // The reference equations never call the engine's formula parser.
@@ -58,7 +58,7 @@ function gcd(a: bigint, b: bigint): bigint {
   return b === 0n ? a : gcd(b, a % b);
 }
 
-const engine = rustAtBuild();
+const engine = censusEngine();
 function solve(left: Species[], right: Species[]): bigint[] | null {
   const args = ["--balance", ...left.map(x => x[0]), "--to", ...right.map(x => x[0])];
   const { status, json, line } = engine.formula(args);

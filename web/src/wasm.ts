@@ -93,6 +93,12 @@ if (imports.length) throw Error("the engine must import nothing, but imports " +
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
 weighingStrip(wrap(new WebAssembly.Instance(mod)), await fixture("recipes"), await fixture("weighings"), true);
+// Exercise the optimized module before installation. Bind the tests to the
+// bytes already in memory, even if the build path is reused concurrently.
+await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts"], web, {
+  FCHEM_CENSUS_WASM: resolve(candidate),
+  FCHEM_CENSUS_SHA256: Bun.SHA256.hash(bytes, "hex"),
+});
 await Bun.write(out, bytes);
 const gz = Bun.gzipSync(new Uint8Array(bytes)).length;
 console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} packaged, ${kb(gz)} gzipped -> ${out}`);

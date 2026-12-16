@@ -1,6 +1,6 @@
 /** FW-64.01. Constitutional isomers only. https://oeis.org/A000602 has offset 0. */
 import { expect, test } from "bun:test";
-import { rustAtBuild } from "./facts";
+import { censusEngine } from "./census-engine";
 
 const counts = [1, 1, 1, 2, 3, 5, 9, 18, 35, 75, 159, 355];
 type Tree = number[][];
@@ -56,7 +56,7 @@ function spellings(tree: Tree): Set<string> {
   return texts;
 }
 
-const engine = rustAtBuild();
+const engine = censusEngine();
 function read(text: string, tree: Tree, key: string): { id: string; canonical: string } {
   const { status, json, line } = engine.smiles(text);
   const n = tree.length;
