@@ -1,4 +1,6 @@
 """Check phase and exchange predictions against analytic limits and independent phase curves."""
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from itertools import product
 from math import exp, log
 from pathlib import Path
@@ -399,13 +401,21 @@ class LiquidusTransfer(unittest.TestCase):
         return dict(operation="liquidus_transfer",
                     inputs=dict(pressure_Pa=100000, observations=rows, **extra))
 
+    def only_conflict(self, result, model="ideal"):
+        self.assertTrue(result[model]["excluded"])
+        hits = result[model]["conflicts"]
+        self.assertEqual(len(hits), 1, hits)
+        return hits[0]
+
     def test_unknown_last_crystal_needs_a_blocker_for_each_choice(self):
         rows = [self.row("AB", [.45,.5], 260, 261), self.row("AC", [.75,.8], 230, 240),
                 self.row("DB", [.2,.25], 240, 250)]
         result = run_cli(self.request(rows))
         self.assertEqual((result["colour"], result["admitted"], result["grants"]), ("Estimated",False,[]))
-        conflict, = result["ideal"]["conflicts"]
+        conflict = self.only_conflict(result)
         self.assertEqual(conflict["warmer_index"], 0)
+        self.assertAlmostEqual(conflict["mixed_solid"]["stabilization_J_mol_lower"],
+                               R*260*log(.75/.55))
         for i, species, high, gap in [(1,"A",.5,20), (2,"B",.55,10)]:
             b = conflict["blockers"][species]
             self.assertEqual((b["colder_index"], b["temperature_gap_K"]), (i,gap))
@@ -434,8 +444,114 @@ class LiquidusTransfer(unittest.TestCase):
         rows[1]["temperature_K"][1] = 251
         self.assertFalse(thermal.estimate(self.request(rows))["ideal"]["excluded"])
         tiny = [self.row("AB", 5e-324, 300), self.row("AC", 1, 290), self.row("BC", 1, 290)]
-        witness, = run_cli(self.request(tiny))["ideal"]["conflicts"]
+        witness = self.only_conflict(run_cli(self.request(tiny)))
         self.assertGreater(witness["blockers"]["A"]["ln_activity_cold_over_warm_lower"], 740)
+
+    def test_mixed_solid_energy_and_conditional_composition(self):
+        # A and B can have the same pure melting point 260 K, each with
+        # saturation .8 at 250 K. An ideal AB solid and liquid then tie at
+        # x=.5 and 260 K. The AC and DB liquids need not freeze out A or B.
+        rows = [self.row("AB", .5, 260), self.row("AC", .75, 250), self.row("DB", .25, 250)]
+        conflict = self.only_conflict(run_cli(self.request(rows)))
+        solid = conflict["mixed_solid"]
+        required = solid["stabilization_J_mol_lower"]
+        self.assertAlmostEqual(required, R*260*log(1.5))
+        self.assertLess(required, R*260*log(2))
+        self.assertFalse(solid["ideal_solid_excluded"])
+        for k in "AB":
+            lo,hi = solid["ideal_solid_mole_fraction_limits"][k]
+            self.assertLessEqual(lo, 1/3)
+            self.assertGreaterEqual(hi, 2/3)
+            self.assertAlmostEqual(lo, 1/3)
+            self.assertAlmostEqual(hi, 2/3)
+        # A size mismatch lowers both warm activities. The colder
+        # mixtures have equal sizes, hence unit activity coefficients.
+        params = dict(subgroups={"CH2":["1",1,1]}, interaction_K={"1":{}})
+        counts = {k:{"CH2":1 if k in "AC" else 9} for k in "ABCD"}
+        self.assertLess(sum(.5*v*exp(1-v) for v in (.2,1.8)), .75)
+        out = thermal.estimate(self.request(rows, counts=counts, parameters=params))
+        self.assertEqual(out["ideal"], dict(excluded=True, conflicts=[conflict]))
+        mixed = self.only_conflict(out,"unifac")["mixed_solid"]
+        self.assertTrue(mixed["ideal_solid_excluded"])
+        self.assertIsNone(mixed["ideal_solid_mole_fraction_limits"])
+        rows = [self.row("AB", 1, 260), self.row("AC", 1, 240)]
+        self.assertIsNone(self.only_conflict(thermal.estimate(self.request(rows)))["mixed_solid"])
+
+    def test_unifac_bounds_contain_direct_activities(self):
+        from thermal_activity import _group_activity_bounds, group_models
+        rng = random.Random(2738)
+        for trial in range(36):
+            pair = ["A","B"]
+            params = dict(subgroups={"CH3":["1",.9011,.848], "CH2":["1",.6744,.54], "OH":["5",1.,1.2]},
+                          interaction_K={"1":{"5":rng.randrange(1400)}, "5":{"1":rng.randrange(400)}})
+            counts = {k:{"CH3":1, "CH2":rng.randint(1,18)} for k in pair}
+            if trial % 3:
+                counts["A"]["OH"] = 1
+            if trial % 3 == 2:
+                counts["B"] = {"OH":2}
+            model = group_models(pair, counts, params)[0]
+            lo = Fraction(rng.randrange(12), 32)
+            hi = Fraction(rng.randrange(19,33), 32)
+            for low,high in [(lo,hi),(lo,lo),(hi,hi)]:
+                fractions = {"A":(low or None, high or None), "B":(1-high or None, 1-low or None)}
+                limits = _group_activity_bounds(pair, counts, params, (Fraction(220),Fraction(380)), fractions)
+                for x,t in product((low,(low+high)/2,high), (220,277,380)):
+                    xs = [float(x),float(1-x)]
+                    for k,f,g in zip(pair,xs,model.log_gamma(xs,t),strict=True):
+                        a,b = limits[k]
+                        if f:
+                            value = log(f)+g
+                            if a is not None:
+                                self.assertLessEqual(float(a),value+1e-12)
+                            self.assertGreaterEqual(float(b),value-1e-12)
+                        else:
+                            self.assertIsNone(a)
+                # At one point the two independent formulae must agree,
+                # including the direction of the asymmetric interactions.
+                if low == high:
+                    single = _group_activity_bounds(pair, counts, params, (Fraction(277),)*2, fractions)
+                    xs = [float(low),float(1-low)]
+                    for k,g,f in zip(pair,model.log_gamma(xs,277),xs,strict=True):
+                        for limit in single[k]:
+                            if f:
+                                self.assertAlmostEqual(float(limit), log(f)+g, places=12)
+                            else:
+                                self.assertIsNone(limit)
+
+    def test_exponential_bounds_with_long_rational_numerators(self):
+        from thermal_activity import _boltzmann_bound
+        rng = random.Random(83919)
+        with localcontext() as ctx:
+            ctx.prec = 120
+            for _ in range(80):
+                loss = Fraction(rng.randrange(10**70,10**71),rng.randrange(10**68,10**69))
+                reference = (Decimal(-loss.numerator)/Decimal(loss.denominator)).exp()
+                self.assertLessEqual(_boltzmann_bound(loss,False),reference.next_minus())
+                self.assertGreaterEqual(_boltzmann_bound(loss,True),reference.next_plus())
+
+    def test_group_transfer_is_symmetric_and_rejects_unsupported_groups(self):
+        rows = [self.row("AB", .5, 280), self.row("CA", .25, 270), self.row("BC", .75, 270)]
+        params = dict(subgroups={"CH2":["1",.67,.54], "OH":["5",1.,1.2]},
+                      interaction_K={"1":{"5":950}, "5":{"1":150}})
+        counts = {k:{"CH2":i,"OH":1} for i,k in enumerate("ABC",4)}
+        def evaluate():
+            return thermal.estimate(self.request(rows, counts=counts, parameters=params))
+        out = run_cli(self.request(rows, counts=counts, parameters=params))
+        self.assertTrue(out["unifac"]["excluded"])
+        for r in rows:
+            r["pair"].reverse()
+            r["x_first"] = 1-r["x_first"]
+        self.assertEqual(evaluate(), out)
+        for change in (-10, None, [2,3]):
+            params["interaction_K"]["5"]["1"] = change
+            with self.assertRaises(DomainError):
+                evaluate()
+        params["interaction_K"]["5"]["1"] = 150
+        counts["D"] = {"CH2":1}
+        with self.assertRaises(DomainError):
+            evaluate()
+        with self.assertRaises(DomainError):
+            thermal.estimate(self.request(rows, parameters=params))
 
     def test_reject_inconsistent_or_malformed_readings(self):
         row = self.row("AB", .5, 250)
@@ -444,9 +560,25 @@ class LiquidusTransfer(unittest.TestCase):
                        dict(temperature_K=[200,190]), dict(temperature_K=[0,1]), dict(unknown=0)):
             with self.subTest(change=change), self.assertRaises(DomainError):
                 thermal.estimate(self.request([row, dict(row, **change)]))
-        for rows in ([row], [row]*257):
+        for rows in ([row], [row]*513):
             with self.assertRaises(DomainError):
                 thermal.estimate(self.request(rows))
+
+    def test_only_the_warm_assignment_matters(self):
+        rows = [self.row("AB", .5, 280), self.row("AC", .5, 280), self.row("AD", .5, 270)]
+        self.assertFalse(thermal.estimate(self.request(rows))["ideal"]["excluded"])
+        rows[0]["last_solid"] = "A"
+        rows[2]["last_solid"] = "D"
+        result = run_cli(self.request(rows))
+        self.assertEqual(result["assigned"], 2)
+        hit = self.only_conflict(result)
+        self.assertEqual(hit["warmer_index"], 0)
+        self.assertEqual(hit["blockers"]["A"]["colder_index"], 2)
+        self.assertIsNone(hit["mixed_solid"])
+        self.assertEqual(thermal.estimate(self.request(rows + [rows[1]]*509))["ideal"],result["ideal"])
+        for key in ["A","C",None,["A"]]:
+            with self.assertRaises(DomainError):
+                thermal.estimate(self.request([dict(self.row("AB",0,270),last_solid=key),rows[1]]))
 
     def test_against_independent_saturation_ceiling_and_ideal_curves(self):
         rng = random.Random(42102)

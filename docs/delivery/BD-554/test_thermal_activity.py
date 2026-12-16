@@ -640,7 +640,28 @@ class InvariantBounds(unittest.TestCase):
         guide = (HERE / "ALCOHOLS.md").read_text(encoding="utf-8")
         # Only the JSON is input. Do not execute the shell in the guide.
         examples = re.findall(r"<<'JSON'\n(.*?)\nJSON", guide, re.S)
-        spread, bounds, stability, cycle, contrast = [run_cli(json.loads(text)) for text in examples]
+        requests = [json.loads(text) for text in examples]
+        self.assertCountEqual([cmd["operation"] for cmd in requests], [
+            "invariant_check", "eutectic_bounds", "liquid_stability", "transition_cycle",
+            "liquidus_heat_contrast", "liquidus_transfer",
+        ])
+        answers = {cmd["operation"]: run_cli(cmd) for cmd in requests}
+        spread, bounds = answers["invariant_check"], answers["eutectic_bounds"]
+        stability, cycle = answers["liquid_stability"], answers["transition_cycle"]
+        contrast = answers["liquidus_heat_contrast"]
+        transfer = answers["liquidus_transfer"]
+        self.assertEqual((transfer["colour"], transfer["admitted"], transfer["grants"]), ("Estimated", False, []))
+        self.assertTrue(transfer["ideal"]["excluded"])
+        conflict, = transfer["ideal"]["conflicts"]
+        self.assertEqual(set(conflict["blockers"]), {"A", "B"})
+        self.assertAlmostEqual(conflict["mixed_solid"]["stabilization_J_mol_lower"], R * 260 * log(.75 / .55))
+        # The guide promises that all three observations are necessary.
+        cmd = next(cmd for cmd in requests if cmd["operation"] == "liquidus_transfer")
+        rows = cmd["inputs"]["observations"]
+        for i in range(len(rows)):
+            with self.subTest(omitted=i):
+                pair = cmd["inputs"] | {"observations": rows[:i] + rows[i+1:]}
+                self.assertFalse(run_cli(cmd | {"inputs": pair})["ideal"]["excluded"])
         self.assertAlmostEqual(contrast["witnesses"]["A"]["required_delta_cp_J_mol_K_lower"],1737.6165,places=4)
         self.assertIsNone(contrast["witnesses"]["B"])
         self.assertEqual(cycle["fusion_G_J_mol"], {"a":[2400,2400], "b":[2400,2400]})
@@ -884,6 +905,36 @@ class EutecticRequirements(unittest.TestCase):
 
 
 class LiquidSupport(unittest.TestCase):
+    def test_flat_cell_table_has_zero_slope_for_every_common_count(self):
+        # These inventories have no entropy of mixing. The two pure
+        # references must cancel exactly, including at a non-dyadic x.
+        batch = cells(6, shift=100000)
+        for cell in batch:
+            cell["states"][0]["degeneracy"] = 10**230
+        result = run_cli(liquid(1/6, cells=batch))
+        self.assertEqual(result["minimum_mixing_G_J_mol"], 0)
+        self.assertEqual(result["slope_interval_J_mol"], [0, 0])
+        for row in result["components"]:
+            self.assertEqual(row["ln_activity_interval"], [0, 0])
+        batch[1]["states"][0]["volume_A3"] += 1
+        with self.assertRaisesRegex(DomainError, "convex"):
+            thermal.estimate(liquid(1/6, cells=batch))
+
+    def test_cell_entropy_resolves_one_extra_placement(self):
+        # log(n+1)-log(n) is lost if the logs are rounded before subtraction.
+        batch = cells(2)
+        n = 10**20
+        for a, cell in enumerate(batch):
+            cell["states"][0]["degeneracy"] = n + (a == 1)
+        result = thermal.estimate(liquid(.5, cells=batch))
+        lo, hi = result["slope_interval_J_mol"]
+        self.assertAlmostEqual(hi/(R*250*log1p(1/n)), 1, places=12)
+        self.assertEqual(lo, -hi)
+        for cell in batch:
+            state, = cell["states"]
+            cell["states"] = [dict(state, degeneracy=state["degeneracy"]*10**120)]*2
+        self.assertEqual(thermal.estimate(liquid(.5, cells=batch)), result)
+
     def test_ideal_slope_convergence_and_exchange(self):
         x = .25
         width = 1e6

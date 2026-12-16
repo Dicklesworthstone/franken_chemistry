@@ -474,6 +474,143 @@ in each mole fraction lowers the strongest bound to about 304. At ±0.01 this pa
 test is inconclusive. These are sensitivity ranges. A phase change, nonideal activities,
 mixed crystals or a different experimental event could invalidate the assumptions.
 
+## Changing the solvent
+
+**No change to the pure melting points, heats or heat capacities alone can reconcile
+these three readings** under the last-solid interpretation, the nominal liquid fractions
+and either of the two liquid models below. This is a diagnostic after the reveal.
+
+Take group 3, row 16 in octanol + tetradecanol. Count from zero after sorting by increasing
+fraction of the shorter alcohol. The liquid can lose its last pure crystal only if at
+least one component is saturated. Even allowing ±3 K independently at each reading,
+
+* Octanol cannot be saturated. It has higher calculated activity in a colder liquid
+  in the same system (group 3, row 18).
+* Tetradecanol cannot be saturated either. It has higher calculated activity in a
+  colder liquid with **decanol** (group 5, row 16). The temperature intervals are
+  separated by at least 2.38 K.
+
+This comparison uses only interior measurements. Repeating it with the ten endpoints
+gives the same conflicting warm row. The pure octanol endpoint then gives a stronger
+octanol comparison. No individual pair gives a contradiction in this test. The
+[previous heat test](#a-three-reading-test) uses a different set of rows and assumptions.
+
+### Why the pure data cancel
+
+Write `sᵢ(T)` for the liquid activity in equilibrium with the most stable accessible
+pure crystal of i, relative to the pure liquid at the same T and pressure. For
+[positive fusion enthalpy](../../lab-notebook/thermal-memory/extension/LATTICES.md#removing-the-pure-inputs),
+`d ln sᵢ/dT = ΔHfus,ᵢ/(RT²) > 0`. At a change of stable crystal the two saturation values
+agree. The magnitude of the heat and the identities of the individual forms can vary.
+
+At a cold reading c, stability against precipitation requires `aᵢ(c) ≤ sᵢ(Tc)`.
+If i were the last pure crystal at the warm reading w, then
+`aᵢ(c) ≤ sᵢ(Tc) < sᵢ(Tw) = aᵢ(w)`. For touching temperature intervals replace the strict
+inequality with a weak one. The colder crystal need never be named. The two components
+may have different colder witnesses. The calculator checks each against the greatest
+eligible lower activity, retaining the source row. It returns a conflict only when
+every allowed last crystal fails. A missing conflict leaves the question open.
+
+### What a mixed crystal would require
+
+Let `dᵢ` be a lower bound on `ln[aᵢ(c)/aᵢ(w)]` from the colder comparison for i.
+At the warm event the liquid chemical potential of i lies at least `RT dᵢ` below
+that of the corresponding pure crystal. An equilibrium mixed solid of mole fractions
+y must therefore lie at least `RT Σ yᵢdᵢ ≥ RT min dᵢ` below separated pure crystals
+of that same overall composition. If the solid mixes **ideally** on those pure
+references, it must also satisfy `yᵢ ≤ exp(−dᵢ)`. The energy bound allows nonideal solids.
+
+The table gives conservative lower bounds at ±3 K. Mole fraction changes apply
+independently to each reading. The percentages concern the solid at the warmer event.
+
+| Liquid | Mole fraction half-width | Stabilization (J/mol) | Minimum octanol in an ideal solid (mol %) |
+|---|---:|---:|---:|
+| Ideal | 0 | 73.30 | 3.10 |
+| Original UNIFAC | 0 | 29.67 | 1.27 |
+| Ideal | 0.0005 | 58.03 | 2.46 |
+| Original UNIFAC | 0.0005 | 13.43 | 0.57 |
+| Ideal | 0.001 | 42.75 | 1.82 |
+
+Original UNIFAC is inconclusive at ±0.001. Both tests are inconclusive at ±0.01.
+The same pattern of exclusions holds with the reported temperature widths. The
+fraction widths are sensitivity choices. The archive gives digit counts without
+an uncertainty interval for these fractions.
+
+The [authors' abstract](https://hero.epa.gov/reference/4940894/) reports solid solutions
+in a region of each diagram and additional transitions. It describes DSC and Dortmund
+UNIFAC. The archived groups carry DTA and triple-point labels. We tested **original**
+UNIFAC as used in the forecast. None of these observations identifies the phase at row 16.
+
+The decisive check is to establish whether the three events actually mark the final
+disappearance of a crystal at the same pressure. Confirm the liquid compositions at
+the event, and measure the composition and structure of residual crystals approaching
+the warm event. Under the nominal assumptions, an octanol fraction below 1.27 mol %
+would also challenge both ideal-solid explanations. An impure specimen, different event,
+nonequilibrium path or errors in the assumed liquid activities can change that conclusion.
+
+### Component activity bounds
+
+For the [original group model](https://thermo.readthedocs.io/thermo.unifac.html), put
+`v = rᵢ/r̄`, `b = v q̄/qᵢ` and `h(u) = u − 1 − ln u`. As the component fraction increases,
+both ratios move monotonically toward one. Bound the size term `−h(v)` and the shape
+term `5 qᵢ h(b)` at opposite endpoints. Include the log mole fraction separately.
+
+With two active main groups a residual term per unit area has the form
+`f(y) = −y ln D(y)`, where y is its surface fraction, `D(y) = p + (1−p)y` and
+`p = exp(−a/T)` for the interaction directed **into** this group. Its contribution
+to the partial coefficient is `qᵢ [f(y) + f′(y)(z−y) − f(z)]` with z the corresponding
+pure surface fraction. For nonnegative a, the curvature magnitude
+`−f″(y) = [1 − (p/D(y))²]/y` decreases with p (take the continuous limit at zero).
+The tangent excess is the integral of that curvature magnitude weighted by distance
+from z. It shrinks as y moves toward z or T increases. This bounds the entire box,
+including asymmetric interactions. The calculation does not assume that the sum
+of all terms is monotone or that group parameters are exact physical properties.
+
+### Try the cross-solvent test
+
+These three synthetic readings reproduce the logic without the article. Removing any
+one of them eliminates the conflict.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"liquidus_transfer","inputs":{"pressure_Pa":100000,"observations":[
+ {"pair":["A","B"],"x_first":[0.45,0.5],"temperature_K":[260,261],"pressure_Pa":100000},
+ {"pair":["A","C"],"x_first":[0.75,0.8],"temperature_K":[230,240],"pressure_Pa":100000},
+ {"pair":["D","B"],"x_first":[0.2,0.25],"temperature_K":[240,250],"pressure_Pa":100000}]}}
+JSON
+```
+
+Each row names its own pair. Use consistent species identifiers across pairs.
+The optional `last_solid` field names one required pure species at that row.
+Supply 2–512 rows. A scalar `x_first` is an exact decoded liquid mole fraction.
+For a second comparison add `counts` keyed by species and one common `parameters`
+table as in `group_phase_curve`. At most two active main groups per pair and
+nonnegative directed interactions are supported.
+
+### Does identifying the crystal matter for acids?
+
+We repeated the [15-pair comparison](../../lab-notebook/thermal-memory/extension/LATTICES.md)
+on the same 346 exposed interior observations, grouping only within a study. Each liquid
+supplies a stability inequality for both species. The assigned calculation uses the
+archived crystal identity **only at the warmer reading**. The unassigned calculation
+tests both choices. All counts below refer to warmer rows with a contradiction, using
+an ideal liquid and ±3 K. Counts in parentheses require strictly disjoint temperatures.
+
+| Study | Rows | Assigned | Unassigned | Assigned with ±0.05 in x | Unassigned with ±0.05 in x |
+|---|---:|---:|---:|---:|---:|
+| Wei | 15 | 0 | 0 | 0 | 0 |
+| Wang | 51 | 2 (2) | 2 (2) | 0 | 0 |
+| Cabaleiro | 9 | 0 | 0 | 0 | 0 |
+| Noshadi and Sadeghi | 271 | 13 (8) | 8 (4) | 3 (3) | 0 |
+
+No pair tested alone gives a conflict. In the last study, even without assignments
+at nominal fractions, group 13 row 7 requires a warm-to-cold activity coefficient
+ratio above 1.1205 for at least one component if a pure crystal is last. Here rows
+start at **one in source order**, following the acid study. At ±0.05 the earlier
+butanoic-acid ratio above 1.2649 still follows from group 13 row 10 and a strictly
+colder liquid at group 26 row 8 **if the warmer solid is pure butanoic acid**.
+Establish that phase assignment first. Neither test independently measures activities.
+
 ## Replay
 
 In a private directory outside the repository put these five originals under `quarantine/`.
@@ -490,6 +627,12 @@ Run `python3 -IB -Werror "$T/alcohol_events.py"` and then
 run the first script with `--project`, copy only `curve-input.json` into a fresh private
 directory and run `python3 -IB -Werror "$T/alcohol_trial.py" curve` there. The forecast
 SHA-256 is `1669eb7a6837e1be3215bf7851c4e688a9d1510fbc79a6ee755365ecca29c377`.
+
+Run `python3 -IB -Werror "$T/alcohol_branches.py" --transfer` for the comparison
+across solvents. Run `python3 -IB -Werror "$T/lattice_transfer.py"` separately in the
+[lattice study workspace](../../lab-notebook/thermal-memory/extension/LATTICES.md#replay).
+The latter reproduces the original failed screen and checks the new results by
+exhaustive enumeration of the colder comparisons.
 
 For the separate `alcohol-stability` replay, add
 [`je0340856.json`](https://trc.nist.gov/ThermoML/10.1021/je0340856.json),

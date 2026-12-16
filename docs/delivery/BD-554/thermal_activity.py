@@ -129,7 +129,7 @@ def _stability_gap(a, b, xs):
     diff = min(abs(a-b), 160)
     with localcontext() as ctx:
         ctx.prec = 60
-        arg = ctx.next_plus(-Decimal(diff.numerator) / Decimal(diff.denominator))
+        arg = ctx.next_plus(Decimal(-diff.numerator) / Decimal(diff.denominator))
         total = ctx.next_plus(1 + ctx.next_plus(arg.exp()))
         free = min(a, b) - Fraction(ctx.next_plus(total.ln()))
     energy = component = free
@@ -163,7 +163,7 @@ def _single_drop(d, other, cold):
     other = min(other, Fraction(160))
     with localcontext() as ctx:
         ctx.prec = 60
-        arg = ctx.next_plus(-Decimal(other.numerator) / Decimal(other.denominator))
+        arg = ctx.next_plus(Decimal(-other.numerator) / Decimal(other.denominator))
         remainder = ctx.next_minus(1-ctx.next_plus(arg.exp()))
         if remainder <= 0:
             return 0
@@ -539,17 +539,26 @@ def _liquidus_reading(row, pressure, fields, fix):
     return tuple(map(Fraction,ts)), xs
 
 
+def _boltzmann_bound(loss, upper):
+    """Directed bound on exp(-loss) for nonnegative dimensionless loss."""
+    if not loss:
+        return Fraction(1)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        toward = ctx.next_plus if upper else ctx.next_minus
+        # Negate the integer before conversion. Unary minus on a Decimal
+        # would round a long numerator before the division.
+        arg = toward(Decimal(-loss.numerator)/Decimal(loss.denominator))
+        return min(Fraction(1), Fraction(toward(arg.exp())))
+
+
 def _residual_bound(y, z, a, t, upper):
     """Tangent excess of -y ln(p+(1-p)y) at bulk y, evaluated at pure z."""
     if y == z or not a:
         return Fraction(0)
     # Curvature magnitude (1-(p/d)^2)/y decreases with p, as
     # does the tangent excess. Round p down for the upper bound.
-    arg = -Fraction(a)/t
-    with localcontext() as ctx:
-        ctx.prec = 60
-        toward = ctx.next_minus if upper else ctx.next_plus
-        p = min(1, Fraction(toward(toward(Decimal(arg.numerator)/Decimal(arg.denominator)).exp())))
+    p = _boltzmann_bound(Fraction(a)/t, not upper)
     d = p+(1-p)*y
     ratio = (p+(1-p)*z)/d
     return max(0, z*_ln_bound(ratio, upper) + y*(1-p)*(y-z)/d)
@@ -598,66 +607,98 @@ def _group_activity_bounds(pair, counts, parameters, ts, fractions):
     return {k:(bound(i,False), bound(i,True)) for i,k in enumerate(pair)}
 
 
-def _transfer_conflicts(rows, *, logarithms=False):
+def _mixed_solid_requirement(margins, cold_end):
+    # At the warmer event, mu_i(liquid) lies at least RT*margin_i
+    # below the corresponding pure crystal. Weight by any candidate
+    # crystal composition. Only the second test assumes ideal mixing.
+    required = Fraction(R)*cold_end*min(margins.values())
+    a,b = margins
+    u,v = (_boltzmann_bound(m, True) for m in margins.values())
+    ranges = {a:_out((1-v,u)), b:_out((1-u,v))} if u+v >= 1 else None
+    return dict(stabilization_J_mol_lower=eq.outward(required, True),
+                ideal_solid_excluded=ranges is None, ideal_solid_mole_fraction_limits=ranges)
+
+
+def _transfer_conflicts(rows, assigned, *, logarithms=False):
     """Each possible warm last crystal needs its own colder counterexample."""
     conflicts = []
-    for j, (warm, components) in enumerate(rows):
-        blockers = {}
+    # A stable colder liquid constrains EVERY species present, including
+    # those that were not the assigned solid. Insert it once. For each
+    # species keep the greatest lower activity, preferring the colder
+    # row in a tie, so a strict temperature gap is never lost.
+    order = sorted(range(len(rows)), key=lambda i: rows[i][0][1])
+    cursor, best = 0, {}
+    for j in sorted(order, key=lambda i: rows[i][0][0]):
+        warm, components = rows[j]
+        while cursor < len(order) and rows[order[cursor]][0][1] <= warm[0]:
+            i = order[cursor]
+            cold, other = rows[i]
+            for name, (lean, _) in other.items():
+                if lean is not None:
+                    candidate = lean, -cold[1], i
+                    if name not in best or candidate > best[name]:
+                        best[name] = candidate
+            cursor += 1
+        blockers, margins = {}, {}
         for name, (_, rich) in components.items():
-            if rich is None:
+            if rich is None or assigned[j] not in (None, name):
                 continue
-            best = None
-            for i, (cold, other) in enumerate(rows):
-                if i == j or cold[1] > warm[0] or name not in other:
-                    continue
-                lean, _ = other[name]
-                if lean is None:
-                    continue
-                # For the ideal calculation compare exact fractions, including
-                # complements. A temperature tie requires a strict reversal.
-                gap = warm[0]-cold[1]
-                if lean < rich or (lean == rich and gap == 0):
-                    continue
-                candidate = lean, gap, i
-                if best is None or candidate > best:
-                    best = candidate
-            if best is None:
+            if name not in best:
                 break
-            lean, gap, i = best
+            lean, neg_upper, i = best[name]
+            gap = warm[0]+neg_upper
+            # A point row can enter its own pool. It can never block
+            # itself because a temperature tie requires strict reversal.
+            if lean < rich or (lean == rich and gap == 0):
+                break
             margin = lean-rich if logarithms else max(0, _ln_bound(lean/rich, False))
+            margins[name] = margin
             blockers[name] = dict(colder_index=i, temperature_gap_K=eq.outward(gap, True),
                                   ln_activity_cold_over_warm_lower=eq.outward(margin, True))
         else:
-            conflicts.append(dict(warmer_index=j, blockers=blockers))
-    return dict(excluded=bool(conflicts), conflicts=conflicts)
+            mixed = _mixed_solid_requirement(margins, warm[0]) if len(margins) == 2 else None
+            conflicts.append(dict(warmer_index=j, blockers=blockers, mixed_solid=mixed))
+    return dict(excluded=bool(conflicts), conflicts=sorted(conflicts, key=lambda c:c["warmer_index"]))
 
 
 def liquidus_transfer(pressure_Pa, observations, counts=None, parameters=None):
-    """Screen binary last-solid events sharing species, with no assigned crystal or pure constants."""
+    """Screen binary last-solid events sharing species, with optional assignments and no pure constants."""
     fix = ("Supply binary species pairs, liquid mole fractions and kelvin intervals at one pressure. "
            "Confirm common species identities, the thermal event and available pure forms independently.")
     check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
-          and 2 <= len(observations) <= 256, "invalid transfer readings", fix)
-    rows = []
+          and 2 <= len(observations) <= 512, "invalid transfer readings", fix)
+    rows, assigned = [], []
     for row in observations:
-        ts, xs = _liquidus_reading(row, pressure_Pa, {"pair","pressure_Pa","temperature_K","x_first"}, fix)
+        fields = {"pair","pressure_Pa","temperature_K","x_first"}
+        if isinstance(row,dict) and "last_solid" in row:
+            fields.add("last_solid")
+        ts, xs = _liquidus_reading(row, pressure_Pa, fields, fix)
         pair = row["pair"]
         pair_check(pair)
         a,b = map(Fraction, xs)
         # None means zero mole fraction (log activity of minus infinity).
-        rows.append((ts, {pair[0]:(a or None,b or None), pair[1]:(1-b or None,1-a or None)}))
+        fractions = {pair[0]:(a or None,b or None), pair[1]:(1-b or None,1-a or None)}
+        if "last_solid" in row:
+            k = row["last_solid"]
+            check(k in pair and fractions[k][1] is not None, "invalid last solid", fix)
+        rows.append((ts,fractions))
+        assigned.append(row.get("last_solid"))
     group = {}
     if counts is not None or parameters is not None:
         check(isinstance(counts,dict) and counts.keys() == {k for _,xs in rows for k in xs},
               "inconsistent species in group transfer",
               "Provide one subgroup count table per species and one common original UNIFAC parameter set.")
         activities = [(ts, _group_activity_bounds(list(xs), counts, parameters, ts, xs)) for ts,xs in rows]
-        group["unifac"] = _transfer_conflicts(activities, logarithms=True)
-    return report(pressure_Pa=pressure_Pa, readings=len(rows), ideal=_transfer_conflicts(rows), **group,
+        group["unifac"] = _transfer_conflicts(activities, assigned, logarithms=True)
+    return report(pressure_Pa=pressure_Pa, readings=len(rows), assigned=sum(k is not None for k in assigned),
+                  ideal=_transfer_conflicts(rows, assigned), **group,
                   basis="Necessary at equilibrium for one liquid, separate stable pure crystals and positive "
                         "fusion enthalpies throughout, including changes of stable form. Each warmer row "
-                        "needs at least one saturated species. A colder row need only be undersaturated "
-                        "or saturated. Indices are zero based. Absence of a conflict is inconclusive.")
+                        "needs saturation of its named last solid or at least one species if unnamed. "
+                        "A colder row need only be undersaturated "
+                        "or saturated. Mixed solid stabilization is relative to separate pure solids at the "
+                        "same composition. Only its composition limits assume ideal solid mixing. "
+                        "Indices are zero based. Absence of a conflict is inconclusive.")
 
 
 def liquidus_heat_contrast(pair, pressure_Pa, observations):
@@ -993,25 +1034,26 @@ def cell_energies(cells, pressure, t):
     check(0 in spectra and size in spectra, "missing pure cell reference", fix)
     # Remove a linear combination of the pure baselines while the energies
     # are still rational. A large molecular zero cancels before exponentiation.
-    ha, hb = (min(h for h, _ in spectra[i]) for i in (size, 0))
+    spectra = eq.common_measure(spectra)
+    ha, hb = (spectra[i][0][0] for i in (size, 0))
 
     def gibbs(n):
         zero = (n*ha+(size-n)*hb)/size
-        return eq.state_sum(spectra[n], [t], size, zero)["g_ref_J_mol"][0]
+        return eq.cell_bounds(spectra[n], t, size, zero).gibbs
 
     ga, gb = gibbs(size), gibbs(0)
-    rows = []
+    table = {Fraction(0): (0, 0), Fraction(1): (0, 0)}
     for n in sorted(spectra):
         if n in (0, size):
             continue
-        x = n/size
-        value = fsum((gibbs(n), -x*ga, -((size-n)/size)*gb))
-        rows.append(dict(x_first=x, mixing_G_J_mol=[value, value]))
-    return rows
+        x = Fraction(n, size)
+        lo, hi = gibbs(n)
+        table[x] = lo-x*ga[1]-(1-x)*gb[1], hi-x*ga[0]-(1-x)*gb[0]
+        check(max(map(abs, table[x])) <= 10**15, "mixing energy outside the molar energy range", fix)
+    return table
 
 
 def convex_table(samples):
-    """Greatest convex minorant of upper limits must meet all lower limits."""
     fix = ("Supply stable liquid mixing Gibbs energies relative to the two pure liquids, "
            "including mixing entropy. Resolve demixing or inconsistent uncertainties.")
     check(isinstance(samples, list) and 1 <= len(samples) <= 1024, "invalid Gibbs table size", fix)
@@ -1023,6 +1065,11 @@ def convex_table(samples):
         x = Fraction(row["x_first"])
         check(x not in table, "duplicate liquid composition", fix)
         table[x] = eq.interval(row["mixing_G_J_mol"])
+    return table
+
+
+def feasible(table):
+    """Greatest convex minorant of upper limits must meet all lower limits."""
     hull = []
     for x in sorted(table):
         g = table[x][1]
@@ -1037,8 +1084,9 @@ def convex_table(samples):
         while x > hull[segment][0]:
             segment += 1
         (a, ga), (b, gb) = hull[segment-1:segment+1]
-        check(table[x][0]*(b-a) <= ga*(b-x)+gb*(x-a), "no convex liquid fits the table", fix)
-    return table
+        if table[x][0]*(b-a) > ga*(b-x)+gb*(x-a):
+            return False
+    return True
 
 
 def limits(x, table):
@@ -1046,7 +1094,7 @@ def limits(x, table):
     # limit below a neighboring lower limit. Each such chord gives a
     # necessary lower bound. Together they suffice by convex_table.
     g = table[x][0]
-    if g < table[x][1]:
+    if g < table[x][1] and not feasible(table | {x: (g, g)}):
         for z, (floor, _) in table.items():
             if z in (0, x, 1):
                 continue
@@ -1069,12 +1117,18 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
           and bounded(x_first, 0, 1) and 0 < x_first < 1, "invalid state or mole fraction")
     check((samples is None) != (cells is None), "supply either liquid Gibbs samples or cell spectra")
     if cells is not None:
-        samples = cell_energies(cells, pressure_Pa, T_K)
-    table = convex_table(samples)
-    x = Fraction(x_first)
+        table = cell_energies(cells, pressure_Pa, T_K)
+        # Resolve the wire representation once. Slopes use actual inventories.
+        x = next((z for z in table if float(z) == x_first), None)
+    else:
+        table = convex_table(samples)
+        x = Fraction(x_first)
+    check(feasible(table), "no convex liquid fits the table",
+          "Resolve demixing or inconsistent uncertainties on the pure-liquid energy reference.")
     check(x in table, "missing target composition", "Calculate a liquid energy interval at the target.")
     g, left, right = limits(x, table)
-    rt = Fraction(R)*Fraction(T_K)
+    gas_constant = eq.CELL_R if cells is not None else Fraction(R)
+    rt = gas_constant*Fraction(T_K)
     if phases is not None:
         check(isinstance(phases, dict) and phases.keys() == set(pair)
               and all(eq.valid_phase_data(v) and v["pressure_Pa"] == pressure_Pa for v in phases.values()),
@@ -1083,10 +1137,10 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
     a, b = left, right
     for i, (key, arm) in enumerate(zip(pair, (1-x, -x), strict=True)):
         low, high = sorted(((g+arm*left)/rt, (g+arm*right)/rt))
-        shift_lo, shift_hi = eq.mixing_shift(x_first, i)
+        shift_lo, shift_hi = eq.mixing_shift(x if cells is not None else x_first, i, gas_constant)
         row = dict(species=key, ln_activity_interval=[eq.outward(low, True), eq.outward(high, False)],
-                   ln_gamma_interval=[eq.outward(low-shift_hi/Fraction(R), True),
-                                      eq.outward(high-shift_lo/Fraction(R), False)])
+                   ln_gamma_interval=[eq.outward(low-shift_hi/gas_constant, True),
+                                      eq.outward(high-shift_lo/gas_constant, False)])
         if phases is not None:
             point, = eq.phase_activity(key, phases[key], [T_K])["points"]
             sat = row["ln_saturation_interval"] = point["ln_activity_interval"]

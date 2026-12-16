@@ -32,6 +32,8 @@ REPLAYS = {
     "alcohol-groups": ROOT / "docs/delivery/BD-554/alcohol_stability.py",
     "alcohol-events": ROOT / "docs/delivery/BD-554/alcohol_events.py",
     "alcohol-branches": ROOT / "docs/delivery/BD-554/alcohol_branches.py",
+    "alcohol-transfer": ROOT / "docs/delivery/BD-554/alcohol_branches.py",
+    "lattice-transfer": ROOT / "docs/delivery/BD-554/lattice_transfer.py",
     "triester": ROOT / "docs/delivery/BD-554/triester_score.py",
     "triester-hold": ROOT / "docs/delivery/BD-554/triester_hold.py",
     "triester-readout": ROOT / "docs/delivery/BD-554/triester_hold.py",
@@ -51,6 +53,8 @@ REPORT_HASHES = {
     "triester-assay": "02b9dedafc23aa005f56c246440e73e4248e7d6554fae10c6ed90a45bde8a5cf",
     "alcohol-events": "586c9d633ac2233be6b41d1b47a7858c2328207b1e08d5af50c3ba79795e5c09",
     "alcohol-branches": "436384fdb1fe19da98a5c16654bdc3062067c9df473cff5b7ce2f7b118e59b67",
+    "alcohol-transfer": "18a0f76d55a9b65aff0b6d781b4563c8bf4329d6ee0a9c7c75c108020bcec2b5",
+    "lattice-transfer": "dea4bce44aefe89abaaa6c8a9a3c0fcbc8e79084047a59295deb433f01c26947",
 }
 
 
@@ -124,7 +128,7 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name in ("alcohol-forms", "alcohol-groups"):
+    elif name in ("alcohol-forms", "alcohol-groups", "alcohol-transfer"):
         command.append("--" + name.removeprefix("alcohol-"))
     elif name == "triester-readout":
         command.append("--readout")

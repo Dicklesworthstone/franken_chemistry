@@ -18,6 +18,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
 | Does a phase diagram need a different interpretation? | [Check for one minimum, unknown last crystals and changing fusion heat](ALCOHOLS.md#identify-a-liquidus-conflict) |
+| Can pure crystals explain melting across different solvents? | [Test both possible last crystals and bound the stabilization a mixed crystal would need](ALCOHOLS.md#changing-the-solvent) |
 | How much must the liquid free energy change if we do not know its composition? | [Bound liquid stability and test alternative crystals](ALCOHOLS.md#liquid-stability) |
 | Can a weighing reverse the mixing result? | [Compare a command, a selection, counted observations and continuous tolerances](counted/README.md#can-weighing-change-whether-both-cells-enter-the-window) |
 | Can a single recovered sample constrain both premixes? | [Check the joint acid balance across all supported weighings](counted/README.md#what-can-a-single-recovered-assay-establish) |
@@ -28,6 +29,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can we predict which crystal remains in a triglyceride blend? | [Twelve mixtures, liquidus and eutectic errors, and a discriminating composition](TRIESTERS.md) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
+| Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
 | Can the components share a crystal lattice? | [Calculate a liquidus from phase functions](../../lab-notebook/thermal-memory/extension/PARAFFINS.md#calculator) · [Two masked alkane diagrams](../../lab-notebook/thermal-memory/extension/PARAFFINS.md) |
 | Can a different crystal model explain the errors? | [Fifteen binary diagrams](../../lab-notebook/thermal-memory/extension/LATTICES.md) · [Test liquid activity and predict solid compositions](../../lab-notebook/thermal-memory/extension/LATTICES.md#calculator) |
 | What do liquid free energies imply about melting? | [Compute activity and a melting bracket](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) · [Nine masked diacid diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md) |
@@ -56,6 +58,33 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | What does a sensor below the surface measure? | [`sensor.py` and `contact_replay.py`](#buried-sensor-and-real-robot-contacts) |
 | Does a heated layer stay connected through its original bonds or through replacements? | [`reversible.py`](#reversible-coatings) |
 | Can the skin disconnect and recover while the body keeps its original network? | [Score the same pulse across whole batches](#coating-pulse) |
+
+## Pressure response of a finite cell
+
+Run the [synthetic two-molecule example](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator)
+with `thermal.py`. It gives about 334.94 K and 965.15 J/mol at 100,000 Pa. The liquid occupies
+3.011 cm³/mol more than the crystal, so the local melting slope is positive, about 1.045 K/MPa.
+
+For `melting` requests with `molecules_per_cell`, the solver compares partition sums at each trial
+temperature. The grid brackets the search and helps check positive fusion heat throughout the range.
+If endpoint bounds on the two enthalpies overlap, it subdivides the segment. An unresolved sign after
+1,024 subdivisions per crystal triggers a refusal. The molar phase-function path still uses the
+Gibbs–Helmholtz bounds from the supplied grid.
+
+Each `pressure_response` row corresponds to a possible last crystal. The differences below are liquid
+minus that crystal, per mole of molecules.
+
+| Field | Meaning |
+|---|---|
+| `fusion_enthalpy_interval_J_mol` | Difference of the ensemble means of E + PV, in J/mol. The top-level interval covers all candidate crystals. |
+| `fusion_volume_interval_cm3_mol` | Difference of ensemble mean volumes in cm³/mol. States with equal E + PV retain their individual volume contributions. |
+| `d_tm_d_p_interval_K_MPa` | Local derivative T ΔV / ΔH at the crossing. One MPa cm³ equals one joule. At a tie, each branch has its own slope. |
+
+This derivative assumes fixed energy levels, volumes, counts and phase membership under an infinitesimal
+pressure change. Recompute the partition sums at a different pressure. A change in the last crystal can
+change the slope. The intervals describe the supplied finite system. Missing states, bulk convergence,
+kinetics and experimental accuracy remain outside them. These synthetic checks provide no phase spectra
+for the [two acids](../../lab-notebook/thermal-memory/extension/ACIDS.md).
 
 ## Run
 
@@ -101,6 +130,8 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `alcohol-groups` | [Can UNIFAC explain the readings?](ALCOHOLS.md#can-unifac-explain-the-readings) Same inputs. Checks all 62 rows at both widths under two choices of pure properties. |
 | `alcohol-events` | [85 masked temperatures](ALCOHOLS.md#the-other-85-temperatures). Same five files as `alcohol`. Checks locked curves and controls, with and without pure endpoints. |
 | `alcohol-branches` | [Unassigned crystals](ALCOHOLS.md#identify-a-liquidus-conflict). Same five files. Checks all branch switches, matched events and three-reading heat bounds after reveal. |
+| `alcohol-transfer` | [Changing the solvent](ALCOHOLS.md#changing-the-solvent). Same five files. Tests the 85 readings with two liquid models, with and without pure endpoints. |
+| `lattice-transfer` | [Crystal assignments](ALCOHOLS.md#does-identifying-the-crystal-matter-for-acids). Use the [lattice workspace](../../lab-notebook/thermal-memory/extension/LATTICES.md#replay) with its original `isolated/` and `quarantine/`. Tests 346 interior rows. |
 | `thermal` | [Eight source files and 116 CLI comparisons](../../lab-notebook/thermal-memory/extension/REPLAY.md#replay-eight-quarantined-source-files) |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |

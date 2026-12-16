@@ -1,4 +1,5 @@
 """Post-reveal checks of the two event series. The masked comparison is in alcohol_events."""
+import argparse
 from fractions import Fraction
 import json
 from math import inf, nextafter
@@ -61,11 +62,53 @@ def paired(triples, eutectics):
                 separated_3K=sum(g > 6 for g in gaps))
 
 
-def replay():
+def transfer(design, triples):
+    """Compare associations across solvents. Keep original group and sorted row numbers."""
+    def screen(entries):
+        labels, readings = zip(*entries, strict=True)
+        counts = {k:trial.thermal.crystal.groups(k) for r in readings for k in r["pair"]}
+        result = trial.thermal.estimate(dict(operation="liquidus_transfer", inputs=dict(
+            pressure_Pa=trial.P, observations=list(readings), counts=counts, parameters=design["parameters"])))
+        assert not result["admitted"] and not result["grants"] and result["readings"] == len(entries)
+        summary = {}
+        for name in ("ideal","unifac"):
+            hits = result[name]["conflicts"]
+            assert bool(hits) == result[name]["excluded"]
+            for hit in hits:
+                hit["warmer"] = labels[hit.pop("warmer_index")]
+                for blocker in hit["blockers"].values():
+                    blocker["colder"] = labels[blocker.pop("colder_index")]
+            summary[name] = hits
+        return summary
+
+    results = []
+    for radius in (None,3):
+        for dx in (0,.0005,.001,.01):
+            rows, interior, individual = [], [], {}
+            for key,job in design["jobs"].items():
+                series = measurements(triples[key],radius,dx)
+                entries = [([int(key),i], dict(r, pair=job["pair"])) for i,r in enumerate(series)]
+                rows.extend(entries)
+                interior.extend(entries[1:-1])
+                individual[key] = screen(entries)
+            results.append(dict(temperature_half_width_K="reported" if radius is None else radius,
+                                fraction_half_width=dx, combined=screen(rows),
+                                interior=screen(interior), individual=individual))
+    return trial.model.report(independent_custody_verified=False, post_reveal=True,
+        forecast_sha256=events.FORECAST, source_sha256=score.SOURCE, scenarios=results,
+        readings=len(rows), interior_readings=len(interior),
+        basis="Last-solid hypothesis at 101325 Pa. Labels give group then zero-based row sorted by "
+              "increasing first fraction. Separate pure phases, positive fusion heat. Original UNIFAC. "
+              "Widths replace reported values and include endpoints. Empty lists are inconclusive.")
+
+
+def replay(*, across_solvents=False):
     design = events.project()
     assert trial.fingerprint(design) == events.DESIGN
     assert trial.fingerprint(trial.curve_forecast(design)) == events.FORECAST
     doc = events.article()
+    if across_solvents:
+        return transfer(design, score.series(doc,triple=True))
     triples, eutectics = score.series(doc,triple=True), score.series(doc,triple=False)
     results = {}
     for key,job in design["jobs"].items():
@@ -81,4 +124,6 @@ def replay():
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions required")
-    print(json.dumps(replay(), allow_nan=False, sort_keys=True, indent=1))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transfer", action="store_true", help="compare last-solid readings across solvents")
+    print(json.dumps(replay(across_solvents=parser.parse_args().transfer), allow_nan=False, sort_keys=True, indent=1))

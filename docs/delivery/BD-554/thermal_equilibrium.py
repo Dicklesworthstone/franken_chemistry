@@ -2,7 +2,9 @@
 from bisect import bisect_left
 from decimal import Decimal, localcontext
 from fractions import Fraction
-from math import exp, fsum, inf, log, nextafter
+from functools import lru_cache
+from math import gcd, inf, nextafter
+from typing import NamedTuple
 
 from regular import Phase
 from thermal_estimates import R, DomainError, bounded, check, report
@@ -75,6 +77,7 @@ class Drive:
 
     def __init__(self, grid, initial, heat):
         self.grid, self.heat = grid, heat
+        self.min_heat = min(heat)
         self.loss = [-initial]
         for a, b, h in zip(grid[:-1], grid[1:], heat, strict=True):
             self.loss.append(self.loss[-1] + h*(1/a - 1/b))
@@ -92,6 +95,9 @@ class Drive:
         i = max(0, bisect_left(self.grid, t)-1)
         return -self.loss[i] - self.heat[i]*(1/self.grid[i] - 1/t)
 
+    def shifted(self, delta):
+        return Drive(self.grid, -self.loss[0]+delta/self.grid[0], [v+delta for v in self.heat])
+
 
 def outward(value, lower):
     """Round a rational endpoint outward relative to the decoded inputs."""
@@ -101,11 +107,16 @@ def outward(value, lower):
     return result
 
 
+AVOGADRO = 602214076000000000000000
+CELL_R = Fraction("1.380649e-23")*AVOGADRO
+MOLAR_CM3_PER_A3 = Fraction("1e-24")*AVOGADRO
+
+
 def spectrum(states, pressure):
     """Finite-cell phase partition function. States must share a counting measure across phases."""
     fix = "Supply complete cell energy levels, volumes and degeneracies on one common reference."
     check(isinstance(states, list) and 1 <= len(states) <= 1024, "expected finite cell states", fix)
-    levels = []
+    levels = {}
     for s in states:
         check(isinstance(s, dict) and s.keys() == {"energy_eV", "volume_A3", "degeneracy"}
               and bounded(s["energy_eV"], -1e9, 1e9) and bounded(s["volume_A3"], 1e-9, 1e12)
@@ -113,27 +124,153 @@ def spectrum(states, pressure):
               and 1 <= s["degeneracy"] <= 10**300, "invalid cell microstate", fix)
         # SI definitions. Work per mole of whole cells until the final division.
         enthalpy = (Fraction(s["energy_eV"])*Fraction("1.602176634e-19")
-                    + Fraction(pressure)*Fraction(s["volume_A3"])*Fraction("1e-30"))*602214076000000000000000
-        levels.append((enthalpy, log(s["degeneracy"])))
-    return levels
+                    + Fraction(pressure)*Fraction(s["volume_A3"])*Fraction("1e-30"))*AVOGADRO
+        # Equal E+pV need not mean equal V. Retain the first volume
+        # moment of the degenerate states for the local pressure response.
+        n, volume_sum = levels.get(enthalpy, (0, 0))
+        levels[enthalpy] = (n+s["degeneracy"], volume_sum+s["degeneracy"]*Fraction(s["volume_A3"]))
+    return sorted((h, n, v/n) for h, (n, v) in levels.items())
 
 
-def state_sum(spectrum, grid, count, zero):
-    # A common, order-independent enthalpy zero keeps small differences
-    # resolvable even in the presence of very high excited states.
-    levels = [(float(h-zero), weight) for h, weight in spectrum]
-    base = min(h for h, _ in levels)
-    means = []
-    for t in grid:
-        logs = [weight-(h-base)/(R*t) for h, weight in levels]
-        peak = max(logs)
-        weights = [exp(v-peak) for v in logs]
-        norm = fsum(weights)
-        if not means:
-            gibbs = (base-R*t*(peak+log(norm)))/count
-        mean = (base + fsum(w*(h-base) for w, (h, _) in zip(weights, levels, strict=True))/norm)/count
-        means.append([mean, mean])
-    return dict(g_ref_J_mol=[gibbs, gibbs], h_J_mol=means)
+def common_measure(spectra):
+    """Remove only a factor shared by *all* competing phase or inventory sums."""
+    factor = gcd(*(n for levels in spectra.values() for _, n, _ in levels))
+    return {key: [(h, n//factor, v) for h, n, v in levels] for key, levels in spectra.items()}
+
+
+def log_bound(z, lower):
+    if z == 1:
+        return Fraction(0)
+    # Bracket division and the correctly rounded Decimal logarithm separately.
+    step = Decimal.next_minus if lower else Decimal.next_plus
+    return Fraction(step(step(Decimal(z.numerator)/Decimal(z.denominator)).ln()))
+
+
+class CellMoments(NamedTuple):
+    gibbs: tuple
+    enthalpy: tuple
+    partition: tuple
+    volume_sum: tuple
+    volume_support: tuple
+
+
+def cell_bounds(levels, t, count, zero):
+    """Bound molar G, H and the volume numerator relative to the shifted partition sum."""
+    base = levels[0][0]
+    rt = CELL_R*Fraction(t)
+    with localcontext() as ctx:
+        # Preserve even a one-count difference between large single levels.
+        ctx.prec = max(54, len(str(levels[0][1]))+24) if len(levels) == 1 else 54
+        z_lo = z_hi = Fraction(levels[0][1])
+        h_lo = h_hi = Fraction(0)
+        v_lo = v_hi = z_lo*levels[0][2]
+        for h, n, volume in levels[1:]:
+            gap = h-base
+            exponent = -gap/rt
+            if exponent < -1000:
+                # exp(-1000) < 10^-400. Keep the tail on the upper side
+                # without materializing an arbitrarily large denominator.
+                lo, hi = 0, Fraction(n, 10**400)
+            else:
+                arg = Decimal(exponent.numerator)/Decimal(exponent.denominator)
+                lo = n*Fraction(arg.next_minus().exp().next_minus())
+                hi = n*Fraction(arg.next_plus().exp().next_plus())
+            z_lo += lo
+            z_hi += hi
+            h_lo += gap*lo
+            h_hi += gap*hi
+            v_lo += volume*lo
+            v_hi += volume*hi
+        offset = base-zero
+        scale = MOLAR_CM3_PER_A3/count
+        volumes = [v for _, _, v in levels]
+        return CellMoments(
+            ((offset-rt*log_bound(z_hi, False))/count, (offset-rt*log_bound(z_lo, True))/count),
+            ((offset+h_lo/z_hi)/count, (offset+h_hi/z_lo)/count),
+            (z_lo, z_hi), (v_lo*scale, v_hi*scale), (min(volumes)*scale, max(volumes)*scale))
+
+
+def cell_phase(levels, count, zero):
+    """Share phase evaluations between crystals and the two sides of each bound."""
+    if len(levels) == 1:
+        state = cell_bounds(levels, 1, count, zero)
+        h = state.enthalpy[0]
+        return lambda t: state._replace(gibbs=tuple(h+t*(v-h) for v in state.gibbs))
+
+    @lru_cache(maxsize=256)
+    def evaluate(t):
+        return cell_bounds(levels, t, count, zero)
+    return evaluate
+
+
+def fusion_heat(liquid, solid, a, b):
+    # H is nondecreasing within each restricted ensemble. The *difference*
+    # need not be monotone, even if both endpoint differences are positive.
+    return (liquid(a).enthalpy[0]-solid(b).enthalpy[1],
+            liquid(b).enthalpy[1]-solid(a).enthalpy[0])
+
+
+def volume_bounds(phase, a, b):
+    # Each weight exp(-(H-Hmin)/RT) is nondecreasing. Bound numerator
+    # and denominator separately because their ratio can turn inside.
+    cold, hot = phase(a), phase(b)
+    v_min, v_max = cold.volume_support
+    return (max(v_min, cold.volume_sum[0]/hot.partition[1]), min(v_max, hot.volume_sum[1]/cold.partition[0]))
+
+
+def heat_floor(grid, liquid, solid):
+    pending = list(zip(grid[:-1], grid[1:], strict=True))
+    floors = []
+    subdivisions = 0
+    while pending:
+        a, b = pending.pop()
+        least, most = fusion_heat(liquid, solid, a, b)
+        if least > 0:
+            floors.append(least)
+            continue
+        check(most > 0 and subdivisions < 1024
+              and all(fusion_heat(liquid, solid, t, t)[0] > 0 for t in (a, b)),
+              "ordinary positive fusion enthalpy is unresolved",
+              "Narrow the temperature range or investigate reentrant transitions.")
+        mid = (a+b)/2
+        pending.extend(((a, mid), (mid, b)))
+        subdivisions += 1
+    return min(floors)
+
+
+class CellDrive:
+    """Evaluate (G_liquid - G_solid)/T from both partition sums at the requested T."""
+
+    def __init__(self, grid, liquid, solid, side, floor, delta=0):
+        self.grid, self.liquid, self.solid = grid, liquid, solid
+        self.side, self.min_heat, self.delta = side, floor, delta
+
+    def at(self, t):
+        return (self.liquid(t).gibbs[self.side]-self.solid(t).gibbs[1-self.side]+self.delta)/t
+
+    def shifted(self, delta):
+        return CellDrive(self.grid, self.liquid, self.solid, self.side, self.min_heat+delta, self.delta+delta)
+
+    def crossing(self, shift):
+        a, b = self.grid[0], self.grid[-1]
+        start = self.at(a)+shift
+        if start <= 0:
+            return a
+        check(self.at(b)+shift <= 0, "liquid stability at the upper endpoint is unresolved",
+              "Extend phase calculations to higher temperature or tighten energy bounds.")
+        low, high = fusion_heat(self.liquid, self.solid, a, b)
+        if low == high:  # constant enthalpy, affine drive in 1/T
+            return 1/(1/a-start/(low+self.delta))
+        # The heat bound certifies monotonicity of the physical drive. A
+        # lower curve may keep only a positive witness, an upper only a
+        # nonpositive one. Never report a midpoint as the crossing.
+        for _ in range(104):
+            mid = (a+b)/2
+            if self.at(mid)+shift > 0:
+                a = mid
+            else:
+                b = mid
+        return b if self.side else a
 
 
 def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, *, keep_forms=False, **extra):
@@ -144,18 +281,24 @@ def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, *, keep_forms=False, 
           and all(a < b for a, b in zip(grid_K, grid_K[1:])), "expected an increasing kelvin grid", REPAIR)
     check(isinstance(crystals, dict) and 1 <= len(crystals) <= 32
           and all(identifier(name) for name in crystals), "identify each competing solid form", REPAIR)
+    grid = list(map(Fraction, grid_K))
+    drives = {}
     if extra:
         count = extra.get("molecules_per_cell")
         check(extra.keys() == {"molecules_per_cell"} and isinstance(count, int) and not isinstance(count, bool)
               and 1 <= count <= 10**6 and isinstance(liquid, list) and liquid and isinstance(liquid[0], dict),
               "expected the same positive molecular count and full cell spectra for every phase", REPAIR)
-        liquid_levels = spectrum(liquid, pressure_Pa)
-        zero = min(h for h, _ in liquid_levels)
-        liquid = state_sum(liquid_levels, grid_K, count, zero)
-        crystals = {k: state_sum(spectrum(v, pressure_Pa), grid_K, count, zero) for k, v in crystals.items()}
-    grid = list(map(Fraction, grid_K))
+        spectra = common_measure({k: spectrum(v, pressure_Pa) for k, v in [(None, liquid), *crystals.items()]})
+        liquid_levels = spectra.pop(None)
+        zero = liquid_levels[0][0]
+        fluid = cell_phase(liquid_levels, count, zero)
+        for name, levels in spectra.items():
+            solid = cell_phase(levels, count, zero)
+            floor = heat_floor(grid, fluid, solid)
+            drives[name] = tuple(CellDrive(grid, fluid, solid, side, floor) for side in (0, 1))
+        return grid, drives, dict(smiles=smiles, pressure_Pa=pressure_Pa, **extra,
+                                  inputs="finite isothermal-isobaric cell spectra, bulk convergence untested")
     g, lo, hi = phase(liquid, len(grid))
-    drives = {}
     solids = {name: phase(record, len(grid)) for name, record in crystals.items()}
     for name, (solid_g, s_lo, s_hi) in solids.items():
         # Inside [i,i+1], H_liq >= its left lower bound and H_s <= its right upper bound.
@@ -176,9 +319,8 @@ def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, *, keep_forms=False, 
         if "linear_coupling" in record:
             low, high = g if name is None else solids[name][0]
             integrated[name] = [outward(low, True), outward(high, False)]
-    origin = ("finite isothermal-isobaric cell spectra, bulk convergence untested" if extra
-              else "linear coupling and molar phase functions" if integrated else "supplied molar phase functions")
-    provenance = dict(smiles=smiles, pressure_Pa=pressure_Pa, inputs=origin, **extra)
+    origin = "linear coupling and molar phase functions" if integrated else "supplied molar phase functions"
+    provenance = dict(smiles=smiles, pressure_Pa=pressure_Pa, inputs=origin)
     if integrated:
         provenance["integrated_g_ref_J_mol"] = [dict(crystal=k, interval=v) for k, v in integrated.items()]
     return grid, drives, provenance
@@ -198,8 +340,32 @@ def last_crossing(roots, start):
 def pure_result(grid, drives, provenance):
     roots = {s: (a.crossing(0), b.crossing(0)) for s, (a, b) in drives.items()}
     bounds, candidates = last_crossing(roots, grid[0])
-    return report(**provenance, tm_interval_K=bounds, possible_last_solids=candidates,
-                  method="fixed-pressure Gibbs–Helmholtz bounds",
+    method = "fixed-pressure Gibbs–Helmholtz bounds"
+    if "molecules_per_cell" in provenance:
+        method = "fixed-pressure finite-cell partition sums"
+        first = max(a for a, _ in roots.values())
+        heats, responses = [], []
+        for name in candidates:
+            d = drives[name][0]
+            last = roots[name][1]
+            low, high = fusion_heat(d.liquid, d.solid, first, last)
+            heat = max(low, d.min_heat), high
+            heats.append(heat)
+            vl = volume_bounds(d.liquid, first, last)
+            vs = volume_bounds(d.solid, first, last)
+            dv = vl[0]-vs[1], vl[1]-vs[0]
+            # At a simple crossing, dT/dP = T ΔV/ΔH. One MPa cm³ is
+            # one joule. At a tie these are separate branch derivatives.
+            slopes = [t*v/h for t in (first, last) for v in dv for h in heat]
+            responses.append(dict(crystal=name,
+                                  fusion_enthalpy_interval_J_mol=[outward(heat[0], True), outward(heat[1], False)],
+                                  fusion_volume_interval_cm3_mol=[outward(dv[0], True), outward(dv[1], False)],
+                                  d_tm_d_p_interval_K_MPa=[outward(min(slopes), True), outward(max(slopes), False)]))
+        heat = [outward(min(a for a, _ in heats), True), outward(max(b for _, b in heats), False)]
+        provenance = dict(provenance, fusion_enthalpy_interval_J_mol=heat, pressure_response=responses,
+                          pressure_basis="Local branch derivatives for fixed cell states. "
+                                         "No bulk convergence, pressure extrapolation or unique slope at ties assumed.")
+    return report(**provenance, tm_interval_K=bounds, possible_last_solids=candidates, method=method,
                   basis="Conditional on complete condensed phases, common reference, Cp >= 0 and positive fusion heat.")
 
 
@@ -207,9 +373,21 @@ def fusion(smiles, pressure_Pa, grid_K, liquid, crystals, **extra):
     return pure_result(*prepare(smiles, pressure_Pa, grid_K, liquid, crystals, **extra))
 
 
-def mixing_shift(x, complement):
+def gas_constant(prepared):
+    # Keep the historical molar calculation on its decoded constant. A
+    # binary calculation involving spectra must use the same R as E+pV.
+    return CELL_R if any("molecules_per_cell" in p for _, _, p in prepared) else Fraction(R)
+
+
+def mixing_shift(x, complement, gas=Fraction(R)):
     """Enclose R ln(x) or R ln(1-x), preserving even a very dilute solute."""
     with localcontext() as ctx:
+        if isinstance(x, Fraction):
+            ctx.prec = 48
+            value = 1-x if complement else x
+            if not value:
+                return None
+            return gas*log_bound(value, True), gas*log_bound(value, False)
         ctx.prec = 1100  # exact subtraction for any decoded binary64 mole fraction
         fraction = 1-Decimal(x) if complement else Decimal(x)
         if fraction == 0:
@@ -218,13 +396,14 @@ def mixing_shift(x, complement):
             return 0, 0
         ctx.prec = 48
         value = fraction.ln()
-        return Fraction(R)*Fraction(value.next_minus()), Fraction(R)*Fraction(value.next_plus())
+        return gas*Fraction(value.next_minus()), gas*Fraction(value.next_plus())
 
 
 def liquidus(prepared, x):
     roots = {}
+    gas = gas_constant(prepared)
     for i, (_, drives, provenance) in enumerate(prepared):
-        shift = mixing_shift(x, i)
+        shift = mixing_shift(x, i, gas)
         if shift is not None:
             for name, (a, b) in drives.items():
                 roots[provenance["smiles"], name] = a.crossing(shift[0]), b.crossing(shift[1])
@@ -241,6 +420,7 @@ def phase_activity(smiles, phase_data, temperatures_K):
           and all(bounded(t, grid[0], grid[-1]) for t in temperatures_K),
           "temperatures must lie on or inside the calculated interval", REPAIR)
     rows = []
+    gas = CELL_R if "molecules_per_cell" in provenance else Fraction(R)
     for temp in temperatures_K:
         t = Fraction(temp)
         values = {name: (a.at(t), b.at(t)) for name, (a, b) in drives.items()}
@@ -248,7 +428,7 @@ def phase_activity(smiles, phase_data, temperatures_K):
         maximum = max(b for _, b in values.values())
         # Positive ln(a) is diagnostic. Clamping to the pure liquid would
         # hide a temperature incompatible with stable equilibrium.
-        low, high = -maximum/Fraction(R), -minimum/Fraction(R)
+        low, high = -maximum/gas, -minimum/gas
         rows.append(dict(T_K=temp, ln_activity_interval=[outward(low, True), outward(high, False)],
                          above_pure_liquid=low > 0,
                          possible_solids=sorted(s for s, (_, b) in values.items() if b >= minimum)))
@@ -261,14 +441,15 @@ def phase_activity(smiles, phase_data, temperatures_K):
 def eutectic(prepared, liquid=(0, 0)):
     """Lowest temperature at which any composition can remain liquid."""
     grid = prepared[0][0]
+    gas = gas_constant(prepared)
 
     def drive(i, t, side):
-        return max(d[side].at(t) for d in prepared[i][1].values()) / Fraction(R)
+        return max(d[side].at(t) for d in prepared[i][1].values()) / gas
 
     def saturation(d):
         if d <= 0:
             return Decimal(1)  # saturated even as a pure liquid
-        return (-Decimal(d.numerator)/Decimal(d.denominator)).exp()
+        return (Decimal(-d.numerator)/Decimal(d.denominator)).exp()
 
     def bracket(side):
         def liquid_possible(t):
@@ -277,7 +458,7 @@ def eutectic(prepared, liquid=(0, 0)):
                 # solids has its minimum where both chemical potentials
                 # have the same offset from their respective solids.
                 a, b = drive(0, t, side), drive(1, t, side)
-                chi = float(liquid[side]/(Fraction(R)*t))
+                chi = float(liquid[side]/(gas*t))
                 intercept = Phase(1, chi).support(-float(abs(a-b)))[0]
                 return min(a, b) <= -intercept
             return saturation(drive(0, t, side)) + saturation(drive(1, t, side)) >= 1
@@ -302,7 +483,7 @@ def eutectic(prepared, liquid=(0, 0)):
             # At coexistence logit(x) + chi*(1-2*x) = D_B - D_A.
             tilt_low = drive(1, high, 0) - drive(0, low, 1)
             tilt_high = drive(1, low, 1) - drive(0, high, 0)
-            chis = [w/(Fraction(R)*t) for w in liquid for t in (low, high)]
+            chis = [w/(gas*t) for w in liquid for t in (low, high)]
             xs, = contact_ranges(float(tilt_low), float(tilt_high), float(min(chis)), float(max(chis)))
             return dict(temperature_interval_K=[outward(low, True), outward(high, False)],
                         x_first_interval=xs)
@@ -343,10 +524,11 @@ def mixed_liquidus(prepared, x, interactions):
         names = result["possible_last_solids"]
         return dict(x_first=x, liquidus_interval_K=result["tm_interval_K"], possible_lattices=names,
                     solid_compositions=[dict(lattice=k, x_first_intervals=[[x, x]]) for k in names])
-    shifts = [mixing_shift(x, i) for i in range(2)]
+    gas = gas_constant(prepared)
+    shifts = [mixing_shift(x, i, gas) for i in range(2)]
 
     def drive(i, name, side, t):
-        return ((first, second)[i][name][side].at(t)+shifts[i][side])/Fraction(R)
+        return ((first, second)[i][name][side].at(t)+shifts[i][side])/gas
 
     def crossing(name, side):
         # A larger mixing penalty lowers the crossing. At zero penalty,
@@ -358,7 +540,7 @@ def mixed_liquidus(prepared, x, interactions):
                 a, b = drive(0, name, side, t), drive(1, name, side, t)
                 # Subtract the larger endpoint first. This leaves a
                 # nonpositive tilt and avoids loss of small differences.
-                chi = float(omega/(Fraction(R)*t))
+                chi = float(omega/(gas*t))
                 intercept = Phase(1, chi).support(-float(abs(a-b)))[0]
                 return max(a, b) >= intercept
             total = Decimal(0)
@@ -395,8 +577,7 @@ def mixed_liquidus(prepared, x, interactions):
         low = drive(0, name, 0, stop) - drive(1, name, 1, start)
         high = drive(0, name, 1, start) - drive(1, name, 0, stop)
         w_min, w_max = interactions[name]
-        ranges = contact_ranges(float(low), float(high), float(w_min/(Fraction(R)*stop)),
-                                float(w_max/(Fraction(R)*start)))
+        ranges = contact_ranges(float(low), float(high), float(w_min/(gas*stop)), float(w_max/(gas*start)))
         compositions.append(dict(lattice=name, x_first_intervals=ranges))
     return dict(x_first=x, liquidus_interval_K=interval_K, possible_lattices=possible,
                 solid_compositions=compositions)
@@ -414,7 +595,7 @@ def interaction_bounds(prepared, supplied):
               and values[0] <= values[1], "invalid solid interaction bounds", fix)
         lo, hi = map(Fraction, values)
         # At fixed y the derivative is y*dH_A + (1-y)*dH_B - omega*y*(1-y).
-        h_min = min(min(first[name][1].heat), min(second[name][1].heat))
+        h_min = min(first[name][1].min_heat, second[name][1].min_heat)
         check(hi < 4*h_min, "a single last-crystal crossing is unresolved",
               "Refine enthalpy and interaction bounds or investigate reentrant phase transitions.")
         bounds[name] = lo, hi
@@ -425,12 +606,12 @@ def liquid_bounds(prepared, supplied, interactions):
     if supplied is None:
         return (0, 0)
     low, high = interval(supplied)
-    check(high < 2*Fraction(R)*prepared[0][0][0], "liquid convexity unresolved",
+    check(high < 2*gas_constant(prepared)*prepared[0][0][0], "liquid convexity unresolved",
           "Use a single-phase range or calculate the liquid miscibility gap.")
     for _, forms, _ in prepared:
         for name, (_, upper) in forms.items():
             penalty = interactions[name][1]/4 if interactions else 0
-            check(min(upper.heat)+min(0, low) > penalty, "mixing may reverse the fusion heat",
+            check(upper.min_heat+min(0, low) > penalty, "mixing may reverse the fusion heat",
                   "Refine enthalpy and mixing bounds or investigate reentrant phase transitions.")
     return low, high
 
@@ -444,8 +625,7 @@ def at_composition(prepared, x, liquid):
         shifts = [w*other**2 for w in liquid]
         adjusted_forms = {}
         for name, curves in forms.items():
-            adjusted_forms[name] = tuple(Drive(grid, -d.loss[0]+delta/grid[0], [v+delta for v in d.heat])
-                                         for d, delta in zip(curves, shifts, strict=True))
+            adjusted_forms[name] = tuple(d.shifted(delta) for d, delta in zip(curves, shifts, strict=True))
         adjusted.append((grid, adjusted_forms, origin))
     return adjusted
 

@@ -1,5 +1,6 @@
 """Analytic checks for coexistence. All inputs here are synthetic."""
 from copy import deepcopy
+from decimal import Decimal, localcontext
 from io import StringIO
 import json
 from math import exp, log
@@ -20,6 +21,15 @@ def phase(g, *values):
     return dict(g_ref_J_mol=[g, g], h_J_mol=[[v, v] for v in values])
 
 
+def level(e, d):
+    return dict(energy_eV=e, volume_A3=100, degeneracy=d)
+
+
+def two_level():
+    return dict(pressure_Pa=100000, molecules_per_cell=1, grid_K=[200, 400],
+                liquid=[level(1/32, 2), level(1/16, 5)], crystals={"alpha": [level(0, 1)]})
+
+
 def example():
     # G_l - G_s = 12000 - 40 T for the original solid.
     return dict(pressure_Pa=101000, grid_K=[250, 350], liquid=phase(2000, 12000, 12000),
@@ -36,6 +46,159 @@ def witness(t, u=0):
 
 
 class Gibbs(unittest.TestCase):
+    def test_pressure_response_keeps_volume_when_pv_collapses_energy_levels(self):
+        # At this pressure 1 cubic angstrom costs exactly 1 eV. Two
+        # different volumes therefore have identical E+pV. Both count.
+        for n in (1, 2, 3):
+            data = dict(two_level(), pressure_Pa=160217663400, molecules_per_cell=2,
+                        liquid=[dict(level(1/32-1, n), volume_A3=101),
+                                dict(level(1/32+1, 4-n), volume_A3=99)])
+            row, = run(data)["pressure_response"]
+            self.assertEqual(row["crystal"], "alpha")
+            delta = (n-2)/2
+            for v in row["fusion_volume_interval_cm3_mol"]:
+                self.assertAlmostEqual(v, delta*.602214076/2, places=13)
+            for slope in row["d_tm_d_p_interval_K_MPa"]:
+                self.assertAlmostEqual(slope, delta*1e-24/(1.380649e-23*log(4)), places=13)
+        self.assertNotIn("pressure_response", run(example()))
+
+    def test_pressure_response_matches_multilevel_recalculation(self):
+        data = two_level()
+        flat, = run(data)["pressure_response"]
+        self.assertEqual(flat["d_tm_d_p_interval_K_MPa"], [0, 0])
+        data["liquid"][0]["volume_A3"] = 93
+        data["liquid"][1]["volume_A3"] = 134
+        data["pressure_Pa"] = 10_000_000
+        result = run(data)
+        row, = result["pressure_response"]
+        lo, hi = row["d_tm_d_p_interval_K_MPa"]
+        self.assertGreater(lo, 0)
+        self.assertLess(hi-lo, 1e-12)
+        for step in (1000, 10000):
+            left, right = (run(dict(data, pressure_Pa=data["pressure_Pa"]+shift))["tm_interval_K"][0]
+                           for shift in (-step, step))
+            self.assertAlmostEqual((right-left)*1e6/(2*step), lo, places=8)
+
+    def test_cell_heat_uses_all_and_only_the_last_crystals(self):
+        # Z_l = 16r², Z_alpha = 1, Z_beta = 4r for r = exp(-E/kT).
+        # At r=1/4 both solids tie but their fusion heats differ by 2x.
+        data = dict(two_level(), molecules_per_cell=2, liquid=[level(1/16, 16)],
+                    crystals={"alpha": [level(0, 1)], "beta": [level(1/32, 4)]})
+        result = run(data)
+        self.assertEqual(result["possible_last_solids"], ["alpha", "beta"])
+        self.assertEqual([r["crystal"] for r in result["pressure_response"]], ["alpha", "beta"])
+        unit = 1.602176634e-19*6.02214076e23/64
+        lo, hi = result["fusion_enthalpy_interval_J_mol"]
+        self.assertAlmostEqual(lo, unit, places=10)
+        self.assertAlmostEqual(hi, 2*unit, places=10)
+        for row, expected in zip(result["pressure_response"], [2*unit, unit], strict=True):
+            for h in row["fusion_enthalpy_interval_J_mol"]:
+                self.assertAlmostEqual(h, expected, places=10)
+        # Raising the count stabilizes beta. Alpha now melts earlier.
+        data["crystals"]["beta"][0]["degeneracy"] = 5
+        later = run(data)
+        self.assertEqual(later["possible_last_solids"], ["beta"])
+        self.assertEqual([r["crystal"] for r in later["pressure_response"]], ["beta"])
+        self.assertGreater(later["tm_interval_K"][0], result["tm_interval_K"][1])
+        for h in later["fusion_enthalpy_interval_J_mol"]:
+            self.assertAlmostEqual(h, unit, places=10)
+
+    def test_direct_partition_root_heat_and_activity_on_a_coarse_grid(self):
+        # With r = exp(-E/kT), Z_l/Z_s = 2r + 5r². Solve the quadratic.
+        with localcontext() as ctx:
+            ctx.prec = 85
+            e = Decimal("1.602176634e-19")/32
+            r = 1/(1+Decimal(6).sqrt())
+            root = -e/(Decimal("1.380649e-23")*r.ln())
+            heat = e*Decimal("6.02214076e23")*(2*r+10*r*r)
+            for grid in [[200, 400], [200, 220, 279, 370, 400]]:
+                data = dict(two_level(), grid_K=grid)
+                out = run(data)
+                for key, exact in [("tm_interval_K", root), ("fusion_enthalpy_interval_J_mol", heat)]:
+                    a, b = out[key]
+                    self.assertLess(b-a, 1e-10)
+                    self.assertLessEqual(Decimal(a), exact)
+                    self.assertGreaterEqual(Decimal(b), exact)
+                response = thermal.estimate(dict(operation="phase_activity", inputs=dict(
+                    smiles=KEY, phase_data=data, temperatures_K=[250, 350])))
+                for pt in response["points"]:
+                    t = pt["T_K"]
+                    v = (-e/(Decimal("1.380649e-23")*t)).exp()
+                    exact = (2*v+5*v*v).ln()
+                    a, b = pt["ln_activity_interval"]
+                    self.assertLess(b-a, 1e-14)
+                    self.assertLessEqual(Decimal(a), exact)
+                    self.assertGreaterEqual(Decimal(b), exact)
+                    self.assertEqual(pt["above_pure_liquid"], t > root)
+
+    def test_common_excitation_cancels_but_hidden_heat_reversal_refuses(self):
+        # A shared factor 1 + 100 exp(-3E/kT) drops out of Z_l/Z_s.
+        data = dict(two_level(), liquid=[level(1/32, 4), level(4/32, 400)],
+                    crystals={"alpha": [level(0, 1), level(3/32, 100)]})
+        out = run(data)
+        for t in out["tm_interval_K"]:
+            self.assertAlmostEqual(t, 1.602176634e-19/(32*1.380649e-23*log(4)), places=10)
+        for h in out["fusion_enthalpy_interval_J_mol"]:
+            self.assertAlmostEqual(h, 1.602176634e-19*6.02214076e23/32, places=9)
+        # The two endpoints have positive heat. The solid's excitation
+        # turns on earlier, so the fusion heat becomes negative inside.
+        data["liquid"] = [level(1/32, 4), level(9/32, 4000)]
+
+        def heat(t):
+            kt = 1.380649e-23*t/1.602176634e-19
+            return 1/32 + .25/(1+exp(.25/kt)/1000) - (3/32)/(1+exp(3/32/kt)/100)
+        self.assertGreater(min(heat(200), heat(400)), 0)
+        self.assertLess(heat(275), 0)
+        with self.assertRaisesRegex(model.DomainError, "fusion enthalpy"):
+            run(data)
+
+    def test_binary_cells_use_the_same_partition_and_mixing_units(self):
+        # Identical spectra. With pure crystals the last saturation solves
+        # 2r+5r² = max(x,1-x). With identical mixing on both sides it
+        # solves 2r+5r² = 1 everywhere, even for nonzero excess enthalpy.
+        data = dict(two_level(), grid_K=[100, 400])
+        for mode in ("separate", "shared_lattices", "regular_lattices"):
+            inputs = dict(pair=["A", "B"], phases={"A": data, "B": data}, solid_model=mode,
+                          target_x=[0, 13/32, .5, 19/32, 1])
+            if mode == "regular_lattices":
+                inputs.update(liquid_interaction_J_mol=[200, 200], solid_interaction_J_mol={"alpha": [200, 200]})
+            out = thermal.estimate(dict(operation="phase_curve", inputs=inputs))
+            for row in out["points"]:
+                with localcontext() as ctx:
+                    ctx.prec = 80
+                    x = Decimal(row["x_first"])
+                    z = max(x, 1-x) if mode == "separate" else Decimal(1)
+                    inverse = (1+(1+5*z).sqrt())/z
+                    t = Decimal("1.602176634e-19")/32/(Decimal("1.380649e-23")*inverse.ln())
+                    a, b = row["liquidus_interval_K"]
+                    self.assertLess(b-a, 1e-10)
+                    self.assertLessEqual(Decimal(a), t)
+                    self.assertGreaterEqual(Decimal(b), t)
+                    if mode == "separate" and x == Decimal(".5"):
+                        self.assertEqual(out["eutectic"]["temperature_interval_K"], [a, b])
+                        self.assertEqual(len(row["possible_last_solids"]), 2)
+            self.assertFalse(out["admitted"])
+            self.assertEqual(out["grants"], [])
+
+    def test_splitting_levels_and_common_counts_preserve_the_phase_diagram(self):
+        def cell(e, n):
+            return dict(energy_eV=e, volume_A3=100, degeneracy=n)
+
+        def evaluate(scale, split):
+            liquid = [cell(.02, 2*scale)]
+            if split:
+                liquid = [cell(.02, scale)]*2
+            data = dict(molecules_per_cell=1, grid_K=[200, 400], pressure_Pa=100000,
+                        liquid=liquid, crystals={"alpha": [cell(0, scale)]})
+            points = thermal.estimate(dict(operation="phase_activity", inputs=dict(
+                smiles=KEY, phase_data=data, temperatures_K=[200, 300, 400])))
+            return run(data), points
+
+        baseline = evaluate(1, False)
+        for scale in (10**25, 10**200, 10**299):
+            for split in (False, True):
+                self.assertEqual(evaluate(scale, split), baseline)
+
     def test_isobaric_cell_and_pressure_shift(self):
         # One level per phase. Direct partition equality gives
         # T = (delta U + P delta V) / (k_B log(g_liq/g_s)).
@@ -75,18 +238,18 @@ class Gibbs(unittest.TestCase):
             self.assertAlmostEqual(a, 2*b, places=10)
 
     def test_multilevel_spectrum_brackets_direct_partition_crossover(self):
-        def state(e, mult):
-            return dict(energy_eV=e, volume_A3=100, degeneracy=mult)
         data = dict(molecules_per_cell=1, pressure_Pa=100000, grid_K=list(range(200, 401, 5)),
-                    liquid=[state(.02, 2), state(.09, 5), state(9999, 1)], crystals={"one": [state(0, 1)]})
+                    liquid=[level(.02, 2), level(.09, 5), level(9999, 1)], crystals={"one": [level(0, 1)]})
         low, high = run(data)["tm_interval_K"]
         # Independent evaluation of Z_liquid/Z_solid. The common pV term cancels.
         def ratio(t):
-            kt = 1.380649e-23*t/1.602176634e-19
-            return 2*exp(-.02/kt) + 5*exp(-.09/kt) + exp(-9999/kt)
+            with localcontext() as ctx:
+                ctx.prec = 80  # distinguish the two adjacent binary64 endpoints
+                kt = Decimal("1.380649e-23")*Decimal(t)/Decimal("1.602176634e-19")
+                return sum(n*(-Decimal(e)/kt).exp() for e, n in [(.02, 2), (.09, 5), (9999, 1)])
         self.assertLess(ratio(low), 1)
         self.assertGreater(ratio(high), 1)
-        self.assertLess(high-low, 5)
+        self.assertLess(high-low, 1e-10)
         data["liquid"].reverse()
         self.assertEqual(run(data)["tm_interval_K"], [low, high])
 
@@ -176,6 +339,8 @@ class Gibbs(unittest.TestCase):
 
     def test_cli(self):
         for inputs, status in [(dict(phase_data=example()), 0),
+                               (dict(phase_data=two_level()), 0),
+                               (dict(phase_data=dict(two_level(), molecules_per_cell=0)), 2),
                                (dict(phase_data=None, references_K={}), 2),
                                (dict(references_K={"C"*8+"(=O)O": 280}, reference_pressure_Pa=101000,
                                      liquidus_evidence=witness(290)), 2)]:
@@ -187,6 +352,10 @@ class Gibbs(unittest.TestCase):
             if status:
                 self.assertIn("refusal", data)
                 self.assertNotIn("tm_K", data)
+                self.assertNotIn("pressure_response", data)
+            elif "molecules_per_cell" in inputs["phase_data"]:
+                self.assertEqual(data, run(two_level()))
+                self.assertEqual(data["pressure_response"][0]["d_tm_d_p_interval_K_MPa"], [0, 0])
             else:
                 self.assertEqual(data["tm_interval_K"], [300, 300])
 
