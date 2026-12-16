@@ -52,17 +52,27 @@ The 8,192-probe reduction budget yielded 25 fixed points under the implemented e
 reduction and 34 untouched cases. The predicate preserves the arm and refusal code. A reduction
 need not retain the original chemical structure or underlying reason for refusal.
 
-- `bun web/src/identity-witnesses.ts --inventory` checks the exact record and reconstructs the 26
-  reduced pairs without evaluating a molecule or reading the holdout. With `FCHEM_CENSUS_WASM` and
-  `FCHEM_CENSUS_SHA256` set to replacement bytes and their digest, `--candidate` tests those pairs
-  as exposed regressions. It refuses the original module.
+- A **separate post-reveal diagnosis** (comment 1277, `bun web/src/identity-reduce.ts --post-reveal`)
+  used only the 60 failed walks, the pinned historical module, generator and edit set, and the current
+  wrapper. Each probe required a successful source ID and the specific directional ring closure refusal.
+  All 60 reached a single-edit fixed point in 18,281 probes out of 491,520 allowed. The 60 reduced
+  sources range from 6 to 124 characters. They are parser regressions, not new experimental subjects.
+  The original hunt, budget and failed score above are unchanged.
+- `bun web/src/identity-witnesses.ts --inventory` authenticates both records and rebuilds the 60
+  original and 60 reduced pairs. The keys are CID, walk and original or minimal in
+  `fw65-reduction-2026-12-16T02:35:17Z`. The `--historical` control reproduced the expected refusal
+  on 120/120 pairs. Sending the older unoptimized build to `--candidate` failed all 120 as expected.
+  A digest mismatch and reuse of the packaged module both stopped before evaluation.
+- The installer supplies `FCHEM_CENSUS_WASM` and `FCHEM_CENSUS_SHA256` to the `--candidate` test.
+  All original and reduced walks must produce real matching IDs, formulas and canonical spellings
+  that survive another read. These are exposed regressions only. The offline check uses `b3sum`.
 - Development used fresh examples. `F/1.C1=C/F` and `F1.C\1=C/F` should agree with `F/C=C/F`.
   A ring mark describes a traversal, so reversing its endpoint reverses its slash. The writer also
   needs a place for this mark on cyclooctene. See [Daylight SMILES §§3.2.4 and 3.3](https://www.daylight.com/dayhtml/doc/theory/theory.smiles.html).
 - A separate asymmetric conjugated triene with F and Cl termini had only four of eight configurations
   accepted by the historical module. The writer must propagate relative directions through shared
   single bonds. [OpenSMILES discusses coupled directions](https://github.com/opensmiles/OpenSMILES/blob/master/opensmiles.asciidoc#L1320-L1334).
-- The candidate installer now exercises these cases before replacing the module. The current bytes
-  fail the first directional ring test as expected. Rust and rebuilt WebAssembly qualification,
-  further witness reduction under a separate budget, and clean-checkout closeout remain open.
+- The candidate installer exercises the independent controls before replacing the module. The current
+  bytes fail the first directional ring test as expected. Rust and rebuilt WebAssembly qualification
+  and clean-checkout closeout remain open.
   See `fc-bd-001-9vlxm`, `fc-bd-001-5anyz` and FW-65.02, .04 and .05.

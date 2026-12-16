@@ -1,6 +1,6 @@
 /** Inputs shared by the build (which runs them once for the page's first paint) and the figures (which run them live). */
 import { escape } from "../html";
-import { species } from "./console-kind";
+import { species, type Detected } from "./console-kind";
 import type { Engine, ScaleBound } from "./engine";
 import { explanation, isMilligrams, type Explanation } from "./weigh-evidence";
 
@@ -550,9 +550,15 @@ export function spellHtml(rows: { text: string; note: string; j: Json }[]) {
     .join("");
 }
 
-/** A reaction balanced by the Rust, with an element-by-element ledger computed from its own formula parser. */
-export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants: string[], products: string[], live = false) {
-  const a = e.formula(balanceArgs(reactants, products));
+/** Solve for coefficients or verify those supplied. Recount at the submitted scale. */
+export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants: string[], products: string[],
+  live = false, given?: Detected["coefficients"]) {
+  const args = given ? [
+    "--reaction",
+    ...reactants.flatMap((f, i) => ["-" + given.left[i], f]),
+    ...products.flatMap((f, i) => [given.right[i]!, f]),
+  ] : balanceArgs(reactants, products);
+  const a = e.formula(args);
   // Read before the ledger's own formula calls overwrite it.
   const took = live ? e.lastMicros : undefined;
   const j = a.json as Json;
@@ -565,17 +571,32 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
     return {
       ok: false,
       line: a.line,
-      html: `${eq(reactants.map(() => "?"), products.map(() => "?"))}${verdictOpen(j)}<span class="cs refused">Refused, not guessed</span>${time(took)}</div>${refusalHtml(j)}`,
+      html: `${eq(given?.left ?? reactants.map(() => "?"), given?.right ?? products.map(() => "?"))}${verdictOpen(j)}<span class="cs refused">Refused, not guessed</span>${time(took)}</div>${refusalHtml(j)}`,
     };
-  const cr = (j.reactants as Json[]).map((t) => String(t.coefficient));
-  const cp = (j.products as Json[]).map((t) => String(t.coefficient));
+  const cr = given?.left ?? (j.reactants as Json[]).map((t) => String(t.coefficient));
+  const cp = given?.right ?? (j.products as Json[]).map((t) => String(t.coefficient));
+  // The certificate normalizes the net reaction. The user sees the equation
+  // they entered, including fractions and species on both sides.
+  const gcd = (x: bigint, y: bigint) => {
+    while (y) [x, y] = [y, x % y];
+    return x < 0n ? -x : x;
+  };
+  const scale = [...cr, ...cp].reduce((n, coefficient) => {
+    const [, d] = exactOf(coefficient);
+    return n / gcd(n, d) * d;
+  }, 1n);
+  const display = (n: bigint) => {
+    const factor = gcd(n, scale);
+    return factor === scale ? String(n / scale) : `${n / factor}/${scale / factor}`;
+  };
   type Totals = [bigint, bigint];
   const tally = new Map<string, Totals>();
   const charge: Totals = [0n, 0n];
   const count = (list: string[], coefs: string[], k: 0 | 1) =>
     list.forEach((f, i) => {
       const fj = e.formula([f]).json as Json;
-      const c = BigInt(coefs[i]!);
+      const [p, q] = exactOf(coefs[i]!);
+      const c = p * (scale / q);
       for (const at of fj.atoms as Json[]) {
         const label = at.isotope == null ? at.symbol : `[${at.isotope}]${at.symbol}`;
         const t = tally.get(label) ?? [0n, 0n];
@@ -592,13 +613,15 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
   const max = [...tally.values(), charge].flat().reduce((m, n) => abs(n) > m ? abs(n) : m, 1n);
   const width = (n: bigint) => (Number((abs(n) * 1000n + max / 2n) / max) / 1000).toFixed(3);
   const row = (label: string, [l, r]: Totals, cls = "") =>
-    `<li class="${cls}"><span class="el">${escape(label)}</span><span class="lg l"><i style="--w:${width(l)}"></i></span><b>${l}</b><span class="eqs">${l === r ? "=" : "≠"}</span><b>${r}</b><span class="lg r"><i style="--w:${width(r)}"></i></span></li>`;
+    `<li class="${cls}"><span class="el">${escape(label)}</span><span class="lg l"><i style="--w:${width(l)}"></i></span><b>${display(l)}</b><span class="eqs">${l === r ? "=" : "≠"}</span><b>${display(r)}</b><span class="lg r"><i style="--w:${width(r)}"></i></span></li>`;
   const ledger = els.map(el => row(el, tally.get(el)!)).join("") + (charge[0] || charge[1] ? row("charge", charge, "charge") : "");
   const hash = (j.certificate?.hash as string) ?? "";
+  const verdict = given ? "Atoms and net charge conserved" : "Balanced · exact integers";
+  const scope = given ? '<p class="cx-note">The certificate covers the net reaction. It makes no prediction about feasibility or yield.</p>' : "";
   return {
     ok: true,
     line: a.line,
-    html: `${eq(cr, cp)}${verdictOpen(j)}<span class="cs verified">Balanced · exact integers</span>${time(took)}</div><ol class="ledger" aria-label="Atoms on each side">${ledger}</ol><p class="bal-cert"><span>BLAKE3 certificate</span><code title="${escape(hash)}">${escape(hash.slice(0, 24))}…</code></p>`,
+    html: `${eq(cr, cp)}${verdictOpen(j)}<span class="cs verified">${verdict}</span>${time(took)}</div><ol class="ledger" aria-label="Atoms on each side">${ledger}</ol><p class="bal-cert"><span>BLAKE3 certificate</span><code title="${escape(hash)}">${escape(hash.slice(0, 24))}…</code></p>${scope}`,
   };
 }
 

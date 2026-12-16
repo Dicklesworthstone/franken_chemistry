@@ -164,7 +164,22 @@ try {
   await bal.locator("[name=rhs]").fill("H");
   await leftSide.press("Enter");
   assert.deepEqual(await bal.locator(".ledger b").allTextContents(), ["9007199254740993", "9007199254740993"]);
+  await leftSide.fill("1/2 H2, 1/4 O2");
+  assert.equal(await bal.locator("[data-action]").innerText(), "Check");
+  await bal.locator("[name=rhs]").fill("1/2 H2O");
+  await leftSide.press("Enter");
+  assert.deepEqual(await bal.locator(".ledger b").allTextContents(), ["1", "1", "1/2", "1/2"]);
+  assert.match(await bal.locator("[data-raw]").textContent() ?? "", /fchem\.conservation\.v1/);
+  await leftSide.fill("2H2 + 2O2");
+  await leftSide.press("Enter");
+  assert.equal(await bal.locator(".refusal-card .rc").textContent(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+  assert.equal(await bal.locator(".bal-cert").count(), 0);
+  await leftSide.fill("H2 + 1/0 O2");
+  await leftSide.press("Enter");
+  assert.match(await bal.locator("[data-out]").innerText(), /positive whole number or fraction/);
+  assert.equal(await bal.locator("[data-raw]").textContent(), "");
   await bal.locator("[data-reaction]", { hasText: "Two reactions" }).click();
+  assert.equal(await bal.locator("[data-action]").innerText(), "Balance");
   await bal.locator(".refusal-card .rc", { hasText: "FCHEM-ID-COMPOSITION-UNCLOSED" }).waitFor({ timeout: 5_000 });
   await bal.locator("[name=lhs]").fill("C6H12O6 + O2");
   await bal.locator("[name=rhs]").fill("CO2 + H2O");
@@ -514,6 +529,28 @@ try {
   assert.match(await tryBox.locator(".bal-cert code").innerText(), /^7421ce3d896b3c6d55f3de20…$/);
   await tryBox.locator("details summary").click();
   assert.match(await tryBox.locator("[data-raw] pre").innerText(), /"schema":"fchem\.balance\.v1"/);
+  await tryBox.locator("button[data-input]", { hasText: "fractional balance" }).click();
+  await tryBox.locator('[data-raw] pre', { hasText: "fchem.conservation.v1" }).waitFor({ timeout: 5_000 });
+  assert.match(await tryBox.locator("[data-kind]").innerText(), /fc_formula --reaction/);
+  assert.deepEqual(await tryBox.locator(".bal-eq .coef").allInnerTexts(), ["", "1/2", ""]);
+  const cert = await tryBox.locator(".bal-cert code").getAttribute("title");
+  assert.match(cert!, /^0e061861507f[0-9a-f]{52}$/);
+  assert.equal(agrees(await tryBox.evaluate(el => el.outerHTML), "checked conservation").verdicts, 1);
+  // No edited equation may inherit the previous hash during the debounce.
+  const stale = await tryBox.evaluate(el => {
+    const box = el.querySelector<HTMLInputElement>("#cx-input")!;
+    box.value = "1H2 + O2 -> H2O";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    return !!el.querySelector(".bal-cert") || !!el.querySelector("[data-raw]")!.textContent;
+  });
+  assert.equal(stale, false);
+  await tryBox.locator(".refusal-card .rc", { hasText: "FCHEM-ID-COMPOSITION-UNCLOSED" }).waitFor({ timeout: 5_000 });
+  assert.equal(await tryBox.locator(".bal-cert").count(), 0);
+  await consoleRun(cx, "1/2 H2 + 1/4 O2 -> 1/2 H2O", "conserve atoms");
+  assert.equal(await tryBox.locator(".bal-cert code").getAttribute("title"), cert);
+  assert.deepEqual(await tryBox.locator(".ledger b").allInnerTexts(), ["1", "1", "1/2", "1/2"]);
+  await consoleRun(cx, "2H2 + O2 -> 2H02O", "FCHEM-ID-FORMULA-SYNTAX");
+  assert.equal(await tryBox.locator(".bal-cert").count(), 0);
   // A refusal names its code and points at the byte; an unfinished reaction is not sent at all.
   await tryBox.locator("button[data-input]", { hasText: "stray" }).click();
   await cx.waitForFunction(() => document.querySelector("#try [data-say]")?.textContent === "Refused with FCHEM-IO-SMILES-SYNTAX.");
@@ -526,10 +563,34 @@ try {
   await cx.close();
   // On a phone the widest answers stay inside the window.
   const cxPhone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
-  await cxPhone.goto("/");
+  // Hold the real module in flight. The static example is still readable,
+  // but choosing a new equation must not leave the example's answer behind.
+  let resume!: () => void;
+  const waiting = new Promise<void>(resolve => { resume = resolve; });
+  await cxPhone.route("**/*.wasm", async route => { await waiting; await route.continue(); });
+  const requested = cxPhone.waitForRequest("**/*.wasm", { timeout: 15_000 });
+  await cxPhone.goto("/", { waitUntil: "domcontentloaded" });
+  await requested;
+  try {
+    const pending = cxPhone.locator("#fig-balance");
+    await pending.scrollIntoViewIfNeeded();
+    assert.equal(await pending.locator(".bal-cert").count(), 1);
+    assert.equal(await pending.locator("input:enabled, button:enabled").count(), 0);
+    const box = cxPhone.locator("#try");
+    await box.locator("button[data-input]", { hasText: "fractional balance" }).click();
+    assert.equal(await box.locator("[data-card]").textContent(), "");
+    assert.equal(await box.locator("[data-raw]").textContent(), "");
+    await box.locator("#cx-input").fill("1H2 + O2 -> H2O");
+    await box.locator("#cx-input").press("Enter");
+  } finally {
+    resume();
+  }
   await cxPhone.locator("#try").scrollIntoViewIfNeeded();
   await cxPhone.locator("#try[data-ready]").waitFor({ timeout: 20_000 });
-  for (const [text, say] of [["CuSO4·5H2O", "249.6716"], ["MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O", "Balanced: MnO4- + 5 Fe+2"], ["CC(=O)Oc1ccccc1C(=O)O!", "Refused"]]) {
+  assert.equal(await cxPhone.locator("#try .refusal-card .rc").textContent(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+  assert.equal(await cxPhone.locator("#try .bal-cert").count(), 0);
+  for (const [text, say] of [["CuSO4·5H2O", "249.6716"], ["MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O", "Balanced: MnO4- + 5 Fe+2"],
+    ["H2 + 1/2 O2 -> H2O", "conserve atoms"], ["CC(=O)Oc1ccccc1C(=O)O!", "Refused"]]) {
     await consoleRun(cxPhone, text!, say!);
     assert.equal(await cxPhone.evaluate(() => innerWidth), 390);
     assert((await overflow(cxPhone)) <= 0, `the console answer to ${text} scrolls sideways`);

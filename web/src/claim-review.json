@@ -1,8 +1,8 @@
 {
   "fig-hero": "9d6c1619e214007abb2f98c61840446b5d5f4e2772442100dacde57ebf288727",
   "web/wasm/pkg/engine.wasm": "e1d22e342e9698927f3d1c5e4b06ba66a31835525e4fd4901ffa4b505cb94095",
-  "web/src/figures/engine.ts": "816668f35d3f0554f08ae69b89ddf0f1074715471bcb888633e85f4e783e5091",
-  "web/src/figures/shared.ts": "55dd55ea800ef3b8538ab12833543ee7a79636436d88f47594891dd0d4d92a9d",
+  "web/src/figures/engine.ts": "9bc653f354880f6b80f7b5be0e8bf9b2d3ecd59898245acb1ab3a5bc0aa1f162",
+  "web/src/figures/shared.ts": "03c62c66c0821ce8579ce161620452dd34a15a984d082e3fd3a759f48305ca90",
   "web/src/claim-checks.ts": "9f982163e66e32e767613933486944e67998ca96d731fa7148021ffe4c257986",
   "web/src/claims.test.ts": "8346cfa7321274053cf75b3208ad6032d42d56fbc6db93ac0fe116988c5205ab",
   "stats": "8bce77ed144eacd41f641e8abb1a3a88bca22a85a5a6fa2fd24e8042dd8a10fe",
@@ -27,7 +27,8 @@
   "molecules": "23a58b1f1b6aecefe1f1a6039f31b62cbcf774c0d69a5d7fc3243649fb6f0094",
   "registries/claim_statements.toml": "ada816437fd377600e429f88e366e0bbcf96bf119c2806b8a9eb6fc7ea3d21d1",
   "registries/trust_model.toml": "ea4b9285ef9f2f6eb55811641adfa84959c3fdb11811fb382b47208f6786339e",
-  "balance": "a39ac2ab48cb00b6cd0c5051cd9aaa241d7bbaf9555bb705d2c1b5e4d35ac21a",
+  "balance": "240fe7cb0ff4aeef6058841d0c34e0c36d7b98b41685d7c23fb3f88273a4b30f",
+  "web/src/figures/balance.ts": "7afe32ad2e25baad94240e760d504760306aa99aad9ab5d2e7c879ae98997eba",
   "compiler": "d194b582483676e0099081930d224bbd65ef651e1809e34829c536bba917206a",
   "weigh": "cf012fc8e6a60d167e7d59d0c5368cc214560ebcb6eb5fdebbf16ad9a0d00952",
   "web/src/weigh-oracle.ts": "8212266bef479a41203953e569d682c2b778ef9b2e29325e0e244c6b444db458",
@@ -73,9 +74,9 @@
   "web/src/plan.ts": "3b066c9277548a9e89f3b1edeef23312fd0b055ca11958eb8bd3bdbe39d3859a",
   "readme": "279e466d63408b98d4ce4a49b4f3ded92f5fbe57b39d3acae4ce87c72927f905",
   "docs/delivery/BD-056/seal_record.toml": "06164ab5837a6feab86804edbb6588ec2e283b4259ae0f095fd736e4e50b4f9b",
-  "try": "1662688b3da505045bec28487a3951adbc8f42452c58c2683d8fc791d1e6522b",
-  "web/src/figures/console-kind.ts": "312740ae53a3405a92f19cb119f31e26e5bf7bde58634a94064460ca802dab8e",
-  "web/src/figures/console-view.ts": "42a0a88261c0e5be3d2a01e2798ad027ee2c2b6a9c51bcb011be899384c56dc6",
-  "web/src/figures/console-section.ts": "ee833e405f7d84b5b44608d9dc691be57c57562a92e1903a3d4376e29a1c6025",
-  "web/src/figures/console.test.ts": "2e07749eae97beb7a13e319aa041d87575a63f3bd8e2bd80241f8c19fc62b4ad"
+  "try": "90037df402698a9fb5f2e687837aacee1a3bc546d1a167e88ba1b76641768390",
+  "web/src/figures/console-kind.ts": "47a4ef96c0b0c2987214041acfa615b1398340d4459f8bfc4bb21a47c96ddd80",
+  "web/src/figures/console-view.ts": "827335a5ca7008acca3e05bc585d83c23afbe379dde538c69e3f557ffccdbd9e",
+  "web/src/figures/console-section.ts": "e26eef16eca206cb7dd57e3dd679a586d5cd14d9f2bdf95ac385566dea65f521",
+  "web/src/figures/console.test.ts": "153f90c5dd68918db5b0d243b488ba905612aa40f92963fa07ef3661e2b91820"
 }

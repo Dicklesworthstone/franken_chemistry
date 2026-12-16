@@ -93,7 +93,7 @@ if (imports.length) throw Error("the engine must import nothing, but imports " +
 // rely on the diagram's explanation for older engines that returned no certificate.
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
-const engine = wrap(new WebAssembly.Instance(mod));
+const engine = wrap(new WebAssembly.Instance(mod), "candidate");
 weighingStrip(engine, await fixture("recipes"), await fixture("weighings"), true);
 checkRingDirections(engine);
 // Exercise the optimized module before installation. Bind the tests to the

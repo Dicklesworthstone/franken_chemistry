@@ -30,7 +30,7 @@ export type CommandConflict =
   | { kind: "parallel"; slots: string[]; lower: OffsetLine; upper: OffsetLine }
   | { kind: "crossing"; slots: string[]; floor: ScaleBound; ceiling: ScaleBound };
 
-interface Exports {
+export interface BridgeExports {
   memory: WebAssembly.Memory;
   fc_input(len: number): number;
   fc_formula(): number;
@@ -63,8 +63,10 @@ const SEP = "\u001f";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function wrap(instance: WebAssembly.Instance): Engine {
-  const x = instance.exports as unknown as Exports;
+/** Installed pages support older engines. A candidate must pass on the
+ * bridge's own answers, with only the shared argument framing enforced. */
+export function wrap(instance: WebAssembly.Instance, mode: "installed" | "candidate" = "installed"): Engine {
+  const x = instance.exports as unknown as BridgeExports;
   const engine: Engine = {
     lastMicros: 0,
     formula: (args) => argumentsCall(x.fc_formula, args),
@@ -72,7 +74,7 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     recipe: (doc) => call(x.fc_recipe, doc),
     smiles: (text) => call(x.fc_smiles, text),
     mwd: (trace) => call(x.fc_mwd, trace),
-    admit: admission,
+    admit: mode === "installed" ? admission : text => call(x.fc_admit, text),
     history: (text) => call(x.fc_history, text),
     weighed: (text) => call(x.fc_weighed, text),
   };
@@ -98,7 +100,7 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     if (args.some(arg => arg.includes(SEP))) {
       return refuse("An argument contains the reserved field separator.", "Supply each argument separately.");
     }
-    if (fn === x.fc_formula) {
+    if (mode === "installed" && fn === x.fc_formula) {
       const pairs = args[0] === "--reaction";
       for (let i = pairs ? 2 : 0; i < args.length; i += pairs ? 2 : 1) {
         const problem = legacyCount(args[i]!);
@@ -143,11 +145,12 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     try {
       json = JSON.parse(line);
     } catch {
+      if (mode === "candidate") throw Error("Candidate returned invalid JSON");
       return refuse("The engine returned an unreadable response.", "Check the installed engine and repeat the request.");
     }
     // Earlier modules returned a null code on writer errors. Keep the
     // specific size refusal and use the current bridge fallback otherwise.
-    if (fn === x.fc_smiles && status === 2 && json.code === null && typeof json.reason === "string" &&
+    if (mode === "installed" && fn === x.fc_smiles && status === 2 && json.code === null && typeof json.reason === "string" &&
         json.reason.startsWith("the graph was read but has no canonical SMILES: ")) {
       const cap = json.reason.startsWith("the graph was read but has no canonical SMILES: FCHEM-IO-GRAPH-SIZE-CAP:");
       json.code = cap ? "FCHEM-IO-GRAPH-SIZE-CAP" : "FCHEM-IO-BRIDGE";

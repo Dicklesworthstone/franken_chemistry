@@ -63,7 +63,9 @@ test("a reaction's species are split as typed, charges kept, and an incomplete o
   expect(detect("C8H18 + O2 ->").note).toBe("Add the products after the arrow.");
   expect(detect("-> CO2").note).toBe("Add the reactants before the arrow.");
   expect(detect("A -> B -> C").note).toBe("Use one arrow: reactants, then products.");
-  expect(detect("2H2 + O2 -> 2H2O").note).toBe("Leave the coefficients out. The balancer finds them.");
+  expect(detect("2H2 + O2 -> 2H2O")).toMatchObject({
+    reactants: ["H2", "O2"], products: ["H2O"], coefficients: { left: ["2", "1"], right: ["2"] },
+  });
   expect(detect("C8H18 + O2").note).toBe("Add -> and the products to balance this.");
   const e = rustAtBuild();
   for (const text of ["C8H18 + O2 ->", "A -> B -> C"]) expect(ask(e, text)).toMatchObject({ ok: false, ms: null, calls: 0 });
@@ -115,6 +117,38 @@ test("no partial reaction receives a certificate after dropping an empty term or
   }
 });
 
+test("the supplied equation is checked at its stated scale and never solved in its place", () => {
+  const e = rustAtBuild();
+  const reference = e.formula(["--reaction", "-2", "H2", "-1", "O2", "2", "H2O"]).json;
+  expect(reference.schema).toBe("fchem.conservation.v1");
+  for (const input of ["2H2+O2=2H2O", "H2 + 1/2 O2 → H2O", "4 H2 + 2 O2 -> 4 H2O",
+    "1/2 H2 + 1/4 O2 -> 1/2 H2O", "H2 + H2 + O2 -> 2H2O", "3H2 + O2 -> 2H2O + H2"]) {
+    const r = ask(e, input);
+    expect(r.ok, input).toBe(true);
+    expect(r.json, input).toEqual(reference);
+    expect(r.raw).toContain("fc_formula --reaction");
+    expect(r.json!.authority).toBe("unadmitted");
+    expect(r.json!.grants).toEqual([]);
+    expect(r.html).not.toContain("≠");
+  }
+  expect(ask(e, "4 H2 + 2 O2 -> 4 H2O").html).toContain('<b>8</b><span class="eqs">=</span><b>8</b>');
+  expect(ask(e, "1/2 H2 + 1/4 O2 -> 1/2 H2O").html).toContain('<b>1/2</b><span class="eqs">=</span><b>1/2</b>');
+  expect(ask(e, "2/3Fe+3 + 2/3Cu+ -> 2/3Fe+2 + 2/3Cu+2").html).toContain('<b>8/3</b><span class="eqs">=</span><b>8/3</b>');
+  expect(ask(e, "N2+3H2<=>2NH3").ok).toBe(true);
+  expect(ask(e, "CuSO4·5H2O -> CuSO4 + 5H2O").ok).toBe(true);
+  expect(ask(e, "H2 + O2 -> H2O + H2O2").ok).toBe(false);
+  expect(ask(e, "3H2 + 2O2 -> 2H2O + H2O2").ok).toBe(true);
+  for (const input of ["1H2 + O2 -> H2O", "1Fe+2 -> Fe+3", "1[13]C + O2 -> [13]CO2",
+    "2H2 + O2 -> 2H02O", "0N2 + 2H2 + O2 -> 2H2O", "2H2 + + O2 -> 2H2O",
+    "H2 + 1/0O2 -> H2O", "1/2 + O2 -> H2O", "2H2 + O2 -> 2H2O -> O2",
+    "02H2 + O2 -> 2H2O", "2H2 + O2 -> 2H2O +", "2H2 + O2 -> 2H2O + 0O2"]) {
+    const answer = ask(e, input);
+    expect(answer.ok, input).toBe(false);
+    expect(answer.json?.certificate, input).toBeUndefined();
+    expect(answer.html).not.toContain("bal-cert");
+  }
+});
+
 test("every console example reaches its operation and returns what the page shows", () => {
   const e = rustAtBuild();
   const got = PRESETS.map((p) => {
@@ -125,6 +159,7 @@ test("every console example reaches its operation and returns what the page show
     if (!r.ok) return [r.kind, j.code];
     if (r.kind === "smiles") return [r.kind, j.formula, String(j.molecule_id).slice(15, 23), (j.stereo as { state: string }[]).map((s) => s.state).join()];
     if (r.kind === "formula") return [r.kind, j.canonical];
+    if (j.schema === "fchem.conservation.v1") return [r.kind, j.scope, j.certificate.hash.slice(0, 12)];
     return [r.kind, [...j.reactants, ...j.products].map((t: { coefficient: string }) => t.coefficient).join(" "), j.certificate.hash.slice(0, 12)];
   });
   expect(got).toEqual([
@@ -139,6 +174,7 @@ test("every console example reaches its operation and returns what the page show
     ["reaction", "1 2 2", "f04c6e9f4fda"],
     ["smiles", "FCHEM-IO-SMILES-SYNTAX"],
     ["reaction", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+    ["reaction", "element and charge conservation only", "0e061861507f"],
   ]);
 
   // What the cards print: the fractions, the flagged stereocentre, the K-VER enclosure and the pointed-at byte.

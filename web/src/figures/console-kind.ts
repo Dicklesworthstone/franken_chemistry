@@ -19,9 +19,10 @@ export type Kind = "smiles" | "formula" | "reaction" | "empty";
 
 export interface Detected {
   kind: Kind;
-  /** For a reaction: the species on each side, as typed. */
+  /** Formula spellings on each side. Coefficients are kept as exact input strings. */
   reactants: string[];
   products: string[];
+  coefficients?: { left: string[]; right: string[] };
   /** A hint for the line under the input. Set for a reaction, it means the text cannot be sent as it stands. */
   note?: string;
 }
@@ -42,10 +43,26 @@ const ARROW = /\s*(?:<=>|<->|->|→|=>|⇌)\s*/;
  * Empty terms must reach the parser. Dropping one can certify a different reaction. */
 export function species(side: string): string[] {
   if (!side.trim()) return [];
-  return side.split(/\s+\+\s*|\+\s*(?=[A-Z([])/).map(s => s.trim());
+  return side.split(/\s+\+\s*|\+\s*(?=(?:\d+(?:\/\d+)?\s*)?[A-Z([])/).map(s => s.trim());
 }
 
 const NONE = (): Pick<Detected, "reactants" | "products"> => ({ reactants: [], products: [] });
+
+export function reactionTerms(reactants: string[], products: string[]): Detected {
+  if (![...reactants, ...products].some(s => /^\d/.test(s))) return { kind: "reaction", reactants, products };
+  // Once any coefficient is given, an omitted coefficient means exactly one.
+  // A zero would silently drop a term in the net conservation calculation.
+  const parse = (term: string) => /^([1-9]\d*(?:\/[1-9]\d*)?)?\s*([A-Z([]\S*)$/.exec(term);
+  const left = reactants.map(parse), right = products.map(parse);
+  if ([...left, ...right].some(t => !t)) return {
+    kind: "reaction", reactants, products,
+    note: "Give each term a formula and an optional positive whole number or fraction, such as 1/2 O2.",
+  };
+  return {
+    kind: "reaction", reactants: left.map(t => t![2]!), products: right.map(t => t![2]!),
+    coefficients: { left: left.map(t => t![1] ?? "1"), right: right.map(t => t![1] ?? "1") },
+  };
+}
 
 export function detect(input: string): Detected {
   const text = input.trim();
@@ -67,10 +84,9 @@ export function detect(input: string): Detected {
           ? "Add the reactants before the arrow."
           : !products.length
             ? "Add the products after the arrow."
-            : [...reactants, ...products].some((s) => /^\d/.test(s))
-              ? "Leave the coefficients out. The balancer finds them."
-              : undefined;
-    return { kind: "reaction", reactants, products, note };
+            : undefined;
+    if (note) return { kind: "reaction", reactants, products, note };
+    return reactionTerms(reactants, products);
   }
 
   // Species added up with no arrow are sent as one string, and refused; the hint says how to balance them. A word
@@ -113,10 +129,12 @@ export const OPERATION: Record<Exclude<Kind, "empty">, string> = {
   reaction: "fc_formula --balance",
 };
 const NAME: Record<Exclude<Kind, "empty">, string> = { smiles: "SMILES", formula: "a formula", reaction: "a reaction" };
+export const CHECK_REACTION = "fc_formula --reaction";
 
 /** The line under the input: what the text reads as, where it goes, and a hint when one helps. Fixed strings only. */
 export function hintHtml(d: Detected) {
   if (d.kind === "empty") return "Type a SMILES string, a formula or a reaction.";
+  if (d.coefficients) return `Check supplied coefficients · <code>${CHECK_REACTION}</code> · omitted coefficients count as 1`;
   const line = `Reads as <b>${NAME[d.kind]}</b> · sent to <code>${OPERATION[d.kind]}</code>`;
   return d.note ? `${line}<span class="cx-note">${d.note}</span>` : line;
 }

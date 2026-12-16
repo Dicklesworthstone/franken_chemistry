@@ -1,8 +1,9 @@
 /** FW-63. The package and a pre-install candidate use the same calls and rows. */
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { censusEngine } from "./census-engine";
-import type { Answer } from "./figures/engine";
+import type { Answer, BridgeExports } from "./figures/engine";
 import { explanation } from "./figures/weigh-evidence";
 
 const engine = censusEngine();
@@ -63,6 +64,33 @@ test("FW-63.01 formula identity and molar mass have different domains", () => {
   expect(engine.formula(["H".repeat(16385)]).json.code).toBe("FCHEM-ID-FORMULA-SYNTAX");
   const incorrect = engine.formula(["Xx"]);
   expect(() => check(incorrect, "FCHEM-NUM-OVERFLOW", null, "planted wrong code")).toThrow();
+});
+
+test("install checks see the exact status and line the WebAssembly exports produced", () => {
+  // Compare against the ABI directly. A browser workaround must never make
+  // a broken candidate pass, even when checking the installed bytes locally.
+  const path = process.env.FCHEM_CENSUS_WASM ?? fileURLToPath(new URL("../wasm/pkg/engine.wasm", import.meta.url));
+  const bytes = readFileSync(path);
+  const candidate = censusEngine(path, Bun.SHA256.hash(bytes, "hex"));
+  expect(() => censusEngine(path, Bun.SHA256.hash(bytes.subarray(1), "hex"))).toThrow("differs");
+  const raw = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as unknown as BridgeExports;
+  function compare(call: () => number, input: string, answer: Answer) {
+    const data = new TextEncoder().encode(input);
+    const ptr = raw.fc_input(data.length);
+    new Uint8Array(raw.memory.buffer, ptr, data.length).set(data);
+    expect(answer.status, input).toBe(call());
+    const output = new Uint8Array(raw.memory.buffer, raw.fc_output_ptr(), raw.fc_output_len());
+    expect(answer.line, input).toBe(new TextDecoder().decode(output));
+  }
+  for (const args of [["CO2"], ["C02"], ["--balance", "C02", "O2", "--to", "CO2"],
+    ["--reaction", "-2", "H02", "-1", "O2", "2", "H2O"]]) {
+    compare(raw.fc_formula, args.join("\x1f"), candidate.formula(args));
+  }
+  for (const text of ["formula C02", "formula Xx\nformula H2O", "formula "]) {
+    compare(raw.fc_admit, text, candidate.admit(text));
+  }
+  const large = "C".repeat(201);
+  compare(raw.fc_smiles, large, candidate.smiles(large));
 });
 
 test("an invalid count cannot acquire a receipt for a different formula", () => {

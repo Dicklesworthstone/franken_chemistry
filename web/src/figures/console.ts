@@ -51,7 +51,9 @@ function wire(root: HTMLElement) {
   const run = () => {
     clearTimeout(timer);
     const text = input.value;
-    load().then((answer) => answer(text), fail);
+    load().then((answer) => {
+      if (input.value === text) answer(text);
+    }, fail);
   };
   /** What the text reads as, and which example it is: no engine needed. */
   const mark = () => {
@@ -60,8 +62,16 @@ function wire(root: HTMLElement) {
     for (const b of chips) b.setAttribute("aria-pressed", String(b.dataset.input === text));
   };
 
-  input.addEventListener("input", () => {
+  const invalidate = () => {
     mark();
+    card.textContent = "";
+    card.classList.remove("refused");
+    say.textContent = time.textContent = raw.textContent = "";
+    rawBox.hidden = true;
+  };
+  if (input.value !== input.defaultValue) invalidate();
+  input.addEventListener("input", () => {
+    invalidate();
     clearTimeout(timer);
     // A pause in typing, not every keystroke, makes a call, so the polite announcement is not restarted per letter.
     timer = setTimeout(run, 180);
@@ -73,7 +83,7 @@ function wire(root: HTMLElement) {
   for (const b of chips)
     b.addEventListener("click", () => {
       input.value = b.dataset.input!;
-      mark();
+      invalidate();
       run();
     });
   const early = () => void load().catch(fail);

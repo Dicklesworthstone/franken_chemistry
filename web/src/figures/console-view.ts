@@ -5,7 +5,7 @@
  */
 import { highlight } from "../highlight";
 import { escape } from "../html";
-import { detect, OPERATION, type Kind } from "./console-kind";
+import { CHECK_REACTION, detect, OPERATION, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
 import { balanceHtml, enclosureText, formulaHtml, hill as plain, hillHtml, hydrogenCount, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
 
@@ -26,6 +26,7 @@ export const PRESETS: { label: string; input: string; refuses?: boolean }[] = [
   { label: "Glucose fermentation", input: "C6H12O6 = C2H5OH + CO2" },
   { label: "Aspirin with a stray !", input: "CC(=O)Oc1ccccc1C(=O)O!", refuses: true },
   { label: "Two reactions in one", input: "H2 + O2 -> H2O + H2O2", refuses: true },
+  { label: "Check a fractional balance", input: "H2 + 1/2 O2 -> H2O" },
 ];
 
 export interface Reply {
@@ -124,7 +125,7 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
     return { kind: "empty", ok: false, html: `<p class="cx-empty">Type a SMILES string, a formula or a reaction, or pick an example.</p>`, raw: "", say: "", ms: null, calls: 0 };
 
   if (d.kind === "reaction") {
-    if (d.note && d.note !== "Leave the coefficients out. The balancer finds them.")
+    if (d.note)
       return { kind: "reaction", ok: false, html: `<p class="cx-empty">${escape(d.note)}</p>`, raw: "", say: d.note, ms: null, calls: 0 };
     let ms = 0;
     let balance: Answer | undefined;
@@ -141,7 +142,7 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
         return e.lastMicros;
       },
     };
-    const r = balanceHtml(timed, d.reactants, d.products, true);
+    const r = balanceHtml(timed, d.reactants, d.products, true, d.coefficients);
     const j = balance!.json as Json;
     const terms = (names: string[], list: Json[] | undefined) =>
       names.map((n, i) => `${list?.[i]?.coefficient === "1" ? "" : `${list?.[i]?.coefficient} `}${n}`).join(" + ");
@@ -149,8 +150,10 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
       kind: "reaction",
       ok: r.ok,
       html: r.html,
-      raw: block(OPERATION.reaction, r.line),
-      say: r.ok ? `Balanced: ${terms(d.reactants, j.reactants)} → ${terms(d.products, j.products)}.` : `Refused with ${j.code ?? "no code"}.`,
+      raw: block(d.coefficients ? CHECK_REACTION : OPERATION.reaction, r.line),
+      say: !r.ok ? `Refused with ${j.code ?? "no code"}.` : d.coefficients
+        ? "The supplied coefficients conserve atoms and net charge."
+        : `Balanced: ${terms(d.reactants, j.reactants)} → ${terms(d.products, j.products)}.`,
       ms,
       calls: 1,
       json: j,

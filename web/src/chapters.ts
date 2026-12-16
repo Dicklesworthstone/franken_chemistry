@@ -312,12 +312,12 @@ function balance() {
     name: "balance",
     todo: "Pick a reaction, or type your own",
     kind: "engine",
-    body: `<div class="bal"><form class="bal-in" data-bal-form><label><span class="micro">Reactants</span><input name="lhs" value="${escape(first.reactants.join(" + "))}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label><span class="bal-to" aria-hidden="true">→</span><label><span class="micro">Products</span><input name="rhs" value="${escape(first.products.join(" + "))}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label><button type="submit" class="btn go sm">Balance${icon("right")}</button></form>
+    body: `<div class="bal"><form class="bal-in" data-bal-form><label><span class="micro">Reactants</span><input disabled name="lhs" value="${escape(first.reactants.join(" + "))}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label><span class="bal-to" aria-hidden="true">→</span><label><span class="micro">Products</span><input disabled name="rhs" value="${escape(first.products.join(" + "))}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label><button type="submit" disabled class="btn go sm"><span data-action>Balance</span>${icon("right")}</button></form>
 <div class="presets">${REACTIONS.map(
-      (p, i) => `<button type="button" class="tag${p.refuses ? " refuses" : ""}" data-reaction="${i}" aria-pressed="${i === 0}">${escape(p.label)}</button>`,
+      (p, i) => `<button type="button" class="tag${p.refuses ? " refuses" : ""}" disabled data-reaction="${i}" aria-pressed="${i === 0}">${escape(p.label)}</button>`,
     ).join("")}</div>
 <div class="bal-out" data-out aria-live="polite">${r.html}</div><details class="raw"><summary>The JSON line the CLI prints</summary><pre data-raw>${highlight(r.line, "json")}</pre></details></div>`,
-    note: "Coefficients come from an exact nullspace over the element and charge equations, and the ledger recounts every element with the same formula parser. Separate terms with “ + ”; write charges after the formula, as in Fe+2 or MnO4-1.",
+    note: "Leave out coefficients to solve for the smallest whole numbers. Enter any coefficient to check the amounts you supply. Fractions such as 1/2 are allowed and omitted coefficients count as one. Separate terms with “ + ” and write charges as in Fe+2 or MnO4-1.",
   });
 }
 

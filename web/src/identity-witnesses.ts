@@ -41,7 +41,7 @@ if (mode === "--inventory") {
     return bytes;
   };
   const bytes = historical ? pinned("web/wasm/pkg/engine.wasm") : candidate();
-  const engine = wrap(new WebAssembly.Instance(new WebAssembly.Module(bytes)));
+  const engine = wrap(new WebAssembly.Instance(new WebAssembly.Module(bytes)), historical ? "installed" : "candidate");
   function valid(a: Answer) {
     return a.status === 0 && a.json.ok === true && typeof a.json.canonical === "string" &&
       a.json.canonical.length > 0 && /^fchem:molecule:[a-f0-9]{64}$/.test(String(a.json.molecule_id)) &&
