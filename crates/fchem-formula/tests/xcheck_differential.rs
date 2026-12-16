@@ -227,8 +227,8 @@ fn fw_58_03_both_implementations_agree_exactly() {
     let started = Instant::now();
     let demos: Vec<String> = DEMOS.iter().map(|s| (*s).to_owned()).collect();
     let lits = literals();
-    let gen = generated(GENERATED, SEED);
-    let (d, l, g) = (compare(&demos, None), compare(&lits, None), compare(&gen, None));
+    let made = generated(GENERATED, SEED);
+    let (d, l, g) = (compare(&demos, None), compare(&lits, None), compare(&made, None));
     for line in d.disagreements.iter().chain(&l.disagreements).chain(&g.disagreements).take(60) {
         println!("FW58_03_DISAGREE {line}");
     }
@@ -236,7 +236,7 @@ fn fw_58_03_both_implementations_agree_exactly() {
         "FW58_03_SUMMARY {{\"seed\":{SEED},\"demos\":{},\"literals\":{},\"generated\":{},\"both_answer\":{},\"both_refuse\":{},\"disagreements\":{},\"elapsed_ms\":{}}}",
         demos.len(),
         lits.len(),
-        gen.len(),
+        made.len(),
         d.both_answer + l.both_answer + g.both_answer,
         d.both_refuse + l.both_refuse + g.both_refuse,
         d.disagreements.len() + l.disagreements.len() + g.disagreements.len(),
@@ -251,16 +251,17 @@ fn fw_58_03_both_implementations_agree_exactly() {
 
 #[test]
 fn fw_58_03_null_calibration_a_one_digit_change_is_caught_and_no_change_is_not() {
-    let gen = generated(5_000, SEED ^ 1);
+    // 50,000 so the carbon floor below has room: 5,000 held only 241 carbon formulas with an answer.
+    let made = generated(50_000, SEED ^ 1);
     let honest = Table::parse(CIAAW_TSV).expect("unplanted copy parses");
-    let unplanted = compare(&gen, Some(&honest));
+    let unplanted = compare(&made, Some(&honest));
     assert!(unplanted.disagreements.is_empty(), "{:?}", &unplanted.disagreements[..unplanted.disagreements.len().min(5)]);
 
     let row = "C\t6\tinterval\t12.0096\t12.0116\t";
     assert_eq!(CIAAW_TSV.matches(row).count(), 1, "carbon's row");
     let planted = Table::parse(&CIAAW_TSV.replace(row, "C\t6\tinterval\t12.0097\t12.0116\t")).expect("planted copy parses");
-    let caught = compare(&gen, Some(&planted));
-    let carbon_answered = gen
+    let caught = compare(&made, Some(&planted));
+    let carbon_answered = made
         .iter()
         .filter(|f| parse_formula(f).is_ok_and(|c| c.get("C") > 0) && main_side(f).is_ok())
         .count();
