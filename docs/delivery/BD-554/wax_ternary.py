@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wax_transfer as wax
-from thermal_activity import _boltzmann_bound
+from thermal_activity import _boltzmann_bound, insertion_order
 from thermal_crystal import solid_shift, solid_steps
 from wax_transfer import physics, score, trial
 from thermal_estimates import R, bounded, check, report
@@ -190,11 +190,62 @@ def diagnose(doc, inputs, predictions):
                   "anchors. Intervals give necessary conditions only. No new predictions or fitted weights.")
 
 
-def replay(*, diagnostic=False):
+def order(doc, inputs, predictions):
+    """Use only the frozen compositions, anchor choices and observed temperature intervals."""
+    masses = {int(k): wax.composition(v)[0] for k, v in inputs["formulas"].items()}
+    mw = masses[WAX]
+    binary, mixtures, counts = {}, {}, defaultdict(int)
+
+    def reading(group, pt, x):
+        crystals = [p for p in group["PhaseID"] if p["ePhase"] == "Crystal"]
+        check(len(crystals) == 1 and crystals[0]["RegNum"]["nOrgNum"] == WAX,
+              "expected the C36 crystal annotation")
+        g = group["nPureOrMixtureDataNumber"]
+        counts[g] += 1
+        return f"{g}/{counts[g]}", dict(temperature_K=physics.band(group, pt), x_solute=[x, x])
+
+    for (i, j, w), g, pt in sorted(wax.rows(doc), key=lambda row: row[0]):
+        if i == WAX and j in masses:
+            x = (w/mw)/(w/mw+(1-w)/masses[j])
+            check((j, x) not in binary, "ambiguous binary coordinate")
+            name, row = reading(g, pt, x)
+            binary[j, x] = name, dict(row, solvent=str(j))
+    anchors = {}
+    for (key, (group, pt)), pred in zip(rows(doc).items(), predictions, strict=True):
+        check(list(key) == pred["key"], "unmatched insertion coordinate")
+        g, _, s = key
+        a, b = GROUPS[g]
+        na, nb = Fraction(s)/Fraction(masses[a]), (1-Fraction(s))/Fraction(masses[b])
+        z = na/(na+nb)
+        pair = []
+        for j, x in zip((a, b), pred["anchor_x"], strict=True):
+            name, row = binary[j, x]
+            anchors[name] = row
+            pair.append(name)
+        name, row = reading(group, pt, pred["wax_x"])
+        mixtures[name] = dict(row, binary=pair, first_share=[physics.outward(z, True), physics.outward(z, False)])
+
+    def stress(records):
+        result = {}
+        for name, row in records.items():
+            x = Fraction(row["x_solute"][0])
+            result[name] = dict(row, x_solute=[physics.outward(x*19/20, True), physics.outward(x*21/20, False)])
+        return result
+
+    return report(nominal=insertion_order("C36", 101300, anchors, mixtures),
+                  stress=insertion_order("C36", 101300, stress(anchors), stress(mixtures)),
+                  basis="Post-reveal. IDs are group/row in increasing wax mass fraction, starting at one. "
+                        "Stress allows ±5% relative solute mole fractions at fixed selected anchors and solvent shares. "
+                        "ThermoML crystal annotations are conditional, not independent identification.")
+
+
+def replay(*, diagnostic=False, check_order=False):
     doc = wax.document()
     inputs = score.locked(project(mask(doc)), PROJECTION)
     out = score.locked(predict(inputs), FORECAST)
     check(project(doc) == inputs, "ternary response leakage")
+    if check_order:
+        return order(doc, inputs, out["predictions"])
     if diagnostic:
         return diagnose(doc, inputs, out["predictions"])
     records, by_group = [], defaultdict(list)
@@ -222,6 +273,8 @@ if __name__ == "__main__":
         output = replay()
     elif mode == "diagnose":
         output = replay(diagnostic=True)
+    elif mode == "order":
+        output = replay(check_order=True)
     else:
-        raise SystemExit("expected project, predict, score or diagnose")
+        raise SystemExit("expected project, predict, score, diagnose or order")
     sys.stdout.buffer.write(trial.encode(output))

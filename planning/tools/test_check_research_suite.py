@@ -63,7 +63,7 @@ class LocalReplays(unittest.TestCase):
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
-                     "wax-ternary", "wax-weights")}
+                     "wax-ternary", "wax-weights", "wax-order")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

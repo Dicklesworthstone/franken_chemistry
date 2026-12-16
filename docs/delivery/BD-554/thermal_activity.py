@@ -4,7 +4,7 @@ from fractions import Fraction
 from math import fsum, log, log1p
 
 from thermal_estimates import R, DomainError, check, bounded, report
-from thermal_crystal import activity, solid_steps
+from thermal_crystal import activity, check_group_curvature, solid_steps
 from liquidus import Groups
 from mixing import Mixture
 import thermal_equilibrium as eq
@@ -658,6 +658,92 @@ def _mixed_solid_requirement(margins, cold_end):
     ranges = {a:_out((1-v,u)), b:_out((1-u,v))} if u+v >= 1 else None
     return dict(stabilization_J_mol_lower=eq.outward(required, True),
                 ideal_solid_excluded=ranges is None, ideal_solid_mole_fraction_limits=ranges)
+
+
+def _insertion_ratio(cold, warm, temperatures):
+    """Upper bound on cold / warm for all positive decreasing pure paths.
+
+    Each map contains lower or upper coefficients of the same binary Y(T)'s.
+    Order the actual anchor temperatures. A decreasing positive Y is a positive
+    baseline plus nonnegative jumps on cold prefixes. A ratio bound on each
+    prefix therefore holds on their sum. At most four distinct anchors occur.
+    """
+    keys = sorted(cold.keys() | warm.keys())
+    best = Fraction(0)
+    for mask in range(1, 1 << len(keys)):
+        inside = [k for i, k in enumerate(keys) if mask & (1 << i)]
+        cut = max(temperatures[k][0] for k in inside)
+        # Equal temperatures cannot straddle a jump. Shared anchors always
+        # enter both sums at once, even when their temperature bands are wide.
+        if any(temperatures[k][1] <= cut for k in keys if k not in inside):
+            continue
+        num = sum(cold.get(k, 0) for k in inside)
+        den = sum(warm.get(k, 0) for k in inside)
+        if not den:
+            return None
+        best = max(best, num/den)
+    return best
+
+
+def insertion_order(solute, pressure_Pa, anchors, mixtures):
+    """Test q_mix = z q_a + (1-z) q_b without choosing pure fusion data."""
+    fix = ("Supply one common pure last solid at fixed pressure. Identify each binary anchor, "
+           "the solvent-only mole share of the first anchor and the solute mole fraction in each liquid.")
+    check(eq.identifier(solute) and bounded(pressure_Pa, 1e-9, 1e12)
+          and isinstance(anchors, dict) and 2 <= len(anchors) <= 64
+          and isinstance(mixtures, dict) and 1 <= len(mixtures) <= 64
+          and not anchors.keys() & mixtures.keys(), "invalid insertion experiment", fix)
+    temperatures, fractions, terms = {}, {}, {}
+
+    def interval(v, low, high):
+        check(isinstance(v, list) and len(v) == 2 and all(bounded(a, low, high) for a in v)
+              and v[0] <= v[1], "invalid insertion interval", fix)
+        return tuple(map(Fraction, v))
+
+    for key, row in (anchors | mixtures).items():
+        extra = {"solvent"} if key in anchors else {"binary", "first_share"}
+        check(eq.identifier(key) and isinstance(row, dict)
+              and row.keys() == {"temperature_K", "x_solute"} | extra, "invalid insertion row", fix)
+        temperatures[key] = interval(row["temperature_K"], 1e-6, 1e6)
+        fractions[key] = interval(row["x_solute"], 1e-15, 1-1e-15)
+    for key, row in anchors.items():
+        check(eq.identifier(row["solvent"]) and row["solvent"] != solute, "invalid solvent", fix)
+        terms[key] = ({key: Fraction(1)}, {key: Fraction(1)})
+    for key, row in mixtures.items():
+        pair = row["binary"]
+        check(isinstance(pair, list) and len(pair) == 2 and all(eq.identifier(k) and k in anchors for k in pair)
+              and anchors[pair[0]]["solvent"] != anchors[pair[1]]["solvent"],
+              "need two binary anchors with distinct solvents", fix)
+        z, u = interval(row["first_share"], 1e-15, 1-1e-15)
+        # Y_mix = sum(z_i x_i Y_i) / x_mix. Independent outward
+        # coefficient bounds relax shared composition errors conservatively.
+        terms[key] = tuple({k: share * fractions[k][i] / fractions[key][1-i]
+                            for k, share in zip(pair, weights, strict=True)}
+                           for i, weights in enumerate(((z, 1-u), (u, 1-z))))
+
+    conflicts = []
+    compared = 0
+    for cold in sorted(terms):
+        for warm in sorted(terms):
+            gap = temperatures[warm][0] - temperatures[cold][1]
+            if gap <= 0 or (cold in anchors and warm in anchors):
+                continue
+            compared += 1
+            ratio = _insertion_ratio(terms[cold][1], terms[warm][0], temperatures)
+            if ratio is None or ratio > 1:
+                continue
+            # If each predicted ternary q can move by a relative amount d,
+            # require ratio*(1+d) > 1-d. Binary readings never get a correction.
+            scale = (ratio if cold in mixtures else 0) + int(warm in mixtures)
+            conflicts.append(dict(cold=cold, warm=warm, gap_K_lower=eq.outward(gap, True),
+                                  cold_over_warm_upper=eq.outward(ratio, False),
+                                  relative_change_required_above=eq.outward((1-ratio)/scale, True)))
+    return report(solute=solute, pressure_Pa=pressure_Pa, anchors=len(anchors), mixtures=len(mixtures),
+                  ordered_pairs=compared, conflicts=conflicts, excluded=bool(conflicts),
+                  basis="Necessary pairwise test. One liquid, same pure solid path and positive fusion heat. "
+                        "Fixed binary references and locally constant inverse activity coefficients. "
+                        "Relative change applies only to each predicted mixture inverse activity coefficient. "
+                        "No contradiction does not establish joint feasibility.")
 
 
 def _transfer_conflicts(rows, assigned, *, logarithms=False):
@@ -1409,6 +1495,7 @@ def group_support(pair, pressure, t, x, models):
         g = profile([y, 1-y])[0]+R*t*(y*log(y)+(1-y)*log1p(-y))
         table.append(dict(x_first=y, mixing_G_J_mol=[g, g]))
     rows = liquid_support(pair, pressure, t, x, table)["components"]
+    check_group_curvature([x, 1-x], groups, t)
     gammas = groups.log_gamma([x, 1-x], t)
     for v, row in zip(gammas, rows, strict=True):
         a, b = row["ln_gamma_interval"]

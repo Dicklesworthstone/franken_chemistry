@@ -52,6 +52,47 @@ class Crystals(unittest.TestCase):
             with self.assertRaises(DomainError):
                 run(params)
 
+    def test_exchange_between_two_species_can_destabilize_a_ternary_root(self):
+        # A and B repel one another. Adding any one pure species to this
+        # liquid passes the old vertex screen. Exchange A for B at fixed C.
+        x = [.25, .25, .5]
+        data = dict(counts=[{i: 2} for i in "ABC"], subgroups={i: [i, 1, 1] for i in "ABC"},
+                    interaction_K={"A": {"B": 720, "C": 0}, "B": {"A": 720, "C": 0}, "C": {"A": 0, "B": 0}})
+        args = [330]*3, [15000]*3, [150, 500]
+        t = liquidus.liquidus(x, *args, groups=liquidus.Groups(**data))
+        bulk = thermal.crystal.Mixture(**data).at(t)
+
+        def gibbs(y):
+            return bulk(y)[0]/(R*t) + sum(v*log(v) for v in y)
+
+        self.assertLess((gibbs([.24, .26, .5])+gibbs([.26, .24, .5]))/2, gibbs(x)-1e-6)
+        for order in ((0, 1, 2), (1, 2, 0), (2, 1, 0)):
+            model = dict(data, counts=[data["counts"][i] for i in order])
+            with self.assertRaisesRegex(DomainError, "unstable liquid tangent"):
+                thermal.crystal.path_forecast([x[i] for i in order], *args, activity=model)
+        data["interaction_K"]["A"]["B"] = data["interaction_K"]["B"]["A"] = 50
+        self.assertGreater(thermal.crystal.path_forecast(x, *args, activity=data)["unifac_K"], 0)
+
+    def test_group_curvature_matches_independent_bulk_free_energy(self):
+        data = dict(counts=[{"A": 3}, {"A": 1, "B": 2}, {"C": 2, "B": 1}],
+                    subgroups={"A": ["1", 1, 1], "B": ["2", 1.3, .9], "C": ["3", .8, 1.1]},
+                    interaction_K={"1": {"2": 111, "3": -70}, "2": {"1": -42, "3": 23},
+                                   "3": {"1": 300, "2": 98}})
+        x = [.2, .35, .45]
+        t = 310
+        bulk = thermal.crystal.Mixture(**data).at(t)
+        hessian = thermal.crystal._group_curvature(x, liquidus.Groups(**data), t)
+        for d in ([1, -1, 0], [0, 1, -1], [.75, .25, -1]):
+            def gibbs(step, direction=d):
+                y = [z+step*v for z, v in zip(x, direction, strict=True)]
+                return bulk(y)[0]/(R*t) + sum(v*log(v) for v in y)
+
+            v = [dx/z**.5 for dx, z in zip(d, x, strict=True)]
+            actual = sum(a*liquidus.dot(row, v) for a, row in zip(v, hessian, strict=True))
+            h = .0002
+            numeric = (-gibbs(2*h)+16*gibbs(h)-30*gibbs(0)+16*gibbs(-h)-gibbs(-2*h))/(12*h*h)
+            self.assertAlmostEqual(actual, numeric, delta=2e-6)
+
     def test_partition_includes_heat_of_transformed_solid_and_fusion_once(self):
         points = [290, 305, 310, 315, 325, 330, 350]
         args = dict(grams=[10], molar_mass_g_mol=[100], tm_K=[330], fusion_J_mol=[15000],
@@ -257,6 +298,76 @@ class SolventContrast(unittest.TestCase):
             lo, hi = out["delta_mu_J_mol"]
             self.assertLess(lo, -.75**2*u*96485.33212331)
             self.assertGreater(hi, -.75**2*u*96485.33212331)
+
+
+class InsertionOrder(unittest.TestCase):
+    def experiment(self):
+        return dict(solute="X", pressure_Pa=101300,
+                    anchors={"a": dict(solvent="A", x_solute=[.125]*2, temperature_K=[290, 291]),
+                             "b": dict(solvent="B", x_solute=[.125]*2, temperature_K=[320, 321])},
+                    mixtures={"m": dict(x_solute=[.03125]*2, temperature_K=[300, 301],
+                                        binary=["a", "b"], first_share=[.5]*2)})
+
+    def test_one_anchor_alone_can_exclude_any_positive_fusion_path(self):
+        args = self.experiment()
+        out = thermal.estimate(dict(operation="insertion_order", inputs=args))
+        self.assertEqual((out["colour"], out["admitted"], out["grants"]), ("Estimated", False, []))
+        self.assertEqual(out["ordered_pairs"], 2)
+        self.assertTrue(out["excluded"])
+        witness, = out["conflicts"]
+        self.assertEqual(witness, dict(cold="a", warm="m", gap_K_lower=9, cold_over_warm_upper=.5,
+                                       relative_change_required_above=.5))
+        row = args["mixtures"]["m"]
+        row.update(binary=["b", "a"], first_share=[.25, .5])
+        self.assertEqual(thermal.activity.insertion_order(**args), out)
+        row["first_share"] = [.5, .75]
+        self.assertEqual(thermal.activity.insertion_order(**args)["conflicts"][0]["cold_over_warm_upper"], 1)
+        row["x_solute"] = [.03125, .04]
+        self.assertFalse(thermal.activity.insertion_order(**args)["excluded"])
+        row["x_solute"] = [.03125]*2
+        row["temperature_K"] = [291, 301]
+        self.assertFalse(thermal.activity.insertion_order(**args)["excluded"])
+
+    def test_joint_comparison_keeps_shared_anchors_and_bounds_both_corrections(self):
+        args = self.experiment()
+        for row in args["anchors"].values():
+            row["temperature_K"] = [280, 325]
+        mix = args["mixtures"]
+        mix["n"] = dict(mix["m"], temperature_K=[310, 311], x_solute=[.015625]*2)
+        out = thermal.activity.insertion_order(**args)
+        self.assertEqual(out["ordered_pairs"], 1)
+        witness, = out["conflicts"]
+        self.assertEqual((witness["cold"], witness["warm"]), ("m", "n"))
+        self.assertEqual(witness["cold_over_warm_upper"], .5)
+        self.assertLessEqual(Fraction(witness["relative_change_required_above"]), Fraction(1, 3))
+        self.assertAlmostEqual(witness["relative_change_required_above"], 1/3)
+        mix["n"]["first_share"] = [.125, .875]
+        self.assertFalse(thermal.activity.insertion_order(**args)["excluded"])
+
+    def test_tied_anchor_temperatures_and_unbounded_prefixes(self):
+        ratio = thermal.activity._insertion_ratio
+        single = {"a": Fraction(1)}
+        other = {"b": Fraction(2)}
+        self.assertEqual(ratio(single, other, {"a": [2, 2], "b": [2, 2]}), Fraction(1, 2))
+        self.assertIsNone(ratio(single, other, {"a": [1, 2], "b": [2, 3]}))
+        self.assertEqual(ratio(single, other, {"a": [2, 4], "b": [1, 2]}), Fraction(1, 2))
+
+    def test_feasible_controls_and_identity_refusals(self):
+        args = self.experiment()
+        row = args["mixtures"]["m"]
+        # Y(290)=4, Y(300)=2.5, Y(320)=1 with equal x and solvent weights.
+        row["x_solute"] = [.125]*2
+        self.assertFalse(thermal.activity.insertion_order(**args)["excluded"])
+        for extra in [dict(binary=["a", "a"]), dict(binary=["a", "c"]), dict(first_share=[0, .8]),
+                      dict(temperature_K=[310, 300]), dict(x_solute=[True, 1]), dict(extra=0)]:
+            with self.subTest(extra=extra), self.assertRaises(DomainError):
+                thermal.activity.insertion_order(**(args | dict(mixtures={"m": row | extra})))
+        for field in [dict(pressure_Pa=False), dict(solute="A"), dict(mixtures={"a": row})]:
+            with self.assertRaises(DomainError):
+                thermal.activity.insertion_order(**(args | field))
+        args["anchors"]["b"]["solvent"] = "A"
+        with self.assertRaises(DomainError):
+            thermal.activity.insertion_order(**args)
 
 
 class Ternary(unittest.TestCase):

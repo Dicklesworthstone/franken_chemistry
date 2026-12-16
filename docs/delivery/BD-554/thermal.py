@@ -493,6 +493,7 @@ def calculate(op, args):
                  "branch_consistency": activity.branch_consistency,
                  "liquid_support": activity.liquid_support,
                  "solvent_contrast": activity.solvent_contrast,
+                 "insertion_order": activity.insertion_order,
                  "liquidus_from_gibbs": activity.liquidus_from_gibbs,
                  "group_phase_curve": activity.group_phase_curve,
                  "phase_activity": equilibrium.phase_activity,
