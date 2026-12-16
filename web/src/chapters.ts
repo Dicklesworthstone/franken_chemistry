@@ -30,6 +30,7 @@ import {
   colourKey,
   MOLECULES,
   moleculeCard,
+  outward,
   REACTIONS,
   spellHtml,
 } from "./figures/shared";
@@ -230,7 +231,7 @@ function losses() {
       "Forgotten water",
       `${Math.round(share * 100)}%`,
       "of the reactive hydrogen in this flexible-foam recipe comes from 3.5 g of water",
-      `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${g(wl)}–${g(wh)} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${g(dl)}–${g(dh)} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
+      `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${outward(wl, wh, 1)} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${outward(dl, dh, 1)} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
       `With water included, the lower dose bound is about ${(wl / dl).toFixed(1)} times the dry bound.`,
       `The pu calculator insists on a water amount (${code("FCHEM-ID-MISSING-AXIS")}); a dry recipe says so with an explicit zero.`,
       "README, IW-05",
@@ -340,7 +341,7 @@ function compiler() {
       "index",
       "Achieved index",
       String(r.target_index.value),
-      span ? `${g(frac(span.lo))}–${g(frac(span.hi))} across the datasheet ranges` : "at the labelled nominal values",
+      span ? `${outward(span.lo, span.hi, 1, { group: true })} across the datasheet ranges` : "at the labelled nominal values",
     )}${read("water", "Water’s share of active hydrogen", `${g(share * 100)}%`, "0.06 g of residual moisture")}</div><div class="cmp-ids"><p><span>Formulation ID</span><code data-id="formulation">${escape(String(r.formulation_id).slice(0, 34))}…</code></p><p><span>Route ID</span><code data-id="route">${escape(String(r.route.id).slice(0, 30))}…</code></p></div><p class="cmp-note" data-note>The IDs are hashes of the recipe’s content. Change an amount and they change; reorder the file and they do not.</p></div></div>`,
     note: `The compiler reads [${recipePath.split("/").slice(-1)[0]}](${blob(recipePath)}), a two-component polyurethane coating with every value marked illustrative. The isocyanate amount is solved from the target index, counting water.`,
   });

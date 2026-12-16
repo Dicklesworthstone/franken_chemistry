@@ -9,6 +9,65 @@ export const frac = (s: string) => {
   return Number(a) / Number(b);
 };
 
+/** The exact value of a double, or of a string holding an integer, a decimal or a fraction "a/b", as [num, den]
+ * with den > 0. A double is a binary fraction, so nothing is lost. */
+export function exactOf(v: number | string): [bigint, bigint] {
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) throw Error(`Not a finite number: ${v}`);
+    const view = new DataView(new ArrayBuffer(8));
+    view.setFloat64(0, v);
+    const bits = view.getBigUint64(0);
+    const e = Number((bits >> 52n) & 0x7ffn);
+    const m = (bits & 0xfffffffffffffn) | (e ? 1n << 52n : 0n);
+    const shift = (e || 1) - 1075;
+    if (shift >= 0) return [(bits >> 63n ? -m : m) << BigInt(shift), 1n];
+    let [num, twos] = [m, -shift];
+    while (twos > 0 && num !== 0n && !(num & 1n)) [num, twos] = [num >> 1n, twos - 1];
+    return [bits >> 63n ? -num : num, num === 0n ? 1n : 1n << BigInt(twos)];
+  }
+  const s = v.trim();
+  const slash = s.indexOf("/");
+  if (slash >= 0) {
+    const num = BigInt(s.slice(0, slash).trim());
+    const den = BigInt(s.slice(slash + 1).trim());
+    if (den === 0n) throw Error(`Zero denominator: ${v}`);
+    return den < 0n ? [-num, -den] : [num, den];
+  }
+  const m = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(s);
+  if (!m) throw Error(`Not a number: ${v}`);
+  let num = BigInt(m[2]! + (m[3] ?? ""));
+  let den = 10n ** BigInt((m[3] ?? "").length);
+  const ex = Number(m[4] ?? 0);
+  if (ex > 0) num *= 10n ** BigInt(ex);
+  else if (ex < 0) den *= 10n ** BigInt(-ex);
+  return [m[1] === "-" ? -num : num, den];
+}
+
+/** `v` rounded down (toward minus infinity) or up to `d` decimals in exact arithmetic, written out in full. */
+export function roundedText(v: number | string, d: number, up: boolean, group = false) {
+  const [n, q] = exactOf(v);
+  const scaled = n * 10n ** BigInt(d);
+  let k = scaled / q;
+  if (scaled % q !== 0n && scaled < 0n) k -= 1n;
+  if (up && k * q !== scaled) k += 1n;
+  const digits = (k < 0n ? -k : k).toString().padStart(d + 1, "0");
+  let whole = digits.slice(0, digits.length - d);
+  if (group) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (k < 0n ? "-" : "") + whole + (d ? "." + digits.slice(digits.length - d) : "");
+}
+
+const trimZeros = (s: string) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
+
+/** An interval rounded outward to `d` decimals: the lower end down, the upper end up, in exact arithmetic, so the
+ * printed range always encloses the exact one (FW-69.01). It prints one number only when both ends are that exact
+ * number. Every interval the site shows goes through here; `display.test.ts` fails on ranges built any other way. */
+export function outward(lo: number | string, hi: number | string, d: number, o: { group?: boolean; trim?: boolean } = {}) {
+  let a = roundedText(lo, d, false, o.group);
+  let b = roundedText(hi, d, true, o.group);
+  if (o.trim) [a, b] = [trimZeros(a), trimZeros(b)];
+  return a === b ? a : `${a}–${b}`;
+}
+
 /** The hero's foam: 100 g of a flexible-foam triol (OH 54–58), the water and index from the controls, one isocyanate. */
 export const FOAM = {
   polyol: ["triol", "100", "54", "58"],
@@ -58,12 +117,11 @@ export function foamView(json: unknown, index: number) {
   };
 }
 export type FoamView = ReturnType<typeof foamView>;
-/** A range of two numbers, or one when they agree at this precision. */
-export const span = (v: [number, number] | number, d = 1) => {
-  const f = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  if (typeof v === "number") return f(v);
-  return f(v[0]) === f(v[1]) ? f(v[0]) : `${f(v[0])}–${f(v[1])}`;
-};
+/** A single value at this precision, or a range rounded outward (see `outward`). */
+export const span = (v: [number, number] | number, d = 1) =>
+  typeof v === "number"
+    ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
+    : outward(v[0], v[1], d, { group: true });
 /** A formula from a receipt, coloured: names, numbers and operators. Escapes its input. */
 export const paintOp = (s: string) =>
   s.replace(/([A-Za-z_][A-Za-z0-9_]*)|(\d+(?:\.\d+)?)|([=*/+()-])|([&<>"])/g, (m, id, num, op, bad) =>
@@ -360,12 +418,8 @@ export const shortId = (id: string) => {
   return `${id.slice(0, cut)}:${hash.slice(0, 8)}…${hash.slice(-4)}`;
 };
 
-/** An interval rounded outward to four decimals, so the printed range still encloses the exact one. */
-export function enclosureText(lo: number, hi: number) {
-  const a = (Math.floor(lo * 1e4) / 1e4).toFixed(4);
-  const b = (Math.ceil(hi * 1e4) / 1e4).toFixed(4);
-  return `${a}–${b}`;
-}
+/** A molar-mass enclosure rounded outward to four decimals (see `outward`). */
+export const enclosureText = (lo: number | string, hi: number | string) => outward(lo, hi, 4);
 export function moleculeCard(j: Json, micros?: number) {
   if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused, not repaired</span>${time(micros)}</div>${refusalHtml(j)}`;
   const hydrogens = (j.atoms as Json[]).reduce((s, a) => s + a.h, 0);
@@ -499,7 +553,7 @@ export function admitHtml(j: Json, micros?: number) {
     axis = `<div class="ag-axis">${bar("rec", rec.lo, rec.hi, "Recomputed by K-VER")}${bar("sub", sub.lo, sub.hi, "Submitted")}<p class="ag-diff">${diff}</p></div>`;
   }
   // Rounded outward, so the printed range always contains the certified enclosure.
-  const range = (a: number, b: number) => `${(Math.floor(a * 1e5) / 1e5).toFixed(5)}–${(Math.ceil(b * 1e5) / 1e5).toFixed(5)}`;
+  const range = (a: number, b: number) => outward(a, b, 5);
   if (!j.ok)
     return `<div class="mol-verdict"><span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
   return `<div class="mol-verdict"><span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
@@ -572,10 +626,6 @@ export function weighOutcome(j: Json): "ok" | "joint" | "alone" | "refused" {
   if (cm.status === "compatible") return "ok";
   return cm.all_slots_individually_compatible ? "joint" : "alone";
 }
-const grams = (s: string, digits = 4) => {
-  const v = frac(s);
-  return Number(v.toFixed(digits)).toString();
-};
 /** Check every record the control can submit, including the printed witness and the cited constraints.
  * A rebuilt module must provide evidence on every negative answer. Never mix report formats. */
 export function weighingStrip(e: Pick<Engine, "weighed">, recipe: string, record: string, requireCertificate: boolean) {
@@ -649,12 +699,12 @@ function renderWeighing(j: Json, mg: number, micros: number | undefined, proof: 
     .map((p) => {
       const s = WEIGH_SLOTS.find((x) => x[0] === p.slot);
       const slot = (j.slots as Json[]).find((x) => x.slot === p.slot);
-      const reading = slot ? (slot.indicated.lo === slot.indicated.hi ? grams(slot.indicated.lo) : `${grams(slot.indicated.lo)}–${grams(slot.indicated.hi)}`) : "";
+      const reading = slot ? outward(slot.indicated.lo, slot.indicated.hi, 4, { trim: true }) : "";
       const cited = proof?.conflict.slots.includes(p.slot) ? ' data-cited' : "";
       return `<li class="${p.contains_programmed ? "in" : "out"}${p.slot === "water" ? " live" : ""}"${cited} style="--k:${s?.[2] ?? "#9ba1be"}"><i aria-hidden="true"></i><span class="wg-name">${escape(s?.[1] ?? p.slot)}</span><span class="wg-read">${reading} g</span><span class="wg-alone">${p.contains_programmed ? "fits alone" : "fails alone"}</span></li>`;
     })
     .join("");
   return `<div class="mol-verdict wg-verdict">${head}${time(micros)}</div>${proof ? reasonHtml(proof) : ""}<ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
-    ai ? `<div><dt>Achieved index</dt><dd>${frac(ai.lo).toFixed(2)}–${frac(ai.hi).toFixed(2)}</dd></div>` : ""
+    ai ? `<div><dt>Achieved index</dt><dd>${outward(ai.lo, ai.hi, 2)}</dd></div>` : ""
   }<div><dt>Water reading</dt><dd>${waterText(mg)} g${mg === WEIGH.record ? " (as recorded)" : ""}</dd></div><div><dt>Record BLAKE3</dt><dd><code class="mol-id">${escape(String(j.weighing_record_blake3).slice(0, 16))}…</code></dd></div></dl>`;
 }

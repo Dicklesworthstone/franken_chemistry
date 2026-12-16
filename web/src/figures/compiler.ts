@@ -2,7 +2,7 @@
 import { engine } from "./engine";
 import { highlight } from "../highlight";
 import { $, $$ } from "./lib";
-import { frac } from "./shared";
+import { frac, outward } from "./shared";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
 const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -69,7 +69,7 @@ export default async function compiler(root: HTMLElement) {
     const range = j.achieved_index_range?.quantity;
     const [xb, xs] = readout("index");
     xb.textContent = j.target_index.value;
-    xs.textContent = range ? `${g(frac(range.lo))}–${g(frac(range.hi))} across the datasheet ranges` : "at the labelled nominal values";
+    xs.textContent = range ? `${outward(range.lo, range.hi, 1, { group: true })} across the datasheet ranges` : "at the labelled nominal values";
     const share = frac(q.water_equivalents.lo) / frac(q.total_active_h_equivalents.lo);
     const [wb, ws] = readout("water");
     wb.textContent = `${g(share * 100, 1)}%`;
