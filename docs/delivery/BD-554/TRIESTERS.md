@@ -135,6 +135,63 @@ mass at the selected bath. A deciding experiment needs an independently weighed 
 boundary approached from both directions and an assay of solid identity and amount. No kinetics,
 optical response, new material or independent validation follows.
 
+### Solid mass assay
+
+The separate `--readout` replay fixes 27% and 290.10 K before computing the phases. It retains the
+weighing and temperature errors above. The three pure cards give different amounts of solid 1-dodecanol
+under the group model. The masked estimate gives 6.75–8.53%, the older card gives 4.44–6.29% and the
+same paper's pure data give 8.05–9.69%. Each range covers the nine evaluations on that card.
+
+For this retrospective check, use **2% of the whole feed** as a fixed cutoff on the *reported* solid
+mass. Let `e` be an absolute error in that fraction, including blank bias and recovery losses. With
+the ideal model predicting zero and the group model predicting at least `s`, require both `e < 0.02`
+and `s - e > 0.02`. Touching the cutoff is inconclusive. The calculation also checks the full
+weighing and temperature bands using the lever rule with `0.02 + e` solid removed.
+
+| Assumed assay error | Ideal reading | Group reading | Fixed cutoff |
+|---|---:|---:|---|
+| ±1 percentage point | 0–1% | 3.44–10.69% | Separated, 0.401 K temperature margin left |
+| ±2 percentage points | 0–2% | 2.44–11.69% | Inconclusive at the blank limit |
+
+These error bounds are hypothetical. The second pair of reading ranges remains disjoint. The
+estimated first contact occurs at `s/2`, about 2.22 percentage points. The original cutoff stays
+fixed in both cases. No assay has established this precision, solid identity or equilibrium.
+
+### Interpreting repeat readings
+
+The following is a **synthetic exercise**, using the same five archived inputs as the replay. From
+the private study directory, set `B` to the absolute path of `docs/delivery/BD-554` and run
+
+```sh
+python3 -IB "$B/triester_hold.py" --assay 0.06 0.07 --assay-error 0.01 --identified-solid 1-dodecanol
+```
+
+The two readings refer to one unchanged equilibrium state at the stated 27% and 290.10 K setting.
+Intersecting their closed error bands gives 6–7% residual solid by feed mass. Only the group model
+overlaps that interval, on the masked and older cards. A separate synthetic reading of 6.5% with
+±0.1 percentage point error fits **neither** model. It lands in a gap between the predicted ranges.
+Treating the range from the lowest to the highest prediction as a single interval would hide that gap.
+
+Supply `--identified-solid` only with independent evidence of a single pure crystal species.
+For the identified component, let `w` denote its initial mass fraction, `s` the solid fraction of
+the whole feed, and `M` and `M'` its molar mass and the partner's. The residual liquid mole fraction
+is `x = ((w-s)/M) / ((w-s)/M + (1-w)/M')`. The pure phase functions give the saturation activity
+at the bath temperature. Coexistence then requires `ln γ = ln a_sat − ln x`. This inversion uses
+the observed amount without substituting the model's predicted amount. In the synthetic example,
+`x` spans 0.5640–0.5791. The required log activity coefficient spans 0.159–0.212 on the masked
+card, 0.198–0.247 on the older card and 0.134–0.188 on the paper card. No card includes the
+ideal value zero. These are conditional estimates. Neither the readings nor the identity in the
+example came from an experiment.
+
+For other settings use `phase_assay` in `thermal.py`. Add `assay_readings` (1–64 whole-feed mass
+fractions) and optionally `identified_solid` (one species key) to the `phase_readout` inputs below.
+Keep different specimens and different thermal histories in separate requests. Repeats with disjoint
+error bands return `inconsistent_observations`. For consistent observations the possible results are
+`ideal_only`, `group_only`, `both` and `neither`. These compare the estimated amounts on each card,
+separately from the fixed cutoff test. Unidentified solids and bands including zero give no inversion.
+If the crystal could exhaust its component, the log interval has no finite upper limit. Check purity,
+reversibility and phase identity before interpreting any disagreement.
+
 ### How the window is calculated
 
 With unit feed mass, first fraction `w`, weighing error `e` and required solid mass `f`, removing pure
@@ -168,6 +225,13 @@ Under `inputs` supply `pair`, `counts`, `parameters`, `molar_mass_g_mol` keyed b
 `temperature_error_K`. Read `feeds` for bounds and `screens` for counts and best margins. A null solid
 in a resolved comparison means fully liquid. A null comparison or set point gives no usable contrast.
 
+To check a specified setting, use `phase_readout` with the same pair, groups, parameters, molar masses,
+point-valued scenarios and feed and temperature errors. Replace the feed list and minimum solid mass
+with `mass_fraction_first`, `temperature_K`, `decision_mass_fraction` and `assay_error`. Both assay
+inputs are fractions of total feed mass. A bath without a common liquid versus solid prediction refuses.
+Read `resolved` for the fixed cutoff and `estimated_bands_disjoint` for the separate range comparison.
+A null margin means the requested cutoff did not resolve the readout.
+
 For amounts at one temperature use `phase_partition` with the same pair, groups, parameters and molar
 masses. Supply one point-valued `phases` map, `mass_fraction_first` and `temperature_K` in place of the
 scenarios, grid and tolerances. This minimizes total Gibbs energy and checks the resulting chemical
@@ -200,8 +264,10 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
   (cd isolated && python3 -IB "$B/triester_trial.py" forecast)
   python3 -IB "$B/triester_score.py"
   python3 -IB "$B/triester_hold.py"
+  python3 -IB "$B/triester_hold.py" --readout
 )
-python3 -IB -Werror planning/tools/check_research_suite.py --replay "triester=$W" --replay "triester-hold=$W"
+python3 -IB -Werror planning/tools/check_research_suite.py --replay "triester=$W" \
+  --replay "triester-hold=$W" --replay "triester-readout=$W" --replay "triester-assay=$W"
 ```
 
 The scorer can also start with just the five files. It checks the locked projections, forecasts and older

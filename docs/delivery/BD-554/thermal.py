@@ -466,6 +466,8 @@ def calculate(op, args):
                  "phase_curve": equilibrium.phase_curve,
                  "phase_contrast": activity.phase_contrast,
                  "phase_partition": activity.phase_partition,
+                 "phase_readout": activity.phase_readout,
+                 "phase_assay": activity.phase_assay,
                  "phase_window": witness.phase_window,
                  "phase_witness": witness.phase_witness,
                  "phase_design": witness.phase_design,

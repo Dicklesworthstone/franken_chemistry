@@ -602,6 +602,164 @@ def phase_partition(pair, phases, molar_mass_g_mol, counts, parameters, mass_fra
                         "the entire feed. Numerical minimization, no claim about rates or detectability.")
 
 
+def phase_readout(pair, scenarios, molar_mass_g_mol, counts, parameters, mass_fraction_first,
+                  mass_fraction_error, temperature_K, temperature_error_K, decision_mass_fraction,
+                  assay_error):
+    """Evaluate an entered set point, without optimizing it or replacing it by the window midpoint."""
+    check(bounded(temperature_K, 0, 1e6) and temperature_K > 0, "expected positive bath temperature in K")
+    check(bounded(decision_mass_fraction, 0, 1) and 0 < decision_mass_fraction < 1
+          and bounded(assay_error, 0, 1), "expected an interior solid cutoff and absolute assay error")
+    fix = ("Check phase equilibrium and solid identities, measure the feed and bath bounds and "
+           "calibrate solid mass recovery against a blank and a known solid fraction.")
+
+    def window(required):
+        data = phase_contrast(pair, scenarios, molar_mass_g_mol, counts, parameters,
+                              [mass_fraction_first], mass_fraction_error, required, temperature_error_K)
+        option = data["feeds"][0]["one_liquid"]
+        if option is None:
+            return None
+        # Use both ends of the actual temperature band, including rounding of the requested setting.
+        margin = min(temperature_K - option["above_K"], option["below_K"] - temperature_K) - temperature_error_K
+        if margin <= 1e-7:
+            return None
+        return dict(pressure_Pa=data["pressure_Pa"], margin_K=margin,
+                    ideal=option["ideal_solid"], group=option["group_solid"])
+
+    state = window(0)
+    check(state is not None, "no common liquid versus solid contrast at this bath setting", fix)
+    solid_model = "group" if state["ideal"] is None else "ideal"
+    clear_model = "ideal" if solid_model == "group" else "group"
+    species = state[solid_model]
+    # Independently minimize total Gibbs energy for each point card. At fixed
+    # temperature the lever rule is monotone in feed on a single solid branch.
+    # With increasing solubility the hot end gives the least solid.
+    by_scenario = {}
+    a, b = (molar_mass_g_mol[k] for k in pair)
+    for name, phases in scenarios.items():
+        amounts = []
+        for dw in (-1, 0, 1):
+            w = mass_fraction_first + dw*mass_fraction_error
+            for dt in (-1, 0, 1):
+                t = temperature_K + dt*temperature_error_K
+                result = phase_partition(pair, phases, molar_mass_g_mol, counts, parameters, w, t)
+                for key in ("ideal", "group"):
+                    phase = result[key]
+                    crystal = phase["solid_mass_fractions"]
+                    liquid = phase["liquid_mass_fraction"]
+                    x = phase["liquid_x_first"]
+                    check(x is not None and abs(liquid + sum(crystal.values()) - 1) < 1e-10
+                          and abs(liquid*a*x/(a*x+b*(1-x)) + crystal[pair[0]] - w) < 1e-10,
+                          "partition does not recover the feed", fix)
+                    if key == clear_model:
+                        check(liquid == 1 and sum(crystal.values()) == 0, "unexpected solid on clear branch", fix)
+                    else:
+                        check(sum(crystal.values()) == crystal[species] > 0, "unexpected residual solid", fix)
+                        amounts.append(crystal[species])
+        by_scenario[name] = [min(amounts), max(amounts)]
+
+    least = min(row[0] for row in by_scenario.values())
+    most = max(row[1] for row in by_scenario.values())
+    cutoff, error = map(Fraction, (decision_mass_fraction, assay_error))
+    # For readings to straddle the same fixed cutoff c, e < c and f_min > c+e.
+    # Require the second inequality on the full feed band via the residual
+    # liquid composition as well as the separate numerical partition check.
+    required = eq.outward(cutoff + error, False)
+    strong = window(required) if error < cutoff and required < 1 else None
+    lower = eq.outward(max(Fraction(0), Fraction(least)-error), True)
+    upper = eq.outward(min(Fraction(1), Fraction(most)+error), False)
+    resolved = (strong is not None and strong[solid_model] == species and strong[clear_model] is None
+                and lower > decision_mass_fraction)
+    limit = max(Fraction(0), min(cutoff, Fraction(least)-cutoff))
+    return report(pair=pair, pressure_Pa=state["pressure_Pa"], mass_fraction_first=mass_fraction_first,
+                  temperature_K=temperature_K, mass_fraction_error=mass_fraction_error,
+                  temperature_error_K=temperature_error_K, decision_mass_fraction=decision_mass_fraction,
+                  assay_error=assay_error, solid_model=solid_model, solid_species=species,
+                  checks_per_model=9*len(scenarios), solid_mass_fraction_by_scenario=by_scenario,
+                  reading_intervals={clear_model: [0, assay_error], solid_model: [lower, upper]},
+                  estimated_bands_disjoint=lower > assay_error,
+                  estimated_band_contact_error=least/2,
+                  estimated_assay_error_limit_exclusive=eq.outward(limit, True),
+                  resolved=resolved, margin_K=strong["margin_K"] if resolved else None,
+                  basis="Model comparison at the supplied bath. Fractions refer to the whole feed. "
+                        "Assumes separate pure solids, a convex liquid, monotone solubility, equilibrium "
+                        "and bounded absolute assay error. Numerical estimates only. No kinetic or optical claim.")
+
+
+def _residual_activity(pair, scenarios, masses, species, feed, bath, solid):
+    """Invert the assay without using either liquid model or its predicted amount."""
+    i = pair.index(species)
+    low, high = feed if i == 0 else (1-feed[1], 1-feed[0])
+    if solid[1] >= low:
+        # As the residual liquid loses its last molecule of i, ln(x_i)
+        # is unbounded below. Do not clip x to a convenient epsilon.
+        return dict(unresolved="assay reaches exhaustion of the identified component")
+    a, b = (Fraction(masses[pair[j]]) for j in (i, 1-i))
+
+    def composition(w, removed):
+        dissolved = (w-removed)/a
+        return dissolved/(dissolved + (1-w)/b)
+
+    # x_i increases with the initial stock of i and decreases as i precipitates.
+    xlo, xhi = composition(low, solid[1]), composition(high, solid[0])
+    xs = [eq.outward(xlo, True), eq.outward(xhi, False)]
+    if not 0 < xs[0] <= xs[1] < 1:
+        return dict(unresolved="unresolved trace composition in the residual liquid")
+    required = {}
+    for name, phases in scenarios.items():
+        # Positive fusion enthalpy is checked by prepare(). Thus ln(a_sat)
+        # increases with T, including across switches of the stable pure form.
+        cold, hot = eq.phase_activity(species, phases[species], bath)["points"]
+        lower = cold["ln_activity_interval"][0] - log(xs[1])
+        upper = hot["ln_activity_interval"][1] - log(xs[0])
+        required[name] = dict(ln_gamma_interval=[lower, upper], includes_ideal=lower <= 0 <= upper)
+    return dict(species=species, liquid_mole_fraction=xs, required_by_scenario=required)
+
+
+def phase_assay(assay_readings, identified_solid=None, **settings):
+    """Screen bounded repeat readings of ONE equilibrium specimen against the supplied point cards."""
+    fix = ("Repeat the solid mass assay on the same equilibrated specimen with a calibrated blank, "
+           "check recovery and independently identify any residual crystal.")
+    check(isinstance(assay_readings, list) and 1 <= len(assay_readings) <= 64
+          and all(bounded(v, 0, 1) for v in assay_readings), "expected 1–64 solid mass fractions", fix)
+    prediction = phase_readout(**settings)
+    pair = prediction["pair"]
+    check(identified_solid is None or identified_solid in pair, "unrecognized solid identity", fix)
+    # Intersect inclusive measurement bands at the reported decimal precision.
+    # Replication does not shrink a shared bound by sqrt(n).
+    error = Fraction(str(prediction["assay_error"]))
+    lo = max(Fraction(0), Fraction(str(max(assay_readings)))-error)
+    hi = min(Fraction(1), Fraction(str(min(assay_readings)))+error)
+    matches = dict(ideal=[], group=[])
+    result = report(prediction=prediction, assay_readings=assay_readings, identified_solid=identified_solid,
+                    compatible_scenarios=matches, assay_interval=None, inversion=None,
+                    basis="Repeated readings at one state with bounded absolute error. Numerical model "
+                          "compatibility only, conditional on equilibrium, a single pure residual solid "
+                          "and the supplied point cards. No custody, assay or mechanism validation.")
+    if lo > hi or (identified_solid is not None and hi == 0):
+        return dict(result, status="inconsistent_observations", next_actions=[fix])
+    result["assay_interval"] = [eq.outward(lo, True), eq.outward(hi, False)]
+    solid_model = prediction["solid_model"]
+    clear_model = "group" if solid_model == "ideal" else "ideal"
+    for name, (least, most) in prediction["solid_mass_fraction_by_scenario"].items():
+        if lo == 0 and identified_solid is None:
+            matches[clear_model].append(name)
+        # Keep the disconnected union of card ranges. No synthetic card
+        # interpolates between the low end of one and the high end of another.
+        if (identified_solid in (None, prediction["solid_species"])
+                and lo <= Fraction(str(most)) and hi >= Fraction(str(least))):
+            matches[solid_model].append(name)
+    allowed = [model for model, names in matches.items() if names]
+    result["status"] = "both" if len(allowed) == 2 else allowed[0]+"_only" if allowed else "neither"
+    if not allowed:
+        result["next_actions"] = [fix]
+    if identified_solid is not None and lo > 0:
+        w, dw = map(Fraction, (prediction["mass_fraction_first"], prediction["mass_fraction_error"]))
+        t, dt = prediction["temperature_K"], prediction["temperature_error_K"]
+        result["inversion"] = _residual_activity(pair, settings["scenarios"], settings["molar_mass_g_mol"],
+                                                  identified_solid, (w-dw, w+dw), [t-dt, t+dt], (lo, hi))
+    return result
+
+
 def _contrast_limits(curves, coordinates):
     """Allow one common bath across all supplied variants of the pure inputs."""
     lo, hi, first, second = coordinates

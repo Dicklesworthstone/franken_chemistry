@@ -1,4 +1,5 @@
 """Finite-temperature follow-up to the exposed triester trial. No model fitting."""
+import argparse
 from collections import Counter
 import json
 from pathlib import Path
@@ -125,6 +126,30 @@ def audit_amounts(args, best):
     return dict(states=len(solids), min_solid=min(solids), max_solid=max(solids))
 
 
+def rounded_inputs():
+    """Check the stated 27% proposal at the rounded bath, independently of the design search."""
+    _, design, frozen, _, observed = study.locked_trial()
+    library, _ = trial.library()
+    key = "triolein-6"
+    job = design["jobs"][key]
+    assert job["smiles"] == "C"*12 + "O"
+    args = inputs(job, frozen["jobs"][key], library[job["smiles"]], observed[key], design["parameters"])
+    # Reuse the study's 2% mass target as a fixed reporting cutoff for this sensitivity check.
+    args.update(mass_fraction_first=.27, temperature_K=290.10,
+                decision_mass_fraction=args.pop("minimum_solid_mass_fraction"))
+    return args
+
+
+def readout():
+    args = rounded_inputs()
+    cases = {}
+    for name, error in (("one_percent", .01), ("touching", .02)):
+        cases[name] = thermal.estimate(dict(operation="phase_readout", inputs=dict(args, assay_error=error)))
+    return trial.model.report(forecast_sha256=study.FORECAST, independent_custody_verified=False,
+                              cases=cases, basis="Retrospective assay sensitivity at the rounded setting. "
+                                                 "Neither error is a measured instrument specification.")
+
+
 def replay():
     docs, design, frozen, _, observed = study.locked_trial()
     library, _ = trial.library()
@@ -165,4 +190,28 @@ def replay():
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run with assertions enabled")
-    print(json.dumps(replay(), sort_keys=True, allow_nan=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--readout", action="store_true", help="test the rounded proposal at fixed assay errors")
+    mode.add_argument("--assay", nargs="+", type=float, help="repeat solid mass fractions at the rounded setting")
+    parser.add_argument("--assay-error", type=float, help="absolute error bound as a fraction of feed mass")
+    parser.add_argument("--identified-solid", choices=["1-dodecanol", "triolein"],
+                        help="only when a separate assay establishes the single residual crystal")
+    args = parser.parse_args()
+    if args.assay is None:
+        if args.assay_error is not None or args.identified_solid:
+            parser.error("assay options require --assay")
+        result = readout() if args.readout else replay()
+    else:
+        if args.assay_error is None:
+            parser.error("supply --assay-error with --assay")
+        params = rounded_inputs()
+        label = dict(zip(["1-dodecanol", "triolein"], params["pair"], strict=True)).get(args.identified_solid)
+        params.update(assay_readings=args.assay, identified_solid=label, assay_error=args.assay_error)
+        try:
+            result = thermal.estimate(dict(operation="phase_assay", inputs=params))
+        except thermal.model.DomainError as error:
+            print(json.dumps(error.detail, sort_keys=True, allow_nan=False))
+            raise SystemExit(2) from error
+        result.update(forecast_sha256=study.FORECAST, independent_custody_verified=False)
+    print(json.dumps(result, sort_keys=True, allow_nan=False))

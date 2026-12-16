@@ -28,6 +28,8 @@ REPLAYS = {
     "diacid": ROOT / "docs/delivery/BD-554/diacid_design.py",
     "triester": ROOT / "docs/delivery/BD-554/triester_score.py",
     "triester-hold": ROOT / "docs/delivery/BD-554/triester_hold.py",
+    "triester-readout": ROOT / "docs/delivery/BD-554/triester_hold.py",
+    "triester-assay": ROOT / "docs/delivery/BD-554/triester_hold.py",
 }
 
 
@@ -101,6 +103,11 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
+    elif name == "triester-readout":
+        command.append("--readout")
+    elif name == "triester-assay":
+        # Synthetic same-specimen repeats on the exposed trial. No measured solid mass.
+        command.extend(["--assay", "0.06", "0.07", "--assay-error", ".01", "--identified-solid", "1-dodecanol"])
     try:
         result = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, timeout=300)
@@ -112,7 +119,8 @@ def replay_sources(name, workspace):
         return f"original replay exited {result.returncode}, check inputs and dependencies in the private workspace"
     if not result.stdout.strip():
         return "replay produced no result"
-    if name in ("acid", "acid-sources", "surface", "contact", "diacid", "triester", "triester-hold"):
+    if name in ("acid", "acid-sources", "surface", "contact", "diacid", "triester", "triester-hold",
+                "triester-readout", "triester-assay"):
         try:
             report = json.loads(result.stdout)
         except ValueError:
@@ -124,12 +132,14 @@ def replay_sources(name, workspace):
             return check_contact(report)
         if name == "diacid":
             return check_diacid(report)
-        if name in ("triester", "triester-hold"):
+        if name in ("triester", "triester-hold", "triester-readout", "triester-assay"):
             # Reproduce every arm, miss, phase assignment summary and post-reveal
             # diagnostic. The scorer independently checks the pre-reveal hashes.
             expected = {
                 "triester": "926fe48985133d7994216902bfdb014f60998a4516ad64ab3eb733056ec15034",
                 "triester-hold": "2cce4a6c5999416462c949220660f97d1c489d7a0a2f6852c28ef9f61eda289c",
+                "triester-readout": "a78b8777e44c127a6c8c81519b496ce85367e93f24c2906ad65c48dcae1eea8b",
+                "triester-assay": "02b9dedafc23aa005f56c246440e73e4248e7d6554fae10c6ed90a45bde8a5cf",
             }[name]
             if sha256(result.stdout).hexdigest() != expected:
                 return f"{name} comparison differs from the recorded replay"

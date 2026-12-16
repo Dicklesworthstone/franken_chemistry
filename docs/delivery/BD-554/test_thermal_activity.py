@@ -418,6 +418,166 @@ class CommonBath(unittest.TestCase):
                             self.assertFalse(feed[key]["resolved"])
                             self.assertIsNone(feed[key]["setpoint_K"])
 
+    def readout(self, **changes):
+        args = self.challenge()["inputs"]
+        args.pop("mass_fractions_first")
+        args.pop("minimum_solid_mass_fraction")
+        args.update(mass_fraction_first=.36, temperature_K=267, decision_mass_fraction=.02, assay_error=.01)
+        return dict(operation="phase_readout", inputs=args | changes)
+
+    def test_entered_bath_cli_against_saturation_and_lever_rule(self):
+        cmd = self.readout(scenarios={"base": {"A": pure(), "B": pure()},
+                                       "second": {"A": pure(4010), "B": pure()}})
+        out = run_cli(cmd)
+        self.assertEqual((out["colour"], out["admitted"], out["grants"]), ("Estimated", False, []))
+        self.assertEqual((out["solid_model"], out["solid_species"], out["checks_per_model"]), ("group", "A", 18))
+        self.assertTrue(out["resolved"])
+        self.assertEqual(out["temperature_K"], 267)
+        self.assertEqual(out["reading_intervals"]["ideal"], [0, .01])
+        # Solve mu_A(liquid) = mu_A(solid) by bisection independently of the
+        # total-energy optimizer. 100 and 200 g/mol give w_A = x_A/(2-x_A).
+        data = cmd["inputs"]
+        models = group_models(data["pair"], data["counts"], data["parameters"])
+        solids = []
+        for label, g in (("base", 4000), ("second", 4010)):
+            expected = []
+            for w,t in ((.359, 267.25), (.361, 266.75)):
+                drive = (g/200 + 12000*(1/t-1/200))/R
+                lo, hi = .3, .6
+                for _ in range(36):
+                    x = (lo+hi)/2
+                    shift = group_support(data["pair"], 100000, t, x, models)[0]
+                    if drive + log(x) + shift > 0:
+                        hi = x
+                    else:
+                        lo = x
+                dissolved = x/(2-x)
+                expected.append((w-dissolved)/(1-dissolved))
+            for a,b in zip(expected, out["solid_mass_fraction_by_scenario"][label], strict=True):
+                self.assertAlmostEqual(a, b, delta=2e-7)
+            solids.extend(expected)
+        low, high = out["reading_intervals"]["group"]
+        self.assertAlmostEqual(low, min(solids)-.01, delta=2e-7)
+        self.assertAlmostEqual(high, max(solids)+.01, delta=2e-7)
+        # Move close enough to the hot boundary to make it limiting. Removing
+        # 2% solid would leave an indicated reading of only 1% at worst.
+        # The reported margin must instead exhaust the driving force after
+        # removing 3% from the lean end of the feed.
+        hot = thermal.estimate(self.readout(temperature_K=269))
+        self.assertTrue(hot["resolved"])
+        limit = 269 + .25 + hot["margin_K"]
+        x = (.359-.03)/(.359-.03+.641/2)
+        shift = group_support(data["pair"], 100000, limit, x, models)[0]
+        self.assertAlmostEqual(12000*(1/limit-1/300)/R + log(x) + shift, 0, delta=1e-8)
+
+    def test_assay_cutoff_is_fixed_and_touching_is_unresolved(self):
+        for cutoff, error, expected in ((.02, .019, True), (.02, .02, False), (.02, .03, False),
+                                        (.05, .005, True), (.05, .01, False), (.07, 0, False), (.9, .9, False)):
+            with self.subTest(cutoff=cutoff, error=error):
+                result = thermal.estimate(self.readout(decision_mass_fraction=cutoff, assay_error=error))
+                self.assertIs(result["resolved"], expected)
+                self.assertIs(result["margin_K"] is not None, expected)
+                least = result["solid_mass_fraction_by_scenario"]["base"][0]
+                self.assertEqual(result["estimated_bands_disjoint"], 2*error < least)
+                self.assertEqual(result["estimated_band_contact_error"], least/2)
+                self.assertAlmostEqual(result["estimated_assay_error_limit_exclusive"],
+                                       max(0, min(cutoff, least-cutoff)))
+        # Even when the blank and solid bands are disjoint, the solid could
+        # read exactly at the fixed cutoff.
+        result = thermal.estimate(self.readout(decision_mass_fraction=least, assay_error=0))
+        self.assertFalse(result["resolved"])
+        contact = thermal.estimate(self.readout(assay_error=least/2))
+        self.assertFalse(contact["estimated_bands_disjoint"])
+        self.assertFalse(contact["resolved"])
+
+    def test_assay_swap_and_unusable_settings(self):
+        forward = thermal.estimate(self.readout())
+        cmd = self.readout(mass_fraction_first=.64)
+        cmd["inputs"]["pair"].reverse()
+        reverse = thermal.estimate(cmd)
+        self.assertTrue(reverse["resolved"])
+        self.assertEqual(reverse["solid_species"], "A")
+        self.assertAlmostEqual(reverse["margin_K"], forward["margin_K"], places=7)
+        for a,b in zip(forward["reading_intervals"]["group"], reverse["reading_intervals"]["group"], strict=True):
+            self.assertAlmostEqual(a, b, delta=2e-7)
+        # No substitution of a better midpoint, smaller error or different scenario.
+        for changes in (dict(temperature_K=265), dict(temperature_K=280), dict(temperature_error_K=4)):
+            with self.subTest(changes=changes), self.assertRaisesRegex(DomainError, "no common liquid versus solid"):
+                thermal.estimate(self.readout(**changes))
+        for changes in (dict(temperature_K=True), dict(assay_error=-.1), dict(assay_error=float("nan")),
+                        dict(decision_mass_fraction=0), dict(mass_fraction_first=.001),
+                        dict(scenarios={"a": {"A": pure(), "B": pure()},
+                                        "b": {"A": pure(4600), "B": pure(4600)}})):
+            with self.subTest(changes=changes), self.assertRaises(DomainError):
+                thermal.estimate(self.readout(**changes))
+
+    def assay(self, readings, solid=None, **changes):
+        data = self.readout()["inputs"]
+        data.update(assay_readings=readings, identified_solid=solid)
+        return dict(operation="phase_assay", inputs=data | changes)
+
+    def test_assay_inverts_actual_readings_and_tracks_the_solid_on_swap(self):
+        cmd = self.assay([.05, .07], "A")
+        out = run_cli(cmd)
+        self.assertEqual((out["colour"], out["admitted"], out["grants"]), ("Estimated", False, []))
+        self.assertEqual(out["status"], "group_only")
+        self.assertEqual(out["compatible_scenarios"], {"ideal": [], "group": ["base"]})
+        # Two closed intervals touch at 0.06. Calculate x_A by independently
+        # subtracting six grams of A from a 100 g sample, then apply mu_l=mu_s.
+        low = (35.9-6)/(35.9-6+64.1/2)
+        high = (36.1-6)/(36.1-6+63.9/2)
+        expected = [(low, high), (-12000*(1/266.75-1/300)/R - log(high),
+                                  -12000*(1/267.25-1/300)/R - log(low))]
+        swapped = self.assay([.07, .05], "A", mass_fraction_first=.64)
+        swapped["inputs"]["pair"].reverse()
+        for result in (out, thermal.estimate(swapped)):
+            self.assertLessEqual(result["assay_interval"][0], .06)
+            self.assertGreaterEqual(result["assay_interval"][1], .06)
+            inv = result["inversion"]
+            bounds = inv["required_by_scenario"]["base"]
+            self.assertFalse(bounds["includes_ideal"])
+            actual = (inv["liquid_mole_fraction"], bounds["ln_gamma_interval"])
+            for interval, values in zip(actual, expected, strict=True):
+                for a,b in zip(interval, values, strict=True):
+                    self.assertAlmostEqual(a, b, places=12)
+
+    def test_assay_does_not_pool_disconnected_cards_or_force_a_winner(self):
+        options = dict(mass_fraction_error=.0001, temperature_error_K=.03, assay_error=.0005,
+                       scenarios={"a": {"A": pure(), "B": pure()}, "b": {"A": pure(3950), "B": pure()}})
+        gap = thermal.estimate(self.assay([.05], "A", **options))
+        # 5% falls inside the combined span but outside both individual cards.
+        hull = gap["prediction"]["reading_intervals"]["group"]
+        self.assertLess(hull[0], .05)
+        self.assertGreater(hull[1], .05)
+        self.assertEqual(gap["status"], "neither")
+        self.assertEqual(gap["compatible_scenarios"], {"ideal": [], "group": []})
+        self.assertIsNotNone(gap["inversion"])
+        self.assertEqual(thermal.estimate(self.assay([.06], **options))["compatible_scenarios"]["group"], ["a"])
+        self.assertEqual(thermal.estimate(self.assay([.042], **options))["compatible_scenarios"]["group"], ["b"])
+        conflict = thermal.estimate(self.assay([.042, .06], **options))
+        self.assertEqual(conflict["status"], "inconsistent_observations")
+        self.assertIsNone(conflict["assay_interval"])
+        for values, label, error, expected in [
+                ([0], None, .01, "ideal_only"), ([.03], None, .03, "both"),
+                ([.03], "A", .03, "group_only"), ([.06], None, .01, "group_only"),
+                ([0], "A", 0, "inconsistent_observations")]:
+            result = thermal.estimate(self.assay(values, label, assay_error=error))
+            self.assertEqual(result["status"], expected)
+            self.assertIsNone(result["inversion"])
+
+    def test_assay_rejects_unknown_crystals_and_does_not_clamp_exhaustion(self):
+        wrong = thermal.estimate(self.assay([.06], "B"))
+        self.assertEqual(wrong["status"], "neither")
+        self.assertEqual(wrong["inversion"]["species"], "B")
+        none_left = thermal.estimate(self.assay([.36], "A"))
+        self.assertEqual(none_left["status"], "neither")
+        self.assertIn("exhaustion", none_left["inversion"]["unresolved"])
+        for values in [[], [True], [.2]*65, [float("nan")], [-.01], [1.01], ".03"]:
+            with self.subTest(values=values), self.assertRaises(DomainError):
+                thermal.estimate(self.assay(values))
+        with self.assertRaises(DomainError):
+            thermal.estimate(self.assay([.06], "unknown"))
+
     def test_whole_weighing_band_and_detection_mass_enter_the_correct_branch(self):
         args = self.challenge(ideal=True, mass_fractions_first=[.1, .5, .9], minimum_solid_mass_fraction=.05,
                               mass_fraction_error=.01)
