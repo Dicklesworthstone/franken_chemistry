@@ -1,5 +1,5 @@
 import { blurbs } from "./blurbs";
-import { checkClaims, checkEvidence, evidencePage, landingPage } from "./claims";
+import { checkClaims, checkEvidence, checkUses, evidencePage, landingPage, usesLanding } from "./claims";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { homeNav } from "./home";
@@ -24,6 +24,8 @@ if (process.env.OUT_DIR !== undefined) {
 checkEvidence();
 const landing = landingPage();
 checkClaims(`<main>${landing}</main>`);
+const uses = usesLanding();
+checkUses(`<main>${uses}</main>`);
 if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
@@ -117,6 +119,14 @@ page({
 });
 
 page({ path: "/evidence/", share: share("home", ""), title: "How we know", body: evidencePage(engine), solid: true });
+page({
+  path: "/uses/",
+  share: share("uses", "Reactions balanced from plant to lab, molecules drawn with their IDs, and the lab mistakes the engine refuses."),
+  title: "What it does for your lab",
+  description: "FrankenChemistry at work on industrial and lab chemistry: balanced reactions with certificates, molecules with content IDs and molar-mass intervals, the mistakes it refuses, and what it does for chemists, researchers and chemical companies.",
+  body: uses,
+  head: `${js}<link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/uses.css")}">`,
+});
 
 /* The lab notebook */
 const notebookHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><script type="module" src="${notebookClient}"></script>`;
@@ -199,6 +209,7 @@ emit(
   "sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[
     "/",
+    "/uses/",
     "/notebook/",
     ...cards.map((c) => `/notebook/${c.slug}/`),
     "/plan/",

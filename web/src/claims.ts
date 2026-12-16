@@ -9,6 +9,7 @@ import { checkCalculators, checkJourneys, network, seal, touch } from "./claim-c
 import { jb02, recipePath, root, weighingPath } from "./facts";
 import { escape, keep } from "./html";
 import { home } from "./home";
+import { usesPage } from "./uses";
 import { blob } from "./layout";
 import { entries, ref, words } from "./plan";
 
@@ -73,9 +74,23 @@ export const topics: Record<string, Evidence> = {
   readme: proof("Current scope", "The seal records four literature packs. The browser checks illustrative data and the transcripts record where the three journeys stop. None of those results grants product validation.", [source, seal, ...batch, ...journeys, ...policy], recorded, "6"),
 };
 
-export function proofLinks(body: string) {
+/** The /uses/ page's sections. Their copy carries the engine's answers, so a changed answer changes the digest. */
+const uses = ["web/src/uses.ts", "web/src/depict.ts"];
+const shown: Test = ["uses", "every number on the uses page is the shipping engine's answer"];
+export const usesTopics: Record<string, Evidence> = {
+  uses: proof("What the page counts", "Each count is the length of a list on this page, and the shipping module computes every entry in those lists when the page is built. The import count is read from the module itself.", [...rust, ...uses], shown),
+  chain: proof("One illustrative coating", "Each ID is a hash of canonical content, so equal IDs mean equal content. An ID says nothing about how a coating performs. The recipe and the batch record are illustrative and describe no product.", [...rust, ...uses, recipePath, weighingPath, mass], ["uses", "the identity chain recomputes and its IDs follow their content"]),
+  reactions: proof("What a balance shows", "Each balance is the smallest whole-number solution of the element, isotope-label and charge equations, and the ledger recounts the atoms with the same formula reader. Conservation says nothing about yield, rate, equilibrium or whether a reaction runs. The calcium silicate hydrate is an idealised formula.", [...rust, ...uses], shown),
+  wall: proof("What an ID covers", "The reader covers a subset of SMILES and declares its hydrogen and aromaticity conventions. The mass ranges use the CIAAW 2024 intervals, which apply to normal terrestrial material. The page lays out the drawings, and they carry no geometry.", [...rust, ...uses, mass, ...policy], ["uses", "a drawing keeps its bonds near one length and no two atoms on top of each other"]),
+  catches: proof("Quoted responses", "Each card quotes the module's response to the input shown. A refusal means the input is incomplete or inconsistent by the engine's rules. An accepted input can still describe the wrong chemistry.", [...rust, ...uses, recipePath, weighingPath], ["uses", "every mistake card quotes the engine's response"]),
+  roles: proof("Runs, recorded or planned", "Steps marked as running today recompute on the home page from your input. Recorded steps replay archived transcripts or notebook studies. Planned steps are scenarios from the plan, and their milestones are targets.", [...uses, ...journeys, ...trials], undefined, "5"),
+  company: proof("The engine's boundary", "A WebAssembly module without imports cannot perform input or output by itself. The site's scripts fetch the module and static site files, and send no calculator input. The crate count and the unsafe-code check come from the source scan.", [wasm, source, ...uses, "web/src/figures/engine.ts", "web/static/site.js"], ["uses", "the engine module imports nothing and the site scripts send no input"]),
+  start: proof("Where to try it", "The console runs the same module on your input. Its section on the home page describes what it checks.", [...rust, ...uses]),
+};
+
+export function proofLinks(body: string, registry: Record<string, Evidence> = topics) {
   const writer = new HTMLRewriter();
-  for (const [id, item] of Object.entries(topics)) {
+  for (const [id, item] of Object.entries(registry)) {
     if (id === "readme") continue;
     writer.on(id === "stats" ? "#stats .stats" : `#${id} .lede, #${id} .kicker`, {
       element(el) {
@@ -91,6 +106,10 @@ export function landingPage() {
   return proofLinks(keep(home({ ref, sections: entries.length - 1, words: count })));
 }
 
+export function usesLanding() {
+  return proofLinks(keep(usesPage()), usesTopics);
+}
+
 const normalize = (text: string) => text.replaceAll("\u2060", "").replace(/\s+/g, " ").trim();
 const digest = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 export const read = (path: string) => readFileSync(join(root, path));
@@ -98,7 +117,7 @@ const ids = Object.keys(topics).filter(id => id !== "readme");
 
 /** Record all the text, including captions, controls, numbers and collapsed details.
  * Scoping it here also catches a section moved or added outside the registry. */
-export function claims(html: string, readme = read("README.md").toString()) {
+function sections(html: string, ids: string[]) {
   const copy = new Map<string, string>();
   const links = new Set<string>();
   let active = "";
@@ -134,6 +153,11 @@ export function claims(html: string, readme = read("README.md").toString()) {
   writer.transform(html);
   // Any new content outside these groups requires an explicit evidence link.
   assert(!normalize(outside), "Unregistered public text: " + normalize(outside).slice(0, 110));
+  return { copy, links };
+}
+
+export function claims(html: string, readme = read("README.md").toString()) {
+  const { copy, links } = sections(html, ids);
   copy.set("readme", readme);
   return Object.entries(topics).map(([id, evidence]) => {
     const text = copy.get(id) ?? "";
@@ -144,6 +168,17 @@ export function claims(html: string, readme = read("README.md").toString()) {
   });
 }
 
+/** The same record for /uses/. */
+export function usesClaims(html: string) {
+  const { copy, links } = sections(html, Object.keys(usesTopics));
+  return Object.entries(usesTopics).map(([id, evidence]) => {
+    const sentences = (copy.get(id) ?? "").split(/\n/).map(normalize).filter(Boolean)
+      .flatMap(block => block.split(/(?<=[.!?])\s+/));
+    assert(sentences.length && links.has(id), "Missing claim or evidence link " + id);
+    return { id, page: "/uses/#" + id, sentences, evidence };
+  });
+}
+
 function reviewed(): Record<string, string> {
   return JSON.parse(read("web/src/claim-review.json").toString());
 }
@@ -151,7 +186,7 @@ function reviewed(): Record<string, string> {
 // Print the exact passages a reviewer needs, without modifying the approved digests.
 if (import.meta.main) {
   const review = reviewed();
-  for (const row of claims(`<main>${landingPage()}</main>`)) {
+  for (const row of [...claims(`<main>${landingPage()}</main>`), ...usesClaims(`<main>${usesLanding()}</main>`)]) {
     const hash = digest(JSON.stringify(row));
     if (hash !== review[row.id] || Bun.argv.slice(2).includes(row.id)) {
       console.log(row.page, hash, row.evidence);
@@ -166,7 +201,8 @@ if (import.meta.main) {
 export function checkEvidence(load = read, review = reviewed()) {
   const users = new Map<string, string[]>();
   const errors: string[] = [];
-  for (const [id, item] of Object.entries(topics)) {
+  for (const id of Object.keys(usesTopics)) assert(!(id in topics), "A uses section shares an id with the home page: " + id);
+  for (const [id, item] of Object.entries({ ...topics, ...usesTopics })) {
     const inputs = [...item.inputs, "web/src/claim-checks.ts"];
     if (item.test) {
       const [suite, name] = item.test;
@@ -188,7 +224,7 @@ export function checkEvidence(load = read, review = reviewed()) {
     } catch { errors.push(`${ids.join(", ")}: missing evidence ${path}`); }
   }
   if (errors.length) throw Error(errors.join("\n"));
-  assert.equal(Object.keys(review).length, users.size + Object.keys(topics).length, "Stale public claim review");
+  assert.equal(Object.keys(review).length, users.size + Object.keys(topics).length + Object.keys(usesTopics).length, "Stale public claim review");
 }
 
 export function checkClaims(html: string, readme?: string) {
@@ -199,12 +235,18 @@ export function checkClaims(html: string, readme?: string) {
   checkJourneys();
 }
 
+export function checkUses(html: string) {
+  const review = reviewed();
+  const changed = usesClaims(html).filter(row => digest(JSON.stringify(row)) !== review[row.id]);
+  if (changed.length) throw Error("Review changed claims: " + changed.map(row => row.page).join(", "));
+}
+
 export function evidencePage(engine: string) {
   const hashes = reviewed();
   return `<article class="proofs wrap"><h1>How we know</h1>
 <p>These checks run on the browser module, source files and archived results. They can catch a changed input or an incorrect calculation. Experiments are still needed to test a material.</p>
 <p>Repository links follow the main branch. Compare the SHA-256 digests below to check whether the source still matches this build.</p>
-${Object.entries(topics).map(([id, item]) => {
+${Object.entries({ ...topics, ...usesTopics }).map(([id, item]) => {
     const files = item.inputs.map(path => {
       const href = path === wasm ? engine : path === plan ? ref(item.section!) : blob(path);
       const label = path === plan ? "Plan §" + item.section : path;
@@ -213,6 +255,6 @@ ${Object.entries(topics).map(([id, item]) => {
     return `<section id="${id}"><h2>${escape(item.title)}</h2><p>${escape(item.detail)}</p>
 ${item.test ? `<p>Related test · <a href="${blob("web/src/" + item.test[0] + ".test.ts")}">${escape(item.test[1])}</a></p>` : ""}
 <details><summary>Sources and SHA-256</summary>${files.join("")}</details>
-<a class="proof-link" href="${id === "readme" ? blob("README.md") : "/#" + id}">Return to ${id === "readme" ? "README" : "the example"}</a></section>`;
+<a class="proof-link" href="${id === "readme" ? blob("README.md") : (id in usesTopics ? "/uses/#" : "/#") + id}">Return to ${id === "readme" ? "README" : "the example"}</a></section>`;
   }).join("")}</article>`;
 }

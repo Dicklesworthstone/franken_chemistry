@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { host, origin } from "./layout";
-import { checkClaims, checkEvidence, evidencePage } from "./claims";
+import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
 import { checkLanguage } from "./claim-language";
 import { checkContactChart } from "./contact";
 import { wasmBytes } from "./facts";
@@ -18,6 +18,7 @@ checkEvidence();
 checkLanguage(out);
 const landing = readFileSync(join(out, "index.html"), "utf8");
 checkClaims(landing);
+checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
 const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];
 assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloadable module differs from the checked module");
 assert(readFileSync(join(out, "evidence/index.html"), "utf8").includes(`<main id="main">${evidencePage(engine)}</main>`),

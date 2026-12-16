@@ -31,6 +31,7 @@ const site = (path: string, inMenu = false) =>
   (
   [
     ["/", "Overview"],
+    ["/uses/", "Uses"],
     ["/notebook/", "Lab notebook"],
     ["/plan/", "The plan"],
     ["/search/", "Search"],

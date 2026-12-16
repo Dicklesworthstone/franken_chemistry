@@ -27,7 +27,7 @@ const TILES: [group: string, glyph: Icon, name: string, line: string, to: string
 const TONE: Record<string, string> = { Identity: "#5cc8ff", Recipes: "#fbbf24", Evidence: "#6ee7b7", Testing: "#c4a7ff", Automation: "#f0abfc" };
 
 export function glance() {
-  return `<section class="glance" id="glance" aria-labelledby="glance-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>What’s in the lab</p><h2 class="d2" id="glance-title">${title("What can you *try here*?")}</h2><p class="lede">Sixteen capabilities across identity, recipes, evidence, testing and automation, all in one Rust codebase. The ten marked Live run on this page; pick one to jump to it.</p></div></div>
+  return `<section class="glance" id="glance" aria-labelledby="glance-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>What’s in the lab</p><h2 class="d2" id="glance-title">${title("What can you *try here*?")}</h2><p class="lede">Sixteen capabilities across identity, recipes, evidence, testing and automation, all in one Rust codebase. The ten marked Live run on this page; pick one to jump to it.</p></div><a class="more" href="/uses/">See them on industrial chemistry${icon("right")}</a></div>
 <ul class="gl-grid">${TILES.map(
     ([group, glyph, name, line, to, live]) =>
       `<li class="gl-tile reveal" style="--t:${TONE[group]}"><a href="${to}"><span class="gl-top"><span class="gl-ico" aria-hidden="true">${icon(glyph)}</span><span class="gl-group">${group}</span>${live ? '<span class="gl-live">Live</span>' : ""}</span><b>${escape(name)}</b><span class="gl-line">${escape(line)}</span></a></li>`,
