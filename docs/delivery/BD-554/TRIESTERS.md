@@ -3,8 +3,8 @@
 **Estimated, retrospective, no grants.** The two-reference temperature model passed the pooled comparison.
 Its ideal-liquid calculation put 87 of 109 liquidus temperatures within 3 K. Original UNIFAC raised that to
 96 using the same pure inputs. The group model still missed 11 crystal identities and one temperature by
-8.75 K. The largest practical difference between the models is a testable disagreement about the last
-crystal in 1-decanol and triolein.
+8.75 K. A [common bath](#one-common-bath) rules out the proposed opposite-crystal test under the chosen
+assumptions. A more useful comparison asks whether any solid remains in 27% 1-dodecanol by mass in triolein.
 
 ## What was hidden
 
@@ -91,8 +91,59 @@ equivalence follows.
   complete pairs. At **26.58% 1-decanol by mass**, the ideal model predicts triolein as the remaining
   solid and UNIFAC predicts 1-decanol. At the calculated unrounded set point each predicts at least
   5.94% primary solid by mass under those assumptions. The lever-rule bound concerns the limit from
-  above. A future test needs measured feed composition, a reversible phase boundary and direct solid
-  identification. Kinetics, detectability and robustness to other crystal forms remain open.
+  above **at two different temperatures**. It gives no common experimental set point.
+
+## One common bath
+
+At 26.58% 1-decanol in triolein, one bath would have to be **above 274.216 K and below 272.456 K**
+to leave opposite single crystals across the three input choices. Even perfect temperature control
+and allowing any positive amount of solid leave a 1.760 K gap with the same weighing allowance.
+
+For a finite test, assume 94.6 kPa, ±0.001 absolute feed mass fraction, ±0.25 K and a 2% solid mass
+threshold. These are design choices. Keep the triglyceride fixed and repeat with each of the three
+target cards. Assume equilibrium, a single convex liquid, separate pure crystals, monotone branches
+and no other phases. The ten complete binaries each contribute 99 feeds at 1–99% in steps of 1%.
+
+* **Opposite single crystals** failed at all 990 feeds. For each binary and each assignment of crystals
+  to models, the calculation also found a feed at which neither crystal had enough temperature range.
+  Lowering the first component's fraction can only worsen its solid requirement. Raising it can only
+  worsen the second's. This excludes intermediate feeds too, subject to those model assumptions.
+* **Liquid versus residual solid** separated at 115/990 feeds. The widest window was 36% 1-decanol in
+  triolein at 275.554 K. Its cold end fell 0.576 K below the published upper eutectic bound. A separate
+  post-reveal check raised the lower bound to at least that published limit for each pair, then recentered
+  the bath. This left 106/990 feeds. The other six binaries had no such window in either calculation.
+
+| Alcohol in triglyceride | Feeds before → after | Best mass % after | Bath (K) | Remaining margin (K) |
+|---|---:|---:|---:|---:|
+| 1-decanol in triolein | 31 → 24 | 45 | 276.796 | 0.666 |
+| 1-dodecanol in triolein | 48 → 48 | 27 | 290.096 | 0.660 |
+| 1-tetradecanol in triolein | 11 → 11 | 22 | 301.763 | 0.043 |
+| 1-octadecanol in trilaurin | 25 → 23 | 21 | 319.575 | 0.276 |
+
+**First test to try.** At 27% 1-dodecanol by mass in triolein and 290.10 K, the ideal liquid was clear
+of the solid boundary in all 27 checks (three pure cards × three feed fractions × three temperatures,
+using the centre and both error limits). Direct Gibbs minimization with original UNIFAC gave 4.44–9.69%
+solid 1-dodecanol by mass at those points. The cold end clears the published upper eutectic bound by
+over 12 K. The decanol alternative gains just 0.006 K of margin and needs the exposed measurement to
+choose its new setting. The table uses unrounded midpoints. The 27 checks above use the rounded setting.
+
+For the 91 existing interior compositions, use the original window before the extra published constraint.
+At 80 there was no contrast. At six the reported liquidus, last crystal and expanded temperature
+uncertainties supported the group model's phase assignment. Five were inconclusive. These are retrospective
+inferences at the reported compositions. Neither published curve directly measured the predicted solid
+mass at the selected bath. A deciding experiment needs an independently weighed sample, a reversible
+boundary approached from both directions and an assay of solid identity and amount. No kinetics,
+optical response, new material or independent validation follows.
+
+### How the window is calculated
+
+With unit feed mass, first fraction `w`, weighing error `e` and required solid mass `f`, removing pure
+crystal leaves liquid mass `1-f`. For first-component solid, the leanest residual liquid has first fraction
+`(w-e-f)/(1-f)`. For second-component solid the limiting fraction is `(w+e)/(1-f)`. Convert to mole
+fractions and require the correct side of every relevant eutectic. The cold bound must exceed every
+applicable eutectic or, for a fully liquid readout, both endpoint liquidus upper bounds. The hot bound
+must stay below every required crystal's limiting liquidus. The margin is half the common open interval
+minus the temperature error. A margin of at most 0.0000001 K gives no set point.
 
 ## Calculator
 
@@ -108,7 +159,20 @@ Set `include_crystal` to true for the two-reference comparison. To add the activ
 The selected temperature input is `crystal` when requested and `card` otherwise. Optional
 `contrast_mass_fraction_error` compares those two liquid models at the selected pure inputs. Overlapping
 switches or inadequate weighing precision refuse only the contrast. The three-card sensitivity check in the
-study uses the separate `eutectic_contrast` calculation. Keep the distinction when planning an experiment.
+study uses the separate `eutectic_contrast` calculation. Both compare limits at each model's own eutectic.
+
+For a common temperature use `thermal.py request.json` with `operation` set to `phase_contrast`.
+Under `inputs` supply `pair`, `counts`, `parameters`, `molar_mass_g_mol` keyed by species, `scenarios`
+(each name maps to the two pure `phases` used by `phase_curve` at one shared pressure),
+`mass_fractions_first` (1–256 distinct feeds), `mass_fraction_error`, `minimum_solid_mass_fraction` and
+`temperature_error_K`. Read `feeds` for bounds and `screens` for counts and best margins. A null solid
+in a resolved comparison means fully liquid. A null comparison or set point gives no usable contrast.
+
+For amounts at one temperature use `phase_partition` with the same pair, groups, parameters and molar
+masses. Supply one point-valued `phases` map, `mass_fraction_first` and `temperature_K` in place of the
+scenarios, grid and tolerances. This minimizes total Gibbs energy and checks the resulting chemical
+potentials. See [CommonBath](test_thermal_activity.py) for synthetic requests and the independent ideal
+balance check, and [triester_hold.py](triester_hold.py) for building requests from the locked trial.
 
 ## Replay
 
@@ -135,8 +199,9 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
   cp triester-input.json isolated/
   (cd isolated && python3 -IB "$B/triester_trial.py" forecast)
   python3 -IB "$B/triester_score.py"
+  python3 -IB "$B/triester_hold.py"
 )
-python3 -IB -Werror planning/tools/check_research_suite.py --replay "triester=$W"
+python3 -IB -Werror planning/tools/check_research_suite.py --replay "triester=$W" --replay "triester-hold=$W"
 ```
 
 The scorer can also start with just the five files. It checks the locked projections, forecasts and older

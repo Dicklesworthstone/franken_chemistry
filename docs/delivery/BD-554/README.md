@@ -89,6 +89,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `acid`, `acid-sources` | [Equilibrium diagnostic and separate C22 source check](../../lab-notebook/thermal-memory/extension/ACIDS.md#replay), both require `pdftotext` |
 | `diacid` | [Nine binary diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#replay). Supply the original `quarantine/` and `isolated/` directories. Checks the frozen prediction, all 139 rows, failed eutectics and the subsequent experiment design. |
 | `triester` | [Two triglycerides with acids and alcohols](TRIESTERS.md#replay). Supply the five files under `quarantine/`. Recomputes the masked forecasts, eight comparisons and separate diagnostics. |
+| `triester-hold` | [One common bath](TRIESTERS.md#one-common-bath). Same five inputs. Checks 990 candidate feeds, the earlier 26.58% proposal and the phase assignments at 91 reported compositions. |
 | `thermal` | [Eight source files and 116 CLI comparisons](../../lab-notebook/thermal-memory/extension/REPLAY.md#replay-eight-quarantined-source-files) |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
