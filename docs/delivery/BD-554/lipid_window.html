@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One fat, two melting thresholds · FrankenChemistry</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f4ee;color:#182b2b;margin:0;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:36px 5% 56px}
+header, .line, .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+header{border-bottom:1px solid #b7c6bc;padding-bottom:14px}
+small,header{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
+h1{font:normal clamp(38px,5vw,60px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:.6em 0 .3em}
+p{max-width:74ch;margin:10px 0 18px}
+section{background:#fffefa;border:1px solid #c9d2cb;border-radius:14px;padding:clamp(16px,3vw,30px);margin:24px 0}
+.controls,.notes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+output{font-weight:650;font-variant-numeric:tabular-nums;display:inline-block}
+input{width:100%;accent-color:#115e56;cursor:pointer;margin:14px 0;min-height:24px}
+button{background:#fffefa;border:1px solid #669588;padding:.55em 1em;border-radius:20px;font:inherit;color:#164f48;cursor:pointer}
+button:hover{background:#edf7ef}
+a{color:#005c58;text-underline-offset:.2em}
+.meter{position:relative;margin:55px 12px 42px;height:74px;background:#efece3;border-radius:4px}
+#zone,#uncertain,#marker{position:absolute;top:0;height:100%;background:#acdccc}
+#uncertain{background:#213a3830;border:1px dashed #204e46}
+#marker{width:3px;transform:translateX(-50%);background:#172c2b;top:-7px;height:88px}
+#marker span{position:absolute;top:-30px;transform:translateX(-50%);white-space:nowrap;font:bold 14px system-ui}
+.tick{position:absolute;bottom:-28px;transform:translateX(-50%);font:13px ui-monospace,monospace}
+.legend{font-size:.88rem;display:flex;flex-wrap:wrap;gap:8px 20px}
+.legend span:before{content:"";display:inline-block;width:16px;height:11px;background:#acdccc;margin-right:6px}
+.legend span+span:before{background:#213a3830;border:1px dashed #204e46}
+#answer{margin-top:22px;border-radius:8px;background:#e0f1e9;padding:18px}
+#answer[data-pass="false"]{background:#fbe7d3}
+h2{font-size:1.18rem;line-height:1.3;margin:0 0 6px}
+#answer p{margin:0}
+.notes p,footer{font-size:.94rem;color:#38534c}
+.notes strong{display:block;color:#143d37}
+footer{padding:16px 0;border-top:1px solid #b7c6bc}
+@media(max-width:600px){.controls,.notes{grid-template-columns:1fr;gap:4px}main{padding-top:20px}.meter{height:56px}#marker{height:70px}}
+</style>
+<main>
+<header><b>FrankenChemistry · Phase equilibria</b><span>Estimated / After reveal</span></header>
+<h1>One fat, two melting thresholds</h1>
+<p>Hold the tripalmitin fraction at 20 mol% in two separate cells. Use thymol in one and L-menthol in the other.
+The ideal calculation predicted identical melting limits. The published temperatures differed by <b>12.86 K</b>.</p>
+<section aria-label="Compare a bath setting with reported temperature bands">
+<div class="controls">
+<label><span class="line">Bath temperature <output id="temp" for="setting"></output></span>
+<input id="setting" type="range" min="35" max="65" step="0.005" value="49.405"></label>
+<label><span class="line">Bath error <output id="delta" for="error"></output></span>
+<input id="error" type="range" min="0" max="6" step=".05" value="1"></label>
+</div>
+<div class="line"><button id="reset">Center the bath</button><small>Temperature in °C</small></div>
+<div class="meter" id="scale" aria-hidden="true">
+<div id="zone"></div><div id="uncertain"></div><div id="marker"><span id="tag"></span></div>
+</div>
+<div class="legend"><span>Gap between reported bands</span><span>Possible bath temperatures</span></div>
+<div id="answer" aria-live="polite"><h2 id="verdict"></h2><p id="details"></p></div>
+<noscript>At 49.405 °C and ±1 K the conditional margin is 3.475 K. Enable JavaScript to change the bath.</noscript>
+</section>
+<div class="notes">
+<p><strong>What this tests</strong>For a useful separation the coolest possible bath must exceed the upper thymol
+limit and the hottest bath must stay below the lower L-menthol limit. Touching a boundary is inconclusive.</p>
+<p><strong>What remains unknown</strong>The chart treats the two uncertainty bands as simultaneous limits for this scenario.
+The experiment still needs to measure crystal persistence, optical contrast, leakage and hysteresis in the assembled cells.</p>
+</div>
+<footer class="foot"><a href="LIPID.md">Experiment and replay</a>
+<a href="https://trc.nist.gov/ThermoML/10.1021/acs.jced.8b01200.html">ThermoML · Groups 14 and 18</a></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+// Millikelvin keeps strict endpoint comparisons independent of binary rounding.
+const low = 44930, high = 53880, center = (low+high)/2;
+const pct = x => 100*(x-28000)/44000 + '%';
+for (let t=30;t<=70;t+=10) {
+  const tick = document.createElement('span');
+  tick.className='tick'; tick.textContent=t; tick.style.left=pct(1000*t);
+  el('scale').append(tick);
+}
+function segment(id, left, right) {
+  el(id).style.left=pct(left);
+  el(id).style.width=100*(right-left)/44000+'%';
+}
+segment('zone',low,high);
+function render() {
+  const t=Math.round(1000*Number(el('setting').value)), e=Math.round(1000*Number(el('error').value));
+  const margin=Math.min(t-low,high-t)-e;
+  el('temp').textContent=(t/1000).toFixed(3)+' °C';
+  el('delta').textContent='±'+(e/1000).toFixed(2)+' K';
+  el('marker').style.left=pct(t);
+  el('tag').textContent=el('temp').textContent;
+  segment('uncertain',t-e,t+e);
+  el('answer').dataset.pass=String(margin>0);
+  el('verdict').textContent=margin>0 ? 'Separated by a '+(margin/1000).toFixed(3)+' K margin' :
+    'Distinct states cannot be inferred';
+  el('details').textContent=margin>0 ?
+    'At equilibrium the thymol cell would be fully liquid and the L-menthol cell would retain some solid.' :
+    (high-low<=2*e ? 'No setting fits this bath error. Reduce it below 4.475 K.' :
+    'Choose a temperature strictly between '+((low+e)/1000).toFixed(3)+' and '+((high-e)/1000).toFixed(3)+' °C.');
+}
+for(const id of ['setting','error']) el(id).addEventListener('input',render);
+el('reset').addEventListener('click',()=>{ el('setting').value=center/1000; render(); });
+render();
+</script>
+</html>
