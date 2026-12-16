@@ -1,0 +1,13 @@
+# Status fields, setters and input keys that `cargo xtask check-status-fields` (FW-56.03) allows.
+#
+# The lint flags a status that is assigned rather than derived: a settable field named with a status word
+# (verified, validated, certified, proven, exact, compatible, admitted, sound, consistent) whose type bears a
+# status, a public set_/mark_/with_/force_ function of one, or a status word read as an input key. An entry
+# names the package, the file relative to the package, and the field, function or key, with the reason it may
+# stay. An entry that matches nothing fails the lint, so entries leave with the code they cover.
+
+[[allow]]
+package = "fchem-vv"
+file = "src/gauntlet/tolerances.rs"
+name = "exact"
+reason = "`semantics = \"exact\"` in a tolerance registry entry declares which comparison a gate runs (an exact match, bound 0), not a result about data. The reader enforces it: an exact entry with a non-zero bound is refused, and only the keys an exact entry may carry are accepted."

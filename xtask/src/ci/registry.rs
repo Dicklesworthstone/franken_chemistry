@@ -989,6 +989,30 @@ pub const REGISTRY: &[Entry] = &[
         ],
     ),
     xtask(
+        "check-status-fields",
+        &["check-status-fields"],
+        "BD-050",
+        "FW-56.03; INV-CLM-01",
+        300,
+        &[
+            x(
+                "fw_56_03_status_fields",
+                "fw_56_03_planted_assigned_statuses_fail_and_a_computed_one_passes",
+                Planted,
+            ),
+            x(
+                "fw_56_03_status_fields",
+                "fw_56_03_planted_the_workspace_without_its_allowlist_fails",
+                Planted,
+            ),
+            x(
+                "fw_56_03_status_fields",
+                "fw_56_03_honest_workspace_passes_and_appends_56_0_row",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
         "check-gates",
         &["check-gates"],
         "BD-063",
@@ -1236,6 +1260,7 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-corpus-licenses"),
     (Lane::Merge, "check-leads"),
     (Lane::Merge, "check-gates"),
+    (Lane::Merge, "check-status-fields"),
     (Lane::Merge, "check-chem-claims"),
     (Lane::Merge, "plan-check"),
     (Lane::Merge, "plan-schedule"),

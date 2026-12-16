@@ -19,6 +19,7 @@ pub mod check_schedule;
 pub mod check_scope;
 pub mod check_slots;
 pub mod check_stack_lock;
+pub mod check_status_fields;
 pub mod check_substrate;
 pub mod ci;
 pub mod det_lints;
@@ -66,6 +67,7 @@ Subcommands:
   check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(10) live with data/chemreg/rights/ (G-DATA-06, G-DATA-93)
   check-leads      Verify sealed §34.8 Part VII acquisition-lead eligibility reports, census zero-count, dependence groups and OPEN-OWN-06 gaps (G-DATA-95, BD-561)
   check-gates      Verify the 74-row §48.14 G-VV CG staging register (29 M0 + 45 post-M0), gate_evidence integrity, and G-RUNG-01 bundle rules (D-013, BD-063)
+  check-status-fields  Flag status fields, setters and input keys that are assigned instead of derived (FW-56.03)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   check-tolerances Tolerance ratchet over fchem-gate-tolerances.toml against a base revision (G-VV-CGR-05)
   check-non-deletion  Rows and gate ids never deleted; CONTRACT.md never cut below 80 % unless moved (G-VV-CGR-07)
@@ -146,6 +148,7 @@ where
         "bundle-check" => bundle::check::run_cli(&items[1..], stdout, stderr),
         "check-leads" => Ok(check_leads::run_cli(&items[1..], stdout, stderr)),
         "check-gates" => Ok(check_gates::run_cli(&items[1..], stdout, stderr)),
+        "check-status-fields" => Ok(check_status_fields::run_cli(&items[1..], stdout, stderr)),
         "dsr-qualify" => dsr::qualify::run_cli(&items[1..], stdout, stderr),
         "integrate" => dsr::integrate::run_cli(&items[1..], stdout, stderr),
         "plan" => plan::run_cli(&items[1..], stdout, stderr),
