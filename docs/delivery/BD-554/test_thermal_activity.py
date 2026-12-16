@@ -79,6 +79,108 @@ class AlcoholHoldback(unittest.TestCase):
             alcohol_score.score(predictions, control, rows)
 
 
+    def test_curve_scoring_keeps_all_compositions_and_both_baselines(self):
+        import alcohol_events as events
+        jobs, readings = {}, {}
+        for group,n in events.score.TRIPLE_COUNTS.items():
+            k = str(group)
+            xs = [i/(n-1) for i in range(n)]
+            readings[k] = [(x,300,1) for x in xs]
+            jobs[k] = dict(x_first=xs, ideal=[300]+[304 if k=="1" else 301]*(n-2)+[300],
+                           group=[302]*n, chord=[310]*n, invariant=[290]*n)
+        result = events.compare(jobs, readings)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["all_rows"]["ideal"]["pairs_within_3K"], 4)
+        self.assertEqual(result["all_rows"]["ideal"]["pooled"]["n"], 85)
+        self.assertEqual(result["interior"]["ideal"]["pooled"]["n"], 75)
+        self.assertEqual(result["interior"]["ideal"]["pair_mae_K"], 1.6)
+        self.assertEqual(result["all_rows"]["hindsight"]["pair_mae_K"], 0)
+        three = deepcopy(jobs)
+        three["3"]["ideal"] = [304]*len(readings["3"])
+        under = events.compare(three, readings)
+        self.assertLess(under["all_rows"]["ideal"]["pair_mae_K"], 3)
+        self.assertEqual(under["all_rows"]["ideal"]["pairs_within_3K"], 3)
+        self.assertFalse(under["passed"])
+        boundary = deepcopy(jobs)
+        for row in boundary.values():
+            row["ideal"] = [303]*len(row["ideal"])
+        self.assertTrue(events.compare(boundary, readings)["passed"])
+        boundary["3"]["ideal"][4] = 304
+        over = events.compare(boundary, readings)
+        self.assertEqual(over["all_rows"]["ideal"]["pairs_within_3K"], 4)
+        self.assertFalse(over["passed"])
+        for name in ("invariant","chord"):
+            tied = deepcopy(jobs)
+            for row in tied.values():
+                row[name] = row["ideal"]
+            self.assertFalse(events.compare(tied, readings)["passed"])
+        for error in ("missing","duplicate","permuted"):
+            wrong = deepcopy(readings)
+            if error == "missing":
+                wrong["3"].pop()
+            elif error == "duplicate":
+                wrong["3"][1] = wrong["3"][0]
+            else:
+                wrong["3"].reverse()
+            with self.assertRaises(AssertionError):
+                events.compare(jobs, wrong)
+
+
+class LiquidusShape(unittest.TestCase):
+    @staticmethod
+    def request(rows):
+        return dict(operation="liquidus_shape", inputs=dict(pair=["A","B"], pressure_Pa=1e5,
+            observations=[dict(x_first=x, pressure_Pa=1e5, temperature_K=[lo,hi]) for x,lo,hi in rows]))
+
+    def test_turn_and_three_point_conflict_with_unsorted_input(self):
+        curve = run_cli(self.request([(.7,280,281), (0,300,303), (1,285,290), (.2,299,300)]))
+        self.assertFalse(curve["curve_excluded"])
+        self.assertEqual(curve["turn_after_x_first"], .2)
+        self.assertEqual(curve["turn_before_x_first"], 1)
+        self.assertEqual(curve["invariant"]["minimum_misses"], 2)
+        self.assertFalse(curve["admitted"] or curve["grants"])
+        hump = run_cli(self.request([(.5,300,301), (1,274,280), (0,270,272)]))
+        self.assertTrue(hump["curve_excluded"])
+        self.assertEqual(hump["conflicting_row_indices"], [2,0,1])
+        self.assertEqual(hump["minimum_additional_half_width_K"], [10,10])
+        self.assertIsNone(hump["turn_after_x_first"])
+
+    def test_equal_fractions_require_one_value_and_touching_is_possible(self):
+        rows = [(.4,280,290), (.4,290,298), (1,290,299)]
+        self.assertFalse(thermal.estimate(self.request(rows))["curve_excluded"])
+        rows[1] = (.4,294,298)
+        out = thermal.estimate(self.request(rows))
+        self.assertEqual(out["conflicting_row_indices"], [0,1])
+        self.assertEqual(out["minimum_additional_half_width_K"], [2,2])
+
+    def test_minimum_extra_width_against_all_turns_and_order_constraints(self):
+        rng = random.Random(12288)
+        for _ in range(150):
+            rows = []
+            for j in range(rng.randint(1,14)):
+                t = rng.randint(240,340)
+                rows.append((rng.randrange(9)/8, t, t+rng.randint(0,10)))
+            # For each sample index as the valley, check every ordered pair
+            # on either side, including all ties at identical compositions.
+            best = 1e6
+            for pivot,_,_ in rows:
+                gap = max(lo-hi for x,lo,_ in rows for y,_,hi in rows
+                          if y <= x <= pivot or pivot <= x <= y)
+                best = min(best, gap/2)
+            out = thermal.estimate(self.request(rows))
+            self.assertEqual(out["minimum_additional_half_width_K"], [max(0,best)]*2)
+            self.assertEqual(out["curve_excluded"], best > 0)
+            self.assertLessEqual(max(0,best), out["invariant"]["minimum_additional_half_width_K"][0])
+
+    def test_pressure_or_fraction_ambiguity_refuses(self):
+        for change in ({"pressure_Pa":1e4},{"x_first":True},{"x_first":1.1},
+                       {"temperature_K":[280,270]}, {"feed":.5}):
+            cmd = self.request([(.2,250,255)])
+            cmd["inputs"]["observations"][0].update(change)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+
+
 class LiquidStability(unittest.TestCase):
     @staticmethod
     def request(t=200, xs=None):
@@ -267,6 +369,95 @@ class LiquidStability(unittest.TestCase):
                 thermal.estimate(cmd)
 
 
+class GroupStability(unittest.TestCase):
+    @staticmethod
+    def request(xs=None):
+        cmd = LiquidStability.request(xs=xs)
+        options = grouped([.5])["inputs"]
+        cmd["inputs"].update(counts=options["counts"], parameters=options["parameters"])
+        return cmd
+
+    def test_equal_volume_and_asymmetric_entropy_through_cli(self):
+        cmd = self.request()
+        out = run_cli(cmd)
+        self.assertTrue(out["group_stability"]["excluded"])
+        self.assertAlmostEqual(out["group_stability"]["gap_J_mol_lower"], -out["excess_G_J_mol_upper"])
+        self.assertFalse(out["admitted"] or out["grants"])
+        args = cmd["inputs"]
+        args["counts"]["B"] = {"CH2":4}
+        for card in args["cards"].values():
+            card["fusion_J_mol"] = [3600,3600]
+        out = run_cli(cmd)
+        self.assertTrue(out["ideal_excluded"])
+        self.assertFalse(out["group_stability"]["excluded"])
+        # One main group, Q proportional to R. Size is the entire excess term.
+        for left, right, minimum in [(0,.1,.1), (.9,1,.9), (0,0,0), (1,1,1)]:
+            args["x_first_interval"] = [left,right]
+            x = minimum
+            v = x+4*(1-x)
+            g = 1200 + R*200*sum(y*log(z*y/v) for y,z in ((x,1),(1-x,4)) if y)
+            bound = thermal.estimate(cmd)["group_stability"]
+            self.assertTrue(bound["excluded"])
+            self.assertAlmostEqual(bound["gap_J_mol_lower"], g)
+
+    def test_unequal_volume_interior_minimum_against_stationary_solution(self):
+        # Construct chemical potential differences that put the exact
+        # minimum at x. The nonnegative surface and interaction terms vanish.
+        for x in (.01, .25, .5, .87, .999):
+            cmd = self.request()
+            args = cmd["inputs"]
+            args["counts"]["B"] = {"CH2":4}
+            v = x+4*(1-x)
+            delta = log(4*(1-x)/x) - 3/v
+            args["cards"]["A"]["fusion_J_mol"] = [600*R*(12+delta)]*2
+            args["cards"]["B"]["fusion_J_mol"] = [600*R*12]*2
+            out = thermal.estimate(cmd)
+            expected = R*200*(12+x*delta+x*log(x/v)+(1-x)*log(4*(1-x)/v))
+            self.assertAlmostEqual(out["group_stability"]["gap_J_mol_lower"], expected, places=8)
+
+    def test_floor_against_full_energies_for_different_surface_and_volume_fractions(self):
+        rng = random.Random(47200)
+        for _ in range(45):
+            left, right = rng.uniform(.01,.45), rng.uniform(.55,.99)
+            cmd = self.request([left,right])
+            args = cmd["inputs"]
+            args["counts"] = {"A":{"CH2":rng.randint(1,10),"OH":1}, "B":{"CH2":rng.randint(1,10)}}
+            args["parameters"] = dict(subgroups={"CH2":["1",.7,1.1], "OH":["5",1.1,.5]},
+                interaction_K={"1":{"5":rng.uniform(0,1200)}, "5":{"1":rng.uniform(0,1200)}})
+            args["temperature_interval_K"] = [200,220]
+            bound = thermal.estimate(cmd)["group_stability"]
+            self.assertTrue(bound["excluded"])
+            models = group_models(args["pair"], args["counts"], args["parameters"])
+            for t in (200,211,220):
+                mixture = models[1].at(t)
+                for j in range(51):
+                    x = left + (right-left)*j/50
+                    g = (12000*(1-t/300) + R*t*(x*log(x)+(1-x)*log1p(-x)) + mixture([x,1-x])[0])
+                    self.assertLessEqual(bound["gap_J_mol_lower"], g+1e-9)
+            args.update(pair=["B","A"], x_first_interval=[1-right,1-left])
+            swapped = thermal.estimate(cmd)["group_stability"]
+            self.assertAlmostEqual(bound["gap_J_mol_lower"], swapped["gap_J_mol_lower"])
+
+    def test_uncovered_interactions_and_missing_data_refuse(self):
+        for change in ("negative","third","counts","parameters"):
+            cmd = self.request()
+            args = cmd["inputs"]
+            args["counts"]["A"].update(OH=1)
+            p = args["parameters"]
+            p["subgroups"].update(OH=["5",1,1])
+            p["interaction_K"] = {"1":{"5":0}, "5":{"1":0}}
+            if change == "negative":
+                p["interaction_K"]["1"]["5"] = -1
+            elif change == "third":
+                args["counts"]["B"].update(ACH=1)
+                p["subgroups"].update(ACH=["3",1,1])
+                p["interaction_K"] = {i:{j:10 for j in "135" if j != i} for i in "135"}
+            else:
+                del args[change]
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+
+
 class Polymorphs(unittest.TestCase):
     @staticmethod
     def card(t, h, cp=0):
@@ -449,7 +640,9 @@ class InvariantBounds(unittest.TestCase):
         guide = (HERE / "ALCOHOLS.md").read_text(encoding="utf-8")
         # Only the JSON is input. Do not execute the shell in the guide.
         examples = re.findall(r"<<'JSON'\n(.*?)\nJSON", guide, re.S)
-        spread, bounds, stability, cycle = [run_cli(json.loads(text)) for text in examples]
+        spread, bounds, stability, cycle, contrast = [run_cli(json.loads(text)) for text in examples]
+        self.assertAlmostEqual(contrast["witnesses"]["A"]["required_delta_cp_J_mol_K_lower"],1737.6165,places=4)
+        self.assertIsNone(contrast["witnesses"]["B"])
         self.assertEqual(cycle["fusion_G_J_mol"], {"a":[2400,2400], "b":[2400,2400]})
         self.assertEqual(cycle["enthalpy_residual_J_mol"], [0,0])
         self.assertEqual(cycle["final_minus_initial_G_J_mol"], [0,0])

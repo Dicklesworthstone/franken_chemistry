@@ -188,16 +188,18 @@ def _card_intervals(card, pressure):
             band("delta_cp_J_mol_K", -1e6, 1e6))
 
 
-def _capacity_factor(t, m, upper):
-    """Directed bound on ln(T/m) + m/T - 1, nonnegative for T,m > 0."""
-    if t == m:
+def _ln_bound(x, upper):
+    if x == 1:
         return Fraction(0)
     with localcontext() as ctx:
         ctx.prec = 60
         toward = ctx.next_plus if upper else ctx.next_minus
-        ratio = t/m
-        logarithm = toward(toward(Decimal(ratio.numerator)/Decimal(ratio.denominator)).ln())
-    return max(Fraction(0), Fraction(logarithm) + m/t-1)
+        return Fraction(toward(toward(Decimal(x.numerator)/Decimal(x.denominator)).ln()))
+
+
+def _capacity_factor(t, m, upper):
+    """Directed bound on ln(T/m) + m/T - 1, nonnegative for T,m > 0."""
+    return max(Fraction(0), _ln_bound(t/m, upper) + m/t-1)
 
 
 def _card_drive(card, pressure, ts):
@@ -334,7 +336,55 @@ def transition_cycle(smiles, pressure_Pa, forms, transition):
                         "transition enthalpy. Check pressure, phase identity, metastability and thermal history.")
 
 
-def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval=None, *, phases=None, cards=None):
+def _group_stability(pair, counts, parameters, drives, xs, cold):
+    """Original UNIFAC, at most two main groups, both directed interaction temperatures nonnegative."""
+    groups, _ = group_models(pair, counts, parameters)
+    check(len(groups.a) <= 2 and all(a >= 0 for row in groups.a for a in row),
+          "no residual sign bound for these interactions",
+          "Use measured liquid free energies or test the full group surface over the temperature range.")
+    # With two main groups the residual per unit surface is a sum of
+    # -y ln(p+(1-p)y) terms, with y a surface fraction and 0 < p <= 1.
+    # Each term is concave, so subtracting the area-weighted pure values
+    # leaves a nonnegative residual. The shape term is also nonnegative
+    # (relative entropy of surface fractions against volume fractions).
+    # Only sum x_i ln(r_i/r_bar) can lower the ideal mixing energy.
+    r, s = (sum(n*Fraction(parameters["subgroups"][k][1]) for k,n in counts[key].items())
+            for key in pair)
+    # Find a useful tangent to -ln(r_bar) near the minimum of the
+    # remaining convex free energy. Any positive pivot gives a valid
+    # bound, so neither a numerical root nor its accuracy is assumed.
+    lo, hi = xs
+    if r != s:
+        delta = float(drives[0]-drives[1]) + log(float(r/s))
+        for _ in range(56):
+            x = (lo+hi)/2
+            if not lo < x < hi:
+                break
+            slope = delta + log(x)-log1p(-x) - float(r-s)/(x*float(r)+(1-x)*float(s))
+            if slope < 0:
+                lo = x
+            else:
+                hi = x
+    pivot = s + (r-s)*Fraction((lo+hi)/2)
+
+    def tangent(v):
+        ratio = v/pivot
+        if ratio == 1:
+            return Fraction(0)
+        with localcontext() as ctx:
+            ctx.prec = 60
+            low = ctx.next_minus(Decimal(ratio.numerator)/Decimal(ratio.denominator))
+            return 1-ratio + Fraction(ctx.next_minus(low.ln()))
+
+    # The tangent minorizes the weighted sum, not each individual activity.
+    gap, _ = _stability_gap(drives[0]+tangent(r), drives[1]+tangent(s), xs)
+    return dict(excluded=gap > 0, gap_J_mol_lower=eq.outward(max(0,gap)*Fraction(R)*Fraction(cold), True),
+                basis="Original UNIFAC. Lower bound on additional stabilization required against pure "
+                      "phases. Zero leaves stability unresolved. Check actual liquid activities and phase identity.")
+
+
+def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval=None, *, phases=None, cards=None,
+                     counts=None, parameters=None):
     """Necessary stabilization against pure phases, even with unknown liquid composition."""
     pair_check(pair)
     pure = cards if phases is None else phases
@@ -367,11 +417,14 @@ def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval
         hot = eq.phase_activity(key, phases[key], ts)["points"][-1]
         drives.append(max(Fraction(0), -Fraction(hot["ln_activity_interval"][1])))
     energy, component = _stability_gap(*drives, xs)
+    group = {}
+    if counts is not None or parameters is not None:
+        group["group_stability"] = _group_stability(pair, counts, parameters, drives, xs, ts[0])
     # Multiply a dimensionless lower bound by the conservative RT endpoint.
     upper = -energy*Fraction(R)*Fraction(ts[0] if energy > 0 else ts[1])
     return report(pair=pair, pressure_Pa=pressure_Pa, temperature_interval_K=ts,
                   inputs="pure property intervals" if cards is not None else "phase functions",
-                  **({"form_competition":competition} if competition else {}),
+                  **({"form_competition":competition} if competition else {}), **group,
                   x_first_interval=xs, excess_G_J_mol_upper=eq.outward(upper, False),
                   min_ln_gamma_upper=eq.outward(-component, False),
                   single_pure_drop_J_mol_lower={key:_single_drop(drives[i], drives[1-i], ts[0])
@@ -419,6 +472,250 @@ def invariant_check(pair, pressure_Pa, observations):
                   basis="One fixed-pressure invariant. Zero-based witness indices. No rows discarded. "
                         "A shared additive thermometer offset cannot change the gap. "
                         "Confirm phase assignment, temperature calibration and equilibrium independently.")
+
+
+def liquidus_shape(pair, pressure_Pa, observations):
+    """Test the shape shared by two ordinary opposing liquidus branches, without fitting either."""
+    fix = ("Supply one last-solid temperature interval per exact liquid mole fraction at the same "
+           "pressure. Resolve composition uncertainty, event definition and thermal history separately.")
+    check(isinstance(observations, list) and 1 <= len(observations) <= 1024
+          and all(isinstance(row, dict) and row.keys() == {"pressure_Pa","temperature_K","x_first"}
+                  and bounded(row["x_first"], 0, 1) for row in observations),
+          "invalid liquidus readings", fix)
+    invariant = invariant_check(pair, pressure_Pa,
+        [dict(pressure_Pa=row["pressure_Pa"], temperature_K=row["temperature_K"]) for row in observations])
+    # A single-valued curve has to satisfy every interval at a repeated x.
+    # Keep original row indices so a conflict names the actual measurements.
+    bounds = {}
+    for i, row in enumerate(observations):
+        x = row["x_first"]
+        lo, hi = row["temperature_K"]
+        lower, upper = bounds.get(x, ((lo,i),(hi,i)))
+        bounds[x] = max(lower,(lo,i)), min(upper,(hi,i))
+    xs = sorted(bounds)
+
+    def running_min(order):
+        best = {}
+        current = bounds[order[0]][1]
+        for x in order:
+            current = best[x] = min(current, bounds[x][1])
+        return best
+
+    # Every valley lies below the left running minimum up to its turn
+    # and the right running minimum after it. The larger of the two is
+    # itself a valley, hence the greatest feasible curve under the uppers.
+    left, right = running_min(xs), running_min(xs[::-1])
+    after = before = None
+    extra, witness = Fraction(0), []
+    for x in xs:
+        (lo,i), (hi,j) = bounds[x]
+        if lo > right[x][0]:
+            after = x
+        if lo > left[x][0] and before is None:
+            before = x
+        ceiling = max(left[x][0], right[x][0])
+        needed = (Fraction(lo)-Fraction(ceiling))/2
+        if needed > extra:
+            extra = needed
+            witness = [j,i] if hi == ceiling else [left[x][1],i,right[x][1]]
+    return report(pair=pair, pressure_Pa=pressure_Pa, readings=len(observations), distinct_fractions=len(xs),
+                  invariant=invariant, curve_excluded=extra > 0, conflicting_row_indices=witness,
+                  minimum_additional_half_width_K=_out((extra,extra)),
+                  turn_after_x_first=None if extra else after, turn_before_x_first=None if extra else before,
+                  basis="Nonincreasing then nondecreasing, allowing ties or a missing branch. Turn bounds "
+                        "are strict when present. One exact liquid composition per row. Uniform extra width "
+                        "applies independently to each temperature. Zero-based indices. No event identified.")
+
+
+def _liquidus_reading(row, pressure, fields, fix):
+    check(isinstance(row,dict) and row.keys() == fields
+          and bounded(row["pressure_Pa"], 1e-9, 1e12) and row["pressure_Pa"] == pressure,
+          "inconsistent pressure or reading", fix)
+    ts, x = row["temperature_K"], row["x_first"]
+    xs = x if isinstance(x,list) else [x,x]
+    check(isinstance(ts,list) and len(ts) == len(xs) == 2 and all(bounded(t,1,1000) for t in ts)
+          and ts[0] <= ts[1] and all(bounded(v,0,1) for v in xs) and xs[0] <= xs[1],
+          "invalid temperature or mole fraction", fix)
+    return tuple(map(Fraction,ts)), xs
+
+
+def _residual_bound(y, z, a, t, upper):
+    """Tangent excess of -y ln(p+(1-p)y) at bulk y, evaluated at pure z."""
+    if y == z or not a:
+        return Fraction(0)
+    # Curvature magnitude (1-(p/d)^2)/y decreases with p, as
+    # does the tangent excess. Round p down for the upper bound.
+    arg = -Fraction(a)/t
+    with localcontext() as ctx:
+        ctx.prec = 60
+        toward = ctx.next_minus if upper else ctx.next_plus
+        p = min(1, Fraction(toward(toward(Decimal(arg.numerator)/Decimal(arg.denominator)).exp())))
+    d = p+(1-p)*y
+    ratio = (p+(1-p)*z)/d
+    return max(0, z*_ln_bound(ratio, upper) + y*(1-p)*(y-z)/d)
+
+
+def _group_activity_bounds(pair, counts, parameters, ts, fractions):
+    """Original UNIFAC ln(a_i) over independent T and liquid composition intervals."""
+    known = {k:counts[k] for k in pair}
+    groups, _ = group_models(pair, known, parameters)
+    check(len(groups.a) <= 2 and all(a >= 0 for row in groups.a for a in row),
+          "unsupported transfer interactions",
+          "Supply at most two active main groups with nonnegative directed interactions.")
+    # Reconstruct exactly from the same decoded inputs, avoiding rounded
+    # group sums in the outward bounds on each partial activity.
+    subs = parameters["subgroups"]
+    main = sorted({subs[k][0] for row in known.values() for k in row})
+    def totals(row):
+        r = sum(n*Fraction(subs[k][1]) for k,n in row.items())
+        area = [sum(n*Fraction(subs[k][2]) for k,n in row.items() if subs[k][0] == g) for g in main]
+        return r, sum(area), area
+
+    pure = [totals(known[k]) for k in pair]
+    def bound(i, upper):
+        lo, hi = fractions[pair[i]]
+        x = hi if upper else lo
+        if x is None:
+            return None
+        r, q, area = pure[i]
+        s, u, other = pure[1-i]
+        # Size contribution grows to zero with x. Shape and residual
+        # shrink to zero, so take their opposite endpoints. Residual
+        # is largest at low T. Missing lower x means a pure partner.
+        size = -_capacity_factor(Fraction(1), r/(x*r+(1-x)*s), not upper)
+        w = (lo or 0) if upper else hi
+        bulk = w*q+(1-w)*u
+        ratio = r*bulk/(q*(w*r+(1-w)*s))
+        shape = 5*q*_capacity_factor(Fraction(1), ratio, upper)
+        residual = 0
+        if len(main) == 2:
+            for j in range(2):
+                y = (w*area[j]+(1-w)*other[j])/bulk
+                z = area[j]/q
+                residual += q*_residual_bound(y,z,groups.a[1-j][j],ts[0 if upper else 1],upper)
+        return _ln_bound(x,upper) + size + shape + residual
+
+    return {k:(bound(i,False), bound(i,True)) for i,k in enumerate(pair)}
+
+
+def _transfer_conflicts(rows, *, logarithms=False):
+    """Each possible warm last crystal needs its own colder counterexample."""
+    conflicts = []
+    for j, (warm, components) in enumerate(rows):
+        blockers = {}
+        for name, (_, rich) in components.items():
+            if rich is None:
+                continue
+            best = None
+            for i, (cold, other) in enumerate(rows):
+                if i == j or cold[1] > warm[0] or name not in other:
+                    continue
+                lean, _ = other[name]
+                if lean is None:
+                    continue
+                # For the ideal calculation compare exact fractions, including
+                # complements. A temperature tie requires a strict reversal.
+                gap = warm[0]-cold[1]
+                if lean < rich or (lean == rich and gap == 0):
+                    continue
+                candidate = lean, gap, i
+                if best is None or candidate > best:
+                    best = candidate
+            if best is None:
+                break
+            lean, gap, i = best
+            margin = lean-rich if logarithms else max(0, _ln_bound(lean/rich, False))
+            blockers[name] = dict(colder_index=i, temperature_gap_K=eq.outward(gap, True),
+                                  ln_activity_cold_over_warm_lower=eq.outward(margin, True))
+        else:
+            conflicts.append(dict(warmer_index=j, blockers=blockers))
+    return dict(excluded=bool(conflicts), conflicts=conflicts)
+
+
+def liquidus_transfer(pressure_Pa, observations, counts=None, parameters=None):
+    """Screen binary last-solid events sharing species, with no assigned crystal or pure constants."""
+    fix = ("Supply binary species pairs, liquid mole fractions and kelvin intervals at one pressure. "
+           "Confirm common species identities, the thermal event and available pure forms independently.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
+          and 2 <= len(observations) <= 256, "invalid transfer readings", fix)
+    rows = []
+    for row in observations:
+        ts, xs = _liquidus_reading(row, pressure_Pa, {"pair","pressure_Pa","temperature_K","x_first"}, fix)
+        pair = row["pair"]
+        pair_check(pair)
+        a,b = map(Fraction, xs)
+        # None means zero mole fraction (log activity of minus infinity).
+        rows.append((ts, {pair[0]:(a or None,b or None), pair[1]:(1-b or None,1-a or None)}))
+    group = {}
+    if counts is not None or parameters is not None:
+        check(isinstance(counts,dict) and counts.keys() == {k for _,xs in rows for k in xs},
+              "inconsistent species in group transfer",
+              "Provide one subgroup count table per species and one common original UNIFAC parameter set.")
+        activities = [(ts, _group_activity_bounds(list(xs), counts, parameters, ts, xs)) for ts,xs in rows]
+        group["unifac"] = _transfer_conflicts(activities, logarithms=True)
+    return report(pressure_Pa=pressure_Pa, readings=len(rows), ideal=_transfer_conflicts(rows), **group,
+                  basis="Necessary at equilibrium for one liquid, separate stable pure crystals and positive "
+                        "fusion enthalpies throughout, including changes of stable form. Each warmer row "
+                        "needs at least one saturated species. A colder row need only be undersaturated "
+                        "or saturated. Indices are zero based. Absence of a conflict is inconclusive.")
+
+
+def liquidus_heat_contrast(pair, pressure_Pa, observations):
+    """Necessary positive liquid minus solid Cp from three readings, with no supplied pure cards."""
+    pair_check(pair)
+    fix = ("Supply 3 to 32 last-solid readings with liquid mole fractions, kelvin bounds and one pressure. "
+           "Check the crystal form, calorimetry and liquid activities independently.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
+          and 3 <= len(observations) <= 32, "invalid heat comparison", fix)
+    rows = [_liquidus_reading(row, pressure_Pa, {"pressure_Pa","x_first","temperature_K"}, fix)
+            for row in observations]
+
+    witnesses = {}
+    for side,key in enumerate(pair):
+        # Store outward bounds on R ln(x) in increasing order of this
+        # component's mole fraction. An unbounded log at zero cannot
+        # support a finite contrast in either direction.
+        points = []
+        for idx, (ts,xs) in enumerate(rows):
+            lo, hi = xs[::-1] if side else xs
+            lean, rich = eq.mixing_shift(lo,side), eq.mixing_shift(hi,side)
+            if lean is not None:
+                points.append((idx,ts,lean[0],rich[1]))
+        best, witness = 0, None
+        for j,(b0,b1),lj,uj in points:
+            for k,(c0,c1),lk,uk in points:
+                if lj <= uk or b0 <= c1:
+                    continue
+                # X_j > X_k yet T_j > T_k. The other species has both
+                # less concentration and a higher temperature at j, so
+                # cannot be saturated there. This species must be last.
+                cold = (uj-lk)/(1/c1-1/b0)
+                for i,(_,a1),li,_ in points:
+                    if li <= uj or a1 <= b0:
+                        continue
+                    # X_i > X_j > X_k. At i and k the same pure phase
+                    # may be undersaturated. At j equality is forced.
+                    warm = (li-uj)/(1/b0-1/a1)
+                    if warm <= cold:
+                        continue
+                    # Average heats are uniform in 1/T. Their temperature
+                    # centroids lie between the harmonic and arithmetic
+                    # means. The span bound increases with the middle T.
+                    span = (a1+b1)/2 - 2*b1*c0/(b1+c0)
+                    required = (warm-cold)/span
+                    if required > best:
+                        best = required
+                        witness = dict(row_indices=[i,j,k], warm_mean_heat_J_mol_lower=eq.outward(warm,True),
+                            cold_mean_heat_J_mol_upper=eq.outward(cold,False),
+                            centroid_distance_K_upper=eq.outward(span,False),
+                            required_delta_cp_J_mol_K_lower=eq.outward(required,True))
+        witnesses[key] = witness
+    return report(pair=pair, pressure_Pa=pressure_Pa, readings=len(rows), witnesses=witnesses,
+                  constant_heat_excluded=any(witnesses.values()),
+                  basis="Necessary under ideal liquid, separate accessible pure crystals, positive continuous "
+                        "fusion heat and no intervening solid transition. Witness indices are zero based, "
+                        "warm to cold. Liquid minus crystal heat capacity must reach this bound somewhere. "
+                        "A null witness leaves the model unresolved. Confirm by phase identification and calorimetry.")
 
 
 def _invariant_line(t, tm, heat, lower):
@@ -533,6 +830,17 @@ def _project_heat(halfplanes, constrain):
             constrain(ml-mu, cu-cl, left | right)
 
 
+def _positive_interval(values, fix):
+    check(isinstance(values, list) and len(values) == 2 and all(bounded(v, 1e-6, 1e12) for v in values)
+          and values[0] <= values[1], "expected a positive interval", fix)
+    return tuple(map(Fraction, values))
+
+
+def _pure_intervals(card, fix):
+    check(isinstance(card, dict) and card.keys() == {"tm_K", "fusion_J_mol"}, "invalid pure bounds", fix)
+    return _positive_interval(card["tm_K"], fix), _positive_interval(card["fusion_J_mol"], fix)
+
+
 def branch_consistency(pair, pressure_Pa, pure, observations):
     """Can ONE pair of pure reference states satisfy all the assigned last-solid observations?"""
     pair_check(pair)
@@ -541,11 +849,6 @@ def branch_consistency(pair, pressure_Pa, pure, observations):
     check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(pure, dict) and pure.keys() == set(pair)
           and isinstance(observations, list) and 1 <= len(observations) <= 24,
           "invalid branch comparison", fix)
-
-    def positive(values):
-        check(isinstance(values, list) and len(values) == 2 and all(bounded(v, 1e-6, 1e12) for v in values)
-              and values[0] <= values[1], "expected a positive interval", fix)
-        return tuple(map(Fraction, values))
 
     # Only the most restrictive half-lines matter after projecting onto Omega.
     lo = hi = None
@@ -563,10 +866,7 @@ def branch_consistency(pair, pressure_Pa, pure, observations):
             lo, left = c/b, trace
 
     for i, key in enumerate(pair):
-        card = pure[key]
-        check(isinstance(card, dict) and card.keys() == {"tm_K", "fusion_J_mol"}, "invalid pure bounds", fix)
-        t0, t1 = positive(card["tm_K"])
-        h0, h1 = positive(card["fusion_J_mol"])
+        (t0,t1), (h0,h1) = _pure_intervals(pure[key], fix)
         zero = Fraction(0)
         planes = [(-1, zero, -h0, set()), (1, zero, h1, set())]
         # S = H/Tm is common to all rows for this solid. Each affine
@@ -578,7 +878,7 @@ def branch_consistency(pair, pressure_Pa, pure, observations):
                   and bounded(row["pressure_Pa"], 1e-9, 1e12) and row["pressure_Pa"] == pressure_Pa
                   and row["crystal"] in pair,
                   "inconsistent pressure, composition or solid", fix)
-            cold, warm = positive(row["temperature_K"])
+            cold, warm = _positive_interval(row["temperature_K"], fix)
             x = row["x_first"]
             xs = x if isinstance(x, list) else [x, x]
             check(len(xs) == 2 and all(bounded(v, 0, 1) for v in xs) and 0 < xs[0] <= xs[1] < 1,
@@ -614,6 +914,63 @@ def branch_consistency(pair, pressure_Pa, pure, observations):
                   basis="Point or interval mole fractions, one constant fusion heat per pure solid, ordinary fusion, "
                         "convex liquid with one temperature-independent regular interaction. Zero-based rows. "
                         "Nonempty projections are necessary only. No interaction estimated or fitted.")
+
+
+def liquidus_branches(pair, pressure_Pa, pure, observations):
+    """Eliminate unknown last-crystal assignments under the assumptions of branch_consistency."""
+    pair_check(pair)
+    fix = ("Supply pure temperature and fusion heat intervals, up to 24 observations with exact liquid "
+           "mole fractions including at least one interior point, and a common pressure.")
+    check(isinstance(pure, dict) and pure.keys() == set(pair) and isinstance(observations, list)
+          and 1 <= len(observations) <= 24, "invalid liquidus branch inputs", fix)
+    for key in pair:
+        _pure_intervals(pure[key], fix)
+    shape = liquidus_shape(pair, pressure_Pa, observations)
+    # At a given composition the last-solid temperature is single valued,
+    # including at the intersection of the two branches.
+    intervals = {}
+    for row in observations:
+        x, (lo,hi) = row["x_first"], row["temperature_K"]
+        prev = intervals.get(x, (lo,hi))
+        intervals[x] = [max(lo,prev[0]), min(hi,prev[1])]
+    xs = sorted(x for x in intervals if 0 < x < 1)
+    check(xs, "expected an interior composition", fix)
+    cards, conflicts = dict(pure), []
+    for x,key in ((0,pair[1]), (1,pair[0])):
+        if x in intervals:
+            lo, hi = pure[key]["tm_K"]
+            lo, hi = max(lo,intervals[x][0]), min(hi,intervals[x][1])
+            if lo > hi:
+                conflicts.append(key)
+            else:
+                cards[key] = dict(pure[key], tm_K=[lo,hi])
+
+    # With convex liquid G, a component's chemical potential increases
+    # with its own fraction. For ordinary fusion its equilibrium branch
+    # rises with that fraction. Hence B can be last on a prefix, A on
+    # the suffix. The two may tie, and the switch need not be sampled.
+    survivors = []
+    if not shape["curve_excluded"] and not conflicts:
+        after, before = shape["turn_after_x_first"], shape["turn_before_x_first"]
+        for split in range(len(xs)+1):
+            if after is not None and split < len(xs) and xs[split] <= after:
+                continue
+            if before is not None and split and xs[split-1] >= before:
+                continue
+            assigned = [dict(x_first=x, pressure_Pa=pressure_Pa, temperature_K=intervals[x],
+                             crystal=pair[1] if i < split else pair[0]) for i,x in enumerate(xs)]
+            out = branch_consistency(pair, pressure_Pa, cards, assigned)
+            if not out["regular_excluded"]:
+                survivors.append(dict(second_crystal_count=split, ideal_excluded=out["ideal_excluded"],
+                                      necessary_interaction_J_mol=out["necessary_interaction_J_mol"]))
+    return report(pair=pair, pressure_Pa=pressure_Pa, interior_x_first=xs, readings=len(observations),
+                  curve_excluded=shape["curve_excluded"], pure_endpoint_conflicts=conflicts,
+                  regular_excluded=not survivors, ideal_excluded=all(s["ideal_excluded"] for s in survivors),
+                  surviving_splits=survivors,
+                  basis="Separate pure crystals with constant fusion heats and one convex regular liquid. "
+                        "The second species is last on the indicated prefix of sorted distinct interior "
+                        "fractions. Remaining rows take the first. Surviving splits and interaction intervals "
+                        "are necessary only. Confirm temperature, composition and solid identity independently.")
 
 
 def cell_energies(cells, pressure, t):

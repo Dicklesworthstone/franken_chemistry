@@ -77,15 +77,34 @@ def controls(design, predictions):
     return model.report(forecast=fingerprint(predictions), temperatures_K=rows)
 
 
+def curve_forecast(design):
+    """Last-solid interpretation, with unchanged pure inputs and two simple controls."""
+    rows = {}
+    for key, job in design["jobs"].items():
+        a, b = job["target"], job["partner"]
+        xs = job["x_first"]
+        out = thermal.estimate(dict(operation="crystal_curve", inputs=dict(
+            pair=job["pair"], temperatures=[dict(tm_K=c["tm_K"]) for c in (a,b)],
+            fusion_J_mol=[c["fusion_J_mol"] for c in (a,b)],
+            target_x=xs, parameters=design["parameters"])))
+        assert not out["admitted"] and not out["grants"] and out["target_x"] == xs
+        rows[key] = dict(x_first=xs, ideal=out["ideal_K"], group=out["unifac_K"],
+                         invariant=[job["invariant_K"]]*len(xs),
+                         chord=[x*a["tm_K"]+(1-x)*b["tm_K"] for x in xs])
+    return model.report(design=fingerprint(design), jobs=rows)
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions required")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=["project", "forecast", "controls"])
+    parser.add_argument("step", choices=["project", "forecast", "controls", "curve"])
     action = parser.parse_args().step
     if action == "project":
         save(DESIGN, project())
     elif action == "forecast":
         save(FORECAST, forecast(document(DESIGN.read_bytes())))
+    elif action == "curve":
+        save(Path("curve-forecast.json"), curve_forecast(document(Path("curve-input.json").read_bytes())))
     else:
         save(Path("alcohol-control.json"), controls(project(), document(FORECAST.read_bytes())))

@@ -2,6 +2,7 @@
 from itertools import product
 from math import exp, log
 from pathlib import Path
+import random
 import sys
 import unittest
 
@@ -302,6 +303,255 @@ class Allocation(unittest.TestCase):
                         dict(additional_window=dict(first_mass_window=[.3,.5], source=""))]:
             with self.assertRaises(DomainError):
                 self.design(**changes)
+
+
+class UnknownCrystals(unittest.TestCase):
+    @staticmethod
+    def request(omega=0):
+        cmd = CommonReference.request(omega)
+        cmd["operation"] = "liquidus_branches"
+        for row in cmd["inputs"]["observations"]:
+            row.pop("crystal")
+        return cmd
+
+    def test_unlabelled_switch_and_interaction_through_cli(self):
+        for omega in (-1200,0,2000):
+            cmd = self.request(omega)
+            args = cmd["inputs"]
+            rows = args["observations"]
+            rows.append(dict(rows[0]))
+            rows.reverse()
+            result = run_cli(cmd)
+            self.assertFalse(result["admitted"] or result["grants"] or result["regular_excluded"])
+            self.assertEqual(result["ideal_excluded"], omega != 0)
+            split, = result["surviving_splits"]
+            self.assertEqual(split["second_crystal_count"], 2)
+            lo,hi = split["necessary_interaction_J_mol"]
+            self.assertTrue(lo < omega < hi and hi-lo < .1)
+            rows[-1]["temperature_K"] = [200,201]
+            self.assertTrue(thermal.estimate(cmd)["regular_excluded"])
+
+    def test_endpoints_pin_temperatures_and_preserve_tied_splits(self):
+        cmd = self.request()
+        args = cmd["inputs"]
+        rows = args["observations"]
+        t = 12000/(40+R*log(2))
+        rows.append(dict(rows[0], x_first=.5, temperature_K=[t-.0001,t+.0001]))
+        rows.append(dict(rows[0], x_first=0, temperature_K=[300,300]))
+        args["pure"]["B"]["tm_K"] = [290,310]
+        out = thermal.estimate(cmd)
+        self.assertEqual([r["second_crystal_count"] for r in out["surviving_splits"]], [2,3])
+        rows[-1]["temperature_K"] = [307,308]
+        self.assertTrue(thermal.estimate(cmd)["ideal_excluded"])
+        rows[-1]["temperature_K"] = [320,321]
+        out = thermal.estimate(cmd)
+        self.assertEqual(out["pure_endpoint_conflicts"], ["B"])
+        self.assertTrue(out["regular_excluded"])
+        args["pair"].reverse()
+        for row in rows:
+            row["x_first"] = 1-row["x_first"]
+        self.assertEqual(thermal.estimate(cmd)["pure_endpoint_conflicts"], ["B"])
+
+    def test_all_switches_against_exhaustive_assignments(self):
+        rng = random.Random(27182)
+        for _ in range(24):
+            cmd = self.request(rng.randint(-1500,1700))
+            args = cmd["inputs"]
+            for c in args["pure"].values():
+                c.update(tm_K=[295,305],fusion_J_mol=[11000,13000])
+            rows = args["observations"]
+            for row in rows:
+                d = rng.uniform(.1,30)
+                t = row["temperature_K"][0]
+                row["temperature_K"] = [t-d,t+d]
+            expected = {}
+            for names in product("AB", repeat=len(rows)):
+                direct = dict(args,observations=[dict(r,crystal=k) for r,k in zip(rows,names,strict=True)])
+                assigned = thermal.estimate(dict(operation="branch_consistency",inputs=direct))
+                if not assigned["regular_excluded"] and list(names) == sorted(names,reverse=True):
+                    expected[names.count("B")] = assigned["necessary_interaction_J_mol"]
+            rows.reverse()
+            out = thermal.estimate(cmd)
+            self.assertEqual({s["second_crystal_count"]:s["necessary_interaction_J_mol"]
+                              for s in out["surviving_splits"]}, expected)
+            self.assertTrue(expected)
+
+    def test_unknown_branch_invalid_inputs(self):
+        for change in (dict(x_first=[.4,.5]), dict(pressure_Pa=1), dict(crystal="A")):
+            cmd = self.request()
+            cmd["inputs"]["observations"][0].update(change)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+        cmd = self.request()
+        cmd["inputs"]["observations"] = [dict(cmd["inputs"]["observations"][0],x_first=1)]
+        with self.assertRaises(DomainError):
+            thermal.estimate(cmd)
+
+
+class LiquidusTransfer(unittest.TestCase):
+    @staticmethod
+    def row(pair, x, lo, hi=None):
+        return dict(pair=list(pair), x_first=x, temperature_K=[lo, lo if hi is None else hi],
+                    pressure_Pa=100000)
+
+    @staticmethod
+    def request(rows, **extra):
+        return dict(operation="liquidus_transfer",
+                    inputs=dict(pressure_Pa=100000, observations=rows, **extra))
+
+    def test_unknown_last_crystal_needs_a_blocker_for_each_choice(self):
+        rows = [self.row("AB", [.45,.5], 260, 261), self.row("AC", [.75,.8], 230, 240),
+                self.row("DB", [.2,.25], 240, 250)]
+        result = run_cli(self.request(rows))
+        self.assertEqual((result["colour"], result["admitted"], result["grants"]), ("Estimated",False,[]))
+        conflict, = result["ideal"]["conflicts"]
+        self.assertEqual(conflict["warmer_index"], 0)
+        for i, species, high, gap in [(1,"A",.5,20), (2,"B",.55,10)]:
+            b = conflict["blockers"][species]
+            self.assertEqual((b["colder_index"], b["temperature_gap_K"]), (i,gap))
+            self.assertAlmostEqual(b["ln_activity_cold_over_warm_lower"], log(.75/high))
+        for i in range(3):
+            self.assertFalse(thermal.estimate(self.request(rows[:i]+rows[i+1:]))["ideal"]["excluded"])
+        for wider in ([.25,.5], [.45,.8]):
+            rows[0]["x_first"] = wider
+            if wider[0] == .25:  # Equality blocks at a strictly lower temperature.
+                self.assertTrue(thermal.estimate(self.request(rows))["ideal"]["excluded"])
+                rows[0]["x_first"] = [.24,.5]
+            self.assertFalse(thermal.estimate(self.request(rows))["ideal"]["excluded"])
+
+    def test_ties_absent_species_and_binary64_complements(self):
+        def excluded(a,b):
+            return thermal.estimate(self.request([a,b]))["ideal"]["excluded"]
+        end = self.row("AB", 1, 260, 270)
+        self.assertFalse(excluded(end, self.row("CA", 0, 250, 260)))
+        self.assertTrue(excluded(end, self.row("CA", 0, 250, 259)))
+        self.assertFalse(excluded(end, self.row("CA", 5e-324, 250, 259)))
+        self.assertFalse(excluded(end, self.row("DB", 0, 200)))
+        self.assertFalse(excluded(end, end))
+        rows = [self.row("AB", .5, 250, 260), self.row("BC", .6, 230, 250),
+                self.row("DA", .4, 240, 250)]
+        self.assertTrue(thermal.estimate(self.request(rows))["ideal"]["excluded"])
+        rows[1]["temperature_K"][1] = 251
+        self.assertFalse(thermal.estimate(self.request(rows))["ideal"]["excluded"])
+        tiny = [self.row("AB", 5e-324, 300), self.row("AC", 1, 290), self.row("BC", 1, 290)]
+        witness, = run_cli(self.request(tiny))["ideal"]["conflicts"]
+        self.assertGreater(witness["blockers"]["A"]["ln_activity_cold_over_warm_lower"], 740)
+
+    def test_reject_inconsistent_or_malformed_readings(self):
+        row = self.row("AB", .5, 250)
+        for change in (dict(pair=["A","A"]), dict(pair=["","B"]), dict(x_first=[.3,.2]),
+                       dict(x_first=True), dict(x_first=[0,1.01]), dict(pressure_Pa=99999),
+                       dict(temperature_K=[200,190]), dict(temperature_K=[0,1]), dict(unknown=0)):
+            with self.subTest(change=change), self.assertRaises(DomainError):
+                thermal.estimate(self.request([row, dict(row, **change)]))
+        for rows in ([row], [row]*257):
+            with self.assertRaises(DomainError):
+                thermal.estimate(self.request(rows))
+
+    def test_against_independent_saturation_ceiling_and_ideal_curves(self):
+        rng = random.Random(42102)
+        tm = dict(A=300, B=320, C=350, D=280)
+        for physical in (False,True):
+            for _ in range(40):
+                rows, points = [], []
+                for _ in range(12):
+                    a,b = rng.sample(list(tm), 2)
+                    x = rng.randrange(33)/32
+                    point = {a:x,b:1-x}
+                    points.append(point)
+                    t = (max(1/(1/tm[k]-R*log(y)/24000) for k,y in point.items() if y)
+                         if physical else rng.randint(220,300))
+                    rows.append(self.row([a,b], x, t-.1, t+.1))
+                # A branch value cannot exceed any upper temperature for
+                # this same species at a greater or equal concentration.
+                expected = set()
+                for i,xs in enumerate(points):
+                    ceiling = max(min(rows[j]["temperature_K"][1] for j,ys in enumerate(points)
+                                      if ys.get(k,0) >= x) for k,x in xs.items() if x)
+                    if ceiling < rows[i]["temperature_K"][0]:
+                        expected.add(i)
+                if physical:
+                    self.assertFalse(expected)
+                for row in rows[::2]:
+                    row["pair"].reverse()
+                    row["x_first"] = 1-row["x_first"]
+                result = thermal.estimate(self.request(rows))["ideal"]
+                self.assertEqual({c["warmer_index"] for c in result["conflicts"]}, expected)
+                self.assertEqual(result["excluded"], bool(expected))
+
+
+class HeatContrast(unittest.TestCase):
+    @staticmethod
+    def request(h=30000, cp=200, dx=0, dt=.000001):
+        # Saturation from independent H and S propagation. The other
+        # component melts below this entire temperature range.
+        rows = []
+        for t in (300,290,280):
+            g = h+cp*(t-300)-t*(h/300+cp*log(t/300))
+            x = 1.0 if t == 300 else exp(-g/(R*t))
+            rows.append(dict(pressure_Pa=1e5,x_first=[max(0,x-dx),min(1,x+dx)], temperature_K=[t-dt,t+dt]))
+        return dict(operation="liquidus_heat_contrast",inputs=dict(
+            pair=["A","B"],pressure_Pa=1e5,observations=rows))
+
+    def test_curve_with_known_heat_capacity_and_reversed_components(self):
+        cmd = self.request()
+        out = run_cli(cmd)
+        self.assertFalse(out["grants"] or out["admitted"])
+        self.assertTrue(out["constant_heat_excluded"])
+        self.assertIsNone(out["witnesses"]["B"])
+        exact = out["witnesses"]["A"]
+        self.assertEqual(exact["row_indices"], [0,1,2])
+        self.assertTrue(195 < exact["required_delta_cp_J_mol_K_lower"] < 200)
+        for a,b,key in [(300,290,"warm_mean_heat_J_mol_lower"), (290,280,"cold_mean_heat_J_mol_upper")]:
+            centroid = log(a/b)/(1/b-1/a)
+            self.assertAlmostEqual(exact[key],30000+200*(centroid-300),delta=.01)
+        rows = cmd["inputs"]["observations"]
+        rows.reverse()
+        cmd["inputs"]["pair"].reverse()
+        for row in rows:
+            lo,hi = row["x_first"]
+            row["x_first"] = [1-hi,1-lo]
+        swapped = thermal.estimate(cmd)["witnesses"]["A"]
+        self.assertEqual(swapped["row_indices"], [2,1,0])
+        self.assertAlmostEqual(swapped["required_delta_cp_J_mol_K_lower"],exact["required_delta_cp_J_mol_K_lower"])
+
+    def test_positive_bounds_do_not_exceed_actual_heat_capacity(self):
+        rng = random.Random(2477)
+        for _ in range(90):
+            h = rng.uniform(24000,47000)
+            cp = rng.uniform(100,600)
+            out = thermal.estimate(self.request(h,cp))
+            self.assertIsNotNone(out["witnesses"]["A"])
+            self.assertIsNone(out["witnesses"]["B"])
+            bound = out["witnesses"]["A"]["required_delta_cp_J_mol_K_lower"]
+            self.assertTrue(.95*cp < bound <= cp)
+            wide = thermal.estimate(self.request(h,cp,.0001,.005))
+            if wide["constant_heat_excluded"]:
+                self.assertIsNotNone(wide["witnesses"]["A"])
+                self.assertLessEqual(wide["witnesses"]["A"]["required_delta_cp_J_mol_K_lower"],bound)
+            for flat in (0,-cp):
+                self.assertFalse(thermal.estimate(self.request(h,flat))["constant_heat_excluded"])
+
+    def test_interval_limits_use_the_most_permissive_middle_fraction(self):
+        cmd = self.request(dx=.001,dt=.02)
+        out = thermal.estimate(cmd)["witnesses"]["A"]
+        a,b,c = cmd["inputs"]["observations"]
+        # Larger middle x weakens both sides of the contrast. Warm and
+        # cold bounds use opposite ends of the other fraction ranges.
+        warm = R*log(a["x_first"][0]/b["x_first"][1])/(1/289.98-1/300.02)
+        cold = R*log(b["x_first"][1]/c["x_first"][0])/(1/280.02-1/289.98)
+        self.assertAlmostEqual(out["warm_mean_heat_J_mol_lower"],warm,places=7)
+        self.assertAlmostEqual(out["cold_mean_heat_J_mol_upper"],cold,places=7)
+        self.assertLessEqual(out["required_delta_cp_J_mol_K_lower"],200)
+
+    def test_ambiguous_or_invalid_records(self):
+        for cmd in (self.request(dx=.3),self.request(dt=6)):
+            self.assertFalse(thermal.estimate(cmd)["constant_heat_excluded"])
+        for change in (dict(x_first=[.5,.4]),dict(x_first=-.5),dict(pressure_Pa=1),dict(temperature_K=[])):
+            cmd = self.request()
+            cmd["inputs"]["observations"][0].update(change)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
 
 
 class CommonReference(unittest.TestCase):

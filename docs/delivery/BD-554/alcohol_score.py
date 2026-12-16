@@ -27,7 +27,11 @@ def locked():
     return design["jobs"], predicted["jobs"], controls["temperatures_K"]
 
 
-def readings(doc):
+TRIPLE_COUNTS = {1:13, 3:20, 5:20, 7:20, 9:12}
+
+
+def series(doc, *, triple, fractions_only=False):
+    """Bind each fraction to its component before optionally reading a temperature."""
     assert doc["Citation"]["sDOI"] == "10.1016/" + ARTICLE
     _, known = trial.library()
     expected = {1: trial.OCTANOL} | {i: known[trial.alcohol(6+2*i)] for i in range(2, 7)}
@@ -35,8 +39,12 @@ def readings(doc):
     groups = {g["nPureOrMixtureDataNumber"]: g for g in doc["PureOrMixtureData"]}
     assert len(groups) == len(doc["PureOrMixtureData"]) == 10
     assert {i for i, g in groups.items() if trial.property_name(g) == "Eutectic temperature, K"} == {2,4,6,8,10}
+    assert {i for i, g in groups.items() if trial.property_name(g) == "Triple point temperature, K"} == set(TRIPLE_COUNTS)
     result = {}
     for number, n, m, count in trial.SYSTEMS:
+        if triple:
+            number -= 1
+            count = TRIPLE_COUNTS[number]
         group = groups[number]
         pair = (n//2-3, m//2-3)
         assert trial.component_ids(group) == pair and not group.get("Constraint")
@@ -46,19 +54,28 @@ def readings(doc):
         assert var["VariableID"]["VariableType"]["eComponentComposition"] == "Mole fraction"
         assert var["VariableID"]["RegNum"]["nOrgNum"] == pair[0] and var["VarPhaseID"]["eVarPhase"] == "Liquid"
         prop, = group["Property"]
+        assert prop["PropPhaseID"]["ePropPhase"] == "Liquid"
         assert prop["Property-MethodID"]["PropertyGroup"]["PhaseTransition"]["sMethodName"] == "DTA"
         rows = []
         for row in group["NumValues"]:
-            entry, = row["PropertyValue"]
             x, = row["VariableValue"]
-            assert entry["nPropNumber"] == prop["nPropNumber"] and x["nVarNumber"] == var["nVarNumber"]
-            assert bounded(x["nVarValue"], 0, 1)
+            assert x["nVarNumber"] == var["nVarNumber"] and bounded(x["nVarValue"], 0, 1)
+            fraction = x["nVarValue"]
+            if fractions_only:
+                rows.append(fraction)
+                continue
+            entry, = row["PropertyValue"]
+            assert entry["nPropNumber"] == prop["nPropNumber"]
             value, width = entry["nPropValue"], entry["CombinedUncertainty"]["nCombExpandUncertValue"]
             assert bounded(value, 150, 500) and bounded(width, 0, 100)
-            rows.append((value, width))
+            rows.append((fraction, value, width))
         assert len(rows) == count
         result[str(number)] = sorted(rows)
     return result
+
+
+def readings(doc):
+    return {k:sorted((t,w) for _,t,w in rows) for k,rows in series(doc, triple=False).items()}
 
 
 def metrics(errors):

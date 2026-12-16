@@ -5,6 +5,10 @@ reported median in all five mixtures. Only one error was within 3 K. For the two
 substituting a measured pure melting point made both errors larger. The immediate question is
 whether the experimental readings represent one equilibrium event.
 
+A [separate masked comparison](#the-other-85-temperatures) on 85 other temperatures in the
+same file found a much better match to a composition-dependent melting curve. It leaves
+the five original predictions and their failed score intact.
+
 ## What was withheld
 
 [Carareto et al.](https://doi.org/10.1016/j.fluid.2011.01.028) studied five binary alcohol systems.
@@ -305,6 +309,171 @@ every scenario, at both widths. That conditional result cannot identify a crysta
 The exclusions concern a stable **ideal** liquid at any composition. They leave nonideal
 liquids and the actual experimental event open. All original misses stand.
 
+## Can UNIFAC explain the readings?
+
+**The two octanol pairs still fail, even allowing ±3 K and any liquid composition.**
+This post-reveal test uses the same [original UNIFAC parameters](https://www.ddbst.com/published-parameters-unifac.html)
+as the forecast. It asks whether the model can stabilize a liquid against the accessible pure
+phases anywhere in the temperature interval. The bound applies even if the composition at
+the event is unknown. No local liquidus root or fitted correction enters the comparison.
+
+| Alcohols | Readings | Frozen, reported widths | Frozen, ±3 K | Substituted, reported widths | Substituted, ±3 K |
+|---|---:|---:|---:|---:|---:|
+| C8 + C12 | 9 | 9 | 8 | 9 | 9 |
+| C8 + C14 | 13 | 13 | 9 | 13 | 13 |
+| C10 + C14 | 14 | 14 | 9 | 14 | 11 |
+| C10 + C16 | 17 | 17 | 11 | 17 | 1 |
+| C12 + C18 | 9 | 4 | 0 | 4 | 0 |
+| **Excluded** | **62** | **57** | **37** | **57** | **34** |
+
+Frozen retains the original pure predictions and partner inputs. Substituted uses the full
+calorimetry bands for C8, C10 and C12 wherever present, both C14 forms with the capacity
+stress range, and the original C16 and C18 partners. All cases assume transfer to 101,325 Pa.
+With these substitutions, the smallest additional stabilization needed across the ±3 K
+octanol rows exceeds 180 J/mol for C8 + C12 and 33 J/mol for C8 + C14. C10 + C16 is much
+more sensitive to the pure data. An exclusion could reflect the assumed pure properties,
+failure of the liquid model or a different event. No surviving row establishes equilibrium.
+
+### A bound over the whole liquid composition range
+
+Give `liquid_stability` the same `counts` and `parameters` as `group_phase_curve`. The optional
+`group_stability.gap_J_mol_lower` reports a lower bound on the extra stabilization required.
+Zero is inconclusive. The original model must have at most two active main groups with both
+directed interaction temperatures nonnegative. The solver refuses unsupported cases.
+
+To see why, write the [original UNIFAC](https://thermo.readthedocs.io/thermo.unifac.html)
+mixing energy in units of RT. The residual per surface area is a sum of terms
+`−y ln(p + (1−p)y)` with surface fraction y and `p = exp(−a/T)` in (0,1]. Each term is
+concave, so subtracting the area-weighted pure residuals leaves a nonnegative contribution.
+The shape term is five times the mean area times the relative entropy of surface fractions
+against volume fractions, also nonnegative. Only the size term can reduce the ideal sum.
+With group volumes rᵢ and `r̄ = Σ xᵢ rᵢ`, comparison to pure phases therefore gives the floor
+
+```
+Σ xᵢ [dᵢ + ln xᵢ + ln(rᵢ/r̄)] ≥ Σ xᵢ [dᵢ + ln xᵢ + ln(rᵢ/u) + 1 − rᵢ/u].
+```
+
+The inequality is the tangent to `−ln r̄` at any positive u. A numerical search picks u near
+the minimum to tighten the bound. The right side still has the analytic entropy minimum
+used in [liquid stability](#why-composition-can-be-eliminated), including a restricted liquid
+assay interval. A poor pivot can weaken the test but cannot rule out a feasible liquid.
+The bound applies to the sum, so it gives no separate activity coefficient for either molecule.
+
+## The other 85 temperatures
+
+**The ideal last-solid forecast passed the prespecified comparison.** Average the absolute
+errors within each pair, then give each of the five pairs the same weight. The mean was
+1.41 K. Eleven readings missed by more than 3 K, including one by 8.76 K.
+
+The [paper](https://doi.org/10.1016/j.fluid.2011.01.028) discusses liquidus lines and other
+thermal transitions. The [archive](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2011.01.028.json)
+labels groups 1, 3, 5, 7 and 9 as triple points. Each covers both pure endpoints and a series
+of compositions. We retained those labels and asked what would happen **if** these temperatures
+tracked the disappearance of the last solid. We took x as the reported liquid mole fraction
+of the shorter alcohol and assumed a common pressure of 101,325 Pa.
+
+Bead `fc-bd-001-ykabr` comments 1296–1299 record the rule, forecasts, scorer and first result.
+The odd groups were excluded from the earlier score. The forecast used the existing two-reference
+pure predictions, original partner inputs and projected fractions. The projection reproduced even
+after removing every property value. The isolated forecast directory initially contained only
+that projection. This local mask came after the earlier study on the same article. Prior access
+cannot be ruled out. There was no independent custodian.
+
+The ideal curve had to cover all 85 points, reach a pair-weighted mean absolute error (MAE)
+of at most 3 K, reach that threshold for at least four pairs and strictly beat both the fixed
+eutectic forecast and a straight line between the same pure temperatures. The interior scores
+exclude the ten pure endpoints. The hindsight median uses the answers and bounds how well
+any single constant per pair could do on absolute error.
+
+| Method | Pair MAE (K) | Pair MAEs ≤3 K | Rows within 3 K | Interior MAE (K) | Interior within 3 K |
+|---|---:|---:|---:|---:|---:|
+| Fixed eutectic | 25.488 | 0/5 | 11/85 | 25.855 | 8/75 |
+| Pure endpoint line | 5.978 | 0/5 | 28/85 | 6.708 | 18/75 |
+| Ideal last solid | 1.413 | 5/5 | 74/85 | 1.550 | 64/75 |
+| Original UNIFAC | 1.398 | 5/5 | 75/85 | 1.533 | 65/75 |
+| Hindsight median | 11.441 | 0/5 | 12/85 | 10.326 | 12/75 |
+
+The event choice matters more here than switching liquid models. All 62 earlier readings
+have a nominal composition match in the odd groups. The latter temperature is higher in
+62/62 comparisons. Their temperature intervals are disjoint for 61/62 at reported widths
+and 60/62 at ±3 K per event. Matching compositions do not establish a common specimen.
+Only the original traces and phase assignments can settle the interpretation.
+
+## Identify a liquidus conflict
+
+The remaining analysis uses the exposed temperatures. Try these synthetic readings from
+the repository root. Each row gives a liquid mole fraction of A and a kelvin interval.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"liquidus_heat_contrast","inputs":{"pair":["A","B"],"pressure_Pa":100000,
+ "observations":[{"x_first":1,"temperature_K":[300,300],"pressure_Pa":100000},
+                 {"x_first":0.6,"temperature_K":[290,290],"pressure_Pa":100000},
+                 {"x_first":0.45,"temperature_K":[280,280],"pressure_Pa":100000}]}}
+JSON
+```
+
+* `liquidus_shape` uses those same inputs with exact x. The example permits a curve that
+  decreases then increases, including a missing branch. Compare the strict turn bounds and
+  the separate single-temperature `invariant` result. At each x the greater of the left
+  and right running minima of the upper limits is the highest possible such curve. Half the
+  largest positive difference between a lower limit and this curve gives the minimum extra
+  half-width. Repeats at identical x have to agree.
+* `liquidus_branches` also takes `pure` with one entry per species, for example
+  `{"A":{"tm_K":[150,500],"fusion_J_mol":[1000,500000]},"B":{"tm_K":[150,500],"fusion_J_mol":[1000,500000]}}`.
+  It intersects pure endpoints with the input intervals. With convex liquid free energy,
+  ordinary fusion and separate pure crystals, the second component can be last on a prefix
+  of increasing x and the first component on the remainder. The solver checks every permitted
+  switch against [the common-reference constraints](../../lab-notebook/thermal-memory/extension/CONTACT.md).
+  Counts refer to distinct interior fractions. A necessary interaction range belongs to its
+  own switch. A survivor leaves the model unresolved. Both constant-heat hypotheses fail
+  in the example.
+* `liquidus_heat_contrast` needs no pure inputs. Here it requires the liquid minus solid
+  heat capacity of A to reach at least 1,737 J/(mol K) somewhere. It accepts intervals for
+  `x_first` and tests both components. Measure the liquid composition independently if it
+  could differ from the feed.
+
+### A three-reading test
+
+For an ideal liquid and one accessible pure crystal per component, let H be positive fusion
+enthalpy. Put y = 1/T. The saturation value of `−R ln x` increases with y at rate H. Consider
+three decreasing fractions of one component, `xᵢ > xⱼ > xₖ > 0`, with `Tⱼ > Tₖ`. The other
+component is more dilute and warmer at j than at k. It must be undersaturated at j, so the
+chosen component must be the last crystal there. This also requires `Tᵢ > Tⱼ`.
+
+At i and k the chosen component need only be at or below saturation. Its mean heat over
+the warmer inverse-temperature interval is therefore at least `R ln(xᵢ/xⱼ)/(yⱼ−yᵢ)`.
+Over the colder interval the mean is at most `R ln(xⱼ/xₖ)/(yₖ−yⱼ)`. The calculator takes
+the permissive interval endpoints throughout. A positive difference rules out constant H.
+
+For continuous heat transport without an intervening transition, divide this positive
+difference by an upper bound on the separation of the mean temperatures. Uniform weighting
+in y puts each temperature mean between the harmonic and arithmetic means of its endpoints.
+Using the arithmetic mean on the warm side and the harmonic on the cold side bounds their
+separation from above. The resulting lower bound concerns the largest liquid minus solid
+heat capacity somewhere along the path. It gives no value at a particular temperature.
+
+| Alcohols | Ideal curve MAE (K) | Worst error (K) | Constant heat models still possible at reported widths | At ±3 K |
+|---|---:|---:|---|---|
+| C8 + C12 | 1.91 | 4.40 | Neither | Ideal and regular |
+| C8 + C14 | 1.65 | 8.76 | Neither | Regular only |
+| C10 + C14 | 1.19 | 6.00 | Neither | Ideal and regular |
+| C10 + C16 | 0.89 | 4.77 | Ideal and regular | Ideal and regular |
+| C12 + C18 | 1.43 | 6.87 | Regular only | Ideal and regular |
+
+All five curves satisfy the shape test at reported widths. The last two columns allow
+melting points anywhere in 150–500 K consistent with the endpoints and fusion heats anywhere
+in 1–500 kJ/mol. Regular means one temperature-independent interaction in a convex liquid.
+With the original pure inputs fixed, every ideal curve misses at least one row even at ±3 K.
+
+The C8 + C14 conflict at ±3 K survives without those pure bounds. Rows 4, 17 and 18
+(zero-based after sorting by increasing octanol fraction) require tetradecanol mean fusion
+heats of at least 38.87 kJ/mol on the warm side and at most 28.43 on the cold side. The
+heat-capacity bound is about 352 J/(mol K) at the archived fractions. Allowing ±0.001
+in each mole fraction lowers the strongest bound to about 304. At ±0.01 this particular
+test is inconclusive. These are sensitivity ranges. A phase change, nonideal activities,
+mixed crystals or a different experimental event could invalidate the assumptions.
+
 ## Replay
 
 In a private directory outside the repository put these five originals under `quarantine/`.
@@ -315,6 +484,13 @@ Keep the archived source bytes and individual observations outside Git.
 - `j.tca.2014.05.022.json` from the [octanol control](https://trc.nist.gov/ThermoML/10.1016/j.tca.2014.05.022.json)
 - `unifac.html` from [the original parameter tables](https://www.ddbst.com/published-parameters-unifac.html)
 
+For the 85-temperature comparison, set `T` to the absolute BD-554 directory.
+Run `python3 -IB -Werror "$T/alcohol_events.py"` and then
+`python3 -IB -Werror "$T/alcohol_branches.py"`. To inspect the projection separately,
+run the first script with `--project`, copy only `curve-input.json` into a fresh private
+directory and run `python3 -IB -Werror "$T/alcohol_trial.py" curve` there. The forecast
+SHA-256 is `1669eb7a6837e1be3215bf7851c4e688a9d1510fbc79a6ee755365ecca29c377`.
+
 For the separate `alcohol-stability` replay, add
 [`je0340856.json`](https://trc.nist.gov/ThermoML/10.1021/je0340856.json),
 [`je025524o.json`](https://trc.nist.gov/ThermoML/10.1021/je025524o.json),
@@ -324,6 +500,7 @@ For the separate `alcohol-stability` replay, add
 The reader checks both article digests, substance identities and the two specific SI table
 digests. A changed table requires review. The separate output leaves the first score intact.
 For `alcohol-forms`, run `python3 -IB -Werror "$T/alcohol_stability.py" --forms` on those same files.
+For `alcohol-groups`, run `python3 -IB -Werror "$T/alcohol_stability.py" --groups` on the same inputs.
 
 From that directory set `T` to the absolute path of `docs/delivery/BD-554`. Run
 `python3 -IB -Werror "$T/alcohol_score.py"`. It reconstructs and checks the projected inputs,

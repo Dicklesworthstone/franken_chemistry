@@ -17,6 +17,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
+| Does a phase diagram need a different interpretation? | [Check for one minimum, unknown last crystals and changing fusion heat](ALCOHOLS.md#identify-a-liquidus-conflict) |
 | How much must the liquid free energy change if we do not know its composition? | [Bound liquid stability and test alternative crystals](ALCOHOLS.md#liquid-stability) |
 | Can a weighing reverse the mixing result? | [Compare a command, a selection, counted observations and continuous tolerances](counted/README.md#can-weighing-change-whether-both-cells-enter-the-window) |
 | Can a single recovered sample constrain both premixes? | [Check the joint acid balance across all supported weighings](counted/README.md#what-can-a-single-recovered-assay-establish) |
@@ -97,6 +98,9 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `alcohol` | [Five alcohol eutectics](ALCOHOLS.md#replay). Checks all 62 records, six comparisons and shared pure properties. Successful replay reproduces a failed prediction. |
 | `alcohol-stability` | [Liquid stability](ALCOHOLS.md#liquid-stability). Same five files plus two calorimetry articles and two WebBook tables. Checks the post-reveal energy bounds on all 62 rows. |
 | `alcohol-forms` | [Competing crystals](ALCOHOLS.md#competing-crystals). Same inputs as `alcohol-stability`. Checks the solid transition cycle and the 27 mixtures containing tetradecanol. |
+| `alcohol-groups` | [Can UNIFAC explain the readings?](ALCOHOLS.md#can-unifac-explain-the-readings) Same inputs. Checks all 62 rows at both widths under two choices of pure properties. |
+| `alcohol-events` | [85 masked temperatures](ALCOHOLS.md#the-other-85-temperatures). Same five files as `alcohol`. Checks locked curves and controls, with and without pure endpoints. |
+| `alcohol-branches` | [Unassigned crystals](ALCOHOLS.md#identify-a-liquidus-conflict). Same five files. Checks all branch switches, matched events and three-reading heat bounds after reveal. |
 | `thermal` | [Eight source files and 116 CLI comparisons](../../lab-notebook/thermal-memory/extension/REPLAY.md#replay-eight-quarantined-source-files) |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |

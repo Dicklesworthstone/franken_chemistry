@@ -138,9 +138,9 @@ def substitute(record, mode):
     return card
 
 
-def check_liquid(pair, cards, interval):
+def check_liquid(pair, cards, interval, **options):
     out = trial.thermal.estimate(dict(operation="liquid_stability",
-        inputs=dict(pair=pair, pressure_Pa=trial.P, temperature_interval_K=interval, cards=cards)))
+        inputs=dict(pair=pair, pressure_Pa=trial.P, temperature_interval_K=interval, cards=cards, **options)))
     assert not out["admitted"] and not out["grants"] and out["x_first_interval"] == [0, 1]
     assert out["ideal_excluded"] == (out["excess_G_J_mol_upper"] < 0)
     return out
@@ -166,6 +166,20 @@ def evaluate(pair, cards, rows, *, competing=None):
     return result
 
 
+def form_cards(book, dt, dh, width):
+    forms = {}
+    for k in ("α","β"):
+        m, h = (Fraction(str(book[k][name][0])) for name in ("tm_K", "fusion_J_mol"))
+        forms[k] = dict(pressure_Pa=trial.P, tm_K=band(m,dt), fusion_J_mol=band(h,dh),
+                        delta_cp_J_mol_K=band(Fraction(0),width))
+    return forms
+
+
+def capacity_limit(pure):
+    # Stress scale only. Transfer no measured Cp or confidence claim to C14.
+    return max(abs(v)+w for v,w in (p["delta_cp_J_mol_K"] for p in pure.values()))
+
+
 def replay_forms():
     """Compete both fusion entries. The solid transition tests closure and is never a second heat."""
     jobs, _, _ = score.locked()
@@ -174,17 +188,12 @@ def replay_forms():
     readings = score.readings(trial.document(trial.pinned(Path("quarantine", score.ARTICLE+".json"),
                                                         score.SOURCE)))
     species = trial.alcohol(14)
-    # Stress scale only. Transfer no measured Cp or confidence claim to C14.
-    cap = max(abs(v)+w for v,w in (p["delta_cp_J_mol_K"] for p in pure.values()))
+    cap = capacity_limit(pure)
     results = {}
     for mode in ("central", "rounding", "capacity_stress"):
         dt, dh = (0,0) if mode == "central" else (Fraction(1,20), Fraction(1,2))
         width = cap if mode == "capacity_stress" else Fraction(0)
-        forms = {}
-        for k in ("α","β"):
-            m, h = (Fraction(str(book[k][name][0])) for name in ("tm_K", "fusion_J_mol"))
-            forms[k] = dict(pressure_Pa=trial.P, tm_K=band(m,dt), fusion_J_mol=band(h,dh),
-                            delta_cp_J_mol_K=band(Fraction(0),width))
+        forms = form_cards(book, dt, dh, width)
         transition = dict(pressure_Pa=trial.P, initial="β", final="α", temperature_K=band(temp,dt),
                           enthalpy_J_mol=band(heat,dh))
         cycle = trial.thermal.estimate(dict(operation="transition_cycle",
@@ -204,6 +213,41 @@ def replay_forms():
                   unresolved_phase_destinations=unresolved,
                   basis="Conditional on access to both pure forms and transfer to one pressure. "
                         "Rounding and heat capacity ranges are sensitivity tests. No event assignment.")
+
+
+def replay_groups():
+    """No observed mole fractions or fitted coefficients. Check both pure-input choices."""
+    jobs, predicted, _ = score.locked()
+    design = trial.project()
+    assert trial.fingerprint(design) == score.DESIGN
+    pure = calorimetry()
+    inputs = {k:substitute(card,"bands") for k,card in pure.items()}
+    inputs[trial.alcohol(14)] = dict(forms=form_cards(webbook(), Fraction(1,20), Fraction(1,2),
+                                                     capacity_limit(pure)))
+    readings = score.readings(trial.document(trial.pinned(Path("quarantine", score.ARTICLE+".json"),
+                                                        score.SOURCE)))
+    results = {}
+    for key, job in jobs.items():
+        a, b = job["smiles"], job["partner_smiles"]
+        counts = {k:trial.thermal.crystal.groups(k) for k in (a,b)}
+        frozen = {a:constant(predicted[key]["target_card"]), b:constant(job["partner"])}
+        measured = {a:inputs[a], b:inputs.get(b, frozen[b])}
+        result = dict(n=len(readings[key]), partner_updated=b in inputs)
+        for mode, cards in (("frozen",frozen), ("substituted",measured)):
+            result[mode] = {}
+            for label, width in (("reported",None), ("stress",3)):
+                rows = [check_liquid([a,b], cards, band(t, w if width is None else width),
+                                     counts=counts, parameters=design["parameters"]) for t,w in readings[key]]
+                gaps = [r["group_stability"]["gap_J_mol_lower"] for r in rows]
+                assert all(not r["group_stability"]["excluded"] or r["ideal_excluded"] for r in rows)
+                result[mode][label] = dict(ideal_excluded=sum(r["ideal_excluded"] for r in rows),
+                    group_excluded=sum(r["group_stability"]["excluded"] for r in rows),
+                    minimum_gap_J_mol=min(gaps), median_gap_J_mol=median(gaps), maximum_gap_J_mol=max(gaps))
+        results[key] = result
+    return report(post_reveal=True, independent_custody_verified=False, original_forecast=score.FORECAST,
+                  source=score.SOURCE, pure_sources=SOURCES, pairs=results,
+                  basis="Original UNIFAC at any liquid composition, conditional on pure inputs, common pressure "
+                        "and stable equilibrium. Positive gaps exclude, zero is inconclusive.")
 
 
 def replay():
@@ -246,6 +290,9 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions required")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--forms", action="store_true", help="cross-check the two named C14 forms")
-    result = replay_forms() if parser.parse_args().forms else replay()
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--forms", action="store_true", help="cross-check the two named C14 forms")
+    choice.add_argument("--groups", action="store_true", help="bound original UNIFAC over all compositions")
+    args = parser.parse_args()
+    result = replay_groups() if args.groups else replay_forms() if args.forms else replay()
     print(json.dumps(result, allow_nan=False, sort_keys=True, indent=1))
