@@ -347,6 +347,12 @@ impl Parser<'_> {
         if !self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
             return Ok(1);
         }
+        // `C02` is most often CO2 mistyped; reading it as two carbons would answer a question nobody asked.
+        // Found by the FW-58.03 differential check against fchem-xcheck, which refuses it.
+        let start = self.position;
+        if self.peek() == Some(b'0') && self.input.get(start + 1).is_some_and(u8::is_ascii_digit) {
+            return Err(syntax(start, "atom and group counts must not start with a zero"));
+        }
         let count = self.number(i128::MAX as u128)?;
         if count == 0 {
             return Err(syntax(

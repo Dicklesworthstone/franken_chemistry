@@ -83,6 +83,12 @@ fn every_grammar_construct_parses_to_its_exact_counts_and_charge() {
                 Ok((vec![("H", None, 2), ("O", None, 1)], 0)),
             ),
             (
+                // A zero inside or at the end of a count is a digit like any other (FW-58.03 refuses only a leading one).
+                "zero-digits-inside-counts",
+                "C10H20(OH)10".into(),
+                Ok((vec![("C", None, 10), ("H", None, 30), ("O", None, 10)], 0)),
+            ),
+            (
                 "paren-group",
                 "Ca(OH)2".into(),
                 Ok((vec![("Ca", None, 1), ("O", None, 2), ("H", None, 2)], 0)),
@@ -178,6 +184,10 @@ fn every_listed_defect_refuses_with_its_code_and_no_value() {
                 Err(RefusalCode::FormulaSyntax),
             ),
             ("zero-count", "H0".into(), Err(RefusalCode::FormulaSyntax)),
+            // FW-58.03: the differential check found these read as C2, H2 and two OH groups; fchem-xcheck refuses them.
+            ("leading-zero-count", "C02".into(), Err(RefusalCode::FormulaSyntax)),
+            ("leading-zero-count-hydrogen", "H02".into(), Err(RefusalCode::FormulaSyntax)),
+            ("leading-zero-group-count", "Ca(OH)02".into(), Err(RefusalCode::FormulaSyntax)),
             (
                 "zero-group-count",
                 "(OH)0".into(),
