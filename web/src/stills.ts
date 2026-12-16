@@ -12,14 +12,14 @@
  *   bun run stills --all                     # everything
  *   bun run stills --only=home,notebook      # just these
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { escape, mark } from "./layout";
 import { cards, chart, featuredCards, GROUPS, VERDICTS } from "./notebook";
 import { icon } from "./parts";
 import { entries } from "./plan";
-import { homeReceipts } from "./share-home";
+import { checkCard, homeArt, homeReceipts } from "./share-home";
 import { partName, planFigure, planMap, toneOf } from "./share-plan";
 
 const root = resolve(import.meta.dir, "..");
@@ -239,7 +239,7 @@ h1 em.g{font-style:normal;background:linear-gradient(92deg,#5cc8ff,#6ee7b7 40%,#
 .hc-txt b{color:#fff}
 .hc-dose{position:absolute;left:14px;bottom:${h < 630 ? 22 : 30}px;padding:12px 16px;border:1px solid rgb(251 191 36/.4);border-radius:14px;background:rgb(8 9 18/.88);box-shadow:0 0 40px -14px #fbbf24;rotate:-1deg}
 .hc-dose b{display:block;font:700 28px/1 var(--mono);letter-spacing:-.03em;color:#fbbf24}
-.hc-dose span{display:block;margin-top:6px;font:500 13.5px/1.2 var(--sans);color:#aab0cc}
+.hc-dose>span{display:block;margin-top:6px;font:500 13.5px/1.2 var(--sans);color:#aab0cc}
 </style></head><body><div class="sc${c.kind ? ` sc-${c.kind}` : ""}"><div class="sc-top"><div class="sc-brand">${mark}FrankenChemistry</div><span class="sc-url">frankenchemistry.com</span></div><div class="sc-left"><p class="sc-kick${c.kick.length > 36 ? " long" : ""}"><i></i><span>${escape(c.kick)}</span></p>${
   c.num ? `<p class="sc-num${c.num.length > 4 ? " long" : ""}">${escape(c.num)}</p>` : ""
 }<h1>${title(c.title)}</h1>${c.sub ? `<p class="sc-sub">${escape(c.sub)}</p>` : ""}${c.chips?.length ? `<p class="sc-chips">${c.chips.map((x) => `<span>${x}</span>`).join("")}</p>` : ""}${c.foot ?? ""}</div>${c.art ? `<div class="sc-right">${c.art}</div>` : ""}</div></body></html>`;
@@ -267,15 +267,8 @@ const home: Card = {
   art: "",
   wide: 640,
 };
-const homeArt = (photo: string) => `<div class="hc">${photo ? `<div class="hc-photo"><img src="${photo}" alt=""></div>` : ""}<div class="hc-dose"><b>${escape(r.dose)} g</b><span>TDI to weigh per 100 g polyol, computed</span></div>
-<div class="hc-stack">
-<div class="hc-r" style="--k:#5cc8ff"><span class="cs">Balanced · exact integers</span><p class="hc-h"><span>${escape(r.balance.label)}</span></p><p class="hc-eq"><span>${r.balance.equation[0]}</span><span><i class="to">→</i>${r.balance.equation[1]}</span></p><p class="hc-f">${escape(r.balance.algorithm)} certificate<code>${escape(r.balance.hash.slice(0, 16))}…</code></p></div>
-<div class="hc-r" style="--k:#6ee7b7"><p class="hc-h"><span>MoleculeId · ${escape(r.molecule.label)}</span></p><p class="hc-v"><i>fchem:molecule:</i>${escape(r.molecule.id.slice(r.molecule.id.lastIndexOf(":") + 1))}</p><p class="hc-txt">${r.molecule.same === r.molecule.spellings ? `<b>${r.molecule.spellings} SMILES spellings</b>, one ID` : `<b>${r.molecule.same} of ${r.molecule.spellings}</b> SMILES spellings read as this ID`}</p></div>
-<div class="hc-r" style="--k:#c4a7ff"><span class="cs">${escape(r.mass.colour)} · admitted</span><p class="hc-h"><span>Molar mass · ${r.molecule.formula}</span></p><p class="hc-big">${escape(r.mass.range)}<small>${escape(r.mass.unit)}</small></p><p class="hc-f">${escape(r.mass.table)}</p></div>
-<div class="hc-r" style="--k:#ff8f70"><span class="cs">Consistent</span><p class="hc-h"><span>${escape(r.weighing.origin)} batch</span></p><p class="hc-dots">${r.weighing.slots.map((k) => `<i style="--d:${k}"></i>`).join("")}</p><p class="hc-txt">One calibration explains all ${r.weighing.slots.length} readings</p></div>
-</div></div>`;
 home.key = JSON.stringify(r);
-home.art = homeArt("");
+home.art = homeArt(r, "");
 list.push(home);
 
 /* ---------- The lab notebook ---------- */
@@ -389,6 +382,9 @@ const sums = join(dir, ".text.json");
 const seen: Record<string, string> = existsSync(sums) ? JSON.parse(readFileSync(sums, "utf8")) : {};
 const page: Page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 let drawn = 0;
+/** What the FW-69.03 card check saw: each checked card, and how many numbers it checked. */
+const checked: { card: string; intervals: number }[] = [];
+const started = performance.now();
 // The key holds the content, not the template: bump v when the card design changes.
 const keyOf = (c: Card) => JSON.stringify({ v: 4, ...c, art: c.key ?? c.art });
 const due = (c: Card, suffix: string) =>
@@ -396,7 +392,7 @@ const due = (c: Card, suffix: string) =>
 let photo = "";
 for (const c of list) {
   if (only && !only.includes(c.name)) continue;
-  if (c.name === "home" && (due(c, "") || due(c, "-wide"))) c.art = homeArt((photo ||= await beaker()));
+  if (c.name === "home" && (due(c, "") || due(c, "-wide"))) c.art = homeArt(r, (photo ||= await beaker()));
   for (const [suffix, h] of [
     ["", 630],
     ["-wide", 600],
@@ -404,7 +400,10 @@ for (const c of list) {
     if (!due(c, suffix)) continue;
     const path = join(dir, `${c.name}${suffix}.jpg`);
     await page.setViewportSize({ width: 1200, height: h });
-    await page.setContent(html(c, h), { waitUntil: "networkidle" });
+    // A card holds its numbers to the pages' rule before it is drawn (FW-69.03); the home card has two.
+    const doc = html(c, h);
+    checked.push({ card: c.name + suffix, intervals: checkCard(doc, c.name + suffix, c.name === "home" ? 2 : 0).intervals });
+    await page.setContent(doc, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     // A chart taller than its box is scaled down until it fits, never cut. Widening reflows it, so the scale is searched.
     await page.evaluate(() => {
@@ -443,5 +442,53 @@ for (const c of list) {
 }
 writeFileSync(sums, JSON.stringify(seen, null, 1) + "\n");
 console.log(`Drew ${drawn} share cards; ${list.length} pages have one.`);
+console.log(`Checked ${checked.reduce((s, c) => s + c.intervals, 0)} displayed numbers on ${checked.length} cards against their exact endpoints.`);
+if (process.env.FW69_LOG) logCardCheck(process.env.FW69_LOG);
 await browser.close();
 server.stop();
+
+/** One §56.0 row for the card check (FW-69.03), appended to `log` only when asked. Its inputs are the checking code and
+ * each card it drew. */
+function logCardCheck(log: string) {
+  const repo = resolve(root, "..");
+  const run = (cmd: string[]) => {
+    const r = Bun.spawnSync(cmd, { cwd: repo });
+    if (r.exitCode !== 0) throw Error(`${cmd.join(" ")}: ${r.stderr.toString()}`);
+    return r.stdout.toString();
+  };
+  const files = [
+    "web/src/stills.ts",
+    "web/src/share-home.ts",
+    "web/src/page-check.ts",
+    "web/src/figures/shared.ts",
+    ...checked.map((c) => relative(repo, join(dir, `${c.card}.jpg`))),
+  ];
+  const sums = run(["b3sum", "--num-threads", "1", "--no-names", ...files]).trim().split("\n");
+  const ts = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const row = {
+    bead: "BD-001",
+    budget: { cores: 1, rss_mib: 2048, wall_s: 600 },
+    colour: null,
+    crate: null,
+    detail: {
+      cards: checked,
+      command: `FW69_LOG=docs/delivery/FW-69/log.jsonl bun run stills ${process.argv.slice(2).join(" ")}`.trim(),
+      exit_code: 0,
+      fw_bead: "FW-69.03",
+      intervals: checked.reduce((s, c) => s + c.intervals, 0),
+      problems: 0,
+    },
+    elapsed_ms: Math.round(performance.now() - started),
+    git_rev: process.env.FCHEM_GIT_REV ?? run(["git", "rev-parse", "HEAD"]).trim(),
+    grants: [],
+    inputs: Object.fromEntries(files.map((f, i) => [f, `b3:${sums[i]}`])),
+    journey: null,
+    outcome: "PASS",
+    policy: null,
+    refusal: null,
+    run: `card-check-${ts}`,
+    stage: "FW-69.03/card-check",
+    ts,
+  };
+  appendFileSync(resolve(repo, log), JSON.stringify(row) + "\n");
+}
