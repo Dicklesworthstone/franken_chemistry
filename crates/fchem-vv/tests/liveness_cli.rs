@@ -80,8 +80,10 @@ fn capture(result: impl Fn(&FixtureRef, bool) -> Option<&'static str>) -> String
 
 #[test]
 fn fw_68_04_usage_and_unreadable_input_exit_2() {
+    // No capture at all is not a usage error: nothing ran, so every gate is pending (exit 3), never live.
     let (code, _, err) = run(&[]);
-    assert_eq!(code, 2, "no capture: {err}");
+    assert_eq!(code, 3, "no capture: {err}");
+    assert!(err.contains("live 0, red 0"), "{err}");
     let (code, _, err) = run(&["--no-such-flag"]);
     assert_eq!(code, 2, "{err}");
     let (code, _, err) = run(&[scratch("missing.txt").to_str().unwrap()]);
@@ -115,9 +117,20 @@ fn fw_68_04_every_registered_arm_passing_is_live_and_one_failure_is_red() {
 }
 
 #[test]
-fn fw_68_04_an_arm_that_did_not_run_is_pending_never_live() {
-    let skipped = fixtures().into_iter().find(|(_, planted)| *planted).expect("a planted fixture").0;
+fn fw_68_04_a_missing_arm_is_red_and_an_unrun_binary_is_pending() {
+    // An integration-test arm, so its binary can be left out without leaving out the crate's lib header.
+    let skipped = fixtures()
+        .into_iter()
+        .find(|(f, planted)| *planted && matches!(f.target(), Some(TestTarget::Integration(_))))
+        .expect("a planted integration-test fixture")
+        .0;
+    // Missing from a binary that ran means deleted or renamed: red, exit 1.
     let (code, _, err) = run_capture("one-missing.txt", &capture(|f, _| (*f != skipped).then_some("ok")));
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("missing"), "{err}");
+    // Its whole binary absent from the capture: those arms did not run, so pending (exit 3), never live or red.
+    let same_binary = |f: &FixtureRef| f.krate == skipped.krate && f.target() == skipped.target();
+    let (code, _, err) = run_capture("binary-absent.txt", &capture(|f, _| (!same_binary(f)).then_some("ok")));
     assert_eq!(code, 3, "{err}");
     assert!(!err.contains("RED "), "{err}");
     // An ignored arm did not run either.
