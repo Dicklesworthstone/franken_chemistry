@@ -34,6 +34,12 @@ export default async function hero(root: HTMLElement) {
   const n = (k: string) => $(root, `[data-n="${k}"]`);
   const bar = (k: string) => $(root, `[data-bar="${k}"]`);
   const receipts = $$(root, ".receipts [data-r]");
+  const receiptStatus = $(root, ".receipts-head .cs");
+  const computedLabel = receiptStatus.textContent;
+  const clearReading = (el: HTMLElement) => {
+    setIv(el, null);
+    el.textContent = "—";
+  };
   const state = { water: FOAM.water, index: FOAM.index, iso: "tdi", dry: false };
   /** The drawing loop; set once the scene exists. Changes before then are drawn by its first frame. */
   let view: { poke(): void } | undefined;
@@ -82,12 +88,25 @@ export default async function hero(root: HTMLElement) {
     root.setAttribute("data-status", String(answer.status));
     refusal.hidden = !refused;
     for (const el of okRows) el.hidden = refused;
+    receiptStatus.classList.toggle("refused", refused);
+    receiptStatus.classList.toggle("computed", !refused);
+    receiptStatus.textContent = refused ? "Refused" : computedLabel;
     const isoName = state.iso === "mdi" ? "Polymeric MDI" : "TDI 80/20";
     if (refused) {
       const j = answer.json as { code?: string; next_actions?: string[] };
       $(refusal, "[data-code]").textContent = j.code ?? "refused";
       $(refusal, "[data-why]").textContent = j.next_actions?.[0] ?? "";
-      for (const el of receipts) el.classList.add("off");
+      // A refused recipe has no dose or intermediate results. Do not leave the
+      // preceding recipe's values in the readouts or their exact interval tags.
+      clearReading(n("iso"));
+      for (const key of ["water", "polyol"]) {
+        n(key).textContent = "—";
+        bar(key).style.removeProperty("flex-grow");
+      }
+      for (const el of receipts) {
+        el.classList.add("off");
+        clearReading($(el, "[data-v]"));
+      }
       pin("water", state.dry ? "not stated" : `${g(state.water)} g`, state.dry ? "refused" : "input");
       pin("iso", "—", "refused", `${isoName} to weigh`);
       for (const id of ["co2", "urea", "urethane"]) pin(id, "—", "refused");
