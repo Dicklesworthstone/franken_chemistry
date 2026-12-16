@@ -2,9 +2,10 @@
 from copy import deepcopy
 from io import StringIO
 import json
-from math import comb, log
+from math import comb, exp, log, log1p
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import unittest
@@ -50,6 +51,517 @@ def grouped(xs, a=None, b=None):
                          parameters=dict(subgroups={k: ["1", 1, 1] for k in ("CH2", "CH3")},
                                          interaction_K={"1": {}}))
     return req
+
+
+class AlcoholHoldback(unittest.TestCase):
+    def test_pair_weighting_missing_rows_and_baseline_tie(self):
+        import alcohol_score
+        rows, predictions, control = {}, {}, {}
+        for group, _, _, n in alcohol_score.trial.SYSTEMS:
+            k = str(group)
+            rows[k] = [(300, 1)]*(n-1) + [(305, 1)]
+            arms = dict(crystal=304 if group == 2 else 300, nearest=310, card=300, one=300, group=300)
+            predictions[k] = dict(temperatures_K=arms)
+            control[k] = 300
+        scored = alcohol_score.score(predictions, control, rows)
+        self.assertTrue(scored["passed"])
+        primary = scored["scores"]["crystal"]
+        self.assertEqual(primary["pairs"]["mae_K"], 4/5)
+        self.assertEqual(primary["pairs"]["within_3K"], 4)
+        self.assertEqual(primary["rows"]["n"], 62)
+        self.assertEqual(primary["rows"]["mae_K"], (8*4+1+4*5)/62)
+        self.assertEqual(primary["octanol"]["mae_K"], 2)
+        for job in predictions.values():
+            job["temperatures_K"]["nearest"] = job["temperatures_K"]["crystal"]
+        self.assertFalse(alcohol_score.score(predictions, control, rows)["passed"])
+        rows["2"].pop()
+        with self.assertRaises(AssertionError):
+            alcohol_score.score(predictions, control, rows)
+
+
+class LiquidStability(unittest.TestCase):
+    @staticmethod
+    def request(t=200, xs=None):
+        def card():
+            return dict(pressure_Pa=100000, tm_K=[300,300], fusion_J_mol=[12000,12000],
+                        delta_cp_J_mol_K=[0,0])
+        return dict(operation="liquid_stability", inputs=dict(pair=["A","B"], pressure_Pa=100000,
+                    temperature_interval_K=[t,t], x_first_interval=xs, cards={"A":card(), "B":card()}))
+
+    def test_symmetric_mixture_and_same_phase_functions_through_cli(self):
+        cmd = self.request()
+        a = run_cli(cmd)
+        cmd["inputs"].pop("cards")
+        cmd["inputs"]["phases"] = {"A":pure(), "B":pure()}
+        b = run_cli(cmd)
+        for out in a, b:
+            self.assertEqual(out["colour"], "Estimated")
+            self.assertFalse(out["admitted"] or out["grants"] or out["pure_endpoint_excluded"])
+            self.assertTrue(out["ideal_excluded"])
+            self.assertEqual(out["x_first_interval"], [0,1])
+            self.assertAlmostEqual(out["excess_G_J_mol_upper"], 200*R*log(2)-4000, places=9)
+            self.assertAlmostEqual(out["min_ln_gamma_upper"], log(2)-4000/(200*R))
+        # A lower Gibbs energy for a competing crystal strengthens the limit.
+        cmd["inputs"]["phases"]["A"]["crystals"]["beta"] = branch(-2000, 0)
+        c = thermal.estimate(cmd)
+        self.assertLess(c["excess_G_J_mol_upper"], b["excess_G_J_mol_upper"])
+
+    def test_component_constraint_can_exclude_ideality_before_total_energy_does(self):
+        # At 270 K, saturation is about 0.586 for both. A 60% liquid
+        # already exceeds one saturation activity, even though the
+        # ideal liquid lies below the straight pure-solid tie line.
+        free = thermal.estimate(self.request(270))
+        self.assertFalse(free["ideal_excluded"])
+        for xs in ([.6,.7], [.3,.4]):
+            out = thermal.estimate(self.request(270, xs))
+            self.assertTrue(out["ideal_excluded"])
+            self.assertGreater(out["excess_G_J_mol_upper"], 0)
+            self.assertAlmostEqual(out["min_ln_gamma_upper"], -1200/(270*R)-log(.6))
+            entropy = -.6*log(.6)-.4*log(.4)
+            self.assertAlmostEqual(out["excess_G_J_mol_upper"], 270*R*entropy-1200)
+            self.assertEqual(out["single_pure_drop_J_mol_lower"], {"A":0, "B":0})
+
+    def test_alternative_pure_drops_restore_unit_saturation_only_one_at_a_time(self):
+        cmd = self.request()
+        cmd["inputs"]["cards"]["B"]["fusion_J_mol"] = [27000,27000]
+        out = thermal.estimate(cmd)
+        drops = out["single_pure_drop_J_mol_lower"]
+        self.assertGreater(drops["B"], drops["A"])
+        # At 200 K the pure G differences are exactly 4000 and 9000 J/mol.
+        for i, name in enumerate(("A","B")):
+            gaps = [4000,9000]
+            gaps[i] -= drops[name]
+            self.assertAlmostEqual(sum(exp(-g/(200*R)) for g in gaps), 1, places=13)
+        cmd["inputs"]["pair"].reverse()
+        self.assertEqual(thermal.estimate(cmd)["single_pure_drop_J_mol_lower"], drops)
+
+    def test_post_reveal_row_counts_and_unknown_liquid_composition(self):
+        from alcohol_stability import evaluate, trial
+        cmd = self.request()
+        for card in cmd["inputs"]["cards"].values():
+            card["pressure_Pa"] = trial.P
+        # The common ideal eutectic lies strictly between 261 and 263 K.
+        t = 12000/(40+R*log(2))
+        rows = [(t-5,1), (t-2,1), (t-.5,1), (t+6,1)]
+        out = evaluate(["A","B"], cmd["inputs"]["cards"], rows)
+        self.assertEqual(out["n"], 4)
+        self.assertEqual(out["reported"]["excluded"], 2)
+        self.assertEqual(out["stress"]["excluded"], 1)
+        self.assertEqual(out["reported"]["weakest_minimum_J_mol"], 0)
+        self.assertAlmostEqual(out["median_minimum_stabilization_J_mol"], 1.25*(40+R*log(2)))
+        self.assertEqual(evaluate(["A","B"], cmd["inputs"]["cards"], rows[::-1]), out)
+
+    def test_thermal_curvature_sign_and_reference_do_not_create_a_false_exclusion(self):
+        cmd = self.request(250)
+        for cp in (80, -40):
+            for card in cmd["inputs"]["cards"].values():
+                card.update(delta_cp_J_mol_K=[cp,cp])
+            out = thermal.estimate(cmd)
+            diff = 12000-50*cp-250*(40+cp*log(250/300))
+            self.assertAlmostEqual(out["excess_G_J_mol_upper"], 250*R*log(2)-diff)
+        # A grid that barely straddles the ideal crossing must be allowed.
+        t = 12000/(40+R*log(2))
+        cmd = self.request()
+        cmd["inputs"]["temperature_interval_K"] = [t-1.e-9,t+1.e-9]
+        self.assertFalse(thermal.estimate(cmd)["ideal_excluded"])
+
+    def test_endpoint_and_extreme_dilution(self):
+        for x in [0, 1, 5e-324, 1-2**-53]:
+            out = thermal.estimate(self.request(200, [x,x]))
+            self.assertEqual(out["pure_endpoint_excluded"], x in (0,1))
+            self.assertAlmostEqual(out["excess_G_J_mol_upper"], -4000)
+        cmd = self.request(200)
+        cmd["inputs"]["cards"]["A"]["fusion_J_mol"] = [1e9]*2
+        self.assertAlmostEqual(thermal.estimate(cmd)["excess_G_J_mol_upper"], -4000)
+        # Both pure liquids are stable. No gamma > 1 can be required.
+        self.assertEqual(thermal.estimate(self.request(350, [1,1]))["min_ln_gamma_upper"], 0)
+
+    def test_widening_pure_and_temperature_inputs_uses_the_permissive_extreme(self):
+        cmd = self.request(249)
+        before = thermal.estimate(cmd)
+        cmd["inputs"]["temperature_interval_K"] = [235,250]
+        for card in cmd["inputs"]["cards"].values():
+            card.update(tm_K=[299,301], fusion_J_mol=[11900,12200], delta_cp_J_mol_K=[-20,40])
+        out = thermal.estimate(cmd)
+        self.assertGreater(out["excess_G_J_mol_upper"], before["excess_G_J_mol_upper"])
+        # Independent evaluation via H(T) - T*S(T).
+        gap = (11900-40*49) - 250*(11900/299 + 40*log(250/299))
+        self.assertAlmostEqual(out["excess_G_J_mol_upper"], (250*R*log(2)-gap)*235/250)
+        self.assertAlmostEqual(out["min_ln_gamma_upper"], log(2)-gap/(250*R))
+
+    def test_upper_melting_endpoint_can_restore_ideal_liquid(self):
+        cmd = self.request(200)
+        for card in cmd["inputs"]["cards"].values():
+            card.update(tm_K=[300,350], fusion_J_mol=[6000,6000], delta_cp_J_mol_K=[39,39])
+        # Fusion heat at 200 K stays positive even for the high anchor.
+        # H(T) - T S(T) is smallest at 350 K, not at the lower anchor.
+        expected = 200*R*log(2) - (150-200*(6000/350+39*log(200/350)))
+        self.assertGreater(expected, 0)
+        out = run_cli(cmd)
+        self.assertFalse(out["ideal_excluded"])
+        self.assertAlmostEqual(out["excess_G_J_mol_upper"], expected)
+        self.assertEqual(out["single_pure_drop_J_mol_lower"], {"A":0,"B":0})
+        for card in cmd["inputs"]["cards"].values():
+            card["tm_K"] = [300,300]
+        self.assertTrue(thermal.estimate(cmd)["ideal_excluded"])
+
+    def test_card_intervals_cover_both_anchors_and_interior_extrema(self):
+        rng = random.Random(784)
+        for _ in range(80):
+            low = rng.uniform(220,280)
+            high = rng.uniform(310,370)
+            h = rng.uniform(4500,14000)
+            cap = rng.uniform(-.8,.999)*(h/(high-200))
+            cmd = self.request(200)
+            for card in cmd["inputs"]["cards"].values():
+                card.update(tm_K=[low,high], fusion_J_mol=[h,h+500], delta_cp_J_mol_K=[cap-10,cap])
+            bound = thermal.estimate(cmd)["excess_G_J_mol_upper"]
+            possible = []
+            for j in range(31):
+                m = low+(high-low)*j/30
+                heat = h+cap*(200-m)
+                entropy = h/m+cap*log(200/m)
+                possible.append(200*(R*log(2)+entropy)-heat)
+            self.assertAlmostEqual(bound, max(possible), places=8)
+
+    def test_bounds_against_direct_energy_and_activity_over_assay_grids(self):
+        rng = random.Random(173)
+        for _ in range(100):
+            t = rng.uniform(231,270)
+            lo, hi = sorted(rng.uniform(.01,.99) for _ in range(2))
+            cmd = self.request(t, [lo,hi])
+            drives = []
+            for card in cmd["inputs"]["cards"].values():
+                m, h, cp = rng.uniform(275,345), rng.uniform(14000,40000), rng.uniform(-65,85)
+                card.update(tm_K=[m,m], fusion_J_mol=[h,h], delta_cp_J_mol_K=[cp,cp])
+                drives.append(h+cp*(t-m)-t*(h/m+cp*log(t/m)))
+            out = thermal.estimate(cmd)
+            energies, partials = [], []
+            for j in range(401):
+                x = lo+(hi-lo)*j/400
+                a, b = drives[0]+R*t*log(x), drives[1]+R*t*log1p(-x)
+                energies.append(-x*a-(1-x)*b)
+                partials.append(-max(a,b)/(R*t))
+            # The analytic upper limits dominate the sampled maxima.
+            # Bound discretization using f'' <= RT/min(x(1-x)).
+            step = (hi-lo)/400
+            excess = out["excess_G_J_mol_upper"]-max(energies)
+            activity = out["min_ln_gamma_upper"]-max(partials)
+            self.assertGreaterEqual(min(excess,activity), -1e-9)
+            self.assertLessEqual(excess, R*t*step**2/(8*min(lo*(1-lo),hi*(1-hi)))+1e-9)
+            self.assertLessEqual(activity, step/min(lo,1-hi)+1e-9)
+
+    def test_ambiguous_models_units_and_inconsistent_pressure_refuse(self):
+        for wrong in (dict(x_first_interval=[-.1,1]), dict(x_first_interval=[.4,.3]),
+                      dict(temperature_interval_K=[True, 200]), dict(pressure_Pa=100),
+                      dict(pair=["B","B"]), dict(phases={"A":pure(), "B":pure()})):
+            cmd = self.request()
+            cmd["inputs"].update(wrong)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+        for field, value in (("delta_cp_J_mol_K", [120,120]), ("fusion_J_mol", [10,9]),
+                             ("tm_K", [0,300]), ("pressure_Pa", 101325)):
+            cmd = self.request()
+            cmd["inputs"]["cards"]["B"][field] = value
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+
+
+class Polymorphs(unittest.TestCase):
+    @staticmethod
+    def card(t, h, cp=0):
+        return dict(pressure_Pa=100000, tm_K=[t,t], fusion_J_mol=[h,h], delta_cp_J_mol_K=[cp,cp])
+
+    @classmethod
+    def cycle(cls):
+        # Common liquid reference. The two fusion Gibbs energies are
+        # 18000 - 60 T and 12800 - 40 T. They cross at 260 K.
+        return dict(operation="transition_cycle", inputs=dict(smiles="O", pressure_Pa=100000,
+                    forms={"a":cls.card(300,18000), "b":cls.card(320,12800)},
+                    transition=dict(initial="a", final="b", pressure_Pa=100000,
+                                    temperature_K=[260,260], enthalpy_J_mol=[5200,5200])))
+
+    def test_stable_and_metastable_crossings_both_close_the_cycle(self):
+        cmd = self.cycle()
+        stable = run_cli(cmd)
+        cmd["inputs"]["forms"]["b"] = self.card(290,11600)
+        cmd["inputs"]["transition"].update(temperature_K=[320,320], enthalpy_J_mol=[6400,6400])
+        metastable = run_cli(cmd)
+        for out in stable, metastable:
+            self.assertEqual(out["colour"], "Estimated")
+            self.assertFalse(out["admitted"] or out["grants"])
+            self.assertEqual(out["enthalpy_residual_J_mol"], [0,0])
+            self.assertEqual(out["final_minus_initial_G_J_mol"], [0,0])
+            self.assertFalse(out["gibbs_equality_excluded"] or out["heat_closure_excluded"])
+        self.assertEqual(stable["liquid_below"], [])
+        self.assertEqual(metastable["liquid_below"], ["a","b"])
+        self.assertEqual(metastable["ordering_extra_half_width_K"], [15,15])
+        self.assertEqual(metastable["fusion_G_J_mol"]["a"], [-1200,-1200])
+
+    def test_separate_gibbs_and_heat_failures_and_direction(self):
+        cmd = self.cycle()
+        tr = cmd["inputs"]["transition"]
+        tr["temperature_K"] = [265,270]
+        out = thermal.estimate(cmd)
+        self.assertTrue(out["gibbs_equality_excluded"])
+        self.assertFalse(out["heat_closure_excluded"])
+        self.assertTrue(out["final_minus_initial_G_J_mol"][1] < 0)
+        tr.update(temperature_K=[260,260], enthalpy_J_mol=[5250,5300])
+        out = thermal.estimate(cmd)
+        self.assertFalse(out["gibbs_equality_excluded"])
+        self.assertTrue(out["heat_closure_excluded"])
+        self.assertEqual(out["enthalpy_residual_J_mol"], [-100,-50])
+        self.assertEqual(out["required_abs_delta_cp_J_mol_K_lower"], .5)
+        tr.update(initial="b", final="a")
+        self.assertEqual(thermal.estimate(cmd)["enthalpy_residual_J_mol"], [-10500,-10450])
+
+    def test_same_temperature_no_capacity_change_can_rescue_heat(self):
+        cmd = self.cycle()
+        cmd["inputs"]["forms"]["b"]["tm_K"] = [300,300]
+        cmd["inputs"]["transition"].update(temperature_K=[300,300], enthalpy_J_mol=[5000,5000])
+        out = thermal.estimate(cmd)
+        self.assertIsNone(out["required_abs_delta_cp_J_mol_K_lower"])
+        self.assertTrue(out["zero_span_heat_conflict"])
+        self.assertEqual(out["liquid_below"], [])
+        self.assertFalse(out["gibbs_equality_excluded"])
+
+    def test_heat_transport_uses_different_reference_temperatures(self):
+        cmd = self.cycle()
+        cmd["inputs"]["forms"]["a"]["delta_cp_J_mol_K"] = [50,50]
+        cmd["inputs"]["forms"]["b"]["delta_cp_J_mol_K"] = [-20,-20]
+        out = thermal.estimate(cmd)
+        self.assertEqual(out["enthalpy_residual_J_mol"], [-3200,-3200])
+        expected = (16000-260*(60+50*log(260/300))) - (14000-260*(40-20*log(260/320)))
+        for bound in out["final_minus_initial_G_J_mol"]:
+            self.assertAlmostEqual(bound, expected, places=9)
+
+    def test_mixture_uses_every_competing_crystal_including_ties(self):
+        forms = self.cycle()["inputs"]["forms"]
+        for t, names in [(250,["a"]), (260,["a","b"]), (275,["b"]), (320,["b"]), (330,[])]:
+            cmd = LiquidStability.request(t)
+            cards = cmd["inputs"]["cards"]
+            cards["A"] = dict(forms=forms)
+            out = run_cli(cmd)
+            comp = out["form_competition"]["A"]
+            self.assertEqual(comp["possible_crystals"], names)
+            self.assertEqual(comp["pure_liquid_possible"], t >= 320)
+            limits = []
+            for card in forms.values():
+                cards["A"] = card
+                limits.append(thermal.estimate(cmd)["excess_G_J_mol_upper"])
+            self.assertEqual(out["excess_G_J_mol_upper"], min(limits))
+        cmd["inputs"]["temperature_interval_K"] = [250,275]
+        cards["A"] = dict(forms=forms)
+        self.assertEqual(thermal.estimate(cmd)["form_competition"]["A"]["possible_crystals"], ["a","b"])
+        cmd["inputs"]["temperature_interval_K"] = [265,270]
+        self.assertEqual(thermal.estimate(cmd)["form_competition"]["A"]["possible_crystals"], ["b"])
+
+    def test_heat_and_energy_bands_contain_sampled_paths_even_across_fusion(self):
+        rng = random.Random(35479)
+        for _ in range(60):
+            cmd = self.cycle()
+            forms = cmd["inputs"]["forms"]
+            for p in forms.values():
+                m = rng.randint(270,320)
+                cp = rng.randint(-50,80)
+                p.update(tm_K=[m,m+10], delta_cp_J_mol_K=[cp,cp+10], fusion_J_mol=[14000,16000])
+            t = rng.randint(240,330)
+            cmd["inputs"]["transition"]["temperature_K"] = [t,t+15]
+            out = thermal.estimate(cmd)
+            for _ in range(50):
+                u = rng.uniform(t,t+15)
+                gs, hs = [], []
+                for key, p in forms.items():
+                    m,h,c = [rng.uniform(*p[k]) for k in ("tm_K","fusion_J_mol","delta_cp_J_mol_K")]
+                    hs.append(h+c*(u-m))
+                    gs.append(hs[-1]-u*(h/m+c*log(u/m)))
+                    low, high = out["fusion_G_J_mol"][key]
+                    self.assertTrue(low <= gs[-1] <= high)
+                for field, value in (("enthalpy_residual_J_mol",hs[0]-hs[1]-5200),
+                                     ("final_minus_initial_G_J_mol",gs[0]-gs[1])):
+                    lo, hi = out[field]
+                    self.assertTrue(lo <= value <= hi)
+
+    def test_invalid_transitions_and_mixed_pressures_refuse(self):
+        for changes in [dict(pressure_Pa=101325), dict(initial="b"), dict(final="unknown"),
+                        dict(temperature_K=[251,250]), dict(enthalpy_J_mol=[0,1])]:
+            cmd = self.cycle()
+            cmd["inputs"]["transition"].update(changes)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+        for forms in ({"liquid":self.card(305,15000)}, {}, {"a":self.card(300,1000,20)},
+                      {"a":dict(self.card(300,15000), pressure_Pa=102000)}):
+            cmd = LiquidStability.request()
+            cmd["inputs"]["cards"]["A"] = dict(forms=forms)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
+
+
+class InvariantCheck(unittest.TestCase):
+    @staticmethod
+    def request(bands):
+        rows = [dict(pressure_Pa=1e5, temperature_K=b) for b in bands]
+        return dict(operation="invariant_check", inputs=dict(pair=["A","B"], pressure_Pa=1e5, observations=rows))
+
+    def test_tight_gap_and_identified_conflict_through_cli(self):
+        bands = [[280, 282], [284, 288], [281, 284], [285, 285], [287, 300]]
+        out = run_cli(self.request(bands))
+        self.assertEqual(out["conflicting_row_indices"], [4, 0])
+        self.assertIsNone(out["common_temperature_K"])
+        self.assertEqual(out["minimum_additional_half_width_K"], [2.5, 2.5])
+        self.assertEqual(out["minimum_misses"], 3)
+        self.assertEqual(out["readings"], 5)
+        self.assertFalse(out["admitted"] or out["grants"])
+        shifted = [[a+11,b+11] for a,b in reversed(bands)]
+        other = thermal.estimate(self.request(shifted))
+        self.assertEqual(other["minimum_additional_half_width_K"], [2.5, 2.5])
+        self.assertEqual(other["minimum_misses"], 3)
+
+    def test_endpoint_contact_and_tied_readings(self):
+        out = thermal.estimate(self.request([[281, 286], [286, 287], [286, 286], [286, 286]]))
+        self.assertEqual(out["common_temperature_K"], [286, 286])
+        self.assertEqual(out["minimum_misses"], 0)
+        self.assertEqual(out["conflicting_row_indices"], [])
+        self.assertEqual(out["minimum_additional_half_width_K"], [0, 0])
+
+    def test_compare_with_all_possible_endpoints(self):
+        rng = random.Random(124)
+        for _ in range(150):
+            bands = [sorted(rng.choices(range(251, 263), k=2)) for _ in range(rng.randint(1, 16))]
+            out = thermal.estimate(self.request(bands))
+            misses = min(sum(not a <= t <= b for a,b in bands) for t in range(251, 263))
+            self.assertEqual(out["minimum_misses"], misses)
+            gap = max(a-d for a,_ in bands for _,d in bands)
+            self.assertEqual(out["minimum_additional_half_width_K"], [max(0,gap/2)]*2)
+
+    def test_bad_intervals_and_mixed_pressure_refuse(self):
+        for invalid in [[], [[280, 270]], [[True, 280]], [[1, float("inf")]]]:
+            with self.assertRaises(DomainError):
+                thermal.estimate(self.request(invalid))
+        cmd = self.request([[280, 290]])
+        cmd["inputs"]["observations"][0]["pressure_Pa"] += 1
+        with self.assertRaises(DomainError):
+            thermal.estimate(cmd)
+
+
+class InvariantBounds(unittest.TestCase):
+    def test_published_examples_reproduce_the_stated_limits(self):
+        guide = (HERE / "ALCOHOLS.md").read_text(encoding="utf-8")
+        # Only the JSON is input. Do not execute the shell in the guide.
+        examples = re.findall(r"<<'JSON'\n(.*?)\nJSON", guide, re.S)
+        spread, bounds, stability, cycle = [run_cli(json.loads(text)) for text in examples]
+        self.assertEqual(cycle["fusion_G_J_mol"], {"a":[2400,2400], "b":[2400,2400]})
+        self.assertEqual(cycle["enthalpy_residual_J_mol"], [0,0])
+        self.assertEqual(cycle["final_minus_initial_G_J_mol"], [0,0])
+        self.assertEqual(cycle["liquid_below"], [])
+        self.assertAlmostEqual(stability["excess_G_J_mol_upper"], -2847.37, places=2)
+        self.assertEqual(spread["minimum_misses"], 1)
+        self.assertEqual(spread["minimum_additional_half_width_K"], [1, 1])
+        claim, = re.findall(r"target at (\d+) K and (\d+) kJ/mol", guide)
+        for value, key in [(int(claim[0]), "tm_K"), (1000*int(claim[1]), "fusion_J_mol")]:
+            lo, hi = bounds[key]
+            self.assertLessEqual(lo, value)
+            self.assertGreaterEqual(hi, value)
+
+    @staticmethod
+    def request(width=.000001):
+        # Construct two different partners independently from chosen
+        # invariants and a known target. No forward solver in this oracle.
+        partners, observations = {}, []
+        for name, t, tm in [("B", 285, 315), ("C", 265, 310)]:
+            x = exp(20000/R*(1/300 - 1/t))
+            heat = R*log1p(-x)/(1/tm - 1/t)
+            partners[name] = dict(tm_K=[tm, tm], fusion_J_mol=[heat, heat])
+            observations.append(dict(partner=name, pressure_Pa=100000, temperature_K=[t-width, t+width]))
+        return dict(operation="eutectic_bounds", inputs=dict(target="A", pressure_Pa=100000,
+                    tm_K=[150, 500], fusion_J_mol=[1000, 500000], partners=partners, observations=observations))
+
+    def test_two_partners_identify_one_pure_card_via_cli(self):
+        cmd = self.request()
+        out = run_cli(cmd)
+        self.assertFalse(out["excluded"] or out["admitted"] or out["grants"])
+        self.assertEqual(out["colour"], "Estimated")
+        for key, expected, width in [("tm_K", 300, 1e-4), ("fusion_J_mol", 20000, .05)]:
+            lo, hi = out[key]
+            self.assertLess(lo, expected)
+            self.assertGreater(hi, expected)
+            self.assertLess(hi-lo, width)
+        cmd["inputs"]["observations"].reverse()
+        self.assertEqual(thermal.estimate(cmd), out)
+
+    def test_individually_plausible_readings_require_incompatible_pure_cards(self):
+        cmd = self.request()
+        args = cmd["inputs"]
+        args["fusion_J_mol"] = [26000, 40000]
+        for row in args["observations"]:
+            k = row["partner"]
+            single = dict(args, observations=[row], partners={k:args["partners"][k]})
+            self.assertFalse(thermal.estimate(dict(cmd, inputs=single))["excluded"])
+        out = run_cli(cmd)
+        self.assertTrue(out["excluded"])
+        self.assertEqual(out["implicated"], ["A", "B", "C"])
+        self.assertNotIn("tm_K", out)
+
+    def test_repeats_intersect_before_inversion_and_touching_is_allowed(self):
+        cmd = self.request(1)
+        args = cmd["inputs"]
+        duplicate = dict(args["observations"][0], temperature_K=[286, 287])
+        args["observations"].append(duplicate)
+        out = thermal.estimate(cmd)
+        self.assertEqual(out["common_temperature_K"]["B"], [286, 286])
+        self.assertFalse(out["excluded"])
+        duplicate["temperature_K"][0] += 1e-8
+        out = thermal.estimate(cmd)
+        self.assertTrue(out["excluded"])
+        self.assertEqual(out["implicated"], ["B"])
+        self.assertIsNone(out["common_temperature_K"]["B"])
+
+    def test_partner_uncertainty_and_endpoint_saturation(self):
+        cmd = self.request()
+        args = cmd["inputs"]
+        args["fusion_J_mol"] = [20000]*2
+        args["partners"]["B"]["tm_K"] = [280, 315]
+        args["partners"]["C"]["fusion_J_mol"][1] *= 1.5
+        out = thermal.estimate(cmd)
+        self.assertFalse(out["excluded"])
+        self.assertTrue(out["tm_K"][0] < 300 < out["tm_K"][1])
+        args["observations"][0]["temperature_K"] = [315, 316]
+        out = thermal.estimate(cmd)
+        self.assertTrue(out["excluded"])
+        self.assertIn("below partner", out["conflict"])
+
+    def test_forward_truth_retained_inside_every_uncertain_box(self):
+        rng = random.Random(193)
+        for _ in range(120):
+            cmd = self.request()
+            args = cmd["inputs"]
+            t_m, h = rng.uniform(270, 330), rng.uniform(9000, 53000)
+            for row in args["observations"]:
+                tm = rng.uniform(260, 350)
+                heat = rng.uniform(15000, 50000)
+                card = args["partners"][row["partner"]]
+                card["tm_K"] = [tm-rng.random(), tm+rng.random()]
+                card["fusion_J_mol"] = [heat-100*rng.random(), heat+100*rng.random()]
+                lo, hi = 50, min(tm, t_m)
+                for _ in range(60):
+                    t = (lo+hi)/2
+                    if exp(h/R*(1/t_m-1/t)) + exp(heat/R*(1/tm-1/t)) < 1:
+                        lo = t
+                    else:
+                        hi = t
+                row["temperature_K"] = [lo-.01, hi+.01]
+            out = thermal.estimate(cmd)
+            self.assertFalse(out["excluded"])
+            self.assertTrue(out["tm_K"][0] <= t_m <= out["tm_K"][1])
+            self.assertTrue(out["fusion_J_mol"][0] <= h <= out["fusion_J_mol"][1])
+
+    def test_incompatible_domains_refuse_before_comparison(self):
+        for bad in [dict(pressure_Pa=99999), dict(target="C"), dict(fusion_J_mol=[12, 15]),
+                    dict(tm_K=[300, 250]), dict(observations=[]), dict(pressure_Pa=True)]:
+            cmd = self.request()
+            cmd["inputs"].update(bad)
+            with self.assertRaises(DomainError):
+                thermal.estimate(cmd)
 
 
 class EutecticContrast(unittest.TestCase):

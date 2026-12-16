@@ -1,4 +1,5 @@
 """Binary activities from liquid Gibbs energies, relative to pure liquids at the same T,P."""
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from math import fsum, log, log1p
 
@@ -117,6 +118,406 @@ def eutectic_requirements(pair, pressure_Pa, phases, temperature_interval_K, x_f
                   basis="Two pure solids in equilibrium with one stable liquid. Necessary conditions only. "
                         "Overlapping intervals cannot establish a shared interaction or a stable phase. "
                         "Confirm pressure, last-solid identity, composition and equilibrium independently.")
+
+
+def _stability_gap(a, b, xs):
+    """Lower bounds on min_x sum x_i(d_i+ln x_i) and min_x max_i(d_i+ln x_i)."""
+    # a,b are lower bounds on the pure drives d_i = (G_liq - G_solid)/RT.
+    # The two minima coincide at the same free optimum, x_i proportional
+    # to exp(-d_i). Bound the log sum from above without exponentiating
+    # large drives. Capping the difference only increases the sum.
+    diff = min(abs(a-b), 160)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        arg = ctx.next_plus(-Decimal(diff.numerator) / Decimal(diff.denominator))
+        total = ctx.next_plus(1 + ctx.next_plus(arg.exp()))
+        free = min(a, b) - Fraction(ctx.next_plus(total.ln()))
+    energy = component = free
+    for i, x in enumerate(xs):
+        # At the lower (upper) assay limit the first (second) component
+        # already has its lowest possible fraction. Zero fractions drop out.
+        values = []
+        for j, d in enumerate((a, b)):
+            shift = eq.mixing_shift(x, j)
+            values.append(None if shift is None else tuple(d + v/Fraction(R) for v in shift))
+        here, other = values[i], values[1-i]
+        if here is None:
+            continue
+        component = max(component, here[0])
+        # Convexity puts the constrained minimum on this endpoint if
+        # steepest descent points out of the interval. Test the sign with
+        # bounds, retaining the unconstrained floor for unresolved ties.
+        if other is None:
+            energy = max(energy, here[0])
+        elif here[0] >= other[1]:
+            first, second = values
+            energy = max(energy, Fraction(x)*first[0] + (1-Fraction(x))*second[0])
+    return energy, component
+
+
+def _single_drop(d, other, cold):
+    """Minimum reduction in this pure G_liquid - G_solid if it alone changes."""
+    # For an ideal liquid of ANY composition, exp(-d_new) >= 1-exp(-other).
+    # Bound the right hand side below. When the other saturation reaches
+    # unity (or nearly so), we may have no positive lower bound.
+    other = min(other, Fraction(160))
+    with localcontext() as ctx:
+        ctx.prec = 60
+        arg = ctx.next_plus(-Decimal(other.numerator) / Decimal(other.denominator))
+        remainder = ctx.next_minus(1-ctx.next_plus(arg.exp()))
+        if remainder <= 0:
+            return 0
+        drop = d + Fraction(ctx.next_minus(remainder.ln()))
+    return eq.outward(max(0, drop)*Fraction(R)*Fraction(cold), True)
+
+
+def _card_intervals(card, pressure):
+    fix = ("Supply fixed-pressure pure intervals for melting temperature, molar fusion heat and "
+           "liquid minus solid heat capacity over the entire temperature range.")
+    check(isinstance(card, dict) and card.keys() == {"pressure_Pa", "tm_K", "fusion_J_mol", "delta_cp_J_mol_K"}
+          and bounded(card["pressure_Pa"], 1e-9, 1e12) and card["pressure_Pa"] == pressure,
+          "incompatible pure card or pressure", fix)
+
+    def band(key, lo, hi):
+        v = card[key]
+        check(isinstance(v, list) and len(v) == 2 and all(bounded(x, lo, hi) for x in v)
+              and v[0] <= v[1], "invalid " + key, fix)
+        return tuple(map(Fraction, v))
+
+    return (band("tm_K", 1e-6, 1e6), band("fusion_J_mol", 1e-6, 1e9),
+            band("delta_cp_J_mol_K", -1e6, 1e6))
+
+
+def _capacity_factor(t, m, upper):
+    """Directed bound on ln(T/m) + m/T - 1, nonnegative for T,m > 0."""
+    if t == m:
+        return Fraction(0)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        toward = ctx.next_plus if upper else ctx.next_minus
+        ratio = t/m
+        logarithm = toward(toward(Decimal(ratio.numerator)/Decimal(ratio.denominator)).ln())
+    return max(Fraction(0), Fraction(logarithm) + m/t-1)
+
+
+def _card_drive(card, pressure, ts):
+    """Lower bound on (G_liq - G_solid)/RT at the warm end, or zero for pure liquid."""
+    (m, high), (h, _), (_, cp) = _card_intervals(card, pressure)
+    cold, t = map(Fraction, ts)
+    check(h > max(0, cp)*max(0, high-cold), "positive fusion heat is unresolved",
+          "Narrow the heat capacity and melting intervals or resolve any intervening phase transitions.")
+    if t >= m:
+        return Fraction(0)
+    # R*d'(m) = h/m² - cp*(1/t - 1/m). For m > t the derivative
+    # is positive if cp <= 0, otherwise its only zero is a maximum.
+    # Positive H_fus throughout ensures monotonicity in t, not in m.
+    lower = min(h*(1/t-1/u) - cp*_capacity_factor(t, u, cp >= 0) for u in {m, high})
+    return max(Fraction(0), lower/Fraction(R))
+
+
+def _range(values):
+    values = tuple(values)
+    return min(values), max(values)
+
+
+def _out(interval):
+    return [eq.outward(interval[0], True), eq.outward(interval[1], False)]
+
+
+def _difference(a, b):
+    return a[0]-b[1], a[1]-b[0]
+
+
+def _fusion_window(card, pressure, ts):
+    """Signed G_liquid - G_crystal and H_liquid - H_crystal at the same pressure."""
+    ms, heats, caps = _card_intervals(card, pressure)
+    temps = tuple(map(Fraction, ts))
+    # ΔG = Hm*(1-T/m) - ΔCp*K. K = m - T + T ln(T/m) is convex,
+    # maximized at a corner and minimized at T=m or a nearest corner.
+    corners = [(t, m) for t in temps for m in ms]
+    k_max = max(t*_capacity_factor(t, m, True) for t, m in corners)
+    k_min = (Fraction(0) if max(temps[0], ms[0]) <= min(temps[1], ms[1])
+             else min(t*_capacity_factor(t, m, False) for t, m in corners))
+    base = _range(h*(1-t/m) for t, m in corners for h in heats)
+    shift = _range(c*k for c in caps for k in (k_min, k_max))
+    enthalpy = _range(h+c*(t-m) for t, m in corners for h in heats for c in caps)
+    check(enthalpy[0] > 0, "positive fusion heat is unresolved",
+          "Narrow the temperature or heat capacity intervals, or resolve intervening transitions.")
+    return _difference(base, shift), enthalpy
+
+
+def _common_gap(a, b, pressure, ts, ga, gb, heat):
+    """Keep a common temperature in the difference of the two fusion energies."""
+    lo, hi = _difference(ga, gb)
+    if ts[0] == ts[1] or heat[0] < 0 < heat[1]:
+        return lo, hi
+    # d((G_b-G_a)/T)/dT = -(H_b-H_a)/T². For either fixed sign the
+    # extrema of this ratio occur at the two common endpoints. Subtracting
+    # independent temperature intervals could otherwise invent a crossing.
+    ratios = []
+    for t in ts:
+        x, _ = _fusion_window(a, pressure, [t,t])
+        y, _ = _fusion_window(b, pressure, [t,t])
+        ratios.extend(v/Fraction(t) for v in _difference(x, y))
+    lower, upper = _range(z*Fraction(t) for z in ratios for t in ts)
+    return max(lo,lower), min(hi,upper)
+
+
+def _form_screen(forms, pressure, ts):
+    """Retain every form that may minimize G, including ties and the pure liquid."""
+    check(isinstance(forms, dict) and 1 <= len(forms) <= 32
+          and all(eq.identifier(k) and k != "liquid" for k in forms),
+          "expected named crystal forms", "Identify each accessible crystal and its fusion properties.")
+    bounds = {k:_fusion_window(card, pressure, ts) for k, card in forms.items()}
+    energies = {k:g for k, (g, _) in bounds.items()}
+    # On a common liquid reference, the most stable phase maximizes G_l - G_s.
+    best = max(Fraction(0), max(lo for lo, _ in energies.values()))
+    possible = {k for k, (_, hi) in energies.items() if hi >= best}
+    for i in sorted(possible):
+        for j in sorted(possible - {i}):
+            gap = _common_gap(forms[i], forms[j], pressure, ts, energies[i], energies[j],
+                              _difference(bounds[i][1], bounds[j][1]))
+            if gap[1] < 0:
+                possible.discard(i)
+                break
+    return dict(fusion_G_J_mol={k:_out(v) for k, v in energies.items()},
+                possible_crystals=sorted(possible),
+                pure_liquid_possible=best == 0)
+
+
+def transition_cycle(smiles, pressure_Pa, forms, transition):
+    """Test i → f against i → liquid → f, transporting both fusion heats to the event."""
+    fix = ("Specify two identified crystal forms and an endothermic transition between them. "
+           "Measure both fusion paths, heat capacities and transition at one pressure.")
+    check(eq.identifier(smiles) and bounded(pressure_Pa, 1e-9, 1e12)
+          and isinstance(transition, dict) and transition.keys() ==
+          {"initial", "final", "pressure_Pa", "temperature_K", "enthalpy_J_mol"}
+          and bounded(transition["pressure_Pa"], 1e-9, 1e12) and transition["pressure_Pa"] == pressure_Pa,
+          "invalid transition or incompatible pressures", fix)
+    i, f = transition["initial"], transition["final"]
+    check(all(eq.identifier(k) and k != "liquid" for k in (i,f)) and i != f
+          and isinstance(forms, dict) and forms.keys() == {i,f}, "unmatched crystal identities", fix)
+    ts = transition["temperature_K"]
+    dh = transition["enthalpy_J_mol"]
+    for band, limit in ((ts, 1e6), (dh, 1e9)):
+        check(isinstance(band, list) and len(band) == 2
+              and all(bounded(v, 1e-6, limit) for v in band) and band[0] <= band[1],
+              "invalid transition temperature or enthalpy interval", fix)
+    gi, hi = _fusion_window(forms[i], pressure_Pa, ts)
+    gf, hf = _fusion_window(forms[f], pressure_Pa, ts)
+    path_heat = _difference(hi, hf)
+    g = _common_gap(forms[i], forms[f], pressure_Pa, ts, gi, gf, path_heat)
+    h = _difference(path_heat, tuple(map(Fraction, dh)))
+    # Even if the cycle closes, equilibrium of two solids is excluded if a
+    # pure liquid lies below either. The ordering test uses only positive
+    # fusion enthalpy along each path. Different event temperatures may
+    # move independently by this much before coexistence becomes possible.
+    cold = Fraction(ts[0])
+    upper = {k:Fraction(forms[k]["tm_K"][1]) for k in (i,f)}
+    extra = max(Fraction(0), cold-min(upper.values()))/2
+    # Without assuming constant Cp, bound how far the two fusion heats
+    # could move on transport to the solid transition. No double counting.
+    (mi, hi0, _), (mf, hf0, _) = (_card_intervals(forms[k], pressure_Pa) for k in (i,f))
+    raw = _difference(_difference(hi0, hf0), tuple(map(Fraction, dh)))
+    gap = max(0, raw[0], -raw[1])
+    span = max(abs(Fraction(t)-a)+abs(Fraction(t)-b) for t in ts for a in mi for b in mf)
+    return report(smiles=smiles, pressure_Pa=pressure_Pa, initial=i, final=f, temperature_K=ts,
+                  fusion_G_J_mol={i:_out(gi), f:_out(gf)}, final_minus_initial_G_J_mol=_out(g),
+                  enthalpy_residual_J_mol=_out(h), gibbs_equality_excluded=not g[0] <= 0 <= g[1],
+                  heat_closure_excluded=not h[0] <= 0 <= h[1],
+                  liquid_below=sorted(k for k, m in upper.items() if cold > m),
+                  ordering_extra_half_width_K=_out((extra,extra)),
+                  required_abs_delta_cp_J_mol_K_lower=eq.outward(gap/span, True) if span else None,
+                  zero_span_heat_conflict=not span and gap > 0,
+                  basis="Necessary conditions only. Independent fusion paths to the same pure liquid. "
+                        "Positive fusion heat throughout. Heat residual is the indirect minus direct "
+                        "transition enthalpy. Check pressure, phase identity, metastability and thermal history.")
+
+
+def liquid_stability(pair, pressure_Pa, temperature_interval_K, x_first_interval=None, *, phases=None, cards=None):
+    """Necessary stabilization against pure phases, even with unknown liquid composition."""
+    pair_check(pair)
+    pure = cards if phases is None else phases
+    check(bounded(pressure_Pa, 1e-9, 1e12) and (cards is None) != (phases is None)
+          and isinstance(pure, dict) and pure.keys() == set(pair),
+          "supply either phase functions or pure cards for this pair at one pressure", eq.REPAIR)
+    ts = temperature_interval_K
+    xs = [0, 1] if x_first_interval is None else x_first_interval
+    check(isinstance(ts, list) and len(ts) == 2 and all(bounded(t, 1e-6, 1e6) for t in ts)
+          and ts[0] <= ts[1] and isinstance(xs, list) and len(xs) == 2
+          and all(bounded(x, 0, 1) for x in xs) and xs[0] <= xs[1],
+          "invalid liquid stability interval",
+          "Supply ordered kelvin bounds and optionally the liquid mole fraction range, never a bulk feed.")
+    drives, competition = [], {}
+    for key in pair:
+        if cards is not None:
+            card = cards[key]
+            if isinstance(card, dict) and card.keys() == {"forms"}:
+                forms = card["forms"]
+                competition[key] = _form_screen(forms, pressure_Pa, ts)
+                drives.append(max(_card_drive(p, pressure_Pa, ts) for p in forms.values()))
+            else:
+                drives.append(_card_drive(card, pressure_Pa, ts))
+            continue
+        check(eq.valid_phase_data(phases[key]) and phases[key]["pressure_Pa"] == pressure_Pa,
+              "incompatible phase identities or pressures", eq.REPAIR)
+        # With positive fusion enthalpy the highest saturation activity
+        # occurs at the hot end, even across changes of the stable solid.
+        # Pure liquid is itself a competitor, so activity cannot exceed 1.
+        hot = eq.phase_activity(key, phases[key], ts)["points"][-1]
+        drives.append(max(Fraction(0), -Fraction(hot["ln_activity_interval"][1])))
+    energy, component = _stability_gap(*drives, xs)
+    # Multiply a dimensionless lower bound by the conservative RT endpoint.
+    upper = -energy*Fraction(R)*Fraction(ts[0] if energy > 0 else ts[1])
+    return report(pair=pair, pressure_Pa=pressure_Pa, temperature_interval_K=ts,
+                  inputs="pure property intervals" if cards is not None else "phase functions",
+                  **({"form_competition":competition} if competition else {}),
+                  x_first_interval=xs, excess_G_J_mol_upper=eq.outward(upper, False),
+                  min_ln_gamma_upper=eq.outward(-component, False),
+                  single_pure_drop_J_mol_lower={key:_single_drop(drives[i], drives[1-i], ts[0])
+                                                for i, key in enumerate(pair)},
+                  ideal_excluded=component > 0,
+                  pure_endpoint_excluded=(xs[0] == 1 or xs[1] == 0) and component > 0,
+                  basis="Necessary for a stable liquid against accessible pure phases. Negative excess G "
+                        "requires stabilization relative to ideal mixing. The activity bound applies to at "
+                        "least one present component. Single-species drops in pure G_liquid minus G_solid "
+                        "are alternatives assuming ideality, ignoring assay constraints. No phase or mechanism inferred. "
+                        "Confirm pressure, phase functions, equilibrium and liquid composition independently.")
+
+
+def invariant_check(pair, pressure_Pa, observations):
+    """How far are the closed temperature intervals from one common invariant?"""
+    pair_check(pair)
+    fix = ("Supply one pressure and ordered kelvin intervals for the same phase event. "
+           "Separate different phase assignments or heating and cooling branches.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
+          and 1 <= len(observations) <= 1024, "invalid invariant observations", fix)
+    events = []
+    for i, row in enumerate(observations):
+        check(isinstance(row, dict) and row.keys() == {"temperature_K", "pressure_Pa"}
+              and bounded(row["pressure_Pa"], 1e-9, 1e12) and row["pressure_Pa"] == pressure_Pa,
+              "inconsistent invariant pressure", fix)
+        band = row["temperature_K"]
+        check(isinstance(band, list) and len(band) == 2 and all(bounded(t, 1, 1000) for t in band)
+              and band[0] <= band[1], "invalid temperature interval", fix)
+        # Starts sort before ends. A closed interval still contains its
+        # last temperature when a second interval begins there.
+        events.extend(((band[0], 0, i), (band[1], 1, i)))
+    active = peak = 0
+    for _, end, _ in sorted(events):
+        active += -1 if end else 1
+        peak = max(active, peak)
+    lower, _, i = max(event for event in events if event[1] == 0)
+    upper, _, j = min(event for event in events if event[1] == 1)
+    # Adding d on both sides closes the worst gap exactly at d = gap/2.
+    extra = max(Fraction(0), (Fraction(lower) - Fraction(upper))/2)
+    return report(pair=pair, pressure_Pa=pressure_Pa, readings=len(observations),
+                  common_temperature_K=[lower, upper] if lower <= upper else None,
+                  conflicting_row_indices=[i, j] if extra else [],
+                  minimum_additional_half_width_K=[eq.outward(extra, True), eq.outward(extra, False)],
+                  minimum_misses=len(observations)-peak,
+                  basis="One fixed-pressure invariant. Zero-based witness indices. No rows discarded. "
+                        "A shared additive thermometer offset cannot change the gap. "
+                        "Confirm phase assignment, temperature calibration and equilibrium independently.")
+
+
+def _invariant_line(t, tm, heat, lower):
+    """Outer bound on 1/Tm_target as an affine function of 1/H_target."""
+    # x_partner = exp(H_partner/R * (1/Tm_partner - 1/T)).
+    # For a lower bound on log(1-x_partner), round x_partner upward.
+    exponent = heat / Fraction(R) * (1/tm - 1/t)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        up = ctx.next_plus if lower else ctx.next_minus
+        down = ctx.next_minus if lower else ctx.next_plus
+        arg = up(Decimal(exponent.numerator) / Decimal(exponent.denominator))
+        other = down(1 - up(arg.exp()))
+        check(other > 0, "unresolved dilute eutectic", "Resolve the partner's melting interval more precisely.")
+        slope = Fraction(0) if other >= 1 else Fraction(R)*Fraction(down(other.ln()))
+    return 1/t, slope
+
+
+def eutectic_bounds(target, pressure_Pa, tm_K, fusion_J_mol, partners, observations):
+    """Project all permitted ideal binary invariants onto ONE target pure card."""
+    fix = ("Supply one pressure and a distinct partner card per binary. Use positive ordered intervals "
+           "in K and J/mol and temperatures of the same eutectic, not liquidus readings.")
+    check(eq.identifier(target) and bounded(pressure_Pa, 1e-9, 1e12)
+          and isinstance(partners, dict) and 1 <= len(partners) <= 32 and target not in partners
+          and all(eq.identifier(k) for k in partners)
+          and isinstance(observations, list) and 1 <= len(observations) <= 1024,
+          "invalid invariant comparison", fix)
+
+    def band(v, low, high):
+        check(isinstance(v, list) and len(v) == 2 and all(bounded(x, low, high) for x in v)
+              and v[0] <= v[1], "invalid pure or eutectic interval", fix)
+        return tuple(map(Fraction, v))
+
+    t0, t1 = band(tm_K, 150, 500)
+    h0, h1 = band(fusion_J_mol, 1000, 500000)
+    cards = {}
+    for name, card in partners.items():
+        check(isinstance(card, dict) and card.keys() == {"tm_K", "fusion_J_mol"}, "invalid partner card", fix)
+        cards[name] = band(card["tm_K"], 150, 500), band(card["fusion_J_mol"], 1000, 500000)
+    # Repeated samples of the same invariant must admit a common T before
+    # inferring either pure property. Do not count them as separate binaries.
+    common = {}
+    for row in observations:
+        check(isinstance(row, dict) and row.keys() == {"partner", "pressure_Pa", "temperature_K"}
+              and eq.identifier(row["partner"]) and row["partner"] in cards
+              and bounded(row["pressure_Pa"], 1e-9, 1e12) and row["pressure_Pa"] == pressure_Pa,
+              "inconsistent partner or pressure", fix)
+        name = row["partner"]
+        a, b = band(row["temperature_K"], 1, 1000)
+        lo, hi = common.get(name, (a, b))
+        common[name] = max(lo, a), min(hi, b)
+    check(common.keys() == cards.keys(), "partner lacks observations", fix)
+    summary = dict(target=target, pressure_Pa=pressure_Pa, readings=len(observations),
+                   common_temperature_K={k: [float(a), float(b)] if a <= b else None
+                                         for k, (a, b) in common.items()},
+                   basis="One ideal liquid, separate pure crystals, constant positive fusion heats. "
+                         "Marginal bounds only. Check solid forms, pressure, calorimetry and liquid activities independently.")
+
+    def excluded(reason, names):
+        return report(**summary, excluded=True, conflict=reason, implicated=sorted(set(names)))
+
+    inconsistent = [k for k, (a, b) in common.items() if a > b]
+    if inconsistent:
+        return excluded("no common temperature within repeated readings", inconsistent)
+    # 1/Tm = 1/T + (R/H) log(1-x_partner). The RHS decreases with T
+    # and increases with both partner properties below its melting point.
+    lows = [(1/t1, Fraction(0), target)]
+    highs = [(1/t0, Fraction(0), target)]
+    for name in sorted(cards):
+        (cold, hot), ((m0, m1), (p0, p1)) = common[name], cards[name]
+        if cold >= m1:
+            return excluded("invariant must be below partner fusion", [name])
+        highs.append((*_invariant_line(cold, m1, p1, False), name))
+        if hot < m0:  # Otherwise x_partner can approach one from below.
+            lows.append((*_invariant_line(hot, m0, p0, True), name))
+
+    # Fourier–Motzkin elimination of 1/Tm. Every lower line must lie
+    # below every upper line at the SAME z = 1/H across all partners.
+    z0, z1 = 1/h1, 1/h0
+    left = right = (target,)
+    for a, b, first in lows:
+        for c, d, second in highs:
+            if b == d:
+                if a > c:
+                    return excluded("incompatible parallel constraints", [first, second])
+                continue
+            cross = (c-a)/(b-d)
+            if b < d and cross > z0:
+                z0, left = cross, (first, second)
+            if b > d and cross < z1:
+                z1, right = cross, (first, second)
+    if z0 > z1:
+        return excluded("no shared fusion heat and melting temperature", left + right)
+    # Both envelopes are nonincreasing, so both extrema are at endpoints.
+    minimum = 1/min(a+b*z0 for a, b, _ in highs)
+    maximum = 1/max(a+b*z1 for a, b, _ in lows)
+    return report(**summary, excluded=False,
+                  tm_K=[eq.outward(minimum, True), eq.outward(maximum, False)],
+                  fusion_J_mol=[eq.outward(1/z1, True), eq.outward(1/z0, False)])
 
 
 def _project_heat(halfplanes, constrain):

@@ -59,7 +59,7 @@ class LocalReplays(unittest.TestCase):
         log = StringIO()
         selected = {key: self.workspace for key in
                     ("crystal", "acid-sources", "contact", "diacid", "triester", "triester-hold",
-                     "triester-readout", "triester-assay")}
+                     "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))
