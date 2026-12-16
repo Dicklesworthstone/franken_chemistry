@@ -279,7 +279,7 @@ class NetworkTests(unittest.TestCase):
             self.assertTrue(np.all(np.diff(history, axis=2) <= 0))
             for i, j in product(range(2), repeat=2):
                 end = times[start + history.shape[-1]]
-                def hazard(t):
+                def hazard(t, i=i, j=j):
                     temp = [300., 410.][j]+slopes[j]*t
                     return exp(rates[2, i]-1000*rates[3, i]/(feed["R"]*temp))
                 exact = bonds[i, j]*exp(-quad(hazard, 0., end)[0])
@@ -687,7 +687,7 @@ class PulseTests(unittest.TestCase):
     def test_pulse_cli_and_duplicate_criteria_refusal(self):
         code, report = invoke_cli(self, "", HERE/"pulse-study.json", "--pulse", str(HERE/"pulse.json"),
                                   "--refine-by", "2")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, report.get("reason"))
         self.assertFalse(report["admitted"] or report["grants"])
         self.assertEqual(report["colour"], "Estimated")
         self.assertEqual(report["pulse"]["criteria"], self.criteria)
@@ -718,7 +718,7 @@ class PulseTests(unittest.TestCase):
     def test_hold_search_keeps_misses_on_the_finer_grid(self):
         code, result = invoke_cli(self, "", HERE/"pulse-study.json", "--pulse", str(HERE/"pulse.json"),
                                   "--refine-by", "4", "--hold-ends-s", "150", "180", "200")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, result.get("reason"))
         self.assertEqual(result["earliest"], dict(layered=None, pooled_control=None, layered_only=None))
         self.assertEqual(len(result["candidates"]), 3)
         for run in result["candidates"]:
@@ -791,7 +791,7 @@ class CommandTests(unittest.TestCase):
 
     def test_command_and_duplicate_key_refusal(self):
         code, report = invoke_cli(self, (HERE/"reversible.json").read_text())
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, report.get("reason"))
         self.assertEqual(report["colour"], "Estimated")
         self.assertFalse(report["admitted"] or report["grants"])
         self.assertEqual(len(report["command"]["layered"]["knots"]), 5)

@@ -2,7 +2,7 @@
 from decimal import Decimal
 from hashlib import sha256
 import json
-from math import log
+from math import fsum, log
 from pathlib import Path
 from statistics import mean
 import sys
@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lipid_trial as trial
 import lipid_score as score
 import lipid_physics as physics
-from thermal_activity import liquidus_transfer
-from thermal_estimates import check, report
+from thermal_activity import liquidus_transfer, solvent_contrast
+from thermal_estimates import R, check, report
 
 DOI = "10.1016/j.fluid.2004.10.021"
 SOURCE = "2ba3ee4e57f57858a249f940d91c38f3e8954e98bcc9bb3b66d23e1c4f3b970b"
@@ -156,9 +156,7 @@ def replay():
                         "Secondary solvent or mixed crystals could preempt wax saturation.")
 
 
-def contrast():
-    """After reveal. Only coordinates and temperature bands enter the inequality."""
-    doc = document()
+def _observations(doc):
     projection = project(score.mask({DOI: doc})[DOI])
     forecasts = predict(projection)
     check(sha256(trial.encode(forecasts)).hexdigest() == FORECAST, "changed wax coordinates")
@@ -169,6 +167,12 @@ def contrast():
             xs = [physics.outward(x*Decimal(".95"), True), physics.outward(x*Decimal("1.05"), False)]
             observations.append(dict(pair=["C36", str(key[1])], pressure_Pa=101300,
                                      temperature_K=physics.band(group, point), x_first=xs))
+    return observations
+
+
+def contrast():
+    """After reveal. Only coordinates and temperature bands enter the inequality."""
+    observations = _observations(document())
     ideal = liquidus_transfer(101300, observations, error_floor=True)["ideal"]
     strongest = max(ideal["conflicts"], key=lambda c: c["blockers"]["C36"]["ln_activity_cold_over_warm_lower"])
     return report(rows=len(observations), conflicts=len(ideal["conflicts"]), witness=ideal["witness"],
@@ -179,18 +183,61 @@ def contrast():
                         "The activity coefficient ratio requires the warm wax assignment.")
 
 
+def _lattice_probe(t, x, sizes):
+    # Athermal molar mixing G = RT sum x_i ln(phi_i). Equal sizes
+    # recover ideal mixing. Use secants, independently of Sites.log_gamma.
+    samples = []
+    for y in (x*.9999, x, x*1.0001):
+        amounts = [y, 1-y]
+        volumes = [n*s for n, s in zip(amounts, sizes, strict=True)]
+        total = fsum(volumes)
+        g = R*t*fsum(n*log(v/total) for n, v in zip(amounts, volumes, strict=True))
+        samples.append(dict(x_first=y, mixing_G_J_mol=[g-1e-7, g+1e-7]))
+    return dict(x_first=x, samples=samples)
+
+
+def bath():
+    """Retrospective common-temperature test of the two already published model arms."""
+    doc = document()
+    data = _observations(doc)
+    groups = [g for (wax, _, _), g, _ in sorted(rows(doc), key=lambda r: r[0]) if wax == 14]
+    for g in groups:
+        crystals = [phase for phase in g["PhaseID"] if phase["ePhase"] == "Crystal"]
+        check(len(crystals) == 1 and crystals[0]["RegNum"]["nOrgNum"] == 14, "changed C36 phase annotation")
+    # Fixed indices from the earlier contrast. No search for a favorable pair.
+    cold, warm = data[45], data[17]
+    check(groups[45]["nPureOrMixtureDataNumber"] == 9 and groups[17]["nPureOrMixtureDataNumber"] == 13,
+          "changed wax comparison")
+    t = 310.25
+    args = dict(pressure_Pa=101300, T_K=t, cold=cold, warm=dict(warm, last_solid="C36"))
+    requirement = solvent_contrast(**args)
+    sizes = {str(q["RegNum"]["nOrgNum"]): composition(q["sFormulaMolec"])[1] for q in doc["Compound"]}
+    results = {}
+    for arm in trial.MODELS:
+        probes = {k: _lattice_probe(t, x, (sizes["14"], sizes[k]) if arm == "sites" else (1, 1))
+                  for k, x in requirement["probe_x"].items()}
+        decision = solvent_contrast(**args, probes=probes)
+        results[arm] = {k: decision[k] for k in ("ordering", "delta_mu_J_mol")}
+    return report(annotated_rows=len(groups), requirement=requirement, comparisons=results,
+                  basis="Post-reveal C36 rows 45 and 17. ThermoML phase annotations are conditional. "
+                        "VISOBS alone cannot identify the crystal. Same ±5% relative mole-fraction stress. "
+                        "Secants at ±0.01% relative composition, ±1e-7 J/mol numerical input scenario.")
+
+
 if __name__ == "__main__":
     mode, = sys.argv[1:]
     if mode == "project":
         output = project(score.mask({DOI: document()})[DOI])
     elif mode == "predict":
-        projection = json.load(sys.stdin)
+        projection = trial.melt_window.document(sys.stdin)
         check(sha256(trial.encode(projection)).hexdigest() == PROJECTION, "changed masked wax inputs")
         output = predict(projection)
     elif mode == "score":
         output = replay()
     elif mode == "contrast":
         output = contrast()
+    elif mode == "bath":
+        output = bath()
     else:
-        raise SystemExit("expected project, predict, score or contrast")
+        raise SystemExit("expected project, predict, score, contrast or bath")
     sys.stdout.buffer.write(trial.encode(output))

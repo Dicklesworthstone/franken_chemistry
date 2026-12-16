@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE))
 import liquidus
 import melt_window
 import thermal_crystal
-from thermal_estimates import check, report
+from thermal_estimates import bounded, check, report
 
 LIPID = "10.1021/acs.jced.8b01200"
 SOURCES = {
@@ -135,21 +135,28 @@ class Sites:
     """Athermal lattice entropy, one equal-volume site per non-hydrogen atom."""
     def __init__(self, cards):
         self.sizes = [c["sites"] for c in cards]
+        check(self.sizes and all(type(n) is int and 1 <= n <= 10**6 for n in self.sizes),
+              "expected positive integer lattice site counts")
 
     def log_gamma(self, x, t):
+        check(len(x) == len(self.sizes) and all(bounded(z, 0, 1) for z in x)
+              and abs(fsum(x)-1) <= 1e-10, "invalid lattice mole fractions")
         mean = liquidus.dot(x, self.sizes)
         return [log(r/mean)+1-r/mean for r in self.sizes]
 
 
 def saturation(card, ln_activity):
     """Highest saturation temperature among constant-heat crystal continuations."""
+    check(bounded(card["h"], 1e-6, 1e9) and bounded(card["tm"], 1e-6, 1e6)
+          and bounded(ln_activity, -1e9, 0), "invalid pure data or activity")
     h = card["h"]
     s = h/card["tm"] - melt_window.R*ln_activity
     result = 1/(1/card["tm"]-melt_window.R*ln_activity/h)
-    path = card.get("transitions", [])
-    for step in path if isinstance(path, list) else [path]:
-        h += step["transition_J_mol"]
-        s += step["transition_J_mol"]/step["transition_K"]
+    path = card.get("transitions")
+    steps, = thermal_crystal.solid_steps([card["tm"]], [path] if path is not None else None)
+    for t, q in steps:
+        h += q
+        s += q/t
         result = max(result, h/s)
     return result
 
@@ -228,10 +235,12 @@ def design(cards):
                 if dose == 4:
                     row["mass_percent"] = [round(100*g/fsum(mass), 6) for g in mass]
                     if model == "ideal":
-                        compounds = [melt_window.Solid(MASS[j], c["tm"], c["h"])
-                                     for j, c in zip((0, 1, i-1), solids, strict=True)]
-                        row["liquid_mass_fraction"] = [round(melt_window.equilibrium(compounds, mass, b+273.15)[1]
-                                                              /fsum(mass), 8) for b in BATHS]
+                        paths = [c.get("transitions") for c in solids]
+                        states = thermal_crystal.transition_partition(
+                            mass, [MASS[j] for j in (0, 1, i-1)], [c["tm"] for c in solids],
+                            [c["h"] for c in solids], [b+273.15 for b in BATHS],
+                            paths if any(p is not None for p in paths) else None)["states"]
+                        row["liquid_mass_fraction"] = [round(s["liquid_mass_fraction"][0], 8) for s in states]
                 ratios.append(row)
             cells.append(dict(lipid=i, estimates=ratios))
         result[model] = dict(stock_K=stock_t, cells=cells,
@@ -244,7 +253,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["project"]:
         output = project(documents())
     elif sys.argv[1:] == ["predict"]:
-        output = forecast(json.load(sys.stdin))
+        output = forecast(melt_window.document(sys.stdin))
     else:
         raise SystemExit("usage: lipid_trial.py project | lipid_trial.py predict")
     sys.stdout.buffer.write(encode(output))

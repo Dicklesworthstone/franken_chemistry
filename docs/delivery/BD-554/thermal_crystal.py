@@ -1,9 +1,11 @@
 """Conditional melting estimates for straight chains, with parity-matched references."""
-from math import fsum
+from dataclasses import dataclass
+from math import exp, fsum, isfinite, log
 import re
 
 from liquidus import Groups, dot, liquidus
-from thermal_estimates import R, bounded, check, report, triglyceride
+from mixing import Mixture
+from thermal_estimates import DomainError, R, Solid, bounded, check, mw, report, triglyceride
 
 # Broadhurst's n-alkane limit and offset, transferred here as hypotheses.
 # See docs/lab-notebook/thermal-memory/extension/CRYSTAL.md for falsification tests.
@@ -12,17 +14,28 @@ OFFSET = 5.0
 
 
 def activity(counts, parameters):
+    return _activity_data(counts, parameters, named=True)
+
+
+def _activity_data(counts, parameters, *, named):
     """Bind only the subgroups used by this pair. Never fill a missing directed coefficient."""
     expected = {"CH3": "1", "CH2": "1", "CH": "1", "CH=CH": "2", "CH2COO": "11",
                 "OH": "5", "ACH": "3", "AC": "3", "COOH": "20", "HCOOH": "20"}
     fix = "Supply original UNIFAC subgroup [main group string, R, Q] and both directions in kelvin."
+    check(isinstance(counts, list) and 1 <= len(counts) <= 64
+          and all(isinstance(row, dict) and row and all(isinstance(k, str) and k.strip() == k and k
+                  and type(n) is int and 1 <= n <= 10000 for k, n in row.items()) for row in counts),
+          "invalid subgroup counts", fix)
     check(isinstance(parameters, dict) and parameters.keys() == {"subgroups", "interaction_K"}
           and all(isinstance(v, dict) for v in parameters.values()), "invalid parameter tables", fix)
     groups, interactions = {}, parameters["interaction_K"]
     for name in sorted(set().union(*counts)):
         entry = parameters["subgroups"].get(name)
-        check(name in expected and isinstance(entry, list) and len(entry) == 3 and entry[0] == expected[name]
-              and all(bounded(v, 1e-6, 100) for v in entry[1:]), "missing or mismatched subgroup", fix)
+        check(isinstance(entry, list) and len(entry) == 3 and isinstance(entry[0], str)
+              and entry[0] and entry[0] == entry[0].strip()
+              and (entry[0] == expected.get(name) or (not named and name not in expected))
+              and bounded(entry[1], 1e-6, 100) and bounded(entry[2], 1e-6 if named else 0, 100),
+              "missing or mismatched subgroup", fix)
         groups[name] = entry
     main = {g[0] for g in groups.values()}
     for i in main:
@@ -69,14 +82,116 @@ class _CrystalDrive:
         # This combined shift is used only inside the last-solid equation.
         # Ordered temperatures make the active terms a connected prefix.
         liquid = self.liquid.log_gamma(x, t) if self.liquid else [0.] * len(x)
-        return [g + fsum(q/R * (1/t - 1/u) for u, q in path if t < u)
+        return [g + solid_shift(path, t)
                 for g, path in zip(liquid, self.paths, strict=True)]
+
+
+def solid_shift(path, t):
+    return fsum(q/R * (1/t - 1/u) for u, q in path if t < u)
+
+
+@dataclass(frozen=True)
+class _PathSolid:
+    """Adapter for the melt-window material balance at fixed temperature."""
+    pure: Solid
+    steps: tuple
+    warm: bool
+
+    @property
+    def g_mol(self):
+        return self.pure.g_mol
+
+    def transformed(self, t):
+        return fsum(q for u, q in self.steps if t > u or (self.warm and t == u))
+
+    def at(self, t):
+        log_x, heat = self.pure.fusion(t)
+        log_x -= solid_shift(self.steps, t)
+        check(log_x > -700, "unresolved saturation on cold crystal branch",
+              "Resolve trace liquid concentrations or use a warmer bath.")
+        remaining = fsum(q for u, q in self.steps if t < u or (not self.warm and t == u))
+        return exp(min(1., log_x)), heat + remaining
+
+
+def transition_partition(grams, molar_mass_g_mol, tm_K, fusion_J_mol, temperatures_K, solid_transitions=None):
+    """Ideal liquid with immiscible pure solids. Latent heat uses one fixed all-cold reference."""
+    fix = "Supply positive masses, molar masses, fusion temperatures and heats in matching component order."
+    check(isinstance(grams, list) and 1 <= len(grams) <= 64
+          and all(isinstance(col, list) and len(col) == len(grams)
+                  and all(bounded(z, 1e-9, 1e9) for z in col)
+                  for col in (grams, molar_mass_g_mol, tm_K, fusion_J_mol)), "invalid pure data or feed", fix)
+    check(isinstance(temperatures_K, list) and 1 <= len(temperatures_K) <= 1024
+          and all(bounded(t, 1e-6, 1e6) for t in temperatures_K), "invalid bath temperatures")
+    paths = solid_steps(tm_K, solid_transitions)
+    pure = [Solid(*row) for row in zip(molar_mass_g_mol, tm_K, fusion_J_mol, strict=True)]
+    total = fsum(grams)
+    states = []
+    for t in temperatures_K:
+        # At a switch the coexisting solids have equal G but different H.
+        # The liquid amount is fixed except at an invariant melting point.
+        if len(pure) == 1 and t == pure[0].tm_K:
+            before = fsum(q for _, q in paths[0])
+            latent = [h/pure[0].g_mol for h in (before, before + pure[0].fusion_J_mol)]
+            fractions = [0., 1.]
+        else:
+            latent = []
+            switch = any(t == u for path in paths for u, _ in path)
+            for warm in ((False, True) if switch else (False,)):
+                solids = [_PathSolid(p, path, warm) for p, path in zip(pure, paths, strict=True)]
+                try:
+                    energy, liquid = mw["equilibrium"](solids, grams, t)
+                except ValueError as exc:
+                    raise DomainError(str(exc), "Resolve coexistence by measuring phase amounts or shift the bath.") from exc
+                # All moles have paid the solid steps below T. Only dissolved
+                # moles pay the remaining steps and the final fusion heat.
+                baseline = fsum(g/p.g_mol*p.transformed(t) for g, p in zip(grams, solids, strict=True))
+                latent.append((baseline+energy)/total)
+            check(0 <= liquid <= total*(1+1e-12), "liquid mass balance failed", fix)
+            fractions = [min(1., liquid/total)]*2
+            latent = [min(latent), max(latent)]
+        states.append(dict(T_K=t, liquid_mass_fraction=fractions, latent_J_g=latent))
+    return report(states=states, basis="Ideal liquid at fixed pressure, connected pure crystals, constant heats. "
+                  "Latent J/g of total feed relative to all lowest-temperature crystals, excluding sensible heat. "
+                  "Ranges describe phase coexistence only. No kinetics or input uncertainty included.")
 
 
 def path_liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=None, *, solid_transitions=None):
     if solid_transitions is not None:
         groups = _CrystalDrive(solid_steps(tm_K, solid_transitions), groups)
     return liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=groups)
+
+
+def _screen_root(x, tm, heats, bracket, paths, data, groups, root):
+    """A last solid needs a supporting liquid tangent and no further solid on heating."""
+    fix = "Check directed interactions and resolve liquid separation or reentrant phase boundaries."
+    mu = [log(z)+g for z, g in zip(x, groups.log_gamma(x, root), strict=True)]
+    profile = Mixture(**data).at(root)
+
+    def gap(y):
+        # Compare the independently computed bulk Gibbs energy with the
+        # tangent at the candidate liquid. A negative difference disproves it.
+        return fsum([profile(y)[0]/(R*root),
+                     *(v*(log(v)-m) for v, m in zip(y, mu, strict=True) if v)])
+
+    check(abs(gap(x)) <= 1e-9, "group activity and Gibbs energy disagree", fix)
+    for i in range(len(x)):
+        for weight in (.001, .0625, .25, .5, .75, .9375, .999, 1.):
+            y = [(1-weight)*v for v in x]
+            y[i] += weight
+            check(gap(y) >= -1e-9, "unstable liquid tangent at group liquidus", fix)
+
+    # A single bisection can converge below a second solid interval.
+    # Check the bracket on both sides, including every crystal switch.
+    drive = _CrystalDrive(paths, groups)
+    lo, hi = bracket
+    probes = {root+(end-root)*w for end in bracket for w in
+              (.0001, .01, .0625, .125, .25, .375, .5, .625, .75, .875)}
+    probes.update(u for path in paths for u, _ in path if lo < u < hi)
+    for t in probes:
+        delta = max(log(v)+g+h/R*(1/t-1/m) for v, g, h, m in
+                    zip(x, drive.log_gamma(x, t), heats, tm, strict=True))
+        check(isfinite(delta) and (delta >= -1e-9 if t < root else delta <= 1e-9),
+              "multiple liquidus crossings in bracket", fix)
 
 
 def path_forecast(x, tm_K, fusion_J_mol, bracket_K, solid_transitions=None, activity=None):
@@ -89,7 +204,22 @@ def path_forecast(x, tm_K, fusion_J_mol, bracket_K, solid_transitions=None, acti
                     linear_K=dot(x, tm_K), solid_transitions=solid_transitions,
                     basis="One homogeneous liquid, connected pure crystals, constant transition heats.")
     if activity is not None:
-        result["unifac_K"] = path_liquidus(*args, groups=Groups(**activity), solid_transitions=solid_transitions)
+        check(isinstance(activity, dict) and activity.keys() == {"counts", "subgroups", "interaction_K"}
+              and isinstance(activity["counts"], list) and len(activity["counts"]) == len(x),
+              "expected one group inventory per liquid component")
+        params = {k: activity[k] for k in ("subgroups", "interaction_K")}
+        data = _activity_data(activity["counts"], params, named=False)
+        try:
+            groups = Groups(**data)
+            root = path_liquidus(*args, groups=groups, solid_transitions=solid_transitions)
+            _screen_root(x, tm_K, fusion_J_mol, bracket_K, solid_steps(tm_K, solid_transitions), data, groups, root)
+        except DomainError:
+            raise
+        except (ArithmeticError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise DomainError("unresolved group liquidus", "Check subgroup data and temperature bracket.") from exc
+        result["unifac_K"] = root
+        result["basis"] += (" Original UNIFAC. Sampled tangent and crossing checks cannot establish "
+                            "stability or uniqueness over the continuum.")
     return result
 
 

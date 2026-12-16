@@ -242,6 +242,13 @@ were 3.97, 3.66, 3.31 and 3.03 K in absolute value. Only the primary prediction 
 the solvent crystal. The wider test assumes the wax is the limiting solid. C36 in heptane
 reached 8/8, while C36 in carbon disulfide worsened from 6.14 to 8.62 K MAE.
 
+**Experimental resolution, checked after reveal.** Comparing each corrected ideal point
+directly to the reported temperature ± its expanded uncertainty gives 26/36 for fats,
+11/61 for naphthalene and 6/24 for indole (43/121). Only 1/13 primary wax points is inside
+the reported ±0.4 K and 2/52 across all solvents. This comparison holds the pure inputs
+and compositions fixed. It measures agreement with individual temperature bands and
+does not propagate input uncertainty or give a joint confidence level.
+
 ### Why an exact match is impossible under ideal mixing
 
 Consider the 47 C36 readings. Allow the reported temperature bands and, as a stress test,
@@ -261,6 +268,86 @@ independent of any pure temperature, heat capacity or transition sequence. This 
 uses no crystal assignments. There are 29 contradicted warm rows, with shared comparisons.
 Separately, **if** group 13 row 2 ends on pure C36, comparison to group 9 row 7 requires a
 warm-to-cold wax activity coefficient ratio greater than 9.39. These temperatures differ.
+
+### A test at a single temperature
+
+The [ThermoML record](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.html)
+labels the crystal in all 47 binary C36 readings as component 14. Visual observation
+alone cannot identify a polymorph or establish pure solid equilibrium.
+
+There is a stronger conditional test at **310.25 K and 101.3 kPa**. Write
+`D = (μ_wax,liquid − μ_wax,solid)/T`. At fixed liquid composition and pressure,
+Gibbs–Helmholtz gives `dD/dT = −(h̄_wax,liquid − h_wax,solid)/T²`.
+Assume this partial fusion heat stays positive and the same pure solid is accessible.
+The common bath lies strictly between the two measurement bands above. The liquid
+from the colder row now has D < 0, while the liquid from the warmer row has D > 0
+if its last crystal was pure C36. These statements require homogeneous liquid
+continuations, including the supersaturated one.
+
+Convexity makes the wax chemical potential nondecreasing in its own mole fraction.
+Dilute the cold-row liquid to the lower stressed fraction and enrich the warm-row
+liquid to the upper one. The signs survive. Subtract at the same T and P to cancel
+both the pure solid and the pure liquid reference. At those **different compositions**
+the warm-solvent minus cold-solvent excess chemical potential must exceed
+`RT ln(x_cold / x_warm)`, about **5.780 kJ/mol**. The full chemical potential difference
+must be positive. We checked the latter with secants of each model's molar mixing
+Gibbs energy. Ideal mixing gives −5.78 kJ/mol. Heavy-atom site entropy gives
++8.68 kJ/mol, the required sign despite its poor temperature predictions.
+
+Use `thermal.py` operation `solvent_contrast` to test independent energies. Supply
+`pressure_Pa`, `T_K` and `cold` and `warm` readings in the `liquidus_transfer` format.
+Put the common solute first in each pair. Supply `last_solid` only on the warm reading.
+The result names the two probe fractions. Optional `probes` maps each solvent to
+`x_first` and either `samples` or `cells` as for `liquid_support`. Use the same reference
+and temperature for both. Moving the probes toward each other weakens the bound.
+At equal mole fraction only the sign remains. A wide energy interval can leave it
+unresolved. See [the finite-cell example](test_lipid_physics.py).
+
+### Transfer to two solvents
+
+The [ternary trial](wax_ternary.py) used all 14 C36 temperatures in groups 15–17
+of the same paper. The source had already been used for binaries. I hid ternary
+responses and phase labels, then froze the input and 70 predictions before scoring.
+The same analyst had access to the source. This is an internal historical test.
+Bead `fc-bd-001-boib2` records the rule in comment 1313 and the locks in 1315.
+
+The first three models use measured pure properties. Two others use measured binary
+temperatures as well. For each solvent take the nearest binary in absolute log wax
+mole-fraction ratio. Infer `q = 1/γ = x exp(D_fusion)` at that point, using the full
+dimensionless pure transition drive above. Assume q transfers locally in temperature
+and concentration. Convert the solvent-only mass ratio to a solvent-only mole share z.
+If a wax molecule samples either local environment with those probabilities, its
+partition weights add, giving `q_mix = z q_A + (1−z) q_B`. A uniform environment
+instead averages log q. Neither rule has a fitted ternary parameter.
+
+| Model | MAE (K) | Worst (K) | Within 3 K | In reported ±0.42 K |
+|---|---:|---:|---:|---:|
+| Single-form ideal | 11.65 | 17.34 | 0/14 | 0/14 |
+| Full-path ideal, primary | 3.95 | 5.83 | 4/14 | 0/14 |
+| Heavy-atom sites | 11.98 | 23.52 | 3/14 | 0/14 |
+| Binary insertion weights | 2.08 | 3.60 | 13/14 | 0/14 |
+| Binary mean log weight | 2.16 | 4.31 | 8/14 | 3/14 |
+
+The primary failed. Only binary insertion met the declared screen of MAE ≤3 K and
+at least 12/14 within 3 K, with transfer also required to beat full-path ideal MAE.
+Its pooled bias of −0.25 K hides a consistent error direction within each solvent pair.
+
+**After reveal**, allow both binary and ternary temperatures anywhere in their expanded
+bands, holding pure data and projected compositions fixed. For each row intersect
+`[0,1]` with the two linear inequalities for overlap between the predicted and observed
+q intervals. Intersect those necessary weight ranges across each solvent pair.
+
+| Group, first solvent | Mean error (K) | Mole share | Necessary weight range, rounded out | Rows excluding mole share |
+|---|---:|---:|---:|---:|
+| 15, carbon disulfide | −2.72 | 0.7702 | 0.4461–0.4601 | 6/6 |
+| 16, decahydronaphthalene | +1.89 | 0.7058 | 0.9337–1 | 6/6 |
+| 17, decahydronaphthalene | +0.73 | 0.6710 | 0.6916–0.8617 | 1/2 |
+
+The calculation permits reused binary anchors to vary independently, which favors
+the model. Even then 13/14 exclude the nominal weights. The ranges are diagnostics.
+No weight was substituted into a prediction. This test cannot distinguish preferential
+solvation from temperature or concentration dependence of the binary activities,
+missing solid phases, inaccurate compositions or non-equilibrium events.
 
 ### Which missing inputs matter?
 
@@ -304,7 +391,20 @@ Send this synthetic request to `python3 -IB "$B/thermal.py" -`. The answer is ab
 
 Give each species a single step, an array in descending temperature order, or null.
 Use a bracket containing one last-solid root in a homogeneous liquid. `crystal_curve` accepts
-the same steps. For independent molecular inputs, [`liquidus_from_gibbs`](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator)
+the same steps. The optional original UNIFAC path checks the liquid Gibbs tangent at sampled
+compositions and the sign of the driving force on both sides of the root. Passing these
+checks cannot prove stability or uniqueness everywhere.
+
+For partial melting use `transition_partition` with the same `tm_K`, `fusion_J_mol` and
+`solid_transitions`, replacing `x` and `bracket_K` with `grams`, `molar_mass_g_mol` and
+`temperatures_K` arrays. The ideal material balance uses the same competing crystal forms.
+The entire inventory contributes solid steps below the bath temperature. Dissolved molecules
+contribute the remaining steps and fusion. Subtract the reported latent J/g at two temperatures
+for the heat between them, excluding sensible heat. At a crystal switch the range accounts
+for residual solid in either form. A pure melting point admits any liquid fraction.
+An unresolved mixture invariant needs a phase amount or a different bath.
+
+For independent molecular inputs, [`liquidus_from_gibbs`](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator)
 now accepts `calorimetry` in place of `phases`. Key the cards by component, each with `pressure_Pa`,
 `tm_K`, `fusion_J_mol` and optional `solid_transitions`. Supply independent liquid energy tables
 or cell spectra. In the [finite lattice test](test_lipid_physics.py) a change only in unlike-pair
@@ -370,9 +470,17 @@ python3 -IB "$B/wax_transfer.py" project >wax_inputs/projection.json
 shasum -a 256 wax_inputs/*.json
 python3 -IB "$B/wax_transfer.py" score >wax-score.json
 python3 -IB "$B/wax_transfer.py" contrast >wax-contrast.json
+python3 -IB "$B/wax_transfer.py" bath >wax-bath.json
+mkdir ternary_inputs
+python3 -IB "$B/wax_ternary.py" project >ternary_inputs/projection.json
+(cd ternary_inputs && python3 -IB "$B/wax_ternary.py" predict <projection.json >forecast.json)
+shasum -a 256 ternary_inputs/*.json
+python3 -IB "$B/wax_ternary.py" score >wax-ternary.json
+python3 -IB "$B/wax_ternary.py" diagnose >wax-weights.json
 ```
 
 The [projector and scorer](wax_transfer.py) pin the source, input and forecast hashes.
 The [suite runner](../../../planning/tools/check_research_suite.py) checks complete reports with
 `--replay lipid-physics=DIR --replay wax=DIR --replay wax-contrast=DIR`. The contrast uses
 zero-based indices in the C36 subset ordered by solvent number then increasing mass fraction.
+The same workspace supports `--replay wax-bath=DIR --replay wax-ternary=DIR --replay wax-weights=DIR`.

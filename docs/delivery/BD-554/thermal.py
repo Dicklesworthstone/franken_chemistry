@@ -307,6 +307,8 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
             try:
                 out = crystal.path_forecast([x, 1-x], tm, fusion_J_mol, [150., 500.], activity=activity,
                                             solid_transitions=solid_transitions)
+            except model.DomainError:
+                raise
             except (ValueError, ArithmeticError) as error:
                 raise model.DomainError("unresolved liquidus", "Check the parameters and measure the phase boundary.") from error
             ideal.append(out["ideal_K"])
@@ -490,12 +492,14 @@ def calculate(op, args):
                  "eutectic_contrast": activity.eutectic_contrast,
                  "branch_consistency": activity.branch_consistency,
                  "liquid_support": activity.liquid_support,
+                 "solvent_contrast": activity.solvent_contrast,
                  "liquidus_from_gibbs": activity.liquidus_from_gibbs,
                  "group_phase_curve": activity.group_phase_curve,
                  "phase_activity": equilibrium.phase_activity,
                  "liquidus_constraint": equilibrium.liquidus_constraint,
                  "crystal_curve": crystal_curve,
                  "transition_liquidus": crystal.path_forecast,
+                 "transition_partition": crystal.transition_partition,
                  "scan": scan_cycle, "transport": history.diffusion,
                  "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
                  "induction": history.induction, "photos": history.read_photos,

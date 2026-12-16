@@ -102,10 +102,10 @@ def stability(doi, doc, intervals):
             stress_x = [max(0, outward(x-Decimal(".01"), True)), min(1, outward(x+Decimal(".01"), False))]
             transfer.append(dict(pair=keys, pressure_Pa=1000*pressure, temperature_K=ts, x_first=stress_x))
 
-            def screen(xs):
-                return thermal.estimate(dict(operation="liquid_stability", inputs=dict(
-                    pair=keys, pressure_Pa=1000*pressure, cards=cards,
-                    temperature_interval_K=ts, x_first_interval=xs)))
+            condition = dict(pair=keys, pressure_Pa=1000*pressure, cards=cards, temperature_interval_K=ts)
+
+            def screen(xs, condition=condition):
+                return thermal.estimate(dict(operation="liquid_stability", inputs=dict(condition, x_first_interval=xs)))
 
             base = screen([outward(x, True), outward(x, False)])
             if base["ideal_excluded"]:

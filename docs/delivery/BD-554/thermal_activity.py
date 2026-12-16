@@ -1180,9 +1180,7 @@ def limits(x, table):
     return g, left, right
 
 
-def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, cells=None):
-    """Necessary bounds for partial chemical potentials, without a mixing law."""
-    pair_check(pair)
+def _liquid_plane(pressure_Pa, T_K, x_first, samples=None, cells=None):
     check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1e-6, 1e6)
           and bounded(x_first, 0, 1) and 0 < x_first < 1, "invalid state or mole fraction")
     check((samples is None) != (cells is None), "supply either liquid Gibbs samples or cell spectra")
@@ -1196,7 +1194,65 @@ def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, c
     check(feasible(table), "no convex liquid fits the table",
           "Resolve demixing or inconsistent uncertainties on the pure-liquid energy reference.")
     check(x in table, "missing target composition", "Calculate a liquid energy interval at the target.")
-    g, left, right = limits(x, table)
+    return x, *limits(x, table)
+
+
+def solvent_contrast(pressure_Pa, T_K, cold, warm, probes=None):
+    """Eliminate the common pure solid at one temperature, without pure calorimetry."""
+    fix = ("Use disjoint temperature bands at one pressure, same solute first, different solvents, "
+           "and identify the warm last solid. Resolve the composition reversal independently.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1, 1000), "invalid comparison state", fix)
+    fields = {"pair", "temperature_K", "pressure_Pa", "x_first"}
+    ct, cx = _liquidus_reading(cold, pressure_Pa, fields, fix)
+    wt, wx = _liquidus_reading(warm, pressure_Pa, fields | {"last_solid"}, fix)
+    pair_check(cold["pair"])
+    pair_check(warm["pair"])
+    solute, c = cold["pair"]
+    other, w = warm["pair"]
+    check(solute == other == warm["last_solid"] and c != w and ct[1] < T_K < wt[0]
+          and 0 < wx[0] <= wx[1] <= cx[0] <= cx[1] < 1, "no common solvent contrast", fix)
+    # At fixed liquid composition d[(mu_L - mu_S)/T]/dT = -(h_L - h_S)/T².
+    # At the common T the cold liquid has negative drive and the warm one
+    # positive drive. Convexity preserves those signs as we dilute the
+    # former or enrich the latter. The pure crystal term cancels exactly.
+    left, right = Fraction(wx[1]), Fraction(cx[0])
+    extra = {}
+    if probes is not None:
+        fix = ("Supply one independent Gibbs table or cell spectrum per solvent at the common T and P, "
+               "at solute mole fractions inside the separating range.")
+        check(isinstance(probes, dict) and probes.keys() == {c, w}, "wrong probe solvents", fix)
+
+        def partial(solvent):
+            data = probes[solvent]
+            check(isinstance(data, dict) and data.keys() in ({"x_first", "cells"}, {"x_first", "samples"}),
+                  "invalid liquid probe", fix)
+            x, g, a, b = _liquid_plane(pressure_Pa, T_K, **data)
+            return x, (g+(1-x)*a, g+(1-x)*b)
+
+        xc, cold_mu = partial(c)
+        xw, warm_mu = partial(w)
+        check(left <= xw <= xc <= right, "probe outside separating range", fix)
+        left, right = xw, xc
+        diff = _difference(warm_mu, cold_mu)
+        extra = dict(delta_mu_J_mol=_out(diff),
+                     ordering="excluded" if diff[1] <= 0 else "consistent" if diff[0] > 0 else "unresolved")
+    ratio = right/left
+    floor = eq.CELL_R*Fraction(T_K)*_ln_bound(ratio, False)
+    return report(solute=solute, pressure_Pa=pressure_Pa, T_K=T_K,
+                  probe_x={w: float(left), c: float(right)},
+                  gamma_warm_over_cold_strict_lower=eq.outward(ratio, True),
+                  excess_mu_warm_minus_cold_J_mol_strict_lower=eq.outward(floor, True), **extra,
+                  basis="At the listed probes, warm-solvent minus cold-solvent solute chemical potential "
+                        "must be positive. Assumes equilibrium, common accessible pure crystal and pure liquid "
+                        "reference, positive partial fusion heats along both temperature paths, and convex "
+                        "homogeneous liquid continuations even under supersaturation. A consistent sign alone "
+                        "cannot establish saturation, phase identity or bulk convergence.")
+
+
+def liquid_support(pair, pressure_Pa, T_K, x_first, samples=None, phases=None, cells=None):
+    """Necessary bounds for partial chemical potentials, without a mixing law."""
+    pair_check(pair)
+    x, g, left, right = _liquid_plane(pressure_Pa, T_K, x_first, samples, cells)
     if phases is not None:
         check(isinstance(phases, dict) and phases.keys() == set(pair)
               and all(eq.valid_phase_data(v) and v["pressure_Pa"] == pressure_Pa for v in phases.values()),
@@ -1466,7 +1522,7 @@ def _partition(pair, masses, w, t, drives, pressure, models):
     # On either resulting edge only one pure crystal can be present.
     candidates = [(energy(0, 0), 0, 0.)]
     for i in range(2):
-        result = minimize_scalar(lambda z: energy(i, z), bounds=(0., 1.), method="bounded",
+        result = minimize_scalar(lambda z, i=i: energy(i, z), bounds=(0., 1.), method="bounded",
                                  options={"xatol": 1e-13})
         check(result.success, "unresolved liquid partition", fix)
         candidates.extend([(float(result.fun), i, float(result.x)), (energy(i, 1.), i, 1.)])

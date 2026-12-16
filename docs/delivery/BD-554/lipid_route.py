@@ -1,7 +1,6 @@
 """Choose one dose for three indicator cells, across two liquid models. No mixture observations."""
 from math import fsum
 from pathlib import Path
-import json
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,4 +39,4 @@ def optimize(projection):
 
 
 if __name__ == "__main__":
-    sys.stdout.buffer.write(trial.encode(optimize(json.load(sys.stdin))))
+    sys.stdout.buffer.write(trial.encode(optimize(trial.melt_window.document(sys.stdin))))

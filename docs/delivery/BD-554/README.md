@@ -29,6 +29,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can we predict which crystal remains in a triglyceride blend? | [Twelve mixtures, liquidus and eutectic errors, and a discriminating composition](TRIESTERS.md) |
 | Can one liquid feed set three melting thresholds? | [Masked test on ten mixtures and a divided temperature reference](LIPID.md) · [Explore the temperature window](lipid_window.html) |
 | What changes when a crystal transforms before melting? | [Five transitions, a masked wax test and a solvent error bound](LIPID.md#crystals-that-transform-before-melting) |
+| Can two binary measurements predict wax solubility in a solvent blend? | [Fourteen ternary temperatures and a test of the mixing rule](LIPID.md#transfer-to-two-solvents) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
@@ -528,6 +529,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `lipid-window` | [Divided reference](LIPID.md#divided-reference). Same workspace as `lipid`. Runs the post-reveal contrast and bath tests. |
 | `lipid-physics` | [Pure transition paths](LIPID.md#crystals-that-transform-before-melting). Same inputs as `lipid`. |
 | `wax`, `wax-contrast` | [Wax transfer](LIPID.md#replay-the-wax-study). Frozen comparison and separate post-reveal solvent analysis. |
+| `wax-bath`, `wax-ternary`, `wax-weights` | [Same-temperature contrast](LIPID.md#a-test-at-a-single-temperature), ternary transfer and post-reveal uncertainty check. Same inputs as `wax`. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |

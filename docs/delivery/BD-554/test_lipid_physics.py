@@ -1,5 +1,6 @@
 """Analytic limits, counterexamples and source isolation. No archive access."""
 from decimal import Decimal
+from fractions import Fraction
 from math import comb, exp, log
 from pathlib import Path
 import sys
@@ -10,6 +11,7 @@ import lipid_physics as physics
 import lipid_trial as trial
 import liquidus
 import thermal
+import wax_ternary as ternary
 import wax_transfer as wax
 from thermal_estimates import DomainError, R
 
@@ -22,6 +24,75 @@ STEPS = [step(315, 12000), step(305, 8000)]
 
 
 class Crystals(unittest.TestCase):
+    def test_group_root_requires_a_supporting_tangent_and_real_parameters(self):
+        def model(k):
+            return dict(counts=[{"CH2": 2}, {"OH": 2}],
+                        subgroups={"CH2": ["1", 1, 1], "OH": ["5", 1, 1]},
+                        interaction_K={"1": {"5": k}, "5": {"1": k}})
+
+        def run(data, n=2):
+            return thermal.estimate(dict(operation="transition_liquidus", inputs=dict(
+                x=[1/n]*n, tm_K=[330]*n, fusion_J_mol=[15000]*n, bracket_K=[150, 500], activity=data)))
+
+        result = run(model(50))
+        self.assertGreater(result["unifac_K"], result["ideal_K"])
+        tri = model(0)
+        tri["counts"].append({"CH2": 1, "OH": 1})
+        result = run(tri, 3)
+        self.assertAlmostEqual(result["unifac_K"], result["ideal_K"])
+        for k in (235, 350):
+            # At 235 K interaction strength G_mix is negative, yet two
+            # symmetric liquids have lower G. Pure endpoint checks miss it.
+            with self.assertRaisesRegex(DomainError, "unstable liquid tangent"):
+                run(model(k))
+        bad = model(0)
+        bad["subgroups"]["OH"][1] = True
+        for params in [bad, model(True), model(float("nan")), dict(model(0), counts=[{}]),
+                       dict(model(0), interaction_K={"1": {"5": 1}})]:
+            with self.assertRaises(DomainError):
+                run(params)
+
+    def test_partition_includes_heat_of_transformed_solid_and_fusion_once(self):
+        points = [290, 305, 310, 315, 325, 330, 350]
+        args = dict(grams=[10], molar_mass_g_mol=[100], tm_K=[330], fusion_J_mol=[15000],
+                    temperatures_K=points, solid_transitions=[STEPS])
+        result = thermal.estimate(dict(operation="transition_partition", inputs=args))
+        self.assertEqual([r["latent_J_g"] for r in result["states"]],
+                         [[0, 0], [0, 80], [80, 80], [80, 200], [200, 200], [200, 350], [350, 350]])
+        self.assertEqual(result["states"][-2]["liquid_mass_fraction"], [0, 1])
+        for extra in [dict(grams=[True]), dict(temperatures_K=[0]), dict(molar_mass_g_mol=[]),
+                      dict(solid_transitions=[STEPS[::-1]])]:
+            with self.assertRaises(DomainError):
+                thermal.crystal.transition_partition(**(args | extra))
+
+    def test_lever_rule_and_residual_crystal_heat_at_switch(self):
+        # Three moles A per mole B. B is completely liquid. At the switch
+        # only the remaining solid A contributes to the enthalpy ambiguity.
+        args = dict(grams=[300, 50], molar_mass_g_mol=[100, 50], tm_K=[330, 210],
+                    fusion_J_mol=[15000, 10000], temperatures_K=[305, 345], solid_transitions=[STEPS, None])
+        state, hot = thermal.crystal.transition_partition(**args)["states"]
+        x = exp(-(15000*(1-305/330)+12000*(1-305/315))/(R*305))
+        dissolved = x/(1-x)
+        self.assertLess(dissolved, 3)
+        self.assertAlmostEqual(state["liquid_mass_fraction"][0], (100*dissolved+50)/350)
+        lo, hi = state["latent_J_g"]
+        self.assertAlmostEqual(lo, (35000*dissolved+10000)/350)
+        self.assertAlmostEqual(hi-lo, 8000*(3-dissolved)/350)
+        self.assertAlmostEqual(hot["latent_J_g"][0], (3*35000+10000)/350)
+        reversed_feed = {k: v[::-1] if k != "temperatures_K" else v for k, v in args.items()}
+        self.assertEqual(thermal.crystal.transition_partition(**reversed_feed)["states"], [state, hot])
+
+    def test_ternary_candidate_partition_and_wax_branch_obey_the_same_steps(self):
+        stock = dict(tm=240, h=10000, sites=10)
+        wax_card = dict(tm=330, h=15000, sites=10, transitions=[step(325, 160000)])
+        row = trial.design([stock]*2+[wax_card]*3)["ideal"]["cells"][0]["estimates"][1]
+        self.assertTrue(313.15 < row["K"] < 323.15)
+        self.assertTrue(0 < row["liquid_mass_fraction"][0] < 1)
+        self.assertEqual(row["liquid_mass_fraction"][1:], [1, 1, 1])
+        for changes in [dict(h=-1), dict(tm=True), dict(transitions=STEPS[::-1]), dict(transitions=[])]:
+            with self.assertRaises(DomainError):
+                trial.saturation(wax_card | changes, log(.2))
+
     def test_three_branch_inverse_at_both_switches_and_between(self):
         # Choose x from a prescribed temperature. The second component
         # melts below this range and never limits the liquidus.
@@ -131,6 +202,119 @@ class Necessity(unittest.TestCase):
         self.assertEqual(error(b, a, warm), 4)
         self.assertEqual(error(dict(warm, last_solid="A"), a), 14)
         self.assertEqual(error(warm, a, dict(b, x_first=[.1, .36])), 0)
+
+
+class SolventContrast(unittest.TestCase):
+    @staticmethod
+    def state():
+        return dict(pressure_Pa=100000, T_K=310,
+                    cold=dict(pair=["A", "C"], temperature_K=[300, 302], x_first=[.5, .6], pressure_Pa=100000),
+                    warm=dict(pair=["A", "W"], temperature_K=[315, 320], x_first=[.1, .125],
+                              last_solid="A", pressure_Pa=100000))
+
+    def test_common_temperature_floor_and_exact_separation_conditions(self):
+        args = self.state()
+        out = thermal.estimate(dict(operation="solvent_contrast", inputs=args))
+        self.assertEqual(out["gamma_warm_over_cold_strict_lower"], 4)
+        self.assertAlmostEqual(out["excess_mu_warm_minus_cold_J_mol_strict_lower"], R*310*log(4))
+        self.assertNotIn("ordering", out)
+        self.assertEqual(out["grants"], [])
+        for changes in [dict(T_K=302), dict(T_K=315), dict(pressure_Pa=99999), dict(probes={}),
+                        *(dict(warm=dict(args["warm"], **v)) for v in [
+                            dict(last_solid="W"), dict(pair=["A", "C"]), dict(x_first=[.1, .55]),
+                            dict(pressure_Pa=1), dict(x_first=0), dict(temperature_K=[310, 309])])]:
+            with self.assertRaises(DomainError):
+                thermal.activity.solvent_contrast(**(args | changes))
+
+    def test_secants_contain_analytic_partial_potentials_without_a_crystal_model(self):
+        args = self.state()
+        for sizes in [(1, 1), (36, 3)]:
+            probes = dict(C=wax._lattice_probe(310, .5, sizes), W=wax._lattice_probe(310, .125, (1, 1)))
+            result = thermal.activity.solvent_contrast(**args, probes=probes)
+            ratio = sizes[0]/(.5*sum(sizes))
+            exact = R*310*(log(.125/.5)-log(ratio)-1+ratio)
+            lo, hi = result["delta_mu_J_mol"]
+            self.assertLess(lo, exact)
+            self.assertGreater(hi, exact)
+            self.assertEqual(result["ordering"], "excluded")
+        for bad in [dict(C=probes["W"], W=probes["C"]), dict(probes, C=wax._lattice_probe(310, .6, sizes)),
+                    dict(probes, C=dict(probes["C"], cells=[]))]:
+            with self.assertRaises(DomainError):
+                thermal.activity.solvent_contrast(**args, probes=bad)
+
+    def test_same_composition_from_counted_cells_can_decide_either_way_or_neither(self):
+        def probe(u):
+            n = 64
+            cells = [dict(counts=[a, n-a], states=[dict(volume_A3=100*n, energy_eV=u*a*(n-a)/n,
+                          degeneracy=comb(n, a))]) for a in (0, 15, 16, 17, n)]
+            return dict(x_first=.25, cells=cells)
+
+        for u, answer in [(-.01, "consistent"), (.01, "excluded"), (0, "unresolved")]:
+            out = thermal.activity.solvent_contrast(**self.state(),
+                                                    probes=dict(C=probe(min(u, 0)), W=probe(min(-u, 0))))
+            self.assertEqual(out["ordering"], answer)
+            self.assertEqual(out["excess_mu_warm_minus_cold_J_mol_strict_lower"], 0)
+            lo, hi = out["delta_mu_J_mol"]
+            self.assertLess(lo, -.75**2*u*96485.33212331)
+            self.assertGreater(hi, -.75**2*u*96485.33212331)
+
+
+class Ternary(unittest.TestCase):
+    def test_uncertainty_extremes_and_weight_reversal(self):
+        for a, b in [((3, 4), (1, 2)), ((2, 3), (2, 3)), ((2, 5), (3, 4)), ((2, 5), (3, 5))]:
+            for target in [(1, 1), (2, 2), (2, 3), (4, 5), (6, 6)]:
+                for first, second in ((a, b), (b, a)):
+                    interval = ternary._weight_range(*[tuple(map(Fraction, v)) for v in (first, second, target)])
+                    for i in range(33):
+                        z = Fraction(i, 32)
+                        low, high = [z*x+(1-z)*y for x, y in zip(first, second, strict=True)]
+                        self.assertEqual(interval is not None and interval[0] <= z <= interval[1],
+                                         low <= target[1] and high >= target[0])
+        card = dict(tm=330, h=15000, transitions=STEPS)
+        for t in (300, 305, 310, 315, 330):
+            lo, hi = ternary._inverse_gamma(card, .125, [t, t])
+            self.assertLessEqual(lo, hi)
+            self.assertAlmostEqual(float(lo), exp(-ternary.binary_shift(card, .125, t)))
+            self.assertAlmostEqual(float(lo), float(hi))
+
+    def test_invalid_site_inventory_and_mass_normalization(self):
+        for n in [True, 0, -1, 1.2]:
+            with self.assertRaises(DomainError):
+                trial.Sites([dict(sites=n)])
+        with self.assertRaises(DomainError):
+            trial.Sites([dict(sites=1)]).log_gamma([0], None)
+        with self.assertRaises(DomainError):
+            ternary.fractions(.2, .5, [1, 0, 2])
+        with self.assertRaises(DomainError):
+            ternary.transfer(1.01, 0, 0)
+
+    def test_solvent_ratio_is_on_wax_free_basis_and_swap_invariant(self):
+        xs = ternary.fractions(.25, .5, (200, 100, 50))
+        self.assertEqual([round(10*x) for x in xs], [1, 3, 6])
+        for z in (.1, .3, .5, 1.):
+            a, b = ternary.transfer(z, log(.25), log(4))
+            self.assertAlmostEqual(exp(-a), 4*z+.25*(1-z))
+            self.assertAlmostEqual(exp(b), .25**z*4**(1-z))
+            self.assertLessEqual(a, b+1e-12)
+            for u, v in zip((a, b), ternary.transfer(1-z, log(4), log(.25)), strict=True):
+                self.assertAlmostEqual(u, v)
+        for bad in [(.1, True), (.5, 1), (0, .5), (.2, -.1)]:
+            with self.assertRaises(DomainError):
+                ternary.fractions(*bad, (200, 100, 50))
+
+    def test_binary_shift_round_trip_and_ternary_response_mask(self):
+        card = dict(tm=330, h=15000, transitions=STEPS)
+        for t in (270, 305, 308, 315, 319):
+            shift = ternary.binary_shift(card, .04, t)
+            self.assertAlmostEqual(trial.saturation(card, log(.04)+shift), t)
+        def group(n):
+            return dict(Component=[{}]*n, PhaseID=["label"], NumValues=[dict(PropertyValue=[1])])
+        doc = dict(Citation=dict(sDOI=wax.DOI), PureOrMixtureData=[group(2), group(3)])
+        triple, pair = ternary.mask(doc)["PureOrMixtureData"]
+        self.assertNotIn("PropertyValue", triple["NumValues"][0])
+        self.assertNotIn("PhaseID", triple)
+        self.assertEqual(pair, group(2))
+        self.assertEqual(doc["PureOrMixtureData"][1], group(3))
 
 
 class Sources(unittest.TestCase):

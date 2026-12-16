@@ -31,6 +31,9 @@ REPLAYS = {
     "lipid-physics": ROOT / "docs/delivery/BD-554/lipid_physics.py",
     "wax": ROOT / "docs/delivery/BD-554/wax_transfer.py",
     "wax-contrast": ROOT / "docs/delivery/BD-554/wax_transfer.py",
+    "wax-bath": ROOT / "docs/delivery/BD-554/wax_transfer.py",
+    "wax-ternary": ROOT / "docs/delivery/BD-554/wax_ternary.py",
+    "wax-weights": ROOT / "docs/delivery/BD-554/wax_ternary.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -61,6 +64,9 @@ REPORT_HASHES = {
     "lipid-physics": "edc8c5196ad415df49a9355f1b32f64fe0c8f58b9f0cbf385a3b7ea67ef8b04b",
     "wax": "ca987101f875d90cde5c887e4a33817f167db8ac904e8248fbbaa0f219dfb28c",
     "wax-contrast": "63b74e810a961b8f113dc5afe2a87d1a4fae8b91b5a9d7af04ecede8ed45d333",
+    "wax-bath": "b0abb9fb2ee79b619dbe30240b64c31bc173000a898375c177d87faf57aa26c3",
+    "wax-ternary": "4d0fd3c943bfdefd99d63702106f3d49e365039bd1427c536ffdcbd71e214294",
+    "wax-weights": "b06c1216b2e51b7e2dab2c35ad8dda2549fb217ac45a601827dec9a7ec08121b",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -146,8 +152,12 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name in ("wax", "wax-contrast"):
-        command.append("score" if name == "wax" else "contrast")
+    elif name in ("wax", "wax-ternary"):
+        command.append("score")
+    elif name in ("wax-contrast", "wax-bath"):
+        command.append(name.removeprefix("wax-"))
+    elif name == "wax-weights":
+        command.append("diagnose")
     elif name in ("pressure-missing", "pressure-branches", "pressure-joint"):
         command.append("--" + name.removeprefix("pressure-"))
     elif name in ("alcohol-forms", "alcohol-groups", "alcohol-transfer"):
