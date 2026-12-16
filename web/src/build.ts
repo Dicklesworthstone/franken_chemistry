@@ -123,7 +123,7 @@ page({
   path: "/uses/",
   share: share("uses", "The headline What it does for your lab, with the page's counts, a drawing of TDI and three balanced equations: foam blowing, ammonia synthesis and the dichromate titration."),
   title: "What it does for your lab",
-  description: "FrankenChemistry at work on industrial and lab chemistry: balanced reactions with certificates, molecules with content IDs and molar-mass intervals, the mistakes it refuses, and what it does for chemists, researchers and chemical companies.",
+  description: "FrankenChemistry at work on industrial and lab chemistry: balanced reactions with certificates, molecules with content IDs and molar-mass intervals, the mistakes it brings to light, and what it does for chemists, researchers and chemical companies.",
   body: uses,
   head: `${js}<link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/uses.css")}">`,
 });

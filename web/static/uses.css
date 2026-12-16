@@ -572,10 +572,10 @@
     linear-gradient(135deg, color-mix(in srgb, var(--k) 8%, transparent), transparent 45%),
     var(--raise);
 }
-.ct.read {
+.ct-read {
   --k: var(--estimated);
 }
-.ct.flagged {
+.ct-flagged {
   --k: var(--measured);
 }
 .ct h3 {

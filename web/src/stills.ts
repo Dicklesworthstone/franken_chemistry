@@ -332,7 +332,7 @@ for (const c of cards) {
     name: "uses",
     kick: "Uses · computed by the Rust engine",
     title: "What it does for *your lab.*",
-    sub: `${u.reactions.length} reactions balanced, ${u.molecules.length} molecules identified and ${u.catches.length} lab mistakes caught.`,
+    sub: `${u.reactions.length} reactions balanced, ${u.molecules.length} molecules identified and ${u.catches.length} mistakes brought to light.`,
     art: `<div class="sc-panel"><div style="display:grid;place-items:center;height:150px;margin:-6px 0 10px">${tdi.svg.replace('class="skel"', 'class="skel" style="max-height:150px;width:auto"')}</div><div class="sc-rows">${pick
       .map((x) => `<p style="font:500 16px/1.3 var(--mono)"><i style="background:var(--tone)"></i><span>${side(x.left, x.coef)} → ${side(x.right, x.coef.slice(x.left.length))}</span></p>`)
       .join("")}</div></div><style>.skel .bonds line{stroke:#d5dbf0;stroke-width:1.8;stroke-linecap:round}.skel text{font-family:var(--sans);font-weight:650;text-anchor:middle}.sc-rows sub{font-size:.7em;vertical-align:-.25em;line-height:0}.sc-rows sup{font-size:.7em;vertical-align:.45em;line-height:0}</style>`,
