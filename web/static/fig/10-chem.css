@@ -3449,3 +3449,86 @@ html:not(.js) .nl-panel + .nl-panel {
   line-height: 1.45;
   color: var(--muted);
 }
+
+/* Round two (FW-63 to FW-70): a compact grid of programs that try to break the claims above. */
+.rg-hunt {
+  margin-top: 1.4rem;
+  padding: 1.3rem 1.3rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(92 200 255 / 0.07), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgb(196 167 255 / 0.07), transparent 55%),
+    rgb(255 255 255 / 0.015);
+}
+.rg-hunt-head {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 46rem;
+  margin-bottom: 1rem;
+}
+.rg-hunt-head h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 750;
+  color: #fff;
+}
+.rg-hunt-head p:last-child {
+  margin: 0;
+  color: var(--muted);
+}
+.rg-hunt-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 1100px) {
+  .rg-hunt-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.rg-hunt-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--t) 22%, var(--line));
+  border-radius: 0.95rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--t) 9%, transparent), transparent 60%);
+}
+.rg-hunt-list li.bench {
+  border-style: dashed;
+}
+.rg-hunt-list .rg-state {
+  margin: 0;
+}
+.rg-hunt-list .rg-state b {
+  color: var(--t);
+}
+.rg-hunt-list h4 {
+  margin: 0.15rem 0 0.25rem;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  color: #fff;
+}
+.rg-hunt-list p:last-child {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.rg-hunt-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 600;
+  color: var(--t);
+}
+.rg-hunt-list a svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}

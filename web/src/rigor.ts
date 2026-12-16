@@ -1,4 +1,5 @@
-/** The home page's rigor section: the rules the code enforces today, and the FW-56 to FW-62 bead programs that extend them. */
+/** The home page's rigor section: the rules the code enforces today, the FW-56 to FW-62 bead programs that extend them,
+ * and round two (FW-63 to FW-70), which tries to break them. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { escape } from "./html";
@@ -142,6 +143,20 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
   ],
 ];
 
+/** Round two, FW-63 to FW-70: programs that try to break the claims above. A row moves to "Runs today" only with a
+ * result and a link to it. */
+type Hunt = [bead: string, title: string, glyph: Parameters<typeof icon>[0], line: string, tone: string, today?: [string, string]];
+const HUNTS: Hunt[] = [
+  ["FW-63", "Push every input to its edge", "drill", "Inside each stated domain an answer, one step outside a refusal code, in Rust, the CLI and the browser alike. Counts run out to a billion.", "#6ee7b7"],
+  ["FW-64", "Every case, not a sample", "list", "Every alkane skeleton up to twelve carbons counted against OEIS, and all 14,284,032 one- and two-element formulas run through both mass checkers.", "#5cc8ff"],
+  ["FW-65", "Hunt for counterexamples", "search", "Thousands of re-spelled molecules from a corpus sealed before the hunt, with any failure shrunk to the smallest molecule that still breaks.", "#c4a7ff"],
+  ["FW-66", "Standards on their own terms", "book", "OpenSMILES run against the specification’s own examples, and Hill-order formulas checked against a second implementation.", "#fbbf24"],
+  ["FW-67", "Citations that resolve", "evidence", "Every DOI behind the plan and the notebook resolved and matched to its authors, year and title, with each cited number found in its source.", "#ff8f70"],
+  ["FW-68", "Gates that bind", "test", "Each gate catches a planted fault on every run, and every shipped engine path has something that calls it and checks the answer.", "#bef264"],
+  ["FW-69", "Displays never round inward", "check", "Every interval on every page, card and CLI line rounds outward, and the build checks each against the engine’s own endpoints.", "#f0abfc"],
+  ["FW-70", "Strength from the weakest link", "layers", "Each claim’s evidence class computed from the checks that exist, and a claim built on others inherits the weakest.", "#7dd3fc"],
+];
+
 const href = (to: string, ref: Ref) => (to.startsWith("#") || to.startsWith("/") ? to : ref(to));
 
 export function rigor(ref: Ref) {
@@ -159,7 +174,12 @@ export function rigor(ref: Ref) {
       `<li class="rg-rule reveal" style="--t:${tone}"><div class="rg-top"><span class="rg-icon" aria-hidden="true">${icon(glyph)}</span><span class="rg-bead">${bead}</span></div><h3>${escape(rule)}</h3><div class="road-ba"><p><span class="micro">Today</span>${escape(today)} <a href="${href(to, ref)}">${escape(label)}${icon("right")}</a></p><p class="to"><span class="micro">On the bench</span>${escape(next)}</p></div></li>`,
   ).join("");
   const programs = RULES.length;
+  const hunts = HUNTS.map(
+    ([bead, name, glyph, line, tone, today]) =>
+      `<li style="--t:${tone}" class="${today ? "today" : "bench"}"><span class="rg-icon" aria-hidden="true">${icon(glyph)}</span><div><p class="rg-state">${today ? "Runs today" : "On the bench"} · <b class="rg-hunt-bead">${bead}</b></p><h4>${escape(name)}</h4><p>${escape(line)}${today ? ` <a href="${href(today[1], ref)}">${escape(today[0])}${icon("right")}</a>` : ""}</p></div></li>`,
+  ).join("");
   return `<section class="rigor" id="rigor" data-chapter="rigor" aria-labelledby="rigor-title"><div class="wrap"><div class="sec-head wide reveal"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>Rigor</p><h2 class="d2" id="rigor-title">${title("Labels point at *evidence*.")}</h2><p class="lede">Follow two claims up the evidence ladder, then the programs that tie every label to its evidence: what runs today, and what is on the bench.</p></div><a class="more" href="${ref("6")}">How claims work${icon("right")}</a></div>
 <div class="rg-ladders">${ladders}</div>
-<ul class="rg-rules">${rules}<li class="rg-sum reveal"><b>${programs}</b><strong>areas of work</strong><span> “Runs today” marks implemented steps. “On the bench” describes goals.</span></li></ul></div></section>`;
+<ul class="rg-rules">${rules}<li class="rg-sum reveal"><b>${programs}</b><strong>areas of work</strong><span> “Runs today” marks implemented steps. “On the bench” describes goals.</span></li></ul>
+<div class="rg-hunt reveal"><div class="rg-hunt-head"><p class="micro">Round two · FW-63 to FW-70</p><h3>Trying to break our own claims</h3><p>Eight programs, each aimed at a known way rigor fails quietly. Each one names a planted fault it must catch before it counts.</p></div><ol class="rg-hunt-list">${hunts}</ol></div></div></section>`;
 }

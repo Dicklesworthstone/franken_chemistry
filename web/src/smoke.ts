@@ -72,6 +72,8 @@ try {
   assert.deepEqual(await rigor.locator(".rg-ladder li.bench .rg-state b").allTextContents(), ["FW-59", "FW-59"]);
   assert.deepEqual(await rigor.locator(".rg-bead").allTextContents(), ["FW-56", "FW-57", "FW-58", "FW-59", "FW-60", "FW-61", "FW-62"]);
   assert.equal(await page.locator('header nav.chapters a[data-spy="rigor"]').count(), 1);
+  // Round two: one tile per program FW-63 to FW-70.
+  assert.deepEqual(await rigor.locator(".rg-hunt-bead").allTextContents(), ["FW-63", "FW-64", "FW-65", "FW-66", "FW-67", "FW-68", "FW-69", "FW-70"]);
 
   /* Every figure mounts when it comes on screen, without an error. */
   // Restore a value before this offscreen figure has attached its input listener.
