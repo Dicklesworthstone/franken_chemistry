@@ -81,9 +81,27 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     const json = { schema: "fchem.refusal.v1", ok: false, code, reason, next_actions: [repair] };
     return { status: 2, line: JSON.stringify(json), json };
   }
+  // FW-58.03. The earlier parser silently turns C02 into C2, even when
+  // producing a verified mass or conservation certificate. Check only
+  // atom and group counts. Isotopes, adduct multipliers and charges use
+  // separate grammar rules. Leave native refusals with the requested call.
+  function legacyCount(text: string): Answer | undefined {
+    const start = text.search(/[A-Za-z)\]]0[0-9]/);
+    if (start < 0 || call(x.fc_formula, text).status !== 0) return;
+    const offset = encoder.encode(text.slice(0, start + 1)).length;
+    return refuse("formula byte " + offset + ": atom and group counts must not start with a zero",
+      "Check the count. If you meant oxygen, use the letter O.", "FCHEM-ID-FORMULA-SYNTAX");
+  }
   function argumentsCall(fn: () => number, args: string[]): Answer {
     if (args.some(arg => arg.includes(SEP))) {
       return refuse("An argument contains the reserved field separator.", "Supply each argument separately.");
+    }
+    if (fn === x.fc_formula) {
+      const pairs = args[0] === "--reaction";
+      for (let i = pairs ? 2 : 0; i < args.length; i += pairs ? 2 : 1) {
+        const problem = legacyCount(args[i]!);
+        if (problem) return problem;
+      }
     }
     return call(fn, args.join(SEP));
   }
@@ -91,6 +109,7 @@ export function wrap(instance: WebAssembly.Instance): Engine {
   // value. Never present a receipt for only part of the request.
   function admission(text: string): Answer {
     const seen = new Set<string>();
+    let formula: string | undefined;
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
       const space = line.indexOf(" ");
@@ -100,13 +119,14 @@ export function wrap(instance: WebAssembly.Instance): Engine {
       }
       seen.add(key);
       const value = line.slice(space + 1);
+      if (key === "formula") formula = value;
       if (!value || /[\s\u0085]/u.test(value)) {
         return refuse("Empty or whitespace-containing admission value.", "Use a single value after each field name.",
           key === "formula" ? "FCHEM-ID-FORMULA-SYNTAX" : "FCHEM-IO-BRIDGE");
       }
     }
-    if (!seen.has("formula")) return refuse("Missing formula.", "Supply one formula line.");
-    return call(x.fc_admit, text);
+    if (formula === undefined) return refuse("Missing formula.", "Supply one formula line.");
+    return legacyCount(formula) ?? call(x.fc_admit, text);
   }
   function call(fn: () => number, text: string): Answer {
     const bytes = encoder.encode(text);
@@ -123,12 +143,14 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     } catch {
       return refuse("The engine returned an unreadable response.", "Check the installed engine and repeat the request.");
     }
-    // The earlier SMILES writer embedded this typed refusal in the reason
-    // and returned a null code. Preserve the refusal on that module too.
+    // Earlier modules returned a null code on writer errors. Keep the
+    // specific size refusal and use the current bridge fallback otherwise.
     if (fn === x.fc_smiles && status === 2 && json.code === null && typeof json.reason === "string" &&
-        json.reason.startsWith("the graph was read but has no canonical SMILES: FCHEM-IO-GRAPH-SIZE-CAP:")) {
-      json.code = "FCHEM-IO-GRAPH-SIZE-CAP";
-      json.next_actions = ["Split the graph into smaller fragments or repeat units."];
+        json.reason.startsWith("the graph was read but has no canonical SMILES: ")) {
+      const cap = json.reason.startsWith("the graph was read but has no canonical SMILES: FCHEM-IO-GRAPH-SIZE-CAP:");
+      json.code = cap ? "FCHEM-IO-GRAPH-SIZE-CAP" : "FCHEM-IO-BRIDGE";
+      json.next_actions = [cap ? "Split the graph into smaller fragments or repeat units."
+        : "Check the graph and stereochemistry against the supported SMILES subset."];
       return { status, json, line: JSON.stringify(json) };
     }
     return { status, json, line };

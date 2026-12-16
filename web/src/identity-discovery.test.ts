@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { censusEngine } from "./census-engine";
 import { reductions, shrinkIdentity } from "./identity-shrink";
+import { variants } from "./identity-variants";
 
 const engine = censusEngine();
 const fixture = (suffix: string) => readFileSync(new URL(
@@ -125,6 +126,47 @@ test("FW-65.04 planted splits and collisions reduce to hand minima with both sid
     witnesses.push({ ...result, cyclic });
   }
   console.log("FW-65.04 controls " + JSON.stringify(witnesses));
+});
+
+test("seeded independent traversals preserve tetrahedral parity, directional bonds and branch order", () => {
+  for (const text of ["N[C@H](F)Cl", "C/C=C\\C", "C1=CC=CC=C1", "C1CC2CCC1C2",
+    "C1.C1", "[C@@H](Cl)(Br)I", "N[C@H](C)C(=O)O", "CC(=O)[O-].[Na+]"]) {
+    const reference = identity(text);
+    expect(reference.id, text).toBeDefined();
+    for (let seed = 0; seed < 12; seed++) {
+      const choices = variants(text, String(seed));
+      expect(choices).toEqual(variants(text, String(seed)));
+      for (const [rule, alt] of choices) {
+        const actual = identity(alt);
+        if (["isotope", "charge", "stereo"].includes(rule)) {
+          expect(actual.id, alt).toBeDefined();
+          expect(actual.id, alt).not.toBe(reference.id);
+        } else {
+          expect(actual, alt).toEqual(reference);
+        }
+      }
+    }
+  }
+});
+
+test("canonical writer failures retain a code, a repair and an intact receipt on earlier modules", () => {
+  for (const text of ["C1CC/C=C/CCC1", "F/C=C/C=C/C=C/Cl", "C".repeat(201)]) {
+    const answer = engine.smiles(text);
+    expect(JSON.parse(answer.line)).toEqual(answer.json);
+    if (answer.status === 0) {
+      // The install check separately requires full success on the replacement module.
+      expect(text.length).toBeLessThan(201);
+      expect(answer.json.molecule_id).toMatch(/^fchem:molecule:[0-9a-f]{64}$/);
+      expect(identity(answer.json.canonical as string)).toEqual(identity(text));
+    } else {
+      expect(answer.status).toBe(2);
+      expect(answer.json.code).toBe(text.length === 201 ? "FCHEM-IO-GRAPH-SIZE-CAP" : "FCHEM-IO-BRIDGE");
+      expect(Array.isArray(answer.json.next_actions)).toBe(true);
+      expect((answer.json.next_actions as string[])[0]).toMatch(text.length === 201
+        ? /fragments|repeat units/ : /stereochemistry/);
+      expect(answer.json.molecule_id).toBeUndefined();
+    }
+  }
 });
 
 test("FW-65.04 moves preserve atom tokens, pair closures and reject failure drift", () => {

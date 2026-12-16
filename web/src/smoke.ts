@@ -213,6 +213,13 @@ try {
   await ag.locator('[data-formula="H2O"]').click();
   assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
   const formulaInput = ag.locator("#ag-formula");
+  await formulaInput.fill("C02");
+  await formulaInput.press("Enter");
+  assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-FORMULA-SYNTAX");
+  assert.equal(await ag.locator(".ag-out .mol-id").count(), 0);
+  await formulaInput.fill("CO2");
+  await formulaInput.press("Enter");
+  assert.match(await ag.locator(".ag-out .mol-id").first().innerText(), /^fchem:admission-receipt:/);
   await formulaInput.fill("");
   assert.equal(await ag.locator(".ag-out .mol-id").count(), 0);
   await formulaInput.press("Enter");

@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { wrap } from "./figures/engine";
+import { checkRingDirections } from "./identity-closure";
 import { weighingStrip } from "./figures/shared";
 
 const web = resolve(import.meta.dir, "..");
@@ -92,14 +93,18 @@ if (imports.length) throw Error("the engine must import nothing, but imports " +
 // rely on the diagram's explanation for older engines that returned no certificate.
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
-weighingStrip(wrap(new WebAssembly.Instance(mod)), await fixture("recipes"), await fixture("weighings"), true);
+const engine = wrap(new WebAssembly.Instance(mod));
+weighingStrip(engine, await fixture("recipes"), await fixture("weighings"), true);
+checkRingDirections(engine);
 // Exercise the optimized module before installation. Bind the tests to the
 // bytes already in memory, even if the build path is reused concurrently.
-await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts",
-  "src/identity-discovery.test.ts"], web, {
+const selected = {
   FCHEM_CENSUS_WASM: resolve(candidate),
   FCHEM_CENSUS_SHA256: Bun.SHA256.hash(bytes, "hex"),
-});
+};
+await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts",
+  "src/identity-discovery.test.ts"], web, selected);
+await sh(["bun", "web/src/identity-witnesses.ts", "--candidate"], repo, selected);
 await Bun.write(out, bytes);
 const gz = Bun.gzipSync(new Uint8Array(bytes)).length;
 console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} packaged, ${kb(gz)} gzipped -> ${out}`);

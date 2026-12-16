@@ -42,7 +42,7 @@ function admit(text: string, outcome: string) {
 }
 
 test("FW-63.01 formula identity and molar mass have different domains", () => {
-  expect(cases.formula).toHaveLength(22);
+  expect(cases.formula).toHaveLength(33);
   const pack = readFileSync(new URL("../../crates/fchem-elements/data/ciaaw-2024.tsv", import.meta.url), "utf8");
   expect(cases.absent).toEqual([...pack.matchAll(/^absent\t\d+\t(\w+)\t/gm)].map(m => m[1]!));
   expect(cases.absent).toHaveLength(34);
@@ -63,6 +63,22 @@ test("FW-63.01 formula identity and molar mass have different domains", () => {
   expect(engine.formula(["H".repeat(16385)]).json.code).toBe("FCHEM-ID-FORMULA-SYNTAX");
   const incorrect = engine.formula(["Xx"]);
   expect(() => check(incorrect, "FCHEM-NUM-OVERFLOW", null, "planted wrong code")).toThrow();
+});
+
+test("an invalid count cannot acquire a receipt for a different formula", () => {
+  const code = "FCHEM-ID-FORMULA-SYNTAX";
+  for (const [text, offset] of [["C02", 1], ["Ca(OH)02", 6], ["CuSO4·5H02O", 9]] as const) {
+    const a = engine.formula([text]);
+    check(a, code, null, text);
+    expect(a.json.reason).toContain("formula byte " + offset + ":");
+    admit("unit kg/mol\nformula " + text + "\nsubmit honest", code);
+  }
+  const reaction = (s: string) => engine.formula(["--reaction", "-2", s, "-1", "O2", "2", "H2O"]);
+  const invalid = reaction("H02");
+  check(invalid, code, null, "H02");
+  expect(invalid.json.certificate).toBeUndefined();
+  expect(reaction("H2").json.certificate).toBeDefined();
+  admit("formula C02\nformula H2O", "FCHEM-IO-BRIDGE");
 });
 
 test("FW-63.02 graph identity preserves ring closures, disconnected parts and stereo state", () => {
@@ -121,7 +137,7 @@ function weigh(n: number, last: string, box: string) {
 }
 
 test("FW-63.03 declared sides, shared weighing and single-subject admission", () => {
-  expect([cases.balance.length, cases.weighing.length, cases.admission.length]).toEqual([7, 5, 13]);
+  expect([cases.balance.length, cases.weighing.length, cases.admission.length]).toEqual([9, 5, 13]);
   for (const [left, right, expected] of cases.balance) {
     const a = engine.formula(["--balance", ...left.split(" "), "--to", ...right.split(" ")]);
     const coefficients = (terms: unknown) => (terms as { coefficient: string }[]).map(t => t.coefficient);
