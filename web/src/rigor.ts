@@ -149,9 +149,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-60",
     "Check whether a gate can fail",
     "test",
-    "The weighing tests exercise both feasible batches and readings that conflict.",
-    ["The gates", "50"],
-    "Measured detection floors, false-alarm counts on thousands of clean variants, and a mutation audit of the crates behind this page.",
+    "The weighing tests exercise both feasible batches and readings that conflict. A mutation audit built 359 variants of the molar-mass code, each with one small change. The tests now flag all but 12, and the audit argues that those 12 change nothing.",
+    ["Read the mutation audit", "/rigor/MUTATION_AUDIT.md"],
+    "Measured detection floors, false-alarm counts on thousands of clean variants, and the same mutation audit for the other crates behind this page.",
     "#ff8f70",
   ],
   [
