@@ -1013,6 +1013,30 @@ pub const REGISTRY: &[Entry] = &[
         ],
     ),
     xtask(
+        "check-test-liveness",
+        &["check-test-liveness"],
+        "BD-001",
+        "FW-60.04",
+        300,
+        &[
+            x(
+                "fw_60_04_test_liveness",
+                "fw_60_04_planted_dead_tests_and_placeholders_fail_and_honest_ones_pass",
+                Planted,
+            ),
+            x(
+                "fw_60_04_test_liveness",
+                "fw_60_04_planted_the_workspace_without_its_allowlist_fails",
+                Planted,
+            ),
+            x(
+                "fw_60_04_test_liveness",
+                "fw_60_04_honest_workspace_passes_and_appends_56_0_row",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
         "check-gates",
         &["check-gates"],
         "BD-063",
@@ -1261,6 +1285,7 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-leads"),
     (Lane::Merge, "check-gates"),
     (Lane::Merge, "check-status-fields"),
+    (Lane::Merge, "check-test-liveness"),
     (Lane::Merge, "check-chem-claims"),
     (Lane::Merge, "plan-check"),
     (Lane::Merge, "plan-schedule"),

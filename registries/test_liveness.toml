@@ -1,0 +1,9 @@
+# FW-60.04 `cargo xtask check-test-liveness` allowlist.
+# Each entry names a package, a file relative to it, the test or enclosing function, and why it may stay.
+# An entry that matches no finding fails the check, so this file cannot drift from the code.
+
+[[allow]]
+package = "fchem-elements"
+file = "tests/codec.rs"
+name = "arbitrary_bytes_never_panic_the_decoder"
+reason = "A no-panic fuzz test: its check is that decode returns on 10,000 arbitrary inputs. A panic in the decoder fails it; there is no result to assert."

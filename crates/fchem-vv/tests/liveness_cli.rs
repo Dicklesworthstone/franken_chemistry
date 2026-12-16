@@ -79,7 +79,7 @@ fn capture(result: impl Fn(&FixtureRef, bool) -> Option<&'static str>) -> String
 }
 
 #[test]
-fn fw_68_04_usage_and_unreadable_input_exit_2() {
+fn fw_68_04_usage_and_unreadable_input_exit_2_and_an_unpaired_capture_covers_nothing() {
     // No capture at all is not a usage error: nothing ran, so every gate is pending (exit 3), never live.
     let (code, _, err) = run(&[]);
     assert_eq!(code, 3, "no capture: {err}");
@@ -88,10 +88,12 @@ fn fw_68_04_usage_and_unreadable_input_exit_2() {
     assert_eq!(code, 2, "{err}");
     let (code, _, err) = run(&[scratch("missing.txt").to_str().unwrap()]);
     assert_eq!(code, 2, "{err}");
-    // A header with no `running` section covers nothing.
+    // A header with no `running` section is readable but unpaired: the binary says so, and it covers nothing, so
+    // every gate is pending (exit 3), as the capture reader documents (`Capture::covers_crate`), never live.
     let (code, _, err) = run_capture("unpaired.txt", "     Running unittests src/lib.rs (target/debug/deps/fchem_vv-0abc)\n");
-    assert_eq!(code, 2, "{err}");
-    assert!(err.contains("do not pair"), "{err}");
+    assert_eq!(code, 3, "{err}");
+    assert!(err.contains("do not pair; it covers nothing"), "{err}");
+    assert!(err.contains("live 0, red 0"), "{err}");
 }
 
 #[test]
@@ -117,7 +119,7 @@ fn fw_68_04_every_registered_arm_passing_is_live_and_one_failure_is_red() {
 }
 
 #[test]
-fn fw_68_04_a_missing_arm_is_red_and_an_unrun_binary_is_pending() {
+fn fw_68_04_a_missing_arm_or_binary_is_red_and_an_unrun_crate_is_pending() {
     // An integration-test arm, so its binary can be left out without leaving out the crate's lib header.
     let skipped = fixtures()
         .into_iter()
@@ -128,9 +130,15 @@ fn fw_68_04_a_missing_arm_is_red_and_an_unrun_binary_is_pending() {
     let (code, _, err) = run_capture("one-missing.txt", &capture(|f, _| (*f != skipped).then_some("ok")));
     assert_eq!(code, 1, "{err}");
     assert!(err.contains("missing"), "{err}");
-    // Its whole binary absent from the capture: those arms did not run, so pending (exit 3), never live or red.
+    // Its whole binary absent while its crate ran: `cargo test` on a crate runs every test binary, so the reader
+    // counts those arms missing, and their gate red (`Capture::outcome`; tests/liveness.rs pins it), never pending.
     let same_binary = |f: &FixtureRef| f.krate == skipped.krate && f.target() == skipped.target();
     let (code, _, err) = run_capture("binary-absent.txt", &capture(|f, _| (!same_binary(f)).then_some("ok")));
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("planted-missing"), "{err}");
+    // Its whole crate absent: nothing there ran, so its arms are pending (exit 3), never live or red.
+    let same_crate = |f: &FixtureRef| f.krate == skipped.krate;
+    let (code, _, err) = run_capture("crate-absent.txt", &capture(|f, _| (!same_crate(f)).then_some("ok")));
     assert_eq!(code, 3, "{err}");
     assert!(!err.contains("RED "), "{err}");
     // An ignored arm did not run either.
