@@ -61,7 +61,7 @@ class LocalReplays(unittest.TestCase):
                     ("crystal", "acid-sources", "contact", "diacid", "triester", "triester-hold",
                      "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms",
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
-                     "pressure-transfer", "pressure-missing", "pressure-branches")}
+                     "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

@@ -304,14 +304,14 @@
     }
   ],
   "final": {
-    "tests": 752,
+    "tests": 767,
     "failures": 0,
     "errors": 0,
     "skips": 0,
     "named_not_passing": {},
-    "python": 644,
+    "python": 659,
     "web": 108,
-    "scope": "644 Python tests in 34 files and 108 web tests in 21 files on the recorded source hashes with the same local preview and prebuilt Rust WebAssembly. FW-60.02 covers public chemistry controls. FW-64.01 checks all 664 C1 through C12 alkane skeletons and FW-64.04 checks 4422 disjoint reactions from the declared 12 species. Each generated set counts as one web test. Twenty-five opt-in replays of exposed sources are separate, including a synthetic assay exercise. Prior mutation results and original hashes remain above. No native Rust build, CI receipt or independent experimental validation.",
+    "scope": "659 Python tests in 35 files and 108 web tests in 21 files on the recorded source hashes with the same local preview and prebuilt Rust WebAssembly. FW-60.02 covers public chemistry controls. FW-64.01 checks all 664 C1 through C12 alkane skeletons and FW-64.04 checks 4422 disjoint reactions from the declared 12 species. Each generated set counts as one web test. Twenty-six opt-in replays of exposed sources are separate, including a synthetic assay exercise. Prior mutation results and original hashes remain above. No native Rust build, CI receipt or independent experimental validation.",
     "triester_checks": {
       "file": "docs/delivery/BD-554/test_thermal_crystal.py",
       "scope": "Each isolated copy failed its named test by assertion. All five passed together on unchanged sources.",
@@ -347,7 +347,7 @@
       "crates/fchem-molgraph/tests/fixtures/pubchem_nih_smoke.tsv": "a6fa554f360f03963df7f8bc8c3e527b0b16ad2f5d777c3c05d61e794e249f9b",
       "crates/fchem-molgraph/tests/smiles_read.rs": "0fd632afb2280a50773698c9dee237bff121ad346147c409ee212018e496e816",
       "docs/delivery/BD-554/ALCOHOLS.md": "91bf9fae691a90b7912fca15f4073255a86f27bafc837ecbb64792cc947a4703",
-      "docs/delivery/BD-554/README.md": "6eed8a716e8d5b174ee10b9a28449b6ac562cb189828388647abce37edf789f0",
+      "docs/delivery/BD-554/README.md": "843c229dbba89af82cfe325bfa6571a975ee30e0550b49485d28b27e881d7e48",
       "docs/delivery/BD-554/TRIESTERS.md": "48402e545a560f925514d2c63e6fef7a4c9090ffd79609034eedeb448649266c",
       "docs/delivery/BD-554/alcohol_branches.py": "47279cc41d3f011fee92125fb838a19db9600ceb6435703f2855407f69a1c3c4",
       "docs/delivery/BD-554/alcohol_events.py": "bf73fb316d7ae03a82349b672b4d79385213417f03bd4498fd2a6a9e0108a24a",
@@ -363,7 +363,7 @@
       "docs/delivery/BD-554/joint.py": "4f66e7cca2b8ea76e1e0df7a019d4de8b3912489b9b6b5877a1e1102759509c2",
       "docs/delivery/BD-554/lattice_transfer.py": "b06ebf194e08bbb563ab92ffadd354955f72627bdca09a44715754eb7800d869",
       "docs/delivery/BD-554/melt_window.py": "680006c8fac193d290c26f35af99ea37f46910ba1d116c162afb1819f2940657",
-      "docs/delivery/BD-554/pressure_transfer.py": "a9e64b7b22d637805d0585c9b09ba4f3f667aeee39de8e07714c6c2dd5456571",
+      "docs/delivery/BD-554/pressure_transfer.py": "aafeac64c5ee51b2f03c9d782cc926991cbf21ba3a9815a5ff9098bb349dd52f",
       "docs/delivery/BD-554/test_joint.py": "ee603e34b7d317f7e277328657593d356afa398719f332c91c6df825f154e90b",
       "docs/delivery/BD-554/test_melt.py": "9e5124c499b8eadec8bb5edae1b76a08cd7a972ee8310d2280f8598fde4de1dd",
       "docs/delivery/BD-554/test_research_cli.py": "d2cd550394bfa68d477d9454a09ed97bf21791b80647bbe89894496ed65b6dff",
@@ -371,14 +371,16 @@
       "docs/delivery/BD-554/test_thermal_activity.py": "a8779c07c943bade91c9171092cda2995fb3323c8e8fa48ba861809c258eaefa",
       "docs/delivery/BD-554/test_thermal_crystal.py": "20913e9e6dc34f2c4b92967a6edb247db5518f84b51f1fec9279e17c1b9e968f",
       "docs/delivery/BD-554/test_thermal_equilibrium.py": "6f7cec8e9bfb47c670a1f615c7b5409cbbe89f1a33e77ee2687509d7e7f23824",
+      "docs/delivery/BD-554/test_thermal_panel.py": "aa0ab71bd15b3e9ca58d6a57984a202e0cb3279f2d3981cf49fd77d31fe0af49",
       "docs/delivery/BD-554/test_thermal_pressure.py": "31b35ae2f1b935cdec89ab4917930a026ff5dbaeca5a67676e229731c96e13f7",
       "docs/delivery/BD-554/test_thermal_witness.py": "bab540c14180dfe17d46a7e33527daf273d31328dc1918452a476d7dc29bb4c7",
-      "docs/delivery/BD-554/thermal.py": "656acc3cb68f6cb3e8f43031c00b355d586a1550c2557c84cd692b322b1bccd9",
+      "docs/delivery/BD-554/thermal.py": "a75a1ede0966bc8e0a72844c456e35f145d2daa701972d15cddbd0825e0db23c",
       "docs/delivery/BD-554/thermal_activity.py": "826cbea83a8d4e9bbfcb344e3a08a9980eea5874060984b7262c1fe1c64820c6",
       "docs/delivery/BD-554/thermal_crystal.py": "434cc9a74d9d4b5c6a9bea5e3206fe4a08a7d6afd32fd796cb59e8ce3de7a97a",
       "docs/delivery/BD-554/thermal_equilibrium.py": "a1d4c7aadeffbe3d5c2a85519546117cf3a008d81a31694c1a1bf15b4b962a0f",
       "docs/delivery/BD-554/thermal_estimates.py": "a5a48dec340df30bf3389aa7ee4c006821be74ab5ce46d4115be0958a68c6a92",
       "docs/delivery/BD-554/thermal_history.py": "d064111e33506bdf21e321705dcdcb368822a2647686845aa3b84cdbcf41f6e6",
+      "docs/delivery/BD-554/thermal_panel.py": "02c3c5f3cf4031eae6b3e59bd5e5f2f802b5ca647fc62ba567b2e4cc875b1cdd",
       "docs/delivery/BD-554/thermal_pressure.py": "e04b285c5a85a1ff55c49796663b7e75193e45f5aa08b38cccf2ec54cae0a356",
       "docs/delivery/BD-554/thermal_readout.py": "dee409ba0ad7831d2364ce251b2b0284dc37319addeba9ea3b4638b9d3863dce",
       "docs/delivery/BD-554/thermal_witness.py": "0781af7230bb5ee5516143424c49d7e4e8dd6ab723ad3ae4b4e1415152a0614f",
@@ -400,7 +402,7 @@
       "planning/tools/check_negative_verdicts.py": "841a368166224db0ea9abff123c63acfdfc8fdffee478021565cba8e2cf5717e",
       "planning/tools/check_novelty.py": "c427b70c366a724a322150902bd5095b7a648b31eaf7aef13ec3b0146afe5687",
       "planning/tools/check_opensmiles.py": "14fb0d3648d0e6ad690bab7d7390d4cb818fd0ac9f16bfd40720f3b9286c8424",
-      "planning/tools/check_research_suite.py": "43e4600092e60b18b86b8095a05f736177ccf10dd7f5094d77fea80848e7e5db",
+      "planning/tools/check_research_suite.py": "2ce0450a5683055d3d79f1153754ba3a8000255f8450ca775f546688b14da2ca",
       "planning/tools/check_standards.py": "942e6420d258d66331123b2f1f8314fddb67775497027816b3fe1b2be87da4aa",
       "planning/tools/check_statements.py": "dfce22bed93e7a42be4020cb43ddabb64bb08f740f799f25caf9bb3427478cf1",
       "planning/tools/check_trust_model.py": "954138d9a49b0212129c3777d789dbfe4ae273ead06f62ea082b141423c67fe7",
@@ -409,7 +411,7 @@
       "planning/tools/test_check_negative_verdicts.py": "8f24897857dddf06980453e8c1b87a50da976ece087f2a94f133703ab13983d6",
       "planning/tools/test_check_novelty.py": "cd9a8071c89982e0d6da710b6b410b1906ff1a52b3f9bb023a63d840d85fa931",
       "planning/tools/test_check_opensmiles.py": "741792706f2124d36f126fe7530b144100e1489b90ce20d69b34877ed271cc1b",
-      "planning/tools/test_check_research_suite.py": "2d29d89077fedd3d9db266a96995d657950f199e05226e85d7f506f7972703cd",
+      "planning/tools/test_check_research_suite.py": "867fe4d13c1a32cf370a2d011b85597b58da385f136f3b6c0600d6da1e134adc",
       "planning/tools/test_check_standards.py": "7ab6d726f1428f30b337a1d4968c84fc3930710ad1c5417df5dc6bb47217338e",
       "planning/tools/test_check_statements.py": "35f8b8d92bebc38b46e9c04504b90265622e4a26a77a5e220ba58dbcdef2150f",
       "planning/tools/test_check_trust_model.py": "9f27d48ea6f563503644b8e8d525108634870f637dc8be40b88e518bdf8308fa",
@@ -736,12 +738,14 @@
     },
     "pressure_checks": {
       "tests": [
-        "docs/delivery/BD-554/test_thermal_pressure.py"
+        "docs/delivery/BD-554/test_thermal_pressure.py",
+        "docs/delivery/BD-554/test_thermal_panel.py"
       ],
       "coverage": "Pressure changes, consistency across compositions, competing last crystals, refusal of observed or inconsistent queries and achievable endpoints for missing readings. Cross-checks use linear optimization and enumeration.",
-      "limits": "The two pressure replays use exposed panels. Conditional intervals use other blends at the target pressure. Original extrapolation failures stand.",
+      "limits": "The four pressure replays use exposed panels. Conditional intervals use other blends at the target pressure. Original extrapolation failures stand.",
       "sensitivity": "A control copy passed all 12 pressure tests. Each of 12 separate alterations failed an assertion, including a lost entropy constraint, reversed or loose endpoints, omitted long cycles, acceptance of observed conditions and leakage of omitted readings. The lost entropy constraint required a new three-reading example.",
-      "branches": "The 10 additional cases exercise unknown crystals, uncertain anchor slopes, exposed-label exclusion and minimum pressure dependence. The unchanged 22-test pressure file passed. All 12 new changes in isolated copies triggered assertions. The pressure-branches replay covers 62 fixed compositions. No new independent data."
+      "branches": "The 10 additional cases exercise unknown crystals, uncertain anchor slopes, exposed-label exclusion and minimum pressure dependence. The unchanged 22-test pressure file passed. All 12 new changes in isolated copies triggered assertions. The pressure-branches replay covers 62 fixed compositions. No new independent data.",
+      "joint": "15 cases cover shared pure temperatures, competing branches, ratios, partial measurements and absent targets. Each of 15 deliberate changes triggered an assertion in isolation. A second log-space optimizer agreed on 22 rate calculations and 117 conditional alcohol intervals. The 69 ester refusals are retained."
     }
   },
   "web_command": "OUT_DIR=<built site> bun test web/src web/browser",
@@ -768,11 +772,15 @@
       "alcohol-events",
       "alcohol-branches",
       "alcohol-transfer",
-      "lattice-transfer"
+      "lattice-transfer",
+      "pressure-transfer",
+      "pressure-missing",
+      "pressure-branches",
+      "pressure-joint"
     ],
-    "passed": 22,
+    "passed": 26,
     "scope": "Opt-in local replays of exposed data, excluded from the public test count. See the Run section in docs/delivery/BD-554/README.md.",
-    "negative_control": "A separate invocation rejected the acoustic archive for crystal and an incomplete archive for acid-sources. The valid acid replay still passed. The command returned 1 and recorded both failures. The surface replay rejected a different solver revision and a modified masses input separately before prediction. The contact replay rejected one substituted trace among 270 and suppressed private paths in the failure report. The diacid runner rejected a missing archive, a changed forecast digest, a changed last-solid assignment and substitution of the abstract score for the original result. The triglyceride replay rejected a missing archive and separate byte changes to a source, the projection, the forecast and the older controls. It reproduced all results starting from only the five source files. The common bath replay rejected a missing archive and a one-byte change to the trilaurin source. The rounded triester readout rejected a missing archive. Its fixed 2% cutoff failed to resolve a 2 percentage point blank error. The triester assay uses synthetic 6% and 7% readings on exposed source cards. Missing inputs fail. The direct CLI also detected a between-card gap and inconsistent repeats. The alcohol replay refused a missing file and one extra byte. The complete original score, including only one pair median of five within 3 K, must reproduce. The liquid stability replay rejected separate single-byte changes to a calorimetry article and a WebBook transition table. The competing crystal and original UNIFAC replays each refused a missing archive and a changed SI transition table. The event and branch replays rejected a missing archive and an altered article. Prediction input reproduced with the archived property values removed. The transfer replays reject missing inputs and modifications to the alcohol article or lattice forecast."
+    "negative_control": "A separate invocation rejected the acoustic archive for crystal and an incomplete archive for acid-sources. The valid acid replay still passed. The command returned 1 and recorded both failures. The surface replay rejected a different solver revision and a modified masses input separately before prediction. The contact replay rejected one substituted trace among 270 and suppressed private paths in the failure report. The diacid runner rejected a missing archive, a changed forecast digest, a changed last-solid assignment and substitution of the abstract score for the original result. The triglyceride replay rejected a missing archive and separate byte changes to a source, the projection, the forecast and the older controls. It reproduced all results starting from only the five source files. The common bath replay rejected a missing archive and a one-byte change to the trilaurin source. The rounded triester readout rejected a missing archive. Its fixed 2% cutoff failed to resolve a 2 percentage point blank error. The triester assay uses synthetic 6% and 7% readings on exposed source cards. Missing inputs fail. The direct CLI also detected a between-card gap and inconsistent repeats. The alcohol replay refused a missing file and one extra byte. The complete original score, including only one pair median of five within 3 K, must reproduce. The liquid stability replay rejected separate single-byte changes to a calorimetry article and a WebBook transition table. The competing crystal and original UNIFAC replays each refused a missing archive and a changed SI transition table. The event and branch replays rejected a missing archive and an altered article. Prediction input reproduced with the archived property values removed. The transfer replays reject missing inputs and modifications to the alcohol article or lattice forecast. All four pressure replays rejected a missing archive and independent one-byte changes to either pressure source."
   },
   "weighing_oracle": {
     "command": "bun web/src/weigh-oracle.ts 100000 --allow-legacy",

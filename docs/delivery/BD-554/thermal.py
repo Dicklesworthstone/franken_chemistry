@@ -472,6 +472,7 @@ def calculate(op, args):
                  "pressure_drift": thermal_pressure.pressure_drift,
                  "pressure_panel": thermal_panel.pressure_panel,
                  "pressure_contrast": thermal_panel.pressure_contrast,
+                 "pressure_projection": thermal_panel.pressure_projection,
                  "phase_contrast": activity.phase_contrast,
                  "phase_partition": activity.phase_partition,
                  "phase_readout": activity.phase_readout,

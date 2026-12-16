@@ -33,6 +33,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Could any shared shift explain the pressure experiments? | [Test the pressure and liquid assumptions separately](#testing-pressure-transfer) |
 | What temperatures are still possible at a missing pressure point? | [Bound one unmeasured condition](#bounding-a-missing-reading) |
 | How much of the pressure error comes from crystal choice? | [Allow either crystal at each pressure](#pressure-response-of-competing-crystals) |
+| Which pure measurements would help most? | [Compare blends, eliminate shared melting curves and identify missing inputs](#sharing-pure-melting-curves) |
 | Can the components share a crystal lattice? | [Calculate a liquidus from phase functions](../../lab-notebook/thermal-memory/extension/PARAFFINS.md#calculator) · [Two masked alkane diagrams](../../lab-notebook/thermal-memory/extension/PARAFFINS.md) |
 | Can a different crystal model explain the errors? | [Fifteen binary diagrams](../../lab-notebook/thermal-memory/extension/LATTICES.md) · [Test liquid activity and predict solid compositions](../../lab-notebook/thermal-memory/extension/LATTICES.md#calculator) |
 | What do liquid free energies imply about melting? | [Compute activity and a melting bracket](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) · [Nine masked diacid diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md) |
@@ -354,6 +355,122 @@ the coexisting liquid composition and identify the solid at 80 MPa. Activity var
 changing fusion properties, mixed crystals and measurement discrepancies remain possible.
 The original [pressure decision](../../lab-notebook/thermal-memory/transfer.md) stands.
 
+## Sharing pure melting curves
+
+**Estimated, after reveal.** A separate fit for each blend can assign different melting points
+to the same pure compound at the same pressure. `pressure_panel` assigns one shared point within
+each measured pure band. Supply `observations` and `pure` as for `pressure_consistency`. The output
+brackets the least possible maximum change in ln r per MPa over the measured compositions.
+Zero means these observations allow constant factors. A null interval means even arbitrary
+pressure changes cannot work. `conflicting_rows` uses zero-based observation indices.
+
+Set `ordered` to true to require that, within a binary, a branch temperature cannot fall as the
+liquid becomes richer in that species at fixed pressure. This assumes a stable homogeneous liquid,
+positive partial entropy of fusion along the branch and separate pure crystals. The concentration
+derivative of the liquid chemical potential is nonnegative under stability. Dividing by that entropy
+gives the slope of the equilibrium temperature. The default omits this extra constraint.
+
+At pressure p, a branch covering lower limit L needs m(p) ≥ L. For each observation with upper
+limit U at q and the same fraction (or richer in that species when ordered), it also needs
+
+`m(p) ≥ m(q) (L/U) exp(−k |p−q|)`.
+
+These tests suffice. At each composition and p, take the smallest of 1 and all the applicable
+`(U/m(q)) exp(k |p−q|)` caps as that branch's factor. This choice respects ordering and the
+logarithmic rate limit. The solver propagates lower bounds on shared pure values, trying both
+branches when needed. It relaxes exponential constraints outwards for exclusions and independently
+recomputes a sufficient rate for its feasible pure values. In `upper_witness`, `covers_lower_bound`
+names one branch that reaches each L. Another branch may be hotter. A search that exhausts its
+budget refuses.
+
+| Exposed mixtures | Minimum log rate per MPa | With composition ordering |
+|---|---:|---:|
+| [Alcohols](https://trc.nist.gov/ThermoML/10.1021/acs.jced.5b00330.html), 195 readings | 0 | 0 |
+| [Ethyl esters](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.09.007.html), 115 readings | 0.0000267073 | 0.0000479072 |
+
+Even ethyl dodecanoate with ethyl hexadecanoate, where each trace passed separately, needs
+0.0000214497 per MPa when sharing pure points. ThermoML group 15 rows 17, 20, 31 and 34 suffice.
+
+### Six readings remove the pure inputs
+
+`pressure_contrast` takes only `observations`. At one pressure, a colder mixture richer in B
+rules out B as the last crystal of a warmer A+B mixture when the temperature bands are disjoint.
+The warmer mixture must reach its lower limit on A. Compare that limit with the upper limit
+for the same composition at a second pressure. Repeat in the opposite direction with A+C.
+
+For example, these synthetic data force A at 1 MPa in A+B and at 3 MPa in A+C.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"pressure_contrast","inputs":{"observations":[
+ {"pair":["A","B"],"x_first":0.8,"pressure_Pa":1000000,"temperature_K":[270,270]},
+ {"pair":["A","B"],"x_first":0.7,"pressure_Pa":1000000,"temperature_K":[245,245]},
+ {"pair":["A","B"],"x_first":0.8,"pressure_Pa":3000000,"temperature_K":[270,270]},
+ {"pair":["A","C"],"x_first":0.8,"pressure_Pa":3000000,"temperature_K":[297,297]},
+ {"pair":["A","C"],"x_first":0.7,"pressure_Pa":3000000,"temperature_K":[245,245]},
+ {"pair":["A","C"],"x_first":0.8,"pressure_Pa":1000000,"temperature_K":[270,270]}]}}
+JSON
+```
+
+The two lower-to-upper ratios multiply to 1.1. The pure ratio cancels, so k must reach at
+least ln(1.1)/4 per MPa. The full studies give 0 conflicts in 1,997 opposing comparisons for
+alcohols and 19 in 1,463 for esters. These comparisons share readings. A null result cannot
+establish consistency.
+
+The strongest contrast involves **ethyl tetradecanoate**. Each entry below gives the ThermoML
+group and one-based row. The CLI instead indexes the input array from zero.
+
+| Pressure | Forced last | Rules out the partner | Upper limit at the other pressure |
+|---|---|---|---|
+| 20 MPa | 18/7 | 18/5 | 18/19 |
+| 80 MPa | 13/29 | 13/30 | 13/11 |
+
+The product F = L(18/7) L(13/29) / [U(18/19) U(13/11)] is about 1.00576542. One factor
+must change by a multiplicative ratio of at least √F, about 1.00288. The implied lower bound
+ln(F)/120 matches the ordered joint result to the solver precision. No recorded crystal labels
+or pure temperatures enter this comparison. Removing any of the six leaves no direct contrast
+in that subset. With the measured pure bands, even the five rows excluding 13/30 suffice.
+
+Widening every band by e on each side can erase the contrast by losing either forced
+assignment or bringing the product down to one. The first threshold is half the smaller
+forcing gap. For the product threshold, divide the difference of the two products by the sum
+of the four endpoints. The smaller threshold is about **0.413 K** here. This is necessary for
+zero drift and does not guarantee a joint fit. Recheck the two compositions at both pressures,
+the two colder neighbors and the actual last crystals. Composition mismatch, nonideal phases,
+thermal history and measurement errors can also explain the conflict.
+
+### Recovering a missing reading
+
+Use `pressure_projection` with the same `observations` and `target` as `pressure_interval`.
+Leave out `pure` or supply a subset of pure measurements for the target species. The calculator
+first checks joint feasibility with ordered, constant factors. Each forced branch gives lower
+bounds on m(p)/m(q). Multiply along pressure paths to combine measurements from different
+blends. A richer composition caps a branch at the target. A leaner one supplies a floor if that
+branch was last. An uncertain last crystal requires taking the lower of the two possible floors.
+The reported range is an outer bound. The refusal fields `uncapped_species` and `missing_lower`
+distinguish a missing upper limit from an unresolved lower limit.
+
+Repeat the [same omissions](#bounding-a-missing-reading), withholding all three high pressures
+together for each pair. Try no pure points first. For an unsupported query, try subsets of
+the two species' pure points at 0.1, 20 and the target MPa, smallest first. Break ties by pressure
+then species, without scoring the answer. The minimum applies to this rule and input menu only.
+
+| Alcohol comparison | Intervals | Centers inside | Median width |
+|---|---:|---:|---:|
+| Ordered branches, no pure inputs | 54/117 | 54/54 | 6.66 K |
+| Shared shift on those same queries | 54/54 | 53/54 | 4.40 K |
+| Ordered branches with targeted recovery | 117/117 | 115/117 | 6.57 K |
+| Shared shift on all queries | 117/117 | 114/117 | 4.50 K |
+
+All 63 unsupported queries include 1-dodecanol. Its pure target temperature alone recovers
+33. A further 12 need two pure readings, nine need three and nine need four. The procedure
+reuses just eight distinct readings for 1-dodecanol and 1-tetradecanol at 0.1, 40, 60 and
+80 MPa. The two center misses are group 19 rows 13 and 15. All uncertainty bands overlap,
+as expected from the feasible full panel. The extra center coverage comes with wider intervals.
+All 69 ester queries refuse because the remaining mixtures already contradict constant ordered
+branches. These are conditional calculations at pressures observed in other blends, with nominal
+fractions and simultaneous temperature bands. They provide no independent extrapolation test.
+
 ## Run
 
 Python 3.10+ suffices for ideal point estimates, ideal weighing ranges, mixing and ideal equilibrium screening.
@@ -404,6 +521,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `pressure-transfer` | [Pressure consistency](#testing-pressure-transfer). Same workspace as `thermal`. Reads only the two pinned pressure files. |
 | `pressure-missing` | [Missing readings](#bounding-a-missing-reading). Same two files as `pressure-transfer`. Runs `pressure_transfer.py --missing`. |
 | `pressure-branches` | [Competing crystals](#pressure-response-of-competing-crystals). Use the `thermal` workspace including the 2019 and 2014 pure-property sources. Runs `pressure_transfer.py --branches`. |
+| `pressure-joint` | [Shared melting curves and missing inputs](#sharing-pure-melting-curves). Uses the two pinned pressure files. Runs `pressure_transfer.py --joint`. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |
@@ -425,6 +543,7 @@ python3 -I -B "$D/test_thermal.py"
 python3 -I -B "$D/test_thermal_crystal.py"
 python3 -I -B "$D/test_thermal_equilibrium.py"
 python3 -I -B "$D/test_thermal_pressure.py"
+python3 -I -B "$D/test_thermal_panel.py"
 python3 -I -B "$D/test_thermal_phase_curve.py"
 python3 -I -B "$D/test_thermal_lattices.py"
 python3 -I -B "$D/test_thermal_activity.py"

@@ -1,9 +1,9 @@
-"""Post-reveal tests of two pressure laws on the original microscopy panels."""
-from collections import defaultdict
+"""Post-reveal pressure tests on the original microscopy panels."""
+from collections import Counter, defaultdict
 from decimal import Decimal
 from hashlib import sha256
 import json
-from itertools import product
+from itertools import combinations, product
 from math import log
 from pathlib import Path
 from statistics import mean, median
@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal
+import thermal_panel
 from thermal_equilibrium import outward
 from thermal_estimates import DomainError, report
 
@@ -340,7 +341,144 @@ def branches(doi):
                            for key, estimates in calculations.items()})
 
 
+def projection_fold(training, targets, pure):
+    """Select by support and number of anchors only. No omitted reading enters this function."""
+    try:
+        base = thermal_panel.projection_panel(training)
+    except DomainError as exc:
+        if exc.detail["cause"] != "inconsistent constant ordered branches":
+            raise
+        return {i: dict(status="inconsistent") for i in targets}
+    by_key = {(r["species"], r["pressure_Pa"]): r for r in pure}
+    panels = {(): base}
+
+    def solve(keys, target):
+        if keys not in panels:
+            panels[keys] = thermal_panel.projection_panel(training, [by_key[k] for k in keys])
+        try:
+            return thermal_panel.project(panels[keys], target)["temperature_K"]
+        except DomainError as exc:
+            if exc.detail["cause"] != "insufficient pressure ratio support":
+                raise
+            return None
+
+    results = {}
+    for i, target in targets.items():
+        initial = solve((), target)
+        if initial is not None:
+            results[i] = dict(status="unassisted", span=initial, anchors=())
+            continue
+        # Compare both target singletons. Break ties deterministically by pressure,
+        # then species. Test larger subsets until one supports both bounds.
+        q = target["pressure_Pa"]
+        pair = sorted(target["pair"])
+        options = [(s, p) for p in (100_000, 20_000_000, q) for s in pair]
+        singles = [s for s in pair if solve(((s, q),), target) is not None]
+        found = None
+        for n in range(1, len(options)+1):
+            for keys in combinations(options, n):
+                span = solve(keys, target)
+                if span is not None:
+                    found = dict(status="assisted", span=span, anchors=keys, single_at_target=singles)
+                    break
+            if found:
+                break
+        results[i] = found or dict(status="unsupported")
+    return results
+
+
+def projection_scores(rows, pure, locations, centers):
+    results, shift = {}, {}
+    for pair in sorted({tuple(row["pair"]) for row in rows}):
+        training, targets = fold(rows, pair)
+        results.update(projection_fold(training, targets, pure))
+        for i, target in targets.items():
+            try:
+                shift[i] = thermal.estimate(dict(operation="pressure_interval",
+                                                 inputs=dict(observations=training, target=target)))["temperature_K"]
+            except DomainError as exc:
+                if exc.detail["cause"] != "inconsistent common pressure shift":
+                    raise
+    require(set(results) == {i for i, r in enumerate(rows) if r["pressure_Pa"] > 20_000_000}, "missing query")
+
+    def score(spans):
+        widths, misses, disjoint = [], [], []
+        for i, (lo, hi) in spans.items():
+            widths.append(hi-lo)
+            if not Decimal(lo) <= centers[i] <= Decimal(hi):
+                misses.append(locations[i])
+            left, right = rows[i]["temperature_K"]
+            if right < lo or hi < left:
+                disjoint.append(locations[i])
+        return dict(count=len(widths), median_width_K=round(median(widths), 8) if widths else None,
+                    max_width_K=round(max(widths), 8) if widths else None, center_misses=misses, disjoint=disjoint)
+
+    spans = {i: r["span"] for i, r in results.items() if "span" in r}
+    initial = {i: s for i, s in spans.items() if not results[i]["anchors"]}
+    matched = initial.keys() & shift.keys()
+    return dict(attempts=len(results), outcomes=Counter(r["status"] for r in results.values()),
+                unassisted=score(initial), with_recovery=score(spans),
+                anchors_per_query=Counter(len(results[i]["anchors"]) for i in spans),
+                distinct_anchors=sorted({k for i in spans for k in results[i]["anchors"]}),
+                single_at_target=Counter(s for r in results.values() for s in r.get("single_at_target", [])),
+                matched=score({i: initial[i] for i in sorted(matched)}),
+                shift_matched=score({i: shift[i] for i in sorted(matched)}))
+
+
+def joint(doi):
+    rows, pure, locations, centers = panel(doi)
+    projections = projection_scores(rows, pure, locations, centers)
+
+    def test(ids, ordered):
+        def solve(indices):
+            return thermal.estimate(dict(operation="pressure_panel",
+                                         inputs=dict(observations=[rows[i] for i in indices], pure=pure,
+                                                     ordered=ordered)))
+        answer = solve(ids)
+        interval = answer["minimum_log_rate_per_MPa"]
+        require(interval is not None, "no joint fit at any rate")
+        subset = [ids[i] for i in answer["conflicting_rows"]]
+        if subset:
+            check = solve(subset)["minimum_log_rate_per_MPa"]
+            require(check and check[0] > 0 and check[1] >= interval[0], "joint conflict did not reproduce")
+            # Keep a small replayable obstruction. No claim of minimum cardinality.
+            for i in subset.copy():
+                smaller = [j for j in subset if j != i]
+                if smaller and solve(smaller)["minimum_log_rate_per_MPa"][0] >= interval[0]-1e-12:
+                    subset = smaller
+        return dict(minimum_log_rate_per_MPa=interval, conflict=[locations[i] for i in subset])
+
+    def both(ids):
+        return dict(readings=len(ids), unordered=test(ids, False), ordered=test(ids, True))
+
+    pairs = defaultdict(list)
+    for i, row in enumerate(rows):
+        pairs[tuple(row["pair"])].append(i)
+    contrast = thermal.estimate(dict(operation="pressure_contrast", inputs=dict(observations=rows)))
+    strongest = contrast["strongest"]
+    if strongest:
+        keys = ("at_lower_pressure", "at_higher_pressure")
+        ids = [i for key in keys for i in strongest[key]]
+        def count(sub):
+            return thermal_panel.pressure_contrast([rows[i] for i in sub])["conflicts"]
+        require(count(ids) and all(not count(ids[:i]+ids[i+1:]) for i in range(len(ids))),
+                "direct contrast did not reproduce or was redundant")
+        for key in keys:
+            strongest[key] = [locations[i] for i in strongest[key]]
+        contrast["basis"] = "ThermoML group and one-based row for forced, blocking and limiting readings."
+    return dict(sha256=STUDIES[doi][0], family=both(range(len(rows))),
+                pairs=[dict(pair=list(pair), **both(ids)) for pair, ids in sorted(pairs.items())],
+                mixture_only=contrast, projections=projections)
+
+
 def main():
+    if sys.argv[1:] == ["--joint"]:
+        return report(studies={doi: joint(doi) for doi in STUDIES},
+                      basis="Exposed panels at nominal conditions. Shared pure points with and without "
+                            "composition ordering. Mixture contrasts use no pure data. Projections omit "
+                            "40, 60 and 80 MPa together per pair. Recovery adds the first smallest subset "
+                            "of pure bands at 0.1, 20 and target MPa sufficient for this bounding method. "
+                            "Matched shift uses the same unassisted queries. No independent validation.")
     if sys.argv[1:] == ["--branches"]:
         return report(studies={doi: branches(doi) for doi in STUDIES},
                       basis="Exposed panels. Component and pool use original inputs. Force_label uses recorded "
@@ -357,7 +495,7 @@ def main():
                             "expected for a feasible full panel. Center misses identify the ThermoML group "
                             "and one-based row. No independent validation.")
     if sys.argv[1:]:
-        raise SystemExit("usage: pressure_transfer.py [--missing|--branches]")
+        raise SystemExit("usage: pressure_transfer.py [--missing|--branches|--joint]")
     return report(studies={doi: evaluate(doi) for doi in STUDIES},
                   basis="Exposed pressure panels. Interior compositions only. Assume simultaneous temperature "
                         "bands and nominal pressures. Only pure_free varies composition by the indicated "
