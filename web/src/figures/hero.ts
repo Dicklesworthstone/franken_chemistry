@@ -7,7 +7,7 @@
 import { beaker, type Pins } from "./beaker";
 import { engine } from "./engine";
 import { $, $$, fit, loop, range, reduced, seg, toggle } from "./lib";
-import { FOAM, foamArgs, foamView, receiptValue, span } from "./shared";
+import { FOAM, foamArgs, foamView, receiptDigits, setIv, type Iv } from "./shared";
 
 const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 /** The CO₂ from 5 g of water, the top of the slider: the foam's full rise. */
@@ -54,11 +54,19 @@ export default async function hero(root: HTMLElement) {
   await pause();
   const e = await ready;
 
-  /** One readout: its value, and the tag that says what kind of number it is. */
-  const pin = (id: string, value: string, tag: "input" | "computed" | "refused", label?: string) => {
+  /** One readout: its value, and the tag that says what kind of number it is. A computed value is written from the
+   * engine's exact endpoints and carries them (FW-69.02); plain text replaces it, endpoints and all. */
+  type Computed = { pre?: string; v: Iv; d?: number; unit: string };
+  const pin = (id: string, value: string | Computed, tag: "input" | "computed" | "refused", label?: string) => {
     const el = pins.get(id);
     if (!el) return;
-    $(el, "b").textContent = value;
+    const b = $(el, "b");
+    if (typeof value === "string") b.textContent = value;
+    else {
+      const s = document.createElement("span");
+      setIv(s, value.v, value.d ?? 1);
+      b.replaceChildren(value.pre ?? "", s, ` ${value.unit}`);
+    }
     if (label) $(el, "span").textContent = label;
     const t = $(el, "em");
     t.className = `tag ${tag}`;
@@ -71,6 +79,7 @@ export default async function hero(root: HTMLElement) {
     const answer = e.pu(foamArgs(state.dry ? null : state.water, state.index, state.iso));
     const refused = answer.status !== 0;
     root.toggleAttribute("data-refused", refused);
+    root.setAttribute("data-status", String(answer.status));
     refusal.hidden = !refused;
     for (const el of okRows) el.hidden = refused;
     const isoName = state.iso === "mdi" ? "Polymeric MDI" : "TDI 80/20";
@@ -87,7 +96,7 @@ export default async function hero(root: HTMLElement) {
       return;
     }
     const v = foamView(answer.json, state.index);
-    n("iso").textContent = span(v.iso);
+    setIv(n("iso"), v.exact.iso);
     n("water").textContent = `${Math.round(v.share * 100)}%`;
     n("polyol").textContent = `${Math.round((1 - v.share) * 100)}%`;
     bar("water").style.flexGrow = v.share.toFixed(4);
@@ -95,15 +104,15 @@ export default async function hero(root: HTMLElement) {
     receipts.forEach((el, i) => {
       el.classList.remove("off");
       const r = v.receipts[i];
-      if (r) $(el, "[data-v]").textContent = receiptValue(r, i);
+      if (r) setIv($(el, "[data-v]"), r.x, receiptDigits(i));
     });
     // Below index 100 the isocyanate runs short and which hydrogens it reaches is not computed, so these are bounds.
     const most = state.index < 100 ? "≤ " : "";
     pin("water", `${g(state.water)} g`, "input");
-    pin("iso", `${span(v.iso)} g`, "computed", `${isoName} to weigh`);
-    pin("co2", `${most}${span(v.co2, 3)} mol`, "computed");
-    pin("urea", `${most}${span(v.urea, 3)} mol`, "computed");
-    pin("urethane", `${most}${span(v.oh, 3)} eq`, "computed");
+    pin("iso", { v: v.exact.iso, unit: "g" }, "computed", `${isoName} to weigh`);
+    pin("co2", { pre: most, v: v.exact.half, d: 3, unit: "mol" }, "computed");
+    pin("urea", { pre: most, v: v.exact.half, d: 3, unit: "mol" }, "computed");
+    pin("urethane", { pre: most, v: v.exact.oh, d: 3, unit: "eq" }, "computed");
     gl?.set({ rise: Math.min(1, v.co2 / MAX_CO2), iso: state.iso, refused: false });
     view?.poke();
   }

@@ -10,6 +10,9 @@ import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright-core";
 import { checkNotebook } from "./check-notebook";
 import robot from "../../docs/lab-notebook/contact/robot.json";
+import { rustAtBuild } from "./facts";
+import { FOAM, foamArgs } from "./figures/shared";
+import { checkPage, heroProblems } from "./page-check";
 
 const base = new URL(process.argv[2] ?? "http://localhost:8787").origin;
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -22,6 +25,13 @@ const watch = (page: Page) => {
   return page;
 };
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+/** FW-69.02 on live values: what the page shows now against the engine answers it carries, and the engine run here. */
+const agrees = (html: string, where: string, floor = 1) => {
+  const r = checkPage(html, where);
+  assert.deepEqual(r.problems, [], `${where} disagrees with the engine`);
+  assert(r.intervals + r.verdicts + r.refusals >= floor, `${where}: nothing checked`);
+  return r;
+};
 
 try {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
@@ -52,11 +62,24 @@ try {
       el.value = v;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }, value);
+  const engine = rustAtBuild();
+  /** The hero now, against the engine run here for the same recipe. */
+  const heroAgrees = async (water: number | null, index: number, iso: string) => {
+    const html = await hero.evaluate((el) => el.outerHTML);
+    assert.deepEqual(heroProblems(html, engine.pu(foamArgs(water, index, iso)), `live hero ${water} g, ${index}, ${iso}`), []);
+    agrees(html, "live hero");
+  };
+  await heroAgrees(FOAM.water, FOAM.index, "tdi");
   await slide("water", "2");
   assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.2220–0.2221");
+  await heroAgrees(2, FOAM.index, "tdi");
   await slide("water", "3.5");
   assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.3885–0.3886");
+  // Below index 100 the pins are bounds; the numbers behind them are still the engine's.
+  await slide("index", "95");
+  await heroAgrees(3.5, 95, "tdi");
   await hero.locator("[data-toggle=dry]").click();
+  await heroAgrees(null, 95, "tdi");
   assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
   assert.equal(await hero.getAttribute("data-refused"), "");
   assert.equal(await hero.locator(".receipts li.off").count(), 4);
@@ -64,6 +87,8 @@ try {
   assert.equal(await hero.getAttribute("data-refused"), null);
   await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
   assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
+  await heroAgrees(3.5, 95, "mdi");
+  await slide("index", String(FOAM.index));
 
   /* The rigor section: two ladders whose first three steps run today (FW-57's certificate and FW-58's second checker
      have shipped) and whose last step, FW-59's proof, is on the bench; one card per bead program FW-56 to FW-62; a nav link. */
@@ -272,6 +297,10 @@ try {
   );
   assert.equal(unnamed, 0, "Unnamed controls");
 
+  // Every figure on the landing page has answered in this tab by now.
+  const live = agrees(await page.content(), "live /", 12);
+  assert(live.verdicts >= 6, `live /: only ${live.verdicts} verdicts`);
+
   /* The palette, from the keyboard. */
   await page.keyboard.press("/");
   const palette = page.locator("dialog.palette[open]");
@@ -444,6 +473,7 @@ try {
   assert.match(await tryBox.locator(".cx-frac").first().innerText(), /^49934333975032833\/200000000000000 to 124852015324615239\/500000000000000$/);
   assert.match(await tryBox.locator("[data-time]").innerText(), /\(2 calls\)\.$/);
   assert.equal(await tryBox.locator(".mol-facts .cs.verified").innerText(), "Verified");
+  assert(agrees(await tryBox.evaluate((el) => el.outerHTML), "live console formula").intervals >= 1);
   await consoleRun(cx, "C8H18 + O2 -> CO2 + H2O", "Balanced: 2 C8H18 + 25 O2 → 16 CO2 + 18 H2O.");
   assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as a reaction · sent to fc_formula --balance/);
   assert.deepEqual(await tryBox.locator(".bal-eq .coef").allInnerTexts(), ["2", "25", "16", "18"]);
@@ -454,6 +484,7 @@ try {
   await tryBox.locator("button[data-input]", { hasText: "stray" }).click();
   await cx.waitForFunction(() => document.querySelector("#try [data-say]")?.textContent === "Refused with FCHEM-IO-SMILES-SYNTAX.");
   assert.equal(await tryBox.locator(".refusal-card .rc").innerText(), "FCHEM-IO-SMILES-SYNTAX");
+  assert.equal(agrees(await tryBox.evaluate((el) => el.outerHTML), "live console refusal").refusals, 1);
   assert.equal(await tryBox.locator(".cx-at mark").innerText(), "!");
   assert.equal(await tryBox.locator("button[data-input][aria-pressed=true]").textContent(), "Aspirin with a stray !");
   await consoleRun(cx, "C8H18 + O2 ->", "Add the products after the arrow.");

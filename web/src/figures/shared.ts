@@ -91,12 +91,17 @@ export function foamView(json: unknown, index: number) {
   const j = json as { quantities: Record<string, Q>; receipts: { operation: string; output: Q }[] };
   const q = j.quantities;
   const r = (k: string) => [frac(q[k]!.lo), frac(q[k]!.hi)] as [number, number];
+  /** The engine's exact endpoints, which every display rounds from (FW-69.02). */
+  const x = (k: string) => [q[k]!.lo, q[k]!.hi] as [string, string];
   const oh = r("hydroxyl_equivalents");
   const water = r("water_equivalents")[0];
   const nco = r("required_nco_equivalents");
   const active = r("total_active_h_equivalents");
+  const waterX = q["water_equivalents"]!.lo;
   return {
     iso: r("required_isocyanate_mass"),
+    /** Exact endpoints for display: the dose, the hydroxyl equivalents, and half the water equivalents. */
+    exact: { iso: x("required_isocyanate_mass"), oh: x("hydroxyl_equivalents"), half: halve(waterX) },
     oh,
     water,
     nco,
@@ -112,16 +117,92 @@ export function foamView(json: unknown, index: number) {
       const m = x.operation.match(/^(.*?)(?:;\s*(.+)|\s+\(([a-z][^()=*/+]*)\))$/);
       const op = m ? m[1]! : x.operation;
       const note = m ? (m[2] ?? m[3] ?? "") : "";
-      return { op, note, lo: frac(x.output.lo), hi: frac(x.output.hi), unit: x.output.unit ?? "" };
+      return { op, note, lo: frac(x.output.lo), hi: frac(x.output.hi), x: [x.output.lo, x.output.hi] as Iv, unit: x.output.unit ?? "" };
     }),
   };
 }
 export type FoamView = ReturnType<typeof foamView>;
-/** A single value at this precision, or a range rounded outward (see `outward`). */
-export const span = (v: [number, number] | number, d = 1) =>
-  typeof v === "number"
-    ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
-    : outward(v[0], v[1], d, { group: true });
+/** A displayed value: an interval's two endpoints, or one value; a string is the engine's exact decimal or fraction. */
+export type Iv = [number | string, number | string] | number | string;
+/** A single value at this precision (rounded to nearest), or a range rounded outward (see `outward`). */
+export const span = (v: Iv, d = 1) =>
+  Array.isArray(v)
+    ? outward(v[0], v[1], d, { group: true })
+    : (typeof v === "string" ? frac(v) : v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/** Half of an exact value, exactly: one mole of water gives half a mole each of CO2 and urea links. */
+export function halve(v: number | string) {
+  const [n, q] = exactOf(v);
+  return `${n}/${q * 2n}`;
+}
+
+/** The exact endpoints behind a displayed value, for `data-iv` (FW-69.02): "lo hi" for an interval, one value
+ * otherwise. Strings pass through as the engine wrote them; `String` of a double round-trips it exactly. */
+export const ivData = (v: Iv) => (Array.isArray(v) ? `${ivEnd(v[0])} ${ivEnd(v[1])}` : ivEnd(v));
+/** One endpoint as exact text: the engine's string as written, or a double's exact value as a fraction. */
+export function ivEnd(v: number | string) {
+  if (typeof v === "string") return v;
+  const [n, q] = exactOf(v);
+  return q === 1n ? String(n) : `${n}/${q}`;
+}
+/** `outward(lo, hi, d, o)` as HTML that carries the exact endpoints it was rounded from (FW-69.02). */
+export const ivRange = (lo: number | string, hi: number | string, d: number, o: { group?: boolean; trim?: boolean } = {}) =>
+  `<span data-iv="${escape(ivData([lo, hi]))}" data-iv-d="${d}"${o.trim ? " data-iv-trim" : ""}>${outward(lo, hi, d, o)}</span>`;
+/** `span(v, d)` as HTML that carries the exact endpoints it was rounded from. */
+export const ivHtml = (v: Iv, d = 1) => `<span data-iv="${escape(ivData(v))}" data-iv-d="${d}">${span(v, d)}</span>`;
+/** Write `span(v, d)` into `el` with its exact endpoints; `null` removes them, so a refusal leaves none behind. */
+export function setIv(el: Element, v: Iv | null, d = 1) {
+  if (v === null) {
+    el.removeAttribute("data-iv");
+    el.removeAttribute("data-iv-d");
+    return;
+  }
+  el.textContent = span(v, d);
+  el.setAttribute("data-iv", ivData(v));
+  el.setAttribute("data-iv-d", String(d));
+}
+
+const cmp = (a: [bigint, bigint], b: [bigint, bigint]) => {
+  const l = a[0] * b[1];
+  const r = b[0] * a[1];
+  return l < r ? -1 : l > r ? 1 : 0;
+};
+const sub = (a: [bigint, bigint], b: [bigint, bigint]): [bigint, bigint] => [a[0] * b[1] - b[0] * a[1], a[1] * b[1]];
+
+/** Why the text of a `data-iv` element does not stand for its exact endpoints, or null when it does (FW-69.02).
+ * Checked in exact arithmetic, independently of `outward`:
+ * - an interval's shown range contains the exact one, and each shown end is within one unit in the last place of
+ *   its exact end, so a stale or borrowed range fails even when it happens to be wider;
+ * - a single value is within half a unit in the last place;
+ * - the text shows exactly `d` decimals, or at most `d` when trailing zeros are trimmed. */
+export function ivProblem(text: string, iv: string, d: number, trim = false): string | null {
+  const t = text.replace(/[\u2060,\s]/g, "");
+  const m = /^(-?\d+(?:\.\d+)?)(?:–(-?\d+(?:\.\d+)?))?$/.exec(t);
+  if (!m) return `"${text}" is not a number or a range`;
+  const shown = [m[1]!, m[2] ?? m[1]!];
+  const places = (s: string) => (s.split(".")[1] ?? "").length;
+  if (shown.some((s) => (trim ? places(s) > d : places(s) !== d))) return `"${text}" does not show ${trim ? "at most " : ""}${d} decimals`;
+  const ends = iv.trim().split(/\s+/);
+  let exact: [bigint, bigint][];
+  try {
+    exact = ends.map(exactOf);
+  } catch (e) {
+    return `endpoints "${iv}": ${(e as Error).message}`;
+  }
+  const [a, b] = shown.map(exactOf) as [[bigint, bigint], [bigint, bigint]];
+  const ulp: [bigint, bigint] = [1n, 10n ** BigInt(d)];
+  if (exact.length === 2) {
+    const [lo, hi] = exact as [[bigint, bigint], [bigint, bigint]];
+    if (cmp(a, lo) > 0) return `"${text}" starts above the exact lower end ${ends[0]}`;
+    if (cmp(b, hi) < 0) return `"${text}" ends below the exact upper end ${ends[1]}`;
+    if (cmp(sub(lo, a), ulp) >= 0 || cmp(sub(b, hi), ulp) >= 0) return `"${text}" is wider than rounding ${iv} outward`;
+    return null;
+  }
+  if (exact.length !== 1 || m[2]) return `"${text}" against endpoints "${iv}"`;
+  const off = sub(a, exact[0]!);
+  const half: [bigint, bigint] = [1n, 2n * 10n ** BigInt(d)];
+  return cmp(off[0] < 0n ? [-off[0], off[1]] : off, half) > 0 ? `"${text}" is not ${iv} rounded to ${d} decimals` : null;
+}
 /** A formula from a receipt, coloured: names, numbers and operators. Escapes its input. */
 export const paintOp = (s: string) =>
   s.replace(/([A-Za-z_][A-Za-z0-9_]*)|(\d+(?:\.\d+)?)|([=*/+()-])|([&<>"])/g, (m, id, num, op, bad) =>
@@ -134,8 +215,10 @@ export const paintOp = (s: string) =>
           : `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[bad as "&"]};`,
   );
 
-/** A receipt's value as the hero shows it: equivalents to four places, weights and masses to one. */
-export const receiptValue = (r: { lo: number; hi: number }, i: number) => span([r.lo, r.hi], [4, 4, 1, 1][i] ?? 2);
+/** The decimals each receipt shows: equivalents to four places, weights and masses to one. */
+export const receiptDigits = (i: number) => [4, 4, 1, 1][i] ?? 2;
+/** A receipt's value as the hero shows it, rounded from the engine's exact endpoints when it has them. */
+export const receiptValue = (r: { lo: number; hi: number; x?: Iv }, i: number) => span(r.x ?? [r.lo, r.hi], receiptDigits(i));
 
 export interface BenchPreset {
   label: string;
@@ -411,6 +494,12 @@ const time = (micros?: number) =>
     : `<span class="mol-time">${micros < 1000 ? `${micros} µs` : `${(micros / 1000).toFixed(1)} ms`} in your browser</span>`;
 const refusalHtml = (j: Json) =>
   `<div class="refusal-card"><code class="rc">${escape(String(j.code ?? "refused"))}</code><p>${escape(String(j.reason ?? ""))}</p>${j.next_actions?.[0] ? `<p class="next"><b>Next:</b> ${escape(j.next_actions[0])}</p>` : ""}</div>`;
+/** The opening of a verdict, carrying the engine's own `ok`, refusal code and (for a weighing) match status.
+ * The page check (FW-69.02) maps these to the badge it must show, independently of the code that chose the badge. */
+export const verdictOpen = (j: Json, cls = "mol-verdict") =>
+  `<div class="${cls}" data-ok="${j.ok ? 1 : 0}"${j.ok ? "" : ` data-code="${escape(String(j.code ?? ""))}"`}${
+    j.ok && j.command_match?.status ? ` data-match="${escape(String(j.command_match.status))}"` : ""
+  }>`;
 /** "fchem:molecule:cc3507be…3cc0". */
 export const shortId = (id: string) => {
   const cut = id.lastIndexOf(":");
@@ -421,7 +510,7 @@ export const shortId = (id: string) => {
 /** A molar-mass enclosure rounded outward to four decimals (see `outward`). */
 export const enclosureText = (lo: number | string, hi: number | string) => outward(lo, hi, 4);
 export function moleculeCard(j: Json, micros?: number) {
-  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused, not repaired</span>${time(micros)}</div>${refusalHtml(j)}`;
+  if (!j.ok) return `${verdictOpen(j)}<span class="cs refused">Refused, not repaired</span>${time(micros)}</div>${refusalHtml(j)}`;
   const hydrogens = (j.atoms as Json[]).reduce((s, a) => s + a.h, 0);
   const aromatic = (j.bonds as Json[]).some((b) => b.aromatic);
   const sizes = j.ring_sizes as number[];
@@ -432,8 +521,8 @@ export function moleculeCard(j: Json, micros?: number) {
   const open = st.filter((s) => s.state === "unspecified").length;
   const stated = st.length - open;
   const stereo = !st.length ? "none" : [stated ? `${stated} stated` : "", open ? `${open} left unstated, flagged` : ""].filter(Boolean).join(" · ");
-  const mm = j.molar_mass ? enclosureText(j.molar_mass.lo_f64, j.molar_mass.hi_f64) : "";
-  return `<div class="mol-verdict"><span class="cs verified">Exact identity</span>${time(micros)}</div><p class="mol-formula">${hillHtml(j.formula)}</p><dl class="mol-facts"><div><dt>MoleculeId</dt><dd><code class="mol-id" title="${escape(j.molecule_id)}">${escape(shortId(j.molecule_id))}</code></dd></div><div><dt>Canonical SMILES</dt><dd><code>${escape(j.canonical)}</code></dd></div>${mm ? `<div><dt>Molar mass</dt><dd class="mol-mm">${mm}<span> g/mol, exact enclosure</span></dd></div>` : ""}<div><dt>Atoms</dt><dd>${j.heavy_atoms} heavy · ${hydrogens} hydrogen</dd></div><div><dt>Rings</dt><dd>${rings}</dd></div><div><dt>Stereo</dt><dd${open ? ' class="warn"' : ""}>${stereo}</dd></div></dl>`;
+  const mm = j.molar_mass ? ivRange(j.molar_mass.lo, j.molar_mass.hi, 4) : "";
+  return `${verdictOpen(j)}<span class="cs verified">Exact identity</span>${time(micros)}</div><p class="mol-formula">${hillHtml(j.formula)}</p><dl class="mol-facts"><div><dt>MoleculeId</dt><dd><code class="mol-id" title="${escape(j.molecule_id)}">${escape(shortId(j.molecule_id))}</code></dd></div><div><dt>Canonical SMILES</dt><dd><code>${escape(j.canonical)}</code></dd></div>${mm ? `<div><dt>Molar mass</dt><dd class="mol-mm">${mm}<span> g/mol, exact enclosure</span></dd></div>` : ""}<div><dt>Atoms</dt><dd>${j.heavy_atoms} heavy · ${hydrogens} hydrogen</dd></div><div><dt>Rings</dt><dd>${rings}</dd></div><div><dt>Stereo</dt><dd${open ? ' class="warn"' : ""}>${stereo}</dd></div></dl>`;
 }
 
 /** The spellings list: each string, what is different about it, the ID it reads as, and whether that matches. */
@@ -465,7 +554,7 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
     return {
       ok: false,
       line: a.line,
-      html: `${eq(reactants.map(() => "?"), products.map(() => "?"))}<div class="mol-verdict"><span class="cs refused">Refused, not guessed</span>${time(took)}</div>${refusalHtml(j)}`,
+      html: `${eq(reactants.map(() => "?"), products.map(() => "?"))}${verdictOpen(j)}<span class="cs refused">Refused, not guessed</span>${time(took)}</div>${refusalHtml(j)}`,
     };
   const cr = (j.reactants as Json[]).map((t) => String(t.coefficient));
   const cp = (j.products as Json[]).map((t) => String(t.coefficient));
@@ -493,7 +582,7 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
   return {
     ok: true,
     line: a.line,
-    html: `${eq(cr, cp)}<div class="mol-verdict"><span class="cs verified">Balanced · exact integers</span>${time(took)}</div><ol class="ledger" aria-label="Atoms on each side">${ledger}</ol><p class="bal-cert"><span>BLAKE3 certificate</span><code title="${escape(hash)}">${escape(hash.slice(0, 24))}…</code></p>`,
+    html: `${eq(cr, cp)}${verdictOpen(j)}<span class="cs verified">Balanced · exact integers</span>${time(took)}</div><ol class="ledger" aria-label="Atoms on each side">${ledger}</ol><p class="bal-cert"><span>BLAKE3 certificate</span><code title="${escape(hash)}">${escape(hash.slice(0, 24))}…</code></p>`,
   };
 }
 
@@ -507,10 +596,10 @@ export function gpcAnswers(e: Pick<Engine, "mwd">, trace: [number, number][], ca
 export function gpcHtml(n: Json, w: Json, basis: "number" | "weight", micros?: number) {
   const j = basis === "number" ? n : w;
   const other = basis === "number" ? w : n;
-  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
+  if (!j.ok) return `${verdictOpen(j)}<span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
   const read = (k: string, label: string, unit: string, digits: number) =>
     `<div class="gpc-read" data-m="${k}"><small>${label}</small><b>${decimal(j[k].lo, digits)}<i>${unit}</i></b><code title="The exact value FrankenChemistry computed">= ${escape(j[k].lo)}</code></div>`;
-  return `<div class="mol-verdict"><span class="cs verified">Exact · ${basis} basis</span>${time(micros)}</div><div class="gpc-reads">${read("mn", "Mn", " g/mol", 0)}${read("mw", "Mw", " g/mol", 0)}${read("dispersity", "Đ = Mw/Mn", "", 3)}</div><p class="gpc-other">Read as <b>${basis === "number" ? "weight" : "number"} fractions</b> instead, the same trace gives Mn <b>${decimal(other.mn.lo, 0)}</b> and Mw <b>${decimal(other.mw.lo, 0)}</b> g/mol.</p>`;
+  return `${verdictOpen(j)}<span class="cs verified">Exact · ${basis} basis</span>${time(micros)}</div><div class="gpc-reads">${read("mn", "Mn", " g/mol", 0)}${read("mw", "Mw", " g/mol", 0)}${read("dispersity", "Đ = Mw/Mn", "", 3)}</div><p class="gpc-other">Read as <b>${basis === "number" ? "weight" : "number"} fractions</b> instead, the same trace gives Mn <b>${decimal(other.mn.lo, 0)}</b> and Mw <b>${decimal(other.mw.lo, 0)}</b> g/mol.</p>`;
 }
 
 /* ---------- The admission gate ---------- */
@@ -553,10 +642,10 @@ export function admitHtml(j: Json, micros?: number) {
     axis = `<div class="ag-axis">${bar("rec", rec.lo, rec.hi, "Recomputed by K-VER")}${bar("sub", sub.lo, sub.hi, "Submitted")}<p class="ag-diff">${diff}</p></div>`;
   }
   // Rounded outward, so the printed range always contains the certified enclosure.
-  const range = (a: number, b: number) => outward(a, b, 5);
+  const range = (a: number, b: number) => ivRange(a, b, 5);
   if (!j.ok)
-    return `<div class="mol-verdict"><span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
-  return `<div class="mol-verdict"><span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
+    return `${verdictOpen(j)}<span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
+  return `${verdictOpen(j)}<span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
 }
 
 /* ---------- Exposure histories ---------- */
@@ -597,7 +686,7 @@ export function historyHtml(order: string[], a: Json, b: Json, micros?: number) 
     : same
       ? "Reversed, this sequence is unchanged, so it is the same history."
       : `Same steps, same total time${a.ok && a.total_duration_s ? ` (${hours(a.total_duration_s)})` : ""}, same dose. Different order, so a different identity, and a result measured on one is never filed under the other.`;
-  return `<div class="mol-verdict">${verdict}${time(micros)}</div>${strip(order, "As built", a, "a")}${strip(reversed, "Reversed", b, "b")}<p class="hx-note">${note}</p>${a.ok ? "" : refusalHtml(a)}`;
+  return `${verdictOpen(a)}${verdict}${time(micros)}</div>${strip(order, "As built", a, "a")}${strip(reversed, "Reversed", b, "b")}<p class="hx-note">${note}</p>${a.ok ? "" : refusalHtml(a)}`;
 }
 
 /* ---------- Batch weighing ---------- */
@@ -681,7 +770,7 @@ export function weighHtml(j: Json, mg: number, micros?: number) {
 }
 
 function renderWeighing(j: Json, mg: number, micros: number | undefined, proof: Explanation | undefined) {
-  if (!j.ok) return `<div class="mol-verdict"><span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
+  if (!j.ok) return `${verdictOpen(j)}<span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
   const cm = j.command_match;
   const outcome = weighOutcome(j);
   const failing = (cm.projections as Json[]).filter((p) => !p.contains_programmed).map((p) => WEIGH_SLOTS.find((s) => s[0] === p.slot)?.[1] ?? p.slot);
@@ -699,12 +788,12 @@ function renderWeighing(j: Json, mg: number, micros: number | undefined, proof: 
     .map((p) => {
       const s = WEIGH_SLOTS.find((x) => x[0] === p.slot);
       const slot = (j.slots as Json[]).find((x) => x.slot === p.slot);
-      const reading = slot ? outward(slot.indicated.lo, slot.indicated.hi, 4, { trim: true }) : "";
+      const reading = slot ? ivRange(slot.indicated.lo, slot.indicated.hi, 4, { trim: true }) : "";
       const cited = proof?.conflict.slots.includes(p.slot) ? ' data-cited' : "";
       return `<li class="${p.contains_programmed ? "in" : "out"}${p.slot === "water" ? " live" : ""}"${cited} style="--k:${s?.[2] ?? "#9ba1be"}"><i aria-hidden="true"></i><span class="wg-name">${escape(s?.[1] ?? p.slot)}</span><span class="wg-read">${reading} g</span><span class="wg-alone">${p.contains_programmed ? "fits alone" : "fails alone"}</span></li>`;
     })
     .join("");
-  return `<div class="mol-verdict wg-verdict">${head}${time(micros)}</div>${proof ? reasonHtml(proof) : ""}<ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
-    ai ? `<div><dt>Achieved index</dt><dd>${outward(ai.lo, ai.hi, 2)}</dd></div>` : ""
+  return `${verdictOpen(j, "mol-verdict wg-verdict")}${head}${time(micros)}</div>${proof ? reasonHtml(proof) : ""}<ul class="wg-slots" aria-label="Each reading checked on its own">${slots}</ul><dl class="mol-facts">${witness}${
+    ai ? `<div><dt>Achieved index</dt><dd>${ivRange(ai.lo, ai.hi, 2)}</dd></div>` : ""
   }<div><dt>Water reading</dt><dd>${waterText(mg)} g${mg === WEIGH.record ? " (as recorded)" : ""}</dd></div><div><dt>Record BLAKE3</dt><dd><code class="mol-id">${escape(String(j.weighing_record_blake3).slice(0, 16))}…</code></dd></div></dl>`;
 }

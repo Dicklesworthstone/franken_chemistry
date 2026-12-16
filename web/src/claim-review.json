@@ -2,7 +2,7 @@
   "fig-hero": "9d6c1619e214007abb2f98c61840446b5d5f4e2772442100dacde57ebf288727",
   "web/wasm/pkg/engine.wasm": "e1d22e342e9698927f3d1c5e4b06ba66a31835525e4fd4901ffa4b505cb94095",
   "web/src/figures/engine.ts": "52a9a38af422bb2035448243544d37d9b4698c521fcd47f1046ea68c492908a7",
-  "web/src/figures/shared.ts": "28573b69377f8453a92d638640ee8a21cd7692cbb3b248802f334db6b31822c2",
+  "web/src/figures/shared.ts": "ee667bc0923a59fcc2e1e471622309fd8ea248a907a8ba87731296f81fb5d2fb",
   "web/src/claim-checks.ts": "9f982163e66e32e767613933486944e67998ca96d731fa7148021ffe4c257986",
   "web/src/claims.test.ts": "8346cfa7321274053cf75b3208ad6032d42d56fbc6db93ac0fe116988c5205ab",
   "stats": "1e0a8dbb53d76bab10282c54844f4ba41d1df259f3f988171a9b236de1cf0378",
@@ -75,7 +75,7 @@
   "docs/delivery/BD-056/seal_record.toml": "06164ab5837a6feab86804edbb6588ec2e283b4259ae0f095fd736e4e50b4f9b",
   "try": "1662688b3da505045bec28487a3951adbc8f42452c58c2683d8fc791d1e6522b",
   "web/src/figures/console-kind.ts": "374189cd1e5caa4b25caa03f8391797b3a950f623e350086cd80f5a055e85633",
-  "web/src/figures/console-view.ts": "8632ca10b915764440a60c75ea724b3b63dd2cf415825dc10659bc0d2cc8ddd7",
+  "web/src/figures/console-view.ts": "cf11c031f418cd305adb863e4394ee3f9f7d800dd2d3c905e5823f04e8a02bff",
   "web/src/figures/console-section.ts": "ee833e405f7d84b5b44608d9dc691be57c57562a92e1903a3d4376e29a1c6025",
   "web/src/figures/console.test.ts": "1dc8613d1276ca0acc8cb2c43262b147ffcc78c5a8257b31d1fa3d9d0e2f74a4"
 }

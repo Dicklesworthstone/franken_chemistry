@@ -7,6 +7,10 @@ import { checkLanguage } from "./claim-language";
 import { checkContactChart } from "./contact";
 import { wasmBytes } from "./facts";
 import { cards as studies, checkForecastScopes, checkPublishedChoices } from "./notebook";
+import { rustAtBuild } from "./facts";
+import { FOAM, foamArgs } from "./figures/shared";
+import { checkPage, heroProblems } from "./page-check";
+import { appendFileSync } from "node:fs";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
@@ -31,6 +35,8 @@ for (const path of ["lab-notebook/NOVELTY_LOG.md", "lab-notebook/TRIALS.toml", "
     `Different archive bytes in ${download}`);
 }
 let chapters = 0;
+/** FW-69.02: every built page against the engine answers written into it, summed over the site. */
+const pageCheck = { started: performance.now(), pages: 0, intervals: 0, verdicts: 0, refusals: 0, problems: [] as string[] };
 for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   // The archive's own interactive reports are copied as they are, apart from their links.
   if (path.startsWith("notebook/files/")) continue;
@@ -69,6 +75,14 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
     })
     .transform(new Response(Bun.file(join(out, path))));
   const html = await page.text();
+  {
+    const r = checkPage(html, url);
+    pageCheck.pages++;
+    pageCheck.intervals += r.intervals;
+    pageCheck.verdicts += r.verdicts;
+    pageCheck.refusals += r.refusals;
+    pageCheck.problems.push(...r.problems);
+  }
   const study = /^\/notebook\/([^/]+)\/$/.exec(url);
   if (study) checkForecastScopes(study[1]!, html);
   if (url === "/notebook/contact/") checkContactChart(html);
@@ -107,6 +121,59 @@ for (const [sourcePath, { links }] of pages) {
     checked++;
   }
 }
+// The hero, recomputed here: its status and every number it prints are the engine's answer for the recipe it shows.
+pageCheck.problems.push(...heroProblems(landing, rustAtBuild().pu(foamArgs(FOAM.water, FOAM.index, "tdi"))));
+assert.deepEqual(pageCheck.problems, [], "A page disagrees with the engine answers written into it (FW-69.02)");
+// Predeclared floors, so a figure that stops tagging its numbers fails instead of passing with nothing checked.
+assert(pageCheck.intervals >= 12, `Only ${pageCheck.intervals} tagged intervals across the site`);
+assert(pageCheck.verdicts >= 6, `Only ${pageCheck.verdicts} tagged verdicts across the site`);
+if (process.env.FW69_LOG) logPageCheck(process.env.FW69_LOG);
+console.log(
+  `Checked ${pageCheck.intervals} displayed intervals and ${pageCheck.verdicts} verdicts (${pageCheck.refusals} refusals) on ${pageCheck.pages} pages against the engine answers they carry.`,
+);
+
+/** One §56.0 row for this check (FW-69.02), appended to `log` only when asked, as the other FW checks do with --log. */
+function logPageCheck(log: string) {
+  const repo = resolve(root, "..");
+  const run = (cmd: string[]) => {
+    const r = Bun.spawnSync(cmd, { cwd: repo });
+    if (r.exitCode !== 0) throw Error(`${cmd.join(" ")}: ${r.stderr.toString()}`);
+    return r.stdout.toString();
+  };
+  const files = ["web/src/check.ts", "web/src/page-check.ts", "web/src/figures/shared.ts", "web/out/index.html"];
+  const sums = run(["b3sum", "--num-threads", "1", "--no-names", ...files]).trim().split("\n");
+  const rev = process.env.FCHEM_GIT_REV ?? run(["git", "rev-parse", "HEAD"]).trim();
+  const ts = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const row = {
+    bead: "BD-001",
+    budget: { cores: 1, rss_mib: 2048, wall_s: 600 },
+    colour: null,
+    crate: null,
+    detail: {
+      command: "FW69_LOG=docs/delivery/FW-69/log.jsonl bun run build",
+      exit_code: 0,
+      fw_bead: "FW-69.02",
+      intervals: pageCheck.intervals,
+      pages: pageCheck.pages,
+      problems: pageCheck.problems.length,
+      refusals: pageCheck.refusals,
+      verdicts: pageCheck.verdicts,
+    },
+    elapsed_ms: Math.round(performance.now() - pageCheck.started),
+    git_rev: rev,
+    grants: [],
+    inputs: Object.fromEntries(files.map((f, i) => [f, `b3:${sums[i]}`])),
+    journey: null,
+    outcome: "PASS",
+    policy: null,
+    refusal: null,
+    run: `page-check-${ts}`,
+    stage: "FW-69.02/page-check",
+    ts,
+  };
+  appendFileSync(resolve(repo, log), JSON.stringify(row) + "\n");
+}
+
 const search = JSON.parse(readFileSync(join(out, "pagefind/pagefind-entry.json"), "utf8"));
 assert.equal(search.languages.en.page_count, chapters, "Search missed reader entries or studies.");
 assert(chapters >= 50, "Review chapter coverage for this plan edition.");

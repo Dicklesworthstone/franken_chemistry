@@ -2,7 +2,7 @@ import { chapters, renderChapters } from "./chapters";
 import { audiences, glance, roadmap } from "./foryou";
 import { rigor } from "./rigor";
 import { codes, crates, engineKB, lines, rustAtBuild, safe, tests } from "./facts";
-import { FOAM, foamArgs, foamView, paintOp, receiptValue, span } from "./figures/shared";
+import { FOAM, foamArgs, foamView, ivData, ivHtml, paintOp, receiptDigits, receiptValue, span } from "./figures/shared";
 import { consoleSection } from "./figures/console-section";
 import { escape } from "./html";
 import { repo } from "./layout";
@@ -21,29 +21,31 @@ export const homeNav = chapters
 
 const g = (v: number, d = 1) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/** A readout pinned to the beaker: what it is, the calculator's value, and what kind of number that is. */
-const pin = (id: string, side: "l" | "r", label: string, value: string, tag: "input" | "computed") =>
-  `<p class="pin ${side}" data-pin="${id}"><i></i><span>${escape(label)}</span><b>${escape(value)}</b><em class="tag ${tag}">${tag === "input" ? "Input" : "Computed"}</em></p>`;
+/** A readout pinned to the beaker: what it is, the calculator's value (HTML: a computed value carries its exact
+ * endpoints, FW-69.02), and what kind of number that is. */
+const pin = (id: string, side: "l" | "r", label: string, valueHtml: string, tag: "input" | "computed") =>
+  `<p class="pin ${side}" data-pin="${id}"><i></i><span>${escape(label)}</span><b>${valueHtml}</b><em class="tag ${tag}">${tag === "input" ? "Input" : "Computed"}</em></p>`;
 
 function hero() {
   const e = rustAtBuild();
-  const v = foamView(e.pu(foamArgs(FOAM.water, FOAM.index, "tdi")).json, FOAM.index);
+  const answer = e.pu(foamArgs(FOAM.water, FOAM.index, "tdi"));
+  const v = foamView(answer.json, FOAM.index);
   const receipts = v.receipts
     .map(
       (r, i) =>
-        `<li data-r="${i}"><span class="rc-n">Receipt ${i + 1}</span><code>${paintOp(r.op)}</code><b><span data-v>${receiptValue(r, i)}</span> <small>${escape(r.unit)}</small></b>${r.note ? `<span class="rc-note">${escape(r.note)}</span>` : ""}</li>`,
+        `<li data-r="${i}"><span class="rc-n">Receipt ${i + 1}</span><code>${paintOp(r.op)}</code><b><span data-v data-iv="${escape(ivData(r.x))}" data-iv-d="${receiptDigits(i)}">${receiptValue(r, i)}</span> <small>${escape(r.unit)}</small></b>${r.note ? `<span class="rc-note">${escape(r.note)}</span>` : ""}</li>`,
     )
     .join("");
   const pins = [
-    pin("iso", "r", "TDI 80/20 to weigh", `${span(v.iso)} g`, "computed"),
-    pin("co2", "r", "CO₂ blowing gas", `${span(v.co2, 3)} mol`, "computed"),
-    pin("urea", "r", "Urea links", `${span(v.urea, 3)} mol`, "computed"),
-    pin("urethane", "l", "Urethane links", `${span(v.oh, 3)} eq`, "computed"),
-    pin("water", "l", "Water", `${g(FOAM.water)} g`, "input"),
+    pin("iso", "r", "TDI 80/20 to weigh", `${ivHtml(v.exact.iso)} g`, "computed"),
+    pin("co2", "r", "CO₂ blowing gas", `${ivHtml(v.exact.half, 3)} mol`, "computed"),
+    pin("urea", "r", "Urea links", `${ivHtml(v.exact.half, 3)} mol`, "computed"),
+    pin("urethane", "l", "Urethane links", `${ivHtml(v.exact.oh, 3)} eq`, "computed"),
+    pin("water", "l", "Water", `${escape(g(FOAM.water))} g`, "input"),
     pin("polyol", "l", "Polyol triol, OH 54–58", "100 g", "input"),
   ].join("");
   return `
-<section class="hero" aria-labelledby="hero-title" id="fig-hero" data-fig="hero">
+<section class="hero" aria-labelledby="hero-title" id="fig-hero" data-fig="hero" data-status="${answer.status}">
 <div class="hero-stage" role="img" aria-label="A beaker of polyurethane foam. The polyol and isocyanate mix sits at the bottom; the foam above it rises with the carbon dioxide the water makes. Readouts around the beaker give the amounts FrankenChemistry's calculator computes for the recipe set by the controls below."><canvas></canvas><div class="pins">${pins}</div></div>
 <div class="wrap hero-grid">
 <div class="hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Virtual chemistry lab<i></i>Pure Rust<i></i>Runs in your browser</p>
@@ -67,7 +69,7 @@ function hero() {
     1,
     FOAM.index,
     String(FOAM.index),
-  )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso">${span(v.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
+  )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso" data-iv="${escape(ivData(v.exact.iso))}" data-iv-d="1">${span(v.exact.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
 <p class="console-note">The Rust calculator carries the stated OH and NCO ranges all the way to a bounded dose. The beaker animates that recipe with rounded values.</p>
 <div class="receipts-head"><p class="micro">The receipts behind the dose</p><span class="cs computed">Computed · exact interval</span></div><ol class="receipts" aria-label="Receipts from the calculator">${receipts}</ol></div></section>`;
 }

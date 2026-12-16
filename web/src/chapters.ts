@@ -23,6 +23,7 @@ import {
   historyText,
   balanceHtml,
   frac,
+  ivHtml,
   GPC,
   gpcAnswers,
   gpcHtml,
@@ -30,7 +31,6 @@ import {
   colourKey,
   MOLECULES,
   moleculeCard,
-  outward,
   REACTIONS,
   spellHtml,
 } from "./figures/shared";
@@ -213,6 +213,8 @@ function losses() {
   const q = wet.quantities;
   const share = frac(q.water_equivalents!.lo) / (frac(q.water_equivalents!.lo) + (frac(q.hydroxyl_equivalents!.lo) + frac(q.hydroxyl_equivalents!.hi)) / 2);
   const iso = (j: typeof wet) => [frac(j.quantities.required_isocyanate_mass!.lo), frac(j.quantities.required_isocyanate_mass!.hi)] as const;
+  /** The engine's exact dose endpoints, which the bars print from (FW-69.02). */
+  const isoX = (j: typeof wet) => [j.quantities.required_isocyanate_mass!.lo, j.quantities.required_isocyanate_mass!.hi] as [string, string];
   const [wl, wh] = iso(wet);
   const [dl, dh] = iso(dry);
   const panels: [id: string, tab: string, stat: string, statLabel: string, visual: string, text: string, ours: string, cite: string][] = [
@@ -231,7 +233,7 @@ function losses() {
       "Forgotten water",
       `${Math.round(share * 100)}%`,
       "of the reactive hydrogen in this flexible-foam recipe comes from 3.5 g of water",
-      `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${outward(wl, wh, 1)} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${outward(dl, dh, 1)} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
+      `<div class="wbars"><div class="wb ok"><p><span>Water counted</span><b>${ivHtml(isoX(wet))} g</b></p><span class="tk"><i style="left:0;width:${((wh / wh) * 100).toFixed(1)}%"></i></span></div><div class="wb bad"><p><span>Water left out</span><b>${ivHtml(isoX(dry))} g</b></p><span class="tk"><i style="left:0;width:${((dh / wh) * 100).toFixed(1)}%"></i></span></div><p class="micro asis">Isocyanate to add at index 105, per 100 g polyol. Computed by the Rust when this page was built.</p></div>`,
       `With water included, the lower dose bound is about ${(wl / dl).toFixed(1)} times the dry bound.`,
       `The pu calculator insists on a water amount (${code("FCHEM-ID-MISSING-AXIS")}); a dry recipe says so with an explicit zero.`,
       "README, IW-05",
@@ -319,6 +321,10 @@ function balance() {
   });
 }
 
+/** `read` with an HTML note, so the achieved-index range can carry its exact endpoints (FW-69.02). */
+const readIv = (name: string, label: string, value: string, noteHtml: string) =>
+  `<div class="read" data-read="${name}"><small>${escape(label)}</small><b>${escape(value)}</b><span>${noteHtml}</span></div>`;
+
 function compiler() {
   const e = rustAtBuild();
   const r = e.recipe(recipeToml).json as Record<string, any>;
@@ -337,11 +343,11 @@ function compiler() {
       .split("\n")
       .map((l) => `<span class="ln" data-src="${escape(l)}">${highlight(l, "toml") || " "}</span>`)
       .join("")}</pre></div></div>
-<div class="cmp-out" data-cmp aria-live="polite"><div class="bench-verdict"><span class="cs computed" data-chip>Compiled · conditional arithmetic</span><span class="bench-time" data-time>computed when this page was built</span></div><div class="reads">${read("iso", "Isocyanate (part B)", `${g(frac(iso), 2)} g`, `exactly ${iso} g`)}${read(
+<div class="cmp-out" data-cmp aria-live="polite"><div class="bench-verdict"><span class="cs computed" data-chip>Compiled · conditional arithmetic</span><span class="bench-time" data-time>computed when this page was built</span></div><div class="reads">${read("iso", "Isocyanate (part B)", `${g(frac(iso), 2)} g`, `exactly ${iso} g`)}${readIv(
       "index",
       "Achieved index",
       String(r.target_index.value),
-      span ? `${outward(span.lo, span.hi, 1, { group: true })} across the datasheet ranges` : "at the labelled nominal values",
+      span ? `${ivHtml([span.lo, span.hi])} across the datasheet ranges` : "at the labelled nominal values",
     )}${read("water", "Water’s share of active hydrogen", `${g(share * 100)}%`, "0.06 g of residual moisture")}</div><div class="cmp-ids"><p><span>Formulation ID</span><code data-id="formulation">${escape(String(r.formulation_id).slice(0, 34))}…</code></p><p><span>Route ID</span><code data-id="route">${escape(String(r.route.id).slice(0, 30))}…</code></p></div><p class="cmp-note" data-note>The IDs are hashes of the recipe’s content. Change an amount and they change; reorder the file and they do not.</p></div></div>`,
     note: `The compiler reads [${recipePath.split("/").slice(-1)[0]}](${blob(recipePath)}), a two-component polyurethane coating with every value marked illustrative. The isocyanate amount is solved from the target index, counting water.`,
   });

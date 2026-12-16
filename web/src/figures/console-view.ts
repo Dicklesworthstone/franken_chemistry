@@ -7,7 +7,7 @@ import { highlight } from "../highlight";
 import { escape } from "../html";
 import { detect, OPERATION, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
-import { balanceHtml, enclosureText, formulaHtml, hill, hillHtml, MOLECULES, shortId } from "./shared";
+import { balanceHtml, enclosureText, formulaHtml, hill, hillHtml, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
 
 type Json = Record<string, any>;
 type Calls = Pick<Engine, "smiles" | "formula" | "admit" | "lastMicros">;
@@ -46,7 +46,7 @@ export interface Reply {
 
 const plain = (formula: string) => hill(formula).map(([el, n]) => `${el}${n > 1 ? n : ""}`).join("");
 const row = (dt: string, dd: string, cls = "") => `<div><dt>${dt}</dt><dd${cls ? ` class="${cls}"` : ""}>${dd}</dd></div>`;
-const head = (chip: string, cls: "verified" | "refused") => `<div class="mol-verdict"><span class="cs ${cls}">${chip}</span></div>`;
+const head = (chip: string, cls: "verified" | "refused", j: Json) => `${verdictOpen(j)}<span class="cs ${cls}">${chip}</span></div>`;
 const block = (call: string, line: string) => `<p class="cx-call"><code>${escape(call)}</code></p><pre>${highlight(line, "json")}</pre>`;
 const fractions = (lo: string, hi: string) => `<code>${escape(lo)}</code> <span class="cx-to">to</span> <code>${escape(hi)}</code>`;
 
@@ -62,7 +62,7 @@ function pointAt(text: string, byte: number) {
 
 function refusal(j: Json, text: string, byte?: number) {
   const next = (j.next_actions as string[] | undefined)?.[0];
-  return `${head("Refused, not repaired", "refused")}${byte !== undefined ? pointAt(text, byte) : ""}<div class="refusal-card"><code class="rc">${escape(String(j.code ?? "refused"))}</code><p>${escape(String(j.reason ?? ""))}</p>${next ? `<p class="next"><b>Next:</b> ${escape(next)}</p>` : ""}</div>`;
+  return `${head("Refused, not repaired", "refused", j)}${byte !== undefined ? pointAt(text, byte) : ""}<div class="refusal-card"><code class="rc">${escape(String(j.code ?? "refused"))}</code><p>${escape(String(j.reason ?? ""))}</p>${next ? `<p class="next"><b>Next:</b> ${escape(next)}</p>` : ""}</div>`;
 }
 
 function stereo(list: Json[]) {
@@ -86,11 +86,11 @@ function smilesCard(j: Json) {
   const rings = sizes.length ? `${sizes.length} ring${sizes.length === 1 ? "" : "s"} (${sizes.join(", ")}-membered)` : "no rings";
   const st = stereo(j.stereo as Json[]);
   const mm = j.molar_mass as Json | null;
-  return `${head("Canonical identity", "verified")}<p class="mol-formula">${hillHtml(j.formula)}</p><dl class="mol-facts">${row(
+  return `${head("Canonical identity", "verified", j)}<p class="mol-formula">${hillHtml(j.formula)}</p><dl class="mol-facts">${row(
     "MoleculeId",
     `<code class="mol-id cx-id">${escape(j.molecule_id)}</code>`,
   )}${row("Canonical SMILES", `<code>${escape(j.canonical)}</code>`)}${
-    mm ? row("Molar mass", `<span class="mol-mm">${enclosureText(mm.lo_f64, mm.hi_f64)}<span> g/mol</span></span>`) + row("Bounds as fractions", fractions(mm.lo, mm.hi), "cx-frac") : ""
+    mm ? row("Molar mass", `<span class="mol-mm">${ivRange(mm.lo, mm.hi, 4)}<span> g/mol</span></span>`) + row("Bounds as fractions", fractions(mm.lo, mm.hi), "cx-frac") : ""
   }${row("Stereo", st.text, st.warn ? "warn" : "")}${row("Atoms", `${j.heavy_atoms} heavy, ${hydrogens} hydrogen, ${rings}`)}</dl>`;
 }
 
@@ -101,14 +101,14 @@ function formulaCard(text: string, f: Json, m: Answer | undefined) {
   if (mj?.ok) {
     const [table, hash = ""] = String(mj.table ?? "").split("@");
     mass =
-      row("Molar mass", `<span class="mol-mm">${enclosureText(mj.recomputed.lo, mj.recomputed.hi)}<span> g/mol</span></span>`) +
+      row("Molar mass", `<span class="mol-mm">${ivRange(mj.recomputed.exact_lo, mj.recomputed.exact_hi, 4)}<span> g/mol</span></span>`) +
       row("Bounds as fractions", fractions(mj.recomputed.exact_lo, mj.recomputed.exact_hi), "cx-frac") +
       row("Atomic weights", `${escape(table!)} <code class="mol-id">@${escape(hash.slice(0, 12))}…</code>`) +
       row("K-VER admission", `<span class="cs verified">${escape(String(mj.colour))}</span> <code class="mol-id" title="${escape(mj.receipt)}">${escape(shortId(mj.receipt))}</code>`);
   } else if (mj) {
     mass = row("Molar mass", `<code class="rc">${escape(String(mj.code))}</code> ${escape(String(mj.reason ?? ""))}`, "warn");
   }
-  return `${head("Composition", "verified")}<p class="mol-formula">${formulaHtml(text)}</p><dl class="mol-facts">${row(
+  return `${head("Composition", "verified", f)}<p class="mol-formula">${formulaHtml(text)}</p><dl class="mol-facts">${row(
     "Canonical",
     `<code>${escape(f.canonical)}</code>`,
   )}${row("Atoms", atoms)}${row("Charge", escape(/^[1-9]/.test(String(f.charge)) ? "+" + f.charge : String(f.charge)))}${mass}</dl>`;
