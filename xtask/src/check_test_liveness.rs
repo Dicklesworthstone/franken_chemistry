@@ -359,11 +359,11 @@ fn tautologies(trees: &[Tree], out: &mut Vec<(usize, String)>) {
                     out.push((line, format!("{name}!({0} == {0}) cannot fail", shape(&cond[..eq]).trim())));
                 }
             }
-            "assert_eq" | "debug_assert_eq" | "assert_ne" | "debug_assert_ne" => {
-                if parts.len() >= 2 && plain_path(parts[0]) && shape(parts[0]) == shape(parts[1]) {
-                    let what = if name.ends_with("_eq") { "cannot fail" } else { "can never pass" };
-                    out.push((line, format!("{name}!({0}, {0}) {what}", shape(parts[0]).trim())));
-                }
+            "assert_eq" | "debug_assert_eq" | "assert_ne" | "debug_assert_ne"
+                if parts.len() >= 2 && plain_path(parts[0]) && shape(parts[0]) == shape(parts[1]) =>
+            {
+                let what = if name.ends_with("_eq") { "cannot fail" } else { "can never pass" };
+                out.push((line, format!("{name}!({0}, {0}) {what}", shape(parts[0]).trim())));
             }
             _ => {}
         }
@@ -482,13 +482,13 @@ pub fn scan_package(pkg: &PackageSource) -> PackageScan {
         let new_fns: Vec<&str> = fns
             .iter()
             .zip(&bodies)
-            .filter(|((_, f), b)| f.test_scope && !live_fns.contains(f.name.as_str()) && reaches(*b, &live_fns, &live_macros))
+            .filter(|((_, f), b)| f.test_scope && !live_fns.contains(f.name.as_str()) && reaches(b, &live_fns, &live_macros))
             .map(|((_, f), _)| f.name.as_str())
             .collect();
         let new_macros: Vec<&str> = macros
             .iter()
             .zip(&macro_bodies)
-            .filter(|((n, _), b)| !live_macros.contains(n.as_str()) && reaches(*b, &live_fns, &live_macros))
+            .filter(|((n, _), b)| !live_macros.contains(n.as_str()) && reaches(b, &live_fns, &live_macros))
             .map(|((n, _), _)| n.as_str())
             .collect();
         if new_fns.is_empty() && new_macros.is_empty() {

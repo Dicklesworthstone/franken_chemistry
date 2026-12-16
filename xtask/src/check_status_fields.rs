@@ -192,7 +192,7 @@ fn render(trees: &[Tree]) -> String {
         match t {
             Tree::Leaf(tok) => {
                 let text = if tok.kind == TokKind::Literal { "…" } else { tok.text.as_str() };
-                if !out.is_empty() && tok.kind == TokKind::Ident && !out.ends_with(|c| matches!(c, '<' | '(' | '&' | ':')) {
+                if !out.is_empty() && tok.kind == TokKind::Ident && !out.ends_with(['<', '(', '&', ':']) {
                     out.push(' ');
                 }
                 out.push_str(text);
