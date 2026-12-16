@@ -29,10 +29,28 @@ REPLAYS = {
     "alcohol": ROOT / "docs/delivery/BD-554/alcohol_score.py",
     "alcohol-stability": ROOT / "docs/delivery/BD-554/alcohol_stability.py",
     "alcohol-forms": ROOT / "docs/delivery/BD-554/alcohol_stability.py",
+    "alcohol-groups": ROOT / "docs/delivery/BD-554/alcohol_stability.py",
+    "alcohol-events": ROOT / "docs/delivery/BD-554/alcohol_events.py",
+    "alcohol-branches": ROOT / "docs/delivery/BD-554/alcohol_branches.py",
     "triester": ROOT / "docs/delivery/BD-554/triester_score.py",
     "triester-hold": ROOT / "docs/delivery/BD-554/triester_hold.py",
     "triester-readout": ROOT / "docs/delivery/BD-554/triester_hold.py",
     "triester-assay": ROOT / "docs/delivery/BD-554/triester_hold.py",
+}
+
+# Exact reports include every miss and separate the locked comparison from
+# later diagnostics. Each scorer also checks its own source and prediction locks.
+REPORT_HASHES = {
+    "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
+    "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
+    "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
+    "alcohol-groups": "c363bf1b84b7531c9b51067b00daf877f1c4eb9c67b5979c8a4a4e110d77e67c",
+    "triester": "926fe48985133d7994216902bfdb014f60998a4516ad64ab3eb733056ec15034",
+    "triester-hold": "2cce4a6c5999416462c949220660f97d1c489d7a0a2f6852c28ef9f61eda289c",
+    "triester-readout": "a78b8777e44c127a6c8c81519b496ce85367e93f24c2906ad65c48dcae1eea8b",
+    "triester-assay": "02b9dedafc23aa005f56c246440e73e4248e7d6554fae10c6ed90a45bde8a5cf",
+    "alcohol-events": "586c9d633ac2233be6b41d1b47a7858c2328207b1e08d5af50c3ba79795e5c09",
+    "alcohol-branches": "436384fdb1fe19da98a5c16654bdc3062067c9df473cff5b7ce2f7b118e59b67",
 }
 
 
@@ -106,8 +124,8 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name == "alcohol-forms":
-        command.append("--forms")
+    elif name in ("alcohol-forms", "alcohol-groups"):
+        command.append("--" + name.removeprefix("alcohol-"))
     elif name == "triester-readout":
         command.append("--readout")
     elif name == "triester-assay":
@@ -124,8 +142,7 @@ def replay_sources(name, workspace):
         return f"original replay exited {result.returncode}, check inputs and dependencies in the private workspace"
     if not result.stdout.strip():
         return "replay produced no result"
-    if name in ("acid", "acid-sources", "surface", "contact", "diacid", "triester", "triester-hold",
-                "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms"):
+    if name in REPORT_HASHES or name in ("acid", "acid-sources", "surface", "contact", "diacid"):
         try:
             report = json.loads(result.stdout)
         except ValueError:
@@ -137,20 +154,8 @@ def replay_sources(name, workspace):
             return check_contact(report)
         if name == "diacid":
             return check_diacid(report)
-        if name in ("triester", "triester-hold", "triester-readout", "triester-assay", "alcohol",
-                    "alcohol-stability", "alcohol-forms"):
-            # Reproduce every arm, miss, phase assignment summary and post-reveal
-            # diagnostic. The scorer independently checks the pre-reveal hashes.
-            expected = {
-                "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
-                "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
-                "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
-                "triester": "926fe48985133d7994216902bfdb014f60998a4516ad64ab3eb733056ec15034",
-                "triester-hold": "2cce4a6c5999416462c949220660f97d1c489d7a0a2f6852c28ef9f61eda289c",
-                "triester-readout": "a78b8777e44c127a6c8c81519b496ce85367e93f24c2906ad65c48dcae1eea8b",
-                "triester-assay": "02b9dedafc23aa005f56c246440e73e4248e7d6554fae10c6ed90a45bde8a5cf",
-            }[name]
-            if sha256(result.stdout).hexdigest() != expected:
+        if name in REPORT_HASHES:
+            if sha256(result.stdout).hexdigest() != REPORT_HASHES[name]:
                 return f"{name} comparison differs from the recorded replay"
         if name == "surface":
             expected = {}

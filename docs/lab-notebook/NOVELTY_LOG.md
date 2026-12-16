@@ -46,6 +46,7 @@ Search via web index, Nature, OpenFF documentation and Wiley. Queries
 
 In the archived protocols, “new” can mean a follow-up formulation or an input absent from a training set.
 “First” often orders trials, contacts or calculations. The literature example quotes a paper title.
+On the uses page it describes two reaction sequences and the order of a charge sign and magnitude.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -59,6 +60,6 @@ claim, queries, databases and closest prior work.
 | --- | ---: | --- |
 | notebook | 250 | 319c8a404d9f43681415b513b25a788aeb8e35144fac05dcaeaaf4d8f8f55f17 |
 | readme | 25 | 7c2154e058415d95b43b3f705434e8ce3d9ab4856efffa7f0da1c6a773b43911 |
-| website | 8 | 1ce6f358f18b71c52a668cc4b309c7b55097dcc5b4f5bbfd5f7ab03c731ba5ae |
+| website | 11 | 89755f78033ddb63434a0d6ce8e20b65d9f0ebca29b32dfc40cbc0e9818e8b91 |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
 | plan | 747 | e468a910fb213cfe2961346ffc5ca88d42e427d84d5c4e20470c0961edcc3a80 |
