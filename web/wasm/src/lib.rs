@@ -355,7 +355,9 @@ mod exports {
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn fc_smiles() -> i32 {
-        run(|text| smiles(text.trim()))
+        // The reader owns record termination. Unicode trim can turn an
+        // invalid record into a different, accepted molecular identity.
+        run(|text| smiles(&text))
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn fc_admit() -> i32 {

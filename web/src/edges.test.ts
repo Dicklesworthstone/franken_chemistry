@@ -91,6 +91,7 @@ test("install checks see the exact status and line the WebAssembly exports produ
   }
   const large = "C".repeat(201);
   compare(raw.fc_smiles, large, candidate.smiles(large));
+  for (const [s] of cases.smiles) compare(raw.fc_smiles, s, candidate.smiles(s));
 });
 
 test("an invalid count cannot acquire a receipt for a different formula", () => {
@@ -109,12 +110,64 @@ test("an invalid count cannot acquire a receipt for a different formula", () => 
   admit("formula C02\nformula H2O", "FCHEM-IO-BRIDGE");
 });
 
+test("only explicit bonds join two hydrogen atoms in SMILES", () => {
+  for (const text of ["[HH]", "[HH1]", "[2HH]", "[HH0]C", "[HH0+]", "[HH2]", "CC.[3HH]"]) {
+    const a = engine.smiles(text);
+    check(a, "FCHEM-IO-SMILES-SYNTAX", null, text);
+    expect(a.json.canonical).toBeUndefined();
+  }
+  for (const [text, formula] of [
+    ["[H][H]", "H2"], ["[2H][H]", "H[2]H"], ["[CH4]", "H4C"], ["[H+]", "H+"], ["[ClH]", "HCl"],
+  ] as const) {
+    const a = engine.smiles(text);
+    check(a, formula, a.json.formula, text);
+  }
+});
+
+test("a marked cumulene axis cannot silently acquire the unmarked molecule's identity", () => {
+  for (const text of [
+    "F/C=C=C=C/F", "F/C=C=C=C\\F", "F\\C=C=C=C\\F", "C(\\F)=C=C=C/F",
+    "F/C=C=C=C(/Br)Cl", "F/1.C1=C=C=C/F", "F1.C/1=C=C=C/F", "F/C=C=C=C/C=C/F",
+    "Cl/[13CH]=C=C=C/Br", "F/C=1.C1=C=C/F", "F/C(=C=C=C/F)Cl",
+  ]) {
+    const a = engine.smiles(text);
+    check(a, "FCHEM-IO-SMILES-STEREO-AMBIG", null, text);
+    expect(a.json.canonical).toBeUndefined();
+  }
+  for (const text of ["FC=C=C=CF", "F/C=C=C=CF", "C=1/C=C1", "F/C=C/C.C=C=C", "F/C=C/C=C/F", "F/C=C(/Cl)C=C=C"]) {
+    expect(engine.smiles(text).status, text).toBe(0);
+  }
+  for (const prefix of ["F/C=C", "F/C=C/C=C", "C=C=C.F/C=C"]) {
+    expect(engine.smiles(prefix + "/F").json.molecule_id).not.toBe(engine.smiles(prefix + "\\F").json.molecule_id);
+  }
+});
+
+test("FW-63.02 a record cannot become a different SMILES by trimming its boundary", () => {
+  for (const [text, offset] of [
+    [" C", 1], ["\tCCO", 1], ["\n OC", 2], ["CC\nO", 3], ["\u00a0C", 0], ["C\u00a0", 1],
+    ["C\u0085", 1], ["C\v", 1], ["\u3000C", 0], ["C\u2028", 1], ["C\uFEFF", 1],
+  ] as const) {
+    const a = engine.smiles(text);
+    check(a, "FCHEM-IO-SMILES-SYNTAX", null, text);
+    expect(a.json.offset, text).toBe(offset);
+  }
+  const id = engine.smiles("CCO").json.molecule_id;
+  for (const end of [" ", "\t", "\n", "\r\n", "\f", " \t \r\n"]) {
+    const text = "CCO" + end;
+    const a = engine.smiles(text);
+    check(a, "H6C2O", a.json.formula, text);
+    expect(a.json.input).toBe(text);
+    expect(a.json.molecule_id).toBe(id);
+  }
+});
+
 test("FW-63.02 graph identity preserves ring closures, disconnected parts and stereo state", () => {
-  expect(cases.smiles).toHaveLength(14);
+  expect(cases.smiles).toHaveLength(26);
   for (const [text, expected, specified, unspecified] of cases.smiles) {
     const a = engine.smiles(text);
     check(a, expected, a.json.formula, text);
     if (a.status) continue;
+    expect(a.json.input, text).toBe(text);
     const states = (a.json.stereo as { state: string }[]).map(s => s.state);
     expect(states.sort(), text).toEqual([...Array(Number(specified)).fill("specified"), ...Array(Number(unspecified)).fill("unspecified")]);
     expect(a.json.molecule_id).toMatch(/^fchem:molecule:[0-9a-f]{64}$/);

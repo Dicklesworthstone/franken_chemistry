@@ -67,7 +67,7 @@ export default async function molecules(root: HTMLElement) {
   input.addEventListener("input", invalidate);
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const text = input.value.trim();
+    const text = input.value;
     const match = MOLECULES.find((m) => m.smiles === text);
     read(text, match?.id);
   });

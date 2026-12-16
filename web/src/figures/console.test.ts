@@ -71,6 +71,20 @@ test("a reaction's species are split as typed, charges kept, and an incomplete o
   for (const text of ["C8H18 + O2 ->", "A -> B -> C"]) expect(ask(e, text)).toMatchObject({ ok: false, ms: null, calls: 0 });
 });
 
+test("the console sends exactly one SMILES record, including its original boundary", () => {
+  const e = rustAtBuild();
+  for (const [text, byte] of [[" CCO", 1], ["CCO\u00a0", 3], ["\u2003CCO", 0], ["CCO\nO", 4]] as const) {
+    const answer = ask(e, text);
+    expect(answer.kind).toBe("smiles");
+    expect(answer.ok, text).toBe(false);
+    expect(answer.json?.code).toBe("FCHEM-IO-SMILES-SYNTAX");
+    expect(answer.html).toContain("byte " + byte);
+    expect(answer.html).not.toContain("cx-id");
+  }
+  expect(ask(e, "CCO ").json?.input).toBe("CCO ");
+  expect(ask(e, "CCO").ok).toBe(true);
+});
+
 test("canonical formula displays retain charge, isotope labels, explicit hydrogen and attachment sites", () => {
   const e = rustAtBuild();
   for (const [input, spoken, rendered, h] of [

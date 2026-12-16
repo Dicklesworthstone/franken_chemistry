@@ -59,21 +59,21 @@ export default async function bench(root: HTMLElement) {
         row("Certificate", `<code>${esc(String(j.certificate?.hash ?? "").slice(0, 24))}…</code>`) +
         row("Scope", esc(j.scope));
     } else {
-      chip.textContent = `Exact · ${chem(j.formula)}`;
+      const formula = j.formula === null ? "Formula unavailable" : chem(j.formula);
+      chip.textContent = j.formula === null ? formula : `Exact · ${formula}`;
       facts.innerHTML =
         row("Canonical", `<code>${esc(j.canonical)}</code>`) +
-        row("Formula", `<b class="chem">${esc(chem(j.formula))}</b>`) +
+        row("Formula", `<b class="chem">${esc(formula)}</b>`) +
         row("Heavy atoms, rings", `${j.heavy_atoms}, ${j.rings}`) +
         row("Molecule ID", `<code>${esc(String(j.molecule_id).slice(0, 30))}…</code>`);
     }
   }
 
   function run(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    const a = mode === "smiles" ? e.smiles(trimmed) : e.formula(benchArgs(mode, trimmed));
-    show(a, trimmed);
-    for (const b of presets.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.input === trimmed));
+    const record = mode === "smiles" ? text : text.trim();
+    const a = mode === "smiles" ? e.smiles(record) : e.formula(benchArgs(mode, record));
+    show(a, record);
+    for (const b of presets.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.input === record));
   }
 
   seg(root, "mode", (v) => {
@@ -87,6 +87,12 @@ export default async function bench(root: HTMLElement) {
     if (!b) return;
     input.value = b.dataset.input!;
     run(input.value);
+  });
+  input.addEventListener("input", () => {
+    chip.className = "cs";
+    chip.textContent = "Input changed";
+    facts.textContent = raw.textContent = time.textContent = "";
+    for (const b of presets.querySelectorAll("button")) b.setAttribute("aria-pressed", "false");
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();

@@ -116,6 +116,11 @@ fn grammar_failures_refuse_syntax() {
         ("atom-class", "[CH4:1]"),
         ("square-planar", "[C@SP1](F)(Cl)(Br)I"),
         ("isotope-zero", "[0CH4]"),
+        ("hydrogen-on-hydrogen", "[HH1]"),
+        ("counted-h-on-isotope", "[2HH]"),
+        ("zero-h-on-proton", "[HH0+]"),
+        ("folded-h-with-count", "[HH0]C"),
+        ("two-h-on-h", "[HH2]"),
         ("extended-ring-number", "C%(100)CC%(100)"),
         ("title-after-space", "CCO ethanol"),
         ("smarts-tilde", "C~C"),
@@ -196,6 +201,11 @@ fn conflicting_or_unreadable_stereo_refuses_stereo_ambig() {
         ("ring-and-chain-conflict", "F/1.C1(\\Cl)=C/F"),
         ("chiral-ch2", "F[C@H2]C"),
         ("chiral-three-ligands", "[C@H](C)=O"),
+        ("cumulene-opposed", "F/C=C=C=C/F"),
+        ("cumulene-same-side", r"F/C=C=C=C\F"),
+        ("cumulene-branch", r"C(\F)=C=C=C/F"),
+        ("cumulene-ring-label", "F/1.C1=C=C=C/F"),
+        ("cumulene-shared-mark", "F/C=C=C=C/C=C/F"),
     ] {
         let started = Instant::now();
         let result = read_smiles(smiles);
@@ -225,6 +235,11 @@ fn ring_label_directions_are_relative_to_the_atom_carrying_the_label() {
         ("reverse", r"F\1.C/1=C/F", r"F/C=C\F"),
         ("percent", "F%23.C/%23=C/F", r"F/C=C\F"),
         ("partial", "F/1.C1=CF", "FC=CF"),
+        ("single-ring-mark", "C/1=C=C1", "C1=C=C1"),
+        ("single-tree-mark", "C=1/C=C1", "C1=C=C1"),
+        ("unmarked-axis", "FC=C=C=CF", "F/C=C=C=CF"),
+        ("separate-axis", "F/C=C/C.C=C=C", "C=C=C.F/C=C/C"),
+        ("conjugated", "F/C=C/C=C/F", r"F\C=C\C=C\F"),
         ("small-ring", "C/1=C/CCCCC1", "C1=CCCCCC1"),
     ] {
         let started = Instant::now();

@@ -550,6 +550,12 @@ impl Parser<'_> {
         // Hydrogen count.
         let mut hydrogens = 0u8;
         if self.peek(0) == Some(b'H') {
+            if nuclide.element.atomic_number() == 1 {
+                return Err(err(
+                    self.i,
+                    "hydrogen cannot carry a hydrogen count. Write both atoms explicitly, as in [H][H]",
+                ));
+            }
             self.i += 1;
             hydrogens = 1;
             if let Some(d) = self.peek(0).filter(u8::is_ascii_digit) {
@@ -607,6 +613,66 @@ impl Parser<'_> {
             offset: start,
             ligands: Vec::new(),
         })
+    }
+
+    /// V1 assigns a single double bond, not an axis of consecutive double bonds.
+    /// Without this check the two end marks look like unrelated partial marks
+    /// and opposite configurations receive the same identity.
+    fn check_cumulenes(&self, incident: &[Vec<usize>]) -> Result<(), Refusal> {
+        if !self
+            .bonds
+            .iter()
+            .any(|b| matches!(b.sym, Some(BondSym::Directional(_))))
+        {
+            return Ok(());
+        }
+        let mut seen = vec![false; incident.len()];
+        let mut pending = Vec::new();
+        for bond in &self.bonds {
+            if bond.sym != Some(BondSym::Double) || seen[bond.first] {
+                continue;
+            }
+            seen[bond.first] = true;
+            pending.push(bond.first);
+            let mut vertices = 0;
+            let mut marked = 0;
+            let mut first_mark = None;
+            let mut distinct_marks = false;
+            while let Some(v) = pending.pop() {
+                vertices += 1;
+                let mut has_mark = false;
+                for &edge in &incident[v] {
+                    let b = &self.bonds[edge];
+                    if matches!(b.sym, Some(BondSym::Directional(_))) {
+                        has_mark = true;
+                        distinct_marks |= *first_mark.get_or_insert(edge) != edge;
+                    }
+                    if b.sym == Some(BondSym::Double) {
+                        let other = if b.first == v { b.second } else { b.first };
+                        if !seen[other] {
+                            seen[other] = true;
+                            pending.push(other);
+                        }
+                    }
+                }
+                if has_mark {
+                    marked += 1;
+                }
+                // One marked ring closure can touch the same system twice.
+                if vertices >= 3 && marked >= 2 && distinct_marks {
+                    let mut error = Refusal::stereo(
+                        Some(bond.first),
+                        "v1 cannot encode directional stereo across consecutive double bonds",
+                    )
+                    .at_offset(Some(bond.offset));
+                    error.next_actions = vec![
+                        "Keep the original stereo record. Use a representation that supports cumulene stereochemistry.".to_string(),
+                    ];
+                    return Err(error);
+                }
+            }
+        }
+        Ok(())
     }
 
     fn finish(self) -> Result<(MolGraph, Vec<usize>), Refusal> {
@@ -708,6 +774,7 @@ impl Parser<'_> {
             });
         }
 
+        self.check_cumulenes(&incident)?;
         // Double-bond configurations from directional marks on both sides.
         for (index, bond) in self.bonds.iter().enumerate() {
             if orders[index] != BondOrder::Double {

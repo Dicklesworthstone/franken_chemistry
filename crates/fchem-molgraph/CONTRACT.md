@@ -42,7 +42,9 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
   size ≤ 7). The state is part of the certificate.
 - `perceive_rings` → `RingInfo`: a minimum cycle basis (Horton candidates, GF(2) elimination), ring atoms and bonds.
 - `check_valence`, `ValenceTable`: the sourced table `src/valence_table.txt` (every row cites a source).
-- `read_smiles` / `parse_smiles`: OpenSMILES with `*` sites. Directional marks across a double bond on a ring of at
+- `read_smiles` / `parse_smiles`: OpenSMILES with `*` sites. Two bonded hydrogen atoms require two explicit
+  bracket atoms. Hydrogen counts on hydrogen (including isotope-labelled hydrogen) are syntax errors.
+  Directional marks across a double bond on a ring of at
   most seven atoms set no configuration (the ring fixes it, and v1 hashes none there); conflicting marks there still
   refuse. Either ring label can carry the direction of a single bond. With marks at both labels, the second
   must reverse the first because it describes the opposite traversal. The writer prefers a tree bond and can
@@ -99,7 +101,7 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 |---|---|---|
 | `FCHEM-IO-SMILES-SYNTAX` | text outside the OpenSMILES subset: grammar errors, unclosed rings or branches, atom classes, `@AL/@SP/@TB/@OH`, isotope 0, `%(nnn)`, text after whitespace, SMARTS-only tokens, unknown elements | correct the text at the reported byte; write plain OpenSMILES |
 | `FCHEM-IO-SMILES-VALENCE` | an atom outside its valence-table row, an element or charge with no row, an aromatic system the model cannot kekulize | state H, charge or bond orders explicitly; supply a Kekulé form or `[nH]` |
-| `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end or across a ring bond, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
+| `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting marks at a double-bond end or ring closure, chirality without four ligands, or directional stereo across consecutive double bonds | correct conflicting marks. Preserve marked cumulenes in a representation that can encode their stereo. |
 | `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` or `write_canonical_smiles` | split into fragments or repeat units; the cap is a §46.4 budget |
 | `FCHEM-IO-SMARTS-UNSUPPORTED` | SMARTS token, syntax error, out-of-subset construct (component grouping, reaction `>`, atom map `:n`, `@?`/`@AL`/`@SP`/`@TB`/`@OH`, directional `/`/`\`, `%nn`), or `$(...)` recursion depth > `MAX_RECURSION_DEPTH` (8) | rewrite the pattern at the reported byte offset using the declared `fchem.smarts-subset.v1` grammar |
 

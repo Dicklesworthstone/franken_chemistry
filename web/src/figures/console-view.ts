@@ -186,13 +186,13 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
   }
 
   const t0 = clock();
-  const a = e.smiles(text);
+  const a = e.smiles(input);
   const ms = clock() - t0;
   const j = a.json as Json;
   return {
     kind: "smiles",
     ok: a.status === 0,
-    html: a.status === 0 ? smilesCard(j) : refusal(j, text, typeof j.offset === "number" ? j.offset : undefined),
+    html: a.status === 0 ? smilesCard(j) : refusal(j, input, typeof j.offset === "number" ? j.offset : undefined),
     raw: block(OPERATION.smiles, a.line),
     say: a.status === 0 ? `Read as SMILES: ${plain(j.formula)}, MoleculeId ${shortId(j.molecule_id)}.` : `Refused with ${j.code ?? "no code"}.`,
     ms,

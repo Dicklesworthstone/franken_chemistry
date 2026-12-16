@@ -46,6 +46,19 @@ absent = [
 # SMILES, formula or refusal, specified and unspecified stereo counts.
 smiles = [
   ["", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  [" C", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["\tCCO", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["C\nO", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  # A literal non-breaking space (U+00A0) follows this carbon.
+  ["C ", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["CCO \t\n", "H6C2O", "0", "0"],
+  ["[HH1]", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["[HH0]C", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["[2HH]", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["[H][H]", "H2", "0", "0"],
+  ["F/C=C=C=C/F", "FCHEM-IO-SMILES-STEREO-AMBIG", "0", "0"],
+  ["F/C=C=C=C\\F", "FCHEM-IO-SMILES-STEREO-AMBIG", "0", "0"],
+  ["FC=C=C=CF", "H2C4F2", "0", "0"],
   ["C", "H4C", "0", "0"],
   ["[13CH3][NH3+]", "H6[13]CN+", "0", "0"],
   ["C%10CC%10", "H6C3", "0", "0"],

@@ -10,7 +10,8 @@ import { escape } from "./html";
 import { cards } from "./notebook";
 import { icon, title } from "./parts";
 import { ref } from "./plan";
-import { admitText, FOAM, foamArgs, historyText, ivHtml, SEGMENTS, weighOutcome, weighText } from "./figures/shared";
+import { admitText, FOAM, foamArgs, hill, historyText, ivHtml, SEGMENTS, weighOutcome, weighText } from "./figures/shared";
+export { hill };
 
 type Icon = Parameters<typeof icon>[0];
 type Json = Record<string, any>;
@@ -97,22 +98,6 @@ function counts(e: ReturnType<typeof rustAtBuild>, species: string, times: bigin
   return r.json;
 }
 
-/**
- * A formula in Hill order, from the engine's formula string: carbon, then hydrogen, then the rest alphabetically, or
- * all alphabetically when there is no carbon. An isotope label sorts with its element, after the unlabelled atoms, and
- * the engine's trailing net charge (sign first, as in `O4S-2`) is kept.
- */
-export function hill(formula: string) {
-  const charge = /[+-]\d*$/.exec(formula)?.[0] ?? "";
-  const body = charge ? formula.slice(0, -charge.length) : formula;
-  const parts = [...body.matchAll(/(?:\[(\d+)\])?([A-Z][a-z]?)(\d*)/g)].map((m) => ({ iso: m[1] ?? "", el: m[2]!, n: m[3] || "1" }));
-  const carbon = parts.some((p) => p.el === "C");
-  const rank = (p: (typeof parts)[number]) => (carbon ? (p.el === "C" ? "0" : p.el === "H" ? "1" : "2" + p.el) : p.el);
-  const order = (a: (typeof parts)[number], b: (typeof parts)[number]) =>
-    rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : Number(a.iso || 0) - Number(b.iso || 0);
-  return parts.sort(order).map((p) => (p.iso ? `[${p.iso}]` : "") + p.el + (p.n === "1" ? "" : p.n)).join("") + charge;
-}
-
 /** A formula as HTML: counts as subscripts, isotope labels and charges as superscripts. */
 export function fhtml(f: string) {
   const charge = /([+-])(\d*)$/.exec(f);
@@ -123,6 +108,12 @@ export function fhtml(f: string) {
   if (!charge) return html;
   const n = charge[2] && charge[2] !== "1" ? charge[2] : "";
   return `${html}<sup>${n}${charge[1] === "-" ? "−" : "+"}</sup>`;
+}
+
+/** A balanced equation as HTML, with each coefficient other than 1 written before its species. */
+function equation(r: { left: string[]; right: string[]; coef: string[] }) {
+  const terms = (species: string[], coef: string[]) => species.map((s, i) => (coef[i] === "1" ? "" : coef[i] + "&nbsp;") + fhtml(s)).join(" + ");
+  return `${terms(r.left, r.coef)} → ${terms(r.right, r.coef.slice(r.left.length))}`;
 }
 
 /** Escape text, then set the claim-state name Verified in code style wherever it appears. */
@@ -140,6 +131,19 @@ export const BATCH_MG = 60;
 /** The reading at which every line still passes alone but the batch conflicts. */
 export const JOINT_MG = 61;
 
+/**
+ * Ledger rows in Hill order: carbon, then hydrogen, then the rest alphabetically, or all alphabetically when there is
+ * no carbon. Each isotope label follows its element, and net charge comes last.
+ */
+function hillRows(keys: string[]) {
+  const element = (k: string) => k.replace(/^\[\d+\]/, "");
+  const isotope = (k: string) => Number(/^\[(\d+)\]/.exec(k)?.[1] ?? 0);
+  const carbon = keys.some((k) => element(k) === "C");
+  const rank = (k: string) =>
+    k === CHARGE ? "3" : carbon && element(k) === "C" ? "0" : carbon && element(k) === "H" ? "1" : "2" + element(k);
+  return keys.sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : isotope(a) - isotope(b)));
+}
+
 /** The engine's balance of one reaction, with every element, isotope label and net charge recounted on both sides. */
 export function balanced<R extends { name: string; left: string[]; right: string[] }>(e: ReturnType<typeof rustAtBuild>, r: R) {
   const a = e.formula(["--balance", ...r.left, "--to", ...r.right]);
@@ -150,7 +154,7 @@ export function balanced<R extends { name: string; left: string[]; right: string
   const right = new Map<string, bigint>();
   r.left.forEach((s, i) => counts(e, s, BigInt(coef[i]!), left));
   r.right.forEach((s, i) => counts(e, s, BigInt(coef[r.left.length + i]!), right));
-  const keys = [...new Set([...left.keys(), ...right.keys()])];
+  const keys = hillRows([...new Set([...left.keys(), ...right.keys()])]);
   for (const k of keys) if ((left.get(k) ?? 0n) !== (right.get(k) ?? 0n)) throw Error(`${r.name}: ${k} does not balance`);
   return { ...r, coef, cert: String(j.certificate.hash), ledger: keys.map((k) => [k, left.get(k)!] as const) };
 }
@@ -165,7 +169,7 @@ export function usesData() {
     return {
       ...m,
       id: String(j.molecule_id),
-      formula: hill(String(j.formula)),
+      formula: hill(j.formula),
       mass: [String(j.molar_mass.lo), String(j.molar_mass.hi)] as [string, string],
       stereo: (j.stereo as Graph["stereo"]).map((s) => s.state),
       svg: depict(j as unknown as Graph, { label: `${m.name}, drawn from the graph the SMILES reader returned` }),
@@ -193,6 +197,7 @@ export function usesData() {
   };
   const catches = mistakes(e);
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(wasmBytes)).length;
+  if (imports !== 0) throw Error(`the engine module imports ${imports} functions, and this page says it imports none`);
   return { reactions, molecules, chain, catches, imports };
 }
 
@@ -214,9 +219,8 @@ function mistakes(e: ReturnType<typeof rustAtBuild>): Catch[] {
   const two = refusal(e.formula(["--balance", "H2", "O2", "--to", "H2O", "H2O2"]), "two reactions");
   out.push({ title: "Two reactions written as one", input: "H2 + O2 → H2O + H2O2", kind: "refused", code: two.code, said: two.reason, note: "Infinitely many balances fit. Picking one would be a guess, so the engine asks which reaction you mean." });
   const cement = refusal(e.formula(["--balance", "Ca3SiO5", "H2O", "--to", "Ca3Si2O7H8", "Ca(OH)2"]), "the cement typo");
-  const fixed = e.formula(["--balance", "Ca3SiO5", "H2O", "--to", "Ca3Si2O7·4H2O", "Ca(OH)2"]).json as Json;
-  const fc = [...fixed.reactants, ...fixed.products].map((t: Json) => t.coefficient);
-  out.push({ title: "A hydrate formula missing four oxygens", input: "Ca3SiO5 + H2O → Ca3Si2O7H8 + Ca(OH)2", kind: "refused", code: cement.code, said: cement.reason, fix: `Written as ${fhtml("Ca3Si2O7")}·4${fhtml("H2O")}, it balances ${fc.slice(0, 2).join(" + ")} → ${fc.slice(2).join(" + ")}.`, note: "We made this slip ourselves while writing this page. The balancer caught it." });
+  const fixed = balanced(e, { name: "the corrected cement reaction", left: ["Ca3SiO5", "H2O"], right: ["Ca3Si2O7·4H2O", "Ca(OH)2"] });
+  out.push({ title: "A hydrate formula missing four oxygens", input: "Ca3SiO5 + H2O → Ca3Si2O7H8 + Ca(OH)2", kind: "refused", code: cement.code, said: cement.reason, fix: `Written as ${fhtml("Ca3Si2O7·4H2O")}, it balances: ${equation(fixed)}.`, note: "We made this slip ourselves while writing this page. The balancer caught it." });
   const heavy = refusal(e.formula(["D2O"]), "D2O");
   const label = e.formula(["[2]H2O"]).json as Json;
   out.push({ title: "Heavy water written as D₂O", input: "D2O", kind: "refused", code: heavy.code, said: heavy.reason, fix: `Enter <code>[2]H2O</code> for ${fhtml("[2]H2O")}. The reader counts ${label.atoms.map((a: Json) => `${a.count} × ${a.isotope ? `<sup>${a.isotope}</sup>` : ""}${a.symbol}`).join(", ")}.`, note: "Isotopes are given as mass numbers, never guessed from a nickname, and a balance keeps each label as its own species." });
@@ -271,7 +275,7 @@ const ROLES: { id: string; who: string; glyph: Icon; tone: string; promise: stri
       ["Give every structure a MoleculeId that ignores how the SMILES was spelled", "live", "Live on the home page", "/#molecules"],
       ["Compute Mn, Mw and Đ as fractions, with the trace’s basis and calibration attached", "live", "Live on the home page", "/#gpc"],
       ["Record exposure order, so damp-then-bake and bake-then-damp are different specimens", "live", "Live on the home page", "/#history"],
-      [`Compare forecasts with published measurements and simple controls, across ${cards.length} studies`, "recorded", "In the lab notebook", "/notebook/"],
+      [`Compare forecasts with published measurements and simple controls, in a notebook of ${cards.length} studies`, "recorded", "In the lab notebook", "/notebook/"],
       ["Build a DMA master curve only after time-temperature superposition passes a test", "planned", "Milestones M1 fitters, M2 WLF", ref("5")],
     ],
   },
@@ -324,7 +328,7 @@ function hero(d: ReturnType<typeof usesData>) {
   const tally: [string, string][] = [
     [String(d.reactions.length), "reactions balanced, plant to lab"],
     [String(d.molecules.length), "molecules identified and drawn"],
-    [String(d.catches.length), "lab mistakes caught"],
+    [String(d.catches.length), "mistakes brought to light"],
     [String(d.imports), "imports, so no network access"],
   ];
   return `<section class="u-hero" id="uses" aria-labelledby="uses-title"><div class="u-glow" aria-hidden="true"></div><div class="wrap">
@@ -340,7 +344,6 @@ function hero(d: ReturnType<typeof usesData>) {
 function chain(d: ReturnType<typeof usesData>) {
   const c = d.chain;
   const r = c.reaction;
-  const terms = (species: string[], coef: string[]) => species.map((s, i) => (coef[i] === "1" ? "" : coef[i] + " ") + fhtml(s)).join(" + ");
   const seg = (id: string, lower = false) => {
     const label = SEGMENTS.find((s) => s[0] === id)![1];
     return escape(lower ? label[0]!.toLowerCase() + label.slice(1) : label);
@@ -348,7 +351,7 @@ function chain(d: ReturnType<typeof usesData>) {
   // Each node: icon, step, what it is, its input as HTML, the engine's output, and the badge class.
   const nodes: [Icon, string, string, string, string, string][] = [
     ["layers", "Structure", "n-butyl acetate, the coating’s solvent", "CCCCOC(C)=O", `MoleculeId ${short(c.molecule)}…`, "computed"],
-    ["scale", "Reaction", "The urethane link, modelled on HDI", `${terms(r.left, r.coef)} → ${terms(r.right, r.coef.slice(r.left.length))}`, `Certificate ${short(r.cert)}…`, "computed"],
+    ["scale", "Reaction", "The urethane link, modelled on HDI", equation(r), `Certificate ${short(r.cert)}…`, "computed"],
     ["engine", "Recipe", "An illustrative two-pack coating", `${c.slots} ingredients · ${c.steps} route steps`, `FormulationId ${short(c.formulation)}…`, "computed"],
     ["drill", "Batch", "The weighed batch record", `water read ${BATCH_MG} mg`, `Command match: ${c.batch}`, "computed"],
     ["redo", "Exposure", "Damp heat, then a bake", `${seg("damp")}, then ${seg("bake", true)}`, `ExposureId ${short(c.exposures[0])}…`, "computed"],
@@ -400,7 +403,7 @@ function wall(d: ReturnType<typeof usesData>) {
     "wall",
     "Molecules it identifies",
     `${Count(d.molecules.length)} molecules, *one ID each*.`,
-    "Monomers, curatives, solvents and heat-storage materials, read from SMILES. Each gets a canonical MoleculeId and a molar-mass interval built from the CIAAW atomic-weight intervals. An unstated stereocentre is marked in amber, and a stated one in green, so lactic acid and L-lactic acid get different IDs.",
+    "Monomers, curatives, solvents and heat-storage materials, read from SMILES. Each gets a canonical MoleculeId and a molar-mass interval built from the CIAAW atomic-weight intervals. Stereochemistry is part of the ID, so lactic acid and L-lactic acid get different IDs. Unstated stereo is marked in amber, and stated stereo in green.",
   )}
 <ul class="mw-grid">${d.molecules
     .map((m) => {
@@ -423,13 +426,13 @@ function catches(d: ReturnType<typeof usesData>) {
   return `<section class="u-catch" id="catches" aria-labelledby="catches-title"><div class="wrap">${head(
     "catches",
     "Refused, flagged or shown back",
-    `${Count(d.catches.length)} mistakes it *catches*.`,
+    `${Count(d.catches.length)} mistakes it *brings to light*.`,
     "Typos, missing species, unstated water and conventions nobody wrote down. Each card shows the engine’s response: a refusal word for word, or what it read and returned, with the fix where there is one.",
   )}
 <ul class="ct-grid">${d.catches
     .map((c) => {
       const [label, cls] = badge[c.kind];
-      return `<li class="ct ${c.kind}"><h3>${escape(c.title)}</h3><p class="ct-in"><span class="micro">Input</span> <code>${escape(c.input)}</code></p><p class="ct-out"><span class="cs ${cls}">${label}</span> <code>${escape(c.code)}</code></p><blockquote class="ct-said">${escape(c.said)}</blockquote>${c.fix ? `<p class="ct-fix">${icon("check")} <span>${c.fix}</span></p>` : ""}<p class="ct-note">${state(c.note)}</p></li>`;
+      return `<li class="ct ct-${c.kind}"><h3>${escape(c.title)}</h3><p class="ct-in"><span class="micro">Input</span> <code>${escape(c.input)}</code></p><p class="ct-out"><span class="cs ${cls}">${label}</span> <code>${escape(c.code)}</code></p><blockquote class="ct-said">${escape(c.said)}</blockquote>${c.fix ? `<p class="ct-fix">${icon("check")} <span>${c.fix}</span></p>` : ""}<p class="ct-note">${state(c.note)}</p></li>`;
     })
     .join("")}</ul></div></section>`;
 }
@@ -474,7 +477,7 @@ function company(d: ReturnType<typeof usesData>) {
 }
 
 function start() {
-  return `<section class="u-start libcta" id="start" aria-labelledby="start-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>Try it on your chemistry</p><h2 class="d2" id="start-title">${title("Bring a molecule, a reaction or a *recipe*.")}</h2><p class="lede">The engine console on the home page takes SMILES, formulas and reactions, and answers in your browser.</p><div class="cta"><a class="btn go" href="/#try">Open the engine console${icon("right")}</a><a class="btn" href="/notebook/">Read the lab notebook${icon("right")}</a><a class="btn" href="/plan/">Read the plan${icon("right")}</a></div></div></section>`;
+  return `<section class="u-start libcta" id="start" aria-labelledby="start-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>Try it on your chemistry</p><h2 class="d2" id="start-title">${title("Bring a molecule, a formula or a *reaction*.")}</h2><p class="lede">The engine console on the home page takes SMILES, formulas and reactions, and answers in your browser.</p><div class="cta"><a class="btn go" href="/#try">Open the engine console${icon("right")}</a><a class="btn" href="/notebook/">Read the lab notebook${icon("right")}</a><a class="btn" href="/plan/">Read the plan${icon("right")}</a></div></div></section>`;
 }
 
 export function usesPage() {

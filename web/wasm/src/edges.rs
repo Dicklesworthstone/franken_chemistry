@@ -85,14 +85,18 @@ fn composition_and_mass() {
 #[test]
 fn smiles_identity() {
     let data = toml::parse(TABLE).unwrap();
+    assert_eq!(array(&data["smiles"]).len(), 26);
     for [input, expected, specified, unspecified] in rows(&data["smiles"]) {
         let result = crate::smiles(input);
         let canonical = smiles_cli::canonicalize(input);
         if expected.starts_with("FCHEM-") {
+            assert!(!result.0.contains(r#""molecule_id":"#));
             assert!(canonical.unwrap_err().starts_with(expected));
             let error = read_smiles(input).and_then(|m| m.id()).err().unwrap();
             assert_eq!(error.code.as_str(), expected);
         } else {
+            let original = format!(r#""input":{}"#, crate::json_string(input));
+            assert!(result.0.contains(&original), "{input:?}");
             let molecule = read_smiles(input).unwrap();
             let id = molecule.id().unwrap();
             assert_eq!(molecule.formula().unwrap().canonical(), expected);

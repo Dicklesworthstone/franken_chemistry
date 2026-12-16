@@ -69,6 +69,9 @@ test("every number on the uses page is the shipping engine's answer", () => {
 });
 
 test("a formula keeps its counts, labels and charge when it is put in Hill order", () => {
+  // A display helper must never silently drop grouping, multipliers or separators.
+  expect(hill("Mg(OH)2")).toBe("Mg(OH)2");
+  expect(hill("CuSO4·5H2O")).toBe("CuSO4·5H2O");
   const cases: [string, string, string][] = [
     ["CC(=O)[O-]", "C2H3O2-", "C<sub>2</sub>H<sub>3</sub>O<sub>2</sub><sup>−</sup>"],
     ["[O-]S(=O)(=O)[O-]", "O4S-2", "O<sub>4</sub>S<sup>2−</sup>"],
@@ -91,6 +94,14 @@ test("each ledger recounts atoms and net charge on both sides", () => {
   const salt = balanced(e, { name: "salt", left: ["Na+1", "Cl-1"], right: ["NaCl"] });
   expect(salt.coef).toEqual(["1", "1", "1"]);
   expect(salt.ledger.map(([k]) => k).sort()).toEqual(["Cl", "Na"]);
+  // Rows in Hill order, each isotope label after its element, net charge last.
+  const rows = (r: { name: string; left: string[]; right: string[] }) => balanced(e, r).ledger.map(([k]) => k);
+  expect(titration.ledger.map(([k]) => k)).toEqual(["Cr", "Fe", "H", "O", CHARGE]);
+  expect(rows(REACTIONS[0]!)).toEqual(["C", "H", "N", "O"]);
+  expect(rows(REACTIONS.find((r) => r.name === "Haber-Bosch ammonia")!)).toEqual(["H", "N"]);
+  expect(rows({ name: "labelled propane", left: ["C2[13]CH8", "O2"], right: ["CO2", "[13]CO2", "H2O"] })).toEqual(["C", "[13]C", "H", "O"]);
+  // The corrected cement reaction is shown as the engine balanced it.
+  expect(page).toContain("it balances: 2&nbsp;Ca<sub>3</sub>SiO<sub>5</sub> + 7&nbsp;H<sub>2</sub>O → Ca<sub>3</sub>Si<sub>2</sub>O<sub>7</sub>·4H<sub>2</sub>O + 3&nbsp;Ca(OH)<sub>2</sub>.");
   // Planted: a reaction the engine refuses is not drawn.
   expect(() => balanced(e, { name: "planted", left: ["C9H6N2O2", "H2O"], right: ["C7H10N2"] })).toThrow("did not balance");
 });
@@ -118,7 +129,7 @@ test("the identity chain recomputes and its IDs follow their content", () => {
 });
 
 test("every mistake card shows the engine's response", () => {
-  const cards = [...page.matchAll(/<li class="ct (refused|read|flagged|conflict)"><h3>(.*?)<\/h3>.*?<p class="ct-out">.*?<code>(.*?)<\/code><\/p><blockquote class="ct-said">(.*?)<\/blockquote>/g)];
+  const cards = [...page.matchAll(/<li class="ct ct-(refused|read|flagged|conflict)"><h3>(.*?)<\/h3>.*?<p class="ct-out">.*?<code>(.*?)<\/code><\/p><blockquote class="ct-said">(.*?)<\/blockquote>/g)];
   expect(cards.length).toBe(12);
   const refusals = cards.filter((m) => m[1] === "refused");
   for (const m of refusals) expect(m[3]).toMatch(/^FCHEM-[A-Z0-9-]+$/);
@@ -144,6 +155,24 @@ test("every mistake card shows the engine's response", () => {
     expect(response.json?.charge).toBe(charge);
     expect(response.json?.atoms).toContainEqual({ symbol, count, isotope });
   }
+});
+
+test("no class on the page picks up styles written for another page", () => {
+  // The page loads the home and site stylesheets for these shared parts. Any other class of the page that those
+  // sheets name is a clash: .read, the home page's reading tiles, once restyled a mistake card.
+  const shared = new Set([
+    "btn", "cs", "computed", "measured", "refused", "verified", "cta", "d1", "d2", "g", "go", "joint", "on", "kick",
+    "lattice", "lede", "libcta", "micro", "sr", "wrap", "sec-head", "wide", "pill",
+    // Named only together with .tagged there, which this page never uses.
+    "example", "live",
+  ]);
+  const sheets = ["home.css", "site.css"].map((f) => readFileSync(join(import.meta.dir, "../static", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
+  const styled = new Set(sheets.flatMap((css) => [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => [...m[1]!.matchAll(/\.([A-Za-z][\w-]*)/g)].map((c) => c[1]!))));
+  const clashes = (html: string) =>
+    [...new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(/\s+/)))].filter((c) => styled.has(c) && !shared.has(c)).sort();
+  expect(clashes(page)).toEqual([]);
+  // Planted: a mistake card named like the home page's reading tiles.
+  expect(clashes(page.replace('class="ct ct-read"', 'class="ct read"'))).toEqual(["read"]);
 });
 
 test("a drawing keeps its bonds near one length and no two atoms on top of each other", () => {

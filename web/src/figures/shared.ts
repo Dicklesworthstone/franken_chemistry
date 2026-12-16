@@ -400,7 +400,12 @@ function hillOrder(labels: string[]) {
   const element = (label: string) => label.match(/[A-Z][a-z]?/)![0];
   const carbon = labels.some(label => element(label) === "C");
   const rank = (symbol: string) => carbon ? (symbol === "C" ? "0" : symbol === "H" ? "1" : "2" + symbol) : symbol;
-  return labels.sort((a,b) => rank(element(a)).localeCompare(rank(element(b))));
+  const isotope = (label: string) => Number(/^\[(\d+)\]/.exec(label)?.[1] ?? 0);
+  // Element symbols have a fixed order, independent of browser language.
+  return labels.sort((a, b) => {
+    const x = rank(element(a)), y = rank(element(b));
+    return x < y ? -1 : x > y ? 1 : isotope(a) - isotope(b);
+  });
 }
 
 export function hill(formula: string | null): string {
@@ -409,7 +414,7 @@ export function hill(formula: string | null): string {
   const body = formula.slice(0, formula.length - charge.length);
   const terms = body.match(/(?:\[\d+\])?[A-Z][a-z]?\d*/g);
   if (!terms || terms.join("") !== body) return formula;
-  return hillOrder([...terms]).join("") + charge;
+  return hillOrder(terms).join("") + charge;
 }
 export const hillHtml = (formula: string | null) => formulaHtml(hill(formula));
 

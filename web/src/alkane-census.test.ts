@@ -1,6 +1,7 @@
 /** FW-64.01. Constitutional isomers only. https://oeis.org/A000602 has offset 0. */
 import { expect, test } from "bun:test";
 import { censusEngine } from "./census-engine";
+import { hill } from "./figures/shared";
 
 const counts = [1, 1, 1, 2, 3, 5, 9, 18, 35, 75, 159, 355];
 type Tree = number[][];
@@ -62,6 +63,7 @@ function read(text: string, tree: Tree, key: string): { id: string; canonical: s
   const n = tree.length;
   expect(status, line).toBe(0);
   expect(json.formula, text).toBe(`H${2*n+2}C${n === 1 ? "" : n}`);
+  expect(hill(String(json.formula)), text).toBe(`C${n === 1 ? "" : n}H${2*n+2}`);
   expect(json.heavy_atoms, text).toBe(n);
   expect(json.rings, text).toBe(0);
   expect(json.admission, text).toBe("unadmitted");
