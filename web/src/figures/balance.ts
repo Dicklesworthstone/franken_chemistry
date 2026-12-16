@@ -7,12 +7,9 @@ import { engine } from "./engine";
 import { $, $$ } from "./lib";
 import { REACTIONS, balanceHtml } from "./shared";
 import { highlight } from "../highlight";
+import { species } from "./console-kind";
 
-const split = (s: string) =>
-  s
-    .split(/\s+\+\s+|\s*,\s*/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+const split = (s: string) => s.split(",").flatMap(part => part.trim() ? species(part) : [""]);
 
 export default async function balance(root: HTMLElement) {
   const e = await engine();
@@ -41,11 +38,18 @@ export default async function balance(root: HTMLElement) {
       run(p.reactants, p.products, i);
     }),
   );
+  function invalidate() {
+    out.textContent = "Balance the edited reaction to see its coefficients.";
+    out.classList.remove("refused");
+    raw.textContent = "";
+    for (const b of presets) b.setAttribute("aria-pressed", "false");
+  }
+  form.addEventListener("input", invalidate);
+  if (lhs.value !== lhs.defaultValue || rhs.value !== rhs.defaultValue) invalidate();
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const reactants = split(lhs.value);
     const products = split(rhs.value);
-    if (!reactants.length || !products.length) return;
     const i = REACTIONS.findIndex((p) => p.reactants.join() === reactants.join() && p.products.join() === products.join());
     run(reactants, products, i < 0 ? undefined : i);
   });

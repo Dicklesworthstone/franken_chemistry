@@ -1,5 +1,6 @@
 /** Inputs shared by the build (which runs them once for the page's first paint) and the figures (which run them live). */
 import { escape } from "../html";
+import { species } from "./console-kind";
 import type { Engine, ScaleBound } from "./engine";
 import { explanation, isMilligrams, type Explanation } from "./weigh-evidence";
 
@@ -260,11 +261,9 @@ export const BENCH: Record<BenchMode, { hint: string; presets: BenchPreset[] }> 
 };
 /** A reaction typed as "A + B → C + D" split into its two sides. */
 export const sides = (input: string) => {
-  const [left = "", right = ""] = input.split(/→|->|=>|=/);
-  // A plus between terms has a space before it (" + ", " +2H2O") or is followed by a formula ("A+B"). A plus glued to
-  // a number with no space before it is a charge ("Fe+2") and stays with its formula.
-  const side = (s: string) => s.split(/\s+\+\s*|\+\s*(?=[A-Z(\[])/).map((t) => t.trim()).filter(Boolean);
-  return [side(left), side(right)] as const;
+  const parts = input.split(/<=>|<->|→|->|=>|⇌|=/);
+  if (parts.length !== 2) return [species(input), [] as string[]] as const;
+  return [species(parts[0]!), species(parts[1]!)] as const;
 };
 /** The bench's mode and input as the CLI arguments the engine takes. */
 export function benchArgs(mode: BenchMode, input: string): string[] {
@@ -395,17 +394,29 @@ export const MOLECULES: MoleculePreset[] = [
   { id: "valence", label: "Five-bonded carbon", smiles: "C(C)(C)(C)(C)C", spellings: [], refuses: true },
 ];
 
-/** A formula such as "H6C9N2O2" in Hill order (C, H, then A–Z) with its counts, for display. */
-export function hill(formula: string) {
-  const counts = [...formula.matchAll(/([A-Z][a-z]?)(\d*)/g)].map((m) => [m[1]!, m[2] ? Number(m[2]) : 1] as const);
-  const has = (el: string) => counts.some(([e]) => e === el);
-  const order = (el: string) => (has("C") ? (el === "C" ? "0" : el === "H" ? "1" : "2" + el) : el);
-  return [...counts].sort((a, b) => order(a[0]).localeCompare(order(b[0])));
+// Only reorder whole canonical atom tokens. Isotope prefixes, integer counts and
+// the trailing net charge must survive the trip to the visual and spoken views.
+function hillOrder(labels: string[]) {
+  const element = (label: string) => label.match(/[A-Z][a-z]?/)![0];
+  const carbon = labels.some(label => element(label) === "C");
+  const rank = (symbol: string) => carbon ? (symbol === "C" ? "0" : symbol === "H" ? "1" : "2" + symbol) : symbol;
+  return labels.sort((a,b) => rank(element(a)).localeCompare(rank(element(b))));
 }
-export const hillHtml = (formula: string) =>
-  hill(formula)
-    .map(([el, n]) => `${el}${n > 1 ? `<sub>${n}</sub>` : ""}`)
-    .join("");
+
+export function hill(formula: string | null): string {
+  if (formula === null) return "Formula unavailable";
+  const charge = formula.match(/[+-]\d*$/)?.[0] ?? "";
+  const body = formula.slice(0, formula.length - charge.length);
+  const terms = body.match(/(?:\[\d+\])?[A-Z][a-z]?\d*/g);
+  if (!terms || terms.join("") !== body) return formula;
+  return hillOrder([...terms]).join("") + charge;
+}
+export const hillHtml = (formula: string | null) => formulaHtml(hill(formula));
+
+export function hydrogenCount(atoms: { el: string; h: number }[]) {
+  // Plain terminal H can be folded into a neighbour. Isotopic H and H2 retain vertices.
+  return atoms.reduce((s, atom) => s + atom.h + Number(atom.el === "H"), 0);
+}
 
 /* ---------- Reaction balancing ---------- */
 export interface ReactionPreset {
@@ -511,7 +522,7 @@ export const shortId = (id: string) => {
 export const enclosureText = (lo: number | string, hi: number | string) => outward(lo, hi, 4);
 export function moleculeCard(j: Json, micros?: number) {
   if (!j.ok) return `${verdictOpen(j)}<span class="cs refused">Refused, not repaired</span>${time(micros)}</div>${refusalHtml(j)}`;
-  const hydrogens = (j.atoms as Json[]).reduce((s, a) => s + a.h, 0);
+  const hydrogens = hydrogenCount(j.atoms);
   const aromatic = (j.bonds as Json[]).some((b) => b.aromatic);
   const sizes = j.ring_sizes as number[];
   const rings = sizes.length
@@ -558,26 +569,31 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
     };
   const cr = (j.reactants as Json[]).map((t) => String(t.coefficient));
   const cp = (j.products as Json[]).map((t) => String(t.coefficient));
-  const tally = new Map<string, [number, number]>();
-  const charge: [number, number] = [0, 0];
+  type Totals = [bigint, bigint];
+  const tally = new Map<string, Totals>();
+  const charge: Totals = [0n, 0n];
   const count = (list: string[], coefs: string[], k: 0 | 1) =>
     list.forEach((f, i) => {
       const fj = e.formula([f]).json as Json;
-      const c = Number(coefs[i]);
+      const c = BigInt(coefs[i]!);
       for (const at of fj.atoms as Json[]) {
-        const t = tally.get(at.symbol) ?? [0, 0];
-        t[k] += Number(at.count) * c;
-        tally.set(at.symbol, t);
+        const label = at.isotope == null ? at.symbol : `[${at.isotope}]${at.symbol}`;
+        const t = tally.get(label) ?? [0n, 0n];
+        t[k] += BigInt(at.count) * c;
+        tally.set(label, t);
       }
-      charge[k] += Number(fj.charge) * c;
+      charge[k] += BigInt(fj.charge) * c;
     });
   count(reactants, cr, 0);
   count(products, cp, 1);
-  const els = hill([...tally.keys()].join(""));
-  const max = Math.max(...[...tally.values()].flat(), 1);
-  const row = (label: string, [l, r]: [number, number], cls = "") =>
-    `<li class="${cls}"><span class="el">${label}</span><span class="lg l"><i style="--w:${(Math.abs(l) / max).toFixed(3)}"></i></span><b>${l}</b><span class="eqs">${l === r ? "=" : "≠"}</span><b>${r}</b><span class="lg r"><i style="--w:${(Math.abs(r) / max).toFixed(3)}"></i></span></li>`;
-  const ledger = els.map(([el]) => row(el, tally.get(el)!)).join("") + (charge[0] || charge[1] ? row("charge", charge, "charge") : "");
+  const els = hillOrder([...tally.keys()]);
+  // Round only the CSS bar widths, never the totals or the equality check.
+  const abs = (n: bigint) => n < 0n ? -n : n;
+  const max = [...tally.values(), charge].flat().reduce((m, n) => abs(n) > m ? abs(n) : m, 1n);
+  const width = (n: bigint) => (Number((abs(n) * 1000n + max / 2n) / max) / 1000).toFixed(3);
+  const row = (label: string, [l, r]: Totals, cls = "") =>
+    `<li class="${cls}"><span class="el">${escape(label)}</span><span class="lg l"><i style="--w:${width(l)}"></i></span><b>${l}</b><span class="eqs">${l === r ? "=" : "≠"}</span><b>${r}</b><span class="lg r"><i style="--w:${width(r)}"></i></span></li>`;
+  const ledger = els.map(el => row(el, tally.get(el)!)).join("") + (charge[0] || charge[1] ? row("charge", charge, "charge") : "");
   const hash = (j.certificate?.hash as string) ?? "";
   return {
     ok: true,

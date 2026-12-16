@@ -38,12 +38,11 @@ const ORGANIC = new Set(["B", "C", "N", "O", "P", "S", "F", "Cl", "Br", "I"]);
 const AROMATIC = new Set(["b", "c", "n", "o", "p", "s"]);
 const ARROW = /\s*(?:<=>|<->|->|→|=>|⇌)\s*/;
 
-/** One side of a reaction as its species: split at a "+" with spaces around it, or at a "+" before the next formula. */
+/** A spaced plus or one before the next formula separates terms. Keep a charge like Fe+2 intact.
+ * Empty terms must reach the parser. Dropping one can certify a different reaction. */
 export function species(side: string): string[] {
-  return side
-    .split(/\s+\+\s+|\+(?=[A-Z([])/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  if (!side.trim()) return [];
+  return side.split(/\s+\+\s*|\+\s*(?=[A-Z([])/).map(s => s.trim());
 }
 
 const NONE = (): Pick<Detected, "reactants" | "products"> => ({ reactants: [], products: [] });

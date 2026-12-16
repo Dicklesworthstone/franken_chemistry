@@ -7,7 +7,7 @@ import { highlight } from "../highlight";
 import { escape } from "../html";
 import { detect, OPERATION, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
-import { balanceHtml, enclosureText, formulaHtml, hill, hillHtml, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
+import { balanceHtml, enclosureText, formulaHtml, hill as plain, hillHtml, hydrogenCount, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
 
 type Json = Record<string, any>;
 type Calls = Pick<Engine, "smiles" | "formula" | "admit" | "lastMicros">;
@@ -44,7 +44,6 @@ export interface Reply {
   json?: Json;
 }
 
-const plain = (formula: string) => hill(formula).map(([el, n]) => `${el}${n > 1 ? n : ""}`).join("");
 const row = (dt: string, dd: string, cls = "") => `<div><dt>${dt}</dt><dd${cls ? ` class="${cls}"` : ""}>${dd}</dd></div>`;
 const head = (chip: string, cls: "verified" | "refused", j: Json) => `${verdictOpen(j)}<span class="cs ${cls}">${chip}</span></div>`;
 const block = (call: string, line: string) => `<p class="cx-call"><code>${escape(call)}</code></p><pre>${highlight(line, "json")}</pre>`;
@@ -81,7 +80,7 @@ function stereo(list: Json[]) {
 }
 
 function smilesCard(j: Json) {
-  const hydrogens = (j.atoms as Json[]).reduce((s, a) => s + a.h, 0);
+  const hydrogens = hydrogenCount(j.atoms);
   const sizes = j.ring_sizes as number[];
   const rings = sizes.length ? `${sizes.length} ring${sizes.length === 1 ? "" : "s"} (${sizes.join(", ")}-membered)` : "no rings";
   const st = stereo(j.stereo as Json[]);

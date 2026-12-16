@@ -95,7 +95,8 @@ const fixture = (dir: string) =>
 weighingStrip(wrap(new WebAssembly.Instance(mod)), await fixture("recipes"), await fixture("weighings"), true);
 // Exercise the optimized module before installation. Bind the tests to the
 // bytes already in memory, even if the build path is reused concurrently.
-await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts"], web, {
+await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts",
+  "src/identity-discovery.test.ts"], web, {
   FCHEM_CENSUS_WASM: resolve(candidate),
   FCHEM_CENSUS_SHA256: Bun.SHA256.hash(bytes, "hex"),
 });

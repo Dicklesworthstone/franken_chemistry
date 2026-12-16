@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { rustAtBuild } from "../facts";
 import { detect, species } from "./console-kind";
 import { ask, PRESETS, timing } from "./console-view";
+import { benchArgs, moleculeCard } from "./shared";
 
 test("the console reads each input as SMILES, a formula or a reaction", () => {
   const cases: [input: string, kind: string][] = [
@@ -66,6 +67,52 @@ test("a reaction's species are split as typed, charges kept, and an incomplete o
   expect(detect("C8H18 + O2").note).toBe("Add -> and the products to balance this.");
   const e = rustAtBuild();
   for (const text of ["C8H18 + O2 ->", "A -> B -> C"]) expect(ask(e, text)).toMatchObject({ ok: false, ms: null, calls: 0 });
+});
+
+test("canonical formula displays retain charge, isotope labels, explicit hydrogen and attachment sites", () => {
+  const e = rustAtBuild();
+  for (const [input, spoken, rendered, h] of [
+    ["[2H]O[2H]", "[2]H2O", "[2]H<sub>2</sub>O", 2],
+    ["[H][H]", "H2", "H<sub>2</sub>", 2],
+    ["[13CH3]C", "C[13]CH6", "C[13]CH<sub>6</sub>", 6],
+    ["[Fe+2]", "Fe+2", "Fe<sup>2+</sup>", 0],
+    ["[O-]C=O", "CHO2-", "CHO<sub>2</sub><sup>−</sup>", 1],
+    ["*C*", "Formula unavailable", "Formula unavailable", 2],
+  ] as const) {
+    const answer = ask(e, input);
+    expect(answer.ok, input).toBe(true);
+    expect(answer.say).toContain(`Read as SMILES: ${spoken}, MoleculeId`);
+    for (const card of [answer.html, moleculeCard(answer.json!)]) {
+      expect(card).toContain(`class="mol-formula">${rendered}</p>`);
+      expect(card).toContain(`${h} hydrogen`);
+      if (input === "*C*") expect(card).not.toContain("Molar mass");
+    }
+  }
+});
+
+test("both sides retain exact counts beyond binary64 precision and separate isotope rows", () => {
+  const e = rustAtBuild();
+  for (const n of [2n**53n + 1n, 2n**127n - 1n]) {
+    const answer = ask(e, `H${n} -> H`);
+    expect(answer.ok, answer.say).toBe(true);
+    expect(answer.html).toContain(`<b>${n}</b><span class="eqs">=</span><b>${n}</b>`);
+  }
+  const exchange = ask(e, "[2]H2 + H2 -> [2]HH");
+  expect(exchange.ok).toBe(true);
+  expect(exchange.html).toContain('class="el">[2]H</span>');
+  expect(exchange.html).toContain('class="el">H</span>');
+  expect(exchange.html.match(/<b>2<\/b><span class="eqs">=<\/span><b>2<\/b>/g)).toHaveLength(2);
+});
+
+test("no partial reaction receives a certificate after dropping an empty term or another arrow", () => {
+  const e = rustAtBuild();
+  for (const input of ["+H2+O2 -> H2O", "H2 + +O2 -> H2O", "H2 + O2 -> +H2O",
+    "H2 + O2 -> H2O +", "H2 + O2 -> H2O -> NO"]) {
+    const result = ask(e, input);
+    expect(result.ok, input).toBe(false);
+    expect(result.html).not.toContain("bal-cert");
+    expect(e.formula(benchArgs("balance", input)).status, input).toBe(2);
+  }
 });
 
 test("every console example reaches its operation and returns what the page shows", () => {

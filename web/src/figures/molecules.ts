@@ -55,10 +55,19 @@ export default async function molecules(root: HTMLElement) {
       input.value = m.smiles;
       read(m.smiles, m.id);
     });
+  function invalidate() {
+    card.textContent = "Read the edited SMILES to see its identity.";
+    spell.replaceChildren();
+    spellBox.hidden = true;
+    empty.hidden = false;
+    view?.show({ atoms: [], bonds: [], stereo: [] });
+    for (const b of presets) b.setAttribute("aria-pressed", "false");
+    drawing?.poke();
+  }
+  input.addEventListener("input", invalidate);
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
     const match = MOLECULES.find((m) => m.smiles === text);
     read(text, match?.id);
   });
@@ -101,6 +110,7 @@ export default async function molecules(root: HTMLElement) {
     );
   }
   const first = MOLECULES.find((m) => m.id === root.dataset.start) ?? MOLECULES[0]!;
-  read(first.smiles, first.id);
+  if (input.value === first.smiles) read(first.smiles, first.id);
+  else invalidate();
   stage.dataset.live = "";
 }
