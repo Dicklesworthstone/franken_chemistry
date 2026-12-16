@@ -91,7 +91,7 @@
 }
 .u-tally {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   margin: 1.4rem 0 0;
   padding: 0;
@@ -145,7 +145,7 @@
 /* The identity chain */
 .u-nodes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
   margin: 2rem 0 0;
   padding: 0;
@@ -173,7 +173,12 @@
   border-radius: 1rem 1rem 0 0;
   background: linear-gradient(90deg, var(--t), transparent);
 }
-@media (min-width: 900px) {
+@media (min-width: 600px) {
+  .u-nodes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
   .u-nodes {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -225,7 +230,7 @@
   max-width: 100%;
   font-size: 0.72rem;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Reactions */
@@ -738,6 +743,9 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 @media (min-width: 1000px) {
+  .u-tally {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .co-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

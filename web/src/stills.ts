@@ -327,7 +327,7 @@ for (const c of cards) {
   const pick = ["Foam blowing", "Haber-Bosch ammonia", "Dichromate titration"].map((name) => u.reactions.find((x) => x.name === name)!);
   const side = (species: string[], coef: string[]) =>
     species.map((x, i) => `${coef[i] === "1" ? "" : `<b style="color:#9ef0c8">${coef[i]}</b>`}${fhtml(x)}`).join(" + ");
-  const tdi = u.molecules[0]!;
+  const tdi = u.molecules.find((m) => m.name.startsWith("TDI"))!;
   list.push({
     name: "uses",
     kick: "Uses · computed by the Rust engine",

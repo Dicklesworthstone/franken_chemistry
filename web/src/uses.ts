@@ -93,18 +93,24 @@ function counts(e: ReturnType<typeof rustAtBuild>, species: string, times: bigin
   }
   const q = BigInt(String(r.json.charge ?? "0"));
   if (q !== 0n) into.set(CHARGE, (into.get(CHARGE) ?? 0n) + q * times);
+  if (into.get(CHARGE) === 0n) into.delete(CHARGE);
   return r.json;
 }
 
-/** A formula in Hill order (carbon, hydrogen, then alphabetical), from the engine's element counts. */
+/**
+ * A formula in Hill order, from the engine's formula string: carbon, then hydrogen, then the rest alphabetically, or
+ * all alphabetically when there is no carbon. An isotope label sorts with its element, after the unlabelled atoms, and
+ * the engine's trailing net charge (sign first, as in `O4S-2`) is kept.
+ */
 export function hill(formula: string) {
-  const parts = [...formula.matchAll(/(\[\d+\])?([A-Z][a-z]?)(\d*)/g)].map((m) => [(m[1] ?? "") + m[2], m[3] || "1"] as const);
-  const rank = (s: string) => (s === "C" ? "0" : s === "H" ? "1" : "2" + s);
-  const hasC = parts.some(([s]) => s === "C");
-  return parts
-    .sort(([a], [b]) => (hasC ? rank(a).localeCompare(rank(b)) : a.localeCompare(b)))
-    .map(([s, n]) => s + (n === "1" ? "" : n))
-    .join("");
+  const charge = /[+-]\d*$/.exec(formula)?.[0] ?? "";
+  const body = charge ? formula.slice(0, -charge.length) : formula;
+  const parts = [...body.matchAll(/(?:\[(\d+)\])?([A-Z][a-z]?)(\d*)/g)].map((m) => ({ iso: m[1] ?? "", el: m[2]!, n: m[3] || "1" }));
+  const carbon = parts.some((p) => p.el === "C");
+  const rank = (p: (typeof parts)[number]) => (carbon ? (p.el === "C" ? "0" : p.el === "H" ? "1" : "2" + p.el) : p.el);
+  const order = (a: (typeof parts)[number], b: (typeof parts)[number]) =>
+    rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : Number(a.iso || 0) - Number(b.iso || 0);
+  return parts.sort(order).map((p) => (p.iso ? `[${p.iso}]` : "") + p.el + (p.n === "1" ? "" : p.n)).join("") + charge;
 }
 
 /** A formula as HTML: counts as subscripts, isotope labels and charges as superscripts. */
@@ -134,21 +140,24 @@ export const BATCH_MG = 60;
 /** The reading at which every line still passes alone but the batch conflicts. */
 export const JOINT_MG = 61;
 
+/** The engine's balance of one reaction, with every element, isotope label and net charge recounted on both sides. */
+export function balanced<R extends { name: string; left: string[]; right: string[] }>(e: ReturnType<typeof rustAtBuild>, r: R) {
+  const a = e.formula(["--balance", ...r.left, "--to", ...r.right]);
+  if (a.status !== 0) throw Error(`${r.name} did not balance: ${a.line}`);
+  const j = a.json as Json;
+  const coef = [...j.reactants, ...j.products].map((t: Json) => String(t.coefficient));
+  const left = new Map<string, bigint>();
+  const right = new Map<string, bigint>();
+  r.left.forEach((s, i) => counts(e, s, BigInt(coef[i]!), left));
+  r.right.forEach((s, i) => counts(e, s, BigInt(coef[r.left.length + i]!), right));
+  const keys = [...new Set([...left.keys(), ...right.keys()])];
+  for (const k of keys) if ((left.get(k) ?? 0n) !== (right.get(k) ?? 0n)) throw Error(`${r.name}: ${k} does not balance`);
+  return { ...r, coef, cert: String(j.certificate.hash), ledger: keys.map((k) => [k, left.get(k)!] as const) };
+}
+
 export function usesData() {
   const e = rustAtBuild();
-  const reactions = REACTIONS.map((r) => {
-    const a = e.formula(["--balance", ...r.left, "--to", ...r.right]);
-    if (a.status !== 0) throw Error(`${r.name} did not balance: ${a.line}`);
-    const j = a.json as Json;
-    const coef = [...j.reactants, ...j.products].map((t: Json) => String(t.coefficient));
-    const left = new Map<string, bigint>();
-    const right = new Map<string, bigint>();
-    r.left.forEach((s, i) => counts(e, s, BigInt(coef[i]!), left));
-    r.right.forEach((s, i) => counts(e, s, BigInt(coef[r.left.length + i]!), right));
-    const keys = [...new Set([...left.keys(), ...right.keys()])];
-    for (const k of keys) if (left.get(k) !== right.get(k)) throw Error(`${r.name}: ${k} does not balance`);
-    return { ...r, coef, cert: String(j.certificate.hash), ledger: keys.map((k) => [k, left.get(k)!] as const), scope: String(j.scope) };
-  });
+  const reactions = REACTIONS.map((r) => balanced(e, r));
   const molecules = MOLECULES.map((m) => {
     const r = e.smiles(m.smiles);
     if (r.status !== 0) throw Error(`${m.name} was refused: ${r.line}`);
@@ -210,11 +219,11 @@ function mistakes(e: ReturnType<typeof rustAtBuild>): Catch[] {
   out.push({ title: "A hydrate formula missing four oxygens", input: "Ca3SiO5 + H2O → Ca3Si2O7H8 + Ca(OH)2", kind: "refused", code: cement.code, said: cement.reason, fix: `Written as ${fhtml("Ca3Si2O7")}·4${fhtml("H2O")}, it balances ${fc.slice(0, 2).join(" + ")} → ${fc.slice(2).join(" + ")}.`, note: "We made this slip ourselves while writing this page. The balancer caught it." });
   const heavy = refusal(e.formula(["D2O"]), "D2O");
   const label = e.formula(["[2]H2O"]).json as Json;
-  out.push({ title: "Heavy water written as D₂O", input: "D2O", kind: "refused", code: heavy.code, said: heavy.reason, fix: `Written ${fhtml("[2]H2O")}, it reads as ${label.atoms.map((a: Json) => `${a.count} × ${a.isotope ? `<sup>${a.isotope}</sup>` : ""}${a.symbol}`).join(", ")}.`, note: "Isotopes are stated, never inferred from a nickname, so a deuterium label survives every balance." });
+  out.push({ title: "Heavy water written as D₂O", input: "D2O", kind: "refused", code: heavy.code, said: heavy.reason, fix: `Enter <code>[2]H2O</code> for ${fhtml("[2]H2O")}. The reader counts ${label.atoms.map((a: Json) => `${a.count} × ${a.isotope ? `<sup>${a.isotope}</sup>` : ""}${a.symbol}`).join(", ")}.`, note: "Isotopes are given as mass numbers, never guessed from a nickname, and a balance keeps each label as its own species." });
   const sulfate = e.formula(["SO42-"]).json as Json;
   if (!sulfate.ok) throw Error("SO42- should read as a formula");
   const read = sulfate.atoms.map((a: Json) => `${a.symbol}${a.count === "1" ? "" : a.count}`).join("");
-  out.push({ title: "Sulfate written SO42−", input: "SO42-", kind: "read", code: `${read} · charge ${sulfate.charge}`, said: `Read exactly as written: ${sulfate.atoms.map((a: Json) => `${a.count} ${a.symbol}`).join(", ")}, charge ${sulfate.charge}.`, fix: `Charges come sign first: ${fhtml("SO4-2")}.`, note: "It shows you what it read instead of guessing what you meant, so a 42-oxygen sulfate is plain to see." });
+  out.push({ title: "Sulfate written SO42−", input: "SO42-", kind: "read", code: `${read} · charge ${sulfate.charge}`, said: `Read exactly as written: ${sulfate.atoms.map((a: Json) => `${a.count} ${a.symbol}`).join(", ")}, charge ${sulfate.charge}.`, fix: `Enter <code>SO4-2</code> for ${fhtml("SO4-2")}, with the charge sign first.`, note: "It shows you what it read instead of guessing what you meant, so a 42-oxygen sulfate is plain to see." });
   const five = refusal(e.smiles("C(C)(C)(C)(C)C"), "five bonds");
   out.push({ title: "Five bonds on one carbon", input: "C(C)(C)(C)(C)C", kind: "refused", code: five.code, said: five.reason, note: "The SMILES reader never adds or removes hydrogens or charges to make a structure fit." });
   const ring = refusal(e.smiles("C1CC"), "the open ring");
@@ -227,8 +236,10 @@ function mistakes(e: ReturnType<typeof rustAtBuild>): Catch[] {
   const model = refusal(e.admit(admitText("C6H12O2", "model")), "the model claim");
   out.push({ title: "A model’s estimate offered as a checked value", input: "molar mass of C6H12O2 · evidence: model output", kind: "refused", code: model.code, said: model.reason, note: "Only a molar mass that the verifier recomputes from the atomic-weight table can be labelled Verified." });
   const lactic = e.smiles("CC(O)C(=O)O").json as Json;
+  const levo = e.smiles("C[C@H](O)C(=O)O").json as Json;
   const unstated = (lactic.stereo as Graph["stereo"]).filter((s) => s.state === "unspecified").length;
-  out.push({ title: "Stereochemistry left unstated", input: "CC(O)C(=O)O", kind: "flagged", code: `${unstated} stereocentre unstated`, said: `Accepted, with the stereocentre marked unspecified. Its MoleculeId differs from L-lactic acid’s.`, note: "An unstated centre is recorded as unknown, never filled in with a default." });
+  if (!unstated || lactic.molecule_id === levo.molecule_id) throw Error("lactic acid should keep its stereocentre unstated and its own ID");
+  out.push({ title: "Stereochemistry left unstated", input: "CC(O)C(=O)O", kind: "flagged", code: `${unstated} stereocentre${unstated === 1 ? "" : "s"} unstated`, said: `Accepted, with the stereocentre marked unspecified. MoleculeId ${short(String(lactic.molecule_id))}…, where L-lactic acid has ${short(String(levo.molecule_id))}….`, note: "An unstated centre is recorded as unknown, never filled in with a default." });
   return out;
 }
 
@@ -337,9 +348,9 @@ function chain(d: ReturnType<typeof usesData>) {
   // Each node: icon, step, what it is, its input as HTML, the engine's output, and the badge class.
   const nodes: [Icon, string, string, string, string, string][] = [
     ["layers", "Structure", "n-butyl acetate, the coating’s solvent", "CCCCOC(C)=O", `MoleculeId ${short(c.molecule)}…`, "computed"],
-    ["scale", "Reaction", "HDI meets n-butanol", `${terms(r.left, r.coef)} → ${terms(r.right, r.coef.slice(r.left.length))}`, `Certificate ${short(r.cert)}…`, "computed"],
+    ["scale", "Reaction", "The urethane link, modelled on HDI", `${terms(r.left, r.coef)} → ${terms(r.right, r.coef.slice(r.left.length))}`, `Certificate ${short(r.cert)}…`, "computed"],
     ["engine", "Recipe", "An illustrative two-pack coating", `${c.slots} ingredients · ${c.steps} route steps`, `FormulationId ${short(c.formulation)}…`, "computed"],
-    ["drill", "Batch", "The weighed batch record", `water read ${BATCH_MG} mg`, `One calibration fits: ${c.batch}`, "computed"],
+    ["drill", "Batch", "The weighed batch record", `water read ${BATCH_MG} mg`, `Command match: ${c.batch}`, "computed"],
     ["redo", "Exposure", "Damp heat, then a bake", `${seg("damp")}, then ${seg("bake", true)}`, `ExposureId ${short(c.exposures[0])}…`, "computed"],
     ["claim", "Claim", "Molar mass of C₆H₁₂O₂", `${ivHtml([c.claim.lo, c.claim.hi], 3)} g/mol`, `Verified · receipt ${short(c.claim.receipt)}…`, "verified"],
   ];
@@ -347,7 +358,7 @@ function chain(d: ReturnType<typeof usesData>) {
     "chain",
     "One chain of receipts",
     "From a molecule to a *claim*, by content address.",
-    "Each record is named by a hash of its content: the molecule, the balance, the recipe, the exposure history and the admitted claim. Change an amount and the FormulationId changes. Swap the damp and bake steps and the exposure ID changes. These IDs are the engine’s output for one illustrative coating.",
+    "Each record is named by a hash of its content: the molecule, the balance, the recipe, the exposure history and the admitted claim. Change an amount and the FormulationId changes. Swap the damp and bake steps and the exposure ID changes. The IDs below belong to one illustrative coating, its solvent, and a model of the urethane link that cures it.",
   )}
 <ol class="u-nodes">${nodes
     .map(
@@ -377,7 +388,7 @@ function reactions(d: ReturnType<typeof usesData>) {
     .map((r) => {
       const [label, tone] = INDUSTRIES[r.k];
       const max = top(r.ledger);
-      return `<li class="rx-card" data-k="${r.k}" style="--t:${tone}"><p class="rx-k">${escape(label)}</p><h3>${escape(r.name)}</h3><p class="rx-eq">${side(r.left, r.coef)} <span class="rx-arrow" aria-hidden="true">→</span><span class="sr">gives</span> ${side(r.right, r.coef.slice(r.left.length))}</p><p class="rx-note">${escape(r.note)}</p><ul class="rx-ledger" aria-label="Atoms on each side">${r.ledger
+      return `<li class="rx-card" data-k="${r.k}" style="--t:${tone}"><p class="rx-k">${escape(label)}</p><h3>${escape(r.name)}</h3><p class="rx-eq">${side(r.left, r.coef)} <span class="rx-arrow" aria-hidden="true">→</span><span class="sr">gives</span> ${side(r.right, r.coef.slice(r.left.length))}</p><p class="rx-note">${escape(r.note)}</p><ul class="rx-ledger" aria-label="Atoms and charge on each side">${r.ledger
         .map(([el, n]) => `<li${el === CHARGE ? ' class="rx-q"' : ""}><span class="rx-el">${el === CHARGE ? "net charge" : fhtml(el)}</span> <i style="--w:${(Math.abs(Number(n)) / max).toFixed(3)}"></i> <span class="rx-n">${signed(el, n)} = ${signed(el, n)}</span></li>`)
         .join("")}</ul><p class="rx-cert"><span class="micro">BLAKE3</span> <code>${r.cert.slice(0, 16)}…</code></p></li>`;
     })
@@ -413,7 +424,7 @@ function catches(d: ReturnType<typeof usesData>) {
     "catches",
     "Refused, flagged or shown back",
     `${Count(d.catches.length)} mistakes it *catches*.`,
-    "Typos, missing species, unstated water and conventions nobody wrote down. These are the engine’s actual responses, quoted as it gave them, with the fix where there is one.",
+    "Typos, missing species, unstated water and conventions nobody wrote down. Each card shows the engine’s response: a refusal word for word, or what it read and returned, with the fix where there is one.",
   )}
 <ul class="ct-grid">${d.catches
     .map((c) => {
@@ -445,7 +456,7 @@ function company(d: ReturnType<typeof usesData>) {
   const tiles: [Icon, string, string, string][] = [
     ["world", String(d.imports), "imports in the engine module", `The calculators are a ${engineKB} KiB WebAssembly module that imports nothing, so it cannot open a connection or read a file. It runs in your tab, and nothing you type into a calculator is sent anywhere.`],
     ["layers", "BLAKE3", "content addresses", "Molecules, ingredients, formulations, process routes and exposure histories are named by a hash of their content. Two sites holding the same ID hold the same record."],
-    ["evidence", "Receipts", "for every result", "Balances carry a certificate, doses carry their arithmetic receipts, and an admitted claim carries a receipt beside the policy and the atomic-weight table it was checked against."],
+    ["evidence", "Receipts", "on balances, doses and claims", "Balances carry a certificate, doses carry their arithmetic receipts, and an admitted claim carries a receipt beside the policy and the atomic-weight table it was checked against."],
     ["cross", String(codes.size), "typed refusal codes", "When an answer would need a guess, the engine stops with a code and the next action, instead of returning a plausible number."],
     ["check", `${crates.length}`, `Rust crates${safe === crates.length ? ", no unsafe code" : ""}`, `The workspace is pure Rust${safe === crates.length ? ", and every crate forbids unsafe code" : ""}. The same code runs in the browser and from the command line.`],
     ["test", "Audited", "tests that catch planted bugs", "A mutation audit plants small changes in the molar-mass code and checks that the tests notice. The report lists every change that survived, and why."],

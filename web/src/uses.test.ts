@@ -7,8 +7,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, clashes, type Graph } from "./depict";
 import { recipeToml, rustAtBuild, wasmBytes } from "./facts";
+import { ask } from "./figures/console-view";
 import { historyText } from "./figures/shared";
-import { INDUSTRIES, MOLECULES, REACTIONS, usesPage } from "./uses";
+import { balanced, CHARGE, fhtml, hill, INDUSTRIES, MOLECULES, REACTIONS, usesPage } from "./uses";
 
 const e = rustAtBuild();
 const page = usesPage();
@@ -40,7 +41,7 @@ function moleculeProblems(html: string) {
     const want = MOLECULES[i]!;
     const j = e.smiles(want.smiles).json as Json;
     if (m[3] !== j.molar_mass.lo || m[4] !== j.molar_mass.hi) problems.push(`${want.name}: mass endpoints differ`);
-    if (!String(j.molecule_id).endsWith("") || !String(j.molecule_id).replace("fchem:molecule:", "").startsWith(m[5]!)) problems.push(`${want.name}: ID ${m[5]} is not the engine's`);
+    if (!String(j.molecule_id).replace(/^fchem:[a-z-]+:/, "").startsWith(m[5]!)) problems.push(`${want.name}: ID ${m[5]} is not the engine's`);
     // The Hill formula shows the engine's counts, reordered.
     const shown = new Map([...m[2]!.replace(/<sub>(\d+)<\/sub>/g, "$1").matchAll(/([A-Z][a-z]?)(\d*)/g)].map((t) => [t[1]!, t[2] || "1"]));
     const engine = new Map([...String(j.formula).matchAll(/([A-Z][a-z]?)(\d*)/g)].map((t) => [t[1]!, t[2] || "1"]));
@@ -67,6 +68,33 @@ test("every number on the uses page is the shipping engine's answer", () => {
   for (const k of Object.keys(INDUSTRIES)) expect(css).toContain(`.rxs:has(input[value="${k}"]:checked) .rx-card:not([data-k="${k}"])`);
 });
 
+test("a formula keeps its counts, labels and charge when it is put in Hill order", () => {
+  const cases: [string, string, string][] = [
+    ["CC(=O)[O-]", "C2H3O2-", "C<sub>2</sub>H<sub>3</sub>O<sub>2</sub><sup>−</sup>"],
+    ["[O-]S(=O)(=O)[O-]", "O4S-2", "O<sub>4</sub>S<sup>2−</sup>"],
+    ["[NH4+]", "H4N+", "H<sub>4</sub>N<sup>+</sup>"],
+    ["[13CH4]", "[13]CH4", "<sup>13</sup>CH<sub>4</sub>"],
+    ["C[13CH2]C", "C2[13]CH8", "C<sub>2</sub><sup>13</sup>CH<sub>8</sub>"],
+    ["CC(=O)[O-].[Na+]", "C2H3NaO2", "C<sub>2</sub>H<sub>3</sub>NaO<sub>2</sub>"],
+  ];
+  for (const [smiles, want, html] of cases) {
+    const formula = hill(String((e.smiles(smiles).json as Json).formula));
+    expect(formula, smiles).toBe(want);
+    expect(fhtml(formula), smiles).toBe(html);
+  }
+});
+
+test("each ledger recounts atoms and net charge on both sides", () => {
+  const titration = balanced(e, REACTIONS.find((r) => r.name === "Dichromate titration")!);
+  expect(titration.ledger).toContainEqual([CHARGE, 24n]);
+  // Ions whose charges cancel on one side balance against a neutral product, with no charge row.
+  const salt = balanced(e, { name: "salt", left: ["Na+1", "Cl-1"], right: ["NaCl"] });
+  expect(salt.coef).toEqual(["1", "1", "1"]);
+  expect(salt.ledger.map(([k]) => k).sort()).toEqual(["Cl", "Na"]);
+  // Planted: a reaction the engine refuses is not drawn.
+  expect(() => balanced(e, { name: "planted", left: ["C9H6N2O2", "H2O"], right: ["C7H10N2"] })).toThrow("did not balance");
+});
+
 test("the identity chain recomputes and its IDs follow their content", () => {
   const recipe = e.recipe(recipeToml).json as Json;
   const id = (s: string) => s.replace(/^fchem:[a-z-]+:/, "").slice(0, 10);
@@ -89,7 +117,7 @@ test("the identity chain recomputes and its IDs follow their content", () => {
   expect(page).toContain(`<code>Verified</code> · receipt ${id(claim.receipt)}…`);
 });
 
-test("every mistake card quotes the engine's response", () => {
+test("every mistake card shows the engine's response", () => {
   const cards = [...page.matchAll(/<li class="ct (refused|read|flagged|conflict)"><h3>(.*?)<\/h3>.*?<p class="ct-out">.*?<code>(.*?)<\/code><\/p><blockquote class="ct-said">(.*?)<\/blockquote>/g)];
   expect(cards.length).toBe(12);
   const refusals = cards.filter((m) => m[1] === "refused");
@@ -103,6 +131,19 @@ test("every mistake card quotes the engine's response", () => {
   const sulfate = e.formula(["SO42-"]).json as Json;
   expect(sulfate.atoms.find((a: Json) => a.symbol === "O").count).toBe("42");
   expect(page).toContain("<code>O42S · charge -1</code>");
+  // Paste the exact correction on each card into the same console a reader uses.
+  for (const [input, symbol, count, isotope, charge] of [
+    ["SO42-", "O", "4", null, "-2"], ["D2O", "H", "2", 2, "0"],
+  ] as const) {
+    const card = page.split("</li>").find(part => part.includes('<code>' + input + '</code>'));
+    const correction = card?.match(/class="ct-fix">.*?<code>([^<]+)<\/code>/)?.[1];
+    expect(correction, input).toBeDefined();
+    const response = ask(e, correction!);
+    expect(response.kind).toBe("formula");
+    expect(response.ok).toBe(true);
+    expect(response.json?.charge).toBe(charge);
+    expect(response.json?.atoms).toContainEqual({ symbol, count, isotope });
+  }
 });
 
 test("a drawing keeps its bonds near one length and no two atoms on top of each other", () => {

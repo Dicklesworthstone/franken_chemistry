@@ -121,7 +121,7 @@ page({
 page({ path: "/evidence/", share: share("home", ""), title: "How we know", body: evidencePage(engine), solid: true });
 page({
   path: "/uses/",
-  share: share("uses", "Reactions balanced from plant to lab, molecules drawn with their IDs, and the lab mistakes the engine refuses."),
+  share: share("uses", "The headline What it does for your lab, with the page's counts, a drawing of TDI and three balanced equations: foam blowing, ammonia synthesis and the dichromate titration."),
   title: "What it does for your lab",
   description: "FrankenChemistry at work on industrial and lab chemistry: balanced reactions with certificates, molecules with content IDs and molar-mass intervals, the mistakes it refuses, and what it does for chemists, researchers and chemical companies.",
   body: uses,
