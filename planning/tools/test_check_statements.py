@@ -21,10 +21,15 @@ class Statements(unittest.TestCase):
         self.data = tomllib.loads(check.REGISTRY.read_text())
         self.rows = self.data["statement"]
 
+    def classes(self, data=None, source=read, trust=None):
+        return check.evidence_classes(data or self.data, trust or tomllib.loads(check.TRUST.read_text()), source)
+
     def test_current_rows_and_rendering(self):
         counts = check.validate(self.data, read)
         self.assertEqual(counts, dict(rows=5, families=4, definitions=6, verdicts=2))
-        self.assertEqual(check.render(self.data).encode(), check.GUIDE.read_bytes())
+        classes = self.classes()
+        self.assertEqual(check.render(self.data, classes).encode(), check.GUIDE.read_bytes())
+        self.assertEqual(check.classes_json(classes).encode(), check.CLASSES.read_bytes())
         self.assertIn("0.061 g", self.rows["weighing-command-match"]["docs"])
         self.assertEqual(self.data["pack"]["ciaaw"]["k"], 5)
         self.assertEqual(self.data["pack"]["nuclides"]["k"], 6)
@@ -88,6 +93,47 @@ class Statements(unittest.TestCase):
         for pack in self.data["pack"].values():
             with self.subTest(pack=pack["path"]), self.assertRaisesRegex(ValueError, "BLAKE3 mismatch"):
                 check.validate(self.data, lambda p: read(p) + ("\n" if p == pack["path"] else ""))
+
+    def test_every_statement_has_a_computed_class(self):
+        rungs = {key: c["rung"] for key, c in self.classes().items()}
+        self.assertEqual(rungs.keys(), self.rows.keys())
+        self.assertEqual(rungs["molar-mass-enclosure"], "independent")
+        self.assertEqual(rungs["weighing-command-match"], "consistency")
+        self.assertEqual({rungs[k] for k in self.rows if k.startswith("kver-")}, {"certified"})
+
+    def test_removing_the_second_checker_test_drops_the_class(self):
+        path = "crates/fchem-formula/tests/xcheck_differential.rs"
+        dead = read(path).replace("#[test]", "")
+        for source in (lambda p: dead if p == path else read(p),
+                       lambda p: read(p).replace("fchem_xcheck::", "fchem_other::") if p == path else read(p)):
+            classes = self.classes(source=source)
+            self.assertEqual(classes["molar-mass-enclosure"]["rung"], "certified")
+            self.assertNotIn("independent", classes["molar-mass-enclosure"]["evidence"])
+            self.assertNotIn("independent", classes["standard-atomic-weight-interval"]["evidence"])
+
+    def test_a_checker_that_shares_code_is_not_independent(self):
+        manifest = "crates/fchem-xcheck/Cargo.toml"
+        shared = read(manifest).replace("[dependencies]\n", '[dependencies]\nfchem-elements.workspace = true\n')
+        self.assertNotEqual(shared, read(manifest))
+        classes = self.classes(source=lambda p: shared if p == manifest else read(p))
+        self.assertEqual(classes["molar-mass-enclosure"]["rung"], "certified")
+        self.assertEqual(classes["standard-atomic-weight-interval"]["rung"], "consistency")
+
+    def test_removing_an_outward_rounding_check_drops_certified(self):
+        trust = tomllib.loads(check.TRUST.read_text())
+        ref = trust["component"]["fs-ivl"]["checks"][0]
+        path, name = ref.split("::")
+        source = lambda p: read(p).replace("#[test]\nfn " + name, "fn " + name) if p == path else read(p)
+        self.assertEqual(self.classes(source=source)["kver-balance"]["rung"], "consistency")
+        trust["uses"]["kver-balance"].remove("fs-ivl")
+        self.assertEqual(self.classes(trust=trust)["kver-balance"]["rung"], "consistency")
+
+    def test_a_hand_written_class_is_refused(self):
+        for field in ("class", "evidence_class", "strength"):
+            data = deepcopy(self.data)
+            data["statement"]["weighing-command-match"][field] = "independent"
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "classes are computed"):
+                check.validate(data, read)
 
 
 if __name__ == "__main__":

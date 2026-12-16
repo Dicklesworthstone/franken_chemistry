@@ -3230,6 +3230,9 @@ html:not(.js) .nl-panel + .nl-panel {
 .rg-claims .rg-counter b {
   color: #fbbf24;
 }
+.rg-claims .rg-class b {
+  color: #7dd3fc;
+}
 .rg-ladders {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));

@@ -154,8 +154,10 @@ def main():
     try:
         data = tomllib.loads(read(statements.REGISTRY.relative_to(ROOT).as_posix()))
         statements.validate(data, read)
-        require(read(statements.GUIDE.relative_to(ROOT).as_posix()) == statements.render(data), "stale STATEMENTS.md")
         model = tomllib.loads(read(REGISTRY.relative_to(ROOT).as_posix()))
+        classes = statements.evidence_classes(data, model, read)
+        require(read(statements.GUIDE.relative_to(ROOT).as_posix()) == statements.render(data, classes),
+                "stale STATEMENTS.md")
         stats = validate(model, data, read)
         guide = render(model, data)
         if not args.render:

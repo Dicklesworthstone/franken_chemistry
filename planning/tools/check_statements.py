@@ -13,11 +13,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notebook_log import ROOT, record_check
 
 REGISTRY = ROOT / "registries/claim_statements.toml"
+TRUST = ROOT / "registries/trust_model.toml"
 GUIDE = ROOT / "docs/rigor/STATEMENTS.md"
+CLASSES = ROOT / "docs/rigor/classes.json"
 LOG = ROOT / "docs/delivery/FW-56/log.jsonl"
+CLASS_LOG = ROOT / "docs/delivery/FW-70/log.jsonl"
 ENCLOSURE = "crates/fchem-admit/src/enclosure.rs"
 VERDICTS = {"molar-mass-enclosure", "weighing-command-match"}
 FIELDS = ("title", "docs", "domain", "proposition", "convention", "excludes", "refused")
+# Anything else, a hand-written class or strength included, is refused: a class is computed (FW-70.01).
+KEYS = {"row", "family", "definitions", "rust_fns", "tests_refusing_weaker", *FIELDS}
+# Weakest first. A formally checked class waits for FW-59.04's statement audit; nothing computes it yet.
+RUNGS = ("consistency", "certified", "independent")
+OUTWARD = "fs-ivl"
 
 
 def require(condition, reason):
@@ -133,6 +141,7 @@ def validate(data, read):
     dispatch = kver_dispatch(rust_code(read(ENCLOSURE)))
     stated, covered, families, unrowed = {}, {}, set(), set()
     for key, item in data["statement"].items():
+        require(not set(item) - KEYS, f"{key}: unexpected field {sorted(set(item) - KEYS)}; classes are computed")
         text_fields(item, FIELDS, key)
         for field in ("rust_fns", "tests_refusing_weaker"):
             for ref in names(item, field, key):
@@ -155,11 +164,101 @@ def validate(data, read):
     return dict(rows=len(rows), families=len(families), definitions=len(dispatch), verdicts=len(unrowed))
 
 
+def tree_files(pattern):
+    return sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
+
+
+def has_active_test(code):
+    attrs = re.findall(r"(?m)((?:^[ \t]*#\[[^\]]*\]\s*)+)fn\s+\w+\s*\(", code)
+    return any(re.search(r"#\[\s*test\s*\]", a) and not re.search(r"\bignore\b", a) for a in attrs)
+
+
+def evidence_classes(data, trust, read, files=tree_files):
+    """Each statement's evidence class, computed from the tree; nothing here reads a stated class (FW-70.01).
+
+    consistency  every named function exists and every refusal test is an active #[test] (validate checks both);
+                 the same code computes and checks.
+    certified    the statement's trust record uses fs-ivl, the crates defining its functions reach fs-ivl through
+                 their [dependencies], and every check the trust model lists for fs-ivl is an active #[test]:
+                 exact endpoints with an outward binary64 enclosure.
+    independent  an active test file names a function of the statement through its crate and also uses a crate
+                 whose [dependencies] table is empty and which the statement's crates cannot reach: a second
+                 implementation sharing no code with the first.
+    The rules read names. A file that imports both sides and calls the function counts whether or not it compares
+    the answers, so a class indexes evidence and is not itself evidence.
+    """
+    crates = {}
+    for manifest in files("crates/*/Cargo.toml"):
+        spec = tomllib.loads(read(manifest))
+        crates[manifest.split("/")[1]] = (spec["package"]["name"], set(spec.get("dependencies", {})))
+    names_by_dir = {d: name for d, (name, _) in crates.items()}
+    deps = {name: d for name, d in crates.values()}
+
+    def reach(start):
+        seen, todo = set(start), list(start)
+        while todo:
+            for dep in deps.get(todo.pop(), ()):
+                if dep not in seen:
+                    seen.add(dep)
+                    todo.append(dep)
+        return seen
+
+    tests = {}
+    for path in files("crates/*/tests/**/*.rs"):
+        if "/fixtures/" not in path and has_active_test(code := rust_code(read(path))):
+            tests[path] = code
+
+    def outward_checks():
+        try:
+            checks = names(trust["component"][OUTWARD], "checks", OUTWARD)
+            for ref in checks:
+                rust_reference(ref, read, test=True)
+            return checks
+        except (KeyError, ValueError, OSError):
+            return None
+
+    outward = outward_checks()
+    out = {}
+    for key, item in data["statement"].items():
+        owners = {names_by_dir[ref.split("/")[1]] for ref in item["rust_fns"]}
+        reached = reach(owners)
+        evidence = {"consistency": sorted(item["rust_fns"] + item["tests_refusing_weaker"])}
+        if outward and OUTWARD in trust["uses"].get(key, ()) and OUTWARD in reached:
+            evidence["certified"] = sorted(outward)
+        second = []
+        for checker in sorted(n for n, d in deps.items() if not d and n not in reached):
+            for path, code in tests.items():
+                if not re.search(rf"\b{checker.replace('-', '_')}::", code):
+                    continue
+                for ref in item["rust_fns"]:
+                    crate = names_by_dir[ref.split("/")[1]].replace("-", "_")
+                    if re.search(rf"\b{crate}::", code) and re.search(rf"\b{ref.partition('::')[2]}\s*\(", code):
+                        second.append(f"{path} with {checker}")
+                        break
+        if second:
+            evidence["independent"] = sorted(second)
+        out[key] = dict(rung=[r for r in RUNGS if r in evidence][-1], evidence=evidence)
+    return out
+
+
+def classes_json(classes):
+    return json.dumps(dict(schema="fchem.evidence-classes.v1", rungs=list(RUNGS),
+                           generator="python3 -IB planning/tools/check_statements.py --write-classes",
+                           statements=classes), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+CLASS_LINES = {
+    "consistency": "the engine's own tests refuse the weaker reading; the same code computes and checks",
+    "certified": "exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests",
+    "independent": "a second implementation that shares no code with the engine is run against it",
+}
+
+
 def links(refs):
     return ", ".join(f"[`{name}`](../../{file})" for file, name in (ref.split("::") for ref in refs))
 
 
-def render(data):
+def render(data, classes):
     weights, nuclides = data["pack"]["ciaaw"], data["pack"]["nuclides"]
     owner = data["owner_decision"]
     lines = [
@@ -189,16 +288,29 @@ def render(data):
                   row["domain"], "", row["proposition"], "", row["convention"], "", row["excludes"], "",
                   "**The following inference fails**", "", "> " + row["refused"], "",
                   "See " + links(row["rust_fns"]) + ".", "",
-                  "Checks include " + links(row["tests_refusing_weaker"]) + ".", ""]
+                  "Checks include " + links(row["tests_refusing_weaker"]) + ".", "",
+                  evidence_line(classes[key]), ""]
     lines += ["The [statement source](../../registries/claim_statements.toml) names the Rust definitions and tests. "
               "Run `python3 -I planning/tools/check_statements.py` to check the references and this rendering. "
-              "Source checks do not execute Rust tests.", ""]
+              "Source checks do not execute Rust tests. The evidence classes are computed from the tree into "
+              "[classes.json](classes.json); a class indexes evidence and is not itself evidence.", ""]
     return "\n".join(lines)
+
+
+def evidence_line(cls):
+    line = f"Evidence class, computed: **{cls['rung']}**, {CLASS_LINES[cls['rung']]}."
+    pairs = [item.split(" with ") for item in cls["evidence"].get("independent", ())]
+    if pairs:
+        line += " Compared in " + ", ".join(f"[`{Path(f).name}`](../../{f}) against `{c}`" for f, c in pairs) + "."
+    return line
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--render", action="store_true", help="write the checked guide to stdout for review")
+    parser.add_argument("--write-classes", action="store_true",
+                        help="write docs/rigor/classes.json and append an FW-70.01 row to its delivery log")
+    parser.add_argument("--no-log", action="store_true", help="check only; append no row (the site build's gate)")
     args = parser.parse_args()
     start = monotonic()
     files = set()
@@ -213,15 +325,25 @@ def main():
     try:
         data = tomllib.loads(read(REGISTRY.relative_to(ROOT).as_posix()))
         stats = validate(data, read)
-        guide = render(data)
-        if not args.render:
+        classes = evidence_classes(data, tomllib.loads(read(TRUST.relative_to(ROOT).as_posix())), read)
+        stats.update({rung: sum(c["rung"] == rung for c in classes.values()) for rung in RUNGS})
+        guide = render(data, classes)
+        if args.write_classes:
+            CLASSES.write_text(classes_json(classes), encoding="utf-8")
+        elif not args.render:
             require(read(GUIDE.relative_to(ROOT).as_posix()) == guide, "stale STATEMENTS.md, review --render")
+            require(read(CLASSES.relative_to(ROOT).as_posix()) == classes_json(classes),
+                    "stale classes.json: the computed evidence classes changed, rerun with --write-classes")
         status = 0
     except (ValueError, OSError, KeyError, TypeError, AttributeError, CalledProcessError, TimeoutExpired) as error:
         print(error, file=sys.stderr)
         status = 1
-    record_check(__file__, "FW-56.01", "claim-statements", start, status, files, arguments=sys.argv[1:],
-                 default_log=LOG, plan_bead="BD-050", rendered=args.render, **stats)
+    if args.write_classes:
+        record_check(__file__, "FW-70.01", "evidence-classes", start, status, files, arguments=sys.argv[1:],
+                     default_log=CLASS_LOG, plan_bead="BD-001", **stats)
+    elif not args.no_log:
+        record_check(__file__, "FW-56.01", "claim-statements", start, status, files, arguments=sys.argv[1:],
+                     default_log=LOG, plan_bead="BD-050", rendered=args.render, **stats)
     if not status:
         print(guide if args.render else stats, end="" if args.render else "\n")
     return status

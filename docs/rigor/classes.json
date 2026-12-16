@@ -1,0 +1,169 @@
+{
+  "generator": "python3 -IB planning/tools/check_statements.py --write-classes",
+  "rungs": [
+    "consistency",
+    "certified",
+    "independent"
+  ],
+  "schema": "fchem.evidence-classes.v1",
+  "statements": {
+    "active-hydrogen-equivalents": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-formulation/src/equivalents.rs::eq_cooh",
+          "crates/fchem-formulation/src/equivalents.rs::eq_oh",
+          "crates/fchem-formulation/src/equivalents.rs::eq_water",
+          "crates/fchem-formulation/src/pu.rs::compile_pu",
+          "crates/fchem-formulation/tests/formulation.rs::absent_water_is_refused_instead_of_silently_using_dry_recipe",
+          "crates/fchem-formulation/tests/formulation.rs::acid_counting_is_explicit_and_reported",
+          "crates/fchem-formulation/tests/formulation.rs::foam_nominal_counts_two_water_equivalents_and_deoa_nh"
+        ]
+      },
+      "rung": "consistency"
+    },
+    "commanded-isocyanate-index": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-admit/tests/kver_receipt.rs::a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim",
+          "crates/fchem-formulation/src/equivalents.rs::achieved_index",
+          "crates/fchem-formulation/src/equivalents.rs::isocyanate_index",
+          "crates/fchem-formulation/src/pu.rs::compile_pu",
+          "crates/fchem-formulation/tests/formulation.rs::coating_datasheet_endpoints_are_exact_and_enclose_nominal",
+          "crates/fchem-formulation/tests/kinds.rs::index_and_achieved_index_reproduce_the_committed_coating_dose"
+        ]
+      },
+      "rung": "consistency"
+    },
+    "composition-closure": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-formulation/src/simplex.rs::from_masses",
+          "crates/fchem-formulation/src/simplex.rs::new",
+          "crates/fchem-formulation/tests/formulation.rs::exact_simplex_rejects_nonclosure_and_negative_amounts",
+          "crates/fchem-formulation/tests/formulation.rs::mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints"
+        ]
+      },
+      "rung": "consistency"
+    },
+    "kver-balance": {
+      "evidence": {
+        "certified": [
+          "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value",
+          "crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds"
+        ],
+        "consistency": [
+          "crates/fchem-admit/src/enclosure.rs::recompute",
+          "crates/fchem-admit/src/verifier/mod.rs::admit_kver",
+          "crates/fchem-formula/src/conservation.rs::verify_reaction",
+          "crates/fchem-formula/tests/balance.rs::balanced_steps_certify_and_an_unbalanced_one_names_its_element",
+          "crates/fchem-formula/tests/balance.rs::charge_balance_is_checked_alongside_element_balance"
+        ]
+      },
+      "rung": "certified"
+    },
+    "kver-exact-ratio": {
+      "evidence": {
+        "certified": [
+          "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value",
+          "crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds"
+        ],
+        "consistency": [
+          "crates/fchem-admit/src/enclosure.rs::recompute",
+          "crates/fchem-admit/src/verifier/mod.rs::admit_kver",
+          "crates/fchem-admit/tests/kver.rs::pu_semantics_are_exact_at_points_and_an_enclosure_over_ranges",
+          "crates/fchem-admit/tests/kver_receipt.rs::a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim",
+          "crates/fchem-formulation/src/pu.rs::compile_pu"
+        ]
+      },
+      "rung": "certified"
+    },
+    "kver-molar-mass": {
+      "evidence": {
+        "certified": [
+          "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value",
+          "crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds"
+        ],
+        "consistency": [
+          "crates/fchem-admit/src/enclosure.rs::recompute",
+          "crates/fchem-admit/src/verifier/mod.rs::admit_kver",
+          "crates/fchem-admit/tests/g_id_92.rs::g_id_92_isotope_convention_honest_enriched_lot_is_refused",
+          "crates/fchem-admit/tests/kver.rs::caller_intervals_models_and_measurements_are_refused",
+          "crates/fchem-admit/tests/kver.rs::only_the_recomputed_interval_admits",
+          "crates/fchem-elements/src/isotope.rs::molar_mass_claim"
+        ]
+      },
+      "rung": "certified"
+    },
+    "kver-unit-conversion": {
+      "evidence": {
+        "certified": [
+          "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value",
+          "crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds"
+        ],
+        "consistency": [
+          "crates/fchem-admit/src/enclosure.rs::recompute",
+          "crates/fchem-admit/src/verifier/mod.rs::admit_kver",
+          "crates/fchem-elements/src/molar_mass.rs::convert",
+          "crates/fchem-elements/tests/cg3_04.rs::cg3_04_planted_gram_kilogram_mislabel_is_detected"
+        ]
+      },
+      "rung": "certified"
+    },
+    "molar-mass-enclosure": {
+      "evidence": {
+        "certified": [
+          "crates/fchem-elements/tests/molar_mass.rs::property_interval_molar_mass_encloses_every_point_value",
+          "crates/fchem-elements/tests/molar_mass.rs::water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds"
+        ],
+        "consistency": [
+          "crates/fchem-elements/src/molar_mass.rs::molar_mass",
+          "crates/fchem-elements/src/molar_mass.rs::relative_molecular_mass",
+          "crates/fchem-elements/tests/molar_mass.rs::molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant",
+          "crates/fchem-elements/tests/molar_mass.rs::planted_midpoint_molar_mass_is_caught_by_the_enclosure_property",
+          "crates/fchem-elements/tests/molar_mass.rs::refusals_are_typed"
+        ],
+        "independent": [
+          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck"
+        ]
+      },
+      "rung": "independent"
+    },
+    "pcm-capsule-feed-mass-fraction": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-formulation/src/equivalents.rs::pcm_capsule_loading_feed",
+          "crates/fchem-formulation/tests/kinds.rs::pcm_loading_on_the_feed_basis_and_core_loading"
+        ]
+      },
+      "rung": "consistency"
+    },
+    "standard-atomic-weight-interval": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-elements/src/table.rs::pinned",
+          "crates/fchem-elements/src/table.rs::standard_atomic_weight",
+          "crates/fchem-elements/tests/table.rs::an_element_without_a_standard_atomic_weight_refuses_unknown_element",
+          "crates/fchem-elements/tests/table.rs::planted_unprovenanced_element_refuses_the_pack_naming_the_element",
+          "crates/fchem-elements/tests/table.rs::published_intervals_stay_intervals_and_uncertainty_values_become_their_interval"
+        ],
+        "independent": [
+          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck"
+        ]
+      },
+      "rung": "independent"
+    },
+    "weighing-command-match": {
+      "evidence": {
+        "consistency": [
+          "crates/fchem-formulation/src/basis/weighed.rs::bind",
+          "crates/fchem-formulation/src/basis/weighed/check.rs::check_command",
+          "crates/fchem-formulation/src/basis/weighed/command.rs::match_command",
+          "crates/fchem-formulation/tests/recipe_cli/point.rs::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses",
+          "crates/fchem-formulation/tests/weighed_feed/command.rs::every_verdict_carries_evidence_that_a_separate_checker_confirms",
+          "crates/fchem-formulation/tests/weighed_feed/command.rs::matching_total_and_each_projection_can_hide_parallel_contradictions"
+        ]
+      },
+      "rung": "consistency"
+    }
+  }
+}

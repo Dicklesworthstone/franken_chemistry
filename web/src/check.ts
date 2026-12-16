@@ -138,6 +138,15 @@ if (process.env.FW69_LOG) logPageCheck(process.env.FW69_LOG);
   assert.equal(dois.exitCode, 0, "A page shows a DOI that is not resolved, or a bad one with no erratum (FW-67.04):\n" + said);
   console.log(said.trim());
 }
+
+// The evidence classes the rigor page shows are re-derived from the tree, so a removed second checker or
+// containment test fails the build instead of leaving a stale class on the page (FW-70.01).
+{
+  const classes = Bun.spawnSync(["python3", "-IB", "planning/tools/check_statements.py", "--no-log"], { cwd: resolve(root, "..") });
+  const said = classes.stdout.toString() + classes.stderr.toString();
+  assert.equal(classes.exitCode, 0, "The statements, their guide or their computed evidence classes are stale (FW-70.01):\n" + said);
+  console.log("PASS evidence classes (FW-70.01): " + said.trim());
+}
 console.log(
   `Checked ${pageCheck.intervals} displayed intervals and ${pageCheck.verdicts} verdicts (${pageCheck.refusals} refusals) on ${pageCheck.pages} pages against the engine answers they carry.`,
 );

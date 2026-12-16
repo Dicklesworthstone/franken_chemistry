@@ -6,7 +6,9 @@ import { escape } from "./html";
 import { icon, title } from "./parts";
 
 type Ref = (id: string) => string;
-type Step = [bead: string, name: string, line: string];
+/** A step that runs today names the statement and evidence class that back it; a planned step names its bead. */
+type Step = [bead: string, name: string, line: string, needs?: [statement: string, rung: Rung]];
+type Rung = "consistency" | "certified" | "independent";
 
 type Statement = {
   title: string; docs: string; domain: string; proposition: string; convention: string;
@@ -18,6 +20,22 @@ const { statement, pack } = Bun.TOML.parse(
 const { component, uses } = Bun.TOML.parse(
   readFileSync(join(import.meta.dir, "../../registries/trust_model.toml"), "utf8"),
 ) as { component: Record<string, { shared: string; residual: string }>; uses: Record<string, string[]> };
+
+/** Evidence classes computed from the tree by check_statements.py (FW-70.01); the site build re-derives them. */
+const classes = JSON.parse(readFileSync(join(import.meta.dir, "../../docs/rigor/classes.json"), "utf8")) as {
+  statements: Record<string, { rung: Rung; evidence: Partial<Record<Rung, string[]>> }>;
+};
+const RUNG_NAME: Record<Rung, string> = { consistency: "tested", certified: "certified", independent: "independently checked" };
+const RUNG_LINE: Record<Rung, string> = {
+  consistency: "The engine’s own tests refuse the weaker reading. The same code computes and checks.",
+  certified: "Exact rational endpoints, reported with a binary64 enclosure rounded outward. The outward rounding has its own tests.",
+  independent: "A second implementation that shares no code with the engine is run against it.",
+};
+function classOf(id: string) {
+  const c = classes.statements[id];
+  if (!c) throw Error(`No computed evidence class for ${id}; rerun check_statements.py --write-classes`);
+  return c;
+}
 
 /** A previously built module can still run after the data behind the figures have changed. */
 export function checkAdmissionSource(result: Record<string, unknown>) {
@@ -31,9 +49,11 @@ export function claimDetails(label: string, ...ids: string[]) {
   const rows = ids.map((id) => {
     const s = statement[id];
     if (!s) throw Error(`Missing claim statement ${id}`);
+    const rung = classOf(id).rung;
     return `<article data-statement="${escape(id)}"><h4>${s.family ? "K-VER · " : ""}${escape(s.title)}</h4>
 <p>${escape(s.docs)}</p><p>${escape(s.domain)}</p><p>${escape(s.proposition)}</p><p>${escape(s.convention)}</p>
-<p>${escape(s.excludes)}</p><p class="rg-counter"><b>Incorrect inference</b> “${escape(s.refused)}”</p></article>`;
+<p>${escape(s.excludes)}</p><p class="rg-counter"><b>Incorrect inference</b> “${escape(s.refused)}”</p>
+<p class="rg-class" data-rung="${rung}"><b>Evidence class: ${RUNG_NAME[rung]}</b> ${escape(RUNG_LINE[rung])}</p></article>`;
   });
   const sources = new Set(ids.flatMap((id) => {
     if (!uses[id]?.length) throw Error(`Missing trust record for ${id}`);
@@ -57,9 +77,9 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
     "The interval on the molecule card and in the admission gate",
     "#6ee7b7",
     [
-      ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step."],
-      ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match."],
-      ["", "A second checker", "Written clean-room, with its own arithmetic and its own transcription of the CIAAW tables, which matches the reference digit for digit."],
+      ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step.", ["molar-mass-enclosure", "certified"]],
+      ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match.", ["kver-molar-mass", "certified"]],
+      ["", "A second checker", "Written clean-room, with its own arithmetic and its own transcription of the CIAAW tables, which matches the reference digit for digit.", ["molar-mass-enclosure", "independent"]],
       ["FW-59", "A Lean proof", "The interval rules behind the enclosure, proved for every input instead of sampled."],
     ],
   ],
@@ -68,13 +88,24 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
     "The weighing check on the repository’s coating record",
     "#fbbf24",
     [
-      ["", "Exact elimination", "The shared calibration is solved in rational arithmetic, with no tolerance to tune."],
-      ["", "A witness for “consistent”", "A consistent batch comes back with the scale, offset and readings that explain it."],
-      ["", "A certificate for “flagged”", "A flagged batch names the readings that conflict, with a certificate a separate check confirms before the page shows it."],
+      ["", "Exact elimination", "The shared calibration is solved in rational arithmetic, with no tolerance to tune.", ["weighing-command-match", "consistency"]],
+      ["", "A witness for “consistent”", "A consistent batch comes back with the scale, offset and readings that explain it.", ["weighing-command-match", "consistency"]],
+      ["", "A certificate for “flagged”", "A flagged batch names the readings that conflict, with a certificate a separate check confirms before the page shows it.", ["weighing-command-match", "consistency"]],
       ["FW-59", "A proof of completeness", "Lean shows the elimination misses no calibration, then runs its algorithm against the Rust code on 10,000 records."],
     ],
   ],
 ];
+
+// A step shown as running must be backed by the computed class it names, so a lost second checker or containment
+// test turns the step's claim into a build failure instead of a stale page.
+for (const [, , , steps] of LADDERS) {
+  for (const [bead, name, , needs] of steps) {
+    if (bead) continue;
+    if (!needs) throw Error(`Ladder step "${name}" runs today but names no statement and evidence class`);
+    if (!classOf(needs[0]).evidence[needs[1]]?.length)
+      throw Error(`Ladder step "${name}" needs ${needs[0]} to be ${needs[1]}, which the computed classes do not support`);
+  }
+}
 
 /** One card per program: the rule, what enforces it today, and what the bead program adds. */
 const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], today: string, link: [string, string], next: string, tone: string][] = [
@@ -164,8 +195,8 @@ export function rigor(ref: Ref) {
     ([name, sub, tone, steps]) =>
       `<figure class="rg-ladder reveal" style="--t:${tone}"><figcaption><span class="micro">Follow one claim</span><h3>${escape(name)}</h3><span>${escape(sub)}</span></figcaption><ol>${steps
         .map(
-          ([bead, step, line]) =>
-            `<li class="${bead ? "bench" : "today"}"><span class="rg-dot" aria-hidden="true">${bead ? "" : icon("check")}</span><div><p class="rg-state">${bead ? `On the bench · <b>${bead}</b>` : "Runs today"}</p><h4>${escape(step)}</h4><p>${escape(line)}</p></div></li>`,
+          ([bead, step, line, needs]) =>
+            `<li class="${bead ? "bench" : "today"}"><span class="rg-dot" aria-hidden="true">${bead ? "" : icon("check")}</span><div><p class="rg-state">${bead ? `On the bench · <b>${bead}</b>` : `Runs today · <span data-rung="${needs?.[1]}">${RUNG_NAME[needs![1]]}</span>`}</p><h4>${escape(step)}</h4><p>${escape(line)}</p></div></li>`,
         )
         .join("")}</ol></figure>`,
   ).join("");

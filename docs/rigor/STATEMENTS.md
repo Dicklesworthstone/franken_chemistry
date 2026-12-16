@@ -36,6 +36,8 @@ See [`pinned`](../../crates/fchem-elements/src/table.rs), [`standard_atomic_weig
 
 Checks include [`an_element_without_a_standard_atomic_weight_refuses_unknown_element`](../../crates/fchem-elements/tests/table.rs), [`published_intervals_stay_intervals_and_uncertainty_values_become_their_interval`](../../crates/fchem-elements/tests/table.rs), [`planted_unprovenanced_element_refuses_the_pack_naming_the_element`](../../crates/fchem-elements/tests/table.rs).
 
+Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`.
+
 ## Commanded composition
 
 Registry row sr0-exact-simplex · `composition-closure`
@@ -57,6 +59,8 @@ No inference about dispensed quantities, losses or a final article.
 See [`new`](../../crates/fchem-formulation/src/simplex.rs), [`from_masses`](../../crates/fchem-formulation/src/simplex.rs).
 
 Checks include [`exact_simplex_rejects_nonclosure_and_negative_amounts`](../../crates/fchem-formulation/tests/formulation.rs), [`mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints`](../../crates/fchem-formulation/tests/formulation.rs).
+
+Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
 
 ## Capsule loading
 
@@ -80,6 +84,8 @@ See [`pcm_capsule_loading_feed`](../../crates/fchem-formulation/src/equivalents.
 
 Checks include [`pcm_loading_on_the_feed_basis_and_core_loading`](../../crates/fchem-formulation/tests/kinds.rs).
 
+Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
+
 ## Active hydrogen budget
 
 Registry row sr0-pu-conv-1 · `active-hydrogen-equivalents`
@@ -101,6 +107,8 @@ No statement that every site reacts, that assay ranges are independent or that a
 See [`compile_pu`](../../crates/fchem-formulation/src/pu.rs), [`eq_water`](../../crates/fchem-formulation/src/equivalents.rs), [`eq_oh`](../../crates/fchem-formulation/src/equivalents.rs), [`eq_cooh`](../../crates/fchem-formulation/src/equivalents.rs).
 
 Checks include [`absent_water_is_refused_instead_of_silently_using_dry_recipe`](../../crates/fchem-formulation/tests/formulation.rs), [`foam_nominal_counts_two_water_equivalents_and_deoa_nh`](../../crates/fchem-formulation/tests/formulation.rs), [`acid_counting_is_explicit_and_reported`](../../crates/fchem-formulation/tests/formulation.rs).
+
+Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
 
 ## Target index and dose
 
@@ -124,6 +132,8 @@ See [`compile_pu`](../../crates/fchem-formulation/src/pu.rs), [`isocyanate_index
 
 Checks include [`index_and_achieved_index_reproduce_the_committed_coating_dose`](../../crates/fchem-formulation/tests/kinds.rs), [`coating_datasheet_endpoints_are_exact_and_enclose_nominal`](../../crates/fchem-formulation/tests/formulation.rs), [`a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim`](../../crates/fchem-admit/tests/kver_receipt.rs).
 
+Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
+
 ## Molar mass from element counts
 
 Verdict without a registry row · `molar-mass-enclosure`
@@ -145,6 +155,8 @@ The pack does not identify a specimen, its isotopic composition or its purity. T
 See [`relative_molecular_mass`](../../crates/fchem-elements/src/molar_mass.rs), [`molar_mass`](../../crates/fchem-elements/src/molar_mass.rs).
 
 Checks include [`planted_midpoint_molar_mass_is_caught_by_the_enclosure_property`](../../crates/fchem-elements/tests/molar_mass.rs), [`molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant`](../../crates/fchem-elements/tests/molar_mass.rs), [`refusals_are_typed`](../../crates/fchem-elements/tests/molar_mass.rs).
+
+Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`.
 
 ## One calibration for the whole batch
 
@@ -168,6 +180,8 @@ See [`bind`](../../crates/fchem-formulation/src/basis/weighed.rs), [`match_comma
 
 Checks include [`one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses`](../../crates/fchem-formulation/tests/recipe_cli/point.rs), [`matching_total_and_each_projection_can_hide_parallel_contradictions`](../../crates/fchem-formulation/tests/weighed_feed/command.rs), [`every_verdict_carries_evidence_that_a_separate_checker_confirms`](../../crates/fchem-formulation/tests/weighed_feed/command.rs).
 
+Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
+
 ## Admission of a molar mass
 
 K-VER family MolarMass · `kver-molar-mass`
@@ -189,6 +203,8 @@ The formula cannot certify the enrichment, lot identity or empirical molar mass 
 See [`molar_mass_claim`](../../crates/fchem-elements/src/isotope.rs), [`recompute`](../../crates/fchem-admit/src/enclosure.rs), [`admit_kver`](../../crates/fchem-admit/src/verifier/mod.rs).
 
 Checks include [`only_the_recomputed_interval_admits`](../../crates/fchem-admit/tests/kver.rs), [`caller_intervals_models_and_measurements_are_refused`](../../crates/fchem-admit/tests/kver.rs), [`g_id_92_isotope_convention_honest_enriched_lot_is_refused`](../../crates/fchem-admit/tests/g_id_92.rs).
+
+Evidence class, computed: **certified**, exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests.
 
 ## Admission of a ratio or stoichiometric quantity
 
@@ -212,6 +228,8 @@ See [`recompute`](../../crates/fchem-admit/src/enclosure.rs), [`admit_kver`](../
 
 Checks include [`pu_semantics_are_exact_at_points_and_an_enclosure_over_ranges`](../../crates/fchem-admit/tests/kver.rs), [`a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim`](../../crates/fchem-admit/tests/kver_receipt.rs).
 
+Evidence class, computed: **certified**, exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests.
+
 ## Admission of a balanced reaction
 
 K-VER family Balance · `kver-balance`
@@ -233,6 +251,8 @@ No inference about rates, yield, spontaneity, isomer identity or uniqueness of a
 See [`verify_reaction`](../../crates/fchem-formula/src/conservation.rs), [`recompute`](../../crates/fchem-admit/src/enclosure.rs), [`admit_kver`](../../crates/fchem-admit/src/verifier/mod.rs).
 
 Checks include [`charge_balance_is_checked_alongside_element_balance`](../../crates/fchem-formula/tests/balance.rs), [`balanced_steps_certify_and_an_unbalanced_one_names_its_element`](../../crates/fchem-formula/tests/balance.rs).
+
+Evidence class, computed: **certified**, exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests.
 
 ## Admission of a unit conversion
 
@@ -256,4 +276,6 @@ See [`convert`](../../crates/fchem-elements/src/molar_mass.rs), [`recompute`](..
 
 Checks include [`cg3_04_planted_gram_kilogram_mislabel_is_detected`](../../crates/fchem-elements/tests/cg3_04.rs).
 
-The [statement source](../../registries/claim_statements.toml) names the Rust definitions and tests. Run `python3 -I planning/tools/check_statements.py` to check the references and this rendering. Source checks do not execute Rust tests.
+Evidence class, computed: **certified**, exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests.
+
+The [statement source](../../registries/claim_statements.toml) names the Rust definitions and tests. Run `python3 -I planning/tools/check_statements.py` to check the references and this rendering. Source checks do not execute Rust tests. The evidence classes are computed from the tree into [classes.json](classes.json); a class indexes evidence and is not itself evidence.
