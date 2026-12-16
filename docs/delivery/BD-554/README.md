@@ -28,6 +28,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can neighboring molecules predict a crystal melting point? | [One or two references, held-out structures and mixture errors](../../lab-notebook/thermal-memory/extension/CRYSTAL.md) · [Run the calculator](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#run-the-calculator) |
 | Can we predict which crystal remains in a triglyceride blend? | [Twelve mixtures, liquidus and eutectic errors, and a discriminating composition](TRIESTERS.md) |
 | Can one liquid feed set three melting thresholds? | [Masked test on ten mixtures and a divided temperature reference](LIPID.md) · [Explore the temperature window](lipid_window.html) |
+| What changes when a crystal transforms before melting? | [Five transitions, a masked wax test and a solvent error bound](LIPID.md#crystals-that-transform-before-melting) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
@@ -525,6 +526,8 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `pressure-joint` | [Shared melting curves and missing inputs](#sharing-pure-melting-curves). Uses the two pinned pressure files. Runs `pressure_transfer.py --joint`. |
 | `lipid` | [Monoterpenes and two transfer studies](LIPID.md#replay). Checks the frozen forecasts, dose search, all 121 temperatures and four eutectics. |
 | `lipid-window` | [Divided reference](LIPID.md#divided-reference). Same workspace as `lipid`. Runs the post-reveal contrast and bath tests. |
+| `lipid-physics` | [Pure transition paths](LIPID.md#crystals-that-transform-before-melting). Same inputs as `lipid`. |
+| `wax`, `wax-contrast` | [Wax transfer](LIPID.md#replay-the-wax-study). Frozen comparison and separate post-reveal solvent analysis. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |
@@ -548,6 +551,7 @@ python3 -I -B "$D/test_thermal_equilibrium.py"
 python3 -I -B "$D/test_thermal_pressure.py"
 python3 -I -B "$D/test_thermal_panel.py"
 python3 -I -B "$D/test_lipid_trial.py"
+python3 -I -B "$D/test_lipid_physics.py"
 python3 -I -B "$D/test_thermal_phase_curve.py"
 python3 -I -B "$D/test_thermal_lattices.py"
 python3 -I -B "$D/test_thermal_activity.py"
@@ -923,6 +927,9 @@ Use a bracket with one transition and no liquid demixing. The solver does not ve
 Values are conditional on the pure crystals and constant fusion heats. The optional `last_solid`
 comparison leaves ideal window heat unchanged. A nonideal heat curve also needs phase partitioning
 and mixing enthalpy. Never infer useful cooling, recharge or cycle life from the last-solid temperature.
+
+For solids that transform on heating, use [`thermal.py` with `transition_liquidus`](LIPID.md#run-the-crystal-calculation).
+It passes the full stable-crystal contribution into the same solver. Earlier trials pin the bytes of `liquidus.py`.
 
 ## Account for nonideal mixing
 

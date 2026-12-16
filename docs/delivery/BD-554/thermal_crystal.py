@@ -2,7 +2,8 @@
 from math import fsum
 import re
 
-from thermal_estimates import bounded, check, report, triglyceride
+from liquidus import Groups, dot, liquidus
+from thermal_estimates import R, bounded, check, report, triglyceride
 
 # Broadhurst's n-alkane limit and offset, transferred here as hypotheses.
 # See docs/lab-notebook/thermal-memory/extension/CRYSTAL.md for falsification tests.
@@ -29,6 +30,67 @@ def activity(counts, parameters):
         check(isinstance(row, dict) and all(bounded(row.get(j), -10000, 10000) for j in main if i != j),
               "missing or invalid directed interaction", fix)
     return dict(counts=counts, subgroups=groups, interaction_K=interactions)
+
+
+def solid_steps(tm_K, solid_transitions):
+    """One connected sequence per molecule, starting from the highest-temperature crystal."""
+    if solid_transitions is None:
+        return [()] * len(tm_K)
+    fix = "Use a descending path below each pure melting point with positive heating enthalpies in J/mol."
+    check(isinstance(solid_transitions, list) and len(solid_transitions) == len(tm_K)
+          and any(s is not None for s in solid_transitions), "supply one transition slot per component", fix)
+    paths = []
+    for tm, path in zip(tm_K, solid_transitions, strict=True):
+        steps = []
+        if path is not None:
+            if isinstance(path, dict):
+                path = [path]
+            check(isinstance(path, list) and 1 <= len(path) <= 31, "expected 1–31 solid transitions or null", fix)
+            previous = tm
+            for event in path:
+                check(isinstance(event, dict) and event.keys() == {"transition_K", "transition_J_mol"},
+                      "each solid step needs temperature and heating enthalpy", fix)
+                t, h = event["transition_K"], event["transition_J_mol"]
+                check(bounded(t, 1e-6, 1e6) and t < previous and bounded(h, 1e-6, 1e9),
+                      "expected decreasing solid temperatures and positive heats", fix)
+                steps.append((t, h))
+                previous = t
+        paths.append(tuple(steps))
+    return paths
+
+
+class _CrystalDrive:
+    """Add the solid contribution at the frozen solver's log-activity callback."""
+    def __init__(self, paths, liquid):
+        self.paths = paths
+        self.liquid = liquid
+
+    def log_gamma(self, x, t):
+        # This combined shift is used only inside the last-solid equation.
+        # Ordered temperatures make the active terms a connected prefix.
+        liquid = self.liquid.log_gamma(x, t) if self.liquid else [0.] * len(x)
+        return [g + fsum(q/R * (1/t - 1/u) for u, q in path if t < u)
+                for g, path in zip(liquid, self.paths, strict=True)]
+
+
+def path_liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=None, *, solid_transitions=None):
+    if solid_transitions is not None:
+        groups = _CrystalDrive(solid_steps(tm_K, solid_transitions), groups)
+    return liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=groups)
+
+
+def path_forecast(x, tm_K, fusion_J_mol, bracket_K, solid_transitions=None, activity=None):
+    check(isinstance(x, list) and 1 <= len(x) <= 64 and all(bounded(n, 0, 1) and n > 0 for n in x)
+          and all(isinstance(v, list) and len(v) == len(x) and all(bounded(n, 1e-6, 1e9) for n in v)
+                  for v in (tm_K, fusion_J_mol)) and isinstance(bracket_K, list) and len(bracket_K) == 2
+          and all(bounded(v, 1e-6, 1e6) for v in bracket_K), "invalid transition inputs")
+    args = x, tm_K, fusion_J_mol, bracket_K
+    result = report(ideal_K=path_liquidus(*args, solid_transitions=solid_transitions),
+                    linear_K=dot(x, tm_K), solid_transitions=solid_transitions,
+                    basis="One homogeneous liquid, connected pure crystals, constant transition heats.")
+    if activity is not None:
+        result["unifac_K"] = path_liquidus(*args, groups=Groups(**activity), solid_transitions=solid_transitions)
+    return result
 
 
 def second_crystals(tm, heats, transitions):

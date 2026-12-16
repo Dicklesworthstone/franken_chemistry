@@ -28,6 +28,9 @@ REPLAYS = {
     "pressure-joint": ROOT / "docs/delivery/BD-554/pressure_transfer.py",
     "lipid": ROOT / "docs/delivery/BD-554/lipid_score.py",
     "lipid-window": ROOT / "docs/delivery/BD-554/lipid_window.py",
+    "lipid-physics": ROOT / "docs/delivery/BD-554/lipid_physics.py",
+    "wax": ROOT / "docs/delivery/BD-554/wax_transfer.py",
+    "wax-contrast": ROOT / "docs/delivery/BD-554/wax_transfer.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -55,6 +58,9 @@ REPORT_HASHES = {
     "pressure-joint": "d21ad59069caefde8087b623e54673c550f84a4b2851dcc8580e339e25c24320",
     "lipid": "65be3ccdcb6a2e494396bfac70949414ec943983c4b6fda83488acefb8f64346",
     "lipid-window": "45690f376523ef25c32f9290855c6107c44c58b271c6c3f0fafc8db36ac81c8b",
+    "lipid-physics": "edc8c5196ad415df49a9355f1b32f64fe0c8f58b9f0cbf385a3b7ea67ef8b04b",
+    "wax": "ca987101f875d90cde5c887e4a33817f167db8ac904e8248fbbaa0f219dfb28c",
+    "wax-contrast": "63b74e810a961b8f113dc5afe2a87d1a4fae8b91b5a9d7af04ecede8ed45d333",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -140,6 +146,8 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
+    elif name in ("wax", "wax-contrast"):
+        command.append("score" if name == "wax" else "contrast")
     elif name in ("pressure-missing", "pressure-branches", "pressure-joint"):
         command.append("--" + name.removeprefix("pressure-"))
     elif name in ("alcohol-forms", "alcohol-groups", "alcohol-transfer"):

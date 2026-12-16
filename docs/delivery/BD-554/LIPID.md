@@ -349,3 +349,30 @@ shasum -a 256 comparison.json window.json
 Run [the suite](README.md#run) with `--replay lipid=DIR --replay lipid-window=DIR` using
 that directory. Replay checks archive bytes and regenerates the derived outputs. These
 sources have now been seen. Future independent tests require other data and separate custody.
+
+### Replay the wax study
+
+Keep the three earlier inputs. Retrieve the fourth [ThermoML record](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.html)
+into the same private directory. For the toluene control use the paired temperature and
+fusion heat from the Scott, Guthrie et al. (1962, 2) entry in the [WebBook fusion table](https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4).
+Set `TM` to the kelvin value with two decimals and `H` to the integer J/mol value. The file
+hash checks the exact transcription and units. Run in a fresh working directory with the
+four JSON sources under `quarantine/`. Keep this control and all raw data out of Git.
+
+```sh
+curl -fsSL --max-time 45 --no-clobber https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.json \
+  -o quarantine/j.fluid.2004.10.021.json
+printf '{"tm":%s,"h":%s,"sites":7}\n' "${TM:?}" "${H:?}" >quarantine/toluene.json
+mkdir wax_inputs
+python3 -IB "$B/lipid_physics.py" >physics.json
+python3 -IB "$B/wax_transfer.py" project >wax_inputs/projection.json
+(cd wax_inputs && python3 -IB "$B/wax_transfer.py" predict <projection.json >forecast.json)
+shasum -a 256 wax_inputs/*.json
+python3 -IB "$B/wax_transfer.py" score >wax-score.json
+python3 -IB "$B/wax_transfer.py" contrast >wax-contrast.json
+```
+
+The [projector and scorer](wax_transfer.py) pin the source, input and forecast hashes.
+The [suite runner](../../../planning/tools/check_research_suite.py) checks complete reports with
+`--replay lipid-physics=DIR --replay wax=DIR --replay wax-contrast=DIR`. The contrast uses
+zero-based indices in the C36 subset ordered by solvent number then increasing mass fraction.
