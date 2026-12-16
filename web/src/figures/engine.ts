@@ -82,11 +82,13 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     return { status: 2, line: JSON.stringify(json), json };
   }
   // FW-58.03. The earlier parser silently turns C02 into C2, even when
-  // producing a verified mass or conservation certificate. Check only
-  // atom and group counts. Isotopes, adduct multipliers and charges use
+  // producing a verified mass or conservation certificate. Check atom and
+  // group counts and hydrate-part multipliers, which the native parser and
+  // fchem-xcheck both refuse when zero-padded. Isotopes and charges use
   // separate grammar rules. Leave native refusals with the requested call.
   function legacyCount(text: string): Answer | undefined {
-    const start = text.search(/[A-Za-z)\]]0[0-9]/);
+    // A zero that opens a count, or a hydrate part's multiplier after the dot (CuSO4·05H2O).
+    const start = text.search(/[A-Za-z)\]·]0[0-9]/);
     if (start < 0 || call(x.fc_formula, text).status !== 0) return;
     const offset = encoder.encode(text.slice(0, start + 1)).length;
     return refuse("formula byte " + offset + ": atom and group counts must not start with a zero",

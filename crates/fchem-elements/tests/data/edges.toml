@@ -19,7 +19,7 @@ formula = [
   ["C10H20(OH)10", "H30C10O10", "Verified"],
   ["CO2", "CO2", "Verified"],
   ["[013]C", "[13]C", "Verified"],
-  ["CuSO4·05H2O", "H10O9SCu", "Verified"],
+  ["CuSO4·05H2O", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
   ["Fe+02", "Fe+2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
   ["H1", "H", "Verified"],
   ["H9007199254740992", "H9007199254740992", "Verified"],

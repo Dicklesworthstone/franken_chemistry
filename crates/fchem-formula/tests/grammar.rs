@@ -188,6 +188,7 @@ fn every_listed_defect_refuses_with_its_code_and_no_value() {
             ("leading-zero-count", "C02".into(), Err(RefusalCode::FormulaSyntax)),
             ("leading-zero-count-hydrogen", "H02".into(), Err(RefusalCode::FormulaSyntax)),
             ("leading-zero-group-count", "Ca(OH)02".into(), Err(RefusalCode::FormulaSyntax)),
+            ("leading-zero-hydrate-multiplier", "CuSO4·05H2O".into(), Err(RefusalCode::FormulaSyntax)),
             (
                 "zero-group-count",
                 "(OH)0".into(),

@@ -65,7 +65,7 @@ within a formula or of terms within a reaction.
 
 | Canonical code | Meaning and repair |
 |---|---|
-| `FCHEM-ID-FORMULA-SYNTAX` | Invalid grammar, invalid UTF-8, zero atom count, a count spelled with a leading zero (`C02` is more often a mistyped CO2 than two carbons; FW-58.03) or resource-bound violation; correct the named byte/construct or provide a bounded formula. |
+| `FCHEM-ID-FORMULA-SYNTAX` | Invalid grammar, invalid UTF-8, zero atom count, a count or hydrate-part multiplier spelled with a leading zero (`C02` is more often a mistyped CO2 than two carbons, `CuSO4·05H2O` may be a mistyped `·0.5H2O`; fchem-xcheck refuses both; FW-58.03) or resource-bound violation; correct the named byte/construct or provide a bounded formula. |
 | `FCHEM-ID-UNKNOWN-ELEMENT` | Unsupported symbol; supply the conventional case-sensitive symbol. Also: a labelled atom asked for a standard-atomic-weight molar mass (isotope masses are BD-551's). |
 | `FCHEM-NUM-OVERFLOW` | Integer arithmetic/encoding or isotope label exceeds its representable range; provide a representable exact composition, never rounded counts. |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Reaction stoichiometry fails exact elemental/charge closure, with the element and reaction named (`element H does not balance in reaction-0000: …`); an isotope-bearing matrix or reaction; a charged formula asked for neutral counts; malformed canonical bytes. Correct the named imbalance or input. |
