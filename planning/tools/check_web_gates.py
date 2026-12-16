@@ -1,0 +1,149 @@
+"""Exercise the final site check on the real output and four independently altered copies (FW-68.01)."""
+import argparse
+import errno
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import gettempdir, mkdtemp
+from time import monotonic
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from notebook_log import ROOT, record_check
+
+GATES = {
+    "claims": "error: Review changed claims: /#fig-hero",
+    "language": "error: Unregistered strong language or missing passage in public.",
+    "priority": "website: unreviewed priority wording or missing passages.",
+    "module": "AssertionError: The downloadable module differs from the checked module",
+}
+
+
+def replace_once(source, marker, replacement):
+    if source.count(marker) != 1:
+        raise ValueError(f"expected one occurrence of {marker!r}")
+    return source.replace(marker, replacement)
+
+
+def variants(site):
+    home = (site / "index.html").read_bytes()
+    error = (site / "404.html").read_bytes()
+    engine = re.findall(rb'<meta name="fchem-engine" content="/(assets/engine-[a-f0-9]+\.wasm)">', home)
+    if len(engine) != 1:
+        raise ValueError("expected one engine download")
+    module = engine[0].decode("ascii")
+    return {
+        "claims": ("index.html", replace_once(home, b"Try the Rust calculators in your browser.",
+                                            b"Try the Rust calculators on this page.")),
+        "language": ("404.html", replace_once(error, b"</main>", b"<p>Guaranteed cooling performance.</p></main>")),
+        "priority": ("404.html", replace_once(error, b"</main>",
+                                             b"<p>We claim priority for this cooling material.</p></main>")),
+        "module": (module, (site / module).read_bytes() + b"\0"),
+    }
+
+
+def check(site):
+    env = dict(os.environ, OUT_DIR=str(site), NO_COLOR="1")
+    env.pop("FW69_LOG", None)  # Altered pages must never earn a page-check receipt.
+    return subprocess.run(["bun", "src/check.ts"], cwd=ROOT / "web", env=env,
+                          capture_output=True, text=True, timeout=30)
+
+
+def require_rejection(name, result):
+    if result.returncode == 0:
+        raise ValueError(f"{name}: check accepted the planted violation")
+    # Bun also prints source excerpts. Match the diagnostic line itself.
+    if result.returncode != 1 or not any(line.startswith(GATES[name]) for line in result.stderr.splitlines()):
+        raise ValueError(f"{name}: unexpected failure ({result.returncode})\n{result.stderr[-1500:]}")
+
+
+def validate_cases(site, cases):
+    if cases.keys() != GATES.keys():
+        raise ValueError("incomplete web gate fixtures")
+    for name, (target, altered) in cases.items():
+        if altered == (site / target).read_bytes():
+            raise ValueError(f"{name}: fixture made no change")
+
+
+def exercise(site, results):
+    baseline = check(site)
+    if baseline.returncode or "internal references and the exact Markdown download." not in baseline.stdout:
+        raise ValueError(f"clean site check did not finish successfully\n{baseline.stderr[-1500:]}")
+    results["baseline"] = baseline.returncode
+    cases = variants(site)
+    validate_cases(site, cases)
+    volume = os.getenv("BUILD_SSD")
+    scratch = (Path(volume) / "scratch" if volume else Path(gettempdir())).resolve()
+    if scratch.resolve().is_relative_to(site):
+        raise ValueError("scratch must be outside the site")
+    scratch.mkdir(parents=True, exist_ok=True)
+    work = Path(mkdtemp(prefix="fchem-web-gates-", dir=scratch))
+    copies = {}
+    for name, (target, altered) in cases.items():
+        def copy(source, dest):
+            # The changed file always gets a fresh inode. Never edit a shared link.
+            if Path(source) == site / target:
+                with open(dest, "xb") as out:
+                    out.write(altered)
+                return
+            try:
+                os.link(copies.get(source, source), dest)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                shutil.copyfile(source, dest)
+                copies[source] = dest
+
+        preview = shutil.copytree(site, work / name, copy_function=copy)
+        result = check(preview)
+        require_rejection(name, result)
+        results[name] = result.returncode
+        print(f"{name}: caught {target} change")
+
+
+def site_digest(site):
+    paths = []
+    for path in sorted(site.rglob("*")):
+        if path.is_symlink():
+            raise ValueError(f"expected self-contained site, found symlink {path.relative_to(site)}")
+        if path.is_file():
+            paths.append(path)
+    if not paths:
+        raise ValueError("empty site")
+    manifest = subprocess.check_output(["b3sum", "--num-threads", "1", "--no-names", *paths], timeout=15)
+    names = [str(p.relative_to(site)).encode() for p in paths]
+    listing = b"".join(d + b" " + n + b"\0" for n, d in zip(names, manifest.splitlines(), strict=True))
+    return "b3:" + subprocess.check_output(["b3sum", "--no-names"], input=listing, timeout=15).decode().strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", type=Path, required=True)
+    args = parser.parse_args()
+    start = monotonic()
+    results = {}
+    digest = None
+    status = 1
+    try:
+        site = args.site.resolve(strict=True)
+        digest = site_digest(site)
+        exercise(site, results)
+        if digest != site_digest(site):
+            raise ValueError("site changed during checks")
+        status = 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+    sources = [ROOT / path for path in ("web/package.json", "web/src/check.ts", "web/src/claims.ts",
+               "web/src/claim-language.ts", "web/src/claim-review.json", "web/src/claim-language.json",
+               "planning/tools/check_novelty.py", "docs/lab-notebook/NOVELTY_LOG.md")]
+    record_check(__file__, "FW-68.01", "web-gates", start, status, sources, arguments=sys.argv[1:],
+                 default_log=ROOT / "docs/delivery/FW-68/log.jsonl", plan_bead="BD-001",
+                 revision=os.getenv("FCHEM_GIT_REV"), exit_codes=results, caught=len(results.keys() & GATES.keys()),
+                 expected=len(GATES), site_digest=digest)
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

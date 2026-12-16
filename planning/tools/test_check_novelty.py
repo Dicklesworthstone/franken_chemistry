@@ -61,6 +61,21 @@ class Wording(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.approvals(text)
 
+    def test_inline_metadata_and_formatting_cannot_hide_priority_claims(self):
+        cases = [
+            ('We claim pri&#x200b;ority.', ['We claim pri\u200bority.']),
+            ('We claim\n\npriority.', ['We claim priority.']),
+            ('New&#x200b;material', ['New\u200bmaterial']),
+            ('A break&shy;through', ['A break\u00adthrough']),
+            ('<p>We pion<span title="A new route">eer</span> this.</p>',
+             ['A new route', 'We pioneer this.']),
+            ('<i aria-description="Previously un&#x2060;known">film</i>', ['Previously un\u2060known']),
+            ('<p>pion</p><p>eer</p><p>newton</p>', []),
+        ]
+        for html, expected in cases:
+            with self.subTest(html=html):
+                self.assertEqual(list(review.passages("study.html", html)), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

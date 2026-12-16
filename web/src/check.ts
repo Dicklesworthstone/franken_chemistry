@@ -16,6 +16,18 @@ const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
 checkEvidence();
 checkLanguage(out);
+// Priority claims have their own reviewed inventory, including the archived studies.
+// Only the standalone test:claims command appends a notebook result.
+{
+  const wording = Bun.spawnSync(
+    ["python3", "-IB", "planning/tools/check_novelty.py", "--site", out, "--no-log"],
+    { cwd: resolve(root, "..") },
+  );
+  const report = wording.stdout.toString();
+  assert.equal(wording.exitCode, 0, "Priority wording review failed (FW-61.06)\n" + wording.stderr.toString());
+  assert.match(report, /\band [1-9]\d* rendered pages\./, "Priority review skipped the rendered site");
+  console.log(report.trim());
+}
 const landing = readFileSync(join(out, "index.html"), "utf8");
 checkClaims(landing);
 checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
@@ -128,7 +140,6 @@ assert.deepEqual(pageCheck.problems, [], "A page disagrees with the engine answe
 // Predeclared floors, so a figure that stops tagging its numbers fails instead of passing with nothing checked.
 assert(pageCheck.intervals >= 12, `Only ${pageCheck.intervals} tagged intervals across the site`);
 assert(pageCheck.verdicts >= 6, `Only ${pageCheck.verdicts} tagged verdicts across the site`);
-if (process.env.FW69_LOG) logPageCheck(process.env.FW69_LOG);
 
 // Every DOI a built page shows is in the resolved citation cache, and an unresolved or mismatched one has a dated
 // erratum (FW-67.04). The check and its planted self-test live in check_citations.py, which the inventory shares.
@@ -198,6 +209,7 @@ function logPageCheck(log: string) {
 const search = JSON.parse(readFileSync(join(out, "pagefind/pagefind-entry.json"), "utf8"));
 assert.equal(search.languages.en.page_count, chapters, "Search missed reader entries or studies.");
 assert(chapters >= 50, "Review chapter coverage for this plan edition.");
+if (process.env.FW69_LOG) logPageCheck(process.env.FW69_LOG);
 console.log(
   "Checked " +
     chapters +

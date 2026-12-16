@@ -25,8 +25,19 @@ For a preview, set `OUT_DIR` to a fresh directory on the build volume and run `b
 `bun src/claim-language.ts` with the same `OUT_DIR` for strong wording, including page titles, labels,
 study reports and plan chapters. The address and order of each passage matter. Review changed passages
 against the named study, plan entry or implementation before updating [the wording hashes](../../web/src/claim-language.json).
-Run `bun run test`, `bun run test:browser`, `bun run test:claims` and `bun run smoke <preview-url>`
-on the resulting preview. The smoke test needs a running server.
+The build also checks the [priority wording log](../lab-notebook/NOVELTY_LOG.md) against the README,
+notebook sources and every rendered HTML page. To inspect a mismatch from `web/`, keep the same
+`OUT_DIR` and run `python3 -IB ../planning/tools/check_novelty.py --site "$OUT_DIR" --review --no-log`.
+Run `bun run test:claims` to record a separate notebook check.
+
+Run `bun run test:gates` against that preview. The release build runs it before upload. It checks the
+unchanged site and then four scratch copies with an altered home-page sentence, a guarantee, a claim
+of priority or a changed WebAssembly download. Each copy must fail for its own reason. A crash, a
+missing change or a change to the original site fails the run. Results go to the FW-68 log.
+
+Run `bun run test`, `bun run test:browser` and `bun run smoke <preview-url>` on the preview. The smoke
+test needs a running server. It checks each dose and receipt against the calculator, omits water,
+checks that the refusal clears the previous readings, then restores water at a different index.
 
 A successful replay confirms agreement with the archive. The published measurements were already
 available. This evidence cannot establish independent custody, a new material property or a validation grant.

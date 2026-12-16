@@ -50,7 +50,7 @@ try {
   // The 3D scene draws, and its pins carry the same dose.
   await hero.locator(".hero-stage[data-live]").waitFor({ timeout: 20_000 });
   assert.match(await hero.locator('[data-pin="iso"] b').innerText(), /^\d+\.\d–\u2060?\d+\.\d g$/);
-  // The four receipts carry the calculator's numbers, and a refusal greys them out.
+  // The four receipts carry the calculator's numbers until the recipe is refused.
   assert.deepEqual(
     (await hero.locator(".receipts [data-v]").allInnerTexts()).map((t) => /\d/.test(t)),
     [true, true, true, true],
@@ -83,8 +83,19 @@ try {
   assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
   assert.equal(await hero.getAttribute("data-refused"), "");
   assert.equal(await hero.locator(".receipts li.off").count(), 4);
+  assert.deepEqual(await hero.locator(".receipts [data-v]").allTextContents(), ["—", "—", "—", "—"]);
+  assert.equal(await hero.locator("[data-iv]").count(), 0);
+  assert.equal(await hero.locator(".receipts-head .cs.refused").innerText(), "Refused");
+  assert.equal(await hero.locator("[data-n=iso]").textContent(), "—");
+  // A different recipe chosen during refusal must not restore the old dose.
+  await slide("index", "105");
+  await heroAgrees(null, 105, "tdi");
   await hero.locator("[data-toggle=dry]").click();
   assert.equal(await hero.getAttribute("data-refused"), null);
+  await heroAgrees(3.5, 105, "tdi");
+  assert.equal(await hero.locator(".receipts li.off").count(), 0);
+  assert.equal(await hero.locator(".receipts-head .cs.computed").count(), 1);
+  await slide("index", "95");
   await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
   assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
   await heroAgrees(3.5, 95, "mdi");
@@ -130,6 +141,12 @@ try {
   assert.equal(await mol.locator("[data-empty]").isVisible(), true);
   await structure.press("Enter");
   assert.equal(await mol.locator(".refusal-card .rc").textContent(), "FCHEM-IO-SMILES-SYNTAX");
+  for (const invalid of [" CCO", "CCO\u00a0"]) {
+    await structure.fill(invalid);
+    await structure.press("Enter");
+    assert.equal(await mol.locator(".refusal-card .rc").textContent(), "FCHEM-IO-SMILES-SYNTAX");
+    assert.equal(await mol.locator(".mol-id").count(), 0);
+  }
   await structure.fill("*C*");
   await structure.press("Enter");
   assert.equal(await mol.locator(".mol-formula").textContent(), "Formula unavailable");
@@ -517,6 +534,20 @@ try {
   assert.match(await tryBox.locator(".cx-id").innerText(), /^fchem:molecule:7667b937[0-9a-f]{56}$/);
   assert.equal(await tryBox.locator(".mol-facts .warn").innerText(), "1 stereocentre left unstated, flagged and not guessed");
   assert.match(await tryBox.locator("[data-time]").innerText(), answered);
+  await consoleRun(cx, "CCO\u00a0", "FCHEM-IO-SMILES-SYNTAX");
+  assert.equal(await tryBox.locator(".cx-id").count(), 0);
+  assert.match(await tryBox.locator(".cx-at").innerText(), /byte 3/);
+  await consoleRun(cx, "[HH1]", "FCHEM-IO-SMILES-SYNTAX");
+  assert.equal(await tryBox.locator(".cx-id").count(), 0);
+  await consoleRun(cx, "[H][H]", "H2");
+  assert.match(await tryBox.locator(".cx-id").innerText(), /^fchem:molecule:[0-9a-f]{64}$/);
+  for (const text of ["F/C=C=C=C/F", "F/C=C=C=C\\F"]) {
+    await consoleRun(cx, text, "FCHEM-IO-SMILES-STEREO-AMBIG");
+    assert.equal(await tryBox.locator(".cx-id").count(), 0);
+    assert.equal(await tryBox.locator(".refusal-card .rc").innerText(), "FCHEM-IO-SMILES-STEREO-AMBIG");
+    await consoleRun(cx, "FC=C=C=CF", "C4H2F2");
+    assert.match(await tryBox.locator(".cx-id").innerText(), /^fchem:molecule:[0-9a-f]{64}$/);
+  }
   await consoleRun(cx, "CuSO4·5H2O", "249.6716–249.7041 g/mol");
   assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as a formula · sent to fc_formula \+ fc_admit/);
   assert.match(await tryBox.locator(".cx-frac").first().innerText(), /^49934333975032833\/200000000000000 to 124852015324615239\/500000000000000$/);

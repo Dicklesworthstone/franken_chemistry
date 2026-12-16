@@ -69,6 +69,39 @@ test("the rendered hero is the engine's answer, and planted drift from it fails"
   expect(heroProblems(landing.replace(`data-iv="${iv}"`, 'data-iv="1/4 1/2"'), answer).join("\n")).toMatch(/receipt 2 is not/);
 });
 
+test("the right answers in the wrong receipt or a missing dose cannot pass by duplication", () => {
+  const html = landingPage();
+  const answer = e.pu(foamArgs(FOAM.water, FOAM.index, "tdi"));
+  const rows = [...html.matchAll(/<span data-v data-iv="[^"]+"[^>]*>[^<]*<\/span>/g)];
+  expect(rows).toHaveLength(4);
+  const swapped = html.replace(rows[0]![0], "@FIRST@").replace(rows[1]![0], rows[0]![0]).replace("@FIRST@", rows[1]![0]);
+  expect(checkPage(swapped).problems).toEqual([]); // Both intervals still round correctly.
+  expect(heroProblems(swapped, answer).join("\n")).toMatch(/receipt 1 is not.*\n.*receipt 2 is not/);
+  for (const [marker, reason] of [
+    ['data-n="iso"', "dose"], ['data-pin="iso"', "dose pin"], ['data-pin="urethane"', "urethane links"],
+    ['data-r="0"', "receipt 1"], ['data-r="3"', "receipt 4"],
+  ]) {
+    expect(heroProblems(once(html, marker!, ""), answer).join("\n")).toContain(reason + " is not");
+  }
+  expect(heroProblems(once(html, rows[0]![0], rows[0]![0].repeat(2)), answer).join("\n")).toContain("receipt 1");
+});
+
+test("a refusal clears the old numbers and computed label and shows the engine code", () => {
+  const answer = e.pu(foamArgs(null, FOAM.index, "tdi"));
+  const ok = `<section id="fig-hero" data-status="${answer.status}">
+    <p data-refusal><code data-code>FCHEM-ID-MISSING-AXIS</code></p>
+    <div class="receipts-head"><span class="cs refused">Refused</span></div>
+    <ol class="receipts"><li><span data-v>—</span></li></ol></section>`;
+  expect(heroProblems(ok, answer)).toEqual([]);
+  for (const [changed, reason] of [
+    [ok.replace("data-refusal", "data-refusal hidden"), "hides its refusal"],
+    [ok.replace("cs refused", "cs computed"), "mark its receipts refused"],
+    [ok.replace("MISSING-AXIS", "OTHER"), "engine refused with"],
+    [ok.replace("—", "44.1"), "retains a number"],
+    [ok.replace("data-v", 'data-v data-iv="1 2"'), "retains a computed interval"],
+  ] as const) expect(heroProblems(changed, answer).join("\n")).toContain(reason);
+});
+
 test("a hero that refuses must show the refusal code", () => {
   const ok = '<section id="fig-hero" data-status="0"><p data-refusal hidden><code data-code></code></p></section>';
   expect(checkPage(ok).problems).toEqual([]);

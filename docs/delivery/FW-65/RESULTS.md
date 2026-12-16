@@ -65,7 +65,9 @@ need not retain the original chemical structure or underlying reason for refusal
   A digest mismatch and reuse of the packaged module both stopped before evaluation.
 - The installer supplies `FCHEM_CENSUS_WASM` and `FCHEM_CENSUS_SHA256` to the `--candidate` test.
   All original and reduced walks must produce real matching IDs, formulas and canonical spellings
-  that survive another read. These are exposed regressions only. The offline check uses `b3sum`.
+  that survive another read. Both the historical and replacement checks require 46 distinct original
+  identities. Two walks from one CID must agree. Reduced inputs may coincide across CIDs.
+  These are exposed regressions only. The offline check uses `b3sum`.
 - Development used fresh examples. `F/1.C1=C/F` and `F1.C\1=C/F` should agree with `F/C=C/F`.
   A ring mark describes a traversal, so reversing its endpoint reverses its slash. The writer also
   needs a place for this mark on cyclooctene. See [Daylight SMILES §§3.2.4 and 3.3](https://www.daylight.com/dayhtml/doc/theory/theory.smiles.html).

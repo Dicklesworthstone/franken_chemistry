@@ -1,5 +1,6 @@
 """Flag new or changed priority language in the notebook and a rendered website."""
 import argparse
+from collections import Counter
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
@@ -18,6 +19,16 @@ LOG = BOOK / "NOVELTY_LOG.md"
 WORDS = re.compile(r"\b(?:new|novel(?:ty)?|first|unprecedented|breakthrough|pioneer(?:ing|ed)?|"
                    r"never before|to our knowledge|previously unknown|patentable|claim priority)\b", re.I)
 SCOPES = ("notebook", "readme", "website", "studies", "plan")
+PARAGRAPH = re.compile(r"\n[ \t]*\n")
+
+
+def normalize(text):
+    return " ".join(unicodedata.normalize("NFKC", text).split())
+
+
+def priority_words(text):
+    # Keep the signed-off passage intact, including word joiners in numeric ranges.
+    return WORDS.findall(re.sub(r"[\u200b\u2060\u00ad\ufeff]", "", text))
 
 
 class Page(HTMLParser):
@@ -28,28 +39,42 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.parts = []
+        self.fragments = [""]
         self.skip = False
+
+    def flush(self):
+        # Preserve reviewed passages around labels. Also check the visible text
+        # for additional priority phrases that span one or more labels.
+        self.parts.append(self.fragments[-1])
+        if len(self.fragments) > 1 or PARAGRAPH.search(self.fragments[-1]):
+            visible = normalize("".join(self.fragments))
+            separate = Counter(word for fragment in self.fragments for part in PARAGRAPH.split(fragment)
+                               for word in priority_words(normalize(part)))
+            if Counter(priority_words(visible)) - separate:
+                self.parts.append(visible)
+        self.fragments = [""]
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "style"):
             self.skip = True
         elif tag in self.blocks:
-            self.parts.append("\n\n")
+            self.flush()
+        # An inline label is a separate passage. It must not split a visible word.
         for key, value in attrs:
-            if key in ("aria-label", "alt", "title") and value:
-                self.parts.append("\n\n" + value + "\n\n")
-            if tag == "meta" and key == "content" and value:
-                self.parts.append("\n\n" + value + "\n\n")
+            if value and (key in ("aria-label", "aria-description", "alt", "title")
+                          or (tag == "meta" and key == "content")):
+                self.parts.extend([self.fragments[-1], value])
+                self.fragments.append("")
 
     def handle_endtag(self, tag):
         if tag in ("script", "style"):
             self.skip = False
         if tag in self.blocks:
-            self.parts.append("\n\n")
+            self.flush()
 
     def handle_data(self, data):
         if not self.skip:
-            self.parts.append(data)
+            self.fragments[-1] += data
 
 
 def passages(name, source):
@@ -57,10 +82,11 @@ def passages(name, source):
         page = Page()
         page.feed(source)
         page.close()
-        source = "".join(page.parts)
-    for paragraph in re.split(r"\n[ \t]*\n", source):
-        value = " ".join(unicodedata.normalize("NFKC", paragraph).split())
-        if WORDS.search(value):
+        page.flush()
+        source = "\n\n".join(page.parts)
+    for paragraph in PARAGRAPH.split(source):
+        value = normalize(paragraph)
+        if WORDS.search(value) or priority_words(value):
             yield value
 
 
@@ -114,6 +140,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--review", action="store_true", help="print matching passages, without accepting changes")
     parser.add_argument("--site", type=Path, help="also check all HTML under this built site")
+    parser.add_argument("--no-log", action="store_true", help="check without appending a notebook run")
     args = parser.parse_args()
     files = {LOG}
     rendered = []
@@ -135,12 +162,13 @@ def main():
         print(error, file=sys.stderr)
         status = 1
     digests = {}
-    if rendered:
+    if rendered and not args.no_log:
         raw = check_output(["b3sum", "--num-threads", "1", "--no-names", *rendered], text=True, timeout=15)
         digests = {p.relative_to(args.site).as_posix(): "b3:" + d
                    for p, d in zip(rendered, raw.splitlines(), strict=True)}
-    record_check(__file__, "FW-61.06", "novelty", start, status, files, arguments=sys.argv[1:],
-                 passages=counts, site_inputs=digests, pages=len(rendered))
+    if not args.no_log:
+        record_check(__file__, "FW-61.06", "novelty", start, status, files, arguments=sys.argv[1:],
+                     passages=counts, site_inputs=digests, pages=len(rendered))
     if not status:
         print(f"{sum(counts.values())} passages match the wording log across {len(files) - 1} source files "
               f"and {len(rendered)} rendered pages. No finding of priority.")

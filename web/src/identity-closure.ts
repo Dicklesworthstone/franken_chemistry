@@ -1,5 +1,20 @@
 import type { Engine } from "./figures/engine";
 
+/** The exposed FW-65 originals had distinct keys and distinct IDs. A CID can
+ * have two walks. Reduced inputs can coincide and do not belong in this check. */
+export function checkOriginalIdentities(rows: readonly { cid: string; id: string }[], expected: number) {
+  const byCid = new Map<string, string>();
+  const byId = new Map<string, string>();
+  for (const { cid, id } of rows) {
+    if (byCid.has(cid) && byCid.get(cid) !== id) throw Error("Inconsistent source identity for CID " + cid);
+    if (byId.has(id) && byId.get(id) !== cid) throw Error("Merged source identities for CIDs " + byId.get(id) + " and " + cid);
+    byCid.set(cid, id);
+    byId.set(id, cid);
+  }
+  if (byCid.size !== expected) throw Error("Missing or unexpected source identities: " + byCid.size + "/" + expected);
+  return byCid.size;
+}
+
 /** FW-65. Exercise the actual candidate bytes, independent of the exposed hunt.
  * A shared refusal, absent IDs or two collapsed configurations cannot pass. */
 export function checkRingDirections(engine: Pick<Engine, "smiles">) {

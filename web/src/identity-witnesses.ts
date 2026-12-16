@@ -2,6 +2,7 @@
  * positive success condition for candidates and a separate historical control. */
 import { readFileSync } from "node:fs";
 import { wrap, type Answer } from "./figures/engine";
+import { checkOriginalIdentities } from "./identity-closure";
 import { digest, failures, recorded } from "./identity-reduce";
 import { variants } from "./identity-variants";
 
@@ -22,7 +23,7 @@ const pairs = cases.flatMap(({ cid, arm, text }, i) => {
     const name = cid + "/" + arm + (j ? "/minimal" : "/original");
     const alt = variants(source, cid).get(arm);
     if (!alt || alt === source) throw Error("lost walk " + name);
-    return { name, source, alt };
+    return { name, source, alt, cid, original: j === 0 };
   });
 });
 
@@ -52,15 +53,19 @@ if (mode === "--inventory") {
       a.json.formula === b.json.formula && a.json.canonical === b.json.canonical;
   }
   const failed = [];
-  for (const { name, source, alt } of pairs) {
+  const originals: { cid: string; id: string }[] = [];
+  for (const { name, source, alt, cid, original } of pairs) {
     const a = engine.smiles(source), b = engine.smiles(alt);
-    const matched = historical
-      ? valid(a) && b.status === 2 && b.json.code === "FCHEM-IO-SMILES-STEREO-AMBIG" &&
+    const sourceOk = valid(a) && a.json.input === source;
+    if (original && sourceOk) originals.push({ cid, id: String(a.json.molecule_id) });
+    const matched = sourceOk && (historical
+      ? b.status === 2 && b.json.code === "FCHEM-IO-SMILES-STEREO-AMBIG" &&
         /^directional bond on ring closure \d+ is not read$/.test(String(b.json.reason))
-      : same(a, b) && same(a, engine.smiles(a.json.canonical as string));
+      : b.json.input === alt && same(a, b) && same(a, engine.smiles(a.json.canonical as string)));
     if (!matched) failed.push({ name, source: a.json.code, walk: b.json.code });
   }
-  console.log(JSON.stringify({ ...summary, historical, matched: pairs.length - failed.length,
+  const distinct_originals = checkOriginalIdentities(originals, 46);
+  console.log(JSON.stringify({ ...summary, historical, distinct_originals, matched: pairs.length - failed.length,
     sha256: Bun.SHA256.hash(bytes, "hex"), failed }));
   if (failed.length) process.exitCode = 1;
 }

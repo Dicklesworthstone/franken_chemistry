@@ -1095,12 +1095,18 @@ reference codes only as offline oracles that never enter packs or observations. 
 
 | Family | Adopted as specification or format | Offline oracle only | Rejected |
 |---|---|---|---|
-| Cheminformatics | OpenSMILES, CTfile, a SMARTS subset; graph, identity, rings and valence reimplemented natively | RDKit; InChI for tautomer audit | Open Babel (licence); SELFIES as primary representation |
+| Cheminformatics | Native graph, identity, rings and valence with OpenSMILES and SMARTS subsets. CTfile import is planned. | RDKit and InChI for tautomer audit | Open Babel (licence), SELFIES as primary representation |
 | Molecular dynamics | OpenMM's System/Integrator split; Cx-free MD in `fchem-rung-md` | OpenMM (CPU); LAMMPS as a black-box CLI | porting LAMMPS or GROMACS |
 | Force fields | OpenFF/SMIRNOFF `.offxml` SMARTS typing | OpenFF with OpenMM | OPLS3e/4, ReaxFF, COMPASS; TraPPE for shipping |
 | Electronic structure | extXYZ exchange; `fchem-rung-qm` only after its gate | PySCF; xtb | ORCA everywhere, including CI |
 | Thermochemistry and kinetics | Cantera's YAML mechanism schema; fs-thermochem consumed through the bridge | Cantera | rewriting fs-thermochem |
 | Formulation and DOE | Scheffé mixture models, extreme vertices, D-optimal designs | BayBE, BoTorch/Ax, pyDOE3 | Design-Expert, JMP; RL/PPO formulation steps |
+
+See the [standards inventory](docs/rigor/STANDARDS.md) for reader limits, typed refusals and planned formats.
+The formula reader orders atoms by atomic number. The website uses Hill order for display. The CIAAW 2024
+weight table and CODATA 2022 molar mass constant apply to the mass calculation, separately from formula identity.
+
+The following assessment describes the suite before FrankenChemistry added its readers.
 
 The plan also reads its own suite honestly: no suite document specified a molecule or formulation data model or a
 virtual-experiment protocol model, and the suite has no molecule graph, SMILES or InChI parser, force field, MD

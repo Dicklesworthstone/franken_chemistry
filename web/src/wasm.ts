@@ -13,9 +13,7 @@
 import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { wrap } from "./figures/engine";
-import { checkRingDirections } from "./identity-closure";
-import { weighingStrip } from "./figures/shared";
+import { checkCandidate } from "./check-wasm";
 
 const web = resolve(import.meta.dir, "..");
 const repo = resolve(web, "..");
@@ -85,26 +83,13 @@ if (wasmOpt && !process.argv.includes("--no-opt")) {
 } else {
   if (!process.argv.includes("--no-opt")) console.warn("wasm-opt not found; writing the unoptimised module");
 }
-const bytes = await Bun.file(candidate).arrayBuffer();
-const mod = new WebAssembly.Module(bytes);
-const imports = WebAssembly.Module.imports(mod);
-if (imports.length) throw Error("the engine must import nothing, but imports " + JSON.stringify(imports));
-// Test the actual shipping bytes before replacing the last working module. A new build cannot
-// rely on the diagram's explanation for older engines that returned no certificate.
-const fixture = (dir: string) =>
-  Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
-const engine = wrap(new WebAssembly.Instance(mod), "candidate");
-weighingStrip(engine, await fixture("recipes"), await fixture("weighings"), true);
-checkRingDirections(engine);
-// Exercise the optimized module before installation. Bind the tests to the
-// bytes already in memory, even if the build path is reused concurrently.
-const selected = {
-  FCHEM_CENSUS_WASM: resolve(candidate),
-  FCHEM_CENSUS_SHA256: Bun.SHA256.hash(bytes, "hex"),
-};
-await sh(["bun", "test", "src/alkane-census.test.ts", "src/balance-census.test.ts", "src/edges.test.ts",
-  "src/identity-discovery.test.ts"], web, selected);
-await sh(["bun", "web/src/identity-witnesses.ts", "--candidate"], repo, selected);
+// Install only the bytes held in memory throughout qualification, even if a
+// concurrent build reused the original path.
+const bytes = await checkCandidate(candidate);
+// The bridge is a separate workspace. Root workspace tests do not exercise
+// its shared parser / CLI / bridge rows. Run them before replacing the module.
+await sh(["cargo", "test", "--locked", "-j", "1", "--manifest-path", manifest], repo,
+  { RCH_SYNC_TIMEOUT_MS: "400000", CARGO_TARGET_DIR: targetDir, RUST_TEST_THREADS: "1" });
 await Bun.write(out, bytes);
 const gz = Bun.gzipSync(new Uint8Array(bytes)).length;
 console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} packaged, ${kb(gz)} gzipped -> ${out}`);

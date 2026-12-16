@@ -34,33 +34,66 @@ export function heroProblems(html: string, answer: PuAnswer, where = "/"): strin
   const fail = (why: string) => problems.push(`${where}: the hero ${why}`);
   const start = html.indexOf('id="fig-hero"');
   if (start < 0) return [`${where}: no hero`];
-  const hero = html.slice(start, html.indexOf("</section>", start));
+  const end = html.indexOf("</section>", start);
+  if (end < 0) return [`${where}: incomplete hero`];
+  const hero = html.slice(start, end);
   const status = /data-status="(\d+)"/.exec(hero)?.[1];
   if (status !== String(answer.status)) fail(`shows status ${status}, the engine answers ${answer.status}`);
   const j = answer.json as Pu;
   if (answer.status !== 0) {
-    const code = /data-code[^>]*>([^<]*)</.exec(hero)?.[1] ?? "";
+    let code = "", label = "";
+    new HTMLRewriter()
+      .on("#fig-hero [data-refusal]", { element(el) { if (el.hasAttribute("hidden")) fail("hides its refusal"); } })
+      .on("#fig-hero [data-refusal] [data-code]", { text(t) { code += t.text; } })
+      .on("#fig-hero .receipts-head .cs.refused", { text(t) { label += t.text; } })
+      .on("#fig-hero [data-iv]", { element() { fail("retains a computed interval after refusal"); } })
+      .on("#fig-hero .receipts [data-v], #fig-hero [data-n]", {
+        text(t) { if (/\d/.test(t.text)) fail("retains a number after refusal"); },
+      })
+      .transform(html);
     if (code !== j.code) fail(`shows refusal "${code}", the engine refused with ${j.code}`);
+    if (label !== "Refused") fail("does not mark its receipts refused");
     return problems;
   }
-  const shown = [...hero.matchAll(/data-iv="([^"]*)"/g)].map((m) => m[1]!);
+  // Some receipts repeat a pin or the final dose. A matching value elsewhere
+  // cannot establish that the correct quantity appears beside this label.
   const q = (k: string) => ivData([j.quantities[k]!.lo, j.quantities[k]!.hi]);
-  const want: [string, string][] = [
-    ["dose", q("required_isocyanate_mass")],
-    ["urethane links", q("hydroxyl_equivalents")],
-    ...j.receipts.map((r, i) => [`receipt ${i + 1}`, ivData([r.output.lo, r.output.hi])] as [string, string]),
+  const want: [string, string, string][] = [
+    ["dose", '[data-n="iso"]', q("required_isocyanate_mass")],
+    ["dose pin", '[data-pin="iso"] [data-iv]', q("required_isocyanate_mass")],
+    ["urethane links", '[data-pin="urethane"] [data-iv]', q("hydroxyl_equivalents")],
   ];
-  for (const [name, iv] of want) if (!shown.includes(iv)) fail(`${name} is not the engine's ${iv}`);
+  j.receipts.forEach((r, i) => {
+    want.push([`receipt ${i + 1}`, `[data-r="${i}"] [data-v]`, ivData([r.output.lo, r.output.hi])]);
+  });
+  const site = new HTMLRewriter();
+  const readings = new Map<string, (string | null)[]>();
+  const watch = (name: string, selector: string) => {
+    const values: (string | null)[] = [];
+    readings.set(name, values);
+    site.on("#fig-hero " + selector, { element(el) { values.push(el.getAttribute("data-iv")); } });
+  };
+  for (const [name, selector] of want) watch(name, selector);
+  for (const id of ["co2", "urea"]) watch(id, `[data-pin="${id}"] [data-iv]`);
+  site.transform(html);
+  for (const [name, , iv] of want) {
+    const values = readings.get(name)!;
+    if (values.length !== 1 || values[0] !== iv) fail(`${name} is not the engine's ${iv}`);
+  }
   const [wn, wd] = exactOf(j.quantities.water_equivalents!.lo);
   for (const id of ["co2", "urea"]) {
-    const pin = new RegExp(`data-pin="${id}"[^>]*>(.*?)</p>`, "s").exec(hero)?.[1] ?? "";
-    const iv = /data-iv="([^"]*)"/.exec(pin)?.[1];
-    if (!iv) {
+    const values = readings.get(id)!;
+    const iv = values[0];
+    if (values.length !== 1 || !iv) {
       fail(`${id} carries no exact value`);
       continue;
     }
-    const [n, d] = exactOf(iv);
-    if (n * wd * 2n !== wn * d) fail(`${id} ${iv} is not half the engine's water equivalents ${j.quantities.water_equivalents!.lo}`);
+    try {
+      const [n, d] = exactOf(iv);
+      if (n * wd * 2n !== wn * d) fail(`${id} ${iv} is not half the engine's water equivalents ${j.quantities.water_equivalents!.lo}`);
+    } catch {
+      fail(`${id} has a malformed exact value`);
+    }
   }
   return problems;
 }
