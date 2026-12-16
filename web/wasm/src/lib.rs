@@ -38,6 +38,8 @@ mod recipe_cli;
 
 mod more;
 mod weighing;
+#[cfg(test)]
+mod edges;
 pub use more::{admit, history};
 pub use weighing::weighed;
 
@@ -99,7 +101,7 @@ pub fn recipe(document: &str) -> (String, u8) {
 
 /// One SMILES string: canonical form, identity and exact formula, or the typed refusal.
 pub fn smiles(text: &str) -> (String, u8) {
-    use fchem_molgraph::{AromaticForm, read_smiles, write_canonical_smiles};
+    use fchem_molgraph::{AromaticForm, WriteError, read_smiles, write_canonical_smiles};
     let refused = |r: fchem_molgraph::Refusal| {
         let actions: Vec<String> = r.next_actions.iter().map(|a| json_string(a)).collect();
         (
@@ -119,9 +121,13 @@ pub fn smiles(text: &str) -> (String, u8) {
     };
     let canonical = match write_canonical_smiles(&molecule, AromaticForm::Perceived) {
         Ok(c) => c.text,
+        Err(WriteError::Canonicalization(r) | WriteError::Kekule(r)) => return refused(r),
         Err(e) => {
             let reason = json_string(&format!("the graph was read but has no canonical SMILES: {e}"));
-            return (format!("{{\"schema\":\"fchem.refusal.v1\",\"ok\":false,\"code\":null,\"reason\":{reason}}}"), 2);
+            return (
+                format!("{{\"schema\":\"fchem.refusal.v1\",\"ok\":false,\"code\":\"FCHEM-IO-BRIDGE\",\"reason\":{reason},\"next_actions\":[\"Check the graph and stereochemistry against the supported SMILES subset.\"]}}"),
+                2,
+            );
         }
     };
     let id = match molecule.id() {

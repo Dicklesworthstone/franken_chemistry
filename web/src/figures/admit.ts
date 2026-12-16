@@ -17,8 +17,7 @@ export default async function admit(root: HTMLElement) {
   let submit = options.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.submit ?? "honest";
 
   function run() {
-    const formula = input.value.trim();
-    if (!formula) return;
+    const formula = input.value;
     const a = e.admit(admitText(formula, submit));
     out.innerHTML = admitHtml(a.json, e.lastMicros);
     root.toggleAttribute("data-denied", a.status !== 0);
@@ -28,6 +27,12 @@ export default async function admit(root: HTMLElement) {
     void out.offsetWidth;
     out.classList.add("stamp");
   }
+  input.addEventListener("input", () => {
+    // A receipt belongs only to the formula that was submitted.
+    out.textContent = "Recompute to check this formula.";
+    root.removeAttribute("data-denied");
+    for (const c of chips) c.setAttribute("aria-pressed", "false");
+  });
   for (const c of chips)
     c.addEventListener("click", () => {
       input.value = c.dataset.formula!;

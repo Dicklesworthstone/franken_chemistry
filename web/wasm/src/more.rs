@@ -49,18 +49,23 @@ pub fn admit(text: &str) -> (String, u8) {
     use fchem_claim::{ChemClaim, ClaimForm, ClaimKey, ClaimParts, EstimatedDeclaration};
     use fs_evidence::{Color, Evidence, NumericalCertificate, ProvenanceHash};
 
-    let mut formula = "";
-    let mut unit = MolarMassUnit::GramPerMole;
-    let mut submit = "honest";
-    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+    let invalid = |reason: &str| {
+        refusal("FCHEM-IO-BRIDGE", reason, &["Supply one formula and at most one unit and submission mode.".into()], "")
+    };
+    let (mut formula, mut unit, mut submit) = (None, None, None);
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
         match line.split_once(' ') {
-            Some(("formula", v)) => formula = v.trim(),
-            Some(("unit", "g/mol")) => unit = MolarMassUnit::GramPerMole,
-            Some(("unit", "kg/mol")) => unit = MolarMassUnit::KilogramPerMole,
-            Some(("submit", v)) => submit = v.trim(),
-            _ => return refusal("FCHEM-IO-BRIDGE", &format!("unknown line {line:?}"), &[], ""),
+            // Keep the original formula bytes. The parser decides syntax.
+            Some(("formula", v)) if formula.is_none() => formula = Some(v),
+            Some(("unit", "g/mol")) if unit.is_none() => unit = Some(MolarMassUnit::GramPerMole),
+            Some(("unit", "kg/mol")) if unit.is_none() => unit = Some(MolarMassUnit::KilogramPerMole),
+            Some(("submit", v)) if submit.is_none() => submit = Some(v),
+            _ => return invalid("unknown or repeated admission field"),
         }
     }
+    let Some(formula) = formula else { return invalid("missing formula") };
+    let unit = unit.unwrap_or(MolarMassUnit::GramPerMole);
+    let submit = submit.unwrap_or("honest");
     let def = Definition::MolarMass { formula: formula.into(), unit };
     let recomputed = match def.recompute() {
         Ok(r) => r,
@@ -74,7 +79,7 @@ pub fn admit(text: &str) -> (String, u8) {
         "narrow" => (hi, lo.next_up(), hi, vec![]),
         "shift" => (lo + width, lo + width, hi + width, vec![]),
         "model" => (lo, lo, hi, vec!["fchem:gc-model".to_string()]),
-        other => return refusal("FCHEM-IO-BRIDGE", &format!("unknown submission {other:?}"), &[], ""),
+        _ => return invalid("use honest, wide, narrow, shift or model as the submission mode"),
     };
     let declared = match EstimatedDeclaration::new(Color::Estimated { estimator: "fchem:web-figure".into(), dispersion: 0.0 }) {
         Ok(d) => d,

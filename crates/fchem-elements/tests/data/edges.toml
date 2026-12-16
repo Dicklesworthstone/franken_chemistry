@@ -1,0 +1,89 @@
+# FW-63.01–03. The Rust and Bun readers consume these same UTF-8 rows.
+# Molecular identity, mass availability and the decision about a claim are separate.
+# Formula, canonical text or refusal, result for an honest g/mol submission.
+formula = [
+  ["", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  [" ", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  [" H2O", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["H2O ", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["H 2O", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["Xx", "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-ID-UNKNOWN-ELEMENT"],
+  ["U", "U", "Verified"],
+  ["H0", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["H1", "H", "Verified"],
+  ["H9007199254740992", "H9007199254740992", "Verified"],
+  ["H9007199254740993", "H9007199254740993", "FCHEM-NUM-OVERFLOW"],
+  ["H170141183460469231731687303715884105727", "H170141183460469231731687303715884105727", "FCHEM-NUM-OVERFLOW"],
+  ["H170141183460469231731687303715884105728", "FCHEM-NUM-OVERFLOW", "FCHEM-NUM-OVERFLOW"],
+  ["((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((H))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))", "H", "Verified"],
+  ["(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((H)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["CuSO4·5H2O", "H10O9SCu", "Verified"],
+  ["CuSO4.5H2O", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["CuSO4*5H2O", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-FORMULA-SYNTAX"],
+  ["Fe+2", "Fe+2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["Fe2+", "Fe2+", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["[13]CH4", "H4[13]C", "Verified"],
+  ["[999]C", "[999]C", "FCHEM-ID-UNKNOWN-ELEMENT"],
+]
+
+# Every absent standard weight in ciaaw-2024.tsv. Identity still parses.
+absent = [
+  "Tc", "Pm", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm", "Md",
+  "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og",
+]
+
+# SMILES, formula or refusal, specified and unspecified stereo counts.
+smiles = [
+  ["", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["C", "H4C", "0", "0"],
+  ["[13CH3][NH3+]", "H6[13]CN+", "0", "0"],
+  ["C%10CC%10", "H6C3", "0", "0"],
+  ["C1CC1C1CC1", "H10C6", "0", "0"],
+  ["C1CC", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["c1cccc1", "FCHEM-IO-SMILES-VALENCE", "0", "0"],
+  ["C.O", "H6CO", "0", "0"],
+  ["CC(O)F", "H5C2OF", "0", "1"],
+  ["C[C@H](O)F", "H5C2OF", "1", "0"],
+  ["C[C@@H](O)F", "H5C2OF", "1", "0"],
+  ["Cé", "FCHEM-IO-SMILES-SYNTAX", "0", "0"],
+  ["CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", "H402C200", "0", "0"],
+  ["CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", "FCHEM-IO-GRAPH-SIZE-CAP", "0", "0"],
+]
+
+# Reactants, products, primitive coefficients in input order or typed refusal.
+balance = [
+  ["H2 O2", "H2O", "2 1 2"],
+  ["H2", "O2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["H2 O2", "H2O H2O2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["H2 O2", "H2O N2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["Fe+3 Cu+", "Fe+2 Cu+2", "1 1 1 1"],
+  ["Fe+3", "Fe+2", "FCHEM-ID-COMPOSITION-UNCLOSED"],
+  ["Fe+3 e-", "Fe+2", "FCHEM-ID-FORMULA-SYNTAX"],
+]
+
+# K-VER protocol lines use | as a newline in this table only.
+admission = [
+  ["formula H2O", "Verified"],
+  ["unit kg/mol|submit honest|formula H2O", "Verified"],
+  ["formula H2O|submit narrow", "FCHEM-CLM-VERIFIER-DENY"],
+  ["formula H2O|submit wide", "FCHEM-CLM-VERIFIER-DENY"],
+  ["formula H2O|submit shift", "FCHEM-CLM-VERIFIER-DENY"],
+  ["formula H2O|submit model", "FCHEM-CLM-VERIFIER-DENY"],
+  ["formula H2O|unit oz/mol", "FCHEM-IO-BRIDGE"],
+  ["formula Xx|formula H2O", "FCHEM-IO-BRIDGE"],
+  ["formula H2O|formula H2O", "FCHEM-IO-BRIDGE"],
+  ["formula C|unit kg/mol|unit g/mol", "FCHEM-IO-BRIDGE"],
+  ["formula C|submit model|submit honest", "FCHEM-IO-BRIDGE"],
+  ["formula C|submit honest|submit model", "FCHEM-IO-BRIDGE"],
+  ["submit honest", "FCHEM-IO-BRIDGE"],
+]
+
+# Unit masses, fixed scale 1, offset [0,b] g. All but the last indication are 1 g.
+# Slots, last indication in g, b, joint result, all individual projections compatible.
+weighing = [
+  ["1", "1", "0", "compatible", "true"],
+  ["2", "1", "0", "compatible", "true"],
+  ["1", "0.99", "0.01", "compatible", "true"],
+  ["1", "0.989999", "0.01", "incompatible", "false"],
+  ["2", "0.999", "0.01", "incompatible", "true"],
+]

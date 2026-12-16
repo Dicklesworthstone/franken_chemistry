@@ -67,15 +67,47 @@ export function wrap(instance: WebAssembly.Instance): Engine {
   const x = instance.exports as unknown as Exports;
   const engine: Engine = {
     lastMicros: 0,
-    formula: (args) => call(x.fc_formula, args.join(SEP)),
-    pu: (args) => call(x.fc_pu, args.join(SEP)),
+    formula: (args) => argumentsCall(x.fc_formula, args),
+    pu: (args) => argumentsCall(x.fc_pu, args),
     recipe: (doc) => call(x.fc_recipe, doc),
     smiles: (text) => call(x.fc_smiles, text),
     mwd: (trace) => call(x.fc_mwd, trace),
-    admit: (text) => call(x.fc_admit, text),
+    admit: admission,
     history: (text) => call(x.fc_history, text),
     weighed: (text) => call(x.fc_weighed, text),
   };
+  function refuse(reason: string, repair: string, code = "FCHEM-IO-BRIDGE"): Answer {
+    engine.lastMicros = 0;
+    const json = { schema: "fchem.refusal.v1", ok: false, code, reason, next_actions: [repair] };
+    return { status: 2, line: JSON.stringify(json), json };
+  }
+  function argumentsCall(fn: () => number, args: string[]): Answer {
+    if (args.some(arg => arg.includes(SEP))) {
+      return refuse("An argument contains the reserved field separator.", "Supply each argument separately.");
+    }
+    return call(fn, args.join(SEP));
+  }
+  // Older installed modules accept repeated fields and silently use the last
+  // value. Never present a receipt for only part of the request.
+  function admission(text: string): Answer {
+    const seen = new Set<string>();
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const space = line.indexOf(" ");
+      const key = line.slice(0, space);
+      if (space < 1 || !["formula", "unit", "submit"].includes(key) || seen.has(key)) {
+        return refuse("Unknown or repeated admission field.", "Supply one formula and at most one unit and submission mode.");
+      }
+      seen.add(key);
+      const value = line.slice(space + 1);
+      if (!value || /[\s\u0085]/u.test(value)) {
+        return refuse("Empty or whitespace-containing admission value.", "Use a single value after each field name.",
+          key === "formula" ? "FCHEM-ID-FORMULA-SYNTAX" : "FCHEM-IO-BRIDGE");
+      }
+    }
+    if (!seen.has("formula")) return refuse("Missing formula.", "Supply one formula line.");
+    return call(x.fc_admit, text);
+  }
   function call(fn: () => number, text: string): Answer {
     const bytes = encoder.encode(text);
     const ptr = x.fc_input(bytes.length);
@@ -89,7 +121,15 @@ export function wrap(instance: WebAssembly.Instance): Engine {
     try {
       json = JSON.parse(line);
     } catch {
-      json = { ok: false, reason: line };
+      return refuse("The engine returned an unreadable response.", "Check the installed engine and repeat the request.");
+    }
+    // The earlier SMILES writer embedded this typed refusal in the reason
+    // and returned a null code. Preserve the refusal on that module too.
+    if (fn === x.fc_smiles && status === 2 && json.code === null && typeof json.reason === "string" &&
+        json.reason.startsWith("the graph was read but has no canonical SMILES: FCHEM-IO-GRAPH-SIZE-CAP:")) {
+      json.code = "FCHEM-IO-GRAPH-SIZE-CAP";
+      json.next_actions = ["Split the graph into smaller fragments or repeat units."];
+      return { status, json, line: JSON.stringify(json) };
     }
     return { status, json, line };
   }

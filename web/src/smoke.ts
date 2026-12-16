@@ -45,16 +45,17 @@ try {
     (await hero.locator(".receipts [data-v]").allInnerTexts()).map((t) => /\d/.test(t)),
     [true, true, true, true],
   );
-  // They follow the controls: 2.0 g of water is 2 / 9.0075 = 0.2220 equivalents.
+  // Water equivalents are 20000/90075 and 35000/90075. Each displayed
+  // interval must bracket that rational at four decimal places.
   const slide = (name: string, value: string) =>
     hero.locator(`[data-range="${name}"] input`).evaluate((el: HTMLInputElement, v) => {
       el.value = v;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }, value);
   await slide("water", "2");
-  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.2220");
+  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.2220–0.2221");
   await slide("water", "3.5");
-  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.3886");
+  assert.equal(await hero.locator('.receipts [data-r="1"] [data-v]').innerText(), "0.3885–0.3886");
   await hero.locator("[data-toggle=dry]").click();
   assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
   assert.equal(await hero.getAttribute("data-refused"), "");
@@ -158,6 +159,14 @@ try {
   await ag.locator('[data-submit="honest"]').click();
   assert.match(await ag.locator(".ag-out .mol-id").first().innerText(), /^fchem:admission-receipt:/);
   await ag.locator('[data-formula="H2O"]').click();
+  assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
+  const formulaInput = ag.locator("#ag-formula");
+  await formulaInput.fill("");
+  assert.equal(await ag.locator(".ag-out .mol-id").count(), 0);
+  await formulaInput.press("Enter");
+  assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-FORMULA-SYNTAX");
+  await formulaInput.fill("H2O");
+  await formulaInput.press("Enter");
   assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
   await ag.locator('[data-formula="Xx2O"]').click();
   assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-UNKNOWN-ELEMENT");
