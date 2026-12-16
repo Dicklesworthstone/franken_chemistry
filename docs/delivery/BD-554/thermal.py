@@ -10,6 +10,7 @@ import thermal_estimates as model
 import thermal_crystal as crystal
 import thermal_equilibrium as equilibrium
 import thermal_pressure
+import thermal_panel
 import thermal_activity as activity
 import thermal_history as history
 import thermal_witness as witness
@@ -469,6 +470,8 @@ def calculate(op, args):
                  "pressure_interval": thermal_pressure.pressure_interval,
                  "pressure_branches": thermal_pressure.pressure_branches,
                  "pressure_drift": thermal_pressure.pressure_drift,
+                 "pressure_panel": thermal_panel.pressure_panel,
+                 "pressure_contrast": thermal_panel.pressure_contrast,
                  "phase_contrast": activity.phase_contrast,
                  "phase_partition": activity.phase_partition,
                  "phase_readout": activity.phase_readout,
