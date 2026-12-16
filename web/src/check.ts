@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { host, origin } from "./layout";
 import { checkClaims, checkEvidence, evidencePage } from "./claims";
@@ -140,7 +140,8 @@ function logPageCheck(log: string) {
     if (r.exitCode !== 0) throw Error(`${cmd.join(" ")}: ${r.stderr.toString()}`);
     return r.stdout.toString();
   };
-  const files = ["web/src/check.ts", "web/src/page-check.ts", "web/src/figures/shared.ts", "web/out/index.html"];
+  // The landing page this run checked, wherever OUT_DIR put it.
+  const files = ["web/src/check.ts", "web/src/page-check.ts", "web/src/figures/shared.ts", relative(repo, join(out, "index.html"))];
   const sums = run(["b3sum", "--num-threads", "1", "--no-names", ...files]).trim().split("\n");
   const rev = process.env.FCHEM_GIT_REV ?? run(["git", "rev-parse", "HEAD"]).trim();
   const ts = new Date().toISOString().replace(/\.\d+Z$/, "Z");
