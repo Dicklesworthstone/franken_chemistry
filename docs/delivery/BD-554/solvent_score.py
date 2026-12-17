@@ -16,7 +16,8 @@ PRIMARY = "a9de10b45ab82b786ccc6b40279b7fd5c33f0fd6d0341dd31a3b0f5bae6b34e9"
 
 
 def locked(data, digest):
-    check(sha256(trial.encode(data)).hexdigest() == digest, "masked solubility lock mismatch",
+    actual = sha256(trial.encode(data)).hexdigest()
+    check(actual == digest, f"masked study lock mismatch (expected SHA-256 {digest}, got {actual})",
           "Use the original inputs, ordering, parameters and forecast rules.")
     return data
 

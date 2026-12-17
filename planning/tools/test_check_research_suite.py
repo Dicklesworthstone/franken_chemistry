@@ -102,7 +102,9 @@ class LocalReplays(unittest.TestCase):
                      "ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer",
                      "ties-uncertainty", "cloud-score", "cloud-shape", "cavity-score", "cavity-diagnostic",
                      "vapor-score", "vapor-replication", "vapor-entropy", "vapor-chords", "vapor-equilibrium",
-                     "capacity-score", "capacity-diagnostic")}
+                     "capacity-score", "capacity-diagnostic", "phase-score", "phase-diagnostic",
+                     "density-score", "density-second-score", "density-diagnostic", "density-replication",
+                     "density-curvature", "density-affine")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

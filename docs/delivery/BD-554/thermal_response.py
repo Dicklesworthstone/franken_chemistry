@@ -1,11 +1,57 @@
 """Local temperature response of a binary liquid at fixed overall composition."""
-from math import fsum, isfinite
+from math import fsum, isfinite, log1p
 
-from thermal_estimates import DomainError, R, check, report
+from thermal_activity import pair_check
+from thermal_entropy import _band
+from thermal_estimates import DomainError, R, bounded, check, report
 from thermal_surface import AREA, Surface, _surface_phases, surface_equilibrium
 
 FIX = ("Measure phase compositions and liquid heat capacity on both sides of this temperature. "
        "Resolve phase boundaries before differentiating.")
+
+
+def tie_drift(pair, T_K, y_first, pure_pressure_Pa, log_correction_span, *, profiles=None):
+    """Minimum peak heat chord magnitude needed to explain a varying vapor on one tie."""
+    pair_check(pair)
+    fix = ("Supply a temperature interval, at least two vapor fraction bands on the same persisting "
+           "tie, pure pressure ranges over that interval and a bound on the variation of the log "
+           "vapor ratio correction. Check phase identity and pressure dependence.")
+    cold, hot = _band(T_K, 1, 1e4, fix)
+    check(cold < hot and bounded(log_correction_span, 0, 1e3)
+          and isinstance(y_first, list) and 2 <= len(y_first) <= 256
+          and isinstance(pure_pressure_Pa, dict) and pure_pressure_Pa.keys() == set(pair),
+          "invalid thermal drift inputs", fix)
+    vapor = [_band(row, 1e-9, 1-1e-9, fix) for row in y_first]
+    lo = min(high for _, high in vapor)
+    hi = max(low for low, _ in vapor)
+    span = 0. if hi <= lo else log1p((hi-lo)/lo)+log1p((hi-lo)/(1-hi))
+    pressures = [_band(pure_pressure_Pa[k], 1e-9, 1e12, fix) for k in pair]
+    pure = fsum(log1p((b-a)/a) for a, b in pressures)
+    # At fixed pressure d(g_mix/RT)/d(1/T) = H^E/R. Differentiating
+    # the common tangent slope cancels endpoint motions. Its slope is
+    # ln(a1/a2), so the energy chord divided by R is its derivative.
+    required = max(0., span-pure-log_correction_span)*R*cold*hot/(hot-cold)
+    surface = None
+    if profiles is not None:
+        check(150 <= cold < hot <= 600, "outside surface temperature range", fix)
+        m = Surface(pair, profiles)
+        k1, k2 = (m.areas @ (m.site_ceiling-m.site_floor)/(2*AREA)).tolist()
+        # Subtract the affine contact floor before pure subtraction.
+        # The remaining energy is in [0, x*k1 + (1-x)*k2]. Thus for
+        # a < b the absolute excess heat difference is at most
+        # b*k1 + (1-a)*k2 <= max(k1,k2) + (b-a)*min(k1,k2).
+        width = 1.
+        if required > k1+k2:
+            width = max(k1, k2)/(required-min(k1, k2))
+        surface = dict(contact_span_J_mol=dict(zip(pair, [k1, k2], strict=True)),
+                       upper_bound_on_minimum_width=width)
+    return report(pair=pair, T_K=T_K, minimum_log_odds_span=span, pure_log_ratio_allowance=pure,
+                  log_correction_span=log_correction_span, minimum_peak_abs_heat_slope_J_mol=required,
+                  surface=surface,
+                  basis="One differentiable equilibrium tie across the temperature band. Negligible liquid "
+                        "pressure dependence. Bound on the peak absolute excess enthalpy chord slope. "
+                        "Optional fixed contact profiles limit the narrowest tie along that path. "
+                        "No proof of phase identity or of a temperature excursion.")
 
 
 def _state(m, x, t):

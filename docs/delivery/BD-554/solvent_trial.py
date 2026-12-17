@@ -33,7 +33,7 @@ def paper(doi, digest):
     raw = (Path("quarantine")/(doi.split("/")[1]+".json")).read_bytes()
     check(sha256(raw).hexdigest() == digest, "source digest mismatch")
     doc = json.loads(raw, parse_float=Decimal)
-    check(doc["Citation"]["sDOI"] == doi, "different solubility study")
+    check(doc["Citation"]["sDOI"] == doi, f"expected ThermoML study {doi}")
     return doc
 
 

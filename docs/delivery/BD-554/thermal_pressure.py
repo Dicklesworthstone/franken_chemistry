@@ -3,9 +3,12 @@ from collections import defaultdict, deque
 from decimal import localcontext
 from fractions import Fraction
 from itertools import combinations, product
+from math import fsum, ulp
 from typing import NamedTuple
 
 import thermal_equilibrium as eq
+from thermal_activity import pair_check
+from thermal_entropy import _band, _line_radius
 from thermal_estimates import bounded, check, report
 
 
@@ -20,6 +23,357 @@ class Reading(NamedTuple):
     pressure: float
     low: Fraction
     high: Fraction
+
+
+def _molar_mass(pair, masses, x, fix):
+    pair_check(pair)
+    check(isinstance(masses, dict) and masses.keys() == set(pair)
+          and all(bounded(v, 1e-4, 1e6) for v in masses.values()) and bounded(x, 0, 1),
+          "invalid mixture masses or mole fraction", fix)
+    return x*masses[pair[0]]+(1-x)*masses[pair[1]]
+
+
+def _volume(mass, density, fix):
+    check(isinstance(density, list) and len(density) == 2
+          and all(bounded(v, 1e-3, 1e6) for v in density) and density[0] <= density[1],
+          "expected positive ordered density limits in kg/m3", fix)
+    lo, hi = density
+    # Columns are the estimate at midpoint density, lower and upper.
+    return (2000*mass/(lo+hi), 1000*mass/hi, 1000*mass/lo)
+
+
+def pressure_calorimetry(pair, x_first, molar_mass_g_mol, T_K, isobars):
+    """Integrate derivatives of G(T,P,x) from liquid density on a common grid."""
+    fix = ("Supply three equally spaced temperatures in K and increasing absolute pressures in Pa, "
+           "with density bands at fixed composition in a single smooth liquid regime.")
+    mass = _molar_mass(pair, molar_mass_g_mol, x_first, fix)
+    check(isinstance(T_K, list) and len(T_K) == 3 and all(bounded(t, 1, 1e4) for t in T_K)
+          and isinstance(isobars, list) and 2 <= len(isobars) <= 256, "invalid density grid", fix)
+    cold, t, hot = [Fraction(str(v)) for v in T_K]
+    check(hot-t == t-cold and t-cold >= Fraction(1, 10000), "unequal or unresolved temperature steps", fix)
+    h, t = float(t-cold), float(t)
+    # With g_P=V, H_P=V-T*V_T and Cp_P=-T*V_TT. In cm³/mol
+    # the coefficients below give derivatives per MPa directly.
+    coeff = dict(delta_G_J_mol=(0, 1, 0),
+                 delta_H_J_mol=(t/(2*h), 1, -t/(2*h)),
+                 delta_Cp_J_mol_K=(-t/h**2, 2*t/h**2, -t/h**2))
+    result, previous, old_p = [], {}, 0
+    totals = {name: [0., 0., 0.] for name in coeff}
+    for row in isobars:
+        check(isinstance(row, dict) and row.keys() == {"pressure_Pa", "density_kg_m3"}
+              and bounded(row["pressure_Pa"], 1, 1e10) and row["pressure_Pa"] > old_p
+              and isinstance(row["density_kg_m3"], list) and len(row["density_kg_m3"]) == 3,
+              "unordered pressure or incomplete temperature triplet", fix)
+        p = row["pressure_Pa"]
+        volumes = [_volume(mass, d, fix) for d in row["density_kg_m3"]]
+        output = dict(pressure_Pa=p, volume_cm3_mol=volumes[1][0])
+        for name, weights in coeff.items():
+            derivative = [fsum(w*v[3-i if i and w < 0 else i]
+                               for w, v in zip(weights, volumes, strict=True)) for i in range(3)]
+            if name == "delta_Cp_J_mol_K":
+                output["dCp_dP_J_mol_K_MPa"] = dict(estimate=derivative[0], interval=derivative[1:])
+            if name in previous:
+                for i, value in enumerate(derivative):
+                    totals[name][i] += (p-old_p)*.5e-6*(previous[name][i]+value)
+            previous[name] = derivative
+            point, low, high = totals[name]
+            output[name] = dict(estimate=point, interval=[low, high])
+        result.append(output)
+        old_p = p
+    return report(pair=pair, x_first=x_first, T_K=T_K, path=result,
+                  basis="Changes at the middle temperature relative to the first pressure. Quadratic molar "
+                        "volume in T and piecewise linear in P at fixed composition. Midpoint densities. "
+                        "Intervals vary density independently and omit interpolation and phase errors.")
+
+
+def calorimetry_average(pair, x_first, molar_mass_g_mol, T_K, isobars, initial_Cp_J_mol_K, final_Cp_J_mol_K):
+    """Compare the pressure integral with three Cp differences without assuming quadratic V(T)."""
+    fix = ("Supply Cp bands for the three density temperatures at the first and last pressures. "
+           "Measure intermediate temperatures or check the pressure quadrature and phase identity.")
+    path = pressure_calorimetry(pair, x_first, molar_mass_g_mol, T_K, isobars)["path"]
+    avg = path[-1]["delta_Cp_J_mol_K"]
+    first, last = initial_Cp_J_mol_K, final_Cp_J_mol_K
+    check(all(isinstance(row, list) and len(row) == 3 for row in (first, last)), "expected two Cp triplets", fix)
+    center = T_K[1]
+    h = (T_K[2]-T_K[0])/2
+    bands = []
+    for t, start, end in zip(T_K, first, last, strict=True):
+        a, b = _band(start, 1e-9, 1e7, fix)
+        c, d = _band(end, 1e-9, 1e7, fix)
+        bands.append([(c-b)*center/t, (d-a)*center/t])
+
+    def limits(samples, area):
+        def gap(interval):
+            return max(0., interval[0]-area[1], area[0]-interval[1])
+
+        # The centered second difference averages F = T0 * delta_Cp / T
+        # against (h-|T-T0|)/h². A linear interpolant on each half
+        # averages with weights (1,4,1)/6. Both its integration error
+        # and the error of the midpoint are <= sup |F''| * h²/12.
+        left, middle, right = samples
+        linear = [fsum((a, 4*b, c))/6 for a, b, c in zip(*samples, strict=True)]
+        span = [min(r[0] for r in samples), max(r[1] for r in samples)]
+        curvature = max(0., left[0]+right[0]-2*middle[1], 2*middle[0]-left[1]-right[1])
+        return dict(piecewise_linear_average=linear, minimum_overshoot=gap(span),
+                    peak_abs_second_derivative_lower_bound=max(curvature, 12*gap(linear), 12*gap(middle))/h**2)
+
+    return report(pair=pair, x_first=x_first, T_K=T_K, pressure_Pa=[path[0]["pressure_Pa"], path[-1]["pressure_Pa"]],
+                  weighted_average=avg, scaled_Cp_changes=bands,
+                  nominal=limits([[fsum(row)/2]*2 for row in bands], [avg["estimate"]]*2),
+                  independent=limits(bands, avg["interval"]),
+                  basis="Averages of T_mid times delta Cp divided by T in J/mol/K with triangular temperature "
+                        "weights. Overshoot beyond the three samples. Peak curvature bound in J/mol/K^3 if "
+                        "twice differentiable. Assumes a smooth liquid and exact pressure trapezoids at "
+                        "the three temperatures. Independent input bands omit pressure interpolation errors.")
+
+
+def _density_paths(pair, molar_mass_g_mol, T_K, profiles, fix):
+    paths, levels = {}, []
+    for profile in profiles:
+        check(isinstance(profile, dict) and profile.keys() == {"x_first", "isobars"}
+              and bounded(profile["x_first"], 0, 1) and profile["x_first"] not in paths,
+              "invalid or repeated mixture profile", fix)
+        z = profile["x_first"]
+        rows = pressure_calorimetry(pair, z, molar_mass_g_mol, T_K, profile["isobars"])["path"]
+        pressures = [r["pressure_Pa"] for r in rows]
+        check(not levels or levels == pressures, "unaligned pressure grids", fix)
+        paths[z], levels = rows, pressures
+    return paths, levels
+
+
+def pressure_contrasts(pair, molar_mass_g_mol, T_K, profiles, feeds):
+    """Predict the departure of ΔCp from the chord through two fixed interior feeds."""
+    fix = ("Supply 3 to 64 strictly increasing interior mole fractions within the density grid, "
+           "with 2 to 64 profiles at shared pressures and three equally spaced temperatures.")
+    check(isinstance(profiles, list) and 2 <= len(profiles) <= 64
+          and isinstance(feeds, list) and 3 <= len(feeds) <= 64
+          and all(bounded(x, 0, 1) and 0 < x < 1 for x in feeds)
+          and all(a < b for a, b in zip(feeds, feeds[1:])), "invalid composition grid", fix)
+    paths, levels = _density_paths(pair, molar_mass_g_mol, T_K, profiles, fix)
+    check(min(paths) <= feeds[0] and feeds[-1] <= max(paths), "cannot extrapolate density", fix)
+    knots = {Fraction(str(z)): path for z, path in paths.items()}
+    xs = [Fraction(str(x)) for x in feeds]
+
+    def weights(x):
+        if x in knots:
+            return {x: Fraction(1)}
+        a = max(z for z in knots if z < x)
+        b = min(z for z in knots if z > x)
+        return {a: (b-x)/(b-a), b: (x-a)/(b-a)}
+
+    # Combine repeated knots *before* varying their bands. In particular a
+    # single linear segment has identically zero contrast at every pressure.
+    a, b = xs[0], xs[-1]
+    result = []
+    for x in xs[1:-1]:
+        net = defaultdict(Fraction)
+        for point, factor in ((x, 1), (a, (x-b)/(b-a)), (b, (a-x)/(b-a))):
+            for z, w in weights(point).items():
+                net[z] += factor*w
+        coeff = {z: float(w) for z, w in net.items() if w}
+        for i, p in enumerate(levels[1:], 1):
+            changes = {z: knots[z][i]["delta_Cp_J_mol_K"] for z in coeff}
+            estimate = fsum(w*changes[z]["estimate"] for z, w in coeff.items())
+            interval = [fsum(w*changes[z]["interval"][1-j if w < 0 else j] for z, w in coeff.items())
+                        for j in (0, 1)]
+            result.append(dict(x_first=float(x), pressure_Pa=p, estimate=estimate, interval=interval))
+    return report(pair=pair, T_K=T_K[1], reference_Pa=levels[0], anchors=[feeds[0], feeds[-1]], path=result,
+                  basis="Change in molar Cp minus the chord through both anchors, J/mol/K. Any affine "
+                        "response in composition cancels. Molar volume linear in composition and pressure, "
+                        "quadratic in T. Intervals vary only density bands and omit model errors.")
+
+
+def mixture_calorimetry(pair, x_first, molar_mass_g_mol, T_K, profiles, initial_Cp_J_mol_K,
+                        *, pure_Cp_J_mol_K=None):
+    """Transfer mixture Cp from the first pressure. Optional pure Cp isolates the excess response."""
+    fix = ("Supply positive initial molar Cp, both pure density profiles and interior liquid profiles "
+           "on identical pressure grids. If using pure Cp, give both species at the initial and target pressures.")
+    pair_check(pair)
+    check(bounded(x_first, 0, 1) and isinstance(profiles, list) and 3 <= len(profiles) <= 64
+          and bounded(initial_Cp_J_mol_K, 1e-9, 1e7), "invalid mixture Cp request", fix)
+    paths, levels = _density_paths(pair, molar_mass_g_mol, T_K, profiles, fix)
+    check(0 in paths and 1 in paths, "missing pure densities", fix)
+    pure = {}
+    if pure_Cp_J_mol_K is not None:
+        check(isinstance(pure_Cp_J_mol_K, list) and 2 <= len(pure_Cp_J_mol_K) <= len(levels),
+              "incomplete pure Cp path", fix)
+        for r in pure_Cp_J_mol_K:
+            check(isinstance(r, dict) and r.keys() == {"pressure_Pa", "values"}
+                  and bounded(r["pressure_Pa"], 1, 1e10) and r["pressure_Pa"] in levels
+                  and r["pressure_Pa"] not in pure and isinstance(r["values"], dict)
+                  and r["values"].keys() == set(pair) and all(bounded(c, 1e-9, 1e7) for c in r["values"].values()),
+                  "wrong pure species, pressure or heat capacity", fix)
+            pure[r["pressure_Pa"]] = r["values"]
+        check(levels[0] in pure, "missing pure reference pressure", fix)
+
+    # Linear interpolation of molar volume commutes with the temperature
+    # stencil and the pressure integral. Combine shared endpoint weights
+    # before varying densities so a pure reference can cancel exactly.
+    x = x_first
+    a, b = max(z for z in paths if z <= x), min(z for z in paths if z >= x)
+    mix = {x: 1.} if a == b else {a: 1-(x-a)/(b-a), b: (x-a)/(b-a)}
+    additive = {0: 1-x, 1: x}
+    excess = {z: mix.get(z, 0)-additive.get(z, 0) for z in mix.keys() | additive.keys()}
+    result = []
+    for i, p in enumerate(levels):
+        if not i or (pure and p not in pure):
+            continue
+        changes = {z: path[i]["delta_Cp_J_mol_K"] for z, path in paths.items()}
+        full = fsum(w*changes[z]["estimate"] for z, w in mix.items())
+        ideal = fsum(w*changes[z]["estimate"] for z, w in additive.items())
+        start = initial_Cp_J_mol_K
+        row = dict(pressure_Pa=p, density=start+full, additive=start+ideal)
+        if pure:
+            u, v = (pure[p][k]-pure[levels[0]][k] for k in pair)
+            start = start+x*u+(1-x)*v
+            row.update(pure=start, excess=start+fsum(w*changes[z]["estimate"] for z, w in excess.items()))
+        weights = excess if pure else mix
+        row["density_only_interval"] = [
+            start+fsum(w*changes[z]["interval"][1-j if w < 0 else j] for z, w in weights.items())
+            for j in (0, 1)]
+        check(all(value > 0 for name, value in row.items() if name != "density_only_interval"),
+              "nonpositive predicted Cp", fix)
+        result.append(row)
+    return report(pair=pair, x_first=x, T_K=T_K[1], matched=x in paths, reference_Pa=levels[0],
+                  primary="excess" if pure else "density", path=result,
+                  basis="Molar Cp in J/mol/K. Linear molar volume between composition nodes, quadratic in "
+                        "T and linear in pressure between knots. One smooth liquid regime. Density-only "
+                        "intervals apply to the primary estimate and omit Cp uncertainty and model errors.")
+
+
+def _reachable(path, observations):
+    """Propagate feasible Cp slopes. Adjacent pressure intervals share a slope at their join."""
+    left, right = path[0]["dCp_dP_J_mol_K_MPa"]["interval"]
+    old_p = path[0]["pressure_Pa"]
+    initial = observations[old_p]
+    lower, upper = [], []
+    last_weight = 0.
+    for r in path[1:]:
+        p = r["pressure_Pa"]
+        weight = (p-old_p)*.5e-6
+        # An unobserved slope appears in both neighboring trapezoids
+        # with the same sign. At an observation solve for the shared
+        # slope and intersect it with the density-derived range.
+        low, high = r["dCp_dP_J_mol_K_MPa"]["interval"]
+        lower.append((last_weight+weight)*left)
+        upper.append((last_weight+weight)*right)
+        left, right = low, high
+        old_p, last_weight = p, weight
+        if p in observations:
+            cp = observations[p]
+            # Compare increments. Subtracting two rounded absolute Cp
+            # readings can otherwise exclude the very path that produced
+            # them, even with zero density width.
+            change = cp-initial
+            slack = 2*(ulp(cp)+ulp(initial)+ulp(change))
+            left = max(low, (change-fsum(upper)-slack)/weight)
+            right = min(high, (change-fsum(lower)+slack)/weight)
+            if left > right:
+                return False
+            initial = cp
+            lower.clear()
+            upper.clear()
+            last_weight = 0.
+    return True
+
+
+def pressure_closure(pair, x_first, molar_mass_g_mol, T_K, isobars, calorimetry):
+    """Test a single feed against every measured pressure at once. Treat Cp points as exact."""
+    fix = "Pair distinct positive molar Cp readings at the middle temperature with matching pressure nodes."
+    base = pressure_calorimetry(pair, x_first, molar_mass_g_mol, T_K, isobars)["path"]
+    check(isinstance(calorimetry, list) and 2 <= len(calorimetry) <= len(base), "invalid calorimetry series", fix)
+    observed = {}
+    for r in calorimetry:
+        check(isinstance(r, dict) and r.keys() == {"pressure_Pa", "Cp_J_mol_K"}
+              and bounded(r["pressure_Pa"], 1, 1e10) and r["pressure_Pa"] not in observed
+              and bounded(r["Cp_J_mol_K"], 1e-9, 1e7), "invalid Cp coordinate", fix)
+        observed[r["pressure_Pa"]] = r["Cp_J_mol_K"]
+    check(base[0]["pressure_Pa"] in observed and observed.keys() <= {r["pressure_Pa"] for r in base},
+          "misaligned Cp pressure series", fix)
+
+    def fits(scale):
+        def band(lo, hi):
+            mid, radius = (lo+hi)/2, scale*(hi-lo)/2
+            return [max(lo, mid-radius), min(hi, mid+radius)]
+
+        narrowed = [dict(row, density_kg_m3=[band(*d) for d in row["density_kg_m3"]]) for row in isobars]
+        path = pressure_calorimetry(pair, x_first, molar_mass_g_mol, T_K, narrowed)["path"]
+        return _reachable(path, observed)
+
+    fraction = None
+    if _reachable(base, observed):
+        lo, hi = 0., 1.
+        for _ in range(32):
+            mid = (lo+hi)/2
+            if fits(mid):
+                hi = mid
+            else:
+                lo = mid
+        fraction = 0. if fits(0.) else hi
+
+    # For a common additive calibration shift e, the derivative of
+    # 1000 M/(rho+e) is -1000 M/(rho+e)^2. Bound it on the common
+    # domain, then integrate its signed limits with the same stencil.
+    span = min((b-a)/2 for row in isobars for a, b in row["density_kg_m3"])
+    factor = 1000*_molar_mass(pair, molar_mass_g_mol, x_first, fix)*T_K[1]/((T_K[2]-T_K[0])/2)**2
+    outset = observed[base[0]["pressure_Pa"]]
+    integral = [0., 0.]
+    previous = None
+    bounds = []
+    for i, (row, result) in enumerate(zip(isobars, base, strict=True)):
+        p = row["pressure_Pa"]
+        centers = [(a+b)/2 for a, b in row["density_kg_m3"]]
+        slopes = [factor*fsum(w/(d+(side if w > 0 else -side))**2
+                              for w, d in zip((1, -2, 1), centers, strict=True)) for side in (span, -span)]
+        if previous is not None:
+            step = (p-base[i-1]["pressure_Pa"])*.5e-6
+            for k in (0, 1):
+                integral[k] += step*(previous[k]+slopes[k])
+            if p in observed:
+                error = result["delta_Cp_J_mol_K"]["estimate"]-(observed[p]-outset)
+                bounds.append(dict(pressure_Pa=p, error_J_mol_K=error,
+                                   max_shift_J_mol_K=span*max(map(abs, integral))))
+        previous = slopes
+    return report(pair=pair, x_first=x_first, independent_fraction=fraction, shared_offset_kg_m3=span,
+                  pressure_errors=bounds,
+                  basis="Point Cp readings treated as exact up to floating-point rounding under the "
+                        "quadratic temperature stencil. "
+                        "Smallest common fraction of independently variable density bands by bisection. "
+                        "Null if insufficient. Shared offset changes are upper bounds from derivatives. "
+                        "No probability, attribution of error or phase inference.")
+
+
+def tie_volume(pair, T_K, pressure_Pa, molar_mass_g_mol, tie_x_first, samples):
+    """A two-liquid mixture has affine specific volume in mass fraction."""
+    fix = ("Measure bulk density and composition at common T,P across the proposed tie. "
+           "Supply mole fractions, g/mol and kg/m3. Resolve any phase-selective sampling.")
+    _molar_mass(pair, molar_mass_g_mol, 0, fix)
+    m, n = (Fraction(str(molar_mass_g_mol[k])) for k in pair)
+    a, b = _band(tie_x_first, 0, 1, fix)
+    check(a < b and bounded(T_K, 1, 1e4) and bounded(pressure_Pa, 1, 1e10)
+          and isinstance(samples, list) and 1 <= len(samples) <= 256, "invalid density tie test", fix)
+
+    def mass_fraction(x):
+        z = Fraction(str(x))
+        return m*z/(m*z+n*(1-z))
+
+    boxes, selected = [], []
+    for i, row in enumerate(samples):
+        check(isinstance(row, dict) and row.keys() == {"x_first", "density_kg_m3"}, "wrong density fields", fix)
+        l, h = _band(row["x_first"], 0, 1, fix)
+        low, high = _band(row["density_kg_m3"], 1e-3, 1e6, fix)
+        if a <= l and h <= b:
+            selected.append(i)
+            # Transform x only once. Dividing a composition-dependent
+            # molar mass by density would couple both coordinates.
+            boxes.append((mass_fraction(l), mass_fraction(h), 1000/Fraction(str(high)), 1000/Fraction(str(low))))
+    radius = min(_line_radius(boxes, sign) for sign in (1, -1)) if len(boxes) >= 2 else None
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, included_indices=selected,
+                  status="insufficient" if radius is None else "incompatible" if radius else "unresolved",
+                  extra_half_width_cm3_g=None if radius is None else float(radius),
+                  basis="One equilibrium tie. Only fully contained bulk samples count. Test affine "
+                        "specific volume against mass fraction, with independent input boxes. "
+                        "Zero extra width cannot establish phase identity.")
 
 
 def conditions(row, fields):

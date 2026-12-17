@@ -68,6 +68,14 @@ REPLAYS = {
     "vapor-equilibrium": ROOT / "docs/delivery/BD-554/solvent_vapor.py",
     "capacity-score": ROOT / "docs/delivery/BD-554/solvent_capacity.py",
     "capacity-diagnostic": ROOT / "docs/delivery/BD-554/solvent_capacity.py",
+    "phase-score": ROOT / "docs/delivery/BD-554/solvent_phase.py",
+    "phase-diagnostic": ROOT / "docs/delivery/BD-554/solvent_phase.py",
+    "density-score": ROOT / "docs/delivery/BD-554/solvent_density.py",
+    "density-second-score": ROOT / "docs/delivery/BD-554/solvent_density.py",
+    "density-diagnostic": ROOT / "docs/delivery/BD-554/solvent_density.py",
+    "density-replication": ROOT / "docs/delivery/BD-554/solvent_compression.py",
+    "density-curvature": ROOT / "docs/delivery/BD-554/solvent_curvature.py",
+    "density-affine": ROOT / "docs/delivery/BD-554/solvent_affine.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -136,6 +144,14 @@ REPORT_HASHES = {
     "vapor-equilibrium": "84fb86d91b618199dd7af17828a65458f03a5af28075b62507b0e3718aecbc83",
     "capacity-score": "1e7d6de02795ac905d2ef8a1a1c2b22f3f8e7f1d39a2ddcec7f1f1bc52647b29",
     "capacity-diagnostic": "0f8585279bcd89ee20a7cb2f5fe303a12cbd63facd90bed4d97167975475694f",
+    "phase-score": "1923f31e407d16fbfc8c56b65fc8bcf0f4eb8b72927d6d8224d2766e43ca42b7",
+    "phase-diagnostic": "101c996fd10e498290bc7eb03ca11be7d85b51299306d7089f7a6fe3696746f9",
+    "density-score": "4fbf74c7761f03cea108aed11a551d7f9af278ee82580d3e789c4b14e4d30ffc",
+    "density-second-score": "bd78aefb25294872862170ea4a8c47c9d5c4a380a8be32876a00e5a020e74e1c",
+    "density-diagnostic": "719e4816e7bb3a3d4f0b505bd7f411f8e5cbc0a7cdba0f0b19d6c417321adfdc",
+    "density-replication": "2d7524ad0817901d172639a8cc770dc8263347a03f45c360233b68fefad20eb5",
+    "density-curvature": "2333a90ef77fcfd3e8db8b4eb50583a72fe87c1e2973d70a6d47d12416914442",
+    "density-affine": "b5ef11bd63b9a66b244b7ca53808fc696c6fe70393629743762041413f6f3781",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -261,6 +277,12 @@ def replay_sources(name, workspace):
         command.append(name.removeprefix("vapor-"))
     elif name in ("capacity-score", "capacity-diagnostic"):
         command.append(name.removeprefix("capacity-"))
+    elif name in ("phase-score", "phase-diagnostic"):
+        command.append(name.removeprefix("phase-"))
+    elif name in ("density-score", "density-second-score", "density-diagnostic"):
+        command.append(name.removeprefix("density-"))
+    elif name in ("density-replication", "density-curvature"):
+        command.append("score")
     elif name in ("transfer-recheck", "transfer-anchor"):
         command.append(name.removeprefix("transfer-"))
     elif name in ("wax-contrast", "wax-bath"):

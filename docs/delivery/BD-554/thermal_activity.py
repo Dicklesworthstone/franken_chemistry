@@ -745,24 +745,34 @@ def _conflict_chains(times, activities, *, strict_growth=False):
 
 def _constant_heat_ceiling(times, activities, *, pure=None):
     """Maximum overlap of relaxed strips in h = H/R >= 0 and s = S/R."""
-    strips = [(a, 1/hi, b, 1/lo) for (lo, hi), (a, b) in zip(times, activities, strict=True)]
     left_limit, right_limit = Fraction(0), None
-    edges = [(a, b) for a, b, _, _ in strips]
+    mandatory = None
     if pure is not None:
         tm_low, tm_high, h_low, h_high = pure
         left_limit, right_limit = h_low/Fraction(R), h_high/Fraction(R)
-        # A mandatory strip, never an extra hit. The common intercept
-        # s=h/Tm can touch this lower edge before any observation.
-        edges.append((0, 1/tm_high))
+        mandatory = (0, 1/tm_high, 0, 1/tm_low)
+    strips = [(a, 1/hi, b, 1/lo, left_limit, right_limit)
+              for (lo, hi), (a, b) in zip(times, activities, strict=True)]
+    return _strip_ceiling(strips, mandatory=mandatory)
+
+
+def _strip_ceiling(strips, *, mandatory=None, positive=False):
+    """Maximum overlap of a+b*h <= s <= c+d*h, each with its own nonnegative h range."""
+    edges = [(a, b) for a, b, *_ in strips]
+    if mandatory is not None:
+        # The required band can supply the highest lower edge but never counts as a hit.
+        edges.append(mandatory[:2])
     best = 0
     # At fixed h, slide s down until it touches the highest lower edge
     # of the selected strips. On each such line a strip covers an interval
     # in h, so it suffices to count overlaps along every lower edge.
     for p, q in edges:
-        constraints = () if pure is None else ((1/tm_high-q, p), (q-1/tm_low, -p))
+        constraints = ()
+        if mandatory is not None:
+            e, f, g, j = mandatory
+            constraints = ((f-q, p-e), (q-j, g-p))
         events = []
-        for a, b, c, d in strips:
-            left, right = left_limit, right_limit
+        for a, b, c, d, left, right in strips:
             # a+b*h <= p+q*h <= c+d*h
             for slope, rhs in ((b-q, p-a), (q-d, c-p), *constraints):
                 if slope < 0:
@@ -773,7 +783,7 @@ def _constant_heat_ceiling(times, activities, *, pure=None):
                 elif rhs < 0:
                     break
             else:
-                if right is None or left <= right:
+                if right is None or (left <= right and (not positive or right > 0)):
                     events.append((left, -1))  # closed intervals start before ties end
                     if right is not None:
                         events.append((right, 1))

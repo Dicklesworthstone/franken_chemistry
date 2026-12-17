@@ -24,7 +24,7 @@ PURE = {"cyclohexane": ("C110827", "Gaw and Swinton, 1968"),
         "ethanol": ("C64175", "Ambrose and Sprake, 1970")}
 
 
-def references(component):
+def references(component, temperature_K=T):
     cas, author = PURE[component]
     raw = Path("quarantine", cas+".html").read_text(encoding="utf-8")
     check("P = vapor pressure (bar)" in raw and "T = temperature (K)" in raw, "wrong Antoine units")
@@ -33,9 +33,9 @@ def references(component):
     for row in table.split('<tr class="exp">')[1:]:
         cells = re.findall(r'<td class="right-nowrap">([^<]+)</td>', row)
         lo, hi = map(float, cells[0].split(" to "))
-        if lo <= T <= hi:
+        if lo <= temperature_K <= hi:
             a, b, c = map(float, cells[1:])
-            p = round(1e5*10**(a-b/(T+c)), 6)
+            p = round(1e5*10**(a-b/(temperature_K+c)), 6)
             pressures.append(p)
             if author in row:
                 chosen.append(p)

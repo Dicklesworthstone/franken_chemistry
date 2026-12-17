@@ -535,7 +535,7 @@ the reported liquids are stable and homogeneous.
 ### What we predicted
 
 We used the [LVPP 20.06 GAMESS HF/TZVP cavities](https://github.com/lvpp/sigma/releases/tag/20.06)
-and [GMHB1808 parameters](https://github.com/lvpp/sigma/tree/master/pars/GMHB1808).
+and [GMHB1808 parameters](https://github.com/lvpp/sigma/tree/a4b6616dd508330df8b5852ba4f5fda95cac8ef4/pars/GMHB1808).
 The quantum calculations provide the shape and surface screening charges
 of each molecule. The interaction parameters were fitted to infinite
 dilution activities. Some molecules occur in that fit. We did no fitting
@@ -837,6 +837,484 @@ zero and the breakpoints of the two envelopes. A common open interval
 in x also allows arbitrarily steep lines. Reflect x to test negative
 slopes. Each unit of extra heat width closes two units of positive gap.
 
+## Why does the model predict a split?
+
+At equal mole fractions the largest contribution favoring separation is the
+drop in electrostatic mismatch energy. The cost of losing configurational
+entropy nearly cancels this and the other contributions. At 323.15 K and
+101 kPa the net benefit for 1-propanol with heptane is only 8.1 J/mol.
+The sign survives halving the surface charge bin spacing to 0.0005 e/Å²
+for all four pairs. These are differences **within the model**.
+
+| Split minus uniform at x = 0.5 (J/mol) | Electrostatic | H bonds | Contact ordering | Configuration | Total ΔG |
+|---|---:|---:|---:|---:|---:|
+| Ethanol + octane | −791.9 | −232.0 | −251.1 | 1171.0 | −104.0 |
+| Ethanol + cyclohexane | −405.6 | −112.0 | −140.9 | 627.0 | −31.5 |
+| 1-Propanol + octane | −351.5 | −108.3 | −89.5 | 530.7 | −18.7 |
+| 1-Propanol + heptane | −226.1 | −69.8 | −60.3 | 348.1 | −8.1 |
+
+For segment fractions p and contact probabilities C the ordering term
+is RT times the number of contacts per molecule times
+Σ Cᵢⱼ ln[Cᵢⱼ/(pᵢpⱼ)], relative to the pure liquids. The volume term is
+RT Σ xᵢ ln(xᵢVᵢ/V̄). We checked the sum against the selected activities.
+Changing an interaction would change the contact distribution too.
+The table cannot identify a faulty parameter.
+
+We checked the contact calculation against the [LVPP PySAC reference](https://github.com/lvpp/pysac/blob/092cb5dbd0e2a1485bd254d7264583b7b95d0c3e/pysac.py)
+at x = 0.2, 0.5 and 0.8 on these four pairs and benzene + cyclohexane
+at 298.2 K. We supplied the same binned areas, implemented the published
+interaction in PySAC's energy callback and added the volume contribution
+to the molecular log coefficients. We matched W/(RT) by multiplying
+kcal energies by 4184 times PySAC's gas constant divided by our R in joules.
+Across 15 uniform states the largest absolute log coefficient difference
+was below 5 × 10⁻¹³ and the largest mixing heat difference below
+2 × 10⁻⁹ J/mol. With the two default gas constants the heat discrepancy
+reached 0.834 J/mol. This checks the solver given the same surfaces.
+It cannot verify the underlying quantum calculation, averaging convention,
+real phase identity or the physical completeness of the interaction.
+
+## Can we predict the change in heat capacity on mixing?
+
+**The locally masked test failed.** The primary forecast beat zero excess
+on both error measures and returned all 26 values. It reached **18/26**
+within 3 J/mol/K. The predeclared minimum was 21. Seven of the eight
+misses involve ethanol with 1-hexene, where all eight errors were negative.
+
+We used [Vega-Maza et al.](https://doi.org/10.1016/j.jct.2012.07.018),
+ThermoML sets 8, 10 and 12 at 313.15 K. We selected all interior feeds
+at 100 kPa before reading any capacities. Higher pressures were excluded
+because this contact model has no pressure response. We checked the first
+component against the composition variable and the InChIKey. Both
+hydrocarbons are C₆H₁₂. The supplied 1-hexene geometry has an open chain
+with a short terminal C–C distance. Cyclohexane has a ring.
+
+Bead `fc-bd-001-uqma4` records the selection, criteria and pre-reveal hashes.
+The projection was identical with every property value removed. The
+forecast ran from that projection alone. The scorer then subtracted
+x Cp₁ + (1−x) Cp₂ using the two pure endpoints of each experimental panel.
+No calorimeter reading entered the prediction. The contact parameters
+remain empirical. There was no independent custody or training exclusion.
+
+| First component + second | Equilibrium hits | Equilibrium MAE | Uniform MAE | Zero MAE |
+|---|---:|---:|---:|---:|
+| 1-Hexene + ethanol | 1/8 | 8.356 | 8.356 | 12.654 |
+| Cyclohexane + ethanol | 8/9 | 1.887 | 5.527 | 10.250 |
+| Cyclohexane + 1-hexene | 9/9 | 0.849 | 0.849 | 1.044 |
+| All feeds | 18/26 | 3.518 | 4.778 | 7.803 |
+| Equal weight per pair | | 3.697 | 4.911 | 7.983 |
+
+All errors are in J/mol/K. With the compiler's expanded half-widths
+added using the endpoint weights, 17/26 primary forecasts lie in band.
+These bands share pure references. They have no joint confidence interpretation.
+
+### What the temperature derivative measures
+
+At fixed profiles and composition, differentiate the normalized contact
+probabilities with respect to β = 1/(RT). For pair energy W and
+conditional partner probabilities q, solve (I + q)u = (Σⱼ qᵢⱼ Wᵢⱼ)ᵢ.
+Because both contact marginals are fixed, the heat capacity per mole of
+contacts is Σ Cᵢⱼ(Wᵢⱼ − uᵢ − uⱼ)² / (RT²). Multiply by the number of
+contacts per molecule and subtract the pure references. Excess Cp may
+have either sign.
+
+Inside a persistent two-liquid interval, let s be the slope of the
+enthalpy chord between the two phases. Differentiating the common
+tangent to G/T gives dxᵢ/dT = (H′ᵢ − s)/(T G″ᵢ), with primes denoting
+composition derivatives. Differentiating the lever rule at fixed feed
+adds (H′ᵢ − s)²/(T G″ᵢ) to each phase's fixed-composition Cp before
+mole weighting. Central differences of re-equilibrated enthalpies
+at T ± 0.002 K agreed within 10⁻⁸ J/mol/K on all 26 feeds.
+
+### Can different pure measurements explain the misses?
+
+**Post-reveal diagnostic.** For any pair of pure values, absolute Cp
+minus predicted excess Cp must lie on a straight line in x. Test that
+line against the reported absolute intervals at printed compositions.
+The largest gap between a reading and a chord through two other bands
+determines the extra half-width. Widening every retained interval by
+one unit closes two units of gap. We checked the widths and the
+determining subsets independently by linear programming.
+
+| Pair | Extra width with pure bands | With unrestricted pure values | Decisive x without pure bands |
+|---|---:|---:|---|
+| 1-Hexene + ethanol | 4.028 | 0.406 | 0.0999, 0.4998, 0.9003 |
+| Cyclohexane + ethanol | 2.290 | 2.235 | 0.1999, 0.2999, 0.8000 |
+| Cyclohexane + 1-hexene | 0 | 0 | Unresolved |
+
+Neither ethanol curve fits by changing only the pure values. Halving
+the charge spacing preserved every hit count and both conflicts.
+At equal moles of cyclohexane and ethanol, 9.89 of the predicted
+13.15 J/mol/K comes from movement of the modeled liquid endpoints.
+The model puts a boundary at cyclohexane fraction 0.2393, between the
+first two decisive feeds. Within its proposed interval, the seven
+absolute capacity bands admit a common line, as a persisting split
+requires. This alone cannot establish a split or its location.
+The most discriminating repeat would pair calorimetry with direct
+phase counts and layer composition measurements around that boundary.
+
+## Does vapor support the split at 313.15 K?
+
+**Estimated. The forecast failed.** The surface model puts two liquids
+between cyclohexane mole fractions 0.23931 and 0.94084. At the same
+temperature as the heat capacity study, seven liquid observations fall
+inside this gap. Their vapor compositions vary far more than the model
+allows. The other nine observations also challenge the model. On the
+single-liquid side it overpredicts the vapor fraction by 0.03891 to 0.06805
+on every row.
+
+We used all 16 interior rows of [Avoseh (2015), Table 5-14, p. 75](https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content#page=104).
+The still used manual temperature control and sampled both liquid and vapor
+([§4.4.2](https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content#page=86)). We inspected the liquid
+coordinates and uncertainties before scoring. Bead `fc-bd-001-mwlz8`
+records the criteria and the input and forecast hashes before reveal.
+We checked the extraction against the rendered page afterwards. The earlier
+studies on this pair were visible. Masking was local and training overlap
+is unknown. No thesis endpoints entered the predictions.
+
+All arms used the [same WebBook sources](#pressure-and-vapor-composition)
+evaluated at 313.15 K, ideal vapor and pressure-independent liquid
+activities. For phase selection we interpreted x as overall liquid
+composition. A hit requires pressure within 5% of the observation and
+absolute vapor fraction error ≤0.03. The surface model needed 13 hits,
+complete coverage and both mean errors strictly below both group models.
+All arms returned 16 predictions. The last column is an exposed diagnostic.
+
+| Liquid model | Joint hits | MAE (kPa) | MAE (y) | Most hits possible with arbitrary pure pressures |
+|---|---:|---:|---:|---:|
+| Equilibrated surface | 5 | 1.630 | 0.0406 | 10 |
+| Homogeneous surface | 0 | 2.049 | 0.0466 | 11 |
+| Ideal | 0 | 12.769 | 0.2119 | 5 |
+| Original UNIFAC | 9 | 1.597 | 0.0108 | 14 |
+| Dortmund UNIFAC | 10 | 1.319 | 0.0145 | 14 |
+
+The reported pure ethanol pressure exceeds the selected reference by
+0.971 kPa. Cyclohexane differs by −0.030 kPa. The discrepancy deserves
+a calibration check. Even granting **any two positive pure pressures**
+cannot rescue the surface score at the printed x values. For predicted
+partial pressures A and B, allow multipliers u and v shared by the whole
+panel. Write h = u/v and s = 1/v. Then y = Ah/(Ah+B) restricts h to
+an interval. Each acceptable pressure band [L,U] requires
+(Ah+B)/U ≤ s ≤ (Ah+B)/L. Count overlaps along every lower edge, since
+any feasible s can decrease to one of them. The calculation uses rational
+arithmetic on the recorded decimal predictions. It leaves activities,
+phase choices and the original scores unchanged.
+
+### How wide could a split be?
+
+For a binary mixture with two liquids and vapor, the [phase rule](https://goldbook.iupac.org/terms/view/P04533)
+leaves one degree of freedom. Fix T on one equilibrium branch and all
+bulk feeds strictly inside the tie require the same pressure and vapor
+composition. A sample of one equilibrium liquid cannot be strictly inside
+the tie. Both interpretations assume a simple bubble curve with no extra
+gas, competing branch or reaction. Neither requires an ideal gas.
+
+We give every reading its own interval. A candidate open tie (a,b)
+forces a row inside only when its entire x interval lies strictly inside.
+For bulk feeds, any two disjoint pressure or vapor fraction intervals
+exclude ties that force both rows inside. Pairwise overlap suffices for a
+common point in each dimension. For layer samples one interior row suffices
+to exclude a tie. The widest surviving interval can start at zero or a
+lower x limit, since the constraints stay fixed between those limits.
+
+The widths below apply to **any** such tie containing x = 0.5. The next
+columns test the specific modeled tie. In Avoseh we scale the reported
+standard uncertainties of 0.002 in x and y and 20 Pa in pressure. For
+[Reddy](#pressure-and-vapor-composition) we keep ±0.005 in x and double
+the reported expanded widths in P and y. These are sensitivity tests.
+
+| Isotherm | Max width, layer | Max width, bulk | Interior rows | Fewest rows incompatible with a common P,y | Extra half-widths needed on all rows (Pa, y) |
+|---|---:|---:|---:|---:|---|
+| 313.15 K, 1× | 0.307 | 0.374 | 7 | 6 | 390, 0.034 |
+| 313.15 K, 2× | 0.311 | 0.461 | 7 | 5 | 370, 0.032 |
+| 313.15 K, 5× | 0.323 | 0.473 | 7 | 5 | 310, 0.026 |
+| 323.15 K, 2× | 0.106 | 0.403 | 8 | 4 | 0, 0.0255 |
+
+### Could temperature drift explain it?
+
+At five times the reported standard uncertainties, the seven bulk feeds
+still require a vapor fraction range of at least 0.052. Across the seven
+locked model temperatures within ±0.30 K the range is 0.00161. Sampling
+alone could miss a sharp change. The next test covers the whole interval
+**if one smooth tie persists and spans those feeds throughout**.
+
+Let a and b be the liquid endpoints. The common tangent slope of
+G_mix/(RT) is ln(activity₁/activity₂). When we differentiate this slope
+with respect to 1/T, the endpoint motion terms cancel by tangency.
+By [Gibbs–Helmholtz](https://duncan.cbe.cornell.edu/cheme2200/THERMOLECTURES/ChemE_2200_lecture_T10.pdf#page=5)
+the result is S/R, where S = [Hᴱ(b) − Hᴱ(a)]/(b−a). This assumes negligible
+liquid pressure effects. From the minimum span of ln(y/(1−y)) subtract
+the sum of the log ranges of the two pure pressures and any allowed
+span of a correction to the log vapor ratio. Multiply the positive
+remainder by R divided by the inverse-temperature span to bound the
+peak |S| from below. Constant offsets cancel.
+
+The surface model also puts an upper bound on |S| without solving for
+contacts. Each contact energy lies between the averages of the two
+sites' floors and ceilings by 2uv ≤ u²+v². The ceilings are the diagonal
+misfit energies. The floors use the negative hydrogen bond coefficient
+times the squared donor or acceptor strength. Fixed contact marginals
+make both molar bounds affine in composition. Subtract the lower line,
+which cancels from excess heat. If the pure spans are K₁ and K₂, the
+remaining energy at x lies in [0, xK₁+(1−x)K₂]. Including the pure
+subtractions gives |Hᴱ(b)−Hᴱ(a)| ≤ bK₁+(1−a)K₂, hence
+|S| ≤ max(K₁,K₂)/(b−a) + min(K₁,K₂).
+
+At 5×, covering the seven feeds requires width ≥0.607. The contact
+bound then allows **at most 92.14 kJ/mol** per unit mole fraction.
+Under the ideal vapor assumption, the measurements require **at least 223.95**. Allowing 0.05 total
+variation in the log correction still requires 156.01. At 0.10 this
+particular exclusion disappears. The correction and the persistence
+of the gap need independent checks.
+
+The vapor experiment runs at bubble pressures, while the heat capacity
+experiment runs at 100 kPa. A narrower split, a loss of coexistence, a
+different pressure response or a sampling problem remain possible.
+Prioritize phase counts and paired liquid and vapor assays across the
+boundary, with pure controls, actual temperatures and water analysis.
+Check the single-liquid region too. A common pure reference change and
+phase selection alone both miss the target.
+
+## Can density predict the pressure response?
+
+**Most of the useful signal came from pure liquid calorimetry.**
+The first calculation overpredicted all 72 mixture heat capacities.
+After seeing those results, we tested a different question on another
+mixture. Given measured changes for the two pure liquids, can volume
+data predict the remaining change on mixing? The second calculation
+met its target on 1-hexene with ethanol. Its advantage over using the
+pure changes alone did not carry over to both earlier mixtures.
+
+We reused [Vega-Maza et al.](https://www.sciencedirect.com/science/article/pii/S0021961412002960).
+The authors describe a flow calorimeter and a densimeter. The
+[ThermoML record](https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.07.018.html)
+labels the density entries **by calculation**. We use the tabulated values
+as inputs. Their reduction, correlations and independence from calorimetry
+remain unverified. The earlier 100 kPa experiment was visible. These
+were local column holdouts in one archive, with no independent custody.
+
+### Two locked tests at 313.15 K
+
+For a smooth liquid at fixed composition, molar Gibbs energy satisfies
+Gₚ = V. Differentiating H = G − TGₜ and Cp = −TGₜₜ gives
+Hₚ = V − TVₜ and Cpₚ = −TVₜₜ. With M in g/mol and density in kg/m³,
+V = 1000 M/ρ in cm³/mol. One MPa times one cm³/mol gives one J/mol.
+We used 46.069 g/mol for ethanol and 84.162 for either hydrocarbon.
+We interpolated **molar volumes** linearly between composition nodes,
+differenced at 293.15, 313.15 and 333.15 K and integrated pressure by
+trapezoids. Each comparison starts from a measured mixture Cp.
+
+* **First test.** Bead `fc-bd-001-wdq3e` recorded the hashes before
+  reveal. We removed 177 response fields to check the projection.
+  Sets 10 and 12 each supplied nine interior feeds at 100 kPa. We used
+  density at 0.1, 1, 2, 5, 10, 15 and 20 MPa to predict Cp at the last
+  four pressures. We needed 58 hits and lower mean absolute error than
+  both controls overall and for each pair.
+* **Second test.** After seeing sets 10 and 12 and the pure Cp series,
+  we locked set 8 predictions in `fc-bd-001-rhd0t`. We left out the
+  ambiguous zero-pressure entries in set 7, started at 5 MPa and predicted
+  10, 15 and 20 MPa for all nine interior feeds. Removing 417 response
+  fields preserved the inputs. The primary estimate adds the mole-weighted
+  pure Cp changes from sets 2 and 4 and integrates only the **excess**
+  volume V − xV₁ − (1−x)V₂. It needed 22 hits and lower mean absolute
+  error than all three controls. Both tests required complete coverage.
+
+A hit means absolute error ≤1 J/mol/K. All errors below are in J/mol/K.
+“High” counts predictions above the published value.
+
+| Panel and method | Hits | Mean absolute error | High |
+|---|---:|---:|---:|
+| First, full density response | **3/72** | 4.108 | 72 |
+| First, pure volumes alone | 3/72 | 4.281 | 72 |
+| First, constant Cp | 0/72 | 5.568 | 72 |
+| Second, pure Cp changes plus excess volume | **25/27** | 0.353 | 22 |
+| Second, pure Cp changes alone | 24/27 | 0.603 | 24 |
+| Second, full density response | 0/27 | 3.515 | 27 |
+| Second, constant Cp | 0/27 | 4.722 | 27 |
+
+At the exact interior density coordinates the two primary results are
+1/12 (mean error magnitude 2.801) and 9/9 (0.148). A second implementation
+integrated in SI units before differencing temperature and reproduced all
+324 estimates and controls within 5 × 10⁻¹⁰ J/mol/K.
+
+**Exposed comparison.** Applying the second method to cyclohexane with
+ethanol moved the pure Cp control from 31 to 34 hits out of 36 and
+reduced mean absolute error from 0.656 to 0.401. With 1-hexene as the
+other component it lost a hit (33 to 32) and increased error from
+0.535 to 0.549. Keep the pure control in any replication.
+
+### Does the result transfer to another publication?
+
+**The replication failed at both temperatures.** We screened publication
+metadata for matching mixture and pure pressure grids. The
+[Torín-Ollarves et al. archive](https://trc.nist.gov/ThermoML/10.1016/j.jct.2011.08.012.html)
+reports vibrating-tube densities and flow calorimetry. The paper title
+calls the hydrocarbon iso-octane and ThermoML lists 2-methylheptane.
+We used mass alone, 114.232 g/mol for C₈H₁₈ and 74.123 for 1-butanol.
+The archive defines x by 1-butanol. The isomer identity remains unresolved.
+
+We kept the second method, the 5 MPa reference and the 10, 15 and 20 MPa
+targets. The 25 MPa calorimetry has no matching density node. We used a
+20 K step around each bath and all nine interior feeds. Bead
+`fc-bd-001-sjkct` records the criteria and prediction hashes before
+reveal. Removing 1,013 property arrays including every mixture Cp
+outside 5 MPa preserved the inputs. This was a local mask in a separate
+publication with overlapping authors.
+
+| Method | Hits at 293.15 K | MAE | Hits at 313.15 K | MAE |
+|---|---:|---:|---:|---:|
+| Pure Cp changes plus excess volume | **11/27** | 1.952 | **15/27** | 1.106 |
+| Pure Cp changes alone | 12/27 | 1.794 | 15/27 | 1.165 |
+| Full density response | 13/27 | 1.379 | 17/27 | 1.007 |
+| Constant Cp | 13/27 | 1.433 | 6/27 | 2.070 |
+
+Each bath needed 22 hits within 1 J/mol/K and lower mean absolute error
+than all controls. Restricting the primary calculation to exact density
+compositions gives 8/12 hits, compared with 9/12 for the full density
+response. The 25/27 result on 1-hexene and ethanol gives no basis for
+choosing the excess-volume method across mixtures. Keep the failed
+replication separate from the earlier scores.
+
+### Can pure-liquid errors explain the misses?
+
+**They cannot rescue the 293.15 K replication.** At fixed temperature and
+pressure, changing the two pure responses adds a line in composition,
+`(1−x) δ₂ + x δ₁`. Even allowing completely free shifts at each pressure,
+at most 8, 6 and 6 of the nine reported centers can land within 1 J/mol/K
+at 10, 15 and 20 MPa. That makes **20/27** against the required 22.
+
+These are post-reveal upper bounds on the hit count. They keep the original
+forecasts, feed coordinates, density interpolation and initial mixture Cp
+fixed. [The calculation](solvent_affine.py) asks how many residual bands
+a single line can intersect, allowing either slope sign and including
+boundary ties. The pressure slices have separate lines.
+
+| Original experiment | Frozen hits | Best possible with arbitrary pure shifts |
+|---|---:|---:|
+| First density forecast, two mixtures | 3/72 | 70/72 |
+| Pure changes plus excess volume, same archive | 25/27 | 26/27 |
+| Replication at 293.15 K | 11/27 | 20/27 |
+| Replication at 313.15 K | 15/27 | 24/27 |
+
+A high ceiling does not establish that these shifts are physically plausible
+or beat the controls. A low one rules out a rescue by changing only the
+pure references for the scored centers. Errors in the starting calorimetry,
+mixing response or experimental conditions remain possible.
+
+### Can density predict the part that pure shifts leave unchanged?
+
+**Zero curvature had lower mean absolute error in every panel.** Let
+`d(x) = Cp(x,P) − Cp(x,5 MPa)`. At each interior feed x between anchors a
+and b, predict
+
+```
+d(x) − (1−w) d(a) − w d(b),    w = (x−a)/(b−a).
+```
+
+The expression cancels every affine change, including the difference
+between full density transfer and replacing the two pure responses with
+measured ones. The calculation uses the same thermodynamic derivative,
+20 K half-step and pressure trapezoids as the replication. It needs no
+heat readings, even at 5 MPa. It still needs measured densities.
+
+We locked 57 contrasts on two more ThermoML grids before scoring them
+against flow calorimetry (Bead `fc-bd-001-3xyz5`). Removing **all**
+non-density readings left the projection unchanged. This was local
+masking of published records without independent custody. Each bath
+required at least 80% within 1 J/mol/K and lower mean absolute error
+than zero. The targets were 10, 15 and 20 MPa.
+
+| Second liquid with 1-butanol | T (K) | Density hits | Zero hits | Density MAE | Zero MAE |
+|---|---:|---:|---:|---:|---:|
+| [Cyclohexane](https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.01.020.html) | 313.15 | 20/21 | 20/21 | 0.3383 | 0.3132 |
+| [1-Hexene](https://trc.nist.gov/ThermoML/10.1021/je301301j.html) | 293.15 | 13/18 | 14/18 | 0.7484 | 0.6799 |
+| 1-Hexene | 313.15 | 16/18 | 16/18 | 0.3962 | 0.3951 |
+
+All fractions refer to 1-butanol. Cyclohexane sets 4 and 6 support only
+one centered bath, with anchors 0.1013 and 0.8999. For 1-hexene we took
+one minus the density fraction in set 5 to align it with set 7. The last
+density knot is 0.8999, so we excluded 0.9 and used 0.1001 and 0.7999.
+The calculator interpolates molar volume between knots and combines
+shared weights before varying density.
+
+All 57 density intervals and all 57 calorimetry intervals include zero
+when each reported expanded band can vary independently. The bands
+carry no joint coverage guarantee and the contrasts reuse anchors.
+These data cannot establish zero physical curvature. A more informative
+experiment would repeat the same three feeds at both pressures and
+report the covariance of the paired changes, including calibration drift.
+
+### Why three temperatures can mislead
+
+Let Δ denote a pressure change and F(T) = T₀ ΔCp(T)/T. With exact
+pressure integrals the centered volume calculation gives the average
+of F weighted by (h−|T−T₀|)/h² for |T−T₀| ≤ h. This follows by integrating
+the second derivative of ΔG twice. It equals the midpoint under the
+quadratic volume assumption. A linear interpolant on each half instead
+has weighted mean (F₋ + 4F₀ + F₊)/6. If |F″| ≤ M, both the midpoint
+and the interpolated mean differ from the true average by at most
+Mh²/12, by integrating their Taylor and linear interpolation remainders.
+
+For pure cyclohexane from 0.1 to 20 MPa, the density average is **−1.772**
+and the three scaled calorimetry readings span **−7.144 to −5.768**.
+The linear estimate is −6.685. Taking the tables and pressure trapezoids
+as exact would require F to go at least 3.997 J/mol/K outside its sampled
+range and peak |F″| to reach at least 0.151 J/mol/K³ (rounded).
+The discrepancy occurs at every target pressure. Both lower bounds
+fall to zero when we allow independent reported bands. Closer temperature
+spacing alone amplifies density error as 1/h². Obtain the density reduction
+and covariance, higher precision and intermediate calorimetry together.
+
+A second check treats Cp as exact at each matched composition, including
+pure endpoints. A single additive density offset common to all temperatures
+and pressures on a path could move the predictions by at most 0.088 J/mol/K.
+Each of the 12 paths has a discrepancy above 2 J/mol/K. If individual
+densities vary independently, 45.3% to 78.7% of their reported half-widths
+suffice, depending on the path. We propagate feasible slopes through
+adjacent trapezoids, sharing each pressure node, and bisect the band
+scale. Independent linear programs in the node volumes confirmed every
+threshold within 10⁻⁵. These checks use the original temperature stencil.
+Some paths share pure liquids. Feasibility under independent variation
+cannot identify an actual instrument error or establish physical stability.
+
+### Would pressure rescue the wide liquid split?
+
+At common T and P, the lever rule requires specific volume 1000/ρ in
+cm³/g to be affine in mass fraction xM₁/M. Three bulk compositions from
+set 9 lie inside the [modeled tie](#does-vapor-support-the-split-at-31315-k).
+At 100 kPa their nominal values require an extra half-width of
+0.000594 cm³/g. At all seven pressures the reported density intervals alone
+allow a line, as does widening x by ±0.005. Integrating the difference
+between the outer volume chord and the middle sample changes the Gibbs
+chord by −1.328 J/mol at 20 MPa. The band [−7.480, 4.824] includes zero.
+
+We also tested whether the observed vapor could coexist with the proposed
+liquid tie [a,b] at the calorimeter pressure P₀. At each bubble pressure Pᵢ,
+the vapor gives a supporting slope sᵢ of the convex liquid Gibbs energy
+at xᵢ. If the molar volume span over compositions stays below B throughout
+compression, the Gibbs differences change by at most B|Pᵢ−P₀|. Compare
+the two secants to a and b. The slope m of the tie must satisfy
+
+```text
+sᵢ − B |Pᵢ−P₀|/(b−xᵢ) ≤ m ≤ sᵢ + B |Pᵢ−P₀|/(xᵢ−a).
+```
+
+At common T, sᵢ equals a shared constant plus RT times the sum of
+log(yᵢ/(1−yᵢ)) and log(φ₁/φ₂), where φ denotes vapor fugacity coefficients.
+Pairwise comparisons cancel the constant. We use the largest pressure
+distances, shortest distances to the tie endpoints and closest vapor
+fractions within the boxes. We include only boxes strictly inside the tie.
+
+Allow a total span of 0.05 in the log correction and use the
+[earlier uncertainty conventions](#how-wide-could-a-split-be).
+At 313.15 K and 100 kPa the required B is at least 365, 317 and 184
+cm³/mol at 1×, 2× and 5× respectively (rounded). At 323.15 K and 101 kPa
+the Reddy data require 535 and 262 at 1× and 2×. The hypothetical bound
+B = 200 excludes the proposed ties except at 5× for Avoseh. The sampled
+volume span at 313.15 K and 100 kPa is only 51.1 cm³/mol, but this does
+**not** bound unsampled compositions or the path down to bubble pressure.
+The gas correction, common temperature, equilibrium and phase identity
+still need independent checks.
+
 ## Use the calculator
 
 Set `B` to this directory's absolute path. Save any request as JSON and run
@@ -1008,6 +1486,169 @@ feeds it used. Fewer than two retained readings give `insufficient`.
   "calorimetry":[{"x_first":[0.25,0.25],"excess_H_J_mol":[100,100]},
                  {"x_first":[0.5,0.5],"excess_H_J_mol":[200,200]},
                  {"x_first":[0.75,0.75],"excess_H_J_mol":[100,100]}]}}
+```
+
+### Try the pressure calculations
+
+All seven requests are synthetic. Give pressure in Pa, density intervals
+in kg/m³ and heat capacities in J/mol/K. Each isobar lists cold, middle
+and hot density bands in that order. The first request should give a
+Gibbs change of 200 J/mol and zero heat-capacity change.
+
+```json
+{"operation":"pressure_calorimetry","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":60,"B":80},"x_first":0.5,"T_K":[290,300,310],
+  "isobars":[{"pressure_Pa":1000000,"density_kg_m3":[[700,700],[700,700],[700,700]]},
+             {"pressure_Pa":3000000,"density_kg_m3":[[700,700],[700,700],[700,700]]}]}}
+```
+
+The same constant volumes with a 2 J/mol/K drop at each temperature
+require an excursion beyond the sampled range of the scaled changes.
+The nominal minimum is 1.935 J/mol/K.
+
+```json
+{"operation":"calorimetry_average","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":60,"B":80},"x_first":0.5,"T_K":[290,300,310],
+  "isobars":[{"pressure_Pa":1000000,"density_kg_m3":[[700,700],[700,700],[700,700]]},
+             {"pressure_Pa":3000000,"density_kg_m3":[[700,700],[700,700],[700,700]]}],
+  "initial_Cp_J_mol_K":[[150,150],[150,150],[150,150]],
+  "final_Cp_J_mol_K":[[148,148],[148,148],[148,148]]}}
+```
+
+Here independent density changes can reproduce the observed Cp shift.
+A common additive offset preserves the temperature-independent density.
+`max_shift_J_mol_K` is a conservative derivative bound. A null
+`independent_fraction` means even the full independent bands fail.
+
+```json
+{"operation":"pressure_closure","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":60,"B":80},"x_first":0.5,"T_K":[290,300,310],
+  "isobars":[{"pressure_Pa":1000000,"density_kg_m3":[[699,701],[699,701],[699,701]]},
+             {"pressure_Pa":3000000,"density_kg_m3":[[699,701],[699,701],[699,701]]}],
+  "calorimetry":[{"pressure_Pa":1000000,"Cp_J_mol_K":150},{"pressure_Pa":3000000,"Cp_J_mol_K":149}]}}
+```
+
+The mixture example returns 147.5 from the pure changes and zero excess
+correction. Omit `pure_Cp_J_mol_K` to get the full volume estimate of
+150 at every subsequent pressure. With pure data only the specified
+target pressures are returned. Output intervals vary density alone.
+
+```json
+{"operation":"mixture_calorimetry","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":60,"B":80},"x_first":0.25,"T_K":[290,300,310],
+  "initial_Cp_J_mol_K":150,"pure_Cp_J_mol_K":[{"pressure_Pa":1000000,"values":{"A":100,"B":160}},
+    {"pressure_Pa":3000000,"values":{"A":99,"B":157}}],
+  "profiles":[{"x_first":0,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[800,800],[800,800],[800,800]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[810,810],[810,810],[810,810]]}]},
+    {"x_first":0.5,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[700,700],[700,700],[700,700]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[710,710],[710,710],[710,710]]}]},
+    {"x_first":1,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[600,600],[600,600],[600,600]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[610,610],[610,610],[610,610]]}]}]}}
+```
+
+This request needs only interior densities. The center molar volume is
+100 cm³/mol at 300 K and 101 at both neighbors. The anchor volumes
+are constant. The resulting contrast is −12 J/mol/K over 2 MPa.
+Supply 3 to 64 strictly increasing interior feeds within the span of
+2 to 64 density profiles. The first and last feeds define the chord.
+
+```json
+{"operation":"pressure_contrasts","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":101,"B":101},"T_K":[290,300,310],
+  "feeds":[0.25,0.5,0.75],
+  "profiles":[{"x_first":0.25,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]}]},
+    {"x_first":0.5,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1000,1000],[1010,1010],[1000,1000]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[1000,1000],[1010,1010],[1000,1000]]}]},
+    {"x_first":0.75,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]},
+    {"pressure_Pa":3000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]}]}]}}
+```
+
+The first phase test is unresolved because the three volumes obey the
+lever rule. The second excludes the proposed tie under the specified
+volume and gas bounds. Witness indices start at zero.
+
+```json
+{"operation":"tie_volume","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":40,"B":80},"tie_x_first":[0,1],"T_K":300,
+  "pressure_Pa":100000,"samples":[{"x_first":[0,0],"density_kg_m3":[1000,1000]},
+    {"x_first":[0.5,0.5],"density_kg_m3":[1200,1200]},
+    {"x_first":[1,1],"density_kg_m3":[2000,2000]}]}}
+```
+
+```json
+{"operation":"tie_compression","inputs":{
+  "pair":["A","B"],"T_K":300,"pressure_Pa":2000000,"tie_x_first":[0.1,0.9],
+  "volume_span_cm3_mol":100,"log_correction_span":0.1,
+  "vapor":[{"x_first":[0.75,0.75],"y_first":[0.8,0.8],"pressure_Pa":[1000000,1000000]},
+           {"x_first":[0.5,0.5],"y_first":[0.2,0.2],"pressure_Pa":[4000000,4000000]}]}}
+```
+
+### Try the vapor checks
+
+These synthetic requests use mole fractions of the first component.
+`tie_vapor` returns indices starting at zero. The optional anchor restricts
+the width search. The example needs 0.01 more half-width in y for a common
+vapor. Touching x intervals at a tie endpoint stay undecided.
+
+```json
+{"operation":"tie_vapor","inputs":{
+  "pair":["A","B"],"T_K":300,"tie_x_first":[0.2,0.8],"anchor":0.5,
+  "vapor":[{"x_first":[0.3,0.31],"pressure_Pa":[950,1000],"y_first":[0.4,0.42]},
+           {"x_first":[0.6,0.61],"pressure_Pa":[980,1010],"y_first":[0.44,0.46]}]}}
+```
+
+For `tie_drift`, supply ranges over the entire temperature path and the
+maximum total change in the log vapor ratio correction. Include only feeds
+on one tie. Optional [profiles](#try-a-surface-split) add the limit on its
+minimum width.
+
+```json
+{"operation":"tie_drift","inputs":{
+  "pair":["A","B"],"T_K":[299,301],"y_first":[[0.4,0.42],[0.44,0.46]],
+  "pure_pressure_Pa":{"A":[2000,2010],"B":[1500,1510]},"log_correction_span":0}}
+```
+
+For `vapor_reference_ceiling`, give point forecasts and acceptable bands at
+each composition. These two rows permit at most one hit under shared scaling.
+
+```json
+{"operation":"vapor_reference_ceiling","inputs":{
+  "pair":["A","B"],"T_K":300,"vapor":[
+    {"predicted_pressure_Pa":2000,"predicted_y_first":0.5,"pressure_Pa":[1900,2100],"y_first":[0.4,0.45]},
+    {"predicted_pressure_Pa":2000,"predicted_y_first":0.5,"pressure_Pa":[1900,2100],"y_first":[0.5,0.55]}]}}
+```
+
+### Try the heat capacity calculation
+
+Change the [synthetic split request](#try-a-surface-split) to
+`"operation":"surface_response"` and keep its original inputs. The
+uniform branch gives −6.129 J/mol/K. The two-liquid result gives
+7.228 J/mol/K including 7.768 J/mol/K from phase motion. The latter
+is added to the share-weighted capacities of the two layers. The
+operation refuses unresolved contacts, nonpositive selected curvature
+or a phase-count change at T ± 0.002 K. A narrower transition could
+escape that numerical check.
+
+To test a forecast against absolute Cp intervals, use the following
+synthetic panel. The excess predictions explain all three measurements
+with the supplied pure values. Absolute capacity inside the proposed
+tie would need an extra 3 J/mol/K of half-width to admit any line.
+Only feeds strictly inside the proposed tie enter that separate check.
+
+```json
+{"operation":"capacity_shape","inputs":{
+  "pair":["A","B"],"T_K":300,"pressure_Pa":100000,"tie_x_first":[0.1,0.9],
+  "pure_Cp_J_mol_K":{"A":[120,120],"B":[80,80]},
+  "calorimetry":[{"x_first":0.25,"Cp_J_mol_K":[90,90],"excess_Cp_J_mol_K":0},
+                 {"x_first":0.5,"Cp_J_mol_K":[106,106],"excess_Cp_J_mol_K":6},
+                 {"x_first":0.75,"Cp_J_mol_K":[110,110],"excess_Cp_J_mol_K":0}]}}
 ```
 
 ### Test a heat reading against a vapor measurement
@@ -1248,6 +1889,94 @@ uses the five heat panels and both vapor tables, including the thesis.
 It checks separate homogeneous and phase-selected predictions, vapor
 plateaus and the linear heat constraint. This comparison needs SciPy.
 
+
+### Replay the pressure calculations
+
+Use a fresh private directory with the pinned
+[ThermoML file](https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.07.018.json)
+in `quarantine/j.jct.2012.07.018.json`. Only the exposed diagnostic
+also needs the [vapor test inputs](#replay-the-31315-k-vapor-test),
+NumPy, SciPy and `pdftotext`. Compare both input and output hashes with
+[solvent_density.py](solvent_density.py). The score commands recompute
+both locks for the selected experiment.
+
+```sh
+mkdir density
+python3 -IB "$B/solvent_density.py" project >density/input.json
+python3 -IB "$B/solvent_density.py" second-inputs >density/second.json
+(cd density && python3 -IB "$B/solvent_density.py" predict <input.json >first.out)
+(cd density && python3 -IB "$B/solvent_density.py" second-predict <second.json >second.out)
+shasum -a 256 density/*
+python3 -IB "$B/solvent_density.py" score
+python3 -IB "$B/solvent_density.py" second-score
+python3 -IB "$B/solvent_density.py" diagnostic
+```
+
+For the different-publication test put
+[j.jct.2011.08.012.json](https://trc.nist.gov/ThermoML/10.1016/j.jct.2011.08.012.json)
+in `quarantine/` and compare the hashes with [solvent_compression.py](solvent_compression.py).
+
+```sh
+mkdir compression
+python3 -IB "$B/solvent_compression.py" project >compression/input.json
+(cd compression && python3 -IB "$B/solvent_compression.py" predict <input.json >forecast.json)
+shasum -a 256 compression/*.json
+python3 -IB "$B/solvent_compression.py" score
+```
+
+With both preceding archives present, run `python3 -IB "$B/solvent_affine.py"`
+to reproduce the post-reveal ceilings. Keys 8, 10 and 12 identify the original
+mixture tables. Temperature keys identify the replication.
+
+For the contrast study place
+[j.jct.2014.01.020.json](https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.01.020.json)
+and [je301301j.json](https://trc.nist.gov/ThermoML/10.1021/je301301j.json)
+in the private `quarantine/` directory. Compare the hashes against
+[solvent_curvature.py](solvent_curvature.py). The prediction step runs
+from the projection alone. Score verifies both locks before using Cp.
+
+```sh
+mkdir curvature
+python3 -IB "$B/solvent_curvature.py" project >curvature/input.json
+(cd curvature && python3 -IB "$B/solvent_curvature.py" predict <input.json >forecast.json)
+shasum -a 256 curvature/*.json
+python3 -IB "$B/solvent_curvature.py" score
+```
+
+### Replay the 313.15 K vapor test
+
+In a private directory put [63ba1e3b.pdf](https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content),
+`C110827.html`, `C64175.html`, `unifac.html`, `dortmund.html` and
+`HF_TZVP.zip` under `quarantine/`. The exposed diagnostic also needs
+`j.jct.2012.11.005.json` and `lle.tsv` from the earlier vapor replay.
+Use NumPy, SciPy and `pdftotext`. Compare both digests with the constants
+in [solvent_phase.py](solvent_phase.py).
+
+```sh
+mkdir phase
+python3 -IB "$B/solvent_phase.py" project >phase/input.json
+(cd phase && python3 -IB "$B/solvent_phase.py" predict <input.json >forecast.json)
+shasum -a 256 phase/*.json
+python3 -IB "$B/solvent_phase.py" score
+python3 -IB "$B/solvent_phase.py" diagnostic
+```
+
+### Replay the heat capacity experiment
+
+Keep [j.jct.2012.07.018.json](https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.07.018.json)
+and the LVPP `HF_TZVP.zip` file under `quarantine/`. The calculator needs
+NumPy and SciPy. Both commands check the input and forecast hashes
+recorded in [solvent_capacity.py](solvent_capacity.py). The diagnostic
+also recalculates the four earlier split energies from the same archive.
+
+```sh
+mkdir capacity
+python3 -IB "$B/solvent_capacity.py" project >capacity/input.json
+(cd capacity && python3 -IB "$B/solvent_capacity.py" predict <input.json >forecast.json)
+shasum -a 256 capacity/*.json
+python3 -IB "$B/solvent_capacity.py" score
+python3 -IB "$B/solvent_capacity.py" diagnostic
+```
 
 Replays are exposed. None of these studies grants validation, establishes
 the identity of a crystalline phase or supplies a measurement for the corpus.

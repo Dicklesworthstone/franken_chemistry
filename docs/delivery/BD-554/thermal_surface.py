@@ -56,6 +56,11 @@ class Surface:
         misfit = .5*POL*ALPHA*(sigma[:, None]+sigma)**2
         self.misfit = 4184*misfit
         self.energy = 4184*(misfit+HB*(hb+hb.T))
+        # Young's inequality bounds W_ij between the means of the two
+        # corresponding site floors and ceilings. Both contact marginals
+        # equal the area fractions, so the molar bounds are affine in x.
+        self.site_floor = -4184*HB*(accept**2+donate**2)
+        self.site_ceiling = self.misfit.diagonal()
 
     def _contacts(self, x, t):
         # The pair probabilities C_ij = p_i p_j Gamma_i Gamma_j exp(-W_ij/RT)

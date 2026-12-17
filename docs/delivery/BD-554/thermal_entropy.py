@@ -1,9 +1,9 @@
 """Cross experiment entropy limits for a stable binary liquid at common T and P."""
 from fractions import Fraction
 from itertools import product
-from math import exp, fsum, log, log1p
+from math import exp, fsum, isfinite, log, log1p
 
-from thermal_activity import _lower_chain, pair_check
+from thermal_activity import _lower_chain, _strip_ceiling, pair_check
 from thermal_estimates import R, bounded, check, report
 
 FIX = ("Supply paired total pressure and condensable vapor fractions, both pure vapor pressures, "
@@ -12,9 +12,9 @@ FIX = ("Supply paired total pressure and condensable vapor fractions, both pure 
 EPS = 1e-11  # Numerical comparison in units of RT, not measurement uncertainty.
 
 
-def _band(v, low, high):
+def _band(v, low, high, fix=FIX):
     check(isinstance(v, list) and len(v) == 2 and all(bounded(x, low, high) for x in v)
-          and v[0] <= v[1], "expected a finite ordered two-endpoint interval", FIX)
+          and v[0] <= v[1], "expected a finite ordered two-endpoint interval", fix)
     return tuple(v)
 
 
@@ -176,6 +176,168 @@ def _line_radius(boxes, sign):
         slopes.update((d-c)/(b-a) for (a, c), (b, d) in zip(hull, hull[1:]) if d > c)
     gap = min(sum(max(m*u-v for u, v in hull) for hull in hulls) for m in slopes)
     return max(Fraction(0), gap/2)
+
+
+def vapor_reference_ceiling(pair, T_K, vapor):
+    """Best possible joint count over all common positive pure pressure multipliers."""
+    pair_check(pair)
+    fix = ("Pair each predicted pressure and vapor fraction with acceptable intervals at the same "
+           "liquid composition and temperature. Check both pure pressure references and gas ideality.")
+    check(bounded(T_K, 1, 1e4) and isinstance(vapor, list) and 1 <= len(vapor) <= 128,
+          "invalid vapor reference panel", fix)
+    strips = []
+    for row in vapor:
+        check(isinstance(row, dict) and row.keys() ==
+              {"predicted_pressure_Pa", "predicted_y_first", "pressure_Pa", "y_first"}
+              and bounded(row["predicted_pressure_Pa"], 1e-9, 1e12)
+              and bounded(row["predicted_y_first"], 1e-9, 1-1e-9), "invalid vapor prediction", fix)
+        # Compute from the supplied decimal representations. With partials A,B
+        # and multipliers u,v > 0, set h=u/v, s=1/v. Then P=(Ah+B)/s
+        # and y=Ah/(Ah+B). The y band clips the pressure strip in h.
+        p, y = (Fraction(str(row[k])) for k in ("predicted_pressure_Pa", "predicted_y_first"))
+        a, b = p*y, p*(1-y)
+        low, high = (Fraction(str(v)) for v in _band(row["pressure_Pa"], 1e-9, 1e12, fix))
+        l, r = (Fraction(str(v)) for v in _band(row["y_first"], 0, 1, fix))
+        if l == 1 or r == 0:
+            continue  # Positive partial pressures cannot give pure vapor.
+        left = b*l/(a*(1-l))
+        right = None if r == 1 else b*r/(a*(1-r))
+        strips.append((b/high, a/high, b/low, a/low, left, right))
+    ceiling = _strip_ceiling(strips, positive=True)
+    return report(pair=pair, T_K=T_K, total=len(vapor), maximum_joint_hits=ceiling,
+                  minimum_misses=len(vapor)-ceiling,
+                  basis="Arbitrary common positive rescaling of the two pure pressures, ideal vapor, "
+                        "fixed liquid activities, compositions and phase choices. Decimal input values. "
+                        "A ceiling on hits gives no fitted forecast or phase identification.")
+
+
+def _widest_tie(limits, anchor):
+    """Each (l,h) forbids a < l and b > h simultaneously, for open tie (a,b)."""
+    # For fixed a the largest b is the least active h. Between consecutive
+    # l values this cap stays constant, so the leftmost a wins. At a == l
+    # the constraint is still inactive. Group equal l before the sweep.
+    caps = {0: 1}
+    for lo, hi in limits:
+        caps[lo] = min(caps.get(lo, 1), hi)
+    width, interval, b = 0, None, 1
+    for a in sorted(caps, reverse=True):
+        if anchor is None or a < anchor < b:
+            span = Fraction(b)-Fraction(a)
+            if span > width:
+                width, interval = span, [a, b]
+        b = min(b, caps[a])
+    return dict(max_width=float(width), interval=interval)
+
+
+def _plateau_outliers(rows):
+    """Minimum number of P,y boxes to omit for a common point. Never used to filter a score."""
+    # Slide any common point left to the greatest left P edge among
+    # its boxes. At that pressure count overlaps of closed y intervals.
+    best = 0
+    for (_, (p, _), _) in rows:
+        events = [(y, order) for _, (lo, hi), ys in rows if lo <= p <= hi for order, y in enumerate(ys)]
+        count = 0
+        for _, order in sorted(events):
+            count += 1 if order == 0 else -1
+            best = max(best, count)
+    return len(rows)-best
+
+
+def tie_vapor(pair, T_K, tie_x_first, vapor, *, anchor=None):
+    """Necessary isothermal constraints on one binary liquid-liquid-vapor branch."""
+    pair_check(pair)
+    fix = ("Supply a single binary isotherm, proposed liquid endpoints, liquid and vapor mole fraction "
+           "bands and total pressure bands in Pa. Check phase identity and sample temperatures.")
+    a, b = _band(tie_x_first, 0, 1, fix)
+    check(a < b and bounded(T_K, 1, 1e4) and isinstance(vapor, list) and 1 <= len(vapor) <= 256
+          and (anchor is None or (bounded(anchor, 0, 1) and 0 < anchor < 1)), "invalid vapor tie test", fix)
+    rows, inside, conflicts = [], [], []
+    for i, row in enumerate(vapor):
+        check(isinstance(row, dict) and row.keys() == {"x_first", "pressure_Pa", "y_first"},
+              "expected liquid, pressure and vapor bands", fix)
+        x = _band(row["x_first"], 0, 1, fix)
+        p = _band(row["pressure_Pa"], 1e-9, 1e12, fix)
+        y = _band(row["y_first"], 0, 1, fix)
+        if a < x[0] and x[1] < b:
+            inside.append(i)
+        # Closed intervals share a point iff they intersect pairwise.
+        # A conflicting pair cannot both be forced inside the same tie.
+        for u, q, z in rows:
+            if p[1] < q[0] or q[1] < p[0] or y[1] < z[0] or z[1] < y[0]:
+                conflicts.append((min(x[0], u[0]), max(x[1], u[1])))
+        rows.append((x, p, y))
+
+    def widening(column):
+        if inside:
+            lo = max(inside, key=lambda i: rows[i][column][0])
+            hi = min(inside, key=lambda i: rows[i][column][1])
+            gap = rows[lo][column][0]-rows[hi][column][1]
+            if gap > 0:
+                return dict(extra_half_width=gap/2, witness=[lo, hi])
+        return dict(extra_half_width=0, witness=[])
+
+    outliers = _plateau_outliers([rows[i] for i in inside])
+    return report(pair=pair, T_K=T_K, tie_x_first=tie_x_first, interior_rows=inside, anchor=anchor,
+                  layer=dict(excluded=bool(inside), **_widest_tie((r[0] for r in rows), anchor)),
+                  bulk=dict(excluded=bool(outliers), minimum_incompatible_rows=outliers,
+                            pressure_Pa=widening(1), y_first=widening(2), **_widest_tie(conflicts, anchor)),
+                  basis="One binary equilibrium bubble branch at common T, no carrier gas. Layer x cannot "
+                        "lie strictly inside the tie. Bulk liquid x there requires common P and y. "
+                        "Widths bound any surviving open tie, optionally containing anchor strictly. "
+                        "A surviving interval does not establish coexistence. Row indices start at zero.")
+
+
+def tie_compression(pair, T_K, pressure_Pa, tie_x_first, vapor, volume_span_cm3_mol, log_correction_span):
+    """Test a proposed tie at a different pressure from each vapor sample."""
+    pair_check(pair)
+    fix = ("Supply one binary isotherm with pressure and both compositions, a common liquid reference "
+           "pressure, and bounds on molar volume variation across compositions along each pressure "
+           "path and on the span of log vapor fugacity coefficient ratios.")
+    a, b = _band(tie_x_first, 0, 1, fix)
+    check(a < b and bounded(pressure_Pa, 1, 1e10) and bounded(T_K, 1, 1e4)
+          and bounded(volume_span_cm3_mol, 0, 1e7) and bounded(log_correction_span, 0, 1e3)
+          and isinstance(vapor, list) and 2 <= len(vapor) <= 256, "invalid pressure transfer test", fix)
+    limits = {}
+    for i, row in enumerate(vapor):
+        check(isinstance(row, dict) and row.keys() == {"x_first", "pressure_Pa", "y_first"},
+              "expected paired pressure and fraction bands", fix)
+        l, h = _band(row["x_first"], 0, 1, fix)
+        p, q = _band(row["pressure_Pa"], 1, 1e10, fix)
+        u, v = _band(row["y_first"], 1e-9, 1-1e-9, fix)
+        if a < l and h < b:
+            check(min(b-h, l-a) >= 1e-12, "unresolved distance to a tie endpoint", fix)
+            dp = max(abs(pressure_Pa-p), abs(pressure_Pa-q))*1e-6
+            limits[i] = (u, v, dp/(b-h), dp/(l-a))
+    # The vapor supplies a support slope at x. Transporting its right
+    # secant to b gives a lower bound on the common slope at P0. The
+    # left secant to a gives an upper bound. RT times log odds cancels
+    # the common gas standard states when comparing two such bounds.
+    correction, volume, impossible = 0., 0., False
+    witness, limiting = [], []
+    for i, (y, _, right, _) in limits.items():
+        for j, (_, z, _, left) in limits.items():
+            if y <= z:
+                continue
+            gap = log1p((y-z)/z)+log1p((y-z)/(1-y))
+            slope = (right+left)/(R*T_K)
+            need = gap-slope*volume_span_cm3_mol
+            if need > correction:
+                correction, witness = need, [i, j]
+            if gap > log_correction_span:
+                if not slope:
+                    impossible, limiting = True, [i, j]
+                elif not impossible and (gap-log_correction_span)/slope > volume:
+                    volume, limiting = (gap-log_correction_span)/slope, [i, j]
+    check(isfinite(volume), "unresolved volume requirement", fix)
+    status = "incompatible" if correction > log_correction_span else "unresolved"
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, tie_x_first=tie_x_first,
+                  status=status if len(limits) >= 2 else "insufficient", included_indices=list(limits),
+                  minimum_log_correction_span=correction, correction_witness=witness,
+                  minimum_volume_span_cm3_mol=None if impossible else volume, volume_witness=limiting,
+                  impossible_at_any_volume_span=impossible,
+                  basis="Necessary secant test for one liquid tie at reference pressure. Assumes common T, "
+                        "equilibrium vapor supports and a convex liquid Gibbs surface with bounded volume "
+                        "variation throughout compression. No proof of coexistence. Zero-based row indices.")
 
 
 def tie_heat(pair, T_K, pressure_Pa, tie_x_first, calorimetry):

@@ -326,6 +326,30 @@ observation by `--count N --balance-point SCALE OFFSET_G LABEL`, one `--feed-rea
 per slot and `--article-reading GRAMS` if the weighing includes an article.
 Reserve `--count` as the separator.
 
+## Replay a single weighing
+
+To preserve one selection without assigning it a frequency, run the built
+`recipe` example from the repository root. This coating example includes a final
+article indication. Omit `--article-reading` for feed-only documents.
+
+```sh
+data=crates/fchem-formulation/tests/data
+recipe_file="$data/recipes/illustrative-2k-pu-a.toml"
+weighing="$data/weighings/illustrative-2k-pu-a.toml"
+work=$(mktemp -d "${BUILD_SSD:?}/scratch/point.XXXXXXXX") || exit 1
+recipe weighed "$recipe_file" "$weighing" --save-point "$work/point.bin" \
+  --balance-point 1.01 -0.01 illustrative-selection \
+  --feed-reading polyester_diol 70 --feed-reading triol 10 --feed-reading solvent 40 \
+  --feed-reading catalyst 0.05 --feed-reading water 0.06 --feed-reading hdi_trimer 41.5 \
+  --article-reading 125
+recipe weighed "$recipe_file" "$weighing" --check-co2 --replay-point - < "$work/point.bin"
+```
+
+The file binds the original recipe and weighing document. Replay checks both, then
+recomputes the composition, retention and requested checks from the readings. Use
+a new file for each save. A point and a counted sample require their respective
+replay flags. The checksum detects damage and provides no proof of origin.
+
 ## Save the readings and repeat the calculation
 
 Use the built `fchem-formulation` example executable as `recipe` on your path. Run both
