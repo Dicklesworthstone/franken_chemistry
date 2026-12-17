@@ -53,7 +53,9 @@ class Surface:
         accept = np.array([max(0., s-CUTOFF) if k == "OH-O" else 0. for k, s in keys])
         donate = np.array([min(0., s+CUTOFF) if k == "OH-H" else 0. for k, s in keys])
         hb = np.outer(accept, donate)
-        self.energy = 4184*(.5*POL*ALPHA*(sigma[:, None]+sigma)**2+HB*(hb+hb.T))
+        misfit = .5*POL*ALPHA*(sigma[:, None]+sigma)**2
+        self.misfit = 4184*misfit
+        self.energy = 4184*(misfit+HB*(hb+hb.T))
 
     def _contacts(self, x, t):
         # The pair probabilities C_ij = p_i p_j Gamma_i Gamma_j exp(-W_ij/RT)

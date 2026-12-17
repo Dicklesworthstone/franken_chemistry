@@ -38,6 +38,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | At what temperature does a liquid separate? | [71 masked cloud temperatures](BATH.md#predicting-cloud-temperatures), [which isomers must differ](BATH.md#how-much-molecular-detail-matters) and [test a temperature or two layers](BATH.md#cloud-temperatures-and-uncertain-layers) |
 | Can molecular surfaces explain mixing heat and separation? | [97 mixing heats and 41 cloud temperatures](BATH.md#are-molecular-charge-surfaces-enough), [test entropy against calorimetry](BATH.md#can-a-heat-correction-alone-repair-the-split) and [try a split](BATH.md#try-a-surface-split) |
 | Does accurate vapor equilibrium imply accurate mixing entropy? | [Two masked vapor comparisons](BATH.md#pressure-and-vapor-composition) and [combine heat with vapor measurements on different grids](BATH.md#entropy-from-vapor-and-heat) |
+| Can the proposed liquid layers explain the measurements? | [Check both phases against heat and vapor](BATH.md#do-the-predicted-layers-explain-the-measurements) and [try phase selection](BATH.md#try-phase-selection) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
@@ -549,6 +550,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `ties-uncertainty`, `cloud-score`, `cloud-shape` | [Vary both layers](BATH.md#replay-the-liquid-layers) and [replay cloud temperatures and shared isomer limits](BATH.md#replay-the-cloud-temperatures). |
 | `cavity-score`, `cavity-diagnostic` | [Charge surfaces](BATH.md#replay-the-charge-surfaces), mixing enthalpy and phase stability with independent heat intervals. |
 | `vapor-score`, `vapor-replication`, `vapor-entropy`, `vapor-chords` | [Isothermal vapor experiments](BATH.md#replay-the-vapor-experiments), paired entropy bounds and composition sensitivity. The replication needs `pdftotext`. |
+| `vapor-equilibrium` | [Phase selection and lever rule](BATH.md#replay-the-vapor-experiments). Both vapor sources and all five heat panels, with SciPy and `pdftotext`. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |

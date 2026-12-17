@@ -206,6 +206,69 @@ def tie_heat(pair, T_K, pressure_Pa, tie_x_first, calorimetry):
                         "A compatible line cannot establish coexistence or the endpoint heats.")
 
 
+def capacity_shape(pair, T_K, pressure_Pa, pure_Cp_J_mol_K, calorimetry, *, tie_x_first=None):
+    """Test a predicted excess Cp curve with shared pure references at fixed x."""
+    pair_check(pair)
+    fix = ("Supply absolute molar Cp intervals for both pure liquids and mixtures at the same T and P, "
+           "with each feed's predicted excess Cp and the mole fraction of the first species.")
+    check(bounded(T_K, 1, 1e4) and bounded(pressure_Pa, 1e-9, 1e10)
+          and isinstance(calorimetry, list) and 1 <= len(calorimetry) <= 128
+          and isinstance(pure_Cp_J_mol_K, dict) and pure_Cp_J_mol_K.keys() == set(pair),
+          "invalid capacity panel", fix)
+
+    def box(x, interval, excess=0):
+        check(isinstance(interval, list) and len(interval) == 2
+              and all(bounded(v, 0, 1e7) for v in interval) and interval[0] <= interval[1],
+              "invalid absolute heat capacity interval", fix)
+        x, lo, hi, shift = (Fraction(str(v)) for v in (x, *interval, excess))
+        return x, lo-shift, hi-shift
+
+    def test(rows):
+        if len(rows) < 2:
+            return dict(status="insufficient", extra_half_width_J_mol_K=None)
+        # A line exists iff the concave envelope of lower bounds never
+        # exceeds the convex envelope of upper bounds. The largest gap
+        # occurs at a vertex of one of them. Keep the determining feeds.
+        lower, upper = {}, {}
+        for x, lo, hi in rows:
+            lower[x] = max(lower.get(x, lo), lo)
+            upper[x] = min(upper.get(x, hi), hi)
+        gap, witness = max((lower[x]-upper[x], [x]) for x in lower)
+        for sign, limits, targets in ((1, upper, lower), (-1, lower, upper)):
+            hull = _lower_chain(sorted((x, sign*v) for x, v in limits.items()))
+            for (a, u), (b, v) in zip(hull, hull[1:]):
+                for x, y in targets.items():
+                    if a < x < b:
+                        d = sign*y-((b-x)*u+(x-a)*v)/(b-a)
+                        if d > gap:
+                            gap, witness = d, [a, x, b]
+        return dict(status="incompatible" if gap > 0 else "unresolved",
+                    extra_half_width_J_mol_K=float(max(0, gap)/2),
+                    conflict_x_first=list(map(float, witness)) if gap > 0 else [])
+
+    pure = [box(x, pure_Cp_J_mol_K[k]) for x, k in zip((1, 0), pair, strict=True)]
+    if tie_x_first is not None:
+        check(isinstance(tie_x_first, list) and len(tie_x_first) == 2
+              and all(bounded(x, 0, 1) for x in tie_x_first) and tie_x_first[0] < tie_x_first[1],
+              "invalid coexistence interval", fix)
+    residuals, tie, indices = [], [], []
+    for i, row in enumerate(calorimetry):
+        check(isinstance(row, dict) and row.keys() == {"x_first", "Cp_J_mol_K", "excess_Cp_J_mol_K"}
+              and bounded(row["x_first"], 1e-9, 1-1e-9) and bounded(row["excess_Cp_J_mol_K"], -1e7, 1e7),
+              "invalid feed or excess heat capacity", fix)
+        x = row["x_first"]
+        residuals.append(box(x, row["Cp_J_mol_K"], row["excess_Cp_J_mol_K"]))
+        if tie_x_first is not None and tie_x_first[0] < x < tie_x_first[1]:
+            indices.append(i)
+            tie.append(box(x, row["Cp_J_mol_K"]))
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, n=len(calorimetry),
+                  shared_references=test(pure+residuals), unrestricted_references=test(residuals),
+                  tie=None if tie_x_first is None else dict(x_first=tie_x_first, included_indices=indices, **test(tie)),
+                  basis="At fixed x the absolute Cp minus predicted excess must be affine in x. "
+                        "Widen all retained bands equally, including pure bands when supplied to the test. "
+                        "Inside a persisting tie, test absolute Cp alone. A fit does not identify phases.")
+
+
 def vapor_entropy(pair, T_K, pressure_Pa, pure_pressure_Pa, vapor, calorimetry, *, virial=None):
     """Return necessary mixing entropy intervals without a solution model."""
     pair_check(pair)

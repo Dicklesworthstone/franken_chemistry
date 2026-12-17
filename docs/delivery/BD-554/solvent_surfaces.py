@@ -5,7 +5,7 @@ from math import dist, floor, fsum, pi
 from pathlib import Path
 from zipfile import ZipFile
 
-from thermal_estimates import check
+from thermal_estimates import bounded, check
 from thermal_surface import R_AVG
 
 ARCHIVE = "77d3a63870b3efe861a8f05aba60c40d75877b6e976ae92a5f284be1328bd066"
@@ -15,6 +15,7 @@ FILES = {"methanol": "METHANOL", "ethanol": "ETHANOL", "1-propanol": "N-PROPANOL
          "2,2-dimethylbutane": "2,2-DIMETHYLBUTANE", "2,3-dimethylbutane": "2,3-DIMETHYLBUTANE",
          "cyclohexane": "CYCLOHEXANE", "isooctane": "2,2,4-TRIMETHYLPENTANE",
          "benzene": "BENZENE", "toluene": "TOLUENE", "o-xylene": "O-XYLENE"}
+CATALOGUE = FILES | {"1-hexene": "1-HEXENE"}
 
 
 def sites(atoms, alcohol):
@@ -30,6 +31,7 @@ def sites(atoms, alcohol):
 def profile(text, alcohol, spacing=.001):
     import numpy as np
 
+    check(bounded(spacing, 1e-8, .03), "invalid surface charge bin spacing")
     lines = text.splitlines()
 
     def at(key):
@@ -79,11 +81,12 @@ def profile(text, alcohol, spacing=.001):
                 for (tag, index), a in sorted(bins.items()) if round(a, 9) > 0])
 
 
-def profiles(spacing=.001):
+def profiles(spacing=.001, *, names=FILES):
+    check(names and all(k in CATALOGUE for k in names), "unknown surface identity")
     path = Path("quarantine/HF_TZVP.zip")
     with path.open("rb") as stream:
         check(sha256(stream.read()).hexdigest() == ARCHIVE, "wrong LVPP archive")
         with ZipFile(stream) as archive:
-            return {k: profile(archive.read(name+".gout").decode("ascii"),
+            return {k: profile(archive.read(CATALOGUE[k]+".gout").decode("ascii"),
                                k in ("methanol", "ethanol", "1-propanol"), spacing)
-                    for k, name in FILES.items()}
+                    for k in names}

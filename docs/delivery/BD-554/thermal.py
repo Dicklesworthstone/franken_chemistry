@@ -16,6 +16,7 @@ import thermal_flash
 import thermal_cloud
 import thermal_layers
 import thermal_surface
+import thermal_response
 import thermal_entropy
 import thermal_history as history
 import thermal_witness as witness
@@ -510,11 +511,13 @@ def calculate(op, args):
                  "surface_cloud": thermal_surface.surface_cloud,
                  "surface_split": thermal_surface.surface_split,
                  "surface_equilibrium": thermal_surface.surface_equilibrium,
+                 "surface_response": thermal_response.surface_response,
                  "surface_entropy": thermal_surface.surface_entropy,
                  "liquid_entropy": thermal_surface.liquid_entropy,
                  "vapor_entropy": thermal_entropy.vapor_entropy,
                  "entropy_chords": thermal_entropy.entropy_chords,
                  "tie_heat": thermal_entropy.tie_heat,
+                 "capacity_shape": thermal_entropy.capacity_shape,
                  "solute_order": activity.solute_order,
                  "solute_bath": activity.solute_bath,
                  "solubility_order": activity.solubility_order,

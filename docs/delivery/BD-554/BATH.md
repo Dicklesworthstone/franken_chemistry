@@ -787,6 +787,56 @@ Both diagnostics sample model values over composition intervals. Changing
 decimal places. These numerical checks do not enclose continuous extrema.
 
 
+## Do the predicted layers explain the measurements?
+
+**Post-reveal diagnostic.** A lower-energy split changes both the
+calorimetric and vapor predictions. We refined the hull contacts until
+both component chemical potentials agreed, checked the supporting line
+on two grids and combined the layer heats by their mole shares. We used
+the common activities to predict a bubble pressure and vapor composition.
+This calculation treats each x as an overall liquid inventory. If a
+paper sampled one layer, that coordinate alone cannot specify the feed.
+
+For Reddy the joint hits rise from 1 to 5 out of 13. For Hwengwere they
+rise from 3 to 6 out of 15. All 28 return results. These scores still
+miss the original criteria. There is also a test independent of the
+predicted vapor values. With both layers present at one temperature,
+the equilibrium vapor has a single pressure and composition. Eight
+Reddy feed boxes lie inside the proposed split even allowing ±0.005 in
+x. At doubled reported widths their pressure intervals overlap, but the
+vapor fraction intervals miss a common value by 0.051. We did not
+assign the same uncertainties to the thesis.
+
+The heat comparison uses all 97 feeds with no refusals. Hits are within
+200 J/mol. Over the 82 alcohol feeds the mean absolute error falls from
+262.68 to 221.72 J/mol. Benzene + cyclohexane stays at 15/15 and has no
+predicted split.
+
+| Alcohol pair | Uniform hits | With phase selection | MAE (J/mol) | Inside proposed split | Extra heat half-width (J/mol) |
+|---|---:|---:|---:|---:|---:|
+| Ethanol + octane | 6/20 | 4/20 | 405.49 | 16 | 156.36 |
+| Ethanol + cyclohexane | 6/20 | 17/20 | 107.19 | 13 | 88.56 |
+| 1-Propanol + octane | 12/20 | 8/20 | 243.07 | 11 | 41.82 |
+| 1-Propanol + heptane | 6/22 | 13/22 | 139.36 | 10 | 18.05 |
+
+**All four proposed splits conflict with the heat data under these
+assumptions.** At fixed temperature and pressure only the mole shares
+change along a tie line. The two layer heats are fixed, so their average
+must be affine in overall x. We allowed any two endpoint heats. The
+last column gives the minimum additional symmetric widening needed for
+any line to pass through all retained heat boxes, after doubling each
+reported heat width and allowing ±0.005 mole fraction. Only boxes fully
+inside the predicted split count. These checks leave narrower gaps,
+different endpoints, impurities, incomplete equilibration and systematic
+measurement error open. They give no evidence of an actual split.
+
+For a nonnegative slope m, one box [l,h] × [L,U] allows intercepts
+between L − mh and U − ml. The gap between the largest lower bound
+and the smallest upper bound is piecewise linear in m. Minimize it at
+zero and the breakpoints of the two envelopes. A common open interval
+in x also allows arbitrarily steep lines. Reflect x to test negative
+slopes. Each unit of extra heat width closes two units of positive gap.
+
 ## Use the calculator
 
 Set `B` to this directory's absolute path. Save any request as JSON and run
@@ -932,9 +982,37 @@ and must correspond to the stated neutral alkanols or hydrocarbons.
   supply both `counts` and `parameters` as in `liquid_cloud`.
 
 
+### Try phase selection
+
+In the synthetic `surface_split` request above, change the operation to
+`surface_equilibrium` and add `"pure_pressure_Pa":{"A":3000,"B":2000}`
+to the inputs. The refined liquid mole fractions of A are about 0.01433
+and 0.98567. The total mixing heat is 272.31 J/mol and the vapor mole
+fraction of A is 0.6. Omitting the pure pressures skips the vapor readout.
+The supplied pressure identifies the liquid bath. The ideal vapor result
+estimates bubble pressure under the assumption that liquid activities
+change negligibly with pressure. The calculation uses NumPy, and SciPy
+when resolving a split. The search compares 256 and 512 grid intervals
+with additional points near the feed and pure limits. A narrow split
+can still fall between samples.
+
+To test the heat implication independently, send the following synthetic
+request to `thermal.py`. The middle reading exceeds the line between the
+other two by 100 J/mol. Widening all three intervals by 50 J/mol permits
+a horizontal line. The operation returns zero-based indices for the
+feeds it used. Fewer than two retained readings give `insufficient`.
+
+```json
+{"operation":"tie_heat","inputs":{
+  "pair":["A","B"],"T_K":298,"pressure_Pa":100000,"tie_x_first":[0.1,0.9],
+  "calorimetry":[{"x_first":[0.25,0.25],"excess_H_J_mol":[100,100]},
+                 {"x_first":[0.5,0.5],"excess_H_J_mol":[200,200]},
+                 {"x_first":[0.75,0.75],"excess_H_J_mol":[100,100]}]}}
+```
+
 ### Test a heat reading against a vapor measurement
 
-Run either synthetic request below with `python3 -IB "$B/thermal.py" -`
+Run each synthetic request below with `python3 -IB "$B/thermal.py" -`
 on standard input. Intervals include both endpoints. Pressures are
 absolute Pa and compositions are mole fractions of the first species.
 In this ideal example the pressure is 1250 Pa and the two partial
@@ -1160,11 +1238,15 @@ python3 -IB "$B/solvent_vapor.py" score
 python3 -IB "$B/solvent_vapor.py" replication
 python3 -IB "$B/solvent_vapor.py" entropy
 python3 -IB "$B/solvent_vapor.py" chords
+python3 -IB "$B/solvent_vapor.py" equilibrium
 ```
 
 `entropy` compares the first vapor panel with Lien's set 9.
 `chords` uses only the earlier charge surface inputs. It reruns
-all five heat panels, including the benzene control.
+all five heat panels, including the benzene control. `equilibrium`
+uses the five heat panels and both vapor tables, including the thesis.
+It checks separate homogeneous and phase-selected predictions, vapor
+plateaus and the linear heat constraint. This comparison needs SciPy.
 
 
 Replays are exposed. None of these studies grants validation, establishes
