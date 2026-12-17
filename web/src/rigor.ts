@@ -122,9 +122,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-57",
     "Look for evidence behind a refusal",
     "answer",
-    "Every flagged batch arrives with a conflict certificate from the Rust engine, re-checked before the page shows it.",
+    "Every flagged batch arrives with a conflict certificate from the Rust engine, re-checked before the page shows it. An audit sorts every refusal code by the evidence behind it.",
     ["Weigh a batch", "#weigh"],
-    "An audit of every refusal code for the evidence behind it.",
+    "Fix the six refusals that can still report an unknown result as an absence.",
     "#fbbf24",
   ],
   [
@@ -149,9 +149,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-60",
     "Check whether a gate can fail",
     "test",
-    "The weighing tests exercise both feasible batches and readings that conflict. A mutation audit built 359 variants of the molar-mass code, each with one small change. The tests now flag all but 12, and the audit argues that those 12 change nothing.",
+    "The weighing tests exercise both feasible batches and readings that conflict. A mutation audit built 359 variants of the molar-mass code, each with one small change. The tests now flag all but 12, and the audit argues that those 12 change nothing. The convergence-order gate fires once a planted error reaches 1.1 times its bound, and a copy built with a looser bound fails that check.",
     ["Read the mutation audit", "/rigor/MUTATION_AUDIT.md"],
-    "Measured detection floors, false-alarm counts on thousands of clean variants, and the same mutation audit for the other crates behind this page.",
+    "False-alarm counts on thousands of clean variants, and the same mutation audit for the other crates behind this page.",
     "#ff8f70",
   ],
   [
