@@ -525,6 +525,268 @@ program tracks rising and falling sequences over interval endpoints.
 Rounding a proposed height down to an endpoint preserves order and all
 existing hits. Repeated compositions must share one height.
 
+## Are molecular charge surfaces enough?
+
+**No.** The surface model distinguishes molecules with the same group
+counts. It still misses liquid separation badly. Even supplying measured
+mixing heats leaves an entropy problem in all four alcohol systems if
+the reported liquids are stable and homogeneous.
+
+### What we predicted
+
+We used the [LVPP 20.06 GAMESS HF/TZVP cavities](https://github.com/lvpp/sigma/releases/tag/20.06)
+and [GMHB1808 parameters](https://github.com/lvpp/sigma/tree/master/pars/GMHB1808).
+The quantum calculations provide the shape and surface screening charges
+of each molecule. The interaction parameters were fitted to infinite
+dilution activities. Some molecules occur in that fit. We did no fitting
+to these experiments. This is a semiempirical model with one geometry per
+molecule. See the [database paper](https://doi.org/10.1002/aic.16194)
+and [contact equations](https://dwsim.org/help/main/72-model-and-data.html).
+
+For example, at 300 K, 100 kPa and methanol mole fraction 0.4, the
+homogeneous model estimates 1625 J/mol mixing heat with 2-methylpentane
+and 1660 J/mol with 3-methylpentane. The charge inputs distinguish
+the two structures. The difference has no measurement support here,
+and the assumed uniform liquid may itself be unstable.
+
+We recorded the conditions and tests in `fc-bd-001-aqody` before scoring.
+Removing every response left the projected inputs unchanged. Prediction
+ran from those inputs alone. The output and input digests in
+[solvent_contact.py](solvent_contact.py) were locked before reveal.
+There was no independent custodian or training-set exclusion.
+
+* [Fang et al.](https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.05.020.html)
+  supplied the primary liquid mixing heats. We took all 15 binary points
+  at 298.2 K and 100 kPa in set 2. The model omits pressure dependence.
+* [Lien et al.](https://trc.nist.gov/ThermoML/10.1021/je020149l.html)
+  supplied the four secondary alcohol–hydrocarbon series at 323.15 K
+  and 101 kPa. The abstract exposed the sign and range of maxima before
+  prediction. The 82 individual heats remained masked. The two acetone
+  systems require a different hydrogen bond acceptor type.
+* [Hammami et al.](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.10.013.html)
+  supplied 41 visual transitions for methanol and cyclohexane at 101.32 kPa
+  in set 5. Trejo had already exposed this chemical pair. We searched
+  180–420 K for a single equilibrium cooling onset.
+
+The heat test required complete coverage, 80% within 200 J/mol and lower
+mean absolute error than ideal mixing, Original and Dortmund. We compared
+integral heats on the homogeneous branch. Errors are in J/mol.
+
+| Mixture | Surface hits | Surface MAE | Dortmund MAE |
+|---|---:|---:|---:|
+| Benzene + cyclohexane | 15/15 | 59.18 | 12.11 |
+| Ethanol + octane | 6/20 | 296.17 | 124.21 |
+| Ethanol + cyclohexane | 6/20 | 323.11 | 144.82 |
+| 1-Propanol + octane | 12/20 | 185.13 | 268.68 |
+| 1-Propanol + heptane | 6/22 | 247.79 | 91.05 |
+| Four alcohol series pooled | 30/82 | 262.68 | 155.58 |
+
+The surface model landed within the archive uncertainty on 0/15 primary
+and 1/82 secondary rows. The corresponding ideal MAEs were 627.93 and
+956.13 J/mol. Original gave 426.96 and 404.53 J/mol. No series met all criteria.
+
+The cloud test required all 41 estimates, 33 within 5 K and lower MAE
+than both controls on shared forecasts. The surface model returned 28,
+all too warm, with **0/41** hits. Thirteen searches failed to isolate one
+transition. MAE on the 28 common rows was 86.44 K for the surface model,
+14.75 K for Dortmund and 31.04 K for LLE. None hit any archive band.
+
+On the **previously exposed** Trejo series the surface model returned
+51/71, with 0/71 hits and MAE 103.62 K. On Dechambre's 18 interior layer
+pairs we compared the absolute difference in chemical potentials at the
+printed compositions. Averaging over all three species and rows within
+each ThermoML set gave 582, 609 and 696 J/mol for sets 1, 2 and 3.
+Dortmund gave 59, 145 and 104 J/mol. The original results above stand.
+
+### Can a heat correction alone repair the split?
+
+**Post-reveal diagnostic.** A candidate split conserves the measured feed
+by the lever rule. If its Gibbs energy is lower than that of the uniform
+liquid, the latter cannot be the equilibrium of this model. A search on
+a grid of 512 intervals found lower-energy splits at 50/82 alcohol feeds,
+0/15 benzene feeds and all 41 reported cloud temperatures, even at the
+upper ends of their temperature bands. In every such alternative,
+enthalpy favored splitting and entropy opposed it. These are model
+counterexamples. They do not identify the phases in the experiments.
+
+We then held the model's **total mixing entropy** fixed and allowed each
+heat to range anywhere inside its reported band. At fixed temperature the
+intervals for G = H − TS must admit a convex curve if every feed is a
+stable liquid. For three fractions a < x < b, write x = λa + (1 − λ)b.
+The lower limit at x must lie below or on the chord joining the upper
+limits at a and b. Checking all such chords suffices on this finite grid
+because the lower convex hull of the upper limits then fits every band.
+
+For a violation d in J/mol, allowing independent entropy changes of
+±e at interior points closes at most
+T e [1 + λ I(a > 0) + (1 − λ) I(b < 1)] of the gap. Pure references
+stay fixed. The largest required e is the minimum uniform radius on the
+grid. The implementation ignores gaps up to 10⁻⁷ J/mol for roundoff.
+
+| Pair | Feeds violating a chord | With doubled heat widths | Minimum e at doubled widths (J/mol/K) |
+|---|---:|---:|---:|
+| Benzene + cyclohexane | 0/15 | 0/15 | 0 |
+| Ethanol + octane | 5/20 | 4/20 | 1.077 |
+| Ethanol + cyclohexane | 1/20 | 1/20 | 0.046 |
+| 1-Propanol + octane | 7/20 | 5/20 | 1.079 |
+| 1-Propanol + heptane | 5/22 | 5/22 | 0.539 |
+
+Halving the charge grid step preserved all four incompatibilities. One
+doubled-width count for 1-propanol + heptane fell from five to four.
+The result assumes exact compositions, one bath and equilibrium liquid
+measurements. These bands are sensitivity cases without joint coverage.
+A positive radius gives a constraint on the entropy model under these
+assumptions. It supplies neither an entropy correction nor a unique
+microscopic mechanism.
+
+**Controls added after the surface diagnostic.** With the same measured
+heats, even at doubled widths, ideal mixing entropy and Original UNIFAC
+entropy also fail on all four alcohol systems. Dortmund fails on three.
+Ethanol + cyclohexane is the exception for Dortmund. No entropy choice
+tested here excludes benzene + cyclohexane. The inconsistency extends
+beyond the charge model. Independent activity measurements on the same
+single-phase samples would test the entropy interpretation.
+
+### How the surface calculation works
+
+[solvent_surfaces.py](solvent_surfaces.py) converts segment coordinates
+from bohr to Å, averages charge over neighboring patches and apportions
+area linearly between bins spaced 0.001 e/Å² apart. It keeps hydroxyl
+oxygen and its hydrogen separate from other sites.
+
+For site fractions p and symmetric contact energies W, the pair
+probabilities Cᵢⱼ = pᵢpⱼΓᵢΓⱼ exp(−Wᵢⱼ/RT) must have marginals p.
+[thermal_surface.py](thermal_surface.py) solves this balance and compares
+the segment log activities with their pure-liquid values. The volume
+Flory–Huggins term accounts for size. Differentiating the normalization
+at fixed composition gives a mean energy of Σ Cᵢⱼ Wᵢⱼ / 2 per segment.
+The factor of two counts each contact once. The calculation subtracts
+the same pure references for heat and for Gibbs energy. Cavity shape,
+volume and contact energies stay fixed with temperature.
+
+The binary cloud search compares tangent distances on grids of 128 and
+256 intervals with extra probes near the feed. It refuses disagreement
+of 0.05 K or more. Grid agreement cannot exclude a narrow gap between
+samples, a second crossing between temperatures, an optical delay or
+a competing crystal.
+
+
+## Pressure and vapor composition
+
+**Estimated. The surface forecast failed both tests.** At 323.15 K,
+Dortmund UNIFAC predicted both pressure and vapor composition within
+the chosen tolerances at 27 of 28 liquid compositions across two
+studies. That result did not carry over to mixing entropy.
+
+We chose ethanol and cyclohexane because we found a vapor experiment
+at the same temperature as the earlier flow calorimetry. The first
+test uses sets 14 and 15 of [Reddy, Benecke and Ramjugernath](https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.11.005.html).
+These are the cyclohexane and ethanol measurements in a paper titled
+for ether mixtures. The second uses [Hwengwere, Table 6-3, p. 60](https://researchspace.ukzn.ac.za/server/api/core/bitstreams/c4fd1b0d-820c-4526-bd5f-f2183e4ce43f/content#page=87),
+excluding both pure endpoints. In each study x and y are liquid and
+vapor **cyclohexane** mole fractions. Forecasts use the homogeneous
+liquid branch and an ideal vapor. We computed pure vapor pressures
+from the NIST WebBook Antoine tables for
+[cyclohexane](https://webbook.nist.gov/cgi/cbook.cgi?ID=C110827&Mask=4#Thermo-Phase)
+(Gaw and Swinton) and [ethanol](https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4#Thermo-Phase)
+(Ambrose and Sprake). The inputs include measured properties and
+empirical interaction parameters.
+
+Each forecast used a projection without mixture responses. Bead
+`fc-bd-001-q3pci` records the two SHA-256 pairs before each reveal.
+Published data, previous mixture studies and the calorimetry were
+accessible. We knew the first result before the second test. We
+cannot exclude training overlap or shared apparatus and have no
+independent custody of either holdout.
+
+A hit requires relative pressure error ≤5% **and** absolute vapor
+fraction error ≤0.03. The surface model needed 11/13 and then 13/15,
+with complete coverage and both mean absolute errors smaller than
+each group model's on that study. All arms returned every row.
+
+| Model | Reddy hits | MAE (kPa) | MAE (y) | Hwengwere hits | MAE (kPa) | MAE (y) |
+|---|---:|---:|---:|---:|---:|---:|
+| Surface | 1/13 | 3.478 | 0.0462 | 3/15 | 2.806 | 0.0364 |
+| Ideal | 0/13 | 18.978 | 0.1588 | 0/15 | 16.380 | 0.1892 |
+| Original | 7/13 | 0.789 | 0.0208 | 10/15 | 1.232 | 0.0166 |
+| Dortmund | 12/13 | 0.939 | 0.0126 | 15/15 | 0.940 | 0.0062 |
+
+## Entropy from vapor and heat
+
+**Post-reveal diagnostic.** Combine Reddy's paired observations with
+the 20 heats from [Lien et al., set 9](https://trc.nist.gov/ThermoML/10.1021/je020149l.html).
+Convert the calorimeter's ethanol fraction to 1 − x before matching.
+The experiments share a nominal temperature but use different pressures,
+compositions and materials. Even the cyclohexane purity information
+differs between the two archives. The recorded liquid phase labels do
+not show that every calorimeter outlet was a single equilibrated phase.
+
+At the calorimeter pressure P₀, use pure liquids as references. For each
+species, ln aᵢ = ln(yᵢ P / Pᵢˢᵃᵗ) + δᵢ. The supplied δᵢ must include
+
+* ln(φᵢ in the mixed vapor / φᵢ in the saturated pure vapor),
+* minus the integral of pure liquid molar volume from Pᵢˢᵃᵗ to P₀ divided by RT,
+* plus the integral of partial liquid molar volume from P to P₀ divided by RT.
+
+The last term follows the liquid at fixed composition. Zero corrections
+assume ideal gas behavior and negligible pressure effects. Changing P₀
+requires recalculating the corrections. These archives alone do not
+resolve them. At nominal values and zero corrections some activities
+exceed one. The calculator refuses that case because a stable solution
+cannot improve its Gibbs energy by releasing a pure component.
+
+The liquid fractions in the two studies need not coincide. At fixed T
+and P₀ the equilibrium mixing Gibbs energy g in units of RT is convex.
+Each vapor observation gives a support L(z) = z ln a₁ + (1−z) ln a₂.
+It touches g at the observed liquid fraction and lies below g elsewhere.
+For y in an interval, z ln y + (1−z) ln(1−y) reaches its minimum at
+an endpoint and its maximum at the allowed y closest to z. This keeps
+the two vapor fractions complementary.
+
+For a contact somewhere in [l,h], both log activities are nonpositive.
+The chord from pure 0 to the contact gives g(l) ≤ (l/h) max L(h).
+The other pure endpoint gives g(h) ≤ ((1−h)/(1−l)) max L(l).
+The lower convex hull of those caps bounds g from above. The largest
+lower support bounds it from below. The code rejects reversed activity
+ratios on separated feeds and support violations at hull vertices and
+support kinks. These are necessary checks. They cannot prove a joint fit.
+Finally Sₘᵢₓ = (Hₘᵢₓ − RTg)/T, with no fitted interpolation.
+
+### Sensitivity to the measurement assumptions
+
+Counts show how many of the 20 entropy intervals miss each modeled
+range. Reported widths use the archive compilers' expanded uncertainty
+estimates for heat, pressure and vapor composition. There is no
+independent composition-error estimate in these records. The extra
+widths are scenarios with no assigned coverage probability.
+
+| Assumptions | Surface | Ideal | Original | Dortmund |
+|---|---:|---:|---:|---:|
+| Reported widths, exact x, chosen pure pressures, δ = 0 | 17 | 19 | 17 | 20 |
+| Also allow ±0.005 in both liquid composition grids | 16 | 18 | 17 | 17 |
+| Also span all in-range Antoine estimates | 16 | 18 | 17 | 17 |
+| Also allow ±0.02 in each δ | 15 | 16 | 16 | 16 |
+| Double reported widths, ±0.005 in x, all pure estimates, ±0.05 in δ | 10 | 13 | 4 | 0 |
+
+In the last case all ten surface misses are high. Even allowing one
+shared additive shift leaves a difference of at least 0.050 J/mol/K
+between required corrections on the sampled grids. Dortmund's apparent
+success depends on the widths. The experiments do not establish a
+molecular cause. A useful next measurement would pair pressure, vapor
+composition and mixing heat from the same characterized liquid at
+323.15 K, with an independent check of vapor fugacity and phase identity.
+
+**Heat alone.** With doubled heat widths and ±0.005 in liquid fraction,
+the surface entropy still contradicts a convex Gibbs curve at four
+feeds each for ethanol + octane, 1-propanol + octane and 1-propanol +
+heptane. The earlier single conflict for ethanol + cyclohexane disappears.
+Benzene + cyclohexane retains zero. For all four models on five panels,
+zero composition width recovered all the original doubled-width counts.
+Both diagnostics sample model values over composition intervals. Changing
+16 subdivisions to 64 preserved all counts and the reported gaps at six
+decimal places. These numerical checks do not enclose continuous extrema.
+
+
 ## Use the calculator
 
 Set `B` to this directory's absolute path. Save any request as JSON and run
@@ -633,6 +895,106 @@ lower estimate of the gap for C in J/mol.
   "parameters":{"subgroups":{"CH2":["1",1,1],"OH":["5",1,1]},
                 "interaction_K":{"1":{"5":235},"5":{"1":235}}}}}
 ```
+
+### Try a surface split
+
+This synthetic liquid uses two equal-volume components. One is neutral
+on every patch and the other has equal areas at opposite charge densities.
+Run the request with `python3 -IB "$B/thermal.py" request.json` and NumPy.
+
+```json
+{"operation":"surface_split","inputs":{
+  "pair":["A","B"],"x_first":0.4,"pressure_Pa":100000,"T_K":298,
+  "profiles":{
+    "A":{"volume_A3":80,"bins":[["other",0,100]]},
+    "B":{"volume_A3":80,"bins":[["other",-0.008,50],["other",0.008,50]]}}}}
+```
+
+The candidate layers have A mole fractions 0.01367 and 0.98633. The
+first takes about 60.28% of the moles. The split lowers the modeled
+Gibbs energy by about 856 J/mol. An unresolved search leaves the phase
+question open. Each bin specifies site type (`other`, `OH-O` or `OH-H`),
+charge density in e/Å² and area in Å². These inputs are caller-supplied
+and must correspond to the stated neutral alkanols or hydrocarbons.
+
+* For `surface_liquid`, replace `pair` and `x_first` with
+  `"mole_fractions":{"A":0.4,"B":0.6}`. It estimates homogeneous
+  activities and excess Gibbs energy and enthalpy for two or three
+  components. This example gives 4244 J/mol excess enthalpy.
+* For `surface_cloud`, replace `T_K` with `"bracket_K":[160,600]`.
+  The numerical onset here is about 442.42 K.
+* For `surface_entropy`, replace `x_first` with `calorimetry`, a list
+  of one to 128 records like `{"x_first":0.4,"excess_H_J_mol":[3000,3100]}`
+  at one temperature and pressure. An incompatible result includes the
+  strongest chord. One compatible sample cannot establish stability.
+* For `liquid_entropy`, supply the same calorimetry, pair and bath.
+  Omit `profiles` for ideal mixing entropy. To test a group model,
+  supply both `counts` and `parameters` as in `liquid_cloud`.
+
+
+### Test a heat reading against a vapor measurement
+
+Run either synthetic request below with `python3 -IB "$B/thermal.py" -`
+on standard input. Intervals include both endpoints. Pressures are
+absolute Pa and compositions are mole fractions of the first species.
+In this ideal example the pressure is 1250 Pa and the two partial
+pressures are 500 and 750 Pa. The entropy interval collapses to about
+4.676 J/mol/K. The calorimetry can also use a different composition.
+
+```json
+{"operation":"vapor_entropy","inputs":{
+  "pair":["A","B"],"T_K":310,"pressure_Pa":101325,
+  "pure_pressure_Pa":{"A":[2000,2000],"B":[1000,1000]},
+  "vapor":[{"x_first":[0.25,0.25],"y_first":[0.4,0.4],"pressure_Pa":[1250,1250],
+            "ln_correction":{"A":[0,0],"B":[0,0]}}],
+  "calorimetry":[{"x_first":[0.25,0.25],"excess_H_J_mol":[0,0]}]}}
+```
+
+To calculate δ instead of supplying it, give the second virial
+coefficients Bᵢᵢ and B₁₂ at the bath temperature, plus volume bounds
+covering each pressure path. Use cm³/mol for all of these inputs.
+With j the other species, the gas contribution to RTδᵢ is
+(P − Pᵢˢᵃᵗ) Bᵢᵢ + P yⱼ² (2 B₁₂ − Bᵢᵢ − Bⱼⱼ). This follows from
+differentiating nP Σᵢⱼ yᵢ yⱼ Bᵢⱼ with respect to nᵢ at fixed T and P,
+then subtracting the pure saturated vapor contribution. See the
+[binary virial expansion](https://srdata.nist.gov/solubility/IUPAC/SDS-10/SDS-10.pdf#page=22).
+Liquid transfer adds (Pᵢˢᵃᵗ − P₀) Vᵢ + (P₀ − P) V̄ᵢ.
+The calculator evaluates the extrema at interval corners, including
+both pressure directions, then propagates each correction as a separate
+interval. Ignoring dependence at this last step can widen the result.
+
+This synthetic request gives log corrections about +0.011114 and
+−0.002073. The dilute-gas screen refuses any |BP/RT| above 0.1 at a
+relevant vapor pressure. This numerical cutoff cannot bound missing
+higher terms. We lack an independently checked set of all coefficients
+and volumes at 323.15 K for the historical samples, so none of these
+synthetic values enter either study.
+
+```json
+{"operation":"vapor_entropy","inputs":{
+  "pair":["a","b"],"T_K":310,"pressure_Pa":101325,
+  "pure_pressure_Pa":{"a":[80000,80000],"b":[40000,40000]},
+  "virial":{"pure_B_cm3_mol":{"a":[-400,-400],"b":[-1100,-1100]},
+            "cross_B_cm3_mol":[-350,-350],
+            "pure_volume_cm3_mol":{"a":[80,80],"b":[100,100]}},
+  "vapor":[{"x_first":[0.25,0.25],"y_first":[0.4,0.4],"pressure_Pa":[50000,50000],
+            "partial_volume_cm3_mol":{"a":[77,77],"b":[105,105]}}],
+  "calorimetry":[{"x_first":[0.25,0.25],"excess_H_J_mol":[0,0]}]}}
+```
+
+To test a proposed total entropy directly, use `entropy_chords`. This
+example fails at index 1 by 10 J/mol. Changing the second composition
+to [0.1,0.3] leaves the comparison unresolved. Supply entropy ranges
+across each composition box, including any interior extrema.
+
+```json
+{"operation":"entropy_chords","inputs":{
+  "pair":["A","B"],"T_K":310,"pressure_Pa":101325,
+  "readings":[
+    {"x_first":[0.5,0.5],"excess_H_J_mol":[-100,-100],"mixing_S_J_mol_K":[0,0]},
+    {"x_first":[0.2,0.2],"excess_H_J_mol":[-30,-30],"mixing_S_J_mol_K":[0,0]}]}}
+```
+
 
 ## Replay
 
@@ -749,6 +1111,61 @@ shasum -a 256 blind/*.json
 python3 -IB "$B/solvent_cloud.py" score
 python3 -IB "$B/solvent_cloud.py" shape
 ```
+
+### Replay the charge surfaces
+
+Use the three parameter files from the cloud replay. Add the following
+to the private `quarantine/` directory and keep all projections outside
+Git. These calculations use NumPy. `diagnostic` also needs
+`je0505321.json` and `j.fluid.2013.10.048.json` from the preceding replays.
+
+* [LVPP HF_TZVP.zip, release 20.06](https://github.com/lvpp/sigma/releases/download/20.06/HF_TZVP.zip)
+* [j.jct.2014.05.020.json](https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.05.020.json)
+* [je020149l.json](https://trc.nist.gov/ThermoML/10.1021/je020149l.json)
+* [j.fluid.2014.10.013.json](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.10.013.json)
+
+```sh
+mkdir blind
+python3 -IB "$B/solvent_contact.py" project >blind/input.json
+(cd blind && python3 -IB "$B/solvent_contact.py" predict <input.json >forecast.json)
+shasum -a 256 blind/*.json
+python3 -IB "$B/solvent_contact.py" score
+python3 -IB "$B/solvent_contact.py" diagnostic
+```
+
+
+### Replay the vapor experiments
+
+Use the private charge surface inputs above. Save these files under
+`quarantine/` with the displayed filenames.
+
+* [j.jct.2012.11.005.json](https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.11.005.json)
+* [C110827.html](https://webbook.nist.gov/cgi/cbook.cgi?ID=C110827&Mask=4) and [C64175.html](https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4), in bar and kelvin
+* [c4fd1b0d.pdf](https://researchspace.ukzn.ac.za/server/api/core/bitstreams/c4fd1b0d-820c-4526-bd5f-f2183e4ce43f/content) for the replication with `pdftotext`
+
+The projections and forecasts are checked separately against the hashes in
+[solvent_vapor.py](solvent_vapor.py). The second projection reads the
+coordinate column from the digest-checked thesis. We checked the extracted
+table against the scan after the forecast. Neither prediction command
+requires the experimental archive in its working directory.
+
+```sh
+mkdir vapor
+python3 -IB "$B/solvent_vapor.py" project >vapor/first.json
+python3 -IB "$B/solvent_vapor.py" second-inputs >vapor/second.json
+(cd vapor && python3 -IB "$B/solvent_vapor.py" predict <first.json >first.out)
+(cd vapor && python3 -IB "$B/solvent_vapor.py" predict <second.json >second.out)
+shasum -a 256 vapor/*
+python3 -IB "$B/solvent_vapor.py" score
+python3 -IB "$B/solvent_vapor.py" replication
+python3 -IB "$B/solvent_vapor.py" entropy
+python3 -IB "$B/solvent_vapor.py" chords
+```
+
+`entropy` compares the first vapor panel with Lien's set 9.
+`chords` uses only the earlier charge surface inputs. It reruns
+all five heat panels, including the benzene control.
+
 
 Replays are exposed. None of these studies grants validation, establishes
 the identity of a crystalline phase or supplies a measurement for the corpus.

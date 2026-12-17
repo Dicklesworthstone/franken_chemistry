@@ -1,0 +1,249 @@
+"""Cross experiment entropy limits for a stable binary liquid at common T and P."""
+from fractions import Fraction
+from itertools import product
+from math import exp, fsum, log, log1p
+
+from thermal_activity import _lower_chain, pair_check
+from thermal_estimates import R, bounded, check, report
+
+FIX = ("Supply paired total pressure and condensable vapor fractions, both pure vapor pressures, "
+       "log fugacity and pressure corrections to the calorimetry bath, and integral mixing heats. "
+       "Check composition, calibration, equilibrium and phase identity.")
+EPS = 1e-11  # Numerical comparison in units of RT, not measurement uncertainty.
+
+
+def _band(v, low, high):
+    check(isinstance(v, list) and len(v) == 2 and all(bounded(x, low, high) for x in v)
+          and v[0] <= v[1], "expected a finite ordered two-endpoint interval", FIX)
+    return tuple(v)
+
+
+def _two(data, pair, low, high):
+    check(isinstance(data, dict) and data.keys() == set(pair), "wrong reference species", FIX)
+    return [_band(data[k], low, high) for k in pair]
+
+
+def _fraction(v):
+    return _band(v, 1e-9, 1-1e-9)
+
+
+def _virial_rows(pair, t, bath, pure, vapor, model):
+    """First order in gas pressure. Liquid volumes bound the entire integration path."""
+    fix = ("Supply second virial coefficients at the bath temperature and pressure-path bounds "
+           "on liquid volumes in cm3/mol. For dense vapor supply an independent ln_correction instead.")
+    check(isinstance(model, dict) and model.keys() ==
+          {"pure_B_cm3_mol", "cross_B_cm3_mol", "pure_volume_cm3_mol"}, "invalid virial inputs", fix)
+    diag = _two(model["pure_B_cm3_mol"], pair, -1e7, 1e7)
+    cross = _band(model["cross_B_cm3_mol"], -1e7, 1e7)
+    volume = _two(model["pure_volume_cm3_mol"], pair, 1e-9, 1e7)
+    scale = 1e-6/(R*t)
+    rows = []
+    for row in vapor:
+        check(isinstance(row, dict) and row.keys() ==
+              {"x_first", "y_first", "pressure_Pa", "partial_volume_cm3_mol"},
+              "expected partial volumes without separate log corrections", fix)
+        partial = _two(row["partial_volume_cm3_mol"], pair, -1e7, 1e7)
+        ys = _fraction(row["y_first"])
+        pressures = _band(row["pressure_Pa"], 1e-9, 1e10)
+        # Low-density screening convention. Small second terms alone do
+        # not constrain the omitted third and higher virial coefficients.
+        check(all(scale*max(map(abs, b))*max(pressures[1], s[1]) <= .1
+                  for b, s in zip(diag, pure, strict=True))
+              and scale*max(map(abs, cross))*pressures[1] <= .1,
+              "second virial term outside dilute gas screen", fix)
+        corrections = {}
+        for i, name in enumerate(pair):
+            # RT ln(phi_i) = P [Bii + y_j^2 (2 Bij - Bii - Bjj)].
+            # After subtracting the pure vapor term the correction is
+            # multi-affine in P, Psat, y_j^2, the B's and volumes. Keep
+            # repeated pressures together and choose each signed endpoint.
+            limits = []
+            for p, ps, y in product(pressures, pure[i], ys):
+                w = p*((1-y) if i == 0 else y)**2
+                terms = ((p-ps-w, diag[i]), (2*w, cross), (-w, diag[1-i]),
+                         (ps-bath, volume[i]), (bath-p, partial[i]))
+                for side in (min, max):
+                    limits.append(scale*fsum(side(c*l, c*h) for c, (l, h) in terms))
+            corrections[name] = [min(limits), max(limits)]
+        rows.append(dict(x_first=row["x_first"], y_first=row["y_first"], pressure_Pa=row["pressure_Pa"],
+                         ln_correction=corrections))
+    return rows
+
+
+def _support(row, pair, pure):
+    """Extrema of z ln a1 + (1-z) ln a2 over one measured vapor interval."""
+    check(isinstance(row, dict) and row.keys() == {"x_first", "y_first", "pressure_Pa", "ln_correction"},
+          "expected a binary vapor observation and explicit corrections", FIX)
+    x = _fraction(row["x_first"])
+    y0, y1 = _fraction(row["y_first"])
+    p, q = _band(row["pressure_Pa"], 1e-9, 1e10)
+    (a, b), (c, d) = _two(row["ln_correction"], pair, -100, 100)
+    (s, t), (u, v) = pure
+    # A stable phase cannot exceed either pure activity. Enforce this
+    # before dropping the shared pressure and y, 1-y dependence.
+    y0 = max(y0, 1-v*exp(-c)/p-EPS)
+    y1 = min(y1, t*exp(-a)/p+EPS)
+    check(y0 <= y1, "no vapor composition respects both pure liquids", FIX)
+
+    def line(z, upper):
+        def vapor(y):
+            return z*log(y)+(1-z)*log1p(-y)
+
+        # Concave in y. The maximum is at y = z or the nearer endpoint.
+        if upper:
+            return z*(log(q/s)+b)+(1-z)*(log(q/u)+d)+vapor(min(max(z, y0), y1))
+        return z*(log(p/t)+a)+(1-z)*(log(p/v)+c)+min(vapor(y0), vapor(y1))
+
+    # The saturation pressure ratio is common across rows and cancels.
+    slopes = (log(y0)-log1p(-y0)+a-d, log(y1)-log1p(-y1)+b-c)
+    dy = log1p(-y0)-log1p(-y1)
+    kink = dy/(log(y1)-log(y0)+dy) if y1 > y0 else y0
+    return x, line, slopes, kink
+
+
+def _envelope(observations):
+    caps = {0.: 0., 1.: 0.}
+    for (l, h), line, (_, slope), _ in observations:
+        for (_, r), _, (other, _), _ in observations:
+            check(r >= l or other <= slope+EPS, "reversed activity ratio on disjoint feeds", FIX)
+        # The observation touches g at an unknown a in [l,h]. Project to l
+        # along the chord from 0 to a. Its height l*(u+(1/a-1)*v) for
+        # log activities u,v <= 0 increases with a. Reflect for h.
+        for x, bound in ((l, l/h*line(h, True)), (h, (1-h)/(1-l)*line(l, True))):
+            caps[x] = min(caps.get(x, 0.), bound)
+    return _chord_cap(caps)
+
+
+def _chord_cap(caps):
+    hull = _lower_chain(sorted(caps.items()))
+
+    def upper(x):
+        for (a, ga), (b, gb) in zip(hull, hull[1:]):
+            if x <= b:
+                return ((b-x)*ga+(x-a)*gb)/(b-a)
+        raise AssertionError("outside hull")
+
+    return upper
+
+
+def entropy_chords(pair, T_K, pressure_Pa, readings):
+    """Necessary convexity test with uncertain x, heat and total entropy."""
+    pair_check(pair)
+    fix = "Check the composition, integral heats and total mixing entropy intervals at a common liquid bath."
+    check(bounded(T_K, 1, 1e4) and bounded(pressure_Pa, 1e-9, 1e10)
+          and isinstance(readings, list) and 1 <= len(readings) <= 128, "invalid chord panel", fix)
+    caps = {0.: 0., 1.: 0.}
+    floors = []
+    for row in readings:
+        check(isinstance(row, dict) and row.keys() == {"x_first", "excess_H_J_mol", "mixing_S_J_mol_K"},
+              "expected feed, integral heat and total entropy intervals", fix)
+        l, h = _fraction(row["x_first"])
+        a, b = _band(row["excess_H_J_mol"], -1e7, 1e7)
+        c, d = _band(row["mixing_S_J_mol_K"], -1e6, 1e6)
+        floors.append((l, h, a-T_K*d))
+        # Project the largest possible Gibbs energy at the unknown feed
+        # to each end of its box via the opposite limiting composition.
+        cap = min(0., b-T_K*c)
+        for x, g in ((l, cap*l/h), (h, cap*(1-h)/(1-l))):
+            caps[x] = min(caps.get(x, 0.), g)
+    upper = _chord_cap(caps)
+    gaps = [g-max(upper(l), upper(h)) for l, h, g in floors]
+    blocked = [i for i, gap in enumerate(gaps) if gap > 1e-7]
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, blocked_indices=blocked,
+                  largest_gap_J_mol=max(gaps) if blocked else 0.,
+                  status="incompatible" if blocked else "unresolved",
+                  basis="Necessary numerical convexity test on independent intervals. Zero-based feed indices. "
+                        "An empty list does not show joint feasibility or identify phases.")
+
+
+def _line_radius(boxes, sign):
+    """Least additional heat half-width for H = b + m z, m >= 0 and z = sign*x."""
+    # For a feasible intercept b, low - m*z_max <= b <= high - m*z_min.
+    # The gap is a sum of two upper envelopes. Each term has form
+    # max(m*u - v), changing active point only at lower hull slopes.
+    # If all x boxes overlap on an open interval, an arbitrarily steep
+    # line can cross every box. Otherwise the final slope is nonnegative.
+    lower, upper = {}, {}
+    for l, h, low, high in boxes:
+        a, b = (l, h) if sign > 0 else (-h, -l)
+        lower[-b] = min(-low, lower.get(-b, -low))
+        upper[a] = min(high, upper.get(a, high))
+    if max(lower)+max(upper) < 0:
+        return Fraction(0)
+    hulls = [_lower_chain(sorted(pts.items())) for pts in (lower, upper)]
+    slopes = {Fraction(0)}
+    for hull in hulls:
+        slopes.update((d-c)/(b-a) for (a, c), (b, d) in zip(hull, hull[1:]) if d > c)
+    gap = min(sum(max(m*u-v for u, v in hull) for hull in hulls) for m in slopes)
+    return max(Fraction(0), gap/2)
+
+
+def tie_heat(pair, T_K, pressure_Pa, tie_x_first, calorimetry):
+    """Test the lever rule without predicting either phase's enthalpy."""
+    pair_check(pair)
+    fix = "Measure integral mixing heats for bulk feeds within one two-liquid interval at the same T and P."
+    a, b = _fraction(tie_x_first)
+    check(a < b and bounded(T_K, 1, 1e4) and bounded(pressure_Pa, 1e-9, 1e10)
+          and isinstance(calorimetry, list) and 1 <= len(calorimetry) <= 128, "invalid tie-line test", fix)
+    selected, boxes = [], []
+    for i, row in enumerate(calorimetry):
+        check(isinstance(row, dict) and row.keys() == {"x_first", "excess_H_J_mol"},
+              "expected feed and heat intervals", fix)
+        l, h = _fraction(row["x_first"])
+        low, high = _band(row["excess_H_J_mol"], -1e7, 1e7)
+        if a <= l and h <= b:
+            selected.append(i)
+            boxes.append(tuple(map(Fraction, (l, h, low, high))))
+    status, radius = "insufficient", None
+    if len(boxes) >= 2:
+        radius = min(_line_radius(boxes, sign) for sign in (1, -1))
+        status = "incompatible" if radius > 0 else "unresolved"
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, tie_x_first=tie_x_first,
+                  status=status, total=len(calorimetry), included_indices=selected,
+                  extra_half_width_J_mol=float(radius) if radius is not None else None,
+                  basis="Test any affine integral mixing heat on a proposed two-liquid interval. "
+                        "Only entire feed boxes inside the interval count. Zero-based indices. "
+                        "A compatible line cannot establish coexistence or the endpoint heats.")
+
+
+def vapor_entropy(pair, T_K, pressure_Pa, pure_pressure_Pa, vapor, calorimetry, *, virial=None):
+    """Return necessary mixing entropy intervals without a solution model."""
+    pair_check(pair)
+    check(bounded(T_K, 1, 1e4) and bounded(pressure_Pa, 1e-9, 1e10)
+          and all(isinstance(rows, list) and 1 <= len(rows) <= 128 for rows in (vapor, calorimetry)),
+          "invalid common bath or panel size", FIX)
+    pure = _two(pure_pressure_Pa, pair, 1e-9, 1e10)
+    if virial is not None:
+        vapor = _virial_rows(pair, T_K, pressure_Pa, pure, vapor, virial)
+    obs = [_support(row, pair, pure) for row in vapor]
+    upper = _envelope(obs)
+
+    def lower(l, h):
+        # Minimum of each concave lower support over the composition box.
+        return max(min(line(l, False), line(h, False)) for _, line, _, _ in obs)
+
+    # A lower support is piecewise linear with one possible interior kink.
+    for ends, _, _, kink in obs:
+        for z in (*ends, kink, 0., 1.):
+            check(lower(z, z) <= upper(z)+EPS, "activity support exceeds a Gibbs chord", FIX)
+    rows = []
+    for row in calorimetry:
+        check(isinstance(row, dict) and row.keys() == {"x_first", "excess_H_J_mol"},
+              "expected calorimetry intervals", FIX)
+        l, h = _fraction(row["x_first"])
+        low, high = _band(row["excess_H_J_mol"], -1e7, 1e7)
+        floor, cap = lower(l, h), max(upper(l), upper(h))
+        check(floor <= cap+EPS, "inconsistent Gibbs limits at calorimetry feed", FIX)
+        g = [R*T_K*(floor-EPS), R*T_K*(cap+EPS)]
+        rows.append(dict(x_first=[l, h], mixing_G_J_mol=g,
+                         mixing_S_J_mol_K=[(low-g[1])/T_K, (high-g[0])/T_K]))
+    basis = ("Necessary numerical bounds conditional on stable binary liquids at the stated bath. "
+             "Pure liquid references. Interval overlap cannot establish joint consistency or phase identity. ")
+    extra = {}
+    if virial is None:
+        basis += "Supplied log corrections include gas fugacity and pressure transfer."
+    else:
+        extra["ln_corrections"] = [r["ln_correction"] for r in vapor]
+        basis += ("Second virial approximation and bounded pressure-path volumes. Higher vapor terms omitted. "
+                  "Correction intervals detached from the vapor inputs after pressure transfer.")
+    return report(pair=pair, T_K=T_K, pressure_Pa=pressure_Pa, rows=rows, basis=basis, **extra)
