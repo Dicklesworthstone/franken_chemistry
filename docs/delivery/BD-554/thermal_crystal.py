@@ -360,6 +360,29 @@ def _ternary_excess_intervals(terms, vertices):
         yield entries, min(a, b), max(a, b)
 
 
+def _interpolate_excess(terms, vertices, values):
+    """Add vertex excess Hessians in place and bound interpolation error in operator norm."""
+    remainder = 0.
+    for (u, w, cross), factor, den, p, numerator in terms:
+        d = [dot(z, den) for z in vertices]
+        a = [dot(z, numerator) for z in vertices] if numerator is not None else [1.]*len(d)
+        lo, hi = min(d), max(d)
+        # For barycentric weights, E[a f(d)] - E[a] f(E[d])
+        # equals cov(a,f(d)) + E[a] times the Jensen gap. Bound
+        # covariance by the product of ranges / 4, and the gap
+        # by max(f'') times range(d)^2 / 8 for f(d) = d^(-p).
+        covariance = (max(a)-min(a))*(lo**-p-hi**-p)/4
+        gap = p*(p+1)*(hi-lo)**2/(8*lo**(p+2))
+        norm = abs(factor)*(max(abs(u), abs(w))+abs(cross))
+        remainder += norm*(covariance+max(a)*gap)
+        for row, n, divisor in zip(values, a, d, strict=True):
+            z = factor*n/divisor**p
+            row[0] += z*u
+            row[1] += z*w
+            row[2] += z*cross
+    return remainder
+
+
 def _ternary_curvature_floor(groups, t):
     """Bound the smaller eigenvalue of the mixing Hessian in x0, x1 with x2 = 1-x0-x1."""
     terms = _ternary_excess_terms(groups, t)
@@ -372,24 +395,7 @@ def _ternary_curvature_floor(groups, t):
         for x in vertices:
             a, b, c = ((2*m-z)/m**2 for m, z in zip(mids, x, strict=True))
             values.append([a+c, b+c, c])
-        remainder = 0.
-        for (u, w, cross), factor, den, p, numerator in terms:
-            d = [dot(z, den) for z in vertices]
-            a = [dot(z, numerator) for z in vertices] if numerator is not None else [1.]*len(d)
-            lo, hi = min(d), max(d)
-            # For barycentric weights, E[a f(d)] - E[a] f(E[d])
-            # equals cov(a,f(d)) + E[a] times the Jensen gap. Bound
-            # covariance by the product of ranges / 4, and the gap
-            # by max(f'') times range(d)^2 / 8 for f(d) = d^(-p).
-            covariance = (max(a)-min(a))*(lo**-p-hi**-p)/4
-            gap = p*(p+1)*(hi-lo)**2/(8*lo**(p+2))
-            norm = abs(factor)*(max(abs(u), abs(w))+abs(cross))
-            remainder += norm*(covariance+max(a)*gap)
-            for row, n, divisor in zip(values, a, d, strict=True):
-                z = factor*n/divisor**p
-                row[0] += z*u
-                row[1] += z*w
-                row[2] += z*cross
+        remainder = _interpolate_excess(terms, vertices, values)
         return min((a+b-hypot(a-b, 2*c))/2 for a, b, c in values)-remainder
 
     def floor(vertices, *, exchange_upper=False):

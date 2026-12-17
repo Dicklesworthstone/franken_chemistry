@@ -99,7 +99,8 @@ class LocalReplays(unittest.TestCase):
                      "transfer", "transfer-recheck", "transfer-order", "transfer-anchor",
                      "bath", "bath-audit", "bath-compare", "bath-direct",
                      "blend-score", "blend-plateau", "blend-saturation", "blend-challenge", "blend-carrier",
-                     "ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer")}
+                     "ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer",
+                     "ties-uncertainty", "cloud-score", "cloud-shape")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

@@ -422,6 +422,109 @@ the full tested range for rows 5–8. Identifying the sampled layer, measuring
 both phase inventories and confirming the crystal still matter. These
 chromatography data contain no naphthalene.
 
+### Varying both measured fractions in each layer
+
+**Post-reveal sensitivity.** The missing alkane widths above concern the
+ThermoML records. [Dechambre et al., Tables 1, 3 and 4](https://www.academia.edu/109106505/Towards_automated_characterisation_of_liquid_liquid_equilibria)
+give average relative uncertainties for **both** reported components in
+**both** phases. We used each printed fraction times its table's relative
+scale as a half-width, then repeated at twice that width. These are two
+sensitivity scenarios. They give no joint confidence level. Temperature
+and pressure stay at their nominal values. Methanol follows by closure.
+
+All three models still excluded simultaneous equilibrium on each of the
+18 interior pairs at both scales. For an individual species, the following
+counts require its two log activity ranges to be disjoint even at twice
+the published relative scale. Ranges are numerical outer estimates.
+
+| Model | Alkane / 18 | Methanol / 18 | Aromatic / 18 | Largest lower bound on aromatic gap (J/mol) |
+|---|---:|---:|---:|---:|
+| Original | 18 | 18 | 5 | 583 |
+| Dortmund | 15 | 18 | 4 | 522 |
+| LLE | 14 | 11 | 4 | 513 |
+
+In Table 4 rows 5, 6 and 8, **all three species** have separated
+potentials in all three models. Adding a term F(n₁,n₂) to total Gibbs
+energy has zero partial derivative with respect to n₃ at fixed n₁,n₂.
+Such a change alone cannot repair these rows under the stated assumptions.
+An interaction depending on composition through the total mole count can
+affect all three potentials. The test does not demand a three-body force.
+The distinction matters when choosing a new liquid model.
+
+The calculator bounds variations in the chemical potentials using
+Gibbs–Duhem and the Hessian of the mixing free energy. It checks common
+tangent heights as well as individual potentials. Subdivision only
+excludes a pair if every subregion separates. A finite search may leave
+possible pairs unresolved. Interval overlap alone establishes no match.
+
+## Predicting cloud temperatures
+
+[Trejo et al.](https://trc.nist.gov/ThermoML/10.1021/je0505321.html)
+report visual liquid–liquid transition temperatures for methanol with
+cyclohexane and the five hexane isomers. We supplied only identities,
+methanol mole fractions, 100 kPa and the existing parameter tables.
+The equilibrium calculation omits optical detection and cooling kinetics.
+We searched 180–420 K. The input and forecast digests are in
+[`solvent_cloud.py`](solvent_cloud.py) and `fc-bd-001-wnf64`.
+This was local masking with no independent custody or training exclusion.
+
+For a feed x and candidate liquid y, use dimensionless molar mixing
+energy g = Gₘᵢₓ/(RT). A homogeneous liquid loses stability against a
+split when its tangent rises above the energy at some other composition.
+We search the minimum of
+
+```text
+[g(y) − g(x) − g′(x)(y − x)] / (y − x)².
+```
+
+Dividing removes the ever-present zero at the feed. Its limit there is
+g″(x)/2. Enforcing g″(x) = 0 alone would miss separation into distinct
+compositions. We check a negative distance just below the calculated
+temperature and support over the full binary just above. Before reveal,
+five Dortmund cases exhausted the normalized subdivision search. The
+existing bulk tangent test resolved all five without changing any returned
+temperature. The first and second forecasts remain recorded in the Bead.
+
+**The primary LLE forecast failed.** It needed complete coverage, at least
+57 of 71 temperatures within 5 K and lower mean absolute error than each
+control on common rows. Refusals miss. Errors in the table are in kelvin.
+
+| Model | Returned | Within 5 K / 71 | Within archive band / 71 | Returned MAE | MAE on 38 common rows |
+|---|---:|---:|---:|---:|---:|
+| Original | 38 | 0 | 0 | 85.56 | 85.56 |
+| Dortmund | 71 | 0 | 0 | 23.02 | 20.22 |
+| LLE | 71 | 6 | 2 | 35.66 | 23.32 |
+
+All 33 Original refusals still favored separation at the upper search
+limit. Dortmund overestimated the acyclic series on average and
+underestimated the cyclic one. A shared temperature shift cannot resolve
+both directions of error.
+
+### How much molecular detail matters?
+
+**Post-reveal diagnostic.** With one miscibility gap at each temperature
+and a single onset on cooling, the set of compositions above any chosen
+cloud-temperature threshold must be an interval. The cloud curve can rise
+and then fall, with no interior valley. We used this restriction to test
+shared curves without interpolating the measured temperatures.
+
+* A formula-only curve shared across all five acyclic isomers could hit
+  at most 43/60 within 5 K, or 29/60 inside the reported bands. Covering
+  all 60 would require a uniform tolerance of at least 11.52 K.
+* The two methylpentanes have identical subgroup counts in each model.
+  Their grids have no matched composition. One shared curve can pass
+  through all 22 reported bands, with minimum uniform tolerance 1.45 K.
+  These data alone do not establish a need for a methyl-position term.
+* Each of the six systems individually admits a curve inside all its
+  reported bands when treating the supplied compositions as exact.
+
+The least unimodal majorant of the lower endpoints is the smaller of the
+running maxima from each side. A uniform expansion of both ends closes
+twice that expansion in a gap. For maximum hit counts, the dynamic
+program tracks rising and falling sequences over interval endpoints.
+Rounding a proposed height down to an endpoint preserves order and all
+existing hits. Repeated compositions must share one height.
+
 ## Use the calculator
 
 Set `B` to this directory's absolute path. Save any request as JSON and run
@@ -498,6 +601,38 @@ One coordinate gives no phase amounts. The solver refuses when it finds
 multiple supported pairs or cannot resolve distinct branches. Both operations
 return estimates, assume at most two liquids and omit pressure corrections,
 solid competition and vapor.
+
+### Cloud temperatures and uncertain layers
+
+The following synthetic symmetric mixture starts separating near
+351.635 K. The numerical bracket checks the two sides of the computed
+transition. It does not describe experimental error. Supply a window
+containing one cooling transition. The grid can miss narrow reentrant
+regions. Reversed, unresolved or repeated crossings detected by the
+search refuse.
+
+```json
+{"operation":"liquid_cloud","inputs":{
+  "pair":["A","B"],"pressure_Pa":101325,"x_first":0.25,"bracket_K":[120,620],
+  "counts":{"A":{"CH2":2},"B":{"OH":2}},
+  "parameters":{"subgroups":{"CH2":["1",1,1],"OH":["5",1,1]},
+                "interaction_K":{"1":{"5":235},"5":{"1":235}}}}}
+```
+
+This request tests whether any two layers in the specified ranges can
+share chemical potentials. The third fraction is one minus the first
+two. The two ranges within each layer must stay inside the simplex at
+every corner. The result excludes this pair and reports a positive
+lower estimate of the gap for C in J/mol.
+
+```json
+{"operation":"liquid_layer_test","inputs":{
+  "layers":[{"A":[0.01,0.03],"B":[0.14,0.16]},{"A":[0.01,0.03],"B":[0.69,0.71]}],
+  "balance_species":"C","T_K":300,"pressure_Pa":101325,
+  "counts":{"A":{"CH2":1,"OH":1},"B":{"CH2":2},"C":{"OH":2}},
+  "parameters":{"subgroups":{"CH2":["1",1,1],"OH":["5",1,1]},
+                "interaction_K":{"1":{"5":235},"5":{"1":235}}}}}
+```
 
 ## Replay
 
@@ -591,6 +726,28 @@ python3 -IB "$B/solvent_ties.py" score
 python3 -IB "$B/solvent_ties.py" diagnostic
 python3 -IB "$B/solvent_ties.py" consistency
 python3 -IB "$B/solvent_ties.py" transfer
+```
+
+For the separate four-coordinate sensitivity, add `quarantine/dechambre-ur.tsv`.
+Transcribe footnote a from Tables 1, 3 and 4 in order. Each line is the
+table number and four relative uncertainties in printed order (alkane
+then aromatic in phase 1, then the same in phase 2). Preserve all three
+decimals. Use ASCII tabs, no header and one LF per line. The digest
+covers the transcription. Run `python3 -IB "$B/solvent_ties.py" uncertainty`.
+
+### Replay the cloud temperatures
+
+Use a new private directory with the same three parameter files as for
+the liquid layers and [Trejo's ThermoML JSON](https://trc.nist.gov/ThermoML/10.1021/je0505321.json)
+at `quarantine/je0505321.json`. The shape diagnostic uses exposed readings.
+
+```sh
+mkdir blind
+python3 -IB "$B/solvent_cloud.py" project >blind/input.json
+(cd blind && python3 -IB "$B/solvent_cloud.py" predict <input.json >forecast.json)
+shasum -a 256 blind/*.json
+python3 -IB "$B/solvent_cloud.py" score
+python3 -IB "$B/solvent_cloud.py" shape
 ```
 
 Replays are exposed. None of these studies grants validation, establishes

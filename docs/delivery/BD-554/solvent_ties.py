@@ -9,15 +9,18 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import solvent_challenge as challenge
 from solvent_bath import nap, parameters, trial
+from solvent_blend import source
 from solvent_challenge import ISO, identities, inventory
 from solvent_score import locked
 from thermal_activity import _binary_vapor_liquid, _solute_models, liquid_tie_line
 from thermal_estimates import DomainError, R, check, report
 from thermal_flash import excludes_equilibrium, liquid_flash, potential_bands
+from thermal_layers import liquid_layer_test
 
 DOI = "10.1016/j.fluid.2013.10.048"
 SOURCE = "8772a906b8196829d5fcedd69dbd9706a0972db5197ab4c668028272e78aff17"
 LLE = "515d115c4e542edf750c21556dae148d2d84865f681a414c9613a7a6e9c3d7f9"
+RELATIVE = "44a55bb3b8c2fc64eb4577c82a7ccc39d47a3e32a3cf588797ae10c15aea9b6f"
 METHANOL, XYLENE = "methanol", "o-xylene"
 CYCLO, TOLUENE = "cyclohexane", "toluene"
 ARMS = ("original", "dortmund", "lle")
@@ -394,6 +397,69 @@ def consistency():
                         "about unreported errors. A surviving box does not establish coexistence.")
 
 
+def publication_scales(lines):
+    # Table numbers differ from ThermoML panel numbers. In the paper,
+    # the alkane-rich phase comes first, with alkane then aromatic.
+    result = {}
+    for line, (table, panel) in zip(lines, ((1, 1), (3, 3), (4, 2)), strict=True):
+        key, *values = line.split("\t")
+        widths = list(map(Decimal, values))
+        check(key == str(table) and len(widths) == 4 and all(0 < v < 1 for v in widths),
+              "invalid uncertainty table or composition scale")
+        result[panel] = widths
+    return result
+
+
+def layer_ranges(row, scales, multiplier, alkane, aromatic):
+    u, (x, y, v), _ = row
+    dv, dy, du, dx = scales
+
+    def span(value, scale):
+        delta = multiplier*value*scale
+        return [float(value-delta), float(value+delta)]
+
+    return [{alkane: span(u, du), aromatic: span(x, dx)},
+            {alkane: span(v, dv), aromatic: span(y, dy)}]
+
+
+def uncertainty():
+    """Vary all four coordinates together using the authors' table notes."""
+    doc = nap.paper(DOI, SOURCE)
+    inputs = locked(project(doc), INPUTS)
+    locked(project(doc, contrast=True), OTHER_INPUTS)
+    scales = publication_scales(source("dechambre-ur.tsv", RELATIVE))
+    obs, _ = observations(doc)
+    result = {}
+    for n, (t, _) in (CONTRAST | BATHS).items():
+        panel = result[str(n)] = {}
+        alkane, aromatic = (CYCLO, TOLUENE) if n == 1 else (ISO, XYLENE)
+        for arm in ARMS:
+            params = inputs["parameters"][arm]
+            assignments = counts(arm, contrast=n == 1)
+            series = panel[arm] = {}
+            for factor in (1, 2):
+                excluded, unresolved = [], []
+                gaps = {k: [] for k in assignments}
+                for i, row in enumerate(obs[n], 1):
+                    if not row[1][0]:
+                        continue
+                    layers = layer_ranges(row, scales[n], factor, alkane, aromatic)
+                    out = liquid_layer_test(layers, METHANOL, inputs["pressure_Pa"], t, assignments, params)
+                    (excluded if out["status"] == "excluded" else unresolved).append(i)
+                    for k, value in out["gap_floor_J_mol"].items():
+                        if value > 0:
+                            gaps[k].append((i, value))
+                series[str(factor)] = dict(excluded_rows=excluded, unresolved_rows=unresolved,
+                    by_species={k: dict(separated_rows=[i for i, _ in rows],
+                                         largest_floor_J_mol=int(max((v for _, v in rows), default=0)))
+                                for k, rows in gaps.items()})
+    return report(source=DOI, source_sha256=SOURCE, scales_sha256=RELATIVE, panels=result,
+                  basis="Exposed sensitivity at nominal T,P. One and two times the paper's average relative "
+                        "uncertainties on both measured fractions in both layers. No confidence level. "
+                        "One-based source rows excluding two binary repeats. Numerical gap floors rounded "
+                        "down to J/mol. A zero floor or unresolved box does not imply equilibrium.")
+
+
 def transfer():
     """Keep the previous crystal and volume assumptions and change only the liquid table."""
     doc = nap.paper(challenge.DOI, challenge.TARGET)
@@ -430,8 +496,10 @@ if __name__ == "__main__":
         result = diagnostic()
     elif mode == "consistency":
         result = consistency()
+    elif mode == "uncertainty":
+        result = uncertainty()
     elif mode == "transfer":
         result = transfer()
     else:
-        raise SystemExit("expected project, contrast, predict, score, diagnostic, consistency or transfer")
+        raise SystemExit("expected project, contrast, predict, score, diagnostic, consistency, uncertainty or transfer")
     sys.stdout.buffer.write(trial.encode(result))

@@ -56,6 +56,9 @@ REPLAYS = {
     "ties-diagnostic": ROOT / "docs/delivery/BD-554/solvent_ties.py",
     "ties-consistency": ROOT / "docs/delivery/BD-554/solvent_ties.py",
     "ties-transfer": ROOT / "docs/delivery/BD-554/solvent_ties.py",
+    "ties-uncertainty": ROOT / "docs/delivery/BD-554/solvent_ties.py",
+    "cloud-score": ROOT / "docs/delivery/BD-554/solvent_cloud.py",
+    "cloud-shape": ROOT / "docs/delivery/BD-554/solvent_cloud.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -112,6 +115,9 @@ REPORT_HASHES = {
     "ties-diagnostic": "5f9ef22399d2c14b8fb9128406209a89a633114e5f87d3c8959b4c39fb1fba8b",
     "ties-consistency": "d2c07e64c8507a6647b67f01e1b970faf57262f67382f1e90b51aa460168d83f",
     "ties-transfer": "2a4eace3ae874d6f893e725fd7f694d8be69ca01e8e818f6b55861d435152412",
+    "ties-uncertainty": "19cb2db0b8605fbe1b5f165dc09a7372f972561ea870fc9c9b1b74278e81d8e9",
+    "cloud-score": "24448774f3441d0342c1a3a8eae509dee5b0c5489221c409cb2da1c182bb47ef",
+    "cloud-shape": "c91c3fd205257b40f2defe7245f9cc82d2c60bcdeddfc09437c4c3628c9222d2",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -227,8 +233,10 @@ def replay_sources(name, workspace):
         command.append(name.removeprefix("bath-"))
     elif name in ("blend-score", "blend-plateau", "blend-saturation", "blend-carrier"):
         command.append(name.removeprefix("blend-"))
-    elif name in ("ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer"):
+    elif name in ("ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer", "ties-uncertainty"):
         command.append(name.removeprefix("ties-"))
+    elif name in ("cloud-score", "cloud-shape"):
+        command.append(name.removeprefix("cloud-"))
     elif name in ("transfer-recheck", "transfer-anchor"):
         command.append(name.removeprefix("transfer-"))
     elif name in ("wax-contrast", "wax-bath"):

@@ -13,6 +13,8 @@ import thermal_pressure
 import thermal_panel
 import thermal_activity as activity
 import thermal_flash
+import thermal_cloud
+import thermal_layers
 import thermal_history as history
 import thermal_witness as witness
 import joint
@@ -500,6 +502,8 @@ def calculate(op, args):
                  "binary_vapor": activity.binary_vapor,
                  "liquid_tie_line": activity.liquid_tie_line,
                  "liquid_flash": thermal_flash.liquid_flash,
+                 "liquid_cloud": thermal_cloud.liquid_cloud,
+                 "liquid_layer_test": thermal_layers.liquid_layer_test,
                  "solute_order": activity.solute_order,
                  "solute_bath": activity.solute_bath,
                  "solubility_order": activity.solubility_order,
