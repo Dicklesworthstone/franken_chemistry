@@ -1,0 +1,12 @@
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "A_menthol", package = "A", role = "matrix", smiles = "CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O", amount = "51.412" },
+  { name = "A_carrier", package = "A", role = "matrix", smiles = "CCCCCCCCCCO", amount = "1.588" },
+  { name = "B_thymol", package = "B", role = "matrix", smiles = "CC(C)c1ccc(C)cc1O", amount = "35.642" },
+  { name = "B_carrier", package = "B", role = "matrix", smiles = "CCCCCCCCCCO", amount = "11.358" },
+]
+[route]
+ops = ["premix A_menthol+A_carrier", "premix B_thymol+B_carrier", "mix A:B"]

@@ -94,6 +94,7 @@ class LocalReplays(unittest.TestCase):
                      "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms",
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",
+                     "clearing", "clearing-transfer",
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
                      "wax-ternary", "wax-weights", "wax-order", "solute", "solute-order", "solute-heat",
                      "transfer", "transfer-recheck", "transfer-order", "transfer-anchor",

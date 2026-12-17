@@ -14,6 +14,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 
 | Question | Program |
 |---|---|
+| Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
@@ -537,6 +538,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `pressure-missing` | [Missing readings](#bounding-a-missing-reading). Same two files as `pressure-transfer`. Runs `pressure_transfer.py --missing`. |
 | `pressure-branches` | [Competing crystals](#pressure-response-of-competing-crystals). Use the `thermal` workspace including the 2019 and 2014 pure-property sources. Runs `pressure_transfer.py --branches`. |
 | `pressure-joint` | [Shared melting curves and missing inputs](#sharing-pure-melting-curves). Uses the two pinned pressure files. Runs `pressure_transfer.py --joint`. |
+| `clearing`, `clearing-transfer` | [Mixing insert and separate transfer test](CLEARING.md#replay). Reproduce the masked forecasts, including both successes and failures. |
 | `lipid` | [Monoterpenes and two transfer studies](LIPID.md#replay). Checks the frozen forecasts, dose search, all 121 temperatures and four eutectics. |
 | `lipid-window` | [Divided reference](LIPID.md#divided-reference). Same workspace as `lipid`. Runs the post-reveal contrast and bath tests. |
 | `lipid-physics` | [Pure transition paths](LIPID.md#crystals-that-transform-before-melting). Same inputs as `lipid`. |

@@ -1,0 +1,400 @@
+[
+  {
+    "schema": "fchem.recipe.report.v1",
+    "ok": true,
+    "origin": "computed",
+    "scope": "conditional arithmetic",
+    "authority": "unadmitted",
+    "admitted": false,
+    "input": {
+      "schema": "fchem.recipe.v1",
+      "document_blake3": "a5d7a96814b773b282c214d60c7b81fe1626c22d5a6a4decfa34f63adea1c0fd",
+      "source_documents_verified": false
+    },
+    "formulation_id": "fchem:formulation:23c9fa52e03beabf028bddec075e164a57958f9cc49cbe35462e2fa8bc45b05e",
+    "entry_basis": {
+      "kind": "mass_g",
+      "amount_unit": "g",
+      "calculation_reference": "declared gram batch"
+    },
+    "slots": [
+      {
+        "name": "A_carrier",
+        "ingredient": {
+          "id": "fchem:ingredient:aec27071d67d6790ec653c8dac76080fa368c6a202d7b1e577868fc532df4ab7",
+          "kind": "molecule",
+          "reference": "fchem:molecule:3c1b507578e79214a7331b8c33c50f707dd15da16709a7c0dd95e6768eb18329",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "A",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "397/250",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "A_menthol",
+        "ingredient": {
+          "id": "fchem:ingredient:f50237f8bc139b870862eb4521d61fd7914c756d0cb2d0316365261148adc8a8",
+          "kind": "molecule",
+          "reference": "fchem:molecule:ec22dc9887b628591b2fc15e7ac85fecf974f14de00d98a2fcf791bd1567c0cb",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "A",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "12853/250",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "B_carrier",
+        "ingredient": {
+          "id": "fchem:ingredient:aec27071d67d6790ec653c8dac76080fa368c6a202d7b1e577868fc532df4ab7",
+          "kind": "molecule",
+          "reference": "fchem:molecule:3c1b507578e79214a7331b8c33c50f707dd15da16709a7c0dd95e6768eb18329",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "B",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "5679/500",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "B_thymol",
+        "ingredient": {
+          "id": "fchem:ingredient:d2d78209847e0d21d49ff895bb4094d3d113510f19e89f9d4f1abdbaaadf940e",
+          "kind": "molecule",
+          "reference": "fchem:molecule:87c93e8286b8620f01e528e9dd0d964a766dee53ddf8c686faf51155620fd51e",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "B",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "17821/500",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      }
+    ],
+    "bases": {
+      "feed": {
+        "total": "100",
+        "amount_unit": "g",
+        "fractions": {
+          "A_carrier": "397/25000",
+          "A_menthol": "12853/25000",
+          "B_carrier": "5679/50000",
+          "B_thymol": "17821/50000"
+        }
+      },
+      "package-A": {
+        "total": "53",
+        "amount_unit": "g",
+        "fractions": {
+          "A_carrier": "397/13250",
+          "A_menthol": "12853/13250"
+        }
+      },
+      "package-B": {
+        "total": "47",
+        "amount_unit": "g",
+        "fractions": {
+          "B_carrier": "5679/23500",
+          "B_thymol": "17821/23500"
+        }
+      }
+    },
+    "basis_steps": [
+      {
+        "basis": "feed",
+        "members": [
+          "A_carrier",
+          "A_menthol",
+          "B_carrier",
+          "B_thymol"
+        ],
+        "total": "100",
+        "relation": "feed_i = mass_i / sum(mass) (entry mass_g)"
+      },
+      {
+        "basis": "package-A",
+        "members": [
+          "A_carrier",
+          "A_menthol"
+        ],
+        "total": "53",
+        "relation": "package_i = amount_i / sum(amount over the package's slots)"
+      },
+      {
+        "basis": "package-B",
+        "members": [
+          "B_carrier",
+          "B_thymol"
+        ],
+        "total": "47",
+        "relation": "package_i = amount_i / sum(amount over the package's slots)"
+      }
+    ],
+    "route": {
+      "id": "fchem:route:c79b140e2e62477762d35da8c27a65753ad8482c87e7644b4296c40d3655cba8",
+      "operation_count": 2,
+      "operations": [
+        {
+          "kind": "mix",
+          "label": "premix",
+          "inputs": [
+            "A_menthol",
+            "A_carrier"
+          ]
+        },
+        {
+          "kind": "mix",
+          "label": "premix",
+          "inputs": [
+            "B_thymol",
+            "B_carrier"
+          ]
+        }
+      ],
+      "input_binding": null,
+      "final_streams": null
+    },
+    "candidate_design_id": "fchem:candidate:75fc78f66f55cacd9f763cc5288b15240d16e4e3e15e56fe1d4f27836102d380",
+    "target_index": null,
+    "balance_nominal": null,
+    "balance_range": null,
+    "achieved_index_nominal": null,
+    "achieved_index_range": null,
+    "compilation_receipts": []
+  },
+  {
+    "schema": "fchem.recipe.report.v1",
+    "ok": true,
+    "origin": "computed",
+    "scope": "conditional arithmetic",
+    "authority": "unadmitted",
+    "admitted": false,
+    "input": {
+      "schema": "fchem.recipe.v1",
+      "document_blake3": "3ddcb829589145489e4600feb53298f63c36e61a46229ca41bf56b9c4c69f9e0",
+      "source_documents_verified": false
+    },
+    "formulation_id": "fchem:formulation:23c9fa52e03beabf028bddec075e164a57958f9cc49cbe35462e2fa8bc45b05e",
+    "entry_basis": {
+      "kind": "mass_g",
+      "amount_unit": "g",
+      "calculation_reference": "declared gram batch"
+    },
+    "slots": [
+      {
+        "name": "A_carrier",
+        "ingredient": {
+          "id": "fchem:ingredient:aec27071d67d6790ec653c8dac76080fa368c6a202d7b1e577868fc532df4ab7",
+          "kind": "molecule",
+          "reference": "fchem:molecule:3c1b507578e79214a7331b8c33c50f707dd15da16709a7c0dd95e6768eb18329",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "A",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "397/250",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "A_menthol",
+        "ingredient": {
+          "id": "fchem:ingredient:f50237f8bc139b870862eb4521d61fd7914c756d0cb2d0316365261148adc8a8",
+          "kind": "molecule",
+          "reference": "fchem:molecule:ec22dc9887b628591b2fc15e7ac85fecf974f14de00d98a2fcf791bd1567c0cb",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "A",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "12853/250",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "B_carrier",
+        "ingredient": {
+          "id": "fchem:ingredient:aec27071d67d6790ec653c8dac76080fa368c6a202d7b1e577868fc532df4ab7",
+          "kind": "molecule",
+          "reference": "fchem:molecule:3c1b507578e79214a7331b8c33c50f707dd15da16709a7c0dd95e6768eb18329",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "B",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "5679/500",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      },
+      {
+        "name": "B_thymol",
+        "ingredient": {
+          "id": "fchem:ingredient:d2d78209847e0d21d49ff895bb4094d3d113510f19e89f9d4f1abdbaaadf940e",
+          "kind": "molecule",
+          "reference": "fchem:molecule:87c93e8286b8620f01e528e9dd0d964a766dee53ddf8c686faf51155620fd51e",
+          "specification": null,
+          "subassembly": null
+        },
+        "role": "matrix",
+        "package": "B",
+        "stage": null,
+        "volatile": false,
+        "commanded_amount": {
+          "value": "17821/500",
+          "unit": "g",
+          "mode": "exact_command"
+        },
+        "datasheet_inputs": [],
+        "capsule_core_fraction": null
+      }
+    ],
+    "bases": {
+      "feed": {
+        "total": "100",
+        "amount_unit": "g",
+        "fractions": {
+          "A_carrier": "397/25000",
+          "A_menthol": "12853/25000",
+          "B_carrier": "5679/50000",
+          "B_thymol": "17821/50000"
+        }
+      },
+      "package-A": {
+        "total": "53",
+        "amount_unit": "g",
+        "fractions": {
+          "A_carrier": "397/13250",
+          "A_menthol": "12853/13250"
+        }
+      },
+      "package-B": {
+        "total": "47",
+        "amount_unit": "g",
+        "fractions": {
+          "B_carrier": "5679/23500",
+          "B_thymol": "17821/23500"
+        }
+      }
+    },
+    "basis_steps": [
+      {
+        "basis": "feed",
+        "members": [
+          "A_carrier",
+          "A_menthol",
+          "B_carrier",
+          "B_thymol"
+        ],
+        "total": "100",
+        "relation": "feed_i = mass_i / sum(mass) (entry mass_g)"
+      },
+      {
+        "basis": "package-A",
+        "members": [
+          "A_carrier",
+          "A_menthol"
+        ],
+        "total": "53",
+        "relation": "package_i = amount_i / sum(amount over the package's slots)"
+      },
+      {
+        "basis": "package-B",
+        "members": [
+          "B_carrier",
+          "B_thymol"
+        ],
+        "total": "47",
+        "relation": "package_i = amount_i / sum(amount over the package's slots)"
+      }
+    ],
+    "route": {
+      "id": "fchem:route:af250e6a846d9ea694429fa4451c27ac85d09ffd38bfb68871d3a169e7448f18",
+      "operation_count": 3,
+      "operations": [
+        {
+          "kind": "mix",
+          "label": "premix",
+          "inputs": [
+            "A_menthol",
+            "A_carrier"
+          ]
+        },
+        {
+          "kind": "mix",
+          "label": "premix",
+          "inputs": [
+            "B_thymol",
+            "B_carrier"
+          ]
+        },
+        {
+          "kind": "mix",
+          "label": "mix",
+          "inputs": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "input_binding": null,
+      "final_streams": null
+    },
+    "candidate_design_id": "fchem:candidate:0a8144a3f7696b7ecab3e923be2c2bc9667d6dbd60b79252925b37212e8af587",
+    "target_index": null,
+    "balance_nominal": null,
+    "balance_range": null,
+    "achieved_index_nominal": null,
+    "achieved_index_range": null,
+    "compilation_receipts": []
+  }
+]
