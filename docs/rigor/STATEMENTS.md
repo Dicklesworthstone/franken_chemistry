@@ -36,7 +36,7 @@ See [`pinned`](../../crates/fchem-elements/src/table.rs), [`standard_atomic_weig
 
 Checks include [`an_element_without_a_standard_atomic_weight_refuses_unknown_element`](../../crates/fchem-elements/tests/table.rs), [`published_intervals_stay_intervals_and_uncertainty_values_become_their_interval`](../../crates/fchem-elements/tests/table.rs), [`planted_unprovenanced_element_refuses_the_pack_naming_the_element`](../../crates/fchem-elements/tests/table.rs).
 
-Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`.
+Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`, [`xcheck_exhaustive.rs`](../../crates/fchem-formula/tests/xcheck_exhaustive.rs) against `fchem-xcheck`.
 
 ## Commanded composition
 
@@ -156,7 +156,7 @@ See [`relative_molecular_mass`](../../crates/fchem-elements/src/molar_mass.rs), 
 
 Checks include [`planted_midpoint_molar_mass_is_caught_by_the_enclosure_property`](../../crates/fchem-elements/tests/molar_mass.rs), [`molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant`](../../crates/fchem-elements/tests/molar_mass.rs), [`refusals_are_typed`](../../crates/fchem-elements/tests/molar_mass.rs).
 
-Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`.
+Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`, [`xcheck_exhaustive.rs`](../../crates/fchem-formula/tests/xcheck_exhaustive.rs) against `fchem-xcheck`.
 
 ## One calibration for the whole batch
 

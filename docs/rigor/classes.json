@@ -123,7 +123,8 @@
           "crates/fchem-elements/tests/molar_mass.rs::refusals_are_typed"
         ],
         "independent": [
-          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck"
+          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck",
+          "crates/fchem-formula/tests/xcheck_exhaustive.rs with fchem-xcheck"
         ]
       },
       "rung": "independent"
@@ -147,7 +148,8 @@
           "crates/fchem-elements/tests/table.rs::published_intervals_stay_intervals_and_uncertainty_values_become_their_interval"
         ],
         "independent": [
-          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck"
+          "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck",
+          "crates/fchem-formula/tests/xcheck_exhaustive.rs with fchem-xcheck"
         ]
       },
       "rung": "independent"

@@ -101,12 +101,19 @@ class Statements(unittest.TestCase):
         self.assertEqual(rungs["weighing-command-match"], "consistency")
         self.assertEqual({rungs[k] for k in self.rows if k.startswith("kver-")}, {"certified"})
 
-    def test_removing_the_second_checker_test_drops_the_class(self):
-        path = "crates/fchem-formula/tests/xcheck_differential.rs"
-        dead = read(path).replace("#[test]", "")
-        for source in (lambda p: dead if p == path else read(p),
-                       lambda p: read(p).replace("fchem_xcheck::", "fchem_other::") if p == path else read(p)):
-            classes = self.classes(source=source)
+    def test_removing_the_second_checker_tests_drops_the_class(self):
+        # Two tests compare the engine with fchem-xcheck: the sampled differential (FW-58.03) and the
+        # exhaustive sweep (FW-64.03). Either one keeps the class. Losing both drops it.
+        paths = ("crates/fchem-formula/tests/xcheck_differential.rs",
+                 "crates/fchem-formula/tests/xcheck_exhaustive.rs")
+        for edit in (lambda p: read(p).replace("#[test]", ""),
+                     lambda p: read(p).replace("fchem_xcheck::", "fchem_other::")):
+            for path in paths:
+                self.assertNotEqual(edit(path), read(path))
+                classes = self.classes(source=lambda p, path=path: edit(p) if p == path else read(p))
+                self.assertEqual(classes["molar-mass-enclosure"]["rung"], "independent")
+                self.assertNotIn(path, " ".join(classes["molar-mass-enclosure"]["evidence"]["independent"]))
+            classes = self.classes(source=lambda p: edit(p) if p in paths else read(p))
             self.assertEqual(classes["molar-mass-enclosure"]["rung"], "certified")
             self.assertNotIn("independent", classes["molar-mass-enclosure"]["evidence"])
             self.assertNotIn("independent", classes["standard-atomic-weight-interval"]["evidence"])
