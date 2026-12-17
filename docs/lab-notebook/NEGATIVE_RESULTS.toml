@@ -209,7 +209,7 @@ bead = "fc-bd-001-yzzdo"
 failure = "Conflicting species assignments and duplicate series prevent treating the selected matches as independent confirmation."
 retry = "Recover unambiguous sample identities and deduplicate the series before using a match as a control."
 evidence = [
-  { path = "acoustic/RESULTS.md", sha256 = "b4587d85e0fbc95d7bfc9ed394a43f237ffbb7ce2a9798891e8e3efd41464385" },
+  { path = "acoustic/RESULTS.md", sha256 = "712c62b9c3f199b602ed6ead59ab22b425f40d75e6303918275f8ecd368c1e7b" },
   { path = "acoustic/audit.json", sha256 = "0cee857450d49de0e4eddb32ed5fb6969034e67b89a1a0d7df07a19cc1d911fe" },
 ]
 
@@ -220,7 +220,7 @@ bead = "fc-bd-001-6kfag"
 failure = "The joint timing and impedance requirement failed on 55 of 66 states in a separate ternary test."
 retry = "Measure density and sound speed together at independently prepared endpoints and the proposed midpoint."
 evidence = [
-  { path = "acoustic/RESULTS.md", sha256 = "b4587d85e0fbc95d7bfc9ed394a43f237ffbb7ce2a9798891e8e3efd41464385" },
+  { path = "acoustic/RESULTS.md", sha256 = "712c62b9c3f199b602ed6ead59ab22b425f40d75e6303918275f8ecd368c1e7b" },
   { path = "acoustic/ternary_scores.json", sha256 = "6d8eb2dc86e908ede7d61a4696e954f3c79aea0a3e55f73b5b059a8f5501166d" },
 ]
 
