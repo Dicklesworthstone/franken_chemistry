@@ -32,7 +32,7 @@ PANEL = {**TARGETS, 29: (4, 1), 31: (5, 1), 33: (6, 1), 35: (7, 1)}
 MODELS = ("ideal", "original", "dortmund")
 
 
-def tables():
+def tables(*, branched=False):
     """Use the archived Original and Dortmund tables with distinct group assignments."""
     check(__debug__, "enable the archived parameter checks")
     sys.path.insert(0, str(HERE.parents[1] / "lab-notebook/thermal-memory/extension"))
@@ -51,6 +51,8 @@ def tables():
     check(sha256(raw).hexdigest() == DORTMUND, "Dortmund source digest mismatch")
     expected = {"CH3": "1", "CH2": "1", "ACH": "3", "AC": "3", "ACCH3": "4", "OH (P)": "5",
                 "CH3CO": "9", "CY-CH2": "42", "CY-CH2O": "43", "CHCL3": "45"}
+    if branched:
+        expected.update({"CH": "1", "C": "1", "CH3OH": "6", "OH (S)": "5"})
     groups = {}
     interactions = {k: {} for k in sorted(set(expected.values()))}
     for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", raw.decode("utf-8"), re.S):

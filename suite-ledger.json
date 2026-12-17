@@ -304,14 +304,14 @@
     }
   ],
   "final": {
-    "tests": 843,
+    "tests": 866,
     "failures": 0,
     "errors": 0,
     "skips": 0,
     "named_not_passing": {},
-    "python": 735,
+    "python": 758,
     "web": 108,
-    "scope": "735 Python tests in 38 files and 108 web tests in 21 files on the recorded source hashes with a fresh local preview and prebuilt Rust WebAssembly. FW-60.02 covers public chemistry controls. FW-64.01 checks all 664 C1 through C12 alkane skeletons and FW-64.04 checks 4422 disjoint reactions from the declared 12 species. Each generated set counts as one web test. Forty-six opt-in replays of exposed sources are separate, including a synthetic assay exercise. Prior mutation results and original hashes remain above. No native Rust build, CI receipt or independent experimental validation.",
+    "scope": "758 Python tests in 39 files and 108 web tests in 21 files on the recorded source hashes with the recorded local preview and prebuilt Rust WebAssembly. FW-60.02 covers public chemistry controls. FW-64.01 checks all 664 C1 through C12 alkane skeletons and FW-64.04 checks 4422 disjoint reactions from the declared 12 species. Each generated set counts as one web test. Fifty-one opt-in replays of exposed sources are separate, including a synthetic assay exercise. Prior mutation results and original hashes remain above. No native Rust build, CI receipt or independent experimental validation.",
     "triester_checks": {
       "file": "docs/delivery/BD-554/test_thermal_crystal.py",
       "scope": "Each isolated copy failed its named test by assertion. All five passed together on unchanged sources.",
@@ -348,9 +348,9 @@
       "crates/fchem-molgraph/tests/fixtures/pubchem_nih_smoke.tsv": "a6fa554f360f03963df7f8bc8c3e527b0b16ad2f5d777c3c05d61e794e249f9b",
       "crates/fchem-molgraph/tests/smiles_read.rs": "0fd632afb2280a50773698c9dee237bff121ad346147c409ee212018e496e816",
       "docs/delivery/BD-554/ALCOHOLS.md": "91bf9fae691a90b7912fca15f4073255a86f27bafc837ecbb64792cc947a4703",
-      "docs/delivery/BD-554/BATH.md": "b6eab99b32bd5fa2a88abab3a8bc2859703b492ec966a5420e8fead82b70b351",
+      "docs/delivery/BD-554/BATH.md": "c1c6b36b373c84a830de2af85653b6d934ffa0492668a79e84c784096261a888",
       "docs/delivery/BD-554/LIPID.md": "d5bd4c39b016cde47639ab97a5452d8f7b1a7178f73d8fec10530a330ac985bd",
-      "docs/delivery/BD-554/README.md": "0985876795ff9faf72fc08b5ede68173830b581767122f58bf0cec63de5c5310",
+      "docs/delivery/BD-554/README.md": "093ebbb2358ac8e7741cf6ec3e1132e3e34c85514d017d9e3df47dcfc552f959",
       "docs/delivery/BD-554/TRIESTERS.md": "48402e545a560f925514d2c63e6fef7a4c9090ffd79609034eedeb448649266c",
       "docs/delivery/BD-554/alcohol_branches.py": "47279cc41d3f011fee92125fb838a19db9600ceb6435703f2855407f69a1c3c4",
       "docs/delivery/BD-554/alcohol_events.py": "bf73fb316d7ae03a82349b672b4d79385213417f03bd4498fd2a6a9e0108a24a",
@@ -375,10 +375,12 @@
       "docs/delivery/BD-554/melt_window.py": "680006c8fac193d290c26f35af99ea37f46910ba1d116c162afb1819f2940657",
       "docs/delivery/BD-554/pressure_transfer.py": "aafeac64c5ee51b2f03c9d782cc926991cbf21ba3a9815a5ff9098bb349dd52f",
       "docs/delivery/BD-554/reversible.py": "0d4e7cb595c63cd155df70ee41273f323dc131896470d6620f890b2f700cbd9c",
-      "docs/delivery/BD-554/solvent_bath.py": "a1635506a8aecaf86ac0365b6fd3f97902d97dfe7a5af539376dfa45a1ebd522",
+      "docs/delivery/BD-554/solvent_bath.py": "24482e9b2681040d59a0ff1316075151c1fd53891148da76749f7e501d6bc87f",
+      "docs/delivery/BD-554/solvent_blend.py": "b51cebb97c34d93f9b4d8f123c3bf87517fc1694bec67757a1e6c7f28a71272c",
+      "docs/delivery/BD-554/solvent_challenge.py": "1e9be9e0b4e2a4f17dded4058dba6f22fd6ed5c4baa1775f83a3ab629ec75403",
       "docs/delivery/BD-554/solvent_heat.py": "002923c935cb85e4ca33c033e719c00dcbe4a0c466e87c84c1d30a6a2c128bd2",
       "docs/delivery/BD-554/solvent_score.py": "37003feab09e9326a057eeeb0160a503492875c511a302ff91d089b821b64b42",
-      "docs/delivery/BD-554/solvent_transfer.py": "8ea095a200155b9b8e58daf0efc3cb8892462dca811383c508ceb08e374b93f7",
+      "docs/delivery/BD-554/solvent_transfer.py": "e93b28eb70a9f0538cbc0260fde8011880c7b74c00f8c56996e1c7c5888dc527",
       "docs/delivery/BD-554/solvent_trial.py": "e8c77f0bc20975f642a4d65c739ddc4677634f838575921e8db0ab7557a1f2f2",
       "docs/delivery/BD-554/test_joint.py": "ee603e34b7d317f7e277328657593d356afa398719f332c91c6df825f154e90b",
       "docs/delivery/BD-554/test_lipid_physics.py": "0928c77dc37ba76dce9341e18313c43bfa73a0a0c4a1acfd6ceaded7bc99c0f7",
@@ -387,6 +389,7 @@
       "docs/delivery/BD-554/test_research_cli.py": "d2cd550394bfa68d477d9454a09ed97bf21791b80647bbe89894496ed65b6dff",
       "docs/delivery/BD-554/test_reversible.py": "67bc9f85169866bba37d3be265521b153d55f030e811d2ef603ed2f4c6129faf",
       "docs/delivery/BD-554/test_solvent_bath.py": "ec270f766c9b6ec692f67e039f21c947e1a3756ea69ac2da1ccc216a179db133",
+      "docs/delivery/BD-554/test_solvent_blend.py": "c37b7b9c5ecda1e77fb475d289832b26dc55095c316e3c86cd96453eeca2afe1",
       "docs/delivery/BD-554/test_thermal.py": "bbdaa82a08519edeea9de6be96fe3668526f939e36060f52e7508696e2e5aa6e",
       "docs/delivery/BD-554/test_thermal_activity.py": "a8779c07c943bade91c9171092cda2995fb3323c8e8fa48ba861809c258eaefa",
       "docs/delivery/BD-554/test_thermal_crystal.py": "20913e9e6dc34f2c4b92967a6edb247db5518f84b51f1fec9279e17c1b9e968f",
@@ -394,9 +397,9 @@
       "docs/delivery/BD-554/test_thermal_panel.py": "aa0ab71bd15b3e9ca58d6a57984a202e0cb3279f2d3981cf49fd77d31fe0af49",
       "docs/delivery/BD-554/test_thermal_pressure.py": "31b35ae2f1b935cdec89ab4917930a026ff5dbaeca5a67676e229731c96e13f7",
       "docs/delivery/BD-554/test_thermal_witness.py": "bab540c14180dfe17d46a7e33527daf273d31328dc1918452a476d7dc29bb4c7",
-      "docs/delivery/BD-554/thermal.py": "511107d028f4eba8b1df45827e73e04231046ed9dd8e57427c35f91295835b3d",
-      "docs/delivery/BD-554/thermal_activity.py": "6a7a137c2314c3f19ffe80dd27ab493902ec1263f6777dce38a09c2b7b0d0669",
-      "docs/delivery/BD-554/thermal_crystal.py": "66a027084ef4ac1551563d0e6e337d91afc41d43ecf0e37540e9dc04adba842c",
+      "docs/delivery/BD-554/thermal.py": "89d212eacf48eea9343887cef91960cedc45f270ff83c740a8145dddb04e1d0b",
+      "docs/delivery/BD-554/thermal_activity.py": "a27447d828a61deb390ddd0b42523167afacbecb5cac1cd28feb3644ac136a27",
+      "docs/delivery/BD-554/thermal_crystal.py": "6849f2b6aa5cf9a5f759fed80fd1c46cdefdc1e1b9ca8494691af14d88084b45",
       "docs/delivery/BD-554/thermal_equilibrium.py": "a1d4c7aadeffbe3d5c2a85519546117cf3a008d81a31694c1a1bf15b4b962a0f",
       "docs/delivery/BD-554/thermal_estimates.py": "a5a48dec340df30bf3389aa7ee4c006821be74ab5ce46d4115be0958a68c6a92",
       "docs/delivery/BD-554/thermal_history.py": "d064111e33506bdf21e321705dcdcb368822a2647686845aa3b84cdbcf41f6e6",
@@ -424,7 +427,7 @@
       "planning/tools/check_negative_verdicts.py": "841a368166224db0ea9abff123c63acfdfc8fdffee478021565cba8e2cf5717e",
       "planning/tools/check_novelty.py": "c427b70c366a724a322150902bd5095b7a648b31eaf7aef13ec3b0146afe5687",
       "planning/tools/check_opensmiles.py": "14fb0d3648d0e6ad690bab7d7390d4cb818fd0ac9f16bfd40720f3b9286c8424",
-      "planning/tools/check_research_suite.py": "66f5cddc72eeb60fb9848be36e65d373e172d7eda0a4f27f7f4788a37165dca0",
+      "planning/tools/check_research_suite.py": "b465e159ff8924976668d9e08bbbb2835b68ad37f0e763d73c320bc21b320255",
       "planning/tools/check_standards.py": "c46a8139be33421d3f4323f2e429ec7094cb6bb644dfd92f77723ca8eb83f750",
       "planning/tools/check_statements.py": "dfce22bed93e7a42be4020cb43ddabb64bb08f740f799f25caf9bb3427478cf1",
       "planning/tools/check_trust_model.py": "954138d9a49b0212129c3777d789dbfe4ae273ead06f62ea082b141423c67fe7",
@@ -433,7 +436,7 @@
       "planning/tools/test_check_negative_verdicts.py": "8f24897857dddf06980453e8c1b87a50da976ece087f2a94f133703ab13983d6",
       "planning/tools/test_check_novelty.py": "cd9a8071c89982e0d6da710b6b410b1906ff1a52b3f9bb023a63d840d85fa931",
       "planning/tools/test_check_opensmiles.py": "741792706f2124d36f126fe7530b144100e1489b90ce20d69b34877ed271cc1b",
-      "planning/tools/test_check_research_suite.py": "b6763e21a058c84bfa08a635a34bd2b99084ab1612ab986c8279c6b228ccd161",
+      "planning/tools/test_check_research_suite.py": "86519ce3e0517753947b4b2df00c886c65cab9fdd1bba40ff3c1b186975ecd7c",
       "planning/tools/test_check_standards.py": "7ab6d726f1428f30b337a1d4968c84fc3930710ad1c5417df5dc6bb47217338e",
       "planning/tools/test_check_statements.py": "35f8b8d92bebc38b46e9c04504b90265622e4a26a77a5e220ba58dbcdef2150f",
       "planning/tools/test_check_trust_model.py": "9f27d48ea6f563503644b8e8d525108634870f637dc8be40b88e518bdf8308fa",
@@ -817,6 +820,13 @@
       ],
       "coverage": "Twelve new tests cover inverse solubility, rejection of a metastable root, common bath and binary order, repeated solvent weights, component numbering and reference isolation. All 17 deliberately altered calculations failed assertions. A separate calculation checked 36 primary and 222 conditional roots and 1728 activity samples. Two tests check molality conversion with rounding and the number of disjoint contradictions. Separate enumeration reproduced the eight order comparisons across both solvents, both source sets and both temperature allowances.",
       "limits": "Dortmund missed the primary threshold with 8/16 using the printed SDS component identities. The literal electronic reading gives 0/16. The 62/74 conditional hits reuse measured references. The five Chang versus Cui heptane conflicts share one observation. Adding the two transcribed neat-solvent endpoints from Dyshin gives eight pooled heptane conflicts requiring at least two inconsistent rows under the stated assumptions. The exposure and uncertain assay precision limit this diagnostic. No independent custody or phase confirmation."
+    },
+    "solvent_blend_checks": {
+      "tests": [
+        "docs/delivery/BD-554/test_solvent_blend.py"
+      ],
+      "coverage": "23 new tests cover binary vapor, liquid splits, ternary saturation, mass balance, trace and identity refusals, solvent exchange and scoring. Of 33 deliberate faults, 28 caused assertion failures and five caused test errors. Separate numerical checks covered 8991 pressure pairs, 45 Dyshin roots, 2400 curvature bounds, 37 two-liquid balances and potentials, six cloud point pairs and 612 solvent exchange differences. The checks share the bulk Gibbs model.",
+      "limits": "Hongo gave 54/57 Dortmund hits at factor 1.10 but only 9/57 at 2%. The Shayanfar primary failed with seven refusals. A separate forecast allowing splits gave 43/45 within factor 1.20 using a measured alcohol reference and 16/45 inside the expanded bands. The methanol shape and the solvent-only cloud points contradict model predictions under the stated assumptions. No independent custody, training exclusion or phase confirmation."
     }
   },
   "web_command": "OUT_DIR=<built site> bun test web/src web/browser",
@@ -867,11 +877,16 @@
       "bath",
       "bath-audit",
       "bath-compare",
-      "bath-direct"
+      "bath-direct",
+      "blend-score",
+      "blend-plateau",
+      "blend-saturation",
+      "blend-challenge",
+      "blend-carrier"
     ],
-    "passed": 46,
+    "passed": 51,
     "scope": "Opt-in local replays of exposed data, excluded from the public test count. See the Run section in docs/delivery/BD-554/README.md.",
-    "negative_control": "A separate invocation rejected the acoustic archive for crystal and an incomplete archive for acid-sources. The valid acid replay still passed. The command returned 1 and recorded both failures. The surface replay rejected a different solver revision and a modified masses input separately before prediction. The contact replay rejected one substituted trace among 270 and suppressed private paths in the failure report. The diacid runner rejected a missing archive, a changed forecast digest, a changed last-solid assignment and substitution of the abstract score for the original result. The triglyceride replay rejected a missing archive and separate byte changes to a source, the projection, the forecast and the older controls. It reproduced all results starting from only the five source files. The common bath replay rejected a missing archive and a one-byte change to the trilaurin source. The rounded triester readout rejected a missing archive. Its fixed 2% cutoff failed to resolve a 2 percentage point blank error. The triester assay uses synthetic 6% and 7% readings on exposed source cards. Missing inputs fail. The direct CLI also detected a between-card gap and inconsistent repeats. The alcohol replay refused a missing file and one extra byte. The complete original score, including only one pair median of five within 3 K, must reproduce. The liquid stability replay rejected separate single-byte changes to a calorimetry article and a WebBook transition table. The competing crystal and original UNIFAC replays each refused a missing archive and a changed SI transition table. The event and branch replays rejected a missing archive and an altered article. Prediction input reproduced with the archived property values removed. The transfer replays reject missing inputs and modifications to the alcohol article or lattice forecast. All four pressure replays rejected a missing archive and independent one-byte changes to either pressure source. Both lipid replays rejected missing archives and one-byte changes to each of the three study files. All 13 one-byte source perturbations across lipid-physics, wax and wax-contrast refused. The three new wax replays each rejected one-byte changes to each of five archive inputs. The wax-order replay rejected each of five one-byte source changes. Acid replays rejected a numeric replacement for a Boolean, a Boolean lot count and a 0.0001 K change to one diacid error that preserved its scoring bin. Both solute replays rejected a one-byte change to each of the three source archives. The solute-heat replay also rejected one-byte changes to either input archive. All 16 single-file changes across the four solvent transfer replays failed before a report was emitted. Removing all 45 measured heat values left the projection unchanged. The four bath replays rejected all 32 single-file changes. The projection reproduces without any solubility data and the forecast reproduces with the projection alone."
+    "negative_control": "A separate invocation rejected the acoustic archive for crystal and an incomplete archive for acid-sources. The valid acid replay still passed. The command returned 1 and recorded both failures. The surface replay rejected a different solver revision and a modified masses input separately before prediction. The contact replay rejected one substituted trace among 270 and suppressed private paths in the failure report. The diacid runner rejected a missing archive, a changed forecast digest, a changed last-solid assignment and substitution of the abstract score for the original result. The triglyceride replay rejected a missing archive and separate byte changes to a source, the projection, the forecast and the older controls. It reproduced all results starting from only the five source files. The common bath replay rejected a missing archive and a one-byte change to the trilaurin source. The rounded triester readout rejected a missing archive. Its fixed 2% cutoff failed to resolve a 2 percentage point blank error. The triester assay uses synthetic 6% and 7% readings on exposed source cards. Missing inputs fail. The direct CLI also detected a between-card gap and inconsistent repeats. The alcohol replay refused a missing file and one extra byte. The complete original score, including only one pair median of five within 3 K, must reproduce. The liquid stability replay rejected separate single-byte changes to a calorimetry article and a WebBook transition table. The competing crystal and original UNIFAC replays each refused a missing archive and a changed SI transition table. The event and branch replays rejected a missing archive and an altered article. Prediction input reproduced with the archived property values removed. The transfer replays reject missing inputs and modifications to the alcohol article or lattice forecast. All four pressure replays rejected a missing archive and independent one-byte changes to either pressure source. Both lipid replays rejected missing archives and one-byte changes to each of the three study files. All 13 one-byte source perturbations across lipid-physics, wax and wax-contrast refused. The three new wax replays each rejected one-byte changes to each of five archive inputs. The wax-order replay rejected each of five one-byte source changes. Acid replays rejected a numeric replacement for a Boolean, a Boolean lot count and a 0.0001 K change to one diacid error that preserved its scoring bin. Both solute replays rejected a one-byte change to each of the three source archives. The solute-heat replay also rejected one-byte changes to either input archive. All 16 single-file changes across the four solvent transfer replays failed before a report was emitted. Removing all 45 measured heat values left the projection unchanged. The four bath replays rejected all 32 single-file changes. The projection reproduces without any solubility data and the forecast reproduces with the projection alone. The five blend replays rejected all 28 single-source changes. Both Shayanfar forecasts reproduced with only the projection, which was unchanged after removal of all 55 ternary responses. Hongo predictions reproduced without any mixed pressure measurements."
   },
   "weighing_oracle": {
     "command": "bun web/src/weigh-oracle.ts 100000 --allow-legacy",

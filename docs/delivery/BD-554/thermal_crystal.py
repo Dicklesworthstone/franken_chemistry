@@ -1,6 +1,6 @@
 """Conditional melting estimates for straight chains, with parity-matched references."""
 from dataclasses import dataclass
-from math import exp, fsum, isfinite, log, sqrt
+from math import exp, fsum, hypot, isfinite, log, sqrt
 import re
 
 from liquidus import Groups, dot, liquidus
@@ -29,6 +29,10 @@ def _activity_data(counts, parameters, *, named, modified=False):
         fix = "Use Dortmund subgroups and directed [A (K), B, C (1/K)] triples from one parameter set."
     elif named:
         expected.update({"CH2O": "13", "CHCL3": "23"})
+    if named:
+        expected.update({"CH": "1", "C": "1", "CH3OH": "6"})
+        if modified:
+            expected["OH (S)"] = "5"
     check(isinstance(counts, list) and 1 <= len(counts) <= 64
           and all(isinstance(row, dict) and row and all(isinstance(k, str) and k.strip() == k and k
                   and type(n) is int and 1 <= n <= 10000 for k, n in row.items()) for row in counts),
@@ -41,9 +45,12 @@ def _activity_data(counts, parameters, *, named, modified=False):
         check(isinstance(entry, list) and len(entry) == 3 and isinstance(entry[0], str)
               and entry[0] and entry[0] == entry[0].strip()
               and (entry[0] == expected.get(name) or (not named and name not in expected))
-              and bounded(entry[1], 1e-6, 100) and bounded(entry[2], 1e-6 if named else 0, 100),
+              and bounded(entry[1], 1e-6, 100) and bounded(entry[2], 0 if not named or name == "C" else 1e-6, 100),
               "missing or mismatched subgroup", fix)
         groups[name] = entry
+    # A quaternary alkane carbon has zero exposed group area. Each
+    # molecule still needs positive total area for its pure reference.
+    check(all(any(groups[k][2] > 0 for k in row) for row in counts), "missing molecular surface", fix)
     main = {g[0] for g in groups.values()}
 
     def valid(value):
@@ -262,8 +269,13 @@ def _binary_curvature_floor(groups, t):
 
 def check_binary_tangent(x, groups, t, profile):
     """Test one liquid against all binary splits, allowing nonconvexity elsewhere."""
+    _check_tangent_region(x, groups, t, profile, 0., 1.)
+
+
+def _check_tangent_region(x, groups, t, profile, left, right):
+    """Support test on one interval containing a single point of contact."""
     fix = "Resolve liquid coexistence and its compositions, or supply more precise liquid data."
-    check(0 < x < 1, "unresolved binary composition", fix)
+    check(0 <= left < x < right <= 1, "unresolved binary composition", fix)
     z = [x, 1-x]
     check_group_curvature(z, groups, t)
     mu = [log(v)+g for v, g in zip(z, groups.log_gamma(z, t), strict=True)]
@@ -275,7 +287,7 @@ def check_binary_tangent(x, groups, t, profile):
     check(abs(gap(z)) <= 1e-9, "group activity and Gibbs energy disagree", fix)
     check(max(mu) <= 1e-10, "unstable liquid tangent against a pure liquid", fix)
     floor = _binary_curvature_floor(groups, t)
-    stack = [(0., x), (x, 1.)]
+    stack = [(left, x), (x, right)]
     for _ in range(1024):
         if not stack:
             return
@@ -300,6 +312,161 @@ def check_binary_tangent(x, groups, t, profile):
         if not isfinite(bound) or bound <= 1e-11:
             stack.extend(((a, mid), (mid, b)))
     raise DomainError("unresolved liquid tangent", fix)
+
+
+def _ternary_excess_terms(groups, t):
+    """Excess Hessian in x0, x1 with x2 = 1-x0-x1, divided by RT."""
+    r, q = groups.r, groups.q
+    v = getattr(groups, "volume", r)
+    columns = []
+    for area, energies in zip(zip(*groups.areas), zip(*groups.a), strict=True):
+        psi = [exp(-e/t) for e in energies]
+        columns.append((area, [dot(row, psi) for row in groups.areas]))
+
+    # Near the point where two liquid contacts merge, separate interval
+    # extremes lose cancellations to first order in triangle diameter.
+    # Interpolate the entire excess Hessian instead and bound only the
+    # second-order remainder. Each term is a symmetric, constant matrix
+    # times a(x)/d(x)^p. Both a and d are affine, and a is nonnegative.
+    terms = []
+
+    def add(u, w, factor, den, power=1, numerator=None):
+        i, j = u[0]-u[2], u[1]-u[2]
+        k, l = w[0]-w[2], w[1]-w[2]
+        terms.append(((i*k, j*l, (i*l+j*k)/2), factor, den, power, numerator))
+
+    # Expand the shape square in _group_curvature. The residual
+    # q ln q changes the coefficient of dq² from -5/q to -4/q.
+    add(v, v, 1, v, 2)
+    add(r, r, -5, r, 2, q)
+    add(r, q, 10, r)
+    add(q, q, -4, q)
+    for area, den in columns:
+        add(den, den, 1, den, 2, area)
+        add(area, den, -2, den)
+    return terms
+
+
+def _ternary_excess_intervals(terms, vertices):
+    """Enclose each scalar coefficient over the convex hull of the vertices."""
+    def limits(values):
+        sums = [dot(x, values) for x in vertices]
+        return min(sums), max(sums)
+
+    for entries, factor, den, p, numerator in terms:
+        d0, d1 = limits(den)
+        n0, n1 = limits(numerator) if numerator is not None else (1., 1.)
+        a, b = factor*n0/d1**p, factor*n1/d0**p
+        yield entries, min(a, b), max(a, b)
+
+
+def _ternary_curvature_floor(groups, t):
+    """Bound the smaller eigenvalue of the mixing Hessian in x0, x1 with x2 = 1-x0-x1."""
+    terms = _ternary_excess_terms(groups, t)
+
+    def affine(vertices):
+        # The tangent to 1/x at each coordinate midrange bounds the
+        # positive ideal terms below, including on a simplex edge.
+        mids = [(min(s)+max(s))/2 for s in zip(*vertices, strict=True)]
+        values = []
+        for x in vertices:
+            a, b, c = ((2*m-z)/m**2 for m, z in zip(mids, x, strict=True))
+            values.append([a+c, b+c, c])
+        remainder = 0.
+        for (u, w, cross), factor, den, p, numerator in terms:
+            d = [dot(z, den) for z in vertices]
+            a = [dot(z, numerator) for z in vertices] if numerator is not None else [1.]*len(d)
+            lo, hi = min(d), max(d)
+            # For barycentric weights, E[a f(d)] - E[a] f(E[d])
+            # equals cov(a,f(d)) + E[a] times the Jensen gap. Bound
+            # covariance by the product of ranges / 4, and the gap
+            # by max(f'') times range(d)^2 / 8 for f(d) = d^(-p).
+            covariance = (max(a)-min(a))*(lo**-p-hi**-p)/4
+            gap = p*(p+1)*(hi-lo)**2/(8*lo**(p+2))
+            norm = abs(factor)*(max(abs(u), abs(w))+abs(cross))
+            remainder += norm*(covariance+max(a)*gap)
+            for row, n, divisor in zip(values, a, d, strict=True):
+                z = factor*n/divisor**p
+                row[0] += z*u
+                row[1] += z*w
+                row[2] += z*cross
+        return min((a+b-hypot(a-b, 2*c))/2 for a, b, c in values)-remainder
+
+    def floor(vertices, *, exchange_upper=False):
+        # Ideal Hessian is a sum of positive rank-one terms. Bound each
+        # 1/x_i from below, retaining the off-diagonal solvent contribution.
+        a, b, c = (1/max(axis) for axis in zip(*vertices, strict=True))
+        lower = [a+c, b+c, c]
+        upper_cross = c
+        # At fixed solute x0 the solvent exchange direction is (0, 1, -1).
+        # Its ideal curvature is convex and maximized at a vertex.
+        upper = max(1/x[1]+1/x[2] for x in vertices) if exchange_upper else None
+        scale = a+b+2*c
+
+        for entries, low, high in _ternary_excess_intervals(terms, vertices):
+            for idx, z in enumerate(entries):
+                left, right = z*low, z*high
+                lower[idx] += min(left, right)
+                scale += max(abs(left), abs(right))
+                if idx == 1 and upper is not None:
+                    upper += max(left, right)
+                if idx == 2:
+                    upper_cross += max(left, right)
+
+        if upper is not None:
+            return upper+1e-12*scale
+        u, w, cross = lower
+        low = (u+w-hypot(u-w, 2*max(abs(cross), abs(upper_cross))))/2
+        if low <= 0 and all(max(s)-min(s) < .25 for s in zip(*vertices, strict=True)):
+            low = max(low, affine(vertices))
+        return low-1e-12*scale
+
+    return floor
+
+
+def check_ternary_tangent(x, groups, t, profile, *, second=None):
+    """Test the whole simplex, including changes to the solvent ratio."""
+    fix = "Resolve liquid coexistence and the composition of each liquid phase."
+    check_group_curvature(x, groups, t)
+    mu = [log(z)+g for z, g in zip(x, groups.log_gamma(x, t), strict=True)]
+    floor = _ternary_curvature_floor(groups, t)
+
+    def gap(y):
+        return fsum([profile(y)[0]/(R*t),
+                     *(z*(log(z)-m) for z, m in zip(y, mu, strict=True) if z)])
+
+    check(abs(gap(x)) <= 1e-9, "group activity and Gibbs energy disagree", fix)
+    check(max(mu) <= 1e-10, "unstable ternary tangent against pure liquid", fix)
+    if second is not None:
+        check_group_curvature(second, groups, t)
+        other = groups.log_gamma(second, t)
+        check(abs(gap(second)) <= 1e-9 and all(abs(log(z)+g-m) <= 1e-10
+              for z, g, m in zip(second, other, mu, strict=True)), "different liquid tangent planes", fix)
+    stack = [((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))]
+    for _ in range(16384):
+        if not stack:
+            return
+        tri = stack.pop()
+        # Convexity on the hull including the contact suffices. Else
+        # bound the tangent distance by a Taylor expansion from the
+        # centroid. A concave lower quadratic is minimized at a vertex.
+        if floor((*tri, x)) > 0 or (second is not None and floor((*tri, second)) > 0):
+            continue
+        y = [fsum(axis)/3 for axis in zip(*tri, strict=True)]
+        value = gap(y)
+        check(value >= -1e-10, "unstable ternary tangent against another composition", fix)
+        slope = [log(z)+g-m for z, g, m in zip(y, groups.log_gamma(y, t), mu, strict=True)]
+        curvature = floor(tri)
+        check(isfinite(curvature), "unresolved ternary curvature bound", fix)
+        if all(value+dot([a-b for a, b in zip(vertex, y, strict=True)], slope)
+               +.5*min(0., curvature)*sum((vertex[i]-y[i])**2 for i in (0, 1)) > 1e-11
+               for vertex in tri):
+            continue
+        a, b, c = tri
+        ab, bc, ca = (tuple((i+j)/2 for i, j in zip(p, q, strict=True))
+                      for p, q in ((a, b), (b, c), (c, a)))
+        stack.extend(((a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)))
+    raise DomainError("unresolved ternary liquid tangent", fix)
 
 
 def _sample_tangent(x, groups, root, profile):

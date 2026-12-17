@@ -84,11 +84,13 @@ def project():
                 tm_K=fusion["transition_K"], fusion_J_mol=fusion["transition_J_mol"], parameters=parameters())
 
 
-def parameters():
-    params = transfer.tables()
+def parameters(*, branched=False):
+    params = transfer.tables(branched=branched)
     from crystal_score import activity_inputs
-    extra = activity_inputs(dict(CH3="[1]CH2", CH2="[1]CH2", ACH="[3]ACH", AC="[3]ACH",
-                                 ACCH3="[4]ACCH2", OH="[5]OH"))
+    labels = dict(CH3="[1]CH2", CH2="[1]CH2", ACH="[3]ACH", AC="[3]ACH", ACCH3="[4]ACCH2", OH="[5]OH")
+    if branched:
+        labels.update(CH="[1]CH2", C="[1]CH2", CH3OH="[6]CH3OH")
+    extra = activity_inputs(labels)
     original = params["original"]
     original["subgroups"].update(extra["subgroups"])
     for k, values in extra["interaction_K"].items():

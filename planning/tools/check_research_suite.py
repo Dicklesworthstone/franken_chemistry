@@ -47,6 +47,15 @@ REPLAYS = {
     "bath-audit": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "bath-compare": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "bath-direct": ROOT / "docs/delivery/BD-554/solvent_bath.py",
+    "blend-score": ROOT / "docs/delivery/BD-554/solvent_blend.py",
+    "blend-plateau": ROOT / "docs/delivery/BD-554/solvent_blend.py",
+    "blend-saturation": ROOT / "docs/delivery/BD-554/solvent_blend.py",
+    "blend-challenge": ROOT / "docs/delivery/BD-554/solvent_challenge.py",
+    "blend-carrier": ROOT / "docs/delivery/BD-554/solvent_challenge.py",
+    "ties-score": ROOT / "docs/delivery/BD-554/solvent_ties.py",
+    "ties-diagnostic": ROOT / "docs/delivery/BD-554/solvent_ties.py",
+    "ties-consistency": ROOT / "docs/delivery/BD-554/solvent_ties.py",
+    "ties-transfer": ROOT / "docs/delivery/BD-554/solvent_ties.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -94,6 +103,15 @@ REPORT_HASHES = {
     "bath-audit": "a82cf9d0a46722d868a37505b08a0e2ea454ed5432d8a65a6c149faff9e4518a",
     "bath-compare": "6cc446a470a330224772b655dca109a2607964f8ada9e0662d4b4f87afee843f",
     "bath-direct": "ab264b360cd11cc45caba95b904832f43cf1c113fcd91d557619a668d4709eb3",
+    "blend-score": "41f2905bded80d4290871ceb6f513de4adca4c377d7dd921e1c3d4a421cce8ad",
+    "blend-plateau": "a9f85c919f89e1d566b1f190ea7c840dbcc2dc16dd65b224c91d515036019271",
+    "blend-saturation": "742087d61c3367df30e9d3f30c2750c5d476718cabecaab7eba758ef7e628fba",
+    "blend-challenge": "b7ad6124aeb00944628d83c0c13f64a44d1fdf3c1f375ac6912964107e810b9c",
+    "blend-carrier": "4bbcdc4c99e1d42dd355245cecbc4c5710bcacc8eef32b32d43b76bcc1cbd79a",
+    "ties-score": "40af01a4b4444fc12cdf84d8aeb7e4f111ac348d64a807b35123936c9e749957",
+    "ties-diagnostic": "5f9ef22399d2c14b8fb9128406209a89a633114e5f87d3c8959b4c39fb1fba8b",
+    "ties-consistency": "d2c07e64c8507a6647b67f01e1b970faf57262f67382f1e90b51aa460168d83f",
+    "ties-transfer": "2a4eace3ae874d6f893e725fd7f694d8be69ca01e8e818f6b55861d435152412",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -203,10 +221,14 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer", "bath"):
+    elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer", "bath", "blend-challenge"):
         command.append("score")
     elif name in ("bath-audit", "bath-compare", "bath-direct"):
         command.append(name.removeprefix("bath-"))
+    elif name in ("blend-score", "blend-plateau", "blend-saturation", "blend-carrier"):
+        command.append(name.removeprefix("blend-"))
+    elif name in ("ties-score", "ties-diagnostic", "ties-consistency", "ties-transfer"):
+        command.append(name.removeprefix("ties-"))
     elif name in ("transfer-recheck", "transfer-anchor"):
         command.append(name.removeprefix("transfer-"))
     elif name in ("wax-contrast", "wax-bath"):

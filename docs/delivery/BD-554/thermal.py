@@ -12,6 +12,7 @@ import thermal_equilibrium as equilibrium
 import thermal_pressure
 import thermal_panel
 import thermal_activity as activity
+import thermal_flash
 import thermal_history as history
 import thermal_witness as witness
 import joint
@@ -496,6 +497,9 @@ def calculate(op, args):
                  "solute_saturation": activity.solute_saturation,
                  "solute_solubility": activity.solute_solubility,
                  "liquid_properties": activity.liquid_properties,
+                 "binary_vapor": activity.binary_vapor,
+                 "liquid_tie_line": activity.liquid_tie_line,
+                 "liquid_flash": thermal_flash.liquid_flash,
                  "solute_order": activity.solute_order,
                  "solute_bath": activity.solute_bath,
                  "solubility_order": activity.solubility_order,

@@ -6,6 +6,9 @@ The primary Dortmund forecast got 8 of 16 mole fractions within a factor of 1.20
 over to absolute solubility. A separate check found incompatible heptane measurements
 even without specifying either a liquid model or a melting curve. A
 [third experiment](#does-a-third-experiment-resolve-the-conflict) strengthens the discrepancy.
+Two further tests separate [vapor pressures](#the-solvents-without-the-crystal) from
+[saturation in solvent blends](#five-alcohols-with-isooctane). A high concentration
+score can coexist with an incorrect prediction of which phases are present.
 
 ## What we locked
 
@@ -128,7 +131,7 @@ and [English translation](https://www.academia.edu/53930789/The_volume_character
 agree. These are two versions of one experiment. The search exposed results, so this is
 a follow-up to the locked forecasts, outside the original 16. See `fc-bd-001-6qzdt`.
 
-Only the two neat solvent endpoints qualify. Table 1's x is the heptane fraction **of
+Only the two neat solvent endpoints qualify for the binary comparison. Table 1's x is the heptane fraction **of
 the solvent**, while m gives moles of naphthalene per kg of solvent. For a solvent molar
 mass M in g/mol the dissolved fraction is m / (m + 1000/M). The table's endpoint molalities
 also occur in its density series. We used nominal M of 100.205 for heptane and 46.069 for
@@ -158,6 +161,267 @@ by at least 0.00954 mole fraction. That gap alone proves nothing when temperatur
 can differ. Ethanol has neither a forced reversal nor a same-bath gap. Phase-resolved
 replication with a quantified concentration uncertainty would discriminate the alternatives.
 
+## The solvents without the crystal
+
+[Hongo et al.](https://doi.org/10.1021/je00016a010) measured vapor over ethanol with
+hexane, heptane and octane at 298.15 K using a helium carrier. The prediction uses
+the pure vapor pressures in [Table 1](https://www.electronicsandbooks.com/edt/manual/Magazine/J/Journal%20of%20Chemical%20%26%20Engineering%20Data/31-39/je00016a010.pdf).
+In the ideal gas limit with negligible pressure corrections, pᵢ = xᵢ γᵢ pᵢ°. The
+ethanol fraction here is p₁/(p₁+p₂), excluding helium. A split requires equal
+chemical potentials of **both** species in both liquids. A coarse convex hull
+proposes contacts. Refinement and numerical tangent checks precede the lever rule.
+
+Before inspecting the mixed pressures we computed all 999 interior thousandths
+for each system and each model. The first run refused 18 points because the
+coarse chord could end before the actual contact. Refinement before testing the
+feed resolved all 18 with every earlier numerical prediction unchanged. We locked
+all 8,991 results in `fc-bd-001-gpq10`. Tables 4–6 contributed 17, 19 and 21 rows.
+Each transcription was checked against the printed vapor fraction and both
+activity coefficients at the reported precision.
+
+| Liquid model | Both pressures within factor 1.10 | Both within 2% | Mean absolute log error | Equal-system error | Vapor fraction MAE |
+|---|---:|---:|---:|---:|---:|
+| Ideal | 0/57 | 0/57 | 0.84500 | 0.84693 | 0.21038 |
+| Original | 44/57 | 12/57 | 0.04426 | 0.04452 | 0.01576 |
+| Dortmund | 54/57 | 9/57 | 0.03070 | 0.03034 | 0.00987 |
+
+Dortmund met the predeclared requirements for coverage, at least 80% hits and
+lower error than both controls under both weightings. Original had more hits
+at the authors' tighter 2% pressure precision. Published group fits could
+include these measurements. There is no naphthalene in this test.
+
+**After reveal** we checked the consequence of each predicted split. With fixed
+liquid contacts both pressures must stay constant as the liquid amounts change.
+Even allowing ±2% on measured pressures plus 5 Pa rounding, the ethanol pressure
+intervals miss a common value by 473.6, 538.8 and 630 Pa for Original over 5, 9
+and 11 rows respectively. Composition rounding by ±0.0005 stays inside each tie
+line. Dortmund predicts one split in octane. Its five rows allow constant
+pressures. Overlap alone cannot establish the liquid phases.
+
+## A solute in two solvents
+
+For solvent mole ratio u and total solute fraction z the overall fractions are
+[z, (1−z)(1−u), (1−z)u]. Equilibrium sets ln(z γ₁) equal to the crystal chemical
+potential relative to pure liquid in RT units. A measured saturated solution at
+the same bath can set this value if the crystal and reference state agree.
+The solver tests the liquid Gibbs tangent over the full composition triangle.
+Stability along the fixed-ratio line alone can miss a downhill change of solvent ratio.
+The search uses adaptive triangles and lower bounds on the mixing curvature in
+two independent composition coordinates. These are floating-point estimates.
+
+If requested, the solver can also find two liquids at saturation. It solves for
+equal potentials of all components, checks the common plane against competing
+compositions and balances **solvent moles** before reporting each liquid's
+share of total moles. A narrow branch, further solids or an additional liquid
+can escape this search. A refusal does not establish insolubility.
+
+The three previously exposed interior rows of [Dyshin Table 1](#does-a-third-experiment-resolve-the-conflict)
+use the mean molar mass of the solvent blend. All three models missed all three
+solute fractions at factor 1.20 with the pure fusion card. Using either the
+Dyshin or Dickhut ethanol saturation instead gave Original and Dortmund 3/3,
+ideal 2/3. Using heptane gave Dortmund 2/3 from Dyshin and 3/3 from Chang.
+Both controls missed all three with either heptane reference. These are
+diagnostics on known outcomes (`fc-bd-001-895xk`).
+
+## Five alcohols with isooctane
+
+The new [Shayanfar et al. experiment](https://trc.nist.gov/ThermoML/10.1021/je7005049.html)
+reports naphthalene molarity at 298.15 K and 101 kPa. We masked every ternary
+response, retaining solvent mole fractions and six neat-solvent measurements.
+The 10 endpoint repetitions agree with the binary records and are excluded.
+Each alcohol contributes nine interior compositions. Only the named reference
+enters the one-reference model. The two-endpoint comparison interpolates log molarity.
+The fusion arm uses a measured fusion card and no solubility from this paper.
+
+For conversion from mole fraction we estimate c = 1000 z / [(1−z)V + zVₛ]
+in mol/L. V is the solvent-ratio average of pure molar volumes in cm³/mol
+from [isooctane and the first three alcohols](https://trc.nist.gov/ThermoML/10.1021/je2011314.html)
+and [2-propanol and 1-butanol](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2013.06.021.html)
+at 298.15 K and 101.325 kPa. We neglect this small pressure difference.
+Vₛ is the mean of two apparent volumes from Dyshin Table 2. For one kg of solvent
+subtract the neat volume from the saturated solution volume and divide by the
+dissolved moles. Volume additivity and transfer of these volumes are assumptions.
+
+We recorded the homogeneous forecasts first. Seven Dortmund refusals already
+failed the full-coverage requirement. We then locked a separate calculation
+allowing two liquids **before** examining mixed concentrations. See
+`fc-bd-001-9nqpu` for the order and hashes. Removing all 55 ternary responses
+from the projection input reproduced the same forecast inputs. Both predictions
+reproduced from those inputs alone. This was local masking. There was no
+independent custody or exclusion of parameter training overlap.
+
+| Calculation | Returned | Within factor 1.20 | Inside expanded band | Mean absolute log error on returned rows |
+|---|---:|---:|---:|---:|
+| Primary, Dortmund with alcohol reference | 38/45 | 38/45 | 14/45 | 0.0601 |
+| Homogeneous Original with alcohol reference | 34/45 | 17/45 | 5/45 | 0.2033 |
+| Ideal with alcohol reference | 45/45 | 5/45 | 0/45 | 0.6274 |
+| Two measured endpoints | 45/45 | 15/45 | 1/45 | 0.2227 |
+| Split allowed, Dortmund with alcohol reference | 45/45 | 43/45 | 16/45 | 0.0703 |
+| Split allowed, Original with alcohol reference | 45/45 | 22/45 | 5/45 | 0.2010 |
+| Split allowed, Dortmund with fusion card | 45/45 | 45/45 | 4/45 | 0.0934 |
+| Split allowed, Original with fusion card | 45/45 | 33/45 | 8/45 | 0.1247 |
+| Ideal with fusion card | 45/45 | 0/45 | 0/45 | 1.2526 |
+
+The primary failed despite its lower mean error on the 34 shared rows
+(0.0581 versus 0.2033 and 0.5160). The second Dortmund calculation met all
+numerical criteria, including at least 36 hits, mean error ≤ ln(1.20) and
+lower error than both matched controls. Both misses were in methanol. Using
+either apparent volume and varying final solution volume by ±2% gave 42–43
+hits. The bands use ThermoML's compiler-assessed 95% expanded uncertainties.
+They are pointwise intervals. A high score at factor 1.20 gives little
+assurance at that precision.
+
+### A failure hidden by the concentration score
+
+**Post-reveal diagnostic.** Under the [phase rule](https://goldbook.iupac.org/terms/view/P04533)
+at fixed T and P, a crystal and two liquids in a three-component mixture have
+no remaining intensive freedom. For a single such equilibrium the liquids have
+fixed compositions. As the feed changes, the bulk molarity is a volume-weighted
+average of two constants. Its weights vary monotonically by the lever rule.
+This argument permits different actual phase volumes and does not require the
+additive-volume approximation above.
+
+Both Dortmund calculations give the same two contacts across seven methanol
+feeds within each calculation. Even choosing any value inside each expanded
+band, the series must rise by at least 0.148 mol/L and drop by at least
+0.025 mol/L. Sampling just one layer at a time would require **at least three**
+distinct concentrations. Original also fails this check over eight methanol rows.
+Thus the seven-row split cannot explain the shape under these assumptions,
+even for the fusion arm with 45/45 broad hits. We cannot infer actual phase
+identity from a concentration table. Test the methanol series with phase counts,
+separate layer assays, total inventories, densities and crystal identification.
+Unreported composition errors, changing conditions or selective mixed sampling
+would also affect this comparison.
+
+### Is the error present before adding the crystal?
+
+**Yes, in a solvent-only comparison.** Before looking up binary cloud points we
+locked the methanol–isooctane contacts at 298.15 K (`fc-bd-001-sdgoz`, 99
+interior feeds per model). The comparison required errors ≤ 0.05 in isooctane
+mole fraction at both ends. Ideal predicts no separation. Both group models
+predict too wide a gap against [Francis, printed page 200](https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=224).
+[Kiser et al., page 202](https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=226)
+independently report the methanol-rich side. Francis tabulates methanol,
+Kiser isooctane. The replay checks both conversions against mass percentages.
+
+| Model | Predicted low and high isooctane fractions | Low error vs Francis | High error vs Francis | Low error vs Kiser |
+|---|---|---:|---:|---:|
+| Original | 0.0524, 0.8925 | −0.0709 | +0.1295 | −0.0730 |
+| Dortmund | 0.0656, 0.9181 | −0.0577 | +0.1551 | −0.0598 |
+
+Errors are prediction minus observation. Moving the bath to either end of
+the reported ±0.2 K range changes either predicted contact by less than 0.0006.
+Kiser gives 2% relative solubility error. Francis lacks a full composition error
+budget. The [SDS evaluation](https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=219)
+treats the hydrocarbon-rich branch as tentative. These are cloud points.
+Matched pressure, residual water, equilibrium phase compositions and exclusion
+from model training remain unconfirmed. This limits the interpretation to a
+diagnostic against independent publications.
+
+**After reveal** we tested a necessary condition for a single homogeneous
+liquid in the Shayanfar mixtures. Hold the dissolved solute fraction fixed
+and exchange equal moles of the two solvents. The second derivative of
+G/(RT) per mole along (0, 1, −1) must be nonnegative. A small exchange in
+opposite directions between two portions would otherwise lower total G while
+conserving every component. No pure crystal term enters that derivative.
+
+At each nominal solvent ratio we inverted the concentration band including
+±2% volume variation and both apparent solute volumes. We bounded the curvature
+from above over 64 subintervals covering the resulting solute range. For
+Dortmund the upper estimates are negative throughout rows 6–8 of the nine
+interior methanol feeds in increasing isooctane order. For Original this holds
+for rows 5–9. Changing fusion heat or melting temperature alone cannot make
+those measured states stable homogeneous liquids in these models under the
+tested assumptions. Other rows may still be unstable. This test does not
+identify which liquid interaction or experimental assumption failed.
+
+## Predicting both liquid layers
+
+Can the liquid model predict partitioning before we introduce a crystal?
+[Dechambre et al.](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2013.10.048.html)
+assayed both layers by gas chromatography at 101.3 kPa. We kept one measured
+coordinate, the alkane mole fraction in liquid 2, assumed to be the alkane-poor
+layer. We withheld the aromatic mole fractions in both layers and the alkane
+fraction in liquid 1. Methanol makes up the balance. This is a conditional
+forecast with local masking. Prior training exposure and independent custody
+are unknown.
+
+The primary model used the [liquid–liquid UNIFAC interactions](https://doi.org/10.1021/i200013a024)
+(LLE). An initial attempt incorrectly treated group 6 as methanol. In the
+[LLE table](https://thermo.readthedocs.io/_modules/thermo/unifac.html)
+that group denotes 1-propanol. We rejected that attempt before reading the
+outcomes and used [CH₃ and OH for methanol](https://vtechworks.lib.vt.edu/server/api/core/bitstreams/d217f981-22e3-49fd-9a33-6d4b76f640ea/content#page=183).
+Original and Dortmund retain their own methanol subgroup. Cyclohexane uses
+six CH₂ groups except in Dortmund, which has a cyclic subgroup.
+
+At fixed temperature and pressure we solve for equal log activities of
+all three species and check the shared tangent plane over the composition
+triangle. Close to merging layers, bounding each term of the curvature
+separately lost too much precision. Interpolating the excess Hessian and
+bounding its second-order remainder recovered three additional supported
+solutions before reveal. The search can still miss roots. A refusal leaves
+the physical question open.
+
+We locked both forecasts in `fc-bd-001-p3jkm` before opening the reported
+properties. A hit required all three withheld fractions within 0.05 absolute,
+with refusals counting as misses. LLE needed full coverage, 11/13 hits on
+isooctane and 6/7 on the separate cyclohexane test, and lower mean absolute
+error than both alternatives on common rows.
+
+| Model | Isooctane + o-xylene, returned / 13 | Hits / 13 | Cyclohexane + toluene, returned / 7 | Hits / 7 | Binary fractions within 0.05 / 4 |
+|---|---:|---:|---:|---:|---:|
+| Original | 0 | 0 | 0 | 0 | 1 |
+| Dortmund | 12 | 0 | 2 | 0 | 2 |
+| LLE | 2 | 0 | 4 | 0 | 3 |
+
+There were no common rows for the error comparison. The isooctane sets
+contain eight rows at 298.15 K and five at 283.15 K. Each begins with a
+zero-aromatic row repeating the binary data. Both remain in the denominator.
+Restricting to the 11 interior rows leaves zero hits. The seven cyclohexane
+rows at 298.15 K are all interior. Only the aromatic measurements have
+numerical expanded uncertainties. Of 22 such measurements in the primary
+test, Dortmund returned 20 and LLE two. Neither got any inside the bands.
+
+### Is the input coordinate responsible?
+
+**Post-reveal diagnostics.** To test conditioning, combine equal moles of
+the two measured layers and minimize the total liquid Gibbs energy at
+that feed. This uses the answers. Phase amounts are synthetic. Out of 20
+cases, Original and LLE each predicted two liquids 20 times, Dortmund 18.
+Only LLE matched all six phase mole fractions within 0.05 in any case.
+It did so for one binary endpoint and two of the 18 ternary cases. With
+zero solver refusals, changing the input greatly improved coverage, while
+the composition errors persisted.
+
+We also tested the equilibrium conditions directly, without solving for
+the layers. A correction to the total Gibbs energy depending only on the
+two solvent amounts has zero derivative with respect to aromatic amount.
+It leaves the aromatic chemical potential unchanged at fixed composition.
+For each model, on all 18 interior rows, varying just the alkane-poor
+layer's aromatic fraction within its band could equalize that potential.
+This single comparison cannot rule out a solvent contribution.
+
+Requiring **simultaneous** equality changes the result. We varied both
+aromatic fractions independently inside their expanded bands, held both
+alkane fractions fixed and adjusted methanol by balance. Gibbs–Duhem and
+the excess Gibbs Hessian bound each log activity coefficient's variation.
+We subdivided the two-dimensional range until at least one species had
+disjoint log activities in each remaining box. All three models excluded
+all 18 measured pairs under these assumptions. The calculation uses
+floating-point bounds with a separation margin of 10⁻⁹ in log activity.
+It cannot account for unreported alkane errors or establish a joint
+confidence level. A surviving box would leave equilibrium unresolved.
+
+Transferring the LLE table to the exposed Shayanfar methanol series gives
+8/9 within a factor of 1.20 and 7/9 within the bands when allowing splits
+and using measured saturation in methanol. With the fusion card alone it
+gives 0/9 on both criteria. The reference calculation predicts one pair of
+liquids over seven feeds whose reported bands require a nonmonotone response.
+The homogeneous calculation has negative solvent-exchange curvature over
+the full tested range for rows 5–8. Identifying the sampled layer, measuring
+both phase inventories and confirming the crystal still matter. These
+chromatography data contain no naphthalene.
+
 ## Use the calculator
 
 Set `B` to this directory's absolute path. Save any request as JSON and run
@@ -174,6 +438,21 @@ For nonideal liquids supply [group parameters](LIPID.md#run-a-liquid-calculation
 one `counts` entry per species, including the reference solvent when used. Pure cards also
 accept `delta_cp_J_mol_K` and `solid_transitions`. The solver screens roots against competing
 binary splits. Its search may miss narrow branches. Unresolved roots and trace limits refuse.
+
+For two solvents add `"cosolvent":{"solvent":"C","x_in_solvents":0.3}` to
+the inputs. This is 30 mol% C among B and C before adding A. Include C in any
+group assignment. With `"allow_liquid_split":true` the result can include
+`liquids` with individual compositions and mole shares. Then `x_first` and
+`liquid_mole_fractions` refer to the overall dissolved inventory and
+`activity_log_slope` is null. At a split boundary only the occupied liquid is listed.
+
+For a binary vapor calculation this ideal example gives partial pressures
+of 500 and 750 Pa, with first-component vapor fraction 0.4.
+
+```json
+{"operation":"binary_vapor","inputs":{
+  "pair":["A","B"],"T_K":300,"x_first":0.25,"pure_pressure_Pa":{"A":2000,"B":1000}}}
+```
 
 ```json
 {"operation":"solute_bath","inputs":{
@@ -195,6 +474,30 @@ the bath. For an order check across temperatures in a single solvent use the fol
 These two intervals conflict. The additional uniform half-widths required on each axis
 alone are at least 0.5 K or 0.05 mole fraction. Removing a contradiction cannot establish
 agreement.
+
+### A liquid feed or one layer coordinate
+
+For a known feed, `liquid_flash` returns one or two liquids, their mole
+shares and the Gibbs energy decrease per mole of feed relative to a
+homogeneous liquid. This synthetic example gives B fractions about
+0.14777 and 0.83223. The B-poor layer contains about 77.76% of the moles.
+
+```json
+{"operation":"liquid_flash","inputs":{
+  "T_K":300,"pressure_Pa":101325,"mole_fractions":{"A":0.02,"B":0.30,"C":0.68},
+  "counts":{"A":{"CH2":1,"OH":1},"B":{"CH2":2},"C":{"OH":2}},
+  "parameters":{"subgroups":{"CH2":["1",1,1],"OH":["5",1,1]},
+                "interaction_K":{"1":{"5":235},"5":{"1":235}}}}}
+```
+
+To use a measured coordinate instead, change the operation to
+`liquid_tie_line` and replace the `mole_fractions` field with
+`"components":["A","B","C"],"fixed_species":"B","mole_fraction":0.147767793578493,"branch":"lower"`.
+Branches order the named mole fraction. They convey no density information.
+One coordinate gives no phase amounts. The solver refuses when it finds
+multiple supported pairs or cannot resolve distinct branches. Both operations
+return estimates, assume at most two liquids and omit pressure corrections,
+solid competition and vapor.
 
 ## Replay
 
@@ -223,3 +526,72 @@ python3 -IB "$B/solvent_bath.py" audit
 python3 -IB "$B/solvent_bath.py" compare
 python3 -IB "$B/solvent_bath.py" direct
 ```
+
+### Replay the solvent blends
+
+Use new private directories. Put source files in each directory's `quarantine/`.
+For transcriptions use ASCII, tab-separated fields, no header and one LF per row.
+Keep the original printed precision, including trailing zeros. Use the same
+`unifac.html` and `dortmund.html` as above in all three cases.
+
+* Hongo uses `hongo-pure.tsv` from Table 1, lowercase name then vapor pressure
+  in kPa to three decimals for ethanol, hexane, heptane and octane in order.
+  The scoring steps add `hongo.tsv` from Tables 4–6 in table order and increasing
+  ethanol fraction. Prefix each row with the lowercase alkane name, then copy
+  x₁, p₁, p₂, y₁, γ₁ and γ₂ in that order, pressures in kPa.
+* Dyshin uses `dyshin.tsv`, all five rows of Table 1 in order, x then m.
+  Add `SDS-59.pdf` and `j.tca.2006.03.011.json` from the bath replay.
+* Shayanfar uses ThermoML JSON files `je7005049.json`, `je2011314.json` and
+  `j.fluid.2013.06.021.json` from the three links above, plus
+  `j.tca.2006.03.011.json` and `dyshin-density.tsv`. For each neat solvent in
+  Dyshin Table 2, ethanol first, copy zero molality, neat density, saturation
+  molality and saturated density (mol/kg and g/cm³). The projection reads
+  neat-solvent values and mixture conditions. The score checks both forecast
+  hashes before using any ternary concentrations.
+* For the solvent-only comparison and solvent exchange check, add
+  [`SDS-56.pdf`](https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf)
+  to the Shayanfar inputs. The reader uses `pdftotext -layout`.
+
+```sh
+# Hongo
+mkdir vapor
+python3 -IB "$B/solvent_blend.py" project >vapor/input.json
+(cd vapor && python3 -IB "$B/solvent_blend.py" predict <input.json >forecast.json)
+python3 -IB "$B/solvent_blend.py" score
+python3 -IB "$B/solvent_blend.py" plateau
+
+# Dyshin
+python3 -IB "$B/solvent_blend.py" saturation
+
+# Shayanfar
+mkdir challenge
+python3 -IB "$B/solvent_challenge.py" project >challenge/input.json
+(cd challenge && python3 -IB "$B/solvent_challenge.py" predict <input.json >forecast.json)
+(cd challenge && python3 -IB "$B/solvent_challenge.py" split <input.json >split.json)
+python3 -IB "$B/solvent_challenge.py" score
+python3 -IB "$B/solvent_challenge.py" carrier
+```
+
+### Replay the liquid layers
+
+Use a new private directory with `quarantine/unifac.html`, `quarantine/dortmund.html`,
+the Dechambre ThermoML JSON as `quarantine/j.fluid.2013.10.048.json` and the
+[LLE interactions](https://raw.githubusercontent.com/CalebBell/thermo/master/thermo/Phase%20Change/UNIFAC%20LLE%20interaction%20parameters.tsv)
+as `quarantine/lle.tsv`. The transfer step uses the three parameter files and
+the Shayanfar score inputs above. `score` checks both projections and both
+forecast hashes before scoring. The other three commands use exposed data.
+
+```sh
+mkdir layers
+python3 -IB "$B/solvent_ties.py" project >layers/primary.json
+python3 -IB "$B/solvent_ties.py" contrast >layers/secondary.json
+(cd layers && python3 -IB "$B/solvent_ties.py" predict <primary.json >primary-forecast.json)
+(cd layers && python3 -IB "$B/solvent_ties.py" predict <secondary.json >secondary-forecast.json)
+python3 -IB "$B/solvent_ties.py" score
+python3 -IB "$B/solvent_ties.py" diagnostic
+python3 -IB "$B/solvent_ties.py" consistency
+python3 -IB "$B/solvent_ties.py" transfer
+```
+
+Replays are exposed. None of these studies grants validation, establishes
+the identity of a crystalline phase or supplies a measurement for the corpus.

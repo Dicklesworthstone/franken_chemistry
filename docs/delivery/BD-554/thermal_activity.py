@@ -4,7 +4,8 @@ from fractions import Fraction
 from math import exp, fsum, isfinite, isqrt, log, log1p, sqrt
 
 from thermal_estimates import R, DomainError, check, bounded, report
-from thermal_crystal import _activity_data, _group_curvature, activity, check_binary_tangent, solid_shift, solid_steps
+from thermal_crystal import (_activity_data, _check_tangent_region, _group_curvature, activity,
+                             check_binary_tangent, check_ternary_tangent, solid_shift, solid_steps)
 from liquidus import Groups, dot
 from mixing import Mixture
 import thermal_equilibrium as eq
@@ -1612,17 +1613,21 @@ def convex_table(samples):
     return table
 
 
-def feasible(table):
-    """Greatest convex minorant of upper limits must meet all lower limits."""
+def _lower_chain(points):
     hull = []
-    for x in sorted(table):
-        g = table[x][1]
+    for x, g in points:
         while len(hull) >= 2:
             (a, ga), (b, gb) = hull[-2:]
             if (gb-ga)*(x-b) < (g-gb)*(b-a):
                 break
             hull.pop()
         hull.append((x, g))
+    return hull
+
+
+def feasible(table):
+    """Greatest convex minorant of upper limits must meet all lower limits."""
+    hull = _lower_chain((x, table[x][1]) for x in sorted(table))
     segment = 1
     for x in sorted(table):
         while x > hull[segment][0]:
@@ -1860,7 +1865,7 @@ def group_models(pair, counts, parameters):
     check(isinstance(counts, dict) and counts.keys() == set(pair)
           and all(isinstance(row, dict) and row and all(type(n) is int and 1 <= n <= 10000
                   for n in row.values()) for row in counts.values()),
-          "expected subgroup counts keyed by the two species")
+          "expected subgroup counts keyed by the supplied species")
     data = activity([counts[k] for k in pair], parameters)
     check(all(isinstance(row, dict) for row in data["interaction_K"].values()),
           "invalid interaction row")
@@ -1919,7 +1924,7 @@ def _solute_models(pair, counts, parameters):
     """Return a group evaluator at T and the independent bulk Gibbs surface."""
     if isinstance(parameters, dict) and parameters.get("model") == "dortmund":
         check(isinstance(counts, dict) and counts.keys() == set(pair),
-              "expected subgroup counts keyed by the two species")
+              "expected subgroup counts keyed by the supplied species")
         data = _activity_data([counts[k] for k in pair],
                               {k: v for k, v in parameters.items() if k != "model"},
                               named=True, modified=True)
@@ -1995,28 +2000,121 @@ def _crystal_drive(t, tm_K, fusion_J_mol, delta_cp_J_mol_K, path, fix):
 
 
 def _activity_slope(x, groups, t):
-    # In ideal-scaled coordinates this tangent is a unit vector.
+    # At fixed solvent ratio the ideal-scaled tangent is a unit vector.
     # v' H v = d ln(a_first) / d ln(x_first) by Gibbs-Duhem.
     hessian = _group_curvature(x, groups, t)
-    v = [sqrt(x[1]), -sqrt(x[0])]
+    v = ([sqrt(x[1]), -sqrt(x[0])] if len(x) == 2 else
+         [sqrt(1-x[0]), *(-sqrt(x[0]*z/(1-x[0])) for z in x[1:])])
     return dot(v, [dot(row, v) for row in hessian])
 
 
-def _dissolved_fraction(target, groups, profile, t, fix):
-    """Find an upward crossing whose liquid tangent supports the entire binary."""
+def _binary_vapor_liquid(feed, groups, profile, t):
+    """Return common log activities and liquid mole shares before vapor withdrawal."""
+    def potentials(x):
+        u, v = groups.log_gamma([x, 1-x], t)
+        return log(x)+u, log1p(-x)+v
+
+    try:
+        check_binary_tangent(feed, groups, t, profile)
+    except DomainError:
+        pass  # Test for a supported two-liquid state below.
+    else:
+        return potentials(feed), [(feed, 1.)]
+
+    def mixing(x):
+        return fsum((profile([x, 1-x])[0]/(R*t), x*log(x), (1-x)*log1p(-x)))
+
+    # A hull chord proposes two contacts. Refine the equalities of both
+    # component potentials, then screen the tangent over the entire binary.
+    fix = "Measure the two liquid compositions or resolve a single phase and its activity."
+    nodes = sorted({i/64 for i in range(1, 64)} |
+                   {x for j in range(2, 10) for x in (10.**-j, 1-10.**-j)})
+    chain = _lower_chain([(0., 0.), *((x, mixing(x)) for x in nodes), (1., 0.)])
+    indices = {x: i for i, x in enumerate(nodes)}
+    for (a, _), (b, _) in zip(chain, chain[1:]):
+        # Near a binodal the feed may lie just outside the coarse chord.
+        # Only the refined endpoints decide whether the lever rule applies.
+        if a == 0 or b == 1 or indices[b] == indices[a]+1:
+            continue
+        for _ in range(32):
+            ma, mb = potentials(a), potentials(b)
+            f, g = ma[0]-mb[0], ma[1]-mb[1]
+            if max(abs(f), abs(g)) <= 1e-12:
+                if a <= feed <= b and b-a > 1e-7:
+                    mid = (a+b)/2
+                    _check_tangent_region(a, groups, t, profile, 0., mid)
+                    _check_tangent_region(b, groups, t, profile, mid, 1.)
+                    if feed in (a, b):
+                        # At an incipient split the other phase has zero inventory.
+                        return potentials(feed), [(feed, 1.)]
+                    w = (b-feed)/(b-a)
+                    check(0 < w < 1 and abs(w*a+(1-w)*b-feed) <= 1e-12, "invalid liquid shares", fix)
+                    return ma, [(a, w), (b, 1-w)]
+                break
+            # d(mu1,mu2)/dx = (1-x,-x) G'' in RT units.
+            ca = _activity_slope([a, 1-a], groups, t)/(a*(1-a))
+            cb = _activity_slope([b, 1-b], groups, t)/(b*(1-b))
+            if min(ca, cb) <= 0:
+                break
+            da = -(b*f+(1-b)*g)/((b-a)*ca)
+            db = -(a*f+(1-a)*g)/((b-a)*cb)
+            step = 1.
+            while step >= 2**-20 and not (0 < a+step*da < b+step*db < 1):
+                step *= .5
+            if step < 2**-20:
+                break
+            a, b = a+step*da, b+step*db
+    raise DomainError("unresolved liquid coexistence at feed", fix)
+
+
+def binary_vapor(pair, T_K, x_first, pure_pressure_Pa, *, counts=None, parameters=None):
+    """Condensable partial pressures in the ideal gas limit over equilibrated liquids."""
+    pair_check(pair)
+    fix = "Supply both pure vapor pressures at this temperature. Check gas ideality and liquid phases."
+    check(bounded(T_K, 1, 1e4) and bounded(x_first, 1e-8, 1-1e-8)
+          and isinstance(pure_pressure_Pa, dict) and pure_pressure_Pa.keys() == set(pair)
+          and all(bounded(p, 1e-9, 1e12) for p in pure_pressure_Pa.values())
+          and (counts is None) == (parameters is None), "invalid binary vapor inputs", fix)
+    try:
+        if counts is None:
+            mu, phases, model = [log(x_first), log1p(-x_first)], [(x_first, 1.)], "ideal"
+        else:
+            at, bulk = _solute_models(pair, counts, parameters)
+            mu, phases = _binary_vapor_liquid(x_first, at(T_K), bulk.at(T_K), T_K)
+            model = "Dortmund_UNIFAC" if bulk.modified else "original_UNIFAC"
+        partial = {k: pure_pressure_Pa[k]*exp(v) for k, v in zip(pair, mu, strict=True)}
+        check(all(isfinite(p) and p > 0 for p in partial.values()), "unresolved partial pressure", fix)
+        total = fsum(partial.values())
+    except DomainError:
+        raise
+    except (ArithmeticError, ValueError) as error:
+        raise DomainError("unresolved liquid or vapor state", fix) from error
+    return report(pair=pair, T_K=T_K, x_first=x_first, model=model,
+                  liquids=[dict(x_first=x, mole_share=w) for x, w in phases],
+                  partial_pressure_Pa=partial, condensable_pressure_Pa=total,
+                  y_first=partial[pair[0]]/total,
+                  basis="Equilibrated binary liquids before vapor withdrawal. Ideal gas, negligible pressure "
+                        "corrections, no solids. Condensable vapor fraction excludes carrier gas.")
+
+
+def _dissolved_fraction(target, groups, profile, t, fix, blend=None):
+    """Search along a fixed solvent ratio, then check stability across all compositions."""
     lo, hi = 1e-8, 1-1e-8
     if groups is None:
         check(log(lo) <= target <= log(hi), "unresolved trace solubility", fix)
         return exp(target), 1.
 
+    def composition(x):
+        return [x, 1-x] if blend is None else [x, (1-x)*(1-blend), (1-x)*blend]
+
     def residual(x):
-        value = log(x)+groups.log_gamma([x, 1-x], t)[0]-target
+        value = log(x)+groups.log_gamma(composition(x), t)[0]-target
         check(isfinite(value), "nonfinite solute potential", fix)
         return value
 
     # A miscibility gap can leave three crossings. The first or the
     # most concentrated need not be the stable one. The mesh proposes
-    # candidates only. check_binary_tangent tests competing compositions.
+    # candidates only. Tangent checks test competing compositions.
     knots = sorted({i/64 for i in range(1, 64)} |
                    {x for j in range(2, 9) for x in (10.**-j, 1-10.**-j)})
     values = [residual(x) for x in knots]
@@ -2035,17 +2133,186 @@ def _dissolved_fraction(target, groups, profile, t, fix):
         if abs(residual(x)) > 1e-10:
             continue
         try:
-            check_binary_tangent(x, groups, t, profile)
+            if blend is None:
+                check_binary_tangent(x, groups, t, profile)
+            else:
+                check_ternary_tangent(composition(x), groups, t, profile)
         except DomainError:
             continue
-        slope = _activity_slope([x, 1-x], groups, t)
+        slope = _activity_slope(composition(x), groups, t)
         check(isfinite(slope) and slope > 0, "unresolved solute activity slope", fix)
         return x, slope
     raise DomainError("no supported solubility crossing resolved", fix)
 
 
+def _liquid_hessian(x, groups, t):
+    """Hessian of G_mix/RT in x[0], x[1], eliminating the last species."""
+    matrix = _group_curvature(x, groups, t)
+
+    def entry(i, j):
+        return matrix[i][j]/sqrt(x[i]*x[j])
+
+    def h(i, j):
+        return entry(i, j)-entry(i, 2)-entry(2, j)+entry(2, 2)
+
+    return h(0, 0), h(0, 1), h(1, 1)
+
+
+def _liquid_displacement(x, groups, t, current, aim, fix):
+    """Invert d(μ0−μ2, μ1−μ2) = H dx on the composition simplex."""
+    a, b, c = _liquid_hessian(x, groups, t)
+    det = a*c-b*b
+    check(det > 0 and a > 0, "unstable trial liquid", fix)
+    p, q, r = (y-z for y, z in zip(aim, current, strict=True))
+    dx, dy = (c*(p-r)-b*(q-r))/det, (a*(q-r)-b*(p-r))/det
+    return [dx, dy, -dx-dy]
+
+
+def _fixed_liquid_contacts(fixed, lower, groups, profile, t):
+    """Find two supporting contacts with one specified fraction in the first liquid."""
+    fix = "Measure both liquid compositions at the same bath and resolve the branch or any trace component."
+    sign = 1 if lower else -1
+
+    def mu(x):
+        return [log(z)+g for z, g in zip(x, groups.log_gamma(x, t), strict=True)]
+
+    def solve(x, y):
+        for _ in range(40):
+            left, right = mu(x), mu(y)
+            delta = [r-l for l, r in zip(left, right, strict=True)]
+            if max(map(abs, delta)) <= 1e-11:
+                return x, y
+            # The specified fraction x2 stays fixed. Change x along
+            # (1,-1,0) and recover the full dμ/dx0 from x·dμ=0.
+            a, b, c = _liquid_hessian(x, groups, t)
+            d0, d1 = a-b, b-c
+            d2 = -x[0]*d0-x[1]*d1
+            direction = [d0+d2, d1+d2, d2]
+            # The common potential must also obey y·dμ_y=0.
+            divisor = dot(y, direction)
+            check(abs(divisor) > 1e-10, "singular liquid tie line", fix)
+            shift = dot(y, delta)/divisor
+            aim = [m+shift*d for m, d in zip(left, direction, strict=True)]
+            dx = [shift, -shift, 0.]
+            dy = _liquid_displacement(y, groups, t, right, aim, fix)
+            step = min([1.] + [-.8*z/d for z, d in zip(x+y, dx+dy, strict=True) if d < 0])
+            x, y = ([z+step*d for z, d in zip(zs, ds, strict=True)] for zs, ds in ((x, dx), (y, dy)))
+            check(sign*(y[2]-fixed) > 1e-7, "coincident or reversed liquid branches", fix)
+        raise DomainError("unresolved liquid tie line", fix)
+
+    contacts = []
+    # Seeds only. Never use the phase label or the separation of an
+    # intermediate Newton iterate as evidence of a supported tie line.
+    for v in (.9, .6, .3):
+        w = fixed+(1-fixed)*v if lower else fixed*(1-v)
+        for u in (.02, .15, .5, .85, .98):
+            try:
+                x, y = solve([(1-fixed)*u, (1-fixed)*(1-u), fixed], [(1-w)*u, (1-w)*(1-u), w])
+                check(min(x+y) >= 1e-8 and all(abs(fsum(z)-1) < 1e-10 for z in (x, y)),
+                      "unresolved trace or composition balance", fix)
+                if any(max(abs(a-b) for a, b in zip(x+y, i+j, strict=True)) < 1e-8 for i, j in contacts):
+                    continue
+                check_ternary_tangent(x, groups, t, profile, second=y)
+            except DomainError:
+                continue
+            contacts.append((x, y))
+    check(contacts, "no supported tie line resolved on this branch", fix)
+    check(len(contacts) == 1, "multiple tie lines match the specified fraction", fix)
+    return contacts[0]
+
+
+def liquid_tie_line(components, pressure_Pa, T_K, fixed_species, mole_fraction, branch, counts, parameters):
+    """Ternary liquid compositions from a coordinate on one coexistence branch."""
+    fix = ("Supply three distinct species, a measured lower or upper phase fraction of one named "
+           "species and liquid parameters at this temperature and pressure.")
+    check(isinstance(components, list) and len(components) == 3 and all(eq.identifier(k) for k in components)
+          and len(set(components)) == 3 and fixed_species in components and branch in ("lower", "upper")
+          and bounded(mole_fraction, 1e-8, 1-1e-8) and bounded(pressure_Pa, 1e-9, 1e12)
+          and bounded(T_K, 1, 1e4), "invalid tie line request", fix)
+    names = sorted(k for k in components if k != fixed_species)+[fixed_species]
+    try:
+        at, bulk = _solute_models(names, counts, parameters)
+        x, y = _fixed_liquid_contacts(mole_fraction, branch == "lower", at(T_K), bulk.at(T_K), T_K)
+    except DomainError:
+        raise
+    except (ValueError, ArithmeticError) as error:
+        raise DomainError("unresolved ternary phase equilibrium", fix) from error
+    lo, hi = (x, y) if branch == "lower" else (y, x)
+    return report(pressure_Pa=pressure_Pa, T_K=T_K, fixed_species=fixed_species, branch=branch,
+                  lower=dict(zip(names, lo, strict=True)), upper=dict(zip(names, hi, strict=True)),
+                  model="Dortmund_UNIFAC" if bulk.modified else "original_UNIFAC",
+                  basis="Two liquid compositions ordered by the fixed species. One within-layer mole fraction "
+                        "supplied. No phase amounts. Numerical common tangent, "
+                        "bounded root search, no solid or vapor competition or pressure corrections.")
+
+
+def _coexisting_saturation(target, groups, profile, t, feed):
+    """Two ternary liquids with one crystal. The crystal fixes the solute potential."""
+    fix = "Measure the liquid phase compositions and relative amounts at crystal saturation."
+
+    def mu(x):
+        return [log(z)+g for z, g in zip(x, groups.log_gamma(x, t), strict=True)]
+
+    def seed(u):
+        # Propose a point on each solvent-rich branch. These roots
+        # alone are neither stable phases nor observable answers.
+        lo, hi = 1e-10, 1-1e-10
+        for _ in range(48):
+            z = (lo+hi)/2
+            x = [z, (1-z)*(1-u), (1-z)*u]
+            if mu(x)[0] < target:
+                lo = z
+            else:
+                hi = z
+        return x
+
+    def contacts(u, v):
+        x, y = seed(u), seed(v)
+        for _ in range(48):
+            left, right = mu(x), mu(y)
+            # Gibbs-Duhem requires x·dμ = y·dμ = 0 at the respective
+            # liquids. With μ0 fixed, solve for both common solvent μ.
+            det = x[1]*y[2]-x[2]*y[1]
+            check(det > 1e-8, "unresolved distinct solvent ratios", fix)
+            a = dot(x, left)-x[0]*target
+            b = dot(y, right)-y[0]*target
+            aim = [target, (a*y[2]-b*x[2])/det, (x[1]*b-y[1]*a)/det]
+            if all(abs(m-n) < 1e-11 for side in (left, right) for m, n in zip(side, aim, strict=True)):
+                return x, y
+            dx = _liquid_displacement(x, groups, t, left, aim, fix)
+            dy = _liquid_displacement(y, groups, t, right, aim, fix)
+            step = min([1.] + [-.8*z/d for z, d in zip(x+y, dx+dy, strict=True) if d < 0])
+            x, y = ([z+step*d for z, d in zip(zs, ds, strict=True)] for zs, ds in ((x, dx), (y, dy)))
+        raise DomainError("unresolved common potentials", fix)
+
+    for u, v in ((.01, .99), (.1, .9), (.001, .999), (.01, .75), (.25, .99)):
+        try:
+            x, y = contacts(u, v)
+            # The lever rule here uses moles of solvent, not of solution.
+            a, b = (z[2]/(z[1]+z[2]) for z in (x, y))
+            if not a <= feed <= b:
+                continue
+            check(all(1e-8 <= z <= 1-1e-8 for z in (x[0], y[0], a, b)),
+                  "unresolved trace in coexisting liquids", fix)
+            check_ternary_tangent(x, groups, t, profile, second=y)
+            if feed in (a, b):
+                single = x if feed == a else y
+                return single[0], [(single, 1.)]
+            left = (b-feed)/(1-x[0])
+            right = (feed-a)/(1-y[0])
+            w = left/(left+right)
+            total = [w*i+(1-w)*j for i, j in zip(x, y, strict=True)]
+            check(abs(fsum(total)-1) < 1e-10 and abs(total[2]/(total[1]+total[2])-feed) < 1e-10,
+                  "invalid solvent balance", fix)
+            return total[0], [(x, w), (y, 1-w)]
+        except DomainError:
+            continue
+    raise DomainError("no supported two-liquid saturation resolved", fix)
+
+
 def solute_solubility(pair, pressure_Pa, T_K, *, tm_K=None, fusion_J_mol=None, delta_cp_J_mol_K=0,
-                      solid_transitions=None, reference=None, counts=None, parameters=None):
+                      solid_transitions=None, reference=None, counts=None, parameters=None, cosolvent=None,
+                      allow_liquid_split=False):
     """Invert the solute chemical potential at one bath, optionally using another solvent."""
     pair_check(pair)
     fix = ("Supply either a pure fusion card or a second saturated solution of the same solid "
@@ -2053,13 +2320,27 @@ def solute_solubility(pair, pressure_Pa, T_K, *, tm_K=None, fusion_J_mol=None, d
     check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1, 1e4)
           and bounded(delta_cp_J_mol_K, -1e6, 1e6), "invalid solubility conditions", fix)
     names = set(pair)
+    check(type(allow_liquid_split) is bool and (not allow_liquid_split or cosolvent is not None),
+          "liquid splitting here requires a solvent blend", fix)
+    liquids = None
+    blend = None
+    components = list(pair)
+    if cosolvent is not None:
+        check(isinstance(cosolvent, dict) and cosolvent.keys() == {"solvent", "x_in_solvents"}
+              and eq.identifier(cosolvent["solvent"]) and cosolvent["solvent"] not in names
+              and bounded(cosolvent["x_in_solvents"], 1e-8, 1-1e-8),
+              "invalid cosolvent or mole fraction", "Use a distinct solvent and its solute-free mole fraction.")
+        components.append(cosolvent["solvent"])
+        names.add(components[-1])
+        blend = cosolvent["x_in_solvents"]
     if reference is None:
         check(bounded(tm_K, T_K, 1e4) and T_K < tm_K and bounded(fusion_J_mol, 1e-6, 1e9),
               "need a sub-melting bath and pure fusion card", fix)
         path, = solid_steps([tm_K], [solid_transitions] if solid_transitions is not None else None)
     else:
         check(isinstance(reference, dict) and reference.keys() == {"solvent", "x_first"}
-              and eq.identifier(reference["solvent"]) and reference["solvent"] not in names
+              and eq.identifier(reference["solvent"]) and reference["solvent"] != pair[0]
+              and (blend is not None or reference["solvent"] != pair[1])
               and bounded(reference["x_first"], 1e-8, 1-1e-8) and tm_K is None and fusion_J_mol is None
               and delta_cp_J_mol_K == 0 and solid_transitions is None, "invalid common-bath reference", fix)
         names.add(reference["solvent"])
@@ -2067,10 +2348,9 @@ def solute_solubility(pair, pressure_Pa, T_K, *, tm_K=None, fusion_J_mol=None, d
           (isinstance(counts, dict) and counts.keys() == names and parameters is not None),
           "expected one consistent group assignment for every species", fix)
 
-    def model(solvent):
+    def model(keys):
         if counts is None:
             return None, None
-        keys = [pair[0], solvent]
         at, bulk = _solute_models(keys, {k: counts[k] for k in keys}, parameters)
         return at(T_K), bulk.at(T_K)
 
@@ -2079,25 +2359,43 @@ def solute_solubility(pair, pressure_Pa, T_K, *, tm_K=None, fusion_J_mol=None, d
             drive, _ = _crystal_drive(T_K, tm_K, fusion_J_mol, delta_cp_J_mol_K, path, fix)
             target = -drive
         else:
-            ref, profile = model(reference["solvent"])
+            ref, profile = model([pair[0], reference["solvent"]])
             z = reference["x_first"]
             target = log(z)
             if ref is not None:
                 check_binary_tangent(z, ref, T_K, profile)
                 target += ref.log_gamma([z, 1-z], T_K)[0]
         check(isfinite(target) and target < 0, "need a solid below pure liquid potential", fix)
-        groups, profile = model(pair[1])
-        fraction, slope = _dissolved_fraction(target, groups, profile, T_K, fix)
+        groups, profile = model(components)
+        try:
+            fraction, slope = _dissolved_fraction(target, groups, profile, T_K, fix, blend)
+        except DomainError:
+            if not allow_liquid_split or groups is None:
+                raise
+            fraction, liquids = _coexisting_saturation(target, groups, profile, T_K, blend)
+            slope = None
     except DomainError:
         raise
     except (ArithmeticError, ValueError) as error:
         raise DomainError("unresolved isothermal solubility", fix) from error
-    return report(pair=pair, pressure_Pa=pressure_Pa, T_K=T_K, x_first=fraction,
+    mixture = {}
+    scope = "Numerical binary tangent check."
+    if blend is not None:
+        mixture = dict(cosolvent=cosolvent, liquid_mole_fractions={
+            pair[0]: fraction, pair[1]: (1-fraction)*(1-blend), components[2]: (1-fraction)*blend})
+        scope = "Fixed solvent ratio. Numerical ternary tangent check. Only homogeneous solutions returned."
+        if liquids is not None:
+            mixture["liquids"] = [dict(mole_share=w, mole_fractions=dict(zip(components, x, strict=True)))
+                                  for x, w in liquids]
+            scope = (("Two equilibrium liquids. " if len(liquids) == 2 else "At a liquid split boundary. ")
+                     + "Fractions outside liquids are overall. No homogeneous log slope. "
+                     "Numerical ternary tangent check.")
+    return report(pair=pair, pressure_Pa=pressure_Pa, T_K=T_K, x_first=fraction, **mixture,
                   model=("Dortmund_UNIFAC" if isinstance(groups, _DortmundGroups) else
                          "original_UNIFAC" if groups is not None else "ideal"),
                   reference=reference, ln_saturation_activity=target, activity_log_slope=slope,
                   basis="One solute crystal at a common bath. Pure-liquid activity standard. "
-                        "Numerical binary tangent check. Other solids may preempt saturation.")
+                        f"{scope} Other solids may preempt saturation.")
 
 
 def solute_saturation(pair, pressure_Pa, x_first, tm_K, fusion_J_mol, bracket_K, *,
