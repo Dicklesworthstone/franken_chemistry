@@ -42,6 +42,10 @@ REPLAYS = {
     "transfer": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
     "transfer-recheck": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
     "transfer-order": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
+    "transfer-anchor": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
+    "bath": ROOT / "docs/delivery/BD-554/solvent_bath.py",
+    "bath-audit": ROOT / "docs/delivery/BD-554/solvent_bath.py",
+    "bath-compare": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -84,6 +88,10 @@ REPORT_HASHES = {
     "transfer": "dd9b834abe081799cafff1b34655a913f1b939d568f35d53193b6d8426a03138",
     "transfer-recheck": "6140dc8551cd678362a9cb1260f71a7ccd2afde3a31dd8bf5276bb98a3981da3",
     "transfer-order": "eca4721d5a3f435fddb5e7b45b3747f368c1fb1954e5596988994fbfc72cef6e",
+    "transfer-anchor": "6df2d69e44aba254281993d63ec157c63f95b6f5ea73a7ac42cbc52cbf3042c0",
+    "bath": "efb053723a15b114564d08c5e402d7bd87c92201490245635df7c766b76ba6b9",
+    "bath-audit": "a82cf9d0a46722d868a37505b08a0e2ea454ed5432d8a65a6c149faff9e4518a",
+    "bath-compare": "6cc446a470a330224772b655dca109a2607964f8ada9e0662d4b4f87afee843f",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -193,10 +201,12 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer"):
+    elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer", "bath"):
         command.append("score")
-    elif name == "transfer-recheck":
-        command.append("recheck")
+    elif name in ("bath-audit", "bath-compare"):
+        command.append(name.removeprefix("bath-"))
+    elif name in ("transfer-recheck", "transfer-anchor"):
+        command.append(name.removeprefix("transfer-"))
     elif name in ("wax-contrast", "wax-bath"):
         command.append(name.removeprefix("wax-"))
     elif name == "wax-weights":

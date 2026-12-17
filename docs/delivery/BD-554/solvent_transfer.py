@@ -327,18 +327,37 @@ def order_panel(doc, stress):
     return rows
 
 
-def order():
+def order(*, anchored=False):
     doc = nap.paper(nap.DOI, nap.SOURCE)
-    score.locked(nap.project(nap.mask(doc)), score.INPUTS)
+    inputs = score.locked(nap.project(nap.mask(doc)), score.INPUTS)
     counts = {name: primary_alcohol(groups) for name, _, _, groups in nap.SPECIES.values()}
     params = tables()["dortmund"]
 
-    def scenario(stress):
+    def scenario(stress, reference=None):
         result = solute_order("naphthalene", 101000, order_panel(doc, stress), counts, params,
-                              temperature_slices=12, required_hits=70)
+                              temperature_slices=12, required_hits=70, fusion_reference=reference)
+        if reference is not None:
+            limits = result["anchored_heat_limits"]
+            return {k: v for k, v in limits.items() if k != "mean_heat_J_mol"}
         return {k: result[k] for k in ("rows", "maximum_possible_hits_upper_bound",
                                       "minimum_misses_lower_bound", "conflicting_chains",
                                       "temperature_slices", "heat_limits")}
+
+    if anchored:
+        pure = nap.paper(nap.PURE, trial.SOURCES[nap.PURE][0])
+        fusion, steps, bands = nap.physics.pure_path(
+            [g for g in pure["PureOrMixtureData"] if trial.ids(g) == (1,)])
+        card = inputs["card"]
+        check(not steps and fusion == dict(transition_K=card["tm"], transition_J_mol=card["h"]),
+              "different pure fusion reference")
+        point = dict(tm_K=[card["tm"]]*2, fusion_J_mol=[card["h"]]*2)
+        return report(source=nap.DOI, pure_source=nap.PURE, projection_sha256=score.INPUTS,
+                      rows=sum(nap.SIZES.values()), required_hits=70, temperature_slices=12,
+                      nominal=scenario(False, point), pure_bands=scenario(False, bands),
+                      all_bands=scenario(True, bands),
+                      basis="Post-reveal Dortmund bounds. Hold the pure melting reference fixed, "
+                            "then widen the pure card, then also the solution windows. Heat order "
+                            "is in increasing temperature. Neglect the pressure difference.")
 
     return report(source=nap.DOI, projection_sha256=score.INPUTS, nominal=scenario(False), stress=scenario(True),
                   basis="Dortmund, post-reveal. Allow any common positive-heat pure crystal. Same windows "
@@ -357,6 +376,8 @@ if __name__ == "__main__":
         out = recheck()
     elif mode == "order":
         out = order()
+    elif mode == "anchor":
+        out = order(anchored=True)
     else:
-        raise SystemExit("expected project, predict, score, recheck or order")
+        raise SystemExit("expected project, predict, score, recheck, order or anchor")
     sys.stdout.buffer.write(trial.encode(out))

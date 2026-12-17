@@ -31,6 +31,8 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | What changes when a crystal transforms before melting? | [Five transitions, a masked wax test and a solvent error bound](LIPID.md#crystals-that-transform-before-melting) |
 | Can two binary measurements predict wax solubility in a solvent blend? | [Fourteen ternary temperatures and a test of the mixing rule](LIPID.md#transfer-to-two-solvents) |
 | Can changing the crystal model fix a solvent error? | [87 masked temperatures, liquid stability and an upper bound on possible hits](LIPID.md#one-crystal-in-five-solvents) |
+| Do temperature-dependent liquid interactions improve predictions? | [11 masked heat contrasts](LIPID.md#predicting-new-solvent-contrasts), [two exposed panels](LIPID.md#rechecking-the-two-exposed-panels) and a [liquid calculation](LIPID.md#run-a-liquid-calculation) |
+| How much solute dissolves at a fixed temperature? | [16 masked measurements](BATH.md), [transfer from another solvent](BATH.md#use-the-calculator) and [the heptane discrepancy](BATH.md#is-the-heptane-discrepancy-specific-to-a-model) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
@@ -534,6 +536,9 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `wax-order` | [Test binary insertion with arbitrary positive fusion heat](LIPID.md#can-a-different-pure-crystal-model-rescue-insertion). Same inputs as `wax`. |
 | `solute`, `solute-order` | [Naphthalene in five solvents](LIPID.md#replay-the-five-solvents). Reproduce both locked forecasts, three controls and the separate post-reveal order test. |
 | `solute-heat` | [Transfer heat](LIPID.md#does-the-liquid-model-transfer-heat-correctly). Check the nine paired contrasts from 18 crystal-referenced solution heats. |
+| `transfer`, `transfer-recheck`, `transfer-order` | [Temperature-dependent liquid interactions](LIPID.md#replay-the-temperature-dependent-calculations). Replay the masked contrasts, exposed comparisons and crystal heat limits separately. |
+| `transfer-anchor` | [Pure measurement constraints](LIPID.md#what-does-the-pure-measurement-rule-out). Same files. Check both directions of monotone fusion heat with and without the reported uncertainty bands. |
+| `bath`, `bath-audit`, `bath-compare` | [Isothermal solubility](BATH.md#replay). Reproduce the printed SDS 59 panel, audit electronic numbering and compare against the Cui series. Requires `pdftotext`. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |

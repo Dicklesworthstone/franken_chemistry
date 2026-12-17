@@ -6,10 +6,11 @@ models predicted exactly zero. The strongest lead uses that difference by keepin
 domains separate. [Try the bath and its uncertainty](lipid_window.html).
 
 **Follow-up.** [Including solid transitions](#crystals-that-transform-before-melting) brought all 61
-naphthalene points within 3 K. A [separately masked wax study](#wax-transfer) reduced mean error by
-87% on the primary comparison and still missed its accuracy criterion. On [five new solvent
-curves](#one-crystal-in-five-solvents), even an arbitrary positive-heat crystal law cannot reach
-the target with the tested liquid activities. All predictions are Estimated.
+naphthalene–alkane points within 3 K. A [separately masked wax study](#wax-transfer) reduced mean
+error by 87% on the primary comparison and still missed its accuracy criterion. On [five other
+solvent curves](#one-crystal-in-five-solvents), no positive-heat crystal law could rescue the
+original liquid activities. [Dortmund](#temperature-dependent-liquid-interactions) reached 10/11
+on a new heat test, but only 56/87 on the exposed solvent temperatures. All predictions are Estimated.
 
 ## What was predicted before unmasking
 
@@ -478,7 +479,8 @@ of constant ΔCp. Use an independently justified lower temperature for that assu
 ## One crystal in five solvents
 
 **Estimated. Both saturation forecasts failed.** A different pure naphthalene melting law alone
-cannot reach the target while the liquid activities and phase assumptions stay fixed.
+cannot reach the target with the original liquid activities and phase assumptions. The
+[temperature-dependent model](#temperature-dependent-liquid-interactions) changes that bound.
 
 [Cui et al.](https://trc.nist.gov/ThermoML/10.1021/je800628a.html) measured solubility in several solvents.
 We used every binary row in the structured archive at 101 kPa. The abstract also mentions xylene,
@@ -532,8 +534,8 @@ even across a switch of stable pure forms. This argument needs no particular mel
 heat capacity, partial fusion heat in solution or monotonicity of the liquid model.
 
 Give each row a ±3 K window. Bound the solute log activity over that entire window, using both
-directions of every interaction. At fixed composition each Boltzmann factor has endpoint extrema
-in temperature. After bounding the factors, surface-weighted ratios of affine functions have
+directions of every interaction. For Original UNIFAC at fixed composition each Boltzmann factor
+has endpoint extrema in temperature. After bounding the factors, surface-weighted ratios of affine functions have
 endpoint extrema in composition. For the size and shape penalties also include the minimum at
 unit ratio. The implementation uses rational arithmetic on decoded inputs with directed bounds on
 logs and exponentials. Reported temperature and composition endpoints are rounded outward.
@@ -656,6 +658,166 @@ python3 -IB "$B/solvent_heat.py" project >blind/input.json
 (cd blind && python3 -IB "$B/solvent_heat.py" predict <input.json >forecast.json)
 shasum -a 256 blind/*.json
 python3 -IB "$B/solvent_heat.py" score
+```
+
+## Temperature-dependent liquid interactions
+
+The [Dortmund parameters](https://www.ddbst.com/PublishedParametersUNIFACDO.html) already used
+for bulk mixtures now also drive liquid activities, partial enthalpies and solute saturation.
+These are **Estimated** calculations with empirical interactions. We fitted no coefficients
+to the outcomes. The thermodynamic identities constrain the calculation but cannot supply
+the molecular parameters or establish which phases were present.
+
+### Predicting new solvent contrasts
+
+We locked the prediction and scoring rules for a separate set of rows from the
+[same solution calorimetry study](https://trc.nist.gov/ThermoML/10.1016/j.jct.2009.06.001.html)
+before revealing the new heats (`fc-bd-001-rtit2`). The comparison uses three cyclohexane,
+four 1,4-dioxane and four chloroform series. Each solute has a benzene reference. Three
+benzene series were already exposed. The 33 new solvent readings and the three p-terphenyl
+benzene readings were masked. We retained all 45 readings including repeated molalities.
+
+At 298.15 K and 101 kPa, take the mean of the three integral heats at the reported molalities
+and subtract the corresponding mean in benzene. This cancels the pure solute contribution
+if the same initial crystal was used. The difference band adds both mean expanded widths.
+The shared references preclude treating these as 11 independent experiments.
+
+| Liquid model | Within 1 kJ/mol | Correct sign | Inside difference band | MAE (kJ/mol solute) |
+|---|---:|---:|---:|---:|
+| Ideal | 2/11 | 0/11 | 2/11 | 3.642 |
+| Original UNIFAC | 1/11 | 8/11 | 1/11 | 4.251 |
+| Dortmund UNIFAC | 10/11 | 10/11 | 10/11 | 0.456 |
+
+Dortmund met the registered screen. It returned all 11 predictions, reached at least nine hits
+and ten correct signs, and had MAE under 1 kJ/mol and below both controls. It underestimated
+o-terphenyl in 1,4-dioxane relative to benzene by 1.831 kJ/mol. On seven differences between
+terphenyl isomers all three models got five hits. Dortmund MAE was 0.852 kJ/mol, close to
+the ideal value of 0.855. The group counts cannot distinguish the isomers at equal molality.
+Matched concentrations and a known initial crystal for each solute would help isolate this effect.
+This local test has no independent custody or guarantee that parameter development excluded the data.
+
+### Rechecking the two exposed panels
+
+**Post-reveal diagnostic.** The older heptane–benzene comparison improved from 0/9 to 6/9
+within 1 kJ/mol with MAE 0.623 kJ/mol. The target was eight. For naphthalene, Dortmund
+returned all 87 temperatures under either stability scope. It reached **56/87** within
+3 K against a target of 70. MAE was 2.722 K, or 2.466 K weighting each solvent equally.
+Changing the low bracket from 150 to 260 K gave the same scores. Freezing activity coefficients
+at the pure melting point gave 52 hits and 4.134 K MAE, but more hits inside the reported
+expanded bands (33 versus 22).
+
+| Solvent | Within 3 K | Mean predicted minus measured (K) |
+|---|---:|---:|
+| Acetone | 18/18 | +0.72 |
+| Toluene | 12/12 | +0.65 |
+| 1-butanol | 17/17 | +1.73 |
+| Ethanol | 9/19 | +3.15 |
+| Heptane | 0/21 | −5.98 |
+
+For `solute_order`, `temperature_slices` (1–16) subdivides each observation interval.
+The Dortmund calculation bounds the volume power with rational fourth roots. It bounds
+the interaction polynomial divided by temperature over each slice, including any interior
+extremum. With 12 slices and `required_hits` set to 70 we get the following upper bounds.
+
+| Window | Any common positive fusion heat | Constant fusion heat, free melting point |
+|---|---:|---:|
+| ±3 K, reported mole fractions | 72/87 | 65/87 |
+| Also allow each expanded band and ±0.001 mole fraction | 86/87 | 85/87 |
+
+For constant heat let `h = ΔH_fus/R`. Each hit requires the same `h/T_m` to lie in
+`[L + h/T_high, U + h/T_low]` where `[L,U]` encloses that row's log activity. Counting
+overlaps on every lower edge bounds all possible positive heats and melting points.
+For variable heat, if `ΔH_fus/R > h` throughout, `ln(a_sat) + h/T` must increase.
+Testing disjoint conflicts as h increases shows that **70 nominal hits require the heat
+to reach about 17.30 kJ/mol or less** somewhere in the tested range. This is a necessary
+condition. Neither attaining that value nor achieving 70 hits has been demonstrated.
+The wider windows leave even the constant-heat case undecided.
+
+### What does the pure measurement rule out?
+
+**Post-reveal diagnostic.** Use the separate [pure naphthalene measurements](https://trc.nist.gov/ThermoML/10.1016/j.tca.2006.03.011.html)
+as constraints on the melting point and fusion heat at melting. We continue to neglect the
+small pressure difference. Integrating the equilibrium identity from a solution temperature
+`T` to the pure melting point `T_m` gives the mean heat over that path, weighted uniformly
+in reciprocal temperature.
+
+```text
+mean ΔH_fus = −R ln(a_sat(T)) / (1/T − 1/T_m)
+```
+
+Below melting, positive heat requires negative log activity. If heat rises with temperature,
+the mean cannot exceed the endpoint heat. The mean must also rise as the cold endpoint moves
+toward melting. Both inequalities reverse for falling heat. Flat segments are allowed in
+either direction. The calculation excludes incompatible rows, then counts disjoint conflicts
+among the remaining rows. For constant heat it intersects every candidate set with the same
+pure melting and heat intervals.
+
+| Inputs allowed to vary | Constant heat | Nondecreasing with T | Nonincreasing with T |
+|---|---:|---:|---:|
+| ±3 K on solution temperatures | ≤58/87 | ≤65/87 | ≤62/87 |
+| Also both expanded pure measurement bands | ≤62/87 | ≤66/87 | ≤66/87 |
+| Also expanded solution bands and ±0.001 mole fraction | ≤85/87 | ≤86/87 | ≤86/87 |
+
+With the pure bands and nominal solution windows, **all 21 heptane rows** require a mean
+above the upper endpoint heat. For the other direction four ethanol rows are individually
+incompatible and disjoint conflicts force at least 17 more misses. Any smooth single-phase
+correction with a constant liquid-minus-solid heat capacity has monotone heat and therefore
+cannot reach 70. For an unrestricted law to do so, the peak heat would have to reach at
+least 20.55 kJ/mol and the minimum at most about 17.30 kJ/mol. These are necessary limits
+under the stated assumptions. The wider solution windows remove this exclusion. Independent
+liquid activity and phase identification in heptane and ethanol remain the decisive checks.
+
+A [separate masked test at 25 °C](BATH.md) found that the heptane error reversed sign.
+The [cross-study comparison](BATH.md#is-the-heptane-discrepancy-specific-to-a-model) shows
+why the solvent bias on this panel alone cannot establish a general correction.
+
+Use `fusion_reference` in `solute_order` with two-element intervals `tm_K` and `fusion_J_mol`
+at the same pressure. Every solution window must lie strictly below the melting interval.
+Set both endpoints equal for a fixed value. The mean heat bounds allow each row the full
+reference uncertainty. The returned witnesses identify the excluded rows and which ordering
+conflicts remain. With `required_hits`, the corresponding smallest possible peak is bounded
+below by the requested rank among the lower endpoints of the mean heats.
+
+### Run a liquid calculation
+
+Save this synthetic example as `request.json` and run `python3 -IB "$B/thermal.py" request.json`.
+The Dortmund tag belongs in `parameters`. Give both directed triples in units of K, 1 and
+1/K. For Original UNIFAC omit the tag and supply directed scalar energies in K.
+
+```json
+{"operation":"liquid_properties","inputs":{
+  "pair":["Ar","Sol"],"pressure_Pa":100000,"T_K":308,"x_first":0.35,
+  "counts":{"Ar":{"ACH":4,"AC":1},"Sol":{"CY-CH2":2}},
+  "parameters":{"model":"dortmund",
+    "subgroups":{"CY-CH2":["42",1,0.88],"AC":["3",0.6,0.32],"ACH":["3",0.77,0.62]},
+    "interaction_K":{"42":{"3":[180,-0.4,0.0001]},"3":{"42":[-35,0.16,0.00035]}}}}}
+```
+
+For `ln Ψ = −A/T − B − CT` the caloric derivative uses `A − CT²`. Only the volume
+entropy uses the three-quarter power of group volume. Shape retains the ordinary volume.
+Use the subgroup definitions of each family, including Dortmund primary alcohol `OH (P)`
+and cyclic ether groups. The liquid tangent and partial heat sum are checked against
+the bulk free energy. In this example the partial excess heats are 480.819 and 354.984 J/mol.
+The molar excess heat is 399.026 J/mol, or 1140.075 J per mole of the first component.
+Change the operation to `solute_saturation` and replace `"T_K":308` with
+`"tm_K":355,"fusion_J_mol":22000,"bracket_K":[250,355]` for a root at 321.559 K.
+
+### Replay the temperature-dependent calculations
+
+Use a fresh private directory as in [the five-solvent replay](#replay-the-five-solvents).
+Include those three files, the solution calorimetry JSON and `quarantine/dortmund.html`
+from the parameter link above. [solvent_transfer.py](solvent_transfer.py) checks the sources,
+the projection and the locked forecast. Only the projection enters the prediction step.
+
+```sh
+mkdir blind
+python3 -IB "$B/solvent_transfer.py" project >blind/input.json
+(cd blind && python3 -IB "$B/solvent_transfer.py" predict <input.json >forecast.json)
+shasum -a 256 blind/*.json
+python3 -IB "$B/solvent_transfer.py" score
+python3 -IB "$B/solvent_transfer.py" recheck
+python3 -IB "$B/solvent_transfer.py" order
+python3 -IB "$B/solvent_transfer.py" anchor
 ```
 
 ## Replay

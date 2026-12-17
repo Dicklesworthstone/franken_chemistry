@@ -742,19 +742,28 @@ def _conflict_chains(times, activities, *, strict_growth=False):
     return chains
 
 
-def _constant_heat_ceiling(times, activities):
+def _constant_heat_ceiling(times, activities, *, pure=None):
     """Maximum overlap of relaxed strips in h = H/R >= 0 and s = S/R."""
     strips = [(a, 1/hi, b, 1/lo) for (lo, hi), (a, b) in zip(times, activities, strict=True)]
+    left_limit, right_limit = Fraction(0), None
+    edges = [(a, b) for a, b, _, _ in strips]
+    if pure is not None:
+        tm_low, tm_high, h_low, h_high = pure
+        left_limit, right_limit = h_low/Fraction(R), h_high/Fraction(R)
+        # A mandatory strip, never an extra hit. The common intercept
+        # s=h/Tm can touch this lower edge before any observation.
+        edges.append((0, 1/tm_high))
     best = 0
     # At fixed h, slide s down until it touches the highest lower edge
     # of the selected strips. On each such line a strip covers an interval
     # in h, so it suffices to count overlaps along every lower edge.
-    for p, q, _, _ in strips:
+    for p, q in edges:
+        constraints = () if pure is None else ((1/tm_high-q, p), (q-1/tm_low, -p))
         events = []
         for a, b, c, d in strips:
-            left, right = Fraction(0), None
+            left, right = left_limit, right_limit
             # a+b*h <= p+q*h <= c+d*h
-            for slope, rhs in ((b-q, p-a), (q-d, c-p)):
+            for slope, rhs in ((b-q, p-a), (q-d, c-p), *constraints):
                 if slope < 0:
                     left = max(left, rhs/slope)
                 elif slope > 0:
@@ -802,8 +811,57 @@ def _heat_limits(times, activities, hits):
     return result
 
 
+def _anchored_heat_limits(times, activities, reference, hits):
+    """Bound the mean fusion heat between each solution temperature and pure melting."""
+    fix = ("Supply pure tm_K and fusion_J_mol intervals at the same pressure, with all "
+           "solution windows strictly below the pure melting interval.")
+    check(isinstance(reference, dict) and reference.keys() == {"tm_K", "fusion_J_mol"}
+          and all(isinstance(v, list) and len(v) == 2 and all(bounded(z, 1e-9, 1e12) for z in v)
+                  and v[0] <= v[1] for v in reference.values())
+          and max(t for _, t in times) < reference["tm_K"][0], "invalid pure fusion reference", fix)
+    tm_low, tm_high = map(Fraction, reference["tm_K"])
+    h_low, h_high = map(Fraction, reference["fusion_J_mol"])
+    # Integrate d ln(a_sat)/d(1/T) = -H_fus/R to ln(a_sat(Tm)) = 0.
+    # A hit requires negative ln(a). Use the widest reciprocal gap for
+    # the lower bound, the narrowest for the upper bound. Relaxing Tm
+    # independently for each row can only make the ceiling more generous.
+    means = {}
+    for i, ((cold, warm), (a, b)) in enumerate(zip(times, activities, strict=True)):
+        if a < 0:
+            means[i] = (max(0, -b)*Fraction(R)/(1/cold-1/tm_high),
+                        -a*Fraction(R)/(1/warm-1/tm_low))
+
+    def monotone(increasing):
+        # Moving the cold endpoint toward Tm removes the coldest part
+        # of the path, so a monotone H and its path mean have the same
+        # order in T. Include the measured endpoint as a mandatory limit.
+        rows = {i: (l, min(u, h_high)) if increasing else (-u, -max(l, h_low))
+                for i, (l, u) in means.items()}
+        keep = [i for i, (l, u) in rows.items() if l <= u]
+        windows = [times[i] for i in keep]
+        chains = _conflict_chains(windows, [rows[i] for i in keep])
+        witness = "mean_heat"
+        positive = _conflict_chains(windows, [activities[i] for i in keep])
+        if len(positive) < len(chains):
+            chains, witness = positive, "log_activity"
+        return dict(hit_ceiling=len(chains), witness=witness, excluded=sorted(set(range(len(times)))-set(keep)),
+                    conflicting_chains=[[keep[k] for k in c] for c in chains if len(c) > 1])
+
+    constant = _constant_heat_ceiling(times, activities, pure=(tm_low, tm_high, h_low, h_high))
+    result = dict(nonnegative_log_activity_excluded=[i for i in range(len(times)) if i not in means],
+                  mean_heat_J_mol=[_out(means[i]) if i in means else None for i in range(len(times))],
+                  constant_heat_hit_ceiling=constant,
+                  nondecreasing_heat=monotone(True), nonincreasing_heat=monotone(False))
+    if hits is not None and hits <= len(means):
+        # At least one of any k hits has lower endpoint >= the k-th
+        # smallest lower endpoint. A mean cannot exceed the peak heat.
+        peak = sorted(l for l, _ in means.values())[hits-1]
+        result["maximum_fusion_heat_lower_J_mol"] = eq.outward(peak, True)
+    return result
+
+
 def solute_order(solute, pressure_Pa, observations, counts=None, parameters=None, *,
-                 temperature_slices=1, required_hits=None):
+                 temperature_slices=1, required_hits=None, fusion_reference=None):
     """Upper bound on joint consistency without specifying the pure solute fusion law."""
     fix = ("Supply one pressure, one common pure solute solid and binary liquid mole fraction "
            "and temperature intervals. Check phase identities and solvent activities.")
@@ -856,6 +914,8 @@ def solute_order(solute, pressure_Pa, observations, counts=None, parameters=None
         details["temperature_slices"] = temperature_slices
     if required_hits is not None:
         details["heat_limits"] = _heat_limits(times, activities, required_hits)
+    if fusion_reference is not None:
+        details["anchored_heat_limits"] = _anchored_heat_limits(times, activities, fusion_reference, required_hits)
     return report(solute=solute, pressure_Pa=pressure_Pa, model="ideal" if counts is None else model,
                   **details,
                   rows=len(times), maximum_possible_hits_upper_bound=len(chains),
@@ -865,6 +925,81 @@ def solute_order(solute, pressure_Pa, observations, counts=None, parameters=None
                   basis="Zero-based row indices. One common pure solid reference with positive fusion "
                         "heat throughout. Temperature increases and activity decreases along each "
                         "chain, so at most one row per chain can agree. Compatibility is not established.")
+
+
+def solubility_order(pair, pressure_Pa, observations):
+    """Within a binary, test ordinary solubility order without an activity or fusion model."""
+    pair_check(pair)
+    fix = ("Supply temperature and dissolved first-component mole fraction intervals for one "
+           "binary. Verify pressure, purity, phases and a common increasing equilibrium branch.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
+          and 2 <= len(observations) <= 256, "invalid solubility series", fix)
+    times, fractions = [], []
+    for row in observations:
+        check(isinstance(row, dict) and row.keys() == {"temperature_K", "x_first"},
+              "invalid binary observation", fix)
+        for key, target, low, high in (("temperature_K", times, 1, 1e4), ("x_first", fractions, 0, 1)):
+            band = row[key]
+            check(isinstance(band, list) and len(band) == 2 and all(bounded(x, low, high) for x in band)
+                  and band[0] <= band[1], "invalid solubility interval", fix)
+            target.append(tuple(map(Fraction, band)))
+
+    # At fixed pressure, d ln x / dT = partial_fusion_H / (RT^2 * activity_log_slope).
+    # Positive partial fusion heat and positive liquid curvature give the sign.
+    # The most separated pair can differ for the two axes.
+    conflicts = [(fractions[i][0]-fractions[j][1], cold-warm, i, j)
+                 for i, (_, warm) in enumerate(times) for j, (cold, _) in enumerate(times)
+                 if warm < cold and fractions[i][0] > fractions[j][1]]
+    chains = _conflict_chains(times, fractions)
+
+    def witness(axis):
+        if not conflicts:
+            return None
+        worst = max(conflicts, key=lambda row: row[axis])
+        return dict(rows=list(worst[2:]), gap_lower=eq.outward(worst[axis], True),
+                    uniform_half_width_lower=eq.outward(worst[axis]/2, True))
+
+    return report(pair=pair, pressure_Pa=pressure_Pa, rows=len(times), conflicting_pairs=len(conflicts),
+                  conflicting_chains=[c for c in chains if len(c) > 1],
+                  minimum_misses_lower_bound=len(times)-len(chains), x_first=witness(0), temperature_K=witness(1),
+                  basis="Zero-based rows from cold to warm. One stable branch with positive partial fusion heat. "
+                        "Each width is extra on every row when widening only that axis. "
+                        "Overlapping or touching intervals do not establish order.")
+
+
+def solute_bath(solute, pressure_Pa, T_K, observations, counts=None, parameters=None, *,
+                heat_upper_J_mol=None, temperature_slices=1):
+    """Test whether saturated solutions can share one pure solid chemical potential."""
+    fix = ("Supply one bath, one pure solute solid and liquid composition intervals. "
+           "For uncertain temperatures bound positive fusion heat over the entire range.")
+    check(bounded(T_K, 1, 1e4) and (heat_upper_J_mol is None or bounded(heat_upper_J_mol, 1e-9, 1e12)),
+          "invalid bath or heat bound", fix)
+    result = solute_order(solute, pressure_Pa, observations, counts, parameters,
+                          temperature_slices=temperature_slices)
+    bath = Fraction(T_K)
+    limits = []
+    for row, bounds in zip(observations, result["ln_activity_intervals"], strict=True):
+        cold, warm = map(Fraction, row["temperature_K"])
+        check(heat_upper_J_mol is not None or cold == warm == bath,
+              "need a heat bound to move a saturation observation to another temperature", fix)
+        # Integrate d ln(a_sat)/dT = H_fus/(R T^2) only in the direction
+        # allowed by the row. The heat may vary arbitrarily within its bound.
+        h = Fraction(heat_upper_J_mol or 0)/Fraction(R)
+        left = Fraction(bounds[0])+h*min(0, 1/warm-1/bath)
+        right = Fraction(bounds[1])+h*max(0, 1/cold-1/bath)
+        limits.append((left, right))
+    low = max(range(len(limits)), key=lambda i: limits[i][0])
+    high = min(range(len(limits)), key=lambda i: limits[i][1])
+    gap = max(0, limits[low][0]-limits[high][1])
+    ceiling = max(sum(l <= x <= u for l, u in limits) for x, _ in limits)
+    return report(solute=solute, pressure_Pa=pressure_Pa, T_K=T_K, model=result["model"],
+                  heat_upper_J_mol=heat_upper_J_mol, rows=len(limits),
+                  bath_ln_activity_intervals=list(map(_out, limits)),
+                  maximum_possible_hits_upper_bound=ceiling, minimum_misses_lower_bound=len(limits)-ceiling,
+                  conflicting_rows=[low, high] if gap else [],
+                  potential_gap_lower_J_mol=eq.outward(gap*Fraction(R)*bath, True),
+                  basis="Zero-based rows. One common pure solid at fixed pressure. Positive fusion heat. "
+                        "No liquid stability filter. Overlap alone cannot establish equilibrium.")
 
 
 def _group_activity_bounds(pair, counts, parameters, ts, fractions):
@@ -1851,6 +1986,120 @@ def liquid_properties(pair, pressure_Pa, x_first, T_K, counts, parameters):
                         "Integral excess heat excludes any heat of fusion. Numerical liquid stability screen.")
 
 
+def _crystal_drive(t, tm_K, fusion_J_mol, delta_cp_J_mol_K, path, fix):
+    """Dimensionless pure fusion Gibbs energy and heat of the high-temperature form."""
+    q = fusion_J_mol+delta_cp_J_mol_K*(t-tm_K)
+    check(q > 0, "nonpositive pure fusion heat", fix)
+    drive = (fusion_J_mol*(1/t-1/tm_K)-delta_cp_J_mol_K*(log(t/tm_K)+tm_K/t-1))/R
+    return drive+solid_shift(path, t), q
+
+
+def _activity_slope(x, groups, t):
+    # In ideal-scaled coordinates this tangent is a unit vector.
+    # v' H v = d ln(a_first) / d ln(x_first) by Gibbs-Duhem.
+    hessian = _group_curvature(x, groups, t)
+    v = [sqrt(x[1]), -sqrt(x[0])]
+    return dot(v, [dot(row, v) for row in hessian])
+
+
+def _dissolved_fraction(target, groups, profile, t, fix):
+    """Find an upward crossing whose liquid tangent supports the entire binary."""
+    lo, hi = 1e-8, 1-1e-8
+    if groups is None:
+        check(log(lo) <= target <= log(hi), "unresolved trace solubility", fix)
+        return exp(target), 1.
+
+    def residual(x):
+        value = log(x)+groups.log_gamma([x, 1-x], t)[0]-target
+        check(isfinite(value), "nonfinite solute potential", fix)
+        return value
+
+    # A miscibility gap can leave three crossings. The first or the
+    # most concentrated need not be the stable one. The mesh proposes
+    # candidates only. check_binary_tangent tests competing compositions.
+    knots = sorted({i/64 for i in range(1, 64)} |
+                   {x for j in range(2, 9) for x in (10.**-j, 1-10.**-j)})
+    values = [residual(x) for x in knots]
+    for left, right, a, b in zip(knots, knots[1:], values, values[1:]):
+        if a > 0 or b < 0:
+            continue
+        for _ in range(60):
+            mid = (left+right)/2
+            if mid in (left, right):
+                break
+            if residual(mid) < 0:
+                left = mid
+            else:
+                right = mid
+        x = min((left, right), key=lambda z: abs(residual(z)))
+        if abs(residual(x)) > 1e-10:
+            continue
+        try:
+            check_binary_tangent(x, groups, t, profile)
+        except DomainError:
+            continue
+        slope = _activity_slope([x, 1-x], groups, t)
+        check(isfinite(slope) and slope > 0, "unresolved solute activity slope", fix)
+        return x, slope
+    raise DomainError("no supported solubility crossing resolved", fix)
+
+
+def solute_solubility(pair, pressure_Pa, T_K, *, tm_K=None, fusion_J_mol=None, delta_cp_J_mol_K=0,
+                      solid_transitions=None, reference=None, counts=None, parameters=None):
+    """Invert the solute chemical potential at one bath, optionally using another solvent."""
+    pair_check(pair)
+    fix = ("Supply either a pure fusion card or a second saturated solution of the same solid "
+           "at this temperature and pressure. Resolve liquid and solid identities and trace limits.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1, 1e4)
+          and bounded(delta_cp_J_mol_K, -1e6, 1e6), "invalid solubility conditions", fix)
+    names = set(pair)
+    if reference is None:
+        check(bounded(tm_K, T_K, 1e4) and T_K < tm_K and bounded(fusion_J_mol, 1e-6, 1e9),
+              "need a sub-melting bath and pure fusion card", fix)
+        path, = solid_steps([tm_K], [solid_transitions] if solid_transitions is not None else None)
+    else:
+        check(isinstance(reference, dict) and reference.keys() == {"solvent", "x_first"}
+              and eq.identifier(reference["solvent"]) and reference["solvent"] not in names
+              and bounded(reference["x_first"], 1e-8, 1-1e-8) and tm_K is None and fusion_J_mol is None
+              and delta_cp_J_mol_K == 0 and solid_transitions is None, "invalid common-bath reference", fix)
+        names.add(reference["solvent"])
+    check((counts is None and parameters is None) or
+          (isinstance(counts, dict) and counts.keys() == names and parameters is not None),
+          "expected one consistent group assignment for every species", fix)
+
+    def model(solvent):
+        if counts is None:
+            return None, None
+        keys = [pair[0], solvent]
+        at, bulk = _solute_models(keys, {k: counts[k] for k in keys}, parameters)
+        return at(T_K), bulk.at(T_K)
+
+    try:
+        if reference is None:
+            drive, _ = _crystal_drive(T_K, tm_K, fusion_J_mol, delta_cp_J_mol_K, path, fix)
+            target = -drive
+        else:
+            ref, profile = model(reference["solvent"])
+            z = reference["x_first"]
+            target = log(z)
+            if ref is not None:
+                check_binary_tangent(z, ref, T_K, profile)
+                target += ref.log_gamma([z, 1-z], T_K)[0]
+        check(isfinite(target) and target < 0, "need a solid below pure liquid potential", fix)
+        groups, profile = model(pair[1])
+        fraction, slope = _dissolved_fraction(target, groups, profile, T_K, fix)
+    except DomainError:
+        raise
+    except (ArithmeticError, ValueError) as error:
+        raise DomainError("unresolved isothermal solubility", fix) from error
+    return report(pair=pair, pressure_Pa=pressure_Pa, T_K=T_K, x_first=fraction,
+                  model=("Dortmund_UNIFAC" if isinstance(groups, _DortmundGroups) else
+                         "original_UNIFAC" if groups is not None else "ideal"),
+                  reference=reference, ln_saturation_activity=target, activity_log_slope=slope,
+                  basis="One solute crystal at a common bath. Pure-liquid activity standard. "
+                        "Numerical binary tangent check. Other solids may preempt saturation.")
+
+
 def solute_saturation(pair, pressure_Pa, x_first, tm_K, fusion_J_mol, bracket_K, *,
                       delta_cp_J_mol_K=0, solid_transitions=None, counts=None, parameters=None,
                       liquid_scope="whole_binary"):
@@ -1874,10 +2123,7 @@ def solute_saturation(pair, pressure_Pa, x_first, tm_K, fusion_J_mol, bracket_K,
     def state(t):
         # Constant liquid minus high-crystal heat capacity. Solid steps
         # add only below their own transition, with no extra heat capacity.
-        q = fusion_J_mol+delta_cp_J_mol_K*(t-tm_K)
-        check(q > 0, "nonpositive pure fusion heat", fix)
-        drive = (fusion_J_mol*(1/t-1/tm_K)-delta_cp_J_mol_K*(log(t/tm_K)+tm_K/t-1))/R
-        drive += solid_shift(path, t)
+        drive, q = _crystal_drive(t, tm_K, fusion_J_mol, delta_cp_J_mol_K, path, fix)
         groups = models[0](t) if models else None
         gamma = groups.log_gamma(x, t)[0] if groups else 0.
         excess = _partial_excess_heat(groups, x, t) if groups else 0.
@@ -1914,11 +2160,7 @@ def solute_saturation(pair, pressure_Pa, x_first, tm_K, fusion_J_mol, bracket_K,
                 group_support(pair, pressure_Pa, t, x_first, (groups, models[1]))
             else:
                 check_binary_tangent(x_first, groups, t, models[1].at(t))
-            # In ideal-scaled coordinates this tangent is a unit vector.
-            # v' H v = d ln(a_first) / d ln(x_first) by Gibbs-Duhem.
-            hessian = _group_curvature(x, groups, t)
-            v = [sqrt(x[1]), -sqrt(x[0])]
-            factor = dot(v, [dot(row, v) for row in hessian])
+            factor = _activity_slope(x, groups, t)
         check(factor > 0 and isfinite(factor), "unresolved solute activity slope", fix)
     except DomainError:
         raise

@@ -146,6 +146,57 @@ class TemperatureDependentLiquid(unittest.TestCase):
             with self.assertRaises(DomainError):
                 thermal.activity.solute_order("A", 1e5, rows, **bad)
 
+    def test_pure_melting_anchor_uses_reciprocal_path_and_the_same_endpoint_for_every_row(self):
+        def sample(t, x):
+            return dict(temperature_K=[t, t], x_solute=[x, x], solvent="B")
+
+        rows = [sample(200, .25), sample(300, .5)]
+        ref = dict(tm_K=[600, 600], fusion_J_mol=[3400, 3500])
+        args = dict(solute="A", pressure_Pa=1e5, observations=rows, required_hits=2, fusion_reference=ref)
+        out = thermal.estimate(dict(operation="solute_order", inputs=args))
+        self.assertFalse(out["admitted"])
+        anchor = out["anchored_heat_limits"]
+        self.assertEqual(anchor["constant_heat_hit_ceiling"], 2)
+        for lo, hi in anchor["mean_heat_J_mol"]:
+            self.assertAlmostEqual(lo, 600*R*log(2))
+            self.assertAlmostEqual(hi, lo)
+        self.assertAlmostEqual(anchor["maximum_fusion_heat_lower_J_mol"], 600*R*log(2))
+        for bad in (None, [300, 600], [601, 600], [True, 600]):
+            with self.assertRaises(DomainError):
+                thermal.activity.solute_order(**dict(args, fusion_reference=dict(ref, tm_K=bad)))
+
+        # Each row alone admits the pure band. One common Tm cannot
+        # give different activities at the very same temperature.
+        wide = dict(tm_K=[400, 900], fusion_J_mol=[3000, 5000])
+        panel = [sample(300, .5), sample(300, .4)]
+        result = thermal.activity.solute_order(**dict(args, observations=panel, fusion_reference=wide))
+        self.assertEqual(result["anchored_heat_limits"]["constant_heat_hit_ceiling"], 1)
+
+    def test_anchored_heat_witnesses_preserve_indices_and_direction(self):
+        a = thermal.activity
+        ts = [(Fraction(t), Fraction(t)) for t in (2, 3, 4)]
+        ref = dict(tm_K=[6, 6], fusion_J_mol=[1, 100])
+        # First row impossible below melting. Remaining path means
+        # rise from 6 R to 9 R, excluding a nonincreasing heat.
+        acts = [(Fraction(x), Fraction(x)) for x in (0, -1, "-0.75")]
+        out = a._anchored_heat_limits(ts, acts, ref, 3)
+        self.assertEqual(out["nonnegative_log_activity_excluded"], [0])
+        self.assertNotIn("maximum_fusion_heat_lower_J_mol", out)
+        self.assertEqual(out["nondecreasing_heat"]["hit_ceiling"], 2)
+        self.assertEqual(out["nonincreasing_heat"]["conflicting_chains"], [[1, 2]])
+        for heats, key in (([1, 2], "nondecreasing_heat"), ([90, 100], "nonincreasing_heat")):
+            limits = a._anchored_heat_limits(ts, acts, dict(ref, fusion_J_mol=heats), 2)
+            self.assertEqual(limits[key]["excluded"], [0, 1, 2])
+            self.assertEqual(limits[key]["hit_ceiling"], 0)
+            self.assertEqual(limits["constant_heat_hit_ceiling"], 0)
+        # Only the mandatory lower edge crosses both interiors. Also
+        # require a hit exactly on the upper slope and heat boundaries.
+        h = Fraction(R)*6
+        pure = (Fraction(6), Fraction(6), h, h)
+        bands = [(Fraction(-3), Fraction(0)), (Fraction(-2), Fraction(0))]
+        self.assertEqual(a._constant_heat_ceiling(ts[:2], bands, pure=pure), 2)
+        self.assertEqual(a._constant_heat_ceiling(ts[:2], [(-2, -2), (-1, -1)], pure=pure), 2)
+
 
 class TransferPanel(unittest.TestCase):
     def test_score_keeps_all_repeated_molalities_and_isomer_comparisons(self):
