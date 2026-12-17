@@ -23,6 +23,84 @@ Physical acquisition belongs to `fc-bd-001-jpuut`. No experiment can be marked c
 - [x] Exercise the first independent calculation and record its limits alongside the remaining work.
 - [x] Check the exact convexity threshold for the phase counterexample and the size of the hidden heat effect.
 
+## First parallel implementation
+
+- [x] Confirm .4, .8 and .23 are unclaimed and ready, claim them together and reserve disjoint files.
+- [x] Check the independent worker assignments and start automatic monitoring of claims and file changes.
+- [x] Recompute the five M/T/C targets from unrounded moles and bound when the lowest two ratios overlap.
+- [x] Independently parse the archived binary branches and compute retained masses at both stress settings.
+- [x] Reconcile the mixed-solid energy sign, formula units, mass bounds, sham controls and both thermal histories.
+- [x] Require a common seed extent and check gross and active masses in a single feasible realization.
+- [x] Challenge both prediction locks, source aliases, lot and pilot exclusions and release order.
+- [x] Bind the private commitments before grid access and challenge concurrent release against a shared ledger.
+- [x] Compare all twelve wet-bed results, the strict domain boundary and the missing-weighing outcome.
+- [x] Inspect the implementations and tests, rerun the research suite and reproduce both archived reports.
+- [x] Reconcile claim decisions, evidence, tracker export and the ready queue.
+
+## Fresh review and connected heat calculations
+
+- [x] Reproduce stale forecast code, aliased formulas and a mutable charge record in isolated calls.
+- [x] Isolate reports from caller data and constants. Check both seed formulas and the private anchors.
+- [x] Recheck live methods and the exposure inventory across both forecast locks and release.
+- [x] Rerun all three previous acceptance lists and verify the archived predictions.
+- [x] Connect .21 charges and .23 branches to .1 at every bath under both composition stresses.
+- [x] Require supported triangles, exact boundary tests, weighed splits and wall and work bounds.
+- [x] Refuse mixed regimes and hidden phases. Check isolated carrier and both wet vertex energies.
+- [x] Check issued and interior heat interpolations against extensive energies and the original solver.
+- [x] Use .1 for .25 across common supported domains and bounded scenarios.
+- [x] Compare continuous and milligram optima. Check dual bounds, ties, crossing curves and refusals.
+- [x] Read the changed code and tests again, run the suite and reconcile replays and the issue graph.
+- [x] Use .4 to schedule both thermal paths, masked sham and seeded controls and three preparations per block.
+- [x] Test .10 against stopping early, hidden phases, seed carryover, discordant histories and bounded detection.
+- [x] Connect .10 and .23 to .24. Check common multiphase states independently from single-liquid utility.
+- [x] Run a second review, regression tests and a fresh tracker comparison on the connected implementation.
+- [x] Integrate signed nonuniform power in .26 with baseline, shared drift, work and hardware blanks.
+- [x] Check lag extrema, tail bounds, both mass bases, missed segments and two false device advantages via CLI.
+- [x] Run final quality gates on the edited sources and reconcile all evidence and tracker statuses.
+- [x] Lock .27 load, comparator roster and pilot precision before any confirmation.
+- [x] Check simultaneous and marginal decisions, unequal masses, attrition, lost controls and pilot reuse.
+- [x] Verify all new and repaired tasks at final file digests and mark the remaining research boundaries.
+- [x] Issue .3 layouts with fixed area, matched hardware, transfer pitch, fill and volume checks.
+- [x] Check .3 against blank artifacts, wrong geometry, different end states, timing uncertainty and late reversal.
+- [x] Keep the fine pitch and physical benefit unresolved until an independent protocol and load are available.
+- [x] Reconcile assay and integrated heat, work, charge and final cutoff in .24 and .26 with adverse counterexamples.
+- [x] Use .34 to stop before reveal on failed phases or unmatched controls. Leave physical use
+  unresolved without an application load even when the synthetic forecast succeeds.
+- [x] Freeze the three-vertex forecast and verify the held outcome cannot change its bytes.
+- [x] Recheck the final tests, code hashes, tracker and scoped next task after integration.
+- [x] Check .36 on separate synthetic units with two wall conductances per pitch and matched blanks.
+- [x] Use raw flux, front and nonmelting tracer records to test diffusion, wetting, wall and actuator limits.
+- [x] Freeze each conditional quarter-pitch prediction before a separate synthetic release.
+- [x] Rerun the final suite and reconcile remaining checks with the live graph.
+
+## Review, blinded comparison and device decision
+
+- [x] Read back the 36 source, test and guide digests and the actual ready queue.
+- [x] Challenge ties, changes of hardware mass, late cutoffs and precision at the integrated control join.
+- [x] Require matched hardware and reproducible internal rational heat transfer in .24.
+- [x] Test disjoint specimens and close the held-device mass loophole in .34.
+- [x] Preserve fixed synthetic observations while teaching the crystal baselines to abstain on true ties.
+- [x] Build .31 on the existing thermodynamic branches with fixed parameter provenance and pre-grid minima.
+- [x] Bind approved coordinates, full panel, hard subset, losses and abstentions before viewing any outcome.
+- [x] Compare independently computed predictions on majority-only, tie and minority panels.
+- [x] Use .32 to score released records by family and joined event, retaining every unavailable observation.
+- [x] Test grouped reversal, paired deltas, release replay and empty strata using separate processes.
+- [x] Connect .28 to corrected traces, window-specific residuals, eligible comparators and the load lock.
+- [x] Check mass reversal, late failure, censoring, hardware, selection changes and disjoint pitch IDs.
+- [x] Compare an equilibrium optimum and first-minute results with the phase veto in .35.
+- [x] Carry one complete decision through .40 from the issued grams with offline synthetic observations.
+- [x] Challenge the integrated path with counterexamples and independently recompute numerical results.
+- [x] Run the research suite, archived replays, Ruff, scanner and file and tracker readback.
+- [x] Bind a single isothermal reference to separate and pooled paths, charge and state identities in .6.
+- [x] Integrate sensible Cp and latent steps without counting any peak twice, in both directions.
+- [x] Propagate signed shared errors and work, test the absolute heat sign and freeze an independent control.
+- [x] Check reference-cycle closure, branch changes, missing transitions, unsupported measurements and lag.
+- [x] Qualify the four vapor readings, gas corrections, branch and standard state in .29.
+- [x] Test the 1 J/g threshold, interior drift, shared gain, pure carrier and fallback to direct calorimetry.
+- [ ] Carry the .29 interval through the reciprocal-temperature heat identity in .2.
+- [ ] Check both signs, all three allocations, a kink, independent thermal support and an exposed ideal replay.
+- [ ] Repeat the full suite and compare the final evidence, dependencies, hashes and open queue.
+
 ## Research sequence
 
 1. Check the initial beds and the single-liquid requirement independently. A persistent competing phase
@@ -33,9 +111,10 @@ Physical acquisition belongs to `fc-bd-001-jpuut`. No experiment can be marked c
 
 ## Selection and verification on 17 December 2026
 
-The 40 tasks have 130 checks. Three additional checks apply to the epic. The three completed tasks
-account for 10 checked items. The next three independent starts are .8 for custody, .23 for the
-binary phases and .4 for the mixed-crystal challenge. There are ten ready tasks in all.
+The 40 tasks have 130 checks. Three additional checks apply to the epic. Fifteen completed tasks
+account for 50 checked items. Of the 25 open tasks, 12 are ready. The next recommendation from
+`bv` is .31, freezing simple baselines and disagreement groups before viewing any responses.
+The whole-device comparison (.28) and the independent reference heat cycle (.6) are also ready.
 All 41 live records matched the export on title, type, status, priority, description, design, notes,
 acceptance criteria, close reason, labels, comment text and dependency targets. The checklist below
 matched all 133 acceptance lines.
@@ -70,6 +149,19 @@ bv --robot-triage --label thermal-route-research
 python3 -IB -Werror docs/delivery/BD-554/test_route_inventory.py
 python3 -IB -Werror docs/delivery/BD-554/test_route_twins.py
 python3 -IB -Werror docs/delivery/BD-554/test_route_uncertainty.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_support.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_cocrystal.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_custody.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_allocation.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_maximin.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_history.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_endpoint.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_trace.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_power.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_stack.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_decision.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_pitch.py
+python3 -IB -Werror planning/tools/check_research_suite.py -j 3
 ```
 
 - .21 passed 6 tests including all 12,947 milligram allocations on the two-bed edge.
@@ -79,8 +171,44 @@ python3 -IB -Werror docs/delivery/BD-554/test_route_uncertainty.py
   201 drift values and rejection of censored observations. A separate numerical check placed 2,048
   sampled values inside the computed bounds across 64 synthetic panels. See the
   [input contract and worked example](../../docs/delivery/BD-554/ROUTE_UNCERTAINTY.md).
-- The research suite passed 950 tests in 52 files. Both exposed clearing replays matched.
-  Independent confirmation of device performance still requires new specimens.
+- .23 passed 13 tests. The [private binary replay](../../docs/delivery/BD-554/ROUTE_SUPPORT.md)
+  matched an independent calculation on 24 retained-mass and 12 paired-difference limits. All 30,906
+  nominal grid checks were positive. For a synthetic charge with strict caps 1/5 and 4/9, the 1/90
+  grid had 720 positive, 59 boundary and 3,407 unsupported allocations. The physical assays remain open.
+- .4 passed 15 tests. Independent checks covered 5 mole balances, 10 seed corrections and 512 synthetic
+  energy intervals and signs. The [composition challenge](../../docs/delivery/BD-554/ROUTE_COCRYSTAL.md)
+  distinguishes the original from 0.58 below a conditional 43.19 mg solute-error threshold. A mixed
+  crystal can defeat both pure tests in the synthetic example. No physical phase was identified.
+- .8 passed 12 tests. The [synthetic rehearsal](../../docs/delivery/BD-554/ROUTE_CUSTODY.md) rejected
+  116 invalid requests, reproduced identical forecasts on all 720 grid permutations and allowed only
+  one of two concurrent releases from the same ledger. The full panel scored 40 of 48 method and
+  endpoint comparisons. Its high-disagreement subset scored 18 of 18. These counts describe data
+  availability. The independent release of fresh experimental results remains pending.
+- .1 passed 7 tests. All 38,841 ideal edge calculations agreed with direct extensive heat to within
+  3 × 10⁻¹⁴ J/g. The [mixing-enthalpy thresholds](../../docs/delivery/BD-554/ROUTE_ALLOCATION.md)
+  describe a sign reversal that a future measurement can decide.
+- .25 passed 5 tests. The [worst-bath calculation](../../docs/delivery/BD-554/ROUTE_MAXIMIN.md)
+  matched 48 separate simplex and exhaustive-grid checks. The ideal isolated-carrier result depends
+  on a model that failed the broad accuracy test.
+- .10 passed 7 tests and .24 passed 10. The [phase assay](../../docs/delivery/BD-554/ROUTE_HISTORY.md)
+  and [endpoint comparison](../../docs/delivery/BD-554/ROUTE_ENDPOINT.md) distinguish a compatible
+  multiphase endpoint from a single liquid across 24 synthetic scenarios. Integration now rejects
+  mismatched specimen mass, work, cumulative heat and an early trace cutoff.
+- .26 passed 6 tests and 7,872 separate bounds checks. The [trace reader](../../docs/delivery/BD-554/ROUTE_TRACE.md)
+  identified a doubled raw signal that vanished under matched blank subtraction.
+- .27 passed 7 tests. A separate calculation verified 1,224 comparisons. The
+  [sample-size example](../../docs/delivery/BD-554/ROUTE_POWER.md) uses synthetic pilot variance
+  and an illustrative load. Neither is an application requirement.
+- .3 passed 5 tests. All 216 integrals from the [synthetic stack study](../../docs/delivery/BD-554/ROUTE_STACK.md)
+  matched direct integration. The 2 mm design exhausts the example wall budget.
+- .34 passed 5 tests. The [cold-bath forecast](../../docs/delivery/BD-554/ROUTE_DECISION.md)
+  stayed identical across three synthetic releases. A planted midpoint overlapped and both
+  disjoint releases failed. A persistent 3:2 crystal stopped the forecast.
+- .36 passed 7 tests. The [held pitch](../../docs/delivery/BD-554/ROUTE_PITCH.md) uses separate
+  synthetic units. Six CLI locks preceded their two-device releases. All 36 heat and timing pairs
+  agreed with analytic pulses. Diffusion and wetting shared a quadratic timing law.
+- The research suite passed 1,049 tests in 64 files. Both previously exposed clearing replays matched.
+  The calculations remain Estimated. Independent confirmation still requires new specimens.
 
 ## Where each rejected proposal is tested
 
@@ -156,42 +284,42 @@ P2 · Requires .22 · open
 
 **.23 · Bound the excess crystal domain before interpolating the carrier split**
 
-P1 · Requires .21, .22 · open
+P1 · Requires .21, .22 · closed
 
-- [ ] Return provenance, bracket endpoints and saturation assumptions for each of six bed and bath pairs.
-- [ ] Separate positive excess, boundary-only and unsupported regions and list the missing assay.
-- [ ] Check both sensitivity settings and independent species closure with refusal fixtures.
-- [ ] Bind charge, source digest, phase IDs and validity polygon together. Test a truncated tie line and an
+- [x] Return provenance, bracket endpoints and saturation assumptions for each of six bed and bath pairs.
+- [x] Separate positive excess, boundary-only and unsupported regions and list the missing assay.
+- [x] Check both sensitivity settings and independent species closure with refusal fixtures.
+- [x] Bind charge, source digest, phase IDs and validity polygon together. Test a truncated tie line and an
   unsupported extreme vertex.
 
 **.26 · Integrate signed heat traces and match device blanks without double subtraction**
 
-P1 · Requires .21, .22 · open
+P1 · Requires .21, .22 · closed
 
-- [ ] Close the signed energy budget on analytic traces with stated tolerances and no double correction.
-- [ ] Report both normalizations at 60 s and at supported terminal time.
-- [ ] Exercise lag, gaps, censoring and hardware confounding through the CLI.
+- [x] Close the signed energy budget on analytic traces with stated tolerances and no double correction.
+- [x] Report both normalizations at 60 s and at supported terminal time.
+- [x] Exercise lag, gaps, censoring and hardware confounding through the CLI.
 
 **.29 · Determine whether four headspace readings can resolve the heat contrast**
 
-P1 · Requires .22 · open
+P1 · Requires .22 · closed
 
-- [ ] Reproduce the 1 J/g ratio threshold near 1.02164 and individual limit near 0.535% before other losses.
-- [ ] Reject raw peak area, loss of phase support, censoring and incompatible standards.
-- [ ] Show the fallback to matched heat measurements when bounded corrections consume the margin.
-- [ ] Check a shared calibration with opposing slopes and an interior log-ratio extremum using the .22
+- [x] Reproduce the 1 J/g ratio threshold near 1.02164 and individual limit near 0.535% before other losses.
+- [x] Reject raw peak area, loss of phase support, censoring and incompatible standards.
+- [x] Show the fallback to matched heat measurements when bounded corrections consume the margin.
+- [x] Check a shared calibration with opposing slopes and an interior log-ratio extremum using the .22
   dependency-aware bound.
 
 ### Competing phases and the common final state
 
 **.4 · Challenge the nearby 3:2 cocrystal by changing stoichiometry**
 
-P1 · No prerequisites · open
+P1 · No prerequisites · closed
 
-- [ ] Recover the nominal 0.60 arm near 53.0589, 34.0036 and 12.9376 g without treating displayed rounding as
+- [x] Recover the nominal 0.60 arm near 53.0589, 34.0036 and 12.9376 g without treating displayed rounding as
   actual masses.
-- [ ] Catch formula-unit and chirality mistakes and a mixed solid missed by the pure checks.
-- [ ] Document phase rejection, detection limits, sham control and action on inconclusive net growth.
+- [x] Catch formula-unit and chirality mistakes and a mixed solid missed by the pure checks.
+- [x] Document phase rejection, detection limits, sham control and action on inconclusive net growth.
 
 **.30 · Enumerate solid competitors and standardize formula-unit evidence**
 
@@ -203,19 +331,19 @@ P1 · Requires .4 · open
 
 **.10 · Use two temperature histories to distinguish kinetics from equilibrium**
 
-P1 · Requires .4 · open
+P1 · Requires .4 · closed
 
-- [ ] Run converged, discordant, metastable and seed-only timelines through the masked assay workflow.
-- [ ] Differentiate persistent second phase, no detection within limit and insufficient holding time.
-- [ ] Deliver a time-stamped schedule with sham, seed and unseeded blocks and no duplicate acquisition.
+- [x] Run converged, discordant, metastable and seed-only timelines through the masked assay workflow.
+- [x] Differentiate persistent second phase, no detection within limit and insufficient holding time.
+- [x] Deliver a time-stamped schedule with sham, seed and unseeded blocks and no duplicate acquisition.
 
 **.24 · Decide whether each arm reaches the same pooled state within measurement limits**
 
-P1 · Requires .10, .23 · open
+P1 · Requires .10, .23 · closed
 
-- [ ] Output separate common-state and single-liquid decisions for each bath.
-- [ ] Show that common multiphase arms may allow the contrast while failing the product.
-- [ ] Reject unbounded detection limits, censored histories and failed equivalence as support.
+- [x] Output separate common-state and single-liquid decisions for each bath.
+- [x] Show that common multiphase arms may allow the contrast while failing the product.
+- [x] Reject unbounded detection limits, censored histories and failed equivalence as support.
 
 **.5 · Construct indistinguishable free energies with different heat or phase predictions**
 
@@ -249,27 +377,27 @@ P2 · Requires .5, .30 · open
 
 **.1 · Eliminate the unknown final enthalpy with three carrier allocations**
 
-P1 · Requires .23 · open
+P1 · Requires .23 · closed
 
-- [ ] Reproduce 794/6473 and 5679/6473 on the issued edge and a nonzero third weight off it.
-- [ ] Verify all three bath extrema and monotonicity only inside the certified coexistence domain.
-- [ ] Return bounded q∞ or request a phase or work observation on every negative fixture. Reserve t=60 s for .28.
-- [ ] Reject a dissolved full-arm anchor despite excess solid at a partial dose. Check a valid restricted
+- [x] Reproduce 794/6473 and 5679/6473 on the issued edge and a nonzero third weight off it.
+- [x] Verify all three bath extrema and monotonicity only inside the certified coexistence domain.
+- [x] Return bounded q∞ or request a phase or work observation on every negative fixture. Reserve t=60 s for .28.
+- [x] Reject a dissolved full-arm anchor despite excess solid at a partial dose. Check a valid restricted
   interpolation separately.
 
 **.25 · Maximize the guaranteed terminal heat across baths with one allocation**
 
-P2 · Requires .1 · open
+P2 · Requires .1 · closed
 
-- [ ] Certify the lower and upper objective bounds or return an explicit unresolved gap.
-- [ ] Compare issued, all three vertices and robust design at every bath under identical scenarios.
-- [ ] Test the exact interior optimum, infeasible, tie and rounding cases. Never use the result as a rate forecast.
-- [ ] Recover both the two-arm edge solution and the three-arm interior optimum, including the dual bound and
+- [x] Certify the lower and upper objective bounds or return an explicit unresolved gap.
+- [x] Compare issued, all three vertices and robust design at every bath under identical scenarios.
+- [x] Test the exact interior optimum, infeasible, tie and rounding cases. Never use the result as a rate forecast.
+- [x] Recover both the two-arm edge solution and the three-arm interior optimum, including the dual bound and
   integer command gap.
 
 **.2 · Predict a heat contrast from two carrier activity ratios**
 
-P1 · Requires .1, .29 · open
+P1 · Requires .1, .29 · in_progress
 
 - [ ] Compare both ratio directions and pure-C contrasts on supported states, flag missing vapor support.
 - [ ] Reproduce the ideal 4.90054 J/g result to 1e−8 J/g against independent quadrature and close the nonideal
@@ -279,47 +407,47 @@ P1 · Requires .1, .29 · open
 
 **.6 · Recover absolute heat with one independent reference cycle**
 
-P1 · Requires .1, .26 · open
+P1 · Requires .1, .26 · closed
 
-- [ ] Reconcile reference, separate and pooled path signs on analytic, reversed and latent-step cases.
-- [ ] Show a double-counted transition, changing specimen or unsupported path invalidates closure.
-- [ ] Lock the direct-control interval, uncertainty and state IDs before revealing the held temperature.
+- [x] Reconcile reference, separate and pooled path signs on analytic, reversed and latent-step cases.
+- [x] Show a double-counted transition, changing specimen or unsupported path invalidates closure.
+- [x] Lock the direct-control interval, uncertainty and state IDs before revealing the held temperature.
 
 ### Eligibility, prediction locks and independent release
 
 **.8 · Hold out the most discriminating mixtures under separate custody**
 
-P1 · No prerequisites · open
+P1 · No prerequisites · closed
 
-- [ ] Generate separate pre-grid and response-blind locks covering all method, data and threshold commitments.
-- [ ] Reject each contaminated group, reused publication, swapped alias and out-of-order release on synthetic
+- [x] Generate separate pre-grid and response-blind locks covering all method, data and threshold commitments.
+- [x] Reject each contaminated group, reused publication, swapped alias and out-of-order release on synthetic
   fixtures.
-- [ ] Demonstrate byte-stable forecasts on withheld-label removal and an explicit refusal when real custody is
+- [x] Demonstrate byte-stable forecasts on withheld-label removal and an explicit refusal when real custody is
   unavailable.
 
 **.31 · Freeze baselines and disagreement strata without inspecting responses**
 
-P1 · Requires .8 · open
+P1 · Requires .8 · closed
 
-- [ ] Demonstrate mask invariance for all baselines and freeze minima before grid access.
-- [ ] Keep the full panel and model-selected difficult subset distinct even if the subset is empty.
-- [ ] Reject family overlap and withheld covariates including response-derived ordering.
+- [x] Demonstrate mask invariance for all baselines and freeze minima before grid access.
+- [x] Keep the full panel and model-selected difficult subset distinct even if the subset is empty.
+- [x] Reject family overlap and withheld covariates including response-derived ordering.
 
 **.32 · Score the locked panel once with independent-group denominators**
 
-P1 · Requires .31 · open
+P1 · Requires .31 · closed
 
-- [ ] Show score lineage and denominator reconciliation for each baseline, endpoint and stratum.
-- [ ] Make duplicate releases idempotent and changed forecasts invalidate the comparison.
-- [ ] Demonstrate the grouped example and typed no-custody path.
+- [x] Show score lineage and denominator reconciliation for each baseline, endpoint and stratum.
+- [x] Make duplicate releases idempotent and changed forecasts invalidate the comparison.
+- [x] Demonstrate the grouped example and typed no-custody path.
 
 **.27 · Freeze the useful load, precision pilot and simultaneous comparison rule**
 
-P1 · Requires .8 · open
+P1 · Requires .8 · closed
 
-- [ ] Lock margin provenance, controls, blocked allocation, stopping policy, power and attrition rules.
-- [ ] Distinguish calibration repeats from independent preparations and reserve untouched confirmatory units.
-- [ ] Demonstrate uncertainty, missing load and inadequate precision prevent promotion.
+- [x] Lock margin provenance, controls, blocked allocation, stopping policy, power and attrition rules.
+- [x] Distinguish calibration repeats from independent preparations and reserve untouched confirmatory units.
+- [x] Demonstrate uncertainty, missing load and inadequate precision prevent promotion.
 
 **.33 · Prepare the independent acquisition and release packet for the existing specimen study**
 
@@ -333,56 +461,56 @@ P1 · Requires .24, .27 · open
 
 **.3 · Test interleaved dry beds with a separately released carrier**
 
-P1 · Requires .1 · open
+P1 · Requires .1 · closed
 
-- [ ] Issue a mass-, area- and work-balanced arm register including inactive mass, pitch and channel dead volume.
-- [ ] Test timing and actuation artifacts, missing controls and unmatched apparatus on synthetic flux.
-- [ ] Produce a blinded instrument schedule and retain a pending decision for any unavailable threshold or physical
+- [x] Issue a mass-, area- and work-balanced arm register including inactive mass, pitch and channel dead volume.
+- [x] Test timing and actuation artifacts, missing controls and unmatched apparatus on synthetic flux.
+- [x] Produce a blinded instrument schedule and retain a pending decision for any unavailable threshold or physical
   run.
 
 **.36 · Hold out the finest pitch and separate wetting, heat flow and activation delay**
 
-P1 · Requires .3, .27 · open
+P1 · Requires .3, .27 · closed
 
-- [ ] Freeze pitch assignments and predictors before withheld trace access.
-- [ ] Compare at least diffusion, thermal and actuator baselines against a confounded fixture.
-- [ ] Show which independent wall or tracer control separates alternatives and when none can.
-- [ ] Exclude response-derived summaries from training. Verify both forecast commitments predate any shared
+- [x] Freeze pitch assignments and predictors before withheld trace access.
+- [x] Compare at least diffusion, thermal and actuator baselines against a confounded fixture.
+- [x] Show which independent wall or tracer control separates alternatives and when none can.
+- [x] Exclude response-derived summaries from training. Verify both forecast commitments predate any shared
   physical release or use disjoint units.
 
 **.28 · Compare first-minute uptake with every simpler arm and diagnose late residuals**
 
-P1 · Requires .26, .36 · open
+P1 · Requires .26, .36 · closed
 
-- [ ] Publish each signed contrast, denominator and limiting comparator including censored arms.
-- [ ] Demonstrate distinct residual, absolute heat and application outcomes in the planted cases.
-- [ ] Check rejection on a missing control, unbounded tail or changed selection after reveal.
-- [ ] Bind confirmatory device and pitch IDs to release receipts. After opening, deny reuse as an independent
+- [x] Publish each signed contrast, denominator and limiting comparator including censored arms.
+- [x] Demonstrate distinct residual, absolute heat and application outcomes in the planted cases.
+- [x] Check rejection on a missing control, unbounded tail or changed selection after reveal.
+- [x] Bind confirmatory device and pitch IDs to release receipts. After opening, deny reuse as an independent
   prediction by a later solver.
 
 **.34 · Issue an early phase and heat decision before molecular modeling**
 
-P1 · Requires .3, .24, .26, .27 · open
+P1 · Requires .3, .24, .26, .27 · closed
 
-- [ ] Produce separate phase, terminal forecast and decision-to-test outputs, each with explicit evidence class.
-- [ ] Show masked and scrambled split heat yield identical forecast bytes.
-- [ ] Exercise all stop conditions without a simulation, real measurement, grant or spending.
+- [x] Produce separate phase, terminal forecast and decision-to-test outputs, each with explicit evidence class.
+- [x] Show masked and scrambled split heat yield identical forecast bytes.
+- [x] Exercise all stop conditions without a simulation, real measurement, grant or spending.
 
 **.35 · Choose a build candidate or stop after comparing allocation and pitch controls**
 
-P1 · Requires .25, .28, .34 · open
+P1 · Requires .25, .28, .34 · closed
 
-- [ ] Compare all supported candidates on one declared device basis, retaining every failure.
-- [ ] Show equilibrium ranking, kinetic ranking and eligibility can disagree independently.
-- [ ] Check every early-stop branch without using a molecular model or final audit.
+- [x] Compare all supported candidates on one declared device basis, retaining every failure.
+- [x] Show equilibrium ranking, kinetic ranking and eligibility can disagree independently.
+- [x] Check every early-stop branch without using a molecular model or final audit.
 
 **.40 · Exercise the early route decision end to end with no private data or simulator**
 
-P1 · Requires .35 · open
+P1 · Requires .35 · closed
 
-- [ ] Check the independent ledger of expected decisions and exact refusal codes for all mutations.
-- [ ] Show the test runs without private data, simulator, physical claims or admission privileges.
-- [ ] Record one reproducible command, case counts, hashes and evidence for each failure path.
+- [x] Check the independent ledger of expected decisions and exact refusal codes for all mutations.
+- [x] Show the test runs without private data, simulator, physical claims or admission privileges.
+- [x] Record one reproducible command, case counts, hashes and evidence for each failure path.
 
 ### What to measure next
 

@@ -15,6 +15,21 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Question | Program |
 |---|---|
 | Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |
+| Where can both feeds retain crystals as the carrier split changes? | [Bound the supported region from the binary measurements](ROUTE_SUPPORT.md) |
+| How much heat could a different split absorb at equilibrium? | [Interpolate three supported controls and find the mixing-enthalpy threshold](ROUTE_ALLOCATION.md) |
+| Which split has the highest worst-bath heat uptake? | [Compare continuous and whole-milligram allocations](ROUTE_MAXIMIN.md) |
+| Could a mixed crystal persist even when both pure solids dissolve? | [Compare five compositions and test formula-unit energies](ROUTE_COCRYSTAL.md) |
+| Do the routes reach a common state, and is it one liquid? | [Mask both temperature histories](ROUTE_HISTORY.md) and [test endpoint compatibility before predicting heat](ROUTE_ENDPOINT.md) |
+| How much of a measured pulse comes from the fill? | [Integrate device and blank power through timing, calibration and work uncertainty](ROUTE_TRACE.md) |
+| Can an independent temperature path recover the absolute heat sign? | [Close the cycle across separate and pooled scans, including latent steps](ROUTE_REFERENCE.md) |
+| How large must a first-minute gain be to beat every control? | [Freeze a load, masked assignments and simultaneous comparisons](ROUTE_POWER.md) |
+| Can shorter transport paths fit in the same mass and footprint? | [Compare interleaved beds with six simpler devices and a dummy](ROUTE_STACK.md) |
+| What result would stop the proposed cooling experiment first? | [Screen the cold bath and freeze a separate split prediction](ROUTE_DECISION.md) |
+| Does a shorter cooling time identify the transport mechanism? | [Withhold the finest pitch and compare wall, front and tracer responses](ROUTE_PITCH.md) |
+| Which future observations could count as independent tests? | [Rehearse two forecast locks, exclusion checks and grouped scoring on synthetic data](ROUTE_CUSTODY.md) |
+| Can a model outperform simpler rules on independent families? | [Freeze the minima and disagreement panel](ROUTE_BASELINE.md), then [score a synthetic release](ROUTE_SCORING.md) |
+| Does the stack gain survive hardware mass, actuation and late closure? | [Compare matched devices across all three baths](ROUTE_COMPARISON.md) |
+| Does a robust equilibrium optimum also win in the first minute? | [Test the actual milligram command against the stack and simpler devices](ROUTE_SELECTION.md) |
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
