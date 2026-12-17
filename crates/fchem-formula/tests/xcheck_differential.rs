@@ -5,8 +5,8 @@
 //! `fchem_xcheck::enclosure`, written clean-room with its own reader, its own transcription of the same CIAAW table
 //! and its own rationals. The two share no code; this file is the only place they meet.
 //!
-//! Corpus: the site's demo formulas, every formula-shaped string literal in the workspace's Rust and the site's
-//! TypeScript, and 100,000 generated formulas (1 to 8 elements, counts 1 to 200, parentheses, `·` adducts, and a
+//! Corpus: the site's demo formulas, every formula-shaped quoted string in the workspace's Rust, the site's
+//! TypeScript and the data fixtures beside them (TOML, JSON, JSON lines), and 100,000 generated formulas (1 to 8 elements, counts 1 to 200, parentheses, `·` adducts, and a
 //! few elements without a standard weight). Both readers are fed only the grammar they share: parentheses, counts
 //! and the middle dot (fchem-formula also reads `[`, xcheck also reads `.`).
 //!
@@ -134,7 +134,7 @@ fn compare(corpus: &[String], table: Option<&Table>) -> Tally {
     t
 }
 
-/// Every quoted literal in the workspace's Rust and the site's TypeScript that looks like a formula.
+/// Every quoted string in the workspace's Rust, the site's TypeScript and their data fixtures that looks like a formula.
 fn literals() -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
@@ -148,7 +148,7 @@ fn literals() -> Vec<String> {
                 if !matches!(name, "target" | "node_modules" | ".rch-tmp") {
                     stack.push(p);
                 }
-            } else if name.ends_with(".rs") || name.ends_with(".ts") {
+            } else if [".rs", ".ts", ".toml", ".json", ".jsonl"].iter().any(|x| name.ends_with(x)) {
                 files.push(p);
             }
         }
