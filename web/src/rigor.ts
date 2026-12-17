@@ -158,9 +158,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-61",
     "Forecasts and scores can be traced",
     "evidence",
-    "The notebook shows recorded alternatives, selection rules and misses. Masking is reported by the analyst.",
+    "The notebook shows recorded alternatives, selection rules and misses. Masking is reported by the analyst. Two headline results were recomputed clean-room from their frozen protocols, and every compared value agrees.",
     ["Lab notebook", "/notebook/"],
-    "Compare forecast and outcome file histories, and replicate two results using only the protocols and inputs.",
+    "Replicate the other scored studies from their protocols the same way, and have an outside lab run the decisive experiments.",
     "#bef264",
   ],
   [
@@ -178,10 +178,10 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
  * result and a link to it. */
 type Hunt = [bead: string, title: string, glyph: Parameters<typeof icon>[0], line: string, tone: string, today?: [string, string]];
 const HUNTS: Hunt[] = [
-  ["FW-63", "Push every input to its edge", "drill", "Inside each stated domain an answer, one step outside a refusal code, in Rust, the CLI and the browser alike. Counts run out to a billion.", "#6ee7b7"],
-  ["FW-64", "Every case, not a sample", "list", "Every alkane skeleton up to twelve carbons counted against OEIS, and all 14,284,032 one- and two-element formulas run through both mass checkers.", "#5cc8ff"],
-  ["FW-65", "Hunt for counterexamples", "search", "Thousands of re-spelled molecules from a corpus sealed before the hunt, with any failure shrunk to the smallest molecule that still breaks.", "#c4a7ff"],
-  ["FW-66", "Standards on their own terms", "book", "OpenSMILES run against the specification’s own examples, and Hill-order formulas checked against a second implementation.", "#fbbf24"],
+  ["FW-63", "Push every input to its edge", "drill", "Inside each stated domain an answer, one step outside a refusal code, in Rust, the CLI and the browser alike. Counts run out to a billion.", "#6ee7b7", ["Read the results", "/rigor/HUNTS.md"]],
+  ["FW-64", "Every case, not a sample", "list", "Every alkane skeleton up to twelve carbons counted against OEIS, and all 14,284,032 one- and two-element formulas run through both mass checkers.", "#5cc8ff", ["Read the results", "/rigor/HUNTS.md"]],
+  ["FW-65", "Hunt for counterexamples", "search", "Thousands of re-spelled molecules from a corpus sealed before the hunt, with any failure shrunk to the smallest molecule that still breaks.", "#c4a7ff", ["Read the results", "/rigor/HUNTS.md"]],
+  ["FW-66", "Standards on their own terms", "book", "OpenSMILES run against the specification’s own examples, and Hill-order formulas checked against a second implementation.", "#fbbf24", ["Read the results", "/rigor/HUNTS.md"]],
   ["FW-67", "Citations that resolve", "evidence", "Every DOI behind the plan and the notebook resolved and matched to its authors, year and title, with each cited number found in its source.", "#ff8f70"],
   ["FW-68", "Gates that bind", "test", "Each gate catches a planted fault on every run, and every shipped engine path has something that calls it and checks the answer.", "#bef264"],
   ["FW-69", "Displays never round inward", "check", "Every interval on every page, card and CLI line rounds outward, and the build checks each against the engine’s own endpoints.", "#f0abfc"],

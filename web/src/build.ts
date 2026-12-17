@@ -179,7 +179,7 @@ emit("404.html", shell({ path: "/404/", share: share("home", ""), title: "Page n
 emit("plan.md", bytes);
 emit("notebook/NOVELTY_LOG.md", readNotebookRecord("NOVELTY_LOG.md"));
 emit("notebook/TRIALS.toml", readNotebookRecord("TRIALS.toml"));
-for (const doc of ["STATEMENTS.md", "TRUST_MODEL.md", "MUTATION_AUDIT.md"])
+for (const doc of ["STATEMENTS.md", "TRUST_MODEL.md", "MUTATION_AUDIT.md", "HUNTS.md"])
   emit(`rigor/${doc}`, readFileSync(join(root, "../docs/rigor", doc)));
 // What the search palette can jump to without reading the index.
 const NUMBERED = /^(\d+[A-Z]?(?:\.\d+)+|[A-K]\.\d+(?:\.\d+)*)\.?\s+(.+)$/;

@@ -42,7 +42,7 @@ assert(
 );
 
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
-for (const path of ["lab-notebook/NOVELTY_LOG.md", "lab-notebook/TRIALS.toml", "rigor/STATEMENTS.md", "rigor/TRUST_MODEL.md", "rigor/MUTATION_AUDIT.md"]) {
+for (const path of ["lab-notebook/NOVELTY_LOG.md", "lab-notebook/TRIALS.toml", "rigor/STATEMENTS.md", "rigor/TRUST_MODEL.md", "rigor/MUTATION_AUDIT.md", "rigor/HUNTS.md"]) {
   const download = path.replace(/^lab-notebook\//, "notebook/");
   assert(readFileSync(join(root, "../docs", path)).equals(readFileSync(join(out, download))),
     `Different archive bytes in ${download}`);
