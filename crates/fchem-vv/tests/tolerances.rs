@@ -10,7 +10,7 @@ mod support;
 
 use fchem_vv::gauntlet::lint::{LintRule, literal_bounds};
 use fchem_vv::gauntlet::tolerances::{
-    HistoryRow, MarginClass, SCHEMA, Semantics, TolEntry, TolKey, ToleranceFile,
+    DetectionFloor, HistoryRow, MarginClass, SCHEMA, Semantics, TolEntry, TolKey, ToleranceFile,
 };
 use fchem_vv::gauntlet::{GateId, exceeds};
 use fchem_vv::harness::log::{LogLine, b3, json_f64, json_str};
@@ -56,6 +56,7 @@ fn cg1_02_entry_loads_with_every_numerical_field() {
         honest_residual,
         planted_residual,
         margin_class,
+        ..
     } = &entry.semantics
     else {
         panic!("CG1-02 is numerical, got {}", entry.semantics.name());
@@ -89,6 +90,31 @@ fn cg1_02_entry_loads_with_every_numerical_field() {
         );
     }
     log.finish();
+}
+
+/// FW-60.01: every numerical entry of the committed file records a measured detection floor, which the reader has
+/// checked against its bound. The floor's own test reproduces the number (for CG1-02, `tests/cg1_02.rs`).
+#[test]
+fn every_committed_numerical_entry_has_a_detection_floor() {
+    let tol = ToleranceFile::committed().expect("the committed file parses");
+    let mut numerical = 0;
+    for (gate, arm, e) in tol.entries() {
+        if let Semantics::Numerical {
+            detection_floor, ..
+        } = &e.semantics
+        {
+            numerical += 1;
+            let floor = detection_floor
+                .as_ref()
+                .unwrap_or_else(|| panic!("{gate} {arm:?} has no detection floor"));
+            assert!(
+                COMMITTED.contains(&format!("\"{}\"", floor.evidence)),
+                "{gate}: floor evidence {}",
+                floor.evidence
+            );
+        }
+    }
+    assert!(numerical > 0, "the committed file has no numerical entry");
 }
 
 #[test]
@@ -206,6 +232,61 @@ fn every_missing_or_contradictory_field_is_refused() {
             "{why} accepted"
         );
     }
+    let with_floor = |floor: &'static str, evidence: Option<&'static str>| {
+        let mut f = numerical_fields();
+        f.push(("detection_floor", floor));
+        if let Some(e) = evidence {
+            f.push(("floor_evidence", e));
+        }
+        f
+    };
+    assert!(
+        ToleranceFile::parse(&file_with(&with_floor("0.22", Some("\"t.rs\"")), true)).is_ok(),
+        "a floor one sweep step above the bound loads"
+    );
+    for (why, fields) in [
+        ("floor without evidence", with_floor("0.22", None)),
+        (
+            "floor with empty evidence",
+            with_floor("0.22", Some("\"\"")),
+        ),
+        ("floor at the bound", with_floor("0.2", Some("\"t.rs\""))),
+        (
+            "floor below the bound",
+            with_floor("0.18", Some("\"t.rs\"")),
+        ),
+        (
+            "floor coarser than 1.1 bounds",
+            with_floor("0.4", Some("\"t.rs\"")),
+        ),
+        ("evidence without floor", {
+            let mut f = numerical_fields();
+            f.push(("floor_evidence", "\"t.rs\""));
+            f
+        }),
+    ] {
+        assert!(
+            ToleranceFile::parse(&file_with(&fields, true)).is_err(),
+            "{why} accepted"
+        );
+    }
+    let exact_floor = vec![
+        ("semantics", "\"exact\""),
+        ("quantity", "\"q\""),
+        ("bound", "0"),
+        ("detection_floor", "0.22"),
+        ("floor_evidence", "\"t.rs\""),
+    ];
+    assert!(
+        ToleranceFile::parse(&file_with(&exact_floor, true)).is_err(),
+        "a floor on an exact entry accepted"
+    );
+    let fw_history = file_with(&numerical_fields(), false)
+        + "history = [{ change = \"initial\", phase = \"M0\", bead = \"FW-60.01\", evidence = \"e\" }]\n";
+    assert!(
+        ToleranceFile::parse(&fw_history).is_ok(),
+        "an FW bead in history refused"
+    );
     let mut extra = numerical_fields();
     extra.push(("note", "\"x\""));
     assert!(
@@ -304,6 +385,10 @@ fn entry(rng: &mut Rng) -> TolEntry {
                     honest_residual,
                     planted_residual,
                 ),
+                detection_floor: (rng.below(2) == 0).then(|| DetectionFloor {
+                    magnitude: bound * rng.unit_range(1.0 + 1e-9, 1.1),
+                    evidence: text(rng),
+                }),
             }
         }
         _ => Semantics::Statistical {

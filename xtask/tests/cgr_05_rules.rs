@@ -71,6 +71,96 @@ fn committed_tolerance_file_passes_its_static_rules_against_the_real_register_an
     assert!(again.reports.iter().all(|r| r.change == Change::Unchanged));
 }
 
+const NUM: &str = r#"schema = "franken-chemistry-gate-tolerances-v1"
+
+[gate."G-VV-CG1-02"]
+semantics        = "numerical"
+quantity         = "q"
+bound            = 0.2
+error_enclosure  = 1e-12
+honest_residual  = 0.0
+planted_residual = 1.34
+margin_class     = "thin-margin"
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.03", evidence = "xtask/tests/cgr_05_rules.rs" },
+]
+"#;
+
+const FLOOR_ROW: &str = "{ change = \"detection-floor\", phase = \"M1\", bead = \"FW-60.01\", evidence = \"xtask/tests/cgr_05_rules.rs\" },";
+
+fn with_floor(floor: Option<&str>, evidence: Option<&str>, row: bool) -> String {
+    let mut fields = String::new();
+    if let Some(f) = floor {
+        fields.push_str(&format!("detection_floor  = {f}\n"));
+    }
+    if let Some(e) = evidence {
+        fields.push_str(&format!("floor_evidence   = \"{e}\"\n"));
+    }
+    let now = swap(NUM, "history = [\n", &format!("{fields}history = [\n"));
+    if row {
+        swap(
+            &now,
+            "evidence = \"xtask/tests/cgr_05_rules.rs\" },\n]",
+            &format!("evidence = \"xtask/tests/cgr_05_rules.rs\" }},\n  {FLOOR_ROW}\n]"),
+        )
+    } else {
+        now
+    }
+}
+
+/// FW-60.01: a detection floor sits in (bound, 1.1 bound], comes with a test path that resolves, and is added through
+/// an appended history row like any other change to an entry (an FW bead id is a bead).
+#[test]
+fn detection_floors_sit_one_sweep_step_above_the_bound_and_arrive_with_a_history_row() {
+    let key = k("G-VV-CG1-02", None);
+    let test = "xtask/tests/cgr_05_rules.rs::detection_floors";
+    assert!(cgr05(None, NUM).is_ok());
+    let good = with_floor(Some("0.22"), Some(test), true);
+    let v = cgr05(Some(NUM), &good);
+    let fs: Vec<String> = v.findings().map(ToString::to_string).collect();
+    assert!(fs.is_empty(), "{fs:#?}");
+    assert_eq!(v.report(&key).expect("reported").change, Change::Changed);
+    assert_eq!(
+        entry_rules(
+            &cgr05(Some(NUM), &with_floor(Some("0.22"), Some(test), false)),
+            &key
+        ),
+        BTreeSet::from(["cgr-05/no-history-row"])
+    );
+    for (floor, evidence, rule) in [
+        (Some("0.4"), Some(test), "cgr-05/floor-off-bound"),
+        (Some("0.2"), Some(test), "cgr-05/floor-off-bound"),
+        (Some("0.15"), Some(test), "cgr-05/floor-off-bound"),
+        (Some("0.22"), None, "cgr-05/floor-incomplete"),
+        (None, Some(test), "cgr-05/floor-incomplete"),
+        (
+            Some("0.22"),
+            Some("trust me"),
+            "cgr-05/floor-evidence-unresolved",
+        ),
+        (
+            Some("0.22"),
+            Some("xtask/tests/no_such_test.rs"),
+            "cgr-05/floor-evidence-unresolved",
+        ),
+    ] {
+        assert_eq!(
+            entry_rules(&cgr05(None, &with_floor(floor, evidence, true)), &key),
+            BTreeSet::from([rule]),
+            "floor {floor:?} evidence {evidence:?}"
+        );
+    }
+    // The exact upper edge, 1.1 bounds, is admitted (decimal arithmetic, no rounding).
+    assert!(cgr05(None, &with_floor(Some("0.22"), Some(test), true)).is_ok());
+    assert_eq!(
+        entry_rules(
+            &cgr05(None, &with_floor(Some("0.2200001"), Some(test), true)),
+            &key
+        ),
+        BTreeSet::from(["cgr-05/floor-off-bound"])
+    );
+}
+
 #[test]
 fn exact_bound_never_changes_even_with_a_history_row() {
     let now = swap(EXACT, "bound     = 0", "bound     = 1");

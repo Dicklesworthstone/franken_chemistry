@@ -3,12 +3,13 @@
 //! `semantics`:
 //! - `exact`: `quantity`, `bound = 0` (immutable) and `history`;
 //! - `numerical`: `quantity`, `bound`, `error_enclosure`, `honest_residual`, `planted_residual`, `margin_class`,
-//!   `history`;
+//!   `history`, and optionally `detection_floor` with `floor_evidence` (FW-60.01; both or neither);
 //! - `statistical`: `accept_max_honest_failures`, `oc_record`, `history`.
 //!
 //! The reader refuses a missing or unknown field, an unknown gate, an `exact` bound other than 0, a `numerical` bound
 //! that does not separate its honest and planted residuals, that sits less than a decade above its error enclosure,
-//! or whose declared `margin_class` disagrees with §48.13's rule. Thresholds are TARGETs calibrated at M0 between honest
+//! or whose declared `margin_class` disagrees with §48.13's rule, and a detection floor that [`super::floor::check_floor`]
+//! refuses. History beads are `BD-<n>[.<m>]` or `FW-<n>[.<m>]`. Thresholds are TARGETs calibrated at M0 between honest
 //! and planted residuals (OPEN-VV-08); policing later changes (CGR-05, the ratchet) is BD-060's.
 
 use std::collections::BTreeMap;
@@ -97,7 +98,7 @@ pub struct HistoryRow {
     pub change: String,
     /// The phase, e.g. `M0`.
     pub phase: String,
-    /// The bead that made the change, `BD-<n>` or `BD-<n>.<m>`.
+    /// The bead that made the change, `BD-<n>[.<m>]` or `FW-<n>[.<m>]`.
     pub bead: String,
     /// The evidence: a test path or record.
     pub evidence: String,
@@ -125,6 +126,8 @@ pub enum Semantics {
         planted_residual: f64,
         /// Declared margin class; must agree with [`MarginClass::classify`].
         margin_class: MarginClass,
+        /// The measured detection floor and the test that measures it (FW-60.01).
+        detection_floor: Option<DetectionFloor>,
     },
     /// The acceptance region of a stochastic or empirical gate.
     Statistical {
@@ -145,6 +148,15 @@ impl Semantics {
             Semantics::Statistical { .. } => "statistical",
         }
     }
+}
+
+/// The smallest planted-defect magnitude a numerical gate was seen to detect ([`super::floor`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DetectionFloor {
+    /// The floor, in the units of the entry's `quantity`.
+    pub magnitude: f64,
+    /// The test that sweeps the planted defect and measures the floor.
+    pub evidence: String,
 }
 
 /// One tolerance entry.
@@ -216,7 +228,7 @@ fn field<'a>(entries: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
 }
 
 fn is_bead(s: &str) -> bool {
-    let Some(rest) = s.strip_prefix("BD-") else {
+    let Some(rest) = s.strip_prefix("BD-").or_else(|| s.strip_prefix("FW-")) else {
         return false;
     };
     let mut parts = rest.split('.');
@@ -344,6 +356,7 @@ fn render_entry(e: &TolEntry) -> String {
             honest_residual,
             planted_residual,
             margin_class,
+            detection_floor,
         } => {
             let _ = writeln!(
                 s,
@@ -356,6 +369,14 @@ fn render_entry(e: &TolEntry) -> String {
                 toml::float(*planted_residual),
                 toml::quote(margin_class.as_str())
             );
+            if let Some(floor) = detection_floor {
+                let _ = writeln!(
+                    s,
+                    "detection_floor = {}\nfloor_evidence = {}",
+                    toml::float(floor.magnitude),
+                    toml::quote(&floor.evidence)
+                );
+            }
         }
         Semantics::Statistical {
             accept_max_honest_failures,
@@ -434,7 +455,10 @@ fn history_field(entries: &[(String, Value)]) -> Result<Vec<HistoryRow>, String>
                 evidence: string_field(t, "evidence")?,
             };
             if !is_bead(&row.bead) {
-                return Err(format!("history bead `{}` is not BD-<n>[.<m>]", row.bead));
+                return Err(format!(
+                    "history bead `{}` is not BD-<n>[.<m>] or FW-<n>[.<m>]",
+                    row.bead
+                ));
             }
             Ok(row)
         })
@@ -453,6 +477,8 @@ fn parse_entry(entries: &[(String, Value)]) -> Result<TolEntry, String> {
             "honest_residual",
             "planted_residual",
             "margin_class",
+            "detection_floor",
+            "floor_evidence",
             "history",
         ],
         "statistical" => &[
@@ -520,6 +546,28 @@ fn parse_entry(entries: &[(String, Value)]) -> Result<TolEntry, String> {
                     computed.as_str()
                 ));
             }
+            let detection_floor = match (
+                field(entries, "detection_floor"),
+                field(entries, "floor_evidence"),
+            ) {
+                (None, None) => None,
+                (Some(_), Some(_)) => {
+                    let floor = DetectionFloor {
+                        magnitude: number_field(entries, "detection_floor")?,
+                        evidence: string_field(entries, "floor_evidence")?,
+                    };
+                    if floor.evidence.is_empty() {
+                        return Err("`floor_evidence` names no test".into());
+                    }
+                    super::floor::check_floor(bound, floor.magnitude)?;
+                    Some(floor)
+                }
+                _ => {
+                    return Err(
+                        "`detection_floor` and `floor_evidence` come together or not at all".into(),
+                    );
+                }
+            };
             Semantics::Numerical {
                 quantity,
                 bound,
@@ -527,6 +575,7 @@ fn parse_entry(entries: &[(String, Value)]) -> Result<TolEntry, String> {
                 honest_residual,
                 planted_residual,
                 margin_class,
+                detection_floor,
             }
         }
         _ => {

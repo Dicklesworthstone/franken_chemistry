@@ -11,6 +11,7 @@
 pub mod asymptotic;
 pub mod binomial;
 pub mod det;
+pub mod floor;
 pub mod lint;
 pub mod oc_envelope;
 pub mod oracle;

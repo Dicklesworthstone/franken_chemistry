@@ -7,7 +7,8 @@
 //! (fail-closed). Field sets follow fchem-vv's reader (BD-058.03): a missing or unknown field is refused. Two optional
 //! fields are this reader's own, for §48.13's scope rule: `sealed_design` and `monitor_segment` name the sealed design
 //! or the running monitor segment that scores the gate ([U]: the plan names no field; fchem-vv's reader must admit them
-//! before a committed entry uses them).
+//! before a committed entry uses them). A `numerical` entry may also carry `detection_floor` with `floor_evidence`
+//! (FW-60.01), which both readers admit.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -180,6 +181,10 @@ pub enum Region {
         honest_residual: Dec,
         planted_residual: Dec,
         margin_class: String,
+        /// The smallest planted-defect magnitude the gate was seen to detect (FW-60.01).
+        detection_floor: Option<Dec>,
+        /// The test that measures `detection_floor`.
+        floor_evidence: Option<String>,
     },
     /// A stochastic or empirical gate's acceptance region; its seed count lives in the OC record.
     Statistical { accept_max: u64, oc_record: String },
@@ -208,10 +213,23 @@ impl Region {
                 honest_residual,
                 planted_residual,
                 margin_class,
-            } => format!(
-                "numerical quantity={quantity} bound={bound} error_enclosure={error_enclosure} \
-                 honest_residual={honest_residual} planted_residual={planted_residual} margin_class={margin_class}"
-            ),
+                detection_floor,
+                floor_evidence,
+            } => {
+                let floor = detection_floor
+                    .as_ref()
+                    .map(|f| format!(" detection_floor={f}"))
+                    .unwrap_or_default();
+                let evidence = floor_evidence
+                    .as_ref()
+                    .map(|e| format!(" floor_evidence={e}"))
+                    .unwrap_or_default();
+                format!(
+                    "numerical quantity={quantity} bound={bound} error_enclosure={error_enclosure} \
+                     honest_residual={honest_residual} planted_residual={planted_residual} margin_class={margin_class}\
+                     {floor}{evidence}"
+                )
+            }
             Region::Statistical {
                 accept_max,
                 oc_record,
@@ -280,6 +298,14 @@ fn entry(t: &BTreeMap<String, TomlValue>, at: &str) -> Result<Entry, String> {
             honest_residual: number(f.take("honest_residual")?, &f.what("honest_residual"))?,
             planted_residual: number(f.take("planted_residual")?, &f.what("planted_residual"))?,
             margin_class: string(f.take("margin_class")?, &f.what("margin_class"))?,
+            detection_floor: f
+                .opt("detection_floor")
+                .map(|v| number(v, &format!("{at}.detection_floor")))
+                .transpose()?,
+            floor_evidence: f
+                .opt("floor_evidence")
+                .map(|v| string(v, &format!("{at}.floor_evidence")))
+                .transpose()?,
         },
         "statistical" => Region::Statistical {
             accept_max: integer(

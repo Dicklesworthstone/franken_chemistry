@@ -43,7 +43,11 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 - `gauntlet::tolerances`: `ToleranceFile` reads `fchem-gate-tolerances.toml` (schema
   `franken-chemistry-gate-tolerances-v1`, §48.13) into `TolEntry { semantics, history }` keyed by `TolKey { gate,
   arm }`; `Semantics::{Exact, Numerical, Statistical}` with their §48.13 fields; `MarginClass::classify`; `render`
-  writes a file `parse` reads back equal. `gauntlet::toml` is the strict TOML subset it reads.
+  writes a file `parse` reads back equal. `gauntlet::toml` is the strict TOML subset it reads. A numerical entry may
+  carry a `DetectionFloor { magnitude, evidence }` (FW-60.01), refused unless `floor::check_floor` admits it.
+- `gauntlet::floor` (FW-60.01): `FloorSweep::run` scales a gate's planted defect to `FLOOR_FACTORS` times its bound;
+  `floor`, `monotone` and `checked_floor` give the smallest detected magnitude; `check_floor` requires a floor in
+  (bound, `FLOOR_STEP` × bound].
 - `gauntlet::lint::literal_bounds`: the INV-VV-02 literal-bound lint over a gate-test source.
 - `gauntlet::asymptotic`: `Ladder`, `AsymptoticRangeFitter::fit` → `CaseRecord { local_orders, refinement_ratios,
   outcome, dropped, global_fit_diagnostic, bound }`, `OrderClaim`, and `AsymptoticRangeRule` (G-VV-CG1-02 as a

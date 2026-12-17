@@ -8,13 +8,23 @@
 //!
 //! Green does NOT re-run the Stefan solver (the ladder is reconstructed from the orders §48.1 publishes) and does NOT
 //! show the bound is calibrated wide: the margin is thin (planted 1.34 vs bound 0.2, recorded as `thin-margin`).
+//!
+//! FW-60.01 detection floor: PD-04's pre-asymptotic deviations from the qualified order (−1.34, −0.78, +0.71) are
+//! scaled so the largest is 0.1 to 10 times the bound, and each ladder is audited under a claim that spans every level
+//! but reports the qualified order, so only the range residual can fire. The smallest detected magnitude must equal
+//! the entry's `detection_floor`. A gate built with an inflated bound (0.5) is swept the same way: its floor sits
+//! above the claim's precision, and the floor check refuses it.
 
 mod support;
 
 use fchem_vv::fixtures::{
-    PD04_GLOBAL_FIT_PRINTED, PD04_T_LOCAL_ORDERS, pd04_global_fit_claim, pd04_t_ladder,
+    PD04_E0, PD04_GLOBAL_FIT_PRINTED, PD04_H0, PD04_RATIO, PD04_T_LOCAL_ORDERS,
+    pd04_global_fit_claim, pd04_t_ladder,
 };
-use fchem_vv::gauntlet::asymptotic::{AsymptoticRangeRule, CG1_02_KEY, FitOutcome, Ladder};
+use fchem_vv::gauntlet::asymptotic::{
+    AsymptoticRangeRule, CG1_02_KEY, FitOutcome, Ladder, OrderClaim,
+};
+use fchem_vv::gauntlet::floor::{FLOOR_FACTORS, FloorSweep};
 use fchem_vv::gauntlet::tolerances::{Semantics, ToleranceFile};
 use fchem_vv::gauntlet::{AuditVerdict, ChemAudit, GateId, StateView, exceeds};
 use fchem_vv::harness::log::{LogLine, b3, json_f64, json_str};
@@ -28,6 +38,7 @@ struct Entry {
     enclosure: f64,
     honest: f64,
     planted: f64,
+    floor: f64,
 }
 
 fn entry() -> Entry {
@@ -37,18 +48,81 @@ fn entry() -> Entry {
         error_enclosure,
         honest_residual,
         planted_residual,
+        detection_floor,
         ..
     }) = tol.get(&CG1_02_KEY).map(|e| e.semantics.clone())
     else {
         panic!("CG1-02 is a numerical entry");
     };
+    let floor = detection_floor
+        .expect("CG1-02 records a detection floor (FW-60.01)")
+        .magnitude;
     Entry {
         rule: AsymptoticRangeRule::from_tolerances(&tol).expect("rule"),
         bound,
         enclosure: error_enclosure,
         honest: honest_residual,
         planted: planted_residual,
+        floor,
     }
+}
+
+/// PD-04's ladder with its pre-asymptotic deviations from the asymptotic order scaled so the largest is `magnitude`.
+fn scaled_pd04(magnitude: f64) -> Ladder {
+    let n = PD04_T_LOCAL_ORDERS.len();
+    let q = PD04_T_LOCAL_ORDERS[n - 1];
+    let largest = PD04_T_LOCAL_ORDERS[..n - 2]
+        .iter()
+        .map(|p| (p - q).abs())
+        .fold(0.0_f64, f64::max);
+    let mut hs = vec![PD04_H0];
+    let mut errors = vec![PD04_E0];
+    for (i, p) in PD04_T_LOCAL_ORDERS.iter().enumerate() {
+        let order = if i < n - 2 {
+            q + (p - q) * magnitude / largest
+        } else {
+            *p
+        };
+        let (h, e) = (hs[hs.len() - 1], errors[errors.len() - 1]);
+        hs.push(h / PD04_RATIO);
+        errors.push(e / PD04_RATIO.powf(order));
+    }
+    Ladder::new(hs, errors).expect("a scaled PD-04 ladder")
+}
+
+/// The planted defect at `magnitude`: a claim over every level that reports the qualified order, so only the range
+/// residual (against the bound) can fire.
+fn range_claim(rule: &AsymptoticRangeRule, magnitude: f64) -> OrderClaim {
+    let ladder = scaled_pd04(magnitude);
+    let honest = rule
+        .honest_claim(&ladder)
+        .unwrap_or_else(|| panic!("the scaled ladder at {magnitude} does not qualify"));
+    OrderClaim {
+        first_level: 0,
+        last_level: ladder.len() - 1,
+        reported: honest.reported,
+        ladder,
+    }
+}
+
+fn sweep(rule: &AsymptoticRangeRule, bound: f64) -> FloorSweep {
+    FloorSweep::run(bound, |m| {
+        matches!(
+            rule.audit(&StateView::OrderClaim(range_claim(rule, m))),
+            AuditVerdict::Fail { .. }
+        )
+    })
+}
+
+fn sweep_json(s: &FloorSweep) -> String {
+    format!(
+        "[{}]",
+        s.points
+            .iter()
+            .map(|(m, d)| format!("[{},{d}]", json_f64(*m)))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
 }
 
 fn orders_json(orders: &[f64]) -> String {
@@ -257,5 +331,95 @@ fn cg1_02_property_rerun_on_pd04_shaped_ladders() {
                 .extra("planted_verdict", json_str(verdict.label())),
         );
     }
+    log.finish();
+}
+
+#[test]
+fn cg1_02_detection_floor_is_the_first_sweep_point_above_the_bound() {
+    let e = entry();
+    // At full scale the planted magnitude is PD-04's own residual.
+    let (range, _, _) = e
+        .rule
+        .residuals(&range_claim(&e.rule, e.planted))
+        .expect("residuals");
+    assert!(
+        !exceeds((range - e.planted).abs(), e.enclosure),
+        "range {range}"
+    );
+    let s = sweep(&e.rule, e.bound);
+    for (m, _) in &s.points {
+        let (range, reported, _) = e
+            .rule
+            .residuals(&range_claim(&e.rule, *m))
+            .expect("residuals");
+        assert!(
+            !exceeds((range - m).abs(), e.enclosure),
+            "magnitude {m}: range {range}"
+        );
+        assert!(
+            !exceeds(reported, e.enclosure),
+            "magnitude {m}: reported {reported}"
+        );
+    }
+    let floor = s.checked_floor(e.bound).expect("CG1-02's floor");
+    assert!(
+        !exceeds((floor - e.floor).abs(), e.enclosure),
+        "measured floor {floor} vs recorded {}",
+        e.floor
+    );
+    assert_eq!(s.points.len(), FLOOR_FACTORS.len());
+    let mut log = Log::new("fw60_01_floor.jsonl");
+    log.push(
+        LogLine::check("BD-001", "FW-60.01/cg1-02/detection-floor", log.started)
+            .input("tolerances", b3(TOLERANCES.as_bytes()))
+            .input("generator", b3(include_str!("cg1_02.rs").as_bytes()))
+            .extra("bound", json_f64(e.bound))
+            .extra("sweep", sweep_json(&s))
+            .extra("detection_floor", json_f64(floor))
+            .extra("recorded_floor", json_f64(e.floor)),
+    );
+    log.finish();
+}
+
+/// The planted case: the same rule built with an inflated bound (0.5) while the claim still states 0.2. Its floor is
+/// coarser than the claim's precision, and the floor check refuses it.
+#[test]
+fn cg1_02_inflated_bound_reports_a_floor_above_its_claim_and_fails() {
+    let e = entry();
+    let needle = format!("bound            = {}", e.bound);
+    assert!(
+        TOLERANCES.contains(&needle),
+        "the committed bound line moved"
+    );
+    let inflated = TOLERANCES
+        .replacen(&needle, "bound            = 0.5", 1)
+        .lines()
+        .filter(|l| !l.starts_with("detection_floor") && !l.starts_with("floor_evidence"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let tol = ToleranceFile::parse(&inflated).expect("the inflated file parses");
+    let rule = AsymptoticRangeRule::from_tolerances(&tol).expect("rule");
+    let s = sweep(&rule, e.bound);
+    let floor = s
+        .floor()
+        .expect("the inflated gate still detects something");
+    assert!(
+        exceeds(floor, e.floor),
+        "inflated floor {floor} vs {}",
+        e.floor
+    );
+    let refusal = s
+        .checked_floor(e.bound)
+        .expect_err("an inflated gate's floor must fail the check");
+    assert!(refusal.contains("coarser"), "{refusal}");
+    let mut log = Log::new("fw60_01_floor_planted.jsonl");
+    log.push(
+        LogLine::check("BD-001", "FW-60.01/cg1-02/inflated-bound", log.started)
+            .input("tolerances", b3(inflated.as_bytes()))
+            .extra("claimed_bound", json_f64(e.bound))
+            .extra("sweep", sweep_json(&s))
+            .extra("detection_floor", json_f64(floor))
+            .extra("verdict", json_str("FAIL")),
+    );
     log.finish();
 }

@@ -142,7 +142,7 @@ impl TolVerdict {
 /// `BD-<digits>` or `BD-<digits>.<digits>`.
 #[must_use]
 pub fn is_bead_id(s: &str) -> bool {
-    let Some(rest) = s.strip_prefix("BD-") else {
+    let Some(rest) = s.strip_prefix("BD-").or_else(|| s.strip_prefix("FW-")) else {
         return false;
     };
     let (a, b) = rest.split_once('.').unwrap_or((rest, "1"));
@@ -189,7 +189,7 @@ fn history_row_ok(c: &mut Ctx<'_, '_>, i: usize, row: &HistoryRow) {
         c.push(
             "cgr-05/history-row-malformed",
             format!(
-                "history[{i}] bead `{}` is not a BD-<n> or BD-<n>.<m> id",
+                "history[{i}] bead `{}` is not a BD-<n>[.<m>] or FW-<n>[.<m>] id",
                 row.bead
             ),
         );
@@ -407,8 +407,46 @@ fn check_static(c: &mut Ctx<'_, '_>, key: &EntryKey, e: &Entry) -> Option<Recomp
             honest_residual,
             planted_residual,
             margin_class,
+            detection_floor,
+            floor_evidence,
             ..
         } => {
+            match (detection_floor, floor_evidence) {
+                (None, None) => {}
+                (Some(floor), Some(evidence)) => {
+                    // FW-60.01: a gate that honours its bound first detects the planted defect at the sweep point
+                    // 1.1 bounds; a floor at or below the bound, or coarser than 1.1 bounds, contradicts the claim.
+                    if floor <= bound || floor.mul_small(10) > bound.mul_small(11) {
+                        c.push(
+                            "cgr-05/floor-off-bound",
+                            format!(
+                                "detection_floor {floor} is not in (bound, 1.1 bound] for bound {bound}: the gate \
+                                 misses defects its claim catches, or rejects what it accepts"
+                            ),
+                        );
+                    }
+                    let path = evidence
+                        .split("::")
+                        .next()
+                        .unwrap_or(evidence.as_str())
+                        .trim();
+                    let resolves = path.contains('/')
+                        && !path.starts_with('/')
+                        && !path.split('/').any(|s| s == "..")
+                        && c.input.exists.is_none_or(|f| f(path));
+                    if !resolves {
+                        c.push(
+                            "cgr-05/floor-evidence-unresolved",
+                            format!("floor_evidence `{evidence}` names no workspace test path"),
+                        );
+                    }
+                }
+                _ => c.push(
+                    "cgr-05/floor-incomplete",
+                    "`detection_floor` and `floor_evidence` come together or not at all (FW-60.01)"
+                        .to_owned(),
+                ),
+            }
             if *bound < error_enclosure.mul_small(10) {
                 c.push(
                     "cgr-05/below-enclosure-margin",
