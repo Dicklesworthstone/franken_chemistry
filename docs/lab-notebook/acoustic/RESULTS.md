@@ -146,7 +146,7 @@ diagnostic, only 11/66 stock-based volume predictions got both the inferred 10 m
 individual forecasts against observations. It does not test a three-cell set. The proposed lactate
 formulation remains an experiment worth trying, with a narrow margin for model error.
 
-## Independent replication
+## Clean-room replication
 
 A separate agent recomputed the "Estimates and scoring" test from the frozen protocol and the six source
 documents, without the original programs or these results (FW-61.05, 17 December 2026). All 363 compared

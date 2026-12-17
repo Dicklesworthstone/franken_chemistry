@@ -142,7 +142,7 @@ and noncrystallizing runs. Preserve failures without substituting new ratios.
 
 No scientific admission, priority claim or measured-corpus update follows from this run.
 
-## Independent replication
+## Clean-room replication
 
 A separate agent recomputed the primary scored test from the frozen protocol and the six source documents,
 without the original programs or these results (FW-61.05, 17 December 2026). All 57 compared values agree:
