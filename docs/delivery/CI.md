@@ -114,6 +114,11 @@ acyclic saturated carbon skeleton with 1 to 12 carbons, writes several SMILES sp
 counts distinct MoleculeIds against OEIS A000602. Its planted arm requires that a branch-erasing
 identity fails the count and that a literal-text identity fails invariance. The result covers only
 those skeletons. It says nothing about rings, heteroatoms or stereo.
+The same check runs `substituted_census` (FW-64.02). One alcohol and one chloride per alkyl group
+are counted against A000598, through C12 and C10. Every tetrahedral marking of every C1-C12
+skeleton is counted against A000628, with enantiomers apart. The test also recomputes all three
+sequences from Pólya's cycle-index counts. Its planted arm requires that dropping stereo marks, or
+ignoring the substituent, changes the count. These results cover only those classes and ranges.
 
 `bridge-edges` runs the FW-63 edge tables in `crates/fchem-elements/tests/data/edges.toml` from the
 web/wasm bridge's own workspace: `cargo test --manifest-path web/wasm/Cargo.toml --lib edges::`.

@@ -755,16 +755,17 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     },
-    // FW-64.01: the native twin of web/src/alkane-census.test.ts, so the count runs in CI.
+    // FW-64.01 and .02: the native twin of web/src/alkane-census.test.ts, plus substituted and
+    // stereoisomer censuses, so the counts run in CI.
     Entry {
         name: "alkane-census",
         lane: Lane::Merge,
         kind: Kind::Battery {
             package: "fchem-molgraph",
-            tests: &["alkane_census"],
+            tests: &["alkane_census", "substituted_census"],
         },
         bead: "BD-182",
-        ids: "FW-64.01; MoleculeId over every C1-C12 alkane skeleton, OEIS A000602",
+        ids: "FW-64.01, FW-64.02; MoleculeId against OEIS A000602, A000598 and A000628",
         timeout_s: 1800,
         arms: &[
             arm(
@@ -777,6 +778,30 @@ pub const REGISTRY: &[Entry] = &[
                 "fchem-molgraph",
                 "alkane_census",
                 "census_rejects_erased_branches_and_literal_input_identity",
+                Planted,
+            ),
+            arm(
+                "fchem-molgraph",
+                "substituted_census",
+                "polya_counts_reproduce_the_three_oeis_sequences",
+                Honest,
+            ),
+            arm(
+                "fchem-molgraph",
+                "substituted_census",
+                "every_alkyl_group_gives_one_alcohol_and_one_chloride_per_a000598",
+                Honest,
+            ),
+            arm(
+                "fchem-molgraph",
+                "substituted_census",
+                "every_alkane_stereoisomer_through_c12_is_one_identity_per_a000628",
+                Honest,
+            ),
+            arm(
+                "fchem-molgraph",
+                "substituted_census",
+                "censuses_reject_dropped_stereo_marks_and_dropped_substituents",
                 Planted,
             ),
         ],

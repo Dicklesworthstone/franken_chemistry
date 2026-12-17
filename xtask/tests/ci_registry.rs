@@ -98,7 +98,11 @@ fn merge_runs_the_user_workflow_integration_targets() {
             &["recipe_cli", "weighed_feed"],
         ),
         ("exposure-history", "fchem-specimen", &["exposure_history"]),
-        ("alkane-census", "fchem-molgraph", &["alkane_census"]),
+        (
+            "alkane-census",
+            "fchem-molgraph",
+            &["alkane_census", "substituted_census"],
+        ),
     ];
     for &(name, package, required) in CASES {
         let Kind::Battery {
