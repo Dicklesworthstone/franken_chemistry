@@ -1,9 +1,10 @@
 //! A labelled selection inside the original support. Never combine projected endpoints.
 
 use super::{BasisStep, quantity, sample, string};
+use fchem_elements::codec::{Decoder, Encoder};
 use fchem_formulation::basis::weighed::{
-    ArticlePoint, BalanceSelection, Co2LossCheck, JointSampleReceipt, WeighedArticle, WeighedFeed,
-    WeighedFeedPoint, WeighedPuIndex,
+    ArticlePoint, BalanceSelection, Co2LossCheck, JointSampleReceipt, RealizedComposition,
+    WeighedArticle, WeighedFeed, WeighedFeedPoint, WeighedPuIndex,
 };
 use fchem_formulation::{FormulationCode, FormulationRefusal, FormulationResult, Rational};
 use std::collections::BTreeMap;
@@ -17,7 +18,9 @@ pub(crate) struct Point<'a> {
 }
 
 pub(crate) enum Selection<'a> {
-    Single(Option<Point<'a>>),
+    Support,
+    Single(Point<'a>, Option<&'a str>),
+    ReplayPoint(Vec<u8>),
     Counted(&'a str, Vec<(Point<'a>, u32)>, Option<&'a str>),
     Replay(Vec<u8>),
 }
@@ -34,12 +37,18 @@ impl<'a> Selection<'a> {
         args: &'a [String],
         stdin: &mut impl std::io::Read,
     ) -> FormulationResult<Self> {
-        if let [flag, path] = args
-            && flag == "--replay-sample"
-        {
-            return sample::read(path, stdin).map(Self::Replay);
-        }
         let (save, args) = match args {
+            [] => return Ok(Self::Support),
+            [flag, path] if flag == "--replay-sample" => {
+                return sample::read(path, stdin).map(Self::Replay);
+            }
+            [flag, path] if flag == "--replay-point" => {
+                return sample::read(path, stdin).map(Self::ReplayPoint);
+            }
+            [flag, path, rest @ ..] if flag == "--save-point" => {
+                let point = Point::parse(rest)?.ok_or_else(|| invalid("missing balance point"))?;
+                return Ok(Self::Single(point, Some(path)));
+            }
             [flag, path, rest @ ..] if flag == "--save-sample" => {
                 if rest.first().map(String::as_str) != Some("--empirical") {
                     return Err(invalid("--save-sample requires a counted sample"));
@@ -49,10 +58,11 @@ impl<'a> Selection<'a> {
             _ => (None, args),
         };
         let [flag, source, rest @ ..] = args else {
-            return Point::parse(args).map(Self::Single);
+            return Err(invalid("incomplete balance point or sample"));
         };
         if flag != "--empirical" {
-            return Point::parse(args).map(Self::Single);
+            let point = Point::parse(args)?.ok_or_else(|| invalid("missing balance point"))?;
+            return Ok(Self::Single(point, None));
         }
         if rest.first().map(String::as_str) != Some("--count")
             || source.trim().is_empty()
@@ -90,27 +100,62 @@ impl<'a> Selection<'a> {
         render: impl Fn(Option<Selected<'_>>) -> FormulationResult<String>,
     ) -> FormulationResult<String> {
         let partial_retention = article.is_some_and(|a| !a.partial_retention().is_empty());
+        let single = |state: &RealizedComposition<'_>, indicated: Option<Rational>| {
+            if state.law().is_some() {
+                return Err(invalid("a single point cannot contain an empirical sample"));
+            }
+            let (selection, point) = state
+                .nominal()
+                .ok_or_else(|| invalid("missing selected balance point"))?;
+            let finished = match (article, indicated) {
+                (None, None) => None,
+                (Some(article), Some(g)) => Some(article.evaluate(
+                    &selection.readings_g,
+                    g,
+                    selection.scale,
+                    selection.offset_g,
+                )?),
+                (Some(_), None) => return Err(invalid("missing final article reading")),
+                (None, Some(_)) => return Err(invalid("no article in the weighing record")),
+            };
+            render(Some(Selected {
+                selection,
+                point,
+                article: indicated.zip(finished.as_ref()),
+                partial_retention,
+            }))
+        };
         let (composition, save, readings, final_bytes) = match &self {
-            Self::Single(None) => return render(None),
-            Self::Single(Some(row)) => {
+            Self::Support => return render(None),
+            Self::Single(row, save) => {
                 let composition = feed.joint_support().realize(Some(row.selection()), None)?;
-                let (selection, point) = composition
-                    .nominal()
-                    .ok_or_else(|| invalid("missing selected balance point"))?;
-                let finished = match (article, row.article_g) {
-                    (None, None) => None,
-                    (Some(article), Some(g)) => {
-                        Some(article.evaluate(&row.readings, g, row.scale, row.offset_g)?)
+                let output = single(&composition, row.article_g)?;
+                if let Some(path) = save {
+                    // Preserve the raw indication only. Recompute masses,
+                    // retention, projections and any requested checks on read.
+                    let mut checkpoint = Encoder::new();
+                    if let Some(g) = row.article_g {
+                        checkpoint.field(&g);
                     }
-                    (Some(_), None) => return Err(invalid("missing final article reading")),
-                    (None, Some(_)) => return Err(invalid("no article in the weighing record")),
-                };
-                return render(Some(Selected {
-                    selection,
-                    point,
-                    article: row.article_g.zip(finished.as_ref()),
-                    partial_retention,
-                }));
+                    let bytes = sample::encode(
+                        sample::Kind::Point,
+                        recipe_digest,
+                        digest,
+                        &composition.to_replay_bytes(),
+                        &checkpoint.finish(),
+                    );
+                    sample::save(path, &bytes)?;
+                }
+                return Ok(output);
+            }
+            Self::ReplayPoint(bytes) => {
+                let (batch, checkpoint) =
+                    sample::decode(sample::Kind::Point, bytes, recipe_digest, digest)?;
+                let state = feed.joint_support().replay(batch)?;
+                let mut input = Decoder::new(checkpoint);
+                let indicated = article.map(|_| input.field()).transpose()?;
+                input.finish()?;
+                return single(&state, indicated);
             }
             Self::Counted(source, rows, save) => {
                 let receipt = JointSampleReceipt {
@@ -130,7 +175,8 @@ impl<'a> Selection<'a> {
                 )
             }
             Self::Replay(bytes) => {
-                let (batch, final_bytes) = sample::decode(bytes, recipe_digest, digest)?;
+                let (batch, final_bytes) =
+                    sample::decode(sample::Kind::Counted, bytes, recipe_digest, digest)?;
                 let state = feed.joint_support().replay(batch)?;
                 if state.nominal().is_some() || article.is_some() == final_bytes.is_empty() {
                     return Err(invalid("sample does not match the requested checkpoints"));
@@ -179,6 +225,7 @@ impl<'a> Selection<'a> {
         }
         if let Some(path) = save {
             let bytes = sample::encode(
+                sample::Kind::Counted,
                 recipe_digest,
                 digest,
                 &composition.to_replay_bytes(),

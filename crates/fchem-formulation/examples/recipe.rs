@@ -44,8 +44,8 @@ pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
     {
         let mut options = options;
         let checks = weighed::Checks::take(&mut options);
-        let replay_stdin =
-            matches!(options, [flag, path] if flag == "--replay-sample" && path == "-");
+        let replay_stdin = matches!(options, [flag, path]
+            if matches!(flag.as_str(), "--replay-sample" | "--replay-point") && path == "-");
         if (recipe == "-" && record == "-") || (replay_stdin && (recipe == "-" || record == "-")) {
             return refused(invalid("only one input may use standard input"));
         }
