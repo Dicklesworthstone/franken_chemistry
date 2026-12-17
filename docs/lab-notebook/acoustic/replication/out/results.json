@@ -1,0 +1,1334 @@
+{
+ "description": "Aggregate scores of pure-control predictions for interior binary states (0<x<1). Errors are prediction minus observation.",
+ "papers": [
+  "10.1021/je060052p",
+  "10.1021/je900481e",
+  "10.1021/je0502142",
+  "10.1021/je030218b",
+  "10.1021/je0500330",
+  "10.1016/j.jct.2018.08.029"
+ ],
+ "tolerances": {
+  "density": "5",
+  "index": "0.001",
+  "speed": "15"
+ },
+ "units": {
+  "density": "kg/m3",
+  "index": "1",
+  "speed": "m/s"
+ },
+ "within_rule": "n_within counts |prediction - observation| <= tolerance, the difference taken in decimal from the shortest float reprs",
+ "n_states": {
+  "density": {
+   "pooled": 337,
+   "by_paper": {
+    "10.1021/je060052p": 38,
+    "10.1021/je900481e": 38,
+    "10.1021/je0502142": 38,
+    "10.1021/je030218b": 38,
+    "10.1021/je0500330": 37,
+    "10.1016/j.jct.2018.08.029": 148
+   },
+   "by_temperature_K": {
+    "298.15": 189,
+    "293.15": 37,
+    "303.15": 37,
+    "313.15": 37,
+    "323.15": 37
+   }
+  },
+  "index": {
+   "pooled": 337,
+   "by_paper": {
+    "10.1021/je060052p": 38,
+    "10.1021/je900481e": 38,
+    "10.1021/je0502142": 38,
+    "10.1021/je030218b": 38,
+    "10.1021/je0500330": 37,
+    "10.1016/j.jct.2018.08.029": 148
+   },
+   "by_temperature_K": {
+    "298.15": 189,
+    "293.15": 37,
+    "303.15": 37,
+    "313.15": 37,
+    "323.15": 37
+   }
+  },
+  "speed": {
+   "pooled": 337,
+   "by_paper": {
+    "10.1021/je060052p": 38,
+    "10.1021/je900481e": 38,
+    "10.1021/je0502142": 38,
+    "10.1021/je030218b": 38,
+    "10.1021/je0500330": 37,
+    "10.1016/j.jct.2018.08.029": 148
+   },
+   "by_temperature_K": {
+    "298.15": 189,
+    "293.15": 37,
+    "303.15": 37,
+    "313.15": 37,
+    "323.15": 37
+   }
+  }
+ },
+ "states_by_binary": {
+  "10.1021/je060052p": {
+   "ethyl ethanoate + ethyl lactate": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   },
+   "methyl acetate + ethyl lactate": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   }
+  },
+  "10.1021/je900481e": {
+   "ethyl lactate + methyl alcohol": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   },
+   "ethyl lactate + n-propyl alcohol": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   }
+  },
+  "10.1021/je0502142": {
+   "n-propyl alcohol + 1-butanol, 2-methyl-": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   },
+   "n-propyl alcohol + isopentyl alcohol": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   }
+  },
+  "10.1021/je030218b": {
+   "ethyl ethanoate + pentyl alcohol": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   },
+   "ethyl ethanoate + isobutyl alcohol": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   }
+  },
+  "10.1021/je0500330": {
+   "methyl alcohol + 1-butanol, 2-methyl-": {
+    "index": 19,
+    "speed": 19,
+    "density": 19
+   },
+   "ethyl alcohol + 1-butanol, 2-methyl-": {
+    "index": 18,
+    "speed": 18,
+    "density": 18
+   }
+  },
+  "10.1016/j.jct.2018.08.029": {
+   "ethylene glycol monophenyl ether + n-propyl alcohol": {
+    "density": 40,
+    "speed": 40,
+    "index": 40
+   },
+   "ethylene glycol monophenyl ether + sec-propyl alcohol": {
+    "density": 36,
+    "speed": 36,
+    "index": 36
+   },
+   "ethylene glycol monophenyl ether + n-butyl alcohol": {
+    "density": 36,
+    "speed": 36,
+    "index": 36
+   },
+   "ethylene glycol monophenyl ether + sec-butyl alcohol": {
+    "density": 36,
+    "speed": 36,
+    "index": 36
+   }
+  }
+ },
+ "metrics": {
+  "density": {
+   "additive_volume": {
+    "role": "primary",
+    "formula": "additive volumes: rho = sum(x_i M_i) / sum(x_i M_i / rho_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 0.5876617451983598,
+      "signed_mean": -0.5876617451983598,
+      "worst_abs": 0.9689724090349046,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 29.392949196188127,
+      "signed_mean": -29.392949196188127,
+      "worst_abs": 116.99964407492871,
+      "n_within": 8,
+      "n_within_float_check": 8,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 0.11820820390372426,
+      "signed_mean": 0.0866652052988989,
+      "worst_abs": 0.2449850813301282,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 28.618051881415294,
+      "signed_mean": 28.618051881415294,
+      "worst_abs": 103.78482836385933,
+      "n_within": 19,
+      "n_within_float_check": 19,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 0.5743988732813711,
+      "signed_mean": 0.5614437058204873,
+      "worst_abs": 1.7107732014513886,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 2.865657288557297,
+      "signed_mean": -2.865657288557297,
+      "worst_abs": 6.203086434585543,
+      "n_within": 135,
+      "n_within_float_check": 135,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 7.942466279028782,
+     "signed_mean": -1.3407353948625202,
+     "worst_abs": 116.99964407492871,
+     "n_within": 275,
+     "n_within_float_check": 275,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 10.359487864757362,
+     "signed_mean": -0.5966845729015172,
+     "worst_abs_mean_of_papers": 38.318714927531666,
+     "fraction_within_mean_of_papers": 0.770448079658606
+    }
+   },
+   "mole_average": {
+    "role": "control",
+    "formula": "sum(x_i rho_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 5.589003421052636,
+      "signed_mean": -5.589003421052636,
+      "worst_abs": 9.919999999999959,
+      "n_within": 16,
+      "n_within_float_check": 16,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 59.05910315789479,
+      "signed_mean": -59.05910315789479,
+      "worst_abs": 122.59299999999996,
+      "n_within": 0,
+      "n_within_float_check": 0,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 0.6249342105263234,
+      "signed_mean": -0.6234342105263289,
+      "worst_abs": 1.39512000000002,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 28.839871578947395,
+      "signed_mean": 28.839871578947395,
+      "worst_abs": 103.53279999999995,
+      "n_within": 20,
+      "n_within_float_check": 20,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 3.297872972972979,
+      "signed_mean": -3.297872972972979,
+      "worst_abs": 5.227046000000087,
+      "n_within": 33,
+      "n_within_float_check": 33,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 25.11628378378377,
+      "signed_mean": -25.11628378378377,
+      "worst_abs": 45.037199999999984,
+      "n_within": 0,
+      "n_within_float_check": 0,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 22.004516231454012,
+     "signed_mean": -15.500399792284865,
+     "worst_abs": 122.59299999999996,
+     "n_within": 107,
+     "n_within_float_check": 107,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 20.421178187529648,
+     "signed_mean": -10.807637661213851,
+     "worst_abs_mean_of_papers": 47.950860999999996,
+     "fraction_within_mean_of_papers": 0.47321005215742057
+    }
+   },
+   "mass_average": {
+    "role": "control",
+    "formula": "sum(w_i rho_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 1.952725571468531,
+      "signed_mean": 1.9339406215710944,
+      "worst_abs": 3.947700436691548,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 23.936471052359906,
+      "signed_mean": -19.57934080633821,
+      "worst_abs": 112.60110883237189,
+      "n_within": 13,
+      "n_within_float_check": 13,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 0.12713909974296725,
+      "signed_mean": 0.11645416953644515,
+      "worst_abs": 0.2791513741721019,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 30.291300348172687,
+      "signed_mean": 30.291300348172687,
+      "worst_abs": 104.23728406954024,
+      "n_within": 19,
+      "n_within_float_check": 19,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 0.7270321708793788,
+      "signed_mean": 0.7265440568088848,
+      "worst_abs": 1.9501137457468758,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 14.586377473709595,
+      "signed_mean": 14.586377473709595,
+      "worst_abs": 22.689533463626958,
+      "n_within": 13,
+      "n_within_float_check": 13,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 12.83493835951879,
+     "signed_mean": 7.924734305230698,
+     "worst_abs": 112.60110883237189,
+     "n_within": 158,
+     "n_within_float_check": 158,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 11.936840952722177,
+     "signed_mean": 4.679212643910083,
+     "worst_abs_mean_of_papers": 40.95081532035827,
+     "fraction_within_mean_of_papers": 0.6549905168326221
+    }
+   }
+  },
+  "index": {
+   "lorentz_lorenz_volume": {
+    "role": "primary",
+    "formula": "volume-weighted Lorentz-Lorenz: (n^2-1)/(n^2+2) = sum(phi_i (n_i^2-1)/(n_i^2+2))",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 0.0008690581463658303,
+      "signed_mean": -0.0008690581463658303,
+      "worst_abs": 0.002407070752859175,
+      "n_within": 24,
+      "n_within_float_check": 24,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 0.006777110949410002,
+      "signed_mean": 0.0031567773297208612,
+      "worst_abs": 0.022643264708836375,
+      "n_within": 2,
+      "n_within_float_check": 2,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 6.898455878065917e-05,
+      "signed_mean": -3.039374692061006e-05,
+      "worst_abs": 0.0001907038484807444,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 0.0015110297116929005,
+      "signed_mean": 0.001426430848366899,
+      "worst_abs": 0.008986243638726688,
+      "n_within": 29,
+      "n_within_float_check": 29,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 0.0001516546994326435,
+      "signed_mean": 3.034026762169915e-05,
+      "worst_abs": 0.0003969255897393609,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 0.003937332404280683,
+      "signed_mean": -0.003936542841634599,
+      "worst_abs": 0.010831400071703134,
+      "n_within": 8,
+      "n_within_float_check": 8,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 0.002786146550830937,
+     "signed_mean": -0.0013100979579746814,
+     "worst_abs": 0.022643264708836375,
+     "n_within": 138,
+     "n_within_float_check": 138,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 0.0022191950783271197,
+     "signed_mean": -3.707438153526334e-05,
+     "worst_abs_mean_of_papers": 0.007575934768390913,
+     "fraction_within_mean_of_papers": 0.583570412517781
+    }
+   },
+   "mole_average": {
+    "role": "control",
+    "formula": "sum(x_i n_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 0.002929299999999983,
+      "signed_mean": -0.002929299999999983,
+      "worst_abs": 0.0066750000000002085,
+      "n_within": 5,
+      "n_within_float_check": 5,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 0.012965023684210503,
+      "signed_mean": -0.005014455263157813,
+      "worst_abs": 0.026023959999999846,
+      "n_within": 3,
+      "n_within_float_check": 3,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 0.0015336152631578843,
+      "signed_mean": -0.0015336152631578843,
+      "worst_abs": 0.0023740000000000983,
+      "n_within": 10,
+      "n_within_float_check": 10,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 0.0013120473684210075,
+      "signed_mean": 0.0012837526315788717,
+      "worst_abs": 0.009057199999999987,
+      "n_within": 27,
+      "n_within_float_check": 27,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 0.009215485864864897,
+      "signed_mean": -0.009215485864864897,
+      "worst_abs": 0.018854614999999963,
+      "n_within": 0,
+      "n_within_float_check": 0,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 0.013436310135135137,
+      "signed_mean": -0.013436310135135137,
+      "worst_abs": 0.027621200000000012,
+      "n_within": 0,
+      "n_within_float_check": 0,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 0.009025716192878331,
+     "signed_mean": -0.007836511445103857,
+     "worst_abs": 0.027621200000000012,
+     "n_within": 45,
+     "n_within_float_check": 45,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1016/j.jct.2018.08.029",
+      "binary": "ethylene glycol monophenyl ether + sec-propyl alcohol",
+      "temperature_K": 323.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 0.006898630385964902,
+     "signed_mean": -0.005140902315789474,
+     "worst_abs_mean_of_papers": 0.015100995833333353,
+     "fraction_within_mean_of_papers": 0.19736842105263155
+    }
+   },
+   "volume_average": {
+    "role": "control",
+    "formula": "sum(phi_i n_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 0.0007383125197924821,
+      "signed_mean": -0.0007383125197924821,
+      "worst_abs": 0.0022045179950109794,
+      "n_within": 30,
+      "n_within_float_check": 30,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 0.006609090798388462,
+      "signed_mean": 0.00336993611845763,
+      "worst_abs": 0.022661183114421446,
+      "n_within": 2,
+      "n_within_float_check": 2,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 6.633710849801577e-05,
+      "signed_mean": 4.22941908047387e-06,
+      "worst_abs": 0.000166219207862639,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 0.0015628479484827852,
+      "signed_mean": 0.0014873143090610923,
+      "worst_abs": 0.008994715789458096,
+      "n_within": 25,
+      "n_within_float_check": 25,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 0.00029777489376794843,
+      "signed_mean": 0.0002870735715644125,
+      "worst_abs": 0.0009674374749035763,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 0.0025003598201029193,
+      "signed_mean": -0.00249261442929309,
+      "worst_abs": 0.008467055379285604,
+      "n_within": 32,
+      "n_within_float_check": 32,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 0.0021429711652842507,
+     "signed_mean": -0.0005982339910054568,
+     "worst_abs": 0.022661183114421446,
+     "n_within": 164,
+     "n_within_float_check": 164,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 0.001962453848172102,
+     "signed_mean": 0.0003196044115130061,
+     "worst_abs_mean_of_papers": 0.00724352149349039,
+     "fraction_within_mean_of_papers": 0.6193693693693694
+    }
+   }
+  },
+  "speed": {
+   "wood_volume": {
+    "role": "primary",
+    "formula": "Wood: kS = sum(phi_i / (rho_i u_i^2)); u = 1/sqrt(rho_additive kS)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 5.259927466463978,
+      "signed_mean": -5.176965169624174,
+      "worst_abs": 8.92744339654314,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 25.136971203613808,
+      "signed_mean": -6.934749314762353,
+      "worst_abs": 50.22701431924747,
+      "n_within": 14,
+      "n_within_float_check": 14,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 1.1446767652055494,
+      "signed_mean": 0.43942606032764714,
+      "worst_abs": 3.1852791863707353,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 8.47126910845533,
+      "signed_mean": 1.1013763792044708,
+      "worst_abs": 14.463558502500973,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 1.033261581442441,
+      "signed_mean": -0.17284114723356897,
+      "worst_abs": 3.4961409202587674,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 60.36447604775328,
+      "signed_mean": -60.36447604775328,
+      "worst_abs": 115.27725384740029,
+      "n_within": 0,
+      "n_within_float_check": 0,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 31.135493252946365,
+     "signed_mean": -27.721163902728765,
+     "worst_abs": 115.27725384740029,
+     "n_within": 165,
+     "n_within_float_check": 165,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1016/j.jct.2018.08.029",
+      "binary": "ethylene glycol monophenyl ether + sec-propyl alcohol",
+      "temperature_K": 323.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 16.901763695489063,
+     "signed_mean": -11.851371539973542,
+     "worst_abs_mean_of_papers": 32.59611502872023,
+     "fraction_within_mean_of_papers": 0.7280701754385964
+    }
+   },
+   "nomoto": {
+    "role": "comparison",
+    "formula": "Nomoto: u = (sum(x_i V_i u_i^(1/3)) / sum(x_i V_i))^3, V_i = M_i/rho_i",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 2.3242655791720583,
+      "signed_mean": 2.2874072531056924,
+      "worst_abs": 3.9018951969158024,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 20.674104525075606,
+      "signed_mean": 8.13497870626851,
+      "worst_abs": 54.19611323177787,
+      "n_within": 16,
+      "n_within_float_check": 16,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 1.1086072451409479,
+      "signed_mean": 0.8417505231916433,
+      "worst_abs": 3.233294900015153,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 8.99245260660084,
+      "signed_mean": 2.3899865448960385,
+      "worst_abs": 17.043989997435574,
+      "n_within": 32,
+      "n_within_float_check": 32,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 3.661212027519659,
+      "signed_mean": 3.577801387975864,
+      "worst_abs": 9.282333016981738,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 4.482172763545988,
+      "signed_mean": -3.2167529377627657,
+      "worst_abs": 15.649228541575894,
+      "n_within": 146,
+      "n_within_float_check": 146,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 6.102684725076061,
+     "signed_mean": 0.5197504202070304,
+     "worst_abs": 54.19611323177787,
+     "n_within": 307,
+     "n_within_float_check": 307,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 6.873802457842516,
+     "signed_mean": 2.3358619129458305,
+     "worst_abs_mean_of_papers": 17.21780914745034,
+     "fraction_within_mean_of_papers": 0.8749407302038881
+    }
+   },
+   "mole_average": {
+    "role": "control",
+    "formula": "sum(x_i u_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 3.0001315789473533,
+      "signed_mean": -2.8086052631578853,
+      "worst_abs": 7.5,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 32.91610526315792,
+      "signed_mean": -9.130210526315798,
+      "worst_abs": 61.24800000000005,
+      "n_within": 8,
+      "n_within_float_check": 8,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 2.0870784210525963,
+      "signed_mean": -1.6729584210526007,
+      "worst_abs": 4.257600000000139,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 7.966208947368386,
+      "signed_mean": 1.9721542105263732,
+      "worst_abs": 14.985000000000127,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 14.065678378378374,
+      "signed_mean": -14.065678378378374,
+      "worst_abs": 27.280199999999923,
+      "n_within": 23,
+      "n_within_float_check": 23,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 24.521603310810818,
+      "signed_mean": -24.521603310810818,
+      "worst_abs": 54.78087000000005,
+      "n_within": 50,
+      "n_within_float_check": 50,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 17.496941572700294,
+     "signed_mean": -13.625913798219575,
+     "worst_abs": 61.24800000000005,
+     "n_within": 195,
+     "n_within_float_check": 195,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + methyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 14.092800983285906,
+     "signed_mean": -8.371150281531518,
+     "worst_abs_mean_of_papers": 28.34194500000005,
+     "fraction_within_mean_of_papers": 0.6949976292081556
+    }
+   },
+   "volume_average": {
+    "role": "control",
+    "formula": "sum(phi_i u_i)",
+    "by_paper": {
+     "10.1021/je060052p": {
+      "n": 38,
+      "mae": 3.164841385256517,
+      "signed_mean": 3.1492125922289436,
+      "worst_abs": 4.875091456407972,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je900481e": {
+      "n": 38,
+      "mae": 20.105648926876512,
+      "signed_mean": 8.936470379357251,
+      "worst_abs": 54.28919712131051,
+      "n_within": 18,
+      "n_within_float_check": 18,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0502142": {
+      "n": 38,
+      "mae": 1.13722396101378,
+      "signed_mean": 0.920715405617497,
+      "worst_abs": 3.2433886616972813,
+      "n_within": 38,
+      "n_within_float_check": 38,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je030218b": {
+      "n": 38,
+      "mae": 9.380795117353147,
+      "signed_mean": 2.8937837714552246,
+      "worst_abs": 18.314385752416,
+      "n_within": 30,
+      "n_within_float_check": 30,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1021/je0500330": {
+      "n": 37,
+      "mae": 4.409595254545532,
+      "signed_mean": 4.376287661325213,
+      "worst_abs": 10.849589291743314,
+      "n_within": 37,
+      "n_within_float_check": 37,
+      "n_near_tolerance_boundary": 0
+     },
+     "10.1016/j.jct.2018.08.029": {
+      "n": 148,
+      "mae": 3.909773272473097,
+      "signed_mean": 3.058478251527971,
+      "worst_abs": 12.021292332545954,
+      "n_within": 148,
+      "n_within_float_check": 148,
+      "n_near_tolerance_boundary": 0
+     }
+    },
+    "pooled": {
+     "n": 337,
+     "mae": 6.01117158926766,
+     "signed_mean": 3.6165707606653155,
+     "worst_abs": 54.28919712131051,
+     "n_within": 309,
+     "n_within_float_check": 309,
+     "n_near_tolerance_boundary": 0,
+     "worst_location": {
+      "paper": "10.1021/je900481e",
+      "binary": "ethyl lactate + n-propyl alcohol",
+      "temperature_K": 298.15
+     }
+    },
+    "equal_paper": {
+     "n_papers": 6,
+     "mae": 7.017979652919764,
+     "signed_mean": 3.8891580102520167,
+     "worst_abs_mean_of_papers": 17.265490769353505,
+     "fraction_within_mean_of_papers": 0.8771929824561404
+    }
+   }
+  }
+ },
+ "verdicts": {
+  "density": {
+   "method": "additive_volume",
+   "vs_controls": {
+    "mole_average": {
+     "beats_pooled_mae": true,
+     "beats_equal_paper_mae": true,
+     "beats_both": true
+    },
+    "mass_average": {
+     "beats_pooled_mae": true,
+     "beats_equal_paper_mae": true,
+     "beats_both": true
+    }
+   },
+   "adds_predictive_value": true
+  },
+  "index": {
+   "method": "lorentz_lorenz_volume",
+   "vs_controls": {
+    "mole_average": {
+     "beats_pooled_mae": true,
+     "beats_equal_paper_mae": true,
+     "beats_both": true
+    },
+    "volume_average": {
+     "beats_pooled_mae": false,
+     "beats_equal_paper_mae": false,
+     "beats_both": false
+    }
+   },
+   "adds_predictive_value": false
+  },
+  "speed": {
+   "method": "wood_volume",
+   "vs_controls": {
+    "mole_average": {
+     "beats_pooled_mae": false,
+     "beats_equal_paper_mae": false,
+     "beats_both": false
+    },
+    "volume_average": {
+     "beats_pooled_mae": false,
+     "beats_equal_paper_mae": false,
+     "beats_both": false
+    }
+   },
+   "adds_predictive_value": false
+  }
+ },
+ "supplementary": {
+  "nomoto_vs_speed_controls": {
+   "method": "nomoto",
+   "vs_controls": {
+    "mole_average": {
+     "beats_pooled_mae": true,
+     "beats_equal_paper_mae": true,
+     "beats_both": true
+    },
+    "volume_average": {
+     "beats_pooled_mae": false,
+     "beats_equal_paper_mae": true,
+     "beats_both": false
+    }
+   },
+   "adds_predictive_value": false
+  },
+  "wood_vs_nomoto": {
+   "wood_lower_pooled_mae": false,
+   "wood_lower_equal_paper_mae": false
+  }
+ },
+ "outside_protocol_sensitivity": {
+  "density": {
+   "n_states": 299,
+   "mae": {
+    "additive_volume": {
+     "pooled": 2.0600984014741526,
+     "equal_paper": 1.9521835356568074
+    },
+    "mole_average": {
+     "pooled": 16.89806170568562,
+     "equal_paper": 14.342923801564737
+    },
+    "mass_average": {
+     "pooled": 8.071078524179178,
+     "equal_paper": 4.2018050595806065
+    }
+   },
+   "verdict": {
+    "method": "additive_volume",
+    "vs_controls": {
+     "mole_average": {
+      "beats_pooled_mae": true,
+      "beats_equal_paper_mae": true,
+      "beats_both": true
+     },
+     "mass_average": {
+      "beats_pooled_mae": true,
+      "beats_equal_paper_mae": true,
+      "beats_both": true
+     }
+    },
+    "adds_predictive_value": true
+   }
+  },
+  "index": {
+   "n_states": 299,
+   "mae": {
+    "lorentz_lorenz_volume": {
+     "pooled": 0.002357386808496583,
+     "equal_paper": 0.0015472822771991168
+    },
+    "mole_average": {
+     "pooled": 0.00950581189632106,
+     "equal_paper": 0.007528768543859623
+    },
+    "volume_average": {
+     "pooled": 0.001628564496522152,
+     "equal_paper": 0.0012609304968553008
+    }
+   },
+   "verdict": {
+    "method": "lorentz_lorenz_volume",
+    "vs_controls": {
+     "mole_average": {
+      "beats_pooled_mae": true,
+      "beats_equal_paper_mae": true,
+      "beats_both": true
+     },
+     "volume_average": {
+      "beats_pooled_mae": false,
+      "beats_equal_paper_mae": false,
+      "beats_both": false
+     }
+    },
+    "adds_predictive_value": false
+   }
+  },
+  "speed": {
+   "n_states": 299,
+   "mae": {
+    "wood_volume": {
+     "pooled": 33.46656403675299,
+     "equal_paper": 18.238588140011295
+    },
+    "nomoto": {
+     "pooled": 4.628044534390312,
+     "equal_paper": 5.916303764280438
+    },
+    "mole_average": {
+     "pooled": 17.82826177257525,
+     "equal_paper": 15.943195106092936
+    },
+    "volume_average": {
+     "pooled": 4.517429241447155,
+     "equal_paper": 6.010865218269426
+    }
+   },
+   "verdict": {
+    "method": "wood_volume",
+    "vs_controls": {
+     "mole_average": {
+      "beats_pooled_mae": false,
+      "beats_equal_paper_mae": false,
+      "beats_both": false
+     },
+     "volume_average": {
+      "beats_pooled_mae": false,
+      "beats_equal_paper_mae": false,
+      "beats_both": false
+     }
+    },
+    "adds_predictive_value": false
+   },
+   "nomoto_verdict": {
+    "method": "nomoto",
+    "vs_controls": {
+     "mole_average": {
+      "beats_pooled_mae": true,
+      "beats_equal_paper_mae": true,
+      "beats_both": true
+     },
+     "volume_average": {
+      "beats_pooled_mae": false,
+      "beats_equal_paper_mae": true,
+      "beats_both": false
+     }
+    },
+    "adds_predictive_value": false
+   }
+  },
+  "note": "Post hoc, not part of the protocol: the same scoring with the two binaries listed in excluded_binaries removed. Shown only to say whether the verdicts depend on them.",
+  "excluded_binaries": [
+   {
+    "paper": "10.1021/je900481e",
+    "inchikeys": [
+     "BDERNNFJNOPAEC-UHFFFAOYSA-N",
+     "LZCLXQDLBQLTDK-UHFFFAOYSA-N"
+    ]
+   },
+   {
+    "paper": "10.1021/je030218b",
+    "inchikeys": [
+     "XEKOWRVHYACXOJ-UHFFFAOYSA-N",
+     "ZXEKIIBDNHEJCQ-UHFFFAOYSA-N"
+    ]
+   }
+  ]
+ },
+ "exclusions": {
+  "totals": {
+   "endpoint_rows": 96,
+   "non_atmospheric_rows": 0,
+   "missing_pure_control": 0
+  },
+  "by_paper": {
+   "10.1016/j.jct.2018.08.029": {
+    "density": {
+     "endpoint": 32
+    },
+    "speed": {
+     "endpoint": 32
+    },
+    "index": {
+     "endpoint": 32
+    }
+   }
+  }
+ },
+ "matching_log": {
+  "speed_controls_frequency_matched": 296,
+  "speed_controls_frequency_given_on_one_side_only": 0,
+  "pure_pressure_missing_accepted": 76,
+  "ambiguous_pure_matches_averaged": 0
+ },
+ "parse": {
+  "10.1021/je060052p": {
+   "blocks_used": 15,
+   "blocks_skipped_other_property": 7,
+   "pure_rows": 9,
+   "mixture_rows": 114
+  },
+  "10.1021/je900481e": {
+   "blocks_used": 15,
+   "blocks_skipped_other_property": 7,
+   "pure_rows": 9,
+   "mixture_rows": 114
+  },
+  "10.1021/je0502142": {
+   "blocks_used": 15,
+   "blocks_skipped_other_property": 7,
+   "blocks_with_air_at_1_atm_phase": 3,
+   "pure_rows": 9,
+   "mixture_rows": 114
+  },
+  "10.1021/je030218b": {
+   "blocks_used": 18,
+   "blocks_skipped_other_property": 8,
+   "pure_rows": 12,
+   "mixture_rows": 114
+  },
+  "10.1021/je0500330": {
+   "blocks_used": 15,
+   "blocks_skipped_other_property": 7,
+   "pure_rows": 9,
+   "mixture_rows": 111
+  },
+  "10.1016/j.jct.2018.08.029": {
+   "blocks_used": 27,
+   "blocks_skipped_other_property": 0,
+   "pure_rows": 75,
+   "mixture_rows": 540
+  }
+ },
+ "molar_masses": {
+  "XEKOWRVHYACXOJ-UHFFFAOYSA-N": {
+   "name": "ethyl ethanoate",
+   "formula": "C4H8O2",
+   "M_g_per_mol": 88.106
+  },
+  "KXKVLQRXCPHEJC-UHFFFAOYSA-N": {
+   "name": "methyl acetate",
+   "formula": "C3H6O2",
+   "M_g_per_mol": 74.07900000000001
+  },
+  "LZCLXQDLBQLTDK-UHFFFAOYSA-N": {
+   "name": "ethyl lactate",
+   "formula": "C5H10O3",
+   "M_g_per_mol": 118.13199999999999
+  },
+  "OKKJLVBELUTLKV-UHFFFAOYSA-N": {
+   "name": "methyl alcohol",
+   "formula": "CH4O",
+   "M_g_per_mol": 32.042
+  },
+  "BDERNNFJNOPAEC-UHFFFAOYSA-N": {
+   "name": "n-propyl alcohol",
+   "formula": "C3H8O",
+   "M_g_per_mol": 60.096000000000004
+  },
+  "QPRQEDXDYOZYLA-UHFFFAOYSA-N": {
+   "name": "1-butanol, 2-methyl-",
+   "formula": "C5H12O",
+   "M_g_per_mol": 88.14999999999999
+  },
+  "PHTQWCKDNZKARW-UHFFFAOYSA-N": {
+   "name": "isopentyl alcohol",
+   "formula": "C5H12O",
+   "M_g_per_mol": 88.14999999999999
+  },
+  "AMQJEAYHLZJPGS-UHFFFAOYSA-N": {
+   "name": "pentyl alcohol",
+   "formula": "C5H12O",
+   "M_g_per_mol": 88.14999999999999
+  },
+  "LFQSCWFLJHTTHZ-UHFFFAOYSA-N": {
+   "name": "ethyl alcohol",
+   "formula": "C2H6O",
+   "M_g_per_mol": 46.069
+  },
+  "ZXEKIIBDNHEJCQ-UHFFFAOYSA-N": {
+   "name": "isobutyl alcohol",
+   "formula": "C4H10O",
+   "M_g_per_mol": 74.12299999999999
+  },
+  "QCDWFXQBSFUVSP-UHFFFAOYSA-N": {
+   "name": "ethylene glycol monophenyl ether",
+   "formula": "C8H10O2",
+   "M_g_per_mol": 138.166
+  },
+  "KFZMGEQAYNKOFK-UHFFFAOYSA-N": {
+   "name": "sec-propyl alcohol",
+   "formula": "C3H8O",
+   "M_g_per_mol": 60.096000000000004
+  },
+  "LRHPLDYGYMQRHN-UHFFFAOYSA-N": {
+   "name": "n-butyl alcohol",
+   "formula": "C4H10O",
+   "M_g_per_mol": 74.12299999999999
+  },
+  "BTANRVKWQNVYAZ-UHFFFAOYSA-N": {
+   "name": "sec-butyl alcohol",
+   "formula": "C4H10O",
+   "M_g_per_mol": 74.12299999999999
+  }
+ },
+ "atomic_weights": {
+  "C": 12.011,
+  "H": 1.008,
+  "O": 15.999,
+  "N": 14.007
+ },
+ "python": "3.15.0 (main, Oct  9 2026, 11:16:41) [Clang 21.0.0 (clang-2100.3.34.2)]"
+}

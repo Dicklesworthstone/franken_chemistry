@@ -141,3 +141,10 @@ readers cannot distinguish the three states reproducibly even if equilibrium pas
 and noncrystallizing runs. Preserve failures without substituting new ratios.
 
 No scientific admission, priority claim or measured-corpus update follows from this run.
+
+## Independent replication
+
+A separate agent recomputed the primary scored test from the frozen protocol and the six source documents,
+without the original programs or these results (FW-61.05, 17 December 2026). All 57 compared values agree:
+row counts, errors, controls and verdicts for every paper, the eutectics, the 0.1 MPa ablation and the
+pressure shift. [Replication and comparison](replication/README.md)

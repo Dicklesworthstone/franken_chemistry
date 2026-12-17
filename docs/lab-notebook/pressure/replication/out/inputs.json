@@ -1,0 +1,25 @@
+{
+ "python_version": "3.15.0 (main, Oct  9 2026, 11:16:41) [Clang 21.0.0 (clang-2100.3.34.2)]",
+ "python_implementation": "CPython",
+ "python_executable_flags": {
+  "isolated": true
+ },
+ "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+ "raw_sha256": {
+  "10.1016_j.fluid.2013.10.024.json": "4c654391264143eb579961bf3224d03d783216ff85067f57f00ee681cdf4c642",
+  "10.1016_j.fluid.2014.09.007.json": "868dc800d4d6dbeed21e6b75be57256bbe7277f0a8a5617f36fae533d2a22fcd",
+  "10.1016_j.fluid.2015.09.038.json": "f9881bac80fd54ae8fdeeac53280a7d6d02f00029fe78a1e154005a43acf84a3",
+  "10.1016_j.fluid.2016.01.044.json": "91e3b181a477f8c74c61f8de92d89e9b6d8c65fdce53519b317102e33e969794",
+  "10.1016_j.jct.2016.05.008.json": "92b136cc6565738c2a6688d6b0ed8c2a1de61b0097ef4b133c33354957cdda4e",
+  "10.1016_j.tca.2015.12.010.json": "a11fa028e789dd9da3239b81ef42b81e6ae145d407034277966c01d302e12643"
+ },
+ "code_sha256": {
+  "analysis.py": "0351dd87645d61a291930d96f86bcf82e21735a68e1f2105e09a4774394ab702",
+  "inputs.py": "a37803142a958b02268442184621f34f7b5bc1b7ce1a619aed792db677ce4e28",
+  "raw_sha256.txt": "a6549459db5782c4dc0318750559c38f58aa992be1105b06280c66761e27aaae",
+  "report.py": "a5fa85dcc94430ca710ee9a4e063aeccfecbd0466cf8322f68e741b7db37a085",
+  "report_notes.md": "2fe58f7af3642edf92f217d4efd5c75fc7e6bc13503db2482b85fd096e24551a",
+  "run.sh": "ba9602f0f2da8924357cb9a88aaaf99bbb8ba4f7a4fd65c0cfd559cc2c82ed32",
+  "verify_raw.py": "cdca03a759c68f64615b21c3c22443141d677b4f273b8c732da8da07f567a779"
+ }
+}

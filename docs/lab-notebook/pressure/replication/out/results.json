@@ -1,0 +1,1446 @@
+{
+ "description": "Primary scored liquidus test, clean-room replication. Aggregates only.",
+ "constants": {
+  "R_J_per_mol_K": 8.314462618,
+  "mae_limit_K": 3.0,
+  "min_reduction_vs_linear_control": 0.25,
+  "within_threshold_K": 3.0,
+  "ambient_level_MPa": 0.1,
+  "atmospheric_cutoff_MPa": 0.2
+ },
+ "pure_input_provenance": {
+  "10.1016/j.tca.2015.12.010": {
+   "dulcitol": {
+    "InChIKey": "FBPFZTCFMRRESA-GUCUJZIJSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "D-mannitol": {
+    "InChIKey": "FBPFZTCFMRRESA-KVTDHHQDSA-N",
+    "Tm_source": "own document, DTA:corrimp normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "xylitol": {
+    "InChIKey": "HEBKCHPVOIAQTA-SCDXWVJYSA-N",
+    "Tm_source": "own document, DTA:corrimp normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "ribitol": {
+    "InChIKey": "HEBKCHPVOIAQTA-ZXFHETKHSA-N",
+    "Tm_source": "own document, DTA:corrimp normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "meso-erythritol": {
+    "InChIKey": "UNXHWFMMPAWVPI-ZXZARUISSA-N",
+    "Tm_source": "own document, DTA:corrimp normal melting temperature",
+    "dH_source": "own document, DSC"
+   }
+  },
+  "10.1016/j.fluid.2014.09.007": {
+   "ethyl myristate": {
+    "InChIKey": "MMKRHZKQPFCLLS-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC",
+    "pressure_series": "own document, VISOBS pure SLE temperature at levels [0.1, 20.0, 40.0, 60.0, 80.0] MPa (constant DSC fusion enthalpy)"
+   },
+   "ethyl laurate": {
+    "InChIKey": "MMXKVMNBHPAILY-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC",
+    "pressure_series": "own document, VISOBS pure SLE temperature at levels [0.1, 20.0, 40.0, 60.0, 80.0] MPa (constant DSC fusion enthalpy)"
+   },
+   "ethyl hexadecanoate": {
+    "InChIKey": "XIRNKXNNONJFQO-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC",
+    "pressure_series": "own document, VISOBS pure SLE temperature at levels [0.1, 20.0, 40.0, 60.0, 80.0] MPa (constant DSC fusion enthalpy)"
+   }
+  },
+  "10.1016/j.fluid.2013.10.024": {
+   "ethyl myristate": {
+    "InChIKey": "MMKRHZKQPFCLLS-UHFFFAOYSA-N",
+    "Tm_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DTA)",
+    "dH_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DSC)"
+   },
+   "ethyl laurate": {
+    "InChIKey": "MMXKVMNBHPAILY-UHFFFAOYSA-N",
+    "Tm_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DTA)",
+    "dH_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DSC)"
+   },
+   "ethyl hexadecanoate": {
+    "InChIKey": "XIRNKXNNONJFQO-UHFFFAOYSA-N",
+    "Tm_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DTA)",
+    "dH_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DSC)"
+   }
+  },
+  "10.1016/j.fluid.2016.01.044": {
+   "decane": {
+    "InChIKey": "DIOQZVSQGTUSAI-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "ethyl laurate": {
+    "InChIKey": "MMXKVMNBHPAILY-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "ethyl hexadecanoate": {
+    "InChIKey": "XIRNKXNNONJFQO-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "transferred from 10.1016/j.fluid.2014.09.007 by exact InChIKey (DSC)"
+   }
+  },
+  "10.1016/j.fluid.2015.09.038": {
+   "dodecylcyclohexane": {
+    "InChIKey": "BLRBGKYYWDBAQQ-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "ethyl laurate": {
+    "InChIKey": "MMXKVMNBHPAILY-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "ethyl hexadecanoate": {
+    "InChIKey": "XIRNKXNNONJFQO-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   }
+  },
+  "10.1016/j.jct.2016.05.008": {
+   "palmitic acid": {
+    "InChIKey": "IPCSVZSSVZVIGE-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "octadecane": {
+    "InChIKey": "RZJRJXONCZWCBN-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   },
+   "myristic acid": {
+    "InChIKey": "TUNFSRHWOTWDNC-UHFFFAOYSA-N",
+    "Tm_source": "own document, DTA normal melting temperature",
+    "dH_source": "own document, DSC"
+   }
+  }
+ },
+ "missing_inputs": [],
+ "not_computable_rows": [],
+ "per_paper": {
+  "10.1016/j.tca.2015.12.010": {
+   "n": 286,
+   "mae_K": 3.1369,
+   "bias_K": 0.7243,
+   "worst_abs_K": 17.1001,
+   "worst_tag": {
+    "doi": "10.1016/j.tca.2015.12.010",
+    "data_set": 30,
+    "row_index": 4,
+    "method": "Infrared thermography"
+   },
+   "frac_within_3K": 0.5874,
+   "control_linear_mae_K": 13.7306,
+   "control_linear_bias_K": -11.2053,
+   "first_order_log_x_mae_K": 3.3547,
+   "first_order_log_x_bias_K": -0.8119,
+   "verdict": {
+    "pass": false,
+    "mae_le_3K": false,
+    "reduction_vs_control": 0.7715,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": 0.0649,
+   "by_system": {
+    "n_systems": 6,
+    "per_system": [
+     {
+      "system": "D-mannitol + ribitol",
+      "n": 52,
+      "mae_pred_K": 3.7966,
+      "mae_ctrl_K": 8.5298,
+      "mae_fo_K": 3.6343,
+      "bias_pred_K": 2.2655
+     },
+     {
+      "system": "D-mannitol + xylitol",
+      "n": 46,
+      "mae_pred_K": 2.8212,
+      "mae_ctrl_K": 10.8692,
+      "mae_fo_K": 3.5002,
+      "bias_pred_K": 1.1459
+     },
+     {
+      "system": "dulcitol + D-mannitol",
+      "n": 43,
+      "mae_pred_K": 1.5988,
+      "mae_ctrl_K": 7.9264,
+      "mae_fo_K": 1.478,
+      "bias_pred_K": 0.7679
+     },
+     {
+      "system": "dulcitol + meso-erythritol",
+      "n": 44,
+      "mae_pred_K": 3.0768,
+      "mae_ctrl_K": 10.4242,
+      "mae_fo_K": 3.3421,
+      "bias_pred_K": 0.4399
+     },
+     {
+      "system": "dulcitol + ribitol",
+      "n": 50,
+      "mae_pred_K": 3.5648,
+      "mae_ctrl_K": 19.1888,
+      "mae_fo_K": 3.6631,
+      "bias_pred_K": 1.3008
+     },
+     {
+      "system": "dulcitol + xylitol",
+      "n": 51,
+      "mae_pred_K": 3.6781,
+      "mae_ctrl_K": 24.0098,
+      "mae_fo_K": 4.229,
+      "bias_pred_K": -1.5839
+     }
+    ],
+    "equal_weight_mae_pred_K": 3.0894,
+    "equal_weight_mae_ctrl_K": 13.4914,
+    "equal_weight_mae_fo_K": 3.3078
+   },
+   "title": "Infrared thermography method for fast estimation of phase diagrams",
+   "by_method": {
+    "DTA": {
+     "n": 34,
+     "mae_K": 2.516,
+     "bias_K": 0.7749,
+     "worst_abs_K": 13.0127,
+     "worst_tag": {
+      "doi": "10.1016/j.tca.2015.12.010",
+      "data_set": 37,
+      "row_index": 0,
+      "method": "DTA:corrimp:UFactor:4"
+     },
+     "frac_within_3K": 0.7059,
+     "control_linear_mae_K": 11.9924,
+     "control_linear_bias_K": -7.6998,
+     "first_order_log_x_mae_K": 2.4407,
+     "first_order_log_x_bias_K": -0.1778,
+     "verdict": {
+      "pass": true,
+      "mae_le_3K": true,
+      "reduction_vs_control": 0.7902,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": -0.0308
+    },
+    "IR thermography": {
+     "n": 252,
+     "mae_K": 3.2206,
+     "bias_K": 0.7175,
+     "worst_abs_K": 17.1001,
+     "worst_tag": {
+      "doi": "10.1016/j.tca.2015.12.010",
+      "data_set": 30,
+      "row_index": 4,
+      "method": "Infrared thermography"
+     },
+     "frac_within_3K": 0.5714,
+     "control_linear_mae_K": 13.9652,
+     "control_linear_bias_K": -11.6783,
+     "first_order_log_x_mae_K": 3.478,
+     "first_order_log_x_bias_K": -0.8974,
+     "verdict": {
+      "pass": false,
+      "mae_le_3K": false,
+      "reduction_vs_control": 0.7694,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": 0.074
+    }
+   },
+   "excluded_records": {
+    "pure endpoint": 19
+   }
+  },
+  "10.1016/j.fluid.2014.09.007": {
+   "n": 115,
+   "mae_K": 1.3772,
+   "bias_K": -1.1784,
+   "worst_abs_K": 4.2406,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2014.09.007",
+    "data_set": 15,
+    "row_index": 32,
+    "method": "VISOBS"
+   },
+   "frac_within_3K": 0.887,
+   "control_linear_mae_K": 4.0675,
+   "control_linear_bias_K": 1.8,
+   "first_order_log_x_mae_K": 1.7593,
+   "first_order_log_x_bias_K": -1.5858,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.6614,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": 0.2172,
+   "by_system": {
+    "n_systems": 3,
+    "per_system": [
+     {
+      "system": "ethyl laurate + ethyl hexadecanoate",
+      "n": 35,
+      "mae_pred_K": 2.1592,
+      "mae_ctrl_K": 4.3129,
+      "mae_fo_K": 2.9062,
+      "bias_pred_K": -2.0049
+     },
+     {
+      "system": "ethyl myristate + ethyl hexadecanoate",
+      "n": 40,
+      "mae_pred_K": 0.8436,
+      "mae_ctrl_K": 3.6446,
+      "mae_fo_K": 1.0324,
+      "bias_pred_K": -0.6738
+     },
+     {
+      "system": "ethyl myristate + ethyl laurate",
+      "n": 40,
+      "mae_pred_K": 1.2267,
+      "mae_ctrl_K": 4.2759,
+      "mae_fo_K": 1.4827,
+      "bias_pred_K": -0.9599
+     }
+    ],
+    "equal_weight_mae_pred_K": 1.4098,
+    "equal_weight_mae_ctrl_K": 4.0778,
+    "equal_weight_mae_fo_K": 1.8071
+   },
+   "title": "High pressure solid-liquid equilibrium of fatty acid ethyl esters binary systems",
+   "by_method": {
+    "VISOBS": {
+     "n": 115,
+     "mae_K": 1.3772,
+     "bias_K": -1.1784,
+     "worst_abs_K": 4.2406,
+     "worst_tag": {
+      "doi": "10.1016/j.fluid.2014.09.007",
+      "data_set": 15,
+      "row_index": 32,
+      "method": "VISOBS"
+     },
+     "frac_within_3K": 0.887,
+     "control_linear_mae_K": 4.0675,
+     "control_linear_bias_K": 1.8,
+     "first_order_log_x_mae_K": 1.7593,
+     "first_order_log_x_bias_K": -1.5858,
+     "verdict": {
+      "pass": true,
+      "mae_le_3K": true,
+      "reduction_vs_control": 0.6614,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": 0.2172
+    }
+   },
+   "excluded_records": {
+    "pure endpoint": 30
+   }
+  },
+  "10.1016/j.fluid.2013.10.024": {
+   "n": 63,
+   "mae_K": 0.9572,
+   "bias_K": 0.5746,
+   "worst_abs_K": 7.206,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2013.10.024",
+    "data_set": 6,
+    "row_index": 13,
+    "method": "DTA"
+   },
+   "frac_within_3K": 0.9206,
+   "control_linear_mae_K": 3.4135,
+   "control_linear_bias_K": 2.2448,
+   "first_order_log_x_mae_K": 0.8415,
+   "first_order_log_x_bias_K": 0.071,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.7196,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": -0.1376,
+   "by_system": {
+    "n_systems": 4,
+    "per_system": [
+     {
+      "system": "ethyl laurate + ethyl hexadecanoate",
+      "n": 10,
+      "mae_pred_K": 0.3217,
+      "mae_ctrl_K": 2.6064,
+      "mae_fo_K": 0.3524,
+      "bias_pred_K": 0.2645
+     },
+     {
+      "system": "ethyl myristate + ethyl hexadecanoate",
+      "n": 8,
+      "mae_pred_K": 0.4581,
+      "mae_ctrl_K": 1.7221,
+      "mae_fo_K": 0.4204,
+      "bias_pred_K": 0.0466
+     },
+     {
+      "system": "ethyl myristate + ethyl laurate",
+      "n": 9,
+      "mae_pred_K": 0.5018,
+      "mae_ctrl_K": 2.2031,
+      "mae_fo_K": 0.6765,
+      "bias_pred_K": -0.3986
+     },
+     {
+      "system": "ethyl myristate + ethyl laurate + ethyl hexadecanoate",
+      "n": 36,
+      "mae_pred_K": 1.3585,
+      "mae_ctrl_K": 4.3161,
+      "mae_fo_K": 1.1121,
+      "bias_pred_K": 1.0214
+     }
+    ],
+    "equal_weight_mae_pred_K": 0.66,
+    "equal_weight_mae_ctrl_K": 2.7119,
+    "equal_weight_mae_fo_K": 0.6403
+   },
+   "title": "Solid-liquid equilibrium in ternary mixtures of ethyl laurate, ethyl palmitate and ethyl myristate",
+   "by_method": {
+    "DTA": {
+     "n": 63,
+     "mae_K": 0.9572,
+     "bias_K": 0.5746,
+     "worst_abs_K": 7.206,
+     "worst_tag": {
+      "doi": "10.1016/j.fluid.2013.10.024",
+      "data_set": 6,
+      "row_index": 13,
+      "method": "DTA"
+     },
+     "frac_within_3K": 0.9206,
+     "control_linear_mae_K": 3.4135,
+     "control_linear_bias_K": 2.2448,
+     "first_order_log_x_mae_K": 0.8415,
+     "first_order_log_x_bias_K": 0.071,
+     "verdict": {
+      "pass": true,
+      "mae_le_3K": true,
+      "reduction_vs_control": 0.7196,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": -0.1376
+    }
+   },
+   "excluded_records": {
+    "pure endpoint": 6,
+    "triple point names another observable (protocol exclusion)": 1
+   }
+  },
+  "10.1016/j.fluid.2016.01.044": {
+   "n": 29,
+   "mae_K": 2.0147,
+   "bias_K": -1.4947,
+   "worst_abs_K": 9.791,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2016.01.044",
+    "data_set": 8,
+    "row_index": 3,
+    "method": "DTA"
+   },
+   "frac_within_3K": 0.8276,
+   "control_linear_mae_K": 10.3814,
+   "control_linear_bias_K": -10.1025,
+   "first_order_log_x_mae_K": 2.6211,
+   "first_order_log_x_bias_K": -2.2927,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.8059,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": 0.2314,
+   "by_system": {
+    "n_systems": 2,
+    "per_system": [
+     {
+      "system": "decane + ethyl hexadecanoate",
+      "n": 15,
+      "mae_pred_K": 0.8577,
+      "mae_ctrl_K": 16.6332,
+      "mae_fo_K": 1.3957,
+      "bias_pred_K": -0.2524
+     },
+     {
+      "system": "decane + ethyl laurate",
+      "n": 14,
+      "mae_pred_K": 3.2542,
+      "mae_ctrl_K": 3.6831,
+      "mae_fo_K": 3.934,
+      "bias_pred_K": -2.8258
+     }
+    ],
+    "equal_weight_mae_pred_K": 2.056,
+    "equal_weight_mae_ctrl_K": 10.1581,
+    "equal_weight_mae_fo_K": 2.6648
+   },
+   "title": "Solid-liquid equilibrium of binary and ternary systems formed by ethyl laurate, ethyl palmitate and n-decane: experimental data and thermodynamic modeling",
+   "by_method": {
+    "DTA": {
+     "n": 29,
+     "mae_K": 2.0147,
+     "bias_K": -1.4947,
+     "worst_abs_K": 9.791,
+     "worst_tag": {
+      "doi": "10.1016/j.fluid.2016.01.044",
+      "data_set": 8,
+      "row_index": 3,
+      "method": "DTA"
+     },
+     "frac_within_3K": 0.8276,
+     "control_linear_mae_K": 10.3814,
+     "control_linear_bias_K": -10.1025,
+     "first_order_log_x_mae_K": 2.6211,
+     "first_order_log_x_bias_K": -2.2927,
+     "verdict": {
+      "pass": true,
+      "mae_le_3K": true,
+      "reduction_vs_control": 0.8059,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": 0.2314
+    }
+   },
+   "excluded_records": {
+    "pure endpoint": 4
+   }
+  },
+  "10.1016/j.fluid.2015.09.038": {
+   "n": 36,
+   "mae_K": 1.3187,
+   "bias_K": -0.6427,
+   "worst_abs_K": 4.6481,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2015.09.038",
+    "data_set": 12,
+    "row_index": 14,
+    "method": "DTA"
+   },
+   "frac_within_3K": 0.9167,
+   "control_linear_mae_K": 3.0881,
+   "control_linear_bias_K": 3.0837,
+   "first_order_log_x_mae_K": 1.5114,
+   "first_order_log_x_bias_K": -0.8661,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.573,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": 0.1275,
+   "by_system": {
+    "n_systems": 2,
+    "per_system": [
+     {
+      "system": "dodecylcyclohexane + ethyl hexadecanoate",
+      "n": 23,
+      "mae_pred_K": 1.5551,
+      "mae_ctrl_K": 2.7792,
+      "mae_fo_K": 1.7222,
+      "bias_pred_K": -0.8024
+     },
+     {
+      "system": "dodecylcyclohexane + ethyl laurate",
+      "n": 13,
+      "mae_pred_K": 0.9004,
+      "mae_ctrl_K": 3.6345,
+      "mae_fo_K": 1.1384,
+      "bias_pred_K": -0.3601
+     }
+    ],
+    "equal_weight_mae_pred_K": 1.2277,
+    "equal_weight_mae_ctrl_K": 3.2069,
+    "equal_weight_mae_fo_K": 1.4303
+   },
+   "title": "Solid-liquid equilibrium of binary and ternary systems formed by ethyl laurate, ethyl palmitate and dodecylcylohexane: Experimental data and thermodynamic modeling",
+   "by_method": {
+    "DTA": {
+     "n": 36,
+     "mae_K": 1.3187,
+     "bias_K": -0.6427,
+     "worst_abs_K": 4.6481,
+     "worst_tag": {
+      "doi": "10.1016/j.fluid.2015.09.038",
+      "data_set": 12,
+      "row_index": 14,
+      "method": "DTA"
+     },
+     "frac_within_3K": 0.9167,
+     "control_linear_mae_K": 3.0881,
+     "control_linear_bias_K": 3.0837,
+     "first_order_log_x_mae_K": 1.5114,
+     "first_order_log_x_bias_K": -0.8661,
+     "verdict": {
+      "pass": true,
+      "mae_le_3K": true,
+      "reduction_vs_control": 0.573,
+      "reduction_ge_25pct": true
+     },
+     "reduction_vs_first_order": 0.1275
+    }
+   },
+   "excluded_records": {}
+  },
+  "10.1016/j.jct.2016.05.008": {
+   "n": 26,
+   "mae_K": 3.0204,
+   "bias_K": -3.0069,
+   "worst_abs_K": 8.5998,
+   "worst_tag": {
+    "doi": "10.1016/j.jct.2016.05.008",
+    "data_set": 8,
+    "row_index": 11,
+    "method": "DTA"
+   },
+   "frac_within_3K": 0.5385,
+   "control_linear_mae_K": 3.4131,
+   "control_linear_bias_K": -3.076,
+   "first_order_log_x_mae_K": 3.7604,
+   "first_order_log_x_bias_K": -3.7484,
+   "verdict": {
+    "pass": false,
+    "mae_le_3K": false,
+    "reduction_vs_control": 0.1151,
+    "reduction_ge_25pct": false
+   },
+   "reduction_vs_first_order": 0.1968,
+   "by_system": {
+    "n_systems": 2,
+    "per_system": [
+     {
+      "system": "octadecane + myristic acid",
+      "n": 13,
+      "mae_pred_K": 3.5234,
+      "mae_ctrl_K": 1.7788,
+      "mae_fo_K": 4.2137,
+      "bias_pred_K": -3.521
+     },
+     {
+      "system": "palmitic acid + octadecane",
+      "n": 13,
+      "mae_pred_K": 2.5175,
+      "mae_ctrl_K": 5.0475,
+      "mae_fo_K": 3.307,
+      "bias_pred_K": -2.4929
+     }
+    ],
+    "equal_weight_mae_pred_K": 3.0205,
+    "equal_weight_mae_ctrl_K": 3.4131,
+    "equal_weight_mae_fo_K": 3.7603
+   },
+   "title": "Solid-liquid phase equilibria of (n-octadecane with myristic, and palmitic acid) binary mixtures used as phase change materials (PCMs)",
+   "by_method": {
+    "DTA": {
+     "n": 26,
+     "mae_K": 3.0204,
+     "bias_K": -3.0069,
+     "worst_abs_K": 8.5998,
+     "worst_tag": {
+      "doi": "10.1016/j.jct.2016.05.008",
+      "data_set": 8,
+      "row_index": 11,
+      "method": "DTA"
+     },
+     "frac_within_3K": 0.5385,
+     "control_linear_mae_K": 3.4131,
+     "control_linear_bias_K": -3.076,
+     "first_order_log_x_mae_K": 3.7604,
+     "first_order_log_x_bias_K": -3.7484,
+     "verdict": {
+      "pass": false,
+      "mae_le_3K": false,
+      "reduction_vs_control": 0.1151,
+      "reduction_ge_25pct": false
+     },
+     "reduction_vs_first_order": 0.1968
+    }
+   },
+   "excluded_records": {
+    "pure endpoint": 4
+   }
+  }
+ },
+ "pressure_paper": {
+  "doi": "10.1016/j.fluid.2014.09.007",
+  "by_pressure_level_MPa": {
+   "0.1": {
+    "n": 23,
+    "mae_K": 0.958,
+    "bias_K": -0.6729,
+    "worst_abs_K": 2.5723,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2014.09.007",
+     "data_set": 15,
+     "row_index": 3,
+     "method": "VISOBS"
+    },
+    "frac_within_3K": 1.0,
+    "control_linear_mae_K": 3.9798,
+    "control_linear_bias_K": 2.0027,
+    "first_order_log_x_mae_K": 1.2841,
+    "first_order_log_x_bias_K": -1.0475,
+    "verdict": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.7593,
+     "reduction_ge_25pct": true
+    },
+    "reduction_vs_first_order": 0.2539
+   },
+   "20.0": {
+    "n": 23,
+    "mae_K": 1.2171,
+    "bias_K": -0.9035,
+    "worst_abs_K": 3.3882,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2014.09.007",
+     "data_set": 15,
+     "row_index": 11,
+     "method": "VISOBS"
+    },
+    "frac_within_3K": 0.9565,
+    "control_linear_mae_K": 4.0986,
+    "control_linear_bias_K": 1.938,
+    "first_order_log_x_mae_K": 1.5608,
+    "first_order_log_x_bias_K": -1.2945,
+    "verdict": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.703,
+     "reduction_ge_25pct": true
+    },
+    "reduction_vs_first_order": 0.2202
+   },
+   "40.0": {
+    "n": 23,
+    "mae_K": 1.3324,
+    "bias_K": -1.1508,
+    "worst_abs_K": 3.2309,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2014.09.007",
+     "data_set": 15,
+     "row_index": 18,
+     "method": "VISOBS"
+    },
+    "frac_within_3K": 0.913,
+    "control_linear_mae_K": 4.0625,
+    "control_linear_bias_K": 1.8227,
+    "first_order_log_x_mae_K": 1.7195,
+    "first_order_log_x_bias_K": -1.5588,
+    "verdict": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.672,
+     "reduction_ge_25pct": true
+    },
+    "reduction_vs_first_order": 0.2251
+   },
+   "60.0": {
+    "n": 23,
+    "mae_K": 1.5772,
+    "bias_K": -1.4645,
+    "worst_abs_K": 3.5283,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2014.09.007",
+     "data_set": 15,
+     "row_index": 25,
+     "method": "VISOBS"
+    },
+    "frac_within_3K": 0.7826,
+    "control_linear_mae_K": 4.0578,
+    "control_linear_bias_K": 1.6867,
+    "first_order_log_x_mae_K": 1.9954,
+    "first_order_log_x_bias_K": -1.8881,
+    "verdict": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.6113,
+     "reduction_ge_25pct": true
+    },
+    "reduction_vs_first_order": 0.2096
+   },
+   "80.0": {
+    "n": 23,
+    "mae_K": 1.8015,
+    "bias_K": -1.7004,
+    "worst_abs_K": 4.2406,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2014.09.007",
+     "data_set": 15,
+     "row_index": 32,
+     "method": "VISOBS"
+    },
+    "frac_within_3K": 0.7826,
+    "control_linear_mae_K": 4.1391,
+    "control_linear_bias_K": 1.5497,
+    "first_order_log_x_mae_K": 2.2368,
+    "first_order_log_x_bias_K": -2.1403,
+    "verdict": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.5648,
+     "reduction_ge_25pct": true
+    },
+    "reduction_vs_first_order": 0.1946
+   }
+  },
+  "ablation_all_pressures_with_0p1MPa_pure_inputs": {
+   "n": 115,
+   "mae_K": 9.016,
+   "bias_K": -8.959,
+   "worst_abs_K": 20.1425,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2014.09.007",
+    "data_set": 15,
+    "row_index": 30,
+    "method": "VISOBS"
+   },
+   "frac_within_3K": 0.2087,
+   "control_linear_mae_K": 7.7709,
+   "control_linear_bias_K": -6.2834,
+   "first_order_log_x_mae_K": 9.3809,
+   "first_order_log_x_bias_K": -9.3335,
+   "verdict": {
+    "pass": false,
+    "mae_le_3K": false,
+    "reduction_vs_control": -0.1602,
+    "reduction_ge_25pct": false
+   },
+   "reduction_vs_first_order": 0.0389,
+   "verdict_vs_primary_matching_pressure_control": {
+    "pass": false,
+    "mae_le_3K": false,
+    "reduction_vs_control": -1.2166,
+    "reduction_ge_25pct": false
+   }
+  },
+  "pressure_shift_vs_0p1MPa_matched_compositions": {
+   "all": {
+    "n": 92,
+    "mae_shift_K": 0.6993,
+    "bias_shift_K": -0.6319,
+    "worst_abs_shift_error_K": 2.6351,
+    "frac_within_3K": 1.0,
+    "zero_shift_comparator_mae_K": 10.3576
+   },
+   "by_level_MPa": {
+    "20.0": {
+     "n": 23,
+     "mae_shift_K": 0.3365,
+     "bias_shift_K": -0.2306,
+     "worst_abs_shift_error_K": 1.3368,
+     "frac_within_3K": 1.0,
+     "zero_shift_comparator_mae_K": 4.2391
+    },
+    "40.0": {
+     "n": 23,
+     "mae_shift_K": 0.5295,
+     "bias_shift_K": -0.4779,
+     "worst_abs_shift_error_K": 1.7531,
+     "frac_within_3K": 1.0,
+     "zero_shift_comparator_mae_K": 8.4783
+    },
+    "60.0": {
+     "n": 23,
+     "mae_shift_K": 0.8317,
+     "bias_shift_K": -0.7915,
+     "worst_abs_shift_error_K": 1.9686,
+     "frac_within_3K": 1.0,
+     "zero_shift_comparator_mae_K": 12.4304
+    },
+    "80.0": {
+     "n": 23,
+     "mae_shift_K": 1.0995,
+     "bias_shift_K": -1.0275,
+     "worst_abs_shift_error_K": 2.6351,
+     "frac_within_3K": 1.0,
+     "zero_shift_comparator_mae_K": 16.2826
+    }
+   },
+   "duplicate_ambient_keys": 0
+  },
+  "sensitivity_0p1MPa_rows_with_DTA_normal_melting_instead_of_VISOBS_series": {
+   "n": 23,
+   "mae_K": 0.924,
+   "bias_K": -0.5871,
+   "worst_abs_K": 2.7569,
+   "worst_tag": {
+    "doi": "10.1016/j.fluid.2014.09.007",
+    "data_set": 15,
+    "row_index": 3,
+    "method": "VISOBS"
+   },
+   "frac_within_3K": 1.0,
+   "control_linear_mae_K": 4.1115,
+   "control_linear_bias_K": 2.1108,
+   "first_order_log_x_mae_K": 1.2599,
+   "first_order_log_x_bias_K": -0.9833,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.7753,
+    "reduction_ge_25pct": true
+   },
+   "reduction_vs_first_order": 0.2666
+  },
+  "sensitivity_whole_paper_with_DTA_at_0p1MPa": {
+   "n": 115,
+   "mae_K": 1.3704,
+   "control_linear_mae_K": 4.0939,
+   "verdict": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.6652,
+    "reduction_ge_25pct": true
+   }
+  }
+ },
+ "ternary_true_rows": {
+  "doi": "10.1016/j.fluid.2013.10.024",
+  "n": 36,
+  "mae_K": 1.3585,
+  "bias_K": 1.0214,
+  "worst_abs_K": 7.206,
+  "worst_tag": {
+   "doi": "10.1016/j.fluid.2013.10.024",
+   "data_set": 6,
+   "row_index": 13,
+   "method": "DTA"
+  },
+  "frac_within_3K": 0.8611,
+  "control_linear_mae_K": 4.3161,
+  "control_linear_bias_K": 3.4827,
+  "first_order_log_x_mae_K": 1.1121,
+  "first_order_log_x_bias_K": 0.3659,
+  "verdict": {
+   "pass": true,
+   "mae_le_3K": true,
+   "reduction_vs_control": 0.6852,
+   "reduction_ge_25pct": true
+  },
+  "reduction_vs_first_order": -0.2216
+ },
+ "ternary_paper_binary_rows": {
+  "n": 27,
+  "mae_K": 0.4221,
+  "bias_K": -0.0211,
+  "worst_abs_K": 2.2453,
+  "worst_tag": {
+   "doi": "10.1016/j.fluid.2013.10.024",
+   "data_set": 3,
+   "row_index": 9,
+   "method": "DTA"
+  },
+  "frac_within_3K": 1.0,
+  "control_linear_mae_K": 2.21,
+  "control_linear_bias_K": 0.5941,
+  "first_order_log_x_mae_K": 0.4806,
+  "first_order_log_x_bias_K": -0.3222,
+  "verdict": {
+   "pass": true,
+   "mae_le_3K": true,
+   "reduction_vs_control": 0.809,
+   "reduction_ge_25pct": true
+  },
+  "reduction_vs_first_order": 0.1217
+ },
+ "pooled": {
+  "n": 555,
+  "mae_K": 2.3428,
+  "bias_K": -0.0664,
+  "worst_abs_K": 17.1001,
+  "worst_tag": {
+   "doi": "10.1016/j.tca.2015.12.010",
+   "data_set": 30,
+   "row_index": 4,
+   "method": "Infrared thermography"
+  },
+  "frac_within_3K": 0.7189,
+  "control_linear_mae_K": 9.2086,
+  "control_linear_bias_K": -5.6184,
+  "first_order_log_x_mae_K": 2.5999,
+  "first_order_log_x_bias_K": -1.0905,
+  "verdict": {
+   "pass": true,
+   "mae_le_3K": true,
+   "reduction_vs_control": 0.7456,
+   "reduction_ge_25pct": true
+  },
+  "reduction_vs_first_order": 0.0989,
+  "by_system": {
+   "n_systems": 16,
+   "per_system": [
+    {
+     "system": "D-mannitol + ribitol",
+     "n": 52,
+     "mae_pred_K": 3.7966,
+     "mae_ctrl_K": 8.5298,
+     "mae_fo_K": 3.6343,
+     "bias_pred_K": 2.2655
+    },
+    {
+     "system": "D-mannitol + xylitol",
+     "n": 46,
+     "mae_pred_K": 2.8212,
+     "mae_ctrl_K": 10.8692,
+     "mae_fo_K": 3.5002,
+     "bias_pred_K": 1.1459
+    },
+    {
+     "system": "decane + ethyl hexadecanoate",
+     "n": 15,
+     "mae_pred_K": 0.8577,
+     "mae_ctrl_K": 16.6332,
+     "mae_fo_K": 1.3957,
+     "bias_pred_K": -0.2524
+    },
+    {
+     "system": "decane + ethyl laurate",
+     "n": 14,
+     "mae_pred_K": 3.2542,
+     "mae_ctrl_K": 3.6831,
+     "mae_fo_K": 3.934,
+     "bias_pred_K": -2.8258
+    },
+    {
+     "system": "dodecylcyclohexane + ethyl hexadecanoate",
+     "n": 23,
+     "mae_pred_K": 1.5551,
+     "mae_ctrl_K": 2.7792,
+     "mae_fo_K": 1.7222,
+     "bias_pred_K": -0.8024
+    },
+    {
+     "system": "dodecylcyclohexane + ethyl laurate",
+     "n": 13,
+     "mae_pred_K": 0.9004,
+     "mae_ctrl_K": 3.6345,
+     "mae_fo_K": 1.1384,
+     "bias_pred_K": -0.3601
+    },
+    {
+     "system": "dulcitol + D-mannitol",
+     "n": 43,
+     "mae_pred_K": 1.5988,
+     "mae_ctrl_K": 7.9264,
+     "mae_fo_K": 1.478,
+     "bias_pred_K": 0.7679
+    },
+    {
+     "system": "dulcitol + meso-erythritol",
+     "n": 44,
+     "mae_pred_K": 3.0768,
+     "mae_ctrl_K": 10.4242,
+     "mae_fo_K": 3.3421,
+     "bias_pred_K": 0.4399
+    },
+    {
+     "system": "dulcitol + ribitol",
+     "n": 50,
+     "mae_pred_K": 3.5648,
+     "mae_ctrl_K": 19.1888,
+     "mae_fo_K": 3.6631,
+     "bias_pred_K": 1.3008
+    },
+    {
+     "system": "dulcitol + xylitol",
+     "n": 51,
+     "mae_pred_K": 3.6781,
+     "mae_ctrl_K": 24.0098,
+     "mae_fo_K": 4.229,
+     "bias_pred_K": -1.5839
+    },
+    {
+     "system": "ethyl laurate + ethyl hexadecanoate",
+     "n": 45,
+     "mae_pred_K": 1.7509,
+     "mae_ctrl_K": 3.9337,
+     "mae_fo_K": 2.3387,
+     "bias_pred_K": -1.5006
+    },
+    {
+     "system": "ethyl myristate + ethyl hexadecanoate",
+     "n": 48,
+     "mae_pred_K": 0.7793,
+     "mae_ctrl_K": 3.3242,
+     "mae_fo_K": 0.9304,
+     "bias_pred_K": -0.5537
+    },
+    {
+     "system": "ethyl myristate + ethyl laurate",
+     "n": 49,
+     "mae_pred_K": 1.0936,
+     "mae_ctrl_K": 3.8952,
+     "mae_fo_K": 1.3346,
+     "bias_pred_K": -0.8568
+    },
+    {
+     "system": "ethyl myristate + ethyl laurate + ethyl hexadecanoate",
+     "n": 36,
+     "mae_pred_K": 1.3585,
+     "mae_ctrl_K": 4.3161,
+     "mae_fo_K": 1.1121,
+     "bias_pred_K": 1.0214
+    },
+    {
+     "system": "octadecane + myristic acid",
+     "n": 13,
+     "mae_pred_K": 3.5234,
+     "mae_ctrl_K": 1.7788,
+     "mae_fo_K": 4.2137,
+     "bias_pred_K": -3.521
+    },
+    {
+     "system": "palmitic acid + octadecane",
+     "n": 13,
+     "mae_pred_K": 2.5175,
+     "mae_ctrl_K": 5.0475,
+     "mae_fo_K": 3.307,
+     "bias_pred_K": -2.4929
+    }
+   ],
+   "equal_weight_mae_pred_K": 2.2579,
+   "equal_weight_mae_ctrl_K": 8.1234,
+   "equal_weight_mae_fo_K": 2.5796
+  },
+  "papers_passing": 4,
+  "papers_scored": 6,
+  "equal_weight_by_paper_mae_K": 1.9708,
+  "equal_weight_by_paper_control_mae_K": 6.349,
+  "note": "Pooled verdict is exploratory; the protocol's primary endpoint is per paper."
+ },
+ "eutectic": {
+  "per_paper": {
+   "10.1016/j.tca.2015.12.010": {
+    "n": 12,
+    "mae_K": 3.0237,
+    "bias_K": 3.0237,
+    "worst_abs_K": 5.0002,
+    "worst_tag": {
+     "doi": "10.1016/j.tca.2015.12.010",
+     "data_set": 41,
+     "row_index": 0,
+     "method": "OTHER:UFactor:4:sMethod:Infrared thermography"
+    },
+    "frac_within_3K": 0.5,
+    "control_lowest_pure_mae_K": 5.625,
+    "control_lowest_pure_bias_K": 5.625,
+    "verdict_exploratory": {
+     "pass": false,
+     "mae_le_3K": false,
+     "reduction_vs_control": 0.4625,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 6,
+    "by_system": [
+     {
+      "system": "D-mannitol + ribitol",
+      "n_records": 2,
+      "mae_K": 2.4376,
+      "bias_K": 2.4376,
+      "control_mae_K": 4.25
+     },
+     {
+      "system": "D-mannitol + xylitol",
+      "n_records": 2,
+      "mae_K": 4.4002,
+      "bias_K": 4.4002,
+      "control_mae_K": 5.7
+     },
+     {
+      "system": "dulcitol + D-mannitol",
+      "n_records": 2,
+      "mae_K": 3.2427,
+      "bias_K": 3.2427,
+      "control_mae_K": 13.2
+     },
+     {
+      "system": "dulcitol + meso-erythritol",
+      "n_records": 2,
+      "mae_K": 3.0357,
+      "bias_K": 3.0357,
+      "control_mae_K": 4.55
+     },
+     {
+      "system": "dulcitol + ribitol",
+      "n_records": 2,
+      "mae_K": 2.093,
+      "bias_K": 2.093,
+      "control_mae_K": 2.7
+     },
+     {
+      "system": "dulcitol + xylitol",
+      "n_records": 2,
+      "mae_K": 2.9328,
+      "bias_K": 2.9328,
+      "control_mae_K": 3.35
+     }
+    ]
+   },
+   "10.1016/j.fluid.2014.09.007": {
+    "n": 0
+   },
+   "10.1016/j.fluid.2013.10.024": {
+    "n": 0
+   },
+   "10.1016/j.fluid.2016.01.044": {
+    "n": 3,
+    "mae_K": 0.3122,
+    "bias_K": -0.11,
+    "worst_abs_K": 0.6333,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2016.01.044",
+     "data_set": 6,
+     "row_index": 0,
+     "method": "DTA"
+    },
+    "frac_within_3K": 1.0,
+    "control_lowest_pure_mae_K": 1.42,
+    "control_lowest_pure_bias_K": 1.42,
+    "verdict_exploratory": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.7801,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 3,
+    "by_system": [
+     {
+      "system": "decane + ethyl hexadecanoate",
+      "n_records": 1,
+      "mae_K": 0.2517,
+      "bias_K": 0.2517,
+      "control_mae_K": 0.38
+     },
+     {
+      "system": "decane + ethyl laurate",
+      "n_records": 1,
+      "mae_K": 0.6333,
+      "bias_K": -0.6333,
+      "control_mae_K": 1.55
+     },
+     {
+      "system": "decane + ethyl laurate + ethyl hexadecanoate",
+      "n_records": 1,
+      "mae_K": 0.0516,
+      "bias_K": 0.0516,
+      "control_mae_K": 2.33
+     }
+    ]
+   },
+   "10.1016/j.fluid.2015.09.038": {
+    "n": 3,
+    "mae_K": 0.5025,
+    "bias_K": -0.5025,
+    "worst_abs_K": 0.8308,
+    "worst_tag": {
+     "doi": "10.1016/j.fluid.2015.09.038",
+     "data_set": 7,
+     "row_index": 0,
+     "method": "DTA"
+    },
+    "frac_within_3K": 1.0,
+    "control_lowest_pure_mae_K": 4.4533,
+    "control_lowest_pure_bias_K": 4.4533,
+    "verdict_exploratory": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.8872,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 2,
+    "by_system": [
+     {
+      "system": "dodecylcyclohexane + ethyl hexadecanoate",
+      "n_records": 2,
+      "mae_K": 0.3384,
+      "bias_K": -0.3384,
+      "control_mae_K": 4.76
+     },
+     {
+      "system": "dodecylcyclohexane + ethyl laurate",
+      "n_records": 1,
+      "mae_K": 0.8308,
+      "bias_K": -0.8308,
+      "control_mae_K": 3.84
+     }
+    ]
+   },
+   "10.1016/j.jct.2016.05.008": {
+    "n": 2,
+    "mae_K": 0.745,
+    "bias_K": -0.745,
+    "worst_abs_K": 1.2701,
+    "worst_tag": {
+     "doi": "10.1016/j.jct.2016.05.008",
+     "data_set": 7,
+     "row_index": 0,
+     "method": "DTA"
+    },
+    "frac_within_3K": 1.0,
+    "control_lowest_pure_mae_K": 1.31,
+    "control_lowest_pure_bias_K": 1.31,
+    "verdict_exploratory": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.4313,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 2,
+    "by_system": [
+     {
+      "system": "octadecane + myristic acid",
+      "n_records": 1,
+      "mae_K": 1.2701,
+      "bias_K": -1.2701,
+      "control_mae_K": 1.47
+     },
+     {
+      "system": "palmitic acid + octadecane",
+      "n_records": 1,
+      "mae_K": 0.22,
+      "bias_K": -0.22,
+      "control_mae_K": 1.15
+     }
+    ]
+   }
+  },
+  "pooled": {
+   "n": 20,
+   "mae_K": 2.0109,
+   "bias_K": 1.6478,
+   "worst_abs_K": 5.0002,
+   "worst_tag": {
+    "doi": "10.1016/j.tca.2015.12.010",
+    "data_set": 41,
+    "row_index": 0,
+    "method": "OTHER:UFactor:4:sMethod:Infrared thermography"
+   },
+   "frac_within_3K": 0.7,
+   "control_lowest_pure_mae_K": 4.387,
+   "control_lowest_pure_bias_K": 4.387,
+   "verdict_exploratory": {
+    "pass": true,
+    "mae_le_3K": true,
+    "reduction_vs_control": 0.5416,
+    "reduction_ge_25pct": true
+   },
+   "n_systems": 13
+  },
+  "by_method": {
+   "DTA": {
+    "n": 14,
+    "mae_K": 1.5376,
+    "bias_K": 1.0189,
+    "worst_abs_K": 3.8002,
+    "worst_tag": {
+     "doi": "10.1016/j.tca.2015.12.010",
+     "data_set": 40,
+     "row_index": 0,
+     "method": "DTA:UFactor:4"
+    },
+    "frac_within_3K": 0.8571,
+    "control_lowest_pure_mae_K": 3.8171,
+    "control_lowest_pure_bias_K": 3.8171,
+    "verdict_exploratory": {
+     "pass": true,
+     "mae_le_3K": true,
+     "reduction_vs_control": 0.5972,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 13
+   },
+   "IR thermography": {
+    "n": 6,
+    "mae_K": 3.1153,
+    "bias_K": 3.1153,
+    "worst_abs_K": 5.0002,
+    "worst_tag": {
+     "doi": "10.1016/j.tca.2015.12.010",
+     "data_set": 41,
+     "row_index": 0,
+     "method": "OTHER:UFactor:4:sMethod:Infrared thermography"
+    },
+    "frac_within_3K": 0.3333,
+    "control_lowest_pure_mae_K": 5.7167,
+    "control_lowest_pure_bias_K": 5.7167,
+    "verdict_exploratory": {
+     "pass": false,
+     "mae_le_3K": false,
+     "reduction_vs_control": 0.455,
+     "reduction_ge_25pct": true
+    },
+    "n_systems": 6
+   }
+  }
+ },
+ "diagnostic_first_crystal": {
+  "per_paper": {
+   "10.1016/j.tca.2015.12.010": {
+    "rows": 286,
+    "unambiguous_labels": 286,
+    "agree": 284,
+    "agreement_fraction": 0.993
+   },
+   "10.1016/j.fluid.2014.09.007": {
+    "rows": 115,
+    "unambiguous_labels": 115,
+    "agree": 110,
+    "agreement_fraction": 0.9565
+   },
+   "10.1016/j.fluid.2013.10.024": {
+    "rows": 63,
+    "unambiguous_labels": 27,
+    "agree": 27,
+    "agreement_fraction": 1.0
+   },
+   "10.1016/j.fluid.2016.01.044": {
+    "rows": 29,
+    "unambiguous_labels": 22,
+    "agree": 22,
+    "agreement_fraction": 1.0
+   },
+   "10.1016/j.fluid.2015.09.038": {
+    "rows": 36,
+    "unambiguous_labels": 33,
+    "agree": 32,
+    "agreement_fraction": 0.9697
+   },
+   "10.1016/j.jct.2016.05.008": {
+    "rows": 26,
+    "unambiguous_labels": 26,
+    "agree": 24,
+    "agreement_fraction": 0.9231
+   }
+  },
+  "pooled": {
+   "rows": 555,
+   "unambiguous": 509,
+   "agree": 499,
+   "agreement_fraction": 0.9804
+  },
+  "note": "Diagnostic only; labels are not used for prediction."
+ },
+ "verification": {
+  "max_abs_closed_form_minus_bisection_liquidus_K": 1.1368683772161603e-13,
+  "max_abs_eutectic_branch_closed_form_minus_bisection_K": 2.842170943040401e-14,
+  "max_abs_eutectic_saturation_sum_minus_one": 4.440892098500626e-15,
+  "liquidus_rows_checked": 555
+ }
+}
