@@ -1,6 +1,6 @@
 """Conditional melting estimates for straight chains, with parity-matched references."""
 from dataclasses import dataclass
-from math import exp, fsum, isfinite, log
+from math import exp, fsum, isfinite, log, sqrt
 import re
 
 from liquidus import Groups, dot, liquidus
@@ -17,11 +17,18 @@ def activity(counts, parameters):
     return _activity_data(counts, parameters, named=True)
 
 
-def _activity_data(counts, parameters, *, named):
+def _activity_data(counts, parameters, *, named, modified=False):
     """Bind only the subgroups used by this pair. Never fill a missing directed coefficient."""
     expected = {"CH3": "1", "CH2": "1", "CH": "1", "CH=CH": "2", "CH2COO": "11",
-                "OH": "5", "ACH": "3", "AC": "3", "COOH": "20", "HCOOH": "20"}
+                "OH": "5", "ACH": "3", "AC": "3", "ACCH3": "4", "CH3CO": "9",
+                "COOH": "20", "HCOOH": "20"}
     fix = "Supply original UNIFAC subgroup [main group string, R, Q] and both directions in kelvin."
+    if modified:
+        expected = {"CH3": "1", "CH2": "1", "ACH": "3", "AC": "3", "ACCH3": "4",
+                    "OH (P)": "5", "CH3CO": "9", "CY-CH2": "42", "CY-CH2O": "43", "CHCL3": "45"}
+        fix = "Use Dortmund subgroups and directed [A (K), B, C (1/K)] triples from one parameter set."
+    elif named:
+        expected.update({"CH2O": "13", "CHCL3": "23"})
     check(isinstance(counts, list) and 1 <= len(counts) <= 64
           and all(isinstance(row, dict) and row and all(isinstance(k, str) and k.strip() == k and k
                   and type(n) is int and 1 <= n <= 10000 for k, n in row.items()) for row in counts),
@@ -38,9 +45,16 @@ def _activity_data(counts, parameters, *, named):
               "missing or mismatched subgroup", fix)
         groups[name] = entry
     main = {g[0] for g in groups.values()}
+
+    def valid(value):
+        if modified:
+            return (isinstance(value, list) and len(value) == 3 and bounded(value[0], -1e5, 1e5)
+                    and bounded(value[1], -1e3, 1e3) and bounded(value[2], -10, 10))
+        return bounded(value, -10000, 10000)
+
     for i in main:
         row = interactions.get(i, {})
-        check(isinstance(row, dict) and all(bounded(row.get(j), -10000, 10000) for j in main if i != j),
+        check(isinstance(row, dict) and all(valid(row.get(j)) for j in main if i != j),
               "missing or invalid directed interaction", fix)
     return dict(counts=counts, subgroups=groups, interaction_K=interactions)
 
@@ -161,11 +175,136 @@ def path_liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=None, *, solid_transi
     return liquidus(x, tm_K, fusion_J_mol, bracket_K, groups=groups)
 
 
-def _screen_root(x, tm, heats, bracket, paths, data, groups, root):
-    """A last solid needs a supporting liquid tangent and no further solid on heating."""
-    fix = "Check directed interactions and resolve liquid separation or reentrant phase boundaries."
+def _group_curvature(x, groups, t):
+    """Second variation of G_mix/RT for UNIFAC at fixed T and P.
+
+    Write dx_i = sqrt(x_i) v_i. The ideal term is then the identity.
+    Subtracting a constant from a gradient does not change it on sum(dx)=0.
+    Center every excess term so the extra radial direction has eigenvalue one.
+    """
+    scale = [sqrt(z) for z in x]
+
+    def centered(values, mean):
+        return [s*(v-mean) for s, v in zip(scale, values, strict=True)]
+
+    def relative(values):
+        mean = dot(x, values)
+        return [v/mean for v in centered(values, mean)]
+
+    dr, dq = relative(groups.r), relative(groups.q)
+    q = dot(x, groups.q)
+    diff = [r-a for r, a in zip(dr, dq, strict=True)]
+    # Dortmund replaces r by r**0.75 only in the volume entropy.
+    dv = relative(groups.volume) if hasattr(groups, "volume") else dr
+    # Combinatorial contribution: (d ln v)^2 - 5q (d ln r - d ln q)^2.
+    # The residual's q ln q contributes q (d ln q)^2.
+    products = [(1., dv, dv), (-5*q, diff, diff), (q, dq, dq)]
+    for area, interactions in zip(zip(*groups.areas), zip(*groups.a), strict=True):
+        # The remaining nonlinear term is -A_k ln D_k with
+        # D_k = sum_j A_j exp(-a_jk/T). Pure references are linear.
+        psi = [exp(-v/t) for v in interactions]
+        dd = relative([dot(row, psi) for row in groups.areas])
+        a = dot(x, area)
+        da = centered(area, a)
+        products.extend(((a, dd, dd), (-1., da, dd), (-1., dd, da)))
+    return [[float(i == j) + fsum(w*u[i]*v[j] for w, u, v in products)
+             for j in range(len(x))] for i in range(len(x))]
+
+
+def check_group_curvature(x, groups, t):
+    """Cholesky on the ideal-scaled tangent form. Refuse marginal pivots."""
+    fix = "Check directed interactions and resolve liquid separation near this composition."
+    matrix = _group_curvature(x, groups, t)
+    check(all(isfinite(z) for row in matrix for z in row), "nonfinite liquid curvature", fix)
+    tolerance = 1e-11 * max(1., max(abs(z) for row in matrix for z in row))
+    lower = []
+    for i, row in enumerate(matrix):
+        factors = []
+        for j, prev in enumerate(lower):
+            factors.append((row[j]-dot(factors, prev[:-1]))/prev[j])
+        pivot = row[i]-dot(factors, factors)
+        check(pivot >= -tolerance, "unstable liquid tangent at group liquidus", fix)
+        check(pivot > tolerance, "unresolved liquid curvature at group liquidus", fix)
+        lower.append([*factors, sqrt(pivot)])
+
+
+def _binary_curvature_floor(groups, t):
+    """Lower bound for (G_mix/RT)'' on [a,b] in exact arithmetic, evaluated in floats."""
+    r, q = groups.r, groups.q
+    volume = getattr(groups, "volume", r)
+    dv, dq = volume[0]-volume[1], q[0]-q[1]
+    cross = r[0]*q[1]-r[1]*q[0]  # q(x) dr - r(x) dq is constant.
+    columns = []
+    for area, energies in zip(zip(*groups.areas), zip(*groups.a), strict=True):
+        psi = [exp(-v/t) for v in energies]
+        den = [dot(row, psi) for row in groups.areas]
+        columns.append((area, den, area[0]-area[1], den[0]-den[1]))
+
+    def floor(a, b):
+        # r, q, A_k and D_k are affine. Use endpoint extrema in each
+        # signed term separately, including the cross term of -A_k ln D_k.
+        def limits(values):
+            return sorted(y*values[0]+(1-y)*values[1] for y in (a, b))
+
+        y = min(b, max(a, .5))
+        rmin, _ = limits(r)
+        _, vmax = limits(volume)
+        qmin, qmax = limits(q)
+        terms = [1/(y*(1-y)), (dv/vmax)**2, -5*(cross/rmin)**2/qmin, dq*dq/qmax]
+        for area, den, da, dd in columns:
+            dmin, dmax = limits(den)
+            terms.extend((limits(area)[0]*(dd/dmax)**2, min(-2*da*dd/dmin, -2*da*dd/dmax)))
+        # Margin for cancellation. This is a numerical screen, not interval arithmetic.
+        return fsum(terms)-1e-12*fsum(map(abs, terms))
+
+    return floor
+
+
+def check_binary_tangent(x, groups, t, profile):
+    """Test one liquid against all binary splits, allowing nonconvexity elsewhere."""
+    fix = "Resolve liquid coexistence and its compositions, or supply more precise liquid data."
+    check(0 < x < 1, "unresolved binary composition", fix)
+    z = [x, 1-x]
+    check_group_curvature(z, groups, t)
+    mu = [log(v)+g for v, g in zip(z, groups.log_gamma(z, t), strict=True)]
+
+    def gap(y):
+        return fsum([profile(y)[0]/(R*t),
+                     *(v*(log(v)-m) for v, m in zip(y, mu, strict=True) if v)])
+
+    check(abs(gap(z)) <= 1e-9, "group activity and Gibbs energy disagree", fix)
+    check(max(mu) <= 1e-10, "unstable liquid tangent against a pure liquid", fix)
+    floor = _binary_curvature_floor(groups, t)
+    stack = [(0., x), (x, 1.)]
+    for _ in range(1024):
+        if not stack:
+            return
+        a, b = stack.pop()
+        low = floor(a, b)
+        check(isfinite(low), "unresolved liquid curvature bound", fix)
+        if a <= x <= b and low > 0:
+            continue  # g(x) touches its tangent and the entire interval is convex.
+        mid = (a+b)/2
+        check(a < mid < b, "unresolved liquid tangent", fix)
+        y = [mid, 1-mid]
+        value = gap(y)
+        check(value >= -1e-10, "unstable liquid tangent against another composition", fix)
+        p, q = groups.log_gamma(y, t)
+        slope = (log(y[0])+p-mu[0])-(log(y[1])+q-mu[1])
+        # Integrate the lower curvature bound twice from the midpoint.
+        # Minimize the resulting quadratic over the entire interval.
+        offsets = [a-mid, b-mid]
+        if low > 0 and offsets[0] < -slope/low < offsets[1]:
+            offsets.append(-slope/low)
+        bound = min(value+d*(slope+.5*low*d) for d in offsets)
+        if not isfinite(bound) or bound <= 1e-11:
+            stack.extend(((a, mid), (mid, b)))
+    raise DomainError("unresolved liquid tangent", fix)
+
+
+def _sample_tangent(x, groups, root, profile):
+    fix = "Check directed interactions and resolve liquid separation."
     mu = [log(z)+g for z, g in zip(x, groups.log_gamma(x, root), strict=True)]
-    profile = Mixture(**data).at(root)
 
     def gap(y):
         # Compare the independently computed bulk Gibbs energy with the
@@ -174,11 +313,23 @@ def _screen_root(x, tm, heats, bracket, paths, data, groups, root):
                      *(v*(log(v)-m) for v, m in zip(y, mu, strict=True) if v)])
 
     check(abs(gap(x)) <= 1e-9, "group activity and Gibbs energy disagree", fix)
+    check_group_curvature(x, groups, root)
     for i in range(len(x)):
         for weight in (.001, .0625, .25, .5, .75, .9375, .999, 1.):
             y = [(1-weight)*v for v in x]
             y[i] += weight
             check(gap(y) >= -1e-9, "unstable liquid tangent at group liquidus", fix)
+
+
+def _screen_root(x, tm, heats, bracket, paths, data, groups, root):
+    """A last solid needs a supporting liquid tangent and no further solid on heating."""
+    fix = "Check directed interactions and resolve liquid separation or reentrant phase boundaries."
+    profile = Mixture(**data).at(root)
+    if len(x) == 2:
+        check(abs(x[1]-(1-x[0])) <= 1e-14, "inconsistent binary composition", fix)
+        check_binary_tangent(x[0], groups, root, profile)
+    else:
+        _sample_tangent(x, groups, root, profile)
 
     # A single bisection can converge below a second solid interval.
     # Check the bracket on both sides, including every crystal switch.
@@ -218,8 +369,8 @@ def path_forecast(x, tm_K, fusion_J_mol, bracket_K, solid_transitions=None, acti
         except (ArithmeticError, ValueError, TypeError, KeyError, AttributeError) as exc:
             raise DomainError("unresolved group liquidus", "Check subgroup data and temperature bracket.") from exc
         result["unifac_K"] = root
-        result["basis"] += (" Original UNIFAC. Sampled tangent and crossing checks cannot establish "
-                            "stability or uniqueness over the continuum.")
+        result["basis"] += (" Original UNIFAC. Numerical binary tangent bounds, sampled multicomponent "
+                            "tangents and sampled thermal crossings cannot certify stability or uniqueness.")
     return result
 
 

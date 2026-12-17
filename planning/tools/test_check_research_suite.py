@@ -55,6 +55,38 @@ class LocalReplays(unittest.TestCase):
                 target[path[-1]] = value
                 self.assertIn(reason, suite.check_contact(report))
 
+    def test_acid_replay_preserves_source_flags_counts_and_original_misses(self):
+        raw = (suite.THERMAL / "acid-checks.json").read_bytes()
+        self.assertIsNone(suite.check_output("acid", raw))
+        for field, value in (("technical_grade", 1), ("historical_lot_known", 0),
+                             ("shares_low_value_with", True)):
+            record = suite.read_report(raw)
+            record["supplier"][field] = value
+            self.assertIn("archived", suite.check_output("acid", json.dumps(record).encode()))
+        record = suite.read_report(raw)
+        record["diagnostic"]["22"]["within_3K"] = True
+        self.assertIn("archived", suite.check_output("acid", json.dumps(record).encode()))
+        record["diagnostic"]["22"]["within_3K"] = 2
+        self.assertIn("archived", suite.check_output("acid", json.dumps(record).encode()))
+
+    def test_unreadable_archive_and_ambiguous_json_refuse_without_private_details(self):
+        for i, raw in enumerate([None, b'{"a":{"b":0,"b":1}}', b'{"a":1e999}', b'{"a":NaN}', b'{']):
+            reference = self.workspace / f"private-{i}.json"
+            if raw is not None:
+                with reference.open("xb") as stream:
+                    stream.write(raw)
+                self.assertEqual(suite.check_output("acid", raw), "invalid acid report")
+            reason = suite.compare_archive({}, reference, "acid")
+            self.assertIn("unreadable", reason)
+            self.assertNotIn(str(self.workspace), reason)
+
+    def test_source_summary_alone_cannot_establish_reproduction(self):
+        summary = dict(colour="Estimated", admitted=False, grants=[], matched_book_rows=3,
+                       independently_identified_lots=0)
+        self.assertIn("recorded replay", suite.check_output("acid-sources", json.dumps(summary).encode()))
+        summary["independently_identified_lots"] = 1
+        self.assertIn("no independently identified", suite.check_output("acid-sources", json.dumps(summary).encode()))
+
     def test_missing_sources_fail_separately_without_disclosing_paths(self):
         log = StringIO()
         selected = {key: self.workspace for key in
@@ -63,7 +95,8 @@ class LocalReplays(unittest.TestCase):
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
-                     "wax-ternary", "wax-weights", "wax-order")}
+                     "wax-ternary", "wax-weights", "wax-order", "solute", "solute-order", "solute-heat",
+                     "transfer", "transfer-recheck", "transfer-order")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

@@ -238,6 +238,36 @@ def equilibrium_extent(a, b, rates, temperature):
     return 2*a*b/(a+b+d+discriminant)
 
 
+def _film_jacobian(col, forward_slope, kr, thermal_slope=None, dh=None):
+    """Local site coupling, face conduction and the integrated boundary flux.
+
+    forward_slope is d(forward_i)/d(total adduct) in each cell. During
+    isothermal preparation only the adduct block evolves.
+    """
+    channels, n = kr.shape
+    offset = 0 if thermal_slope is None else n
+    size = channels*n + (n+1 if offset else 0)
+    jac = np.zeros((size, size))
+    sites = np.arange(offset, offset+channels*n).reshape(kr.shape)
+    jac[sites[:, None, :], sites[None, :, :]] = forward_slope[:, None, :]
+    jac[sites, sites] -= kr
+    if not offset:
+        return jac
+
+    cells = np.arange(n)
+    jac[sites, cells] = thermal_slope
+    # Scale the divergence of the face fluxes by each cell's heat capacity.
+    capacity = col.mass*col.cp
+    jac[cells, cells] = -col.diag/capacity
+    jac[cells[1:], cells[:-1]] = col.g[1:-1]/capacity[1:]
+    jac[cells[:-1], cells[1:]] = col.g[1:-1]/capacity[:-1]
+    # Reaction heat uses exactly the same derivatives as the mass equations.
+    jac[:n] -= np.einsum("i,ijk->jk", dh, jac[n:-1].reshape(channels, n, size))/col.cp[:, None]
+    jac[-1, 0] -= col.g[0]
+    jac[-1, n-1] -= col.g[-1]  # same column for a one-cell film
+    return jac
+
+
 def solve(study, grams, pooled, rates, schedule):
     col, (a, b), weight = column(study, grams, pooled)
     n = col.n
@@ -246,15 +276,24 @@ def solve(study, grams, pooled, rates, schedule):
     dh = ef-er  # kJ/mol for a reversible elementary channel with constant prefactors
     calls = 0
 
-    def rate(t, z):
+    def kinetics(t, z, *, jacobian=False, isothermal=False):
         nonlocal calls
         calls += 1
-        check(calls <= 50000 and np.all((t >= 100) & (t <= 1500)),
-              "unresolved stiffness or temperature outside 100 to 1500 K")
+        check(calls <= 50000, "unresolved stiffness after 50000 kinetic evaluations")
+        check(np.all((t >= 100) & (t <= 1500)), "temperature outside 100 to 1500 K")
         bound = z.sum(axis=0)
         inv = 1000 / (feed["R"] * t)
-        return (np.exp(log_f[:, None]-ef[:, None]*inv)*((a-bound)*(b-bound))
-                - np.exp(log_r[:, None]-er[:, None]*inv)*z)
+        kf = np.exp(log_f[:, None]-ef[:, None]*inv)
+        kr = np.exp(log_r[:, None]-er[:, None]*inv)
+        forward = kf*((a-bound)*(b-bound))
+        reverse = kr*z
+        if not jacobian:
+            return forward-reverse
+        slope = -kf*((a-bound)+(b-bound))
+        if isothermal:
+            return _film_jacobian(col, slope, kr)
+        thermal = (ef[:, None]*forward-er[:, None]*reverse)*(inv/t)
+        return _film_jacobian(col, slope, kr, thermal, dh)
 
     def feasible(z):
         check(np.min(z) >= -1e-10 and np.all(z.sum(axis=0) <= np.minimum(a, b)[:, None] + 1e-10),
@@ -264,9 +303,10 @@ def solve(study, grams, pooled, rates, schedule):
     base = np.zeros((len(dh), n))
     age = study["age_s"]
     if age:
-        cold = solve_ivp(lambda s, y: rate(col.t, y.reshape(base.shape)).ravel(),
-                         (0., age), base.ravel(), method="BDF", rtol=1e-10, atol=1e-13)
-        check(cold.success, "unresolved isothermal preparation")
+        cold = solve_ivp(lambda s, y: kinetics(col.t, y.reshape(base.shape)).ravel(),
+                         (0., age), base.ravel(), method="BDF", rtol=1e-10, atol=1e-13,
+                         jac=lambda s, y: kinetics(col.t, y.reshape(base.shape), jacobian=True, isothermal=True))
+        check(cold.success, f"unresolved isothermal preparation: {cold.message}")
         feasible(cold.y.reshape(len(dh), n, -1))
         base = cold.y[:, -1].reshape(base.shape)
     state = np.r_[col.t, base.ravel(), 0.]
@@ -275,10 +315,13 @@ def solve(study, grams, pooled, rates, schedule):
     def derivative(s, y):
         t = y[:n]
         flow = col.flux(t, np.interp(s, times, front), np.interp(s, times, rear))
-        dz = rate(t, y[n:-1].reshape(base.shape))
+        dz = kinetics(t, y[n:-1].reshape(base.shape))
         # (kJ/mol)(mol/kg) = J/g. Negative dh releases heat on association.
         dt = (-np.diff(flow)/col.mass - dh @ dz)/col.cp
         return np.r_[dt, dz.ravel(), flow[0]-flow[-1]]
+
+    def jacobian(s, y):
+        return kinetics(y[:n], y[n:-1].reshape(base.shape), jacobian=True)
 
     failures = study["ineffective"]
     threshold = np.sqrt(a*b/((fa-1)*(fb-1)))
@@ -298,11 +341,21 @@ def solve(study, grams, pooled, rates, schedule):
     def above_threshold(index, loss):
         return (index*(1-loss) > 1) & (attainable[:, None]*(1-loss)**2 > 1)
 
+    def margin(s, sol, grid, index, j, k, loss):
+        # Use the same accepted endpoints and physical bounds as the probe
+        # classification, including at a shared knot between plate segments.
+        if s == grid[k] or s == grid[k+1]:
+            value = index[j, k if s == grid[k] else k+1]
+        else:
+            extent = sol.sol(s)[n+j:-1:n].sum()
+            value = np.clip(extent, 0., limit[j])/threshold[j]
+        return value*(1-loss) - 1
+
     for lo, hi in zip(times[:-1], times[1:]):
         step = study["probe_s"]
         sol = solve_ivp(derivative, (lo, hi), state, method="BDF", rtol=1e-9, atol=1e-12,
-                        dense_output=True, max_step=step)
-        check(sol.success, "heat and reaction integration failed")
+                        dense_output=True, max_step=step, jac=jacobian)
+        check(sol.success, f"heat and reaction integration failed at {sol.t[-1]} s: {sol.message}")
         grid = np.union1d(sol.t, np.linspace(lo, hi, ceil((hi-lo)/step)+1))
         y = sol.sol(grid)
         # Share exactly one accepted state across adjacent pieces, including a root at a knot.
@@ -322,14 +375,10 @@ def solve(study, grams, pooled, rates, schedule):
         for row, loss in zip(events, failures):
             above = above_threshold(index, loss)
             for j, k in zip(*np.nonzero(above[:, :-1] != above[:, 1:])):
-                def margin(s):
-                    if s == grid[k] or s == grid[k+1]:
-                        return index[j, k if s == grid[k] else k+1]*(1-loss) - 1
-                    return sol.sol(s)[n+j:-1:n].sum()/threshold[j]*(1-loss) - 1
-
-                root = brentq(margin, grid[k], grid[k+1])
+                root = brentq(margin, grid[k], grid[k+1], args=(sol, grid, index, j, k, loss))
+                local = t[j, k] if root == grid[k] else t[j, k+1] if root == grid[k+1] else sol.sol(root)[j]
                 row[j].append(dict(time_s=root, change="gain" if above[j, k+1] else "loss",
-                                   local_K=float(sol.sol(root)[j])))
+                                   local_K=float(local)))
                 check(len(row[j]) <= 128, "too many local crossings")
         for k in ([0, -1] if not knots else [-1]):
             eq = equilibrium_extent(a, b, rates, t[:, k])

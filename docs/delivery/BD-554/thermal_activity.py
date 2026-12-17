@@ -1,11 +1,11 @@
 """Binary activities from liquid Gibbs energies, relative to pure liquids at the same T,P."""
 from decimal import Decimal, localcontext
 from fractions import Fraction
-from math import fsum, log, log1p
+from math import exp, fsum, isfinite, isqrt, log, log1p, sqrt
 
 from thermal_estimates import R, DomainError, check, bounded, report
-from thermal_crystal import activity, check_group_curvature, solid_steps
-from liquidus import Groups
+from thermal_crystal import _activity_data, _group_curvature, activity, check_binary_tangent, solid_shift, solid_steps
+from liquidus import Groups, dot
 from mixing import Mixture
 import thermal_equilibrium as eq
 
@@ -605,6 +605,268 @@ def _residual_bound(y, z, a, t, upper):
     return max(0, z*_ln_bound(ratio, upper) + y*(1-p)*(y-z)/d)
 
 
+def _group_totals(rows, subs):
+    # Reconstruct exactly from the same decoded inputs, avoiding rounded
+    # group sums in the outward bounds on each partial activity.
+    main = sorted({subs[k][0] for row in rows for k in row})
+    def totals(row):
+        r = sum(n*Fraction(subs[k][1]) for k,n in row.items())
+        area = [sum(n*Fraction(subs[k][2]) for k,n in row.items() if subs[k][0] == g) for g in main]
+        return r, sum(area), area
+
+    return [totals(row) for row in rows]
+
+
+def _volume_ratio_bounds(s, r):
+    """Enclose (s/r)**(3/4) on a dyadic grid using exact integer roots."""
+    fourth = (s/r)**3
+    scale = 1 << 96
+    scaled = fourth*scale**4
+    lo = isqrt(isqrt(scaled.numerator//scaled.denominator))
+    return Fraction(lo, scale), Fraction(lo + int(lo**4 != scaled), scale)
+
+
+def _dortmund_loss(terms, ts):
+    """Enclose A/T + B + CT including any extremum strictly inside the interval."""
+    a, b, c = terms
+    l, h = ts
+    # In the quadratic Bernstein basis the numerator A + BT + CT^2
+    # and denominator T have three coefficients each. The ratio is
+    # a convex combination of their ratios because T is positive.
+    controls = (a/l+b+c*l, 2*(a+c*l*h)/(l+h)+b, a/h+b+c*h)
+    check(max(map(abs, controls)) <= 700, "interaction outside numerical range",
+          "Narrow the temperature interval or check the directed interaction units.")
+    return min(controls), max(controls)
+
+
+def _solute_box(pure, interactions, ts, xs, *, modified=False):
+    """UNIFAC ln(a_first) for a fixed binary over a temperature/composition box."""
+    r, q, area = pure[0]
+    s, u, other = pure[1]
+    sizes, shapes, bulk = [], [], []
+    volumes = _volume_ratio_bounds(s, r) if modified else (s/r,)
+    for x in xs:
+        v = r/(x*r+(1-x)*s)
+        mean = x*q+(1-x)*u
+        sizes.extend(1/(x+(1-x)*w) for w in volumes)
+        shapes.append(v*mean/q)
+        bulk.append([(x*a+(1-x)*b)/mean for a, b in zip(area, other, strict=True)])
+
+    def penalty(ratios, upper):
+        # z - 1 - ln z has its minimum at one. Each ratio is
+        # linear-fractional in x, so its range is set by the endpoints.
+        if not upper and min(ratios) <= 1 <= max(ratios):
+            return Fraction(0)
+        return (max if upper else min)(_capacity_factor(1, z, upper) for z in ratios)
+
+    def factor(a, shift, upper):
+        # The ratio of two Boltzmann factors uses the difference of
+        # their polynomials before any bounds or rounding.
+        if modified:
+            terms = [p-q for p, q in zip(a, shift, strict=True)]
+            loss = _dortmund_loss(terms, ts)[int(not upper)]
+        else:
+            delta = a-shift
+            loss = delta/ts[int(upper == (delta >= 0))]
+        if loss < 0:
+            return 1/_boltzmann_bound(-loss, not upper)
+        return _boltzmann_bound(loss, upper)
+
+    columns = list(zip(*interactions))
+    factors = {}
+    zero = (0, 0, 0) if modified else 0
+
+    def weights(column, shift, upper):
+        key = (column, shift, upper)
+        if key not in factors:
+            factors[key] = [factor(a, shift, upper) for a in column]
+        return factors[key]
+
+    def mix(theta, psi):
+        return sum(a*b for a, b in zip(theta, psi, strict=True))
+
+    def residual(thetas, upper):
+        # ln Gamma_i = 1 - ln D_i - sum_j theta_j psi_ij / D_j.
+        # Divide D_j by psi_ij before bounding it. The resulting
+        # theta_j / sum_k(theta_k exp(-(a_kj-a_ij)/T)) is again
+        # linear-fractional in x after bounding the exponentials.
+        total = Fraction(0)
+        for i, first in enumerate(area):
+            if not first:
+                continue
+            den = (min if upper else max)(mix(z, weights(columns[i], zero, not upper)) for z in thetas)
+            term = 1-_ln_bound(den, not upper)
+            for j, col in enumerate(columns):
+                psi = weights(col, col[i], upper)
+                term -= (min if upper else max)(z[j]/mix(z, psi) for z in thetas)
+            total += first*term
+        return total
+
+    ref = [[v/q for v in area]]
+    def bound(upper):
+        comb = -penalty(sizes, not upper)+5*q*penalty(shapes, upper)
+        return _ln_bound(xs[int(upper)], upper)+comb+residual(bulk, upper)-residual(ref, not upper)
+
+    return bound(False), bound(True)
+
+
+def _conflict_chains(times, activities, *, strict_growth=False):
+    """Minimum chain cover via bipartite matching. Every chain allows at most one hit."""
+    def reversed_order(a, b):
+        return a >= b if strict_growth else a > b
+
+    edges = [[j for j, (start, _) in enumerate(times)
+              if end < start and reversed_order(activities[i][0], activities[j][1])]
+             for i, (_, end) in enumerate(times)]
+    previous = {}
+
+    def extend(i, seen):
+        for j in edges[i]:
+            if j not in seen:
+                seen.add(j)
+                if j not in previous or extend(previous[j], seen):
+                    previous[j] = i
+                    return True
+        return False
+
+    for i in range(len(times)):
+        extend(i, set())
+    following = {i: j for j, i in previous.items()}
+    chains = []
+    for i in range(len(times)):
+        if i not in previous:
+            chain = [i]
+            while chain[-1] in following:
+                chain.append(following[chain[-1]])
+            chains.append(chain)
+    return chains
+
+
+def _constant_heat_ceiling(times, activities):
+    """Maximum overlap of relaxed strips in h = H/R >= 0 and s = S/R."""
+    strips = [(a, 1/hi, b, 1/lo) for (lo, hi), (a, b) in zip(times, activities, strict=True)]
+    best = 0
+    # At fixed h, slide s down until it touches the highest lower edge
+    # of the selected strips. On each such line a strip covers an interval
+    # in h, so it suffices to count overlaps along every lower edge.
+    for p, q, _, _ in strips:
+        events = []
+        for a, b, c, d in strips:
+            left, right = Fraction(0), None
+            # a+b*h <= p+q*h <= c+d*h
+            for slope, rhs in ((b-q, p-a), (q-d, c-p)):
+                if slope < 0:
+                    left = max(left, rhs/slope)
+                elif slope > 0:
+                    end = rhs/slope
+                    right = end if right is None else min(right, end)
+                elif rhs < 0:
+                    break
+            else:
+                if right is None or left <= right:
+                    events.append((left, -1))  # closed intervals start before ties end
+                    if right is not None:
+                        events.append((right, 1))
+        active = 0
+        for _, delta in sorted(events):
+            active -= delta
+            best = max(best, active)
+    return best
+
+
+def _heat_limits(times, activities, hits):
+    """Necessary conditions on any common positive fusion heat for the requested hit count."""
+    result = dict(required_hits=hits, constant_heat_hit_ceiling=_constant_heat_ceiling(times, activities))
+    # If H_fus/R > h throughout, ln(a_sat) + h/T must increase.
+    # For each disjoint pair of temperature windows find the h where
+    # the relaxed activity bounds first force a contradiction.
+    critical = sorted({max(Fraction(0), (activities[j][1]-activities[i][0])/(1/end-1/start))
+                       for i, (_, end) in enumerate(times)
+                       for j, (start, _) in enumerate(times) if end < start})
+
+    def cover(h):
+        adjusted = [(a+h/hi, b+h/lo) for (lo, hi), (a, b) in zip(times, activities, strict=True)]
+        return _conflict_chains(times, adjusted, strict_growth=True)
+
+    lo, hi = 0, len(critical)
+    while lo < hi:
+        mid = (lo+hi)//2
+        if len(cover(critical[mid])) < hits:
+            hi = mid
+        else:
+            lo = mid+1
+    threshold = critical[lo] if lo < len(critical) else None
+    if threshold is not None:
+        result.update(minimum_fusion_heat_upper_J_mol=eq.outward(threshold*Fraction(R), False),
+                      limiting_chains=[c for c in cover(threshold) if len(c) > 1])
+    return result
+
+
+def solute_order(solute, pressure_Pa, observations, counts=None, parameters=None, *,
+                 temperature_slices=1, required_hits=None):
+    """Upper bound on joint consistency without specifying the pure solute fusion law."""
+    fix = ("Supply one pressure, one common pure solute solid and binary liquid mole fraction "
+           "and temperature intervals. Check phase identities and solvent activities.")
+    check(eq.identifier(solute) and bounded(pressure_Pa, 1e-9, 1e12) and isinstance(observations, list)
+          and 2 <= len(observations) <= 256, "invalid solute experiment", fix)
+    check(type(temperature_slices) is int and 1 <= temperature_slices <= 16
+          and (required_hits is None or type(required_hits) is int and 1 <= required_hits <= len(observations)),
+          "invalid subdivision or hit target", "Use 1 to 16 slices and a hit target within the panel size.")
+    check((counts is None) == (parameters is None), "expected both group counts and parameters", fix)
+    times, activities, models = [], [], {}
+    modified = isinstance(parameters, dict) and parameters.get("model") == "dortmund"
+    for row in observations:
+        check(isinstance(row, dict) and row.keys() == {"solvent", "x_solute", "temperature_K"}
+              and eq.identifier(row["solvent"]) and row["solvent"] != solute, "invalid solvent row", fix)
+        for key, lo, hi in (("temperature_K", 1, 1e4), ("x_solute", 1e-12, 1-1e-12)):
+            v = row[key]
+            check(isinstance(v, list) and len(v) == 2 and all(bounded(z, lo, hi) for z in v)
+                  and v[0] <= v[1], "invalid solute interval", fix)
+        ts = tuple(map(Fraction, row["temperature_K"]))
+        xs = tuple(map(Fraction, row["x_solute"]))
+        times.append(ts)
+        if counts is None:
+            activities.append((_ln_bound(xs[0], False), _ln_bound(xs[1], True)))
+            continue
+        solvent = row["solvent"]
+        if solvent not in models:
+            pair = [solute, solvent]
+            check(isinstance(counts, dict) and counts.keys() >= set(pair), "missing species counts", fix)
+            selected = {k: counts[k] for k in pair}
+            if modified:
+                _, bulk = _solute_models(pair, selected, parameters)
+                matrix = [[tuple(map(Fraction, coeffs)) for coeffs in row]
+                          for row in zip(*bulk.interactions, strict=True)]
+            else:
+                groups, _ = group_models(pair, selected, parameters)
+                matrix = [list(map(Fraction, v)) for v in groups.a]
+            pure = _group_totals([counts[k] for k in pair], parameters["subgroups"])
+            models[solvent] = pure, matrix
+        pure, interactions = models[solvent]
+        slices = temperature_slices if ts[0] != ts[1] else 1
+        knots = [ts[0]+(ts[1]-ts[0])*k/slices for k in range(slices+1)]
+        bounds = [_solute_box(pure, interactions, (lo, hi), xs, modified=modified)
+                  for lo, hi in zip(knots, knots[1:])]
+        activities.append((min(a for a, _ in bounds), max(b for _, b in bounds)))
+
+    chains = _conflict_chains(times, activities)
+    model = "Dortmund_UNIFAC" if modified else "original_UNIFAC"
+    details = {}
+    if temperature_slices > 1:
+        details["temperature_slices"] = temperature_slices
+    if required_hits is not None:
+        details["heat_limits"] = _heat_limits(times, activities, required_hits)
+    return report(solute=solute, pressure_Pa=pressure_Pa, model="ideal" if counts is None else model,
+                  **details,
+                  rows=len(times), maximum_possible_hits_upper_bound=len(chains),
+                  minimum_misses_lower_bound=len(times)-len(chains),
+                  conflicting_chains=[c for c in chains if len(c) > 1],
+                  ln_activity_intervals=list(map(_out, activities)),
+                  basis="Zero-based row indices. One common pure solid reference with positive fusion "
+                        "heat throughout. Temperature increases and activity decreases along each "
+                        "chain, so at most one row per chain can agree. Compatibility is not established.")
+
+
 def _group_activity_bounds(pair, counts, parameters, ts, fractions):
     """Original UNIFAC ln(a_i) over independent T and liquid composition intervals."""
     known = {k:counts[k] for k in pair}
@@ -612,16 +874,7 @@ def _group_activity_bounds(pair, counts, parameters, ts, fractions):
     check(len(groups.a) <= 2 and all(a >= 0 for row in groups.a for a in row),
           "unsupported transfer interactions",
           "Supply at most two active main groups with nonnegative directed interactions.")
-    # Reconstruct exactly from the same decoded inputs, avoiding rounded
-    # group sums in the outward bounds on each partial activity.
-    subs = parameters["subgroups"]
-    main = sorted({subs[k][0] for row in known.values() for k in row})
-    def totals(row):
-        r = sum(n*Fraction(subs[k][1]) for k,n in row.items())
-        area = [sum(n*Fraction(subs[k][2]) for k,n in row.items() if subs[k][0] == g) for g in main]
-        return r, sum(area), area
-
-    pure = [totals(known[k]) for k in pair]
+    pure = _group_totals([known[k] for k in pair], parameters["subgroups"])
     def bound(i, upper):
         lo, hi = fractions[pair[i]]
         x = hi if upper else lo
@@ -638,7 +891,7 @@ def _group_activity_bounds(pair, counts, parameters, ts, fractions):
         ratio = r*bulk/(q*(w*r+(1-w)*s))
         shape = 5*q*_capacity_factor(Fraction(1), ratio, upper)
         residual = 0
-        if len(main) == 2:
+        if len(groups.a) == 2:
             for j in range(2):
                 y = (w*area[j]+(1-w)*other[j])/bulk
                 z = area[j]/q
@@ -1495,13 +1748,194 @@ def group_support(pair, pressure, t, x, models):
         g = profile([y, 1-y])[0]+R*t*(y*log(y)+(1-y)*log1p(-y))
         table.append(dict(x_first=y, mixing_G_J_mol=[g, g]))
     rows = liquid_support(pair, pressure, t, x, table)["components"]
-    check_group_curvature([x, 1-x], groups, t)
+    check_binary_tangent(x, groups, t, profile)
     gammas = groups.log_gamma([x, 1-x], t)
     for v, row in zip(gammas, rows, strict=True):
         a, b = row["ln_gamma_interval"]
         check(a <= v <= b, "group activity contradicts the liquid Gibbs surface",
               "Check directed parameters and investigate phase separation.")
     return gammas
+
+
+class _DortmundGroups(Groups):
+    """Fixed-T view of the already validated bulk model, with row = source group."""
+
+    def __init__(self, bulk, t):
+        self.temperature = t
+        self.r, self.q, self.areas = bulk.r, bulk.q, bulk.areas
+        self.volume = bulk.volume
+        rows = list(zip(*bulk.interactions, strict=True))
+        self.a = [[a+b*t+c*t*t for a, b, c in row] for row in rows]
+        # -d ln(psi)/d(1/T). The linear term B drops out of this
+        # derivative, but still changes every Boltzmann weight.
+        self.energy = [[a-c*t*t for a, _, c in row] for row in rows]
+
+    def log_gamma(self, x, t):
+        check(t == self.temperature, "Dortmund interactions belong to a different temperature")
+        parent = super().log_gamma(x, t)
+        v, r = dot(x, self.volume), dot(x, self.r)
+        # Replace only the derivative of the volume entropy. The shape
+        # correction still uses R, exactly as in mixing.Mixture.at.
+        return [g + (ri/r-vi/v) + log((vi/v)/(ri/r))
+                for g, ri, vi in zip(parent, self.r, self.volume, strict=True)]
+
+
+def _solute_models(pair, counts, parameters):
+    """Return a group evaluator at T and the independent bulk Gibbs surface."""
+    if isinstance(parameters, dict) and parameters.get("model") == "dortmund":
+        check(isinstance(counts, dict) and counts.keys() == set(pair),
+              "expected subgroup counts keyed by the two species")
+        data = _activity_data([counts[k] for k in pair],
+                              {k: v for k, v in parameters.items() if k != "model"},
+                              named=True, modified=True)
+        # Mixture reads all triples. Keep only the active directed pairs,
+        # allowing components built from just one main group.
+        keys = {v[0] for v in data["subgroups"].values()}
+        data["interaction_K"] = {i: {j: data["interaction_K"][i][j] for j in keys if i != j} for i in keys}
+        bulk = Mixture(**data, model="dortmund")
+        return lambda t: _DortmundGroups(bulk, t), bulk
+    groups, bulk = group_models(pair, counts, parameters)
+    return lambda t: groups, bulk
+
+
+def _partial_excess_heat(groups, x, t, component=0):
+    """Partial H^E from R d ln(gamma)/d(1/T) at fixed pressure and composition."""
+    psi = [[exp(-a/t) for a in row] for row in groups.a]
+    columns = list(zip(*psi))
+    area = groups.areas[component]
+    energy = getattr(groups, "energy", groups.a)
+
+    def partial(surfaces):
+        total = fsum(surfaces)
+        theta = [s/total for s in surfaces]
+        den = [dot(theta, col) for col in columns]
+        # Each column is a Boltzmann sum with its own mean interaction.
+        mean = [fsum(w*p*a for w, p, a in zip(theta, col, energies, strict=True))/d
+                for col, energies, d in zip(columns, zip(*energy), den, strict=True)]
+        return fsum(s*(m + fsum(w*p*(a-e)/d for w, p, a, e, d in
+                                zip(theta, row, energies, mean, den, strict=True)))
+                    for s, m, row, energies in zip(area, mean, psi, energy, strict=True))
+
+    bulk = [dot(x, col) for col in zip(*groups.areas)]
+    return R*(partial(bulk)-partial(area))
+
+
+def liquid_properties(pair, pressure_Pa, x_first, T_K, counts, parameters):
+    """Consistent binary chemical potentials, molar and partial excess heats at one state."""
+    pair_check(pair)
+    fix = ("Supply a stable binary liquid composition at fixed temperature and pressure, "
+           "with one consistent parameter family. Check phase separation by measurement.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(T_K, 1, 1e4)
+          and bounded(x_first, 1e-8, 1-1e-8), "invalid liquid state", fix)
+    x = [x_first, 1-x_first]
+    try:
+        at, bulk = _solute_models(pair, counts, parameters)
+        groups = at(T_K)
+        profile = bulk.at(T_K)
+        check_binary_tangent(x_first, groups, T_K, profile)
+        gamma = groups.log_gamma(x, T_K)
+        partial = [_partial_excess_heat(groups, x, T_K, i) for i in range(2)]
+        g, h, cp = profile(x)
+        check(all(isfinite(v) for v in partial) and abs(dot(x, partial)-h) <= 1e-8*max(1., abs(h)),
+              "partial and molar excess heats disagree", fix)
+    except DomainError:
+        raise
+    except (ArithmeticError, ValueError) as error:
+        raise DomainError("unresolved liquid thermodynamics", fix) from error
+    return report(pair=pair, pressure_Pa=pressure_Pa, x_first=x_first, T_K=T_K,
+                  model="Dortmund_UNIFAC" if bulk.modified else "original_UNIFAC",
+                  ln_gamma=gamma, ln_activity=[log(v)+a for v, a in zip(x, gamma, strict=True)],
+                  partial_excess_H_J_mol=partial, excess_G_J_mol=g, excess_H_J_mol=h,
+                  excess_Cp_J_mol_K=cp, integral_excess_H_per_mol_first=h/x_first,
+                  basis="Pair order, pure liquids at the same T and P. No explicit pressure dependence. "
+                        "Integral excess heat excludes any heat of fusion. Numerical liquid stability screen.")
+
+
+def solute_saturation(pair, pressure_Pa, x_first, tm_K, fusion_J_mol, bracket_K, *,
+                      delta_cp_J_mol_K=0, solid_transitions=None, counts=None, parameters=None,
+                      liquid_scope="whole_binary"):
+    """One specified pure solute crystal branch. No solvent fusion card is implied."""
+    pair_check(pair)
+    fix = ("Supply a liquid solute mole fraction, a temperature bracket for one ordinary melting "
+           "crossing and compatible pure data at this pressure. Resolve any liquid separation.")
+    check(bounded(pressure_Pa, 1e-9, 1e12) and bounded(x_first, 1e-8, 1-1e-8)
+          and bounded(tm_K, 1, 1e4) and bounded(fusion_J_mol, 1e-6, 1e9)
+          and bounded(delta_cp_J_mol_K, -1e6, 1e6)
+          and isinstance(bracket_K, list) and len(bracket_K) == 2
+          and all(bounded(t, 1, tm_K) for t in bracket_K) and bracket_K[0] < bracket_K[1],
+          "invalid solute saturation inputs", fix)
+    check(liquid_scope in ("whole_binary", "at_saturation"), "invalid liquid stability scope", fix)
+    check((counts is None) == (parameters is None), "expected both group counts and parameters", fix)
+    models = _solute_models(pair, counts, parameters) if counts is not None else None
+    path, = solid_steps([tm_K], [solid_transitions] if solid_transitions is not None else None)
+    x = [x_first, 1-x_first]
+    lo, hi = bracket_K
+
+    def state(t):
+        # Constant liquid minus high-crystal heat capacity. Solid steps
+        # add only below their own transition, with no extra heat capacity.
+        q = fusion_J_mol+delta_cp_J_mol_K*(t-tm_K)
+        check(q > 0, "nonpositive pure fusion heat", fix)
+        drive = (fusion_J_mol*(1/t-1/tm_K)-delta_cp_J_mol_K*(log(t/tm_K)+tm_K/t-1))/R
+        drive += solid_shift(path, t)
+        groups = models[0](t) if models else None
+        gamma = groups.log_gamma(x, t)[0] if groups else 0.
+        excess = _partial_excess_heat(groups, x, t) if groups else 0.
+        partial = q+excess+fsum(h for u, h in path if t < u)
+        residual = log(x_first)+gamma+drive
+        check(isfinite(residual) and isfinite(partial) and partial > 0,
+              "unresolved or nonpositive partial fusion heat", fix)
+        return residual, gamma, excess, partial
+
+    try:
+        # A non-monotone drive or hidden solid switch can invalidate a
+        # single bisection. Sample both smooth segments and the warm side
+        # of each step, where that step no longer contributes enthalpy.
+        probes = sorted({lo, hi, *(lo+(hi-lo)*i/16 for i in range(1, 16)),
+                         *(u for u, _ in path if lo < u < hi)})
+        values = [state(t)[0] for t in probes]
+        check(values[0] >= 0 >= values[-1] and all(a >= b for a, b in zip(values, values[1:])),
+              "bracket does not resolve ordinary solute saturation", fix)
+        for _ in range(60):
+            mid = (lo+hi)/2
+            if mid in (lo, hi):
+                break
+            if state(mid)[0] > 0:
+                lo = mid
+            else:
+                hi = mid
+        t = hi
+        residual, gamma, excess, partial = state(t)
+        check(abs(residual) < 1e-9, "unresolved solute root", fix)
+        factor = 1.
+        if models:
+            groups = models[0](t)
+            if liquid_scope == "whole_binary":
+                group_support(pair, pressure_Pa, t, x_first, (groups, models[1]))
+            else:
+                check_binary_tangent(x_first, groups, t, models[1].at(t))
+            # In ideal-scaled coordinates this tangent is a unit vector.
+            # v' H v = d ln(a_first) / d ln(x_first) by Gibbs-Duhem.
+            hessian = _group_curvature(x, groups, t)
+            v = [sqrt(x[1]), -sqrt(x[0])]
+            factor = dot(v, [dot(row, v) for row in hessian])
+        check(factor > 0 and isfinite(factor), "unresolved solute activity slope", fix)
+    except DomainError:
+        raise
+    except (ArithmeticError, ValueError) as error:
+        raise DomainError("unresolved solute thermodynamics", fix) from error
+
+    at_step = any(abs(t-u) <= 1e-12*t for u, _ in path)
+    return report(pair=pair, pressure_Pa=pressure_Pa, x_first=x_first, saturation_K=t,
+                  liquid_scope=liquid_scope,
+                  model=("Dortmund_UNIFAC" if models[1].modified else "original_UNIFAC") if models else "ideal",
+                  ln_gamma=gamma,
+                  partial_excess_H_J_mol=excess, activity_log_slope=factor,
+                  partial_fusion_H_J_mol=None if at_step else partial,
+                  dT_dln_x_K=None if at_step else R*t*t*factor/partial,
+                  basis="Solute saturation only. Other solids or liquids can preempt it. Positive partial "
+                        "fusion heat and homogeneous liquid assumed, with sampled checks. At a crystal "
+                        "switch the fusion heat and temperature derivative are not unique.")
 
 
 def group_phase_curve(pair, phases, target_x, counts, parameters):

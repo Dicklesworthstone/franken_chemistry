@@ -358,6 +358,75 @@ class NetworkTests(unittest.TestCase):
 
 
 class PhysicsTests(unittest.TestCase):
+    def test_isothermal_plate_limits_do_not_probe_outside_temperature_domain(self):
+        # No activation energies or reaction heat. All three baths must
+        # produce the same chemistry, including at the closed endpoints.
+        v = binary()
+        reference = command(v)
+        v["illustrative_g"] = dict(a=10, b=10)
+        for t in (100, 1499.99999, 1500):
+            v["material"]["initial_K"] = t
+            v["plates_s_K_K"] = [[s, t, t] for s, _, _ in v["plates_s_K_K"]]
+            code, report = invoke_cli(self, json.dumps(v))
+            self.assertEqual(code, 0, (t, report.get("reason")))
+            result = report["command"]["layered"]
+            for expected, actual in zip(reference["knots"], result["knots"], strict=True):
+                self.assertEqual(actual["temperature_K"], [t])
+                self.assertEqual(actual["net_in_J_m2"], 0)
+                np.testing.assert_allclose(actual["extent_mol_kg"], expected["extent_mol_kg"], atol=1e-12)
+        # An actually out-of-range boundary must still fail.
+        v["plates_s_K_K"][-1][2] = 1500.00001
+        code, error = invoke_cli(self, json.dumps(v))
+        self.assertEqual(code, 2)
+        self.assertIn("plate times and temperatures", error["reason"])
+        self.assertNotIn("command", error)
+
+    def test_coupled_jacobian_matches_complex_step_on_unequal_cells(self):
+        v = study()
+        for layer in v["layers"]:
+            layer["cells"] = 1
+        col, (a, b), _ = api["column"](v, v["illustrative_g"], False)
+        f = np.array([[1., 2.], [.5, 4.]])
+        r = np.array([[.1, .3], [.2, .05]])
+        dh = np.array([-4., 7.])
+        z = np.array([[.1, .2], [.25, .15]])
+        alpha = np.array([[.3, .5], [.1, .2]])
+        beta = np.array([[.2, .3], [.4, .5]])
+
+        def rhs(state):
+            dt = state[:2]
+            bonds = state[2:-1].reshape(2, 2)
+            total = bonds.sum(axis=0)
+            rate = (f+alpha*dt)*(a-total)*(b-total)-(r+beta*dt)*bonds
+            flux = -col.g*np.diff(np.r_[0, dt, 0])
+            heat = (-np.diff(flux)/col.mass-dh@rate)/col.cp
+            return np.r_[heat, rate.ravel(), flux[0]-flux[-1]]
+
+        total = z.sum(axis=0)
+        slope = -f*(a+b-2*total)
+        thermal = alpha*(a-total)*(b-total)-beta*z
+        base = np.r_[0., 0., z.ravel(), 0.]
+        expected = np.array([rhs(base+1e-20j*d).imag/1e-20 for d in np.eye(len(base))]).T
+        jac = api["_film_jacobian"]
+        np.testing.assert_allclose(jac(col, slope, r, thermal, dh), expected, atol=1e-12, rtol=1e-12)
+        np.testing.assert_allclose(jac(col, slope, r), expected[2:-1, 2:-1], atol=1e-12, rtol=1e-12)
+
+    def test_parallel_channel_split_preserves_pulse_heat_and_survivors(self):
+        v = study()
+        v["plates_s_K_K"] = [[0, 298.15, 298.15], [10, 360, 290], [100, 360, 290]]
+        split = deepcopy(v)
+        split["channels"] = [dict(row, ln_Af_kg_mol_s=row["ln_Af_kg_mol_s"]-log(2))
+                             for row in 2*v["channels"]]
+        base, halves_run = simulate(v)["command"], simulate(split)["command"]
+        for layout in ("layered", "pooled_control"):
+            reference, actual = base[layout], halves_run[layout]
+            for old, new in zip(reference["knots"], actual["knots"], strict=True):
+                for field in ("extent_mol_kg", "surviving_mol_kg"):
+                    halves = np.array(new[field])
+                    np.testing.assert_allclose(halves[:2]+halves[2:], old[field], atol=5e-8, rtol=0)
+                np.testing.assert_allclose(old["temperature_K"], new["temperature_K"], atol=1e-6, rtol=0)
+                self.assertAlmostEqual(old["net_in_J_m2"], new["net_in_J_m2"], delta=.01)
+
     def test_exact_mass_action_time_and_crossing(self):
         # c' = (2.5 - c)^2 - 0.1 c. Closed solution with roots lo, hi.
         lo, hi = [(5.1 + sign*sqrt(5.1**2-25))/2 for sign in (-1, 1)]

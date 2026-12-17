@@ -4,6 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 import io
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import subprocess
@@ -35,6 +36,12 @@ REPLAYS = {
     "wax-ternary": ROOT / "docs/delivery/BD-554/wax_ternary.py",
     "wax-weights": ROOT / "docs/delivery/BD-554/wax_ternary.py",
     "wax-order": ROOT / "docs/delivery/BD-554/wax_ternary.py",
+    "solute": ROOT / "docs/delivery/BD-554/solvent_score.py",
+    "solute-order": ROOT / "docs/delivery/BD-554/solvent_score.py",
+    "solute-heat": ROOT / "docs/delivery/BD-554/solvent_heat.py",
+    "transfer": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
+    "transfer-recheck": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
+    "transfer-order": ROOT / "docs/delivery/BD-554/solvent_transfer.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -56,6 +63,8 @@ REPLAYS = {
 # Exact reports include every miss and separate the locked comparison from
 # later diagnostics. Each scorer also checks its own source and prediction locks.
 REPORT_HASHES = {
+    "acid-sources": "a97dc3b55a9fe52f62e6a8ce15decc88aab6546c71f9b46d55f4aba952e9f87b",
+    "diacid": "bec13d40f9deb88b6b6985bd478e2810f009a3b2629c9d3b7e485a8a4e5eb5f5",
     "pressure-transfer": "15ff54d068c89da8fe2440b79bb65f014958854cddb4f0fdaa924fccbf155bec",
     "pressure-missing": "bf7f80a1861e597067f8b795e3f142abc491c96ddabe388fc0f24d80dfee3f48",
     "pressure-branches": "ae341caf5584b24c3660c8f4f873f1649767186240fa1c979da8ca22098a8115",
@@ -69,6 +78,12 @@ REPORT_HASHES = {
     "wax-ternary": "4d0fd3c943bfdefd99d63702106f3d49e365039bd1427c536ffdcbd71e214294",
     "wax-weights": "b06c1216b2e51b7e2dab2c35ad8dda2549fb217ac45a601827dec9a7ec08121b",
     "wax-order": "8c166ba42090760bff5185e986832e260e9dced59a3576d923ac63ddcec964e9",
+    "solute": "37f59858df203a58c5db7f9b65f0b0fb75124b374b03b3495189452a4818c859",
+    "solute-order": "94238d82f46d1477401cb7e1b3193d3db155b3c9154d92b2b173583e22cabc42",
+    "solute-heat": "a36ff729902634f7b45bac4ee76d1a90be50e41913cdc3de3c9edb6d6e020226",
+    "transfer": "dd9b834abe081799cafff1b34655a913f1b939d568f35d53193b6d8426a03138",
+    "transfer-recheck": "6140dc8551cd678362a9cb1260f71a7ccd2afde3a31dd8bf5276bb98a3981da3",
+    "transfer-order": "eca4721d5a3f435fddb5e7b45b3747f368c1fb1954e5596988994fbfc72cef6e",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -84,6 +99,35 @@ REPORT_HASHES = {
 }
 
 
+def read_report(raw):
+    """Keep repeated evidence keys and nonfinite numbers out of comparisons."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("repeated report key")
+        return result
+
+    def finite(token):
+        # Also reject finite-looking decimal tokens which overflow on decoding.
+        value = float(token)
+        if not isfinite(value):
+            raise ValueError("nonfinite report value")
+        return value
+
+    return json.loads(raw, object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
+
+
+def compare_archive(report, path, name):
+    """Object order is immaterial, but a count is never a boolean flag."""
+    try:
+        archived = read_report(path.read_bytes())
+        if json.dumps(report, sort_keys=True, allow_nan=False) != json.dumps(archived, sort_keys=True, allow_nan=False):
+            return f"{name} replay differs from the archived calibration or scores"
+    except (OSError, ValueError, TypeError, RecursionError):
+        return f"unreadable {name} evidence or non-finite result"
+    return None
+
+
 def check_contact(report):
     """A new numerical fit cannot inherit the recorded transfer decision."""
     contact = BOOK / "contact"
@@ -92,14 +136,9 @@ def check_contact(report):
                  if line.partition("  ")[2] == "quarantine/blind.json"]
         if report.get("matches_frozen_bytes") is not True or locks != [report.get("forecast_sha256")]:
             return "contact forecast differs from the single frozen prediction"
-        archived = json.loads((contact / "robot.json").read_bytes())
-        # Preserve every trial count, comparator, bias and worst trace. In particular
-        # a numeric 1 must never compare equal to a boolean pass.
-        if json.dumps(report, sort_keys=True, allow_nan=False) != json.dumps(archived, sort_keys=True, allow_nan=False):
-            return "contact replay differs from the archived calibration or scores"
     except (OSError, ValueError):
-        return "unreadable contact evidence or non-finite result"
-    return None
+        return "unreadable contact forecast lock"
+    return compare_archive(report, contact / "robot.json", "contact")
 
 
 def check_diacid(report):
@@ -154,13 +193,15 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
-    elif name in ("wax", "wax-ternary"):
+    elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer"):
         command.append("score")
+    elif name == "transfer-recheck":
+        command.append("recheck")
     elif name in ("wax-contrast", "wax-bath"):
         command.append(name.removeprefix("wax-"))
     elif name == "wax-weights":
         command.append("diagnose")
-    elif name == "wax-order":
+    elif name in ("wax-order", "solute-order", "transfer-order"):
         command.append("order")
     elif name in ("pressure-missing", "pressure-branches", "pressure-joint"):
         command.append("--" + name.removeprefix("pressure-"))
@@ -182,10 +223,15 @@ def replay_sources(name, workspace):
         return f"original replay exited {result.returncode}, check inputs and dependencies in the private workspace"
     if not result.stdout.strip():
         return "replay produced no result"
-    if name in REPORT_HASHES or name in ("acid", "acid-sources", "surface", "contact", "diacid"):
+    return check_output(name, result.stdout)
+
+
+def check_output(name, raw):
+    """Preserve substantive comparisons as well as full-report locks."""
+    if name in REPORT_HASHES or name in ("acid", "surface", "contact"):
         try:
-            report = json.loads(result.stdout)
-        except ValueError:
+            report = read_report(raw)
+        except (ValueError, RecursionError):
             return f"invalid {name} report"
         if not isinstance(report, dict) or report.get("admitted") is not False or report.get("grants") != [] \
                 or report.get("colour") != "Estimated":
@@ -193,26 +239,31 @@ def replay_sources(name, workspace):
         if name == "contact":
             return check_contact(report)
         if name == "diacid":
-            return check_diacid(report)
+            problem = check_diacid(report)
+            if problem:
+                return problem
+        if name == "acid-sources" and (report.get("matched_book_rows") != 3
+                                       or report.get("independently_identified_lots") != 0):
+            return "expected three source rows with no independently identified lots"
         if name in REPORT_HASHES:
-            if sha256(result.stdout).hexdigest() != REPORT_HASHES[name]:
+            if sha256(raw).hexdigest() != REPORT_HASHES[name]:
                 return f"{name} comparison differs from the recorded replay"
         if name == "surface":
             expected = {}
             for lock, output in (("freeze", "forecast"), ("phase", "bubbles"), ("transfer", "transfer"), ("opt", "opt")):
                 name_json = output + ".json"
-                lines = (BOOK / "surface/original" / (lock + ".sha256")).read_text().splitlines()
+                try:
+                    lines = (BOOK / "surface/original" / (lock + ".sha256")).read_text().splitlines()
+                except (OSError, ValueError):
+                    return "unreadable surface forecast lock"
                 hashes = [line.split()[0] for line in lines if line.endswith("  " + name_json)]
                 if len(hashes) != 1:
                     return "missing or ambiguous surface forecast lock"
                 expected[name_json] = hashes[0]
             if report.get("forecasts") != expected or report.get("independent_custody_verified") is not False:
                 return "expected the four original surface forecasts under retrospective masking"
-        if name == "acid-sources" and (report.get("matched_book_rows") != 3
-                                       or report.get("independently_identified_lots") != 0):
-            return "expected three source rows with no independently identified lots"
-        if name == "acid" and report != json.loads((THERMAL / "acid-checks.json").read_bytes()):
-            return "replay differs from the archived acid diagnostic"
+        if name == "acid":
+            return compare_archive(report, THERMAL / "acid-checks.json", "acid")
     return None
 
 

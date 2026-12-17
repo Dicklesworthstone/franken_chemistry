@@ -30,6 +30,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can one liquid feed set three melting thresholds? | [Masked test on ten mixtures and a divided temperature reference](LIPID.md) · [Explore the temperature window](lipid_window.html) |
 | What changes when a crystal transforms before melting? | [Five transitions, a masked wax test and a solvent error bound](LIPID.md#crystals-that-transform-before-melting) |
 | Can two binary measurements predict wax solubility in a solvent blend? | [Fourteen ternary temperatures and a test of the mixing rule](LIPID.md#transfer-to-two-solvents) |
+| Can changing the crystal model fix a solvent error? | [87 masked temperatures, liquid stability and an upper bound on possible hits](LIPID.md#one-crystal-in-five-solvents) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
@@ -530,6 +531,9 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `lipid-physics` | [Pure transition paths](LIPID.md#crystals-that-transform-before-melting). Same inputs as `lipid`. |
 | `wax`, `wax-contrast` | [Wax transfer](LIPID.md#replay-the-wax-study). Frozen comparison and separate post-reveal solvent analysis. |
 | `wax-bath`, `wax-ternary`, `wax-weights` | [Same-temperature contrast](LIPID.md#a-test-at-a-single-temperature), ternary transfer and post-reveal uncertainty check. Same inputs as `wax`. |
+| `wax-order` | [Test binary insertion with arbitrary positive fusion heat](LIPID.md#can-a-different-pure-crystal-model-rescue-insertion). Same inputs as `wax`. |
+| `solute`, `solute-order` | [Naphthalene in five solvents](LIPID.md#replay-the-five-solvents). Reproduce both locked forecasts, three controls and the separate post-reveal order test. |
+| `solute-heat` | [Transfer heat](LIPID.md#does-the-liquid-model-transfer-heat-correctly). Check the nine paired contrasts from 18 crystal-referenced solution heats. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |
@@ -539,6 +543,9 @@ Each requested replay runs serially after the public tests, with a five-minute l
 command fail. The separate `source-replays.xml` under `--junit` records study names and outcomes and omits
 private paths and child output. Use the linked commands in private scratch for detailed diagnostics.
 Reproduction checks the calculation on previously exposed data. It cannot establish blinding or validate a model.
+The `acid` comparison preserves Boolean flags separately from numeric counts. The `acid-sources` and `diacid`
+comparisons check full report hashes in addition to source and scoring conditions. These two extra hashes
+record post-reveal replays, including the diacid experiment design. They confer no prediction priority.
 
 To run individual calculator tests, set numerical thread counts to one.
 
@@ -662,6 +669,11 @@ and 1/s, and activation energies in kJ/mol. The model assumes elementary reversi
 constant prefactors, so the association heat is `Ef - Er` kJ/mol. The initial unreacted mixture ages
 isothermally for `age_s`. The heat ledger starts after aging. During the run, reaction heat and
 finite-volume conduction evolve together. No species cross the layer boundary.
+
+The implicit solver uses analytic derivatives for both aging and the thermal program.
+Each association rate responds to every channel consuming the same sites. The heat
+equation uses those same derivatives, including their temperature dependence.
+Both rate and derivative evaluations count toward the 50,000 limit per solve.
 
 Plate rows give elapsed seconds, front K and rear K with linear interpolation. Contact resistances
 use m² K/W. A null rear resistance insulates that side. At each knot, compare the sum of channel

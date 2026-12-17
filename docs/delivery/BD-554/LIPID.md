@@ -7,7 +7,9 @@ domains separate. [Try the bath and its uncertainty](lipid_window.html).
 
 **Follow-up.** [Including solid transitions](#crystals-that-transform-before-melting) brought all 61
 naphthalene points within 3 K. A [separately masked wax study](#wax-transfer) reduced mean error by
-87% on the primary comparison and still missed its accuracy criterion. All predictions are Estimated.
+87% on the primary comparison and still missed its accuracy criterion. On [five new solvent
+curves](#one-crystal-in-five-solvents), even an arbitrary positive-heat crystal law cannot reach
+the target with the tested liquid activities. All predictions are Estimated.
 
 ## What was predicted before unmasking
 
@@ -349,6 +351,60 @@ No weight was substituted into a prediction. This test cannot distinguish prefer
 solvation from temperature or concentration dependence of the binary activities,
 missing solid phases, inaccurate compositions or non-equilibrium events.
 
+### Can a different pure crystal model rescue insertion?
+
+**No, under the common-solid assumptions.** This is a post-reveal test of the locked
+binary insertion rule. It uses no melting point, enthalpy, heat capacity or transition
+temperature. Let `Y(T) = exp((μ°liquid − μ°solid)/(RT))`. The
+[Gibbs–Helmholtz relation](https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/DeVoes_Thermodynamics_and_Chemistry/12%3A_Equilibrium_Conditions_in_Multicomponent_Systems/12.01%3A_Effects_of_Temperature)
+makes Y positive and strictly decreasing at fixed pressure when the pure fusion heat
+stays positive. Switching between stable pure crystals preserves continuity.
+At saturation `q = x Y(T)`, so the insertion model requires
+
+```text
+Y(T_mix) = (z x_A / x_mix) Y(T_A) + ((1−z) x_B / x_mix) Y(T_B).
+```
+
+Rows below use ThermoML group numbers and one-based ranks in increasing wax mass fraction.
+Of 311 strictly ordered comparisons involving the 14 mixtures and their 17 selected
+binary references, two contradict **every** such Y.
+
+* **9/1 is colder than 15/1** even at the closest ends of the reported bands.
+  Yet the first term alone requires at least 1.327 times the cold value at the warm
+  temperature. With nominal compositions the predicted mixture q must decrease by
+  more than 24.65%. Even allowing ±5% relative variation in every solute mole fraction,
+  the required decrease exceeds 16.72%. Both selected binaries are more concentrated
+  than this mixture. This challenges extrapolating a constant q into the dilute region.
+* **16/3 is colder than 17/1.** They share reference 11/3. The second reference of the
+  colder mixture is warmer than that of the warmer mixture, and both coefficients
+  are smaller. The largest relative change in either predicted q must exceed 0.335%
+  at nominal compositions. The ±5% stress leaves this comparison unresolved.
+
+The stress holds anchor choices and solvent-only shares fixed. It is a sensitivity
+test with no confidence claim. Visual crystal annotations do not establish equilibrium.
+The first discriminating measurement is a binary activity at the dilute mixture's
+actual wax concentration for each solvent, with the solid phase identified independently.
+
+To reproduce the calculation, `thermal.py` accepts this synthetic request.
+
+```json
+{"operation":"insertion_order","inputs":{
+  "solute":"X","pressure_Pa":101300,
+  "anchors":{"a":{"solvent":"A","x_solute":[0.125,0.125],"temperature_K":[290,291]},
+             "b":{"solvent":"B","x_solute":[0.125,0.125],"temperature_K":[320,321]}},
+  "mixtures":{"m":{"binary":["a","b"],"first_share":[0.5,0.5],
+                   "x_solute":[0.03125,0.03125],"temperature_K":[300,301]}}}}
+```
+
+Each composition is a mole fraction interval. The first share excludes the solute.
+For any ordering of the anchor temperatures, write Y as a positive constant plus
+nonnegative jumps on successively colder sets of anchors. The code checks every
+possible such set, counting shared anchors once. If the cold sum never exceeds the
+warm sum on any set, it cannot exceed it for any decreasing path. The upper ratio r
+also bounds the required relative correction. When both rows are mixtures, a maximum
+relative change d must allow `r (1+d) > 1−d`. Binary rows receive no correction.
+An empty conflict list leaves joint feasibility unresolved.
+
 ### Which missing inputs matter?
 
 For a component present in a stable liquid, its chemical potential cannot exceed that
@@ -391,9 +447,13 @@ Send this synthetic request to `python3 -IB "$B/thermal.py" -`. The answer is ab
 
 Give each species a single step, an array in descending temperature order, or null.
 Use a bracket containing one last-solid root in a homogeneous liquid. `crystal_curve` accepts
-the same steps. The optional original UNIFAC path checks the liquid Gibbs tangent at sampled
-compositions and the sign of the driving force on both sides of the root. Passing these
-checks cannot prove stability or uniqueness everywhere.
+the same steps. The original UNIFAC path checks local curvature in all composition
+directions, including exchanges between two species at fixed amounts of the others.
+It refuses negative or unresolved curvature. For binaries, it bounds the curvature over
+successively smaller intervals to check the tangent against competing compositions. It
+refuses unresolved intervals. Larger systems use sampled tangent checks. All systems sample
+driving forces on both sides of the root. These numerical screens cannot certify global
+stability or uniqueness.
 
 For partial melting use `transition_partition` with the same `tm_K`, `fusion_J_mol` and
 `solid_transitions`, replacing `x` and `bracket_K` with `grams`, `molar_mass_g_mol` and
@@ -414,6 +474,189 @@ demonstrates non-uniqueness. We have no converged molecular energy spectra for t
 For the bounds above, `liquidus_transfer` accepts `error_floor: true`. In `liquid_stability`,
 use `positive_fusion_to_K` in place of `delta_cp_J_mol_K` on a pure card to allow either sign
 of constant ΔCp. Use an independently justified lower temperature for that assumption.
+
+## One crystal in five solvents
+
+**Estimated. Both saturation forecasts failed.** A different pure naphthalene melting law alone
+cannot reach the target while the liquid activities and phase assumptions stay fixed.
+
+[Cui et al.](https://trc.nist.gov/ThermoML/10.1021/je800628a.html) measured solubility in several solvents.
+We used every binary row in the structured archive at 101 kPa. The abstract also mentions xylene,
+which has no structured series there. The predictor received solvent identity and liquid mole
+fraction, pure naphthalene fusion data from [Khimeche et al.](https://trc.nist.gov/ThermoML/10.1016/j.tca.2006.03.011.html)
+and [Original UNIFAC parameters](https://www.ddbst.com/published-parameters-unifac.html).
+We neglected the small pressure difference and used constant fusion heat. These are measured and
+empirical inputs. The projection excludes same-paper pure measurements, phase labels and target
+temperatures. This local historical mask has no independent custodian or guarantee about earlier
+exposure or parameter training. After scoring, all 87 records identified naphthalene as the crystal.
+
+The primary rule required 87 roots, at least 70 within 3 K, mean absolute error at most 3 K,
+and lower error than ideal mixing both pooled and with equal weight per solvent. Refusals count as
+misses. MAE below covers only the predictions made, so incomplete rows have different denominators.
+
+| Calculation | Predicted | Within 3 K | Inside expanded band | Covered MAE (K) | Equal-solvent MAE (K) |
+|---|---:|---:|---:|---:|---:|
+| Ideal | 87/87 | 12 | 12 | 28.400 | 25.996 |
+| Heavy-atom lattice | 87/87 | 12 | 12 | 34.724 | 31.926 |
+| Activity coefficients frozen at pure melting, control | 87/87 | 32 | 17 | 6.690 | 5.986 |
+| Original UNIFAC, primary | 68/87 | 25 | 13 | 6.110 | — |
+| Original UNIFAC, secondary | 84/87 | 25 | 13 | 7.204 | — |
+
+The primary requires the sampled binary liquid curve to be compatible with convexity. It refused
+all 19 ethanol rows before we saw any temperatures. We then locked a secondary test of whether the
+tangent at the proposed saturation composition supports the entire curve. All 68 shared predictions
+agree. Of the 19 others, one had negative local curvature, two had a lower competing liquid relative
+to the tangent and 16 passed the numerical screen. Every additional prediction was too warm by
+more than 3 K. The frozen control checks the effect of holding activity coefficients fixed, without
+a liquid stability screen.
+
+| Solvent | Secondary predictions | Mean signed error (K) | Within 3 K |
+|---|---:|---:|---:|
+| Acetone | 18/18 | +2.39 | 12 |
+| Ethanol | 16/19 | +11.86 | 0 |
+| Toluene | 12/12 | +0.38 | 12 |
+| Heptane | 21/21 | −12.06 | 0 |
+| 1-butanol | 17/17 | +6.66 | 1 |
+
+At each fixed bath, a row whose entire temperature band lies below the bath sets a lower bound on
+the common saturation log activity. A warmer row sets an upper bound. This requires positive
+partial fusion heat, homogeneous liquids and exact compositions. The Original UNIFAC bounds cross
+by 0.972, 1.443 and 1.075 kJ/mol at 300, 310 and 320 K. Respectively 5, 5 and 4 of the contributing
+states also fail a liquid tangent check. These contradictions concern the combined assumptions.
+
+### Could a different crystal law reach 70 hits?
+
+**Post-reveal diagnostic.** For the same pure crystal reference at fixed pressure,
+`d ln(a_sat)/dT = ΔH_fus/(R T²)`. With positive fusion heat, saturation activity must rise,
+even across a switch of stable pure forms. This argument needs no particular melting point,
+heat capacity, partial fusion heat in solution or monotonicity of the liquid model.
+
+Give each row a ±3 K window. Bound the solute log activity over that entire window, using both
+directions of every interaction. At fixed composition each Boltzmann factor has endpoint extrema
+in temperature. After bounding the factors, surface-weighted ratios of affine functions have
+endpoint extrema in composition. For the size and shape penalties also include the minimum at
+unit ratio. The implementation uses rational arithmetic on decoded inputs with directed bounds on
+logs and exponentials. Reported temperature and composition endpoints are rounded outward.
+
+If the coldest possible temperature in B exceeds the warmest in A, yet even the largest activity
+in B falls below the smallest in A, at most one row can agree. Along a chain of such comparisons
+at most one can agree in total. Bipartite matching constructs disjoint chains so a shared
+measurement never counts twice. The returned chains can be checked without trusting the optimizer.
+
+| Allowed deviations | Ideal hit ceiling | Original UNIFAC hit ceiling |
+|---|---:|---:|
+| ±3 K, reported mole fractions | 37/87 | 57/87 |
+| ±3 K plus each expanded band and ±0.001 absolute mole fraction | 41/87 | 68/87 |
+
+The second composition allowance is a sensitivity assumption. Neither ceiling promises that many
+hits are attainable. The calculation even permits homogeneous states that may separate. The
+next useful evidence is independent liquid activity or Gibbs energy at matched temperature,
+especially for ethanol and heptane, with phase identification and repeat equilibrium readings.
+These data could distinguish an activity error from a change in the solid or the measured endpoint.
+
+### Calculate a solute branch or check its order
+
+Pass either synthetic JSON example as a file to `python3 -IB "$B/thermal.py" request.json`.
+The first gives 323.079 K for the first component. The solvent requires no melting card.
+
+```json
+{"operation":"solute_saturation","inputs":{
+  "pair":["A","B"],"pressure_Pa":101000,"x_first":0.4,
+  "tm_K":360,"fusion_J_mol":24000,"bracket_K":[240,360]}}
+```
+
+Use optional `delta_cp_J_mol_K` for liquid minus high-crystal heat capacity and `solid_transitions`
+for one descending sequence of pure solid steps. For Original UNIFAC, supply `counts` keyed by
+species and `parameters` with `subgroups` and directed `interaction_K`. The default
+`liquid_scope` is `whole_binary`. Use `at_saturation` for the secondary tangent test.
+The slope uses the liquid curvature and partial excess heat from the temperature derivative of
+the activity coefficient. A solid switch has no unique slope. The calculation assumes ordinary
+melting within the bracket. It cannot rule out other solids or hidden thermal crossings.
+
+```json
+{"operation":"solute_order","inputs":{
+  "solute":"A","pressure_Pa":101000,"observations":[
+    {"solvent":"B","temperature_K":[299,301],"x_solute":[0.5,0.6]},
+    {"solvent":"C","temperature_K":[309,311],"x_solute":[0.2,0.3]}]}}
+```
+
+The ideal example returns the chain `[0,1]` and at least one miss. For other experiments,
+include all error allowances in the input windows. Supply the same optional group inputs as
+above for nonideal liquids. All observations share one solute and pressure.
+
+### Replay the five solvents
+
+Use a fresh private directory on the build SSD with `B` set to this directory's absolute path.
+Place the two ThermoML JSON files and the DDBST table linked above under `quarantine/` as
+`je800628a.json`, `j.tca.2006.03.011.json` and `unifac.html`. Keep all source and projected
+data out of Git. Bead `fc-bd-001-zcon5` records the pre-reveal rules and hashes.
+
+```sh
+mkdir blind
+python3 -IB "$B/solvent_trial.py" project >blind/input.json
+(cd blind && python3 -IB "$B/solvent_trial.py" predict <input.json >forecast.json)
+(cd blind && python3 -IB "$B/solvent_score.py" extra <input.json >extra.json)
+shasum -a 256 blind/*.json
+python3 -IB "$B/solvent_score.py" score
+python3 -IB "$B/solvent_score.py" order
+```
+
+The scorer checks all three masked digests before joining observations by group and liquid
+composition. The separate order diagnostic uses all rows regardless of forecast availability.
+Use `--replay solute=DIR --replay solute-order=DIR` to check both full reports.
+
+### Does the liquid model transfer heat correctly?
+
+A separate paper gives a way to test the temperature dependence of activity without choosing
+a melting law. [Sugiura and Ogawa](https://trc.nist.gov/ThermoML/10.1016/j.jct.2009.06.001.html)
+report solution heats for three other aromatics in both heptane and benzene at 298.15 K and
+101 kPa. Their archived naphthalene–heptane rows cover density and sound speed. They do not
+supply the missing naphthalene activity measurement.
+
+We locked a second local forecast before reading the heat values (`fc-bd-001-3xabg`). For one
+mole of solute initially in the same crystal state, subtraction of its two integral dissolution
+heats gives
+
+```text
+ΔH_transfer = (H_excess / x_solute)_heptane − (H_excess / x_solute)_benzene
+x_solute = molality / (molality + 1000 / solvent_molar_mass_in_g_per_mol)
+```
+
+The heat per mole of mixture must be divided by solute mole fraction. The common pure crystal
+term cancels. We used each reported molality and paired the three readings per solvent by
+ascending molality rank. These are nine contrasts on three solutes. They are not nine independent
+tests of chemical transfer. The separate partial molar calculation describes adding an
+infinitesimal amount to an existing solution.
+
+| Prediction | Correct mean signs | MAE (kJ/mol solute) | Within 1 kJ/mol | Inside difference band |
+|---|---:|---:|---:|---:|
+| Ideal | 0/3 | 6.236 | 0/9 | 0/9 |
+| Original UNIFAC, integral | 3/3 | 4.004 | 0/9 | 0/9 |
+| Original UNIFAC, partial | 3/3 | 4.026 | 0/9 | 0/9 |
+
+The primary integral model beat ideal and got all mean signs right. It failed the required
+MAE of at most 1 kJ/mol and 8/9 hits. Mean underestimates were 2.901 kJ/mol for biphenyl,
+5.122 for o-terphenyl and 3.989 for m-terphenyl. The two terphenyls have the same subgroup
+inventory, so the model cannot distinguish their connectivity at equal molality.
+
+**Post-reveal check.** Across all 27 within-solute combinations of heptane and benzene readings,
+the integral prediction lay at least 1.98 kJ/mol below the difference band. Each band allows
+both reported expanded uncertainties in full. This checks the pairing choice, without increasing
+the number of measurements or implying simultaneous confidence. These results challenge the
+liquid model on a related family. The origin of the naphthalene errors remains unresolved.
+
+To replay, use another private directory with the linked ThermoML JSON at
+`quarantine/j.jct.2009.06.001.json` and the same `quarantine/unifac.html`.
+The source groups are 17, 21, 25, 29, 31 and 33. Derived mixing properties are excluded.
+The projection and forecast digests are in [solvent_heat.py](solvent_heat.py).
+
+```sh
+mkdir blind
+python3 -IB "$B/solvent_heat.py" project >blind/input.json
+(cd blind && python3 -IB "$B/solvent_heat.py" predict <input.json >forecast.json)
+shasum -a 256 blind/*.json
+python3 -IB "$B/solvent_heat.py" score
+```
 
 ## Replay
 
@@ -477,10 +720,12 @@ python3 -IB "$B/wax_ternary.py" project >ternary_inputs/projection.json
 shasum -a 256 ternary_inputs/*.json
 python3 -IB "$B/wax_ternary.py" score >wax-ternary.json
 python3 -IB "$B/wax_ternary.py" diagnose >wax-weights.json
+python3 -IB "$B/wax_ternary.py" order >wax-order.json
 ```
 
 The [projector and scorer](wax_transfer.py) pin the source, input and forecast hashes.
 The [suite runner](../../../planning/tools/check_research_suite.py) checks complete reports with
 `--replay lipid-physics=DIR --replay wax=DIR --replay wax-contrast=DIR`. The contrast uses
 zero-based indices in the C36 subset ordered by solvent number then increasing mass fraction.
-The same workspace supports `--replay wax-bath=DIR --replay wax-ternary=DIR --replay wax-weights=DIR`.
+The same workspace supports `--replay wax-bath=DIR --replay wax-ternary=DIR --replay wax-weights=DIR`
+and `--replay wax-order=DIR`.

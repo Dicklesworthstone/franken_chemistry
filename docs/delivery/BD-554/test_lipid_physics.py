@@ -10,6 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lipid_physics as physics
 import lipid_trial as trial
 import liquidus
+import solvent_heat as heat
+import solvent_score as solvent
+import solvent_transfer as transfer
+import solvent_trial as plan
 import thermal
 import wax_ternary as ternary
 import wax_transfer as wax
@@ -21,6 +25,307 @@ def step(t, h):
 
 
 STEPS = [step(315, 12000), step(305, 8000)]
+
+
+class TemperatureDependentLiquid(unittest.TestCase):
+    pair = ["Ar", "Sol"]
+    counts = {"Ar": {"ACH": 4, "AC": 1}, "Sol": {"CY-CH2": 2}}
+    params = dict(model="dortmund", subgroups={"CY-CH2": ["42", 1, .88], "AC": ["3", .6, .32],
+                                                "ACH": ["3", .77, .62]},
+                  interaction_K={"42": {"3": [180, -.4, .0001]}, "3": {"42": [-35, .16, .00035]}})
+
+    def state(self, x=.35, t=308, **options):
+        args = dict(pair=self.pair, pressure_Pa=100000, x_first=x, T_K=t, counts=self.counts, parameters=self.params)
+        return thermal.estimate(dict(operation="liquid_properties", inputs=args | options))
+
+    def test_both_partial_energies_and_gibbs_duhem_match_the_independent_bulk_function(self):
+        t, x, dx = 308, .35, 1e-5
+        out, low, high = self.state(), self.state(x-dx), self.state(x+dx)
+        self.assertEqual(out["model"], "Dortmund_UNIFAC")
+        self.assertFalse(out["admitted"])
+        profile = thermal.activity.Mixture([self.counts[k] for k in self.pair], **self.params).at(t)
+        a, b, c = [profile([v, 1-v]) for v in (x-dx, x, x+dx)]
+        for i, multiplier in enumerate((1-x, -x)):
+            g = b[0]+multiplier*(c[0]-a[0])/(2*dx)
+            h = b[1]+multiplier*(c[1]-a[1])/(2*dx)
+            self.assertAlmostEqual(R*t*out["ln_gamma"][i], g, delta=1e-5)
+            self.assertAlmostEqual(out["partial_excess_H_J_mol"][i], h, delta=1e-5)
+        self.assertAlmostEqual(out["integral_excess_H_per_mol_first"], b[1]/x)
+        slopes = [(v-u)/(2*dx) for u, v in zip(low["ln_activity"], high["ln_activity"], strict=True)]
+        self.assertAlmostEqual(x*slopes[0]+(1-x)*slopes[1], 0)
+        swapped = self.state(1-x, pair=self.pair[::-1])
+        for key in ("partial_excess_H_J_mol", "ln_gamma", "ln_activity"):
+            for v, u in zip(out[key], reversed(swapped[key]), strict=True):
+                self.assertAlmostEqual(v, u)
+
+    def test_caloric_derivative_uses_a_minus_c_t_squared_and_not_the_gibbs_polynomial(self):
+        t, dt = 308, .001
+        base, a, b = [self.state(t=u) for u in (t, t-dt, t+dt)]
+        for i in (0, 1):
+            h = -R*t*t*(b["ln_gamma"][i]-a["ln_gamma"][i])/(2*dt)
+            self.assertAlmostEqual(h, base["partial_excess_H_J_mol"][i], delta=1e-5)
+        self.assertAlmostEqual((b["excess_H_J_mol"]-a["excess_H_J_mol"])/(2*dt), base["excess_Cp_J_mol_K"])
+        constant = dict(self.params, interaction_K={"42": {"3": [0, .25, 0]}, "3": {"42": [0, -.1, 0]}})
+        out = self.state(parameters=constant)
+        self.assertNotEqual(out["ln_gamma"][0], 0)
+        self.assertEqual(out["partial_excess_H_J_mol"], [0, 0])
+
+    def test_temperature_and_composition_derivatives_of_saturation(self):
+        def root(x):
+            return thermal.estimate(dict(operation="solute_saturation", inputs=dict(
+                pair=self.pair, pressure_Pa=100000, x_first=x, tm_K=355, fusion_J_mol=22000,
+                bracket_K=[250, 355], counts=self.counts, parameters=self.params)))
+
+        x, dx = .35, 1e-5
+        row, a, b = [root(v) for v in (x, x-dx, x+dx)]
+        self.assertEqual(row["model"], "Dortmund_UNIFAC")
+        t = row["saturation_K"]
+        self.assertAlmostEqual(self.state(x, t)["ln_activity"][0], -22000/R*(1/t-1/355))
+        self.assertAlmostEqual(row["dT_dln_x_K"], (b["saturation_K"]-a["saturation_K"])/(log(x+dx)-log(x-dx)),
+                               delta=1e-6)
+        groups = thermal.activity._solute_models(self.pair, self.counts, self.params)[0](t)
+        floor = thermal.crystal._binary_curvature_floor(groups, t)
+        self.assertAlmostEqual(floor(x, x)*x*(1-x), row["activity_log_slope"])
+        self.assertLess(floor(.25, .45)*x*(1-x), row["activity_log_slope"])
+        with self.assertRaises(DomainError):
+            groups.log_gamma([x, 1-x], t+1)
+
+    def test_no_silent_scalar_fallback_or_mixed_subgroup_family(self):
+        for bad in ({"42": {"3": 100}, "3": {"42": [15, 0, 0]}},
+                    {"42": {"3": [1, 2, 3]}}, {"42": {"3": [0, 0]}, "3": {"42": [1, 2, 3]}},
+                    {"42": {"3": [1, 0, True]}, "3": {"42": [1, 2, 3]}}):
+            with self.assertRaises(DomainError):
+                self.state(parameters=dict(self.params, interaction_K=bad))
+        for bad in (dict(self.params, model="other"), {k: v for k, v in self.params.items() if k != "model"},
+                    dict(self.params, subgroups=self.params["subgroups"] | {"CY-CH2": ["1", 1, .88]})):
+            with self.assertRaises(DomainError):
+                self.state(parameters=bad)
+        with self.assertRaises(DomainError):
+            self.state(1)
+        with self.assertRaises(DomainError):
+            self.state(t=False)
+
+    def test_rational_volume_and_inner_temperature_extremum(self):
+        a = thermal.activity
+        for ratio in (Fraction(1, 16), Fraction(1), Fraction(2, 7), Fraction(3)):
+            lo, hi = a._volume_ratio_bounds(ratio, Fraction(1))
+            self.assertLessEqual(lo**4, ratio**3)
+            self.assertLessEqual(ratio**3, hi**4)
+            self.assertLess(hi-lo, Fraction(1, 2**95))
+        # 900/T - 5 + T/100 has its minimum at 300 K. Endpoints miss it.
+        for sign in (1, -1):
+            terms = [sign*Fraction(x) for x in (900, -5, ".01")]
+            lo, hi = a._dortmund_loss(terms, (Fraction(250), Fraction(360)))
+            self.assertLessEqual(lo, sign)
+            self.assertGreaterEqual(hi, sign)
+        row = dict(solvent="Sol", temperature_K=[260, 355], x_solute=[.2, .6])
+        out = a.solute_order("Ar", 1e5, [row, row], self.counts, self.params, temperature_slices=4)
+        lo, hi = out["ln_activity_intervals"][0]
+        for x in (.2, .35, .6):
+            for t in (260, 288, 308, 329, 355):
+                point = self.state(x, t)["ln_activity"][0]
+                self.assertLessEqual(lo, point)
+                self.assertLessEqual(point, hi)
+
+    def test_heat_constraints_distinguish_constant_heat_and_any_positive_heat(self):
+        def sample(t, x):
+            return dict(temperature_K=[t, t], x_solute=[x, x], solvent="B")
+
+        rows = [sample(200, .1), sample(300, .2), sample(400, .6)]
+        for panel in (rows, rows[::-1]):
+            out = thermal.activity.solute_order("A", 1e5, panel, required_hits=3)
+            self.assertEqual(out["maximum_possible_hits_upper_bound"], 3)
+            bounds = out["heat_limits"]
+            self.assertEqual(bounds["constant_heat_hit_ceiling"], 2)
+            self.assertAlmostEqual(bounds["minimum_fusion_heat_upper_J_mol"], R*log(2)/(1/200-1/300))
+        # Three exact temperature windows share one boundary-only solution.
+        times = [(Fraction(v), Fraction(v)) for v in (2, 3, 6)]
+        bands = [(Fraction(v), Fraction(v)) for v in (-4, -3, -2)]
+        self.assertEqual(thermal.activity._constant_heat_ceiling(times, bands), 3)
+        for bad in (dict(required_hits=4), dict(required_hits=True), dict(temperature_slices=0)):
+            with self.assertRaises(DomainError):
+                thermal.activity.solute_order("A", 1e5, rows, **bad)
+
+
+class TransferPanel(unittest.TestCase):
+    def test_score_keeps_all_repeated_molalities_and_isomer_comparisons(self):
+        # Both contributions from repeated concentrations must affect the
+        # mean. Use two equal molalities with different measured heats.
+        def reading(b, v):
+            field = dict(nPropNumber=1, CombinedUncertainty=dict(nCombUncertLevOfConfid=95))
+            observation = dict(nPropNumber=1, nPropValue=v, CombinedUncertainty=dict(nCombExpandUncertValue=.5))
+            return b, (dict(Property=[field]), dict(PropertyValue=[observation]))
+
+        measurements = {n: [reading(.1, k), reading(.1, k+3), reading(.11, k)]
+                        for n, (_, j) in transfer.PANEL.items() for k in [4 if j == 1 else 7]}
+        measured = transfer.measure(measurements)
+        self.assertEqual(measured[4, 8], (24, Decimal("1.5")))
+        preds = [dict(group=n, kJ_mol=dict(ideal=0., original=1., dortmund=4.), refusals={})
+                 for n in sorted(transfer.TARGETS)]
+        out = transfer.summarize(transfer.contrasts(measured, preds))
+        self.assertEqual(out["isomer_differences"]["original"]["n"], 7)
+        self.assertEqual(out["scores"]["dortmund"]["in_difference_band"], 11)
+        self.assertTrue(out["scores"]["dortmund"]["passed"])
+        del preds[0]["kJ_mol"]["dortmund"]
+        preds[0]["refusals"]["dortmund"] = dict(cause="unstable")
+        out = transfer.summarize(transfer.contrasts(measured, preds))["scores"]["dortmund"]
+        self.assertFalse(out["passed"])
+        self.assertEqual((out["predicted"], out["n"]), (10, 11))
+
+    def test_ring_and_ether_decomposition_is_family_specific(self):
+        self.assertEqual(transfer.CYCLIC[10], {"CY-CH2": 2, "CY-CH2O": 2})
+        self.assertEqual(transfer.SOLVENTS[10][3], {"CH2": 2, "CH2O": 2})
+        self.assertEqual(transfer.primary_alcohol({"OH": 1, "CH2": 2}), {"OH (P)": 1, "CH2": 2})
+        with self.assertRaises(DomainError):
+            transfer.predict(dict(conditions=[]))
+
+
+class SoluteSaturation(unittest.TestCase):
+    pair = ["A", "B"]
+    counts = {"A": {"ACH": 3, "ACCH3": 1}, "B": {"CH3CO": 1, "CH2": 2}}
+    parameters = dict(subgroups={"ACH": ["3", .8, .6], "ACCH3": ["4", 1.2, .98],
+                                 "CH3CO": ["9", 1.6, 1.45], "CH2": ["1", .67, .54]},
+                      interaction_K={"1": {"3": 52, "4": -65, "9": 199}, "3": {"1": 86, "4": -20, "9": 14},
+                                     "4": {"1": 120, "3": 45, "9": 12}, "9": {"1": -30, "3": 47, "4": -92}})
+
+    def solve(self, x, **options):
+        args = dict(pair=self.pair, pressure_Pa=101000, x_first=x, tm_K=360, fusion_J_mol=24000,
+                    bracket_K=[240, 360])
+        return thermal.estimate(dict(operation="solute_saturation", inputs=args | options))
+
+    def test_ideal_closed_form_heat_capacity_and_switch(self):
+        t = 1/(1/360-R*log(.4)/24000)
+        out = self.solve(.4)
+        self.assertAlmostEqual(out["saturation_K"], t)
+        self.assertAlmostEqual(out["dT_dln_x_K"], R*t*t/24000)
+        self.assertFalse(out["admitted"])
+        target = 310
+        h, s = 24000+40*(target-360), 24000/360+40*log(target/360)
+        x = exp(-(h/target-s)/R)
+        out = self.solve(x, delta_cp_J_mol_K=40)
+        self.assertAlmostEqual(out["saturation_K"], target)
+        self.assertAlmostEqual(out["partial_fusion_H_J_mol"], h)
+        options = dict(delta_cp_J_mol_K=40, solid_transitions=step(target, 4000))
+        for field in ("dT_dln_x_K", "partial_fusion_H_J_mol"):
+            self.assertIsNone(self.solve(x, **options)[field])
+        colder = self.solve(.95*x, **options)
+        self.assertAlmostEqual(colder["partial_fusion_H_J_mol"], 28000+40*(colder["saturation_K"]-360))
+        self.assertLess(colder["saturation_K"], target)
+
+    def test_slope_and_partial_heat_agree_with_independent_bulk_differences(self):
+        args = dict(counts=self.counts, parameters=self.parameters, liquid_scope="at_saturation",
+                    delta_cp_J_mol_K=34, solid_transitions=step(349, 2500))
+        _, bulk = thermal.activity.group_models(self.pair, self.counts, self.parameters)
+        x, dx = .33, .00001
+        row = self.solve(x, **args)
+        t = row["saturation_K"]
+        self.assertLess(t, 349)
+        profile = bulk.at(t)
+        for index, expected in [(0, R*t*row["ln_gamma"]), (1, row["partial_excess_H_J_mol"])]:
+            a, b, c = [profile([y, 1-y])[index] for y in (x-dx, x, x+dx)]
+            self.assertAlmostEqual(b+(1-x)*(c-a)/(2*dx), expected, delta=1e-5)
+        a, b = [self.solve(y, **args)["saturation_K"] for y in (x-dx, x+dx)]
+        self.assertAlmostEqual((b-a)/(log(x+dx)-log(x-dx)), row["dT_dln_x_K"], delta=1e-6)
+        self.assertAlmostEqual(self.solve(x, **dict(args, liquid_scope="whole_binary"))["saturation_K"], t)
+
+    def test_distant_demixing_metastability_and_local_instability_are_distinct(self):
+        params = dict(subgroups={"CH2": ["1", 1, 1], "OH": ["5", 1, 1]},
+                      interaction_K={"1": {"5": 235}, "5": {"1": 235}})
+        counts = {"A": {"CH2": 2}, "B": {"OH": 2}}
+        groups, bulk = thermal.activity.group_models(self.pair, counts, params)
+
+        def fixed(x, scope="at_saturation"):
+            a = log(x)+groups.log_gamma([x, 1-x], 300)[0]
+            tm = 1/(1/300+R*a/24000)
+            return self.solve(x, counts=counts, parameters=params, liquid_scope=scope, tm_K=tm, bracket_K=[250, tm])
+
+        with self.assertRaisesRegex(DomainError, "convex"):
+            fixed(.01, "whole_binary")
+        self.assertAlmostEqual(fixed(.01)["saturation_K"], 300)
+        # Positive local curvature and both endpoint activities below one.
+        z = [.15, .85]
+        thermal.crystal.check_group_curvature(z, groups, 300)
+        mu = [log(v)+g for v, g in zip(z, groups.log_gamma(z, 300), strict=True)]
+        self.assertLess(max(mu), 0)
+        other = z[::-1]
+        self.assertLess(bulk.at(300)(other)[0]/(R*300)+sum(y*(log(y)-m) for y, m in zip(other, mu, strict=True)), 0)
+        with self.assertRaisesRegex(DomainError, "against another composition"):
+            fixed(.15)
+        with self.assertRaisesRegex(DomainError, "at group liquidus"):
+            fixed(.5)
+
+    def test_curvature_floor_underestimates_independent_activity_derivatives(self):
+        groups, _ = thermal.activity.group_models(self.pair, self.counts, self.parameters)
+        for t in (220, 350):
+            floor = thermal.crystal._binary_curvature_floor(groups, t)
+            for x in (.01, .2, .61, .97):
+                dx = 1e-6
+                mu = [log(y)+groups.log_gamma([y, 1-y], t)[0] for y in (x-dx, x+dx)]
+                exact = (mu[1]-mu[0])/(2*dx*(1-x))
+                self.assertAlmostEqual(floor(x, x), exact, delta=2e-6)
+                self.assertLessEqual(floor(x-.01, x+.01), exact)
+
+    def test_two_crystal_solver_catches_a_split_between_the_old_probe_points(self):
+        data = dict(counts=[{"CH2": 2}, {"OH": 2}],
+                    subgroups={"CH2": ["1", 1, 1], "OH": ["5", 1, 1]},
+                    interaction_K={"1": {"5": 235}, "5": {"1": 235}})
+        x = [.1362, .8638]
+        g = liquidus.Groups(**data).log_gamma(x, 300)
+        mu = [log(v)+a for v, a in zip(x, g, strict=True)]
+        tm = [1/(1/300+R*m/24000) for m in mu]
+        self.assertLess((x[1]-x[0])*(mu[1]-mu[0]), -1e-4)  # symmetric bulk energies
+        with self.assertRaisesRegex(DomainError, "unstable liquid tangent"):
+            thermal.crystal.path_forecast(x, tm, [24000]*2, [260, 360], activity=data)
+
+    def test_invalid_axes_and_wrong_group_identity_refuse(self):
+        bad = dict(self.parameters, subgroups=dict(self.parameters["subgroups"], CH3CO=["1", 1, 1]))
+        for options in [dict(pressure_Pa=True), dict(bracket_K=[350, 360]), dict(delta_cp_J_mol_K=500),
+                        dict(counts=self.counts), dict(counts=self.counts, parameters=bad),
+                        dict(liquid_scope="local"), dict(pair=["B", "B"])]:
+            with self.assertRaises(DomainError):
+                self.solve(.4, **options)
+        for x in (0, 1, float("nan")):
+            with self.assertRaises(DomainError):
+                self.solve(x)
+
+    def test_signed_group_boxes_enclose_activity_at_corners_and_interior(self):
+        groups, _ = thermal.activity.group_models(self.pair, self.counts, self.parameters)
+        observations = [dict(solvent="B", temperature_K=ts, x_solute=xs) for ts, xs in
+                        [([290, 315], [.07, .31]), ([211, 370], [.32, .99]), ([310, 310], [.25, .25])]]
+        inputs = dict(solute="A", pressure_Pa=101000, observations=observations,
+                      counts=self.counts, parameters=self.parameters)
+        result = thermal.estimate(dict(operation="solute_order", inputs=inputs))
+        for obs, (lower, upper) in zip(observations, result["ln_activity_intervals"], strict=True):
+            a, b = obs["temperature_K"]
+            c, d = obs["x_solute"]
+            for t in (a, (a+b)/2, b):
+                for x in (c, (c+d)/2, d):
+                    v = log(x)+groups.log_gamma([x, 1-x], t)[0]
+                    self.assertLessEqual(lower-1e-13, v)
+                    self.assertLessEqual(v, upper+1e-13)
+        self.assertLess(upper-lower, 1e-13)
+        for bad in [dict(solvent="A"), dict(temperature_K=[311, 310]), dict(x_solute=[0, 1]), dict(pressure_Pa=1)]:
+            with self.assertRaises(DomainError):
+                thermal.activity.solute_order(**dict(inputs, observations=[observations[0], observations[1] | bad]))
+
+    def test_conflicting_chains_count_each_measurement_only_once(self):
+        def sample(t, x):
+            return dict(temperature_K=[t-1, t+1], x_solute=[x, x], solvent="B")
+
+        for points, misses in [([(300, .9), (310, .7), (320, .5), (330, .1)], 3),
+                               ([(300, .9), (310, .4), (310, .3), (310, .1)], 1),
+                               ([(300, .5), (301, .4), (310, .6)], 0),
+                               ([(300, .9), (301, .4), (310, .3), (310, .8)], 2)]:
+            for rows in (points, points[::-1]):
+                out = thermal.activity.solute_order("A", 1e5, [sample(*p) for p in rows])
+                self.assertEqual(out["minimum_misses_lower_bound"], misses)
+                used = [i for chain in out["conflicting_chains"] for i in chain]
+                self.assertEqual(len(used), len(set(used)))
+                self.assertEqual(len(used)-len(out["conflicting_chains"]), misses)
+                for chain in out["conflicting_chains"]:
+                    for i, j in zip(chain, chain[1:]):
+                        self.assertLess(rows[i][0]+2, rows[j][0])
+                        self.assertGreater(rows[i][1], rows[j][1])
 
 
 class Crystals(unittest.TestCase):
@@ -321,7 +626,9 @@ class InsertionOrder(unittest.TestCase):
         row.update(binary=["b", "a"], first_share=[.25, .5])
         self.assertEqual(thermal.activity.insertion_order(**args), out)
         row["first_share"] = [.5, .75]
-        self.assertEqual(thermal.activity.insertion_order(**args)["conflicts"][0]["cold_over_warm_upper"], 1)
+        tied = thermal.activity.insertion_order(**args)
+        self.assertTrue(tied["excluded"])
+        self.assertEqual(tied["conflicts"][0]["cold_over_warm_upper"], 1)
         row["x_solute"] = [.03125, .04]
         self.assertFalse(thermal.activity.insertion_order(**args)["excluded"])
         row["x_solute"] = [.03125]*2
@@ -426,6 +733,117 @@ class Ternary(unittest.TestCase):
         self.assertNotIn("PhaseID", triple)
         self.assertEqual(pair, group(2))
         self.assertEqual(doc["PureOrMixtureData"][1], group(3))
+
+
+class TransferHeat(unittest.TestCase):
+    def test_integral_and_partial_solution_heats_are_distinct(self):
+        # A substituted ring carbon has a different area from a protonated one.
+        params = dict(subgroups={"ACH": ["3", 1, 1], "AC": ["3", .85, .72],
+                                 "CH3": ["1", 1, 1], "CH2": ["1", 1, 1]},
+                      interaction_K={"1": {"3": 200}, "3": {"1": 90}})
+        mass = heat.SOLVENTS[9][2]
+        b = .07
+        with self.assertRaisesRegex(DomainError, "unstable liquid tangent"):
+            heat.heats(4, 9, b, params)
+        params["interaction_K"] = {"1": {"3": 22}, "3": {"1": 10}}
+        x = b/(b+1000/mass)
+        data = dict(counts=[{"ACH": 10, "AC": 2}, {"CH3": 2, "CH2": 5}], **params)
+        bulk = thermal.activity.Mixture(**data)
+
+        def integral(t, moles):
+            fraction = moles/(1+moles)
+            return (1+moles)*bulk.at(t)([fraction, 1-fraction])[0]/t
+
+        def derivative(f, v, h):
+            return (f(v-2*h)-8*f(v-h)+8*f(v+h)-f(v+2*h))/(12*h)
+
+        def enthalpy(moles):
+            return -heat.T**2*derivative(lambda t: integral(t, moles), heat.T, .1)/1000
+
+        moles = x/(1-x)
+        out = heat.heats(4, 9, b, params)
+        self.assertAlmostEqual(out["integral"], enthalpy(moles)/moles, delta=1e-7)
+        self.assertAlmostEqual(out["partial"], derivative(enthalpy, moles, .0001), delta=1e-6)
+        self.assertGreater(abs(out["integral"]-out["partial"]), .001)
+        self.assertAlmostEqual(heat.heats(4, 1, b, params)["integral"], 0)
+        self.assertEqual(heat.heats(5, 9, b, params), heat.heats(6, 9, b, params))
+
+    def test_solute_specific_crystal_offsets_cancel_and_no_repair_by_partial_control(self):
+        def reading(v):
+            g = dict(Property=[dict(nPropNumber=1, CombinedUncertainty=dict(nCombUncertLevOfConfid=95))])
+            value = dict(nPropNumber=1, nPropValue=v, CombinedUncertainty=dict(nCombExpandUncertValue=Decimal(".125")))
+            return .1, (g, dict(PropertyValue=[value]))
+
+        def scores(shift):
+            data = {(i, j, r): reading(i*shift+(2 if j == 9 else 0)) for i in heat.SOLUTES
+                    for j in heat.SOLVENTS for r in range(1, 4)}
+            return heat.metrics(predictions, data)
+
+        predictions = [dict(key=[i, r], kJ_mol=dict(ideal=0, integral=2.25, partial=2))
+                       for i in heat.SOLUTES for r in range(1, 4)]
+        self.assertEqual(scores(10), scores(-5))
+        self.assertEqual(scores(10)["integral"]["in_difference_band"], 9)
+        self.assertTrue(scores(10)["integral"]["passed"])
+        for p in predictions[:2]:
+            p["kJ_mol"]["integral"] = 3.01
+        self.assertFalse(scores(10)["integral"]["passed"])
+        self.assertEqual(scores(10)["partial"]["within_1_kJ_mol"], 9)
+
+
+class SolubilityTrial(unittest.TestCase):
+    def test_mask_omits_all_outcomes_and_rejects_relabelled_solvents(self):
+        def group(n, size):
+            var = dict(VariableType=dict(eComponentComposition="Mole fraction"), RegNum=dict(nOrgNum=1))
+            method = dict(PropertyGroup=dict(Transition=dict(ePropName=trial.SLE)))
+            return dict(Component=[dict(RegNum=dict(nOrgNum=i)) for i in (n-1, 1)],
+                        nPureOrMixtureDataNumber=n, PhaseID="hidden",
+                        Constraint=[dict(nConstraintValue=101, ConstraintID=dict(
+                            ConstraintType=dict(ePressure="Pressure, kPa")))],
+                        Variable=[dict(nVarNumber=1, VariableID=var, VarPhaseID=dict(eVarPhase="Liquid"))],
+                        Property=[{"Property-MethodID": method, "PropPhaseID": "hidden"}],
+                        NumValues=[dict(VariableValue=[dict(nVarNumber=1, nVarValue=i/100)], PropertyValue="hidden")
+                                   for i in range(1, size+1)])
+
+        doc = dict(Citation="hidden", Compound=[dict(RegNum=dict(nOrgNum=i), sStandardInChIKey=k+"-UHFFFAOYSA-N")
+                                                for i, (_, k, _, _) in plan.SPECIES.items()],
+                   PureOrMixtureData=[dict(Component=[1], NumValues="hidden"),
+                                      *(group(i, n) for i, n in plan.SIZES.items())])
+        masked = plan.mask(doc)
+        self.assertNotIn(b"hidden", trial.encode(masked))
+        self.assertEqual(list(plan.rows(doc)), list(plan.rows(masked)))
+        self.assertEqual(len(plan.rows(masked)), 87)
+        masked["Compound"][1]["sStandardInChIKey"] = masked["Compound"][2]["sStandardInChIKey"]
+        with self.assertRaises(DomainError):
+            plan.rows(masked)
+        with self.assertRaises(DomainError):
+            solvent.locked(masked, solvent.INPUTS)
+
+    def test_refusals_are_misses_and_pooled_mae_cannot_override_solvent_weighting(self):
+        rows = [dict(group=n, target=300, band=[299, 301], refusals={},
+                     K=dict(ideal=303.5, sites=302, unifac=303, frozen_gamma=301, secondary=303))
+                for n, count in plan.SIZES.items() for _ in range(count)]
+        self.assertTrue(solvent.summarize(rows)["unifac"]["passed"])
+        del rows[0]["K"]["unifac"]
+        rows[0]["refusals"]["unifac"] = dict(cause="unresolved")
+        for row in rows:
+            row["K"]["secondary"] = 318 if row["group"] == 5 else 300
+        results = solvent.summarize(rows)
+        self.assertEqual(results["unifac"]["within_3_K"], 86)
+        self.assertIsNone(results["unifac"]["equal_solvent_MAE_K"])
+        self.assertFalse(results["unifac"]["passed"])
+        self.assertLess(results["secondary"]["covered_MAE_K"], 3)
+        self.assertEqual(results["secondary"]["within_3_K"], 75)
+        self.assertFalse(results["secondary"]["passed"])
+
+    def test_fixed_bath_strict_bands_and_reversal(self):
+        params = dict(subgroups={"ACH": ["3", 1, 1], "AC": ["3", 1, 1], "ACCH3": ["4", 1, 1]},
+                      interaction_K={"3": {"4": 0}, "4": {"3": 0}})
+        rows = [dict(group=5, x=x, band=b) for x, b in [(.2, [301, 302]), (.45, [298, 300]), (.6, [295, 298])]]
+        result = solvent.common_bath(rows, 300, params)["bounds"]["ideal"]
+        self.assertEqual((result["warm"], result["cold"]), (1, 1))
+        self.assertFalse(result["compatible"])
+        self.assertAlmostEqual(result["conflict_J_mol"], R*300*log(3))
+        self.assertIsNone(solvent.common_bath(rows, 310, params)["bounds"]["ideal"]["compatible"])
 
 
 class Sources(unittest.TestCase):
