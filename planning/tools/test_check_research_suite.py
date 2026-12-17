@@ -97,7 +97,7 @@ class LocalReplays(unittest.TestCase):
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
                      "wax-ternary", "wax-weights", "wax-order", "solute", "solute-order", "solute-heat",
                      "transfer", "transfer-recheck", "transfer-order", "transfer-anchor",
-                     "bath", "bath-audit", "bath-compare")}
+                     "bath", "bath-audit", "bath-compare", "bath-direct")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

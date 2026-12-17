@@ -80,6 +80,11 @@ def project():
     check(molecule["sStandardInChIKey"] == nap.SPECIES[1][1]+"-UHFFFAOYSA-N", "wrong pure crystal")
     fusion, steps, _ = nap.physics.pure_path([g for g in pure["PureOrMixtureData"] if trial.ids(g) == (1,)])
     check(not steps, "unexpected crystal step")
+    return dict(solvents=sorted(set(ROWS.values())), T_K=T, pressure_Pa=P,
+                tm_K=fusion["transition_K"], fusion_J_mol=fusion["transition_J_mol"], parameters=parameters())
+
+
+def parameters():
     params = transfer.tables()
     from crystal_score import activity_inputs
     extra = activity_inputs(dict(CH3="[1]CH2", CH2="[1]CH2", ACH="[3]ACH", AC="[3]ACH",
@@ -88,8 +93,7 @@ def project():
     original["subgroups"].update(extra["subgroups"])
     for k, values in extra["interaction_K"].items():
         original["interaction_K"].setdefault(k, {}).update(values)
-    return dict(solvents=sorted(set(ROWS.values())), T_K=T, pressure_Pa=P,
-                tm_K=fusion["transition_K"], fusion_J_mol=fusion["transition_J_mol"], parameters=params)
+    return params
 
 
 def counts(model):
@@ -260,9 +264,7 @@ def compatibility(inputs, observed, arm, stress):
     return summary
 
 
-def cross_study():
-    """Post-reveal comparison at overlapping solvents. No group parameters or pure card."""
-    observed = measurements()
+def cui_intervals():
     doc = nap.paper(nap.DOI, nap.SOURCE)
     ids = {c["RegNum"]["nOrgNum"]: c["sStandardInChIKey"] for c in doc["Compound"]}
     check(all(ids[k] == value[1]+"-UHFFFAOYSA-N" for k, value in nap.SPECIES.items()),
@@ -277,6 +279,24 @@ def cross_study():
         dx = Fraction(1, 1000)
         newer.setdefault(nap.SPECIES[n-1][0], []).append(
             dict(temperature_K=nap.physics.band(group, point), x_first=_out((v-dx, v+dx))))
+    return newer
+
+
+def order_checks(solvent, data):
+    panels = {}
+    for name, padding in (("expanded", 0), ("plus_3_K_each", 3)):
+        test = [dict(item, temperature_K=_out((Fraction(lo)-padding, Fraction(hi)+padding)))
+                for item in data for lo, hi in [item["temperature_K"]]]
+        out = solubility_order([SOLUTE, solvent], 101000, test)
+        panels[name] = {key: out[key] for key in ("conflicting_pairs", "minimum_misses_lower_bound",
+                                                  "temperature_K", "x_first")}
+    return panels
+
+
+def cross_study():
+    """Post-reveal comparison at overlapping solvents. No group parameters or pure card."""
+    observed = measurements()
+    newer = cui_intervals()
     results = {}
     for author, series in PANEL.items():
         for k, row in zip(series, windows(author, series, observed, True), strict=True):
@@ -284,20 +304,73 @@ def cross_study():
             if solvent not in newer:
                 continue
             first = dict(temperature_K=row["temperature_K"], x_first=row["x_solute"])
-            data = [first, *newer[solvent]]
-            panels = {}
-            for name, padding in (("expanded", 0), ("plus_3_K_each", 3)):
-                test = [dict(item, temperature_K=_out((Fraction(lo)-padding, Fraction(hi)+padding)))
-                        for item in data for lo, hi in [item["temperature_K"]]]
-                out = solubility_order([SOLUTE, solvent], 101000, test)
-                panels[name] = {key: out[key] for key in ("conflicting_pairs", "minimum_misses_lower_bound",
-                                                          "temperature_K", "x_first")}
-            results[str(k)] = dict(solvent=solvent, newer_rows=len(data)-1, **panels)
+            panels = order_checks(solvent, [first, *newer[solvent]])
+            results[str(k)] = dict(solvent=solvent, newer_rows=len(newer[solvent]), **panels)
     check(len(results) == 5, "changed common solvents")
     return report(source=nap.DOI, print_sha256=PRINT, panels=results,
                   basis="Post-reveal. Row zero is the SDS record. Positive ranks are Cui rows "
                         "in increasing naphthalene fraction. Assume common near-atmospheric pressure, "
                         "one stable increasing branch and an extra 0.001 mole fraction on both sources.")
+
+
+DIRECT = "30085f7b0a81eeec197503e4ac35cca0d9bb36c36ae779985e8a060b7f7e2c2e"
+
+
+def neat_endpoints(text):
+    """Dyshin et al., Table 1. x labels the solvent blend, m is mol/kg of solvent."""
+    rows = text.splitlines()
+    check(len(rows) == 2, "expected only the two neat solvents")
+    series = {}
+    # Nominal masses in mg/mol from C 12.011, H 1.008 and O 15.999.
+    for line, (label, name, mass) in zip(rows, (("0", "ethanol", 46069), ("1.0000", "heptane", 100205)),
+                                         strict=True):
+        fields = line.split("\t")
+        check(len(fields) == 2 and fields[0] == label and re.fullmatch(r"[0-9]+\.[0-9]{5}", fields[1]),
+              "expected endpoint label and five-decimal molality")
+        m = Fraction(fields[1])
+        dm = Fraction(1, 200000)
+        dx = Fraction(1, 1000)
+        solvent_moles = Fraction(1000000, mass)
+        x = m/(m+solvent_moles)
+        lo = (m-dm)/(m-dm+solvent_moles)-dx
+        hi = (m+dm)/(m+dm+solvent_moles)+dx
+        check(0 < lo < x < hi < 1, "unresolved endpoint interval")
+        # Thermostat ±0.01 K, half digit 0.005 K, extra ±0.1 K.
+        series[name] = (x, dict(temperature_K=_out((Fraction("298.035"), Fraction("298.265"))),
+                                x_first=_out((lo, hi))))
+    return series
+
+
+def direct_check():
+    """Compare a third published experiment with both earlier sources and the frozen forecast."""
+    inputs = transfer.score.locked(project(), INPUTS)
+    predictions = transfer.score.locked(predict(inputs), FORECAST)["predictions"]
+    raw = Path("quarantine/S0036024408080037.tsv").read_bytes()
+    check(sha256(raw).hexdigest() == DIRECT, "endpoint transcription digest mismatch")
+    direct = neat_endpoints(raw.decode("ascii"))
+    observed, cui = measurements(), cui_intervals()
+    panels = {}
+    for author, k in (("Chang", 98), ("Dickhut", 200)):
+        name = PANEL[author][k]
+        x, row = direct[name]
+        old, = windows(author, {k: name}, observed, True)
+        first = dict(temperature_K=old["temperature_K"], x_first=old["x_solute"])
+        # Only at exactly the same bath can we intersect composition intervals directly.
+        a, b = row["x_first"], first["x_first"]
+        gap = max(0, Fraction(max(a[0], b[0]))-Fraction(min(a[1], b[1])))
+        hits = {}
+        for arm, guesses in predictions.items():
+            guess = Fraction(str(guesses[name]["x"]))
+            hits[arm] = 5*max(x, guess) <= 6*min(x, guess)
+        panels[name] = dict(within_factor_1_20=hits, same_bath_sds_id=k,
+                            same_bath_x_gap_lower=_out((gap, gap))[0],
+                            against_cui=order_checks(name, [row, *cui[name]]),
+                            pooled=order_checks(name, [row, first, *cui[name]]))
+    return report(source="10.1134/S0036024408080037", transcription_sha256=DIRECT,
+                  print_sha256=PRINT, cui_sha256=nap.SOURCE, forecast_sha256=FORECAST, panels=panels,
+                  basis="Exposed endpoints. Assumed composition sensitivity, no reported assay uncertainty. "
+                        "Same-bath gap assumes identical T. Order checks allow T intervals and assume a common "
+                        "stable increasing branch near atmospheric pressure. Dyshin first, SDS if pooled, then Cui.")
 
 
 def evaluate(*, audit=False):
@@ -337,6 +410,8 @@ if __name__ == "__main__":
         result = evaluate(audit=mode == "audit")
     elif mode == "compare":
         result = cross_study()
+    elif mode == "direct":
+        result = direct_check()
     else:
-        raise SystemExit("expected project, predict, score, audit or compare")
+        raise SystemExit("expected project, predict, score, audit, compare or direct")
     sys.stdout.buffer.write(trial.encode(result))

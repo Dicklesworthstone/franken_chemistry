@@ -46,6 +46,7 @@ REPLAYS = {
     "bath": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "bath-audit": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "bath-compare": ROOT / "docs/delivery/BD-554/solvent_bath.py",
+    "bath-direct": ROOT / "docs/delivery/BD-554/solvent_bath.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -92,6 +93,7 @@ REPORT_HASHES = {
     "bath": "efb053723a15b114564d08c5e402d7bd87c92201490245635df7c766b76ba6b9",
     "bath-audit": "a82cf9d0a46722d868a37505b08a0e2ea454ed5432d8a65a6c149faff9e4518a",
     "bath-compare": "6cc446a470a330224772b655dca109a2607964f8ada9e0662d4b4f87afee843f",
+    "bath-direct": "ab264b360cd11cc45caba95b904832f43cf1c113fcd91d557619a668d4709eb3",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -203,7 +205,7 @@ def replay_sources(name, workspace):
         command.append("--audit")
     elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer", "bath"):
         command.append("score")
-    elif name in ("bath-audit", "bath-compare"):
+    elif name in ("bath-audit", "bath-compare", "bath-direct"):
         command.append(name.removeprefix("bath-"))
     elif name in ("transfer-recheck", "transfer-anchor"):
         command.append(name.removeprefix("transfer-"))

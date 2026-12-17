@@ -538,7 +538,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `solute-heat` | [Transfer heat](LIPID.md#does-the-liquid-model-transfer-heat-correctly). Check the nine paired contrasts from 18 crystal-referenced solution heats. |
 | `transfer`, `transfer-recheck`, `transfer-order` | [Temperature-dependent liquid interactions](LIPID.md#replay-the-temperature-dependent-calculations). Replay the masked contrasts, exposed comparisons and crystal heat limits separately. |
 | `transfer-anchor` | [Pure measurement constraints](LIPID.md#what-does-the-pure-measurement-rule-out). Same files. Check both directions of monotone fusion heat with and without the reported uncertainty bands. |
-| `bath`, `bath-audit`, `bath-compare` | [Isothermal solubility](BATH.md#replay). Reproduce the printed SDS 59 panel, audit electronic numbering and compare against the Cui series. Requires `pdftotext`. |
+| `bath`, `bath-audit`, `bath-compare`, `bath-direct` | [Isothermal solubility](BATH.md#replay). Reproduce the printed SDS 59 panel, audit electronic numbering and compare the Cui and Dyshin studies. Requires `pdftotext`. |
 | `acoustic` | [Three trials including the removal of withheld properties](../../lab-notebook/acoustic/REPLAY.md) |
 | `liquid-response` | [Mixture forecasts, previous system and inverse check](../../lab-notebook/liquid-response/REPLAY.md) |
 | `ternary-response` | [Composition, thermal and size transfers](../../lab-notebook/ternary-response/RESULTS.md) |

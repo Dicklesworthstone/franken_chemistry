@@ -145,6 +145,32 @@ class CommonBath(unittest.TestCase):
 
 
 class BathStudy(unittest.TestCase):
+    def test_neat_solvents_convert_moles_per_kg_and_bound_both_rounded_endpoints(self):
+        rows = study.neat_endpoints("0\t1.00000\n1.0000\t2.00000\n")
+        for name, m, mass in (("ethanol", 1, "46.069"), ("heptane", 2, "100.205")):
+            x, row = rows[name]
+            self.assertEqual(x, m*Fraction(mass)/(1000+m*Fraction(mass)))
+            for sign, bound in zip((-1, 1), row["x_first"], strict=True):
+                r = (m+sign*Fraction(1, 200000))*Fraction(mass)
+                limit = r/(1000+r)+sign*Fraction(1, 1000)
+                self.assertGreaterEqual(sign*(Fraction(bound)-limit), 0)
+                self.assertAlmostEqual(bound, float(limit), places=15)
+            self.assertAlmostEqual(row["temperature_K"][0], 298.035)
+            self.assertAlmostEqual(row["temperature_K"][1], 298.265)
+        for entry in ("0\t1.00000", "0.1\t1.00000\n1.0000\t2.00000", "1.0000\t2.00000\n0\t1.00000",
+                      "0\t1.0\n1.0000\t2.00000", "0\t0.00000\n1.0000\t1.00000"):
+            with self.subTest(entry=entry), self.assertRaises(DomainError):
+                study.neat_endpoints(entry)
+
+    def test_two_sources_can_force_two_misses_and_one_survives_temperature_stress(self):
+        data = [dict(temperature_K=[t, t], x_first=[x, x])
+                for t, x in ((300, .3), (300, .5), (305, .1), (310, .4))]
+        out = study.order_checks("solvent", data)
+        self.assertEqual(out["expanded"]["conflicting_pairs"], 3)
+        self.assertEqual(out["expanded"]["minimum_misses_lower_bound"], 2)
+        self.assertEqual(out["plus_3_K_each"]["conflicting_pairs"], 1)
+        self.assertEqual(out["plus_3_K_each"]["minimum_misses_lower_bound"], 1)
+
     def test_numbering_uses_a_printed_identity_check_not_fraction_magnitude(self):
         pages = [""]*max(study.PAGES)
         html = {}
