@@ -195,6 +195,10 @@ cpSync(join(root, "static"), out, { recursive: true, filter: (from) => !from.sta
 for (const [file, data] of built) emit(file, data);
 emit(engine, wasmBytes);
 if (existsSync(media)) cpSync(media, join(out, "media"), { recursive: true });
+// The share cards are generated (`bun run stills`) and untracked. Without them every page falls back to the home
+// card and its alt text, so the reviewed wording inventory (FW-61.06) no longer matches the rendered pages.
+else console.warn(`No share media at ${media}: pages use the home card, and the wording review will report ` +
+  "missing passages. Run `bun run stills` or set MEDIA_DIR to the release media.");
 for (const [font, pkg, file] of [
   ["inter-latin", "inter", "inter-latin-opsz-normal"],
   ["inter-greek", "inter", "inter-greek-opsz-normal"],
