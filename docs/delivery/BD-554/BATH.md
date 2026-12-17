@@ -1243,6 +1243,313 @@ These data cannot establish zero physical curvature. A more informative
 experiment would repeat the same three feeds at both pressures and
 report the covariance of the paired changes, including calibration drift.
 
+### Can the same readings explain the whole panel?
+
+**Yes, separately for each response shape.** Overlap on individual
+contrasts alone cannot show this. For example, two pressure changes
+can each fit only by moving their common starting measurement in opposite
+directions. [The shared reading check](solvent_resolution.py) uses one
+value for each cell throughout a panel. It was run after reveal.
+
+| Liquid with 1-butanol | T (K) | Zero shape | Density shape |
+|---|---:|---:|---:|
+| Cyclohexane | 313.15 | 0.167–0.200 | 0.172–0.208 |
+| 1-Hexene | 293.15 | 0.519–0.593 | 0.536–0.638 |
+| 1-Hexene | 313.15 | 0.432–0.569 | 0.435–0.570 |
+
+Each range brackets the **smallest common multiplier** on the reported
+Cp half-widths needed for that shape. Values are rounded outwards.
+For example, keeping less than 0.536 of every half-width around these
+same 293.15 K centers would exclude the density shape. Keeping 0.638
+suffices. These are sensitivity bounds with fixed density predictions.
+They do not assign probabilities to the shapes.
+
+Subtract the predicted contrasts, using zero at the starting pressure
+and at both anchors. The remaining columns must differ only by lines in
+composition. For the lower bound, fit a line to each pairwise difference
+with the two half-widths added. The largest required multiplier is necessary.
+For the upper bound, take the mean corrected value at each feed across
+pressures. Fit each column minus that common profile with a line and
+check all reconstructed cells simultaneously. For either fit the worst
+three-feed chord gives the required multiplier. The code constructs
+the slope and intercept and checks the witness using rational arithmetic.
+Separate shifts are allowed at each pressure. Neither shape requires
+more than the reported bands, even with a single shared reference column.
+
+### Which six readings would distinguish the predictions?
+
+**None of the 624 designs separated the models across the supplied density
+bands.** The most promising midpoint signal was for 1-hexene at 293.15 K.
+Its predicted contrast of −0.358 J/mol/K spans −9.762 to 9.047 under
+independent density variation. First constrain the temperature curvature
+of molar volume, for example by measuring the same feeds on a common
+density calibration and retaining the calibration covariance.
+
+The screen below uses only the density knots from the frozen projection,
+with no interpolation in composition. We chose these designs after the
+calorimetry comparison. A new test would need fresh specimens and a
+forecast frozen before measuring them.
+
+| Liquid with 1-butanol | T (K) | Choices | Best midpoint feeds, x of butanol | Pressures (MPa) | Contrast | Per-reading error below |
+|---|---:|---:|---|---|---:|---:|
+| Cyclohexane | 313.15 | 504 | 0.1, 0.4997, 0.8999 | 5 and 20 | −0.307 | 0.0383 |
+| 1-Hexene | 293.15 | 60 | 0.1, 0.4982, 0.6001 | 5 and 20 | −0.358 | 0.0446 |
+| 1-Hexene | 313.15 | 60 | 0.1, 0.6001, 0.8999 | 10 and 20 | 0.067 | 0.0084 |
+
+The last two columns are J/mol/K conditional on midpoint densities. If
+each Cp reading can err by e, the three weights at each pressure have
+absolute sum two. The contrast can therefore err by 4e. The predicted
+measurement ranges for zero and the density response are disjoint only
+when the separation exceeds 8e. The printed error limits round down.
+These are design targets. They exclude phase, interpolation and model errors.
+
+### Could rounding alone hide the pressure signal?
+
+**Yes, under rounding to the nearest 0.1 kg/m³.** The archived liquid
+density tables specify four significant digits. All values have three
+digits before the decimal point. The [calibration calculation](solvent_resolution.py)
+constructs a single alternative density grid for each study. Every value
+would round to the recorded number, yet all predicted pressure contrasts
+vanish together. The largest changes are below 0.04420 kg/m³ for the
+108 cyclohexane mixture readings and 0.04849 kg/m³ for the 80 1-hexene
+mixture readings. These witnesses show what the printed digits permit.
+The actual rounding rule and the original instrument readings are unknown.
+
+At fixed pressure convert each open density bin to an interval in molar
+volume. Give each feed and temperature one volume variable, including
+temperatures reused between baths. Require the second temperature
+difference to be affine in composition at each bath. Its pressure integral
+then has zero chord contrast. Maximize the minimum distance to the volume
+limits using the [rational phase solver](melt_window.py), invert the
+volumes and check all bins and slopes again. Failure to find this stronger
+witness would leave the pressure question open.
+
+### What would make a new pressure test informative?
+
+**First recover unrounded densities and characterize the error between
+readings.** The following scenarios replace the supplied density bands.
+They allow one additive calibration offset up to 0.65 kg/m³ in magnitude
+plus an individual error up to r for every density. The offset is the
+smallest reported half-width less half a printed digit. This is a
+sensitivity assumption. The publications do not establish that split.
+
+Each entry counts designs whose predicted contrast stays distinguishable
+from zero for **every** allowed error, under the stated interpolation.
+The first three columns assume exact calorimetry. The last allows
+0.01 J/mol/K absolute error per Cp reading. All scenarios reuse the same
+printed centers. A finer digit by itself cannot guarantee smaller errors.
+
+| Mixture with 1-butanol | Shared only | r = 0.05 | r = 0.04 | r = 0.005 with Cp error |
+|---|---:|---:|---:|---:|
+| Cyclohexane, 313.15 K | 504/504 | 0/504 | 0/504 | 55/504 |
+| 1-Hexene, 293.15 K | 60/60 | 0/60 | 0/60 | 27/60 |
+| 1-Hexene, 313.15 K | 60/60 | 0/60 | 0/60 | 0/60 |
+| 1-Hexene, paired baths | 120/120 | 0/120 | 4/120 | 22/120 |
+
+At r = 0.005, the most forgiving Cp target among these designs uses the
+293.15 K 1-hexene mixture at butanol mole fractions 0.1, 0.4982 and
+0.6001, at 5 and 20 MPa. The midpoint contrast is −0.358 J/mol/K.
+An error strictly below 0.03675 J/mol/K per Cp reading suffices in this
+scenario. The same design needs fresh blinded data to test the physics.
+
+Pairing the two baths instead uses twelve Cp readings. Weight each bath
+contrast in proportion to a/T₁ and b/T₂. The 2:1 and 1:2 ratios of a to b
+give volume coefficients proportional to (−2, 3, 0, −1) and (−1, 0, 3, −2).
+Each eliminates one shared density. The normalized Cp weights are positive
+and sum to one, so the same 8e separation rule applies. At r = 0.04
+the best Cp target uses the first combination at the same three feeds
+and 5 and 15 MPa. Below 0.001597 J/mol/K per reading suffices.
+At or above 0.001599 none of the 120 paired choices separates.
+
+For the bounds, write the contrast as a sum of c/ρ terms after combining
+all weights for each reading. For shared shift u, expand each reciprocal
+through u². The exact remainder is −c u³ / (ρ³ (ρ+u)). Sum the signed
+coefficients before bounding the remainder. At fixed u, to move toward
+zero change each density by another r times the sign of c times the sign
+of the nominal contrast. This follows from monotonicity of each reciprocal.
+Expanding at that corner retains the interaction between u and r. A lower
+bound on the signed gap proves separation. A corner reaching the competing
+range or crossing zero proves overlap by continuity. Otherwise return
+`unresolved`. These are post-reveal bounds on the **model response**.
+They exclude phase changes, interpolation error and changes in calibration
+between measurement runs.
+
+### Which original density should we recover first?
+
+**Start with the 742.7 kg/m³ entry at 293.15 K and 10 MPa in the
+1-hexene study.** The archive implies 49.82 mol% 1-butanol. The
+[dissertation assigns 50.18 mol%](#which-composition-was-prepared).
+Identify the sample by its preparation and run records before using
+either label. Establish how much uncertainty belongs to individual readings.
+With the reported bands treated as independent limits, **each of the
+188 densities can span its entire band** while the others adjust to
+make all the pressure contrasts vanish. Even perfect knowledge of one
+reading inside its band would leave that explanation possible.
+
+If only the last printed digit is uncertain, the answer changes. Use
+closed ±0.05 kg/m³ bins to include both rounding ties. For four readings
+the printed center is incompatible with jointly zero contrasts. All
+four are in the 1-hexene study at 293.15 K. The table uses the
+ThermoML coordinates from the original forecast and gives the required
+offset from the printed center in kg/m³, rounded outwards.
+
+| 1-Butanol mole fraction | Pressure (MPa) | Offset if all contrasts vanish |
+|---:|---:|---:|
+| 0.4982 | 10 | −0.05000 to −0.01750 |
+| 0.4982 | 15 | −0.05000 to −0.01715 |
+| 0.6001 | 10 | +0.00723 to +0.05000 |
+| 0.6001 | 15 | +0.00679 to +0.05000 |
+
+For the first reading, an original record within 0.010 kg/m³ of the
+printed value with at most 0.005 kg/m³ additional error would exclude
+joint zero. The whole recovered interval must miss the allowed offset
+range. Touching is inconclusive. Compare readings on the **original
+calibration**. A fresh instrument needs a link between calibrations.
+The four ranges are separate projections of one feasible set. One
+cannot freely combine their endpoints.
+
+The [inverse calculation](thermal_recheck.py) uses V = M/ρ at fixed
+composition. Each density band gives a volume interval. A single volume
+must serve every temperature window and pressure segment that uses it.
+Volume cannot increase upon isothermal compression of a stable liquid.
+At each adjacent temperature triple and each consecutive pressure pair,
+require the pressure trapezoid of the response to lie on a straight
+line in mole fraction. Opposite slopes can cancel across a pressure
+step. Requiring straight lines at both ends would discard that possibility.
+The [solver](melt_window.py) checks rational primal and dual witnesses
+at both extrema of every volume, then the calculator inverts the endpoints.
+
+For the frozen grids, zero contrasts at all 57 original targets are
+equivalent to these conditions under the original linear interpolation.
+Differences of cumulative changes give the individual pressure segments.
+The cyclohexane interpolation matrix is strictly diagonally dominant.
+For 1-hexene the first and third knot intervals each contain two distinct
+target feeds, which determine the values at their four ends. A feed in
+the last interval then fixes the fifth knot. Thus a straight line at
+every target forces the same line at every knot.
+
+Adding a possible common calibration shift of ±0.65 kg/m³ still excludes
+the same four centers. The sufficient distance for the first falls to
+0.01437 kg/m³. Also allowing 0.001 J/mol/K of pressure integration error
+per segment and composition chord leaves two exclusions and a first
+distance of 0.00768 kg/m³. At 0.01 J/mol/K even without a common shift,
+none remain. These are sensitivity tests. No experiment established the
+error split or a pressure integration bound.
+
+For a shared shift u with |u| ≤ s and reading d + e with |e| ≤ r,
+keep the unshifted volume exact. Expand the shift contribution at d
+as −Mu/d² + Mu²/d³. The remainder is bounded by
+Ms³/[d³(d−s)] + 2Msr/(d−r−s)³ using the reciprocal identity and the
+maximum second derivative over the band. Retain one linear u across
+the grid and sum the signed quadratic coefficients before bounding.
+This relaxation gives necessary ranges. A surviving range with a
+shared shift leaves compatibility unresolved.
+
+### Does pressure affect heat capacity at a fixed composition?
+
+In a smooth single liquid, differentiating molar Gibbs energy gives
+V = Gₚ and Cp = −T Gₜₜ, hence ∂Cp/∂P = −T Vₜₜ at fixed composition.
+For three temperatures with spacings a = T₀−T₋ and b = T₊−T₀, integrate
+twice by parts against a triangle with zero endpoints and height
+2/(a+b) at T₀. The triangular average of (T₀/T) ∂Cp/∂P is exactly
+
+```text
+2 T₀ / (a+b) × [(V₀−V₋)/a − (V₊−V₀)/b].
+```
+
+Volumes in cm³/mol give J/mol/K per MPa. This uses just one isobar
+and needs neither a temperature polynomial nor pressure interpolation.
+A negative average implies a negative slope somewhere in the window.
+The midpoint slope and the finite change to 20 MPa can still be unknown.
+
+Across the original grid, **6 of 116 windows are strictly negative**
+even with the reported bands. All six are at 5 MPa in 1-hexene with
+1-butanol mole fractions 0.1, 0.4003 or 0.4982. Each spans 273.15 to
+333.15 K with its peak at 293.15 or 313.15 K. The tightest separation
+from zero occurs at 0.1 and 313.15 K, with an interval of −0.42850 to
+−0.01961 J/mol/K per MPa. A response can be negative at every feed
+and still be linear in composition. The two findings are consistent.
+
+### Where should a replication check for a systematic offset?
+
+A separate post-reveal survey uses every interior composition on
+isobars with at least three temperatures. That covers 441 of 495
+cyclohexane readings and all 200 1-hexene readings. The remaining
+54 lack a third temperature. This expands the range of conditions
+and asks about local pressure slopes, independently at each pressure.
+
+* With the reported bands, 29 of 920 absolute windows exclude zero
+  and **0 of 21 isobars** exclude a straight line across compositions.
+* With only rounding, **8 of 21 isobars** exclude a straight line.
+  The pressures are 0.1, 20, 30, 50 and 60 MPa for cyclohexane and
+  30, 40 and 50 MPa for 1-hexene. The cyclohexane survey includes
+  temperatures absent from the frozen projection.
+
+On those eight isobars the calculation frees exactly one volume at
+a time, leaving all others in their rounding bins. Of 240 omissions,
+27 permit a straight line. At each of the three 1-hexene pressures,
+**only one of 20** works, always in the same disputed series at 333.15 K.
+The required offsets from the printed densities, rounded outwards, are
+
+| Pressure (MPa) | Offset (kg/m³) |
+|---:|---:|
+| 30 | −1.04560 to −0.78052 |
+| 40 | −1.14064 to −0.76123 |
+| 50 | −1.17440 to −0.73736 |
+
+All three ranges contain −1 kg/m³. This shows how one bias confined
+to a single composition and isotherm could mimic a repeated signal.
+These conditional offsets are **not corrections**. The calculation
+assumes a straight line to locate a potential confounder. It cannot
+diagnose an instrument fault, a transcription error or a physical cause.
+Check the corresponding source records and repeat this temperature
+series with independent calibration, randomized pressure order and
+phase checks. Include neighboring feeds and temperatures. To test
+transfer, freeze the prediction before collecting new calorimetry
+on those same mixtures over the same temperature window.
+
+### Which composition was prepared?
+
+**The two records disagree.** [Table 3.26 of Torín Ollarves's
+dissertation](https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=92)
+labels x₁ as 1-butanol. [ThermoML set 5](https://trc.nist.gov/ThermoML/10.1021/je301301j.html)
+specifies the 1-hexene fraction, so we take its complement. The
+[coordinate audit](solvent_coordinates.py) matches a series only if
+all four temperatures at all ten pressures have identical densities.
+All 200 archived interior densities match uniquely, yet four of the
+five labels differ.
+
+| Butanol fraction from ThermoML | Butanol fraction in Table 3.26 |
+|---:|---:|
+| 0.1000 | 0.1000 |
+| 0.4003 | 0.3999 |
+| 0.4982 | 0.5018 |
+| 0.6001 | 0.6000 |
+| 0.8999 | 0.9000 |
+
+Using the dissertation labels on the five matched series changes
+the rounding-only count of excluded centers from 4 to 6 out of 80.
+Adding its sixth series at 0.8689 gives 6 out of 96. In both checks
+the same 10 MPa entry ranks first with a sufficient distance below
+0.02410 kg/m³. The more conservative 0.01750 threshold works under
+either assignment. The three high-pressure omissions still single
+out that series at 333.15 K. With the stated ±0.7 kg/m³ density
+bands, joint zero survives and no center is excluded in either check.
+These are alternative analyses of overlapping records. The frozen
+coordinates and original scores remain unchanged.
+
+Could the extra digits of excess volume in Table 3.27 recover density
+precision? At each T and P the identity V − Vᴱ = x V₁ + (1−x) V₂
+requires a straight line in x, regardless of the two pure volumes.
+Allow every density to vary by ±0.7 kg/m³, every tabulated excess
+volume by half a final digit (±0.0005 cm³/mol) and any pure volumes.
+At the stated compositions and formula masses, the exact interval
+test admits a line in **0 of 40 conditions**, even on just the five
+matched series. The 0.6000 and 0.8689 excess columns also coincide
+in all 40 positions. Keep the derived table out of the calculation.
+This checks the consistency of the printed numbers under explicit
+bounds. It establishes neither the cause nor the true composition.
+
 ### Why three temperatures can mislead
 
 Let Δ denote a pressure change and F(T) = T₀ ΔCp(T)/T. With exact
@@ -1490,7 +1797,7 @@ feeds it used. Fewer than two retained readings give `insufficient`.
 
 ### Try the pressure calculations
 
-All seven requests are synthetic. Give pressure in Pa, density intervals
+All examples are synthetic. Give pressure in Pa, density intervals
 in kg/m³ and heat capacities in J/mol/K. Each isobar lists cold, middle
 and hot density bands in that order. The first request should give a
 Gibbs change of 200 J/mol and zero heat-capacity change.
@@ -1569,6 +1876,38 @@ Supply 3 to 64 strictly increasing interior feeds within the span of
     {"pressure_Pa":1000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]},
     {"pressure_Pa":3000000,"density_kg_m3":[[1010,1010],[1010,1010],[1010,1010]]}]}]}}
 ```
+
+To search for the most informative measurements, change the operation in
+that request to `calorimetry_design` and omit `feeds`. This example gives
+one choice and requires per-reading error below 1.5 J/mol/K. The search
+accepts 3 to 12 interior profiles at 2 to 8 pressures. It ranks choices
+at midpoint densities and independently over the supplied bands. A null
+`across_bands` means every density interval permits zero contrast.
+
+To test a different error model use `calorimetry_precision` with that
+same design input. Add `"shared_offset_kg_m3": 5`, `"reading_error_kg_m3": 2.51`
+and `"Cp_error_J_mol_K": 0.001` to `inputs`. This replaces each band by
+its midpoint plus the specified errors. The example still separates.
+The `best` design tolerates the largest proven individual density error
+at the requested Cp accuracy. `best_Cp` ranks the reverse question.
+The `impossible_from_*` limits apply to every choice searched. A null
+bound is inconclusive. For twelve readings also supply `adjacent` with
+the next `T_K` triplet and its `profiles`. Repeat the last two temperatures
+and their density bands exactly. This searches only the two paired
+combinations above. Run each triplet separately for single-bath results.
+
+For `calorimetry_recheck`, use the same design input without `feeds`.
+The example excludes joint zero. Enter the actual density intervals
+for each reading, 3 to 12 interior profiles, 3 to 6 increasing temperatures
+and 1 to 8 increasing pressures, up to 120 cells. Keep all temperatures
+in one grid. One pressure tests local slopes. Several test the changes
+over consecutive pressure trapezoids. Optional `shared_offset_kg_m3`
+adds one common error to the bands. Optional `quadrature_error_J_mol_K`
+limits integration error per segment and interior knot relative to the
+outer chord. Both default to zero. Inspect `absolute_isobars` separately
+from `joint_zero`. If `projections` is present, `strict_below_kg_m3`
+is a sufficient upper limit on the absolute recovered offset plus its
+remaining error. The inequality is strict.
 
 The first phase test is unresolved because the three volumes obey the
 lever rule. The second excludes the proposed tie under the specified
@@ -1939,9 +2278,28 @@ from the projection alone. Score verifies both locks before using Cp.
 mkdir curvature
 python3 -IB "$B/solvent_curvature.py" project >curvature/input.json
 (cd curvature && python3 -IB "$B/solvent_curvature.py" predict <input.json >forecast.json)
+(cd curvature && python3 -IB "$B/solvent_resolution.py" design <input.json >design.json)
+(cd curvature && python3 -IB "$B/solvent_resolution.py" precision <input.json >precision.json)
 shasum -a 256 curvature/*.json
 python3 -IB "$B/solvent_curvature.py" score
+python3 -IB "$B/solvent_resolution.py"
+python3 -IB "$B/solvent_resolution.py" screen | cmp - curvature/design.json
+python3 -IB "$B/solvent_resolution.py" calibration | cmp - curvature/precision.json
+(cd curvature && python3 -IB "$B/solvent_recheck.py" projected <input.json >recheck.json)
+python3 -IB "$B/solvent_recheck.py"
 ```
+
+The projected recheck reads only the locked density projection.
+The full replay repeats it and adds `extended_isobar_survey` from the
+same two source archives. Both are post-reveal diagnostics. The
+original prediction, measurement choices and scores stay frozen.
+
+For the separate coordinate audit, put the
+[Valladolid dissertation](https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content)
+in the private directory as `quarantine/Tesis1601-191120.pdf` alongside
+`je301301j.json`. Run `python3 -IB "$B/solvent_coordinates.py"` with
+`pdftotext` available. The replay checks both source hashes and reads
+Tables 3.26 and 3.27 from PDF pages 92, 93 and 96.
 
 ### Replay the 313.15 K vapor test
 

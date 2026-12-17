@@ -118,7 +118,13 @@ def check_certificate(A, b, multipliers, objective=None, point=None):
 
 def region_extrema(A, b, cost, budget):
     """Min and max witnesses for Ax <= b, x >= 0. Only a checked contradiction returns None."""
-    n, m = len(cost), len(A)
+    points = region_projections(A, b, [cost], budget)
+    return None if points is None else points[0]
+
+
+def region_projections(A, b, costs, budget):
+    """Reuse one feasible basis and pivot allowance. Certify each endpoint against the original rows."""
+    n, m = len(costs[0]), len(A)
     # Slack columns start as I and track the multipliers on the original rows.
     rows = [list(map(Fraction, row)) + [Fraction(i == k) for k in range(m)] + [Fraction(bound)]
             for i, (row, bound) in enumerate(zip(A, b, strict=True))]
@@ -164,7 +170,7 @@ def region_extrema(A, b, cost, budget):
             require(leaving, "unresolved unbounded phase objective")
             pivot(min(leaving)[2], j)
 
-    return maximize(scaled(-1, cost)), maximize(cost)
+    return [(maximize(scaled(-1, cost)), maximize(cost)) for cost in costs]
 
 
 def branches(cell, t, moles):

@@ -1,13 +1,196 @@
-"""Joint liquidus bounds with one pure melting curve per species."""
+"""Joint liquidus bounds and measurement choices for pressure panels."""
 from collections import defaultdict
 from decimal import Decimal, localcontext
 from fractions import Fraction
-from itertools import product
+from itertools import combinations, product
 from typing import NamedTuple
 
 from thermal_equilibrium import log_bound, outward
-from thermal_estimates import DomainError, check, report
-from thermal_pressure import pure_series, query, series, trace_key
+from thermal_estimates import DomainError, bounded, check, report
+from thermal_pressure import _density_paths, pure_series, query, series, trace_key
+
+
+def _design_levels(pair, molar_mass_g_mol, T_K, profiles):
+    fix = ("Provide 3 to 12 interior compositions measured at 2 to 8 shared pressures, "
+           "using density bands at three equally spaced temperatures in one liquid phase.")
+    check(isinstance(profiles, list) and 3 <= len(profiles) <= 12, "invalid design panel", fix)
+    paths, levels = _density_paths(pair, molar_mass_g_mol, T_K, profiles, fix)
+    check(0 < min(paths) and max(paths) < 1 and len(levels) <= 8, "unsupported design grid", fix)
+    return levels
+
+
+def _calorimetry_choices(pair, molar_mass_g_mol, T_K, profiles, *, calibration=False, adjacent=None):
+    levels = _design_levels(pair, molar_mass_g_mol, T_K, profiles)
+    cold, t, hot = (Fraction(str(v)) for v in T_K)
+    h = t-cold
+    if adjacent is None:
+        yield from _integrate_designs(pair, molar_mass_g_mol, profiles, levels, calibration, t/h**2, (-1, 2, -1))
+        return
+
+    fix = ("Supply the next triplet as adjacent with T_K and profiles. Repeat both shared "
+           "temperatures, compositions, pressures and density bands exactly.")
+    check(isinstance(adjacent, dict) and adjacent.keys() == {"T_K", "profiles"}, "invalid adjacent grid", fix)
+    other = _design_levels(pair, molar_mass_g_mol, **adjacent)
+    rows = {p["x_first"]: p["isobars"] for p in adjacent["profiles"]}
+    check(other == levels and T_K[1:] == adjacent["T_K"][:2] and rows.keys() == {p["x_first"] for p in profiles},
+          "inconsistent adjacent coordinates", fix)
+    joined = []
+    for p in profiles:
+        grid = []
+        for left, right in zip(p["isobars"], rows[p["x_first"]], strict=True):
+            lband, rband = left["density_kg_m3"], right["density_kg_m3"]
+            check(lband[1:] == rband[:2], "different densities for a shared cell", fix)
+            grid.append(dict(density_kg_m3=lband+rband[2:]))
+        joined.append(dict(x_first=p["x_first"], isobars=grid))
+    # Superpose adjacent second differences before varying the same
+    # reading twice. Each of these ratios eliminates one shared cell.
+    for a, b in ((2, 1), (1, 2)):
+        total = a*hot+b*t
+        stencil = (-a, 2*a-b, 2*b-a, -b)
+        scale = t*hot/(total*h**2)
+        for design, mid, moments in _integrate_designs(pair, molar_mass_g_mol, joined, levels, True, scale, stencil):
+            design["Cp_weights"] = [float(a*hot/total), float(b*t/total)]
+            design["volume_stencil"] = list(stencil)
+            yield design, mid, moments
+
+
+def _integrate_designs(pair, molar_mass_g_mol, profiles, levels, calibration, scale, stencil):
+
+    # Keep the pressure integral rational for ranking. A vanishing chord
+    # must not acquire a fictitious precision target from cancellation.
+    m, n = (Fraction(str(molar_mass_g_mol[k])) for k in pair)
+    cumulative = {}
+    minimum = None
+    for profile in profiles:
+        x = Fraction(str(profile["x_first"]))
+        mass = x*m+(1-x)*n
+        totals = [(0,)*5 if calibration else (0,)*3]
+        prev = None
+        for i, row in enumerate(profile["isobars"]):
+            densities = [(Fraction(str(lo)), Fraction(str(hi))) for lo, hi in row["density_kg_m3"]]
+            centers = [(lo+hi)/2 for lo, hi in densities]
+            minimum = min(centers) if minimum is None else min(minimum, *centers)
+            # -T V_TT in J/mol/K per MPa. Every term is a signed
+            # coefficient divided by density, including both endpoint knots.
+            terms = [(scale*1000*mass*w, d) for w, d in zip(stencil, centers, strict=True)]
+            mid = sum(c/d for c, d in terms)
+            if calibration:
+                derivative = (mid, -sum(c/d**2 for c, d in terms), sum(c/d**3 for c, d in terms),
+                              sum(abs(c)/d**2 for c, d in terms), sum(abs(c)/d**3 for c, d in terms))
+            else:
+                a, b, c = [(1000*mass/hi, 1000*mass/lo) for lo, hi in densities]
+                derivative = (mid, scale*(2*b[0]-a[1]-c[1]), scale*(2*b[1]-a[0]-c[0]))
+            if prev is not None:
+                half = (Fraction(str(levels[i]))-Fraction(str(levels[i-1])))/2000000
+                totals.append(tuple(v+half*(p+q) for v, p, q in zip(totals[-1], prev, derivative, strict=True)))
+            prev = derivative
+        cumulative[x] = totals
+
+    for i, j in combinations(range(len(levels)), 2):
+        # Subtract like extrema: shared earlier trapezoids cancel exactly.
+        change = {x: tuple(b-a for a, b in zip(v[i], v[j], strict=True)) for x, v in cumulative.items()}
+        for a, x, b in combinations(sorted(change), 3):
+            w = (x-a)/(b-a)
+            anchors = [(1-w)*u+w*v for u, v in zip(change[a], change[b], strict=True)]
+            mid = change[x][0]-anchors[0]
+            design = dict(feeds=list(map(float, (a, x, b))), pressures_Pa=[levels[i], levels[j]], estimate=float(mid))
+            if calibration:
+                # The shared coefficients cancel with their signs. Independent
+                # errors can align, so their absolute sensitivities add.
+                yield design, mid, (change[x][1]-anchors[1], change[x][2]-anchors[2],
+                                    change[x][3]+anchors[3], change[x][4]+anchors[4], minimum)
+            else:
+                yield design, mid, (change[x][1]-anchors[2], change[x][2]-anchors[1])
+
+
+def calorimetry_design(pair, molar_mass_g_mol, T_K, profiles):
+    """Choose three density knots and two pressures to distinguish curvature from zero."""
+    best = stable = None
+    count = 0
+    for design, mid, (lo, hi) in _calorimetry_choices(pair, molar_mass_g_mol, T_K, profiles):
+        separation = max(0, lo, -hi)
+        count += 1
+        # Each response has a six-cell contrast with L1 norm four.
+        # Disjoint prediction bands require 8 times the error below the gap.
+        design["interval"] = [float(lo), float(hi)]
+        if mid and (not best or abs(mid) > best[0]):
+            best = abs(mid), dict(design, strict_half_width_J_mol_K=float(abs(mid)/8))
+        if separation and (not stable or separation > stable[0]):
+            stable = separation, dict(design, strict_half_width_J_mol_K=float(separation/8))
+    return report(pair=pair, T_K=T_K[1], choices=count, midpoint=best and best[1], across_bands=stable and stable[1],
+                  basis="Three feeds at two pressures. To separate zero from predicted curvature, every "
+                        "Cp reading needs absolute error strictly below the stated half-width. Null means "
+                        "no separation. Density variation only, conditional on the volume interpolation and phase.")
+
+
+def calorimetry_precision(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3, reading_error_kg_m3,
+                          Cp_error_J_mol_K=0, adjacent=None):
+    """Bracket tolerable independent density error for six- or twelve-reading designs."""
+    errors = shared_offset_kg_m3, reading_error_kg_m3, Cp_error_J_mol_K
+    fix = ("Supply nonnegative absolute error limits and keep the sum of shared and per-reading "
+           "density errors below every midpoint density.")
+    check(all(bounded(v, 0, 1e6) for v in errors), "invalid absolute error", fix)
+    s, r, cp = (Fraction(str(v)) for v in errors)
+    best = best_cp = None
+    ceiling = cp_ceiling = separated = overlap = count = 0
+    choices = _calorimetry_choices(pair, molar_mass_g_mol, T_K, profiles, calibration=True, adjacent=adjacent)
+    for design, mid, moments in choices:
+        linear, quadratic, k, absolute_quadratic, d = moments
+        check(s+r < d, "density could reach zero", fix)
+        count += 1
+        # Expand c/(rho+e) through e², with |e| <= s. Bound the exact
+        # remainder |c e³/(rho³ (rho+e))| only after signed cancellation.
+        drift = s*abs(linear)+s**2*abs(quadratic)+s**3*k/(d*(d-s))
+        margin = abs(mid)-8*cp
+        gap = margin-drift
+        # Each independent change is <= r |c| / ((rho-s)(rho-s-r)).
+        # Sum and invert using the panel minimum d. Strict inequality
+        # excludes touching measurement intervals, even at zero error.
+        sensitivity = k*(d/(d-s))**2
+        # At fixed r the closest signed corner uses density changes
+        # e + sign(mid*c)*r. Keep the 2er cross term: the shared offset
+        # moving the center toward zero can also reduce its sensitivity.
+        sign = 1 if mid >= 0 else -1
+        center = abs(mid)-r*k+sign*r**2*quadratic
+        tilt = s*abs(sign*linear+2*r*absolute_quadratic)
+        remainder = (s+r)**3*k/(d*(d-s-r))
+        lower = max(abs(mid)-drift-r*sensitivity/(1-r/(d-s)),
+                    center-tilt-s**2*abs(quadratic)-remainder)
+        cp_limit = lower/8
+        if cp_limit > 0 and (not best_cp or cp_limit > best_cp[0]):
+            best_cp = cp_limit, dict(design, sufficient_below_J_mol_K=outward(cp_limit, True))
+        if cp_limit > cp:
+            separated += 1
+        if gap > 0 or cp_limit > cp:
+            limit = gap/(sensitivity+gap/(d-s)) if gap > 0 else 0
+            # Separation at r implies separation for every smaller box.
+            if cp_limit > cp:
+                limit = max(limit, r)
+            if not best or limit > best[0]:
+                best = limit, dict(design, sufficient_below_kg_m3=outward(limit, True),
+                                   shared_change_bound_J_mol_K=outward(drift, False))
+        # A counterexample needs only zero shared offset. Move every
+        # reciprocal toward closing the gap. Continuity gives overlap
+        # once r*k/(1+r/d) reaches the margin.
+        # The endpoint minimizing the linear term gives another witness.
+        upper = min(abs(mid)-r*k/(1+r/d), center-tilt+sign*s**2*quadratic+remainder)
+        cp_ceiling = max(cp_ceiling, upper/8)
+        if upper <= 8*cp:
+            overlap += 1
+        if ceiling is not None and margin > 0:
+            ceiling = max(ceiling, margin/(k-margin/d)) if margin < k*(d-s)/(1+(d-s)/d) else None
+    return report(pair=pair, Cp_T_K=T_K[1:] if adjacent else [T_K[1]], choices=count, separated=separated, overlap=overlap,
+                  unresolved=count-separated-overlap, best=best and best[1],
+                  impossible_from_kg_m3=None if ceiling is None else outward(ceiling, False),
+                  best_Cp=best_cp and best_cp[1], impossible_from_J_mol_K=outward(cp_ceiling, False),
+                  shared_offset_kg_m3=shared_offset_kg_m3, reading_error_kg_m3=reading_error_kg_m3,
+                  Cp_error_J_mol_K=Cp_error_J_mol_K,
+                  basis="Replace density bands by their midpoints plus one common additive offset and "
+                        "individual errors. Count disjoint contrast ranges at these limits for a single bath "
+                        "or both adjacent-bath combinations that eliminate one shared density. "
+                        "Vary one error at a time, holding the others fixed. Best ranks density tolerance, "
+                        "best_Cp ranks calorimetry. Impossibility applies to all searched designs within "
+                        "the positive-density domain. Null means no such bound.")
 
 
 REPAIR = ("Supply both pure melting bands at every mixture condition. Check pressure, "

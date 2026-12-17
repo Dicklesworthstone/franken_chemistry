@@ -76,6 +76,11 @@ REPLAYS = {
     "density-replication": ROOT / "docs/delivery/BD-554/solvent_compression.py",
     "density-curvature": ROOT / "docs/delivery/BD-554/solvent_curvature.py",
     "density-affine": ROOT / "docs/delivery/BD-554/solvent_affine.py",
+    "density-resolution": ROOT / "docs/delivery/BD-554/solvent_resolution.py",
+    "density-screen": ROOT / "docs/delivery/BD-554/solvent_resolution.py",
+    "density-calibration": ROOT / "docs/delivery/BD-554/solvent_resolution.py",
+    "density-recheck": ROOT / "docs/delivery/BD-554/solvent_recheck.py",
+    "density-coordinates": ROOT / "docs/delivery/BD-554/solvent_coordinates.py",
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
@@ -152,6 +157,11 @@ REPORT_HASHES = {
     "density-replication": "2d7524ad0817901d172639a8cc770dc8263347a03f45c360233b68fefad20eb5",
     "density-curvature": "2333a90ef77fcfd3e8db8b4eb50583a72fe87c1e2973d70a6d47d12416914442",
     "density-affine": "b5ef11bd63b9a66b244b7ca53808fc696c6fe70393629743762041413f6f3781",
+    "density-resolution": "7af6dbbc261a5229d1392c11bcf76715cb2b78608e1e8f0cea3fe7c71974ac60",
+    "density-screen": "44470109f38fe508739a63375a9f3cceb7b4368462ff2d0c448cf8dc7c0e6e4c",
+    "density-calibration": "90889ffef29eb76cc06a669bd50b63348f64a804d6bceb1738fed0875d017b03",
+    "density-recheck": "13c6979113f3d893028bb2e58215a54cbfb45565287760d9e5363bd3be1afe43",
+    "density-coordinates": "10288d9127bc7bd6a529430c7e6c79ea39701c598b73df8552582bbbb95d6169",
     "alcohol": "b7117c0c741b1d20cac46a52cf8a3aefbef7673621290ef1ad385d682f28a994",
     "alcohol-stability": "355ace8fc9b36b511f482977ca6cc7dc2f9f5136861a6a293a262ee08dd03173",
     "alcohol-forms": "61256639c2019c0ddf0ecef318f6e9da1ad67d7a3010990d8b7d28620a240cc9",
@@ -279,7 +289,7 @@ def replay_sources(name, workspace):
         command.append(name.removeprefix("capacity-"))
     elif name in ("phase-score", "phase-diagnostic"):
         command.append(name.removeprefix("phase-"))
-    elif name in ("density-score", "density-second-score", "density-diagnostic"):
+    elif name in ("density-score", "density-second-score", "density-diagnostic", "density-screen", "density-calibration"):
         command.append(name.removeprefix("density-"))
     elif name in ("density-replication", "density-curvature"):
         command.append("score")

@@ -11,6 +11,7 @@ import thermal_crystal as crystal
 import thermal_equilibrium as equilibrium
 import thermal_pressure
 import thermal_panel
+import thermal_recheck
 import thermal_activity as activity
 import thermal_flash
 import thermal_cloud
@@ -525,6 +526,9 @@ def calculate(op, args):
                  "calorimetry_average": thermal_pressure.calorimetry_average,
                  "mixture_calorimetry": thermal_pressure.mixture_calorimetry,
                  "pressure_contrasts": thermal_pressure.pressure_contrasts,
+                 "calorimetry_design": thermal_panel.calorimetry_design,
+                 "calorimetry_precision": thermal_panel.calorimetry_precision,
+                 "calorimetry_recheck": thermal_recheck.calorimetry_recheck,
                  "pressure_closure": thermal_pressure.pressure_closure,
                  "vapor_reference_ceiling": thermal_entropy.vapor_reference_ceiling,
                  "capacity_shape": thermal_entropy.capacity_shape,

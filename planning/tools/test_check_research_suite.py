@@ -104,7 +104,8 @@ class LocalReplays(unittest.TestCase):
                      "vapor-score", "vapor-replication", "vapor-entropy", "vapor-chords", "vapor-equilibrium",
                      "capacity-score", "capacity-diagnostic", "phase-score", "phase-diagnostic",
                      "density-score", "density-second-score", "density-diagnostic", "density-replication",
-                     "density-curvature", "density-affine")}
+                     "density-curvature", "density-affine", "density-resolution", "density-screen", "density-calibration",
+                     "density-recheck", "density-coordinates")}
         with redirect_stdout(log), redirect_stderr(log):
             failed = suite.run_replays(selected, self.workspace)
         self.assertEqual(failed, len(selected))

@@ -1,0 +1,220 @@
+"""Which original density readings could rule out a jointly affine pressure response?"""
+from fractions import Fraction
+from itertools import combinations, pairwise, product
+
+from thermal_equilibrium import outward
+from thermal_estimates import bounded, check, mw, report
+from thermal_pressure import _molar_mass, _volume
+
+FIX = ("Supply one rectangular grid in a smooth liquid phase, with 3 to 12 interior mole fractions, "
+       "3 to 6 increasing temperatures in K and 1 to 8 increasing shared pressures in Pa. "
+       "Use at most 120 density bands and bound any additional common offset separately.")
+
+
+def _grid(pair, masses, temps, profiles, shift):
+    check(isinstance(temps, list) and 3 <= len(temps) <= 6 and all(bounded(t, 1, 10000) for t in temps)
+          and isinstance(profiles, list) and 3 <= len(profiles) <= 12, "invalid recheck grid", FIX)
+    ts = [Fraction(str(t)) for t in temps]
+    check(all(b-a >= Fraction(1, 10000) for a, b in pairwise(ts)), "unresolved temperature step", FIX)
+    mass, bands, levels = {}, {}, []
+    for profile in profiles:
+        check(isinstance(profile, dict) and profile.keys() == {"x_first", "isobars"}, "invalid profile", FIX)
+        x, rows = profile["x_first"], profile["isobars"]
+        _molar_mass(pair, masses, x, FIX)
+        x = Fraction(str(x))
+        check(0 < x < 1 and x not in mass and isinstance(rows, list) and 1 <= len(rows) <= 8
+              and len(rows)*len(ts)*len(profiles) <= 120, "invalid composition or panel size", FIX)
+        a, b = (Fraction(str(masses[k])) for k in pair)
+        mass[x] = 1000*(x*a+(1-x)*b)
+        pressures = []
+        for row in rows:
+            check(isinstance(row, dict) and row.keys() == {"pressure_Pa", "density_kg_m3"}
+                  and bounded(row["pressure_Pa"], 1, 1e10) and isinstance(row["density_kg_m3"], list)
+                  and len(row["density_kg_m3"]) == len(ts), "incomplete isobar", FIX)
+            p = row["pressure_Pa"]
+            check(not pressures or pressures[-1] < p, "pressures must increase", FIX)
+            pressures.append(p)
+            for t, band in zip(ts, row["density_kg_m3"], strict=True):
+                _volume(1, band, FIX)
+                lo, hi = (Fraction(str(v)) for v in band)
+                check(lo > shift, "density could reach zero", FIX)
+                bands[x, t, p] = lo, hi
+        check(not levels or levels == pressures, "unaligned pressure grids", FIX)
+        levels = pressures
+    return sorted(mass), ts, levels, mass, bands
+
+
+def _window(cold, t, hot):
+    # Integrating -t V'' against the triangular kernel of area one gives
+    # these coefficients, including when the two half-widths differ.
+    a, b = t-cold, hot-t
+    return {cold: -2*t/(a*(a+b)), t: 2*t/(a*b), hot: -2*t/(b*(a+b))}
+
+
+def _corner(terms, shift, sign):
+    # At any fixed calibration, the minimizing (+1) or maximizing (-1)
+    # density corner is determined by the coefficient signs alone.
+    edge = [(c, hi if c*sign > 0 else lo) for c, (lo, hi) in terms]
+    value = sum(c/d for c, d in edge)
+    if not shift:
+        return value
+    drift = (shift*abs(sum(c/d**2 for c, d in edge))
+             + shift**2*abs(sum(c/d**3 for c, d in edge))
+             + shift**3*sum(abs(c)/(d**3*(d-shift)) for c, d in edge))
+    box = sum(c/(d+shift if sign*c > 0 else d-shift) for c, d in edge)
+    return sign*max(sign*box, sign*value-drift)
+
+
+def _absolute(xs, ts, ps, mass, bands, shift):
+    """Local slopes need no pressure quadrature and no reference compositions."""
+    count = 0
+    resolved = []
+    best = None
+    for x, p, triple in product(xs, ps, combinations(ts, 3)):
+        terms = [(weight*mass[x], bands[x, t, p]) for t, weight in _window(*triple).items()]
+        low, high = (_corner(terms, shift, sign) for sign in (1, -1))
+        count += 1
+        gap = max(low, -high)
+        if gap > 0:
+            row = {"x_first": float(x), "pressure_Pa": p, "T_K": list(map(float, triple)),
+                   "interval_J_mol_K_MPa": [outward(low, True), outward(high, False)]}
+            resolved.append(row)
+            if best is None or gap > best[0]:
+                best = gap, row
+    return {"windows": count, "excludes_zero": len(resolved), "strongest": best and best[1],
+            "resolved": resolved}
+
+
+def _project(xs, ts, ps, mass, bands, shift, tolerance, *, release=None):
+    keys = list(product(xs, ts, ps))
+    index = {key: i for i, key in enumerate(keys)}
+    n = len(keys)
+    # Coordinates are unshifted volume increments, then u+s for |u| <= s.
+    # Keep one unknown for each reading across every window and segment.
+    lower, upper, slope, quadratic, remainder = [], [], [], [], []
+    for x, t, p in keys:
+        lo, hi = bands[x, t, p]
+        lower.append(mass[x]/hi)
+        upper.append(mass[x]/lo)
+        d = (lo+hi)/2
+        slope.append(mass[x]/d**2)
+        quadratic.append(mass[x]/d**3)
+        # Expand V(d+u)-V(d) through u², with exact cubic remainder.
+        # Replacing d by d+e in that difference costs at most
+        # sup |V''| |u e|. Keep both shared coefficients signed until
+        # the full pressure, composition and temperature sum is formed.
+        remainder.append(mass[x]*(shift**3/(d**3*(d-shift))+shift*(hi-lo)/(lo-shift)**3))
+    size = n+bool(shift)
+    unit = [[int(i == j) for j in range(size)] for i in range(size)]
+    rows = unit.copy()
+    rhs = [b-a for a, b in zip(lower, upper, strict=True)]
+    targets = range(n)
+    if release is not None:
+        # Leave exactly one volume free on a single isobar. Each reading
+        # occurs in a nontrivial chord with eight other bounded volumes.
+        # The LP still imposes V >= 0. Check strict positivity below.
+        check(len(ps) == 1 and not shift and not tolerance, "invalid single-reading diagnostic", FIX)
+        i = index[release]
+        targets = [i]
+        lower[i] = 0
+        rows.pop(i)
+        rhs.pop(i)
+    if shift:
+        rhs.append(2*shift)
+
+    for p, q in pairwise(ps):
+        # Mechanical stability requires nonincreasing volume. The common
+        # offset cancels from the ordering of the corresponding densities.
+        for x, t in product(xs, ts):
+            i, j = index[x, t, p], index[x, t, q]
+            if upper[j] > lower[i]:
+                rows.append(mw["difference"](unit[j], unit[i]))
+                rhs.append(lower[i]-lower[j])
+
+    # One pressure tests the local derivative directly. With several, a
+    # vanishing integral does not require vanishing endpoint derivatives.
+    segments = [((p, q), (Fraction(str(q))-Fraction(str(p)))/2_000_000) for p, q in pairwise(ps)]
+    for levels, factor in segments or [(ps, 1)]:
+        for x, triple in product(xs[1:-1], zip(ts, ts[1:], ts[2:])):
+            w = (x-xs[0])/(xs[-1]-xs[0])
+            coeff = [0]*n
+            for (z, c), (t, k), level in product(((xs[0], w-1), (x, 1), (xs[-1], -w)),
+                                                  _window(*triple).items(), levels):
+                coeff[index[z, t, level]] = factor*c*k
+            common = mw["dot"](coeff, slope)
+            center = mw["dot"](coeff, lower)+shift*common
+            slack = tolerance+mw["dot"](map(abs, coeff), remainder)+shift**2*abs(mw["dot"](coeff, quadratic))
+            if shift:
+                coeff.append(-common)
+            rows.extend((coeff, [-v for v in coeff]))
+            rhs.extend((slack-center, slack+center))
+
+    try:
+        points = mw["region_projections"](rows, rhs, [unit[i] for i in targets], iter(range(20000)))
+    except (ArithmeticError, ValueError) as err:
+        check(False, f"unresolved joint projections ({err})",
+              "Use a smaller panel or tighter measured density bands. No partial ranges returned.")
+    if points is None:
+        return None
+    projections = []
+    for i, (left, right) in zip(targets, points, strict=True):
+        x, t, p = keys[i]
+        lo, hi = bands[x, t, p]
+        d = (lo+hi)/2
+        check(lower[i]+left[i] > 0, "unbounded density for omitted reading", FIX)
+        # These are reading errors relative to the same calibration, not
+        # errors relative to a newly calibrated instrument.
+        a = mass[x]/(lower[i]+right[i])-d
+        b = mass[x]/(lower[i]+left[i])-d
+        gap = max(a, -b, Fraction(0))
+        projections.append((gap, {"x_first": float(x), "T_K": float(t), "pressure_Pa": p,
+                                  "offset_kg_m3": [outward(a, True), outward(b, False)],
+                                  "center_excluded": gap > 0, "strict_below_kg_m3": outward(gap, True)}))
+    return [row for _, row in sorted(projections, key=lambda entry: -entry[0])]
+
+
+def single_exceptions(pair, molar_mass_g_mol, T_K, profiles):
+    """After local exclusion, which one missing reading could restore compatibility?"""
+    grid = _grid(pair, molar_mass_g_mol, T_K, profiles, 0)
+    xs, ts, ps, _, _ = grid
+    check(len(ps) == 1, "release one reading on one isobar only", FIX)
+    candidates = []
+    for key in product(xs, ts, ps):
+        interval = _project(*grid, 0, 0, release=key)
+        if interval:
+            candidates.extend(interval)
+    return {"tried": len(xs)*len(ts), "compatible_if_omitted": candidates}
+
+
+def calorimetry_recheck(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0,
+                        quadrature_error_J_mol_K=0):
+    """Project the simultaneous zero-contrast hypothesis onto each original reading."""
+    check(bounded(shared_offset_kg_m3, 0, 1e6) and bounded(quadrature_error_J_mol_K, 0, 1e6),
+          "invalid error limit", "Supply nonnegative absolute calibration and pressure integration bounds.")
+    shift, tolerance = (Fraction(str(v)) for v in (shared_offset_kg_m3, quadrature_error_J_mol_K))
+    grid = _grid(pair, molar_mass_g_mol, T_K, profiles, shift)
+    xs, ts, ps, _, bands = grid
+    check(len(ps) > 1 or not tolerance, "no pressure quadrature for a single isobar",
+          "Omit quadrature_error_J_mol_K or supply multiple pressures.")
+    for x, t in product(xs, ts):
+        floor = 0
+        for p in ps:
+            lo, hi = bands[x, t, p]
+            floor = max(floor, lo)
+            check(floor <= hi, "density must not decrease under compression",
+                  "Check the isotherm, pressure order, phase and density intervals before testing Cp.")
+    ranges = _project(*grid, shift, tolerance)
+    status = "excluded" if ranges is None else "unresolved" if shift else "compatible"
+    return report(pair=pair, T_K=T_K, pressures_Pa=ps, cells=len(bands), joint_zero=status,
+                  observable="local_slope" if len(ps) == 1 else "pressure_change",
+                  projections=ranges, centers_excluded=None if ranges is None else
+                  sum(row["center_excluded"] for row in ranges),
+                  absolute_isobars=_absolute(*grid, shift), shared_offset_kg_m3=shared_offset_kg_m3,
+                  quadrature_error_J_mol_K=quadrature_error_J_mol_K,
+                  basis="Triangular average of T_mid/T times the pressure slope of Cp. Absolute slopes "
+                        "use individual isobars. Joint zero tests affine-in-feed slopes on one isobar or "
+                        "changes on consecutive pressure trapezoids for adjacent temperature triples, with "
+                        "one error allowance per chord and segment. Closed density bands, nonincreasing volume in pressure, "
+                        "fixed coordinates and one smooth liquid. Projections are separate offsets from "
+                        "band centers before a common calibration shift. With shift they are outer bounds. "
+                        "No point Cp, simultaneous coverage or phase inference.")

@@ -336,11 +336,14 @@ This is the balance-box subset of ADR-090 and INV-DATA-90. It does not cover gen
 partial stream retention or a population law. The [counted example](../../docs/delivery/BD-554/counted/README.md)
 describes the report format and the off-graph thermal and reversible-network consumers.
 
+`--save-point NEW_FILE` before `--balance-point` preserves a single labelled selection and any indicated
+article mass. `--replay-point FILE` re-evaluates the selection without inferring a distribution.
 `--save-sample NEW_FILE` before `--empirical` stores the counted feed and any final readings together.
-The command creates a new file only after validating every report. `--replay-sample FILE` requires the
-original recipe and weighing bytes, checks the file digest and reconstructs the results, including any
-newly requested checks. The binary input is limited to 2 MiB. Its checksum detects corruption but gives
-no assurance of authorship. At most one of the recipe, weighing and replay inputs may use standard input.
+Use `--replay-sample FILE` for that format, even for one observation with count one.
+Both modes create a new file only after validating every report. Replay requires the original recipe and
+weighing bytes, checks the file kind and digest and reconstructs the results, including newly requested
+checks. The binary input is limited to 2 MiB. Its checksum detects corruption but gives no assurance of
+authorship. At most one of the recipe, weighing and replay inputs may use standard input.
 
 Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
 Header components, arrays and inline tables share a nesting limit of 16. Inline tables are closed at their
