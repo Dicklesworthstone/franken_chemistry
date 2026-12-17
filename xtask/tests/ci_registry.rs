@@ -142,7 +142,7 @@ fn merge_runs_the_bridge_edge_tables_in_the_bridge_workspace() {
     use xtask::ci::run::bridge_test_args;
 
     let merge = registry::lane_entries(REGISTRY, Lane::Merge);
-    let entry = **merge.iter().find(|e| e.name == "bridge-edges").unwrap();
+    let entry = *merge.iter().find(|e| e.name == "bridge-edges").unwrap();
     let Kind::Bridge {
         manifest,
         package,
