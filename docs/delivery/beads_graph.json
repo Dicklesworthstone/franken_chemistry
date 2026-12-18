@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 694,
- "br_issues": 3257,
+ "br_issues": 3550,
  "br_blocks_edges": 694,
  "beads": [
   {
@@ -26982,7 +26982,14 @@
   {
    "ref": "FW-60.02",
    "br": "fc-bd-001-fw-60-calibrated-gates-13nif.2",
-   "depends_on": []
+   "depends_on": [
+    "fc-bd-001-fw-60-calibrated-gates-13nif.10",
+    "fc-bd-001-fw-60-calibrated-gates-13nif.11",
+    "fc-bd-001-fw-60-calibrated-gates-13nif.12",
+    "fc-bd-001-fw-60-calibrated-gates-13nif.7",
+    "fc-bd-001-fw-60-calibrated-gates-13nif.8",
+    "fc-bd-001-fw-60-calibrated-gates-13nif.9"
+   ]
   },
   {
    "ref": "FW-60.03",
@@ -27062,7 +27069,8 @@
     "FW-61.03",
     "FW-61.04",
     "FW-61.05",
-    "FW-61.06"
+    "FW-61.06",
+    "fc-bd-001-dqjjk"
    ]
   },
   {
@@ -27098,6 +27106,298 @@
     "FW-62.01",
     "FW-62.02",
     "FW-62.03"
+   ]
+  },
+  {
+   "ref": "FW-63",
+   "br": "fc-bd-001-1r9tp",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-63.01",
+   "br": "fc-bd-001-1r9tp.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-63.02",
+   "br": "fc-bd-001-1r9tp.2",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-63.03",
+   "br": "fc-bd-001-1r9tp.3",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-63.04",
+   "br": "fc-bd-001-1r9tp.4",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-63.05",
+   "br": "fc-bd-001-1r9tp.5",
+   "depends_on": [
+    "FW-63.01",
+    "FW-63.02",
+    "FW-63.03",
+    "FW-63.04"
+   ]
+  },
+  {
+   "ref": "FW-64",
+   "br": "fc-bd-001-nb3us",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-64.01",
+   "br": "fc-bd-001-nb3us.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-64.02",
+   "br": "fc-bd-001-nb3us.2",
+   "depends_on": [
+    "FW-64.01"
+   ]
+  },
+  {
+   "ref": "FW-64.03",
+   "br": "fc-bd-001-nb3us.3",
+   "depends_on": [
+    "FW-58.03"
+   ]
+  },
+  {
+   "ref": "FW-64.04",
+   "br": "fc-bd-001-nb3us.4",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-64.05",
+   "br": "fc-bd-001-nb3us.5",
+   "depends_on": [
+    "FW-64.01",
+    "FW-64.02",
+    "FW-64.03",
+    "FW-64.04"
+   ]
+  },
+  {
+   "ref": "FW-65",
+   "br": "fc-bd-001-sbgb6",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-65.01",
+   "br": "fc-bd-001-sbgb6.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-65.02",
+   "br": "fc-bd-001-sbgb6.2",
+   "depends_on": [
+    "FW-65.01"
+   ]
+  },
+  {
+   "ref": "FW-65.03",
+   "br": "fc-bd-001-sbgb6.3",
+   "depends_on": [
+    "FW-65.01"
+   ]
+  },
+  {
+   "ref": "FW-65.04",
+   "br": "fc-bd-001-sbgb6.4",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-65.05",
+   "br": "fc-bd-001-sbgb6.5",
+   "depends_on": [
+    "FW-65.01",
+    "FW-65.02",
+    "FW-65.03",
+    "FW-65.04"
+   ]
+  },
+  {
+   "ref": "FW-66",
+   "br": "fc-bd-001-g2p07",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-66.01",
+   "br": "fc-bd-001-g2p07.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-66.02",
+   "br": "fc-bd-001-g2p07.2",
+   "depends_on": [
+    "FW-66.01"
+   ]
+  },
+  {
+   "ref": "FW-66.03",
+   "br": "fc-bd-001-g2p07.3",
+   "depends_on": [
+    "FW-66.01"
+   ]
+  },
+  {
+   "ref": "FW-66.04",
+   "br": "fc-bd-001-g2p07.4",
+   "depends_on": [
+    "FW-66.01",
+    "FW-66.02",
+    "FW-66.03"
+   ]
+  },
+  {
+   "ref": "FW-67",
+   "br": "fc-bd-001-v7hm7",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-67.01",
+   "br": "fc-bd-001-v7hm7.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-67.02",
+   "br": "fc-bd-001-v7hm7.2",
+   "depends_on": [
+    "FW-67.01"
+   ]
+  },
+  {
+   "ref": "FW-67.03",
+   "br": "fc-bd-001-v7hm7.3",
+   "depends_on": [
+    "FW-67.02"
+   ]
+  },
+  {
+   "ref": "FW-67.04",
+   "br": "fc-bd-001-v7hm7.4",
+   "depends_on": [
+    "FW-67.02"
+   ]
+  },
+  {
+   "ref": "FW-67.05",
+   "br": "fc-bd-001-v7hm7.5",
+   "depends_on": [
+    "FW-67.01",
+    "FW-67.02",
+    "FW-67.03",
+    "FW-67.04"
+   ]
+  },
+  {
+   "ref": "FW-68",
+   "br": "fc-bd-001-mz280",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-68.01",
+   "br": "fc-bd-001-mz280.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-68.02",
+   "br": "fc-bd-001-mz280.2",
+   "depends_on": [
+    "FW-68.01"
+   ]
+  },
+  {
+   "ref": "FW-68.03",
+   "br": "fc-bd-001-mz280.3",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-68.04",
+   "br": "fc-bd-001-mz280.4",
+   "depends_on": [
+    "FW-68.03"
+   ]
+  },
+  {
+   "ref": "FW-68.05",
+   "br": "fc-bd-001-mz280.5",
+   "depends_on": [
+    "FW-68.01",
+    "FW-68.02",
+    "FW-68.03",
+    "FW-68.04"
+   ]
+  },
+  {
+   "ref": "FW-69",
+   "br": "fc-bd-001-ouih0",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-69.01",
+   "br": "fc-bd-001-ouih0.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-69.02",
+   "br": "fc-bd-001-ouih0.2",
+   "depends_on": [
+    "FW-69.01"
+   ]
+  },
+  {
+   "ref": "FW-69.03",
+   "br": "fc-bd-001-ouih0.3",
+   "depends_on": [
+    "FW-69.01"
+   ]
+  },
+  {
+   "ref": "FW-69.04",
+   "br": "fc-bd-001-ouih0.4",
+   "depends_on": [
+    "FW-69.01",
+    "FW-69.02",
+    "FW-69.03"
+   ]
+  },
+  {
+   "ref": "FW-70",
+   "br": "fc-bd-001-lc5ke",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-70.01",
+   "br": "fc-bd-001-lc5ke.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-70.02",
+   "br": "fc-bd-001-lc5ke.2",
+   "depends_on": [
+    "FW-70.01"
+   ]
+  },
+  {
+   "ref": "FW-70.03",
+   "br": "fc-bd-001-lc5ke.3",
+   "depends_on": [
+    "FW-70.01"
+   ]
+  },
+  {
+   "ref": "FW-70.04",
+   "br": "fc-bd-001-lc5ke.4",
+   "depends_on": [
+    "FW-70.01",
+    "FW-70.02",
+    "FW-70.03"
    ]
   },
   {
