@@ -84,4 +84,9 @@ what its statement means, or that the Rust computes what the model computes. Two
   - `--model simplex` runs `match/Simplex.lean`. A zero total must be refused; any other total must give the same
     total and fractions.
 - **Molar mass (FW-59.02).** `bun formal/site_endpoints.ts` compares K-VER's endpoints for the admission figure's
-  formulas with `MolarMassSite`.
+  formulas with `MolarMassSite`. Add `--binary64` to check both g/mol and kg/mol with the Lean toolchain and cached
+  mathlib. Lean receives the actual bit patterns of both admitted endpoints. It checks the exact unit conversion,
+  containment, and loss of coverage when either endpoint is replaced with the opposite one. The five formulas give
+  ten pairs and twenty inward controls. The unknown element must be refused in each unit. This replay tests the
+  reported pairs and leaves intermediate Rust operations outside the proof. Use `--wasm FILE` to select an engine.
+  Log entries identify external files by basename under `outside-repo/` and by BLAKE3 digest.
