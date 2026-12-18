@@ -92,13 +92,13 @@ given no repository, build, web access or narrative, and had not seen the proofs
 | 1 | `31abac438dc58c70` | the packet built at `4d41e4d` |
 | 2 | `8171bf0e362055b1` | after the two dispositions below |
 
-The packet built from the committed tree (`d220f12c9159b045`) differs from round 2's only in the reviewer's two
+The packet at `f10a857` (`d220f12c9159b045`) differs from round 2's only in the reviewer's two
 wording suggestions, which are applied as worded.
 
 | Finding (round 1) | Disposition | Round 2 |
 |---|---|---|
 | Every binary64 theorem assumes both exact endpoints are `Stored`: a numerator in [−2¹²⁷, 2¹²⁷) over a positive denominator. The entry neither stated nor derived this, so its containment claim said more than is proved. | The domain now says the exact endpoints are 128-bit rationals, each a signed 128-bit numerator over a positive denominator, and that a computation whose exact result would not fit is refused. That is how the Rust `Rational` is stored, and its checked arithmetic refuses on overflow. Fitting implies `Stored`. | Resolved |
-| "In kg/mol both quantities scale by 1/1000" is wrong for the binary64 result, which is the scaled exact interval rounded outward. | The proposition now says the exact result scales by 1/1000, and the binary64 result contains the scaled interval and is not computed by dividing the g/mol pair. | Resolved |
+| "In kg/mol both quantities scale by 1/1000" is wrong for the binary64 result, which is the scaled exact interval rounded outward. | The packet at `f10a857` said the exact result scales by 1/1000, and the binary64 result contains the scaled interval and is not computed by dividing the g/mol pair. | Containment resolved. See the Rust correction below. |
 
 The reviewer listed these as scope, not findings. Lean models one outward rounding of the exact interval. The engine
 instead rounds outward at each fs-ivl step, and its pair is checked separately: K-VER decodes both bounds exactly and
@@ -108,3 +108,12 @@ gives every true value. The overflow refusal is engine behaviour that Rust tests
 
 Result: no unsupported inference or missing hypothesis in the binary64 statements or the water theorems, checked
 against the entry's domain and proposition.
+
+### Rust unit conversion after the review
+
+The packet at `f10a857` incorrectly described how the engine computes the kg/mol pair. In
+[`scale_by_molar_mass_constant` and `convert`](../../../crates/fchem-elements/src/molar_mass.rs), Rust computes
+the g/mol interval first. It scales the exact interval by 1/1000 and divides the binary64 interval by the
+point interval [1000, 1000] with outward rounding. [`enclosure_pair`](../../../crates/fchem-admit/src/enclosure.rs)
+returns those bounds. The proposition retains the containment guarantee. The calculation convention now
+describes this division separately. This source check falls outside the two review rounds above.

@@ -144,9 +144,9 @@ The enclosure is conditional on the atomic weights and the molar mass constant. 
 
 A nonzero count vector with integers 0 ≤ nₑ ≤ 2⁵³, a standard weight interval Wₑ for every present element, and μ in the pinned Mᵤ interval. Only unlabelled counts enter this operation. The exact endpoints are 128-bit rationals, each a signed 128-bit numerator over a positive denominator. A computation whose exact result would not fit is refused and returns no result.
 
-For every wₑ in Wₑ and every allowed μ, μ Σ nₑwₑ lies in the exact rational result in g/mol. The binary64 result contains that entire interval. In kg/mol the exact result scales by 1/1000, and the binary64 result contains the scaled interval. It is not computed by dividing the g/mol pair by 1000.
+For every wₑ in Wₑ and every allowed μ, μ Σ nₑwₑ lies in the exact rational result in g/mol. The binary64 result contains that entire interval. In kg/mol the exact result scales by 1/1000, and the binary64 result contains the scaled interval.
 
-The engine adds products of exact counts and outward binary64 weight intervals and then multiplies by the outward interval for μ. The constant’s uncertainty is retained.
+The engine adds products of exact counts and outward binary64 weight intervals and then multiplies by the outward interval for μ. The constant’s uncertainty is retained. For kg/mol the engine divides the g/mol interval by 1000 with outward rounding.
 
 The pack does not identify a specimen, its isotopic composition or its purity. The calculator alone cannot issue an admission.
 
