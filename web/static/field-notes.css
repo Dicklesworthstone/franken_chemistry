@@ -120,6 +120,22 @@
 .rn-ledger p { margin-block: .6rem .75rem; }
 .rn-ledger a { margin-right: 1.4rem; }
 .rn-duo { grid-template-columns: 1fr 1fr; }
+.rn-meter { margin-block: 2.5rem 1rem; scroll-margin-top: 6rem; }
+.rn-meter h3 { font-size: clamp(1.7rem, 3vw, 2.15rem); line-height: 1.15; max-width: 22ch; }
+.rn-meter .rn-key { margin-top: 1.25rem; }
+.rn-meter .rn-track { grid-template-columns: auto 1fr 6.5ch; }
+.rn-meter .rn-track b { text-align: right; }
+.rn-stress { padding-top: .15rem; }
+.rn-meter .rn-gas table { font-variant-numeric: tabular-nums; }
+.rn-meter .rn-gas th:nth-child(2) { width: auto; }
+.rn-meter .rn-gas th:first-child { width: 48%; }
+.rn-components b:nth-child(1), .rn-parts i:nth-child(1) { color: var(--life); }
+.rn-components b:nth-child(2), .rn-parts i:nth-child(2) { color: var(--amber); }
+.rn-components b:nth-child(3), .rn-parts i:nth-child(3) { color: #c0a5fa; }
+.rn-parts { display: flex; overflow: hidden; border-radius: 3px; height: .55rem; margin-bottom: .35rem; }
+.rn-parts i { background-color: currentColor; }
+.rn-parts + span { display: block; font-size: clamp(.69rem, 2.9vw, .82rem); }
+.rn-meter tbody tr:nth-child(2):has(.rn-parts) { color: white; }
 .rn-gas td:first-child { text-align: left; padding-left: 0; }
 .rn-score { display: flex; align-items: baseline; gap: .5rem; margin: 1.25rem 0 .6rem; color: var(--text); }
 .rn-score strong { font: 600 clamp(2.3rem, 4vw, 3rem)/1 var(--mono); color: var(--life); }
@@ -152,4 +168,10 @@
   .rn figure, .rn-lab { padding: 1rem; }
   .rn-track { font-size: .84rem; }
   .rn-key, .rn-scale { font-size: .72rem; }
+}
+@media (max-width: 24rem) {
+  .rn-meter .rn-gas { padding-inline: .65rem; }
+  .rn-meter .rn-gas table { font-size: .74rem; }
+  .rn-meter .rn-gas th:first-child { width: 52%; }
+  .rn-meter .rn-gas thead { font-size: .7rem; }
 }

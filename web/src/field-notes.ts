@@ -33,6 +33,35 @@ const gas = [
   ["Density", "CO₂ + N₂ + Ar", 111, 150, 1.489, 27.954],
 ] as const;
 
+// Public, rounded post-reveal estimates. Keep the reported percentages from the
+// full-precision predictions. Recomputing them from rounded readings loses the tiny drift.
+const center = { co2: 50.36945, he: 38.98947, ar: 10.64108, speed: 353.12, density: 1.12358 };
+const meter = {
+  scope: "Estimated, post-reveal design. No experimental readings for these blends.",
+  temperature_K: 300, pressure_kPa: 100,
+  units: "CO2, He and Ar in mole percent. Peng–Robinson speed in m/s and density in kg/m³. Span and drift in percent of each model’s center.",
+  maxDrift: 0.1,
+  center,
+  paths: [
+    {
+      hold: "speed", vary: "density", minSpan: 3,
+      lower: { co2: 42.36945, he: 36.62402, ar: 21.00652, speed: 353.33, density: 1.14409 },
+      higher: { co2: 58.36945, he: 41.35491, ar: 0.27563, speed: 353.31, density: 1.10306 },
+      pr: { span: 3.652, drift: 0.060 }, heos: { span: 3.719, drift: 0.073 },
+    },
+    {
+      hold: "density", vary: "speed", minSpan: 1.5,
+      lower: { co2: 42.36945, he: 38.04538, ar: 19.58517, speed: 356.54, density: 1.12359 },
+      higher: { co2: 58.36945, he: 39.93356, ar: 1.69699, speed: 350.07, density: 1.12359 },
+      pr: { span: 1.831, drift: 0.0009 }, heos: { span: 1.799, drift: 0.031 },
+    },
+  ],
+  stress: [
+    { error_mole_percentage_points: 0.01, largest_sampled_drift_pct: 0.090 },
+    { error_mole_percentage_points: 0.05, largest_sampled_drift_pct: 0.175 },
+  ],
+} as const;
+
 const melting = [
   { split: "51:49", withAcid: [71.08, 72.29], without: [74.46, 75.39],
     reading: "Only the mixture with the shared acid clears at 73 °C in both models." },
@@ -65,12 +94,18 @@ function structure() {
     return { kind, x: Math.round(235 + 26 * (-.94 * x + .342 * v)),
       y: Math.round(135 + 26 * (.342 * x + .94 * v)), depth: -.581 * y - .814 * z };
   });
-  const tracer = atoms[geometry.acetylCarbon]!;
+  const tracer = atoms[geometry.acetylCarbon];
+  if (!tracer) throw Error("Missing acetyl carbon in probe geometry");
+  const bonds = geometry.bonds.map(([a,b]) => {
+    const start = atoms[a], end = atoms[b];
+    if (!start || !end) throw Error(`Missing atom in probe bond between sites ${a} and ${b}`);
+    return `<line x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}"/>`;
+  });
   return `<div class="rn-structure"><svg viewBox="0 0 470 264" role="img" aria-label="Methyl acetoxyacetate, calculated shape A. Gold marks the acetyl carbon, blue the other carbon atoms, pink oxygen and white hydrogen.">
     <defs>${Object.entries(colors).map(([name, color]) => `<radialGradient id="atom-${name}" cx=".32" cy=".25" r=".78">
       <stop stop-color="white"/><stop offset=".33" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".38"/></radialGradient>`).join("")}</defs>
     <g stroke="#8494b7" stroke-width="5" stroke-linecap="round">
-    ${geometry.bonds.map(([a,b]) => `<line x1="${atoms[a]!.x}" y1="${atoms[a]!.y}" x2="${atoms[b]!.x}" y2="${atoms[b]!.y}"/>`).join("")}</g>
+    ${bonds.join("")}</g>
     ${atoms.toSorted((a,b) => a.depth-b.depth).map(({x,y,kind}) =>
       `<g transform="translate(${x} ${y})"><circle r="${kind === "H" ? 10 : 17}" fill="#101225"/>
       <circle r="${kind === "H" ? 10 : 17}" fill="url(#atom-${kind})"/></g>`).join("")}
@@ -92,6 +127,7 @@ export const researchData = {
     source: "docs/delivery/BD-554/gas/README.md",
     columns: ["property", "system", "within 2%", "rows including repeats", "model MARE (%)", "ideal gas MARE (%)"],
     rows: gas,
+    meter,
   },
   melting: {
     source: "docs/delivery/BD-554/contact/README.md",
@@ -100,10 +136,10 @@ export const researchData = {
   },
 };
 
-function molecule(i: number) {
+function molecule(i: number, label: string) {
   const atom = (x: number, active: boolean) => `<g transform="translate(${x} 74)"${active ? ' class="rn-heavy"' : ""}>
     ${active ? '<circle r="23"/>' : ""}<text y="7">${active ? "¹³C" : "C"}</text></g>`;
-  return `<svg class="rn-molecule" viewBox="0 0 366 148" role="img" aria-label="Methyl acetoxyacetate, ${i ? "carbon-13 on the " + sites[i]!.label.toLowerCase() + " carbon" : "unlabeled"}">
+  return `<svg class="rn-molecule" viewBox="0 0 366 148" role="img" aria-label="Methyl acetoxyacetate, ${i ? "carbon-13 on the " + label.toLowerCase() + " carbon" : "unlabeled"}">
     <path d="M49 91 69 80M89 80 114 95M135 100H153M199 91 222 80M242 80 271 95M293 100H316M75 51V29M83 51V29M228 51V29M236 51V29"/>
     <g class="rn-symbol"><text x="29" y="108">CH₃</text><text x="79" y="22">O</text><text x="124" y="107">O</text>
     <text x="177" y="107">CH₂</text><text x="282" y="107">O</text><text x="232" y="22">O</text><text x="341" y="108">CH₃</text>
@@ -114,7 +150,7 @@ function molecule(i: number) {
 function labelExperiment() {
   return `<fieldset class="rn-lab"><legend>Choose the carbon‑13 site</legend>
     ${sites.map((site, i) => `<input class="sr" type="radio" id="rn-site-${i}" name="label-site" aria-controls="rn-view-${i}"${i === 1 ? " checked" : ""}><label for="rn-site-${i}">${site.label}</label>
-    <div class="rn-view" id="rn-view-${i}">${molecule(i)}
+    <div class="rn-view" id="rn-view-${i}">${molecule(i, site.label)}
       <p class="micro asis">Estimated band separation · cm⁻¹</p>
       ${site.gap.map((gap, j) => `<div class="rn-track"><span>Start ${j ? "B" : "A"}</span><span class="tk"><i style="width:${100 * gap / 80}%"></i><s style="left:37.5%"></s></span><b>${gap.toFixed(2)}</b></div>`).join("")}
       <p class="rn-key">Dashed line at 30 cm⁻¹ · Scale 0–80</p>
@@ -131,6 +167,62 @@ function gasChart() {
       <td><span class="tk"><i style="width:${100 * hits / total}%"></i><s style="left:90%"></s></span>${hits}/${total}</td>
       <td>${error.toFixed(3)}%</td><td>${ideal.toFixed(3)}%</td></tr>`).join("")}</tbody></table>
     <p class="rn-fine">The dashed mark is 90% of the rows. The two error columns show mean absolute relative error. Smaller is better. Repeated observations count each time.</p></figure>`;
+}
+
+function meterExperiment() {
+  const stress = meter.stress.map(({ error_mole_percentage_points: error, largest_sampled_drift_pct: drift }) =>
+    `<div class="rn-track"><span>±${error.toFixed(2)}</span>
+      <span class="tk" aria-hidden="true"><i style="width:${drift * 500}%;--k:var(--${drift > meter.maxDrift ? "amber" : "life"})"></i><s style="left:${meter.maxDrift * 500}%"></s></span>
+      <b>${drift.toFixed(3)}%</b></div>`).join("");
+  const paths = meter.paths.map(({hold, vary, minSpan, lower, higher, pr, heos}, i) => {
+    const pair = [lower, meter.center, higher];
+    const readings = pair.map(({ co2, he, ar, speed, density }) =>
+      `<tr><th scope="row">
+        <span class="rn-parts" aria-hidden="true"><i style="width:${co2}%"></i><i style="width:${he}%"></i><i style="width:${ar}%"></i></span>
+        <span>${co2.toFixed(2)} / ${he.toFixed(2)} / ${ar.toFixed(2)}</span>
+      </th><td>${speed.toFixed(2)}</td><td>${density.toFixed(5)}</td></tr>`).join("");
+    return `<input class="sr" type="radio" id="meter-${hold}" name="meter" aria-controls="path-${hold}"${i === 0 ? " checked" : ""}>
+      <label for="meter-${hold}">Hold ${hold}</label>
+      <div class="rn-view" id="path-${hold}">
+        <p class="rn-key">Estimated · ${meter.temperature_K} K · ${meter.pressure_kPa} kPa</p>
+        <p>Change ${vary} by at least <strong>${minSpan}%</strong> between the two ends. Keep ${hold} within <strong>${meter.maxDrift.toFixed(2)}%</strong> of the center.</p>
+        <table>
+          <caption class="sr">Peng–Robinson predictions for three mixtures ordered by carbon dioxide content</caption>
+          <thead><tr><th scope="col"><span class="rn-components"><b>CO₂</b> / <b>He</b> / <b>Ar</b></span> · mol%</th>
+            <th scope="col">Speed<br>m/s</th><th scope="col">Density<br>kg/m³</th></tr></thead>
+          <tbody>${readings}</tbody>
+        </table>
+        <p class="rn-fine">Peng–Robinson estimates. The middle blend stays the same on both paths. Values are rounded.</p>
+        <table><caption class="sr">How far ${vary} changes and how much ${hold} drifts</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">${vary === "speed" ? "Speed" : "Density"} span</th><th scope="col">${hold === "speed" ? "Speed" : "Density"} drift</th></tr></thead>
+          <tbody><tr><th scope="row">Peng–Robinson</th><td>${pr.span.toFixed(3)}%</td><td>${pr.drift.toFixed(hold === "speed" ? 3 : 4)}%</td></tr>
+          <tr><th scope="row">HEOS</th><td>${heos.span.toFixed(3)}%</td><td>${heos.drift.toFixed(3)}%</td></tr></tbody>
+        </table>
+        <p class="rn-fine">Span compares the endpoints. Drift is the larger departure from the center. Both use each model’s own center and unrounded predictions.</p>
+      </div>`;
+  }).join("");
+  return `<div id="meter" class="rn-split rn-meter">
+    <div class="rn-copy">
+      <p class="kick small">After reveal · Proposed experiment</p>
+      <h3>Can sound fool a density meter?</h3>
+      <p>A vibrating meter might give a different reading when the speed of sound changes, even at constant density. To test that idea we designed five blends of helium, argon and carbon dioxide. We haven’t measured them yet.</p>
+      <p>Try holding density steady. Trading argon for helium and carbon dioxide can keep the average molecular mass almost constant while changing the heat capacity. Sound speed then changes. A different trade keeps sound speed nearly steady while density changes.</p>
+      <p><strong>How close must the composition be?</strong> We varied helium and carbon dioxide separately in the model, balancing with argon. The bars show the largest drift sampled across both paths and models.</p>
+      <div class="rn-stress">
+        <p class="rn-key">Error in mole percentage points · Maximum drift</p>
+        ${stress}
+        <p class="rn-fine">The dashed line marks the 0.10% limit. At ±0.05 points at least one case exceeds it. We sampled a grid of errors, so intermediate cases could be worse.</p>
+      </div>
+    </div>
+    <fieldset class="rn-lab rn-duo rn-gas"><legend>Choose what stays steady</legend>${paths}</fieldset>
+  </div>
+  <details><summary>What would count as evidence of a meter error?</summary>
+    <p>Both models share inputs. We propose testing at 0.10 MPa, below the lowest pressures in the six studies, about 0.45 MPa for sound and 0.49 MPa for density. Even below 1 MPa, the mean absolute relative errors were 0.115% for sound and 0.259% for density. Those scores alone can’t establish whether a difference as small as 0.10% is real.</p>
+    <p>A lab would need to measure density separately from acoustics, then compare sound speed and attenuation at the meter frequency and a second frequency. If the meter reading moves while the measured density stays fixed, that would flag a possible bias.</p>
+    <p>Equal moles of the two endpoints on either path should reproduce the same center. Compare both pools with a separately prepared center and include nitrogen as a reference. Both spans and both drift limits must hold after accounting for uncertainty.</p>
+    <p>FrankenChemistry checked masses and seven illustrative inventories. Its archived WebAssembly module rejected isolated helium and argon atoms, so the calculation used explicit single-element specifications for those two ingredients. Separate research programs estimated the gas properties.</p>
+    <p class="rn-links">${notes("gas/blends.py","Blend design")}${notes("gas/stress.py","Composition test")}${notes("gas/route.ts","Inventory checks")}</p>
+  </details>`;
 }
 
 function heatChart() {
@@ -207,17 +299,15 @@ export function fieldNotes() {
     <div class="rn-split"><div class="rn-copy">
       <p class="kick small">02 · Masked comparisons</p>
       <h2 class="d3" id="gases-title">Sound travels faster than we predicted in compressed air</h2>
-      <p>We combined the Peng–Robinson gas model with molecular vibrations to predict sound speed. After seeing the acoustic scores we kept the same equation and tested density on three other papers.</p>
+      <p>We combined the Peng–Robinson gas model with molecular vibrations and tested it against 583 published sound speeds. After seeing those scores we kept the same equation and tested 245 density readings from three other papers.</p>
       <p>The model beat the ideal gas on average error in all six studies. <strong>Only argon with carbon dioxide passed the full sound test.</strong> Each study needed mean error at most 1%, at least 90% of rows within 2% and lower mean error than the ideal gas. None of the density studies passed.</p>
       <p>All 211 compressed nitrogen and air speeds came out too low. Up to 1 MPa the picture changed. All 28 sound and 13 density observations in that range were within 1%. Only two papers per property covered those pressures.</p>
     </div>${gasChart()}</div>
-    <details><summary>Could a gas mixture expose an error in a density meter?</summary>
+    <details><summary>Why did we set aside the gas thermometer?</summary>
       <p>Our original idea was a gas thermometer. The model predicted frequency offsets of +0.491% and −0.428% at 270 and 330 K. Both fell short of the 0.5% target. Suppressing molecular vibrations also erased all 146 sound hits for argon and carbon dioxide but improved methane and helium to 210/223. The reason remains open.</p>
-      <p><strong>After reveal.</strong> We designed five helium, argon and carbon dioxide blends. Changing the average mass and heat capacity in different proportions could isolate what a vibrating meter responds to. Two pairs of blends share the same midpoint composition.</p>
-      <p>At 300 K and 100 kPa the model predicts a 3.652% density span along one path with at most 0.060% speed drift. Along the other, speed spans 1.831% with 0.0009% density drift. A second model, HEOS, estimates those drifts at 0.073% and 0.031%.</p>
-      <p>The test pressure lies below the measured range. Both models share inputs. Small changes in composition pushed simulated drift past the 0.10% target. A lab would need to measure density separately from sound, check two frequencies and compare both pooled blends with a separately prepared center.</p>
     </details>
-    <p class="rn-links">${notes("gas/README.md","Six papers and scores")}${notes("gas/PROTOCOL.md","Sound forecast protocol")}${notes("gas/forecast.py","Gas calculation")}<a href="/notebook/acoustic/">Earlier liquid acoustics${icon("right")}</a></p>
+    ${meterExperiment()}
+    <p class="rn-links">${notes("gas/README.md","Six papers and scores")}${notes("gas/PROTOCOL.md","Sound forecast protocol")}${notes("gas/forecast.py","Gas calculation")}<a href="/research/estimates.json" download>Blend estimates · JSON${icon("down")}</a><a href="/notebook/acoustic/">Earlier liquid acoustics${icon("right")}</a></p>
   </section>
 
   <section id="melting" aria-labelledby="melting-title">
@@ -248,6 +338,11 @@ function furtherTests() {
     <aside class="rn-result"><h3>A cheaper way to challenge the correction</h3>
       <p>Check the warm menthol and benzyl alcohol mixture for separation. A single stable liquid would rule out the combined assumptions at the tighter tolerance. The proposed cold insert still needs its own phase checks after warming and cooling, then a heat measurement against a matched blank.</p>
     </aside>
+    <details><summary>Would narrower channels make the insert cool fast enough?</summary>
+      <p>Before changing the spacing, measure how quickly heat crosses the wall and how much heat the contents can absorb. In a simulated 130 g insert with 55 seconds available, beating the two-feed reference by more than 0.1 J/g required more than 68.42 J.</p>
+      <p>Even if the contents mixed instantly, a wall conductance of 1 W/K limited the heat to 39.86 J. With the original wall but only 60 J available, the limit was 56.55 J. Narrower channels cannot close either gap in this model. The assumed wall, load and heat supply still need physical tests.</p>
+      <p class="rn-links">${notes("ROUTE_AUDIT.md","Design limits")}${notes("ROUTE_TRANSPORT.md","Transport model")}</p>
+    </details>
     <p class="rn-links">${notes("CLEARING.md","Cooling insert")}${notes("ROUTE_LIQUID_SPLIT.md","Liquid stability")}${notes("ROUTE_DECISION.md","Cold-bath test")}<a href="/research/measurements/#solvents">Compare the solvent models${icon("right")}</a><a href="/notebook/cooling-rate/">Repeated foam contacts${icon("right")}</a></p>
   </section>
 
@@ -275,6 +370,7 @@ function furtherTests() {
     <h2 class="d3">What the calculations establish</h2>
     <p>FrankenChemistry’s Rust engine checked structures, masses and recipes. Separate research programs estimated phase behavior, gas properties and spectra. Rows from the same experimental curve can share errors. None of these calculations establishes a working device or a synthesis.</p>
     <p>For a stronger test, a separate lab would hold back the outcomes and sample identities until the predictions and scoring rules are fixed. These published comparisons have already been opened.</p>
+    <p><a href="/research/measurements/">Continue to experiment design</a> to compare thermometer schedules for cooling foam and see which bonds survive in a heated coating.</p>
     <div class="cta"><a class="btn go" href="/notebook/">Explore the lab notebook${icon("right")}</a><a class="btn" href="/research/estimates.json" download>Chart data · JSON${icon("down")}</a></div>
     <p class="rn-links">${notes("ROUTE_HANDOFF.md","Proposed holdout procedure")}<a href="${blob("docs/lab-notebook/NEGATIVE_RESULTS.md")}">Earlier negative results${icon("out")}</a></p>
   </footer></article>`;

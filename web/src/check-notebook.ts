@@ -7,7 +7,7 @@ export async function checkNotebook(page: Page) {
   await page.goto("/notebook/");
   await page.locator(".research-link").click();
   await page.waitForURL("**/research/");
-  const view = page.locator(".rn-lab:not(.rn-heat) .rn-view:visible");
+  const view = page.locator("#isotopes .rn-view:visible");
   assert.match(await view.innerText(), /56\.30[\s\S]*69\.37/);
   await page.getByRole("radio", { name: "Acetyl" }).press("ArrowRight");
   assert.match(await view.innerText(), /38\.54[\s\S]*24\.73/);
@@ -17,7 +17,13 @@ export async function checkNotebook(page: Page) {
   assert.match(await test.innerText(), /71\.08 [/] 72\.29[\s\S]*74\.46 [/] 75\.39/);
   await page.getByText("Nominal", { exact: true }).click();
   assert.match(await test.innerText(), /62\.52 [/] 64\.26[\s\S]*65\.44 [/] 66\.60/);
-  assert.equal(await page.locator(".rn-gas tbody tr").count(), 6);
+  assert.equal(await page.locator("figure.rn-gas tbody tr").count(), 6);
+  const meter = page.locator("#meter .rn-view:visible");
+  assert.match(await meter.innerText(), /3\.652%[\s\S]*0\.073%/);
+  await page.getByRole("radio", { name: "Hold speed" }).press("ArrowRight");
+  assert.match(await meter.innerText(), /356\.54[\s\S]*353\.12[\s\S]*350\.07[\s\S]*0\.0009%[\s\S]*0\.031%/);
+  await page.getByText("Hold speed", { exact: true }).click();
+  assert.match(await meter.innerText(), /1\.14409[\s\S]*1\.12358[\s\S]*1\.10306/);
   await page.goto("/search/?q=acetoxyacetate");
   const result = page.locator('#results a[href*="/research/"]').first();
   assert.equal(await result.locator(".where b").innerText(), "Research notes");
@@ -86,10 +92,10 @@ export async function checkNotebook(page: Page) {
   for (const [i, sample] of surface.line.entries()) {
     await ratio.press(i === 0 ? "Home" : "ArrowRight");
     const state = await explorer.locator("body").evaluate((body) => ({
-      fraction: body.querySelector("#fraction")!.textContent,
-      masses: [...body.querySelectorAll("#ingredients b")].map((el) => parseFloat(el.textContent!)),
-      range: body.querySelector("#range")!.textContent,
-      density: body.querySelector("#density")!.textContent,
+      fraction: body.querySelector("#fraction")?.textContent,
+      masses: [...body.querySelectorAll("#ingredients b")].map((el) => parseFloat(el.textContent ?? "")),
+      range: body.querySelector("#range")?.textContent,
+      density: body.querySelector("#density")?.textContent,
     }));
     const where = `surface blend ${i}`;
     assert.equal(state.fraction, (sample.f * 100).toFixed(1) + "%", where + " feed");
