@@ -295,3 +295,13 @@ pub fn run_profile_under(
     };
     entry::execute(&request, library).unwrap_or_else(|e| panic!("profile {profile:?}: {e}"))
 }
+
+/// The FW-60 null runs' master seed: `FCHEM_TEST_SEED` (decimal) when set and valid, else `default` (the sibling
+/// crates' test-support convention).
+#[must_use]
+pub fn master_seed(default: u64) -> u64 {
+    std::env::var("FCHEM_TEST_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(default)
+}

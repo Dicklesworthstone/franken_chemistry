@@ -321,3 +321,122 @@ fn arm_absent_honest_absent_is_neither() {
     log.push(arm_line("absent", "honest", "real judge", t));
     log.finish();
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-WEDGE-00's null run over the journey arms' honest fixtures. The stage reports and configs are built in
+/// memory, and each order-free list there (`crates_linked`, already a set; `spans`; `consumed`) holds at most one entry,
+/// so they admit no reordering. What they admit:
+/// - the receipts the honest no-stub and reach arms write, respelled 1,024 times as JSON (members moved at every depth,
+///   padding between tokens, `\uXXXX` and `\/` escapes; arrays keep their order and integers their spelling, which the
+///   JSON reader requires) and read back with `JourneyReceipt::parse`, as the ledger reads them;
+/// - the Absent arm's two stage orders, the committed one and its swap: every order its fixture admits.
+///
+/// A false alarm is a receipt that does not read back equal to the committed one, or whose stage verdicts, journey
+/// verdict, exercised or linked crates differ, or a stage order whose journey verdict is not Green. The planted checks
+/// depend on format: one pinned to the receipt's bytes, and a positional one that reads its keys in text order. Both
+/// must alarm on the same variants.
+#[test]
+fn fw60_02b_wedge_00_null_variants_over_respelled_receipts_and_stage_orders() {
+    use fchem_vv::journey::receipt::{JourneyReceipt, Json};
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_248);
+    let honest = |name: &str| {
+        run_one(
+            stage(name, Phase::M0, &["in.txt"], &["origin_class"]),
+            produces(
+                "origin_class",
+                "computed",
+                vec![claim_into("origin_class")],
+                &[],
+            ),
+            &[],
+        )
+    };
+    let view = |r: &JourneyReceipt| {
+        (
+            r.stages
+                .iter()
+                .map(|s| s.verdict.clone())
+                .collect::<Vec<_>>(),
+            r.verdict(),
+            r.crates_exercised.clone(),
+            r.crates_linked.clone(),
+        )
+    };
+    let receipts: Vec<(String, JourneyReceipt, Json)> = ["new", "s"]
+        .into_iter()
+        .map(|name| {
+            let text = honest(name).render();
+            let back = JourneyReceipt::parse(&text).expect("the honest receipt reads back");
+            assert_eq!(back.stages[0].verdict, StageVerdict::Green);
+            assert_eq!(back.verdict(), JourneyVerdict::Green);
+            assert_eq!(
+                back.crates_exercised
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>(),
+                ["fchem-claim"]
+            );
+            let json = Json::parse(&text).expect("json");
+            (text, back, json)
+        })
+        .collect();
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_text, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let (text, want, json) = &receipts[(i % 2) as usize];
+        let v = nulls::json_variant(json, &mut rng);
+        variants += 1;
+        match JourneyReceipt::parse(&v) {
+            Ok(r) if r == *want && view(&r) == view(want) => {}
+            other => {
+                false_alarms += 1;
+                if first.len() < 3 {
+                    first.push(format!("case {i}: {:?}\n{v}", other.err()));
+                }
+            }
+        }
+        planted_text += usize::from(v != *text);
+        planted_order +=
+            usize::from(nulls::json_keys_in_text_order(&v) != nulls::json_keys_in_text_order(text));
+    }
+    // The Absent arm: a green stage and an Absent one, in each order.
+    let later = stage("later", Phase::M1, &[], &["x"]);
+    let now = stage("now", Phase::M0, &[], &["y"]);
+    let absent = later
+        .absent_at(Phase::M0)
+        .expect("the M1 stage is Absent at M0");
+    let mixed = [
+        (
+            "now".to_owned(),
+            real_judge(&now, Phase::M0, &StageOutcome::Evaluated),
+        ),
+        ("later".to_owned(), real_judge(&later, Phase::M0, &absent)),
+    ];
+    let mut orders = 0usize;
+    for order in [[0, 1], [1, 0]] {
+        let stages: Vec<(String, StageVerdict)> = order.iter().map(|&k| mixed[k].clone()).collect();
+        orders += 1;
+        if journey_verdict(&stages, &IntegrityStatus::Pass, &RunOutcome::Completed)
+            != JourneyVerdict::Green
+        {
+            false_alarms += 1;
+            first.push(format!("absent arm, order {order:?}: {stages:?}"));
+        }
+    }
+    variants += orders;
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-WEDGE-00\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted_text},\
+         \"planted_order_alarms\":{planted_order},\"receipt_variants\":{VARIANTS},\
+         \"absent_stage_orders\":{orders}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_text > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}

@@ -125,3 +125,102 @@ fn cg5_01_honest_one_host_thermochem_row_and_real_rows_pass() {
     assert_eq!(row.owners.len(), 1);
     assert_eq!(row.owners[0].0, "fs-thermochem");
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-CG5-01's null run over 1,024 seeded respellings of the honest arm's two inputs: fchem-packs'
+/// `CONTRACT.md` with the one-host fs-thermochem row appended, and `registries/determinism_ceilings.toml`.
+/// - Contract: the `## Determinism class` table's data rows move (each row is judged alone, its owners read from its
+///   own line), every cell gets 0 to 3 spaces of padding and the separator 3 to 6 dashes per cell (`split_cells` trims
+///   cells and the reader skips dash rows).
+/// - Registry: the `[[owner]]` rows move (the reader keys them by name and refuses a repeat), keys move and are quoted,
+///   and padding, indentation, blank and comment lines, trailing comments, `\uXXXX` escapes and CRLF line ends change.
+///   The registry holds no number to respell.
+///
+/// A false alarm is a registry that reads back unequal, or a crate verdict, or a multiset of row verdicts (line
+/// numbers aside), that differs from the committed inputs'. The planted checks depend on format: one pinned to the two
+/// texts' bytes (the arm's §56.0 inputs), and a positional one that pairs each row verdict with the committed one at
+/// its index. Both must alarm on the same variants.
+#[test]
+fn fw60_02b_cg5_01_null_variants_over_respelled_contract_and_ceilings() {
+    use fchem_vv::gauntlet::det::cg5_01::RowVerdict;
+    use fchem_vv::gauntlet::toml;
+    const VARIANTS: u64 = 1_024;
+    const HEADING: &str = "## Determinism class";
+    let seed = support::master_seed(600_245);
+    let contract = with_row(
+        &ws_text(SUBJECT),
+        &ROW.replace("{scope}", "one-host (FrankenSim ceiling)"),
+    );
+    let ceilings_text = ws_text(CEILINGS);
+    let ceilings = Ceilings::parse(&ceilings_text).expect("ceilings");
+    let doc = toml::parse(&ceilings_text).expect("the registry parses");
+    let unlined = |v: &CrateVerdict| -> Vec<String> {
+        v.rows
+            .iter()
+            .map(|r| {
+                format!(
+                    "{:?}",
+                    RowVerdict {
+                        line: 0,
+                        ..r.clone()
+                    }
+                )
+            })
+            .collect()
+    };
+    let view = |v: &CrateVerdict| {
+        let mut rows = unlined(v);
+        rows.sort();
+        (v.ok(), v.has_table, rows)
+    };
+    let want = check_crate("fchem-packs", &rows::parse(&contract), &ceilings);
+    assert!(want.ok(), "{:?}", want.rows);
+    let operation = |c: &[String]| c.first().is_some_and(|c| c == "Operation");
+    let same = |_: usize, c: &str, _: &mut support::Rng| c.to_owned();
+    let opts = nulls::TomlOpts {
+        tables: nulls::Tables::Free,
+        int_as_float: &[],
+    };
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_text, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let text =
+            nulls::table_variant(&contract, &mut rng, Some(HEADING), &operation, true, &same);
+        let ceil = nulls::toml_variant(&doc, &mut rng, &opts);
+        variants += 1;
+        let got = Ceilings::parse(&ceil).map(|c| {
+            (
+                c == ceilings,
+                check_crate("fchem-packs", &rows::parse(&text), &c),
+            )
+        });
+        let ok = matches!(&got, Ok((true, v)) if view(v) == view(&want));
+        if !ok {
+            false_alarms += 1;
+            if first.len() < 3 {
+                first.push(format!(
+                    "case {i}: {got:?}\n--- ceilings\n{ceil}\n--- contract\n{text}"
+                ));
+            }
+        }
+        planted_text += usize::from(text != contract || ceil != ceilings_text);
+        planted_order += usize::from(
+            got.as_ref()
+                .is_ok_and(|(_, v)| unlined(v) != unlined(&want)),
+        );
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG5-01\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted_text},\
+         \"planted_order_alarms\":{planted_order},\"rows\":{}}}",
+        want.rows.len()
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_text > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}

@@ -282,3 +282,84 @@ fn cgo_03_refuses_missing_attribution_too_few_sources_no_check_and_bad_digests()
     }
     log.finish();
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-CGO-03's null run over 1,024 seeded respellings of the honest record: root keys and each table's
+/// keys in another order, `[independent_check]` moved among the `[[source]]` blocks (which keep their order: the
+/// content address covers sources in record order), bare or quoted keys, padding, indentation, blank and comment lines,
+/// trailing comments, `\uXXXX` escapes and CRLF line ends. `record_digest` is the BLAKE3 of the canonical form of the
+/// parsed fields, so every respelling keeps it. The record holds no number to respell. The transcribed TSV admits no
+/// variant: `fixture_digest` pins its bytes, so a respelled table is a different fixture by contract.
+///
+/// A false alarm is a respelling whose check differs from the committed record's (pass, subject, parsed record,
+/// findings) or whose gate verdict is not Pass. The planted checks depend on format: a content address taken over the
+/// record's bytes (its §56.0 digest), and a positional one that reads each field at its committed position. Both must
+/// alarm on the same variants.
+#[test]
+fn fw60_02b_cgo_03_null_variants_over_the_respelled_record() {
+    use fchem_vv::gauntlet::toml::{self, Document, Value};
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_243);
+    let table = table();
+    let tol = ToleranceFile::committed().expect("committed tolerances");
+    let honest = read(HONEST);
+    let doc = toml::parse(&honest).expect("the committed record parses");
+    let want = check_record(HONEST, &honest, Some(&table));
+    assert!(want.is_ok(), "{:?}", want.findings);
+    let view = |c: &RecordCheck| {
+        (
+            c.is_ok(),
+            c.subject.clone(),
+            c.record.clone(),
+            c.findings.clone(),
+        )
+    };
+    let positional = |d: &Document| -> Vec<Value> {
+        d.root
+            .iter()
+            .chain(d.tables.iter().flat_map(|t| t.entries.iter()))
+            .map(|(_, v)| v.clone())
+            .collect()
+    };
+    let opts = nulls::TomlOpts {
+        tables: nulls::Tables::ArraysKeepOrder,
+        int_as_float: &[],
+    };
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_digest, mut planted_order, mut check_moved) = (0usize, 0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let text = nulls::toml_variant(&doc, &mut rng, &opts);
+        variants += 1;
+        let c = check_record(HONEST, &text, Some(&table));
+        if view(&c) != view(&want)
+            || verdict(GateId::G_VV_CGO_03, &c.findings, &tol) != AuditVerdict::Pass
+        {
+            false_alarms += 1;
+            if first.len() < 5 {
+                first.push(format!("case {i}: {:?}\n{text}", c.findings));
+            }
+        }
+        planted_digest += usize::from(c.digest != want.digest);
+        let parsed = toml::parse(&text);
+        planted_order += usize::from(parsed.as_ref().map(positional) != Ok(positional(&doc)));
+        check_moved += usize::from(parsed.is_ok_and(|d| {
+            d.tables
+                .last()
+                .is_none_or(|t| t.path != ["independent_check"])
+        }));
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CGO-03\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_digest_alarms\":{planted_digest},\
+         \"planted_order_alarms\":{planted_order},\"independent_check_moved\":{check_moved},\
+         \"tsv_variants\":0}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_digest > 0 && planted_order > 0 && check_moved > 0,
+        "a planted check raised no alarm, or no table moved"
+    );
+}

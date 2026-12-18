@@ -398,3 +398,81 @@ fn cg5_01_map_honest_the_same_operation_declared_certified_enclosure_passes() {
     );
     assert!(ok, "{got:?}");
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-103's null run over 1,024 seeded respellings of the honest subject, fchem-elements' `CONTRACT.md`:
+/// its `## Determinism class` table's data rows move, every cell gets 0 to 3 spaces of padding, and the separator 3 to
+/// 6 dashes per cell. The map reads cells through `split_cells` (trimmed), skips dash rows, and types and bounds each
+/// row alone, so neither row order nor padding is meaning.
+///
+/// A false alarm is a respelling the map refuses, or whose typed rows differ from the committed subject's as a multiset
+/// of (operation, property cells, typed properties, bound-rule verdict), line numbers aside. The planted checks depend
+/// on format: one pinned to the subject's bytes (the arm's §56.0 input), and a positional one that pairs each typed row
+/// with the committed one at its index. Both must alarm on the same variants.
+#[test]
+fn fw60_02b_g_vv_103_null_variants_over_the_respelled_subject() {
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_247);
+    let subject = subject();
+    let typed = |m: &Mapped| -> Option<Vec<String>> {
+        m.as_ref().ok().map(|rows| {
+            rows.iter()
+                .map(|(row, props)| {
+                    let bound =
+                        require_sound_bound(&BoundClaim::from_declaration(&row.operation, props))
+                            .map_err(|r| r.code);
+                    format!("{:?} {:?} {props:?} {bound:?}", row.operation, row.cells)
+                })
+                .collect()
+        })
+    };
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    let want = typed(&mapped(&subject)).expect("fchem-elements' rows type");
+    assert!(
+        want.iter()
+            .any(|r| r.contains("`molar_mass`") && r.ends_with("Ok(())"))
+    );
+    let want_sorted = sorted(want.clone());
+    let operation = |c: &[String]| c.first().is_some_and(|c| c == "Operation");
+    let same = |_: usize, c: &str, _: &mut Rng| c.to_owned();
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_text, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = Rng::new(case_seed(seed, i));
+        let text = nulls::table_variant(
+            &subject,
+            &mut rng,
+            Some("## Determinism class"),
+            &operation,
+            true,
+            &same,
+        );
+        variants += 1;
+        let got = mapped(&text);
+        let rows = typed(&got);
+        if rows.clone().map(sorted) != Some(want_sorted.clone()) {
+            false_alarms += 1;
+            if first.len() < 3 {
+                first.push(format!("case {i}: {:?}\n{text}", got.err()));
+            }
+        }
+        planted_text += usize::from(text != subject);
+        planted_order += usize::from(rows.is_some_and(|r| r != want));
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-103\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted_text},\
+         \"planted_order_alarms\":{planted_order},\"rows\":{}}}",
+        want.len()
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_text > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}

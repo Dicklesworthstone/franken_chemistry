@@ -510,3 +510,101 @@ fn cgo_02_real_tree_fixtures_and_ci_command_are_scanned() {
     log.finish();
     assert!(findings.is_empty(), "{findings:?}");
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-CGO-02's null run over 1,024 seeded cases, each respelling both honest headers (`lj-a`, `lj-b`):
+/// root keys and `[convention]` keys in another order, bare or quoted keys, padding, indentation, blank and comment
+/// lines, trailing comments, `\uXXXX` escapes and CRLF line ends. `check_header` looks every field up by name and
+/// reads strings decoded, so none of these is meaning. The headers hold no number to respell.
+///
+/// A false alarm is a respelled header whose check differs from the committed one's (pass, subject, parsed header,
+/// findings, missing fields), or a respelled pair whose agreement is not admitted or whose gate verdict is not Pass.
+/// The planted checks depend on format: one keyed on the header's byte digest (its §56.0 input), and a positional one
+/// that reads each field at its committed position. Both must alarm on the same variants.
+#[test]
+fn fw60_02b_cgo_02_null_variants_over_respelled_headers() {
+    use fchem_vv::gauntlet::toml::{self, Document, Value};
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_242);
+    let deck = deck();
+    let tol = tol();
+    let honest: Vec<(&str, String)> = ["honest/lj-a.toml", "honest/lj-b.toml"]
+        .into_iter()
+        .map(|rel| (rel, read(rel)))
+        .collect();
+    let docs: Vec<Document> = honest
+        .iter()
+        .map(|(_, t)| toml::parse(t).expect("the committed header parses"))
+        .collect();
+    let view = |c: &HeaderCheck| {
+        (
+            c.is_ok(),
+            c.subject.clone(),
+            c.header.clone(),
+            c.findings.clone(),
+            c.missing.clone(),
+        )
+    };
+    let want: Vec<HeaderCheck> = honest
+        .iter()
+        .map(|(rel, t)| check_header(rel, t, Some(&deck)))
+        .collect();
+    assert!(want.iter().all(HeaderCheck::is_ok));
+    // The positional reading: every root and table value in the order the text writes it.
+    let positional = |d: &Document| -> Vec<Value> {
+        d.root
+            .iter()
+            .chain(d.tables.iter().flat_map(|t| t.entries.iter()))
+            .map(|(_, v)| v.clone())
+            .collect()
+    };
+    let opts = nulls::TomlOpts {
+        tables: nulls::Tables::Fixed,
+        int_as_float: &[],
+    };
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_digest, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let mut checks = Vec::new();
+        for (k, (rel, _)) in honest.iter().enumerate() {
+            let text = nulls::toml_variant(&docs[k], &mut rng, &opts);
+            variants += 1;
+            let c = check_header(rel, &text, Some(&deck));
+            if view(&c) != view(&want[k]) {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("case {i} {rel}: {:?}\n{text}", c.findings));
+                }
+            }
+            planted_digest += usize::from(c.digest != want[k].digest);
+            planted_order +=
+                usize::from(toml::parse(&text).map(|d| positional(&d)) != Ok(positional(&docs[k])));
+            checks.push(c);
+        }
+        let all: Vec<Finding> = checks.iter().flat_map(|c| c.findings.clone()).collect();
+        if !admit_agreement(&checks).is_empty()
+            || verdict(GateId::G_VV_CGO_02, &all, &tol) != AuditVerdict::Pass
+        {
+            false_alarms += 1;
+            if first.len() < 5 {
+                first.push(format!(
+                    "case {i}: agreement {:?}",
+                    admit_agreement(&checks)
+                ));
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CGO-02\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_digest_alarms\":{planted_digest},\
+         \"planted_order_alarms\":{planted_order},\"agreements\":{VARIANTS}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_digest > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}

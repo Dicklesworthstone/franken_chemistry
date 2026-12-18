@@ -392,3 +392,146 @@ fn cgo_01_to_04_pairs_are_registered_both_ways() {
     }
     log.finish();
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-CGO-04's null run over 1,024 seeded cases. Each case respells the honest arm's three TOML texts,
+/// the resolved record and the tolerance texts before and after its resolution, and the record `open` writes.
+/// - Every text: root and table keys in another order (`history` rows keep their order; their inline keys move), bare
+///   or quoted keys, padding, indentation, blank and comment lines, trailing comments, `\uXXXX` escapes, arrays split
+///   over lines with or without a trailing comma, and CRLF line ends.
+/// - Every float keeps its decimal value under a new spelling (`-5.27` as `-527e-2`, `1e-6` as `0.000_001`, `1E-6`,
+///   `+10e-7` ...): the parser reads each as the same double, and both readers read numbers as `f64`.
+/// - The resolved record cites the respelled tolerance texts' digests, as the runner's does when it reads them from
+///   the resolution's base and head.
+///
+/// A false alarm is a check that differs from the committed inputs' (pass, subject, record apart from the cited
+/// digests, findings), a resolution that does not cite the texts it is given, a tolerance change found between the
+/// respelled texts, or a gate verdict other than Pass. The planted checks depend on format: one compares the before and
+/// after texts' entry lines as text, and one compares their entries by position. Neither alarms on the committed pair
+/// (which differ only in a comment); both must alarm on the same variants.
+#[test]
+fn fw60_02b_cgo_04_null_variants_over_respelled_records_and_tolerance_texts() {
+    use std::collections::BTreeSet;
+
+    use fchem_vv::gauntlet::oracle::disagreement::DisagreementRecord;
+    use fchem_vv::gauntlet::toml::{self, Document, Value};
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_244);
+    let tol = tol();
+    let (before, after, record) = (
+        read("tolerances-before.toml"),
+        read("tolerances-after-honest.toml"),
+        read("resolved-honest.record.toml"),
+    );
+    let opened = open(&observation()).record;
+    let parse = |t: &str| toml::parse(t).expect("a committed text parses");
+    let (before_doc, after_doc, record_doc, opened_doc) = (
+        parse(&before),
+        parse(&after),
+        parse(&record),
+        parse(&opened),
+    );
+    let tol_opts = nulls::TomlOpts {
+        tables: nulls::Tables::Fixed,
+        int_as_float: &[
+            "bound",
+            "error_enclosure",
+            "honest_residual",
+            "planted_residual",
+            "detection_floor",
+        ],
+    };
+    let rec_opts = nulls::TomlOpts {
+        tables: nulls::Tables::Fixed,
+        int_as_float: &["oracle_value", "path_value"],
+    };
+    let unresolved = |r: &Option<DisagreementRecord>| {
+        r.clone().map(|r| DisagreementRecord {
+            resolution: None,
+            ..r
+        })
+    };
+    let view = |c: &RecordCheck| {
+        (
+            c.is_ok(),
+            c.subject.clone(),
+            unresolved(&c.record),
+            c.findings.clone(),
+        )
+    };
+    let want_resolved = check_record("resolved-honest", &record, Some((&before, &after)));
+    let want_opened = check_record("opened", &opened, None);
+    assert!(want_resolved.is_ok() && want_opened.is_ok());
+    // The planted checks: entry lines compared as text (comments and blank lines dropped), and entries by position.
+    let lines = |t: &str| -> BTreeSet<String> {
+        t.lines()
+            .map(|l| l.split('#').next().unwrap_or("").trim().to_owned())
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let by_position = |b: &str, a: &str| -> bool {
+        let entries = |t: &str| -> Vec<Vec<(String, Value)>> {
+            toml::parse(t)
+                .map(|d| d.tables.into_iter().map(|t| t.entries).collect())
+                .unwrap_or_default()
+        };
+        entries(b) != entries(a)
+    };
+    assert!(
+        lines(&before) == lines(&after) && !by_position(&before, &after),
+        "a planted check alarms on the committed pair"
+    );
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_text, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let b = nulls::toml_variant(&before_doc, &mut rng, &tol_opts);
+        let a = nulls::toml_variant(&after_doc, &mut rng, &tol_opts);
+        let mut cited: Document = record_doc.clone();
+        for t in cited.tables.iter_mut().filter(|t| t.path == ["resolution"]) {
+            for (k, v) in &mut t.entries {
+                match k.as_str() {
+                    "tolerances_before" => *v = Value::Str(b3(b.as_bytes())),
+                    "tolerances_after" => *v = Value::Str(b3(a.as_bytes())),
+                    _ => {}
+                }
+            }
+        }
+        let r = nulls::toml_variant(&cited, &mut rng, &rec_opts);
+        let o = nulls::toml_variant(&opened_doc, &mut rng, &rec_opts);
+        let resolved = check_record("resolved-honest", &r, Some((&b, &a)));
+        let reopened = check_record("opened", &o, None);
+        let cites = resolved.record.as_ref().and_then(|r| r.resolution.clone())
+            == Some((b3(b.as_bytes()), b3(a.as_bytes())));
+        let unchanged = tolerance_changes(&b, &a).is_ok_and(|c| c.is_empty());
+        for (c, want, text, extra_ok) in [
+            (&resolved, &want_resolved, &r, cites && unchanged),
+            (&reopened, &want_opened, &o, true),
+        ] {
+            variants += 1;
+            if view(c) != view(want)
+                || !extra_ok
+                || verdict(GateId::G_VV_CGO_04, &c.findings, &tol) != AuditVerdict::Pass
+            {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("case {i}: {:?} cites {cites} unchanged {unchanged}\n{text}\n--- before\n{b}\n--- after\n{a}", c.findings));
+                }
+            }
+        }
+        planted_text += usize::from(lines(&b) != lines(&a));
+        planted_order += usize::from(by_position(&b, &a));
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CGO-04\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted_text},\
+         \"planted_order_alarms\":{planted_order},\"tolerance_pairs\":{VARIANTS}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_text > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}

@@ -218,3 +218,103 @@ fn cgr_06_planted_pd57_passing_planted_arm_turns_the_gate_red() {
     assert!(exceeds(residual, bound));
     record("cgr-06/planted-pd57-passing", &f, &arm, verdict, &row);
 }
+
+#[path = "support/nulls.rs"]
+mod nulls;
+
+/// FW-60.02b: G-VV-CGR-06's null run over 1,024 seeded respellings of its two honest inputs, the CG1-02 arm's source
+/// text and the committed tolerance file.
+/// - Source: top-level items move, blank and comment lines go between them, and a comment line sometimes sits between
+///   `#[test]` and its function. Rust item order is not meaning, and the harness's scan blanks comments and walks the
+///   attributes above a function.
+/// - Tolerances: tables move (the reader keys each by gate and arm, and the parser refuses a repeated header), keys
+///   move and are quoted, padding, comments and `\uXXXX` escapes change, floats keep their decimal value under a new
+///   spelling, and an integer `bound` may be written as a float (`number_field` reads both as the same `f64`).
+///
+/// A false alarm is a tolerance file that does not read back equal, or a CG1-02 arm state, arm evidence, gate state,
+/// row state or CGR-06 verdict that differs from the committed inputs'. The planted checks depend on format: one pinned
+/// to the source and tolerance bytes, and a positional one that reads the source's functions and the file's tables in
+/// text order. Both must alarm on the same variants.
+#[test]
+fn fw60_02b_cgr_06_null_variants_over_respelled_source_and_tolerances() {
+    use fchem_vv::gauntlet::tolerances::COMMITTED_TOML;
+    use fchem_vv::gauntlet::toml;
+    const VARIANTS: u64 = 1_024;
+    let seed = support::master_seed(600_241);
+    let base = fixture();
+    let judge = |src: String, tol_text: &str| -> Result<_, String> {
+        let tol = ToleranceFile::parse(tol_text).map_err(|e| format!("tolerances: {e}"))?;
+        if tol != base.tol {
+            return Err("the tolerance file read back unequal".into());
+        }
+        let registry =
+            Registry::new(entries::registered_pairs(), &tol).map_err(|e| format!("{e:?}"))?;
+        let pair = *registry
+            .pairs()
+            .iter()
+            .find(|p| p.gate == GateId::G_VV_CG1_02)
+            .ok_or("no CG1-02 pair")?;
+        let f = Fixture {
+            rule: LivenessRule::from_tolerances(&tol)?,
+            planted: pair.planted.test().ok_or("no planted test")?,
+            honest: pair.honest,
+            registry,
+            tol,
+        };
+        let real = AsymptoticRangeRule::from_tolerances(&f.tol).map_err(|e| format!("{e:?}"))?;
+        let (arm, gate, row) = observe(&f, &real, src);
+        let verdict = f.rule.audit(&StateView::Arms(ArmPair {
+            planted: arm.planted,
+            honest: arm.honest,
+        }));
+        Ok((arm.state, arm.planted, arm.honest, gate, row, verdict))
+    };
+    let want = judge(CG1_02_SRC.to_owned(), COMMITTED_TOML).expect("the committed inputs");
+    assert_eq!(want.0, PairState::Live);
+    assert_eq!(want.5, AuditVerdict::Pass);
+    let doc = toml::parse(COMMITTED_TOML).expect("the committed tolerance file parses");
+    let opts = nulls::TomlOpts {
+        tables: nulls::Tables::Free,
+        int_as_float: &[
+            "bound",
+            "error_enclosure",
+            "honest_residual",
+            "planted_residual",
+            "detection_floor",
+        ],
+    };
+    let tables = |text: &str| {
+        toml::parse(text).map(|d| d.tables.into_iter().map(|t| t.path).collect::<Vec<_>>())
+    };
+    let (fns0, tables0) = (nulls::rust_fn_order(CG1_02_SRC), tables(COMMITTED_TOML));
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_text, mut planted_order) = (0usize, 0usize);
+    for i in 0..VARIANTS {
+        let mut rng = support::Rng::new(support::case_seed(seed, i));
+        let src = nulls::rust_variant(CG1_02_SRC, &mut rng);
+        let tol_text = nulls::toml_variant(&doc, &mut rng, &opts);
+        variants += 1;
+        let got = judge(src.clone(), &tol_text);
+        if got.as_ref() != Ok(&want) {
+            false_alarms += 1;
+            if first.len() < 3 {
+                first.push(format!(
+                    "case {i}: {got:?}\n--- tolerances\n{tol_text}\n--- source\n{src}"
+                ));
+            }
+        }
+        planted_text += usize::from(src != CG1_02_SRC || tol_text != COMMITTED_TOML);
+        planted_order +=
+            usize::from(nulls::rust_fn_order(&src) != fns0 || tables(&tol_text) != tables0);
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CGR-06\"],\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted_text},\
+         \"planted_order_alarms\":{planted_order}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(
+        planted_text > 0 && planted_order > 0,
+        "a planted check raised no alarm"
+    );
+}
