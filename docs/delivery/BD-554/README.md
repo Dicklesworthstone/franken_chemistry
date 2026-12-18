@@ -23,6 +23,8 @@ and optional private study replays.
 
 | Question | Program |
 |---|---|
+| Which carbonyl should carry a carbon-13 label? | [Enumerate label sites and estimate spectral separation](isotope/README.md#screen-a-molecule) · [See the locked gas-phase tests](isotope/README.md#locked-tests) |
+| Can a gas blend separate density from sound speed? | [Two routes to a common center and the measured-data challenge](gas/README.md) |
 | Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |
 | Can solvent effects explain the disagreement with the fusion inputs? | [Check exchange and the common activity across three solvents](ROUTE_EXCHANGE.md) |
 | Can any positive-heat crystal curve and a fixed offset per solvent explain the data? | [Check every binary row and the four-reading contradiction](ROUTE_ORDER.md) |

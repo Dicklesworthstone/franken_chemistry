@@ -162,6 +162,12 @@ ingredient and role; explicitly identified water must be ordinary H2O. Distinct 
 ingredient are supported, while overlapping total active-H and individual-site declarations refuse. A nominal dose
 never replaces the range of indices it can achieve. See the [recipe report](docs/implementation/SR0.md#compile-a-complete-recipe-file-bd-041)
 for the schema and reference-batch conventions.
+
+The [carbonyl isotope screen](docs/delivery/BD-554/isotope/README.md#screen-a-molecule)
+uses those molecular identities to compare two ways to label a molecule with carbon-13.
+Run `bun docs/delivery/BD-554/isotope/sites.ts 'CC(=O)COC=O'` with the built WASM for a graph-only
+check. The optional research calculation uses RDKit and PySCF to estimate gas-phase spectral separation.
+Neither a balanced formula nor a separated pair of peaks establishes a synthesis route.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
