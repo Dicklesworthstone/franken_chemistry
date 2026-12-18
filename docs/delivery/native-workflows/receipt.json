@@ -1,0 +1,387 @@
+{
+  "scope": "Focused native integration tests and merge registry reachability. No merge verdict, DSR, hard-envelope qualification or scientific validation.",
+  "base": "78c5cc282a598bee7cc7a80c876811751cdb6d92",
+  "command": "rch exec --require-remote --base 78c5cc282a598bee7cc7a80c876811751cdb6d92 --clean-overlay --overlay-path crates/fchem-formula/tests/formula_cli.rs --overlay-path crates/fchem-formulation/tests/recipe_cli.rs --overlay-path xtask/src/ci --overlay-path xtask/tests/ci_registry.rs --overlay-path xtask/tests/journey_e2e.rs --overlay-path xtask/tests/ci_gate.rs --overlay-path xtask/tests/ci_support/mod.rs --overlay-path crates/fchem-admit/src/verifier/mod.rs --overlay-path crates/fchem-admit/src/verifier/tests.rs --overlay-path xtask/examples/native_workflow_faults.rs -- cargo run --locked -j 1 -p xtask --example native_workflow_faults",
+  "date": "2026-12-18",
+  "bead": "fc-bd-001-bpf3b",
+  "source_tree": "8929fdedc9f38a668d27e80ff449cbbda058fbca",
+  "source_tree_method": "Local Git tree reconstructed from the base and overlay. The listed paths also match ee45a890b27cd5715772663a0e5fc635cabe2844. The run covers the specified overlay only.",
+  "environment": {
+    "RCH_REQUIRE_REMOTE": 1,
+    "RCH_BUILD_SLOTS": 1,
+    "RCH_TEST_SLOTS": 1,
+    "RCH_MAX_REMOTE_ATTEMPTS": 2,
+    "RCH_ALLOW_FOREIGN_ARTIFACTS": 1,
+    "FCHEM_GIT_REV": "78c5cc282a598bee7cc7a80c876811751cdb6d92",
+    "RCH_ENV_ALLOWLIST": "FCHEM_GIT_REV,RUST_TEST_THREADS,CARGO_PROFILE_DEV_DEBUG,CARGO_PROFILE_TEST_DEBUG",
+    "RUST_TEST_THREADS": 1,
+    "CARGO_PROFILE_DEV_DEBUG": 0,
+    "CARGO_PROFILE_TEST_DEBUG": 0
+  },
+  "target": "Dedicated empty directory on the build volume for Linux artifacts only. Never use a host target directory for cross-platform retrieval. The inner trial runner sets CARGO_INCREMENTAL=0.",
+  "timeout_seconds": 1180,
+  "original_source": {
+    "crates/fchem-formula/examples/formula.rs": "b3:d7bd60774b486bac04163e6ecffbabc7ec991ceed6cdbecd18cb10d552259dc8",
+    "crates/fchem-formulation/examples/recipe.rs": "b3:84419ded6bb937fd1b38a01cf50778b60047071cef9c7f1d11f834955b989b68",
+    "crates/fchem-specimen/src/history.rs": "b3:c849f345e29050eabfaed44a6878580f5848f56da90c5bd18d9603dafb936b50",
+    "xtask/src/journey/run.rs": "b3:67a2f121bdd2c8f07a150bfaab037feb01af2375f6de4cb86a72de7b2235fbe0"
+  },
+  "prior_attempts": [
+    {
+      "count": 3,
+      "wrapper_exit": 103,
+      "reason": "RCH-I001. Queue timeouts before execution."
+    },
+    {
+      "job": "30155592936989057",
+      "wrapper_exit": 137,
+      "reason": "Earlier candidate reached the worker output limit. Its copy omitted Wasm sources needed by the registry self-check. Added the sources and disabled symbols and incremental caches in the isolated target."
+    },
+    {
+      "job": "30155592936989131",
+      "wrapper_exit": 120,
+      "reason": "RCH-E330. Worker disk reservation refused before execution."
+    },
+    {
+      "job": "30155592936989146",
+      "wrapper": "rchw-4f1ab023-c7fb-4780-8462-0d2c4458ffed",
+      "terminal_acknowledged": true,
+      "remote_exit": 0,
+      "wrapper_exit": 102,
+      "log_sha256": "c948a3a029e47235a33adf068922c12a608ad4daa4567664961df41e558f9d21",
+      "reason": "Same base and 20 source hashes. Both clean runs passed 63/63, all 10 faults were detected. RCH-E327 refused Linux artifact retrieval into a macOS target."
+    },
+    {
+      "wrapper_exit": 2,
+      "reason": "RCH refused --job combined with a clean overlay before execution."
+    }
+  ],
+  "rch_base_tree": "277bf9932a4f3fb13f6760a291ef6f2f97c0c6aa",
+  "rch_overlay_fingerprint": "144595ad465fe378ef51c8ddf0f466bff1f30b20ce1f609fd57d0bce179b02ea",
+  "remote_exit": 0,
+  "pair_released": true,
+  "sources_released": true,
+  "tree_retired": true,
+  "artifact_sha256": "d08f61d4b9ba647199075dab903da087069c7c737f8323ac0f57e1a52e1cabf4",
+  "cumulative_attempt_seconds": 2773,
+  "checks": "All 20 SHA-256 values matched both worker copies. Local reconstruction from the base and b3sum reproduced all ten altered-source digests. Both executions reported the same 63 test names and ten assertion sites.",
+  "overlay_sha256": {
+    "crates/fchem-admit/src/verifier/mod.rs": "0b33aba1cde990d2157ef701d47127db14479e86b5c3cd06e300721de06add57",
+    "crates/fchem-admit/src/verifier/tests.rs": "31601fd5dfde52a47bd0d901fac96dc43240734a563ad304c3d8e471373649e1",
+    "crates/fchem-formula/tests/formula_cli.rs": "d2295a8e38f0c383a6bb7f8ccdb9e261112968f1d1a83dfd76a88d8204917c2f",
+    "crates/fchem-formulation/tests/recipe_cli.rs": "aacb7d5fad2a92c4001b896cbaf821932612bf7da389e8bdcf8ce8ee33cab1c1",
+    "xtask/src/ci/aggregate.rs": "79b516071dd41f17fb9100f87e5f6a80049f4694f6f77642040e435de3e95b08",
+    "xtask/src/ci/build_time.rs": "9be6cf35f1c801660302bd3cd352f488ab95ed785d275f6924c89b083fbbbd39",
+    "xtask/src/ci/cargo_env.rs": "acb8e41399e2118c9f60021dd02497382eb3c16b0af86c6076903dccbc1b5ad8",
+    "xtask/src/ci/cli.rs": "d6daa3c8d28af6c71d7ab2733c713243ddd992a9a65eeba572e1d924551d37a8",
+    "xtask/src/ci/journeys.rs": "a3d41fd1d8ecf1acbe69c07f7df46535e40f23b263b167845aa142137dcfafc4",
+    "xtask/src/ci/lanes.rs": "3b185afe040e3da12228de1994823b87a723fdc8f3075eadb9b557b870982ea1",
+    "xtask/src/ci/log.rs": "a17c01ffad31444f1467cc7b77c64aeeda6c8394a7cb32ef0a4179c9a5719f0f",
+    "xtask/src/ci/mod.rs": "6e063f45458650abedaf9e2b568bf269d346343b9feb7e0cc336869871b8255d",
+    "xtask/src/ci/registry.rs": "f2c72192c74765154070c9e8038727957f95adb5953f894b1bff30e5efd7267a",
+    "xtask/src/ci/run.rs": "4e8759c38c74da28115699e1049c3c179db52d19b707944acb59f6336d253d0f",
+    "xtask/src/ci/workflows.rs": "6d2d856925e0256334aca5322f7778acaffe42313422896609b806047f4ffb07",
+    "xtask/tests/ci_gate.rs": "bcfaeff663bd19f03ff314df344b1731e28447ecec678138609eff4527c4928c",
+    "xtask/tests/ci_registry.rs": "ece05c7d87b3cd87b972b47fe86d056ce73e79c5ed3d9b9a8460be288931de74",
+    "xtask/tests/ci_support/mod.rs": "08ac10bb208a33d33385fb6d4598b5d90f202089d658823db16a1d08b77e8a70",
+    "xtask/tests/journey_e2e.rs": "611e48192397ec93c9a1b06a9b788c33838c6d58ec10ec9b7a4531a7d89d4a34",
+    "xtask/examples/native_workflow_faults.rs": "fa251f39e06387c5b413fc5771d490d5b84ecb2ef2a0551d597c941b35683f51"
+  },
+  "containment": "build-containment: cooperative-exception",
+  "started": "2026-12-18T05:17:32+00:00",
+  "finished": "2026-12-18T05:28:36+00:00",
+  "wrapper": "rchw-097a37ea-8f98-47ad-96b8-4bf287427956",
+  "job": "30155592936989187",
+  "exit": 0,
+  "terminal_acknowledged": true,
+  "log_sha256": "42123126dc92090db811829cf1e18208944bfe4e96a0897c4b07b203a6e1357e",
+  "control_command": "cargo test --locked -j 1 --no-fail-fast -p fchem-formula -p fchem-formulation -p fchem-specimen -p xtask --test formula_cli --test recipe_cli --test exposure_history --test ci_registry --test journey_e2e -- --test-threads=1",
+  "trial_command": "cargo test --locked -j 1 -p <package> --test <target> -- --exact <name> --test-threads=1",
+  "method": "Each trial changes one file in a private copy, requires the reached fault marker and the named assertion failure, then restores the source. The four source files must equal the originals before the clean replay.",
+  "before": {
+    "crates/fchem-formula/tests/formula_cli.rs": {
+      "passed": 16,
+      "seconds": 0.97
+    },
+    "crates/fchem-formulation/tests/recipe_cli.rs": {
+      "passed": 33,
+      "seconds": 4.91
+    },
+    "crates/fchem-specimen/tests/exposure_history.rs": {
+      "passed": 3,
+      "seconds": 0.46
+    },
+    "xtask/tests/ci_registry.rs": {
+      "passed": 8,
+      "seconds": 0.04
+    },
+    "xtask/tests/journey_e2e.rs": {
+      "passed": 3,
+      "seconds": 278.26
+    }
+  },
+  "breaks": [
+    {
+      "id": "balance-coefficient",
+      "file": "crates/fchem-formula/examples/formula.rs",
+      "fault": "Print 1 instead of 2 for the balanced hydrogen and water coefficients.",
+      "mutated_source": "b3:fcafa0916c9e0d590c50e33813fa20f524c4f7e58c4676cf68b75eff62f0c6f0",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 15,
+      "assertion": "crates/fchem-formula/tests/formula_cli.rs:200:5",
+      "tests": {
+        "balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "balance-authority",
+      "file": "crates/fchem-formula/examples/formula.rs",
+      "fault": "Label an unadmitted balance as admitted.",
+      "mutated_source": "b3:6f04a040a8c4d02b89c9882d949e68dc29cabbcab29f798836bdcfd4f7b49e82",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 15,
+      "assertion": "crates/fchem-formula/tests/formula_cli.rs:207:5",
+      "tests": {
+        "balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "article-loss",
+      "file": "crates/fchem-formulation/examples/recipe.rs",
+      "fault": "Move the lower net loss from 99/100 to 98/100 g.",
+      "mutated_source": "b3:30043d4b002108fe68e605bcde6d95d7827acfa3955a68b840f8de06f7a1d298",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 32,
+      "assertion": "crates/fchem-formulation/tests/recipe_cli.rs:384:5",
+      "tests": {
+        "weighed_command_reconciles_a_whole_article_and_its_retained_components": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "article-basis",
+      "file": "crates/fchem-formulation/examples/recipe.rs",
+      "fault": "Report the article on the dispensed feed basis.",
+      "mutated_source": "b3:428b39d21d888e3c3b69f6ef69bcfeef1db76ec650fd3831d27a92949013d3e8",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 32,
+      "assertion": "crates/fchem-formulation/tests/recipe_cli.rs:383:5",
+      "tests": {
+        "weighed_command_reconciles_a_whole_article_and_its_retained_components": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "history-key",
+      "file": "crates/fchem-specimen/src/history.rs",
+      "fault": "Use the empty history ID regardless of segment order.",
+      "mutated_source": "b3:129fbefe056a03558551a3eaf96b62857b9c54dc94ee47727235ae4d36294c03",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "crates/fchem-specimen/tests/exposure_history.rs:249:13",
+      "tests": {
+        "exposure_metamorphic_reorder_changes_the_cache_key": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "history-dose",
+      "file": "crates/fchem-specimen/src/history.rs",
+      "fault": "Count only the first segment in the exposure duration.",
+      "mutated_source": "b3:67c5083b1730dfa3baabb77c1e1085604f2a9bebf877c1cd3e679661fb7bd4f0",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "crates/fchem-specimen/tests/exposure_history.rs:264:13",
+      "tests": {
+        "exposure_metamorphic_reorder_changes_the_cache_key": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "touch-budget",
+      "file": "xtask/src/journey/run.rs",
+      "fault": "Publish 6000 instead of 60000 J/kg for the known-answer budget.",
+      "mutated_source": "b3:1f091857ba0ab9d1f169aa8743fcaedebf1591cec83d7238fa8b3d53bf76053d",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "xtask/tests/journey_e2e.rs:192:13",
+      "tests": {
+        "illustrative_quantities_and_withholding_survive_the_json_boundary": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "touch-withholding",
+      "file": "xtask/src/journey/run.rs",
+      "fault": "Publish a synthetic heat budget after the real matrix failed identification.",
+      "mutated_source": "b3:2f2aab1492b1166d6331e6829b3c2ce54acf3d1b434d7ee0396817f9f2b2a7c0",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "xtask/tests/journey_e2e.rs:188:13",
+      "tests": {
+        "illustrative_quantities_and_withholding_survive_the_json_boundary": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "network-index",
+      "file": "xtask/src/journey/run.rs",
+      "fault": "Replace the exact NCO/OH index with the nominal target 105.",
+      "mutated_source": "b3:b66c0de67e8662a9a7b8beef1a32ab4ebb2566d9d2f45c8f00c43c9a232d30e5",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "xtask/tests/journey_e2e.rs:264:9",
+      "tests": {
+        "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities": {
+          "reading": "NOTICED"
+        }
+      }
+    },
+    {
+      "id": "network-refusal",
+      "file": "xtask/src/journey/run.rs",
+      "fault": "Replace the service-life refusal with a generic denial of admission.",
+      "mutated_source": "b3:37cb5737cd563c0c99673f2e58a918cac12b73a48478cfc0defd5f8a8de4cd26",
+      "tripwire": true,
+      "exit": 101,
+      "suite_failures": 1,
+      "filtered": 2,
+      "assertion": "xtask/tests/journey_e2e.rs:435:5",
+      "tests": {
+        "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities": {
+          "reading": "NOTICED"
+        }
+      }
+    }
+  ],
+  "final": {
+    "targets": {
+      "crates/fchem-formula/tests/formula_cli.rs": {
+        "passed": 16,
+        "seconds": 0.97,
+        "names": [
+          "all_input_is_parsed_before_any_success_is_returned",
+          "balance_cli_handles_multiple_products_and_charge_without_guessing_chemistry",
+          "balance_cli_preserves_isotope_labels_without_changing_manual_reaction_scope",
+          "balance_cli_refuses_ambiguity_unused_species_duplicate_compositions_and_wrong_sides",
+          "balance_cli_requires_one_separator_complete_sides_and_bounded_formula_inputs",
+          "balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate",
+          "element_and_charge_defects_return_repairable_refusals",
+          "help_and_input_bounds_have_defined_outcomes",
+          "hydrate_cli_emits_canonical_composition_with_exact_count_strings",
+          "isotope_labels_and_literal_sign_first_charges_survive_the_cli",
+          "missing_extra_and_unknown_arguments_are_typed_refusals",
+          "numeric_overflow_is_distinct_from_syntax_failure",
+          "reaction_cli_emits_a_full_certificate_without_authority",
+          "refusal_text_cannot_inject_html_json_fields_or_output_lines",
+          "reordering_fractional_scale_duplicates_and_spectators_preserve_the_certificate",
+          "zero_identity_one_sided_and_isotope_reactions_do_not_gain_certificates"
+        ]
+      },
+      "crates/fchem-formulation/tests/recipe_cli.rs": {
+        "passed": 33,
+        "seconds": 4.83,
+        "names": [
+          "cli::weighed::command::tests::mismatched_verdict_is_refused_before_serialization",
+          "coating_report_keeps_exact_command_ranges_and_achieved_index_separate",
+          "commanded_ratio_has_exactly_one_denominator",
+          "core_and_shell_cannot_drop_provenance_from_a_non_grade_identity",
+          "file_and_stdin_use_the_same_compiler_and_document_identity",
+          "foam_report_preserves_pphp_reference_capsule_inputs_and_molecular_identity",
+          "help_and_bad_arguments_never_read_stdin",
+          "identities_and_recipe_bases_come_from_the_compiled_document",
+          "invalid_utf8_and_read_errors_return_single_line_typed_refusals",
+          "missing_file_and_user_labels_are_escaped_without_corrupting_json_lines",
+          "no_target_index_is_an_identity_report_not_a_fabricated_balance",
+          "oversized_stream_reads_no_more_than_one_byte_past_the_limit",
+          "point::counted_sample_preserves_each_full_report_and_fails_atomically",
+          "point::feed_only_keeps_one_selection_separate_from_the_full_projections",
+          "point::incomplete_duplicate_or_unsupported_selections_refuse_without_partial_results",
+          "point::invalid_command_flags_are_rejected_before_input_is_read",
+          "point::joint_weighings_change_the_balance_but_preserve_the_command",
+          "point::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses",
+          "point::replay::invalid_point_neither_creates_a_file_nor_reads_ambiguous_stdin",
+          "point::replay::point_and_counted_replays_have_distinct_contracts",
+          "point::replay::rejection_does_not_publish_a_partial_sample_or_consume_ambiguous_input",
+          "point::replay::saved_counts_recompute_both_checkpoints_and_allow_fresh_checks",
+          "point::replay::single_replay_preserves_feed_article_and_partial_retention_without_counts",
+          "point::selected_balance_reconciles_all_six_weighings_and_the_whole_article",
+          "point::selected_foam_balance_explains_a_retention_requirement_without_claiming_conversion",
+          "point::the_shared_command_witness_does_not_replace_the_selected_balance_point",
+          "point::water_co2_check_keeps_the_joint_minimum_and_each_selection_separate",
+          "point::zero_excess_is_inconclusive_and_partial_records_cannot_answer",
+          "recipe_semantic_refusals_survive_the_command_boundary",
+          "weighed_command_binds_the_record_and_preserves_common_scale",
+          "weighed_command_reconciles_a_whole_article_and_its_retained_components",
+          "weighed_command_reports_achieved_pu_index_only_with_batch_chemistry",
+          "weighed_pcm_record_reports_scan_specific_capacity_on_the_finished_article"
+        ]
+      },
+      "crates/fchem-specimen/tests/exposure_history.rs": {
+        "passed": 3,
+        "seconds": 0.46,
+        "names": [
+          "exposure_metamorphic_reorder_changes_the_cache_key",
+          "exposure_unit_fields_forms_and_the_b4_pair",
+          "exposure_unit_segment_refusals"
+        ]
+      },
+      "xtask/tests/ci_registry.rs": {
+        "passed": 8,
+        "seconds": 0.04,
+        "names": [
+          "a_battery_cannot_claim_unscheduled_arms",
+          "a_planted_registry_fails_its_self_check",
+          "an_arm_that_names_no_test_or_an_ignored_one_fails_the_source_scan",
+          "checks_that_do_not_exist_yet_are_missing_with_their_owners",
+          "every_check_that_exists_today_is_registered_with_its_invocation",
+          "merge_runs_the_bridge_edge_tables_in_the_bridge_workspace",
+          "merge_runs_the_user_workflow_integration_targets",
+          "the_registry_passes_its_self_check_and_every_arm_is_a_live_test"
+        ]
+      },
+      "xtask/tests/journey_e2e.rs": {
+        "passed": 3,
+        "seconds": 10.78,
+        "names": [
+          "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities",
+          "illustrative_quantities_and_withholding_survive_the_json_boundary",
+          "journey_run_writes_the_fixture_receipt_and_leaves_the_maintained_tree_untouched"
+        ]
+      }
+    },
+    "named_not_passing": {},
+    "failed": 0,
+    "ignored": 0,
+    "measured": 0,
+    "filtered": 0
+  }
+}

@@ -3,9 +3,11 @@
   "sources": [
     "README.md, AGENTS.md, plan §§6, 38–39 and docs/lab-notebook/README.md",
     "Command and gate review, 2026-12-15",
+    "Native CLI and journey fault replay, 2026-12-18, docs/delivery/native-workflows/receipt.json",
     "Owner confirmed project-wide scope on 2026-12-15"
   ],
   "accepted": [
+    "xtask/src/loc/count.rs: The Item implementation at line 505 is text inside a line-counting unit test under cfg(test). Only the line counter reads it. The five integration tests never load it as Rust code.",
     "docs/delivery/BD-554/check_route_decision.py: Its diagnostic patch runs only inside a separate negative control that disables the background veto. The mapped research and forecast tests invoke their own CLI processes. Neither loads that control."
   ],
   "flows": [
@@ -18,10 +20,24 @@
       "effects": "Primitive coefficients verify against the manual certificate. Ambiguity refuses.",
       "tests": [
         {
-          "id": "crates/fchem-formula/tests/formula_cli.rs::balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate"
+          "id": "crates/fchem-formula/tests/formula_cli.rs::balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate",
+          "read_on": "2026-12-18",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "balance-coefficient",
+              "balance-authority"
+            ],
+            "caught": [
+              "balance-coefficient",
+              "balance-authority"
+            ],
+            "report": "docs/delivery/native-workflows/receipt.json",
+            "name": "balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate"
+          }
         }
-      ],
-      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+      ]
     },
     {
       "id": "recipe",
@@ -32,10 +48,24 @@
       "effects": "Read exact dose ranges, composition identities and achieved index, reject conflicting inventory.",
       "tests": [
         {
-          "id": "crates/fchem-formulation/tests/recipe_cli.rs::weighed_command_reconciles_a_whole_article_and_its_retained_components"
+          "id": "crates/fchem-formulation/tests/recipe_cli.rs::weighed_command_reconciles_a_whole_article_and_its_retained_components",
+          "read_on": "2026-12-18",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "article-loss",
+              "article-basis"
+            ],
+            "caught": [
+              "article-loss",
+              "article-basis"
+            ],
+            "report": "docs/delivery/native-workflows/receipt.json",
+            "name": "weighed_command_reconciles_a_whole_article_and_its_retained_components"
+          }
         }
-      ],
-      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+      ]
     },
     {
       "id": "specimen",
@@ -46,10 +76,24 @@
       "effects": "Changed history changes the cache identity while preserving specimen references.",
       "tests": [
         {
-          "id": "crates/fchem-specimen/tests/exposure_history.rs::exposure_metamorphic_reorder_changes_the_cache_key"
+          "id": "crates/fchem-specimen/tests/exposure_history.rs::exposure_metamorphic_reorder_changes_the_cache_key",
+          "read_on": "2026-12-18",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "history-key",
+              "history-dose"
+            ],
+            "caught": [
+              "history-key",
+              "history-dose"
+            ],
+            "report": "docs/delivery/native-workflows/receipt.json",
+            "name": "exposure_metamorphic_reorder_changes_the_cache_key"
+          }
         }
-      ],
-      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+      ]
     },
     {
       "id": "touch",
@@ -60,10 +104,24 @@
       "effects": "Check the receipt for the conditional energy budget and a withheld real-matrix result.",
       "tests": [
         {
-          "id": "xtask/tests/journey_e2e.rs::illustrative_quantities_and_withholding_survive_the_json_boundary"
+          "id": "xtask/tests/journey_e2e.rs::illustrative_quantities_and_withholding_survive_the_json_boundary",
+          "read_on": "2026-12-18",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "touch-budget",
+              "touch-withholding"
+            ],
+            "caught": [
+              "touch-budget",
+              "touch-withholding"
+            ],
+            "report": "docs/delivery/native-workflows/receipt.json",
+            "name": "illustrative_quantities_and_withholding_survive_the_json_boundary"
+          }
         }
-      ],
-      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+      ]
     },
     {
       "id": "network",
@@ -74,10 +132,24 @@
       "effects": "Read the stoichiometry, absent stages and typed refusal from the emitted receipts.",
       "tests": [
         {
-          "id": "xtask/tests/journey_e2e.rs::coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities"
+          "id": "xtask/tests/journey_e2e.rs::coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities",
+          "read_on": "2026-12-18",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "network-index",
+              "network-refusal"
+            ],
+            "caught": [
+              "network-index",
+              "network-refusal"
+            ],
+            "report": "docs/delivery/native-workflows/receipt.json",
+            "name": "coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities"
+          }
         }
-      ],
-      "gap": "Current native execution and two fault trials remain open under fc-bd-001-bpf3b."
+      ]
     },
     {
       "id": "packs",

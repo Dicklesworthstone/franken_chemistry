@@ -1007,18 +1007,14 @@
     "scope": "Comparison of the prebuilt module with independent integer polygon extrema on synthetic records. The module supplied no conflict certificates. Neither the new Rust checker nor a publication build is qualified by this run."
   },
   "purpose": {
-    "guarded": 7,
+    "checked": "2026-12-18",
+    "guarded": 12,
     "total": 12,
-    "critical_guarded": 3,
+    "critical_guarded": 8,
     "critical": 8,
-    "unproven": [
-      "balance",
-      "recipe",
-      "specimen",
-      "touch",
-      "network"
-    ],
-    "scope": "The five native workflows were matched to merge tests using locked Cargo metadata and source. No native run or native fault observations were available."
+    "unproven": [],
+    "native_receipt": "docs/delivery/native-workflows/receipt.json",
+    "scope": "Each mapped workflow has at least one passing test that caught two faults. The five native workflows passed 63 tests before and after ten separate faults. The other seven use the recorded fault results and fresh runs of 23 Python tests and one Chrome notebook test. This focused check gives no full merge, DSR or scientific verdict."
   },
   "notebook_comparisons": {
     "studies": 24,
