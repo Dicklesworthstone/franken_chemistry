@@ -151,6 +151,43 @@ class ResearchCommands(unittest.TestCase):
         denied = self.estimate("thermal.py", "-", request=panel, refused=True)
         self.assertIn("blind score mismatch", denied["cause"])
 
+    def test_blind_acid_spread_binds_the_limit_and_rescores_every_opened_code(self):
+        panel = read(HERE / "counted/readout.json")
+        inputs = panel["inputs"]
+        roles = {"K41": "intact", "K17": "opened", "K68": "pooled", "K29": "partial"}
+
+        def run(refused=False, **changes):
+            return self.estimate("thermal.py", "-", request=panel | {"inputs": inputs | changes}, refused=refused)
+
+        legacy = run()
+        self.assertNotIn("max_acid_spread", legacy)
+        self.assertEqual(legacy["blind_sha256"], "fc23f274e6c940ae199d39dec59ab7cf20cdb91fd54606b8f1e9e037f06907e0")
+        inputs["max_acid_spread"] = .003
+        blind = run()
+        self.assertNotIn("comparison", blind)
+        self.assertEqual(blind["max_acid_spread"], .003)
+        self.assertNotEqual(blind["blind_sha256"], legacy["blind_sha256"])
+        reveal = {"roles": roles, "blind_sha256": blind["blind_sha256"]}
+        comparison = run(reveal=reveal)["comparison"]
+        self.assertEqual(comparison["thermal_optical_status"], "meets")
+        self.assertEqual(comparison["acid_spread"]["status"], "meets")
+        self.assertEqual(comparison["acid_spread"]["exact_bounds"], ["0", "54437/24723500"])
+        self.assertIn("blind score mismatch", run(True, reveal=reveal, max_acid_spread=.004)["cause"])
+        self.assertIn("blind score mismatch", run(True, reveal=reveal | {"acid_spread": "meets"})["cause"])
+        # Plant an additional opened replicate that looks clear despite poor mixing.
+        roles["K29"] = "opened"
+        adverse = run(reveal=reveal)["comparison"]
+        self.assertEqual(adverse["thermal_optical_status"], "meets")
+        self.assertEqual(adverse["acid_spread"]["status"], "misses")
+        self.assertGreater(adverse["acid_spread"]["bounds"][0], .35)
+        self.assertEqual(adverse["acid_spread"]["lower_pair"],
+                         [{"code": "K29", "package": k} for k in ("B", "A")])
+        inputs["specimens"]["K17"]["cells"]["A"]["assay"]["error"] = .0011
+        self.assertIn("blind score mismatch", run(True, reveal=reveal)["cause"])
+        self.assertIn("coded readout panel", run(True, acid_spread={"status": "meets"})["cause"])
+        for limit in (True, -1, 1.01, None, "0.3"):
+            self.assertIn("spread limit", run(True, max_acid_spread=limit)["cause"])
+
     def test_coded_readout_refuses_to_infer_mixing_from_a_single_bright_reading(self):
         panel = read(HERE / "counted/readout.json")
         inputs = panel["inputs"]
@@ -225,17 +262,31 @@ class ResearchCommands(unittest.TestCase):
         self.assertTrue(7.7 < limit < 7.74)
         self.assertEqual(conflict, run(trials=dict(reversed(trials.items()))))
 
-        trials["K29"]["liquid_s"][0] = 7.6
+        trials["K29"]["liquid_s"][0] = 7.7
         overlap = run()
         self.assertEqual(overlap["status"], "unresolved")
         self.assertIsNone(overlap["witness"])
         self.assertLess(*overlap["outer_common_g_s"])
+        trials["K29"]["liquid_s"][0] = 7.6
+        tight = run()
+        self.assertEqual(tight["status"], "witnessed")
+        self.assertEqual(tight, run(trials=dict(reversed(trials.items()))))
+        self.assertEqual(tight["trials"]["K29"]["necessary_max_liquid_s"], limit)
+        witness = tight["witness"]
+        self.assertTrue(2.36 < witness["exchange_g_s"] < 2.37)
+        for code, kind in (("K17", "recovery"), ("K29", "corner")):
+            point = witness["trials"][code]
+            self.assertEqual(point["selection"], kind)
+            self.assertNotEqual(point["grams"], tight["command"]["grams"])
+            self.assertTrue(trials[code]["liquid_s"][0] <= point["liquid_s"] <= 61)
+        self.assertLessEqual(witness["trials"]["K29"]["liquid_s"], limit)
         trials["K29"]["liquid_s"][0] = 7.4
         replay = run()
         self.assertEqual(replay["status"], "witnessed")
         self.assertEqual(replay["trials"]["K29"]["necessary_max_liquid_s"], limit)
         self.assertTrue(7.4 <= replay["witness"]["trials"]["K29"]["liquid_s"] <= limit)
         self.assertEqual(replay["witness"]["trials"]["K17"]["grams"], replay["command"]["grams"])
+        self.assertEqual({r["selection"] for r in replay["witness"]["trials"].values()}, {"midpoint"})
         for change in ({"support": feed}, {"support": support | {"article": {}}}, {"weighed": feed},
                        {"trials": {}}, {"trials": {"bad": {"assays": [None, None], "liquid_s": [1, 2]}}},
                        {"trials": {"bad": trials["K29"] | {"liquid_s": [0, 61]}}},

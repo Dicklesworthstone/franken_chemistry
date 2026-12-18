@@ -188,6 +188,45 @@ test("a recovered assay constrains the same Rust balance in both cells, even awa
   }
 }, 15000);
 
+test("a coded composition comparison carries every Rust weighing through the blind score", () => {
+  const { inputs: { recipe, pair }, split, record } = twoCellSample();
+  const panel = JSON.parse(read(fixture + "/readout.json"));
+  const { specimens } = panel.inputs;
+  Object.assign(panel.inputs, { pair, max_acid_spread: .003 });
+  const roles = { K17: "opened", K29: "partial", K41: "intact", K68: "pooled" };
+  const run = (status = 0) => thermal([dir + "/thermal.py", "-"], JSON.stringify(panel), status);
+  const batches = { K17: record, K29: record.replace("synthetic two-cell feed", "second illustrative feed") };
+  for (const [code, text] of Object.entries(batches)) {
+    const support = engine.weighed([split, "%%RECORD%%", text].join("\n"));
+    expect(support.status, support.line).toBe(0);
+    specimens[code].inventory = { recipe, support: support.json, inventory_error_g: 0 };
+  }
+  const blind = run();
+  expect(blind.comparison).toBeUndefined();
+  panel.inputs.reveal = { blind_sha256: blind.blind_sha256, roles };
+  const comparison = run().comparison;
+  expect(comparison.acid_spread.status).toBe("meets");
+  expect(comparison.acid_spread.tight).toBe(false);
+  expect(comparison.acid_spread.minimum_example).toBeNull();
+  expect(comparison.acid_spread.weighed_codes).toEqual(["K17"]);
+  roles.K29 = "opened";
+  const adverse = run().comparison;
+  expect(adverse.thermal_optical_status).toBe("meets");
+  expect(adverse.acid_spread.status).toBe("misses");
+  expect(adverse.acid_spread.bounds[0]).toBeGreaterThan(.35);
+  expect(adverse.acid_spread.weighed_codes).toEqual(["K17", "K29"]);
+  for (const [code, text] of Object.entries(batches)) {
+    const recovery = blind.specimens[code].recovery;
+    for (const example of recovery.extrema.flat()) {
+      const selected = engine.weighed([split, "%%RECORD%%", text, "%%ARGS%%", ...example.recipe_args].join("\n"));
+      expect(selected.status, selected.line).toBe(0);
+      expect(selected.json.weighing_record_blake3).toBe(recovery.weighing_record_blake3);
+    }
+  }
+  specimens.K29.inventory = specimens.K17.inventory;
+  expect(run(2).cause).toContain("weighing record reused");
+}, 15000);
+
 test("two bright controls require different rates until a shorter liquid time can be replayed", () => {
   const { inputs: { recipe, pair, packages }, split, record } = twoCellSample();
   const { specimens, acid_window } = JSON.parse(read(fixture + "/readout.json")).inputs;
@@ -204,6 +243,43 @@ test("two bright controls require different rates until a shorter liquid time ca
   expect(conflict.status).toBe("incompatible");
   expect(conflict.witness).toBeNull();
   expect(conflict.trials.K29.necessary_max_liquid_s).toBeLessThan(7.74);
+  function replay(answer: ReturnType<typeof run>, other: string[]) {
+    expect(answer.status).toBe("witnessed");
+    const { exchange_g_s } = answer.witness;
+    for (const [code, trial] of Object.entries(trials)) {
+      const { recipe_args, grams, liquid_s: hold_s } = answer.witness.trials[code];
+      const source = code === "K17" ? batch : other;
+      const point = engine.weighed([...source, "%%ARGS%%", ...recipe_args].join("\n"));
+      expect(point.status, point.line).toBe(0);
+      const digest = answer.trials[code].weighing_record_blake3 ?? answer.weighing_record_blake3;
+      expect(point.json.weighing_record_blake3).toBe(digest);
+      const fixed = run("exchange_series", { trials: { [code]: trial }, weighed: point.json });
+      expect(fixed.status).toBe("compatible");
+      expect(fixed.selected.grams).toEqual(grams);
+      expect(exchange_g_s).toBeGreaterThanOrEqual(fixed.common_g_s[0]);
+      if (fixed.common_g_s[1] !== null) expect(exchange_g_s).toBeLessThanOrEqual(fixed.common_g_s[1]);
+      expect(hold_s).toBeGreaterThanOrEqual(trial.liquid_s[0]!);
+      expect(hold_s).toBeLessThanOrEqual(trial.liquid_s[1]!);
+      const replay = run("exchange", { weighed: point.json, hold_s, exchange_g_s });
+      // Allow the residue to hold any amount of acid from zero to its total mass.
+      for (const [i, assay] of trial.assays.entries()) {
+        const [a, b] = replay.mixed_g[i];
+        const recovered = a + b - assay.unrecovered_g;
+        expect(a).toBeGreaterThanOrEqual(recovered * (assay.fraction - assay.error));
+        expect(a).toBeLessThanOrEqual(recovered * (assay.fraction + assay.error) + assay.unrecovered_g);
+      }
+    }
+  }
+
+  // No midpoint pair works. An interior recovery balance and a corner do.
+  trials.K29.liquid_s[0] = 7.6;
+  const tight = run("exchange_series", { trials, support: support.json, shared_calibration: true });
+  replay(tight, batch);
+  expect(tight.shared_calibration).toBe(true);
+  expect(tight.witness.trials.K17.recipe_args.slice(1, 3)).toEqual(tight.witness.trials.K29.recipe_args.slice(1, 3));
+  expect(tight.witness.trials.K17.selection).toBe("recovery");
+  expect(tight.witness.trials.K29.selection).toBe("corner");
+
   trials.K29.liquid_s[0] = 5;
   // K29 uses a second illustrative calibration. Replaying it on K17's record must fail.
   const other = [split, "%%RECORD%%", record.replace("synthetic two-cell feed", "second synthetic feed")
@@ -211,31 +287,9 @@ test("two bright controls require different rates until a shorter liquid time ca
   const second = engine.weighed(other.join("\n"));
   expect(second.status, second.line).toBe(0);
   const answer = run("exchange_series", { trials, support_by_trial: { K29: second.json, K17: support.json } });
-  expect(answer.status).toBe("witnessed");
-  const { exchange_g_s } = answer.witness;
+  replay(answer, other);
+  expect(answer.shared_calibration).toBe(false);
   expect(engine.weighed([...batch, "%%ARGS%%", ...answer.witness.trials.K29.recipe_args].join("\n")).status).toBe(2);
-  for (const [code, trial] of Object.entries(trials)) {
-    const { recipe_args, grams, liquid_s: hold_s } = answer.witness.trials[code];
-    const source = code === "K17" ? batch : other;
-    const point = engine.weighed([...source, "%%ARGS%%", ...recipe_args].join("\n"));
-    expect(point.status, point.line).toBe(0);
-    expect(point.json.weighing_record_blake3).toBe(answer.trials[code].weighing_record_blake3);
-    const fixed = run("exchange_series", { trials: { [code]: trial }, weighed: point.json });
-    expect(fixed.status).toBe("compatible");
-    expect(fixed.selected.grams).toEqual(grams);
-    expect(exchange_g_s).toBeGreaterThanOrEqual(fixed.common_g_s[0]);
-    if (fixed.common_g_s[1] !== null) expect(exchange_g_s).toBeLessThanOrEqual(fixed.common_g_s[1]);
-    expect(hold_s).toBeGreaterThanOrEqual(trial.liquid_s[0]!);
-    expect(hold_s).toBeLessThanOrEqual(trial.liquid_s[1]!);
-    const replay = run("exchange", { weighed: point.json, hold_s, exchange_g_s });
-    // Allow the residue to hold any amount of acid from zero to its total mass.
-    for (const [i, assay] of trial.assays.entries()) {
-      const [a, b] = replay.mixed_g[i];
-      const recovered = a + b - assay.unrecovered_g;
-      expect(a).toBeGreaterThanOrEqual(recovered * (assay.fraction - assay.error));
-      expect(a).toBeLessThanOrEqual(recovered * (assay.fraction + assay.error) + assay.unrecovered_g);
-    }
-  }
 }, 15000);
 
 function* permutations<T>(rows: T[]): Generator<T[]> {

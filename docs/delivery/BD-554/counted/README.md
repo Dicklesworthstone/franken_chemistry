@@ -192,6 +192,72 @@ The partial control still contradicts the proposed inference from appearance to 
   Missing recovery supplies no composition evidence. The thermal and optical result grants no
   authority over composition, trigger performance, novelty or practical use.
 
+### Do the opened cells agree with the directly pooled controls?
+
+Set `max_acid_spread` before scoring the codes. This optional limit applies to the largest absolute
+difference in bulk acid mass fraction across **every cell of every opened and pooled replicate**.
+It covers discrepancies within a specimen as well as between preparations. A value of 0.003 allows
+a spread below 0.3 percentage points. This example uses that value only to illustrate the decision.
+
+Run from the repository root. The second assignment deliberately counts the partially mixed
+specimen as another opened replicate. For real data, retain the original assignments with an
+independent custodian. The blind digest binds the observations, scores and tolerance. It cannot
+authenticate the assignment supplied at reveal.
+
+```sh
+python3 -IB - <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+
+root = Path("docs/delivery/BD-554")
+panel = json.loads((root / "counted/readout.json").read_text())
+panel["inputs"]["max_acid_spread"] = 0.003
+
+def score():
+    return json.loads(subprocess.check_output(
+        [sys.executable, "-IB", root / "thermal.py", "-"], input=json.dumps(panel), text=True))
+
+blind = score()
+roles = {"K41": "intact", "K17": "opened", "K68": "pooled", "K29": "partial"}
+panel["inputs"]["reveal"] = {"blind_sha256": blind["blind_sha256"], "roles": roles}
+for assignment in ("partial", "opened"):
+    roles["K29"] = assignment  # Second assignment is a deliberately planted error.
+    result = score()["comparison"]
+    spread = result["acid_spread"]
+    print(assignment, result["thermal_optical_status"], spread["status"],
+          spread["bounds"], spread["lower_pair"])
+PY
+```
+
+| K29 assignment | Thermal and optical result | Acid spread in percentage points | Composition result |
+|---|---|---|---|
+| Partial control | Meets | 0 to about 0.2202 | Meets |
+| Additional opened replicate, planted error | Meets | About 35.37 to 35.82 | Misses |
+
+In the second case the two cells of K29 alone force the disagreement. Every primary control
+still passes the thermal and optical checks. These synthetic results concern bulk composition.
+They establish neither spatial uniformity nor the cause of a difference.
+
+Read `comparison.acid_spread` separately from `thermal_optical_status`. Its `bounds` are fractions
+rounded outward. The decision uses the rational `exact_bounds` before display rounding. The upper
+bound must fall below the limit for `meets`. The lower bound must exceed it for `misses`. A tie or
+overlap stays `unresolved`. A missing recovery leaves both cells unrestricted. A demonstrated
+failure in another replicate survives. A single assay can still constrain its partner through
+the total acid inventory.
+
+With fixed isolated masses, a common band must intersect each cell's allowed range and each
+specimen's mass-weighted mean range. The largest lower endpoint minus the smallest upper endpoint,
+clipped at zero, gives the minimum spread. For two cells this is attainable. Clip both ranges to
+that band, choose an allowed total and distribute the acid between the cells. `minimum_example`
+reports one such allocation in package order. The maximum compares upper and lower endpoints of
+**distinct** cells. The limiting pairs name the specimen codes and packages. A null package means
+the specimen mean.
+
+For weighed feeds the solver bounds the mean over the **same** weighing and acid balance as the
+two cell fractions. Their extrema can require different readings. The spread bounds then enclose
+the possibilities, `tight` is false and no simultaneous example is claimed. `unresolved_codes`
+lists missing inventories and cases where only the numerical guard allowed an inventory match.
+
 ### Could one exchange rate explain both clear specimens?
 
 As a falsification check, suppose K17 and K29 started with the same fixed split and each had
@@ -236,7 +302,8 @@ the opening delay could therefore distinguish a timing explanation from a failur
 These are conditional calculations on synthetic inputs. They establish no property of a device.
 
 Run from the repository root. The example uses the assays alone from the panel and replaces the
-fixed inventories with the split's illustrative balance limits. It assumes no acid loss before isolation.
+fixed inventories with the split's illustrative balance limits. It assumes one balance correction
+across the two preparations and no acid loss before isolation.
 
 ```sh
 python3 -IB - <<'PY'
@@ -254,9 +321,10 @@ trials = {code: {"liquid_s": [59, 61], "assays": [
 inputs = {
     "recipe": json.loads((notebook / "extension/split-report.json").read_text()),
     "pair": json.loads((notebook / "routes.json").read_text())["split"]["species"],
-    "packages": ["A", "B"], "acid_window": panel["acid_window"], "support": support, "trials": trials
+    "packages": ["A", "B"], "acid_window": panel["acid_window"], "support": support,
+    "shared_calibration": True, "trials": trials
 }
-for earliest in (59, 7.6, 5):
+for earliest in (59, 7.7, 7.6, 5):
     trials["K29"]["liquid_s"][0] = earliest
     request = json.dumps({"operation": "exchange_series", "inputs": inputs})
     result = json.loads(subprocess.check_output(
@@ -269,14 +337,25 @@ PY
 | Earliest K29 contact duration | What the calculator can establish |
 |---|---|
 | 59 s | `incompatible`. Even the outer rate ranges are disjoint. |
-| 7.6 s | `unresolved`. The ranges overlap but the midpoint weighing gives no replay. |
+| 7.7 s | `unresolved`. The outer ranges overlap. The search found no replay. |
+| 7.6 s | `witnessed`. About 2.364 g/s works at 60.986 s for K17 and 7.602 s for K29. |
 | 5 s | `witnessed`. About 2.967 g/s works at 60 s for K17 and 5.917 s for K29. |
+
+The 7.6 s case needs a closer look. The midpoint readings fail, and testing only corners also
+misses a solution. The recovery calculation supplies an interior acid reading for K17. Paired with
+a corner for K29, it works at the same scale of 0.999 and offset of −0.002 g. Use the full
+numbers in the output to replay it. The table rounds them for display.
 
 Use `support_by_trial` instead of `support` for separately weighed batches. Supply an unselected
 weighed-feed report for each trial code, all from the same split recipe and origin, each with its
 own weighing digest. A common illustrative support supplies hypothetical ranges only. A single
 batch record cannot stand in for several preparations. Within each preparation the two cells
 share one calibration. Use the original package and ingredient order for the two assay slots.
+
+Across preparations the default permits independent corrections. Set `shared_calibration` to
+`true` if one calibration applies to the whole series. The reports must name the same calibration
+source and their scale and offset ranges must overlap. The solver intersects these ranges and
+requires one exact scale and offset in every selection. Each preparation still has its own readings.
 
 The recovery calculation first enforces the joint acid balance with zero inventory slack. Write
 `r = exp(−kt/H)` for the remaining contrast. Each final fraction is `(1−r)p + r w`, and their
@@ -286,9 +365,14 @@ The extrema may come from different weighings, so this gives only an outer rate 
 trial, divide its upper bound on kt by the largest lower rate bound from the other trials to
 obtain `necessary_max_liquid_s`. A null value means no finite ceiling was obtained.
 
-A positive result requires a separate calculation with each balance fixed at its input midpoints.
-The solver rounds the admissible exposures inward and rechecks the returned rate and time for
-each assay. Replay `witness.trials[code].recipe_args` with the corresponding weighing TOML and use
+For a positive result the solver tries the input midpoints first. It then adds balance corners and
+the weighings from the joint recovery calculation. The `selection` field identifies which worked.
+At each weighing it recomputes the admissible exposures from the raw assays and rounds inward.
+It intersects the resulting rate intervals across specimens, preserving gaps between alternatives,
+and rechecks the returned rate and time for each assay. This finite search can miss other weighings.
+A search miss leaves an overlapping case unresolved.
+
+Replay `witness.trials[code].recipe_args` with the corresponding weighing TOML and use
 that selection with `exchange`, `witness.exchange_g_s` and the trial's `liquid_s`. The witness
 is one modeled possibility. It has no probability weight and supplies no measured rate.
 

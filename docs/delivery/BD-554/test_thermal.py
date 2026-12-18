@@ -315,11 +315,82 @@ class Protocol(unittest.TestCase):
         with self.assertRaisesRegex(m.DomainError, "one: acid assays conflict"):
             run((2, 8, 8, 2), reading(.25), reading(.65))
 
+    def test_rate_search_keeps_disconnected_options_and_closed_contacts(self):
+        # The intersection of the convex hulls would give a false match.
+        ranges = {"a": [(7, 9), (1, 3)], "b": [(4, 6)]}
+        self.assertEqual(list(h._joint_selections(ranges)), [])
+        self.assertEqual(list(h._joint_selections({"a": [(0, 0)], "b": []})), [])
+        ranges["b"] = [(0, 1), (3, 7)]
+        self.assertEqual([(lo, hi) for lo, hi, _ in h._joint_selections(ranges)], [(1, 1), (3, 3), (7, 7)])
+        # With integer endpoints it suffices to compare endpoints and every
+        # intervening half step. Include ties, nested ranges and shuffled lists.
+        rng = Random(554012)
+        for _ in range(160):
+            options = {i: [tuple(sorted(rng.choices(range(11), k=2))) for _ in range(rng.randint(1, 4))]
+                       for i in range(rng.randint(1, 5))}
+            expected, actual = set(), set()
+            for group in itertools.product(*options.values()):
+                left, right = max(v[0] for v in group), min(v[1] for v in group)
+                expected.update(range(2*left, 2*right+1))
+            for lo, hi, chosen in list(h._joint_selections(options)):
+                self.assertEqual(chosen.keys(), options.keys())
+                for label, interval in chosen.items():
+                    self.assertIn(interval, options[label])
+                    self.assertTrue(interval[0] <= lo <= hi <= interval[1])
+                actual.update(range(2*lo, 2*hi+1))
+            self.assertEqual(expected, actual)
+        # Exercise the maximum trial count without materializing 64**256 combinations.
+        crowded = {i: [(j, j+1) for j in range(64)] for i in range(256)}
+        self.assertEqual(next(h._joint_selections(crowded))[:2], (0, 1))
+
+    def test_one_balance_must_use_the_same_scale_and_offset_for_every_replay(self):
+        boxes = {k: (v, v) for k, v in zip("abcd", (2, 8, 8, 2), strict=True)}
+        scales, offsets = (Fraction(4, 5), Fraction(6, 5)), (0, 0)
+        supports = dict.fromkeys(("early", "late"), (boxes, scales, offsets))
+
+        def at_scale(s):
+            # Identical preparations and contact times cannot give these
+            # distinct recoveries unless the scales are allowed to differ.
+            a = {"fraction": .5-.3*exp(-1/s), "error": .0001, "unrecovered_g": 0}
+            return {"liquid_s": [10, 10], "assays": [a, None]}
+
+        trials = {"early": at_scale(.8), "late": at_scale(1.2)}
+        independent = h.exchange_series_support(["ab", "cd"], supports, trials)
+        self.assertFalse(independent["shared_calibration"])
+        self.assertEqual(independent["status"], "witnessed")
+        self.assertEqual({p["recipe_args"][1] for p in independent["witness"]["trials"].values()},
+                         {"4/5", "6/5"})
+        shared = h.exchange_series_support(["ab", "cd"], supports, trials, shared_calibration=True)
+        self.assertTrue(shared["shared_calibration"])
+        self.assertEqual(shared["status"], "unresolved")
+        self.assertIsNone(shared["witness"])
+        # Touching calibration intervals must admit their single common pair.
+        supports["early"] = boxes, (scales[0], 1), (-1, 0)
+        supports["late"] = boxes, (1, scales[1]), (0, 1)
+        trials = dict.fromkeys(trials, at_scale(1))
+        shared = h.exchange_series_support(["ab", "cd"], supports, trials, shared_calibration=True)
+        for selection in shared["witness"]["trials"].values():
+            self.assertEqual(selection["recipe_args"][1:3], ["1", "0"])
+        for bad in ((boxes, (scales[1], 2), offsets), (boxes, scales, (1, 2))):
+            with self.assertRaisesRegex(m.DomainError, "no common calibration"):
+                h.exchange_series_support(["ab", "cd"], supports | {"late": bad}, trials, shared_calibration=True)
+
+    def test_unrepresentable_selection_cannot_support_a_positive_replay(self):
+        tiny = Fraction(1, 1 << 127)
+        support = {"a": ({"a": (2+tiny, 2+tiny), "b": (8, 8), "c": (8, 8), "d": (2, 2)}, (1, 1), (0, 0))}
+        assay = {"fraction": .35, "error": .0001, "unrecovered_g": 0}
+        trials = {"a": {"liquid_s": [10, 10], "assays": [assay, None]}}
+        result = h.exchange_series_support(["ab", "cd"], support, trials)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertIsNone(result["witness"])
+        self.assertLess(*result["outer_common_g_s"])
+
     def test_support_inverse_contains_independent_interior_feeds_and_loss_patterns(self):
         rng = Random(554011)
         boxes = {"a": (3, 5), "b": (43, 47), "c": (38, 42), "d": (9, 11)}
         scales = Fraction(99, 100), Fraction(101, 100)
         offsets = Fraction(-1, 10), Fraction(1, 10)
+        replays = 0
         for i in range(32):
             order = ("ab", "cd") if i % 2 else ("cd", "ab")
             rate = [0, .02, .6, 2.5][i//2 % 4]
@@ -350,6 +421,37 @@ class Protocol(unittest.TestCase):
                 self.assertTrue(hi is None or rate*holds[label] <= hi)
                 limit = point["necessary_max_liquid_s"]
                 self.assertTrue(limit is None or holds[label] <= limit)
+            if result["witness"] is None:
+                self.assertEqual(result["status"], "unresolved")
+                continue
+            # Independently reconstruct the actual returned selections and
+            # concentrations, which may differ from the original planted ones.
+            witness = result["witness"]
+            self.assertEqual(result["status"], "witnessed")
+            self.assertEqual(witness["trials"].keys(), trials.keys())
+            for label, selected in witness["trials"].items():
+                args = selected["recipe_args"]
+                s, v = map(Fraction, args[1:3])
+                self.assertTrue(scales[0] <= s <= scales[1] and offsets[0] <= v <= offsets[1])
+                readings = dict(zip(args[5::3], map(Fraction, args[6::3]), strict=True))
+                self.assertTrue(all(lo <= readings[k] <= hi for k, (lo, hi) in boxes.items()))
+                g = [[float(s*readings[k]+v) for k in cell] for cell in order]
+                self.assertEqual(selected["grams"], g)
+                t = selected["liquid_s"]
+                early, late = trials[label]["liquid_s"]
+                self.assertTrue(early <= t <= late)
+                a, b = map(sum, g)
+                mean = (g[0][0]+g[1][0])/(a+b)
+                r = exp(-witness["exchange_g_s"]*t*(1/a+1/b))
+                for cell, obs in zip(g, trials[label]["assays"], strict=True):
+                    if obs is None:
+                        continue
+                    y, e, d = (obs[k] for k in ("fraction", "error", "unrecovered_g"))
+                    final = cell[0]*r + sum(cell)*mean*(1-r)
+                    self.assertGreaterEqual(final+1e-12, (sum(cell)-d)*(y-e))
+                    self.assertLessEqual(final-1e-12, (sum(cell)-d)*(y+e)+d)
+                replays += 1
+        self.assertGreater(replays, 0)
 
     def test_exchange_exact_limits_and_subdivision(self):
         original = h.exchange(GRAMS, 0., 100)
@@ -630,6 +732,141 @@ class Readout(unittest.TestCase):
         blind = estimate(self.panel)
         reveal = dict(blind_sha256=blind["blind_sha256"], roles=self.roles)
         return estimate(dict(self.panel, inputs=dict(self.inputs, reveal=reveal)))["comparison"]
+
+    def set_inventory(self, code, masses, acid, error, observations):
+        row = self.rows[code]
+        isolated = dict(zip(("A", "B"), masses, strict=True))
+        row["inventory"] = {"isolated_g": isolated, "acid_g": acid, "inventory_error_g": error}
+        for key, observation in zip(("A", "B"), observations, strict=True):
+            row["cells"][key]["assay"] = observation
+
+    def test_acid_spread_needs_the_inventory_even_when_every_cell_projection_overlaps(self):
+        wide = {"fraction": .5, "error": .5, "unrecovered_g": 0}
+        # Each cell individually permits .5. The combined fractions are .4
+        # and .6, so no set of four fractions can have range below .2.
+        for code, acid in (("K17", 8), ("K68", 12)):
+            self.set_inventory(code, (10, 10), acid, 0, [wide, None])
+        self.inputs["max_acid_spread"] = .19
+        decision = self.compare()
+        self.assertEqual(decision["thermal_optical_status"], "meets")
+        spread = decision["acid_spread"]
+        self.assertTrue(spread["tight"])
+        self.assertEqual(spread["status"], "misses")
+        self.assertEqual(spread["exact_bounds"], ["1/5", "1"])
+        self.assertEqual(spread["lower_pair"], [{"code": k, "package": None} for k in ("K68", "K17")])
+        self.assertEqual(spread["minimum_example"]["K17"]["acid_g"], ["4", "4"])
+        self.assertEqual(spread["minimum_example"]["K68"]["acid_g"], ["6", "6"])
+        self.inputs["max_acid_spread"] = .2
+        self.assertEqual(self.compare()["acid_spread"]["status"], "unresolved")
+
+    def test_acid_spread_uses_distinct_cells_and_keeps_missing_replicates(self):
+        exact = {"fraction": .5, "error": 0, "unrecovered_g": 0}
+        self.set_inventory("K17", (10, 10), 10, 5, [exact, None])
+        self.set_inventory("K68", (10, 10), 10, 0, [exact, exact])
+        # Only K17 B can vary from 0 to 1. It cannot occupy both ends at once.
+        self.inputs["max_acid_spread"] = .5
+        spread = self.compare()["acid_spread"]
+        self.assertEqual(spread["status"], "unresolved")
+        self.assertEqual(spread["exact_bounds"], ["0", "1/2"])
+        self.inputs["max_acid_spread"] = .51
+        self.assertEqual(self.compare()["acid_spread"]["status"], "meets")
+        missing = deepcopy(self.rows["K68"])
+        missing.update(source="other pooled control", inventory=None)
+        for cell in missing["cells"].values():
+            cell["assay"] = None
+        self.rows["K92"] = missing
+        self.roles["K92"] = "pooled"
+        spread = self.compare()["acid_spread"]
+        self.assertEqual(spread["unresolved_codes"], ["K92"])
+        self.assertEqual(spread["status"], "unresolved")
+        self.assertIsNone(spread["minimum_example"])
+        self.assertFalse(spread["tight"])
+        self.roles["K29"] = "opened"
+        self.inputs["max_acid_spread"] = .003
+        self.assertEqual(self.compare()["acid_spread"]["status"], "misses")
+
+    def test_spread_is_order_and_mass_scale_invariant_and_respects_wider_losses(self):
+        self.inputs["max_acid_spread"] = .003
+        old = self.compare()["acid_spread"]
+        self.inputs["specimens"] = dict(reversed(self.rows.items()))
+        self.roles = dict(reversed(self.roles.items()))
+        self.assertEqual(self.compare()["acid_spread"], old)
+        for row in self.rows.values():
+            inv = row["inventory"]
+            inv["isolated_g"] = {k: round(v*1000) for k, v in inv["isolated_g"].items()}
+            for field in ("acid_g", "inventory_error_g"):
+                inv[field] = round(inv[field]*1000)
+            for cell in row["cells"].values():
+                cell["assay"]["unrecovered_g"] *= 1000
+        self.assertEqual(self.compare()["acid_spread"]["exact_bounds"], old["exact_bounds"])
+        self.rows["K17"]["cells"]["A"]["assay"]["unrecovered_g"] = 500
+        self.rows["K17"]["inventory"]["inventory_error_g"] = 500
+        wider = self.compare()["acid_spread"]
+        self.assertEqual(wider["status"], "unresolved")
+        self.assertGreater(wider["bounds"][1], old["bounds"][1])
+        self.assertLessEqual(wider["bounds"][0], old["bounds"][0])
+
+    def test_roundoff_only_inventory_match_cannot_yield_a_composition_example(self):
+        exact = {"fraction": .5, "error": 0, "unrecovered_g": 0}
+        self.set_inventory("K17", (1, 1), nextafter(1., 2.), 0, [exact, exact])
+        self.inputs["max_acid_spread"] = .5
+        result = self.compare()["acid_spread"]
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["unresolved_codes"], ["K17"])
+        self.assertIsNone(result["minimum_example"])
+
+    def test_acid_spread_matches_independent_linear_programs(self):
+        # Optimize over the four actual cell fractions, a common floor and
+        # a width. Each ordered pair also has its own linear upper objective.
+        rng = Random(554013)
+        for case in range(32):
+            self.inputs["max_acid_spread"] = .1
+            constraints, rhs = [], []
+            unit = [[int(i == j) for j in range(6)] for i in range(6)]
+
+            def limit(row, maximum, rows=constraints, bounds=rhs):
+                rows.append(row)
+                bounds.append(maximum)
+
+            limit(unit[5], 1)
+            for i, code in enumerate(("K17", "K68")):
+                masses = [rng.randint(2, 20) for _ in range(2)]
+                truth = [rng.randrange(5, 96) for _ in masses]
+                observations = []
+                for j, mass in enumerate(masses):
+                    x = unit[2*i+j]
+                    limit(m.mw["difference"](unit[4], x), 0)
+                    limit(m.mw["difference"](x, m.mw["combine"](unit[4:])), 0)
+                    y, e, lost = truth[j], rng.randrange(12), rng.randrange(7)
+                    obs = {"fraction": y/100, "error": e/100, "unrecovered_g": lost/10}
+                    if case % 3 == j:
+                        obs = None
+                    observations.append(obs)
+                    if obs is None:
+                        limit(x, 1)
+                    else:
+                        # 1000 m x in [(10m-d)(y-e), (10m-d)(y+e)+100d].
+                        limit(m.mw["scaled"](-1000*mass, x), -(10*mass-lost)*max(0, y-e))
+                        limit(m.mw["scaled"](1000*mass, x), (10*mass-lost)*min(100, y+e)+100*lost)
+                acid = sum(a*b for a, b in zip(masses, truth, strict=True))
+                error = rng.randrange(15)
+                self.set_inventory(code, masses, acid/100, error/100, observations)
+                total = [0]*6
+                total[2*i:2*i+2] = masses
+                limit(total, Fraction(acid+error, 100))
+                limit(m.mw["scaled"](-1, total), Fraction(error-acid, 100))
+            costs = [unit[5]] + [m.mw["difference"](a, b) for a, b in itertools.permutations(unit[:4], 2)]
+            results = m.mw["region_projections"](constraints, rhs, costs, iter(range(5000)))
+            lo = results[0][0][5]
+            hi = max(m.mw["dot"](row, points[1]) for row, points in zip(costs[1:], results[1:], strict=True))
+            spread = self.compare()["acid_spread"]
+            self.assertEqual(spread["exact_bounds"], [str(lo), str(hi)])
+            self.assertLessEqual(spread["bounds"][0], lo)
+            self.assertGreaterEqual(spread["bounds"][1], hi)
+            sample = [Fraction(v) for k in ("K17", "K68") for v in spread["minimum_example"][k]["acid_fractions"]]
+            self.assertEqual(max(sample)-min(sample), lo)
+            values = sample + [min(sample), lo]
+            self.assertTrue(all(m.mw["dot"](r, values) <= b for r, b in zip(constraints, rhs, strict=True)))
 
     def test_worst_replicate_and_either_cell_can_fail_the_guard(self):
         repeat = deepcopy(self.rows["K68"])
@@ -951,17 +1188,20 @@ class CompilerIntegration(unittest.TestCase):
     def test_assay_extrema_against_direct_conservation_with_losses(self):
         inputs = self.assay_inputs()
         inputs["inventory_error_g"] = .2
+        inputs["include_mean"] = True
         inputs["assays"][1].update(unrecovered_g=.1)
         result = estimate(dict(operation="assay_window", inputs=inputs))
         # Only B was assayed. In this example neither stock hits 0 or 1, so each
         # endpoint is linear-fractional in any one reading with the rest fixed.
-        cases = []
+        cases, means = [], []
         for s,d,*shifts in itertools.product((999,1001), (-2,2), *[(-200,200)]*4):
             a,b,c,e = [Fraction((v+r)*s+1000*d, 10**6)
                        for v,r in zip((3796,45651,40201,10352), shifts)]
             for delta, missing, reading in itertools.product((-1,1), (0,1), (409,411)):
                 q = (c+e-Fraction(1,10))*reading/1000 + Fraction(missing,10)
                 cases.append(((a+c+Fraction(delta,5)-q)/(a+b), q/(c+e)))
+                means.append((a+c+Fraction(delta,5))/(a+b+c+e))
+        self.assertEqual(result["exact_mean_fraction"], [str(min(means)), str(max(means))])
         expected = [[str(min(v)),str(max(v))] for v in zip(*cases)]
         self.assertEqual(result["exact_fractions"], expected)
         for cell, ends in enumerate(result["extrema"]):
@@ -1020,6 +1260,14 @@ class CompilerIntegration(unittest.TestCase):
         result = run(support_by_trial=pair)
         self.assertEqual(result, run(support_by_trial={"B": second, "A": first}))
         self.assertEqual(result["status"], "witnessed")
+        self.assertEqual(run(support_by_trial=pair, shared_calibration=True)["status"], "witnessed")
+        other = second | {"calibration": second["calibration"] | {"source": "other calibration"}}
+        with self.assertRaisesRegex(m.DomainError, "different calibration sources"):
+            run(support_by_trial=pair | {"B": other}, shared_calibration=True)
+        with self.assertRaisesRegex(m.DomainError, "must be a boolean"):
+            run(support_by_trial=pair, shared_calibration=1)
+        with self.assertRaisesRegex(m.DomainError, "requires an exchange series"):
+            run(shared_calibration=True)
         for label, row in pair.items():
             self.assertEqual(result["trials"][label]["weighing_record_blake3"], row["weighing_record_blake3"])
             self.assertEqual(result["trials"][label]["weighing_source"], row["source"])

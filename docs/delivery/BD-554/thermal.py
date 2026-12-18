@@ -160,7 +160,7 @@ def _bound_support(record, amounts, row):
     return (dict(zip(amounts, readings, strict=True)), scales, offsets), provenance
 
 
-def _series_support(record, amounts, layout, command, trials, acid_window=None, **feeds):
+def _series_support(record, amounts, layout, command, trials, acid_window=None, shared_calibration=False, **feeds):
     model.check(isinstance(trials, dict) and 1 <= len(trials) <= 256 and all(map(joint.identifier, trials)),
                 "supply 1 to 256 assay records keyed by distinct source labels")
     if feeds.keys() == {"support"}:
@@ -169,7 +169,8 @@ def _series_support(record, amounts, layout, command, trials, acid_window=None, 
                     "a single batch weighing cannot represent several preparations",
                     "Use support_by_trial with a distinct weighing report for each preparation.")
         supports = dict.fromkeys(trials, bounds)
-        result = history.exchange_series_support(layout, supports, trials, acid_window)
+        result = history.exchange_series_support(layout, supports, trials, acid_window,
+                                                 shared_calibration=shared_calibration)
         return dict(result, command=command, **provenance)
 
     reports = feeds.get("support_by_trial")
@@ -182,7 +183,10 @@ def _series_support(record, amounts, layout, command, trials, acid_window=None, 
     model.check(len(origins) == 1, "mixed weighing origins", "Keep illustrative and batch records separate.")
     model.check(len({v["weighing_record_blake3"] for v in sources.values()}) == len(trials),
                 "weighing record reused across specimens", "Use one distinct balance record per trial.")
-    result = history.exchange_series_support(layout, supports, trials, acid_window)
+    model.check(not shared_calibration or len({v["calibration_source"] for v in sources.values()}) == 1,
+                "different calibration sources", "Identify the common balance calibration in every report.")
+    result = history.exchange_series_support(layout, supports, trials, acid_window,
+                                             shared_calibration=shared_calibration)
     for label, source in sources.items():
         result["trials"][label].update(source)
     return dict(result, command=command, origin=origins.pop())
@@ -193,6 +197,9 @@ def estimate(request):
                 and isinstance(request["inputs"], dict), "expected operation and inputs")
     op, args = request["operation"], dict(request["inputs"])
     feeds = args.keys() & {"weighed", "empirical", "support", "support_by_trial"}
+    model.check("shared_calibration" not in args or
+                (op == "exchange_series" and feeds & {"support", "support_by_trial"}),
+                "shared_calibration requires an exchange series with weighing support")
     model.check(not feeds or (len(feeds) == 1 and "recipe" in args),
                 "supply a single feed input with its split recipe",
                 "Supply the matching compiler report, package names and ingredient pair.")

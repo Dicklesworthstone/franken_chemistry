@@ -1,6 +1,7 @@
 """Isothermal two-cell mixing, nucleation and readout. All endpoints are conditional estimates."""
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
 from fractions import Fraction
+from heapq import heapify, heapreplace
 from itertools import product
 from math import exp, expm1, fsum, inf, isfinite, log, log1p, nextafter, pi, ulp
 from pathlib import Path
@@ -258,7 +259,31 @@ def assay_window(grams, acid_window, assays, inventory_error_g, source):
                           acid_window, assays, inventory_error_g, source)
 
 
-def isolated_assay(masses, acid, acid_window, assays, inventory_error_g, source):
+def _assay_band(mass, assay):
+    """Exact acid mass limits allowing any composition of the unrecovered material."""
+    if assay is None:
+        return Fraction(0), mass
+    y, e, d = (Fraction(str(assay[key])) for key in ("fraction", "error", "unrecovered_g"))
+    return (mass-d)*max(0, y-e), (mass-d)*min(1, y+e)+d
+
+
+def _isolated_projection(masses, acid, assays, inventory_error_g):
+    """Retain both individual projections and their coupled total for a coded comparison."""
+    m, n = (Fraction(str(v)) for v in masses)
+    acid, error = Fraction(str(acid)), Fraction(str(inventory_error_g))
+    a, b = _assay_band(m, assays[0])
+    c, d = _assay_band(n, assays[1])
+    low, high = max(a+c, acid-error), min(b+d, acid+error)
+    if low > high:
+        # The padded floating-point screen can tolerate a rounding-distance
+        # mismatch. It supplies no exact realization for a spread decision.
+        return {"exact_fractions": None, "exact_mean_fraction": None}
+    cells = [(max(a, low-d)/m, min(b, high-c)/m), (max(c, low-b)/n, min(d, high-a)/n)]
+    return {"exact_fractions": [list(map(str, row)) for row in cells],
+            "exact_mean_fraction": [str(low/(m+n)), str(high/(m+n))]}
+
+
+def isolated_assay(masses, acid, acid_window, assays, inventory_error_g, source, *, include_mean=False):
     """Use the isolated masses directly, including for a pool dispensed into two readout cells."""
     check(len(masses) == 2 and all(bounded(v, 1e-6, 2e6) for v in masses)
           and bounded(acid, 0, sum(masses)), "invalid isolated cell masses or acid inventory",
@@ -289,14 +314,24 @@ def isolated_assay(masses, acid, acid_window, assays, inventory_error_g, source)
     clipped = [(max(a, lo*m), min(b, hi*m)) for m, (a, b) in zip(masses, bounds)]
     outside = (any(a > b for a, b in clipped) or sum(a for a, _ in clipped) > high
                or sum(b for _, b in clipped) < low)
-    return report(status="inside" if inside else "outside" if outside else "unresolved",
+    projection = _isolated_projection(masses, acid, assays, inventory_error_g) if include_mean else {}
+    return report(status="inside" if inside else "outside" if outside else "unresolved", **projection,
                   acid_fractions=fractions, acid_window=list(acid_window), source=source,
                   numerical_pad_g=pad,
                   basis="fixed isolated cell masses, bounded free acid, bulk means only")
 
 
-def assay_support(layout, readings, scales, offsets, acid_window, assays, inventory_error_g, source):
+def assay_support(layout, readings, scales, offsets, acid_window, assays, inventory_error_g, source, *, include_mean=False):
     """Project joint acid recovery over every possible weighing, with one scale and offset."""
+    check(type(include_mean) is bool, "include_mean must be a boolean")
+    result, _ = _assay_projection(layout, readings, scales, offsets, acid_window, assays, inventory_error_g, source,
+                                  include_mean=include_mean)
+    return result
+
+
+def _assay_projection(layout, readings, scales, offsets, acid_window, assays, inventory_error_g, source, *,
+                      include_mean=False):
+    """Keep exact weighing coordinates for the inverse alongside the public assay report."""
     names = [name for row in layout for name in row]
     minimum = {k: scales[0]*lo + offsets[0] for k, (lo, _) in readings.items()}
     check(all(minimum[k] >= Fraction(1, 10**6) and scales[1]*hi + offsets[1] <= 10**6
@@ -350,6 +385,8 @@ def assay_support(layout, readings, scales, offsets, acid_window, assays, invent
         return mw["region_extrema"](rows + [normalizer, mul(-1, normalizer)],
                                     [0]*len(rows) + [1, -1], cost, budget)
 
+    balances = []
+
     def witness(point):
         check(point[-1] > 0, "invalid assay normalization")
         a, b, c, d, s, v, x, y, _, _ = (z/point[-1] for z in point)
@@ -358,6 +395,7 @@ def assay_support(layout, readings, scales, offsets, acid_window, assays, invent
         check(scales[0] <= s <= scales[1] and offsets[0] <= off <= offsets[1]
               and all(readings[k][0] <= value <= readings[k][1] for k, value in zip(names, indicated)),
               "unresolved assay balance replay")
+        balances.append((s, off, *indicated))
         return dict(grams=[[float(a),float(b)], [float(c),float(d)]], acid_g=[str(x),str(y)],
                     acid_fractions=[float(x/(a+b)), float(y/(c+d))],
                     recipe_args=_balance_args(names, s, off, indicated))
@@ -371,6 +409,15 @@ def assay_support(layout, readings, scales, offsets, acid_window, assays, invent
               "Recheck the common calibration, free acid inventory, recovery and assay errors.")
         limits.append([mw["dot"](q, p) for p in points])
         examples.append([witness(p) for p in points])
+
+    projection = {}
+    if include_mean:
+        # Normalize by the sum of the two *actual* cell masses. Combining
+        # extrema of the separate cell fractions can mix different weighings.
+        amount = add([qa, qb])
+        points = extrema(add(mass), amount)
+        check(points is not None, "could not resolve combined acid inventory")
+        projection["exact_mean_fraction"] = [str(mw["dot"](amount, p)) for p in points]
 
     # Maximize a signed clearance, including when even the closed window is
     # impossible. Shifting by the largest total keeps the LP variable nonnegative.
@@ -386,14 +433,15 @@ def assay_support(layout, readings, scales, offsets, acid_window, assays, invent
     # inventory/recovery pads and binary64 conversions at the largest load.
     pad = 64 * ulp(float(total_max))
     inside = all(min(low-lo, hi-high)*m > pad for (low, high), m in zip(limits, mass_min, strict=True))
+    best = None if margin < 0 else dict(witness(joint[1]), margin_g=str(margin))
     return report(status="inside" if inside else "outside" if margin < -pad else "unresolved",
                   acid_fractions=[list(map(float, row)) for row in limits],
                   exact_fractions=[list(map(str, row)) for row in limits], extrema=examples,
-                  joint=None if margin < 0 else dict(witness(joint[1]), margin_g=str(margin)),
+                  joint=best, **projection,
                   max_joint_margin_g=str(margin), numerical_pad_g=pad,
                   acid_window=list(acid_window), source=source,
                   basis="Joint dispensed feed and recovered acid, fixed isolated cell masses per weighing. "
-                        "Decimal assay inputs, bulk means only. No assumption about exchange or visibility.")
+                        "Decimal assay inputs, bulk means only. No assumption about exchange or visibility."), balances
 
 
 def infer_exchange(grams, hold_s, acid_fractions, absolute_errors, source, acid_window=None):
@@ -548,48 +596,101 @@ def _dose_interval(states, recovered, *, inner=False):
     return _dose(high, min(mass), up=inner), _dose(low, max(mass), up=not inner)
 
 
-def _series_witness(names, points, trials):
-    """A sufficient test at one weighing per trial, never an exclusion by sampling."""
-    doses, replays = {}, {}
-    lower, upper = Fraction(0), Fraction(10**6)  # forward model's rate range
-    for label, row in sorted(trials.items()):
-        scale, offset, *values = points[label]
-        grams = [scale*v + offset for v in values]
-        masses = [sum(grams[:2]), sum(grams[2:])]
-        bands = []
-        for mass, assay in zip(masses, row["assays"], strict=True):
-            if assay is None:
-                bands.append((0, 1))
-                continue
-            y, e, d = (Fraction(str(assay[key])) for key in ("fraction", "error", "unrecovered_g"))
-            bands.append(((mass-d)*max(0, y-e)/mass, ((mass-d)*min(1, y+e)+d)/mass))
-        dose = _dose_interval([_split_state(points[label])], bands, inner=True)
-        if dose is None:
-            return None
-        lo, hi = dose
-        early, late = (Fraction(str(t)) for t in row["liquid_s"])
-        lower = max(lower, lo/late)
-        if hi is not None:
-            upper = min(upper, hi/early)
-        if lower > upper:
-            return None
-        doses[label] = lo, hi, early, late
-        replays[label] = {"recipe_args": _balance_args(names, scale, offset, values),
-                          "grams": [list(map(float, grams[:2])), list(map(float, grams[2:]))]}
+def _rate_option(point, kind, row):
+    """Sufficient rate interval at one weighing, using both unprojected assay bands."""
+    scale, offset, *values = point
+    products = [scale*v for v in values]
+    grams = [v+offset for v in products]
+    masses = [sum(grams[:2]), sum(grams[2:])]
+    total = sum(masses)
+    # An exact LP optimum can require more digits than the Rust recipe engine
+    # represents. Such a point cannot serve as a replayable selection.
+    fractions = [v/total for v in (*grams, *masses)]
+    limit = 1 << 127
+    if any(not -limit <= x.numerator < limit or x.denominator >= limit
+           for x in (*point, *products, *grams, *masses, total, *fractions)):
+        return None
+    bands = [tuple(q/mass for q in _assay_band(mass, assay))
+             for mass, assay in zip(masses, row["assays"], strict=True)]
+    dose = _dose_interval([_split_state(point)], bands, inner=True)
+    if dose is None:
+        return None
+    lo, hi = dose
+    early, late = (Fraction(str(t)) for t in row["liquid_s"])
+    lower, upper = lo/late, Fraction(10**6)  # forward model's rate range
+    if hi is not None:
+        upper = min(upper, hi/early)
+    if lower > upper:
+        return None
+    return lower, upper, (lo, hi, early, late), kind, point
 
+
+def _joint_selections(options):
+    """Intersect unions of closed ranges without filling gaps or taking a Cartesian product."""
+    if not options or not all(options.values()):
+        return
+    streams = {k: iter(sorted(rows, key=lambda v: v[0])) for k, rows in options.items()}
+    current = {k: next(stream) for k, stream in streams.items()}
+    lower = max(v[0] for v in current.values())
+    ends = [(v[1], k) for k, v in current.items()]
+    heapify(ends)
+    while True:
+        upper, label = ends[0]
+        if lower <= upper:
+            yield lower, upper, current.copy()
+        # No later choice for another trial can start earlier. Once this
+        # interval ends, only its own trial can extend the common range.
+        option = next(streams[label], None)
+        if option is None:
+            return
+        current[label] = option
+        lower = max(lower, option[0])
+        heapreplace(ends, (option[1], label))
+
+
+def _replay_selection(names, lower, upper, selected):
     # Recheck the decimal numbers that will actually be returned. Avoid a huge
     # arbitrary rate for an unbounded interval and prefer no exchange if it fits.
     rate = Fraction(str(float(min(2*lower, (lower+upper)/2))))
     if not lower <= rate <= upper:
         return None
-    for label, (lo, hi, early, late) in doses.items():
+    replays = {}
+    for label, (_, _, (lo, hi, early, late), kind, point) in selected.items():
         start = max(early, lo/rate) if rate else early
         end = min(late, hi/rate) if rate and hi is not None else late
         t = Fraction(str(float((start+end)/2)))
         if not early <= t <= late or t*rate < lo or (hi is not None and t*rate > hi):
             return None
-        replays[label]["liquid_s"] = float(t)
+        scale, offset, *values = point
+        grams = [scale*v + offset for v in values]
+        replays[label] = {"recipe_args": _balance_args(names, scale, offset, values),
+                          "grams": [list(map(float, grams[:2])), list(map(float, grams[2:]))],
+                          "liquid_s": float(t), "selection": kind}
     return {"exchange_g_s": float(rate), "trials": replays}
+
+
+def _series_witness(names, candidates, trials, shared_calibration):
+    """Prefer the nominal replay. A failed finite search never establishes exclusion."""
+    groups = {}
+    for midpoint_only in (True, False):
+        for label, points in candidates.items():
+            for point, kind in points.items():
+                if (kind == "midpoint") != midpoint_only:
+                    continue
+                option = _rate_option(point, kind, trials[label])
+                if option is not None:
+                    # One calibration means exact equality of both the scale
+                    # and the offset, even when the reports have overlapping limits.
+                    calibration = point[:2] if shared_calibration else None
+                    groups.setdefault(calibration, {}).setdefault(label, []).append(option)
+        for options in groups.values():
+            if len(options) != len(trials):
+                continue
+            for lower, upper, selected in _joint_selections(options):
+                witness = _replay_selection(names, lower, upper, selected)
+                if witness is not None:
+                    return witness
+    return None
 
 
 def _outer_float(value, up):
@@ -600,22 +701,42 @@ def _outer_float(value, up):
     return limit
 
 
-def exchange_series_support(layout, supports, trials, acid_window=None):
-    """Can even independently varying preparations rule out one constant rate?"""
+def exchange_series_support(layout, supports, trials, acid_window=None, *, shared_calibration=False):
+    """Can the supported preparations rule out one constant rate?"""
     from thermal_estimates import DomainError
 
+    check(type(shared_calibration) is bool, "shared_calibration must be a boolean")
+    check(isinstance(trials, dict) and trials and isinstance(supports, dict) and trials.keys() == supports.keys(),
+          "match the weighing supports to the trial codes")
+    if shared_calibration:
+        # Restrict the outer calculation to the common box. Each projection
+        # may still optimize at a different point in it, so overlap proves nothing.
+        def intersection(index):
+            lo = max(v[index][0] for v in supports.values())
+            hi = min(v[index][1] for v in supports.values())
+            check(lo <= hi, "no common calibration within the reported limits",
+                  "Check whether the balance was recalibrated between preparations.")
+            return lo, hi
+
+        scales, offsets = intersection(1), intersection(2)
+        supports = {k: (v[0], scales, offsets) for k, v in supports.items()}
+
     names = [k for row in layout for k in row]
-    results, points = {}, {}
+    results, candidates = {}, {}
     for source, times, assays in _series_records(trials):
         readings, scales, offsets = supports[source]
         try:
-            recovery = assay_support(layout, readings, scales, offsets, [0, 1] if acid_window is None else acid_window,
-                                     assays, 0, source)
+            recovery, balances = _assay_projection(layout, readings, scales, offsets,
+                                                    [0, 1] if acid_window is None else acid_window, assays, 0, source)
             box = [tuple(map(Fraction, bounds)) for bounds in (scales, offsets, *(readings[k] for k in names))]
             # Start and pool ratios are linear fractional in each coordinate separately.
             # H increases in both masses. Only these factors are bounded at corners.
-            states = [_split_state(point) for point in product(*(dict.fromkeys(b) for b in box))]
-            points[source] = [(a+b)/2 for a, b in box]
+            corners = dict.fromkeys(product(*(dict.fromkeys(b) for b in box)), "corner")
+            states = [_split_state(point) for point in corners]
+            midpoint = tuple((a+b)/2 for a, b in box)
+            # LP coordinates are candidate feeds only. Their acid amounts need
+            # not be reachable by exchange, so recompute the entire trajectory.
+            candidates[source] = dict.fromkeys(balances, "recovery") | corners | {midpoint: "midpoint"}
             bands = [tuple(map(Fraction, row)) for row in recovery["exact_fractions"]]
             dose = _dose_interval(states, bands)
             check(dose is not None, "no finite exchange can match the recovered cells",
@@ -643,13 +764,16 @@ def exchange_series_support(layout, supports, trials, acid_window=None):
         row["necessary_max_liquid_s"] = (_outer_float(Fraction(maximum)/Fraction(minimum), True)
                                          if minimum and maximum is not None else None)
         row["timing_reference"] = other if row["necessary_max_liquid_s"] is not None else None
-    witness = None if excluded else _series_witness(names, points, trials)
+    witness = None if excluded else _series_witness(names, candidates, trials, shared_calibration)
+    calibration = ("One scale and offset across trials." if shared_calibration else
+                   "Calibration may vary across trials.")
     return report(status="incompatible" if excluded else "witnessed" if witness else "unresolved",
+                  shared_calibration=shared_calibration,
                   trials=results, lower_source=first, upper_source=last, acid_window=acid_window,
                   outer_common_g_s=None if excluded else [low, high], witness=witness,
-                  basis="Constant rate, closed acid inventory and independently varying preparations within "
-                        "their weighing limits. Overlap alone is inconclusive. A witness uses the midpoint "
-                        "weighing of each preparation.")
+                  basis=f"Constant rate and closed acid inventory. {calibration} "
+                        "The replay search uses midpoints, recovery extrema and corners. "
+                        "Overlap alone is inconclusive and the search is not exhaustive.")
 
 
 def lamella(grams, diffusivity_m2_s, thickness_m, hold_s, acid_window):
