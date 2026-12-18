@@ -27,6 +27,18 @@ def inScope (env : Environment) (name : Name) : Bool :=
     | some mod => (`FChem).isPrefixOf mod
     | none => false
 
+/-- Written by Lean, not by hand: a constructor's `inj`, `injEq` and `sizeOf_spec`, and reserved names such as
+`eq_def`. None can carry a docstring, so they are not counted as theorems. Their axioms are still audited. -/
+def generated (env : Environment) (name : Name) : Bool :=
+  isReservedName env name ||
+    match name with
+    | .str parent s =>
+      (s == "inj" || s == "injEq" || s == "sizeOf_spec") &&
+        match env.find? parent with
+        | some (.ctorInfo _) => true
+        | _ => false
+    | _ => false
+
 elab "#fchem_audit" : command => do
   let env ← getEnv
   let mut theorems := 0
@@ -40,7 +52,7 @@ elab "#fchem_audit" : command => do
     unless extra.isEmpty do
       bad := bad.push s!"{name} depends on {extra.toList}"
     if let .thmInfo _ := info then
-      unless name.isInternalDetail do
+      unless name.isInternalDetail || generated env name do
         theorems := theorems + 1
         let doc ← findDocString? env name
         let text := (doc.getD "").replace "\n" " "

@@ -12,6 +12,12 @@ python3 -IB test_check.py   # the gate passes the library and fails every plante
 ```
 
 - `FChem/`: the theorems. Each docstring names its statement id from `docs/rigor/STATEMENTS.md` (FW-56.01).
+  - `Weighing.lean`: the two forms of `weighing-command-match` are equivalent: offset bounds per slot, and
+    readings in range.
+  - `WeighingElim.lean` (FW-59.03): `match_command` and `check_conflict` modelled over ℚ. A compatible verdict is
+    feasible, and its scale interval is exactly the feasible set. An incompatible verdict is infeasible. Any
+    conflict the checker accepts is infeasible from its cited constraints alone. Every infeasible record gets an
+    accepted certificate citing at most two pairs.
 - `FChemCheck/Audit.lean`: `#fchem_audit`, which prints every theorem's axioms and fails on a declared axiom or
   any axiom beyond `propext`, `Classical.choice` and `Quot.sound` (`sorry` and `admit` become `sorryAx`).
 - `check.py` (`check.sh`): a token scan of the sources, the audit, and the statement-id rule. `--planted FILE`
