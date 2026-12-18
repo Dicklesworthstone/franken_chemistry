@@ -185,3 +185,25 @@ fn cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes() {
     let rules: Vec<Rule> = v.findings.iter().map(|f| f.rule).collect();
     assert_eq!(rules, vec![Rule::Powi, Rule::Libm], "{:?}", v.findings);
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_determinism() {
+    null_support::check(
+        "G-VV-CG5-03",
+        include_bytes!("cg5_03.rs"),
+        HONEST,
+        |i| null_support::lines(HONEST, i, "// numerical fixture"),
+        |text| {
+            // Keep the control next to the gate: the two calls still require their escapes.
+            let bare = text
+                .replace(
+                    "        // det-ok: oracle comparison against platform powi\n",
+                    "",
+                )
+                .replace(" // det-ok: oracle comparison against platform ln", "");
+            lint_crate(&fixture(text)).is_ok() && lint_crate(&fixture(&bare)).findings.len() == 2
+        },
+    );
+}

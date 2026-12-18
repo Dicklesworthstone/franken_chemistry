@@ -106,3 +106,38 @@ fn cgr_04_honest_rung_returning_plain_numbers_passes() {
     assert_eq!(code, 0, "{f:?}");
     assert!(f.is_empty());
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_no_promotion() {
+    use xtask::check_color::no_promotion::{AuthorityConfig, AuthoritySet, check_package};
+    use xtask::check_color::rustdoc::{Doc, Universe};
+
+    // Public numerical return, in the rustdoc v61 shape consumed by check_package.
+    let original = r#"{"root":0,"format_version":61,"includes_private":true,
+        "index":{"0":{"crate_id":0,"name":"fchem_rung_gc"},
+        "1":{"crate_id":0,"name":"predict","visibility":"public",
+             "inner":{"function":{"sig":{"inputs":[],"output":{"primitive":"f64"}}}}}},
+        "paths":{"2":{"crate_id":1,"path":["fchem_admit","ClaimAdmissionHandle"],"kind":"struct"}},
+        "external_crates":{"1":{"name":"fchem_admit"}}}"#;
+    let config = AuthorityConfig::parse(include_str!("../../registries/authority_types.toml"))
+        .expect("authority types");
+    let inspect = |text: &str| {
+        let doc = Doc::parse("fchem-rung-gc", text).expect("v61 fixture");
+        let u = Universe::new(vec![doc]);
+        check_package(&u, 0, &AuthoritySet::new(&config, &u)).expect("complete signature")
+    };
+    let bad = original.replace(
+        r#"{"primitive":"f64"}"#,
+        r#"{"resolved_path":{"id":2,"path":"ClaimAdmissionHandle","args":null}}"#,
+    );
+    assert_eq!(inspect(&bad).len(), 1, "the public return must be in scope");
+    null_support::check(
+        "G-VV-CGR-04",
+        include_bytes!("cgr_04.rs"),
+        original,
+        |i| null_support::json(original, i),
+        |text| inspect(text).is_empty(),
+    );
+}

@@ -444,3 +444,42 @@ fn singleton_exit_codes_and_log_through_the_cli() {
     }
     write_log("g_sub_02_cli.jsonl", &lines);
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_g_sub_02() {
+    use xtask::check_substrate::meta::SubMeta;
+
+    let fx = harness_only();
+    let b = &fx
+        .wss
+        .iter()
+        .find(|w| w.name == "harness")
+        .expect("fixture")
+        .b;
+    let original = b.json();
+    let mut other = b.clone();
+    other.pkgs.reverse();
+    other.members.reverse();
+    let reordered = other.json();
+    let mut input = fx.input();
+    null_support::check(
+        "G-SUB-02",
+        include_bytes!("g_sub_02.rs"),
+        &original,
+        |i| null_support::json(if i % 2 == 0 { &original } else { &reordered }, i),
+        |text| {
+            let Ok(meta) = SubMeta::parse(text) else {
+                return false;
+            };
+            let ws = input
+                .workspaces
+                .iter_mut()
+                .find(|w| w.name == "harness")
+                .expect("fixture");
+            ws.meta = meta;
+            evaluate(&input).is_ok() && ident::evaluate(&input).is_ok()
+        },
+    );
+}

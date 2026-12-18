@@ -190,3 +190,29 @@ fn cgr_07_cli_runs_both_arms_on_disk_and_logs_each_registry_and_contract() {
     }
     write_log("cgr_07.jsonl", &lines);
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_non_deletion() {
+    let base = seed_tree();
+    let mut now = honest_supersede(&base);
+    let original = now[CLAIMS].clone();
+    let expected = xtask::check_chem_claims::model::Registry::parse(&original).expect("claims");
+    null_support::check(
+        "G-VV-CGR-07",
+        include_bytes!("cgr_07.rs"),
+        &original,
+        |i| null_support::json(&original, i),
+        |text| {
+            now.insert(CLAIMS.to_owned(), text.to_owned());
+            let v = check_non_deletion(&base, &now, "base");
+            v.findings().next().is_none()
+                && v.registries
+                    .iter()
+                    .any(|r| r.path == CLAIMS && r.now_ids > r.base_ids)
+                && xtask::check_chem_claims::model::Registry::parse(text)
+                    .is_ok_and(|r| r == expected)
+        },
+    );
+}

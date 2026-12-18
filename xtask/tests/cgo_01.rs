@@ -677,3 +677,34 @@ fn cgo_01_cli_prints_the_notes_and_exits_by_verdict() {
     assert_eq!(code, 2, "{err}");
     assert!(Path::new(&p("honest.json")).is_file());
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_oracle_graph() {
+    let original = meta_json("/ws", HONEST);
+    let expected = graph(HONEST);
+    let inv = honest_inventory();
+    let mut order = HONEST.to_vec();
+    order.reverse();
+    let reversed = meta_json("/ws", &order);
+    null_support::check(
+        "G-VV-CGO-01",
+        include_bytes!("cgo_01.rs"),
+        &original,
+        |i| null_support::json(if i % 2 == 0 { &original } else { &reversed }, i),
+        |text| {
+            let Ok(meta) = WorkspaceMetadata::parse_json(text) else {
+                return false;
+            };
+            let Ok(graph) = DepGraph::from_metadata(&meta) else {
+                return false;
+            };
+            let v = check(&graph, &inv, &never);
+            graph == expected
+                && v.is_ok()
+                && v.notes.len() == 2
+                && v.oracles.iter().all(|o| o.state == "dev-linked")
+        },
+    );
+}

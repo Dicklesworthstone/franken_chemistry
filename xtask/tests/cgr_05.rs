@@ -241,3 +241,43 @@ fn cgr_05_cli_runs_every_arm_against_the_real_register_and_logs_each_changed_ent
     }
     write_log("cgr_05.jsonl", &lines);
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_tolerances() {
+    let base = fixture(BASE);
+    let original = fixture("cgr05_pd56_honest.toml");
+    let expected = ratchet_support::tol(&original);
+    // Exchange the two arm tables and the first two scalar keys within each.
+    // Array order (especially history) is significant and stays untouched.
+    let mut blocks: Vec<_> = original.split("\n[gate.").map(str::to_owned).collect();
+    blocks.swap(1, 2);
+    for block in &mut blocks[1..=2] {
+        let mut lines: Vec<_> = block.lines().collect();
+        lines.swap(1, 2);
+        *block = lines.join("\n");
+    }
+    let swapped = blocks
+        .join("\n[gate.")
+        .replace("\"numerical\"", "'numerical'");
+    null_support::check(
+        "G-VV-CGR-05",
+        include_bytes!("cgr_05.rs"),
+        &original,
+        |i| {
+            null_support::lines(
+                if i % 2 == 0 { &original } else { &swapped },
+                i,
+                "# control",
+            )
+        },
+        |text| {
+            let v = cgr05(Some(&base), text);
+            v.is_ok()
+                && v.report(&arm_ii())
+                    .is_some_and(|r| r.change == Change::Changed)
+                && ratchet_support::tol(text) == expected
+        },
+    );
+}

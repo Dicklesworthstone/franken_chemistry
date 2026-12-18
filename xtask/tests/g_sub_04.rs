@@ -781,3 +781,41 @@ fn usage_errors_and_help() {
         "{out}"
     );
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_g_sub_04() {
+    use xtask::check_substrate::meta::SubMeta;
+
+    let fx = Fx::all(ROOT);
+    let b = &fx.wss.iter().find(|w| w.name == "main").expect("fixture").b;
+    let original = b.json();
+    let mut other = b.clone();
+    other.pkgs.reverse();
+    other.members.reverse();
+    let reordered = other.json();
+    let mut input = fx.input();
+    null_support::check(
+        "G-SUB-04",
+        include_bytes!("g_sub_04.rs"),
+        &original,
+        |i| null_support::json(if i % 2 == 0 { &original } else { &reordered }, i),
+        |text| {
+            let Ok(meta) = SubMeta::parse(text) else {
+                return false;
+            };
+            let ws = input
+                .workspaces
+                .iter_mut()
+                .find(|w| w.name == "main")
+                .expect("fixture");
+            ws.meta = meta;
+            // Reverse the file traversal too. Paths, contents and workspace membership stay fixed.
+            for krate in &mut ws.crates {
+                krate.input.files.reverse();
+            }
+            evaluate(&input).is_ok() && ident::evaluate(&input).is_ok()
+        },
+    );
+}

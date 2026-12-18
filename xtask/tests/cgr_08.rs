@@ -278,3 +278,39 @@ fn cgr_08_cli_runs_every_arm_writes_counts_and_logs_each_closure() {
     }
     write_log("cgr_08.jsonl", &lines);
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_closures() {
+    let original = fixture("cgr08_issues_honest.jsonl");
+    let expected = parse_issues(&original).expect("honest closures");
+    let counts = run("cgr08_issues_honest.jsonl").counts_json();
+    let disp = parse_dispositions(&fixture("cgr08_dispositions.json")).expect("dispositions");
+    let g = gates();
+    let swapped = original.replacen(
+        r#""id": "fx-001", "title": "fixture bead""#,
+        r#""title": "fixture bead", "id": "fx-001""#,
+        1,
+    );
+    assert_ne!(original, swapped);
+    null_support::check(
+        "G-VV-CGR-08",
+        include_bytes!("cgr_08.rs"),
+        &original,
+        |i| null_support::json(if i % 2 == 0 { &original } else { &swapped }, i),
+        |text| {
+            let Ok(issues) = parse_issues(text) else {
+                return false;
+            };
+            let v = check_closures(&ClosureInput {
+                issues: &issues,
+                dispositions: Some(&disp),
+                dispositions_digest: None,
+                gates: &g,
+                published_counts: Some(&counts),
+            });
+            issues == expected && v.is_ok() && v.counts_json() == counts
+        },
+    );
+}

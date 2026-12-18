@@ -201,3 +201,48 @@ fn cgr_03_honest_tests_admit_handle_and_declaration_pass() {
     assert_eq!(code, 0, "{f:?}");
     assert!(f.is_empty());
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_colours() {
+    use xtask::check_color::rustdoc::{Doc, Universe};
+    use xtask::check_color::source::PackageSource;
+    use xtask::check_color::{handle, literal};
+
+    // The private Carried.handle from CLAIM, projected to the v61 fields the rule reads.
+    let doc = r#"{"root":0,"format_version":61,"includes_private":true,
+        "index":{"0":{"crate_id":0,"name":"fchem_claim"},
+        "1":{"crate_id":0,"name":"Carried","visibility":"public",
+             "inner":{"struct":{"kind":{"plain":{"fields":[2],"has_stripped_fields":false}}}}},
+        "2":{"crate_id":0,"name":"handle","visibility":"crate",
+             "inner":{"struct_field":{"resolved_path":{"id":3,"path":"ClaimAdmissionHandle","args":null}}}}},
+        "paths":{"3":{"crate_id":1,"path":["fchem_admit","ClaimAdmissionHandle"],"kind":"struct"}},
+        "external_crates":{"1":{"name":"fchem_admit"}}}"#;
+    let original = format!("{CLAIM}\x1e{doc}");
+    null_support::check(
+        "G-VV-CGR-03",
+        include_bytes!("cgr_03.rs"),
+        &original,
+        |i| {
+            let source = null_support::lines(CLAIM, i, "// control");
+            let json = null_support::json(doc, i);
+            format!("{source}\x1e{json}")
+        },
+        |text| {
+            let (source, json) = text.split_once('\x1e').expect("fixture parts");
+            let packages = [
+                PackageSource::new("fchem-claim", &[("src/lib.rs", source)]),
+                PackageSource::new("fchem-rung-gc", &[("src/lib.rs", RUNG)]),
+            ];
+            let v = literal::check_literals(&packages);
+            let Ok(d) = Doc::parse("fchem-claim", json) else {
+                return false;
+            };
+            v.len() == 2
+                && v.iter().all(|p| p.is_ok() && p.production_files.len() == 1)
+                && handle::check_package(&Universe::new(vec![d]), 0)
+                    .is_ok_and(|hits| hits.is_empty())
+        },
+    );
+}

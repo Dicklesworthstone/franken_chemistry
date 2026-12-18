@@ -84,3 +84,36 @@ fn cgr_02_honest_pd53_holdout_at_a_quarter_passes() {
     );
     assert!(ok, "the honest manifest did not pass: {out}");
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_holdout() {
+    use xtask::check_chem_claims::manifest::check_manifest;
+
+    // Eight rows give 8! orders while staying exactly on the 25% boundary.
+    let original = manifest(6, 2);
+    let expected = check_manifest(&original);
+    let rows: Vec<_> = original.lines().skip(1).collect();
+    null_support::check(
+        "G-VV-CGR-02",
+        include_bytes!("cgr_02.rs"),
+        &original,
+        |mut rank| {
+            let mut order = rows.clone();
+            for k in 0..order.len() {
+                let choices = order.len() - k;
+                order.swap(k, k + rank % choices);
+                rank /= choices;
+            }
+            format!("{KITCHEN_HEADER}\n{}\n", order.join("\n"))
+        },
+        |text| {
+            let m = check_manifest(text);
+            m.findings.is_empty()
+                && m.fraction_decided()
+                && m.families == expected.families
+                && m.vvreg_ids() == expected.vvreg_ids()
+        },
+    );
+}

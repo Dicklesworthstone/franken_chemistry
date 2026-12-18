@@ -516,3 +516,33 @@ fn cgr_01_the_committed_registry_passes_with_its_undecided_rows_listed() {
         format!("{v}"),
     );
 }
+
+mod null_support;
+
+#[test]
+fn fw60_null_claims() {
+    let original = chem_claims_support::claims_text();
+    let expected = seed_registry();
+    let ctx = live_context();
+    let baseline = check::check(&expected, &d(&original), &ctx);
+    assert!(ctx.floor.is_some() && !baseline.undecided.is_empty());
+    let mut fields: Vec<_> = original.lines().collect();
+    fields.swap(1, 2); // schema and owner
+    let reordered = fields.join("\n");
+    null_support::check(
+        "G-VV-CGR-01",
+        include_bytes!("cgr_01.rs"),
+        &original,
+        |i| null_support::json(if i % 2 == 0 { &original } else { &reordered }, i),
+        |text| {
+            let Ok(reg) = Registry::parse(text) else {
+                return false;
+            };
+            let v = check::check(&reg, &d(text), &ctx);
+            reg == expected
+                && v.is_ok()
+                && v.rows == baseline.rows
+                && v.undecided == baseline.undecided
+        },
+    );
+}
