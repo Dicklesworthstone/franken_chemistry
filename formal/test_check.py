@@ -11,6 +11,7 @@ from pathlib import Path
 
 FORMAL = Path(__file__).resolve().parent
 PLANTED = FORMAL / "planted"
+MODE = ["--source"] if "--source" in sys.argv else []
 
 # planted file -> the layers that must fail on it (every other layer must pass)
 EXPECTED = {
@@ -24,7 +25,7 @@ EXPECTED = {
 
 def check(*args: str) -> tuple[int, dict[str, str], str]:
     p = subprocess.run(
-        [sys.executable, "-IB", str(FORMAL / "check.py"), *args], capture_output=True, text=True, timeout=3600
+        [sys.executable, "-IB", str(FORMAL / "check.py"), *MODE, *args], capture_output=True, text=True, timeout=3600
     )
     layers = {}
     for line in p.stdout.splitlines():
@@ -40,6 +41,7 @@ class FormalGate(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(layers, {"source": "PASS", "audit": "PASS", "statement": "PASS"}, out)
         self.assertNotIn("theorems=0", out)
+        self.assertIn("axioms FChem.Binary64.molarMass_binary64:", out)
 
     def test_each_planted_file_fails_exactly_its_layers(self):
         self.assertEqual(sorted(p.name for p in PLANTED.glob("*.lean")), sorted(EXPECTED))
@@ -52,4 +54,4 @@ class FormalGate(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(argv=[arg for arg in sys.argv if arg != "--source"])

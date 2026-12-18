@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FW-59.01 gate for formal/: no sorry, admit or declared axiom; standard axioms only; a statement id per theorem.
 
-Usage: python3 -IB formal/check.py [--planted FILE ...] [--log FILE]
+Usage: python3 -IB formal/check.py [--source] [--planted FILE ...] [--log FILE]
 
 Three layers, each reported on its own:
 - source: the Lean sources (formal/FChem.lean, formal/FChem/**/*.lean, and any --planted file), with comments and
@@ -10,6 +10,8 @@ Three layers, each reported on its own:
   the planted files' text and `#fchem_audit` (formal/FChemCheck/Audit.lean). The audit fails on a declared axiom
   or on any axiom beyond propext, Classical.choice and Quot.sound, which catches `sorryAx` however it is written.
   It must see at least one theorem.
+  With --source, check both libraries together from source on stdin and run the same audit.
+  This checks the proofs without establishing that each module builds in isolation.
 - statement: each audited theorem's docstring must name a statement id from docs/rigor/STATEMENTS.md (FW-56.01),
   or a rule the plan defines in the first cell of a table row, such as IR-2 or G-DATA-90. Work-item ids (BD-, WP-,
   FW-) do not count.
@@ -125,25 +127,68 @@ def rel(path: Path) -> str:
         return str(path)
 
 
-def run(cmd: list[str]) -> tuple[int, str]:
+def run(cmd: list[str], stdin: str | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(cmd, cwd=FORMAL, capture_output=True, text=True, timeout=TIMEOUT_S)
+        p = subprocess.run(cmd, cwd=FORMAL, input=stdin, capture_output=True, text=True, timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {TIMEOUT_S} s"
     return p.returncode, p.stdout + p.stderr
 
 
-def audit(planted: list[Path]) -> tuple[list[str], dict[str, list[str]], dict[str, str], int]:
-    """Build, elaborate the audit file, and parse its AXIOMS/DOC/THEOREMS lines."""
+def source_program() -> str:
+    """Read both plain Lean libraries in import order, including the audit command itself."""
+    modules = {p.relative_to(FORMAL).with_suffix("").as_posix().replace("/", "."): p
+               for p in (*FORMAL.glob("FChem*.lean"), *FORMAL.glob("FChem*/**/*.lean"))}
+    imports: set[str] = set()
+    bodies: dict[str, str] = {}
+
+    def visit(name: str, stack: tuple[str, ...]) -> None:
+        if name in bodies:
+            return
+        if name not in modules or name in stack:
+            raise ValueError(f"missing or cyclic Lean import: {name}")
+        lines = modules[name].read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            if not line.lstrip().startswith("import "):
+                continue
+            match = re.fullmatch(r"import ([\w.]+)", line)
+            if not match:
+                raise ValueError(f"unsupported import in {name}: {line}")
+            dep = match[1]
+            if dep.startswith("FChem"):
+                visit(dep, (*stack, name))
+            else:
+                imports.add(line)
+            lines[i] = ""
+        bodies[name] = "\n".join(lines)
+
+    visit("FChemCheck", ())
+    visit("FChem", ())
+    missing = sorted(modules.keys() - bodies.keys())
+    if missing:
+        raise ValueError(f"unreachable Lean modules: {missing}")
+    return "\n".join([*sorted(imports), *bodies.values()])
+
+
+def audit(planted: list[Path], source: bool = False) -> tuple[list[str], dict[str, list[str]], dict[str, str], int]:
+    """Elaborate the audit and parse its AXIOMS/DOC/THEOREMS lines."""
     findings: list[str] = []
-    code, out = run(["lake", "build", "FChem", "FChemCheck"])
-    if code != 0:
-        return [f"lake build exited {code}: {out.strip()[-2000:]}"], {}, {}, 0
-    AUDIT_DIR.mkdir(parents=True, exist_ok=True)
     body = "".join(f"\n-- {rel(p)}\n{p.read_text(encoding='utf-8')}" for p in planted)
-    audit_file = AUDIT_DIR / ("Planted.lean" if planted else "Honest.lean")
-    audit_file.write_text(f"import FChem\nimport FChemCheck\n{body}\n#fchem_audit\n", encoding="utf-8")
-    code, out = run(["lake", "env", "lean", str(audit_file)])
+    if source:
+        try:
+            program = source_program()
+        except ValueError as error:
+            return [str(error)], {}, {}, 0
+        code, out = run(["lake", "env", "lean", "-j2", "-M6144", "-DautoImplicit=false",
+                         "-DrelaxedAutoImplicit=false", "--stdin"], f"{program}\n{body}\n#fchem_audit\n")
+    else:
+        code, out = run(["lake", "build", "FChem", "FChemCheck"])
+        if code != 0:
+            return [f"lake build exited {code}: {out.strip()[-2000:]}"], {}, {}, 0
+        AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+        audit_file = AUDIT_DIR / ("Planted.lean" if planted else "Honest.lean")
+        audit_file.write_text(f"import FChem\nimport FChemCheck\n{body}\n#fchem_audit\n", encoding="utf-8")
+        code, out = run(["lake", "env", "lean", str(audit_file)])
     axioms: dict[str, list[str]] = {}
     docs: dict[str, str] = {}
     theorems = -1
@@ -215,12 +260,13 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--planted", nargs="*", default=[], type=Path, help="declaration-only Lean files to add")
     ap.add_argument("--log", type=Path, help="append a §56.0 JSON line here")
+    ap.add_argument("--source", action="store_true", help="typecheck all proof sources together without a Lake build")
     args = ap.parse_args(argv)
     started = time.monotonic()
     planted = [p.resolve() for p in args.planted]
     sources = sorted(FORMAL.glob("FChem*.lean")) + sorted(FORMAL.glob("FChem/**/*.lean")) + planted
     layers = {"source": source_findings(sources)}
-    audit_findings, axioms, docs, theorems = audit(planted)
+    audit_findings, axioms, docs, theorems = audit(planted, args.source)
     layers["audit"] = audit_findings
     layers["statement"] = statement_findings(docs, statement_ids() | plan_ids())
     code = 1 if any(layers.values()) else 0
@@ -233,7 +279,8 @@ def main(argv: list[str]) -> int:
     print(f"check: {'FAIL' if code else 'PASS'} theorems={theorems} planted={len(planted)}")
     if args.log:
         detail = {
-            "command": "python3 -IB formal/check.py" + "".join(f" --planted {rel(p)}" for p in planted),
+            "command": "python3 -IB formal/check.py" + (" --source" if args.source else "")
+                       + "".join(f" --planted {rel(p)}" for p in planted),
             "exit_code": code,
             "theorems": theorems,
             "findings": {k: len(v) for k, v in layers.items()},

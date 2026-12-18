@@ -82,6 +82,9 @@ class Statements(unittest.TestCase):
     def test_the_audit_sentence_follows_the_review_record(self):
         refs = self.rows["composition-closure"]["lean"]
         self.assertIn("left no discrepancy open", check.lean_lines("composition-closure", refs)[0])
+        mass = check.lean_lines("molar-mass-enclosure", self.rows["molar-mass-enclosure"]["lean"])[0]
+        self.assertIn("molarMass_binary64", mass)
+        self.assertIn("Later additions fall outside that review", mass)
         self.assertIn("still open", check.lean_lines("an-entry-the-review-never-saw", refs)[0])
         self.assertEqual(check.lean_lines("composition-closure", ()), [])
 

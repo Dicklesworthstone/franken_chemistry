@@ -21,7 +21,7 @@ This file models, over ℚ, the exact path that computes that result:
 What the model leaves out:
 - Rust refuses on overflow, on a count above 2⁵³, on an empty formula and when `new` gets `lo > hi`. The theorems
   cover the runs that return a value.
-- The outward-rounded `f64` enclosure (fs-ivl) is outside the proof. It is trusted (FW-56.02).
+- `Binary64.lean` proves directed endpoint rounding. Rust and fs-ivl still need their own checks (FW-56.02).
 -/
 
 namespace FChem.Interval

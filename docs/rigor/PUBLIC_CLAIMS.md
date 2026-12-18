@@ -9,7 +9,9 @@ newer file from the one the build used.
 
 **Read the theorems** under the molar mass or batch verdict opens the statements behind that example.
 The [scope review](formal/REVIEW.md) identifies what the rational model leaves to implementation checks.
-In particular the proofs do not establish floating-point rounding or grant admission. The batch comparison
+The [binary64 proof](../../formal/FChem/Binary64.lean) covers directed rounding of rational endpoints and
+the final containment comparison. The Rust implementation, including intermediate operations, still needs
+its own tests. No proof grants admission. The batch comparison
 count comes from the recorded Lean and Rust run. The original input dump was outside the repository.
 
 The [proof reader](../../web/src/formal.ts) uses two individual records in the

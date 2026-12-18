@@ -94,7 +94,7 @@ The Rust paths share the encoding and hashing code. The guide also recomputes th
 
 Checks include [`water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds`](../../crates/fchem-elements/tests/molar_mass.rs), [`property_interval_molar_mass_encloses_every_point_value`](../../crates/fchem-elements/tests/molar_mass.rs).
 
-The tests reuse the implementation and table, with a hand sum for water and sampled rational points. Sampled containment leaves the full binary64 domain unproved. The Lean proof (FW-59.02) stops at the exact rational interval, so the outward binary64 step remains trusted to fs-ivl.
+The tests reuse the implementation and table, with a hand sum for water and sampled rational points. Lean proves that directed binary64 rounding encloses every interval with storable rational endpoints. Every finite pair passing the exact comparison contains that tight pair. The Rust decoding and rounding loops, overflow handling and intermediate fs-ivl operations still rely on implementation checks.
 
 ### mass
 

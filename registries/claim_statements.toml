@@ -104,7 +104,17 @@ convention = "The engine adds products of exact counts and outward binary64 weig
 excludes = "The pack does not identify a specimen, its isotopic composition or its purity. The calculator alone cannot issue an admission."
 refused = "A point at the midpoint of each interval, or treating Mᵤ as exactly 1 g/mol, suffices for all allowed weights."
 rust_fns = ["crates/fchem-elements/src/molar_mass.rs::relative_molecular_mass", "crates/fchem-elements/src/molar_mass.rs::molar_mass"]
-lean = ["formal/FChem/Interval.lean::FChem.Interval.mem_molarMass", "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure", "formal/FChem/Interval.lean::FChem.Interval.no_single_point_suffices", "formal/FChem/Interval.lean::FChem.Interval.toKgPerMol_eq"]
+lean = [
+  "formal/FChem/Interval.lean::FChem.Interval.mem_molarMass",
+  "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure",
+  "formal/FChem/Interval.lean::FChem.Interval.no_single_point_suffices",
+  "formal/FChem/Interval.lean::FChem.Interval.toKgPerMol_eq",
+  "formal/FChem/Binary64.lean::FChem.Binary64.outward_encloses",
+  "formal/FChem/Binary64.lean::FChem.Binary64.outward_tight",
+  "formal/FChem/Binary64.lean::FChem.Binary64.mem_outward",
+  "formal/FChem/Binary64.lean::FChem.Binary64.molarMass_binary64",
+  "formal/FChem/Binary64.lean::FChem.Binary64.water_rounding",
+]
 tests_refusing_weaker = [
   "crates/fchem-elements/tests/molar_mass.rs::planted_midpoint_molar_mass_is_caught_by_the_enclosure_property",
   "crates/fchem-elements/tests/molar_mass.rs::molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant",

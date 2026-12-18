@@ -6,7 +6,7 @@ from pathlib import Path
 
 repo = Path(__file__).resolve().parents[1]
 out = Path(sys.argv[1])
-files = ["Weighing", "WeighingElim", "WeighingSite", "Interval", "Simplex", "Order"]
+files = ["Weighing", "WeighingElim", "WeighingSite", "Interval", "MolarMassSite", "Binary64", "Simplex", "Order"]
 headline = {
     "Weighing": None,  # all three
     "WeighingSite": None,
@@ -15,6 +15,8 @@ headline = {
     "Interval": {"mem_add", "mem_sub", "mem_mul", "add_tight", "nsmul_tight", "mem_enclosureSum", "mem_molarMass",
                  "molarMass_eq", "molar_mass_enclosure", "mem_toKgPerMol", "toKgPerMol_eq",
                  "molarMass_endpoints_attained", "no_single_point_suffices"},
+    "MolarMassSite": {"water_matches_kver"},
+    "Binary64": None,
     "Simplex": {"fractions_sum_one", "fraction_mem_unit", "fractions_scale"},
     "Order": {"lt_of_disjoint", "forall_lt_iff", "overlap_both_orders", "disjointOrder_sound",
               "disjointOrder_complete"},
@@ -27,7 +29,7 @@ def strip_comments(text: str) -> str:
 
 
 def top_level_assign(b: str) -> int:
-    """Index of the first := outside brackets: the end of a theorem statement."""
+    """Find the proof delimiter, skipping bracketed defaults and indented let bindings."""
     depth = 0
     for i, ch in enumerate(b):
         if ch in "([{⟨":
@@ -35,6 +37,8 @@ def top_level_assign(b: str) -> int:
         elif ch in ")]}⟩":
             depth -= 1
         elif depth == 0 and b.startswith(":=", i):
+            if b[b.rfind("\n", 0, i) + 1:i].lstrip().startswith("let "):
+                continue
             return i
     raise ValueError(b[:80])
 

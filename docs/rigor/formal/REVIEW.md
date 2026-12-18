@@ -5,7 +5,7 @@ and plan rows say.
 
 ## Method
 
-`formal/review_packet.py` builds the packet. It holds:
+The packet built by `formal/review_packet.py` for this review held:
 - the Lean definitions and theorem statements of `Weighing`, `WeighingElim`, `WeighingSite`, `Interval`, `Simplex`
   and `Order`, with every proof, comment and docstring removed;
 - the three entries `composition-closure`, `molar-mass-enclosure` and `weighing-command-match`, as
@@ -14,7 +14,7 @@ and plan rows say.
 
 A second agent with fresh context read only the packet: no repository, no build, no web. It was given no narrative.
 For each entry it checked quantifiers, boxes and closedness, domain conditions, units and strength. It listed every
-binary64, overflow and Rust-behaviour claim as out of scope, because Lean over ℚ cannot cover them.
+binary64, overflow and Rust-behaviour claim as out of scope for the original models.
 
 There were three rounds:
 
@@ -49,9 +49,9 @@ Extractor bug, found in round 2: the extractor cut each statement at its last `:
 contain `{ r with slots := [x] }`, so they were cut short. It now cuts at the first `:=` outside brackets. Rounds 1 and
 2 had no other statement containing `:=`.
 
-## Out of scope for Lean over ℚ
+## Outside the original review
 
-These claims are true or false of the Rust code and the binary64 encoding, not of the rational mathematics:
+The original packet left these claims to separate checks.
 - binary64 outward rounding;
 - `nₑ ≤ 2⁵³`;
 - overflow, where "arithmetic failure leaves the question undecided";
@@ -72,3 +72,11 @@ assumption.
 ## Result
 
 No open discrepancy. Every central rational claim of the five entries has a faithful Lean statement.
+
+## Later addition to the packet
+
+The packet now includes [Binary64.lean](../../../formal/FChem/Binary64.lean) and the water example from
+`MolarMassSite`. The three review rounds above predate these additions. The new proof models finite bit patterns
+as rationals and proves that rounding each exact endpoint outward gives the tightest enclosing binary64 pair.
+Any finite pair passing the exact comparison includes that pair. This leaves the implementation of the Rust
+conversions and intermediate fs-ivl arithmetic to separate checks. The new statements await independent review.

@@ -396,7 +396,7 @@ try {
   assert((await page.locator("#nulls").innerText()).includes("Pooled error cannot decide"));
   await page.locator("#nulls summary").click();
   assert.match(await page.locator("#nulls details").innerText(), /contact\/robot\.json\s+[a-f0-9]{64}/);
-  for (const [id, count] of [["molar-mass-enclosure", 4], ["weighing-command-match", 5]] as const) {
+  for (const [id, count] of [["molar-mass-enclosure", 9], ["weighing-command-match", 5]] as const) {
     const proof = page.locator("#proof-" + id);
     assert.equal(await proof.locator("li a").count(), count);
     assert.match(await proof.innerText(), /rational model/);

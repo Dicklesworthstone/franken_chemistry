@@ -321,8 +321,8 @@ def lean_lines(key, refs):
         return []
     named = ", ".join(f"[`{ref.rpartition('.')[2]}`](../../{ref.partition('::')[0]})" for ref in refs)
     audited = REVIEW.exists() and f"`{key}`" in REVIEW.read_text(encoding="utf-8")
-    audit = ("A second reviewer, given only the theorem statements and this entry, left no discrepancy open "
-             "([formal/REVIEW.md](formal/REVIEW.md))." if audited else
+    audit = ("A second reviewer left no discrepancy open for the statements in the "
+             "[original review](formal/REVIEW.md). Later additions fall outside that review." if audited else
              "The audit of these theorem statements against this entry is still open.")
     return [f"Proved in Lean 4 over ℚ, for a transcription of the Rust: {named}. `formal/check.sh` checks the "
             f"proofs. {audit}", ""]

@@ -28,7 +28,10 @@ test("the proof links lead to the audited theorems without changing the calculat
       checked.add(theorem);
     }
   }
-  expect(checked.size).toBe(12);
+  expect(checked.size).toBe(17);
+  expect(checked.has("FChem.Binary64.molarMass_binary64")).toBe(true);
+  expect(checked.has("FChem.Binary64.outward_tight")).toBe(true);
+  expect(guide).toContain("intermediate interval operations still need separate checks");
   expect(guide).toContain(comparison);
   expect(guide).toContain(audit);
   expect(html).toContain("40,000 records compared");
@@ -42,6 +45,21 @@ test("the proof links lead to the audited theorems without changing the calculat
   }
   expect(() => theoremSource("formal/FChem/Order.lean::FChem.Interval.mem_molarMass")).toThrow("Unaudited");
   expect(() => theoremSource("formal/FChem/Interval.lean::FChem.Interval.unchecked")).toThrow("Unaudited");
+});
+
+test("the water proof checks the exact pair of bit patterns returned by K-VER", () => {
+  const answer = rustAtBuild().admit(admitText("H2O", "honest"));
+  expect(answer.status).toBe(0);
+  const { lo, hi } = answer.json.admitted as { lo: number; hi: number };
+  const bits = (x: number) => {
+    const view = new DataView(new ArrayBuffer(8));
+    view.setFloat64(0, x);
+    return "0x" + view.getBigUint64(0).toString(16);
+  };
+  const file = "formal/FChem/Binary64.lean";
+  const { name } = theoremSource(file + "::FChem.Binary64.water_rounding");
+  const statement = read(file).toString().split("theorem " + name.split(".").at(-1) + " :")[1]?.split(":= by")[0];
+  expect(statement).toContain(`passes I ${bits(lo)} ${bits(hi)} ∧`);
 });
 
 test("an incomplete audit, a planted run or a stale comparison cannot support the proof steps", () => {

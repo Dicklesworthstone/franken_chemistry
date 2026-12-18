@@ -132,6 +132,11 @@
           "crates/fchem-formula/tests/xcheck_exhaustive.rs with fchem-xcheck"
         ],
         "lean": [
+          "formal/FChem/Binary64.lean::FChem.Binary64.mem_outward",
+          "formal/FChem/Binary64.lean::FChem.Binary64.molarMass_binary64",
+          "formal/FChem/Binary64.lean::FChem.Binary64.outward_encloses",
+          "formal/FChem/Binary64.lean::FChem.Binary64.outward_tight",
+          "formal/FChem/Binary64.lean::FChem.Binary64.water_rounding",
           "formal/FChem/Interval.lean::FChem.Interval.mem_molarMass",
           "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure",
           "formal/FChem/Interval.lean::FChem.Interval.no_single_point_suffices",

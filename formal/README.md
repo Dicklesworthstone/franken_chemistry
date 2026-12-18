@@ -9,6 +9,8 @@ lake exe cache get          # mathlib's prebuilt oleans; about 7 GB under .lake
 lake build FChem FChemCheck
 ./check.sh                  # the gate; exit 0 only when every layer passes
 python3 -IB test_check.py   # the gate passes the library and fails every planted file
+./check.sh --source         # kernel check from source with cached mathlib, no Lake build
+python3 -IB test_check.py --source   # same positive and planted cases through the source check
 ```
 
 - `FChem/`: the theorems. Each docstring names its statement id from `docs/rigor/STATEMENTS.md` (FW-56.01),
@@ -32,6 +34,12 @@ python3 -IB test_check.py   # the gate passes the library and fails every plante
   - `MolarMassSite.lean` (FW-59.02): the model computes exactly K-VER's endpoints for the admission figure's five
     formulas. The kernel checks this by evaluation (`decide +kernel`, which adds no axiom). One endpoint off by
     one in its last digit is shown to differ.
+  - `Binary64.lean` models the finite bit patterns as exact rationals, including subnormals and signed zeros.
+    Every endpoint with an i128 numerator and positive denominator has a finite value on either side.
+    Rounding down and up gives the tightest enclosing pair. The proof covers the entire exact interval in
+    either unit. Every pair passing the final exact comparison includes that tight pair. For water, moving
+    either tight bound one step inward fails. The Rust conversion loops and fs-ivl operations remain separate
+    implementation checks.
   - `Order.lean` (FW-59.05, `IR-2`): `disjoint_order` over ℚ. A granted order holds for every pair of members.
     Every order that holds for every pair is granted. Overlapping intervals hold a pair in each order.
   - `Simplex.lean` (FW-59.05, `composition-closure`, G-DATA-90): `derive_simplex`'s fractions sum to exactly
@@ -40,6 +48,9 @@ python3 -IB test_check.py   # the gate passes the library and fails every plante
   any axiom beyond `propext`, `Classical.choice` and `Quot.sound` (`sorry` and `admit` become `sorryAx`).
 - `check.py` (`check.sh`): a token scan of the sources, the audit, and the statement-id rule. `--planted FILE`
   adds a declaration-only file; `--log FILE` appends a §56.0 row.
+  `--source` reads both libraries in import order, including the audit command, and runs Lean on their
+  combined source. It checks the same proof and axiom obligations without using project oleans.
+  Only the default mode also tests the build and each module's import boundaries.
 - `planted/`: one file per failure the gate must catch. `hidden_sorry.lean` calls `sorryAx` without the `sorry`
   token, so only the audit sees it.
 - `OPEN_GAPS.md`: any temporary `sorry`, with its bead.

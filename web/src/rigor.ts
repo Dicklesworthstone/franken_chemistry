@@ -89,7 +89,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
       ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step.", ["molar-mass-enclosure", "certified"]],
       ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match.", ["kver-molar-mass", "certified"]],
       ["", "A second checker", "Written clean-room, with its own arithmetic and its own transcription of the CIAAW tables, which matches the reference digit for digit.", ["molar-mass-enclosure", "independent"]],
-      ["", "A Lean proof", "The rational interval rules behind the enclosure, proved for every input instead of sampled.", ["molar-mass-enclosure", "lean"]],
+      ["", "A Lean proof", "Rounding the lower endpoint down and the upper endpoint up gives the tightest binary64 interval that contains the exact result.", ["molar-mass-enclosure", "lean"]],
     ],
   ],
   [
@@ -130,7 +130,9 @@ export function proofGuide() {
       return `<li><a href="${repo}/blob/${proofs.revision}/${path}"><code>${escape(name)}</code></a></li>`;
     });
     return [`<section id="proof-${escape(id)}"><h2>${escape(claim.title)}</h2>
-<p>These theorems cover the rational model. Floating-point rounding and the Rust implementation need separate checks.</p>
+<p>These theorems cover the rational model. ${id === "molar-mass-enclosure"
+  ? "Lean represents finite binary64 values exactly. Any pair that passes the endpoint check contains the tightest outward rounding. The water example shows why moving either tight bound one step inward fails. The Rust conversions and intermediate interval operations still need separate checks."
+  : "Floating-point rounding and the Rust implementation need separate checks."}</p>
 <ul>${links.join("")}</ul>
 ${id === "weighing-command-match" ? `<p><a href="${blob(comparison)}">Lean and Rust comparison</a> · ${proofs.records.toLocaleString("en-US")} records, zero differing verdicts.</p>` : ""}
 <p><a href="${blob(audit)}">Lean audit</a> · <a href="${blob(reviewNotes)}">Scope and limits</a> · <a href="/#rigor">Return to the evidence ladder</a></p></section>`];
@@ -171,9 +173,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-59",
     "Proofs cover what tests sample",
     "check",
-    "Lean 4 proves the interval rules, the weighing elimination and the ordering rule behind rank grants over the rationals. A second reviewer checked the theorem statements against their claims without seeing the proofs. Property tests sample the rest.",
-    ["Reorder a history", "#history"],
-    "Extend the proofs to the floating-point rounding and to the claims that tests still only sample.",
+    "Lean 4 proves the rational interval rules, the weighing and ordering rules, and the final rounding bounds for molar mass. The engine can return a wider interval because it rounds after intermediate operations.",
+    ["Read the molar mass proof", "/evidence/#proof-molar-mass-enclosure"],
+    "Have a second reviewer check the rounding statements. Verify the intermediate floating-point operations.",
     "#c4a7ff",
   ],
   [
