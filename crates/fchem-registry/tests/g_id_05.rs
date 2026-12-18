@@ -228,3 +228,109 @@ fn g_id_05_ast_grep_rule_reads_back() {
     let this = include_str!("g_id_05.rs");
     assert!(this.contains("fn provenance_prefix_join(") && this.contains("struct PrefixCache("));
 }
+
+/// FW-60.02e: G-ID-05's null run over 256 seeded stores of four network-model records each. Each store gives ten
+/// variants:
+/// - the same records inserted in another order, a second store whose seal must equal the first's;
+/// - the two id lists joined, the second in that other order, where `join_on_id` must pair each record with itself;
+/// - each stored id written as display text and as pack-safe text, where `lookup_text` must return the id's encoding.
+///
+/// A false alarm is a different seal, a wrong join, or a lookup that misses or returns other bytes. The planted checks
+/// depend on order or format: a seal over ids in insertion order, a join by position, and a lookup keyed by display
+/// text. They must raise alarms on the same variants.
+#[test]
+fn fw60_02e_g_id_05_null_variants_over_seeded_stores() {
+    const STORES: u64 = 256;
+    let master = support::master_seed(600_233);
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_order, mut planted_text) = (0usize, 0usize);
+    let insertion_seal = |ids: &[Id<StructureTag>]| {
+        let mut text = Vec::new();
+        for id in ids {
+            text.extend_from_slice(id.as_bytes());
+        }
+        fs_blake3::hash_bytes(&text).0
+    };
+    for s in 0..STORES {
+        let mut rng = support::Rng::new(support::case_seed(master, s));
+        let records: Vec<StructureRef> = (0..4)
+            .map(|_| {
+                StructureRef::network(&fchem_registry::NetworkModelId::from_full_bytes(
+                    rng.bytes32(),
+                ))
+            })
+            .collect();
+        let mut store = RecordStore::new();
+        let ids: Vec<Id<StructureTag>> = records.iter().map(|r| store.insert(r).unwrap()).collect();
+        let mut order: Vec<usize> = vec![0, 1, 2, 3];
+        for i in (1..order.len()).rev() {
+            order.swap(i, rng.below(i as u64 + 1) as usize);
+        }
+        let mut other = RecordStore::new();
+        let other_ids: Vec<Id<StructureTag>> = order
+            .iter()
+            .map(|&i| other.insert(&records[i]).unwrap())
+            .collect();
+        let mut alarm = |what: String| {
+            false_alarms += 1;
+            if first.len() < 5 {
+                first.push(format!("store {s}: {what}"));
+            }
+        };
+
+        variants += 1;
+        if other.seal() != store.seal() {
+            alarm(format!("order {order:?} changed the seal"));
+        }
+        planted_order += usize::from(insertion_seal(&other_ids) != insertion_seal(&ids));
+
+        let left: Vec<(Id<StructureTag>, u32)> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (*id, i as u32))
+            .collect();
+        let right: Vec<(Id<StructureTag>, u32)> = other_ids
+            .iter()
+            .zip(&order)
+            .map(|(id, &i)| (*id, i as u32))
+            .collect();
+        let expected: Vec<(u32, u32)> = (0..4).map(|i| (i, i)).collect();
+        variants += 1;
+        let joined: Vec<(u32, u32)> = join_on_id(&left, &right)
+            .into_iter()
+            .map(|(_, l, r)| (*l, *r))
+            .collect();
+        if joined != expected {
+            alarm(format!("order {order:?} joined {joined:?}"));
+        }
+        let positional: Vec<(u32, u32)> =
+            left.iter().zip(&right).map(|(l, r)| (l.1, r.1)).collect();
+        planted_order += usize::from(positional != expected);
+
+        let by_display: BTreeMap<String, Vec<u8>> = ids
+            .iter()
+            .map(|id| (id.display(), store.encoding(id).unwrap().to_vec()))
+            .collect();
+        for id in &ids {
+            for (form, text) in [("display", id.display()), ("pack-safe", id.pack_safe())] {
+                variants += 1;
+                let found = store.lookup_text::<StructureTag>(&text).ok().flatten();
+                if found.is_none() || found != store.encoding(id) {
+                    alarm(format!("{form} {text} missed"));
+                }
+                planted_text +=
+                    usize::from(by_display.get(&text).map(Vec::as_slice) != store.encoding(id));
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-ID-05\"],\"stores\":{STORES},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_order_alarms\":{planted_order},\
+         \"planted_text_alarms\":{planted_text}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {master}: {first:#?}");
+    assert!(
+        planted_order > 0 && planted_text > 0,
+        "a planted check raised no alarm"
+    );
+}

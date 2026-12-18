@@ -7,8 +7,9 @@
 //! - G-CLM-04, G-GYM-09 and G-CLM-02 (their honest K-VER control): the honest request admits. The recomputed exact
 //!   enclosure, its binary64 pair and the admitted proposition's predicate, table, applicability and canonical inputs
 //!   equal the base spelling's. A caller-minted `Validated` on the same request is refused `FCHEM-CLM-RAW-COLOR`.
-//! - G-ID-92 isotope convention: a lot declared enriched in H without isotope data is refused
-//!   `FCHEM-ID-ISOTOPE-CONVENTION`, and `check_isotope_convention` accepts that refusal.
+//! - G-ID-92 isotope convention: a lot declared enriched in H without isotope data gets the base spelling's
+//!   outcome, and `check_isotope_convention` accepts it. The outcome is a refusal, `FCHEM-ID-ISOTOPE-CONVENTION`, when
+//!   the formula holds H, and the standard claim when it does not (carbon dioxide).
 //! - G-ID-92 distinct claims: ordinary and `[2]H`-labelled 1,4-butanediol, each respelled, stay distinct.
 //!
 //! A false alarm is a refused honest request, a changed value or a changed verdict. The planted check keys the
@@ -131,7 +132,8 @@ fn fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings() {
     let enriched = IsotopicDeclaration::modified([Element::parse("H").unwrap()]);
     let (mut kver, mut isotope, mut distinct) = (0usize, 0usize, 0usize);
     let (mut false_alarms, mut first) = (0usize, Vec::new());
-    let (mut minted_refused, mut planted, mut ids_changed) = (0usize, 0usize, 0usize);
+    let (mut minted_refused, mut planted, mut ids_changed, mut isotope_refused) =
+        (0usize, 0usize, 0usize, 0usize);
     let mut alarm = |what: String, first: &mut Vec<String>| {
         false_alarms += 1;
         if first.len() < 5 {
@@ -142,6 +144,12 @@ fn fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings() {
         let base_text = base(atoms);
         let base_def = mm(&base_text);
         let base_r = base_def.recompute().expect("the base spelling recomputes");
+        let base_lot = Definition::MaterialMolarMass {
+            formula: base_text.clone(),
+            unit: MolarMassUnit::GramPerMole,
+            declared: enriched.clone(),
+        }
+        .recompute();
         for _ in 0..SPELLINGS {
             let text = respell(atoms, &mut rng);
             let def = mm(&text);
@@ -194,14 +202,20 @@ fn fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings() {
                 unit: MolarMassUnit::GramPerMole,
                 declared: enriched.clone(),
             };
-            match lot.recompute() {
-                Err(refusal)
-                    if refusal.code.as_str() == "FCHEM-ID-ISOTOPE-CONVENTION"
-                        && check_isotope_convention(&enriched, &text, Err(&refusal)).is_ok() => {}
-                other => alarm(
-                    format!("{text}: enriched lot gave {:?}", other.map(|r| r.exact)),
+            let outcome = lot.recompute();
+            let same_verdict = match (&outcome, &base_lot) {
+                (Err(a), Err(b)) => a.code == b.code,
+                (Ok(a), Ok(b)) => same_value(a, b),
+                _ => false,
+            };
+            isotope_refused += usize::from(outcome.is_err());
+            if !same_verdict
+                || check_isotope_convention(&enriched, &text, outcome.as_ref()).is_err()
+            {
+                alarm(
+                    format!("{text}: enriched lot gave {:?}", outcome.map(|r| r.exact)),
                     &mut first,
-                ),
+                );
             }
         }
     }
@@ -234,7 +248,7 @@ fn fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings() {
     println!(
         "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-CLM-02\",\"G-CLM-04\",\"G-GYM-09\",\"G-ID-92\"],\
          \"arm\":\"admit-formula-spellings\",\"variants\":{variants},\"kver_variants\":{kver},\
-         \"isotope_convention_variants\":{isotope},\"distinct_claim_variants\":{distinct},\
+         \"isotope_convention_variants\":{isotope},\"isotope_convention_refusals\":{isotope_refused},\"distinct_claim_variants\":{distinct},\
          \"false_alarms\":{false_alarms},\"minted_refused\":{minted_refused},\"planted_text_key_alarms\":{planted},\
          \"definition_ids_changed\":{ids_changed}}}"
     );

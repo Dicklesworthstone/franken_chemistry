@@ -451,3 +451,98 @@ fn g_clm_02_every_boundary_refuses_raw_colour_and_estimated_crosses_unchanged() 
         failures[0]
     );
 }
+
+/// The dispersion written another way that `f64::from_str` reads back to the same bits. It may get a trailing zero,
+/// exponent form or a leading `+`. Infinity is written `Infinity`, `+inf` or `INF`.
+fn respell_dispersion(value: f64, rng: &mut Rng) -> String {
+    if value.is_infinite() {
+        return ["Infinity", "+inf", "INF"][rng.below(3) as usize].to_owned();
+    }
+    let plain = format!("{value}");
+    match rng.below(3) {
+        0 if plain.contains('.') => format!("{plain}0"),
+        0 => format!("{plain}.0"),
+        1 => format!("{value:e}"),
+        _ => format!("+{plain}"),
+    }
+}
+
+/// FW-60.02e: G-CLM-02's null run on the fchem-claim side, over 512 seeded `Estimated` colours. Each colour gets
+/// three presentations, and each must cross with the colour unchanged:
+/// - the dispersion written as other decimal text and parsed back, then declared;
+/// - the declaration's bytes decoded;
+/// - a computed claim carrying the declaration, encoded and decoded.
+///
+/// A false alarm is a refusal or a changed colour. The planted check compares the dispersion's text with its plain
+/// display, so it must raise alarms on the respelled variants.
+#[test]
+fn fw60_02e_g_clm_02_null_variants_over_estimated_presentations() {
+    const COLOURS: u64 = 512;
+    let master = support::master_seed(600_234);
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    for i in 0..COLOURS {
+        let mut rng = Rng::new(support::case_seed(master, i));
+        let colour = colour(&mut rng, "Estimated");
+        let Color::Estimated {
+            estimator,
+            dispersion,
+        } = &colour
+        else {
+            unreachable!("an Estimated colour")
+        };
+        let text = respell_dispersion(*dispersion, &mut rng);
+        planted += usize::from(text != format!("{dispersion}"));
+        let parsed: f64 = text.parse().expect("a respelled dispersion parses");
+        let respelled = Color::Estimated {
+            estimator: estimator.clone(),
+            dispersion: parsed,
+        };
+        let declared =
+            EstimatedDeclaration::new(colour.clone()).expect("an Estimated colour declares");
+        let (by, run) = model(&mut rng);
+        let claim = ChemClaim::computed(
+            parts(&mut rng),
+            by,
+            run,
+            EstimatedDeclaration::new(colour.clone()).expect("an Estimated colour declares"),
+        );
+        let outcomes: [(&str, Result<Color>); 3] = [
+            (
+                "respelled-dispersion",
+                EstimatedDeclaration::new(respelled).map(|d| d.colour()),
+            ),
+            (
+                "declaration-decode",
+                EstimatedDeclaration::decode(&declared.encode()).map(|d| d.colour()),
+            ),
+            (
+                "claim-decode",
+                ChemClaim::<f64>::decode(&claim.encode())
+                    .map(|c| c.declared().expect("declared").colour()),
+            ),
+        ];
+        for (path, outcome) in outcomes {
+            variants += 1;
+            match outcome {
+                Ok(crossed) if crossed == colour => {}
+                other => {
+                    false_alarms += 1;
+                    if first.len() < 5 {
+                        first.push(format!("colour {i} {path} ({text}): {other:?}"));
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-CLM-02\"],\"arm\":\"claim-estimated-presentations\",\
+         \"colours\":{COLOURS},\"variants\":{variants},\"false_alarms\":{false_alarms},\
+         \"planted_text_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {master}: {first:#?}");
+    assert_eq!(
+        planted as u64, COLOURS,
+        "a respelling matched the plain display"
+    );
+}
