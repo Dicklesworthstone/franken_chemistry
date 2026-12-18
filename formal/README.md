@@ -21,10 +21,14 @@ python3 -IB test_check.py   # the gate passes the library and fails every plante
     feasible, and its scale interval is exactly the feasible set. An incompatible verdict is infeasible. Any
     conflict the checker accepts is infeasible from its cited constraints alone. Every infeasible record gets an
     accepted certificate citing at most two pairs.
+  - `WeighingSite.lean` (FW-59.04): the coating example. At 0.060 g of water the batch is compatible; at
+    0.061 g each slot alone has a calibration but the batch has none, so the failed inference fails.
   - `Interval.lean` (FW-59.02): `RationalInterval`'s add, sub and mul, with their point shortcuts, and the exact
     half of `enclosure_sum` and `scale_by_molar_mass_constant`. Each operation preserves membership. Addition
     and scaling by a natural count are tight. For weights in their intervals and μ in the `M_u` interval,
     `(Σ nₑwₑ)·μ` lies in the exact result, which is `[Σ nₑloₑ·mlo, Σ nₑhiₑ·mhi]` for nonnegative inputs.
+    Weights are one per term, by position, and only present elements need one. Both endpoints are
+    attained, so no single point stands for the enclosure.
   - `MolarMassSite.lean` (FW-59.02): the model computes exactly K-VER's endpoints for the admission figure's five
     formulas. The kernel checks this by evaluation (`decide +kernel`, which adds no axiom). One endpoint off by
     one in its last digit is shown to differ.
@@ -45,4 +49,18 @@ reading the proofs of imported theorems, and it has been shown to work (by the p
 Check the planted files again before converting anything to a module.
 
 A green gate shows the proofs are complete and use only the standard axioms. It does not show that a theorem says
-what its statement means. That needs review, and the comparison with the Rust code on the same inputs.
+what its statement means, or that the Rust computes what the model computes. Two checks cover those:
+
+- **Statements (FW-59.04).** `python3 -IB review_packet.py OUT.md` writes the blind-review packet. It holds the
+  statements with every proof and comment removed, plus the entries they should match. A second agent audits the
+  packet. Its findings and their dispositions are in `docs/rigor/formal/REVIEW.md`.
+- **Rust against the model (FW-59.04).**
+  1. `rch exec --job --require-remote -- sh formal/match_remote.sh` runs the weighed_feed suite on an rch worker.
+     It then prints the Rust verdicts for 40,000 records: FW-57.02's draws, and a grid that forces tied scales and
+     parallel lines. It also prints 8,000 records for each of four planted mutations of `match_command`.
+  2. Locally, `python3 -IB formal/match_vs_rust.py DUMP` runs `match/Match.lean`, the Lean `matchCommand`
+     through `lake env lean --run`, on every record. It compares the verdicts as text, so a difference in any
+     exact rational or in the cited lines counts.
+  3. An honest dump must match exactly. Each mutant's dump must differ (`--planted NAME`).
+- **Molar mass (FW-59.02).** `bun formal/site_endpoints.ts` compares K-VER's endpoints for the admission figure's
+  formulas with `MolarMassSite`.

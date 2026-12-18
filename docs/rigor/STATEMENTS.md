@@ -158,7 +158,7 @@ See [`relative_molecular_mass`](../../crates/fchem-elements/src/molar_mass.rs), 
 
 Checks include [`planted_midpoint_molar_mass_is_caught_by_the_enclosure_property`](../../crates/fchem-elements/tests/molar_mass.rs), [`molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant`](../../crates/fchem-elements/tests/molar_mass.rs), [`refusals_are_typed`](../../crates/fchem-elements/tests/molar_mass.rs).
 
-Proved in Lean 4 over ℚ, for a transcription of the Rust: [`mem_molarMass`](../../formal/FChem/Interval.lean), [`molar_mass_enclosure`](../../formal/FChem/Interval.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
+Proved in Lean 4 over ℚ, for a transcription of the Rust: [`mem_molarMass`](../../formal/FChem/Interval.lean), [`molar_mass_enclosure`](../../formal/FChem/Interval.lean), [`no_single_point_suffices`](../../formal/FChem/Interval.lean), [`toKgPerMol_eq`](../../formal/FChem/Interval.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
 
 Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`, [`xcheck_exhaustive.rs`](../../crates/fchem-formula/tests/xcheck_exhaustive.rs) against `fchem-xcheck`.
 
@@ -168,7 +168,7 @@ Verdict without a registry row · `weighing-command-match`
 
 Changing the water indication from 0.060 g to 0.061 g in the coating example leaves six individually possible masses but no common calibration.
 
-One bound record with the same recipe identity and all its slots. Programmed masses mᵢ, indicated ranges [lᵢ,hᵢ] and offset range O use grams. The whole batch shares a dimensionless positive scale s in S and a single offset o in O.
+One bound record with the same recipe identity and all its slots. Programmed masses mᵢ, indicated ranges [lᵢ,hᵢ] and offset range O use grams. The whole batch shares a dimensionless scale s in the closed interval S, whose lower end is positive, and a single offset o in the closed interval O.
 
 Compatibility means there exist s in S and o in O such that, for every slot i, mᵢ − s hᵢ ≤ o ≤ mᵢ − s lᵢ. Equivalently all readings rᵢ = (mᵢ − o)/s lie inside their own ranges simultaneously.
 
@@ -184,7 +184,7 @@ See [`bind`](../../crates/fchem-formulation/src/basis/weighed.rs), [`match_comma
 
 Checks include [`one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses`](../../crates/fchem-formulation/tests/recipe_cli/point.rs), [`matching_total_and_each_projection_can_hide_parallel_contradictions`](../../crates/fchem-formulation/tests/weighed_feed/command.rs), [`every_verdict_carries_evidence_that_a_separate_checker_confirms`](../../crates/fchem-formulation/tests/weighed_feed/command.rs).
 
-Proved in Lean 4 over ℚ, for a transcription of the Rust: [`matchCommand_exact`](../../formal/FChem/WeighingElim.lean), [`checkConflict_sound`](../../formal/FChem/WeighingElim.lean), [`certificate_exists`](../../formal/FChem/WeighingElim.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
+Proved in Lean 4 over ℚ, for a transcription of the Rust: [`matchCommand_exact`](../../formal/FChem/WeighingElim.lean), [`checkConflict_sound`](../../formal/FChem/WeighingElim.lean), [`certificate_exists`](../../formal/FChem/WeighingElim.lean), [`coating_water_headline`](../../formal/FChem/WeighingSite.lean), [`each_possible_does_not_imply_jointly_possible`](../../formal/FChem/WeighingSite.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
 
 Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
 

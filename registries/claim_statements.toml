@@ -104,7 +104,7 @@ convention = "The engine adds products of exact counts and outward binary64 weig
 excludes = "The pack does not identify a specimen, its isotopic composition or its purity. The calculator alone cannot issue an admission."
 refused = "A point at the midpoint of each interval, or treating Mᵤ as exactly 1 g/mol, suffices for all allowed weights."
 rust_fns = ["crates/fchem-elements/src/molar_mass.rs::relative_molecular_mass", "crates/fchem-elements/src/molar_mass.rs::molar_mass"]
-lean = ["formal/FChem/Interval.lean::FChem.Interval.mem_molarMass", "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure"]
+lean = ["formal/FChem/Interval.lean::FChem.Interval.mem_molarMass", "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure", "formal/FChem/Interval.lean::FChem.Interval.no_single_point_suffices", "formal/FChem/Interval.lean::FChem.Interval.toKgPerMol_eq"]
 tests_refusing_weaker = [
   "crates/fchem-elements/tests/molar_mass.rs::planted_midpoint_molar_mass_is_caught_by_the_enclosure_property",
   "crates/fchem-elements/tests/molar_mass.rs::molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant",
@@ -114,13 +114,13 @@ tests_refusing_weaker = [
 [statement.weighing-command-match]
 title = "One calibration for the whole batch"
 docs = "Changing the water indication from 0.060 g to 0.061 g in the coating example leaves six individually possible masses but no common calibration."
-domain = "One bound record with the same recipe identity and all its slots. Programmed masses mᵢ, indicated ranges [lᵢ,hᵢ] and offset range O use grams. The whole batch shares a dimensionless positive scale s in S and a single offset o in O."
+domain = "One bound record with the same recipe identity and all its slots. Programmed masses mᵢ, indicated ranges [lᵢ,hᵢ] and offset range O use grams. The whole batch shares a dimensionless scale s in the closed interval S, whose lower end is positive, and a single offset o in the closed interval O."
 proposition = "Compatibility means there exist s in S and o in O such that, for every slot i, mᵢ − s hᵢ ≤ o ≤ mᵢ − s lᵢ. Equivalently all readings rᵢ = (mᵢ − o)/s lie inside their own ranges simultaneously."
 convention = "Exact rational intersection. A match gives the feasible scale interval and one witness at its lower endpoint. An incompatibility gives contradictory bounds. Arithmetic failure leaves the question undecided."
 excludes = "A witness establishes possibility only. It neither identifies the actual calibration or readings nor assigns probability to them."
 refused = "If every mass separately lies in its corrected interval, the command must be jointly possible."
 rust_fns = ["crates/fchem-formulation/src/basis/weighed.rs::bind", "crates/fchem-formulation/src/basis/weighed/command.rs::match_command", "crates/fchem-formulation/src/basis/weighed/check.rs::check_command"]
-lean = ["formal/FChem/WeighingElim.lean::FChem.WeighingElim.matchCommand_exact", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.checkConflict_sound", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.certificate_exists"]
+lean = ["formal/FChem/WeighingElim.lean::FChem.WeighingElim.matchCommand_exact", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.checkConflict_sound", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.certificate_exists", "formal/FChem/WeighingSite.lean::FChem.WeighingSite.coating_water_headline", "formal/FChem/WeighingSite.lean::FChem.WeighingSite.each_possible_does_not_imply_jointly_possible"]
 tests_refusing_weaker = [
   "crates/fchem-formulation/tests/recipe_cli/point.rs::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses",
   "crates/fchem-formulation/tests/weighed_feed/command.rs::matching_total_and_each_projection_can_hide_parallel_contradictions",

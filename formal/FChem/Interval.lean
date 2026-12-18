@@ -239,24 +239,60 @@ theorem enclosureSum_eq (terms : List (ℕ × QI)) :
   rw [enclosureSum, enclosureSum_foldl]
   simp [point]
 
-/-- `molar-mass-enclosure`: for every choice of weights in their intervals, `Σ n·w` lies in `enclosure_sum`. -/
-theorem mem_enclosureSum (terms : List (ℕ × QI)) (w : ℕ × QI → ℚ) (hw : ∀ t ∈ terms, t.2.Mem (w t)) :
-    (enclosureSum terms).Mem (terms.map fun t => (t.1 : ℚ) * w t).sum := by
+/-- `molar-mass-enclosure`: `Σ nₑ·wₑ`, with one weight per term, matched by position. -/
+def weightedSum (terms : List (ℕ × QI)) (ws : List ℚ) : ℚ :=
+  ((terms.zip ws).map fun p => (p.1.1 : ℚ) * p.2).sum
+
+/-- `molar-mass-enclosure`: a weight per present term, each in its own interval; a term with count 0 is not
+read, as in `enclosure_sum`. -/
+def Allowed (terms : List (ℕ × QI)) (ws : List ℚ) : Prop :=
+  ws.length = terms.length ∧ ∀ p ∈ terms.zip ws, p.1.1 ≠ 0 → p.1.2.Mem p.2
+
+/-- `molar-mass-enclosure`: `Σ n·lo ≤ Σ n·w ≤ Σ n·hi` for every allowed choice of weights. -/
+theorem weightedSum_bounds (terms : List (ℕ × QI)) (ws : List ℚ) (h : Allowed terms ws) :
+    (terms.map fun t => (t.1 : ℚ) * t.2.lo).sum ≤ weightedSum terms ws ∧
+      weightedSum terms ws ≤ (terms.map fun t => (t.1 : ℚ) * t.2.hi).sum := by
+  obtain ⟨hlen, hw⟩ := h
+  induction terms generalizing ws with
+  | nil => simp [weightedSum]
+  | cons t ts ih =>
+    cases ws with
+    | nil => simp at hlen
+    | cons w ws =>
+      simp only [List.zip_cons_cons, List.mem_cons, forall_eq_or_imp] at hw
+      have hrest := ih ws (by simpa using hlen) hw.2
+      have hhead : (t.1 : ℚ) * t.2.lo ≤ t.1 * w ∧ (t.1 : ℚ) * w ≤ t.1 * t.2.hi := by
+        by_cases h0 : t.1 = 0
+        · simp [h0]
+        · exact ⟨mul_le_mul_of_nonneg_left (hw.1 h0).1 (Nat.cast_nonneg _),
+            mul_le_mul_of_nonneg_left (hw.1 h0).2 (Nat.cast_nonneg _)⟩
+      simp only [weightedSum, List.zip_cons_cons, List.map_cons, List.sum_cons] at hrest ⊢
+      exact ⟨add_le_add hhead.1 hrest.1, add_le_add hhead.2 hrest.2⟩
+
+/-- `molar-mass-enclosure`: weights taken from the terms themselves give the matching sum. -/
+theorem weightedSum_map (terms : List (ℕ × QI)) (f : QI → ℚ) :
+    weightedSum terms (terms.map fun t => f t.2) = (terms.map fun t => (t.1 : ℚ) * f t.2).sum := by
+  induction terms with
+  | nil => simp [weightedSum]
+  | cons t ts ih =>
+    simp only [weightedSum, List.map_cons, List.zip_cons_cons, List.sum_cons] at ih ⊢
+    rw [ih]
+
+/-- `molar-mass-enclosure`: for every allowed choice of weights, `Σ nₑ·wₑ` lies in `enclosure_sum`. -/
+theorem mem_enclosureSum (terms : List (ℕ × QI)) (ws : List ℚ) (hw : Allowed terms ws) :
+    (enclosureSum terms).Mem (weightedSum terms ws) := by
   rw [enclosureSum_eq]
-  constructor
-  · exact List.sum_le_sum fun t ht => mul_le_mul_of_nonneg_left (hw t ht).1 (Nat.cast_nonneg _)
-  · exact List.sum_le_sum fun t ht => mul_le_mul_of_nonneg_left (hw t ht).2 (Nat.cast_nonneg _)
+  exact weightedSum_bounds terms ws hw
 
-/-- `molar-mass-enclosure`: for every choice of weights `wₑ ∈ Wₑ` and every `μ` in the `M_u` interval,
-`(Σ nₑ wₑ)·μ` lies in the exact molar mass. No sign or validity assumption is needed for membership. -/
-theorem mem_molarMass (terms : List (ℕ × QI)) (mu : QI) (w : ℕ × QI → ℚ) (μ : ℚ)
-    (hw : ∀ t ∈ terms, t.2.Mem (w t)) (hμ : mu.Mem μ) :
-    (molarMass terms mu).Mem ((terms.map fun t => (t.1 : ℚ) * w t).sum * μ) :=
-  mem_mul (mem_enclosureSum terms w hw) hμ
+/-- `molar-mass-enclosure`: for every choice of a weight `wₑ ∈ Wₑ` per present element and every `μ` in the
+`M_u` interval, `(Σ nₑ wₑ)·μ` lies in the exact molar mass. Membership needs no sign or validity assumption. -/
+theorem mem_molarMass (terms : List (ℕ × QI)) (mu : QI) (ws : List ℚ) (μ : ℚ) (hw : Allowed terms ws)
+    (hμ : mu.Mem μ) : (molarMass terms mu).Mem (weightedSum terms ws * μ) :=
+  mem_mul (mem_enclosureSum terms ws hw) hμ
 
-/-- `molar-mass-enclosure`: with nonnegative valid weight intervals and a nonnegative valid `M_u` interval, the
-exact molar mass is `[Σ nₑ·loₑ·mlo, Σ nₑ·hiₑ·mhi]`. -/
-theorem molarMass_eq (terms : List (ℕ × QI)) (mu : QI) (hW : ∀ t ∈ terms, 0 ≤ t.2.lo ∧ t.2.Valid)
+/-- `molar-mass-enclosure`: if every present element's weight interval is valid with `0 ≤ lo`, and the `M_u`
+interval is valid with `0 ≤ mlo`, the exact molar mass is `[Σ nₑ·loₑ·mlo, Σ nₑ·hiₑ·mhi]`. -/
+theorem molarMass_eq (terms : List (ℕ × QI)) (mu : QI) (hW : ∀ t ∈ terms, t.1 ≠ 0 → 0 ≤ t.2.lo ∧ t.2.Valid)
     (hmu0 : 0 ≤ mu.lo) (hmu : mu.Valid) :
     molarMass terms mu =
       ⟨(terms.map fun t => (t.1 : ℚ) * t.2.lo).sum * mu.lo,
@@ -264,26 +300,74 @@ theorem molarMass_eq (terms : List (ℕ × QI)) (mu : QI) (hW : ∀ t ∈ terms,
   have h0 : 0 ≤ (terms.map fun t => (t.1 : ℚ) * t.2.lo).sum :=
     List.sum_nonneg fun x hx => by
       obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
-      exact mul_nonneg (Nat.cast_nonneg _) (hW t ht).1
+      by_cases hn : t.1 = 0
+      · simp [hn]
+      · exact mul_nonneg (Nat.cast_nonneg _) (hW t ht hn).1
   have hv : (terms.map fun t => (t.1 : ℚ) * t.2.lo).sum ≤ (terms.map fun t => (t.1 : ℚ) * t.2.hi).sum :=
-    List.sum_le_sum fun t ht => mul_le_mul_of_nonneg_left (hW t ht).2 (Nat.cast_nonneg _)
+    List.sum_le_sum fun t ht => by
+      by_cases hn : t.1 = 0
+      · simp [hn]
+      · exact mul_le_mul_of_nonneg_left (hW t ht hn).2 (Nat.cast_nonneg _)
   unfold molarMass
   rw [enclosureSum_eq]
   exact mul_eq_of_nonneg (a := ⟨_, _⟩) h0 hv hmu0 hmu
 
-/-- `molar-mass-enclosure`: the statement's enclosure. For counts `nₑ`, weights `wₑ ∈ [loₑ, hiₑ]` with
-`0 ≤ loₑ`, and `μ ∈ [mlo, mhi]` with `0 ≤ mlo`, `Σ nₑ·loₑ·mlo ≤ (Σ nₑ·wₑ)·μ ≤ Σ nₑ·hiₑ·mhi`. -/
-theorem molar_mass_enclosure (terms : List (ℕ × QI)) (mu : QI) (w : ℕ × QI → ℚ) (μ : ℚ)
-    (hW : ∀ t ∈ terms, 0 ≤ t.2.lo ∧ t.2.Valid) (hmu0 : 0 ≤ mu.lo) (hmu : mu.Valid)
-    (hw : ∀ t ∈ terms, t.2.Mem (w t)) (hμ : mu.Mem μ) :
-    (terms.map fun t => (t.1 : ℚ) * t.2.lo).sum * mu.lo ≤ (terms.map fun t => (t.1 : ℚ) * w t).sum * μ ∧
-      (terms.map fun t => (t.1 : ℚ) * w t).sum * μ ≤ (terms.map fun t => (t.1 : ℚ) * t.2.hi).sum * mu.hi := by
-  have h := mem_molarMass terms mu w μ hw hμ
+/-- `molar-mass-enclosure`: the statement's enclosure. For counts `nₑ`, a weight `wₑ ∈ [loₑ, hiₑ]` with `0 ≤ loₑ`
+per present element, and `μ ∈ [mlo, mhi]` with `0 ≤ mlo`, `Σ nₑ·loₑ·mlo ≤ (Σ nₑ·wₑ)·μ ≤ Σ nₑ·hiₑ·mhi`. -/
+theorem molar_mass_enclosure (terms : List (ℕ × QI)) (mu : QI) (ws : List ℚ) (μ : ℚ)
+    (hW : ∀ t ∈ terms, t.1 ≠ 0 → 0 ≤ t.2.lo ∧ t.2.Valid) (hmu0 : 0 ≤ mu.lo) (hmu : mu.Valid)
+    (hw : Allowed terms ws) (hμ : mu.Mem μ) :
+    (terms.map fun t => (t.1 : ℚ) * t.2.lo).sum * mu.lo ≤ weightedSum terms ws * μ ∧
+      weightedSum terms ws * μ ≤ (terms.map fun t => (t.1 : ℚ) * t.2.hi).sum * mu.hi := by
+  have h := mem_molarMass terms mu ws μ hw hμ
   rw [molarMass_eq terms mu hW hmu0 hmu] at h
   exact h
+
+/-- `molar-mass-enclosure`: both endpoints of the exact molar mass are allowed values. Every weight at its lower
+end with `μ = mlo` gives the lower endpoint, and every weight at its upper end with `μ = mhi` gives the upper. -/
+theorem molarMass_endpoints_attained (terms : List (ℕ × QI)) (mu : QI)
+    (hW : ∀ t ∈ terms, t.1 ≠ 0 → 0 ≤ t.2.lo ∧ t.2.Valid) (hmu0 : 0 ≤ mu.lo) (hmu : mu.Valid) :
+    (∃ ws μ, Allowed terms ws ∧ mu.Mem μ ∧ weightedSum terms ws * μ = (molarMass terms mu).lo) ∧
+      ∃ ws μ, Allowed terms ws ∧ mu.Mem μ ∧ weightedSum terms ws * μ = (molarMass terms mu).hi := by
+  have hlen : ∀ f : QI → ℚ, (terms.map fun t => f t.2).length = terms.length := fun _ => List.length_map _
+  have hmem' : ∀ (f : QI → ℚ) (ts : List (ℕ × QI)), (∀ t ∈ ts, t.1 ≠ 0 → t.2.Mem (f t.2)) →
+      ∀ p ∈ ts.zip (ts.map fun t => f t.2), p.1.1 ≠ 0 → p.1.2.Mem p.2 := by
+    intro f ts
+    induction ts with
+    | nil => simp
+    | cons t ts ih =>
+      intro hf p hp hn
+      simp only [List.map_cons, List.zip_cons_cons, List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact hf t (by simp) hn
+      · exact ih (fun u hu => hf u (by simp [hu])) p hp hn
+  have hmem := fun f => hmem' f terms
+  rw [molarMass_eq terms mu hW hmu0 hmu]
+  refine ⟨⟨terms.map fun t => t.2.lo, mu.lo, ⟨hlen _, hmem _ fun t ht hn => ⟨le_rfl, (hW t ht hn).2⟩⟩,
+      ⟨le_rfl, hmu⟩, by rw [weightedSum_map]⟩,
+    ⟨terms.map fun t => t.2.hi, mu.hi, ⟨hlen _, hmem _ fun t ht hn => ⟨(hW t ht hn).2, le_rfl⟩⟩,
+      ⟨hmu, le_rfl⟩, by rw [weightedSum_map]⟩⟩
+
+/-- `molar-mass-enclosure`, the failed inference: when the exact molar mass is not a single point, no single value
+(a midpoint, or `M_u` taken as exactly 1 g/mol) equals every allowed value. -/
+theorem no_single_point_suffices (terms : List (ℕ × QI)) (mu : QI)
+    (hW : ∀ t ∈ terms, t.1 ≠ 0 → 0 ≤ t.2.lo ∧ t.2.Valid) (hmu0 : 0 ≤ mu.lo) (hmu : mu.Valid)
+    (hlt : (molarMass terms mu).lo < (molarMass terms mu).hi) (v : ℚ) :
+    ∃ ws μ, Allowed terms ws ∧ mu.Mem μ ∧ weightedSum terms ws * μ ≠ v := by
+  obtain ⟨⟨ws, μ, hws, hμ, hlo⟩, ⟨ws', μ', hws', hμ', hhi⟩⟩ :=
+    molarMass_endpoints_attained terms mu hW hmu0 hmu
+  by_cases hv : v = (molarMass terms mu).lo
+  · exact ⟨ws', μ', hws', hμ', by rw [hhi, hv]; exact ne_of_gt hlt⟩
+  · exact ⟨ws, μ, hws, hμ, by rw [hlo]; exact fun h => hv h.symm⟩
 
 /-- `molar-mass-enclosure`: converting to kg/mol preserves membership: `x/1000` lies in the converted interval. -/
 theorem mem_toKgPerMol {I : QI} {x : ℚ} (hx : I.Mem x) : (toKgPerMol I).Mem (x * (1 / 1000)) :=
   mem_mul hx ⟨le_rfl, le_rfl⟩
+
+/-- `molar-mass-enclosure`: in kg/mol both endpoints scale by 1/1000. -/
+theorem toKgPerMol_eq (I : QI) : toKgPerMol I = ⟨I.lo * (1 / 1000), I.hi * (1 / 1000)⟩ := by
+  by_cases h : I.lo = I.hi
+  · simp [toKgPerMol, QI.mul, point, h]
+  · simp [toKgPerMol, QI.mul, point, h]
 
 end FChem.Interval

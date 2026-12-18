@@ -233,6 +233,84 @@ fn oracle_recipe(count: usize) -> FormulationSpec {
     FormulationSpec::from_amounts(slots, amounts, BasisDecl::MassGrams).unwrap()
 }
 
+/// One case of FW-57.02's generator: the recipe index, the common denominator `d`, and integer numerators over `d`
+/// for the scale, offset and each slot's indicated interval, with the slot's programmed mass `m` in grams.
+struct OracleCase {
+    arity: usize,
+    d: i128,
+    control: bool,
+    scale: [i128; 2],
+    offset: [i128; 2],
+    slots: Vec<(i128, [i128; 2])>,
+}
+
+/// Draw one case. The draws come in a fixed order, so a seed replays the sweep.
+fn oracle_case(rng: &mut Rng, case: usize, recipes: usize) -> OracleCase {
+    let i = case % recipes;
+    let masses = &MASSES[..i + 2];
+    let d = 4 + rng.below(97) as i128;
+    let h = d / 4;
+    let mut draw = |max: i128| rng.below((max + 1) as usize) as i128;
+    // Give every arity at least 5,000 true controls. Other cases include point readings
+    // and degenerate balance boxes. Minimum corrected mass is (3/4)*2 - 1 > 0.
+    let control = case % 4 == 0;
+    let sl = d - h + draw(if control { h } else { 2 * h });
+    let scale = [sl, (if control { d } else { sl }) + draw(3 * h)];
+    let ol = -d + draw(if control { d } else { d + 2 * h });
+    let offset = [ol, (if control { 0 } else { ol }) + draw(3 * h)];
+    let slots = masses
+        .iter()
+        .map(|&m| {
+            let lo = d * m - d + draw(if control { d } else { 2 * d });
+            let hi = if control {
+                d * m + draw(d)
+            } else if draw(2) == 0 {
+                lo
+            } else {
+                lo + draw(d)
+            };
+            (m, [lo, hi])
+        })
+        .collect();
+    OracleCase {
+        arity: i,
+        d,
+        control,
+        scale,
+        offset,
+        slots,
+    }
+}
+
+/// The weighing record of one case, bound to the recipe with the same slots.
+fn oracle_record(
+    spec: &FormulationSpec,
+    d: i128,
+    scale: [i128; 2],
+    offset: [i128; 2],
+    slots: &[(i128, [i128; 2])],
+) -> WeighingRecord {
+    let value = |n| Rational::new(n, d).unwrap();
+    let mut record = WeighingRecord {
+        formulation: spec.id(),
+        source: "illustrative oracle record".into(),
+        programmed_total_g: Rational::new(slots.iter().map(|(m, _)| m).sum(), 1).unwrap(),
+        calibration: BalanceCalibration {
+            source: "illustrative oracle calibration".into(),
+            scale: RationalInterval::new(value(scale[0]), value(scale[1])).unwrap(),
+            offset_g: RationalInterval::new(value(offset[0]), value(offset[1])).unwrap(),
+        },
+        indicated_g: BTreeMap::new(),
+    };
+    for (name, (_, [lo, hi])) in NAMES.iter().zip(slots) {
+        record.indicated_g.insert(
+            (*name).into(),
+            RationalInterval::new(value(*lo), value(*hi)).unwrap(),
+        );
+    }
+    record
+}
+
 /// Integer half-planes a·s + b·o <= c after clearing denominator d. Slot m is in grams.
 fn half_planes(
     d: i128,
@@ -423,52 +501,17 @@ fn every_verdict_carries_evidence_that_a_separate_checker_confirms() {
         log.emit();
     };
     for case in 0..CASES {
-        let i = case % recipes.len();
+        let OracleCase {
+            arity: i,
+            d,
+            control,
+            scale,
+            offset,
+            slots,
+        } = oracle_case(&mut rng, case, recipes.len());
         let spec = &recipes[i];
-        let masses = &MASSES[..i + 2];
-        let d = 4 + rng.below(97) as i128;
-        let value = |n| Rational::new(n, d).unwrap();
-        let h = d / 4;
         let mut draw = |max: i128| rng.below((max + 1) as usize) as i128;
-        // Give every arity at least 5,000 true controls. Other cases include point readings
-        // and degenerate balance boxes. Minimum corrected mass is (3/4)*2 - 1 > 0.
-        let control = case % 4 == 0;
-        let sl = d - h + draw(if control { h } else { 2 * h });
-        let scale = [sl, (if control { d } else { sl }) + draw(3 * h)];
-        let ol = -d + draw(if control { d } else { d + 2 * h });
-        let offset = [ol, (if control { 0 } else { ol }) + draw(3 * h)];
-        let slots: Vec<_> = masses
-            .iter()
-            .map(|&m| {
-                let lo = d * m - d + draw(if control { d } else { 2 * d });
-                let hi = if control {
-                    d * m + draw(d)
-                } else if draw(2) == 0 {
-                    lo
-                } else {
-                    lo + draw(d)
-                };
-                (m, [lo, hi])
-            })
-            .collect();
-        let mut record = WeighingRecord {
-            formulation: spec.id(),
-            source: "illustrative oracle record".into(),
-            programmed_total_g: Rational::new(masses.iter().sum(), 1).unwrap(),
-            calibration: BalanceCalibration {
-                source: "illustrative oracle calibration".into(),
-                scale: RationalInterval::new(value(scale[0]), value(scale[1])).unwrap(),
-                offset_g: RationalInterval::new(value(offset[0]), value(offset[1])).unwrap(),
-            },
-            indicated_g: BTreeMap::new(),
-        };
-        for (name, (_, [lo, hi])) in NAMES.iter().zip(&slots) {
-            record.indicated_g.insert(
-                (*name).into(),
-                RationalInterval::new(value(*lo), value(*hi)).unwrap(),
-            );
-        }
-        let feed = WeighedFeed::bind(spec, record).unwrap();
+        let feed = WeighedFeed::bind(spec, oracle_record(spec, d, scale, offset, &slots)).unwrap();
         let expected = oracle(&half_planes(d, scale, offset, &slots));
         let verdict = feed.match_command().unwrap();
         let context = format!(
@@ -630,4 +673,133 @@ fn hand_built_certificates_for_the_three_kinds_of_conflict() {
         panic!("{verdict:?}")
     };
     assert_eq!((*floor, *ceiling), (q("2"), q("3/2")));
+}
+
+// ---- FW-59.04: FW-57.02's records with Rust's verdict, for the Lean model to recompute ----
+
+fn line_text(line: &OffsetLine) -> String {
+    let slot = line.slot.as_deref().unwrap_or("calibration");
+    format!("{slot}:{}:{}", line.mass_g, line.reading_g)
+}
+
+fn bound_text(bound: &ScaleBound) -> String {
+    match bound {
+        ScaleBound::Calibration(scale) => format!("calibration:{scale}"),
+        ScaleBound::Pair {
+            lower,
+            upper,
+            scale,
+        } => format!("pair({},{}):{scale}", line_text(lower), line_text(upper)),
+    }
+}
+
+/// The verdict as one line of text: every rational exact, every cited line with its slot.
+/// `formal/match/Match.lean` prints the Lean model's verdict in the same form.
+fn verdict_text(verdict: &CommandVerdict) -> String {
+    match verdict {
+        CommandVerdict::Compatible(found) => format!(
+            "compatible scale=[{},{}] offset={} readings={}",
+            found.feasible_scale.lo(),
+            found.feasible_scale.hi(),
+            found.offset_g,
+            found
+                .readings_g
+                .iter()
+                .map(|(slot, reading)| format!("{slot}:{reading}"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        CommandVerdict::Incompatible(CommandConflict::Parallel { lower, upper }) => format!(
+            "parallel lower={} upper={}",
+            line_text(lower),
+            line_text(upper)
+        ),
+        CommandVerdict::Incompatible(CommandConflict::Crossing { floor, ceiling }) => format!(
+            "crossing floor={} ceiling={}",
+            bound_text(floor),
+            bound_text(ceiling)
+        ),
+    }
+}
+
+/// One case of the FW-59.04 grid. The calibration box is on quarters, and the readings are whole grams within two
+/// grams of the programmed mass. So pair scales often tie with each other and with the calibration bounds, and equal
+/// readings on slots with different masses give parallel lines. FW-57.02's draws rarely do either. When the offset is
+/// nonnegative, one case in eight reads one slot as exactly 0 g; that line is parallel to the upper offset limit.
+/// Every case binds: each reading is 0 or at least 2 g, the scale is at least 3/4 and the offset at least -1 g.
+fn grid_case(rng: &mut Rng, case: usize, recipes: usize) -> OracleCase {
+    let i = case % recipes;
+    let mut draw = |max: i128| rng.below((max + 1) as usize) as i128;
+    let sl = 3 + draw(2);
+    let scale = [sl, sl + draw(2)];
+    let ol = -4 + 2 * draw(3);
+    let offset = [ol, ol + 2 * draw(2)];
+    let zero = ol >= 0 && draw(7) == 0;
+    let mut slots: Vec<_> = MASSES[..i + 2]
+        .iter()
+        .map(|&m| {
+            let lo = 4 * (m - 1 + draw(3));
+            (m, [lo, lo + 4 * draw(1)])
+        })
+        .collect();
+    if zero {
+        let k = draw(i as i128 + 1) as usize;
+        slots[k].1 = [0, 0];
+    }
+    OracleCase {
+        arity: i,
+        d: 4,
+        control: false,
+        scale,
+        offset,
+        slots,
+    }
+}
+
+/// Prints one `FW59 {json}` line per record: the record (slots in the feed's name order, rationals reduced) and
+/// Rust's verdict. `formal/match_vs_rust.py` runs the Lean model on each record and compares the verdicts exactly.
+/// Ignored by default because it prints about 14 MB. `FCHEM_FW59_CASES` sets the number of FW-57.02 records
+/// (default 20,000) and `FCHEM_FW59_GRID` the number of grid records that follow them (default 20,000).
+#[test]
+#[ignore = "FW-59.04 dump: run with --ignored --nocapture, then formal/match_vs_rust.py"]
+fn fw59_04_dump_records_and_rust_verdicts() {
+    let count = |var: &str| -> usize {
+        std::env::var(var)
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(20_000)
+    };
+    let (cases, grid) = (count("FCHEM_FW59_CASES"), count("FCHEM_FW59_GRID"));
+    let seed = master_seed(590_004);
+    let mut rng = Rng::new(seed);
+    let recipes: Vec<_> = (2..=6).map(oracle_recipe).collect();
+    println!("FW59 {{\"seed\":{seed},\"cases\":{}}}", cases + grid);
+    for case in 0..cases + grid {
+        let c = if case < cases {
+            oracle_case(&mut rng, case, recipes.len())
+        } else {
+            grid_case(&mut rng, case, recipes.len())
+        };
+        let spec = &recipes[c.arity];
+        let feed =
+            WeighedFeed::bind(spec, oracle_record(spec, c.d, c.scale, c.offset, &c.slots)).unwrap();
+        let text = verdict_text(&feed.match_command().unwrap());
+        let frac = |n: i128| Rational::new(n, c.d).unwrap().to_string();
+        let mut slots: Vec<_> = NAMES.iter().zip(&c.slots).collect();
+        slots.sort_by_key(|(name, _)| **name);
+        let slots = slots
+            .iter()
+            .map(|(name, (m, [lo, hi]))| {
+                format!("[\"{name}\",\"{m}\",\"{}\",\"{}\"]", frac(*lo), frac(*hi))
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        println!(
+            "FW59 {{\"case\":{case},\"scale\":[\"{}\",\"{}\"],\"offset\":[\"{}\",\"{}\"],\"slots\":[{slots}],\"rust\":\"{text}\"}}",
+            frac(c.scale[0]),
+            frac(c.scale[1]),
+            frac(c.offset[0]),
+            frac(c.offset[1]),
+        );
+    }
 }
