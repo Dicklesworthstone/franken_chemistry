@@ -3,7 +3,7 @@
 //! planted defect failed and that each honest control passed in that run.
 //!
 //! Arm results are read from libtest's own result lines (`test <name> ... ok|FAILED|ignored`) in the output of the
-//! run that executed the arm suites. An arm passes only when its test ran and every report of it is `ok`: a planted
+//! run that executed the arm suites. An arm passes only in a completed suite when every report of it is `ok`: a planted
 //! test is `ok` when it caught its plant, an honest one when its control passed. A registered arm that did not run,
 //! failed or was ignored fails its check, and so does a check with no planted or no honest arm ([`judge_arms`]).
 //! Every line is rendered through [`RunLine`], which validates it with `check-log`'s reader before it is written.
@@ -19,6 +19,56 @@ use super::registry::Arm;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
 use crate::json::format_json_string as jstr;
+
+/// Only import one §56.0 record from the site checker. Exit zero by itself
+/// cannot establish that the clean site and each altered copy were checked.
+pub(super) fn web_gate_record<'a>(
+    output: &'a str,
+    revision: Option<&str>,
+    outcome: &Outcome,
+) -> Option<&'a str> {
+    use crate::json::{JsonValue, parse_json_strict};
+
+    let mut lines = output.lines();
+    let line = lines.next()?;
+    if lines.next().is_some() || !crate::journey::log::validate_log_line(1, line).is_empty() {
+        return None;
+    }
+    let parsed = parse_json_strict(line).ok()?;
+    let row = parsed.as_object()?;
+    if row.get("stage")?.as_str()? != "FW-68.01/web-gates"
+        || row.get("git_rev")?.as_str()? != revision?
+        || row.get("outcome")?.as_str()? != outcome.log_outcome()
+        || row.get("colour")? != &JsonValue::Null
+        || !row.get("grants")?.as_array()?.is_empty()
+        || row.get("policy")? != &JsonValue::Null
+    {
+        return None;
+    }
+    let detail = row.get("detail")?.as_object()?;
+    if *outcome != Outcome::Pass {
+        return (detail.get("exit_code")?.as_u64()? == 1).then_some(line);
+    }
+    let digest = detail.get("site_digest")?.as_str()?.strip_prefix("b3:")?;
+    let codes = detail.get("exit_codes")?.as_object()?;
+    let gates = ["claims", "language", "priority", "module"];
+    if digest.len() != 64
+        || !digest
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        || detail.get("exit_code")?.as_u64()? != 0
+        || detail.get("caught")?.as_u64()? != 4
+        || detail.get("expected")?.as_u64()? != 4
+        || codes.len() != gates.len() + 1
+        || codes.get("baseline")?.as_u64()? != 0
+        || gates
+            .iter()
+            .any(|g| codes.get(*g).and_then(JsonValue::as_u64) != Some(1))
+    {
+        return None;
+    }
+    Some(line)
+}
 
 /// One libtest report of a test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -110,7 +160,7 @@ pub fn judge_arms(
         );
     }
     let broken = match run {
-        Outcome::Pass | Outcome::Fail { .. } => None,
+        outcome if outcome.completed_suite() => None,
         Outcome::Unavailable(why) => {
             j.unavailable = Some(why.clone());
             Some(format!("arm run Unavailable: {why}"))
@@ -120,12 +170,12 @@ pub fn judge_arms(
     for arm in arms {
         let reports = results.get(arm.test).map(Vec::as_slice).unwrap_or(&[]);
         let (observed, ok) = match (&broken, reports) {
+            (Some(why), _) => (why.clone(), false),
             (_, r) if !r.is_empty() && r.iter().all(|s| *s == TestStatus::Ok) => {
                 ("ok".to_owned(), true)
             }
             (_, r) if r.contains(&TestStatus::Failed) => ("FAILED".to_owned(), false),
             (_, r) if r.contains(&TestStatus::Ignored) => ("ignored".to_owned(), false),
-            (Some(why), _) => (why.clone(), false),
             (None, _) => ("did not run".to_owned(), false),
         };
         if !ok && j.unavailable.is_none() {
@@ -270,8 +320,19 @@ mod tests {
         let j = judge_arms(&[P, H], &ok, &Outcome::Unavailable("[RCH] refusing".into()));
         assert!(
             j.findings.is_empty() && j.unavailable.is_some(),
-            "results still count: {j:?}"
+            "a build refusal blocks the arms: {j:?}"
         );
+        assert_eq!(j.counts(), (0, 1, 0, 1));
+        for interrupted in [
+            Outcome::TimedOut("lane".into()),
+            Outcome::CannotStart("missing".into()),
+            Outcome::Panicked("boom".into()),
+            Outcome::Fail { code: -1 },
+        ] {
+            let j = judge_arms(&[P, H], &ok, &interrupted);
+            assert_eq!(j.counts(), (0, 1, 0, 1), "{interrupted:?}");
+            assert_eq!(j.findings.len(), 2);
+        }
         let j = judge_arms(&[P, H], &BTreeMap::new(), &Outcome::TimedOut("lane".into()));
         assert_eq!(j.findings.len(), 2, "{j:?}");
     }

@@ -131,6 +131,7 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         ("coating", "J-B-01", "BD-027.09", 0),
         ("withheld", "J-B-01", "BD-027.09", 1),
         ("foam", "J-A-01", "BD-027.11", 0),
+        ("real-anchor", "J-A-01", "BD-067.08", 1),
         ("missing", "J-A-01", "BD-027.11", 1),
         ("unrelated", "J-A-01", "BD-027.11", 1),
     ] {
@@ -140,10 +141,12 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         cmd.current_dir(root())
             .args(["journey", "run", id, "--json", "--bead", bead, "--out-root"])
             .arg(&out_root);
-        if foam {
+        if case == "real-anchor" {
+            cmd.args(["--profile", "real-anchor"]);
+        } else if foam {
             cmd.args(["--profile", "known-answer"]);
         }
-        if expected_exit != 0 {
+        if matches!(case, "withheld" | "missing" | "unrelated") {
             let staged = out_root.join("journeys");
             copy_dir(&root().join("data/journeys"), &staged);
             let file = staged.join(if foam {
@@ -172,13 +175,30 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         let summary = run_json(case, &mut cmd, expected_exit);
         let receipt = obj(&summary, "result");
         let properties = obj(receipt, "properties").as_object().expect("properties");
+        let stages = obj(receipt, "stages").as_array().expect("stages");
         let value = |key: &str| properties.get(key).and_then(JsonValue::as_str);
-        if foam {
+        if case == "real-anchor" {
+            // The current seal omits the FSRI matrix. No synthetic fallback is allowed.
+            assert_eq!(obj(receipt, "profile").as_str(), Some("real-anchor"));
+            let identity = obj(&stages[0], "outcome");
+            assert_eq!(obj(identity, "kind").as_str(), Some("Failed"));
+            let error = obj(identity, "error").as_str().unwrap();
+            assert!(error.contains("fchem-matrix-fsri-memory-foam-pad-2022"));
+            assert!(error.contains("data/chemdb seal"));
+            assert!(!properties.contains_key("latent_heat_budget_j_kg"));
+            assert!(!properties.contains_key("w_pcm"));
+        } else if foam {
             assert_eq!(value("w_pcm"), Some("3/10"));
             assert_eq!(
                 value("latent_heat_budget_j_kg"),
                 (case == "foam").then_some("60000")
             );
+            if case == "foam" {
+                assert_eq!(obj(&stages[2], "claim_colour").as_str(), Some("Estimated"));
+                let passport = value("claim_passport_fragment").unwrap();
+                assert!(passport.starts_with("budget Prior;"));
+                assert!(passport.contains("unscored") && passport.contains("J/kg composite"));
+            }
         } else {
             assert_eq!(
                 value("exact_equivalents_balance"),
@@ -189,7 +209,6 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
                 (case == "coating").then_some("6100465829017/58101023566")
             );
         }
-        let stages = obj(receipt, "stages").as_array().expect("stages");
         let count = if foam { 3 } else { 2 };
         assert!(stages.len() > count);
         for s in &stages[count..] {
@@ -241,7 +260,8 @@ fn coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities()
         ("nco_oh_index", INDEX, "6100465829017/58101023566"),
         ("exact_equivalents_balance", BALANCE, "2765596/13476421"),
     ];
-    for (key, _, _) in slots {
+    for (key, _, exact) in slots {
+        assert_eq!(obj(props, key).as_str(), Some(exact), "{key}");
         assert!(
             obj(active, "consumed")
                 .as_array()

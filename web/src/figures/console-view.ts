@@ -7,6 +7,7 @@ import { highlight } from "../highlight";
 import { escape } from "../html";
 import { CHECK_REACTION, detect, OPERATION, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
+import { receiptHtml } from "./receipt";
 import { balanceHtml, enclosureText, formulaHtml, hill as plain, hillHtml, hydrogenCount, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
 
 type Json = Record<string, any>;
@@ -111,7 +112,7 @@ function formulaCard(text: string, f: Json, m: Answer | undefined) {
   return `${head("Composition", "verified", f)}<p class="mol-formula">${formulaHtml(text)}</p><dl class="mol-facts">${row(
     "Canonical",
     `<code>${escape(f.canonical)}</code>`,
-  )}${row("Atoms", atoms)}${row("Charge", escape(/^[1-9]/.test(String(f.charge)) ? "+" + f.charge : String(f.charge)))}${mass}</dl>`;
+  )}${row("Atoms", atoms)}${row("Charge", escape(/^[1-9]/.test(String(f.charge)) ? "+" + f.charge : String(f.charge)))}${mass}</dl>${mj ? receiptHtml(mj) : ""}`;
 }
 
 /**

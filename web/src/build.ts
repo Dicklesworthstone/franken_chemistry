@@ -21,11 +21,19 @@ if (process.env.OUT_DIR !== undefined) {
 
 // The home figures check the shipping engine, including every permitted water reading.
 // A failed certificate check must leave the last build intact and the preview path reusable.
-checkEvidence();
+const completed = new Set<object>();
+function checked<T extends unknown[]>(gate: (...args: T) => void, ...args: T) {
+  gate(...args);
+  completed.add(gate);
+}
+checked(checkEvidence);
 const landing = landingPage();
-checkClaims(`<main>${landing}</main>`);
+checked(checkClaims, `<main>${landing}</main>`);
 const uses = usesLanding();
-checkUses(`<main>${uses}</main>`);
+checked(checkUses, `<main>${uses}</main>`);
+for (const gate of [checkEvidence, checkClaims, checkUses]) {
+  if (!completed.has(gate)) throw Error("Skipped build check: " + gate.name);
+}
 if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
@@ -235,3 +243,4 @@ console.log(
 if (untracked.size)
   console.warn(`${untracked.size} linked repository files are not committed yet, so their GitHub links fail until they are pushed:\n  ${[...untracked].slice(0, 12).join("\n  ")}${untracked.size > 12 ? "\n  …" : ""}`);
 void host;
+if (process.env.FCHEM_PUBLICATION === "1") console.log("FW-68.02 publication build complete");

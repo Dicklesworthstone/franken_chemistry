@@ -19,13 +19,21 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// A scratch directory under `CARGO_TARGET_TMPDIR`, fresh per name and process (never reused, never removed).
+/// Claim a fresh directory atomically. A pooled target may still contain earlier evidence
+/// with the same label and process ID, including a directory left by an interrupted run.
 pub fn scratch(name: &str) -> PathBuf {
-    let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("ci-{name}-{}", std::process::id()));
-    assert!(!d.exists(), "scratch dir {} already exists", d.display());
-    std::fs::create_dir_all(&d).expect("scratch dir");
-    d
+    let parent = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(parent).expect("scratch parent");
+    let pid = std::process::id();
+    let mut attempt = 0_u64;
+    loop {
+        let dir = parent.join(format!("ci-{name}-{pid}-{attempt}"));
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+            Err(e) => panic!("cannot create {}: {e}", dir.display()),
+        }
+    }
 }
 
 /// Write an executable `/bin/sh` script `dir/name` with `body`.

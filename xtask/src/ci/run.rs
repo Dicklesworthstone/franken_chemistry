@@ -77,7 +77,7 @@ pub struct Judged {
 pub struct LaneReport {
     /// The lane.
     pub lane: Lane,
-    /// The lane-level steps: `registry`, `config` and, on a heavy lane, `sbh-preflight`.
+    /// Registry, configuration, optional preflight and shared package arm suites.
     pub steps: Vec<CheckResult>,
     /// Each check of the lane.
     pub judged: Vec<Judged>,
@@ -219,6 +219,16 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
             let root = cfg.root.clone();
             Invocation::InProcess(Arc::new(move || super::workflows::check(&root)))
         }
+        Kind::WebGates => Invocation::Program {
+            program: "python3".into(),
+            args: vec![
+                "-IB".into(),
+                "planning/tools/check_web_gates.py".into(),
+                "--emit-log".into(),
+                "--site".into(),
+                cfg.out_root.join("web/out").display().to_string(),
+            ],
+        },
         Kind::Journeys => unreachable!("the journeys step runs on its own"),
     };
     CheckSpec {
@@ -235,6 +245,7 @@ fn kind_label(kind: &Kind) -> &'static str {
         Kind::Bridge { .. } => "bridge",
         Kind::Missing { .. } => "missing",
         Kind::NoGithubActions => "in-process",
+        Kind::WebGates => "web-gates",
         Kind::Journeys => "journeys",
     }
 }
@@ -371,25 +382,35 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
 
     let mut results: BTreeMap<&str, CheckResult> = BTreeMap::new();
     let mut journey_runs = Vec::new();
-    let mut journey_lines = Vec::new();
+    let mut child_lines = Vec::new();
     if started_lane {
         let specs: Vec<CheckSpec> = entries
             .iter()
             .filter(|e| e.kind != Kind::Journeys)
             .map(|e| spec_of(e, cfg))
             .collect();
-        for r in run_checks(&specs, &env, cfg.jobs, Some(&deadline)) {
-            let name = entries
-                .iter()
-                .find(|e| e.name == r.name)
-                .map_or("", |e| e.name);
-            results.insert(name, r);
+        for mut r in run_checks(&specs, &env, cfg.jobs, Some(&deadline)) {
+            let Some(entry) = entries.iter().find(|e| e.name == r.name) else {
+                continue;
+            };
+            if entry.kind == Kind::WebGates {
+                if let Some(line) =
+                    super::log::web_gate_record(&r.stdout, cfg.git_rev.as_deref(), &r.outcome)
+                {
+                    child_lines.push(line.to_owned());
+                } else if r.outcome == Outcome::Pass {
+                    r.outcome = Outcome::Fail { code: 1 };
+                    r.stderr
+                        .push_str("\nMissing or invalid web gate evidence for this revision.\n");
+                }
+            }
+            results.insert(entry.name, r);
         }
         if let Some(entry) = entries.iter().find(|e| e.kind == Kind::Journeys) {
             let (r, runs, lines) = journeys_result(entry, cfg, &env, &deadline);
             results.insert(entry.name, r);
             journey_runs = runs;
-            journey_lines = lines;
+            child_lines.extend(lines);
         }
     } else {
         for e in &entries {
@@ -483,7 +504,7 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
                     text.push_str(&r.stderr);
                     // A run whose tests failed (`Fail`) still reports each test; only a run that could not report
                     // (cannot start, timeout, panic) or was refused by the build path overrides the libtest lines.
-                    let broken = !matches!(r.outcome, Outcome::Pass | Outcome::Fail { .. });
+                    let broken = !r.outcome.completed_suite();
                     let worse = matches!(outcome, Outcome::Pass) || r.outcome.is_failure();
                     if broken && worse {
                         outcome = r.outcome.clone();
@@ -522,6 +543,9 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
         });
     }
 
+    // A failure outside the named arms must still fail the lane. Preserve the
+    // verdicts of completed sibling tests without dropping their suite's exit.
+    steps.extend(arm_runs.into_values());
     let partial = cfg.only.is_some();
     let mut report = LaneReport {
         lane: cfg.lane,
@@ -534,7 +558,7 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
         partial,
         elapsed: t0.elapsed(),
     };
-    render_lines(&mut report, cfg, &arm_runs, journey_lines, t0);
+    render_lines(&mut report, cfg, child_lines, t0);
     let failed = !report.failed().is_empty() || !report.log_errors.is_empty();
     let blocked = report
         .judged
@@ -552,13 +576,7 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
     report
 }
 
-fn render_lines(
-    report: &mut LaneReport,
-    cfg: &LaneConfig,
-    arm_runs: &BTreeMap<&str, CheckResult>,
-    journey_lines: Vec<String>,
-    t0: Instant,
-) {
+fn render_lines(report: &mut LaneReport, cfg: &LaneConfig, child_lines: Vec<String>, t0: Instant) {
     let mut lines: Vec<String> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
     let push =
@@ -566,7 +584,12 @@ fn render_lines(
             Ok(l) => lines.push(l),
             Err(e) => errors.push(e),
         };
+    let mut arm_runs = BTreeMap::new();
     for s in &report.steps {
+        if let Some(package) = s.name.strip_prefix("arms:") {
+            arm_runs.insert(package, s);
+            continue;
+        }
         let bead = if s.name == "registry" {
             "BD-027.02"
         } else {
@@ -594,6 +617,10 @@ fn render_lines(
             } => format!("cargo test --manifest-path {manifest} --lib {module}::"),
             Kind::Missing { owner } => format!("missing (owner {owner})"),
             Kind::NoGithubActions => "in-process".to_owned(),
+            Kind::WebGates => format!(
+                "python3 -IB planning/tools/check_web_gates.py --emit-log --site {}",
+                cfg.out_root.join("web/out").display()
+            ),
             Kind::Journeys => "xtask journey run (every EveryMerge journey)".to_owned(),
         };
         push(
@@ -665,7 +692,7 @@ fn render_lines(
                 .render(),
         );
     }
-    lines.extend(journey_lines);
+    lines.extend(child_lines);
     let failed: Vec<String> = report.failed().into_iter().collect();
     let unavailable: Vec<&str> = report
         .judged

@@ -2,10 +2,65 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderChapters } from "./chapters";
+import { checkClaims, checkEvidence, evidencePage, landingPage, read } from "./claims";
 import { rustAtBuild } from "./facts";
+import { audit, comparison, proofRuns, proofs, theoremSource } from "./formal";
 import { admitText } from "./figures/shared";
 import { ref } from "./plan";
 import { checkAdmissionSource } from "./rigor";
+
+test("the proof links lead to the audited theorems without changing the calculation's evidence class", () => {
+  const html = "<main>" + landingPage() + "</main>";
+  const guide = evidencePage("engine.wasm");
+  const src = Bun.TOML.parse(read("registries/claim_statements.toml").toString()) as {
+    statement: Record<string, { lean?: string[] }>;
+  };
+  const checked = new Set<string>();
+  for (const [id, row] of Object.entries(src.statement)) {
+    if (!row.lean) continue;
+    const group = guide.split(`id="proof-${id}"`)[1]?.split("</section>")[0];
+    expect(group).toContain("rational model");
+    for (const ref of row.lean) {
+      const [file, theorem] = ref.split("::") as [string, string];
+      const line = read(file).toString().split("\n").findIndex(s => s.split(" ")[1] === theorem.split(".").at(-1)) + 1;
+      expect(line).toBeGreaterThan(0);
+      expect(group).toContain(`/blob/${proofs.revision}/${file}#L${line}"><code>${theorem}</code>`);
+      checked.add(theorem);
+    }
+  }
+  expect(checked.size).toBe(12);
+  expect(guide).toContain(comparison);
+  expect(guide).toContain(audit);
+  expect(html).toContain("40,000 records compared");
+  expect(html).toContain('class="mass-checks" data-passes="2"');
+  for (const [id, rung] of [["molar-mass-enclosure", "independent"], ["weighing-command-match", "consistency"]]) {
+    const article = html.split(`data-statement="${id}"`)[1]?.split("</article>")[0];
+    expect(article).toContain(`data-rung="${rung}"`);
+    const target = "/evidence/#proof-" + id;
+    expect(html).toContain(target);
+    expect(() => checkClaims(html.replace(target, "/evidence/#proof-composition-closure"))).toThrow("Wrong proof link");
+  }
+  expect(() => theoremSource("formal/FChem/Order.lean::FChem.Interval.mem_molarMass")).toThrow("Unaudited");
+  expect(() => theoremSource("formal/FChem/Interval.lean::FChem.Interval.unchecked")).toThrow("Unaudited");
+});
+
+test("an incomplete audit, a planted run or a stale comparison cannot support the proof steps", () => {
+  const checked = read(audit), compared = read(comparison);
+  for (const path of [audit, comparison])
+    expect(() => checkEvidence(p => p === path ? Buffer.concat([read(p), Buffer.from(" ")]) : read(p)))
+      .toThrow("rigor: changed evidence");
+  const bad = JSON.parse(checked.toString());
+  bad.detail.axioms["FChem.Interval.mem_molarMass"].push("sorryAx");
+  expect(() => proofRuns(Buffer.from(JSON.stringify(bad)), compared)).toThrow("Unexpected axiom");
+  delete bad.detail.axioms["FChem.Interval.mem_molarMass"];
+  expect(() => proofRuns(Buffer.from(JSON.stringify(bad)), compared)).toThrow();
+  const row = JSON.parse(compared.toString());
+  for (const patch of [{ records: 0 }, { expected: 1 }, { crossing: 0 }, { mismatches: 1 }, { planted: "shift" }])
+    expect(() => proofRuns(checked, Buffer.from(JSON.stringify({ ...row, detail: { ...row.detail, ...patch } }))))
+      .toThrow("Incomplete Lean comparison");
+  row.inputs["formal/FChem/WeighingElim.lean"] = "b3:" + "0".repeat(64);
+  expect(() => proofRuns(checked, Buffer.from(JSON.stringify(row)))).toThrow("Stale proof input");
+});
 
 test("every statement is available beside its calculation with both the guarantee and the failed inference", () => {
   const source = readFileSync(join(import.meta.dir, "../../registries/claim_statements.toml"), "utf8");

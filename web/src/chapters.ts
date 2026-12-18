@@ -549,19 +549,28 @@ function admitFig() {
   const first = ADMIT_FORMULAS[0]![1];
   const a = e.admit(admitText(first, "honest"));
   if (a.status !== 0) throw Error(`K-VER did not admit ${first}: ${a.line}`);
-  checkAdmissionSource(a.json);
+  for (const [, formula] of ADMIT_FORMULAS) {
+    const answer = formula === first ? a : e.admit(admitText(formula, "honest"));
+    if (formula === "Xx2O") {
+      if (answer.status !== 2 || answer.json.code !== "FCHEM-ID-UNKNOWN-ELEMENT")
+        throw Error("The made-up element must be refused");
+    } else {
+      if (answer.status !== 0) throw Error(`K-VER did not admit ${formula}: ${answer.line}`);
+      checkAdmissionSource(answer.json);
+    }
+  }
   for (const [id] of ADMIT_SUBMIT.slice(1))
     if (e.admit(admitText(first, id)).status === 0) throw Error(`K-VER admitted the ${id} submission`);
   return figure({
     name: "admit",
     todo: "Pick what to submit, and watch the gate decide",
     kind: "engine",
-    body: `<div class="ag"><div class="ag-in"><form class="bench-in" data-ag-form><label class="sr" for="ag-formula">A formula</label><input id="ag-formula" name="q" value="${escape(first)}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"><button type="submit" class="btn go sm">Recompute${icon("right")}</button></form>
+    body: `<div class="ag"><div class="ag-in"><form class="bench-in" data-ag-form><label class="sr" for="ag-formula">A formula</label><input id="ag-formula" disabled value="${escape(first)}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"><button disabled type="submit" class="btn go sm">Recompute${icon("right")}</button></form>
 <div class="presets">${ADMIT_FORMULAS.map(
-      ([label, f], i) => `<button type="button" class="tag${f === "Xx2O" ? " refuses" : ""}" data-formula="${escape(f)}" aria-pressed="${i === 0}">${escape(label)}</button>`,
+      ([label, f], i) => `<button disabled type="button" class="tag${f === "Xx2O" ? " refuses" : ""}" data-formula="${escape(f)}" aria-pressed="${i === 0}">${escape(label)}</button>`,
     ).join("")}</div><p class="micro ag-ask">Submit a molar-mass claim as</p><div class="ag-opts" role="group" aria-label="What to submit">${ADMIT_SUBMIT.map(
       ([id, label, note], i) =>
-        `<button type="button" data-submit="${id}" aria-pressed="${i === 0}" class="${i === 0 ? "honest" : "forged"}"><b>${escape(label)}</b><span>${escape(note)}</span></button>`,
+        `<button disabled type="button" data-submit="${id}" aria-pressed="${i === 0}" class="${i === 0 ? "honest" : "forged"}"><b>${escape(label)}</b><span>${escape(note)}</span></button>`,
     ).join("")}</div></div>
 <div class="ag-out" data-out aria-live="polite">${admitHtml(a.json)}</div></div>`,
     note: "The claim is built the way fchem-admit’s own tests build one, and the decision is the crate’s K-VER verifier. The receipt names the atomic-weight table the enclosure came from and the materials it holds for.",

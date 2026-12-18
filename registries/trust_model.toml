@@ -118,9 +118,9 @@ residual = "A correctly converted number can start with a misdeclared unit."
 
 [component.admission]
 title = "fs-evidence AdmissionVerifier and the local Gate implementation"
-checks = ["crates/fchem-admit/src/verifier/tests.rs::gate_accepts_only_its_own_active_kver_receipt", "crates/fchem-admit/src/verifier/tests.rs::mint_refuses_an_unsound_bound_and_mints_the_declared_one"]
-shared = "The receipt tests share the local verifier, active policy and definition dispatch."
-residual = "A consistent receipt cannot detect a common mistake in the definition being recomputed."
+checks = ["crates/fchem-admit/src/verifier/tests.rs::gate_accepts_only_its_own_active_kver_receipt", "crates/fchem-admit/src/verifier/tests.rs::mint_refuses_an_unsound_bound_and_mints_the_declared_one", "crates/fchem-admit/src/verifier/tests.rs::matching_binary64_mass_bounds_must_still_cover_both_exact_endpoints"]
+shared = "The native verifier decodes each binary64 molar-mass bound as an exact rational and requires the pair to enclose both exact endpoints before issuing a receipt. This check shares the rational arithmetic and definition with the calculator."
+residual = "A wrong definition can still produce consistent results. The containment check adds no independent pass and gives no proof of the rounding algorithm."
 
 [component.abi]
 title = "wasm32-unknown-unknown and raw fc_* exports"

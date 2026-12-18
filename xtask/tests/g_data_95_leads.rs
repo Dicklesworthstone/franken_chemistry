@@ -4,13 +4,12 @@
 //! `OPEN-OWN-06` gap routing, §56.0 non-journey JSON-lines logging, and 256-case seeded property.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use xtask::check_leads::{evaluate_workspace, max_allowed_clusters, recompute_report_seal};
 use xtask::journey::b3;
 
-static CTR: AtomicU64 = AtomicU64::new(0);
+mod ci_support;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -19,13 +18,16 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn copy_dir(from: &Path, to: &Path) {
+fn copy_dir(from: &Path, to: &Path, omit: &[PathBuf]) {
     std::fs::create_dir_all(to).expect("mkdir");
     for e in std::fs::read_dir(from).expect("read_dir") {
         let e = e.expect("entry");
         let dst = to.join(e.file_name());
+        if omit.contains(&dst) {
+            continue;
+        }
         if e.file_type().expect("type").is_dir() {
-            copy_dir(&e.path(), &dst);
+            copy_dir(&e.path(), &dst, omit);
         } else {
             std::fs::copy(e.path(), &dst).expect("copy");
         }
@@ -33,13 +35,9 @@ fn copy_dir(from: &Path, to: &Path) {
 }
 
 fn scratch_ws(label: &str) -> PathBuf {
-    let n = CTR.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "fchem_g_data_95_{label}_{}_{n}",
-        std::process::id()
-    ));
+    let dir = ci_support::scratch(label);
     let real = repo_root();
-    copy_dir(&real.join("data/chemreg"), &dir.join("data/chemreg"));
+    copy_dir(&real.join("data/chemreg"), &dir.join("data/chemreg"), &[]);
     dir
 }
 
@@ -288,12 +286,15 @@ fn g_data_95_planted_counting_dependence_and_domain_defects_fail() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
-        let ws18 = scratch_ws("symlinks_rejected_without_reading");
+        let ws18 = ci_support::scratch("symlinks_rejected_without_reading");
         let schema_p = ws18.join("data/chemreg/leads/SCHEMA.md");
-        std::fs::remove_file(&schema_p).unwrap();
-        symlink(ws18.join("data/chemreg/leads/nonexistent_target"), &schema_p).unwrap();
         let census_p = ws18.join("data/chemreg/leads/census.toml");
-        std::fs::remove_file(&census_p).unwrap();
+        copy_dir(
+            &repo_root().join("data/chemreg"),
+            &ws18.join("data/chemreg"),
+            &[schema_p.clone(), census_p.clone()],
+        );
+        symlink(ws18.join("data/chemreg/leads/nonexistent_target"), &schema_p).unwrap();
         symlink(ws18.join("data/chemreg/leads/dangling_census"), &census_p).unwrap();
         let r18 = evaluate_workspace(&ws18).expect("dangling symlinks produce findings, not I/O abort");
         assert!(r18.findings.iter().any(|f| f.rule == "symlink-report" && f.subject == "SCHEMA.md"));

@@ -88,6 +88,8 @@ pub enum Kind {
     },
     /// No file under `.github/workflows/` (BD-027.04, BD-027.06), in process.
     NoGithubActions,
+    /// The rendered candidate and its four altered copies (FW-68.01).
+    WebGates,
     /// Every `EveryMerge` journey through `xtask journey run` (BD-068.01).
     Journeys,
 }
@@ -671,6 +673,19 @@ pub const REGISTRY: &[Entry] = &[
                 Both,
             ),
         ],
+    },
+    Entry {
+        name: "web-gates",
+        lane: Lane::Merge,
+        kind: Kind::WebGates,
+        bead: "BD-001",
+        ids: "FW-68.01",
+        timeout_s: 210,
+        arms: &[x(
+            "ci_gate",
+            "web_gates_require_all_four_rejections_and_the_clean_candidate",
+            Both,
+        )],
     },
     // Run the user-facing integration targets too. A successful journey does not exercise
     // a malformed CLI invocation, a foreign weighing record or reordered exposures.
@@ -1353,7 +1368,8 @@ pub const REGISTRY: &[Entry] = &[
     },
 ];
 
-/// The checks the plan lists for each lane (§47.5; BD-027.02 step 1; BD-027.03): each must be registered.
+/// Required checks by lane (§47.5; BD-027.02 step 1; BD-027.03). Keep independent of REGISTRY
+/// so dropping a check cannot also drop the requirement to run its witnesses (FW-68.01).
 pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-substrate"),
     (Lane::Merge, "check-runtime-identity"),
@@ -1375,9 +1391,19 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-status-fields"),
     (Lane::Merge, "check-test-liveness"),
     (Lane::Merge, "check-chem-claims"),
+    (Lane::Merge, "check-slots"),
+    (Lane::Merge, "check-non-deletion"),
+    (Lane::Merge, "check-tolerances"),
+    (Lane::Merge, "check-closures"),
+    (Lane::Merge, "check-oracles"),
+    (Lane::Merge, "check-det-lints"),
+    (Lane::Merge, "check-cargo-env"),
+    (Lane::Merge, "bundle-check"),
+    (Lane::Merge, "check-durability-horizon"),
     (Lane::Merge, "plan-check"),
     (Lane::Merge, "plan-schedule"),
     (Lane::Merge, "no-github-actions"),
+    (Lane::Merge, "web-gates"),
     (Lane::Merge, "formula-balance"),
     (Lane::Merge, "weighed-recipe"),
     (Lane::Merge, "exposure-history"),
@@ -1386,7 +1412,12 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "journeys"),
     (Lane::Nightly, "envelope-battery"),
     (Lane::Nightly, "lab-battery"),
+    (Lane::Nightly, "accounting-battery"),
+    (Lane::Nightly, "cancel-storm-and-worker-batteries"),
+    (Lane::Nightly, "boundary-battery"),
+    (Lane::Nightly, "durability-battery"),
     (Lane::Weekly, "upstream-audit"),
+    (Lane::Weekly, "check-stack-lock-integrity"),
 ];
 
 /// The entries of `lane`, in registry order.

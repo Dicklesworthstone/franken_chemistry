@@ -14,7 +14,7 @@
     "stills": "bun src/stills.ts",
     "smoke": "bun src/smoke.ts",
     "build:release": "if [ -n \"$OUT_DIR\" ]; then echo 'Unset OUT_DIR for release. Wrangler publishes web/out.' >&2; exit 1; fi; FCHEM_PUBLICATION=1 bun run build && bun run test:gates",
-    "deploy": "bun run build:release && wrangler deploy"
+    "deploy": "python3 -IB ../planning/tools/web_release.py --deploy"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",

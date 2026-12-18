@@ -1,8 +1,12 @@
 /** The home page's rigor section: the rules the code enforces today, the FW-56 to FW-62 bead programs that extend them,
  * and round two (FW-63 to FW-70), which tries to break them. */
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { escape } from "./html";
+import { massChecks } from "./figures/receipt";
+import { audit, comparison, proofs, reviewNotes, theoremSource } from "./formal";
+import { blob, repo } from "./layout";
 import { icon, title } from "./parts";
 
 type Ref = (id: string) => string;
@@ -12,7 +16,7 @@ type Rung = "consistency" | "certified" | "independent";
 
 type Statement = {
   title: string; docs: string; domain: string; proposition: string; convention: string;
-  excludes: string; refused: string; family?: string;
+  excludes: string; refused: string; family?: string; lean?: string[];
 };
 const { statement, pack } = Bun.TOML.parse(
   readFileSync(join(import.meta.dir, "../../registries/claim_statements.toml"), "utf8"),
@@ -45,6 +49,8 @@ export function checkAdmissionSource(result: Record<string, unknown>) {
   if (result.ok !== true || result.colour !== "Verified" || result.semantics !== "CertifiedEnclosure" ||
       result.table !== `${pack.ciaaw.edition}@${pack.ciaaw.blake3}`)
     throw Error("The K-VER receipt does not identify a verified enclosure from the pinned CIAAW table");
+  if (massChecks(result)?.count !== 2)
+    throw Error("The admission preset needs two independent endpoint checks");
 }
 
 /** Keep the assumptions available beside the corresponding live result, including without JavaScript. */
@@ -94,7 +100,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
       ["", "Exact elimination", "The shared calibration is solved in rational arithmetic, with no tolerance to tune.", ["weighing-command-match", "consistency"]],
       ["", "A witness for “consistent”", "A consistent batch comes back with the scale, offset and readings that explain it.", ["weighing-command-match", "consistency"]],
       ["", "A certificate for “flagged”", "A flagged batch names the readings that conflict, with a certificate a separate check confirms before the page shows it.", ["weighing-command-match", "consistency"]],
-      ["", "A proof of completeness", "Lean shows the elimination misses no calibration, and its algorithm gives the Rust code’s verdict on all 40,000 records compared.", ["weighing-command-match", "lean"]],
+      ["", "A proof of completeness", `Lean shows the elimination misses no calibration, and its algorithm gives the Rust code’s verdict on all ${proofs.records.toLocaleString("en-US")} records compared.`, ["weighing-command-match", "lean"]],
     ],
   ],
 ];
@@ -108,6 +114,28 @@ for (const [, , , steps] of LADDERS) {
     if (!classOf(needs[0]).evidence[needs[1]]?.length)
       throw Error(`Ladder step "${name}" needs ${needs[0]} to be ${needs[1]}, which the computed classes do not support`);
   }
+}
+
+// The proof steps and the calculation's evidence class answer different questions.
+export const proofSteps = LADDERS.flatMap(([, , , steps]) =>
+  steps.flatMap(([bead, , , needs]) => !bead && needs?.[1] === "lean" ? [needs[0]] : []));
+
+export function proofGuide() {
+  const groups = Object.entries(statement).flatMap(([id, claim]) => {
+    const references = classOf(id).evidence.lean ?? [];
+    assert.deepEqual(references, [...(claim.lean ?? [])].sort(), "Stale proof references for " + id);
+    if (!references.length) return [];
+    const links = references.map(ref => {
+      const { name, path } = theoremSource(ref);
+      return `<li><a href="${repo}/blob/${proofs.revision}/${path}"><code>${escape(name)}</code></a></li>`;
+    });
+    return [`<section id="proof-${escape(id)}"><h2>${escape(claim.title)}</h2>
+<p>These theorems cover the rational model. Floating-point rounding and the Rust implementation need separate checks.</p>
+<ul>${links.join("")}</ul>
+${id === "weighing-command-match" ? `<p><a href="${blob(comparison)}">Lean and Rust comparison</a> · ${proofs.records.toLocaleString("en-US")} records, zero differing verdicts.</p>` : ""}
+<p><a href="${blob(audit)}">Lean audit</a> · <a href="${blob(reviewNotes)}">Scope and limits</a> · <a href="/#rigor">Return to the evidence ladder</a></p></section>`];
+  });
+  return groups.join("");
 }
 
 /** One card per program: the rule, what enforces it today, and what the bead program adds. */
@@ -132,11 +160,11 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
   ],
   [
     "FW-58",
-    "Two checks on one code path count once",
+    "Which calculations agree?",
     "layers",
-    "Exact rational endpoints sit beside the outward-rounded interval, and the admission gate recomputes both. A clean-room second checker carries its own arithmetic and tables.",
-    ["Open the molecule card", "#molecules"],
-    "Receipts that count independent passes, so two runs of one code path count once.",
+    "Open a receipt to compare the two calculations. They use separate formula readers, arithmetic and transcriptions of the same published tables. Reusing a calculation counts once.",
+    ["Inspect a receipt", "#admit"],
+    "K-VER decides admission. Requiring both calculations to agree would need a separate policy decision.",
     "#5cc8ff",
   ],
   [
@@ -199,7 +227,7 @@ export function rigor(ref: Ref) {
       `<figure class="rg-ladder reveal" style="--t:${tone}"><figcaption><span class="micro">Follow one claim</span><h3>${escape(name)}</h3><span>${escape(sub)}</span></figcaption><ol>${steps
         .map(
           ([bead, step, line, needs]) =>
-            `<li class="${bead ? "bench" : "today"}"><span class="rg-dot" aria-hidden="true">${bead ? "" : icon("check")}</span><div><p class="rg-state">${bead ? `On the bench · <b>${bead}</b>` : `Runs today · <span data-rung="${needs?.[1]}">${RUNG_NAME[needs![1]]}</span>`}</p><h4>${escape(step)}</h4><p>${escape(line)}</p></div></li>`,
+            `<li class="${bead ? "bench" : "today"}"><span class="rg-dot" aria-hidden="true">${bead ? "" : icon("check")}</span><div><p class="rg-state">${bead ? `On the bench · <b>${bead}</b>` : `Runs today · <span data-rung="${needs?.[1]}">${RUNG_NAME[needs![1]]}</span>`}</p><h4>${escape(step)}</h4><p>${escape(line)}${!bead && needs?.[1] === "lean" ? ` <a class="proof-link" href="/evidence/#proof-${needs[0]}">Read the theorems</a>` : ""}</p></div></li>`,
         )
         .join("")}</ol></figure>`,
   ).join("");

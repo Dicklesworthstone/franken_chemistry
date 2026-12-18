@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCalculators, checkJourneys, network, seal, touch } from "./claim-checks";
 import { jb02, recipePath, root, weighingPath } from "./facts";
+import { audit, comparison, proofLine, reviewNotes } from "./formal";
+import { proofGuide, proofSteps } from "./rigor";
 import { escape, keep } from "./html";
 import { home } from "./home";
 import { usesPage } from "./uses";
@@ -17,6 +19,9 @@ const plan = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md";
 const wasm = "web/wasm/pkg/engine.wasm";
 const rust = [wasm, "web/src/figures/engine.ts", "web/src/figures/shared.ts"];
 const mass = "crates/fchem-elements/data/ciaaw-2024.tsv";
+const receipt = ["web/src/figures/receipt.ts", "web/src/figures/receipt.test.ts",
+  "crates/fchem-admit/src/admit/checks.rs", "crates/fchem-xcheck/data/ciaaw-2024-second.tsv",
+  "crates/fchem-xcheck/data/codata-2022-mu.tsv"];
 const policy = ["registries/claim_statements.toml", "registries/trust_model.toml"];
 const batch = [weighingPath, recipePath, ...rust, "web/src/figures/weigh-evidence.ts"];
 const coating = ["transcript.jsonl", "protocols.toml", "foils.toml", "nulls.toml"].map(f => jb02.path + "/" + f);
@@ -41,7 +46,7 @@ function proof(title: string, detail: string, inputs: string[], test?: Test, sec
 export const topics: Record<string, Evidence> = {
   "fig-hero": proof("The water term", "With water left blank the module refuses the dose. At 3.5 parts per hundred it includes 1400/3603 equivalents from water. The animation illustrates the recipe and cannot predict foam rise.", rust, lab),
   stats: proof("What the counters count", "We scan crate sources for standalone test attributes and match-arm codes. Those counts say nothing about how many tests passed. The module size is a local gzip measurement.", [source, wasm, ...trials], lab),
-  try: proof("The engine console", "The console calls fc_smiles for structures and fc_formula plus fc_admit for formulas and molar mass. Reactions without coefficients go to the balancer. Supplied coefficients go to the conservation checker. The test exercises every example in the packaged module. The timer covers the calls that answer the input and excludes the display ledger.", [...rust, "web/src/figures/console-kind.ts", "web/src/figures/console-view.ts", "web/src/figures/console-section.ts"], ["figures/console", "every console example reaches its operation and returns what the page shows"]),
+  try: proof("The engine console", "The console calls fc_smiles for structures and fc_formula plus fc_admit for formulas and molar mass. Reactions without coefficients go to the balancer. Supplied coefficients go to the conservation checker. The test exercises every example in the packaged module. The timer covers the calls that answer the input and excludes the display ledger.", [...rust, ...receipt, "web/src/figures/console-kind.ts", "web/src/figures/console-view.ts", "web/src/figures/console-section.ts"], ["figures/console", "every console example reaches its operation and returns what the page shows"]),
   glance: proof("What runs locally", "The module exports eight operations besides buffer handling. The figures also include examples and recorded results. The calculators and the engine console recompute a result from your inputs.", [...batch, mass, ...coating], lab),
   for: proof("Who can use the examples", "The recipe and coating examples demonstrate the calculations and their limits. The plan describes the larger workflows.", [...batch, ...coating], recorded, "31"),
   problem: proof("What a number leaves out", "These examples illustrate how the basis, method and range of a measurement affect its interpretation.", [], undefined, "1"),
@@ -56,7 +61,7 @@ export const topics: Record<string, Evidence> = {
   history: proof("Exposure order", "Swapping the damp and bake steps preserves 612,000 seconds but changes the exposure ID. That difference alone predicts no damage.", [...rust, ...policy], lab),
   claims: proof("Scope of a claim", "The plan separates origin, mathematical form and permission to use a result. A grant for one operation confers no other grant.", policy, undefined, "6"),
   passport: proof("Reading a passport", "The examples illustrate the admission rules. A model estimate cannot earn a model-free enclosure label.", [...policy, "web/src/figures/passport.ts"], undefined, "7"),
-  admit: proof("Recomputing a molar mass", "The unchanged enclosure passes. Widening, narrowing or shifting it, or presenting it as a model, must fail this check. No material gains validation.", [...rust, mass, ...policy], ["rigor", "the admission presets enclose both exact mass endpoints and refuse altered claims"]),
+  admit: proof("Recomputing a molar mass", "K-VER decides admission. The second checker compares both exact endpoints using separate arithmetic and tables. Neither establishes the composition of an actual sample.", [...rust, mass, ...receipt, ...policy], ["rigor", "the admission presets enclose both exact mass endpoints and refuse altered claims"]),
   refusals: proof("A service-life question", "The archived J-B-02 response refused a service-life prediction and recorded a measurement plan.", coating, recorded),
   replay: proof("Reading the coating transcript", "Seven stages include a refusal and an absent durability screen. The six proposed steps have illustrative costs. This replay cannot establish how long the coating will last.", coating, recorded),
   codes: proof("Refusal codes", "The count uses distinct strings matched in crate source. The examples show why a request may be refused.", [source, ...coating], recorded, "29"),
@@ -68,7 +73,7 @@ export const topics: Record<string, Evidence> = {
   build: proof("Run limits", "The project specifies a budget per run. Only the host receipt can establish which resource limits were enforced.", [source], undefined, "46"),
   agent: proof("Local calls", "The examples send arguments to the browser module. They show the response schema and typed errors without launching a native process.", [...rust, "web/src/figures/agent.ts"], lab),
   stack: proof("Workspace inventory", "The source scan reads crate manifests and checks each library root for the unsafe-code prohibition. This does not audit dependencies.", [source, "Cargo.toml"], recorded),
-  rigor: proof("What admission covers", "The gate checks the submitted enclosure against the pinned table. The roadmap distinguishes the checks that run today from proposed audits.", [...policy, mass, ...rust], lab, "7"),
+  rigor: proof("What the proofs cover", "K-VER checks the submitted enclosure against the pinned table. The Lean audit covers rational mathematics. Each log digest below covers the linked line without its line ending.", [...policy, mass, ...receipt, ...rust, "docs/rigor/classes.json", reviewNotes, audit, comparison, "web/src/formal.ts"], lab, "7"),
   next: proof("Planned experiments", "The roadmap describes intended capabilities. See the cooling and coating transcripts for what actually ran.", journeys, recorded, "54"),
   library: proof("Counting the plan", "The reader counts the sections it renders, excluding the introduction, and rounds the whitespace-delimited word count to the nearest thousand.", ["web/src/plan.ts"], undefined, "1"),
   readme: proof("Current scope", "The seal records four literature packs. The browser checks illustrative data and the transcripts record where the three journeys stop. None of those results grants product validation.", [source, seal, ...batch, ...journeys, ...policy], recorded, "6"),
@@ -112,7 +117,7 @@ export function usesLanding() {
 
 const normalize = (text: string) => text.replaceAll("\u2060", "").replace(/\s+/g, " ").trim();
 const digest = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-export const read = (path: string) => readFileSync(join(root, path));
+export const read = (path: string) => path === audit || path === comparison ? proofLine(path) : readFileSync(join(root, path));
 const ids = Object.keys(topics).filter(id => id !== "readme");
 
 /** Record all the text, including captions, controls, numbers and collapsed details.
@@ -183,12 +188,22 @@ function reviewed(): Record<string, string> {
   return JSON.parse(read("web/src/claim-review.json").toString());
 }
 
+// The weighing figure embeds the certificate requirement in its JSON. Keep the
+// entire record under review in both modes. A publication cannot use the preview.
+function matchesReview(id: string, hash: string, review: Record<string, string>, publication: boolean) {
+  if (id === "weigh") {
+    if (hash === review["weigh:publication"]) return true;
+    if (publication) return false;
+  }
+  return hash === review[id];
+}
+
 // Print the exact passages a reviewer needs, without modifying the approved digests.
 if (import.meta.main) {
   const review = reviewed();
   for (const row of [...claims(`<main>${landingPage()}</main>`), ...usesClaims(`<main>${usesLanding()}</main>`)]) {
     const hash = digest(JSON.stringify(row));
-    if (hash !== review[row.id] || Bun.argv.slice(2).includes(row.id)) {
+    if (!matchesReview(row.id, hash, review, process.env.FCHEM_PUBLICATION === "1") || Bun.argv.slice(2).includes(row.id)) {
       console.log(row.page, hash, row.evidence);
       for (const sentence of row.sentences) console.log(sentence);
     }
@@ -224,13 +239,20 @@ export function checkEvidence(load = read, review = reviewed()) {
     } catch { errors.push(`${ids.join(", ")}: missing evidence ${path}`); }
   }
   if (errors.length) throw Error(errors.join("\n"));
-  assert.equal(Object.keys(review).length, users.size + Object.keys(topics).length + Object.keys(usesTopics).length, "Stale public claim review");
+  assert.match(review["weigh:publication"] ?? "", /^[a-f0-9]{64}$/);
+  assert.notEqual(review["weigh:publication"], review.weigh);
+  assert.equal(Object.keys(review).length, users.size + Object.keys(topics).length + Object.keys(usesTopics).length + 1, "Stale public claim review");
 }
 
-export function checkClaims(html: string, readme?: string) {
+export function checkClaims(html: string, readme?: string, publication = process.env.FCHEM_PUBLICATION === "1") {
   const review = reviewed();
-  const changed = claims(html, readme).filter(row => digest(JSON.stringify(row)) !== review[row.id]);
+  const changed = claims(html, readme).filter(row => !matchesReview(row.id, digest(JSON.stringify(row)), review, publication));
   if (changed.length) throw Error("Review changed claims: " + changed.map(row => row.page).join(", "));
+  const links: (string | null)[] = [];
+  new HTMLRewriter().on("#rigor .rg-ladder li.today .proof-link", {
+    element(el) { links.push(el.getAttribute("href")); },
+  }).transform(html);
+  assert.deepEqual(links, proofSteps.map(id => "/evidence/#proof-" + id), "Wrong proof link on the evidence ladder");
   checkCalculators();
   checkJourneys();
 }
@@ -245,7 +267,7 @@ export function evidencePage(engine: string) {
   const hashes = reviewed();
   return `<article class="proofs wrap"><h1>How we know</h1>
 <p>These checks run on the browser module, source files and archived results. They can catch a changed input or an incorrect calculation. Experiments are still needed to test a material.</p>
-<p>Repository links follow the main branch. Compare the SHA-256 digests below to check whether the source still matches this build.</p>
+<p>Theorem links open the audited revision. Other repository links follow the main branch. Compare the SHA-256 digests below to check whether the source still matches this build.</p>
 ${Object.entries({ ...topics, ...usesTopics }).map(([id, item]) => {
     const files = item.inputs.map(path => {
       const href = path === wasm ? engine : path === plan ? ref(item.section!) : blob(path);
@@ -256,5 +278,5 @@ ${Object.entries({ ...topics, ...usesTopics }).map(([id, item]) => {
 ${item.test ? `<p>Related test · <a href="${blob("web/src/" + item.test[0] + ".test.ts")}">${escape(item.test[1])}</a></p>` : ""}
 <details><summary>Sources and SHA-256</summary>${files.join("")}</details>
 <a class="proof-link" href="${id === "readme" ? blob("README.md") : (id in usesTopics ? "/uses/#" : "/#") + id}">Return to ${id === "readme" ? "README" : id in usesTopics ? "the uses page" : "the example"}</a></section>`;
-  }).join("")}</article>`;
+  }).join("")}${proofGuide()}</article>`;
 }

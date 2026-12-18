@@ -172,9 +172,9 @@ The gate and its planted test describe the same conversion check. A correctly co
 
 **fs-evidence AdmissionVerifier and the local Gate implementation**
 
-Checks include [`gate_accepts_only_its_own_active_kver_receipt`](../../crates/fchem-admit/src/verifier/tests.rs), [`mint_refuses_an_unsound_bound_and_mints_the_declared_one`](../../crates/fchem-admit/src/verifier/tests.rs).
+Checks include [`gate_accepts_only_its_own_active_kver_receipt`](../../crates/fchem-admit/src/verifier/tests.rs), [`mint_refuses_an_unsound_bound_and_mints_the_declared_one`](../../crates/fchem-admit/src/verifier/tests.rs), [`matching_binary64_mass_bounds_must_still_cover_both_exact_endpoints`](../../crates/fchem-admit/src/verifier/tests.rs).
 
-The receipt tests share the local verifier, active policy and definition dispatch. A consistent receipt cannot detect a common mistake in the definition being recomputed.
+The native verifier decodes each binary64 molar-mass bound as an exact rational and requires the pair to enclose both exact endpoints before issuing a receipt. This check shares the rational arithmetic and definition with the calculator. A wrong definition can still produce consistent results. The containment check adds no independent pass and gives no proof of the rounding algorithm.
 
 ### abi
 

@@ -1,12 +1,37 @@
 /** Exercise the exact module that would be installed, without modifying the package. */
 import { join, resolve } from "node:path";
-import { wrap } from "./figures/engine";
+import { type Engine, wrap } from "./figures/engine";
+import { massChecks } from "./figures/receipt";
 import { checkRingDirections } from "./identity-closure";
-import { weighingStrip } from "./figures/shared";
+import { ADMIT_SUBMIT, admitText, weighingStrip } from "./figures/shared";
 
 const repo = resolve(import.meta.dir, "../..");
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
+
+/** Exercise raw exports before installation. Refusal, disagreement and an unsupported
+ * input all have different meanings. Neither an old module nor a constant badge qualifies. */
+export function checkMassReceipts(engine: Engine) {
+  const ids = new Set<string>();
+  for (const formula of ["C9H6N2O2", "H2O", "C6H12O6", "C2H6O2", "CuSO4·5H2O"]) {
+    const { status, json } = engine.admit(admitText(formula, "honest"));
+    const checks = massChecks(json);
+    if (status !== 0 || checks?.count !== 2 || !checks.primary.toolchain.endsWith(" wasm32-unknown-unknown"))
+      throw Error(`Missing independent endpoint checks for ${formula}`);
+    if (ids.has(String(json.receipt))) throw Error(`Repeated admission receipt for ${formula}`);
+    ids.add(String(json.receipt));
+  }
+  const isotope = engine.admit(admitText("[2]H2O", "honest"));
+  const checks = massChecks(isotope.json);
+  if (isotope.status !== 0 || checks?.count !== 1 || checks.other.outcome !== "xcheck/isotope-label")
+    throw Error("Isotope comparison must be reported as unavailable");
+  for (const [mode] of ADMIT_SUBMIT.slice(1)) {
+    const { status, json } = engine.admit(admitText("H2O", mode));
+    if (status !== 2 || json.code !== "FCHEM-CLM-VERIFIER-DENY" ||
+        ["receipt", "independent_checks", "effective_passes"].some(key => Object.hasOwn(json, key)))
+      throw Error(`Expected a denial without a receipt for ${mode}`);
+  }
+}
 
 export async function checkCandidate(candidate: string, expected?: string): Promise<ArrayBuffer> {
   const path = resolve(candidate);
@@ -37,6 +62,7 @@ export async function checkCandidate(candidate: string, expected?: string): Prom
   }
 
   const engine = () => wrap(new WebAssembly.Instance(mod), "candidate");
+  await check("independent molar-mass receipts", () => checkMassReceipts(engine()));
   await check("weighing certificates", async () =>
     weighingStrip(engine(), await fixture("recipes"), await fixture("weighings"), true));
   await check("ring and conjugated stereo", () => checkRingDirections(engine()));

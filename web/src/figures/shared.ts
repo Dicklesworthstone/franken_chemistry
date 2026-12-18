@@ -1,5 +1,6 @@
 /** Inputs shared by the build (which runs them once for the page's first paint) and the figures (which run them live). */
 import { escape } from "../html";
+import { receiptHtml } from "./receipt";
 import { species, type Detected } from "./console-kind";
 import type { Engine, ScaleBound } from "./engine";
 import { explanation, isMilligrams, type Explanation } from "./weigh-evidence";
@@ -689,7 +690,7 @@ export function admitHtml(j: Json, micros?: number) {
   const range = (a: number, b: number) => ivRange(a, b, 5);
   if (!j.ok)
     return `${verdictOpen(j)}<span class="cs refused">Denied</span>${time(micros)}</div>${axis}${refusalHtml(j)}`;
-  return `${verdictOpen(j)}<span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
+  return `${verdictOpen(j)}<span class="cs verified">Verified · admitted</span>${time(micros)}</div><p class="ag-value">${range(j.admitted.lo, j.admitted.hi)}<i> ${escape(unit)}</i></p>${axis}${receiptHtml(j)}<dl class="mol-facts"><div><dt>Receipt</dt><dd><code class="mol-id">${escape(shortId(j.receipt))}</code></dd></div><div><dt>Atomic weights</dt><dd>${escape(String(j.table ?? "").split("@")[0]!)} <code class="mol-id">@${escape(String(j.table ?? "").split("@")[1]?.slice(0, 12) ?? "")}…</code></dd></div><div><dt>Holds for</dt><dd>${escape(String(j.predicate ?? ""))}</dd></div><div><dt>Semantics</dt><dd>${escape(String(j.semantics ?? ""))} · ${j.inputs} input claim${j.inputs === 1 ? "" : "s"} on the receipt</dd></div></dl>`;
 }
 
 /* ---------- Exposure histories ---------- */

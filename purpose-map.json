@@ -5,6 +5,9 @@
     "Command and gate review, 2026-12-15",
     "Owner confirmed project-wide scope on 2026-12-15"
   ],
+  "accepted": [
+    "docs/delivery/BD-554/check_route_decision.py: Its diagnostic patch runs only inside a separate negative control that disables the background veto. The mapped research and forecast tests invoke their own CLI processes. Neither loads that control."
+  ],
   "flows": [
     {
       "id": "balance",

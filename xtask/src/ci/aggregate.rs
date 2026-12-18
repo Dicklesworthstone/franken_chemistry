@@ -141,6 +141,12 @@ pub enum Outcome {
 }
 
 impl Outcome {
+    /// A completed suite can report individual successes alongside another test's failure.
+    /// A signal has no exit status and leaves only partial output.
+    pub(super) fn completed_suite(&self) -> bool {
+        matches!(self, Outcome::Pass | Outcome::Fail { code: 0.. })
+    }
+
     /// Whether this outcome fails the run (everything except a pass and an `Unavailable` build path).
     #[must_use]
     pub fn is_failure(&self) -> bool {
@@ -358,7 +364,10 @@ pub fn run_process(
 pub fn build_path_refusal(stdout: &str, stderr: &str) -> Option<String> {
     stderr.lines().chain(stdout.lines()).find_map(|line| {
         let t = line.trim();
-        (t.starts_with("[RCH") && t.to_ascii_lowercase().contains("refus")).then(|| t.to_owned())
+        let disk_refusal = t.starts_with("[RCH] remote ")
+            && t.contains(" stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission");
+        (disk_refusal || (t.starts_with("[RCH") && t.to_ascii_lowercase().contains("refus")))
+            .then(|| t.to_owned())
     })
 }
 
@@ -597,6 +606,8 @@ mod tests {
             Some("[RCH] remote required; refusing local fallback (no worker)")
         );
         assert!(build_path_refusal("[RCH] remote build ok", "").is_none());
+        assert!(build_path_refusal("test prints [RCH-E330]: admission", "").is_none());
+        assert!(build_path_refusal("[RCH] remote w stopped [RCH-E330]: other error", "").is_none());
         assert_eq!(
             panic_message("thread 'main' panicked at src/x.rs:1:2:\nboom\nnote: …").as_deref(),
             Some("thread 'main' panicked at src/x.rs:1:2: boom")

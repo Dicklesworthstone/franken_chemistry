@@ -101,12 +101,20 @@ try {
   await heroAgrees(3.5, 95, "mdi");
   await slide("index", String(FOAM.index));
 
-  /* The rigor section: two ladders whose first three steps run today (FW-57's certificate and FW-58's second checker
-     have shipped) and whose last step, FW-59's proof, is on the bench; one card per bead program FW-56 to FW-62; a nav link. */
+  /* Each ladder ends in a proof over rationals. The implementation keeps its own evidence class. */
   const rigor = page.locator("#rigor");
   assert.equal(await rigor.locator(".rg-ladder").count(), 2);
-  assert.equal(await rigor.locator(".rg-ladder li.today").count(), 6);
-  assert.deepEqual(await rigor.locator(".rg-ladder li.bench .rg-state b").allTextContents(), ["FW-59", "FW-59"]);
+  assert.equal(await rigor.locator(".rg-ladder li.today").count(), 8);
+  assert.equal(await rigor.locator(".rg-ladder li.bench").count(), 0);
+  assert.deepEqual(await rigor.locator(".rg-ladder li.today [data-rung]").evaluateAll(nodes =>
+    nodes.map(n => n.getAttribute("data-rung"))), [
+    "certified", "certified", "independent", "lean",
+    "consistency", "consistency", "consistency", "lean",
+  ]);
+  assert.deepEqual(await rigor.locator(".rg-ladder li:last-child a").evaluateAll(nodes =>
+    nodes.map(n => n.getAttribute("href"))), [
+    "/evidence/#proof-molar-mass-enclosure", "/evidence/#proof-weighing-command-match",
+  ]);
   assert.deepEqual(await rigor.locator(".rg-bead").allTextContents(), ["FW-56", "FW-57", "FW-58", "FW-59", "FW-60", "FW-61", "FW-62"]);
   assert.equal(await page.locator('header nav.chapters a[data-spy="rigor"]').count(), 1);
   // Round two: one tile per program FW-63 to FW-70.
@@ -233,9 +241,11 @@ try {
 
   /* The admission gate: its own interval is Verified with a receipt; wider, narrower, shifted or model-made is denied. */
   const ag = page.locator("#fig-admit");
+  assert.equal(await ag.locator('[data-passes="2"]').count(), 1);
   await ag.locator('[data-submit="wide"]').click();
   await ag.locator(".refusal-card .rc", { hasText: "FCHEM-CLM-VERIFIER-DENY" }).waitFor({ timeout: 10_000 });
   assert.equal(await ag.getAttribute("data-denied"), "");
+  assert.equal(await ag.locator(".mass-checks").count(), 0);
   for (const forged of ["narrow", "shift", "model"]) {
     await ag.locator(`[data-submit="${forged}"]`).click();
     assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-CLM-VERIFIER-DENY", forged);
@@ -245,6 +255,11 @@ try {
   await ag.locator('[data-formula="H2O"]').click();
   assert.match(await ag.locator(".ag-value").innerText(), /^18\.01\d+–18\.01\d+/);
   const formulaInput = ag.locator("#ag-formula");
+  await formulaInput.fill("[2]H2O");
+  assert.equal(await ag.locator(".mass-checks").count(), 0);
+  await formulaInput.press("Enter");
+  await ag.locator('[data-passes="1"] summary').click();
+  assert.match(await ag.locator(".mass-checks").innerText(), /xcheck\/isotope-label/);
   await formulaInput.fill("C02");
   await formulaInput.press("Enter");
   assert.equal(await ag.locator(".refusal-card .rc").innerText(), "FCHEM-ID-FORMULA-SYNTAX");
@@ -381,6 +396,11 @@ try {
   assert((await page.locator("#nulls").innerText()).includes("Pooled error cannot decide"));
   await page.locator("#nulls summary").click();
   assert.match(await page.locator("#nulls details").innerText(), /contact\/robot\.json\s+[a-f0-9]{64}/);
+  for (const [id, count] of [["molar-mass-enclosure", 4], ["weighing-command-match", 5]] as const) {
+    const proof = page.locator("#proof-" + id);
+    assert.equal(await proof.locator("li a").count(), count);
+    assert.match(await proof.innerText(), /rational model/);
+  }
   await page.locator("#nulls a.proof-link").click();
   await page.waitForURL("**/#nulls");
   await checkNotebook(page);
@@ -553,8 +573,12 @@ try {
   assert.match(await tryBox.locator(".cx-frac").first().innerText(), /^49934333975032833\/200000000000000 to 124852015324615239\/500000000000000$/);
   assert.match(await tryBox.locator("[data-time]").innerText(), /\(2 calls\)\.$/);
   assert.equal(await tryBox.locator(".mol-facts .cs.verified").innerText(), "Verified");
+  await tryBox.locator('[data-passes="2"] summary').click();
+  assert.match(await tryBox.locator(".mass-checks").innerText(), /fchem-xcheck · passed/);
+  assert.equal(await tryBox.locator(".mass-checks dd code").count(), 7);
   assert(agrees(await tryBox.evaluate((el) => el.outerHTML), "live console formula").intervals >= 1);
   await consoleRun(cx, "C8H18 + O2 -> CO2 + H2O", "Balanced: 2 C8H18 + 25 O2 → 16 CO2 + 18 H2O.");
+  assert.equal(await tryBox.locator(".mass-checks").count(), 0);
   assert.match(await tryBox.locator("[data-kind]").innerText(), /Reads as a reaction · sent to fc_formula --balance/);
   assert.deepEqual(await tryBox.locator(".bal-eq .coef").allInnerTexts(), ["2", "25", "16", "18"]);
   assert.match(await tryBox.locator(".bal-cert code").innerText(), /^7421ce3d896b3c6d55f3de20…$/);
@@ -607,6 +631,11 @@ try {
     await pending.scrollIntoViewIfNeeded();
     assert.equal(await pending.locator(".bal-cert").count(), 1);
     assert.equal(await pending.locator("input:enabled, button:enabled").count(), 0);
+    const gate = cxPhone.locator("#fig-admit");
+    await gate.scrollIntoViewIfNeeded();
+    assert.equal(await gate.locator('[data-passes="2"]').count(), 1);
+    assert.equal(await gate.locator("input:enabled, button:enabled").count(), 0);
+    assert.equal(await gate.locator("#ag-formula").getAttribute("name"), null);
     const box = cxPhone.locator("#try");
     await box.locator("button[data-input]", { hasText: "fractional balance" }).click();
     assert.equal(await box.locator("[data-card]").textContent(), "");
@@ -626,6 +655,12 @@ try {
     assert.equal(await cxPhone.evaluate(() => innerWidth), 390);
     assert((await overflow(cxPhone)) <= 0, `the console answer to ${text} scrolls sideways`);
   }
+  const gate = cxPhone.locator("#fig-admit");
+  await gate.locator('[data-formula="H2O"]').click();
+  assert.match(await gate.locator(".ag-value").innerText(), /^18\.01/);
+  await gate.locator('[data-passes="2"] summary').click();
+  assert.equal(await gate.locator(".mass-checks dd code").count(), 7);
+  assert((await overflow(cxPhone)) <= 0, "expanded receipt scrolls sideways");
   await cxPhone.close();
   // Without scripts, the build's answer for the opening example is on the page.
   const cxPlain = await browser.newContext({ javaScriptEnabled: false, baseURL: base });

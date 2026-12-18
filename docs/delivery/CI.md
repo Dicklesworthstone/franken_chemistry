@@ -71,7 +71,14 @@ What a run does, in order (`xtask/src/ci/`):
    through `cargo xtask journey run` (BD-068.01, below).
 6. The arm suites: one `cargo test -j 1 --locked -p <package> --test …` per package over the registered arms. A check
    passes only when its own run passed and, in the same CI run, each planted arm caught its plant and each honest arm
-   passed its control. An arm that did not run, failed or was ignored fails its check.
+   passed its control. An arm that did not run, failed or was ignored fails its check. If a package suite panics,
+   times out or dies from a signal, earlier success lines give no credit. An RCH admission refusal blocks the
+   affected checks. A completed suite can report individual successes alongside a separate test failure. That
+   failure still fails the lane and is named as `arms:<package>` even when every registered test passed.
+
+Keep the independent required list (`EXPECTED`) in sync with each new `REGISTRY` entry. The merge lane runs
+`ci_registry` with each entry omitted in turn and each implemented check stripped of its witnesses. These
+controls guard against losing a gate or its tests. They do not establish what a particular test detects.
 
 It prints one line per check (and per lane step), the last output lines of each failure, and a summary naming every
 failed check. Exit codes: 0 green; 1 any failure, each named (a failing check, a check that cannot start, a panic, a
@@ -100,9 +107,41 @@ Registered checks of the merge lane: check-schedule, check-scope, loc, check-con
 `check-tolerances --base HEAD`, check-closures, check-oracles, check-det-lints, check-cargo-env, check-color,
 check-substrate, check-runtime-identity, check-stack-lock, check-licenses, check-journey-coverage, check-ratchet,
 check-maturity, plan-check, plan-schedule, bundle-check, check-leads, check-gates, check-durability-horizon,
-no-github-actions, formula-balance, weighed-recipe, exposure-history, alkane-census, bridge-edges and the journeys.
+no-github-actions, web-gates, formula-balance, weighed-recipe, exposure-history, alkane-census, bridge-edges and the journeys.
 A §47.5 check that does not exist yet is registered MISSING
 with its owning bead and fails every run until it exists. A check created later joins the registry in its own bead.
+
+The merge lane requires the candidate site at `<out-root>/web/out` (FW-68.01). Stage the checked module
+in `web/wasm/pkg` and the locked web dependencies in the candidate, then render with `bun run build`
+from `web/` using an absolute `OUT_DIR` pointing to that site. Supply the output, module and dependencies
+to the CI worker, including when an export omits ignored files. The worker needs Bun, Python 3 and
+`b3sum`. The lane checks the clean site and four scratch copies with altered claims, language, priority
+wording and module bytes. It requires the expected diagnostic for each change and includes the
+revision-bound §56.0 record in the lane log. The source log stays untouched. A missing site fails
+the check. Use `--only web-gates` for a partial replay. No site is published.
+
+### Website release (FW-68.02)
+
+Build the merge candidate with `FCHEM_PUBLICATION=1`. The weighing figure then requires a conflict
+certificate from the engine for every incompatible reading. Its reviewed JSON includes that setting.
+Keep the complete merge log at `ledger/ci/merge.<first 12 characters of HEAD>.jsonl` in the release
+checkout. When CI runs elsewhere, return that file unchanged. A preview or a partial CI run cannot
+qualify a release.
+
+`bun run deploy` in `web/` enters `planning/tools/web_release.py`. The script checks the revision, lane,
+required checks, individual planted and honest results, and four site rejections. It runs the publication
+build again. The build checks evidence, landing claims and uses before writing pages. The rendered page
+check and the four altered copies must finish, and the fresh site digest must match CI. The Worker and
+Wrangler configuration must match the checked revision. Only then can the script start Wrangler.
+The receipt records the preflight result. It supplies no evidence of a successful upload.
+
+Run `python3 -IB planning/tools/test_web_release.py` from the repository root and `bun run test` in
+`web/` for the omission tests. To check a real merge log without uploading, run
+`python3 -IB planning/tools/web_release.py` in a fresh release checkout. This rebuilds `web/out`.
+This check trusts the CI log supplied by the release operator. It cannot prevent someone with credentials
+from invoking Wrangler directly.
+
+### Chemistry and corpus checks
 
 The three chemistry checks run the complete `formula_cli`, `recipe_cli`, `weighed_feed` and
 `exposure_history` integration targets. The journeys step also requires the `journey_e2e` tests

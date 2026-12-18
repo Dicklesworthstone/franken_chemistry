@@ -11,7 +11,7 @@ LOG = ROOT/"docs/delivery/FW-61/log.jsonl"
 
 
 def record_check(script, bead, name, start, status, files, *, log=None, arguments=(), revision=None,
-                 default_log=LOG, plan_bead="BD-554", **counts):
+                 default_log=LOG, plan_bead="BD-554", emit_log=False, **counts):
     files = set(files) | {Path(script).resolve(), Path(__file__).resolve()}
     paths = sorted(str(p.relative_to(ROOT)) for p in files if p.exists())
     raw = check_output(["b3sum", "--num-threads", "1", "--no-names", *paths], cwd=ROOT, text=True, timeout=15)
@@ -24,6 +24,9 @@ def record_check(script, bead, name, start, status, files, *, log=None, argument
                   budget=dict(cores=1, wall_s=60, rss_mib=512), elapsed_ms=int((monotonic()-start)*1000),
                   detail=dict(fw_bead=bead, command=join(["python3", "-IB", str(Path(script).resolve().relative_to(ROOT)), *arguments]),
                               exit_code=status, **counts))
+    if emit_log:
+        print(json.dumps(record, sort_keys=True))
+        return
     if log is None:
         default_log.parent.mkdir(exist_ok=True)
     with (default_log if log is None else log).open("a" if log is None else "x", encoding="utf-8") as out:

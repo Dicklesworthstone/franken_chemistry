@@ -1,8 +1,22 @@
 # Checking public claims
 
 Follow **How we know** beside a home-page example. Its evidence section describes the calculation, its
-limits, the related test or plan section, and the SHA-256 digests of the inputs. Repository links follow
-the main branch. A digest lets you distinguish a newer file from the one the build used.
+limits, the related test or plan section, and the SHA-256 digests of the inputs. The theorem links open
+the audited revision. Other repository links follow the main branch. A digest lets you distinguish a
+newer file from the one the build used.
+
+## Inspecting a proof
+
+**Read the theorems** under the molar mass or batch verdict opens the statements behind that example.
+The [scope review](formal/REVIEW.md) identifies what the rational model leaves to implementation checks.
+In particular the proofs do not establish floating-point rounding or grant admission. The batch comparison
+count comes from the recorded Lean and Rust run. The original input dump was outside the repository.
+
+The [proof reader](../../web/src/formal.ts) uses two individual records in the
+[FW-59 log](../delivery/FW-59/log.jsonl). Each `#L` suffix identifies a one-based line. Its SHA-256 covers
+the UTF-8 bytes excluding the line ending. Appending a run leaves the existing citations intact. To change
+a citation, review the new record and source revision together. The build checks the output, the recorded
+BLAKE3 hashes of the Lean and comparison sources, and the theorem names. It does not execute Lean.
 
 For example, the [robot study](../lab-notebook/contact/precontact.md) applies the 0.5 K threshold to each
 condition. Each pine test also requires a 25% reduction against both controls. Open the contact chart to

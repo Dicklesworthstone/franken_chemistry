@@ -243,6 +243,158 @@ fn an_arm_that_misses_its_plant_or_does_not_run_fails_its_check() {
 }
 
 #[test]
+fn incomplete_arm_runs_cannot_certify_a_check_from_partial_output() {
+    // The reports never change. Only the way the reporting process ends varies.
+    for (name, end, exit, expected) in [
+        ("finished", "exit 0", 0, "PASS"),
+        (
+            "sibling",
+            "echo 'test another ... FAILED'; exit 101",
+            1,
+            "PASS",
+        ),
+        (
+            "panic",
+            "echo 'thread main panicked at fixture.rs:1:1' >&2; exit 101",
+            1,
+            "FAIL",
+        ),
+        (
+            "disk",
+            "echo '[RCH] remote worker stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission' >&2; exit 120",
+            3,
+            "Unavailable",
+        ),
+    ] {
+        let root = workspace(name, ARMS);
+        let cargo = script(
+            &root,
+            "cargo",
+            &format!(
+                "echo 'test {} ... ok'\necho 'test {} ... ok'\n{end}",
+                P.test, H.test
+            ),
+        );
+        let report = run_lane(&lane(
+            Lane::Merge,
+            &root,
+            &root,
+            &[PASSING],
+            &fake_xtask(&root),
+            &cargo,
+            &root.join("sbh"),
+        ));
+        assert_report_lines(&report);
+        let judged = &report.judged[0];
+        assert_eq!(judged.result.outcome, Outcome::Pass);
+        assert_eq!(report.exit, exit, "{name}");
+        assert_eq!(judged.outcome.log_outcome(), expected, "{name}");
+        let lane_status = match exit {
+            0 => "PASS",
+            3 => "Unavailable",
+            _ => "FAIL",
+        };
+        let status = format!("\"outcome\":\"{lane_status}\"");
+        assert!(report.lines.last().unwrap().contains(&status), "{name}");
+        let suites: Vec<_> = report
+            .lines
+            .iter()
+            .filter(|line| line.contains("ci/merge/arms/xtask"))
+            .collect();
+        assert_eq!(suites.len(), 1, "{name}");
+        assert!(suites[0].contains(&status), "{name}");
+        if name == "sibling" {
+            assert!(report.failed().contains("arms:xtask"));
+        }
+        let credit = usize::from(expected == "PASS");
+        assert_eq!(judged.arms.counts(), (credit, 1, credit, 1), "{name}");
+        let arms: Vec<_> = report
+            .lines
+            .iter()
+            .filter(|line| line.contains("ci/planted-pass/fixture_arms::"))
+            .collect();
+        assert_eq!(arms.len(), 2, "{name}");
+        for line in arms {
+            assert!(
+                line.contains(&format!("\"outcome\":\"{expected}\"")),
+                "{name} {line}"
+            );
+        }
+    }
+}
+
+#[test]
+fn web_gates_require_all_four_rejections_and_the_clean_candidate() {
+    use xtask::journey::run_log::{RunLine, git_rev};
+
+    let revision = "a".repeat(40);
+    let detail = format!(
+        r#"{{"exit_code":0,"caught":4,"expected":4,"site_digest":"b3:{}","exit_codes":{{"baseline":0,"claims":1,"language":1,"priority":1,"module":1}}}}"#,
+        "b".repeat(64)
+    );
+    let clean = RunLine::check("BD-001", "FW-68.01/web-gates", std::time::Instant::now())
+        .input("fixture", format!("b3:{}", "c".repeat(64)))
+        .outcome("PASS")
+        .extra("detail", detail)
+        .render()
+        .unwrap()
+        .replace(
+            &format!("\"git_rev\":\"{}\"", git_rev()),
+            &format!("\"git_rev\":\"{revision}\""),
+        );
+    let entry = Entry {
+        name: "web-gates",
+        kind: Kind::WebGates,
+        ..PASSING
+    };
+    // The child exits zero even on the planted records. The lane must verify its evidence.
+    for (case, row, exit) in [
+        ("clean", clean.clone(), 0),
+        ("empty", String::new(), 1),
+        ("duplicate", format!("{clean}\n{clean}"), 1),
+        ("stale", clean.replace(&revision, &"d".repeat(40)), 1),
+        (
+            "bad-baseline",
+            clean.replace("\"baseline\":0", "\"baseline\":1"),
+            1,
+        ),
+        ("missing-gate", clean.replace("\"priority\":1,", ""), 1),
+        (
+            "missed-plant",
+            clean.replace("\"module\":1", "\"module\":0"),
+            1,
+        ),
+    ] {
+        let root = workspace(&format!("site-{case}"), ARMS);
+        let out = root.join("candidate output");
+        let site = out.join("web/out");
+        std::fs::create_dir_all(&site).unwrap();
+        std::fs::write(site.join("record"), row).unwrap();
+        let tools = root.join("planning/tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::write(
+            tools.join("check_web_gates.py"),
+            "import sys, pathlib\nassert sys.argv[1:3] == ['--emit-log', '--site']\nprint((pathlib.Path(sys.argv[3]) / 'record').read_text())\n",
+        ).unwrap();
+        let mut cfg = lane(
+            Lane::Merge,
+            &root,
+            &out,
+            &[entry],
+            &fake_xtask(&root),
+            &arms_ok(&root),
+            &root.join("sbh"),
+        );
+        cfg.git_rev = Some(revision.clone());
+        let report = run_lane(&cfg);
+        assert_report_lines(&report);
+        assert_eq!(report.exit, exit, "{case}: {:?}", report.judged);
+        assert_eq!(report.judged[0].outcome.is_failure(), exit != 0, "{case}");
+        assert_eq!(report.lines.contains(&clean), exit == 0, "{case}");
+    }
+}
+
+#[test]
 fn an_ignored_arm_fails_the_registry_step() {
     let root = workspace(
         "arm-ignored",

@@ -2666,6 +2666,7 @@ html:not(.js) .nl-panel + .nl-panel {
   color: var(--faint);
 }
 .ag-out {
+  min-width: 0;
   display: grid;
   gap: 0.8rem;
   align-content: start;
@@ -2676,6 +2677,39 @@ html:not(.js) .nl-panel + .nl-panel {
     radial-gradient(80% 60% at 100% 0%, rgb(110 231 183 / 0.1), transparent 70%),
     rgb(0 0 0 / 0.28);
   transition: border-color 0.3s;
+}
+.mass-checks {
+  min-width: 0;
+  font-size: .86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  border-block: 1px solid rgb(148 163 184 / .2);
+}
+.mass-checks summary {
+  padding: .8rem 0;
+  cursor: pointer;
+}
+.mass-checks summary b {
+  color: #6ee7b7;
+  padding-right: .5rem;
+}
+.mass-checks[data-passes="1"] summary b, .check-missing {
+  color: #fbbf24;
+}
+.mass-checks h4 {
+  margin: 1rem 0 .5rem;
+  font-size: .9rem;
+}
+.mass-checks dl, .mass-checks dd, .mass-checks p {
+  margin: .4rem 0;
+}
+.mass-checks code {
+  display: block;
+  white-space: normal;
+  color: var(--faint);
+  font-size: .76rem;
+  margin-bottom: .7rem;
+  user-select: all;
 }
 [data-denied] .ag-out {
   border-color: rgb(255 143 112 / 0.4);

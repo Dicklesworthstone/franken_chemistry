@@ -1,5 +1,6 @@
 """Exercise the final site check on the real output and four independently altered copies (FW-68.01)."""
 import argparse
+from contextlib import redirect_stdout
 import errno
 import os
 from pathlib import Path
@@ -121,6 +122,8 @@ def site_digest(site):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, required=True)
+    parser.add_argument("--emit-log", action="store_true",
+                        help="send the single JSON record to CI instead of appending to the source tree")
     args = parser.parse_args()
     start = monotonic()
     results = {}
@@ -129,7 +132,10 @@ def main():
     try:
         site = args.site.resolve(strict=True)
         digest = site_digest(site)
-        exercise(site, results)
+        with redirect_stdout(sys.stderr if args.emit_log else sys.stdout):
+            exercise(site, results)
+        if results != {"baseline": 0, "claims": 1, "language": 1, "priority": 1, "module": 1}:
+            raise ValueError("incomplete site gate results")
         if digest != site_digest(site):
             raise ValueError("site changed during checks")
         status = 0
@@ -140,8 +146,11 @@ def main():
                "planning/tools/check_novelty.py", "docs/lab-notebook/NOVELTY_LOG.md")]
     record_check(__file__, "FW-68.01", "web-gates", start, status, sources, arguments=sys.argv[1:],
                  default_log=ROOT / "docs/delivery/FW-68/log.jsonl", plan_bead="BD-001",
-                 revision=os.getenv("FCHEM_GIT_REV"), exit_codes=results, caught=len(results.keys() & GATES.keys()),
+                 revision=os.getenv("FCHEM_GIT_REV"), emit_log=args.emit_log,
+                 exit_codes=results, caught=len(results.keys() & GATES.keys()),
                  expected=len(GATES), site_digest=digest)
+    if not args.emit_log and status == 0:
+        print(f"FW-68.01 checked site {digest}")
     return status
 
 

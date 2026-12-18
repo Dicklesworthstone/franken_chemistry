@@ -374,7 +374,12 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   an rch refusal is `Unavailable`, exit 3; 1000-case order and jobs independence), `ci_registry.rs` (self-check, every
   arm live, MISSING owners), `ci_lanes.rs` (lane selection, 3600 s cap, lane deadline named, config caps, sbh preflight
   both ways), `ci_gate.rs` (a failing check named and exit 1, cannot-start fails, a missed plant or an ignored arm
-  fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`), `ci_journeys.rs`
+  fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`). A partial
+  report from an interrupted suite earns no arm credit. An RCH disk admission stop blocks the lane. A separate
+  failure in a completed suite fails the lane even if its registered arms passed (FW-68.01). The merge lane
+  checks the rendered candidate under `<out-root>/web/out`. The clean site and four intended rejections
+  must be recorded together. Missing, stale, duplicated and incomplete site evidence fails the lane.
+  `ci_journeys.rs`
   (red receipts red; an allowed or derived refusal with its event and integrity `pass` not red; a red journey fails the
   lane naming the journey and stage).
 - `check-stack-lock` (BD-020), `check-licenses` (BD-026), `check-journey-coverage` (BD-068.02), and G-SUB-105 pin integrity / shared-rev / read-only `upstream-audit` (BD-605): `xtask/tests/g_sub_03_stack_lock.rs`, `xtask/tests/g_sub_10_licenses.rs`, `xtask/tests/g_sub_06_journey_coverage.rs`, and `xtask/tests/g_sub_105_integrity.rs` (planted defects, seeded properties, and honest workspace/synthetic controls).

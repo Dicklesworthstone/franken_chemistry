@@ -57,6 +57,9 @@ fn listing(lane: Lane) -> String {
                 format!("MISSING (owner {owner}): fails every run until it exists")
             }
             Kind::NoGithubActions => "in-process: nothing under .github/workflows/".to_owned(),
+            Kind::WebGates => {
+                "check_web_gates.py on <out-root>/web/out and four altered copies".to_owned()
+            }
             Kind::Journeys => "xtask journey run, every EveryMerge journey and profile".to_owned(),
         };
         let planted = e.arms.iter().filter(|a| a.dirs.planted()).count();

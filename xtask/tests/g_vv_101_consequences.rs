@@ -12,7 +12,7 @@
 //!   three §34.2 month-3 scenarios logged with §56.0 `RunLine` (`BD-610.06`, `.07`, `.10`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
@@ -42,29 +42,7 @@ use xtask::plan::status::{
     is_criterion_met, render_50_0_status, validate_kill_policy_action, validate_status_record,
 };
 
-struct ScratchDir(PathBuf);
-
-impl ScratchDir {
-    fn new(label: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("fchem_bd610_{label}_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir scratch");
-        Self(dir)
-    }
-}
-
-impl std::ops::Deref for ScratchDir {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl Drop for ScratchDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+mod ci_support;
 
 struct SplitMix64(u64);
 
@@ -787,7 +765,7 @@ fn bd_610_06_07_10_pu_series_single_law_and_month3_cli_e2e() {
     );
 
     // BD-610.10: CLI e2e across the three §34.2 month-3 scenarios via `cargo xtask plan check`.
-    let tmp = ScratchDir::new("month3_cli");
+    let tmp = ci_support::scratch("month3_cli");
     let spec_dir = tmp.join("spec");
     std::fs::create_dir_all(&spec_dir).unwrap();
     for (fname, content) in render_canonical_spec(&spec) {
@@ -923,7 +901,7 @@ fn bd_610_01_missing_intended_use_and_1000_seeded_reordering_property() {
 
     // Unit test: a fixture record missing specifically `intended_use` fails `xtask plan check`
     // and names BOTH the record ID (`G-MISSING-INTENDED-USE`) AND the field (`intended_use`).
-    let tmp = ScratchDir::new("bd610_01_missing_use");
+    let tmp = ci_support::scratch("bd610_01_missing_use");
     let spec_dir = tmp.join("spec");
     std::fs::create_dir_all(&spec_dir).unwrap();
     let gate_missing_use = r#"
@@ -1937,7 +1915,7 @@ fn bd_610_05_five_unit_graphs_immutability_and_1000_seeded_closure_mono_det() {
         .expect("dataset->record-only propagation");
 
     // 2. CLI `--consequences` leaves `plan/spec/` byte-identical (BLAKE3 before == after).
-    let tmp = ScratchDir::new("bd610_05_immut");
+    let tmp = ci_support::scratch("bd610_05_immut");
     let spec_dir = tmp.join("spec");
     std::fs::create_dir_all(&spec_dir).unwrap();
     for (fname, content) in render_canonical_spec(&month3_scoped_spec()) {
@@ -2384,7 +2362,7 @@ fn bd_610_09_pd15_counterexample_and_pd458_cli_status_map_arms() {
     }
 
     // 2. PD-458 status maps checked through the REAL `xtask plan check --status-map` CLI!
-    let tmp = ScratchDir::new("bd610_09_cli");
+    let tmp = ci_support::scratch("bd610_09_cli");
     let spec_dir = tmp.join("spec");
     std::fs::create_dir_all(&spec_dir).unwrap();
     for (fname, content) in render_canonical_spec(&month3_scoped_spec()) {

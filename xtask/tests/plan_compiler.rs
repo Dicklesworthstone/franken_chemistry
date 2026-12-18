@@ -10,7 +10,7 @@
 //! - `xtask plan check --rendered` CLI e2e hand-edit detection with RAII scratch cleanup.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
@@ -38,29 +38,7 @@ use xtask::plan::status::{
     validate_status_record,
 };
 
-struct ScratchDir(PathBuf);
-
-impl ScratchDir {
-    fn new(label: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("fchem_bd600_{label}_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir scratch");
-        Self(dir)
-    }
-}
-
-impl std::ops::Deref for ScratchDir {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl Drop for ScratchDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+mod ci_support;
 
 struct SplitMix64(u64);
 
@@ -1514,7 +1492,7 @@ fn bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli() {
 
     // 3. BD-600.09 CLI e2e: `plan render` -> `plan check --rendered` passes untouched,
     //    and fails naming register + first differing line on a hand edit.
-    let tmp = ScratchDir::new("cli_rendered");
+    let tmp = ci_support::scratch("cli_rendered");
     let spec_dir = tmp.join("spec");
     let out_dir = tmp.join("rendered");
     let manifest_path = tmp.join("manifest.toml");
@@ -1717,7 +1695,7 @@ fn bd_600_12_m0_exit_record_form_and_coercion_refusals() {
     assert_eq!(f_empty.pending_count, 9 + 5 + 29);
 
     // Planted coercion controls (§50.3 / §50.0): desk_check, missing digest, passing planted arm.
-    let tmp = ScratchDir::new("bd600_12");
+    let tmp = ci_support::scratch("bd600_12");
     let desk_claims = tmp.join("desk.json");
     std::fs::write(
         &desk_claims,

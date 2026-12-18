@@ -262,16 +262,29 @@ fn checks_that_do_not_exist_yet_are_missing_with_their_owners() {
 
 #[test]
 fn a_planted_registry_fails_its_self_check() {
-    let without: Vec<Entry> = REGISTRY
-        .iter()
-        .copied()
-        .filter(|e| e.name != "check-stack-lock")
-        .collect();
-    let f = self_check(&without, EXPECTED);
-    assert_eq!(
-        f,
-        ["registry: `check-stack-lock` is not registered in the merge lane (§47.5; BD-027.02)"]
-    );
+    // Test each omission independently, including the named missing checks.
+    for (index, entry) in REGISTRY.iter().enumerate() {
+        let mut without = REGISTRY.to_vec();
+        without.remove(index);
+        assert_eq!(
+            self_check(&without, EXPECTED),
+            [format!(
+                "registry: `{}` is not registered in the {} lane (§47.5; BD-027.02)",
+                entry.name, entry.lane
+            )]
+        );
+        if !matches!(entry.kind, Kind::Missing { .. }) {
+            let mut empty = REGISTRY.to_vec();
+            empty[index].arms = &[];
+            assert_eq!(
+                self_check(&empty, EXPECTED),
+                [
+                    format!("registry: `{}` has no planted arm (CGR-06)", entry.name),
+                    format!("registry: `{}` has no honest arm (CGR-06)", entry.name)
+                ]
+            );
+        }
+    }
     let mut twice = REGISTRY.to_vec();
     twice.push(REGISTRY[0]);
     assert!(

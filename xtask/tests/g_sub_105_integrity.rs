@@ -23,39 +23,7 @@ use xtask::upstream_audit::fetch::{
 };
 use xtask::upstream_audit::{AuditOpts, run_audit};
 
-struct ScratchDir(PathBuf);
-
-impl ScratchDir {
-    fn as_path(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl std::ops::Deref for ScratchDir {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl AsRef<Path> for ScratchDir {
-    fn as_ref(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl Drop for ScratchDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-fn scratch_dir(label: &str) -> ScratchDir {
-    let dir = std::env::temp_dir().join(format!("fchem_gsub105_{label}_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    ScratchDir(dir)
-}
+mod ci_support;
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -197,7 +165,7 @@ fn write_fake_br(dir: &Path, should_fail: bool) -> (PathBuf, PathBuf) {
 /// untracked file fails `Rule::Integrity`.
 #[test]
 fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
-    let root = scratch_dir("arm_a");
+    let root = ci_support::scratch("arm_a");
     let clone_dir = root.join(".deps/frankensim");
     let rev = init_sample_repo(&clone_dir, "pub fn qty() -> u64 { 1 }\n");
     let asu_rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -291,7 +259,6 @@ fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
         "untracked file in .deps/ must fail: {:?}",
         planted_untracked.findings
     );
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// G-SUB-105(c) shared-rev & admission/probe locks: worker-only bump, stale `a-star-check`,
@@ -411,7 +378,7 @@ fn g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks() {
     );
 
     // Probe discovery respects retirement record and refuses Unavailable-only retirement.
-    let root = scratch_dir("probe_disc");
+    let root = ci_support::scratch("probe_disc");
     std::fs::create_dir_all(root.join("tests/admission-smoke/a-star-check")).unwrap();
     std::fs::write(
         root.join("tests/admission-smoke/Cargo.toml"),
@@ -455,7 +422,6 @@ fn g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks() {
         .map(|(n, _)| n)
         .collect();
     assert_eq!(retired_names, vec!["smoke:a-star-check", "smoke:admission"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// G-SUB-105(b) audit arms + 50-case seeded lock-immutability property:
@@ -463,7 +429,7 @@ fn g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks() {
 /// byte-identical; no change creates no bead; failing `br create` fails audit cleanly.
 #[test]
 fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immutable() {
-    let root = scratch_dir("arm_b");
+    let root = ci_support::scratch("arm_b");
     let upstream = root.join("upstream-frankensim");
     let pinned_rev = init_sample_repo(&upstream, "pub fn qty() -> u64 { 1 }\n");
     let asu_rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -639,7 +605,6 @@ fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immuta
             "case {case} seed {seed}: workspace locks changed"
         );
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Regression suite covering multi-pin repo audits (FD-16 + FD-28), shared multi-project V0
@@ -647,7 +612,7 @@ fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immuta
 /// unreachable-pin diff fail-closed, and `adapters/mcp` scope normalization.
 #[test]
 fn g_sub_105_hardening_regressions() {
-    let root = scratch_dir("hardening");
+    let root = ci_support::scratch("hardening");
 
     // 1. Non-git directory under `.deps/<sibling>` listed in `upstream.lock` must fail closed.
     let fake_sibling = root.join(".deps/frankensim");
@@ -844,13 +809,11 @@ fn g_sub_105_hardening_regressions() {
         DiffClass::ALL.into_iter().collect::<BTreeSet<_>>(),
         "failed git diff on changed commit must fail closed to all five classes"
     );
-
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn g_sub_105_constellation_sibling_staging_and_v0_crate_scoping() {
-    let root = scratch_dir("constellation");
+    let root = ci_support::scratch("constellation");
 
     // 1. Fixture sibling repository staged strictly into `<scratch_parent>/<lib>` at exact pin.
     let sibling_origin = root.join("origin-sibling");
@@ -961,6 +924,4 @@ fn g_sub_105_constellation_sibling_staging_and_v0_crate_scoping() {
     );
     assert!(verdict.projects.iter().all(|p| p.v0_diff.is_empty()));
     assert!(verify_locks_unchanged(&locks_before, &snapshot_locks(&ws_root)).is_ok());
-
-    let _ = std::fs::remove_dir_all(&root);
 }

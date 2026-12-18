@@ -40,29 +40,7 @@ use xtask::plan::spec::{
 };
 use xtask::plan::status::TestDisposition;
 
-struct ScratchDir(PathBuf);
-
-impl ScratchDir {
-    fn new(label: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("fchem_bd601_{label}_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir scratch");
-        Self(dir)
-    }
-}
-
-impl std::ops::Deref for ScratchDir {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        self.0.as_path()
-    }
-}
-
-impl Drop for ScratchDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+mod ci_support;
 
 struct SplitMix64(u64);
 
@@ -1299,7 +1277,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
     );
 
     // BD-601.13: CLI e2e `cargo xtask plan schedule --json` over fixture spec + committed capacity.toml.
-    let tmp = ScratchDir::new("cli_schedule");
+    let tmp = ci_support::scratch("cli_schedule");
     let spec_dir = tmp.join("spec");
     std::fs::create_dir_all(&spec_dir).unwrap();
     let mut cli_spec = PlanSpec::default();

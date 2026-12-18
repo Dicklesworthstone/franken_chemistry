@@ -47,4 +47,7 @@ export default async function admit(root: HTMLElement) {
     ev.preventDefault();
     run();
   });
+  // Keep the static receipt bound to its example until all the controls work.
+  if (input.value !== input.defaultValue) run();
+  for (const control of [input, $<HTMLButtonElement>(form, "button"), ...chips, ...options]) control.disabled = false;
 }

@@ -21,6 +21,8 @@ use xtask::bundle::check::{EntryVerdict, evaluate_bundle};
 use xtask::journey::b3;
 use xtask::journey::run_log::RunLine;
 
+mod ci_support;
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -82,11 +84,7 @@ fn g_data_94_planted_head_ref_and_silent_head_substitution_fail() {
     // Planted (b): scratch two-commit repo where recorded ids point to commit 1 (blob A),
     // HEAD points to commit 2 (blob B), and entry's expected resolved_blake3 == BLAKE3(blob B).
     // A broken resolver that silently substitutes HEAD would pass; honest bundle-check MUST fail!
-    let base = std::env::temp_dir().join(format!(
-        "fchem_g_data_94_head_plant_{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = ci_support::scratch("bundle-head-plant");
     std::fs::create_dir_all(base.join("bundle/entries")).unwrap();
     std::fs::create_dir_all(base.join("bundle/raw")).unwrap();
 
@@ -172,8 +170,6 @@ fn g_data_94_planted_head_ref_and_silent_head_substitution_fail() {
         .render()
         .expect("valid §56.0 log line");
     assert!(log_line.contains("\"bead\":\"BD-553.05\""));
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -186,11 +182,7 @@ fn g_data_94_honest_committed_bundle_passes_and_digests_are_stable() {
     //    host including .git-less rch workers): verifies recorded-id resolution (ignoring HEAD
     //    and dirty worktree), authorized git-bundle resolution, Unavailable reporting, CLI JSON,
     //    and deterministic digest stability across two consecutive runs.
-    let base = std::env::temp_dir().join(format!(
-        "fchem_g_data_94_honest_{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = ci_support::scratch("bundle-honest");
     std::fs::create_dir_all(base.join("bundle/entries")).unwrap();
     std::fs::create_dir_all(base.join("bundle/raw")).unwrap();
 
@@ -328,7 +320,6 @@ fn g_data_94_honest_committed_bundle_passes_and_digests_are_stable() {
     assert!(json.contains("\"resolved\":1"), "{json}");
     assert!(!export.join("missing-inventory").exists());
     assert_eq!(git_in(&base, &["rev-parse", "HEAD"]), before);
-    let _ = std::fs::remove_dir_all(&base);
 
     // 2. Committed planning/evidence-bundle/v1/ check:
     //    - With a checkout or an explicit Git inventory, every Resolved entry must
