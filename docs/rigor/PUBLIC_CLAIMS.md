@@ -51,6 +51,11 @@ unchanged site and then four scratch copies with an altered home-page sentence, 
 of priority or a changed WebAssembly download. Each copy must fail for its own reason. A crash, a
 missing change or a change to the original site fails the run. Results go to the FW-68 log.
 
+The foam planner in `bun run build` and the thermal replay in `bun run test` use the same Python
+environment. Both call `python3 -IB -Werror` and need NumPy and SciPy. From `web/`,
+run `python3 -IB -Werror ../docs/delivery/BD-554/cycles.py --help` to check the imports. If an import
+fails, activate a virtual environment containing both packages before running Bun.
+
 Run `bun run test`, `bun run test:browser` and `bun run smoke <preview-url>` on the preview. The smoke
 test needs a running server. It checks each dose and receipt against the calculator, omits water,
 checks that the refusal clears the previous readings, then restores water at a different index.

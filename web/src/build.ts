@@ -36,6 +36,9 @@ checked(checkUses, `<main>${uses}</main>`);
 for (const gate of [checkEvidence, checkClaims, checkUses]) {
   if (!completed.has(gate)) throw Error("Skipped build check: " + gate.name);
 }
+// Verify the solver environment and paired archive before writing any output.
+const measurements = experimentData(readNotebookRecord);
+const measurementPage = keep(experiments(measurements));
 if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
@@ -77,7 +80,7 @@ const engine = `/assets/engine-${hash(wasmBytes)}.wasm`;
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
   // The engine console (src/figures/console.ts) wires itself, as its own entry, beside the home page's figures.
-  entrypoints: [...["home", "notebook"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
+  entrypoints: [...["home", "notebook", "probe"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -88,15 +91,17 @@ const bundle = await Bun.build({
 if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
 let client = "";
 let notebookClient = "";
+let probeClient = "";
 let consoleClient = "";
 for (const file of bundle.outputs) {
   const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
   if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/notebook-")) notebookClient = path;
+  if (file.kind === "entry-point" && path.startsWith("/assets/probe-")) probeClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/console-")) consoleClient = path;
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
-if (!client || !notebookClient || !consoleClient) throw Error("Missing the home, notebook or console bundle");
+if (!client || !notebookClient || !probeClient || !consoleClient) throw Error("Missing the home, notebook, probe or console bundle");
 
 /* ---------- Pages ---------- */
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
@@ -150,14 +155,13 @@ page({
   solid: true,
 });
 emit("research/estimates.json", JSON.stringify(researchData, null, 2) + "\n");
-const measurements = experimentData(readNotebookRecord);
 page({
   path: "/research/measurements/",
   title: "What should we measure next? · Research notes",
   description: "Choose when to read a foam thermometer, inspect a coating’s surviving bonds and see how measurement precision changes solvent and pressure tests.",
   share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
-  body: keep(experiments(measurements)),
-  head: researchHead,
+  body: measurementPage,
+  head: `${researchHead}<script type="module" src="${probeClient}"></script>`,
   solid: true,
 });
 emit("research/measurements/results.json", JSON.stringify(measurements) + "\n");

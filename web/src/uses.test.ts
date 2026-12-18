@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { checkUses, usesLanding } from "./claims";
 import { layout, clashes, type Graph } from "./depict";
 import { recipeToml, rustAtBuild, wasmBytes } from "./facts";
 import { ask } from "./figures/console-view";
@@ -192,6 +193,26 @@ test("a drawing keeps its bonds near one length and no two atoms on top of each 
   }
   // Planted: two atoms on one spot are a clash.
   expect(clashes([[0, 0], [5, 0], [0.1, 0]], [[1], [0], []])).toBe(1);
+});
+
+test("the molecule wall keeps reviewed hydrogen labels across symmetric layout ties", () => {
+  // Urea's three outer atoms have no preferred principal axis. Its first
+  // nitrogen belongs on the left, with the hydrogens pointing outwards.
+  const urea = e.smiles("NC(=O)N").json as unknown as Graph;
+  const [first, centre] = layout(urea);
+  expect(first![0]).toBeLessThan(centre![0]);
+  expect(first![1]).toBeCloseTo(centre![1], 10);
+
+  const html = "<main>" + usesLanding() + "</main>";
+  const drawings = html.match(/<svg class="skel".*?<\/svg>/g) ?? [];
+  expect(drawings).toHaveLength(MOLECULES.length);
+  for (const svg of drawings) expect(svg).not.toMatch(/(?:[" ])-0\.0[" ]/);
+  checkUses(html);
+  // Reversing the label leaves the formula and ID intact but changes the
+  // reviewed figure. Publication must still notice the difference.
+  const altered = html.replace(">NH₂</text>", ">H₂N</text>");
+  expect(altered).not.toBe(html);
+  expect(() => checkUses(altered)).toThrow("/uses/#wall");
 });
 
 test("the engine module imports nothing and the site scripts send no input", () => {

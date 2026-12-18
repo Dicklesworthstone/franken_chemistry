@@ -1,13 +1,13 @@
 """Exercise the final site check on the real output and four independently altered copies (FW-68.01)."""
 import argparse
-from contextlib import redirect_stdout
 import errno
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+from contextlib import redirect_stdout
+from pathlib import Path
 from tempfile import gettempdir, mkdtemp
 from time import monotonic
 
@@ -45,11 +45,21 @@ def variants(site):
     }
 
 
-def check(site):
+def run_check(command, env, diagnostic):
+    # Bun's piped stderr has ended at byte 512, partway through the rejection.
+    # Keep a fresh regular file per process, outside the site being checked.
+    with diagnostic.open("x+", encoding="utf-8") as log:
+        result = subprocess.run(command, cwd=ROOT / "web", env=env, stdout=subprocess.PIPE,
+                                stderr=log, text=True, timeout=30, check=False)
+        log.seek(0)
+        result.stderr = log.read()
+        return result
+
+
+def check(site, diagnostic):
     env = dict(os.environ, OUT_DIR=str(site), NO_COLOR="1")
     env.pop("FW69_LOG", None)  # Altered pages must never earn a page-check receipt.
-    return subprocess.run(["bun", "src/check.ts"], cwd=ROOT / "web", env=env,
-                          capture_output=True, text=True, timeout=30)
+    return run_check(["bun", "src/check.ts"], env, diagnostic)
 
 
 def require_rejection(name, result):
@@ -69,21 +79,21 @@ def validate_cases(site, cases):
 
 
 def exercise(site, results):
-    baseline = check(site)
-    if baseline.returncode or "internal references and the exact Markdown download." not in baseline.stdout:
-        raise ValueError(f"clean site check did not finish successfully\n{baseline.stderr[-1500:]}")
-    results["baseline"] = baseline.returncode
-    cases = variants(site)
-    validate_cases(site, cases)
     volume = os.getenv("BUILD_SSD")
     scratch = (Path(volume) / "scratch" if volume else Path(gettempdir())).resolve()
     if scratch.resolve().is_relative_to(site):
         raise ValueError("scratch must be outside the site")
     scratch.mkdir(parents=True, exist_ok=True)
     work = Path(mkdtemp(prefix="fchem-web-gates-", dir=scratch))
+    baseline = check(site, work / "baseline.stderr")
+    if baseline.returncode or "internal references and the exact Markdown download." not in baseline.stdout:
+        raise ValueError(f"clean site check did not finish successfully\n{baseline.stderr[-1500:]}")
+    results["baseline"] = baseline.returncode
+    cases = variants(site)
+    validate_cases(site, cases)
     copies = {}
     for name, (target, altered) in cases.items():
-        def copy(source, dest):
+        def copy(source, dest, *, target=target, altered=altered):
             # The changed file always gets a fresh inode. Never edit a shared link.
             if Path(source) == site / target:
                 with open(dest, "xb") as out:
@@ -98,7 +108,7 @@ def exercise(site, results):
                 copies[source] = dest
 
         preview = shutil.copytree(site, work / name, copy_function=copy)
-        result = check(preview)
+        result = check(preview, work / f"{name}.stderr")
         require_rejection(name, result)
         results[name] = result.returncode
         print(f"{name}: caught {target} change")

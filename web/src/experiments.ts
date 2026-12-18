@@ -1,6 +1,7 @@
 /** What changes if we take different measurements? Only public, checksummed simulations enter here. */
 import { blob } from "./layout";
 import { icon, title } from "./parts";
+import { escape } from "./html";
 
 type Reader = (path: string) => Buffer;
 
@@ -54,6 +55,35 @@ const schedules = [
   { name: "Full set", slots: [0, 1, 2, 3, 4, 5, 6, 7], detail: "All three probe times and the rest surface on each of two contacts." },
 ];
 
+type Plan = {
+  case_indices: number[];
+  minimum_gain_J_m2: number;
+  maximum_gain_J_m2: number;
+  last_use: "positive" | "nonpositive" | "ambiguous";
+  opposite_pairs: number;
+  indistinguishable_pairs: number;
+  sign_changes: number[];
+  samples: { use: number; channel: string; time_s: number }[];
+};
+type Reading = { candidate_K: number; uniform_K: number };
+type ProbePlans = {
+  colour: "Estimated"; admitted: false; grants: [];
+  cases: { index: number; readings: [Reading, Reading]; probe: Plan; rest: Plan }[];
+};
+
+function planReadings(records: string[], path: string): ProbePlans {
+  // Pass the very same checksum-verified bytes used by the cross-grid comparison.
+  const run = Bun.spawnSync(["python3", "-IB", "-Werror", "probe_plans.py"], {
+    cwd: import.meta.dir, stdin: Buffer.from(records.slice(3, 5).join("\n")), timeout: 30_000,
+  });
+  if (run.exitCode !== 0) throw Error(`Probe planning failed for ${path}:4-5 (exit ${run.exitCode}): ${run.stderr}`);
+  const result = parseRecord<ProbePlans>(run.stdout.toString(), path);
+  if (result.colour !== "Estimated" || result.admitted !== false || result.grants.length ||
+      result.cases.length !== 132 || result.cases.some((row, i) => row.index !== i))
+    throw Error("Unexpected probe planner scope");
+  return result;
+}
+
 function compareProbes(read: Reader) {
   const path = "cooling-rate/probe.jsonl";
   const records = read(path).toString().trimEnd().split("\n");
@@ -86,7 +116,8 @@ function compareProbes(read: Reader) {
     return { index, freezing_s: item.freezing, probe_60s_K: item.readings[1], rested_K: item.readings[3], third_gain_J_m2: item.gain };
   }
   const example = [exampleCase(49), exampleCase(51)] as const;
-  return { path, records: [4, 5], error_K, resistanceUnit: "m² K/W", comparisons, example };
+  const plans = planReadings(records, path);
+  return { path, records: [4, 5], error_K, resistanceUnit: "m² K/W", comparisons, example, plans };
 }
 
 type Layer = {
@@ -161,6 +192,62 @@ function probeChart(foam: Data["foam"]) {
       <p class="rn-key">● ${s.correct} correct &nbsp; ○ ${s.ambiguous} unclear &nbsp; ${s.wrong} wrong</p>
       <p class="rn-fine">Each dot is one simulation. Rows show contact resistance on the filled face in m² K/W. In ${s.outside} cases the heat difference fell outside the range of the matching simulations.</p>` };
   }));
+}
+
+function planStage(plan: Plan, reading: Reading) {
+  const { opposite_pairs: pairs, indistinguishable_pairs: overlap, samples, last_use: sign } = plan;
+  const next = samples[0];
+  // The text below is specific to the possible next steps on these two grids.
+  if (samples.length > 1 || (next && (next.use !== 1 || next.channel !== "rest_face" || next.time_s !== 300))
+      || (pairs > overlap) !== Boolean(next) || (pairs > 0) !== (sign === "ambiguous"))
+    throw Error("Revisit the measurement choices for this probe plan");
+  const action = next ? "Read both surfaces after the rest" : sign === "ambiguous"
+    ? "Measure third-contact heat directly" : sign === "positive"
+      ? "All matches favor the layered foam" : "No match favors the layered foam";
+  const detail = pairs === 0 ? "Both grids agree on the sign. A physical test still needs heat measurements."
+    : next ? `This reading can distinguish ${pairs - overlap} of ${pairs} opposing pairs.`
+      : `All ${pairs} opposing pairs overlap on the remaining readings.`;
+  return {
+    temperatures: `${reading.candidate_K.toFixed(3)} K layered · ${reading.uniform_K.toFixed(3)} K uniform`,
+    count: plan.case_indices.length, action, detail,
+    flips: plan.sign_changes.length ? `Grid refinement reverses the sign in cases ${plan.sign_changes.join(", ")}.` : "",
+  };
+}
+
+function planner(foam: Data["foam"]) {
+  const rows = foam.plans.cases;
+  const clear = (step: "probe" | "rest") => rows.filter((r) => r[step].last_use !== "ambiguous").length;
+  const views = rows.map((r) => [planStage(r.probe, r.readings[0]), planStage(r.rest, r.readings[1])]);
+  const initial = foam.example[0].index;
+  const options = views.map((stages, i) =>
+    `<option value="${i}" data-stages="${escape(JSON.stringify(stages))}"${i === initial ? " selected" : ""}>Case ${i}</option>`);
+  return `<section id="probe-plan" aria-labelledby="probe-plan-title">
+    <p class="kick small">Cooling foam · Estimated</p>
+    <h2 class="d3" id="probe-plan-title">Would one more reading help?</h2>
+    <p>The dots above score predictions from the coarser grid. Here we keep both heat predictions if a case fits on either grid. Using only the probe readings at 60 s, ${clear("probe")} of ${rows.length} simulations give a clear answer. Adding the surface readings after the rest brings that to ${clear("rest")}. The other ${rows.length - clear("rest")} still allow both outcomes.</p>
+    <div class="rn-pick" hidden data-pagefind-ignore>
+      <label for="probe-case">Simulated readings</label><select id="probe-case">${options.join("")}</select>
+      <button type="button" data-case="36">Rest resolves it</button>
+      <button type="button" data-case="49">Fast freezing</button>
+      <button type="button" data-case="51">Slow freezing</button>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <h3>Case <span data-current>${initial}</span> · Matching simulations</h3>
+      <div class="rn-stages">${views[initial]!.map((s, i) => `<div data-stage>
+        <p>${i ? "2 · Add the surface readings after 300 s of rest" : "1 · Read both probes at 60 s"}</p>
+        <p class="rn-fine" data-field="temperatures">${s.temperatures}</p>
+        <p class="rn-score"><strong data-field="count">${s.count}</strong> / ${rows.length} still fit</p>
+        <meter aria-label="Matching simulations" min="0" max="${rows.length}" value="${s.count}"></meter>
+        <strong data-field="action">${s.action}</strong>
+        <p data-field="detail">${s.detail}</p>
+        <p class="rn-fine" data-field="flips">${s.flips}</p>
+      </div>`).join("")}</div>
+    </div>
+    <details><summary>What counts as an opposing pair?</summary>
+      <p>We compare a case where the layered foam wins with one where it does not. A case that changes sign between grids counts on both sides. A pair overlaps if both histories could give the same future readings within ±${foam.error_K} K per thermometer. Each history must stay on one grid throughout.</p>
+      <p>We match the unrounded simulated readings on both foams. The planner chooses the fewest remaining paired readings that preserve all available distinctions. It never uses third-contact temperatures. These simulations cannot establish how a real foam performs.</p>
+    </details>
+  </section>`;
 }
 
 function coatingChart(screens: Data["coatings"]) {
@@ -304,6 +391,7 @@ export function experiments(data: Data) {
       </div>
       ${probeChart(data.foam)}
     </section>
+    ${planner(data.foam)}
     <section id="coating" class="rn-split" aria-labelledby="coating-title">
       <div class="rn-copy">
         <p class="kick small">02 · Simulation</p>

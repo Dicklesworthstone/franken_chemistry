@@ -29,13 +29,26 @@ function weigh(record: string, args: string[]) {
 
 function thermal(args: string[], input: string, code = 0) {
   const cmd = Bun.spawnSync(["python3", "-IB", "-Werror", ...args], { cwd: root, stdin: Buffer.from(input) });
-  const out = JSON.parse(cmd.stdout.toString());
+  let out;
+  try {
+    out = JSON.parse(cmd.stdout.toString());
+  } catch (cause) {
+    // Import and argument errors reach stderr before the model can write a report.
+    const detail = cmd.stderr.toString().trim() || String(cause);
+    throw new Error(`${args[0]} (exit ${cmd.exitCode}) returned invalid JSON: ${detail}`, { cause });
+  }
   expect(cmd.exitCode, out.cause || out.reason || cmd.stderr.toString()).toBe(code);
   expect(out.colour).toBe("Estimated");
   expect(out.admitted).toBe(false);
   expect(out.grants).toEqual([]);
   return out;
 }
+
+test("a thermal command that fails before writing its report preserves the Python diagnostic", () => {
+  // The expected refusal exit code alone cannot substitute for a JSON report.
+  expect(() => thermal([dir + "/melt_window.py"], "", 2))
+    .toThrow(/melt_window\.py \(exit 2\).*usage:[\s\S]*recipe_report/);
+});
 
 test("the Rust recipe engine accepts both thermal extrema and requires the final reading", () => {
   const original = engine.recipe(recipe);

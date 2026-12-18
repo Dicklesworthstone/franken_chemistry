@@ -36,6 +36,26 @@ export async function checkNotebook(page: Page) {
   assert.match(await calls.innerText(), /88\s+[/] 132\b[\s\S]*\b4 temperatures/);
   await page.getByText("Full set", { exact: true }).click();
   assert.match(await calls.innerText(), /88\s+[/] 132\b[\s\S]*\b16 temperatures/);
+  const planner = page.locator("#probe-plan");
+  const picker = planner.getByLabel("Simulated readings");
+  await picker.waitFor({ state: "visible" });
+  assert.equal(await picker.locator("option").count(), 132);
+  const [probe, rest] = [planner.locator("[data-stage]").first(), planner.locator("[data-stage]").last()];
+  await planner.getByRole("button", { name: "Fast freezing" }).click();
+  assert.match(await probe.innerText(), /42\s+[/] 132[\s\S]*312 of 448/);
+  assert.match(await rest.innerText(), /14\s+[/] 132[\s\S]*28 opposing pairs[\s\S]*61, 67/);
+  await planner.getByRole("button", { name: "Slow freezing" }).click();
+  assert.equal(await picker.inputValue(), "51");
+  assert.match(await rest.innerText(), /48 opposing pairs/);
+  assert.doesNotMatch(await rest.innerText(), /61, 67/);
+  await picker.selectOption("36");
+  assert.match(await rest.innerText(), /All matches favor the layered foam/);
+  // Native macOS selects handle Home as page navigation. Exercise type-ahead
+  // so the browser commits the choice and dispatches its own change event.
+  await picker.pressSequentially("Case 0");
+  assert.equal(await picker.inputValue(), "0");
+  assert.match(await probe.innerText(), /24\s+[/] 132/);
+  assert.equal(await rest.locator("meter").getAttribute("value"), "4");
   const coating = page.locator("#coating .rn-view:visible");
   assert.match(await coating.innerText(), /^0\s+[/] 144[\s\S]*16\.0%/);
   await page.getByText("Warm recovery", { exact: true }).click();

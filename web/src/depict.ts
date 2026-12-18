@@ -14,6 +14,9 @@ export interface Graph {
 }
 export type Point = [number, number];
 
+// Only for resolving ties in the drawing, well below the SVG's 0.1 px precision.
+const layoutTolerance = 1e-12;
+
 /** The ideal distance between two atoms `d` bonds apart on a 120° zigzag with unit bonds. */
 const zig = (d: number) => (d % 2 ? Math.hypot((d * Math.sqrt(3)) / 2, 0.5) : (d * Math.sqrt(3)) / 2);
 /** The distance between ring members `k` places apart on a regular `n`-gon with unit sides. */
@@ -183,7 +186,12 @@ function fragment(atoms: number[], adj: number[][], d: number[][], cycles: numbe
   for (const start of starts) {
     const x = relax(start, t, w, 300);
     const value = stress(x, t, w) + 50 * clashes(x, local);
-    if (value < score) (score = value), (best = x);
+    // Reflected drawings can differ by just a few rounding bits across math
+    // libraries. Keep the earlier start on a tie: swapping it can flip OH to HO.
+    if (value < score - layoutTolerance * Math.max(1, value)) {
+      score = value;
+      best = x;
+    }
   }
   return best;
 }
@@ -201,7 +209,17 @@ function level(x: Point[]): Point[] {
     sxy += (px - cx) * (py - cy);
     syy += (py - cy) ** 2;
   }
-  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  // A symmetric fragment (e.g. urea) has no preferred principal axis. Orient
+  // its first off-centre atom to the left instead of amplifying roundoff.
+  const tolerance = layoutTolerance * (sxx + syy);
+  let angle: number;
+  if (Math.hypot(sxx - syy, 2 * sxy) <= tolerance) {
+    const first = x.find(([px, py]) => (px - cx) ** 2 + (py - cy) ** 2 > tolerance);
+    angle = first ? Math.atan2(cy - first[1], cx - first[0]) : 0;
+  } else {
+    // Resolve the signed-zero discontinuity at the vertical axis consistently.
+    angle = 0.5 * Math.atan2(Math.abs(2 * sxy) <= tolerance ? 0 : 2 * sxy, sxx - syy);
+  }
   const c = Math.cos(-angle);
   const s = Math.sin(-angle);
   return x.map(([px, py]) => [(px - cx) * c - (py - cy) * s, (px - cx) * s + (py - cy) * c] as Point);
@@ -252,7 +270,8 @@ export function depict(g: Graph, o: { px?: number; label?: string } = {}) {
   const x = layout(g).map(([a, b]) => [a * px, -b * px] as Point);
   const cycles = rings(g, adj);
   const shows = g.atoms.map((_, i) => labelled(g, adj, i));
-  const f = (v: number) => v.toFixed(1);
+  // Rotating a point onto an axis can leave a tiny residual of either sign.
+  const f = (v: number) => v.toFixed(1).replace(/^-0\.0$/, "0.0");
   const parts: string[] = [];
   const line = (a: Point, b: Point, cls = "") => parts.push(`<line${cls ? ` class="${cls}"` : ""} x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}"/>`);
   const toward = (a: Point, b: Point, by: number): Point => {

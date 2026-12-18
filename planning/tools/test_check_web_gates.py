@@ -1,10 +1,10 @@
 """Negative controls for the website gate runner, independent of an installed browser."""
 import os
-from pathlib import Path
-from subprocess import CompletedProcess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from subprocess import CompletedProcess
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_web_gates as gates
@@ -36,9 +36,25 @@ class WebGates(unittest.TestCase):
         for name, message in gates.GATES.items():
             with self.subTest(gate=name):
                 gates.require_rejection(name, CompletedProcess([], 1, "", message))
-                for code, text in [(0, message), (-9, message), (1, "unrelated exception"), (1, "33 | " + message)]:
+                for code, text in [(0, message), (-9, message), (1, "unrelated exception"),
+                                   (1, message[:-1]), (1, "33 | " + message)]:
                     with self.assertRaises(ValueError):
                         gates.require_rejection(name, CompletedProcess([], code, "", text))
+
+    def test_full_diagnostic_is_retained_separately_and_never_reused(self):
+        volume = os.getenv("BUILD_SSD")
+        work = Path(tempfile.mkdtemp(dir=Path(volume) / "scratch" if volume else None))
+        diagnostic = work / "language.stderr"
+        message = "x" * 512 + "\n" + gates.GATES["language"] + " Inspect the preview.\n"
+        code = "import sys; print('context'); sys.stderr.write(sys.argv[1]); sys.exit(1)"
+        command = [sys.executable, "-IB", "-c", code, message]
+        result = gates.run_check(command, os.environ, diagnostic)
+        gates.require_rejection("language", result)
+        self.assertEqual(result.stdout, "context\n")
+        self.assertEqual(result.stderr, message)
+        self.assertEqual(diagnostic.read_text(), message)
+        with self.assertRaises(FileExistsError):
+            gates.run_check(command, os.environ, diagnostic)
 
     def test_missing_or_ambiguous_plant_site_is_an_error(self):
         for text in (b"", b"aa"):
