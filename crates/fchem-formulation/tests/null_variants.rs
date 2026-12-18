@@ -243,6 +243,28 @@ fn simplex_and_merge(honest: &CompiledRecipe, got: &CompiledRecipe) -> (bool, bo
     (sums_to_one, merged)
 }
 
+/// A balance's numbers without its conversion trace. `PuBalance::receipts` holds one receipt per polyol slot, named by
+/// the slot, so splitting a polyol adds a receipt while every equivalent, requirement and dose stays the same.
+fn balance_numbers(
+    balance: &Option<pu::PuBalance>,
+) -> Option<([RationalInterval; 8], pu::AcidConvention)> {
+    balance.as_ref().map(|b| {
+        (
+            [
+                b.hydroxyl_equivalents,
+                b.water_equivalents,
+                b.additional_equivalents,
+                b.acid_equivalents,
+                b.total_active_h_equivalents,
+                b.required_nco_equivalents,
+                b.nco_equivalent_weight,
+                b.required_isocyanate_mass_g,
+            ],
+            b.acid_convention,
+        )
+    })
+}
+
 #[derive(Default)]
 struct Tally {
     variants: usize,
@@ -459,8 +481,8 @@ fn fw60_02d_formulation_gates_raise_no_false_alarm_on_null_variants() {
             split.alarm(format!("merged fractions changed after splitting {target}"));
         }
         if got.spec.amounts()["hdi_trimer"] != honest_hdi
-            || got.balance_nominal != honest.balance_nominal
-            || got.balance_range != honest.balance_range
+            || balance_numbers(&got.balance_nominal) != balance_numbers(&honest.balance_nominal)
+            || balance_numbers(&got.balance_range) != balance_numbers(&honest.balance_range)
         {
             split.other += 1;
             split.alarm(format!("dose or balance changed after splitting {target}"));
