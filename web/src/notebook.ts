@@ -6,6 +6,7 @@ import { dirname, join, normalize, resolve } from "node:path";
 import { highlight, language } from "./highlight";
 import { escape } from "./html";
 import { blob, repo } from "./layout";
+import { researchLink } from "./field-notes";
 import { icon, title as heading } from "./parts";
 
 const root = resolve(import.meta.dir, "../..");
@@ -624,6 +625,7 @@ export function gallery() {
 <p class="kick"><span class="joint on" aria-hidden="true"></span>Lab notebook · December 2026</p>
 <h1 class="d2">${heading("How well did the *forecasts hold up*?")}</h1>
 <p class="lede">${plural(total, "study", "studies")} on cooling materials, reversible coatings and liquid mixtures. In ${masked} studies the analyst reports masking outcomes for at least one trial. Explore the forecasts, the controls and the misses. Each study explains what the evidence supports.</p>
+${researchLink()}
 <div class="nb-tally"><div class="nb-bar" aria-hidden="true">${verdictBar}</div><p class="micro nb-filter-hint" id="filter-hint">Pick a verdict to show only those studies</p><ul role="group" aria-labelledby="filter-hint">${ORDER.map(
     (v) =>
       `<li><button type="button" class="vd-filter ${v}" data-verdict-filter="${v}" aria-pressed="false"${count(v) ? "" : " disabled"}><b>${count(v)}</b>${chip(v)}</button><span>${VERDICTS[v][1]}</span></li>`,
@@ -664,7 +666,17 @@ function leadSentence(p: string): [string, string] {
   return m && m[1]!.length <= 240 ? [m[1]!, p.slice(m[0].length)] : ["", p];
 }
 
+const followUps = new Map<string, [string, string]>([
+  ["cooling-probes", ["foam", "Compare probe schedules"]],
+  ["cooling-rate", ["foam", "Compare probe schedules"]],
+  ["coating-mechanics", ["coating", "Explore the two coating screens"]],
+  ["reversible-coating", ["coating", "Explore the two coating screens"]],
+  ["coexistence", ["solvents", "Test the solvent assumptions"]],
+  ["liquid-response", ["pressure", "See what density rounding hides"]],
+]);
+
 export function study(c: Card) {
+  const followUp = followUps.get(c.slug);
   const list = cards.filter((x) => x.group === c.group);
   const i = list.indexOf(c);
   const before = list[i - 1];
@@ -688,6 +700,7 @@ export function study(c: Card) {
 <div class="wrap st-body">
 <section class="st-method" aria-label="Method"><dl>${method.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("")}</dl>${forecastRecords(c)}${comparisonDetails(c)}</section>
 <section class="st-summary"><h2 class="sr">Summary</h2><p>${escape(c.summary)}</p></section>
+${followUp ? `<div class="cta" data-pagefind-ignore><a class="btn sm" href="/research/measurements/#${followUp[0]}">${followUp[1]}${icon("right")}</a></div>` : ""}
 ${priorWork(c.slug)}${citationErrata(c)}
 <section class="st-numbers" aria-labelledby="numbers-title"><h2 class="micro" id="numbers-title">The numbers</h2><ul>${c.numbers
     .map((n) => `<li><b>${escape(n.value)}</b><span>${escape(n.label)}</span><small>${sources(n.source)}</small></li>`)

@@ -1,3 +1,29 @@
+/* A single entry to the research notes on the home page and the notebook index. */
+.research-link {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.4rem);
+  padding: clamp(1rem, 2.4vw, 1.7rem);
+  margin-block: 2rem;
+  max-width: 62rem;
+  border: 1px solid var(--line-2);
+  background: linear-gradient(110deg, #102031, var(--panel) 70%);
+  border-radius: 1rem;
+  color: var(--soft);
+  text-decoration: none;
+  font-size: .94rem;
+  line-height: 1.5;
+}
+.research-link:hover, .research-link:focus-visible { border-color: var(--life); }
+.research-link strong { display: block; color: var(--text); margin: .28rem 0; font-size: 1.18rem; line-height: 1.3; }
+.research-link .micro, .research-link svg { color: var(--life); }
+.research-link svg:first-child { flex: none; width: 8rem; }
+.research-link svg:last-child { flex: none; width: 1.5rem; margin-left: auto; }
+@media (max-width: 42rem) {
+  .research-link svg:first-child { display: none; }
+  .research-link strong { font-size: 1.05rem; }
+}
+
 /* ---------- Charts drawn at build time (the notebook and the home page) ---------- */
 .tk {
   position: relative;

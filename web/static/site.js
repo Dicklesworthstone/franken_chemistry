@@ -207,8 +207,11 @@ async function direct(term, limit) {
   return out.slice(0, limit);
 }
 const place = (url) => {
-  if (new URL(url, location.href).pathname === "/review/") return "Mine review";
-  const id = new URL(url, location.href).pathname.split("/")[2] ?? "";
+  const path = new URL(url, location.href).pathname;
+  if (path.startsWith("/research/")) return "Research notes";
+  if (path.startsWith("/notebook/")) return "Lab notebook";
+  if (path === "/review/") return "Mine review";
+  const id = path.split("/")[2] ?? "";
   return id.startsWith("appendix-") ? `Appendix ${id.at(-1).toUpperCase()}` : /^\d/.test(id) ? `§${id}` : "Plan";
 };
 /** Pagefind escapes the source text and wraps matching words in mark elements. */
@@ -311,7 +314,7 @@ function buildPalette() {
   };
   const idle = () => {
     const row = el("div", { class: "suggest" });
-    for (const term of ["typed refusal", "foil audit", "service life", "water", "supercooling", "NULL-R", "tack", "masked forecast"]) {
+    for (const term of ["isotope labels", "gas mixtures", "typed refusal", "foil audit", "service life", "water", "supercooling", "NULL-R", "tack", "masked forecast"]) {
       const b = el("button", { type: "button" }, term);
       b.addEventListener("click", () => {
         input.value = term;
@@ -320,7 +323,7 @@ function buildPalette() {
       });
       row.append(b);
     }
-    show([el("p", { class: "note" }, "Every section of the plan and every study in the lab notebook."), row]);
+    show([el("p", { class: "note" }, "Search the research notes, lab notebook and plan."), row]);
   };
   async function search(term, mine) {
     const quick = (await direct(term, 4)).map(jump);

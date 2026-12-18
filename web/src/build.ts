@@ -4,6 +4,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { homeNav } from "./home";
 import { wasmBytes } from "./facts";
+import { fieldNotes, researchData } from "./field-notes";
+import { experimentData, experiments } from "./experiments";
 import { keep } from "./html";
 import { host, origin, shell, type Shell } from "./layout";
 import { cards, gallery, readNotebookRecord, reports, study, untracked, VERDICTS } from "./notebook";
@@ -137,6 +139,28 @@ page({
 });
 
 /* The lab notebook */
+const researchHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><link rel="stylesheet" href="${asset("/field-notes.css")}">`;
+page({
+  path: "/research/",
+  title: "Research notes · From isotope labels to melting crystals",
+  description: "Move a carbon-13 label, inspect six gas studies and compare melting forecasts for a heat indicator. See which measurements would decide each proposal.",
+  share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
+  body: keep(fieldNotes()),
+  head: researchHead,
+  solid: true,
+});
+emit("research/estimates.json", JSON.stringify(researchData, null, 2) + "\n");
+const measurements = experimentData(readNotebookRecord);
+page({
+  path: "/research/measurements/",
+  title: "What should we measure next? · Research notes",
+  description: "Choose when to read a foam thermometer, inspect a coating’s surviving bonds and see how measurement precision changes solvent and pressure tests.",
+  share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
+  body: keep(experiments(measurements)),
+  head: researchHead,
+  solid: true,
+});
+emit("research/measurements/results.json", JSON.stringify(measurements) + "\n");
 const notebookHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><script type="module" src="${notebookClient}"></script>`;
 page({
   path: "/notebook/",
@@ -223,6 +247,8 @@ emit(
     "/",
     "/uses/",
     "/notebook/",
+    "/research/",
+    "/research/measurements/",
     ...cards.map((c) => `/notebook/${c.slug}/`),
     "/plan/",
     "/search/",

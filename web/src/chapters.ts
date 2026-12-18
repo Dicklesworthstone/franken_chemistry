@@ -1,5 +1,6 @@
 /** The home page's chapters: what goes wrong with chemistry numbers, and what FrankenChemistry does about each. */
 import { highlight } from "./highlight";
+import { researchLink } from "./field-notes";
 import { nulls } from "./contact";
 import { escape } from "./html";
 import { blob } from "./layout";
@@ -657,7 +658,7 @@ function studies() {
     .join("")}</div><ul>${order
     .filter((v) => tallyOf(v))
     .map((v) => `<li><b>${tallyOf(v)}</b> <span class="vd ${v}"><i aria-hidden="true"></i>${VERDICTS[v][0]}</span></li>`)
-    .join("")}</ul></div><ul class="nb-grid three">${featuredCards()
+    .join("")}</ul></div>${researchLink()}<ul class="nb-grid three">${featuredCards()
     .map((c) => notebookCard(c, true))
     .join("")}</ul><div class="cta"><a class="btn go" href="/notebook/">All ${cards.length} studies${icon("right")}</a>${GROUPS.map(
     ([id, name]) => `<a class="btn" href="/notebook/#${id}">${escape(name.split(" ")[0]!)}</a>`,
