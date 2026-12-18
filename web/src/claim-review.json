@@ -26,7 +26,7 @@
   "chemistry": "1d0052efe43541d683c1f092dd26c20c9f89125b3f9093ae650917f983309797",
   "molecules": "23a58b1f1b6aecefe1f1a6039f31b62cbcf774c0d69a5d7fc3243649fb6f0094",
   "registries/claim_statements.toml": "ada816437fd377600e429f88e366e0bbcf96bf119c2806b8a9eb6fc7ea3d21d1",
-  "registries/trust_model.toml": "ea4b9285ef9f2f6eb55811641adfa84959c3fdb11811fb382b47208f6786339e",
+  "registries/trust_model.toml": "82c644118c6d365e23a8630b0736adc5ac7a4b87193d259f535f46f42556a795",
   "balance": "240fe7cb0ff4aeef6058841d0c34e0c36d7b98b41685d7c23fb3f88273a4b30f",
   "web/src/figures/balance.ts": "7afe32ad2e25baad94240e760d504760306aa99aad9ab5d2e7c879ae98997eba",
   "compiler": "d194b582483676e0099081930d224bbd65ef651e1809e34829c536bba917206a",

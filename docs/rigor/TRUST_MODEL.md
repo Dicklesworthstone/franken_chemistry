@@ -48,7 +48,7 @@ The producer and Rust tests use the same toolchain. Running a test with that com
 
 Checks include [`comparison_is_exact_at_i128_limits`](../../crates/fchem-elements/src/exact.rs), [`interval_bounds_are_exact_for_all_signs`](../../crates/fchem-elements/src/exact.rs), [`small_arithmetic_matches_integer_reference`](../../crates/fchem-elements/src/exact.rs).
 
-The tests exercise the production types, including comparison with a small integer reference. Boundary tests leave unexamined combinations of signs, cancellation and overflow.
+The tests exercise the production types, including comparison with a small integer reference. Boundary tests leave the i128 arithmetic’s combinations of signs, cancellation and overflow unexamined. The interval rules above it, corners and point shortcuts included, are proved over ℚ in `formal/FChem/Interval.lean` (FW-59.02) against a hand transcription of `exact.rs`.
 
 ### ciaaw
 
@@ -94,7 +94,7 @@ The Rust paths share the encoding and hashing code. The guide also recomputes th
 
 Checks include [`water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds`](../../crates/fchem-elements/tests/molar_mass.rs), [`property_interval_molar_mass_encloses_every_point_value`](../../crates/fchem-elements/tests/molar_mass.rs).
 
-The tests reuse the implementation and table, with a hand sum for water and sampled rational points. Sampled containment leaves the full binary64 domain unproved.
+The tests reuse the implementation and table, with a hand sum for water and sampled rational points. Sampled containment leaves the full binary64 domain unproved. The Lean proof (FW-59.02) stops at the exact rational interval, so the outward binary64 step remains trusted to fs-ivl.
 
 ### mass
 
@@ -102,7 +102,7 @@ The tests reuse the implementation and table, with a hand sum for water and samp
 
 Checks include [`fixed_count_vectors_match_hand_sums`](../../crates/fchem-elements/tests/molar_mass.rs), [`only_the_recomputed_interval_admits`](../../crates/fchem-admit/tests/kver.rs).
 
-K-VER calls the same molar mass code as the calculator, with the same weights and scaling constant. A common arithmetic error can survive admission even when every receipt matches.
+K-VER calls the same molar mass code as the calculator, with the same weights and scaling constant. A common arithmetic error can survive admission even when every receipt matches. The exact summation and scaling are proved over ℚ in `formal/FChem/Interval.lean`, and the Lean model reproduces K-VER’s exact endpoints for the five site formulas (FW-59.02). An error shared by that transcription and the Rust code would survive both.
 
 ### formula
 

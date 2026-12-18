@@ -18,6 +18,13 @@ python3 -IB test_check.py   # the gate passes the library and fails every plante
     feasible, and its scale interval is exactly the feasible set. An incompatible verdict is infeasible. Any
     conflict the checker accepts is infeasible from its cited constraints alone. Every infeasible record gets an
     accepted certificate citing at most two pairs.
+  - `Interval.lean` (FW-59.02): `RationalInterval`'s add, sub and mul, with their point shortcuts, and the exact
+    half of `enclosure_sum` and `scale_by_molar_mass_constant`. Each operation preserves membership. Addition
+    and scaling by a natural count are tight. For weights in their intervals and μ in the `M_u` interval,
+    `(Σ nₑwₑ)·μ` lies in the exact result, which is `[Σ nₑloₑ·mlo, Σ nₑhiₑ·mhi]` for nonnegative inputs.
+  - `MolarMassSite.lean` (FW-59.02): the model computes exactly K-VER's endpoints for the admission figure's five
+    formulas. The kernel checks this by evaluation (`decide +kernel`, which adds no axiom). One endpoint off by
+    one in its last digit is shown to differ.
 - `FChemCheck/Audit.lean`: `#fchem_audit`, which prints every theorem's axioms and fails on a declared axiom or
   any axiom beyond `propext`, `Classical.choice` and `Quot.sound` (`sorry` and `admit` become `sorryAx`).
 - `check.py` (`check.sh`): a token scan of the sources, the audit, and the statement-id rule. `--planted FILE`
