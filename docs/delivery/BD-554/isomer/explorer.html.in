@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three melting thresholds • FrankenChemistry</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#112f33;background:#f7f5ed;font:16px/1.55 system-ui,sans-serif}main{width:min(1060px,92%);margin:auto;padding:32px 0 52px}
+h1,h2,p{margin:0}h1{font:500 clamp(39px,5vw,68px)/1.04 Georgia,serif;letter-spacing:-.04em;max-width:840px;margin:28px 0 14px}
+h2{font:normal 26px/1.2 Georgia,serif;margin:0 0 16px}.top,.legend,.buttons,label{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.top{padding-bottom:15px;border-bottom:1px solid #839b96;font-weight:700}
+small,.cap{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+.lede{font-size:18px;max-width:760px;color:#415856}.panels{display:grid;grid-template-columns:1.8fr 1fr;gap:26px;margin:29px 0 22px}
+figure,aside{min-width:0;margin:0;border:1px solid #c2cfc6;border-radius:12px;background:#fffefa;padding:24px}
+figure{background:#0b3439;color:#f6f3de;border:0}
+aside{display:flex;flex-direction:column;gap:16px}output{font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{width:100%;margin:15px 0 6px;accent-color:#14756b;cursor:pointer}
+svg{display:block;width:100%;overflow:visible}.label{font-size:14px;fill:#d8e6dc;font-family:system-ui,sans-serif}
+.legend{font-size:14px;color:#d7e8dc;margin-top:16px}.legend span:first-child{color:#fbc170}.legend span+span{color:#81ddc6}
+input,button{font:inherit}button{background:#e6eee5;border:1px solid #b8cdc4;color:inherit;border-radius:6px;padding:8px 11px;cursor:pointer}
+button:hover{background:#d0e0d6}.buttons{justify-content:start;gap:7px;font-size:14px}.num{font:500 43px/1 Georgia,serif;color:#096354}
+hr{border:none;border-top:1px solid #d1dcd2;width:100%;margin:0}p.detail{font-size:14px;color:#44645f}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:32px}.cols>section{border-top:2px solid #79a29a;padding:14px 0}
+strong{font-weight:650}.cols b{display:block;font-size:19px;margin:2px 0 5px}
+summary{cursor:pointer;font-weight:650}details p{margin-top:12px}a{color:#036459}article{border-top:1px solid #aebbb2;padding-top:20px}
+@media(max-width:780px){.panels,.cols{grid-template-columns:1fr;gap:12px}figure,aside{padding:16px}.cols{gap:6px}main{padding-top:18px}.label{font-size:17px}.legend{font-size:12px}h2{font-size:23px}.top small{font-size:11px}}
+</style></head><body><main>
+<div class="top"><span>FrankenChemistry</span><small>Materials study &nbsp; / &nbsp; Estimated</small></div>
+<h1>Two acid blends, three melting thresholds</h1>
+<p class="lede">Both stocks average 12.72 carbon atoms per molecule. Mixing them changes which crystals can survive. Explore the predicted temperature at which the last crystal disappears.</p>
+<div class="panels"><figure>
+<h2>When does the mixture clear?</h2>
+<svg viewBox="0 0 530 295" role="img" aria-label="Predicted clearing temperature in degrees Celsius versus mass percentage of stock A, comparing two estimates of the ingredient melting points.">
+<g id="axis"></g><path id="alt" fill="none" stroke="#81ddc6" stroke-dasharray="6 5" stroke-width="2.6"/>
+<path id="curve" fill="none" stroke="#fbc170" stroke-width="3.5"/><g id="cursor"></g></svg>
+<div class="legend"><span>━ Neighboring chain model</span><span>┄ Affine chain model</span></div>
+</figure><aside>
+<label for="f"><strong>Stock A by mass</strong><output id="amount" for="f">35%</output></label>
+<div><input id="f" type="range" min="0" max="100" step="1" value="35">
+<div class="buttons"><button data-x="35">Selected</button><button data-x="50">Equal parts</button><button data-x="0">B</button><button data-x="100">A</button></div></div>
+<hr><div aria-live="polite"><div class="cap">Predicted clearing point</div>
+<output id="temp" class="num">32.03 °C</output><p id="altT" class="detail"></p></div>
+<p id="composition"></p><p class="detail">Model estimates only. The difference between curves does not bound experimental error.</p>
+</aside></div>
+<div class="cols"><section><small>Combined fill</small><b>32.03 °C predicted</b>
+<p>35% of A with 65% of B by mass. The four-component result has no independent measurement.</p></section>
+<section><small>Stock B · 41.44 °C predicted</small><b>39.61 °C interpolated</b>
+<p>88 mol% lauric and 12 mol% stearic acid. The estimate from nearby published points spans a turnover in the melting curve.</p></section>
+<section><small>Stock A · 49.77 °C predicted</small><b>49.73 °C interpolated</b>
+<p>64 parts octanoic and 236 parts myristic acid by mole. The estimate uses nearby published points.</p></section></div>
+<article><h2>Can three fills distinguish three temperatures?</h2>
+<p>The search compared 6,039 choices against targets of 30, 40 and 50 °C after examining the literature. A decisive experiment would compare these fills with an equal-parts control by calorimetry and microscopy. A clear liquid, an optical signal and a reversible device each need separate evidence.</p>
+<details><summary>What was predicted before seeing the data?</summary>
+<p>The fatty-acid forecasts used other chain lengths to estimate melting points and fusion energies, then balanced chemical potentials for an ideal liquid in equilibrium with separate pure crystals. Using the <a href="https://path.web.ua.pt/file/j.tca.2009.06.018.pdf">published tables</a>, 29 of 33 interior temperatures were within 3 °C. Using the <a href="https://trc.nist.gov/ThermoML/10.1016/j.tca.2009.06.018.json">archival data</a>, 28 were. Two records assign the composition differently. These are two readings of one experiment.</p>
+<p>The two-stock recipe was chosen later. Real crystals can mix and react with other phases. Both a false switch and no switch are plausible. The predictions do not cover freezing rate, cycling, toxicity or suitability for contact with people.</p></details></article>
+</main><script>
+const d=__DATA__, get=id=>document.getElementById(id), X=i=>50+4.52*i, Y=t=>238-(t-28)*7.6;
+const txt=(x,y,t,anchor="middle")=>'<text class="label" text-anchor="'+anchor+'" x="'+x+'" y="'+y+'">'+t+'</text>';
+for(let y=30;y<=55;y+=5){get("axis").innerHTML+='<path d="M50 '+Y(y)+'H502" stroke="#356065"/>'+txt(38,Y(y)+5,y,"end")}
+for(let x=0;x<=100;x+=20)get("axis").innerHTML+=txt(X(x),255,x);
+get("axis").innerHTML+=txt(20,15,"°C")+txt(276,288,"Mass percentage of A");
+for(const [id,arm] of [["curve","neighbor"],["alt","affine"]])get(id).setAttribute("d",d[arm].map(([t],i)=>(i?"L":"M")+X(i)+" "+Y(t)).join(" "));
+function draw(){
+ const i=+get("f").value,x=X(i),t=d.neighbor[i][0],y=Y(t);
+ get("cursor").innerHTML='<path d="M'+x+' 20V239" stroke="#f3fffa" stroke-dasharray="2 4"/><circle cx="'+x+'" cy="'+y+'" r="6" fill="#fbc170" stroke="#0b3439" stroke-width="2"/>';
+ get("amount").textContent=i+"%";get("temp").textContent=t.toFixed(2)+" °C";
+ get("altT").textContent="Affine estimate "+d.affine[i][0].toFixed(2)+" °C";
+ get("composition").textContent="For 100 g of fill, the model uses "+i+" g of A and "+(100-i)+" g of B.";
+}
+get("f").oninput=draw;for(const b of document.querySelectorAll("button"))b.onclick=()=>{get("f").value=b.dataset.x;draw()};draw();
+</script></body></html>
