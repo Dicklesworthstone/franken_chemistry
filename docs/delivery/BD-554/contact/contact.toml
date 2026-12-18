@@ -1,0 +1,12 @@
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "A_methyl", package = "A", role = "matrix", smiles = "O=C(O)CC(C)CCCC(=O)O", amount = "54.874" },
+  { name = "A_sebacic", package = "A", role = "matrix", smiles = "O=C(O)CCCCCCCCC(=O)O", amount = "3.333" },
+  { name = "B_dimethyl", package = "B", role = "matrix", smiles = "O=C(O)C(C)C(C)C(=O)O", amount = "38.971" },
+  { name = "B_sebacic", package = "B", role = "matrix", smiles = "O=C(O)CCCCCCCCC(=O)O", amount = "2.822" },
+]
+[route]
+ops = ["premix A_methyl+A_sebacic", "premix B_dimethyl+B_sebacic", "mix A:B"]
