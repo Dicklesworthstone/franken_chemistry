@@ -29,6 +29,54 @@ fn admitted() -> (Admitter, Admission) {
 }
 
 #[test]
+fn matching_binary64_mass_bounds_must_still_cover_both_exact_endpoints() {
+    use fchem_elements::isotope::IsotopicDeclaration;
+    use fchem_elements::molar_mass::{f64_at_or_above, f64_at_or_below};
+
+    for def in [
+        Definition::MolarMass {
+            formula: "H2O".into(),
+            unit: MolarMassUnit::GramPerMole,
+        },
+        Definition::MaterialMolarMass {
+            formula: "C4H8[2]H2O2".into(),
+            unit: MolarMassUnit::KilogramPerMole,
+            declared: IsotopicDeclaration::Undeclared,
+        },
+    ] {
+        let mut admitter = Admitter::new();
+        let good = def.recompute().unwrap();
+        let low = f64_at_or_below(good.exact.lo()).unwrap().next_up();
+        let high = f64_at_or_above(good.exact.hi()).unwrap().next_down();
+        assert!(Rational::from_f64_exact(low).unwrap() > good.exact.lo());
+        assert!(Rational::from_f64_exact(high).unwrap() < good.exact.hi());
+        for (lo, hi) in [(low, good.hi), (good.lo, high)] {
+            let mut planted = good.clone();
+            planted.lo = lo;
+            planted.hi = hi;
+            let claim = definitional("mass.planted", (lo + hi) / 2.0, lo, hi);
+            // Simulate a common error in the producer and the replay, with a valid interior point.
+            Admitter::kver_matches(&claim, &planted).unwrap();
+            let refusal = admitter.mint(&claim, &def, planted).unwrap_err();
+            assert_eq!(refusal.code, RefusalCode::VerifierDeny);
+            assert!(refusal.reason.contains("exact interval"));
+            assert!(!refusal.next_actions.is_empty());
+            assert!(admitter.store.is_empty() && admitter.issued == 0);
+        }
+        let claim = honest("mass.honest", &def);
+        let mut invalid = good;
+        invalid.hi = f64::INFINITY;
+        let refusal = admitter.mint(&claim, &def, invalid).unwrap_err();
+        assert!(refusal.reason.contains("exact interval"));
+        assert!(admitter.store.is_empty() && admitter.issued == 0);
+        admitter
+            .admit_kver(&KVerRequest::new(&claim, &def, admitter.policy()))
+            .expect("outward mass interval");
+        assert_eq!((admitter.store.len(), admitter.issued), (1, 1));
+    }
+}
+
+#[test]
 fn gate_accepts_only_its_own_active_kver_receipt() {
     let started = Instant::now();
     let (mut admitter, admission) = admitted();

@@ -207,3 +207,60 @@ fn g_data_02_properties_rerun_inside_the_gate() {
         .render();
     emit_log("bd053_07_properties.jsonl", &[line]);
 }
+
+/// FW-60.02d: G-DATA-02's null run. 1,024 seeded lab-rooted chains must each emit and place into `data/chemdb`, and
+/// the corpus must seal. Each chain draws:
+/// - one to six steps from the five kinds allowed there;
+/// - its record bytes;
+/// - a renamed root label.
+///
+/// A false alarm is a refusal. The planted check is the same chain on a run-receipt root, which the gate must refuse
+/// for every variant.
+#[test]
+fn fw60_02d_g_data_02_null_variants_over_seeded_lab_chains() {
+    const CHAINS: u64 = 1_024;
+    const ALLOWED: [StepKind; 5] = [
+        StepKind::Acquisition,
+        StepKind::InstrumentCorrection,
+        StepKind::ObservableExtraction,
+        StepKind::RunReceipt,
+        StepKind::FitReceipt,
+    ];
+    let master = master_seed(600_215);
+    let ws = scratch("fw60-02d-g-data-02-null");
+    let chemdb = ws.join("data/chemdb");
+    let (mut false_alarms, mut planted, mut first) = (0usize, 0usize, Vec::new());
+    for case in 0..CHAINS {
+        let mut rng = support::Rng::new(support::case_seed(master, case));
+        let steps: Vec<StepKind> = (0..1 + rng.below(6))
+            .map(|_| ALLOWED[rng.below(ALLOWED.len() as u64) as usize])
+            .collect();
+        let mut c = chain(Some(RootKind::LabAcquisition), rng.below(256) as u8, &steps);
+        c.root_label = format!("bench acquisition {case}");
+        let id = format!("fchem-material-null{case}");
+        match emit(&request_with(&id, &c)).and_then(|pack| place(&pack, &chemdb).map(|_| ())) {
+            Ok(()) => {}
+            Err(e) => {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("case {case} {steps:?}: {e:?}"));
+                }
+            }
+        }
+        let mut run_rooted = c.clone();
+        run_rooted.root = chain(Some(RootKind::RunReceipt), 0, &[]).root;
+        planted += usize::from(emit(&request_with(&format!("{id}-planted"), &run_rooted)).is_err());
+    }
+    let sealed = SealedCorpus::scan(&chemdb, Partition::Root).and_then(|c| c.write_seal_file());
+    if let Err(e) = &sealed {
+        false_alarms += 1;
+        first.push(format!("the seal refused: {e:?}"));
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-DATA-02\"],\"chains\":{CHAINS},\"variants\":{},\
+         \"false_alarms\":{false_alarms},\"planted_run_root_alarms\":{planted}}}",
+        CHAINS + 1
+    );
+    assert_eq!(false_alarms, 0, "{first:#?}");
+    assert_eq!(planted, CHAINS as usize, "a run-rooted chain emitted");
+}

@@ -180,3 +180,151 @@ fn cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_v
     assert!((m3_as_l.reactions[0].k_r - 1.0).abs() < 1e-12);
     emit_log("bd053_08_honest_pair.jsonl", &lines);
 }
+
+/// One number cell respelled as the same decimal with its point moved and its exponent adjusted. It is the same
+/// decimal value, so `str::parse` gives the same double.
+fn respell(cell: &str, shift: i64) -> String {
+    let (sign, body) = cell.strip_prefix('-').map_or(("", cell), |b| ("-", b));
+    let (mantissa, exp) = body
+        .split_once(['e', 'E'])
+        .map_or((body, 0), |(m, e)| (m, e.parse::<i64>().unwrap()));
+    let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{int}{frac}");
+    // value = digits × 10^(exp − frac.len()); write it as (digits × 10^-k) × 10^(exp − frac.len() + k).
+    let k = (frac.len() as i64 + shift).max(0) as usize;
+    let padded = format!("{digits:0>width$}", width = k + 1);
+    let (whole, part) = padded.split_at(padded.len() - k);
+    let e = exp - frac.len() as i64 + k as i64;
+    let number = if part.is_empty() {
+        whole.to_owned()
+    } else {
+        format!("{whole}.{part}")
+    };
+    if e == 0 {
+        format!("{sign}{number}")
+    } else {
+        format!("{sign}{number}e{e}")
+    }
+}
+
+/// FW-60.02d: the null runs of G-VV-CG0-09's lint arm.
+/// - Kinetics: 1,024 seeded honest pairs aA ⇌ bB. Each draws the temperature, ΔG°, k_f, the stoichiometry and the
+///   rate unit. Each species' standard is written as 1000 mol/m3 or 1 mol/L, which are equal. k_r = k_f/K_c is
+///   computed here from the definition, with the lint's pinned R. Each card is linted as written and after `in_unit`
+///   to the other unit: two variants.
+/// - Species: 1,024 respellings of the honest NASA-9 card, where every number keeps its decimal value with its point
+///   and exponent moved.
+///
+/// A false alarm is a failed lint. The planted checks:
+/// - PD-412, which drops c°, must fail on every pair where c° does not cancel: mol/m3 with a ≠ b;
+/// - a text-dependent check must alarm on every respelling.
+#[test]
+fn fw60_02d_cg0_09_null_variants() {
+    use fchem_packs::lint::card::R;
+    const CARDS: usize = 1_024;
+    let seed = support::master_seed(600_214);
+    let mut rng = support::Rng::new(seed);
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut pd412_applicable, mut pd412_alarms) = (0usize, 0usize);
+    for case in 0..CARDS {
+        let (a, b) = (1 + rng.below(3) as i32, 1 + rng.below(3) as i32);
+        let (unit, c0) = if rng.below(2) == 0 {
+            ("mol/m3", 1000.0f64)
+        } else {
+            ("mol/L", 1.0)
+        };
+        let t = format!("{}.{:02}", 250 + rng.below(1250), rng.below(100));
+        let delta_g = rng.below(100_001) as i64 - 50_000;
+        let k_f = format!("{}e{}", 1 + rng.below(9_999), rng.below(7) as i64 - 3);
+        let (t_val, k_f_val): (f64, f64) = (t.parse().unwrap(), k_f.parse().unwrap());
+        let ln_ka = -(delta_g as f64) / (R * t_val);
+        let ln_kc = ln_ka + f64::from(b - a) * c0.ln();
+        let k_r = (k_f_val.ln() - ln_kc).exp();
+        let standard = |sp: &str, rng: &mut support::Rng| {
+            if rng.below(2) == 0 {
+                format!("standard\t{sp}\t1000\tmol/m3\n")
+            } else {
+                format!("standard\t{sp}\t1\tmol/L\n")
+            }
+        };
+        let (sa, sb) = (standard("A", &mut rng), standard("B", &mut rng));
+        let standards = if rng.below(2) == 0 {
+            format!("{sa}{sb}")
+        } else {
+            format!("{sb}{sa}")
+        };
+        let card = |k_r: f64| {
+            format!(
+                "fchem.kinetics-card.v1\ncard\tnull-{case}\ntemperature\t{t}\nrate_convention\tconcentration\t{unit}\n\
+                 {standards}reaction\tr\tA:{a}\tB:{b}\t{delta_g}\t{k_f}\t{k_r:e}\n"
+            )
+        };
+        let honest = KineticsCard::parse(&card(k_r)).expect("honest card parses");
+        let other = if unit == "mol/m3" {
+            ConcUnit::MolPerL
+        } else {
+            ConcUnit::MolPerM3
+        };
+        for report in [
+            lint_kinetics(&honest),
+            lint_kinetics(&honest.in_unit(other).expect("converts")),
+        ] {
+            variants += 1;
+            if !report.passed() {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!(
+                        "kinetics case {case}: {:#?}\n{}",
+                        report.findings,
+                        card(k_r)
+                    ));
+                }
+            }
+        }
+        // PD-412: k_r = k_f/K_a, the standard-concentration factor dropped.
+        let planted =
+            KineticsCard::parse(&card((k_f_val.ln() - ln_ka).exp())).expect("planted card parses");
+        if unit == "mol/m3" && a != b {
+            pd412_applicable += 1;
+            pd412_alarms += usize::from(lint_kinetics(&planted).failed(CardCheck::DetailedBalance));
+        }
+    }
+    let (mut text_alarms, mut respelled) = (0usize, 0usize);
+    for case in 0..CARDS {
+        let text: String = N2
+            .lines()
+            .map(|line| {
+                let mut cells: Vec<String> = line.split('\t').map(str::to_owned).collect();
+                if matches!(cells[0].as_str(), "range" | "nasa9" | "boundary_jump_bound") {
+                    for cell in cells.iter_mut().skip(1) {
+                        *cell = respell(cell, rng.below(9) as i64 - 4);
+                    }
+                }
+                cells.join("\t") + "\n"
+            })
+            .collect();
+        respelled += 1;
+        variants += 1;
+        match SpeciesCard::parse(&text) {
+            Ok(card) if lint_species(&card).passed() => {}
+            other => {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("species case {case}: {other:?}\n{text}"));
+                }
+            }
+        }
+        text_alarms += usize::from(text != N2);
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG0-09\"],\"kinetics_cards\":{CARDS},\"species_respellings\":{respelled},\
+         \"variants\":{variants},\"false_alarms\":{false_alarms},\"planted_pd412_applicable\":{pd412_applicable},\
+         \"planted_pd412_alarms\":{pd412_alarms},\"planted_text_alarms\":{text_alarms}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert_eq!(
+        pd412_alarms, pd412_applicable,
+        "PD-412 passed where c° does not cancel"
+    );
+    assert!(pd412_applicable > 0 && text_alarms > 0);
+}

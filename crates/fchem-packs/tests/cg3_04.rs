@@ -242,3 +242,60 @@ fn unit_grammar_and_numeric_refusals() {
         );
     }
 }
+
+/// FW-60.02d: the null run of G-VV-CG3-04 on the pack data path, at 1,024 seeded values instead of `CASES`. Each value
+/// gives five variants: its kcal, kJ and SI spellings read to SI, and SI converted back to kcal and to kJ. A false
+/// alarm is a variant beyond 4 ulp of the correctly rounded reference. The planted PD-29 reader must disagree on the
+/// same values.
+#[test]
+fn fw60_02d_cg3_04_pack_null_variants_over_seeded_values() {
+    const VALUES: u64 = 1_024;
+    let master = master_seed(600_213);
+    let (mut variants, mut false_alarms, mut planted, mut worst) = (0usize, 0usize, 0usize, 0u64);
+    let mut first = Vec::new();
+    for case in 0..VALUES {
+        let seed = case_seed(master, case);
+        let mut rng = Rng::new(seed);
+        let s = spellings(
+            1 + rng.below(999_999),
+            rng.below(25) as i64 - 12,
+            1 + rng.below(2) as i64,
+        );
+        let reference: f64 = s.si.0.parse().expect("reference");
+        let mut check = |value: f64, exact: f64, what: String| {
+            variants += 1;
+            let d = ulps(value, exact);
+            worst = worst.max(d);
+            if d > ULPS {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("seed {seed}: {what} is {d} ulp off"));
+                }
+            }
+        };
+        for (number, unit) in [&s.kcal, &s.kj, &s.si] {
+            check(
+                read_through_pack(number, unit),
+                reference,
+                format!("{number} {unit}"),
+            );
+        }
+        for (unit, exact) in [
+            (&s.kcal.1, s.kcal.0.parse().unwrap()),
+            (&s.kj.1, s.kj.0.parse().unwrap()),
+        ] {
+            check(
+                from_si(reference, unit).expect("from SI"),
+                exact,
+                format!("{reference} SI to {unit}"),
+            );
+        }
+        planted += usize::from(!agrees(pd29_read(&s.kcal.0, &s.kcal.1), reference));
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-VV-CG3-04\"],\"arm\":\"pack-units\",\"values\":{VALUES},\
+         \"variants\":{variants},\"false_alarms\":{false_alarms},\"worst_ulp\":{worst},\"planted_pd29_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "{first:#?}");
+    assert_eq!(planted, VALUES as usize, "PD-29 agreed on some value");
+}

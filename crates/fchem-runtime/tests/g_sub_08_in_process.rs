@@ -148,6 +148,39 @@ fn g_sub_08_planted_a_9_thread_pool_is_refused() {
 }
 
 #[test]
+fn null_variants_granted_pool_covers_the_same_partitions() {
+    // The same 32 partitions, 128 orders at each pool width. A result assembled
+    // only from worker zero would lose partitions as soon as the pool widens.
+    let (alloc, _clock, l) = manual("partitioned-pool");
+    let grant = alloc.request(l, None, share(8, 60)).expect("eight cores");
+    common::null::check("G-SUB-08", 1024, |rank| {
+        let width = (rank % 8 + 1) as u16;
+        let mut order = std::array::from_fn::<_, 32, _>(|i| i);
+        common::null::permute(&mut order, rank / 8);
+        let seen = AtomicU32::new(0);
+        let duplicate = AtomicU32::new(0);
+        let first = AtomicU32::new(0);
+        let pool = alloc.run_pool(&grant, width, |worker| {
+            let mut mask = 0;
+            for i in (usize::from(worker)..32).step_by(usize::from(width)) {
+                mask |= 1 << order[i];
+            }
+            if worker == 0 {
+                first.store(mask, Ordering::SeqCst);
+            }
+            let previous = seen.fetch_or(mask, Ordering::SeqCst);
+            duplicate.fetch_or(mask & previous, Ordering::SeqCst);
+        });
+        (
+            pool.is_ok()
+                && seen.load(Ordering::SeqCst) == u32::MAX
+                && duplicate.load(Ordering::SeqCst) == 0,
+            first.load(Ordering::SeqCst) != u32::MAX,
+        )
+    });
+}
+
+#[test]
 fn g_sub_08_honest_an_8_thread_pool_runs() {
     let case = Case::new("BD-030.08", "G-SUB-08/threads/honest");
     let (alloc, _clock, l) = manual("eight-threads");

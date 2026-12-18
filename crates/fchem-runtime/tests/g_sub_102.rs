@@ -87,6 +87,24 @@ fn g_sub_102_planted_executing_a_campaign_is_refused_unapproved() {
 }
 
 #[test]
+fn null_variants_dry_run_depends_on_ranks_and_never_runs_a_campaign() {
+    let c = campaign("honest", 10);
+    let expected = c.dry_run();
+    let mut ledger = CampaignLedger::default();
+    ledger.attach(c.id, 7);
+    // All 5! orders. The plant uses the third sample as the median without sorting.
+    common::null::check("G-SUB-102", 120, |rank| {
+        let mut variant = c.clone();
+        common::null::permute(&mut variant.plan.per_attempt_cpu_samples, rank);
+        let unsorted = variant.plan.per_attempt_cpu_samples[2] * u64::from(variant.plan.attempts);
+        (
+            variant.dry_run() == expected && pre_ruling_gate(&variant, &ledger).is_ok(),
+            unsorted != expected.cpu_need.p50,
+        )
+    });
+}
+
+#[test]
 fn g_sub_102_honest_the_dry_run_report_runs() {
     let case = Case::new("BD-602.07", "G-SUB-102/pre-ruling/honest");
     let c = campaign("honest", 10);

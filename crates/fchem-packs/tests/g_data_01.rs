@@ -521,3 +521,48 @@ fn g_data_01_property_computed_claims_never_acquire_observations() {
         .render();
     emit_log("bd053_06_property.jsonl", &[line]);
 }
+
+/// FW-60.02d: G-DATA-01's null run. 1,024 seeded honest measured packs, each with its own id and a density written as
+/// a random positive decimal with 0 to 2 trailing zeros, are placed in `data/chemdb`. The standard registry must find
+/// nothing in each. A false alarm is any finding. The planted check is NL-01's laundering, the same pack relabelled as
+/// a computed observation, which must be blocked for every variant.
+#[test]
+fn fw60_02d_g_data_01_null_variants_over_seeded_measured_packs() {
+    const PACKS: u64 = 1_024;
+    let master = master_seed(600_216);
+    let ws = scratch("fw60-02d-g-data-01-null");
+    let chemdb = ws.join("data/chemdb");
+    let (mut false_alarms, mut planted, mut first) = (0usize, 0usize, Vec::new());
+    for case in 0..PACKS {
+        let mut rng = Rng::new(case_seed(master, case));
+        let (int, frac) = (1 + rng.below(99_999), rng.below(1_000));
+        let value = format!("{int}.{frac:03}{}", "0".repeat(rng.below(3) as usize));
+        let id = format!("fchem-material-null{case}");
+        let pack = simple_pack(&id, &value, LicenseTier::OpenRedistributable);
+        let findings = place(&pack, &chemdb)
+            .and_then(|dir| Subject::from_dir(&dir))
+            .map(|subject| {
+                Registry::standard()
+                    .run(&subject.with_target(chemdb.clone()))
+                    .findings
+            });
+        match findings {
+            Ok(f) if f.is_empty() => {}
+            other => {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("case {case} density {value}: {other:?}"));
+                }
+            }
+        }
+        let laundered = relabelled(&pack.files, PackRole::Observation);
+        let report = Registry::standard().run(&Subject::from_files(&laundered, None));
+        planted += usize::from(!report.findings.is_empty());
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-DATA-01\"],\"packs\":{PACKS},\"variants\":{PACKS},\
+         \"false_alarms\":{false_alarms},\"planted_laundering_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "{first:#?}");
+    assert_eq!(planted, PACKS as usize, "a laundered pack passed");
+}

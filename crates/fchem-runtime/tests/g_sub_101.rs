@@ -146,6 +146,27 @@ fn g_sub_101_planted_accounting_mutants_are_killed() {
 }
 
 #[test]
+fn null_variants_charge_is_independent_of_record_order() {
+    // The worked example with the unresolved reservation from accounting_gate.
+    let mut entries = worked_entries();
+    entries.push(Entry {
+        interval: Interval::new(9, 12),
+        basis: WallBasis::Unresolved,
+        cpu: None,
+        cores: 1,
+    });
+    let want = oracle(&entries);
+    common::null::check("G-SUB-101", 1024, |rank| {
+        let mut order = entries.clone();
+        common::null::permute(&mut order, rank);
+        (
+            charged(&contract_for(&order, "record-order")) == want,
+            mutant_dropped_last(&order) != want.wall,
+        )
+    });
+}
+
+#[test]
 fn g_sub_101_honest_union_and_sum_match_the_tick_oracle() {
     let master = master_seed(0x6020_7101);
     let case = Case::new("BD-602.07", "G-SUB-101/accounting/honest").seed(master);

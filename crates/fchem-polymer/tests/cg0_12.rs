@@ -132,3 +132,108 @@ fn cg0_12_honest_valid_mwd_artefact_passes() {
     }
     log.emit();
 }
+
+/// FW-60.02d: CG0-12's null run. Each of 1,024 seeded distributions is written three ways, each a pair of equivalent
+/// artefacts that must both pass with the same Mn, Mw and Đ:
+/// - Mn with Đ against Mn with Mw = Đ·Mn, including Đ = 1, the PD-21 boundary, in one case in eight;
+/// - exact moments against their point intervals;
+/// - a GPC trace in weight amounts against the same trace in number amounts n_i = c·w_i/M_i, scaled by a seeded c.
+/// A false alarm is a refusal or a changed moment. The planted check compares the stored forms instead of the
+/// moments, so it must raise alarms on the same pairs.
+#[test]
+fn fw60_02d_cg0_12_null_variants_over_seeded_distributions() {
+    const CASES: usize = 1_024;
+    // Slice masses are 10·k for divisors k of 5040, so the exact sums stay far inside i128.
+    let divisors: Vec<usize> = (1..=5040).filter(|k| 5040 % k == 0).collect();
+    let seed = support::master_seed(600_212);
+    let mut rng = support::Rng::new(seed);
+    let r = |n: usize, d: usize| fchem_elements::Rational::new(n as i128, d as i128).unwrap();
+    let (mut pairs, mut false_alarms, mut planted, mut boundary) = (0usize, 0usize, 0usize, 0usize);
+    let mut first = Vec::new();
+    for case in 0..CASES {
+        let family = if rng.below(2) == 0 {
+            ParametricFamily::FlorySchulz
+        } else {
+            ParametricFamily::SchulzZimm
+        };
+        let mn = r(500 + rng.below(99_500), 1 + rng.below(9));
+        let j = if case % 8 == 0 { 0 } else { rng.below(301) };
+        boundary += usize::from(j == 0);
+        let d = r(100 + j, 100);
+        let mw = mn.checked_mul(d).unwrap();
+        let para =
+            |moments: Moments| Mwd::new(MwdBasis::Number, MwdForm::Parametric { family, moments });
+        let point = |x| MolarMass::interval(RationalInterval::new(x, x).unwrap());
+        let mut picked: Vec<usize> = (0..3 + rng.below(13))
+            .map(|_| divisors[rng.below(divisors.len())])
+            .collect();
+        picked.sort_unstable();
+        picked.dedup();
+        let masses: Vec<_> = picked.iter().map(|k| r(10 * k, 1)).collect();
+        let mut weights: Vec<_> = masses.iter().map(|_| r(rng.below(1000), 1)).collect();
+        weights[masses.len() / 2] = r(1 + rng.below(1000), 1);
+        let c = r(1 + rng.below(1000), 1 + rng.below(1000));
+        let numbers: Vec<_> = masses
+            .iter()
+            .zip(&weights)
+            .map(|(m, w)| c.checked_mul(*w).unwrap().checked_div(*m).unwrap())
+            .collect();
+        let traced = |basis, amounts: &[fchem_elements::Rational]| {
+            Mwd::new(
+                basis,
+                MwdForm::Tabulated {
+                    trace: GpcTrace::new(masses.iter().copied().zip(amounts.iter().copied()))?,
+                    calibration: CalibrationBasis::Conventional("polystyrene".to_owned()),
+                },
+            )
+        };
+        let candidates = [
+            (
+                para(Moments::MnDispersity {
+                    mn: MolarMass::exact(mn),
+                    dispersity: Dispersity::exact(d),
+                }),
+                para(Moments::MnMw {
+                    mn: MolarMass::exact(mn),
+                    mw: MolarMass::exact(mw),
+                }),
+            ),
+            (
+                para(Moments::MnMw {
+                    mn: MolarMass::exact(mn),
+                    mw: MolarMass::exact(mw),
+                }),
+                para(Moments::MnMw {
+                    mn: point(mn),
+                    mw: point(mw),
+                }),
+            ),
+            (
+                traced(MwdBasis::Weight, &weights),
+                traced(MwdBasis::Number, &numbers),
+            ),
+        ];
+        for (a, b) in candidates {
+            pairs += 1;
+            match (&a, &b) {
+                (Ok(x), Ok(y))
+                    if x.mn() == y.mn() && x.mw() == y.mw() && x.dispersity() == y.dispersity() =>
+                {
+                    planted += usize::from(x.form() != y.form());
+                }
+                _ => {
+                    false_alarms += 1;
+                    if first.len() < 5 {
+                        first.push(format!("case {case}: {a:?} against {b:?}"));
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG0-12\"],\"cases\":{CASES},\"variants\":{pairs},\
+         \"false_alarms\":{false_alarms},\"dispersity_one_cases\":{boundary},\"planted_form_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(planted > 0, "the planted form check raised no alarm");
+}

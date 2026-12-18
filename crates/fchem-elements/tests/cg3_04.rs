@@ -169,3 +169,69 @@ fn cg3_04_planted_gram_kilogram_mislabel_is_detected() {
     }
     support::emit("bd-032.07-cg3-04-planted.jsonl", &lines);
 }
+
+/// FW-60.02d: the honest arm's null run, over 1,024 seeded formulas instead of five. Each formula gives four
+/// variants: in both output units, M_u entered in g/mol against kg/mol, and a round trip through the other unit. A
+/// false alarm is an invariance failure on a variant. The planted mislabel, the g/mol number tagged kg/mol, must fail
+/// on the same formulas, which shows the variants reach the check.
+#[test]
+fn fw60_02d_cg3_04_null_variants_over_seeded_formulas() {
+    const ELEMENTS: [&str; 20] = [
+        "H", "C", "N", "O", "F", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "K", "Ca", "Fe", "Cu",
+        "Zn", "Br", "I", "U",
+    ];
+    const FORMULAS: usize = 1_024;
+    let seed = support::master_seed(600_211);
+    let mut rng = support::Rng::new(seed);
+    let table = AtomicWeightTable::pinned().unwrap();
+    let (grams, si) = m_u_inputs(table);
+    let mislabel = UnitInterval {
+        value: grams.value,
+        unit: MolarMassUnit::KilogramPerMole,
+    };
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    for _ in 0..FORMULAS {
+        let mut picked: Vec<(&str, i128)> = Vec::new();
+        for _ in 0..1 + rng.below(5) {
+            let element = ELEMENTS[rng.below(ELEMENTS.len() as u64) as usize];
+            if picked.iter().all(|(e, _)| *e != element) {
+                picked.push((element, rng.range(1, 60)));
+            }
+        }
+        let vector = counts(&picked);
+        for out in [MolarMassUnit::GramPerMole, MolarMassUnit::KilogramPerMole] {
+            let via_grams = molar_mass_with(table, &vector, grams, out).unwrap();
+            let via_si = molar_mass_with(table, &vector, si, out).unwrap();
+            let other = match out {
+                MolarMassUnit::GramPerMole => MolarMassUnit::KilogramPerMole,
+                MolarMassUnit::KilogramPerMole => MolarMassUnit::GramPerMole,
+            };
+            let back = convert(convert(via_grams, out, other).unwrap(), other, out).unwrap();
+            for check in [
+                invariant(&via_grams, &via_si, 2),
+                invariant(&back, &via_grams, 2),
+            ] {
+                variants += 1;
+                if let Err(e) = check {
+                    false_alarms += 1;
+                    if first.len() < 5 {
+                        first.push(format!("{picked:?} in {}: {e}", out.symbol()));
+                    }
+                }
+            }
+            let slipped = molar_mass_with(table, &vector, mislabel, out).unwrap();
+            planted += usize::from(invariant(&slipped, &via_si, 2).is_err());
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG3-04\"],\"arm\":\"elements-molar-mass\",\"formulas\":{FORMULAS},\
+         \"variants\":{variants},\"false_alarms\":{false_alarms},\"planted_mislabel_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert_eq!(
+        planted,
+        2 * FORMULAS,
+        "the planted mislabel passed on some formula"
+    );
+}

@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
-// Exercise the runnable example's actual argument parser and renderer without
-// depending on a prebuilt executable or starting a child process.
+// Keep the parser cases in process and check the public command against them.
 #[allow(dead_code)]
 #[path = "../examples/formula.rs"]
 mod cli;
@@ -15,6 +14,23 @@ fn args(words: &[&str]) -> Vec<String> {
 
 fn reaction() -> Vec<String> {
     args(&["--reaction", "-2", "H2", "-1", "O2", "2", "H2O"])
+}
+
+fn run_formula(input: &[String]) -> cli::CliOutcome {
+    let out = std::process::Command::new("cargo")
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .args(["run", "--locked", "--quiet", "-j1"])
+        .args(["--example", "formula", "--"])
+        .args(input)
+        .output()
+        .expect("run formula example");
+    eprint!("{}", String::from_utf8_lossy(&out.stderr));
+    let mut output = String::from_utf8(out.stdout).expect("UTF-8 formula report");
+    assert_eq!(output.pop(), Some('\n'), "missing report terminator");
+    cli::CliOutcome {
+        output,
+        exit_code: out.status.code().expect("formula exit").try_into().unwrap(),
+    }
 }
 
 fn assert_one_object(outcome: &cli::CliOutcome) {
@@ -176,7 +192,8 @@ fn reordering_fractional_scale_duplicates_and_spectators_preserve_the_certificat
 
 #[test]
 fn balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate() {
-    let solved = cli::execute(&args(&["--balance", "H2", "O2", "--to", "H2O"]));
+    let input = args(&["--balance", "H2", "O2", "--to", "H2O"]);
+    let solved = run_formula(&input);
     assert_eq!(solved.exit_code, 0, "{}", solved.output);
     assert_one_object(&solved);
     assert!(solved.output.contains("\"schema\":\"fchem.balance.v1\""));
@@ -199,6 +216,15 @@ fn balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certifica
     assert_eq!(permuted.exit_code, 0);
     assert!(permuted.output.contains("\"reactants\":[{\"canonical\":\"O2\",\"coefficient\":\"1\"},{\"canonical\":\"H2\",\"coefficient\":\"2\"}]"));
     assert_eq!(certificate_hash(&solved), certificate_hash(&permuted));
+    assert_eq!(solved.output, cli::execute(&input).output);
+
+    let ambiguous = args(&["--balance", "CO", "H2", "O2", "--to", "CO2", "H2O"]);
+    let refused = run_formula(&ambiguous);
+    assert_eq!(refused.exit_code, 2);
+    assert_eq!(
+        refused.output,
+        assert_refusal(&ambiguous, "FCHEM-ID-COMPOSITION-UNCLOSED").output
+    );
 }
 
 #[test]

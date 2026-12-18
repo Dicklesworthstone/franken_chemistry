@@ -15,7 +15,7 @@ use crate::admit::digest::hash_as;
 use crate::admit::{
     AdmissionReceiptId, AdmissionRecord, AdmittedScope, ClaimAdmissionHandle, ClaimDigest, Query,
 };
-use crate::enclosure::{Definition, Recomputed};
+use crate::enclosure::{Definition, Family, Recomputed};
 use crate::policy::{DecisionKind, PolicyFingerprint};
 use crate::refusal::{NoAdmissionCause, Refusal, RefusalCode, Result};
 use fchem_claim::ChemClaim;
@@ -230,6 +230,23 @@ impl Admitter {
         recomputed: Recomputed,
     ) -> Result<Admission> {
         require_sound_bound(&recomputed.bound).map_err(Refusal::bound_unproven)?;
+        // Bitwise replay alone cannot catch the same inward rounding on both paths.
+        // Decode each final binary64 mass bound exactly, including after unit scaling.
+        if definition.family() == Family::MolarMass
+            && !(Rational::from_f64_exact(recomputed.lo)
+                .is_ok_and(|lo| lo <= recomputed.exact.lo())
+                && Rational::from_f64_exact(recomputed.hi)
+                    .is_ok_and(|hi| recomputed.exact.hi() <= hi))
+        {
+            return Err(Refusal::deny(
+                format!(
+                    "cannot certify that binary64 mass bounds {} enclose the exact interval {}",
+                    bits(recomputed.lo, recomputed.hi),
+                    recomputed.exact
+                ),
+                "Check the atomic masses, unit scaling and outward rounding against both exact endpoints.",
+            ));
+        }
         let certificate = if recomputed.lo.to_bits() == recomputed.hi.to_bits() {
             NumericalCertificate::exact(recomputed.lo)
         } else {

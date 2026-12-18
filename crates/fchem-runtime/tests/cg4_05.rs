@@ -116,6 +116,61 @@ fn first_and_retry(tag: &str, charge_retry: bool) -> (Allocator, LineageId, Vec<
 }
 
 #[test]
+fn null_variants_charged_wall_ignores_observer_order() {
+    // Extend the two-attempt control to seven records (7! possible orders).
+    // The lineage stays chronological. Only the observer's collection order changes.
+    let clock = ManualClock::new();
+    let alloc = Allocator::with_clock(Arc::new(clock.clone()));
+    let l = lineage("retry-collection");
+    alloc.open_lineage(l, RULE_1_1, ClockPrecision::SECOND);
+    let outcome = enter(
+        RuntimeConfig::with_profile(RuntimeProfile::m0("cg4-05", 1)),
+        async |cx: &Cx| {
+            let mut observed = Vec::new();
+            for i in 0..7 {
+                let kind = if i == 0 {
+                    AttemptKind::First
+                } else {
+                    AttemptKind::Retry
+                };
+                let start = clock.elapsed().as_secs();
+                let (result, _) = run_attempt(
+                    cx,
+                    &alloc,
+                    l,
+                    kind,
+                    share(60),
+                    Budget::INFINITE,
+                    |_cp, _kb| {
+                        clock.advance(Duration::from_secs(if i == 0 { 40 } else { 5 }));
+                        if i < 6 {
+                            panic!("retryable fixture failure");
+                        }
+                    },
+                )
+                .expect("within the reservation");
+                assert_eq!(matches!(result, Outcome::Ok(())), i == 6);
+                observed.push(Interval::new(start, clock.elapsed().as_secs()));
+            }
+            Outcome::Ok(observed)
+        },
+    );
+    let Outcome::Ok(observed) = outcome else {
+        panic!("retry fixture failed");
+    };
+    assert_eq!(union_measure(observed.iter().copied()), 70);
+    common::null::check("G-VV-CG4-05", 1024, |rank| {
+        let mut order = observed.clone();
+        common::null::permute(&mut order, rank);
+        // A first-to-last span wrongly assumes observations arrive in time order.
+        (
+            cg4_05_gate(&alloc, l, &order).is_ok(),
+            order[6].end.saturating_sub(order[0].start) != 70,
+        )
+    });
+}
+
+#[test]
 fn cg4_05_planted_pd38_an_uncharged_retry_fails_the_gate() {
     let case = Case::new("BD-030.08", "G-VV-CG4-05/budget-exhaustion/planted");
     let (alloc, l, observed) = first_and_retry("pd38", false);

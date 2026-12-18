@@ -323,10 +323,46 @@ fn weighed_command_reports_achieved_pu_index_only_with_batch_chemistry() {
     }
 }
 
+fn run_weighed(path: &str, record: &str) -> cli::CliOutcome {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new("cargo")
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .args(["run", "--locked", "--quiet", "-j1"])
+        .args(["--example", "recipe", "--"])
+        .args(["weighed", path, "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run recipe example");
+    child
+        .stdin
+        .take()
+        .expect("piped stdin")
+        .write_all(record.as_bytes())
+        .expect("send observations");
+    let out = child.wait_with_output().expect("recipe report");
+    eprint!("{}", String::from_utf8_lossy(&out.stderr));
+    let mut output = String::from_utf8(out.stdout).expect("UTF-8 recipe report");
+    assert_eq!(output.pop(), Some('\n'), "missing report terminator");
+    cli::CliOutcome {
+        output,
+        exit_code: out.status.code().expect("recipe exit").try_into().unwrap(),
+    }
+}
+
 #[test]
 fn weighed_command_reconciles_a_whole_article_and_its_retained_components() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
     let record = batch_record() + r#"
+[pu]
+residual_water_g = "0"
+residual_water_source = "illustrative dry assumption"
+[pu.inactive]
+solvent = "no active sites"
+catalyst = "no active sites"
 [article]
 feed_source = "test batch 1"
 calibration_source = "test balance 2"
@@ -337,12 +373,22 @@ catalyst = "synthetic retained tracer assumption"
 triol = "synthetic fully retained input mass"
 "#;
     let run = |text: &str| cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
-    let out = run(&record);
+    let out = run_weighed(path, &record);
     assert_eq!(out.exit_code, 0, "{}", out.output);
+    let compiled = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    assert!(out.output.contains(&compiled.spec.id().display()));
+    assert!(out.output.contains(r#""programmed_mass_index":{"lo":"#));
+    assert!(out.output.contains(r#""achieved_index":{"lo":"#));
+    assert!(out.output.contains(r#""corrected_total":{"lo":"297/50","hi":"303/50","unit":"g"}"#));
     assert!(out.output.contains(r#""article":{"basis":"whole-finished-article","admitted":false"#));
     assert!(out.output.contains(r#""unassigned_net_loss":{"lo":"99/100","hi":"101/100","unit":"g"}"#));
     assert!(out.output.contains(r#""remainder_fraction_projection":{"lo":"3/5","hi":"3/5","unit":"1"}"#));
     assert_eq!(out.output.matches(r#""fraction_projection":{"lo":"1/5","hi":"1/5""#).count(), 2);
+    assert_eq!(out.output, run(&record).output);
+    let impossible = record.replace("indicated_g = \"5\"", "indicated_g = \"7\"");
+    let refused = run_weighed(path, &impossible);
+    assert_eq!(refused.exit_code, 2);
+    assert_eq!(refused.output, run(&impossible).output);
     for bad in [
         record.replace("whole coating at checkpoint C", ""),
         record.replace("feed_source = \"test batch 1\"", "feed_source = \"another batch\""),

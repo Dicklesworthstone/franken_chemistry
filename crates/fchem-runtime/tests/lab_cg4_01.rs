@@ -29,6 +29,10 @@ fn lease(cx: &Cx) -> Lease {
 
 /// The honest M0 tree: every region is closed and every kernel joined before the root returns.
 async fn m0_tree(cx: Cx) -> Result<usize, String> {
+    Ok(ordered_tree(cx, [0, 1, 2]).await?.len())
+}
+
+async fn ordered_tree(cx: Cx, partitions: [u64; 3]) -> Result<Vec<u64>, String> {
     let session = SessionRegion::open(&cx, SessionId(1), lease(&cx), RULE_1_1, Budget::INFINITE)
         .await
         .map_err(|e| e.to_string())?;
@@ -50,7 +54,7 @@ async fn m0_tree(cx: Cx) -> Result<usize, String> {
         )
         .await
         .map_err(|e| e.to_string())?;
-    for k in 0..3u64 {
+    for k in partitions {
         run.spawn_kernel(move |cp, _kb| {
             let mut sum = 0u64;
             for i in 0..100 {
@@ -66,13 +70,39 @@ async fn m0_tree(cx: Cx) -> Result<usize, String> {
     let closure = run.finish(&cx, |_| true).await;
     study.close().await.map_err(|e| e.to_string())?;
     session.close().await.map_err(|e| e.to_string())?;
-    let completed = closure
+    Ok(closure
         .summary
         .kernels
-        .iter()
-        .filter(|k| matches!(k, KernelEnd::Completed(_)))
-        .count();
-    Ok(completed)
+        .into_iter()
+        .filter_map(|k| match k {
+            KernelEnd::Completed(value) => Some(value),
+            _ => None,
+        })
+        .collect())
+}
+
+#[test]
+fn null_variants_lab_joins_the_same_three_kernels() {
+    common::bounded("null_variants_lab", common::TEST_LIMIT, || {
+        common::null::check("G-VV-CG4-01", 1024, |rank| {
+            let mut order = [0, 1, 2];
+            common::null::permute(&mut order, rank % 6);
+            let settings = lab::LabRun {
+                workers: 1 + rank / 6 % 8,
+                ..lab::LabRun::seeded((rank / 48) as u64)
+            };
+            let report = lab::run_with(settings, move |cx| ordered_tree(cx, order));
+            let Some(Ok(values)) = &report.value else {
+                return (false, false);
+            };
+            // Spawn order is contractual. Treating the first result as the
+            // zero partition regardless of submission order is the plant.
+            (
+                report.passed() && values.as_slice() == order.map(|k| k * 4950),
+                values.first() != Some(&0),
+            )
+        });
+    });
 }
 
 /// PD-34: the M0 tree, plus a task in the session region that never reaches a checkpoint; the root returns

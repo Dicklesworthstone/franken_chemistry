@@ -5,6 +5,7 @@
 
 pub mod intervals;
 pub mod journey;
+pub mod null;
 
 use std::fmt::{Display, Write as _};
 use std::path::{Path, PathBuf};
