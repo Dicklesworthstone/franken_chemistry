@@ -93,9 +93,11 @@ def render(model, data):
         "This list gives no execution, independence or admission credit.", "",
         "## Which checks share a calculation?", "",
         "For a molar mass, K-VER repeats the calculator’s formula parsing, table lookup, rational arithmetic, "
-        "outward rounding and scaling. Count that path once. A bad weight could give the same wrong interval "
-        "twice. FW-58.04 needs a second implementation and a separate transcription. The browser check uses "
-        "different arithmetic on the same source data and cannot supply that second transcription.", "",
+        "outward rounding and scaling. Count that path once. The second checker, `fchem-xcheck`, reads the submitted "
+        "formula and separate transcriptions of both tables. `effective_passes` counts agreement on both exact "
+        "endpoints across disjoint implementations and transcriptions. A disagreement or unsupported formula adds "
+        "no pass. Both paths share the defining publications and compiler. Only K-VER checks admission. The browser "
+        "test uses the calculator’s table and adds no independent pass.", "",
         "Each component below names its shared inputs or implementation. The union covers branches, including "
         "labelled atoms when present, PU-CONV-1 for the PU branch and file readers on file input. "
         "A gate and the test implementing it count once. Repeated references across rows give no extra evidence.", "",

@@ -194,6 +194,7 @@ ARCHIVE_REPORTS = {
     "route_offsets.py": "clearing-offsets",
     "route_reciprocity.py": "clearing-reciprocity",
     "route_liquid_split.py": "clearing-stability",
+    "route_heat_panel.py": "clearing-heat-panel",
     "route_exchange.py": "clearing-exchange",
     "route_pressure.py": "density-pressure",
 }
@@ -319,6 +320,29 @@ def verify_split_inputs(coupled, stability):
             )
 
 
+def verify_heat_inputs(coupled, stability, heat):
+    check(
+        heat["by_dx"].keys() == heat["complete_with_grid"].keys() == coupled["by_dx"].keys() == {"0.001", "0.01"},
+        "wrong heat stresses",
+        ARCHIVE,
+    )
+    for dx, test in heat["by_dx"].items():
+        core = coupled["by_dx"][dx]["core"]
+        check(
+            matches(core["sha256"], test["sha256"])
+            and core["inequalities"] == test["inequalities"]
+            and len(test["panels"]) == 15,
+            "changed heat comparisons",
+            ARCHIVE,
+        )
+        check(
+            F(heat["complete_with_grid"][dx]["radius_J_mol"])
+            >= F(stability["by_dx"][dx]["complete"]["simultaneous"]["radius_J_mol"]),
+            "split search dropped earlier constraint",
+            ARCHIVE,
+        )
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study-dir", type=Path)
@@ -367,17 +391,21 @@ def run():
         offsets, offset_stamp = subprocess_report("route_offsets.py", ["--exposed"], args.study_dir)
         coupled, coupled_stamp = subprocess_report("route_reciprocity.py", ["--exposed"], args.study_dir)
         stability, stability_stamp = subprocess_report("route_liquid_split.py", ["--exposed"], args.study_dir)
+        heat_panel, heat_stamp = subprocess_report("route_heat_panel.py", ["--exposed"], args.study_dir)
         check(
             all(
                 matches(p[k], order[k])
-                for p in (offsets, coupled, stability)
+                for p in (offsets, coupled, stability, heat_panel)
                 for k in ("input_sha256", "source_sha256")
             ),
             "inconsistent solvent studies",
             ARCHIVE,
         )
         verify_split_inputs(coupled, stability)
+        verify_heat_inputs(coupled, stability, heat_panel)
         exchange = {
+            "heat_panel_replay_sha256": heat_stamp,
+            "heat_panel": heat_panel,
             "stability_replay_sha256": stability_stamp,
             "stability": stability,
             "reciprocity_replay_sha256": coupled_stamp,

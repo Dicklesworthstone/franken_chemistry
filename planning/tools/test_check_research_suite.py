@@ -94,7 +94,7 @@ class LocalReplays(unittest.TestCase):
         summary = {"colour": "Estimated", "admitted": False, "grants": [], "matched_book_rows": 3,
                    "independently_identified_lots": 0}
         for name in ("clearing-order", "clearing-offsets", "clearing-exchange", "clearing-reciprocity",
-                     "clearing-stability", "density-pressure"):
+                     "clearing-stability", "clearing-heat-panel", "density-pressure"):
             self.assertIn("recorded replay", suite.check_output(name, json.dumps(summary).encode()))
         self.assertIn("recorded replay", suite.check_output("acid-sources", json.dumps(summary).encode()))
         summary["independently_identified_lots"] = 1
@@ -108,7 +108,8 @@ class LocalReplays(unittest.TestCase):
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",
                      "clearing", "clearing-transfer", "clearing-order", "clearing-offsets",
-                     "clearing-exchange", "clearing-reciprocity", "clearing-stability", "density-pressure",
+                     "clearing-exchange", "clearing-reciprocity", "clearing-stability", "clearing-heat-panel",
+                     "density-pressure",
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
                      "wax-ternary", "wax-weights", "wax-order", "solute", "solute-order", "solute-heat",
                      "transfer", "transfer-recheck", "transfer-order", "transfer-anchor",

@@ -98,6 +98,33 @@ Count ranks from one in increasing mole fraction of the crystallizing component 
 | 269.00 | 1-decanol | 18/5 | 12/2 | 0.04876811 |
 | 249.70 | Benzyl alcohol | 14/2 | 20/3 | 0.29939241 |
 
+## Closer and asymmetric splits
+
+The earlier replay deliberately retains the quarter–three-quarter comparison. The
+[four-heat calculator](ROUTE_RECIPROCITY.md#read-the-panel-as-a-whole) now checks all 64 × 64 pairs
+of grid points on opposite sides of ½ on a 1/128 grid, including pure endpoints. With distances
+a and b to the left and right of ½, respectively, the mole amounts are b/(a+b) and a/(a+b).
+The correction falls by abA. The maximum permitted A for that split equals the original
+lever-weighted energy minus the original equimolar energy, divided by ab. The tightest cap is
+rounded upward to a μJ/mol. This grid includes the earlier comparison and leaves the continuum
+between grid points unresolved.
+
+| Binary | Left fraction | Right fraction | Left mole share | Grid cap in J/mol |
+|---|---:|---:|---:|---:|
+| 1/3 | 63/128 | 65/128 | 1/2 | 5,466.481 |
+| 1/4 | 7/16 | 65/128 | 1/9 | 4,312.267 |
+| 2/3 | 57/128 | 65/128 | 1/8 | 10,313.497 |
+| 2/4 | 55/128 | 65/128 | 1/10 | 10,097.098 |
+
+For the eight clearing binaries at ±0.001, the minimum joint allowance increases to
+1.878506 J/mol. It remains zero at ±0.01. The [heat-panel replay](ROUTE_HEAT_PANEL.md)
+records both results and all four deciding grid pairs.
+
+This change can affect the core calorimetry test. Use synthetic centers −2065.816, −2518.218,
+2222.803 and 1778.371 J/mol in table order, independent radii of 0.01 J/mol and zero common
+calibration errors. The earlier single split allowed r = 0. The grid requires about
+0.16837 J/mol per clearing endpoint. This is a constructed regression case.
+
 ## Replay
 
 Run `python3 -IB -Werror test_route_liquid_split.py` from this directory. From the same private

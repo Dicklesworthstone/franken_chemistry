@@ -123,6 +123,23 @@ class Audit(unittest.TestCase):
         with self.assertRaises(a.DomainError):
             a.verify_split_inputs(receipt(), {"by_dx": {}})
 
+    def test_heat_subset_and_stability_comparisons_are_preserved(self):
+        core = {"sha256": "a" * 64, "inequalities": 2290}
+        dxs = ("0.001", "0.01")
+        paired = {"by_dx": {dx: {"core": core} for dx in dxs}}
+        split = {"by_dx": {dx: {"complete": {"simultaneous": {"radius_J_mol": "2"}}} for dx in dxs}}
+        heat = {
+            "by_dx": {dx: dict(core, panels=dict.fromkeys(range(15))) for dx in dxs},
+            "complete_with_grid": {dx: {"radius_J_mol": "5/2"} for dx in dxs},
+        }
+        a.verify_heat_inputs(paired, split, heat)
+        for alteration in ({"sha256": "b" * 64}, {"inequalities": 2000}, {"panels": {}}):
+            with patch.dict(heat["by_dx"]["0.01"], alteration), self.assertRaises(a.DomainError):
+                a.verify_heat_inputs(paired, split, heat)
+        heat["complete_with_grid"]["0.001"]["radius_J_mol"] = "3/2"
+        with self.assertRaises(a.DomainError):
+            a.verify_heat_inputs(paired, split, heat)
+
     def test_no_propagated_claim(self):
         out = a.models(0.1)
         self.assertEqual(out["isolated_minus_issued_J_active_g"]["null"], ["0", "0"])

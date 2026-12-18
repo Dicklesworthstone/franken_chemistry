@@ -107,6 +107,48 @@ class Reciprocity(unittest.TestCase):
         self.assertIsNone(r.phase_warning(curves, (1, 3), 249, F(".02")))
         self.assertEqual(r.phase_warning(curves, (1, 3), 249, F(".01")), {"crystal": 3, "group": 12})
 
+    def test_asymmetric_grid_uses_correct_lever_and_pure_limits(self):
+        from math import log
+
+        def profile(z):
+            x, y = z
+            # Impose a negative mixing energy well left of the center.
+            self.assertTrue(0 < x < 1)
+            g = -x * y * (3 - x)
+            return g - r.mixing.R * float(r.BATH) * (x * log(x) + y * log(y)), 0, 0
+
+        caps = []
+        for n in (4, 8, 16, 32):
+            result = r.split_grid(profile, n)
+            a, b, f = map(F, (result["x_left"], result["x_right"], result["left_mole_share"]))
+            self.assertEqual(f * a + (1 - f) * b, F(1, 2))
+            self.assertEqual(result["splits"], (n // 2) ** 2)
+            caps.append(F(result["cap_J_mol"]))
+            rev = r.split_grid(lambda z: profile(z[::-1]), n)
+            self.assertEqual(F(rev["cap_J_mol"]), caps[-1])
+            self.assertEqual(F(rev["left_mole_share"]), 1 - f)
+            self.assertEqual(F(rev["x_left"]), 1 - b)
+        self.assertTrue(caps[-1] < caps[0] <= r.split_cap(profile))
+        self.assertNotEqual(f, F(1, 2))
+        for n in (False, 0, 3, 7, 12.0, 512):
+            with self.assertRaises(r.DomainError):
+                r.split_grid(profile, n)
+
+    def test_proof_verifier_checks_row_domain_before_using_a_zero_radius(self):
+        terms = {(1, 3): (F(0), F(0))}
+        row = r.Row(300000, 1, 3, 3, 2000, 6000, -1)
+        for broken in (
+            row._replace(tick=0),
+            row._replace(high=10000),
+            row._replace(high=2000),
+            row._replace(low=-1),
+        ):
+            with self.assertRaises(r.DomainError):
+                r.verify([broken], "both", False, terms, 0, {})
+        for bad in ((0, 0, 0), None, F(0)):
+            with self.assertRaises(r.DomainError):
+                r.verify([row], "both", False, {(1, 3): bad}, 0, {})
+
     def test_shared_calibration_cancels_only_in_proportion_to_signed_weights(self):
         target = {
             "weights": {"a": "3/4", "b": "-1/4"},

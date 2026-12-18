@@ -105,6 +105,40 @@ Physical acquisition belongs to `fc-bd-001-jpuut`. No experiment can be marked c
 - [x] Replay both exposure locks with local source bytes, reverse slots, convert units and compare receipts.
 - [x] Verify nonzero missing-arm exit and rerun the standalone .40 check without archival data.
 
+## Smaller heat panels, temperature dependence and closer liquid splits
+
+- [x] Check the changed revision, 130 source and guide hashes, live owners, outstanding evidence and unblocked work.
+- [x] Rebuild the endpoint LP with explicit solid potentials. Screen all pairs and triples for a smaller test.
+- [x] For `fc-bd-001-opr4m`, reproduce a zero-radius synthetic panel that conflicts with a closer split.
+- [x] Generalize the lever rule to unequal amounts and all 4,096 pairs on a 1/128 grid per binary at 333.15 K.
+- [x] Preserve the earlier split replay. Strengthen the joint heat command, expose split witnesses and reject malformed proofs.
+- [x] Check the asymmetric solution, reversed identities, pure limits, nested grids, changed calibration and counterexample.
+- [x] For `fc-bd-001-nlutn`, derive tight heat separations for absolute readings, a shared offset and a sign comparison.
+- [x] Test all 15 nonempty subsets at both stresses. Verify feasible witnesses, exact dual cancellations and ordering under inclusion.
+- [x] Identify minimal measurements and the effect of endpoint allowance. Keep unmeasured warm mixtures free.
+- [x] For `fc-bd-001-dw3uc`, eliminate affine terms and bound the remaining temperature kernel by integrating over its sign intervals.
+- [x] Check nonlinear Gibbs functions, reference limits, zero crossings, extrapolation, calibration and endpoint slack.
+- [x] Exercise the smaller synthetic heat calculator with consistent and inconsistent panels, missing fields and invalid evidence.
+- [x] Rebuild the smaller-panel results with a separate optimizer, activity derivatives and independent numerical integration.
+- [x] Pin the complete replay, compare shared rows with prior reports and challenge stale and malformed inputs.
+- [x] Recheck recent source changes and holdout handling, run the suite, both audits, decision controls, web tests and lint.
+- [x] Check prior report hashes, links, source manifest, JUnit and scoped diffs. Verify Beads export and update the measurement task.
+
+### Smaller-panel verification
+
+- [x] Match all 16,384 split trials with reversed activities, including all four limiting pairs.
+  Reproduce both eight-binary minima and six synthetic panels within 0.00000058 J/mol.
+- [x] Rebuild 8,188 endpoints, 90 heat distances and five equal-heat thresholds. Independent numerical
+  agreement within 0.00021 J/mol across these 95 optima. Check all 23 Cp enclosures by quadrature.
+- [x] Verify eight accepted synthetic sign tests and seven refusal paths. Check the printed
+  [panel rankings](../../docs/delivery/BD-554/ROUTE_HEAT_PANEL.md), lever amounts and CLI example against the replay.
+- [x] Verify 1,224 tests in 92 files including 292 route tests, 107 web tests and 14 requested replays.
+  Match both audits, 14 decision controls, 38,847 reordered records and the missing-arm refusal.
+- [x] Confirm 133 source and guide hashes, 228 relative links, Ruff and scoped diffs. UBS on 91 files
+  reported zero critical findings and 265 warnings. The prior intermittent coating refusal did not recur.
+- [x] Confirm all nine new acceptance items and reconcile the original 41-issue graph and 133 criteria.
+  Physical acquisition remains open on `fc-bd-001-t0w3r` and `fc-bd-001-jpuut`.
+
 ## Liquid stability and simultaneous calorimetry
 
 - [x] Recheck recent code, suite pins, private inputs, open work and the assumptions behind the proposed heat contrast.

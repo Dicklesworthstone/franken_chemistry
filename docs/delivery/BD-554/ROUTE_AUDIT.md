@@ -69,8 +69,10 @@ optimizing spacing. A missing load or unsupported terminal state leaves utility 
   The weighted predictions are −751.55 and at least +1,319.88 J/mol for that core panel.
   Check [phase stability](ROUTE_LIQUID_SPLIT.md) first. Including all eight clearing binaries at
   ±0.001 and zero extra allowance forces the two L-menthol mixtures above an explicit split
-  at the proposed bath. This contradiction disappears at ±0.01. Neither result establishes
-  device heat or utility.
+  at the proposed bath. This contradiction disappears at ±0.01. A [three-liquid test](ROUTE_HEAT_PANEL.md)
+  cancels an unknown common zero and gives opposite signs under the core assumptions. The audit
+  also checks the tighter grid of 4,096 splits per warm binary. None of these calculations
+  establishes device heat or utility.
 * **.19** — [Selection and custody](ROUTE_HOLDOUT.md) retains 18 synthetic events, including
   three unavailable responses, and two dependent scoring controls. Each panel has 48 independent
   checks of losses and paired differences. The selected reading and reference cost two illustrative
@@ -111,16 +113,18 @@ python3 -IB -Werror planning/tools/check_research_suite.py -j 3 \
   --replay clearing="$CLEARING" --replay clearing-transfer="$CLEARING" \
   --replay clearing-order="$CLEARING" --replay clearing-offsets="$CLEARING" \
   --replay clearing-exchange="$CLEARING" --replay clearing-reciprocity="$CLEARING" \
-  --replay clearing-stability="$CLEARING" --replay density-pressure="$DENSITY" \
+  --replay clearing-stability="$CLEARING" --replay clearing-heat-panel="$CLEARING" \
+  --replay density-pressure="$DENSITY" \
   --replay density-curvature="$DENSITY" --replay density-resolution="$DENSITY" \
   --replay density-screen="$DENSITY" --replay density-calibration="$DENSITY" --replay density-recheck="$DENSITY"
 ```
 
 See [clearing](CLEARING.md#replay) and [density](ROUTE_PRESSURE.md) for archive requirements.
 A missing optional archive produces a typed absence. A requested replay failure stops the audit.
-The audit verifies the full pressure, exchange, order, solvent-offset, paired-branch and liquid
-split reports against their recorded hashes. The last four must refer to the same source and
-masked input. The last two must also use identical comparisons for their shared liquid panels.
+The audit verifies the full pressure, exchange, order, solvent-offset, paired-branch, liquid
+split and heat-panel reports against their recorded hashes. The last five must refer to the
+same source and masked input. The shared clearing comparisons must agree and the tighter split
+grid must preserve the earlier lower bound on the endpoint allowance.
 The JSON includes forecast and release hashes, counts,
 refusals, cancellation weights and deciding observations.
 Keep traces on the build SSD outside Git. The cooperative envelope is eight cores, 16 GiB and

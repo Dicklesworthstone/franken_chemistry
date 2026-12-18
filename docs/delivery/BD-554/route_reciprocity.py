@@ -68,6 +68,26 @@ def exact(x):
     return type(x) in (int, F)
 
 
+def valid_row(row):
+    return (
+        type(row) is Row
+        and all(type(z) is int for z in row)
+        and min(row.tick, row.crystal, row.a, row.b) > 0
+        and row.crystal not in (row.a, row.b)
+        and 0 < row.low < X_SCALE
+        and 0 < row.high < X_SCALE
+        and (row.a != row.b or row.low < row.high)
+    )
+
+
+def clearing_terms(row, index, separate=False):
+    """Integer coordinates for H and S in the shared clearing constraints."""
+    h = [0] * len(index)
+    h[index[key(row.crystal, row.a, separate)]] += (X_SCALE - row.low) ** 2
+    h[index[key(row.crystal, row.b, separate)]] -= (X_SCALE - row.high) ** 2
+    return h, [-row.tick * x for x in h]
+
+
 def verify(rows, mode, separate, terms, bound, weights, *, limits=None, extra=None, multipliers=None):
     """Check the primal in physical units and independently cancel the two partial potentials."""
     limits, extra, multipliers = limits or {}, extra or {}, multipliers or {}
@@ -77,9 +97,7 @@ def verify(rows, mode, separate, terms, bound, weights, *, limits=None, extra=No
         PROOF,
     )
     check(
-        rows
-        and len(rows) == len(set(rows))
-        and all(type(r) is Row and all(type(x) is int for x in r) for r in rows),
+        rows and all(map(valid_row, rows)) and len(rows) == len(set(rows)) and all(map(valid_row, weights)),
         "invalid proof rows",
         PROOF,
     )
@@ -100,7 +118,11 @@ def verify(rows, mode, separate, terms, bound, weights, *, limits=None, extra=No
         set(terms) == {key(r.crystal, j, separate) for r in rows for j in (r.a, r.b)}, "wrong liquid panel", PROOF
     )
     check(
-        all(exact(x) for pair in terms.values() for x in pair) and all(map(exact, extra.values())),
+        all(
+            isinstance(pair, (tuple, list)) and len(pair) == 2 and all(map(exact, pair))
+            for pair in terms.values()
+        )
+        and all(map(exact, extra.values())),
         "inexact witness",
         PROOF,
     )
@@ -156,10 +178,7 @@ def evaluate(rows, mode, *, separate=False, limits=None):
     limits = limits or {}
     check(not limits or (mode == "both" and not separate), "hard constraints need shared H and S", FIX)
     check(
-        rows
-        and mode in MODES
-        and all(type(r) is Row and all(type(z) is int for z in r) for r in rows)
-        and len(rows) == len(set(rows)),
+        rows and mode in MODES and all(map(valid_row, rows)) and len(rows) == len(set(rows)),
         "invalid or repeated comparison",
         FIX,
     )
@@ -188,15 +207,7 @@ def evaluate(rows, mode, *, separate=False, limits=None):
         gaps.append(int(vector[0] * factor))
         columns.append([0] + [int(x * factor) for x in vector[1:]])
     for r in rows:
-        check(
-            r.tick > 0 and r.crystal not in (r.a, r.b) and 0 < r.low < X_SCALE and 0 < r.high < X_SCALE,
-            "invalid binary contrast",
-            FIX,
-        )
-        h = [0] * n
-        h[index[key(r.crystal, r.a, separate)]] += (X_SCALE - r.low) ** 2
-        h[index[key(r.crystal, r.b, separate)]] -= (X_SCALE - r.high) ** 2
-        s = [-r.tick * x for x in h]
+        h, s = clearing_terms(r, index, separate)
         columns.append([1] + (h if mode == "enthalpy" else s if mode == "entropy" else h + s) + [0] * len(extra))
         gaps.append(r.gap)
     bound, v, support, _ = offsets.minimax(columns, gaps)
@@ -281,15 +292,55 @@ def warm(params):
     }
 
 
+def mixing_energy(profile, x):
+    # The continuous pure limits of x ln x and the mixing energy are zero.
+    if x == 0 or x == 1:
+        return F(0)
+    ideal = mixing.R * float(BATH) * (x * log(x) + (1 - x) * log(1 - x))
+    return F(profile([x, 1 - x])[0]) + F(ideal)
+
+
 def split_cap(profile):
-    """Necessary for an equimolar liquid to resist an equal-mole split into 1/4 and 3/4."""
+    """Original replay. Compare against an equal-mole split into 1/4 and 3/4."""
+    gap = (mixing_energy(profile, 0.25) + mixing_energy(profile, 0.75)) / 2 - mixing_energy(profile, 0.5)
+    return F(ceil(16 * UNIT * gap), UNIT)
 
-    def energy(x):
-        ideal = mixing.R * float(BATH) * (x * log(x) + (1 - x) * log(1 - x))
-        return F(profile([x, 1 - x])[0]) + F(ideal)
 
-    # x(1-x) falls by 1/16. Round the permitted A upwards, once.
-    return F(ceil(16 * UNIT * ((energy(0.25) + energy(0.75)) / 2 - energy(0.5))), UNIT)
+def split_grid(profile, n=128):
+    """Tightest necessary equimolar bound on this finite composition grid."""
+    check(type(n) is int and 4 <= n <= 256 and n % 4 == 0, "invalid split grid", FIX)
+    energy = [mixing_energy(profile, i / n) for i in range(n + 1)]
+    m = n // 2
+    # Distances from the feed are i/n and j/n. The lever amounts
+    # are j/(i+j) and i/(i+j). Their variance is ij/n².
+    left = [(energy[m - i] - energy[m]) / i for i in range(1, m + 1)]
+    right = [(energy[m + j] - energy[m]) / j for j in range(1, m + 1)]
+    cap, i, j = min(
+        ((a + b) * n * n / (i + j), i, j) for i, a in enumerate(left, 1) for j, b in enumerate(right, 1)
+    )
+    x, y, amount = F(m - i, n), F(m + j, n), F(j, i + j)
+    gap = amount * energy[m - i] + (1 - amount) * energy[m + j] - energy[m]
+    check(
+        amount * x + (1 - amount) * y == F(1, 2) and gap == cap * (F(1, 2) - x) * (y - F(1, 2)),
+        "invalid lever balance",
+        PROOF,
+    )
+    return {
+        "cap_J_mol": str(F(ceil(UNIT * cap), UNIT)),
+        "x_left": str(x),
+        "x_right": str(y),
+        "left_mole_share": str(amount),
+        "splits": m * m,
+    }
+
+
+def grid_limits(profiles):
+    choices = {label(p): split_grid(fn) for p, fn in profiles.items()}
+    limits = {
+        label(p): Limit({(p, "h"): 1, (p, "s"): -BATH}, F(choices[label(p)]["cap_J_mol"])) for p in profiles
+    }
+    check(all(limits[label(p)].rhs <= split_cap(fn) for p, fn in profiles.items()), "lost reference split", PROOF)
+    return limits, choices
 
 
 def phase_limits(profiles):
@@ -442,7 +493,9 @@ def calorimetry(target, data, *, profiles, rows=None):
         physical=DomainError("independent calorimetry needed", FIX).detail,
     )
     if rows is not None:
-        limits = phase_limits(profiles) | heat_limits(panel, baseline, zero, gain)
+        phases, choices = grid_limits(profiles)
+        result["warm_split_screen"] = choices
+        limits = phases | heat_limits(panel, baseline, zero, gain)
         result["joint"] = evaluate(rows, "both", limits=limits)
         result["constant_H_S_excluded"] = F(result["joint"]["radius_J_mol"]) > 0
         check(hi >= threshold or result["constant_H_S_excluded"], "inconsistent heat limits", PROOF)

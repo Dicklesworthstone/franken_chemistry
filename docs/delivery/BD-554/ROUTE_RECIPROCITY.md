@@ -131,6 +131,9 @@ supplies no experimental estimate of r.
 
 ## A warmer test for the constant H and S model
 
+A [smaller heat panel](ROUTE_HEAT_PANEL.md) can cancel an unknown common zero exactly. Its
+signed combination and assumptions differ from those of the original four-liquid test below.
+
 If A(T) = H−TS holds up to 333.15 K, the enthalpy correction is H/4 at x = ½. Combine
 weights for each liquid. At this higher bath require single liquid phases in all binaries
 and pure reference states, matched composition, pressure and temperature, blank correction
@@ -193,7 +196,7 @@ zero z, common gain error g and individual radius e, the original model requires
 Intersect all four bands and the zero bounds by comparing each lower limit with every upper
 limit. The resulting allowed gains must intersect the gain bounds. For the corrected model
 replace b by b + H/4 for the corresponding liquid. The solver enforces all four bands, both
-shared calibration bounds, the four [split inequalities](ROUTE_LIQUID_SPLIT.md), and the 2,290
+shared calibration bounds, the strongest of [4,096 trial splits per liquid](ROUTE_LIQUID_SPLIT.md#closer-and-asymmetric-splits), and the 2,290
 clearing inequalities for the core panel at ±0.001. Only the clearing endpoints get extra
 allowance. The report gives it in `joint.radius_J_mol`. A zero leaves the finite tests unresolved.
 

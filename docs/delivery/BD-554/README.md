@@ -28,7 +28,7 @@ and optional private study replays.
 | Can any positive-heat crystal curve and a fixed offset per solvent explain the data? | [Check every binary row and the four-reading contradiction](ROUTE_ORDER.md) |
 | Can all solvent pairs agree separately and still fail together? | [Eliminate linear energy offsets with five comparisons](ROUTE_OFFSETS.md) |
 | Can the proposed warm mixtures stay homogeneous? | [Test a mass-conserving liquid split before interpreting the calorimetry](ROUTE_LIQUID_SPLIT.md) |
-| What heat measurements could rule out a correction to the liquid model? | [Test the signed contrast and all four heats with one calibration](ROUTE_RECIPROCITY.md) |
+| What heat measurements could rule out a correction to the liquid model? | [Compare smaller panels and cancel a shared offset](ROUTE_HEAT_PANEL.md) or [test all four heats with bounded calibration](ROUTE_RECIPROCITY.md). |
 | Does a donor substitution isolate the mechanism? | [Compare directional and packing controls](ROUTE_ASSOCIATION.md) |
 | Do the four models reproduce known solutions? | [Check independent solutions and disabled safeguards](ROUTE_LIMITS.md) |
 | Can the held scoring workflow detect a reversed ranking? | [Rehearse the two-stage release](ROUTE_HOLDOUT.md) |
@@ -580,7 +580,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `pressure-joint` | [Shared melting curves and missing inputs](#sharing-pure-melting-curves). Uses the two pinned pressure files. Runs `pressure_transfer.py --joint`. |
 | `clearing`, `clearing-transfer` | [Mixing insert and separate transfer test](CLEARING.md#replay). Reproduce the masked forecasts, including both successes and failures. |
 | `clearing-order`, `clearing-offsets` | [Branch order](ROUTE_ORDER.md) and [simultaneous solvent tests](ROUTE_OFFSETS.md). Use the same clearing workspace. Both analyses follow reveal. |
-| `clearing-exchange`, `clearing-reciprocity`, `clearing-stability` | [Exchange](ROUTE_EXCHANGE.md), [paired branches](ROUTE_RECIPROCITY.md) and [liquid split](ROUTE_LIQUID_SPLIT.md). Same exposed clearing study. |
+| `clearing-exchange`, `clearing-reciprocity`, `clearing-stability`, `clearing-heat-panel` | [Exchange](ROUTE_EXCHANGE.md), [paired branches](ROUTE_RECIPROCITY.md), [liquid split](ROUTE_LIQUID_SPLIT.md) and [heat panels](ROUTE_HEAT_PANEL.md). Same exposed clearing study. |
 | `density-pressure` | [Paired pressure and density sensitivity](ROUTE_PRESSURE.md). Same two archives as `density-curvature`. |
 | `lipid` | [Monoterpenes and two transfer studies](LIPID.md#replay). Checks the frozen forecasts, dose search, all 121 temperatures and four eutectics. |
 | `lipid-window` | [Divided reference](LIPID.md#divided-reference). Same workspace as `lipid`. Runs the post-reveal contrast and bath tests. |
