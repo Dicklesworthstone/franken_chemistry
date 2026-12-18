@@ -445,6 +445,26 @@ mod tests {
     }
 
     #[test]
+    fn admission_reports_only_checks_that_ran_on_this_formula() {
+        for formula in ["C9H6N2O2", "H2O", "C6H12O6", "C2H6O2", "CuSO4·5H2O"] {
+            let (out, status) = admit(&format!("formula {formula}\nsubmit honest"));
+            assert_eq!(status, 0, "{out}");
+            assert!(out.contains("\"effective_passes\":2,"), "{out}");
+            assert!(out.contains("\"independent_checks\":[{\"checker\":\"K-VER\""), "{out}");
+            assert!(out.contains("\"checker\":\"fchem-xcheck\""), "{out}");
+            assert_eq!(out.matches("\"outcome\":\"passed\"").count(), 2, "{out}");
+            println!("{out}");
+        }
+        let (labelled, status) = admit("formula [2]H2O");
+        assert_eq!(status, 0, "{labelled}");
+        assert!(labelled.contains("\"effective_passes\":1,"), "{labelled}");
+        assert!(labelled.contains("\"outcome\":\"xcheck/isotope-label\""), "{labelled}");
+        let (refused, status) = admit("formula H2O\nsubmit wide");
+        assert_eq!(status, 2, "{refused}");
+        assert!(!refused.contains("effective_passes"), "{refused}");
+    }
+
+    #[test]
     fn kver_admits_only_its_own_recomputed_interval() {
         let (ok, status) = admit("formula H2O\nunit g/mol\nsubmit honest");
         assert_eq!(status, 0, "{ok}");

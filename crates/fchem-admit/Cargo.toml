@@ -14,8 +14,14 @@ fchem-claim.workspace = true
 fchem-elements.workspace = true
 fchem-formula.workspace = true
 fchem-formulation.workspace = true
+# Independent exact endpoint comparison only. No dependency back into the K-VER implementation.
+fchem-xcheck.workspace = true
 # fs-evidence: FD-02, the upstream AdmissionVerifier / AdmittedColor owner (§6.2, §7.1); same pinned rev as fchem-claim.
 fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[build-dependencies]
+# Source-tree and table digests for the verification passes on each receipt.
+fs-blake3.workspace = true
 
 [dev-dependencies]
 # The reported fixture door: K-OBS refusal fixtures need `Measured` claims before BD-151's ingest path exists.

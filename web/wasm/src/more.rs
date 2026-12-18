@@ -35,6 +35,21 @@ pub fn molar_mass_json(formula: &str) -> String {
     }
 }
 
+fn checks_json(record: &fchem_admit::AdmissionRecord) -> String {
+    let dependencies = |entries: &[(&str, &str)]| {
+        entries.iter().map(|(name, hash)| format!("{}:{}", json_string(name), json_string(hash)))
+            .collect::<Vec<_>>().join(",")
+    };
+    let checks = record.independent_checks().iter().map(|check| {
+        format!(
+            "{{\"checker\":{},\"code\":{{{}}},\"tables\":{{{}}},\"toolchain\":{},\"outcome\":{}}}",
+            json_string(check.checker), dependencies(check.code), dependencies(check.tables),
+            json_string(check.toolchain), json_string(check.outcome.as_str()),
+        )
+    }).collect::<Vec<_>>().join(",");
+    format!("\"independent_checks\":[{checks}],\"effective_passes\":{}", record.effective_passes())
+}
+
 /// Ask K-VER to admit a molar-mass claim as `Verified`.
 ///
 /// Lines: `formula F`, `unit g/mol|kg/mol`, `submit honest|wide|narrow|shift|model`. `honest` submits K-VER's own
@@ -126,22 +141,19 @@ pub fn admit(text: &str) -> (String, u8) {
                 _ => return refusal("FCHEM-IO-BRIDGE", "the admitted colour is not Verified", &[], &numbers),
             };
             let receipt = admission.handle().receipt();
-            let (table, predicate, inputs) = match admitter.record(receipt) {
-                Some(record) => {
-                    let p = record.proposition();
-                    (
-                        p.table.as_ref().map_or_else(|| "null".to_string(), |t| json_string(&t.display())),
-                        json_string(&p.predicate),
-                        p.inputs.len(),
-                    )
-                }
-                None => ("null".to_string(), "null".to_string(), 0),
+            let Some(record) = admitter.record(receipt) else {
+                return invalid("missing K-VER receipt");
             };
+            let p = record.proposition();
+            let table = p.table.as_ref().map_or_else(|| "null".to_string(), |t| json_string(&t.display()));
+            let predicate = json_string(&p.predicate);
+            let inputs = p.inputs.len();
             (
                 format!(
-                    "{{\"schema\":\"fchem.admit.v1\",\"ok\":true,\"colour\":\"Verified\",\"admitted\":{{\"lo\":{a_lo},\"hi\":{a_hi}}},\"receipt\":{},\"policy\":{},\"table\":{table},\"predicate\":{predicate},\"inputs\":{inputs}{numbers}}}",
+                    "{{\"schema\":\"fchem.admit.v1\",\"ok\":true,\"colour\":\"Verified\",\"admitted\":{{\"lo\":{a_lo},\"hi\":{a_hi}}},\"receipt\":{},\"policy\":{},\"table\":{table},\"predicate\":{predicate},\"inputs\":{inputs},{}{numbers}}}",
                     json_string(&receipt.to_string()),
                     json_string(&admitter.policy().display()),
+                    checks_json(record),
                 ),
                 0,
             )

@@ -10,8 +10,11 @@ Journey step served: none (CI gate crate; exempt from the 14-day journey freeze 
 
 Module families: [bundle, check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_durability_horizon, check_gates,
 check_journey_coverage, check_layers, check_leads, check_licenses, check_maturity, check_oracles, check_runtime_identity,
-check_schedule, check_scope, check_slots, check_stack_lock, check_substrate, ci, det_lints, dsr, journey, json, loc,
-plan, ratchet, registry_toml, schedule, scorecards, upstream_audit].
+check_schedule, check_scope, check_slots, check_stack_lock, check_status_fields, check_substrate, check_test_liveness,
+ci, det_lints, dsr, journey, json, loc, plan, ratchet, registry_toml, schedule, scorecards, upstream_audit].
+
+`check-status-fields` (FW-56.03) flags status fields and setters that bypass derivation.
+`check-test-liveness` (FW-60.04) flags ineffective tests and production placeholders.
 
 In BD-017, `xtask` delivers the subcommand dispatcher, a reusable std-only minimal TOML reader (`registry_toml`),
 a strict std-only RFC 8259 JSON reader (`json`), the typed parser and canonical serializer for

@@ -125,6 +125,25 @@ fn sweep_json(s: &FloorSweep) -> String {
     )
 }
 
+/// An honest PD-04-shaped ladder: PD-04's three pre-asymptotic orders, a random asymptotic order p in [0.5, 4.0] for
+/// the last two, a random ratio r in [1.5, 4.0] and random scales. Returns the ladder, p and r.
+fn pd04_shaped(rng: &mut Rng) -> (Ladder, f64, f64) {
+    let p = rng.unit_range(0.5, 4.0);
+    let r = rng.unit_range(1.5, 4.0);
+    let mut orders = PD04_T_LOCAL_ORDERS;
+    let n_orders = orders.len();
+    orders[n_orders - 2] = p;
+    orders[n_orders - 1] = p;
+    let mut hs = vec![10_f64.powf(rng.unit_range(-2.0, 0.0))];
+    let mut es = vec![10_f64.powf(rng.unit_range(-6.0, -1.0))];
+    for q in orders {
+        let (h, err) = (hs[hs.len() - 1], es[es.len() - 1]);
+        hs.push(h / r);
+        es.push(err / r.powf(q));
+    }
+    (Ladder::new(hs, es).expect("valid ladder"), p, r)
+}
+
 fn orders_json(orders: &[f64]) -> String {
     format!(
         "[{}]",
@@ -282,21 +301,7 @@ fn cg1_02_property_rerun_on_pd04_shaped_ladders() {
     let base = base_seed();
     for i in 0..CASES {
         let seed = case_seed(base, i);
-        let mut rng = Rng::new(seed);
-        let p = rng.unit_range(0.5, 4.0);
-        let r = rng.unit_range(1.5, 4.0);
-        let mut orders = PD04_T_LOCAL_ORDERS;
-        let n_orders = orders.len();
-        orders[n_orders - 2] = p;
-        orders[n_orders - 1] = p;
-        let mut hs = vec![10_f64.powf(rng.unit_range(-2.0, 0.0))];
-        let mut es = vec![10_f64.powf(rng.unit_range(-6.0, -1.0))];
-        for q in orders {
-            let (h, err) = (hs[hs.len() - 1], es[es.len() - 1]);
-            hs.push(h / r);
-            es.push(err / r.powf(q));
-        }
-        let ladder = Ladder::new(hs, es).expect("valid ladder");
+        let (ladder, p, r) = pd04_shaped(&mut Rng::new(seed));
         let honest = e
             .rule
             .honest_claim(&ladder)
@@ -420,6 +425,173 @@ fn cg1_02_inflated_bound_reports_a_floor_above_its_claim_and_fails() {
             .extra("sweep", sweep_json(&s))
             .extra("detection_floor", json_f64(floor))
             .extra("verdict", json_str("FAIL")),
+    );
+    log.finish();
+}
+
+/// FW-60.02 null run: unit changes for h (none, mm, µm, km, in, ft, seconds to hours, seconds to ns) and for the
+/// error norm (none, mK, a °F difference, percent, ppm). A local order depends only on ratios, so none may move a
+/// verdict.
+const H_UNITS: [(&str, f64); 8] = [
+    ("1", 1.0),
+    ("mm", 1e3),
+    ("um", 1e6),
+    ("km", 1e-3),
+    ("in", 1.0 / 0.0254),
+    ("ft", 1.0 / 0.3048),
+    ("hour", 1.0 / 3600.0),
+    ("ns", 1e9),
+];
+const E_UNITS: [(&str, f64); 5] = [
+    ("1", 1.0),
+    ("mK", 1e3),
+    ("degF", 1.8),
+    ("percent", 100.0),
+    ("ppm", 1e6),
+];
+
+fn shortest(x: f64) -> f64 {
+    format!("{x}").parse().expect("a decimal f64")
+}
+
+fn sig17(x: f64) -> f64 {
+    format!("{x:.16e}").parse().expect("a decimal f64")
+}
+
+fn sig16(x: f64) -> f64 {
+    format!("{x:.15e}").parse().expect("a decimal f64")
+}
+
+/// Decimal serializations: shortest round trip, 17 significant digits (exact), 16 (off by at most a few ULPs).
+const DECIMALS: [(&str, fn(f64) -> f64); 3] =
+    [("shortest", shortest), ("17", sig17), ("16", sig16)];
+
+fn map(xs: &[f64], f: impl Fn(f64) -> f64) -> Vec<f64> {
+    xs.iter().map(|&x| f(x)).collect()
+}
+
+/// The meaning-preserving variants of `ladder`: every unit pair applied, every unit pair applied and undone, and
+/// every decimal serialization. 83 in all.
+fn null_variants(ladder: &Ladder) -> Vec<(String, Vec<f64>, Vec<f64>)> {
+    let mut out = Vec::new();
+    for (hn, hk) in H_UNITS {
+        for (en, ek) in E_UNITS {
+            out.push((
+                format!("scale:{hn}:{en}"),
+                map(ladder.hs(), |x| x * hk),
+                map(ladder.errors(), |x| x * ek),
+            ));
+            out.push((
+                format!("round-trip:{hn}:{en}"),
+                map(ladder.hs(), |x| x * hk / hk),
+                map(ladder.errors(), |x| x * ek / ek),
+            ));
+        }
+    }
+    for (name, f) in DECIMALS {
+        out.push((
+            format!("decimal:{name}"),
+            map(ladder.hs(), f),
+            map(ladder.errors(), f),
+        ));
+    }
+    out
+}
+
+/// FW-60.02: CG1-02 on null inputs. PD-04 and 63 PD-04-shaped honest ladders, each under the 83 variants of
+/// `null_variants`. Every variant must be admitted, qualify the same window, report the same order within the
+/// enclosure and pass. The largest honest range residual is recorded with its margin to the bound, and must stay within
+/// the entry's `honest_residual`. Planted: a gate that also refuses any claim whose finest error exceeds an absolute
+/// threshold (set so every base passes) depends on units, and the same variants raise false alarms on it.
+///
+/// Row permutations are not a variant here: `Ladder::new` refuses any h that is not strictly decreasing, so a permuted
+/// ladder never reaches the gate.
+#[test]
+fn cg1_02_null_variants_raise_no_false_alarm() {
+    let e = entry();
+    let seed = base_seed();
+    let mut bases = vec![("pd04".to_string(), pd04_t_ladder())];
+    for i in 0..63 {
+        let (ladder, _, _) = pd04_shaped(&mut Rng::new(case_seed(seed, i)));
+        bases.push((format!("shaped/{i}"), ladder));
+    }
+    let threshold = bases
+        .iter()
+        .map(|(_, l)| l.errors()[l.len() - 1])
+        .fold(0.0_f64, f64::max);
+    let planted = |claim: OrderClaim| {
+        claim.ladder.errors()[claim.ladder.len() - 1] > threshold
+            || e.rule.audit(&StateView::OrderClaim(claim)) != AuditVerdict::Pass
+    };
+    let (mut variants, mut planted_alarms) = (0_u64, 0_u64);
+    let (mut range_max, mut drift_max) = (0.0_f64, 0.0_f64);
+    let mut alarms = Vec::new();
+    for (base_name, base) in &bases {
+        let want = e
+            .rule
+            .honest_claim(base)
+            .unwrap_or_else(|| panic!("stage cg1-02/null: {base_name} does not qualify"));
+        assert!(
+            !planted(want.clone()),
+            "the planted gate must pass {base_name}"
+        );
+        for (name, hs, errors) in null_variants(base) {
+            variants += 1;
+            let at = format!("{base_name}/{name}");
+            let Ok(ladder) = Ladder::new(hs, errors) else {
+                alarms.push(format!("{at}: refused at admission"));
+                continue;
+            };
+            let Some(claim) = e.rule.honest_claim(&ladder) else {
+                alarms.push(format!("{at}: did not qualify"));
+                continue;
+            };
+            if (claim.first_level, claim.last_level) != (want.first_level, want.last_level) {
+                alarms.push(format!("{at}: the qualified window moved"));
+            }
+            let drift = (claim.reported - want.reported).abs();
+            drift_max = drift_max.max(drift);
+            if exceeds(drift, e.enclosure) {
+                alarms.push(format!("{at}: the order moved by {drift}"));
+            }
+            let (range, _, _) = e.rule.residuals(&claim).expect("residuals");
+            range_max = range_max.max(range);
+            if planted(claim.clone()) {
+                planted_alarms += 1;
+            }
+            if e.rule.audit(&StateView::OrderClaim(claim)) != AuditVerdict::Pass {
+                alarms.push(format!("{at}: the audit failed"));
+            }
+        }
+    }
+    assert!(
+        alarms.is_empty(),
+        "stage cg1-02/null: {} false alarms over {variants} variants, first {:?}",
+        alarms.len(),
+        &alarms[..alarms.len().min(5)]
+    );
+    assert!(
+        !exceeds(range_max, e.honest + e.enclosure),
+        "largest honest residual {range_max} vs recorded {}",
+        e.honest
+    );
+    assert!(
+        planted_alarms > 0,
+        "the unit-dependent planted gate raised no false alarm, so this run cannot see one"
+    );
+    let mut log = Log::new("fw60_02_null.jsonl");
+    log.push(
+        LogLine::check("BD-001", "FW-60.02/cg1-02/null-variants", log.started)
+            .input("tolerances", b3(TOLERANCES.as_bytes()))
+            .input("generator", b3(include_str!("cg1_02.rs").as_bytes()))
+            .input("seed", seed_input(seed))
+            .extra("bases", format!("{}", bases.len()))
+            .extra("variants", format!("{variants}"))
+            .extra("false_alarms", format!("{}", alarms.len()))
+            .extra("honest_residual_max", json_f64(range_max))
+            .extra("margin_to_bound", json_f64(e.bound - range_max))
+            .extra("order_drift_max", json_f64(drift_max))
+            .extra("planted_false_alarms", format!("{planted_alarms}")),
     );
     log.finish();
 }

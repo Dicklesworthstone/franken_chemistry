@@ -25,6 +25,20 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
     (OPEN-CLM-01 default).
   - `resolve(handle, claim, query)` re-resolves an admission at a use (§7.3). `revoke(receipt)` deactivates a receipt.
     `record(receipt)` reads a receipt. `reimport(frame)` never trusts authority read from bytes.
+- `AdmissionRecord::independent_checks()` lists each attempted computation, including disagreements and unavailable
+  comparisons. `effective_passes()` counts the largest subset of passing checks with disjoint implementation and
+  table fingerprints (FW-58.04). A shared crate name, source tree or table digest prevents double counting.
+  Each source tree hashes sorted crate-relative Rust paths under `src/` and the admission build script, each path
+  followed by a zero byte and the file's raw BLAKE3 digest. The receipt id binds these entries and the compiler and
+  target under row schema 2. Rebuilds can change the receipt id without changing the claim digest or policy.
+  - For molar mass, `fchem-xcheck` parses the original formula and compares both exact rational endpoints in the
+    requested unit. It has separate transcriptions of the same CIAAW and CODATA references. Neither those shared
+    publications nor the shared Rust toolchain supplies independent evidence. This comparison does not cover
+    outward rounding, isotope masses, physical samples or admission itself. Other families record K-VER alone.
+  - An unavailable or disagreeing second check adds no pass. Requiring agreement for admission remains an owner
+    decision (`fc-bd-001-froji`). P-FCHEM-ADMIT-1 still applies.
+  - See `tests/independent_checks.rs::site_formulas_have_two_passes_in_either_unit` and
+    `tests/independent_checks.rs::unsupported_isotopes_and_other_families_do_not_borrow_agreement`.
 - `enclosure::Definition` names the four K-VER families: `MolarMass` (atomic-weight intervals), `SimplexFraction` and
   `PuStoichiometry` (exact equivalent and stoichiometric ratios, G-VV-CG0-04), `ReactionBalance` (element and charge
   balance, G-VV-CG0-01) and `MassUnitConversion` (IW-05).
@@ -139,6 +153,7 @@ single-ISA branch.
 |---|---|---|---|---|---|
 | `PolicyFingerprint::{of, current, id, display, b3}`, `DecisionKind::{as_str, parse}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Definition::{id, family}`, `ClaimDigest::{of, field, first_difference, hex}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `AdmissionRecord::{independent_checks, effective_passes}` and receipt identity with the recorded build inputs | ExactValue | none | same-isa | none | fixed source, tables, compiler and target |
 | `Definition::recompute`, `Admitter::admit_kver` for `SimplexFraction`, point-input `PuStoichiometry`, `ReactionBalance`, point `MassUnitConversion` (exact rational; outward `f64` rendering) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Definition::recompute`, `Admitter::admit_kver` for `MolarMass` and interval `MassUnitConversion` (fs-ivl outward rounding), and `PuStoichiometry` over input ranges (an exact rational interval; §45.5 rule 3, PD-483) | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `Admitter::{resolve, revoke, record, reimport}`, `AdmittedScope::admits`, `Query`, `ClaimAdmissionHandle::{receipt, claim, scope, to_json}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
@@ -150,15 +165,17 @@ single-ISA branch.
 ## Cancellation behavior
 
 Synchronous and bounded: no async operation, no I/O, no polling. Each recomputation is one bounded call into
-`fchem-elements`, `fchem-formula` or `fchem-formulation` under their own size caps.
+`fchem-elements`, `fchem-formula` or `fchem-formulation` under their own size caps. For molar mass the verifier
+also passes the accepted input to `fchem-xcheck` once, before issuing the receipt.
 
 ## Unsafe boundary
 
 `#![forbid(unsafe_code)]` at the crate root with zero `allow(unsafe_code)` in first-party source (INV-SUB-08; §44.5).
 
 Trusted boundary: Rust `std` and the dependencies declared in `registries/trusted-boundary.toml` (§44.5). Direct
-dependencies: `fchem-claim`, `fchem-elements`, `fchem-formula`, `fchem-formulation` and FrankenSim `fs-evidence` at
-the pinned rev (FD-02).
+dependencies include `fchem-claim`, `fchem-elements`, `fchem-formula`, `fchem-formulation`,
+[`fchem-xcheck`](../fchem-xcheck/CONTRACT.md) and FrankenSim `fs-evidence` at the pinned rev (FD-02).
+The build script uses the pinned `fs-blake3` to identify the sources and embedded tables.
 
 ## Feature flags
 

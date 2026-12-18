@@ -230,7 +230,7 @@ fn mint_refuses_an_unsound_bound_and_mints_the_declared_one() {
     for (name, planted) in plants {
         let mut admitter = Admitter::new();
         let refusal = admitter
-            .mint(&claim, planted)
+            .mint(&claim, &def, planted)
             .expect_err("an unsound bound never mints Verified");
         assert_eq!(
             refusal.code,
@@ -258,7 +258,7 @@ fn mint_refuses_an_unsound_bound_and_mints_the_declared_one() {
     }
     let mut admitter = Admitter::new();
     let admission = admitter
-        .mint(&claim, honest_rec.clone())
+        .mint(&claim, &def, honest_rec.clone())
         .expect("the declared VerifiedInterval bound mints");
     assert_eq!(
         admission.colour().admitted_color(),

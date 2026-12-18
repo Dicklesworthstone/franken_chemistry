@@ -10,6 +10,7 @@ pub mod evidence;
 #[cfg(test)]
 mod tests;
 
+use crate::admit::checks::{self, CheckFingerprint};
 use crate::admit::digest::hash_as;
 use crate::admit::{
     AdmissionReceiptId, AdmissionRecord, AdmittedScope, ClaimAdmissionHandle, ClaimDigest, Query,
@@ -32,7 +33,7 @@ use fs_evidence::{
 use std::collections::BTreeMap;
 
 /// Schema version of this crate's admission rows, bound into every upstream receipt.
-pub const ROW_SCHEMA_VERSION: u32 = 1;
+pub const ROW_SCHEMA_VERSION: u32 = 2;
 
 /// A claim value K-VER can compare with the recomputed enclosure.
 pub trait KverValue: ClaimValue {
@@ -215,7 +216,7 @@ impl Admitter {
         Self::kver_eligible(claim)?;
         let recomputed = request.definition.recompute()?;
         Self::kver_matches(claim, &recomputed)?;
-        self.mint(claim, recomputed)
+        self.mint(claim, request.definition, recomputed)
     }
 
     /// The minting step of K-VER. §45.5 rule 5 runs first: `Verified` only when the recomputation's bound provenance
@@ -225,6 +226,7 @@ impl Admitter {
     fn mint<T: ClaimValue>(
         &mut self,
         claim: &ChemClaim<T>,
+        definition: &Definition,
         recomputed: Recomputed,
     ) -> Result<Admission> {
         require_sound_bound(&recomputed.bound).map_err(Refusal::bound_unproven)?;
@@ -242,6 +244,8 @@ impl Admitter {
         let policy = PolicyFingerprint::current();
         let digest = ClaimDigest::of(claim);
         let scope = AdmittedScope::new(DecisionKind::KVer, recomputed.proposition.scope());
+        // FW-58.04 records agreement without changing P-FCHEM-ADMIT-1.
+        let independent_checks = checks::record(definition, &recomputed);
         self.issued += 1;
         let id = receipt_id(
             DecisionKind::KVer,
@@ -249,6 +253,7 @@ impl Admitter {
             policy,
             &digest,
             &recomputed,
+            &independent_checks,
             self.issued,
         );
         self.store.insert(
@@ -260,6 +265,7 @@ impl Admitter {
                 claim: digest,
                 scope: scope.clone(),
                 proposition: recomputed.proposition,
+                independent_checks,
                 sequence: self.issued,
                 active: true,
             },
@@ -467,6 +473,7 @@ fn receipt_id(
     policy: PolicyFingerprint,
     digest: &ClaimDigest,
     recomputed: &Recomputed,
+    checks: &[CheckFingerprint],
     sequence: u64,
 ) -> AdmissionReceiptId {
     let mut e = Encoder::new();
@@ -475,6 +482,11 @@ fn receipt_id(
     e.field(&policy.id());
     e.raw(digest.as_bytes());
     e.field(&recomputed.proposition.definition);
+    e.field(&ROW_SCHEMA_VERSION);
+    e.field(&(checks.len() as u64));
+    for check in checks {
+        check.encode(&mut e);
+    }
     e.field(&sequence);
     hash_as(e.finish())
 }

@@ -15,6 +15,7 @@
 //! }
 //! ```
 
+pub mod checks;
 pub mod digest;
 pub mod render;
 
@@ -153,6 +154,7 @@ pub struct AdmissionRecord {
     pub(crate) claim: ClaimDigest,
     pub(crate) scope: AdmittedScope,
     pub(crate) proposition: Proposition,
+    pub(crate) independent_checks: Vec<checks::CheckFingerprint>,
     pub(crate) sequence: u64,
     pub(crate) active: bool,
 }
@@ -186,6 +188,16 @@ impl AdmissionRecord {
     /// The conditional proposition: table version, predicate and input claims (§7.1; D12).
     pub fn proposition(&self) -> &Proposition {
         &self.proposition
+    }
+
+    /// All attempted checks, including disagreements and unavailable comparisons.
+    pub fn independent_checks(&self) -> &[checks::CheckFingerprint] {
+        &self.independent_checks
+    }
+
+    /// Maximum number of passing computations with disjoint code and table transcriptions.
+    pub fn effective_passes(&self) -> usize {
+        checks::effective_passes(self.independent_checks())
     }
 
     /// The store's issue order; every admission, including a re-admission, gets a new receipt.
