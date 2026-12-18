@@ -1,0 +1,278 @@
+{
+  "action": "Measure isotope-resolved spectra for the candidate sites.",
+  "admitted": false,
+  "candidates": [
+    {
+      "canonical": "C(=O)OC[13C](C)=O",
+      "eligible": true,
+      "index": 0,
+      "minimum_gap_cm": 44.78538932662832,
+      "minimum_responsive_gap_cm": 44.598172816348324,
+      "molecule_id": "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d"
+    },
+    {
+      "canonical": "C(CO[13CH]=O)(C)=O",
+      "eligible": true,
+      "index": 3,
+      "minimum_gap_cm": 46.019701895759226,
+      "minimum_responsive_gap_cm": 44.00031161996935,
+      "molecule_id": "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce"
+    }
+  ],
+  "colour": "Estimated",
+  "grants": [],
+  "imaginary_modes": true,
+  "input": "CC(=O)COC=O",
+  "method": "gas PBE/def2-SVP, density fitting, grid 1, fixed-grid Hessian and responsive two-mode check",
+  "parent": "C(COC=O)(C)=O",
+  "parent_id": "fchem:molecule:88ea88f2bb2b61de88d2ceec4ef1211d66f6b862b2fef141a014ee7fb585f0d1",
+  "reason": "No unique placement survives both geometry and derivative checks.",
+  "refusal": "FCHEM-RUNG-OUT-OF-DOMAIN",
+  "runs": [
+    {
+      "electronic_hartree": -380.9910943341955,
+      "gradient_max_au": 1.8909264140276605e-05,
+      "hessian_sha256": "182fafee5bb87733f6490e35c7992bd98cf9dc8938817ba928e9c85e38cdba8d",
+      "parent": {
+        "bonds": [
+          [
+            0,
+            6
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "frequencies": [
+          1776.800001687694,
+          1795.989601529926
+        ],
+        "minimum": -317.74661608164564,
+        "stretch": [
+          [
+            0.056719977127513116,
+            0.08325804816408552
+          ],
+          [
+            0.08533572901111888,
+            0.0551583863476669
+          ]
+        ]
+      },
+      "rank": 0,
+      "responsive": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "asymmetry": 0.000236502791900389,
+          "fixed": 49.60172997869245,
+          "gap": 47.33219027202904
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "asymmetry": 0.00010439169910735025,
+          "fixed": 44.78538932662832,
+          "gap": 44.598172816348324
+        },
+        "parent": {
+          "asymmetry": 3.3280694364454315e-05,
+          "fixed": 19.189599842231928,
+          "gap": 18.194103550570844
+        }
+      },
+      "steps": 56,
+      "strengths": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "squared_slopes": [
+            0.21641153777056793,
+            0.13044303525031883
+          ],
+          "weaker_over_stronger": 0.6027545323789993
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "squared_slopes": [
+            0.12632664047304107,
+            0.22947748852993696
+          ],
+          "weaker_over_stronger": 0.5504968756731049
+        },
+        "parent": {
+          "squared_slopes": [
+            0.19308218171818423,
+            0.16964125545430625
+          ],
+          "weaker_over_stronger": 0.8785961187340865
+        }
+      },
+      "substitutions": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "fractions": [
+            [
+              0.03790370540053134,
+              0.9620962945994688
+            ],
+            [
+              0.9669537021446947,
+              0.03304629785530538
+            ]
+          ],
+          "frequencies": [
+            1740.4866721876112,
+            1790.0884021663037
+          ],
+          "minimum": -317.53028154070597,
+          "passes": true,
+          "separation": 49.60172997869245
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "fractions": [
+            [
+              0.9552305112106045,
+              0.04476948878939545
+            ],
+            [
+              0.04282677457816111,
+              0.9571732254218389
+            ]
+          ],
+          "frequencies": [
+            1741.6302842147436,
+            1786.415673541372
+          ],
+          "minimum": -317.522719704607,
+          "passes": true,
+          "separation": 44.78538932662832
+        }
+      },
+      "versions": {
+        "numpy": "2.5.5",
+        "pyscf": "2.15.0",
+        "rdkit": "2026.09.3",
+        "scipy": "1.18.1"
+      }
+    },
+    {
+      "electronic_hartree": -380.9910830389755,
+      "gradient_max_au": 1.3795435903851683e-05,
+      "hessian_sha256": "6a726f95ff859bde0b19616253ef1a3232af7ab3c4b8a0300fdb4becfd7f18d5",
+      "parent": {
+        "bonds": [
+          [
+            0,
+            6
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "frequencies": [
+          1775.036384289351,
+          1793.9534171872235
+        ],
+        "minimum": -307.7432688168047,
+        "stretch": [
+          [
+            0.07117902145641784,
+            0.06916333463119675
+          ],
+          [
+            0.07086231156863669,
+            0.06926031078289445
+          ]
+        ]
+      },
+      "rank": 1,
+      "responsive": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "asymmetry": 0.0008319019937454323,
+          "fixed": 46.019701895759226,
+          "gap": 44.00031161996935
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "asymmetry": 3.042424552554517e-06,
+          "fixed": 48.39220227841429,
+          "gap": 47.38321299091581
+        },
+        "parent": {
+          "asymmetry": 1.0696506228320555e-05,
+          "fixed": 18.91703289787256,
+          "gap": 19.070960792553024
+        }
+      },
+      "steps": 94,
+      "strengths": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "squared_slopes": [
+            0.2152508744001842,
+            0.13087917225608187
+          ],
+          "weaker_over_stronger": 0.608030850609961
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "squared_slopes": [
+            0.12564265771539807,
+            0.2294252505575179
+          ],
+          "weaker_over_stronger": 0.5476409305866659
+        },
+        "parent": {
+          "squared_slopes": [
+            0.18170344405882521,
+            0.18007104096400298
+          ],
+          "weaker_over_stronger": 0.9910161136280182
+        }
+      },
+      "substitutions": {
+        "fchem:molecule:04ff09a82901ec6764d341ed03d15a83418dfe7383354cacdd31621acb1fbcce": {
+          "fractions": [
+            [
+              0.044861528373950806,
+              0.9551384716260491
+            ],
+            [
+              0.9608001156034175,
+              0.03919988439658256
+            ]
+          ],
+          "frequencies": [
+            1740.388891169816,
+            1786.4085930655751
+          ],
+          "minimum": -307.6186327472947,
+          "passes": true,
+          "separation": 46.019701895759226
+        },
+        "fchem:molecule:1bc8fef203a63acb4f9b5eff956a92a7ca0864b1a611b9ff49b2ff31e82b079d": {
+          "fractions": [
+            [
+              0.9613538980014285,
+              0.03864610199857159
+            ],
+            [
+              0.03693484376716872,
+              0.9630651562328313
+            ]
+          ],
+          "frequencies": [
+            1737.9447692905087,
+            1786.336971568923
+          ],
+          "minimum": -307.5445960561477,
+          "passes": true,
+          "separation": 48.39220227841429
+        }
+      },
+      "versions": {
+        "numpy": "2.5.5",
+        "pyscf": "2.15.0",
+        "rdkit": "2026.09.3",
+        "scipy": "1.18.1"
+      }
+    }
+  ],
+  "schema": "fchem.research.carbonyl-screen.v1",
+  "scope": "Spectral separation only. No stable minimum, synthesis, yield, solution spectrum or mechanism established.",
+  "selected": null,
+  "units": "cm^-1 for frequencies and gaps",
+  "wasm_sha256": "e1d22e342e9698927f3d1c5e4b06ba66a31835525e4fd4901ffa4b505cb94095"
+}
