@@ -2,8 +2,8 @@
 
 **One useful lead and one failed design.** Three straight-chain fatty-acid pairs gave encouraging
 predictions of the temperature at which the last crystal disappears. Branched dicarboxylic acids
-gave an important failure. Prioritize a direct test of a four-acid fill against a 50:50 control.
-Keep the other candidate on hold.
+gave an important failure. Test the four-acid fill against its reverse ratio and equal parts.
+No recipe met every target under all five sets of inputs. Keep the diacid candidate on hold.
 
 All model values are **Estimated**. No experiment was performed in a laboratory, no material was
 synthesized, no validation grant was issued and no chemical novelty or priority was established.
@@ -51,6 +51,35 @@ The binary systems are published. A [prior composition patent](https://patents.g
 also illustrates how broad the phase-change field is. A limited literature search did not establish
 priority for this arrangement. The candidate is a new hypothesis in this investigation.
 
+## Reversing the ratio gives a sharper test
+
+Substituting measured pure properties after selecting the recipe changes the prediction for
+equal parts. Most strikingly, one estimate puts both the pool and the equal control below 35 °C.
+Here are the estimated temperatures for the same two stocks in °C. Each column heading is the
+mass percentage of A. No pooled measurement entered these calculations.
+
+| Pure properties | 35% | 50% | 65% | 65% minus 35%, K |
+|---|---:|---:|---:|---:|
+| Neighbor model | 32.03 | 36.79 | 41.58 | 9.55 |
+| Affine model | 32.33 | 38.38 | 43.22 | 10.90 |
+| Direct 2017 values where available | 34.03 | 34.95 | 40.05 | 6.02 |
+| Costa melting points, estimated heats | 32.34 | 37.87 | 42.69 | 10.35 |
+| Costa melting points, available 2017 heats | 34.28 | 36.59 | 41.74 | 7.47 |
+
+The [2017 study](https://doi.org/10.1016/j.fluid.2017.04.007) supplies C12, C14 and C18.
+Missing C8 properties use the neighbor estimate. The last two rows use all four melting
+temperatures from the [2009 paper](https://path.web.ua.pt/file/j.tca.2009.06.018.pdf).
+These are deliberately exposed inputs for sensitivity analysis only. The five estimates
+share one thermodynamic model. Their range cannot quantify uncertainty.
+
+Across all five sets, 10 of 6,039 recipes meet the three temperature targets within 3 K,
+21 achieve both the 3 K equal-pool separation and the two successive 5 K gaps, and 22
+straddle 35 °C as intended. **Zero meet all three conditions together.** The reverse ratio
+was added after seeing sensitivity to the pure values. It preserves average elemental
+composition and is predicted to clear at least 6.02 K later in each paired calculation
+(rounded). This comparison tests the effect of composition with a larger expected signal.
+The 50:50 control still tests which predictions break down. Neither outcome is known.
+
 ## The decisive next measurement
 
 Bead `fc-bd-001-shtx1` tracks this prospective test. The following criteria are proposed before
@@ -58,10 +87,11 @@ any new experiments. An independent lab would need to freeze specimen identities
 the blinded codebook, onset and final melting criteria, calibration, thermal histories, sample
 counts and exclusions before running it.
 
-1. Compare the proposed pool, the equal pool and both stocks using independent preparations.
+1. Compare 35%, 50% and 65% A by mass and both stocks using independent preparations.
    Compare direct preparation of the four-acid formulation with pooling the two stocks.
-2. First ask whether the proposed pool loses its last crystal at 35 °C while the other three
-   retain solid. Test by hot-stage polarized microscopy and calorimetry. Report disagreement
+2. Test the original prediction that at 35 °C only the proposed pool loses its last crystal.
+   Score the 65% and 50% controls separately. A solid reverse pool cannot rescue a failed
+   equal-pool prediction. Use hot-stage polarized microscopy and calorimetry. Report disagreement
    between the methods. The first endotherm alone cannot answer this question.
 3. Require at least 3 K separation from the equal-parts pool and at least 5 K between successive
    selected thresholds after accounting for measurement uncertainty. Stop if the ordering

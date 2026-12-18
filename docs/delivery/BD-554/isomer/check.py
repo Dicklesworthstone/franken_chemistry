@@ -11,6 +11,7 @@ import candidate
 import chain
 import chain_score
 import score
+import sensitivity
 import trial
 from trial import R, require
 
@@ -96,6 +97,18 @@ def verify(work):
         lo, hi = next((l, h) for l, h in itertools.pairwise(ordered) if l[0] <= x <= h[0])
         print("Post-reveal interpolation only, C", n, lo[1]+(hi[1]-lo[1])*(x-lo[0])/(hi[0]-lo[0])-273.15)
     require(recipe["rank"][1:] == [64, 35] and recipe["n_commands"] == 6039, "changed design")
+    stress = sensitivity.compare(q)
+    require(json.loads((work/"sensitivity.json").read_bytes()) == json.loads(json.dumps(stress)),
+            "changed sensitivity replay")
+    require(stress["counts"] == {"all_targets": 10, "gap_and_order": 21, "split_35": 22, "joint": 0},
+            "changed multi-input screen")
+    results = stress["selected_C"]
+    require(all(row["pool"] < 35 < row["mirror"] and row["mirror_gap"] > 6 for row in results.values()),
+            "mirror control")
+    for name in ("neighbor", "affine"):
+        agrees(results[name]["pool"], recipe["tests"][name]["nominal_C"][0])
+    require(results["donor"]["equal"] < 35 < results["neighbor"]["equal"], "equal-control disagreement")
+    print("Five input sets, joint passes", stress["counts"]["joint"], "of", stress["n"])
     print("Passed. Estimates only. No physical validation.")
 
 
