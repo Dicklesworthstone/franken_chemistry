@@ -60,6 +60,8 @@ See [`new`](../../crates/fchem-formulation/src/simplex.rs), [`from_masses`](../.
 
 Checks include [`exact_simplex_rejects_nonclosure_and_negative_amounts`](../../crates/fchem-formulation/tests/formulation.rs), [`mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints`](../../crates/fchem-formulation/tests/formulation.rs).
 
+Proved in Lean 4 over ℚ, for a transcription of the Rust: [`fractions_sum_one`](../../formal/FChem/Simplex.lean), [`fraction_mem_unit`](../../formal/FChem/Simplex.lean), [`fractions_scale`](../../formal/FChem/Simplex.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
+
 Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
 
 ## Capsule loading
@@ -156,6 +158,8 @@ See [`relative_molecular_mass`](../../crates/fchem-elements/src/molar_mass.rs), 
 
 Checks include [`planted_midpoint_molar_mass_is_caught_by_the_enclosure_property`](../../crates/fchem-elements/tests/molar_mass.rs), [`molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant`](../../crates/fchem-elements/tests/molar_mass.rs), [`refusals_are_typed`](../../crates/fchem-elements/tests/molar_mass.rs).
 
+Proved in Lean 4 over ℚ, for a transcription of the Rust: [`mem_molarMass`](../../formal/FChem/Interval.lean), [`molar_mass_enclosure`](../../formal/FChem/Interval.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
+
 Evidence class, computed: **independent**, a second implementation that shares no code with the engine is run against it. Compared in [`xcheck_differential.rs`](../../crates/fchem-formula/tests/xcheck_differential.rs) against `fchem-xcheck`, [`xcheck_exhaustive.rs`](../../crates/fchem-formula/tests/xcheck_exhaustive.rs) against `fchem-xcheck`.
 
 ## One calibration for the whole batch
@@ -179,6 +183,8 @@ A witness establishes possibility only. It neither identifies the actual calibra
 See [`bind`](../../crates/fchem-formulation/src/basis/weighed.rs), [`match_command`](../../crates/fchem-formulation/src/basis/weighed/command.rs), [`check_command`](../../crates/fchem-formulation/src/basis/weighed/check.rs).
 
 Checks include [`one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses`](../../crates/fchem-formulation/tests/recipe_cli/point.rs), [`matching_total_and_each_projection_can_hide_parallel_contradictions`](../../crates/fchem-formulation/tests/weighed_feed/command.rs), [`every_verdict_carries_evidence_that_a_separate_checker_confirms`](../../crates/fchem-formulation/tests/weighed_feed/command.rs).
+
+Proved in Lean 4 over ℚ, for a transcription of the Rust: [`matchCommand_exact`](../../formal/FChem/WeighingElim.lean), [`checkConflict_sound`](../../formal/FChem/WeighingElim.lean), [`certificate_exists`](../../formal/FChem/WeighingElim.lean). `formal/check.sh` checks the proofs. The audit of these theorem statements against this entry is still open.
 
 Evidence class, computed: **consistency**, the engine's own tests refuse the weaker reading; the same code computes and checks.
 

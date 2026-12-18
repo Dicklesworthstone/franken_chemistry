@@ -18,6 +18,7 @@ EXPECTED = {
     "declared_axiom.lean": {"source", "audit"},
     "hidden_sorry.lean": {"audit"},
     "missing_statement_id.lean": {"statement"},
+    "unknown_plan_id.lean": {"statement"},
 }
 
 

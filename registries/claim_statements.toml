@@ -45,6 +45,7 @@ convention = "Dimensionless fractions on one feed basis. Checked rational arithm
 excludes = "No inference about dispensed quantities, losses or a final article."
 refused = "Fractions that nearly sum to one can be repaired silently or accepted by rounding."
 rust_fns = ["crates/fchem-formulation/src/simplex.rs::new", "crates/fchem-formulation/src/simplex.rs::from_masses"]
+lean = ["formal/FChem/Simplex.lean::FChem.Simplex.fractions_sum_one", "formal/FChem/Simplex.lean::FChem.Simplex.fraction_mem_unit", "formal/FChem/Simplex.lean::FChem.Simplex.fractions_scale"]
 tests_refusing_weaker = [
   "crates/fchem-formulation/tests/formulation.rs::exact_simplex_rejects_nonclosure_and_negative_amounts",
   "crates/fchem-formulation/tests/formulation.rs::mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints",
@@ -103,6 +104,7 @@ convention = "The engine adds products of exact counts and outward binary64 weig
 excludes = "The pack does not identify a specimen, its isotopic composition or its purity. The calculator alone cannot issue an admission."
 refused = "A point at the midpoint of each interval, or treating Mᵤ as exactly 1 g/mol, suffices for all allowed weights."
 rust_fns = ["crates/fchem-elements/src/molar_mass.rs::relative_molecular_mass", "crates/fchem-elements/src/molar_mass.rs::molar_mass"]
+lean = ["formal/FChem/Interval.lean::FChem.Interval.mem_molarMass", "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure"]
 tests_refusing_weaker = [
   "crates/fchem-elements/tests/molar_mass.rs::planted_midpoint_molar_mass_is_caught_by_the_enclosure_property",
   "crates/fchem-elements/tests/molar_mass.rs::molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant",
@@ -118,6 +120,7 @@ convention = "Exact rational intersection. A match gives the feasible scale inte
 excludes = "A witness establishes possibility only. It neither identifies the actual calibration or readings nor assigns probability to them."
 refused = "If every mass separately lies in its corrected interval, the command must be jointly possible."
 rust_fns = ["crates/fchem-formulation/src/basis/weighed.rs::bind", "crates/fchem-formulation/src/basis/weighed/command.rs::match_command", "crates/fchem-formulation/src/basis/weighed/check.rs::check_command"]
+lean = ["formal/FChem/WeighingElim.lean::FChem.WeighingElim.matchCommand_exact", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.checkConflict_sound", "formal/FChem/WeighingElim.lean::FChem.WeighingElim.certificate_exists"]
 tests_refusing_weaker = [
   "crates/fchem-formulation/tests/recipe_cli/point.rs::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses",
   "crates/fchem-formulation/tests/weighed_feed/command.rs::matching_total_and_each_projection_can_hide_parallel_contradictions",

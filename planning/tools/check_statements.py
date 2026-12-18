@@ -22,7 +22,10 @@ ENCLOSURE = "crates/fchem-admit/src/enclosure.rs"
 VERDICTS = {"molar-mass-enclosure", "weighing-command-match"}
 FIELDS = ("title", "docs", "domain", "proposition", "convention", "excludes", "refused")
 # Anything else, a hand-written class or strength included, is refused: a class is computed (FW-70.01).
-KEYS = {"row", "family", "definitions", "rust_fns", "tests_refusing_weaker", *FIELDS}
+KEYS = {"row", "family", "definitions", "rust_fns", "tests_refusing_weaker", "lean", *FIELDS}
+# A Lean theorem in formal/ (FW-59): `formal/FChem/<File>.lean::<Namespace>.<theorem>`. This checks that it exists;
+# formal/check.sh checks the proof. A link is not an evidence class.
+LEAN_REF = re.compile(r"(formal/FChem/[\w/]+\.lean)::((?:[A-Z]\w*\.)+)(\w+)")
 # Weakest first. A formally checked class waits for FW-59.04's statement audit; nothing computes it yet.
 RUNGS = ("consistency", "certified", "independent")
 OUTWARD = "fs-ivl"
@@ -78,6 +81,14 @@ def rust_reference(ref, read, *, test=False):
     else:
         pattern = rf"(?m)^\s*pub\s+(?:const\s+)?fn\s+{name}\s*[<(]"
         require("/src/" in path and re.search(pattern, code), f"missing public Rust function {ref}")
+
+
+def lean_reference(ref, read):
+    m = LEAN_REF.fullmatch(ref)
+    require(m, f"bad Lean reference {ref}")
+    code = read(m[1])
+    require(re.search(rf"(?m)^namespace {re.escape(m[2][:-1])}\s*$", code)
+            and re.search(rf"(?m)^theorem {re.escape(m[3])}\b", code), f"missing Lean theorem {ref}")
 
 
 def kver_dispatch(code):
@@ -146,6 +157,9 @@ def validate(data, read):
         for field in ("rust_fns", "tests_refusing_weaker"):
             for ref in names(item, field, key):
                 rust_reference(ref, read, test=field == "tests_refusing_weaker")
+        if "lean" in item:
+            for ref in names(item, "lean", key):
+                lean_reference(ref, read)
         require(not ("row" in item and "family" in item), f"{key}: conflicting roles")
         if "row" in item:
             stated[key] = item["row"]
@@ -289,12 +303,21 @@ def render(data, classes):
                   "**The following inference fails**", "", "> " + row["refused"], "",
                   "See " + links(row["rust_fns"]) + ".", "",
                   "Checks include " + links(row["tests_refusing_weaker"]) + ".", "",
+                  *lean_lines(row.get("lean", ())),
                   evidence_line(classes[key]), ""]
     lines += ["The [statement source](../../registries/claim_statements.toml) names the Rust definitions and tests. "
               "Run `python3 -I planning/tools/check_statements.py` to check the references and this rendering. "
               "Source checks do not execute Rust tests. The evidence classes are computed from the tree into "
               "[classes.json](classes.json); a class indexes evidence and is not itself evidence.", ""]
     return "\n".join(lines)
+
+
+def lean_lines(refs):
+    if not refs:
+        return []
+    named = ", ".join(f"[`{ref.rpartition('.')[2]}`](../../{ref.partition('::')[0]})" for ref in refs)
+    return [f"Proved in Lean 4 over ℚ, for a transcription of the Rust: {named}. `formal/check.sh` checks the "
+            "proofs. The audit of these theorem statements against this entry is still open.", ""]
 
 
 def evidence_line(cls):

@@ -54,6 +54,20 @@ class Statements(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing public Rust function .*match_command"):
             check.validate(self.data, lambda p: source if p == path else read(p))
 
+    def test_a_lean_link_must_name_a_theorem_in_its_namespace(self):
+        ref = self.rows["composition-closure"]["lean"][0]
+        path, name = ref.split("::")
+        short = name.rpartition(".")[2]
+        renamed = read(path).replace(f"theorem {short} ", f"theorem {short}_old ")
+        with self.assertRaisesRegex(ValueError, "missing Lean theorem"):
+            check.validate(self.data, lambda p: renamed if p == path else read(p))
+        for bad in (f"{path}::FChem.Elsewhere.{short}", f"crates/x/src/lib.rs::FChem.Simplex.{short}"):
+            with self.subTest(bad=bad):
+                data = deepcopy(self.data)
+                data["statement"]["composition-closure"]["lean"] = [bad]
+                with self.assertRaisesRegex(ValueError, "Lean"):
+                    check.validate(data, read)
+
     def test_helper_and_ignored_test_cannot_protect_a_statement(self):
         ref = self.rows["kver-molar-mass"]["tests_refusing_weaker"][0]
         path, name = ref.split("::")

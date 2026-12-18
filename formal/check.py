@@ -10,7 +10,9 @@ Three layers, each reported on its own:
   the planted files' text and `#fchem_audit` (formal/FChemCheck/Audit.lean). The audit fails on a declared axiom
   or on any axiom beyond propext, Classical.choice and Quot.sound, which catches `sorryAx` however it is written.
   It must see at least one theorem.
-- statement: each audited theorem's docstring must name a statement id from docs/rigor/STATEMENTS.md (FW-56.01).
+- statement: each audited theorem's docstring must name a statement id from docs/rigor/STATEMENTS.md (FW-56.01),
+  or a rule the plan defines in the first cell of a table row, such as IR-2 or G-DATA-90. Work-item ids (BD-, WP-,
+  FW-) do not count.
 
 A planted file holds declarations only, with no imports: it is elaborated after `import FChem`. Exit 0 only when
 every layer is clean.
@@ -44,6 +46,10 @@ AXIOM_DECL = re.compile(
     r"(?m)^[ \t]*(?:@\[[^\]]*\][ \t]*)?(?:(?:private|protected|noncomputable|unsafe|partial)[ \t]+)*axiom\b"
 )
 STATEMENT_ID = re.compile(r" · `([a-z0-9-]+)`\s*$")
+PLAN = REPO / "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
+# A plan rule is defined where it heads a table row: `| IR-2 | ...` or `| G-CLM-70† | ...`.
+PLAN_ID = re.compile(r"^\| ([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)†? \|")
+WORK_ITEM = ("BD-", "WP-", "FW-")
 
 
 def strip_comments(text: str) -> str:
@@ -101,6 +107,17 @@ def statement_ids() -> set[str]:
     return ids
 
 
+def plan_ids() -> set[str]:
+    ids = set()
+    for line in PLAN.read_text(encoding="utf-8").splitlines():
+        m = PLAN_ID.match(line)
+        if m and not m.group(1).startswith(WORK_ITEM):
+            ids.add(m.group(1))
+    if not ids:
+        raise SystemExit(f"check: no rule ids found in {rel(PLAN)}")
+    return ids
+
+
 def rel(path: Path) -> str:
     try:
         return str(path.resolve().relative_to(REPO))
@@ -153,9 +170,9 @@ def audit(planted: list[Path]) -> tuple[list[str], dict[str, list[str]], dict[st
 def statement_findings(docs: dict[str, str], ids: set[str]) -> list[str]:
     findings = []
     for name, doc in sorted(docs.items()):
-        named = [i for i in ids if re.search(rf"(?<![a-z0-9-]){re.escape(i)}(?![a-z0-9-])", doc)]
+        named = [i for i in ids if re.search(rf"(?<![A-Za-z0-9-]){re.escape(i)}(?![A-Za-z0-9-])", doc)]
         if not named:
-            findings.append(f"{name}: the docstring names no statement id from {rel(STATEMENTS)}")
+            findings.append(f"{name}: the docstring names no statement id from {rel(STATEMENTS)} or plan rule")
     return findings
 
 
@@ -167,6 +184,7 @@ def b3(path: Path) -> str:
 def append_log(log: Path, planted: list[Path], code: int, elapsed_ms: int, detail: dict) -> None:
     sources = sorted(FORMAL.glob("FChem*.lean")) + sorted(FORMAL.glob("FChem*/**/*.lean"))
     pinned = [FORMAL / n for n in ("check.py", "lakefile.lean", "lake-manifest.json", "lean-toolchain")]
+    pinned += [STATEMENTS, PLAN]
     inputs = {rel(p): b3(p) for p in sorted(set(sources + pinned + planted))}
     rev = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -204,7 +222,7 @@ def main(argv: list[str]) -> int:
     layers = {"source": source_findings(sources)}
     audit_findings, axioms, docs, theorems = audit(planted)
     layers["audit"] = audit_findings
-    layers["statement"] = statement_findings(docs, statement_ids())
+    layers["statement"] = statement_findings(docs, statement_ids() | plan_ids())
     code = 1 if any(layers.values()) else 0
     for layer, findings in layers.items():
         print(f"{layer}: {'FAIL' if findings else 'PASS'} ({len(findings)} findings)")
