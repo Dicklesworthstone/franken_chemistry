@@ -13,6 +13,7 @@ use std::env;
 use std::fs;
 use std::process::{self, Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use mini_json::{JsonValue, parse_json};
 
@@ -189,18 +190,20 @@ fn compiled_binary_all_8_subcommands_table_and_exit_codes() {
         "--schema must define all 17 properties alongside additionalProperties:false"
     );
 
+    // The all-channel sweep can use the entire wall budget. Exercise the other
+    // commands first, but keep the original order in the successful artifact.
+    let sensitivity = [
+        "--format", "json",
+        "reactor", "--mech", "ohmech", "--mix", "H2:2,O2:1,N2:7", "--mode", "uv",
+        "--t-k", "1100", "--p-pa", "101325", "--t-end-s", "0.002", "--steps", "10",
+        "--rop", "--flux-element", "H", "--flux-svg", flux_svg.to_str().unwrap(),
+        "--sensitivity", "--sens-top", "3",
+    ];
     let mut lines: Vec<String> = Vec::new();
     let cases_ok: Vec<Vec<&str>> = vec![
         vec![
             "--format", "json", "--out-receipt", receipt.to_str().unwrap(),
             "equilibrate", "--mix", "CH4:1,O2:2,N2:7.52", "--mode", "hp", "--t-k", "300", "--p-pa", "101325",
-        ],
-        vec![
-            "--format", "json",
-            "reactor", "--mech", "ohmech", "--mix", "H2:2,O2:1,N2:7", "--mode", "uv",
-            "--t-k", "1100", "--p-pa", "101325", "--t-end-s", "0.002", "--steps", "10",
-            "--rop", "--flux-element", "H", "--flux-svg", flux_svg.to_str().unwrap(),
-            "--sensitivity", "--sens-top", "3",
         ],
         vec![
             "--format", "json",
@@ -219,29 +222,24 @@ fn compiled_binary_all_8_subcommands_table_and_exit_codes() {
         vec!["--format", "json", "bz", "--f", "1.0", "--t-end", "30"],
         vec!["--format", "json", "titrate", "--acid", "h3po4", "--c-acid-m", "0.005", "--equiv", "0.5", "--curve"],
     ];
-    let mut parsed_ok = Vec::new();
-    for args in &cases_ok {
+    fn checked_success(args: &[&str]) -> (String, JsonValue) {
+        let start = Instant::now();
         let out = run_bin(args);
+        eprintln!("FW-52.10 {args:?} exit={} elapsed={:?}", code_of(&out), start.elapsed());
         let s = stdout_str(&out);
         assert_eq!(code_of(&out), 0, "failed {args:?}: stdout={s}");
         assert_eq!(s.lines().count(), 1, "expected single JSON line for {args:?}: {s}");
-        parsed_ok.push(parse_and_check_envelope(&s, "Estimated"));
-        lines.push(s.trim().to_owned());
+        let parsed = parse_and_check_envelope(&s, "Estimated");
+        (s.trim().to_owned(), parsed)
     }
-    // Real physics sanity assertions on parsed JSON payloads:
-    // 1. Reactor sensitivity must actually recover nonzero bisected tau_ign sensitivity (C4 fix!).
-    let top_sens = parsed_ok[1]
-        .get("payload").unwrap()
-        .get("sensitivity").unwrap()
-        .get("rankings").unwrap()
-        .as_arr().unwrap();
-    let s0 = top_sens[0].get("s_q").and_then(JsonValue::as_f64).expect("nonzero s_q");
-    assert!(s0.abs() > 0.1, "expected meaningful tau_ign sensitivity, got {s0}");
-    // 2. gri30 automatic irreversible disclosure.
-    assert!(lines[2].contains("16 originally irreversible channels"));
-    // 3. Atomic SVG & receipt files written with arrowheads.
-    let fsvg = fs::read_to_string(&flux_svg).expect("read flux svg");
-    assert!(fsvg.starts_with("<svg ") && fsvg.contains("marker-end=\"url(#arrow)\"") && fsvg.trim_end().ends_with("</svg>"));
+    let mut parsed_ok = Vec::new();
+    for args in &cases_ok {
+        let (line, parsed) = checked_success(args);
+        lines.push(line);
+        parsed_ok.push(parsed);
+    }
+    // gri30 automatic irreversible disclosure, peninsula SVG and receipt.
+    assert!(lines[1].contains("16 originally irreversible channels"));
     let psvg = fs::read_to_string(&pen_svg).expect("read pen svg");
     assert!(psvg.starts_with("<svg ") && psvg.trim_end().ends_with("</svg>"));
     let rec = fs::read_to_string(&receipt).expect("read receipt");
@@ -328,6 +326,19 @@ fn compiled_binary_all_8_subcommands_table_and_exit_codes() {
         lines.push(s.trim().to_owned());
     }
 
+    let (line, reactor) = checked_success(&sensitivity);
+    // Reactor sensitivity must actually recover nonzero bisected tau_ign sensitivity (C4 fix!).
+    let top_sens = reactor
+        .get("payload").unwrap()
+        .get("sensitivity").unwrap()
+        .get("rankings").unwrap()
+        .as_arr().unwrap();
+    let s0 = top_sens[0].get("s_q").and_then(JsonValue::as_f64).expect("nonzero s_q");
+    assert!(s0.abs() > 0.1, "expected meaningful tau_ign sensitivity, got {s0}");
+    let fsvg = fs::read_to_string(&flux_svg).expect("read flux svg");
+    assert!(fsvg.starts_with("<svg ") && fsvg.contains("marker-end=\"url(#arrow)\"") && fsvg.trim_end().ends_with("</svg>"));
+    lines.insert(1, line);
+    assert_eq!(lines.len(), 22, "all FW-52.10 cases must be present");
     println!("<<<ARTIFACT:r003_lab_e2e.jsonl>>>");
     for ln in &lines {
         println!("{ln}");
