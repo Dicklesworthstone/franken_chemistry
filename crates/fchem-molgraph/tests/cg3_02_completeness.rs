@@ -240,3 +240,40 @@ fn cg3_02_planted_pd27_breaks_the_equivalence() {
         &violations[..violations.len().min(5)]
     );
 }
+
+/// FW-60.02c: G-VV-CG3-02's null run on its hardest graphs: the regular, strongly regular, cage, repeat-unit and
+/// stereo fixtures. Each fixture gets 64 seeded relabelings, each perceived again. Every relabeling is isomorphic to
+/// the fixture, so its `MoleculeId` must equal the fixture's. A false alarm is a different id. The planted PD-27
+/// identity, with its input-order tie-break, must raise alarms on the same relabelings.
+#[test]
+fn fw60_02c_cg3_02_null_variants_over_relabelled_fixtures() {
+    const RELABELLINGS: usize = 64;
+    let seed = support::master_seed(600_222);
+    let mut rng = Rng::new(seed);
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    let fixtures = fixtures();
+    for (name, graph) in &fixtures {
+        let molecule = Molecule::perceive(graph.clone()).unwrap();
+        let (id, pd27): (MoleculeId, [u8; 32]) = (molecule.id().unwrap(), pd27_identity(&molecule));
+        for copy in 0..RELABELLINGS {
+            let perm = rng.permutation(molecule.graph().vertex_count());
+            let permuted = Molecule::perceive(molecule.graph().relabeled(&perm).unwrap()).unwrap();
+            variants += 1;
+            if permuted.id().unwrap() != id {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("{name} relabelling {copy}: {perm:?}"));
+                }
+            }
+            planted += usize::from(pd27_identity(&permuted) != pd27);
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG3-02\"],\"fixtures\":{},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_pd27_alarms\":{planted}}}",
+        fixtures.len()
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert!(planted > 0, "PD-27 agreed on every relabelling");
+}

@@ -117,3 +117,75 @@ fn cg3_11_honest_every_path_gives_one_id() {
     );
     log.emit();
 }
+
+/// FW-60.02c: G-VV-CG3-11's null run, on 256 fresh seeded graphs after the honest arm's 240. Each graph takes four
+/// paths, each of which must give the API's id:
+/// - written in perceived form and re-read;
+/// - written in Kekulé form and re-read;
+/// - atom-permuted, written and re-read;
+/// - written, re-read and written again.
+///
+/// A false alarm is a different id. The planted check compares the written SMILES text instead of the id, so it must
+/// raise alarms on the same paths.
+#[test]
+fn fw60_02c_cg3_11_null_variants_over_fresh_graphs() {
+    const GRAPHS: usize = 256;
+    let seed = support::master_seed(600_223);
+    let mut rng = Rng::new(seed);
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    for case in 0..GRAPHS {
+        let config = if case < ALL_CLASSES.len() * 4 {
+            GenConfig {
+                size: SizeMode::AtMost(40),
+                forced: Some(ALL_CLASSES[case % ALL_CLASSES.len()]),
+            }
+        } else {
+            GenConfig::normal()
+        };
+        let graph = generate(case_seed(seed, case), &config).graph;
+        let api = Molecule::perceive(graph.clone()).unwrap();
+        let id = api.id().unwrap();
+        let text = write_smiles(&api, AromaticForm::Perceived).unwrap().text;
+        let perm = rng.permutation(graph.vertex_count());
+        let permuted = Molecule::perceive(graph.relabeled(&perm).unwrap()).unwrap();
+        let paths = [
+            write_read(&api, AromaticForm::Perceived),
+            write_read(&api, AromaticForm::Kekule),
+            write_read(&permuted, AromaticForm::Perceived),
+            write_read(
+                &write_read(&api, AromaticForm::Perceived),
+                AromaticForm::Perceived,
+            ),
+        ];
+        for (path, molecule) in paths.iter().enumerate() {
+            variants += 1;
+            if molecule.id().unwrap() != id {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!(
+                        "seed {seed} case {case} path {path}\n{}",
+                        describe(api.graph())
+                    ));
+                }
+            }
+            let form = if path == 1 {
+                AromaticForm::Kekule
+            } else {
+                AromaticForm::Perceived
+            };
+            let path_text = if path == 2 {
+                write_smiles(&permuted, form).unwrap().text
+            } else {
+                write_smiles(&api, form).unwrap().text
+            };
+            planted += usize::from(path_text != text);
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CG3-11\"],\"graphs\":{GRAPHS},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "{first:#?}");
+    assert!(planted > 0, "the text check raised no alarm");
+}

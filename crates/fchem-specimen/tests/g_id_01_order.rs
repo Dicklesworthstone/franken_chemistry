@@ -187,3 +187,114 @@ fn g_id_01_planted_arm_additive_dose_identity_fails() {
     );
     support::emit("bd-045-05-g-id-01-planted.jsonl", &[line]);
 }
+
+/// Spell `r` another way that `Rational::from_str` reads back as `r`. The two spellings are an unreduced ratio, and,
+/// when the denominator has no prime factor other than 2 and 5, a decimal with trailing zeros.
+fn respell(r: Rational, rng: &mut Rng) -> String {
+    let (n, d) = (r.numerator(), r.denominator());
+    let mut rest = d;
+    while rest % 2 == 0 {
+        rest /= 2;
+    }
+    while rest % 5 == 0 {
+        rest /= 5;
+    }
+    if rest == 1 && rng.below(2) == 0 {
+        let mut k = 0u32;
+        while 10i128.pow(k) % d != 0 {
+            k += 1;
+        }
+        let digits = k + 1 + rng.below(3) as u32;
+        let scaled = n * (10i128.pow(k) / d) * 10i128.pow(digits - k);
+        let unit = 10i128.pow(digits);
+        let sign = if scaled < 0 { "-" } else { "" };
+        format!(
+            "{sign}{}.{:0width$}",
+            scaled.abs() / unit,
+            scaled.abs() % unit,
+            width = digits as usize
+        )
+    } else {
+        let k = 2 + i128::from(rng.below(8) as u8);
+        format!("{}/{}", n * k, d * k)
+    }
+}
+
+/// The history rebuilt from respelled text: every rational field of every segment is written another way and
+/// parsed back. Half the time it is built segment by segment through `then`. Returns the history, the spellings
+/// used and the canonical spellings.
+fn respelled(
+    history: &ExposureHistory,
+    rng: &mut Rng,
+) -> (ExposureHistory, Vec<String>, Vec<String>) {
+    let (mut texts, mut canonical, mut segments) = (Vec::new(), Vec::new(), Vec::new());
+    for segment in history.segments() {
+        let mut spec = segment.spec();
+        for value in [
+            &mut spec.duration_s,
+            &mut spec.temperature_k,
+            &mut spec.ambient_rh,
+            &mut spec.strain,
+            &mut spec.irradiance_w_m2,
+        ] {
+            let text = respell(*value, rng);
+            canonical.push(value.to_string());
+            *value = text.parse().expect("a respelling parses");
+            texts.push(text);
+        }
+        segments.push(fchem_specimen::ExposureSegment::new(spec).expect("a respelled segment"));
+    }
+    let rebuilt = if rng.below(2) == 0 {
+        ExposureHistory::new(segments)
+    } else {
+        segments
+            .into_iter()
+            .fold(ExposureHistory::new(Vec::new()), ExposureHistory::then)
+    };
+    (rebuilt, texts, canonical)
+}
+
+/// FW-60.02e: G-ID-01's null run. It takes 1,001 equal-dose pairs: B4's pair and 1,000 fresh seeded pairs. Each
+/// history in a pair is rebuilt from respelled values (unreduced ratios and decimals with trailing zeros), so each pair
+/// gives two presentation variants. A respelled history must keep its history id and its readout binding and cache
+/// key. The gate run on the respelled pairs must still separate every pair. A false alarm is a changed identity, or a
+/// gate failure on the respelled pairs. The equal-dose reversal is not a variant: it changes the history id by design.
+/// The planted identity hashes the value spellings, so it must change on the same variants.
+#[test]
+fn fw60_02e_g_id_01_null_variants_over_respelled_histories() {
+    let master = master_seed(600_231);
+    let specimen = random_virtual(&mut Rng::new(master));
+    let pairs = pairs(master);
+    let mut rng = Rng::new(master ^ 0x5245_5350);
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    let mut respelled_pairs = Vec::with_capacity(pairs.len());
+    for (k, (a, b)) in pairs.iter().enumerate() {
+        let (a2, ta, ca) = respelled(a, &mut rng);
+        let (b2, tb, cb) = respelled(b, &mut rng);
+        for (original, variant, texts, canonical) in [(a, &a2, &ta, &ca), (b, &b2, &tb, &cb)] {
+            variants += 1;
+            if variant.id() != original.id()
+                || honest(&specimen, variant) != honest(&specimen, original)
+            {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!("pair {k}: {texts:?}"));
+                }
+            }
+            planted += usize::from(texts != canonical);
+        }
+        respelled_pairs.push((a2, b2));
+    }
+    if let Err(e) = gate(&honest, &specimen, &respelled_pairs) {
+        false_alarms += 1;
+        first.push(e);
+    }
+    println!(
+        "FW60NULL {{\"seed\":{master},\"gates\":[\"G-ID-01\"],\"pairs\":{},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_text_alarms\":{planted}}}",
+        pairs.len()
+    );
+    assert_eq!(false_alarms, 0, "seed {master}: {first:#?}");
+    assert_eq!(planted, variants, "a respelling matched the canonical text");
+}

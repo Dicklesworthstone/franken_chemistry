@@ -228,3 +228,70 @@ fn planted_writers_change_known_fixtures() {
     let benzene = read_smiles("c1ccccc1").unwrap();
     assert_eq!(write_kekulized_case(&benzene).as_deref(), Some("C1CCCCC1"));
 }
+
+/// FW-60.02c: G-RUNG-01's null run, on 1,024 fresh seeded graphs. Every feature class is forced first, then mixed.
+/// Each graph is perceived, written and re-read, and its id must not change. Aromatic graphs also take the Kekulé
+/// form. A false alarm is a refusal or a changed id. The planted isotope-dropping and kekulizing writers must fail on
+/// every graph that carries the field each one loses, among the same graphs.
+#[test]
+fn fw60_02c_g_rung_01_null_variants_over_fresh_graphs() {
+    const GRAPHS: usize = 1_024;
+    let seed = support::master_seed(600_224);
+    let kekule = |m: &Molecule| {
+        write_smiles(m, AromaticForm::Kekule)
+            .map(|o| o.text)
+            .map_err(|e| e.to_string())
+    };
+    let (mut variants, mut false_alarms, mut first) = (0usize, 0usize, Vec::new());
+    let (mut planted_applicable, mut planted_alarms) = (0usize, 0usize);
+    for case in 0..GRAPHS {
+        let config = match ALL_CLASSES.get(case) {
+            Some(class) => GenConfig {
+                size: SizeMode::AtMost(40),
+                forced: Some(*class),
+            },
+            None => GenConfig::normal(),
+        };
+        let generated = generate(case_seed(seed, case), &config);
+        let molecule = Molecule::perceive(generated.graph.clone()).unwrap();
+        let aromatic = generated.classes.contains(&Class::Aromatic);
+        let mut results = vec![round_trip(&molecule, honest)];
+        if aromatic {
+            results.push(round_trip(&molecule, kekule));
+        }
+        for result in results {
+            variants += 1;
+            if let Err(problem) = result {
+                false_alarms += 1;
+                if first.len() < 5 {
+                    first.push(format!(
+                        "seed {seed} case {case}: {problem}\n{}",
+                        describe(molecule.graph())
+                    ));
+                }
+            }
+        }
+        for (class, writer) in [
+            (
+                Class::Isotopes,
+                write_dropping_isotopes as fn(&Molecule) -> Option<String>,
+            ),
+            (Class::Aromatic, write_kekulized_case),
+        ] {
+            if generated.classes.contains(&class) {
+                planted_applicable += 1;
+                let planted = |m: &Molecule| writer(m).ok_or_else(|| "no text".to_owned());
+                planted_alarms += usize::from(round_trip(&molecule, planted).is_err());
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-RUNG-01\"],\"graphs\":{GRAPHS},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_applicable\":{planted_applicable},\"planted_alarms\":{planted_alarms}}}"
+    );
+    assert_eq!(false_alarms, 0, "{first:#?}");
+    assert_eq!(
+        planted_alarms, planted_applicable,
+        "a planted writer passed a graph carrying its field"
+    );
+}

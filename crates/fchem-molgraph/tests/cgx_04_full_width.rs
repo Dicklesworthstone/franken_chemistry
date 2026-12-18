@@ -178,3 +178,52 @@ fn cgx_04_public_api_has_no_sub_32_byte_key() {
     log.emit();
     assert!(ok, "{offenders:?}");
 }
+
+/// FW-60.02c: G-VV-CGX-04's null run. It uses 1,024 seeded pairs of distinct ids that share a prefix of 8 to 31
+/// bytes. Each id in a pair is respelled two ways: display text parsed back, and pack-safe text parsed back. A
+/// respelling must equal its id, find the id's entry in a `HashMap` and a `BTreeMap`, and stay distinct from the
+/// pair's other id on every key path. A false alarm is any respelling that fails one of these. The planted PD-47 key,
+/// the first 8 bytes, must alias the same respellings with the other id.
+#[test]
+fn fw60_02c_cgx_04_null_variants_over_respelled_ids() {
+    const PAIRS: usize = 1_024;
+    let seed = support::master_seed(600_225);
+    let mut rng = Rng::new(seed);
+    let (mut variants, mut false_alarms, mut planted, mut first) =
+        (0usize, 0usize, 0usize, Vec::new());
+    for case in 0..PAIRS {
+        let shared = 8 + rng.below(24) as usize;
+        let (a, b) = pair_with_shared_prefix(&mut rng, shared);
+        let by_hash: HashMap<MoleculeId, u8> = [(a, 1), (b, 2)].into_iter().collect();
+        let by_ord: BTreeMap<MoleculeId, u8> = [(a, 1), (b, 2)].into_iter().collect();
+        for (id, other, slot) in [(a, b, 1u8), (b, a, 2u8)] {
+            for spelling in [id.display(), id.pack_safe()] {
+                variants += 1;
+                let ok = match spelling.parse::<MoleculeId>() {
+                    Ok(back) => {
+                        back == id
+                            && by_hash.get(&back) == Some(&slot)
+                            && by_ord.get(&back) == Some(&slot)
+                            && all_paths_distinct(back, other)
+                    }
+                    Err(_) => false,
+                };
+                if !ok {
+                    false_alarms += 1;
+                    if first.len() < 5 {
+                        first.push(format!("case {case} prefix {shared}: {spelling}"));
+                    }
+                }
+                if let Ok(back) = spelling.parse::<MoleculeId>() {
+                    planted += usize::from(pd47_prefix_key(&back) == pd47_prefix_key(&other));
+                }
+            }
+        }
+    }
+    println!(
+        "FW60NULL {{\"seed\":{seed},\"gates\":[\"G-VV-CGX-04\"],\"pairs\":{PAIRS},\"variants\":{variants},\
+         \"false_alarms\":{false_alarms},\"planted_pd47_alarms\":{planted}}}"
+    );
+    assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
+    assert_eq!(planted, variants, "PD-47 missed a shared-prefix respelling");
+}
