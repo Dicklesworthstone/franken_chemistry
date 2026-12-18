@@ -107,7 +107,9 @@ def solve_resistance(base, grids, samples, offset, resistance):
 
 
 def replay(offset, *, case=None, readings=None, take=None, score_all=False, both=False, centres=False,
-           between=False, resistance=None):
+           between=False, resistance=None, check_opposite=False):
+    check(not check_opposite or resistance is None, "choose automatic or explicit resistance")
+    between = between or check_opposite
     base, grids = archived()
     test = base["base_test"]
     profile, error = base["study"]["profile"], base["study"]["error_K"]
@@ -165,6 +167,28 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
                                  "repair": "Compare the simulated readings with measured contact resistance."}
         if both and "refusal" not in result["between"]:
             result["between_free_error"] = model.describe(samples, 0)
+        decision = result["fixed_sensors"].get("last_use")
+        if decision in ("positive", "nonpositive") and result["between"].get("last_use") == "ambiguous":
+            proposal = model.opposing_point(model.fit(samples, offset), decision)
+            result["between"]["opposing_point"] = proposal
+        else:
+            proposal = None
+        if check_opposite and proposal is not None:
+            direct = solve_resistance(base, grids, samples, offset, proposal["face_resistance_m2K_W"])
+            candidate, = [row for row in direct["extra_cases"] if all(
+                row[k] == proposal[k] for k in ("mixing", "freeze_s", "interface_m2K_W"))]
+            gain = candidate["gain_J_m2_by_grid"][proposal["gain_grid"]]
+            fits = proposal["fit_grid"] in candidate["matching_grids"]
+            opposite_fits = [k for k in candidate["matching_grids"]
+                             if (candidate["gain_J_m2_by_grid"][k] > 0) != (decision == "positive")]
+            direct["opposing_case"] = {"case": candidate["case"], "fits": fits, "gain_J_m2": gain,
+                                       "opposite_on_fitting_grids": opposite_fits,
+                                       "opposite_reproduced": fits and (gain > 0) != (decision == "positive")}
+            result["direct"] = direct
+        elif check_opposite:
+            result["direct"] = {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN",
+                                "reason": "no interior opposing point for a definite sampled sign",
+                                "repair": "Measure the contact resistance and both third-contact heats."}
     return result
 
 
@@ -177,7 +201,10 @@ def main():
                      help="also preserve full-schedule decisions at unperturbed finer-grid readings (retrospective)")
     cli.add_argument("--between", action="store_true",
                      help="also fit a continuous piecewise-linear resistance model to --case or --readings")
-    cli.add_argument("--check-resistance", help="add one new thermal solve on each grid at this resistance in m² K/W")
+    solve = cli.add_mutually_exclusive_group()
+    solve.add_argument("--check-resistance", help="add one new thermal solve on each grid at this resistance in m² K/W")
+    solve.add_argument("--check-opposite", action="store_true",
+                       help="use --between and re-solve a proposed reversal of the sampled sign if available")
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--case", help="use synthetic finer-grid readings from a zero-based case")
     source.add_argument("--readings", help="paired readings JSON for the same protocol, or - for stdin")
@@ -188,7 +215,8 @@ def main():
         result = replay(float(args.offset_K), case=int(args.case) if args.case is not None else None,
                         readings=study["cycles"]["read_observations"](args.readings),
                         take=args.take, score_all=args.score, both=args.both, centres=args.centres, between=args.between,
-                        resistance=None if args.check_resistance is None else float(args.check_resistance))
+                        resistance=None if args.check_resistance is None else float(args.check_resistance),
+                        check_opposite=args.check_opposite)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError,
             ImportError, subprocess.SubprocessError, RuntimeError) as err:

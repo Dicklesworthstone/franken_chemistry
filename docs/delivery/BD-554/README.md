@@ -647,6 +647,10 @@ python3 -I -B "$D/test_joint.py"
 python3 -I -B "$D/test_liquid_response.py"
 python3 -I -B "$D/test_ternary_response.py"
 python3 -I -B "$D/test_probe_study.py"
+python3 -I -B "$D/test_probe_offsets.py"
+python3 -I -B "$D/test_probe_replay.py"
+python3 -I -B "$D/test_probe_segments.py"
+python3 -I -B "$D/test_probe_challenge.py"
 ```
 
 The [Rust property logs for dd4e6d2](properties_dd4e6d2.jsonl) record 1,000 cases each for counted
@@ -2636,11 +2640,121 @@ lacked a fit on at least one grid, 6,936 stayed ambiguous and 26,886 resolved co
 No case resolved across every endpoint combination. These are stress counts, not probabilities.
 Run `python3 -IB "$D/test_probe_replay.py"` to reproduce the enumeration and stress checks.
 
-For case 39 the three readings give a positive sign only under the stability assumption.
+For case 39 the three readings give a positive sign only under the stability assumption
+**and on the original resistance grid**. One extra heat solve overturns that decision below.
 The `opposing_history` field identifies case 51, with a gain of −5.96 J/m². All its readings
 fit within 0.00565 K, but the two candidate probe errors differ by more than 0.004 K.
 Check drift and repeatability against a reference across both contacts before relying on
 the tighter result. Independently measure third-contact heat on both articles to test it.
+
+### Can a resistance between two simulated points reverse the answer?
+
+**Yes, even with stable thermometers.** At a contact resistance of 0.033 m² K/W, case 39
+on the 48-cell grid predicts a third-use gain of +1.92 J/m². At 0.0335 m² K/W the same
+three pairs of readings also fit a loss of 2.00 J/m². The 24-cell calculation fits them
+with a loss of 2.83 J/m². These are direct heat solves. Both alternatives keep the series
+control, 600 s freezing time and 0.01 m² K/W buried interface. The sign is ambiguous.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+python3 -IB "$D/probe_replay.py" --case 39 --both --centres --offset-K .008 --between --check-resistance .0335
+python3 -IB "$D/probe_replay.py" --case 39 --both --centres --offset-K .008 --check-opposite
+```
+
+For your own measurements replace `--case 39 --both --centres` with `--readings readings.json`.
+Use `--between` alone for a quick sensitivity check. The paired readings constrain **one**
+resistance on a single grid throughout. Each interval joins adjacent cases at fixed mixing
+law, freezing time and buried interface. Both articles must fit, with one fixed offset per
+instrument. The model linearly interpolates each temperature and both grids' heat differences
+at the same fraction between cases. It never extrapolates. Interpolation error is unknown.
+
+- `fixed_sensors` still reports the original point calculation, including a refusal if no
+  sampled history fits a required grid. Its suggested times optimize only that discrete model.
+- `between.intervals` lists all surviving segments on each fitting grid (0 for 24 cells,
+  1 for 48). Fraction strings give the exact endpoints for the decimal representations of
+  the inputs. The displayed resistances and heat values are rounded. The minimum and maximum
+  name the contributing cases, fitting grid, heat grid and permitted offsets.
+- `--check-resistance` solves all 12 variants at a new interior resistance on both grids.
+  `direct.combined` adds these predictions to the original 132. Check `direct.extra_cases`
+  for the paired temperatures, compatible grids and corresponding third-contact gains.
+- `--check-opposite` looks for an interior point contradicting a definite sampled sign.
+  It prefers matches and gains from the same grid, then takes the midpoint of the widest
+  contrary interval. It solves there once per grid. Check `direct.opposing_case` to see
+  whether that exact alternative still fits and reverses the sign. A failed check leaves
+  other resistances untested. If the planner finds no such point it refuses this check.
+
+Run [the numerical comparison](probe_challenge.py) to see how often the grid matters.
+Omit `--midpoints` for a fast replay of the two archived sets. The second command sends a
+simulated case back through the readings interface without supplying its target heat.
+
+```sh
+python3 -IB "$D/probe_challenge.py" --midpoints | jq '.sets | map_values(map(.summary))'
+python3 -IB "$D/probe_challenge.py" | jq '.sets.finer[1].cases[12].readings' | \
+  python3 -IB "$D/probe_replay.py" --offset-K .008 --readings - --between
+```
+
+Each row counts correct, unambiguous signs from the same three unperturbed pairs. Each cell
+gives **free / stable** results with the same ±0.010 K total error. All remaining signs were
+ambiguous. No wrong signs, missing fits or target heats outside the predicted ranges occurred.
+
+| Simulated input and target | Cases | Original knots | Linear segments |
+|---|---:|---:|---:|
+| Original 48-cell cases included in the hypotheses | 132 | 82 / 96 | 70 / 90 |
+| Ten new 48-cell resistance midpoints | 120 | 68 / 90 | 54 / 78 |
+| Archived 96-cell check near the reversal | 36 | 4 / 8 | 2 / 8 |
+
+The primary comparisons use only the original 24- and 48-cell knots. All 120 midpoint
+records had compatible sampled cases even though **none** of their true resistances was
+in that set. The segments retained the generating resistance and variant in all 120.
+At those simulated settings the largest absolute differences from interpolation on the
+48-cell grid were 0.00000929 K or less and 0.0268 J/m² or less. At the 96-cell settings
+the differences reached 0.00243 K and 0.557 J/m². These observed differences do not bound
+errors elsewhere.
+
+The separate `expanded` result adds the ten midpoints on both grids, then revisits only
+the original 132 cases. The 252 simulated possibilities leave 74 / 94 signs resolved.
+Targeting one extra solve per changed decision with `--check-opposite` made all 18 flagged
+decisions ambiguous (12 free, 6 stable). In 16 of them at least one grid both fit the
+readings and predicted the opposite sign. In free-error cases 29 and 35 the finer grid
+fit the readings and the coarser grid supplied the opposing sign. In these two cases
+`direct.opposing_case.opposite_on_fitting_grids` is empty. Check the grid identities before
+attributing an ambiguity to sensor precision alone.
+
+This is a retrospective sensitivity check on a shared model. All results remain Estimated.
+Measure the contact resistance under load, check thermometer stability across uses and
+record third-use heats independently to test the prediction.
+
+### Which extra readings recover the eight-pair decisions?
+
+Keep the three pairs above. **Add a probe reading 10 s into the first contact and another
+60 s into the second**, on both articles. The first extra reading can instead come 10 s
+into the second contact. Both schedules finish at the end of contact two. No single
+addition preserved all the signs obtained from eight pairs under both error assumptions.
+
+| Simulated inputs | Cases | Three pairs, free / stable | Five or eight pairs, free / stable |
+|---|---:|---:|---:|
+| Original 48-cell | 132 | 70 / 90 | 72 / 92 |
+| New 48-cell midpoints | 120 | 54 / 78 | 56 / 80 |
+| Archived 96-cell | 36 | 2 / 8 | 2 / 8 |
+
+Counts are resolved signs under linear interpolation. Every other sign remained ambiguous.
+In this comparison every target heat fell within its predicted range. Reproduce the search
+and replay one of the newly resolved free-error cases with the five selected pairs.
+
+```sh
+python3 -IB "$D/probe_challenge.py" --midpoints --extend | jq '.extension'
+python3 -IB "$D/probe_replay.py" --case 48 --between --take \
+  1:probe_center:10 1:probe_center:60 1:rest_face:300 2:probe_center:60 2:probe_center:300
+```
+
+The search compares all 32 ways to extend the triple. Bit zero of each mask selects
+the first entry of `optional`. Each group lists the case indices that lose a decision
+in `misses_by_mask`. Adding readings can only narrow the gain range. When three and eight
+pairs agree and both grids have a fit, every intermediate set must agree too. The search
+therefore tests each mask on changed cases and rechecks the chosen mask on **all** cases.
+This post hoc choice preserves signs on these simulated inputs only. It says nothing
+about the best schedule from scratch, the exact heat range or performance on measured data.
 
 ## Buried sensor and real robot contacts
 

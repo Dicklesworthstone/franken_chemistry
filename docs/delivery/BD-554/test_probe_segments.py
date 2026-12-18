@@ -1,0 +1,234 @@
+"""Check continuous contact fits by clipping the two-dimensional calibration polygons."""
+import json
+import runpy
+import subprocess
+import sys
+import unittest
+from fractions import Fraction
+from itertools import pairwise, product
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+replay = runpy.run_path(str(HERE / "probe_replay.py"))
+module = runpy.run_path(str(HERE / "probe_segments.py"))
+FIRST = (1, "probe_center", 60)
+REST = (1, "rest_face", 300)
+SECOND = (2, "probe_center", 300)
+KEYS = [FIRST, REST, SECOND]
+
+
+def reading(key, a, b=300):
+    return {"use": key[0], "channel": key[1], "time_s": key[2], "candidate_K": a, "uniform_K": b}
+
+
+def two_cases(signals, gains=(1, -1), other=None, error=.01):
+    run = {"study": {"face_grid_m2K_W": [.01, .02], "error_K": error},
+           "cases": [{"face_resistance_m2K_W": r, "uniform_index": 0, "interface_m2K_W": 0} for r in (.01, .02)],
+           "uniform": [{"mixing": "series", "freeze_s": 60}]}
+    return module["Segments"](run, [(gains, signals), other or (gains, signals)])
+
+
+def polygon(points, allowed):
+    """Clip a convex polygon by one linear constraint. Keep vertices on the boundary."""
+    result = []
+    for a, b in pairwise(points + points[:1]):
+        x, y = allowed(*a), allowed(*b)
+        if x >= 0:
+            result.append(a)
+        if (x < 0) != (y < 0):
+            result.append(tuple(u+(v-u)*x/(x-y) for u, v in zip(a, b, strict=True)))
+    return result
+
+
+def polygon_span(readings, bound, residual):
+    # In (fraction, offset) space cut the rectangle with two half-planes per observation.
+    corners = [(0, -bound), (1, -bound), (1, bound), (0, bound)]
+    region = [(Fraction(t), Fraction(c)) for t, c in corners]
+    for a, b in readings:
+        for s in (-1, 1):
+            region = polygon(region, lambda t, c, s=s, a=a, b=b: residual-s*(a*(1-t)+b*t-c))
+    if region:
+        xs = [t for t, _ in region]
+        return min(xs), max(xs)
+    return None
+
+
+class SegmentTests(unittest.TestCase):
+    def test_proposal_uses_an_interior_point_and_the_correct_open_side(self):
+        x = {FIRST: [(300, 300)]*2}
+        model = two_cases(x)
+        spans = model.fit([reading(FIRST, 300)], .008)
+        for sign, expected in (("positive", .0175), ("nonpositive", .0125)):
+            point = model.opposing_point(spans, sign)
+            self.assertEqual(point["face_resistance_m2K_W"], expected)
+            self.assertEqual(point["fit_grid"], point["gain_grid"])
+            self.assertNotEqual(point["gain_J_m2"] > 0, sign == "positive")
+        # If the only nonpositive location is an existing knot, no new
+        # solve is available. A constant zero never qualifies as positive.
+        self.assertIsNone(two_cases(x, [1, 0]).opposing_point(spans, "positive"))
+        self.assertIsNone(two_cases(x, [0, 0]).opposing_point(spans, "nonpositive"))
+        # A sign reversal that depends on resolution remains visible.
+        model = two_cases(x, [1, 1], other=([-1, 0], x))
+        split = model.opposing_point([spans[0]], "positive")
+        self.assertEqual([split["fit_grid"], split["gain_grid"]], [0, 1])
+
+    def test_intersection_matches_direct_polygon_projection(self):
+        keys = [FIRST, SECOND]
+        observed = dict.fromkeys(keys, (0, 0))
+        units = {i: i for i in range(-20, 21)}
+        for a, b, c, d in product((-18, -4, 0, 6, 20), repeat=4):
+            columns = {FIRST: [(-a, 0), (-b, 0)], SECOND: [(-c, 0), (-d, 0)]}
+            for bound in (0, 8, 10):
+                projected = polygon_span([(a, b), (c, d)], bound, 10-bound)
+                fit = module["feasible"](columns, 0, 1, observed, units, 10, 10-bound)
+                self.assertEqual(fit, projected, (a, b, c, d, bound))
+
+    def test_one_fraction_per_history_and_distinct_instruments(self):
+        points = [(299.9, 300), (300.1, 300)]
+        model = two_cases(dict.fromkeys(KEYS, points))
+        samples = [reading(FIRST, 300.01, 299.99), reading(REST, 299.99, 300.01)]
+        result = model.describe(samples, .008)
+        self.assertEqual(result["last_use"], "nonpositive")
+        self.assertEqual(result["minimum"]["fraction"], "1/2")
+        self.assertEqual(result["maximum"]["gain_J_m2"], 0)
+        self.assertEqual(result["minimum"]["offset_K"]["probe_center.uniform"], [-.008, -.008])
+        with self.assertRaisesRegex(ValueError, "grid 0"):
+            model.fit([*samples, reading(SECOND, 299.99, 299.99)], .008)
+        with self.assertRaisesRegex(ValueError, "grid 0"):
+            model.fit([*samples, reading(SECOND, 300.01, 300.01)], .008)
+        with self.assertRaises(ValueError):
+            model.fit([reading(FIRST, 300.12)], 0)
+        with self.assertRaises(ValueError):
+            model.fit([reading(FIRST, 299.95), reading(REST, 300.05)], 0)
+        with self.assertRaises(ValueError):
+            model.fit([reading((3, "probe_center", 60), 300)], 0)
+        self.assertEqual(model.describe([reading(FIRST, 300)], 0)["last_use"], "ambiguous")
+
+    def test_both_gains_at_identical_resistance_and_no_switching(self):
+        x = {FIRST: [(300, 300), (301, 300)]}
+        y = {FIRST: [(301, 300), (300, 300)]}
+        model = two_cases(x, gains=[1, 2], other=([-2, 3], y))
+        result = model.describe([reading(FIRST, 300)], .008)
+        self.assertEqual(result["last_use"], "ambiguous")
+        self.assertEqual(result["minimum"]["gain_J_m2"], -2)
+        self.assertEqual((result["minimum"]["fit_grid"], result["minimum"]["gain_grid"]), (0, 1))
+        with self.assertRaisesRegex(ValueError, "grid 1"):
+            two_cases(x, other=([1, -1], {FIRST: [(301, 300)]*2})).fit([reading(FIRST, 300)], 0)
+        x[REST] = [(301, 300)]*2
+        y[REST] = [(300, 300)]*2
+        y[FIRST] = [(301, 300)]*2
+        with self.assertRaises(ValueError):
+            two_cases(x, other=([1, -1], y)).fit([reading(FIRST, 300), reading(REST, 300)], 0)
+
+    def test_alignment_uses_physics_instead_of_array_stride(self):
+        base, grids = replay["archived"]()
+        ids = list(range(0, 132, 2)) + list(range(1, 132, 2))[::-1]
+        shuffled = [(list(map(g.__getitem__, ids)), {k: list(map(v.__getitem__, ids)) for k, v in x.items()})
+                    for g, x in grids]
+        model = module["Segments"]({**base, "cases": [base["cases"][i] for i in ids]}, shuffled)
+        self.assertEqual(len(model.pairs), 120)
+        self.assertEqual({(ids[i], ids[j]) for i, j in model.pairs}, {(i, i+12) for i in range(120)})
+        for k, v in (("interface_m2K_W", .333), ("uniform_index", -1), ("face_resistance_m2K_W", .031)):
+            cases = [{**base["cases"][0], k: v}, *base["cases"][1:]]
+            with self.assertRaises(ValueError):
+                module["Segments"]({**base, "cases": cases}, grids)
+
+
+class CommandTests(unittest.TestCase):
+    def invoke(self, *args, stdin="", status=0):
+        proc = subprocess.run([sys.executable, "-IB", "-Werror", str(HERE/"probe_replay.py"), *args],
+                              input=stdin, text=True, capture_output=True, timeout=90, check=False)
+        self.assertEqual(proc.returncode, status, proc.stderr or proc.stdout[:250])
+        self.assertEqual(proc.stderr, "")
+        data = json.loads(proc.stdout)
+        self.assertFalse(data["admitted"] or data["grants"])
+        if status:
+            self.assertEqual(data["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        else:
+            self.assertEqual(data["colour"], "Estimated")
+        return data
+
+    def test_39_is_ambiguous_even_with_the_actual_heat_solve(self):
+        out = self.invoke("--case", "39", "--offset-K", ".008", "--both", "--centres", "--between",
+                          "--check-resistance", ".0335")
+        self.assertEqual(out["fixed_sensors"]["last_use"], "positive")
+        self.assertEqual(out["between"]["last_use"], "ambiguous")
+        self.assertEqual(out["between_free_error"]["last_use"], "ambiguous")
+        self.assertLess(out["between"]["minimum"]["gain_J_m2"], -6)
+        direct = out["direct"]
+        self.assertEqual(direct["combined"]["last_use"], "ambiguous")
+        self.assertTrue(set(out["fixed_sensors"]["case_indices"]) <= set(direct["combined"]["case_indices"]))
+        self.assertEqual(len(direct["extra_cases"]), 12)
+        counter, = [row for row in direct["extra_cases"] if row["mixing"] == "series"
+                    and row["freeze_s"] == 600 and row["interface_m2K_W"] == .01]
+        self.assertEqual(counter["matching_grids"], [0, 1])
+        self.assertAlmostEqual(counter["gain_J_m2_by_grid"][0], -2.83335155, places=6)
+        self.assertAlmostEqual(counter["gain_J_m2_by_grid"][1], -2.00020793, places=6)
+        # Independently intersect offsets for every variant including the controls.
+        for row in direct["extra_cases"]:
+            for grid, predictions in enumerate(row["predictions_by_grid"]):
+                intervals = {}
+                for actual, expected in zip(out["readings"]["samples"], predictions, strict=True):
+                    self.assertEqual([actual[k] for k in ("use", "channel", "time_s")],
+                                     [expected[k] for k in ("use", "channel", "time_s")])
+                    for side in ("candidate", "uniform"):
+                        difference = actual[side+"_K"] - expected[side+"_K"]
+                        sensor = actual["channel"]+"."+side
+                        lo, hi = intervals.get(sensor, (-.008, .008))
+                        intervals[sensor] = max(lo, difference-.002), min(hi, difference+.002)
+                fits = all(a <= b for a, b in intervals.values())
+                self.assertEqual(grid in row["matching_grids"], fits)
+                if fits:
+                    match, = [r for r in direct["combined"]["matches_by_grid"][grid] if r["case"] == row["case"]]
+                    for sensor, bounds in intervals.items():
+                        for x, y in zip(match["offset_K"][sensor], bounds, strict=True):
+                            self.assertAlmostEqual(x, y, places=12)
+
+    def test_only_an_interior_fit_survives(self):
+        doc = replay["replay"](.0095, case=39, take=["1:probe_center:60"])["readings"]
+        doc["source"] = "Illustrative midpoint between cases 39 and 51, rounded to eight places"
+        doc["samples"] = [reading(FIRST, 302.45111224, 302.41601275), reading(REST, 293.44955268, 293.36541643),
+                          reading(SECOND, 301.96495969, 301.96460859)]
+        args = "--readings", "-", "--offset-K", ".0095"
+        self.invoke(*args, stdin=json.dumps(doc), status=2)
+        out = self.invoke(*args, "--between", stdin=json.dumps(doc))
+        self.assertEqual(out["fixed_sensors"]["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertEqual({s["fit_grid"] for s in out["between"]["intervals"]}, {0, 1})
+        for interval in out["between"]["intervals"]:
+            if interval["fit_grid"] == 1 and interval["cases"] == [39, 51]:
+                lo, hi = map(Fraction, interval["fraction"])
+                self.assertTrue(0 < lo < Fraction(1, 2) < hi < 1)
+                break
+        else:
+            self.fail("missing interior interval for cases 39 and 51")
+        doc["samples"][1]["uniform_K"] = 350
+        self.invoke(*args, "--between", stdin=json.dumps(doc), status=2)
+
+    def test_bad_resistances_and_no_observations(self):
+        for value in ("nan", ".03", ".04", ".034", ".045", "-3", "nonnumeric"):
+            self.invoke("--case", "0", "--take", "1:probe_center:60", "--check-resistance", value, status=2)
+        self.invoke("--between", status=2)
+        self.invoke("--check-resistance", ".0335", status=2)
+        self.invoke("--between", "--score", status=2)
+        self.invoke("--check-opposite", status=2)
+
+    def test_request_a_direct_opposing_solve_or_identify_its_absence(self):
+        args = "--offset-K", ".008", "--check-opposite", "--take", "1:probe_center:60", "1:rest_face:300", "2:probe_center:300"
+        report = self.invoke("--case", "39", *args)
+        proposed = report["between"]["opposing_point"]
+        self.assertEqual(report["direct"]["face_resistance_m2K_W"], proposed["face_resistance_m2K_W"])
+        self.assertTrue(report["direct"]["opposing_case"]["opposite_reproduced"])
+        self.assertTrue(report["direct"]["opposing_case"]["opposite_on_fitting_grids"])
+        self.assertEqual(report["direct"]["combined"]["last_use"], "ambiguous")
+        split = self.invoke("--case", "29", "--check-opposite", "--take", *args[-3:])
+        self.assertTrue(split["direct"]["opposing_case"]["opposite_reproduced"])
+        self.assertEqual(split["direct"]["opposing_case"]["opposite_on_fitting_grids"], [])
+        self.assertEqual(split["direct"]["combined"]["last_use"], "ambiguous")
+        refusal = self.invoke("--case", "0", *args)
+        self.assertEqual(refusal["direct"]["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertEqual(refusal["between"]["last_use"], "positive")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
