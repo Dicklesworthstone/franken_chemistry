@@ -913,6 +913,30 @@ with the added resistance the skin retains strands at zero loss on all four orig
 The resistance was chosen after inspecting the first failures. No suitable physical interface,
 manufacturing tolerance, adhesion, tack or strength has been demonstrated.
 
+#### Locate the cells that changed the decision
+
+Add `--pulse-cells` to the JSON or HTML command. In the page, choose the grid and layout under
+**Through the film**. The table uses cell centres measured from the front plate, including the
+thickness of any layers outside the two being scored. It shows temperature and strand counts at
+interruption, then the fraction at the chosen observation relative to each cell's own reference.
+The skin includes replacement strands. The body includes only unbroken strands.
+
+```sh
+python3 -IB "$D/reversible.py" "$D/pulse-study.json" --pulse "$D/pulse.json" \
+  --refine-by 2,3,4 --hold-ends-s 180 --pulse-cells --pulse-html > "$work/through-film.html"
+```
+
+At 180 s in the original 40-cell calculation, only the skin cell centred at 187.5 µm retains strands
+at zero loss. Its estimated temperature is 361.24 K. Select 7% loss and the last observation. The
+first body cell, at 212.5 µm, retains 8.24% of its reference strands. These depths locate the two
+numerical failures on this grid. They do not establish a physical transition depth.
+
+For JSON use `cell_depth_um` and `knots[].temperature_K` on the chosen layout. Add each layer's
+`first_cell` to the zero-based local index. The local arrays `strand_mol_kg_by_cell` and
+`strand_ratio_to_reference_by_cell` appear in the skin's `network_at_knots` and the body's
+`surviving_network_at_knots`. Before tracking starts, surviving rows are null. A ratio is null
+before the reference or when the reference cell has no strands. No additional solve is needed.
+
 ### Conditional frozen shear
 
 An optional `dry_response` object maps requested layer names to cards. Each card needs these fields.
@@ -2550,6 +2574,73 @@ absolute error must be **strictly below** `smallest_positive_gap_K`. Equality al
 The witness gives the two case indices, corresponding grids (0 base, 1 finer) and a time of
 maximum separation. The gap and witness are null if no positive gap exists. See the
 [worked continuation](../../lab-notebook/cooling-rate/PROBES.md#what-should-we-measure-next).
+
+### Does thermometer stability change the foam experiment?
+
+For the published 50 kPa simulations, three paired readings preserve every third-contact
+decision made with all eight eligible readings under both error assumptions below. Measure
+the loaded-front foam and its uniform control at each step.
+
+1. Read the probe midpoint 60 s into the first contact.
+2. Read the exposed foam face at the end of the first 300 s rest.
+3. Read the probe midpoint 300 s into the second contact.
+
+Replay the 24- and 48-cell histories directly. [The replay tool](probe_replay.py) checks the
+SHA-256 of the [notebook file](../../lab-notebook/cooling-rate/probe.jsonl) before reading
+records 4 and 5. It needs no new thermal solve.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/probe_replay.py" --offset-K .008 --both --centres --score
+python3 -IB "$D/probe_replay.py" --offset-K .008 --both --centres --case 39
+python3 -IB "$D/probe_replay.py" --offset-K .008 --case 49 --take 1:probe_center:60
+```
+
+Use `--readings readings.json` or `--readings -` for your own paired observations in the format
+above. Check the full protocol and specimen preparation first. For a new simulation add
+`--offset-K .008` to the earlier `probe_study.py` command. Its `fixed_sensors` section gives
+the conditional result alongside the usual per-reading analysis, including `reading_plan`
+or `next_plan` when requested.
+
+The total error stays within ±0.010 K. By default it can vary freely at each reading.
+The example allocates ±0.008 K to a constant offset for each channel on each article and
+±0.002 K to the remaining error on each reading. This assumes the same probe calibration
+across uses, including reconditioning. Each new reading narrows the possible offset interval
+in `matches_by_grid`. Empty intervals reject that history. A fit is required on each grid.
+Both heat predictions count for each surviving case, including the four cases whose signs
+depend on resolution in the initial set.
+
+The planner minimizes the number of paired readings, breaking ties by earliest finish.
+With `--both` it preserves every opposing pair distinguishable with all eight readings
+under each error model. Of 4,608 pairs, 384 still overlap under free error and 164 under
+the assumed fixed offsets. Four overlap even with zero residual error. For the other pairs
+the future residual bound must fall strictly below `smallest_positive_residual_limit_K`
+to distinguish them all. Equality still allows overlap. Past error bounds stay fixed.
+
+Two probe readings preserve those pairwise distinctions. They lose decisions on unperturbed
+finer-grid cases 48, 54, 60 and 66. Add `--centres` to preserve every full-trace decision
+on these simulated inputs as well. Checking all 256 subsets gives the three steps above.
+
+| Paired schedule | Free error, resolved / 132 | Fixed offset, resolved / 132 |
+|---|---:|---:|
+| First probe and first rest | 82 | 82 |
+| Both probes | 78 | 92 |
+| Both probes and first rest | 82 | 96 |
+| All eight readings | 82 | 96 |
+
+There were zero wrong signs and zero missing fits on these **unperturbed simulations**.
+The finer grid supplies both the readings and the target and remains among the hypotheses.
+These are retrospective Estimated results. They grant no validation. At the endpoints of
+the four offset and six residual intervals, 101,346 of 135,168 case and error combinations
+lacked a fit on at least one grid, 6,936 stayed ambiguous and 26,886 resolved correctly.
+No case resolved across every endpoint combination. These are stress counts, not probabilities.
+Run `python3 -IB "$D/test_probe_replay.py"` to reproduce the enumeration and stress checks.
+
+For case 39 the three readings give a positive sign only under the stability assumption.
+The `opposing_history` field identifies case 51, with a gain of −5.96 J/m². All its readings
+fit within 0.00565 K, but the two candidate probe errors differ by more than 0.004 K.
+Check drift and repeatability against a reference across both contacts before relying on
+the tighter result. Independently measure third-contact heat on both articles to test it.
 
 ## Buried sensor and real robot contacts
 

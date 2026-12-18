@@ -932,6 +932,62 @@ class PulseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "48 cells"):
             simulate(v, pulse=self.criteria, refine_by=[2, 3, 4])
 
+    def test_pulse_cells_locate_adjacent_failures_without_changing_the_search(self):
+        study = pulse_study(180)
+        code, screen = invoke_cli(self, json.dumps(study), "/dev/stdin", "--pulse", str(HERE/"pulse.json"),
+                                  "--refine-by", "2,3,4", "--pulse-cells")
+        self.assertEqual(code, 0)
+        levels = [screen, *(row["refined"] for row in screen["refinement"]["levels"])]
+        fine = levels[-1]["command"]["layered"]
+        self.assertEqual(fine["cell_depth_um"][7:9], [187.5, 212.5])
+        hot = fine["cases"][0]["layers"]["interface"]["network_at_knots"][2]
+        self.assertEqual(hot["strand_mol_kg_by_cell"][:7], [0.]*7)
+        self.assertGreater(hot["strand_mol_kg_by_cell"][7], 0)
+        self.assertAlmostEqual(fine["knots"][2]["temperature_K"][7], 361.24, places=2)
+        body = fine["cases"][2]["layers"]["body"]["surviving_network_at_knots"][-1]
+        self.assertAlmostEqual(body["strand_ratio_to_reference_by_cell"][0], .08239757, places=7)
+        for grid in levels:
+            for layout in ("layered", "pooled_control"):
+                data = grid["command"][layout]
+                depths = data.pop("cell_depth_um")
+                np.testing.assert_allclose(depths, (np.arange(len(depths))+.5)*1000/len(depths))
+                for case in data["cases"]:
+                    for name, key in (("interface", "network_at_knots"), ("body", "surviving_network_at_knots")):
+                        for knot in case["layers"][name][key]:
+                            counts = knot.pop("strand_mol_kg_by_cell")
+                            ratios = knot.pop("strand_ratio_to_reference_by_cell")
+                            self.assertEqual(min(counts), knot["min_cell_strand_mol_kg"])
+                            self.assertAlmostEqual(sum(counts)/len(counts), knot["strand_mol_kg"])
+                            self.assertEqual(min(ratios), knot["min_cell_strand_ratio_to_reference"])
+        self.assertEqual(screen, simulate(study, pulse=self.criteria, refine_by=[2, 3, 4]))
+
+    def test_pulse_cells_reference_nulls_and_intact_draws(self):
+        v = pulse_study()
+        v.update(track_from_knot=1, ineffective=[0, 1])
+        recipe, receipt = pulse_batches(v)
+        report = simulate(v, recipe, empirical=receipt, pulse=self.criteria, pulse_cells=True)
+        for draw in [report["command"], *report["draws"].values()]:
+            for layout in ("layered", "pooled_control"):
+                data = draw[layout]
+                self.assertEqual(data["cell_depth_um"], list(range(50, 1000, 100)))
+                live, missing = data["cases"]
+                skin = live["layers"]["interface"]["network_at_knots"]
+                self.assertEqual(skin[0]["strand_ratio_to_reference_by_cell"], [None, None])
+                self.assertEqual(skin[1]["strand_ratio_to_reference_by_cell"], [1., 1.])
+                self.assertNotIn("strand_mol_kg_by_cell", live["layers"]["body"]["network_at_knots"][2])
+                for name, key in (("interface", "network_at_knots"), ("body", "surviving_network_at_knots")):
+                    values = missing["layers"][name][key][-1]
+                    self.assertTrue(all(x is None for x in values["strand_ratio_to_reference_by_cell"]))
+                    self.assertIsNone(values["min_cell_strand_ratio_to_reference"])
+        def skin_counts(draw):
+            return draw["layered"]["cases"][0]["layers"]["interface"]["network_at_knots"][2]["strand_mol_kg_by_cell"]
+
+        self.assertNotEqual(skin_counts(report["command"]), skin_counts(report["draws"]["row-2"]))
+        code, refusal = invoke_cli(self, "", HERE/"pulse-study.json", "--pulse-cells")
+        self.assertEqual(code, 2)
+        self.assertEqual(refusal["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertIn("--pulse-cells", refusal["reason"])
+
     def test_offline_pulse_page_preserves_the_json_and_escapes_input(self):
         v = pulse_study()
         v["source"] = 'Label </script><b id="injected">film</b> & μ {{summary}}'

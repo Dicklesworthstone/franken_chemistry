@@ -283,7 +283,7 @@ def _film_jacobian(col, forward_slope, kr, thermal_slope=None, dh=None):
     return jac
 
 
-def solve(study, grams, pooled, rates, schedule):
+def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None):
     col, (a, b), weight = column(study, grams, pooled)
     n = col.n
     fa, fb = [p["functionality"] for p in study["precursors"]]
@@ -427,7 +427,9 @@ def solve(study, grams, pooled, rates, schedule):
         for layer, sl in zip(col.layers, col.slices):
             card = study.get("dry_response", {}).get(layer.name)
             current, original, response = layer_history(
-                knots, sl, a[sl], b[sl], weight[sl], col.mass[sl], loss, study, card)
+                knots, sl, a[sl], b[sl], weight[sl], col.mass[sl], loss, study, card,
+                skin_cells=cell_criteria is not None and layer.name == cell_criteria["skin"],
+                body_cells=cell_criteria is not None and layer.name == cell_criteria["body"])
             regions[layer.name] = dict(first_cell=sl.start, events_by_cell=row[sl],
                                        initially_above=active[sl].tolist(),
                                        above_at_reference=at_start[sl].tolist(),
@@ -439,11 +441,16 @@ def solve(study, grams, pooled, rates, schedule):
             if response:
                 regions[layer.name]["frozen_shear_at_knots"] = response
         cases.append(dict(ineffective=loss, layers=regions))
-    return dict(mass_g_m2=col.mass.tolist(), sites_mol_kg=[a.tolist(), b.tolist()], track_from_knot=reference,
-                peak_abs_balance_J_m2=residual, knots=knots, cases=cases)
+    result = {"mass_g_m2": col.mass.tolist(), "sites_mol_kg": [a.tolist(), b.tolist()],
+              "track_from_knot": reference, "peak_abs_balance_J_m2": residual, "knots": knots, "cases": cases}
+    if cell_criteria is not None:
+        # g/m² divided by kg/m³ gives mm. Depth increases away from the front plate.
+        width_um = 1000 * col.mass / study["material"]["rho_kg_m3"]
+        result["cell_depth_um"] = (np.cumsum(width_um) - width_um/2).tolist()
+    return result
 
 
-def layer_history(knots, sl, a, b, weight, masses, loss, study, card):
+def layer_history(knots, sl, a, b, weight, masses, loss, study, card, *, skin_cells=False, body_cells=False):
     """Use each cell's own reference strands, including when the reference is nonisothermal."""
     fa, fb = [p["functionality"] for p in study["precursors"]]
     limit = np.minimum(a, b)
@@ -460,13 +467,13 @@ def layer_history(knots, sl, a, b, weight, masses, loss, study, card):
         counts = local_counts(total)
         if i == study.get("track_from_knot", 0):
             baseline = counts[:, 2]
-        current.append(summarize(counts, masses, baseline))
+        current.append(summarize(counts, masses, baseline, cells=skin_cells))
         survivors = knot["surviving_mol_kg"]
         if survivors is None:
             original.append(None)
         else:
             remaining = local_counts(np.sum(survivors, axis=0)[sl])
-            original.append(summarize(remaining, masses, baseline))
+            original.append(summarize(remaining, masses, baseline, cells=body_cells))
         if card is not None:
             conversion = np.clip(total/a, 0., 1.)
             response.append(dry_response(card, study, weight[0], np.array(knot["temperature_K"][sl]),
@@ -474,16 +481,22 @@ def layer_history(knots, sl, a, b, weight, masses, loss, study, card):
     return current, original, response
 
 
-def summarize(counts, masses, baseline=None):
+def summarize(counts, masses, baseline=None, *, cells=False):
     gel, junctions, strands, phantom = np.average(counts, axis=0, weights=masses)
     relative = None
     if baseline is not None and np.all(baseline > 0):
         relative = float(np.min(counts[:, 2]/baseline))
-    return dict(gel_mass_fraction=float(gel), junction_mol_kg=float(junctions),
-                strand_mol_kg=float(strands), phantom_strand_mol_kg=float(phantom),
-                min_cell_strand_mol_kg=float(np.min(counts[:, 2])),
-                min_cell_strand_ratio_to_reference=relative,
-                all_cells_have_strands=bool(np.all(counts[:, 2] > 0)))
+    result = {"gel_mass_fraction": float(gel), "junction_mol_kg": float(junctions),
+              "strand_mol_kg": float(strands), "phantom_strand_mol_kg": float(phantom),
+              "min_cell_strand_mol_kg": float(np.min(counts[:, 2])),
+              "min_cell_strand_ratio_to_reference": relative,
+              "all_cells_have_strands": bool(np.all(counts[:, 2] > 0))}
+    if cells:
+        result["strand_mol_kg_by_cell"] = counts[:, 2].tolist()
+        result["strand_ratio_to_reference_by_cell"] = [
+            None if baseline is None or baseline[i] == 0 else float(value/baseline[i])
+            for i, value in enumerate(counts[:, 2])]
+    return result
 
 
 def counted_networks(law, draws):
@@ -679,7 +692,7 @@ def earliest_observations(candidates):
 
 
 def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, pulse=None, refine_by=None,
-             hold_ends_s=None):
+             hold_ends_s=None, pulse_cells=False):
     # The returned protocol and illustrative masses must survive later edits by a caller.
     study = deepcopy(study)
     fields({k: v for k, v in study.items() if k not in ("track_from_knot", "dry_response")},
@@ -716,6 +729,8 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
     source, masses, draws = batches(study, record, sample, weighing)
     ref = study.get("track_from_knot", 0)
     check(type(ref) is int and 0 <= ref < len(plates), "track_from_knot must index the plate program")
+    check(type(pulse_cells) is bool and (not pulse_cells or pulse is not None),
+          "supply --pulse criteria with --pulse-cells")
     if pulse is not None:
         validate_pulse(pulse, study, ref)
     programs = [(plates, schedule)] if hold_ends_s is None else hold_programs(plates, pulse, hold_ends_s)
@@ -738,9 +753,11 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
 
     def evaluate(grid, schedule):
         def predict(weights):
-            result = {"grams": weights.copy(), "layered": solve(grid, weights, False, rates, schedule)}
+            criteria = pulse if pulse_cells else None
+            result = {"grams": weights.copy(),
+                      "layered": solve(grid, weights, False, rates, schedule, cell_criteria=criteria)}
             if paired:
-                result["pooled_control"] = solve(grid, weights, True, rates, schedule)
+                result["pooled_control"] = solve(grid, weights, True, rates, schedule, cell_criteria=criteria)
             return result
 
         # Keep the reported histories independent. Editing a returned draw or
@@ -794,6 +811,8 @@ def main():
     cli.add_argument("--pulse", help="JSON criteria for skin interruption, recovery and original body strands")
     cli.add_argument("--pulse-html", action="store_true",
                      help="With --pulse, print an offline page including the complete downloadable JSON study")
+    cli.add_argument("--pulse-cells", action="store_true",
+                     help="With --pulse, retain cell depths, current skin strands and original body strands")
     cli.add_argument("--refine-by", action="append", help="With --pulse, refine cells and probe interval by one "
                      "factor or a comma-separated increasing list, e.g. 2,3,4. Require agreement across all grids.")
     cli.add_argument("--hold-ends-s", nargs="+", help="With --pulse, test increasing hold end times from start")
@@ -808,6 +827,7 @@ def main():
                           feed["read_observations"](args.sample), feed["read_observations"](args.weighed),
                           empirical=feed["read_observations"](args.empirical),
                           pulse=feed["read_optional"](args.pulse),
+                          pulse_cells=args.pulse_cells,
                           refine_by=([int(f) for group in args.refine_by for f in group.split(",")]
                                      if args.refine_by else None),
                           hold_ends_s=list(map(float, args.hold_ends_s)) if args.hold_ends_s else None)

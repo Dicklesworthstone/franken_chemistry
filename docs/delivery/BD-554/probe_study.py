@@ -3,8 +3,9 @@ import argparse
 import json
 import runpy
 import subprocess
+from fractions import Fraction
 from itertools import product
-from math import isfinite
+from math import isfinite, ulp
 from pathlib import Path
 
 foam = runpy.run_path(str(Path(__file__).with_name("foam_contact.py")))
@@ -35,16 +36,26 @@ def signals(cases, controls):
     return columns
 
 
-def distance(a, b):
-    return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
+def paired_gap(a, b, error, allowances=2):
+    """Maximum temperature gap and overlap of closed error intervals on both articles."""
+    gap = max(abs(a[0]-b[0]), abs(a[1]-b[1]))
+    limit = allowances * error
+    # Binary subtraction can put 300.11 - 300.09 above 0.02. Near the
+    # endpoint, decide using the decimal inputs. The guard covers rounding
+    # both temperatures, their difference and the limit. It adds no tolerance.
+    if abs(gap - limit) <= 4 * ulp(max(*a, *b, limit)):
+        exact = max(abs(Fraction(str(x)) - Fraction(str(y))) for x, y in zip(a, b, strict=True))
+        return float(exact), exact <= allowances * Fraction(str(error))
+    return gap, gap <= limit
 
 
 def pair_overlaps(sensors, i, j, error):
     """Each bit marks an overlapping sample for one fixed pair of histories."""
     overlaps, peaks = [], []
     for (a, left), (b, right) in product(sensors[i], sensors[j]):
-        gaps = [distance(x[i], y[j]) for x, y in zip(left, right, strict=True)]
-        overlaps.append(sum(1 << k for k, d in enumerate(gaps) if d <= 2*error))
+        checks = [paired_gap(x[i], y[j], error) for x, y in zip(left, right, strict=True)]
+        gaps = [d for d, _ in checks]
+        overlaps.append(sum(1 << k for k, (_, overlap) in enumerate(checks) if overlap))
         peak = max(gaps, default=0.)
         if peak == 0:
             return overlaps, (0., a, b, None)
@@ -107,7 +118,7 @@ def minimum_samples(grids, error, *, matches=None, after=None):
             elif closest is None or gap < closest:
                 closest = gap
                 u, c, t = keys[k]
-                witness = dict(positive=i, nonpositive=j, grids=[a, b], use=u, channel=c, time_s=t)
+                witness = {"positive": i, "nonpositive": j, "grids": [a, b], "use": u, "channel": c, "time_s": t}
 
     # Subsets of an insufficient schedule also fail. Descending order propagates
     # every exclusion once, then the lowest mask breaks ties by earliest finish.
@@ -120,15 +131,15 @@ def minimum_samples(grids, error, *, matches=None, after=None):
                 bits &= bits-1
         elif mask.bit_count() <= best.bit_count():
             best = mask
-    samples = [dict(use=u, channel=c, time_s=t) for k, (u, c, t) in enumerate(keys) if best & (1 << k)]
-    result = dict(eligible=len(keys), samples=samples, opposite_pairs=len(wins)*len(losses),
-                  indistinguishable_pairs=ambiguous)
+    samples = [{"use": u, "channel": c, "time_s": t} for k, (u, c, t) in enumerate(keys) if best & (1 << k)]
+    result = {"eligible": len(keys), "samples": samples, "opposite_pairs": len(wins)*len(losses),
+              "indistinguishable_pairs": ambiguous}
     if after is not None:
-        result.update(after=dict(use=after[0], channel=after[1], time_s=after[2]),
+        result.update(after={"use": after[0], "channel": after[1], "time_s": after[2]},
                       matching_cases=len(wins | losses), matching_histories_by_grid=list(map(len, matches)),
                       sign_changes=sorted(wins & losses),
-                      precision=dict(identical_pairs=identical, smallest_positive_gap_K=closest,
-                                     witness=witness))
+                      precision={"identical_pairs": identical, "smallest_positive_gap_K": closest,
+                                 "witness": witness})
     return result
 
 
@@ -142,11 +153,14 @@ def discrimination(gains, columns, error):
         return summary
     pairs = [(a, b) for a in wins for b in losses]
     running = [0.]*len(pairs)
+    overlapping = [True]*len(pairs)
     best = None
     times = sorted(columns)
     for i, (use, channel, time) in enumerate(times):
         col = columns[use, channel, time]
-        gaps = [distance(col[a], col[b]) for a, b in pairs]
+        checks = [paired_gap(col[a], col[b], error) for a, b in pairs]
+        gaps = [d for d, _ in checks]
+        overlapping = [prior and overlap for prior, (_, overlap) in zip(overlapping, checks, strict=True)]
         running = list(map(max, running, gaps))
         # One paired sample means the same channel on both articles.
         if best is None or min(gaps) > best["minimum_gap_K"]:
@@ -156,7 +170,7 @@ def discrimination(gains, columns, error):
             a, b = pairs[running.index(gap)]
             summary["prefixes"].append({
                 "through_use": use, "paired_samples": i+1,
-                "indistinguishable_pairs": sum(v <= 2*error for v in running),
+                "indistinguishable_pairs": sum(overlapping),
                 "closest_pair": {"positive_index": a, "nonpositive_index": b, "maximum_gap_K": gap},
                 "best_single_sample": best,
             })
@@ -178,7 +192,7 @@ def compatible(gains, columns, error, samples):
             check(key in columns and key not in seen, "need distinct resolved sampling times before the final use")
             seen.add(key)
             observed = row["candidate_K"], row["uniform_K"]
-            keep = [i for i in keep if distance(columns[key][i], observed) <= error]
+            keep = [i for i in keep if paired_gap(columns[key][i], observed, error, allowances=1)[1]]
         check(keep, "no single modeled history fits the paired readings within the declared error")
     return range_summary(keep, [gains[i] for i in keep])
 
@@ -187,6 +201,21 @@ def range_summary(keep, values):
     low, high = min(values), max(values)
     return {"case_indices": keep, "minimum_gain_J_m2": low, "maximum_gain_J_m2": high,
             "last_use": "positive" if low > 0 else "nonpositive" if high <= 0 else "ambiguous"}
+
+
+def paired_samples(readings, specimen, name, test):
+    if readings is None:
+        return None
+    protocol = test["protocol"]
+    duty = {"pressure_Pa": protocol["pressure_Pa"], "contact_s": test["times_s"][-1],
+            "rest_s": protocol["rest_s"]}
+    check(readings.keys() == {"source", "specimen", "profile", "samples", *duty}
+          and isinstance(readings["source"], str) and readings["source"].strip()
+          and readings["specimen"] == specimen and readings["profile"] == name
+          and all(foam["positive"](readings[k]) and readings[k] == v for k, v in duty.items())
+          and isinstance(readings["samples"], list) and readings["samples"],
+          "supply paired readings with a source, matching specimen, profile, pressure and duty")
+    return readings["samples"]
 
 
 def forecast(report, specimen, test, layout, study, compression=None, readings=None):
@@ -208,17 +237,7 @@ def forecast(report, specimen, test, layout, study, compression=None, readings=N
     check(type(protocol["cycles"]) is int and count <= 512
           and count*count*len(test["times_s"])*protocol["cycles"] <= 8000000,
           "reduce the number of sensor comparisons")
-    samples = None
-    if readings is not None:
-        duty = {"pressure_Pa": protocol["pressure_Pa"], "contact_s": test["times_s"][-1],
-                "rest_s": protocol["rest_s"]}
-        check(readings.keys() == {"source", "specimen", "profile", "samples", *duty}
-              and isinstance(readings["source"], str) and readings["source"].strip()
-              and readings["specimen"] == specimen and readings["profile"] == name
-              and all(foam["positive"](readings[k]) and readings[k] == v for k, v in duty.items())
-              and isinstance(readings["samples"], list) and readings["samples"],
-              "supply paired readings with a source, matching specimen, profile, pressure and duty")
-        samples = readings["samples"]
+    samples = paired_samples(readings, specimen, name, test)
     surface = {f"surface-{i}": r for i, r in enumerate(sorted(faces))}
     design = dict(layout, profiles=dict.fromkeys(surface, layout["profiles"][name]), face_resistance_m2K_W=surface)
     out, options, mechanics = foam["layout_histories"](report, specimen, test, design, rates,
@@ -263,9 +282,28 @@ def refinement(base, fine):
             "fine_compatible": fine["compatible"], "combined": range_summary(keep, values)}
 
 
+def sensor_inputs(grids):
+    return [([c["gain_J_m2"][-1] for c in grid["cases"]], signals(grid["cases"], grid["uniform"]))
+            for grid in grids]
+
+
+def fixed_sensors(inputs, error, offset, samples=None, *, plan_readings=False, plan_next=False):
+    compare = runpy.run_path(str(Path(__file__).with_name("probe_offsets.py")))["compare"]
+    result = compare(inputs, error, offset, samples, plan=plan_next or (samples is None and plan_readings))
+    if plan_next:
+        result["next_plan"] = result.pop("plan")
+    if plan_readings:
+        result["reading_plan"] = (result.pop("plan") if samples is None else
+                                  compare(inputs, error, offset, plan=True)["plan"])
+    return result
+
+
 def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False, plan_readings=False,
-        plan_next=False):
+        plan_next=False, offset_K=None):
     check(not plan_next or readings is not None, "--plan-next requires --readings")
+    if offset_K is not None:
+        check(cycles["nonnegative"](offset_K) and offset_K <= study["error_K"],
+              "the fixed offset must be between zero and the total sensor error")
     base = forecast(report, specimen, test, layout, study, compression, readings)
     grids = [base]
     if refine:
@@ -273,9 +311,12 @@ def run(report, specimen, test, layout, study, compression=None, readings=None, 
         fine = forecast(report, specimen, dict(finer, protocol=protocol), layout, study, compression, readings)
         base["refinement"] = refinement(base, fine)
         grids.append(fine)
-    if plan_readings or plan_next:
-        inputs = [([c["gain_J_m2"][-1] for c in grid["cases"]], signals(grid["cases"], grid["uniform"]))
-                  for grid in grids]
+    if plan_readings or plan_next or offset_K is not None:
+        inputs = sensor_inputs(grids)
+    if offset_K is not None:
+        base["fixed_sensors"] = fixed_sensors(inputs, study["error_K"], offset_K,
+                                              None if readings is None else readings["samples"],
+                                              plan_readings=plan_readings, plan_next=plan_next)
     if plan_readings:
         base["reading_plan"] = minimum_samples(inputs, study["error_K"])
     if plan_next:
@@ -298,12 +339,14 @@ if __name__ == "__main__":
                      help="find the fewest paired readings preserving every separable last-use sign comparison")
     cli.add_argument("--plan-next", action="store_true",
                      help="plan only future readings among histories still compatible with --readings")
+    cli.add_argument("--offset-K", help="allocate this much of error_K to a fixed offset per article and channel")
     args = cli.parse_args()
     try:
         read, optional = cycles["read"], cycles["read_optional"]
         result = run(foam["inventory"](), args.specimen, read(args.test), read(args.layout), read(args.study),
                      optional(args.compression), optional(args.readings), refine=args.refine,
-                     plan_readings=args.plan_readings, plan_next=args.plan_next)
+                     plan_readings=args.plan_readings, plan_next=args.plan_next,
+                     offset_K=None if args.offset_K is None else float(args.offset_K))
         print(json.dumps(result, allow_nan=False))
     except (OSError, ImportError, subprocess.SubprocessError, ArithmeticError, KeyError, TypeError,
             IndexError, AttributeError, ValueError, RuntimeError) as err:

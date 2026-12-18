@@ -36,6 +36,17 @@
   .bar i { position:absolute; top:-.22rem; height:.88rem; border-left:2px solid #24344b }
   details { padding:1rem 0; border-top:1px solid #c7d4d1 }
   summary { cursor:pointer; font-weight:650 }
+  #profile { margin:1.4rem 0 }
+  #profile label { display:block; max-width:22rem }
+  .scroll { overflow:auto; max-height:30rem; border-radius:.6rem }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; background:white }
+  td, th { padding:.48rem; text-align:right; border-bottom:1px solid #d5dfdb }
+  tr > :first-child { text-align:left }
+  thead th { position:sticky; top:0; background:#15393e; color:white }
+  tbody th { font-weight:500 }
+  tbody tr:hover { background:#edf7f3 }
+  .remnant { color:#99400a; font-weight:bold }
+  .band th { background:#dcebe7; font-weight:650 }
   @media(max-width:49rem) {
     #choices { grid-template-columns:repeat(2,minmax(0,1fr)) }
     .gridrow { grid-template-columns:1fr 1fr; gap:.65rem }
@@ -45,6 +56,8 @@
     .gridrow { grid-template-columns:minmax(0,1fr) }
     .panel { padding:1rem }
     .row { gap:.55rem }
+    table { font-size:.81rem }
+    td, th { padding:.48rem .27rem }
   }
 </style>
 <header><div class="wrap">
@@ -70,8 +83,22 @@
   </div>
   <h2>One batch and loss setting across the grids</h2>
   <p id="targets"></p>
-  <p class="fine">Each bar shows the weakest cell relative to its starting count. The mark is its target. Bars stop at 100%. Decisions use unrounded values.</p>
+  <p class="fine">Each bar shows the weakest cell relative to its reference count. The mark is its target. Bars stop at 100%. Decisions use unrounded values.</p>
   <div id="rows"></div>
+  <section id="profile" hidden>
+    <h2>Through the film</h2>
+    <label>Grid and layout<select id="grid"></select></label>
+    <p class="fine">Depth is measured from the front plate to each cell centre. Temperatures and strand
+      counts are taken at the pulse end. A positive skin count means that cell still had strands.
+      The last column compares the selected observation with each cell’s own reference.</p>
+    <p id="clock" class="fine"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Simulated cells from front to back">
+      <table>
+        <thead><tr><th scope="col">Depth<br>µm</th><th scope="col">Temp.<br>K</th>
+          <th scope="col">Strands<br>mol/kg</th><th scope="col">At read<br>% of ref.</th></tr></thead>
+      </table>
+    </div>
+  </section>
   <details><summary>How to read this comparison</summary>
     <p>The pooled control has the same total inventory, thicknesses, thermal contacts and plate history. The skin may reconnect with replacement bonds. Only strands that never broke count in the body.</p>
     <p>A layered advantage requires the layered case to pass and its paired control to fail on every requested grid. A missing starting ratio cannot pass. Agreement across numerical grids does not prove convergence.</p>
@@ -130,6 +157,52 @@
     batch.focus();
   });
   const rules = p.criteria;
+  const gridChoice = byId("grid");
+  if (programs[0].command.layered.cell_depth_um) {
+    options(gridChoice, grids(programs[0]).flatMap(g =>
+      ["Layered", "Pooled control"].map(name => g.command.layered.cell_depth_um.length + " cells · " + name)));
+    gridChoice.selectedIndex = gridChoice.options.length - 2;
+    byId("profile").hidden = false;
+  }
+  const compact = x => String(Number(x.toPrecision(6)));
+  function showCells() {
+    if (byId("profile").hidden) return;
+    const index = gridChoice.selectedIndex;
+    const run = grids(programs[hold.selectedIndex])[Math.floor(index/2)];
+    const sample = batch.selectedIndex ? run.draws[draws[batch.selectedIndex-1]] : run.command;
+    const data = index%2 ? sample.pooled_control : sample.layered;
+    const layers = data.cases[loss.selectedIndex].layers;
+    const end = rules.interrupt_knot;
+    const knot = run.pulse.observations[read.selectedIndex].knot;
+    byId("clock").textContent = "Reference " + seconds(data.knots[data.track_from_knot].time_s) +
+      " · Pulse ends " + seconds(data.knots[end].time_s) + " · Read " + seconds(data.knots[knot].time_s);
+    const table = document.querySelector("#profile table");
+    const groups = [];
+    for (const {name} of run.protocol.layers) {
+      if (name !== rules.skin && name !== rules.body) continue;
+      const skin = name === rules.skin;
+      const layer = layers[name];
+      const history = skin ? layer.network_at_knots : layer.surviving_network_at_knots;
+      const group = document.createElement("tbody");
+      const heading = item("th", skin ? "Skin · current strands" : "Body · original unbroken strands");
+      heading.scope = "rowgroup";
+      heading.colSpan = 4;
+      const band = group.insertRow();
+      band.className = "band";
+      band.append(heading);
+      history[end].strand_mol_kg_by_cell.forEach((strands, i) => {
+        const cell = layer.first_cell+i;
+        const depth = item("th", compact(data.cell_depth_um[cell]));
+        depth.scope = "row";
+        group.insertRow().append(depth, item("td", compact(data.knots[end].temperature_K[cell])),
+          item("td", compact(strands), skin && strands > 0 ? "remnant" : ""),
+          item("td", percent(history[knot].strand_ratio_to_reference_by_cell[i])));
+      });
+      groups.push(group);
+    }
+    table.replaceChildren(table.tHead, ...groups);
+  }
+  gridChoice.addEventListener("change", showCells);
   byId("targets").textContent = "Skin recovery ≥ " + percent(rules.minimum_skin_recovery) +
     " · Original body strands ≥ " + percent(rules.minimum_body_retention);
   byId("source").textContent = report.protocol.source;
@@ -188,6 +261,7 @@
         card("Pooled control", pair.pooled_control));
       return row;
     }));
+    showCells();
   }
   for (const select of [hold, read, batch, loss]) select.addEventListener("change", update);
   update();
