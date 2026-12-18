@@ -42,6 +42,9 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
   size ≤ 7). The state is part of the certificate.
 - `perceive_rings` → `RingInfo`: a minimum cycle basis (Horton candidates, GF(2) elimination), ring atoms and bonds.
 - `check_valence`, `ValenceTable`: the sourced table `src/valence_table.txt` (every row cites a source).
+  The neutral He and Ar rows allow only valence zero. Use `[He]` and `[Ar]` for isolated atoms, including
+  disconnected components. Neither is an unbracketed organic-subset symbol. The table adds no bonded,
+  hydrogen-bearing or charged forms and leaves the v1 identity encoding unchanged.
 - `read_smiles` / `parse_smiles`: OpenSMILES with `*` sites. Two bonded hydrogen atoms require two explicit
   bracket atoms. Hydrogen counts on hydrogen (including isotope-labelled hydrogen) are syntax errors.
   Directional marks across a double bond on a ring of at

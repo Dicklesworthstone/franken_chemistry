@@ -9,8 +9,8 @@
 mod support;
 
 use fchem_molgraph::{
-    AtomSpec, BondOrder, GraphBuilder, IoCode, MolGraph, Molecule, ValenceTable, Vertex,
-    check_valence, valence_table,
+    AromaticForm, AtomSpec, BondOrder, GraphBuilder, IoCode, MolGraph, Molecule, ValenceTable,
+    Vertex, check_valence, read_smiles, valence_table, write_smiles,
 };
 use std::time::Instant;
 use support::generator::{GenConfig, case_seed, generate};
@@ -112,6 +112,38 @@ fn every_allowed_valence_passes_and_the_next_refuses() {
         );
     }
     log.emit();
+}
+
+#[test]
+fn isolated_helium_and_argon_are_zero_valent_only() {
+    for element in ["He", "Ar"] {
+        let input = format!("[{element}]");
+        let molecule = read_smiles(&input).unwrap();
+        assert_eq!(snapshot(molecule.graph()), [(0, 0)]);
+        assert_eq!(molecule.formula().unwrap().canonical(), element);
+        let text = write_smiles(&molecule, AromaticForm::Perceived)
+            .unwrap()
+            .text;
+        assert_eq!(text, input);
+        assert_eq!(
+            read_smiles(&text).unwrap().id().unwrap(),
+            molecule.id().unwrap()
+        );
+        assert!(read_smiles(element).is_err());
+        for invalid in [
+            format!("{input}C"),
+            format!("[{element}H]"),
+            format!("[{element}+]"),
+            format!("[{element}-]"),
+        ] {
+            let err = read_smiles(&invalid).unwrap_err();
+            assert_eq!(err.code, IoCode::SmilesValence, "{invalid}: {err}");
+        }
+    }
+    let id = |s: &str| read_smiles(s).unwrap().id().unwrap();
+    assert_ne!(id("[He]"), id("[Ar]"));
+    assert_eq!(id("[He].[Ar]"), id("[Ar].[He]"));
+    assert_ne!(id("[He].[Ar]"), id("[He]"));
 }
 
 #[test]
@@ -251,8 +283,10 @@ fn polymetrix_divalent_cadmium_polyurethane_smiles_pass_valence() {
     // PolyMetriX (10.5281/zenodo.15210035) rows 3347 and 3501: divalent O-[Cd]-O dicarboxylate
     // links inside polyurethane repeat units (the only two FCHEM-IO-SMILES-VALENCE refusals out
     // of 7,367 records prior to adding Cd 0 2 MET / Cd 2 0 ION).
-    let row_3347 = "[*]NC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC(=O)Nc1ccc(C)c([*])c1";
-    let row_3501 = "[*]NCCCCCCNC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC([*])=O";
+    let row_3347 =
+        "[*]NC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC(=O)Nc1ccc(C)c([*])c1";
+    let row_3501 =
+        "[*]NCCCCCCNC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC([*])=O";
     for smi in [row_3347, row_3501] {
         let mol = fchem_molgraph::read_smiles(smi).unwrap_or_else(|r| panic!("{smi}: {r}"));
         assert!(check_valence(mol.graph()).is_ok());

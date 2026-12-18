@@ -19,10 +19,14 @@
 @source GRP  Main-group classical valences by group (group number, or 8 minus group number, and the hypervalent steps of 2 for periods 3 and below); IUPAC Red Book (2005) IR-1/IR-3 and Greenwood & Earnshaw, Chemistry of the Elements, 2nd ed. (1997), group chapters.
 @source MET  Common covalent valence of the metal in organometallic and alkoxide/carboxylate spellings (equal to its usual oxidation state); Greenwood & Earnshaw (1997), element chapters.
 @source HYD  Hydrogen forms one bond (valence 1); a bare proton or hydride ion forms none (valence 0); IUPAC Gold Book "valence".
+@source MON  Isolated neutral atoms only. PubChem CID 23987 ([He]) and CID 23968 ([Ar]), single-atom SMILES with no hydrogens or bonds.
 
 H   0   1        HYD
 H   1   0        HYD
 H  -1   0        HYD
+
+He  0   0        MON
+Ar  0   0        MON
 
 B   0   3        OS
 B  -1   4        ISO
