@@ -188,6 +188,56 @@ test("a recovered assay constrains the same Rust balance in both cells, even awa
   }
 }, 15000);
 
+test("two bright controls require different rates until a shorter liquid time can be replayed", () => {
+  const { inputs: { recipe, pair, packages }, split, record } = twoCellSample();
+  const { specimens, acid_window } = JSON.parse(read(fixture + "/readout.json")).inputs;
+  const batch = [split, "%%RECORD%%", record];
+  const support = engine.weighed(batch.join("\n"));
+  expect(support.status, support.line).toBe(0);
+  const trial = (code: string) => ({
+    liquid_s: [59, 61], assays: packages.map(p => specimens[code].cells[p].assay),
+  });
+  const trials = { K17: trial("K17"), K29: trial("K29") };
+  const run = (operation: string, args: object) => thermal([dir + "/thermal.py", "-"],
+    JSON.stringify({ operation, inputs: { recipe, packages, pair, acid_window, ...args } }));
+  const conflict = run("exchange_series", { trials, support: support.json });
+  expect(conflict.status).toBe("incompatible");
+  expect(conflict.witness).toBeNull();
+  expect(conflict.trials.K29.necessary_max_liquid_s).toBeLessThan(7.74);
+  trials.K29.liquid_s[0] = 5;
+  // K29 uses a second illustrative calibration. Replaying it on K17's record must fail.
+  const other = [split, "%%RECORD%%", record.replace("synthetic two-cell feed", "second synthetic feed")
+    .replace('["0.999", "1.001"]', '["1.009", "1.011"]')];
+  const second = engine.weighed(other.join("\n"));
+  expect(second.status, second.line).toBe(0);
+  const answer = run("exchange_series", { trials, support_by_trial: { K29: second.json, K17: support.json } });
+  expect(answer.status).toBe("witnessed");
+  const { exchange_g_s } = answer.witness;
+  expect(engine.weighed([...batch, "%%ARGS%%", ...answer.witness.trials.K29.recipe_args].join("\n")).status).toBe(2);
+  for (const [code, trial] of Object.entries(trials)) {
+    const { recipe_args, grams, liquid_s: hold_s } = answer.witness.trials[code];
+    const source = code === "K17" ? batch : other;
+    const point = engine.weighed([...source, "%%ARGS%%", ...recipe_args].join("\n"));
+    expect(point.status, point.line).toBe(0);
+    expect(point.json.weighing_record_blake3).toBe(answer.trials[code].weighing_record_blake3);
+    const fixed = run("exchange_series", { trials: { [code]: trial }, weighed: point.json });
+    expect(fixed.status).toBe("compatible");
+    expect(fixed.selected.grams).toEqual(grams);
+    expect(exchange_g_s).toBeGreaterThanOrEqual(fixed.common_g_s[0]);
+    if (fixed.common_g_s[1] !== null) expect(exchange_g_s).toBeLessThanOrEqual(fixed.common_g_s[1]);
+    expect(hold_s).toBeGreaterThanOrEqual(trial.liquid_s[0]!);
+    expect(hold_s).toBeLessThanOrEqual(trial.liquid_s[1]!);
+    const replay = run("exchange", { weighed: point.json, hold_s, exchange_g_s });
+    // Allow the residue to hold any amount of acid from zero to its total mass.
+    for (const [i, assay] of trial.assays.entries()) {
+      const [a, b] = replay.mixed_g[i];
+      const recovered = a + b - assay.unrecovered_g;
+      expect(a).toBeGreaterThanOrEqual(recovered * (assay.fraction - assay.error));
+      expect(a).toBeLessThanOrEqual(recovered * (assay.fraction + assay.error) + assay.unrecovered_g);
+    }
+  }
+}, 15000);
+
 function* permutations<T>(rows: T[]): Generator<T[]> {
   if (!rows.length) yield [];
   for (const [i, row] of rows.entries()) {

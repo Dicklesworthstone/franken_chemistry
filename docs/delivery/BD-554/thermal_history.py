@@ -1,5 +1,5 @@
 """Isothermal two-cell mixing, nucleation and readout. All endpoints are conditional estimates."""
-from decimal import Decimal, ROUND_CEILING, localcontext
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
 from fractions import Fraction
 from itertools import product
 from math import exp, expm1, fsum, inf, isfinite, log, log1p, nextafter, pi, ulp
@@ -434,14 +434,11 @@ def _inverse(grams, hold_s, observations, source, acid_window):
     return result
 
 
-def exchange_series(grams, trials, acid_window=None):
-    """Challenge a single exchange rate on separately recovered copies of one fixed split."""
+def _series_records(trials):
     from joint import identifier
-    from thermal_estimates import DomainError
 
     check(isinstance(trials, dict) and 1 <= len(trials) <= 256 and all(map(identifier, trials)),
           "supply 1 to 256 assay records keyed by distinct source labels")
-    results = {}
     for source, row in sorted(trials.items()):
         check(isinstance(row, dict) and row.keys() == {"liquid_s", "assays"},
               f"{source}: supply a liquid duration interval and both assay slots")
@@ -449,11 +446,27 @@ def exchange_series(grams, trials, acid_window=None):
         check(isinstance(times, list) and len(times) == 2 and all(bounded(v, 0, 1e8) for v in times)
               and 0 < times[0] <= times[1], f"{source}: need a positive liquid duration interval",
               "Bound liquid contact after opening and before isolation, excluding any delay.")
+        yield source, times, row["assays"]
+
+
+def _rate_intersection(results):
+    first = max(results, key=lambda k: results[k]["lower_g_s"])
+    last = min((k for k in results if results[k]["upper_g_s"] is not None),
+               key=lambda k: results[k]["upper_g_s"], default=None)
+    return first, last, results[first]["lower_g_s"], None if last is None else results[last]["upper_g_s"]
+
+
+def exchange_series(grams, trials, acid_window=None):
+    """Challenge a single exchange rate on separately recovered copies of one fixed split."""
+    from thermal_estimates import DomainError
+
+    results = {}
+    for source, times, assays in _series_records(trials):
         try:
             # The trajectory already conserves acid exactly, so the marginal
             # projections lose no joint constraint along it. No free inventory slack.
             recovery = assay_window(grams, [0, 1] if acid_window is None else acid_window,
-                                    row["assays"], 0, source)
+                                    assays, 0, source)
             observations = [((lo+hi)/2, (hi-lo)/2) for lo, hi in recovery["acid_fractions"]]
             # With a unit time the inverse gives k*t in grams. Dividing by
             # opposite ends of the actual duration gives the widest rate bounds.
@@ -471,11 +484,7 @@ def exchange_series(grams, trials, acid_window=None):
             point["bulk_status"] = recovery["status"]
         results[source] = point
 
-    first = max(results, key=lambda k: results[k]["lower_g_s"])
-    last = min((k for k in results if results[k]["upper_g_s"] is not None),
-               key=lambda k: results[k]["upper_g_s"], default=None)
-    low = results[first]["lower_g_s"]
-    high = None if last is None else results[last]["upper_g_s"]
+    first, last, low, high = _rate_intersection(results)
     status = "compatible"
     if high is not None:
         pad = 16 * ulp(max(low, high))
@@ -484,6 +493,163 @@ def exchange_series(grams, trials, acid_window=None):
                   lower_source=first, upper_source=last, acid_window=acid_window,
                   basis="Identical starting masses, closed acid inventory and a common constant liquid exchange "
                         "rate. Per-trial bounded errors and durations may vary independently.")
+
+
+def _split_state(point):
+    scale, offset, *values = point
+    a, b, c, d = [scale*v + offset for v in values]
+    m, n = a+b, c+d
+    return a/m, c/n, (a+c)/(m+n), m*n/(m+n)
+
+
+def _dose(residual, reduced, *, up):
+    """One directed bound on -H log(r). Zero residual is the infinite-time limit."""
+    if not residual:
+        return None
+    if residual == 1:
+        return Fraction(0)
+    with localcontext() as ctx:
+        ctx.prec, ctx.rounding = 48, ROUND_CEILING if up else ROUND_FLOOR
+        value = (Decimal(residual.denominator) / Decimal(residual.numerator)).ln()
+        # Decimal.ln rounds to nearest even when division is directed.
+        if not up and not value:
+            return Fraction(0)
+        return Fraction(value.next_plus() if up else value.next_minus()) * reduced
+
+
+def _dose_interval(states, recovered, *, inner=False):
+    """Intersect necessary constraints on one residual r = exp(-kt/H) for both cells.
+
+    With one fixed weighing and the raw recovery bands these constraints are also
+    sufficient. Round inward only when constructing a witness at such a point.
+    """
+    a, b, pool, mass = zip(*states, strict=True)
+    starts = [(min(a), max(a)), (min(b), max(b))]
+    low, high = Fraction(0), Fraction(1)
+    pad = Fraction(0) if inner else Fraction(16*ulp(1.))
+    (x, y), (u, v) = recovered
+    # Cell difference removes the pooled fraction. Keep this constraint even
+    # when the separate cell bounds allow a wide range of pool compositions.
+    contrast = min(a)-max(b), max(a)-min(b)
+    pooled = min(pool), max(pool)
+    for (s, t), (p, q), (lo, hi) in ((starts[0], pooled, (x, y)), (starts[1], pooled, (u, v)),
+                                      (contrast, (0, 0), (x-v, y-u))):
+        # p + (s-p)r <= hi, q + (t-q)r >= lo. Avoid dividing by
+        # a contrast interval that may straddle zero.
+        for slope, rhs in ((s-p, hi-p+pad), (q-t, q-lo+pad)):
+            if slope > 0:
+                high = min(high, rhs/slope)
+            elif slope < 0:
+                low = max(low, rhs/slope)
+            elif rhs < 0:
+                return None
+    if high <= 0 or low > high:
+        return None
+    return _dose(high, min(mass), up=inner), _dose(low, max(mass), up=not inner)
+
+
+def _series_witness(names, points, trials):
+    """A sufficient test at one weighing per trial, never an exclusion by sampling."""
+    doses, replays = {}, {}
+    lower, upper = Fraction(0), Fraction(10**6)  # forward model's rate range
+    for label, row in sorted(trials.items()):
+        scale, offset, *values = points[label]
+        grams = [scale*v + offset for v in values]
+        masses = [sum(grams[:2]), sum(grams[2:])]
+        bands = []
+        for mass, assay in zip(masses, row["assays"], strict=True):
+            if assay is None:
+                bands.append((0, 1))
+                continue
+            y, e, d = (Fraction(str(assay[key])) for key in ("fraction", "error", "unrecovered_g"))
+            bands.append(((mass-d)*max(0, y-e)/mass, ((mass-d)*min(1, y+e)+d)/mass))
+        dose = _dose_interval([_split_state(points[label])], bands, inner=True)
+        if dose is None:
+            return None
+        lo, hi = dose
+        early, late = (Fraction(str(t)) for t in row["liquid_s"])
+        lower = max(lower, lo/late)
+        if hi is not None:
+            upper = min(upper, hi/early)
+        if lower > upper:
+            return None
+        doses[label] = lo, hi, early, late
+        replays[label] = {"recipe_args": _balance_args(names, scale, offset, values),
+                          "grams": [list(map(float, grams[:2])), list(map(float, grams[2:]))]}
+
+    # Recheck the decimal numbers that will actually be returned. Avoid a huge
+    # arbitrary rate for an unbounded interval and prefer no exchange if it fits.
+    rate = Fraction(str(float(min(2*lower, (lower+upper)/2))))
+    if not lower <= rate <= upper:
+        return None
+    for label, (lo, hi, early, late) in doses.items():
+        start = max(early, lo/rate) if rate else early
+        end = min(late, hi/rate) if rate and hi is not None else late
+        t = Fraction(str(float((start+end)/2)))
+        if not early <= t <= late or t*rate < lo or (hi is not None and t*rate > hi):
+            return None
+        replays[label]["liquid_s"] = float(t)
+    return {"exchange_g_s": float(rate), "trials": replays}
+
+
+def _outer_float(value, up):
+    if value is None or value == 0:
+        return None if value is None else 0.
+    limit = nextafter(float(value), inf if up else 0.)
+    check(isfinite(limit), "unresolvable exchange rate")
+    return limit
+
+
+def exchange_series_support(layout, supports, trials, acid_window=None):
+    """Can even independently varying preparations rule out one constant rate?"""
+    from thermal_estimates import DomainError
+
+    names = [k for row in layout for k in row]
+    results, points = {}, {}
+    for source, times, assays in _series_records(trials):
+        readings, scales, offsets = supports[source]
+        try:
+            recovery = assay_support(layout, readings, scales, offsets, [0, 1] if acid_window is None else acid_window,
+                                     assays, 0, source)
+            box = [tuple(map(Fraction, bounds)) for bounds in (scales, offsets, *(readings[k] for k in names))]
+            # Start and pool ratios are linear fractional in each coordinate separately.
+            # H increases in both masses. Only these factors are bounded at corners.
+            states = [_split_state(point) for point in product(*(dict.fromkeys(b) for b in box))]
+            points[source] = [(a+b)/2 for a, b in box]
+            bands = [tuple(map(Fraction, row)) for row in recovery["exact_fractions"]]
+            dose = _dose_interval(states, bands)
+            check(dose is not None, "no finite exchange can match the recovered cells",
+                  "Recheck liquid contact, the balance support, recovery losses and the initial compositions.")
+        except DomainError as exc:
+            raise DomainError(f"{source}: {exc}", exc.detail["fix"]) from exc
+        lo, hi = dose
+        row = {"liquid_s": times, "acid_fractions": recovery["acid_fractions"],
+               "integrated_exchange_g": [_outer_float(lo, False), _outer_float(hi, True)],
+               "lower_g_s": _outer_float(lo/Fraction(str(times[1])), False),
+               "upper_g_s": _outer_float(None if hi is None else hi/Fraction(str(times[0])), True)}
+        if acid_window is not None:
+            row["bulk_status"] = recovery["status"]
+        results[source] = row
+
+    first, last, low, high = _rate_intersection(results)
+    excluded = high is not None and low > high
+    # Ask how long this specimen could have stayed liquid given only the
+    # *other* specimens' lower rate limits. Its own timing may be in doubt.
+    by_rate = sorted(results, key=lambda k: results[k]["lower_g_s"], reverse=True)
+    for label, row in results.items():
+        maximum = row["integrated_exchange_g"][1]
+        other = next((k for k in by_rate if k != label), None)
+        minimum = results[other]["lower_g_s"] if other else 0
+        row["necessary_max_liquid_s"] = (_outer_float(Fraction(maximum)/Fraction(minimum), True)
+                                         if minimum and maximum is not None else None)
+        row["timing_reference"] = other if row["necessary_max_liquid_s"] is not None else None
+    witness = None if excluded else _series_witness(names, points, trials)
+    return report(status="incompatible" if excluded else "witnessed" if witness else "unresolved",
+                  trials=results, lower_source=first, upper_source=last, acid_window=acid_window,
+                  outer_common_g_s=None if excluded else [low, high], witness=witness,
+                  basis="Constant rate, closed acid inventory and independently varying preparations within "
+                        "their weighing limits. Overlap alone is inconclusive. A witness uses the midpoint "
+                        "weighing of each preparation.")
 
 
 def lamella(grams, diffusivity_m2_s, thickness_m, hold_s, acid_window):

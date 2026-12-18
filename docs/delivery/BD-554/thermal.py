@@ -147,16 +147,59 @@ def _counted(op, args, receipt, record, command, amounts, layout):
     return model.report(command=command, empirical=summary, observations=results)
 
 
+def _bound_support(record, amounts, row):
+    model.check(isinstance(row, dict) and "balance_point" not in row and "article" not in row
+                and joint.identifier(row.get("source")) and isinstance(row.get("calibration"), dict)
+                and joint.identifier(row["calibration"].get("source")),
+                "expected identified feed support without a selection or final article",
+                "Generate the unselected balance report for the dispensed stocks alone.")
+    readings, scales, offsets = model.mw["bind"](record, row, amounts)
+    provenance = {"origin": row["origin"], "weighing_source": row["source"],
+                  "calibration_source": row["calibration"]["source"],
+                  "weighing_record_blake3": row["weighing_record_blake3"]}
+    return (dict(zip(amounts, readings, strict=True)), scales, offsets), provenance
+
+
+def _series_support(record, amounts, layout, command, trials, acid_window=None, **feeds):
+    model.check(isinstance(trials, dict) and 1 <= len(trials) <= 256 and all(map(joint.identifier, trials)),
+                "supply 1 to 256 assay records keyed by distinct source labels")
+    if feeds.keys() == {"support"}:
+        bounds, provenance = _bound_support(record, amounts, feeds["support"])
+        model.check(len(trials) == 1 or provenance["origin"] == "illustrative",
+                    "a single batch weighing cannot represent several preparations",
+                    "Use support_by_trial with a distinct weighing report for each preparation.")
+        supports = dict.fromkeys(trials, bounds)
+        result = history.exchange_series_support(layout, supports, trials, acid_window)
+        return dict(result, command=command, **provenance)
+
+    reports = feeds.get("support_by_trial")
+    model.check(feeds.keys() == {"support_by_trial"} and isinstance(reports, dict) and reports.keys() == trials.keys(),
+                "match the weighing reports exactly to the recovery trial codes")
+    supports, sources = {}, {}
+    for label in sorted(trials):
+        supports[label], sources[label] = _bound_support(record, amounts, reports[label])
+    origins = {v["origin"] for v in sources.values()}
+    model.check(len(origins) == 1, "mixed weighing origins", "Keep illustrative and batch records separate.")
+    model.check(len({v["weighing_record_blake3"] for v in sources.values()}) == len(trials),
+                "weighing record reused across specimens", "Use one distinct balance record per trial.")
+    result = history.exchange_series_support(layout, supports, trials, acid_window)
+    for label, source in sources.items():
+        result["trials"][label].update(source)
+    return dict(result, command=command, origin=origins.pop())
+
+
 def estimate(request):
     model.check(isinstance(request, dict) and request.keys() == {"operation", "inputs"}
                 and isinstance(request["inputs"], dict), "expected operation and inputs")
     op, args = request["operation"], dict(request["inputs"])
-    feeds = args.keys() & {"weighed", "empirical", "support"}
+    feeds = args.keys() & {"weighed", "empirical", "support", "support_by_trial"}
     model.check(not feeds or (len(feeds) == 1 and "recipe" in args),
                 "supply a single feed input with its split recipe",
                 "Supply the matching compiler report, package names and ingredient pair.")
-    model.check(op == "assay_window" or ("support" in args) == (op == "exchange_support"),
-                "a feed tolerance range requires exchange_support or assay_window",
+    model.check("support_by_trial" not in args or op == "exchange_series",
+                "per-trial weighing reports require exchange_series")
+    model.check(op in ("assay_window", "exchange_series") or ("support" in args) == (op == "exchange_support"),
+                "a feed tolerance range requires exchange_support, assay_window or exchange_series",
                 "Use support for a tolerance range, weighed for one selection or empirical for counts.")
     if "recipe" in args:
         model.check(op in ("history", "exchange", "infer_exchange", "exchange_series", "lamella", "rebalance", "assay_window",
@@ -167,19 +210,12 @@ def estimate(request):
         command, amounts, layout = _recipe_layout(record, args.pop("packages"), args["pair"])
         if op not in ("history", "phase_witness", "phase_design"):
             args.pop("pair")
+        if op == "exchange_series" and feeds & {"support", "support_by_trial"}:
+            return _series_support(record, amounts, layout, command, **args)
         if "support" in args:
-            row = args.pop("support")
-            model.check(isinstance(row, dict) and "balance_point" not in row and "article" not in row
-                        and joint.identifier(row.get("source")) and isinstance(row.get("calibration"), dict)
-                        and joint.identifier(row["calibration"].get("source")),
-                        "expected identified feed support without a selection or final article",
-                        "Generate the unselected balance report for the dispensed stocks alone.")
-            readings, scales, offsets = model.mw["bind"](record, row, amounts)
+            bounds, provenance = _bound_support(record, amounts, args.pop("support"))
             solve = history.assay_support if op == "assay_window" else history.exchange_support
-            result = solve(layout, dict(zip(amounts, readings, strict=True)), scales, offsets, **args)
-            return dict(result, command=command, origin=row["origin"], weighing_source=row["source"],
-                        calibration_source=row["calibration"]["source"],
-                        weighing_record_blake3=row["weighing_record_blake3"])
+            return dict(solve(layout, *bounds, **args), command=command, **provenance)
         if "empirical" in args:
             receipt = args.pop("empirical")
             return _counted(op, args, receipt, record, command, amounts, layout)

@@ -277,6 +277,80 @@ class Protocol(unittest.TestCase):
             with self.assertRaisesRegex(m.DomainError, "bad"):
                 h.exchange_series(GRAMS, {"bad":dict(trial, **args)})
 
+    def test_support_inverse_distinguishes_a_limit_from_a_replay(self):
+        def run(readings, assay, other=None):
+            boxes = {k: (n, n) for k, n in zip("abcd", readings, strict=True)}
+            record = {"liquid_s": [10, 10], "assays": [assay, other]}
+            support = {"one": (boxes, (1, 1), (0, 0))}
+            return h.exchange_series_support(["ab", "cd"], support, {"one": record})
+
+        def reading(y, error=0):
+            return {"fraction": y, "error": error, "unrecovered_g": 0}
+
+        # H = 5 g. At 50% progress the unique exact rate is ln(2)/2,
+        # which the decimal replay cannot represent.
+        for start, y in (((2, 8, 8, 2), .35), ((8, 2, 2, 8), .65)):
+            result = run(start, reading(y))
+            lo, hi = result["outer_common_g_s"]
+            self.assertLessEqual(lo, log(2)/2)
+            self.assertGreaterEqual(hi, log(2)/2)
+            self.assertLess(hi-lo, 1e-12)
+            self.assertEqual(result["status"], "unresolved")
+            self.assertIsNone(result["witness"])
+            self.assertIsNone(result["trials"]["one"]["necessary_max_liquid_s"])
+            relaxed = run(start, reading(y, .0001))
+            self.assertEqual(relaxed["status"], "witnessed")
+            self.assertAlmostEqual(relaxed["witness"]["exchange_g_s"], log(2)/2, places=5)
+        idle = run((2, 8, 8, 2), reading(.2), reading(.8))
+        self.assertEqual(idle["witness"]["exchange_g_s"], 0)
+        # An exactly pooled assay need not correspond to any finite rate.
+        pooled = run((2, 8, 8, 2), reading(.5))
+        self.assertIsNone(pooled["outer_common_g_s"][1])
+        self.assertIsNone(pooled["witness"])
+        identical = run((3, 7, 6, 14), reading(.3))
+        self.assertEqual(identical["outer_common_g_s"], [0., None])
+        self.assertEqual(identical["witness"]["exchange_g_s"], 0)
+        with self.assertRaisesRegex(m.DomainError, "one: no finite exchange"):
+            run((2, 8, 8, 2), reading(.65))
+        with self.assertRaisesRegex(m.DomainError, "one: acid assays conflict"):
+            run((2, 8, 8, 2), reading(.25), reading(.65))
+
+    def test_support_inverse_contains_independent_interior_feeds_and_loss_patterns(self):
+        rng = Random(554011)
+        boxes = {"a": (3, 5), "b": (43, 47), "c": (38, 42), "d": (9, 11)}
+        scales = Fraction(99, 100), Fraction(101, 100)
+        offsets = Fraction(-1, 10), Fraction(1, 10)
+        for i in range(32):
+            order = ("ab", "cd") if i % 2 else ("cd", "ab")
+            rate = [0, .02, .6, 2.5][i//2 % 4]
+            trials, holds = {}, {}
+            for j, label in enumerate(("first", "second", "third")):
+                scale, offset = rng.uniform(.99, 1.01), rng.uniform(-.1, .1)
+                masses = [[scale*rng.uniform(*boxes[name])+offset for name in cell] for cell in order]
+                a, b = map(sum, masses)
+                pool = sum(r[0] for r in masses)/(a+b)
+                hold = holds[label] = rng.uniform(5, 95)
+                decay = exp(-rate*hold*(1/a+1/b))
+                assays = []
+                for k, (mass, (acid, _)) in enumerate(zip((a, b), masses, strict=True)):
+                    final = pool*mass + (acid-pool*mass)*decay
+                    # Alternate losing pure acid or none of the acid. One or both cells measured.
+                    lost = .04 if (k+i+j) % 2 else 0.
+                    assays.append(None if k == j else {"fraction": (final-lost)/(mass-.04),
+                                                         "error": 1e-10, "unrecovered_g": .04})
+                trials[label] = {"assays": assays, "liquid_s": [hold-.01, hold+.03]}
+            result = h.exchange_series_support(order, dict.fromkeys(trials, (boxes, scales, offsets)), trials)
+            self.assertNotEqual(result["status"], "incompatible", i)
+            lo, hi = result["outer_common_g_s"]
+            self.assertLessEqual(lo, rate)
+            self.assertTrue(hi is None or rate <= hi)
+            for label, point in result["trials"].items():
+                lo, hi = point["integrated_exchange_g"]
+                self.assertLessEqual(lo, rate*holds[label])
+                self.assertTrue(hi is None or rate*holds[label] <= hi)
+                limit = point["necessary_max_liquid_s"]
+                self.assertTrue(limit is None or holds[label] <= limit)
+
     def test_exchange_exact_limits_and_subdivision(self):
         original = h.exchange(GRAMS, 0., 100)
         self.assertEqual(original["mixed_g"], GRAMS)
@@ -929,6 +1003,37 @@ class CompilerIntegration(unittest.TestCase):
                        dict(support=self.row), dict(weighed=self.row), dict(grams=self.grams)):
             with self.subTest(change=change.keys()), self.assertRaises(ValueError):
                 estimate(dict(operation="assay_window", inputs=dict(inputs, **change)))
+
+    def test_recovery_series_requires_one_matching_record_per_batch(self):
+        # Exercise batch provenance policy with synthetic records only.
+        first = {k: v for k, v in self.row.items() if k != "balance_point"}
+        first["origin"] = "batch_record"
+        second = first | {"source": "other test feed", "weighing_record_blake3": "b"*64}
+        assay = {"fraction": .44, "error": .001, "unrecovered_g": 0}
+        trial = {"liquid_s": [50, 52], "assays": [assay, assay]}
+        args = self.inputs | {"trials": {"A": trial, "B": trial}}
+
+        def run(**kw):
+            return estimate({"operation": "exchange_series", "inputs": args | kw})
+
+        pair = {"A": first, "B": second}
+        result = run(support_by_trial=pair)
+        self.assertEqual(result, run(support_by_trial={"B": second, "A": first}))
+        self.assertEqual(result["status"], "witnessed")
+        for label, row in pair.items():
+            self.assertEqual(result["trials"][label]["weighing_record_blake3"], row["weighing_record_blake3"])
+            self.assertEqual(result["trials"][label]["weighing_source"], row["source"])
+        for bad in ({"A": first}, pair | {"C": first}, {"A": first, "B": first},
+                    pair | {"B": second | {"origin": "illustrative"}},
+                    pair | {"B": second | {"recipe_blake3": "0"*64}}, pair | {"B": self.row}):
+            with self.subTest(labels=bad.keys()), self.assertRaises(ValueError):
+                run(support_by_trial=bad)
+        with self.assertRaisesRegex(m.DomainError, "single batch"):
+            run(support=first)
+        with self.assertRaisesRegex(m.DomainError, "single feed"):
+            run(support=first, support_by_trial=pair)
+        with self.assertRaisesRegex(m.DomainError, "require exchange_series"):
+            estimate({"operation": "exchange", "inputs": self.inputs | {"support_by_trial": pair}})
 
     def test_assay_support_keeps_one_spacing_from_the_edge_unresolved(self):
         for direction, sign in ((0.,1), (1.,-1)):

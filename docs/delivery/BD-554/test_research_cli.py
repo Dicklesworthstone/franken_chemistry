@@ -192,6 +192,63 @@ class ResearchCommands(unittest.TestCase):
         trials["K29"]["liquid_s"] = [5,61]
         self.assertEqual(self.estimate("thermal.py", "-", request=req)["status"], "compatible")
 
+    def test_exchange_series_with_calibration_support_needs_a_replay_for_overlap(self):
+        split = phase_design()
+        panel = read(HERE / "counted/readout.json")["inputs"]
+        feed = read(HERE / "counted/split-observations.json")["sample"]["reports"][1]
+        support = {k: v for k, v in feed.items() if k != "balance_point"}
+        trials = {}
+        for code in ("K17", "K29"):
+            cells = panel["specimens"][code]["cells"]
+            trials[code] = {"liquid_s": [59, 61], "assays": [cells[p]["assay"] for p in split["packages"]]}
+        inputs = {k: split[k] for k in ("pair", "recipe", "packages")}
+        inputs.update(trials=trials, acid_window=panel["acid_window"], support=support)
+
+        def run(refused=False, **changes):
+            request = {"operation": "exchange_series", "inputs": inputs | changes}
+            return self.estimate("thermal.py", "-", request=request, refused=refused)
+
+        conflict = run()
+        self.assertEqual(conflict["status"], "incompatible")
+        self.assertIsNone(conflict["witness"])
+        self.assertIsNone(conflict["outer_common_g_s"])
+        self.assertEqual(conflict["origin"], "illustrative")
+        self.assertEqual(conflict["weighing_record_blake3"], feed["weighing_record_blake3"])
+        self.assertEqual((conflict["lower_source"], conflict["upper_source"]), ("K17", "K29"))
+        opened, partial = (conflict["trials"][k] for k in ("K17", "K29"))
+        self.assertEqual((opened["bulk_status"], partial["bulk_status"]), ("inside", "outside"))
+        self.assertGreater(opened["lower_g_s"], 2.34)
+        self.assertIsNone(opened["upper_g_s"])
+        self.assertLess(partial["upper_g_s"], .31)
+        self.assertEqual(partial["timing_reference"], "K17")
+        limit = partial["necessary_max_liquid_s"]
+        self.assertTrue(7.7 < limit < 7.74)
+        self.assertEqual(conflict, run(trials=dict(reversed(trials.items()))))
+
+        trials["K29"]["liquid_s"][0] = 7.6
+        overlap = run()
+        self.assertEqual(overlap["status"], "unresolved")
+        self.assertIsNone(overlap["witness"])
+        self.assertLess(*overlap["outer_common_g_s"])
+        trials["K29"]["liquid_s"][0] = 7.4
+        replay = run()
+        self.assertEqual(replay["status"], "witnessed")
+        self.assertEqual(replay["trials"]["K29"]["necessary_max_liquid_s"], limit)
+        self.assertTrue(7.4 <= replay["witness"]["trials"]["K29"]["liquid_s"] <= limit)
+        self.assertEqual(replay["witness"]["trials"]["K17"]["grams"], replay["command"]["grams"])
+        for change in ({"support": feed}, {"support": support | {"article": {}}}, {"weighed": feed},
+                       {"trials": {}}, {"trials": {"bad": {"assays": [None, None], "liquid_s": [1, 2]}}},
+                       {"trials": {"bad": trials["K29"] | {"liquid_s": [0, 61]}}},
+                       {"trials": {"bad": trials["K17"] | {"inventory_error_g": .1}}}):
+            with self.subTest(keys=change.keys()):
+                self.assertNotIn("witness", run(refused=True, **change))
+        request = {"operation": "exchange_series",
+                   "inputs": inputs | {"support": support | {"recipe_blake3": "f"*64}}}
+        mismatch = json.loads(self.invoke("thermal.py", "-", request=request, status=2).stdout)
+        self.assertEqual(mismatch["refusal"], "FCHEM-DATA-COMPOSITION-ENCLOSURE")
+        self.assertIn("different recipe", mismatch["cause"])
+        self.assertEqual(mismatch["grants"], [])
+
     def test_split_recipe_rejects_late_exchange_despite_pooled_clearance(self):
         inputs = phase_design()
         request = dict(operation="phase_design", inputs=inputs)

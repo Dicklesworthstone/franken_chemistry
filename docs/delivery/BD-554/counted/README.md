@@ -95,7 +95,7 @@ Choose one input alongside `recipe`, ordered `packages` and ordered ingredient I
   and phase refusals separately. A missing or inconsistent row invalidates the sample. Recovered
   assays belong to individual preparations. In `history`, check `both_visible_then_clear` for cold
   visibility followed by warm clearance. The bounds average the per-selection joint bounds.
-* Use `support` with `exchange_support` or `assay_window` for the feed report before selecting any
+* Use `support` with `exchange_support`, `exchange_series` or `assay_window` for the feed report before selecting any
   point or attaching a finished article. The exchange calculation needs a positive hold and a resolved
   pooled composition inside the window across the entire support. Generated examples carry no probability weight.
 
@@ -224,9 +224,73 @@ opposite endpoints of the time interval, then intersects all rates. A null upper
 unbounded. An incompatible series retains the two limiting source labels and every trial.
 An optional `acid_window` checks each recovered composition independently of the inferred rate.
 
-Treat this as a check of the fixed-mass model. Different preparations, loss before isolation,
-or a changing liquid geometry can also break it. For an uncertain initial inventory, run
-`assay_window` with `support` first. A selected weighing only describes that selection.
+Different preparations, loss before isolation or a changing liquid geometry can also break the
+fixed-mass model. A selected weighing only describes that selection.
+
+### Does the conflict survive uncertainty in the starting masses?
+
+Yes for the illustrative weighing limits. Even allowing the two preparations to vary independently,
+K17 needs at least 2.345 g/s and K29 allows at most 0.308 g/s at 59–61 s. If K17's timing is right,
+K29 must have had **less than 7.74 s** of liquid contact for one constant rate to work. Measuring
+the opening delay could therefore distinguish a timing explanation from a failure of this model.
+These are conditional calculations on synthetic inputs. They establish no property of a device.
+
+Run from the repository root. The example uses the assays alone from the panel and replaces the
+fixed inventories with the split's illustrative balance limits. It assumes no acid loss before isolation.
+
+```sh
+python3 -IB - <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+
+root = Path("docs/delivery/BD-554")
+notebook = Path("docs/lab-notebook/thermal-memory")
+panel = json.loads((root / "counted/readout.json").read_text())["inputs"]
+support = json.loads((root / "counted/split-observations.json").read_text())["sample"]["reports"][0]
+support.pop("balance_point")
+trials = {code: {"liquid_s": [59, 61], "assays": [
+    panel["specimens"][code]["cells"][cell]["assay"] for cell in ("A", "B")
+]} for code in ("K17", "K29")}
+inputs = {
+    "recipe": json.loads((notebook / "extension/split-report.json").read_text()),
+    "pair": json.loads((notebook / "routes.json").read_text())["split"]["species"],
+    "packages": ["A", "B"], "acid_window": panel["acid_window"], "support": support, "trials": trials
+}
+for earliest in (59, 7.6, 5):
+    trials["K29"]["liquid_s"][0] = earliest
+    request = json.dumps({"operation": "exchange_series", "inputs": inputs})
+    result = json.loads(subprocess.check_output(
+        [sys.executable, "-IB", root / "thermal.py", "-"], input=request, text=True))
+    print(earliest, result["status"], result["outer_common_g_s"],
+          result["trials"]["K29"]["necessary_max_liquid_s"], result["witness"])
+PY
+```
+
+| Earliest K29 contact duration | What the calculator can establish |
+|---|---|
+| 59 s | `incompatible`. Even the outer rate ranges are disjoint. |
+| 7.6 s | `unresolved`. The ranges overlap but the midpoint weighing gives no replay. |
+| 5 s | `witnessed`. About 2.967 g/s works at 60 s for K17 and 5.917 s for K29. |
+
+Use `support_by_trial` instead of `support` for separately weighed batches. Supply an unselected
+weighed-feed report for each trial code, all from the same split recipe and origin, each with its
+own weighing digest. A common illustrative support supplies hypothetical ranges only. A single
+batch record cannot stand in for several preparations. Within each preparation the two cells
+share one calibration. Use the original package and ingredient order for the two assay slots.
+
+The recovery calculation first enforces the joint acid balance with zero inventory slack. Write
+`r = exp(−kt/H)` for the remaining contrast. Each final fraction is `(1−r)p + r w`, and their
+difference is `r(wA−wB)`. Bounds on starting fractions, pooled fraction and reduced mass come
+from the balance corners. Intersect both cell constraints and their difference on the **same** r.
+The extrema may come from different weighings, so this gives only an outer rate range. For each
+trial, divide its upper bound on kt by the largest lower rate bound from the other trials to
+obtain `necessary_max_liquid_s`. A null value means no finite ceiling was obtained.
+
+A positive result requires a separate calculation with each balance fixed at its input midpoints.
+The solver rounds the admissible exposures inward and rechecks the returned rate and time for
+each assay. Replay `witness.trials[code].recipe_args` with the corresponding weighing TOML and use
+that selection with `exchange`, `witness.exchange_g_s` and the trial's `liquid_s`. The witness
+is one modeled possibility. It has no probability weight and supplies no measured rate.
 
 ## Does keeping the premixes separate help?
 
