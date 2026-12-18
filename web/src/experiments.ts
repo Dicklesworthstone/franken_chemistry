@@ -2,6 +2,7 @@
 import { blob } from "./layout";
 import { icon, title } from "./parts";
 import { escape } from "./html";
+import { outward } from "./figures/shared";
 
 type Reader = (path: string) => Buffer;
 
@@ -55,20 +56,34 @@ const schedules = [
   { name: "Full set", slots: [0, 1, 2, 3, 4, 5, 6, 7], detail: "All three probe times and the rest surface on each of two contacts." },
 ];
 
+type Range = {
+  gain_range_J_m2: [number, number];
+  last_use: "positive" | "nonpositive" | "ambiguous";
+};
+type Sample = { use: number; channel: string; time_s: number };
+type Comparison = {
+  samples: Sample[];
+  fixed_offset_K: number;
+  lost: number[];
+  cases: { index: number; points: Range; between: Range }[];
+};
 type Plan = {
   case_indices: number[];
   minimum_gain_J_m2: number;
   maximum_gain_J_m2: number;
-  last_use: "positive" | "nonpositive" | "ambiguous";
+  last_use: Range["last_use"];
+  between: Range;
   opposite_pairs: number;
   indistinguishable_pairs: number;
   sign_changes: number[];
-  samples: { use: number; channel: string; time_s: number }[];
+  samples: Sample[];
 };
 type Reading = { candidate_K: number; uniform_K: number };
 type ProbePlans = {
   colour: "Estimated"; admitted: false; grants: [];
   cases: { index: number; readings: [Reading, Reading]; probe: Plan; rest: Plan }[];
+  error_K: number;
+  schedules: { free: Comparison; stable: Comparison }[];
 };
 
 function planReadings(records: string[], path: string): ProbePlans {
@@ -78,9 +93,19 @@ function planReadings(records: string[], path: string): ProbePlans {
   });
   if (run.exitCode !== 0) throw Error(`Probe planning failed for ${path}:4-5 (exit ${run.exitCode}): ${run.stderr}`);
   const result = parseRecord<ProbePlans>(run.stdout.toString(), path);
-  if (result.colour !== "Estimated" || result.admitted !== false || result.grants.length ||
+  if (result.colour !== "Estimated" || result.admitted !== false || result.grants.length || result.error_K !== 0.01 ||
+      result.schedules.length !== 3 ||
       result.cases.length !== 132 || result.cases.some((row, i) => row.index !== i))
     throw Error("Unexpected probe planner scope");
+  for (const [i, schedule] of result.schedules.entries()) {
+    if (schedule.free.fixed_offset_K !== 0 || schedule.stable.fixed_offset_K !== 0.008)
+      throw Error("Recheck thermometer assumptions");
+    for (const comparison of [schedule.free, schedule.stable]) {
+      if (comparison.samples.length !== [3, 5, 8][i] || comparison.cases.length !== result.cases.length ||
+          comparison.cases.some((row, k) => row.index !== k))
+        throw Error("Unexpected resistance comparison");
+    }
+  }
   return result;
 }
 
@@ -201,10 +226,12 @@ function planStage(plan: Plan, reading: Reading) {
   if (samples.length > 1 || (next && (next.use !== 1 || next.channel !== "rest_face" || next.time_s !== 300))
       || (pairs > overlap) !== Boolean(next) || (pairs > 0) !== (sign === "ambiguous"))
     throw Error("Revisit the measurement choices for this probe plan");
-  const action = next ? "Read both surfaces after the rest" : sign === "ambiguous"
+  const lost = sign !== "ambiguous" && plan.between.last_use === "ambiguous";
+  const action = lost ? "Both outcomes fit between sampled points" : next ? "Read both surfaces after the rest" : sign === "ambiguous"
     ? "Measure third-contact heat directly" : sign === "positive"
       ? "All matches favor the layered foam" : "No match favors the layered foam";
-  const detail = pairs === 0 ? "Both grids agree on the sign. A physical test still needs heat measurements."
+  const detail = lost ? `The sampled cases alone suggest ${sign === "positive" ? "a gain" : "no gain"}. Measure contact resistance and third-contact heat.`
+    : pairs === 0 ? "The sign holds between sampled points too. A physical test still needs heat measurements."
     : next ? `This reading can distinguish ${pairs - overlap} of ${pairs} opposing pairs.`
       : `All ${pairs} opposing pairs overlap on the remaining readings.`;
   return {
@@ -214,25 +241,97 @@ function planStage(plan: Plan, reading: Reading) {
   };
 }
 
+function gainBar(range: Range) {
+  const [lo, hi] = range.gain_range_J_m2;
+  if (!(-80 <= lo && lo <= hi && hi <= 80) ||
+      range.last_use !== (lo > 0 ? "positive" : hi <= 0 ? "nonpositive" : "ambiguous"))
+    throw Error("Recheck the heat scale and sign");
+  const span = outward(lo, hi, 2).split("–")
+    .map(s => (Number(s) > 0 ? "+" : "") + s.replace("-", "−")).join(" to ");
+  const label = range.last_use === "ambiguous" ? "Undecided" : range.last_use === "positive" ? "Layered wins" : "No gain";
+  return { low: +(lo + 80).toFixed(5), high: +(hi + 80).toFixed(5), label, span };
+}
+
+function gainsFor(plans: ProbePlans, index: number) {
+  return plans.schedules.flatMap(({ free, stable }) => [free, stable].flatMap((comparison) => {
+    const { points, between } = comparison.cases[index]!;
+    return [points, between].map(range => {
+      const { low, high, label, span } = gainBar(range);
+      return [low, high, label, span];
+    });
+  }));
+}
+
+function resistanceChart(plans: ProbePlans, index: number) {
+  const scheduleText = [
+    "Read both probes at 60 s on contact one, both surfaces after the 300 s rest and both probes at 300 s on contact two.",
+    "Keep those three pairs. Add probe readings at 10 s on contact one and 60 s on contact two.",
+    "Read both probes at 10, 60 and 300 s on each contact, plus both surfaces after each rest.",
+  ];
+  const tabs = selector("pairs", `Case <span data-current>${index}</span> · Choose a schedule`, plans.schedules.map(({free, stable}, i) => {
+    const groups = [free, stable].map((comparison, j) => {
+      const {points, between} = comparison.cases[index]!;
+      const resolved = comparison.cases.filter(c => c.between.last_use !== "ambiguous").length;
+      const bands = [points, between].map((range, k) => {
+        const bar = gainBar(range);
+        return `<div data-band>
+          <p>${k ? "With interpolation" : "Sampled only"} <strong data-call>${bar.label}</strong></p>
+          <svg viewBox="0 0 160 9" aria-hidden="true">
+            <path d="M0 4.5H160" stroke="var(--line-2)"/>
+            <line x1="${bar.low}" x2="${bar.high}" y1="4.5" y2="4.5" stroke-width="4"/>
+            <path d="M80 0V9" stroke="white" stroke-width=".7"/>
+          </svg>
+          <span data-span>${bar.span}</span> J/m²
+        </div>`;
+      }).join("");
+      return `<div class="rn-bands"><h4>${j ? "Stable offset" : "Freely varying error"}</h4>${bands}
+        <p class="rn-fine">${resolved} / ${comparison.cases.length} clear after interpolation. ${comparison.lost.length} sampled calls become uncertain.</p></div>`;
+    }).join("");
+    return { name: `${free.samples.length} pairs`, body: `<p>${scheduleText[i]}</p>${groups}` };
+  }));
+  return `<div class="rn-split rn-resistance">
+    <div class="rn-copy">
+      <p class="kick small">Third contact · Estimated</p>
+      <h3 class="d3">What happens between samples?</h3>
+      <p>We simulated eleven values of contact resistance. Between each pair of neighboring values we let temperature and heat vary linearly, keeping the material and freezing time fixed.</p>
+      <p>Each bar spans the smallest to largest estimated gain over the uniform foam on contact three. The white mark is zero. A bar entirely to its right favors the layered foam.</p>
+      <div class="rn-pick" hidden data-pagefind-ignore>
+        <button type="button" data-case="39">Case 39</button>
+        <button type="button" data-case="48">Case 48</button>
+        <button type="button" data-case="97">Case 97</button>
+      </div>
+      <p>In case 39, stable offsets favor the layered foam at sampled points. Between them a loss is possible even with eight pairs. Switching from three pairs to five settles case 48 with freely varying errors and case 97 with stable offsets.</p>
+      <details><summary>What changes when the sensors stay stable?</summary>
+        <p>Both scenarios allow ±0.010 K per reading. A freely varying error can use that whole allowance each time. With a stable offset, each instrument keeps a bias within ±0.008 K and the remaining error stays within ±0.002 K per reading.</p>
+        <p>We chose the five pairs after seeing these simulations. They give the same signs as eight on these 132 cases, sometimes with wider ranges. The bars omit interpolation error. Check calibration across contacts, measure resistance under load and compare the heat absorbed by both foams.</p>
+        <a href="${blob("docs/delivery/BD-554/README.md")}#can-a-resistance-between-two-simulated-points-reverse-the-answer">Replay the comparison${icon("out")}</a>
+      </details>
+    </div>
+    ${tabs}
+  </div>`;
+}
+
 function planner(foam: Data["foam"]) {
   const rows = foam.plans.cases;
-  const clear = (step: "probe" | "rest") => rows.filter((r) => r[step].last_use !== "ambiguous").length;
+  const clear = (step: "probe" | "rest", gaps = false) =>
+    rows.filter((r) => (gaps ? r[step].between : r[step]).last_use !== "ambiguous").length;
   const views = rows.map((r) => [planStage(r.probe, r.readings[0]), planStage(r.rest, r.readings[1])]);
-  const initial = foam.example[0].index;
+  const initial = 39;
   const options = views.map((stages, i) =>
-    `<option value="${i}" data-stages="${escape(JSON.stringify(stages))}"${i === initial ? " selected" : ""}>Case ${i}</option>`);
+    `<option value="${i}" data-stages="${escape(JSON.stringify(stages))}" data-bands="${escape(JSON.stringify(gainsFor(foam.plans, i)))}"${i === initial ? " selected" : ""}>Case ${i}</option>`);
   return `<section id="probe-plan" aria-labelledby="probe-plan-title">
     <p class="kick small">Cooling foam · Estimated</p>
     <h2 class="d3" id="probe-plan-title">Would one more reading help?</h2>
-    <p>The dots above score predictions from the coarser grid. Here we keep both heat predictions if a case fits on either grid. Using only the probe readings at 60 s, ${clear("probe")} of ${rows.length} simulations give a clear answer. Adding the surface readings after the rest brings that to ${clear("rest")}. The other ${rows.length - clear("rest")} still allow both outcomes.</p>
+    <p>The dots above use the coarser grid. Here we keep both heat predictions if a case fits on either grid. At the sampled resistances, the probes give a clear answer for ${clear("probe")} of ${rows.length} cases. Adding the surface readings after the rest brings that to ${clear("rest")}. Allowing resistances between samples reduces those counts to ${clear("probe", true)} and ${clear("rest", true)}.</p>
     <div class="rn-pick" hidden data-pagefind-ignore>
       <label for="probe-case">Simulated readings</label><select id="probe-case">${options.join("")}</select>
       <button type="button" data-case="36">Rest resolves it</button>
+      <button type="button" data-case="26">Sampled points mislead</button>
       <button type="button" data-case="49">Fast freezing</button>
       <button type="button" data-case="51">Slow freezing</button>
     </div>
     <div aria-live="polite" aria-atomic="true">
-      <h3>Case <span data-current>${initial}</span> · Matching simulations</h3>
+      <h3>Case <span data-current>${initial}</span> · Matches at sampled resistances</h3>
       <div class="rn-stages">${views[initial]!.map((s, i) => `<div data-stage>
         <p>${i ? "2 · Add the surface readings after 300 s of rest" : "1 · Read both probes at 60 s"}</p>
         <p class="rn-fine" data-field="temperatures">${s.temperatures}</p>
@@ -243,10 +342,11 @@ function planner(foam: Data["foam"]) {
         <p class="rn-fine" data-field="flips">${s.flips}</p>
       </div>`).join("")}</div>
     </div>
-    <details><summary>What counts as an opposing pair?</summary>
+    <details><summary>What counts as an opposing pair at the sampled resistances?</summary>
       <p>We compare a case where the layered foam wins with one where it does not. A case that changes sign between grids counts on both sides. A pair overlaps if both histories could give the same future readings within ±${foam.error_K} K per thermometer. Each history must stay on one grid throughout.</p>
       <p>We match the unrounded simulated readings on both foams. The planner chooses the fewest remaining paired readings that preserve all available distinctions. It never uses third-contact temperatures. These simulations cannot establish how a real foam performs.</p>
     </details>
+    ${resistanceChart(foam.plans, initial)}
   </section>`;
 }
 

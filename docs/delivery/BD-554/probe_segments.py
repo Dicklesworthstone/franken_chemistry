@@ -55,6 +55,16 @@ def lerp(a, b, t):
     return a + t*(b-a)
 
 
+def outcome(low, high):
+    return {"gain_range_J_m2": [float(low), float(high)],
+            "last_use": "positive" if low > 0 else "nonpositive" if high <= 0 else "ambiguous"}
+
+
+def missing(reason):
+    return {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": reason,
+            "repair": "Check the contact resistance under load and measure both third-contact heats."}
+
+
 class Segments:
     """Adjacent cases for one article and protocol, already aligned on both grids."""
     NoFit = NoFit
@@ -88,6 +98,9 @@ class Segments:
     def fit(self, samples, offset):
         check(samples is not None, "supply paired observations to constrain resistance")
         _, readings, _, units = offsets["_prepare"](self.grids, self.error, offset, samples)
+        return self._spans(readings, units, offset)
+
+    def _spans(self, readings, units, offset):
         error, noise = units[self.error], units[self.error] - units[offset]
         spans = []
         for grid, (_, columns) in enumerate(self.grids):
@@ -99,6 +112,37 @@ class Segments:
             if len(spans) == before:
                 raise NoFit(f"no single interpolated history fits the paired readings on grid {grid}")
         return spans
+
+    def centres(self, keys, offset):
+        """Replay one schedule on every fine-grid case. Scale the common inputs just once."""
+        common, _, _, units = offsets["_prepare"](self.grids, self.error, offset, None)
+        check(keys and len(set(keys)) == len(keys) and set(keys) <= set(common),
+              "use distinct readings available on both grids")
+        fine = self.grids[1][1]
+        rows = []
+        for index in range(len(self.faces)):
+            try:
+                spans = self._spans({k: fine[k][index] for k in keys}, units, offset)
+            except NoFit as exc:
+                # A sampled fit is also a segment fit at an endpoint.
+                rows.append({"index": index, "points": missing(str(exc)), "between": missing(str(exc))})
+                continue
+            # Read off the exact sampled solution from closed segment ends.
+            # Interior fits need not include any knot on a required grid.
+            knots = [set(), set()]
+            for grid, i, j, lo, hi in spans:
+                if lo == 0:
+                    knots[grid].add(i)
+                if hi == 1:
+                    knots[grid].add(j)
+            if all(knots):
+                gains = [g[i] for i in knots[0] | knots[1] for g in self.gains]
+                points = outcome(min(gains), max(gains))
+            else:
+                points = missing(f"no sampled fit on grid {knots.index(set())}")
+            low, high = self.limits(spans)
+            rows.append({"index": index, "points": points, "between": outcome(low[0], high[0])})
+        return rows
 
     def limits(self, spans):
         # Each heat is affine. Its extrema are attained at feasible endpoints.

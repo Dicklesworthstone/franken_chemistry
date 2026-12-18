@@ -42,20 +42,13 @@ def synthetic(columns, case, keys):
             for u, c, t in keys]
 
 
-def score(grids, error, offset, keys):
-    """Use finer-grid temperatures as inputs. Count a missing fit separately from either sign."""
-    gains, fine = grids[1]
-    # No future plan is computed inside this loop. Only the selected columns can affect a match.
-    subset = [(g, {k: cols[k] for k in keys}) for g, cols in grids]
+def tally(gains, decisions):
+    """Count a missing fit separately from either sign."""
     groups = {"correct_positive": [], "correct_nonpositive": [], "incorrect": [], "ambiguous": [], "no_fit": []}
-    for i, gain in enumerate(gains):
-        try:
-            result = offsets["compare"](subset, error, offset, synthetic(fine, i, keys))
-        except offsets["NoFit"]:
+    for i, (gain, decision) in enumerate(zip(gains, decisions, strict=True)):
+        if decision is None:
             groups["no_fit"].append(i)
-            continue
-        decision = result["last_use"]
-        if decision == "ambiguous":
+        elif decision == "ambiguous":
             groups["ambiguous"].append(i)
         elif (decision == "positive") == (gain > 0):
             groups["correct_" + decision].append(i)
@@ -63,6 +56,31 @@ def score(grids, error, offset, keys):
             groups["incorrect"].append(i)
     return {"total": len(gains), "counts": {k: len(v) for k, v in groups.items()}, "cases": groups,
             "scope": "Finer simulation supplies both readings and target. Both grids enter the forecast."}
+
+
+def score(grids, error, offset, keys):
+    gains, fine = grids[1]
+    subset = [(g, {k: cols[k] for k in keys}) for g, cols in grids]
+    decisions = []
+    for i in range(len(gains)):
+        try:
+            result = offsets["compare"](subset, error, offset, synthetic(fine, i, keys))
+            decisions.append(result["last_use"])
+        except offsets["NoFit"]:
+            decisions.append(None)
+    return tally(gains, decisions)
+
+
+def compare_schedule(model, keys, offset):
+    rows = model.centres(keys, offset)
+    gains = model.gains[1]
+    points = tally(gains, (r["points"].get("last_use") for r in rows))
+    between = tally(gains, (r["between"].get("last_use") for r in rows))
+    lost = [r["index"] for r in rows if r["points"].get("last_use") in ("positive", "nonpositive")
+            and r["between"]["last_use"] == "ambiguous"]
+    return {"samples": [{"use": u, "channel": c, "time_s": t} for u, c, t in keys],
+            "fixed_offset_K": offset, "points": points, "between": between, "lost": lost, "cases": rows,
+            "scope": "Estimated linear interpolation between simulated resistances. No interpolation error bound."}
 
 
 def segment_model(base, grids):
@@ -118,7 +136,10 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
                              "profile": profile, "attribution": base["evidence"]["attribution"],
                              "protocol": test["protocol"], "error_K": error}}
     check(not take or case is not None or score_all, "--take requires --case or --score")
-    check(not between or case is not None or readings is not None, "--between requires --case or --readings")
+    check(not check_opposite or case is not None or readings is not None,
+          "--check-opposite requires --case or --readings")
+    check(not between or score_all or case is not None or readings is not None,
+          "--between requires --score, --case or --readings")
     check(resistance is None or case is not None or readings is not None,
           "--check-resistance requires --case or --readings")
     check(not centres or (not take and readings is None), "--centres chooses the initial schedule")
@@ -135,9 +156,14 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
         result["samples"] = [{"use": u, "channel": c, "time_s": t} for u, c, t in keys]
         if score_all:
             result["fixed_offset_K"] = offset
-            result["score"] = score(grids, error, offset, keys)
-            if both:
-                result["free_error_score"] = score(grids, error, 0, keys)
+            model = segment_model(base, grids) if between else None
+            for prefix, bound in [("", offset)] + ([("free_error_", 0)] if both else []):
+                if model is None:
+                    result[prefix+"score"] = score(grids, error, bound, keys)
+                else:
+                    comparison = compare_schedule(model, keys, bound)
+                    result[prefix+"score"] = comparison["points"]
+                    result[prefix+"comparison"] = comparison
             return result
         result["case"] = case
         readings = {"source": f"Illustrative simulation, record 5, case {case}", "profile": profile,
@@ -200,7 +226,7 @@ def main():
     cli.add_argument("--centres", action="store_true",
                      help="also preserve full-schedule decisions at unperturbed finer-grid readings (retrospective)")
     cli.add_argument("--between", action="store_true",
-                     help="also fit a continuous piecewise-linear resistance model to --case or --readings")
+                     help="fit a continuous piecewise-linear resistance model to --case, --readings or --score")
     solve = cli.add_mutually_exclusive_group()
     solve.add_argument("--check-resistance", help="add one new thermal solve on each grid at this resistance in m² K/W")
     solve.add_argument("--check-opposite", action="store_true",

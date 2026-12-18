@@ -3,6 +3,7 @@
 const panel = document.querySelector<HTMLElement>("#probe-plan")!;
 const picker = panel.querySelector<HTMLSelectElement>("#probe-case")!;
 const stages = panel.querySelectorAll<HTMLElement>("[data-stage]");
+const bands = panel.querySelectorAll<HTMLElement>("[data-band]");
 
 function showCase() {
   const selected = picker.selectedOptions[0]!;
@@ -13,7 +14,16 @@ function showCase() {
       node.textContent = String(view[node.dataset.field!]);
     stage.querySelector("meter")!.value = view.count;
   });
-  panel.querySelector("[data-current]")!.textContent = selected.value;
+  const gains = JSON.parse(selected.dataset.bands!);
+  bands.forEach((band, index) => {
+    const [low, high, label, span] = gains[index];
+    band.querySelector("[data-call]")!.textContent = label;
+    band.querySelector("[data-span]")!.textContent = span;
+    const line = band.querySelector("line")!;
+    line.setAttribute("x1", String(low));
+    line.setAttribute("x2", String(high));
+  });
+  for (const current of panel.querySelectorAll("[data-current]")) current.textContent = selected.value;
 }
 
 picker.addEventListener("change", showCase);
@@ -24,4 +34,4 @@ for (const button of panel.querySelectorAll<HTMLButtonElement>("button[data-case
   });
 }
 showCase();
-panel.querySelector<HTMLElement>(".rn-pick")!.hidden = false;
+for (const controls of panel.querySelectorAll<HTMLElement>(".rn-pick")) controls.hidden = false;

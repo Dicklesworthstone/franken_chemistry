@@ -2660,7 +2660,14 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 D=docs/delivery/BD-554
 python3 -IB "$D/probe_replay.py" --case 39 --both --centres --offset-K .008 --between --check-resistance .0335
 python3 -IB "$D/probe_replay.py" --case 39 --both --centres --offset-K .008 --check-opposite
+python3 -IB "$D/probe_replay.py" --score --between --both --centres --offset-K .008 | \
+  jq '.comparison, .free_error_comparison | {samples, fixed_offset_K, lost, counts: .between.counts}'
 ```
+
+The last command checks all 132 finer-grid cases on one schedule. `score` retains the sampled
+counts. In each comparison, `lost` lists the sampled decisions that become ambiguous between
+points. Inspect `cases[].points` and `cases[].between` for the two gain ranges or a missing
+fit. To compare your own schedule, replace `--centres` with `--take` and the times below.
 
 For your own measurements replace `--case 39 --both --centres` with `--readings readings.json`.
 Use `--between` alone for a quick sensitivity check. The paired readings constrain **one**

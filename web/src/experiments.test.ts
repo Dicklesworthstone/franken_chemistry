@@ -103,6 +103,105 @@ test("both grids retain every possible sign and one intact history per article p
   expect(plans.cases[51]!.rest.sign_changes).toEqual([]);
 });
 
+test("every displayed range follows from one resistance and four independent thermometer offsets", () => {
+  const records = notebook(data.foam.path).toString().split("\n");
+  const grids = [3, 4].map(line => {
+    const grid = JSON.parse(records[line]!);
+    type Article = { contacts: { trace: { time_s: number; probe_center_K: number }[];
+      after_rest_face_K: number; front_J_m2: number }[] };
+    const trace = (a: Article) => a.contacts.slice(0, 2).flatMap(c =>
+      [...[10, 60, 300].map(t => c.trace.find(s => s.time_s === t)!.probe_center_K), c.after_rest_face_K]);
+    return (grid.cases as (Article & { uniform_index: number })[]).map(c => {
+      const u = grid.uniform[c.uniform_index] as Article;
+      return { y: [...trace(c), ...trace(u)], gain: c.contacts[2]!.front_J_m2 - u.contacts[2]!.front_J_m2 };
+    });
+  });
+  const plans = data.foam.plans;
+  const schedules = [[1, 3, 6], [0, 1, 3, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7]];
+  const keys = [1, 2].flatMap(use => [
+    ...[10, 60, 300].map(time_s => ({ use, channel: "probe_center", time_s })),
+    { use, channel: "rest_face", time_s: 300 },
+  ]);
+  // In the raw records, corresponding variants repeat every twelve rows.
+  // Intersect signed linear constraints without using the Python matcher.
+  function bounds(i: number, slots: number[], stable: boolean) {
+    const observed = grids[1]![i]!.y;
+    const sampled: number[] = [], continuous: number[] = [];
+    const sensors = [0, 8].flatMap(side => [[0, 1, 2, 4, 5, 6], [3, 7]].map(cols =>
+      cols.filter(k => slots.includes(k)).map(k => side + k)));
+    for (const grid of grids) {
+      let fits = false;
+      for (let j = 0; j < 120; j++) {
+        let lo = 0, hi = 1;
+        function constrain(a: number, b: number, limit: number) {
+          // a + b * fraction <= limit
+          if (b > 0) hi = Math.min(hi, (limit - a) / b);
+          else if (b < 0) lo = Math.max(lo, (limit - a) / b);
+          else if (a > limit) lo = 2;
+        }
+        for (const sensor of sensors) {
+          const residuals: [number, number][] = [[0, 0]];
+          for (const k of sensor) {
+            const first = grid[j]!.y[k]!;
+            residuals.push([observed[k]! - first, first - grid[j + 12]!.y[k]!]);
+          }
+          for (const [u, [a, b]] of residuals.entries()) for (const [v, [x, y]] of residuals.entries()) {
+            if (u !== v) constrain(a - x, b - y, !u || !v ? .01 : stable ? .004 : .02);
+          }
+          if (lo > hi) break;
+        }
+        if (lo > hi) continue;
+        fits = true;
+        for (const g of grids) {
+          const a = g[j]!.gain, b = g[j + 12]!.gain;
+          if (lo === 0) sampled.push(a);
+          if (hi === 1) sampled.push(b);
+          continuous.push(a + lo * (b - a), a + hi * (b - a));
+        }
+      }
+      expect(fits).toBeTrue();
+    }
+    return [sampled, continuous].map(values => [Math.min(...values), Math.max(...values)] as const);
+  }
+  function check(row: typeof plans.cases[number]["rest"]["between"], pair: readonly [number, number]) {
+    const [lo, hi] = pair;
+    expect(row.gain_range_J_m2[0]).toBeCloseTo(lo, 6);
+    expect(row.gain_range_J_m2[1]).toBeCloseTo(hi, 6);
+    expect(row.last_use).toBe(lo > 0 ? "positive" : hi <= 0 ? "nonpositive" : "ambiguous");
+  }
+  for (const row of plans.cases) {
+    check(row.probe.between, bounds(row.index, [1], false)[1]!);
+    check(row.rest.between, bounds(row.index, [1, 3], false)[1]!);
+  }
+  for (const [index, schedule] of plans.schedules.entries()) {
+    for (const assumption of ["free", "stable"] as const) {
+      const comparison = schedule[assumption], lost: number[] = [];
+      expect(comparison.samples).toEqual(schedules[index]!.map(i => keys[i]!));
+      for (const row of comparison.cases) {
+        const limits = bounds(row.index, schedules[index]!, assumption === "stable");
+        check(row.points, limits[0]!);
+        check(row.between, limits[1]!);
+        if (row.points.last_use !== "ambiguous" && row.between.last_use === "ambiguous") lost.push(row.index);
+      }
+      expect(comparison.lost).toEqual(lost);
+    }
+  }
+  expect(plans.schedules.map(s => [s.free.lost.length, s.stable.lost.length])).toEqual([[12, 6], [10, 4], [10, 4]]);
+  expect(html.match(/<div data-band>/g)).toHaveLength(12);
+  expect(html).toContain("Allowing resistances between samples reduces those counts to 48 and 70.");
+  expect(html).toContain("Both outcomes fit between sampled points");
+});
+
+test("the visible heat interval encloses both binary endpoints even when scaling rounds inward", () => {
+  const altered = structuredClone(data);
+  const range = altered.foam.plans.schedules[0]!.stable.cases[39]!.between;
+  // Binary64 0.1 is just above one tenth, even though multiplying by 100 gives exactly 10.
+  range.gain_range_J_m2 = [-0.1, 0.1];
+  expect(experiments(altered)).toContain('<span data-span>−0.11 to +0.11</span>');
+  range.last_use = "positive";
+  expect(() => experiments(altered)).toThrow("Recheck the heat scale and sign");
+});
+
 test("the probe planner rejects mismatched grids and cannot see third-contact temperatures", () => {
   const path = data.foam.path;
   const records = notebook(path).toString().split("\n");

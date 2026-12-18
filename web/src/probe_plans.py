@@ -4,10 +4,13 @@ import runpy
 import sys
 from pathlib import Path
 
-study = runpy.run_path(str(Path(__file__).resolve().parents[2] / "docs/delivery/BD-554/probe_study.py"))
+replay = runpy.run_path(str(Path(__file__).resolve().parents[2] / "docs/delivery/BD-554/probe_replay.py"))
+study = replay["study"]
 check = study["check"]
 PROBE = (1, "probe_center", 60)
 REST = (1, "rest_face", 300)
+THREE = [PROBE, REST, (2, "probe_center", 300)]
+FIVE = sorted([*THREE, (1, "probe_center", 10), (2, "probe_center", 60)])
 
 
 def plans(base, fine):
@@ -46,6 +49,19 @@ def plans(base, fine):
     expected.update((use, "rest_face", 300) for use in (1, 2))
     check(all(columns.keys() == expected for _, columns in grids), "unexpected resolved channels")
     error = base["study"]["error_K"]
+    model = replay["segment_model"](base, grids)
+
+    def compare(keys, offset=0):
+        result = replay["compare_schedule"](model, keys, offset)
+        for method in ("points", "between"):
+            counts = result[method]["counts"]
+            check(not counts["no_fit"] and not counts["incorrect"],
+                  "revisit the display for missing fits or incorrect calls")
+        return result
+
+    # Each stage uses only observations available by that point. Longer
+    # schedules below are alternatives chosen before starting the experiment.
+    early = [compare([PROBE]), compare([PROBE, REST])]
 
     def stage(samples, key):
         # Match each history on one grid throughout. For every surviving case,
@@ -63,9 +79,21 @@ def plans(base, fine):
         for key in (PROBE, REST):
             a, b = grids[1][1][key][i]
             readings.append({"use": key[0], "channel": key[1], "time_s": key[2], "candidate_K": a, "uniform_K": b})
-            stages.append(stage(readings, key))
+            plan = stage(readings, key)
+            replayed = early[len(stages)]["cases"][i]
+            check(plan["last_use"] == replayed["points"]["last_use"]
+                  and [plan["minimum_gain_J_m2"], plan["maximum_gain_J_m2"]] == replayed["points"]["gain_range_J_m2"],
+                  "sampled heat range changed during continuous replay")
+            stages.append(dict(**plan, between=replayed["between"]))
         rows.append({"index": i, "readings": readings, "probe": stages[0], "rest": stages[1]})
-    return {"colour": "Estimated", "admitted": False, "grants": [], "cases": rows}
+    schedules = [{"free": compare(keys), "stable": compare(keys, .008)}
+                 for keys in (THREE, FIVE, sorted(expected))]
+    for assumption in ("free", "stable"):
+        five, full = (s[assumption]["cases"] for s in schedules[1:])
+        check(all(a["between"]["last_use"] == b["between"]["last_use"] for a, b in zip(five, full, strict=True)),
+              "revisit the five-pair schedule")
+    return {"colour": "Estimated", "admitted": False, "grants": [], "cases": rows,
+            "schedules": schedules, "error_K": error}
 
 
 if __name__ == "__main__":

@@ -138,6 +138,20 @@
 .rn-stages meter::-webkit-meter-bar { background: var(--line-2); border: 0; }
 .rn-stages meter::-webkit-meter-optimum-value { background: var(--life); }
 .rn-stages meter::-moz-meter-bar { background: var(--life); }
+.rn-resistance { margin-top: clamp(2rem, 4vw, 4rem); }
+.rn-resistance h3 { font-size: clamp(1.65rem, 3vw, 2.2rem); max-width: 22ch; }
+.rn-resistance .rn-pick { margin-block: 1.2rem; }
+.rn-resistance .rn-view > p { margin-block: .9rem 1.4rem; }
+.rn-bands { padding-top: 1rem; border-top: 1px solid var(--line-2); }
+.rn-bands + .rn-bands { margin-top: 1.4rem; }
+.rn-bands h4 { color: var(--text); font-size: 1.08rem; }
+.rn-bands [data-band] { margin-block: .75rem; font: .85rem/1.5 var(--mono); }
+.rn-bands [data-band] p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; font: .95rem/1.4 var(--sans); }
+.rn-bands [data-band] svg { display: block; width: 100%; margin-block: .15rem; }
+.rn-bands [data-band] line { stroke: var(--life); }
+.rn-bands [data-band] strong { color: var(--life); }
+.rn-bands [data-band] + [data-band] line { stroke: var(--amber); }
+.rn-bands [data-band] + [data-band] strong { color: var(--amber); }
 .rn-meter { margin-block: 2.5rem 1rem; scroll-margin-top: 6rem; }
 .rn-meter h3 { font-size: clamp(1.7rem, 3vw, 2.15rem); line-height: 1.15; max-width: 22ch; }
 .rn-meter .rn-key { margin-top: 1.25rem; }

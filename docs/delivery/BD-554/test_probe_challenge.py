@@ -208,6 +208,45 @@ class Challenge(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fit on both grids"):
             bench["extension"](base, [(gains, shifted), grids[1]], {"centres": self.runs[1]}, reports)
 
+    def test_cli_scores_against_raw_traces_for_three_five_and_eight_pairs(self):
+        grids = [raw(run, full=True) for run in self.runs[:2]]
+        keys = [f"{use}:{channel}:{t}" for use in (1, 2) for channel, t in
+                (("probe_center", 10), ("probe_center", 60), ("probe_center", 300), ("rest_face", 300))]
+        for take in ([1, 3, 6], [0, 1, 3, 5, 6], list(range(8))):
+            args = ["--centres"] if len(take) == 3 else ["--take", *(keys[i] for i in take)]
+            proc = subprocess.run([sys.executable, "-IB", "-Werror", str(HERE/"probe_replay.py"),
+                                   "--score", "--between", "--both", "--offset-K", ".008", *args],
+                                  capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout[:400])
+            report = json.loads(proc.stdout)
+            self.assertFalse(report["admitted"] or report["grants"])
+            groups = [[side+k for k in channel if k in take] for side in (0, 8)
+                      for channel in ((0, 1, 2, 4, 5, 6), (3, 7))]
+            for prefix, offset in (("free_error_", 0), ("", .008)):
+                result = report[prefix+"comparison"]
+                self.assertEqual(result["samples"], report["samples"])
+                self.assertEqual(result["fixed_offset_K"], offset)
+                self.assertEqual(result["points"], report[prefix+"score"])
+                self.assertEqual([r["index"] for r in result["cases"]], list(range(132)))
+                lost = []
+                for i, (obs, gain) in enumerate(grids[1]):
+                    limits = oracle(grids, obs, offset, groups)
+                    for method, (lo, hi) in limits.items():
+                        sign = "positive" if lo > 0 else "nonpositive" if hi <= 0 else "ambiguous"
+                        row = result["cases"][i][method]
+                        self.assertEqual(row["gain_range_J_m2"], [lo, hi])
+                        self.assertEqual(row["last_use"], sign)
+                        label = sign if sign == "ambiguous" else "correct_"+sign
+                        self.assertIn(i, result[method]["cases"][label])
+                        self.assertTrue(lo <= float(gain) <= hi)
+                    if not (limits["points"][0] <= 0 < limits["points"][1]) and sign == "ambiguous":
+                        lost.append(i)
+                self.assertEqual(result["lost"], lost)
+                for method in ("points", "between"):
+                    self.assertEqual(sum(result[method]["counts"].values()), 132)
+                    self.assertEqual(result[method]["counts"]["no_fit"], 0)
+                    self.assertEqual(result[method]["counts"]["incorrect"], 0)
+
     def test_case_readings_pipe_back_to_the_matcher(self):
         middle = self.report["sets"]["midpoints"][1]
         self.assertAlmostEqual(middle["peak_abs_gain_error_J_m2"], .02677711734, places=6)
