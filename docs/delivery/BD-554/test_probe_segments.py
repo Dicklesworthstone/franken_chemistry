@@ -54,6 +54,20 @@ def polygon_span(readings, bound, residual):
 
 
 class SegmentTests(unittest.TestCase):
+    def test_centre_scores_keep_interior_only_fits_and_refuse_incompatible_grids(self):
+        x = {FIRST: [(300, 300), (301, 300)]}
+        y = {FIRST: [(300.5, 300), (303, 300)]}
+        model = two_cases(x, gains=[1, 2], other=([-2, 3], y))
+        inside, outside = model.centres([FIRST], .008)
+        self.assertIn("refusal", inside["points"])
+        self.assertEqual(inside["between"]["last_use"], "ambiguous")
+        for method in ("points", "between"):
+            self.assertIn("grid 0", outside[method]["reason"])
+            self.assertEqual(outside[method]["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        for invalid in ([], [FIRST, FIRST], [REST]):
+            with self.assertRaises(ValueError):
+                model.centres(invalid, 0)
+
     def test_proposal_uses_an_interior_point_and_the_correct_open_side(self):
         x = {FIRST: [(300, 300)]*2}
         model = two_cases(x)
@@ -209,7 +223,9 @@ class CommandTests(unittest.TestCase):
             self.invoke("--case", "0", "--take", "1:probe_center:60", "--check-resistance", value, status=2)
         self.invoke("--between", status=2)
         self.invoke("--check-resistance", ".0335", status=2)
-        self.invoke("--between", "--score", status=2)
+        self.invoke("--between", "--score", "--check-opposite", status=2)
+        self.invoke("--between", "--score", "--take", "3:probe_center:60", status=2)
+        self.invoke("--between", "--score", "--take", "1:probe_center:60", "1:probe_center:60", status=2)
         self.invoke("--check-opposite", status=2)
 
     def test_request_a_direct_opposing_solve_or_identify_its_absence(self):
@@ -231,4 +247,3 @@ class CommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-
