@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Coating pulse · FrankenChemistry</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f6f5ef; color:#152e34; font:16px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+  header { background:#102f36; color:#fff }
+  .wrap { width:min(70rem,92vw); margin:auto; padding:1.6rem 0 }
+  .row { display:flex; gap:1rem; flex-wrap:wrap; align-items:center; justify-content:space-between }
+  .label { font:600 .78rem/1.4 ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase }
+  header .label { color:#92e7cf }
+  h1 { letter-spacing:-.04em; max-width:32ch; font-size:clamp(1.8rem,4vw,2.8rem); line-height:1.1; margin:1.1rem 0 }
+  header p { color:#d7e8e7; max-width:77ch; margin:.4rem 0 }
+  a { color:white; text-underline-offset:.25em }
+  h2 { font-size:1.2rem; margin:1.4rem 0 .5rem }
+  p { margin:.5rem 0 }
+  #choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem }
+  label { font-weight:600; font-size:.9rem }
+  select { width:100%; padding:.72rem; margin-top:.38rem; border:1px solid #acbdbb; border-radius:.5rem; color:inherit; font:1rem system-ui; background:white }
+  button { font:inherit; color:#fff; background:#105952; padding:.55rem .8rem; border:0; border-radius:.45rem; cursor:pointer }
+  :focus-visible { outline:3px solid #1196ca; outline-offset:3px }
+  .panel { background:white; border:1px solid #d5dfdb; padding:1.15rem; border-radius:.7rem; margin:1rem 0 }
+  .panel h2 { margin:0 }
+  .fine { color:#465d60; font-size:.92rem; overflow-wrap:anywhere }
+  .gridrow { display:grid; grid-template-columns:6rem 1fr 1fr; gap:1rem; margin:1rem 0 }
+  .gridrow .panel { margin:0; min-width:0 }
+  .cells { align-self:center; font-size:1.1rem; font-weight:700 }
+  .state { color:#99400a; font-weight:650 }
+  .state.ok { color:#007259 }
+  .measure { font-size:.93rem; margin-top:.8rem }
+  .bar { background:#e3e9e7; height:.45rem; border-radius:1rem; position:relative; margin-top:.45rem }
+  .bar span { display:block; background:#177b73; border-radius:inherit; height:100% }
+  .bar i { position:absolute; top:-.22rem; height:.88rem; border-left:2px solid #24344b }
+  details { padding:1rem 0; border-top:1px solid #c7d4d1 }
+  summary { cursor:pointer; font-weight:650 }
+  @media(max-width:49rem) {
+    #choices { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .gridrow { grid-template-columns:1fr 1fr; gap:.65rem }
+    .cells { grid-column:1/-1 }
+  }
+  @media(max-width:34rem) {
+    .gridrow { grid-template-columns:minmax(0,1fr) }
+    .panel { padding:1rem }
+    .row { gap:.55rem }
+  }
+</style>
+<header><div class="wrap">
+  <div class="row"><span class="label">FrankenChemistry · Coating pulse · Estimated</span>
+    <a id="download" download="coating-pulse.json" hidden>Download full JSON</a></div>
+  <h1>{{summary}}</h1>
+  <p>Every grid, batch and loss setting must pass at the same observation. The film must be connected at the reference time, have no skin strands at the end of the pulse, then recover skin strands while retaining original body strands.</p>
+  <p>These simulations do not establish strength, adhesion or tack. No grants.</p>
+</div></header>
+<noscript><div class="wrap">Enable JavaScript to inspect individual cases and download the underlying simulation.</div></noscript>
+<main class="wrap" hidden>
+  <div id="choices">
+    <label>Pulse ends at<select id="hold"></select></label>
+    <label>Read after pulse<select id="read"></select></label>
+    <label>Batch<select id="batch"></select></label>
+    <label>Ineffective bonds<select id="loss"></select></label>
+  </div>
+  <div class="panel" aria-live="polite">
+    <div class="row"><h2 id="decision"></h2><strong id="elapsed"></strong></div>
+    <p id="joint"></p>
+    <button type="button" id="miss" hidden>Show a failing batch and loss setting</button>
+    <p class="fine" id="scope"></p>
+  </div>
+  <h2>One batch and loss setting across the grids</h2>
+  <p id="targets"></p>
+  <p class="fine">Each bar shows the weakest cell relative to its starting count. The mark is its target. Bars stop at 100%. Decisions use unrounded values.</p>
+  <div id="rows"></div>
+  <details><summary>How to read this comparison</summary>
+    <p>The pooled control has the same total inventory, thicknesses, thermal contacts and plate history. The skin may reconnect with replacement bonds. Only strands that never broke count in the body.</p>
+    <p>A layered advantage requires the layered case to pass and its paired control to fail on every requested grid. A missing starting ratio cannot pass. Agreement across numerical grids does not prove convergence.</p>
+    <p id="source" class="fine"></p>
+  </details>
+</main>
+<script type="application/json" id="report">{{report}}</script>
+<script>
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const raw = byId("report").textContent;
+  const report = JSON.parse(raw);
+  const programs = report.candidates ?? [report];
+  const [hold, read, batch, loss] = ["hold","read","batch","loss"].map(byId);
+  const draws = Object.keys(programs[0].draws);
+  const percent = x => x == null ? "No reference" : Number((100*x).toPrecision(5)) + "%";
+  const seconds = x => x + " s";
+  const item = (tag, text, cls = "") => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  };
+  function options(select, labels) {
+    labels.forEach((text,i) => select.add(new Option(text, String(i))));
+    select.disabled = labels.length === 1;
+  }
+  const grids = run => [run, ...(run.refinement?.levels?.map(level => level.refined)
+    ?? (run.refinement ? [run.refinement.refined] : []))];
+  const joint = run => run.refinement?.joint ?? run.pulse;
+  const p = programs[0].pulse;
+  options(hold, programs.map(run => seconds(run.pulse.interrupt_s)));
+  options(read, p.observations.map(point => seconds(point.since_interrupt_s)));
+  options(batch, ["Command", ...draws.map(name => "Draw · " + name)]);
+  options(loss, p.observations[0].cases.map(c => percent(c.ineffective)));
+  const first = report.earliest?.layered;
+  if (first) hold.selectedIndex = programs.findIndex(r => r.pulse.interrupt_s === first.hold_end_s);
+  const initial = joint(programs[hold.selectedIndex]);
+  read.selectedIndex = initial.first_shared_knot.layered == null ? initial.observations.length-1 :
+    initial.observations.findIndex(o => o.knot === initial.first_shared_knot.layered);
+  function selectFailure() {
+    const point = joint(programs[hold.selectedIndex]).observations[read.selectedIndex];
+    for (const [i, entry] of point.cases.entries()) {
+      const j = [entry.command, ...draws.map(name => entry.draws[name])].findIndex(pair => !pair.layered.passes);
+      if (j !== -1) {
+        batch.selectedIndex = j;
+        loss.selectedIndex = i;
+        return;
+      }
+    }
+  }
+  selectFailure();
+  byId("miss").addEventListener("click", () => {
+    selectFailure();
+    update();
+    batch.focus();
+  });
+  const rules = p.criteria;
+  byId("targets").textContent = "Skin recovery ≥ " + percent(rules.minimum_skin_recovery) +
+    " · Original body strands ≥ " + percent(rules.minimum_body_retention);
+  byId("source").textContent = report.protocol.source;
+  function measure(label, value, target) {
+    const el = item("div", "", "measure");
+    const line = item("div", "", "row");
+    line.append(item("span", label), item("strong", percent(value)));
+    const bar = item("div", "", "bar");
+    const fill = item("span", "");
+    fill.style.width = Math.min(100, 100*(value ?? 0)) + "%";
+    const mark = item("i", "");
+    mark.style.left = 100*target + "%";
+    bar.append(fill, mark);
+    el.append(line, bar);
+    return el;
+  }
+  function card(name, result) {
+    const el = item("div", "", "panel");
+    const misses = [];
+    if (!result.connected_at_reference) misses.push("Disconnected at reference");
+    if (!result.all_skin_off) misses.push("Skin strands still present");
+    if (!result.skin_recovered) misses.push("Skin recovery short");
+    if (!result.body_retained) misses.push("Body retention short");
+    el.append(item("span", name, "label"), item("div", result.passes ? "Pass" : misses.join(" · "),
+      result.passes ? "state ok" : "state"),
+      measure("Skin recovery", result.skin_recovery, rules.minimum_skin_recovery),
+      measure("Original body strands", result.body_retention, rules.minimum_body_retention));
+    return el;
+  }
+  function update() {
+    const run = programs[hold.selectedIndex];
+    run.pulse.observations.forEach((o,i) => { read.options[i].text = seconds(o.since_interrupt_s); });
+    const point = joint(run).observations[read.selectedIndex];
+    const overall = point.shared;
+    byId("decision").textContent = overall.layered ? "Layered film passes all cases" : "No common layered pass here";
+    byId("elapsed").textContent = seconds(point.time_s) + " from start";
+    const key = draws[batch.selectedIndex - 1];
+    const selected = observation => {
+      const entry = observation.cases[loss.selectedIndex];
+      return key === undefined ? entry.command : entry.draws[key];
+    };
+    const otherFails = !overall.layered && selected(point).layered.passes;
+    byId("miss").hidden = !otherFails;
+    byId("joint").textContent = (otherFails ? "A different batch or loss setting prevents a shared pass. " : "") +
+      (overall.layered_only ? "The pooled control fails in every matched case." :
+       overall.pooled_control ? "The pooled control passes all cases." : "The pooled control misses at least one case.");
+    const data = key === undefined ? run.command : run.draws[key];
+    byId("scope").textContent = Object.entries(data.grams).map(([slot,g]) => slot + " " + g + " g").join(" · ") +
+      " | Thermal resistance before each layer (m² K/W) " +
+      run.protocol.layers.map(layer => layer.name + " " + layer.resistance_before).join(" · ");
+    byId("rows").replaceChildren(...grids(run).map(grid => {
+      const pair = selected(grid.pulse.observations[read.selectedIndex]);
+      const cells = grid.protocol.layers.reduce((n,layer) => n + layer.cells, 0);
+      const row = item("div", "", "gridrow");
+      row.append(item("div", cells + " cells", "cells"), card("Layered", pair.layered),
+        card("Pooled control", pair.pooled_control));
+      return row;
+    }));
+  }
+  for (const select of [hold, read, batch, loss]) select.addEventListener("change", update);
+  update();
+  byId("download").href = URL.createObjectURL(new Blob([raw], {type:"application/json"}));
+  byId("download").hidden = false;
+  document.querySelector("main").hidden = false;
+</script>
+</html>

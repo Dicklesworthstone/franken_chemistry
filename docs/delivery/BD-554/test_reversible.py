@@ -1,15 +1,15 @@
 """Run with python3 -IB -W error docs/delivery/BD-554/test_reversible.py."""
-from copy import deepcopy
-from fractions import Fraction as F
-from itertools import product
 import json
-from math import exp, log, sqrt
-from pathlib import Path
-from random import Random
 import runpy
 import subprocess
 import sys
 import unittest
+from copy import deepcopy
+from fractions import Fraction as F
+from itertools import product
+from math import exp, log, sqrt
+from pathlib import Path
+from random import Random
 from unittest.mock import patch
 
 import numpy as np
@@ -813,6 +813,140 @@ class PulseTests(unittest.TestCase):
         for run in result["candidates"]:
             self.assertEqual(run["pulse"]["first_shared_knot"]["layered"], 6)
             self.assertIsNone(run["refinement"]["joint"]["first_shared_knot"]["layered"])
+
+    def test_four_grid_search_from_cell_histories(self):
+        screen = simulate(pulse_study(), pulse=self.criteria, refine_by=[2, 3, 4], hold_ends_s=[150, 180, 200])
+        self.assertEqual(screen["earliest"], {"layered": None, "pooled_control": None, "layered_only": None})
+        for run in screen["candidates"]:
+            ref = run["refinement"]
+            self.assertEqual([row["factor"] for row in ref["levels"]], [2, 3, 4])
+            grids = [run, *(row["refined"] for row in ref["levels"])]
+            for factor, grid in enumerate(grids, 1):
+                self.assertEqual([v["cells"] for v in grid["protocol"]["layers"]], [2*factor, 8*factor])
+                self.assertEqual(grid["protocol"]["probe_s"], 120/factor)
+                self.assertEqual(grid["protocol"]["plates_s_K_K"], run["protocol"]["plates_s_K_K"])
+                self.assertFalse(grid["admitted"] or grid["grants"])
+            # Score directly from the physical histories, without using any single-grid pulse verdict.
+            for point in ref["joint"]["observations"]:
+                for i, case in enumerate(point["cases"]):
+                    for layout in ("layered", "pooled_control"):
+                        failures, skin, body = [], [], []
+                        for factor, grid in enumerate(grids, 1):
+                            layers = grid["command"][layout]["cases"][i]["layers"]
+                            surface = layers["interface"]["network_at_knots"]
+                            bulk = layers["body"]["surviving_network_at_knots"]
+                            skin.append(surface[point["knot"]]["min_cell_strand_ratio_to_reference"])
+                            body.append(bulk[point["knot"]]["min_cell_strand_ratio_to_reference"])
+                            self.assertGreater(min(x[0]["min_cell_strand_mol_kg"] for x in (surface, bulk)), 0)
+                            missed = []
+                            if surface[2]["strand_mol_kg"] > 0:
+                                missed.append("all_skin_off")
+                            if skin[-1] < .5:
+                                missed.append("skin_recovered")
+                            if body[-1] < .1:
+                                missed.append("body_retained")
+                            if missed:
+                                failures.append({"factor": factor, "conditions": missed})
+                        result = case["command"][layout]
+                        self.assertEqual(result["passes"], not failures)
+                        self.assertEqual(result["failures"], failures)
+                        self.assertEqual(result["min_skin_recovery"], min(skin))
+                        self.assertEqual(result["min_body_retention"], min(body))
+        middle = screen["candidates"][1]
+        self.assertEqual(middle["pulse"]["first_shared_knot"]["layered"], 6)
+        self.assertEqual([g["refined"]["pulse"]["first_shared_knot"]["layered"]
+                          for g in middle["refinement"]["levels"]], [6, None, None])
+        self.assertIsNone(middle["refinement"]["joint"]["first_shared_knot"]["layered"])
+
+    def test_thermal_boundary_and_whole_batch_counterexample(self):
+        v = pulse_study(180)
+        v["layers"][1]["resistance_before"] = .001
+        recipe, receipt = pulse_batches(v)
+        # 3 intact batches x 2 layouts x 4 grids consumes the entire solve budget.
+        run = simulate(v, recipe, empirical=receipt, pulse=self.criteria, refine_by=[2, 3, 4])
+        joint = run["refinement"]["joint"]
+        self.assertIsNone(joint["first_shared_knot"]["layered"])
+        cases = joint["observations"][-1]["cases"]
+        self.assertTrue(all(c["command"]["layered_only"] for c in cases))
+        self.assertEqual([c["empirical_fraction"]["layered_only"] for c in cases], ["1/4", "1/4", "1"])
+        self.assertEqual(cases[0]["draws"]["row-2"]["layered"]["failures"],
+                         [{"factor": f, "conditions": ["all_skin_off"]} for f in (1, 2, 3, 4)])
+        self.assertEqual(cases[1]["draws"]["row-2"]["layered"]["failures"],
+                         [{"factor": f, "conditions": ["all_skin_off"]} for f in (2, 3, 4)])
+        # A changed mass or a shifted plate clock is not a change of resolution.
+        fine = run["refinement"]["levels"][0]["refined"]
+        for path, key in ((fine["draws"]["row-2"]["grams"], "skin_A"),
+                          (fine["protocol"]["plates_s_K_K"][2], 0)):
+            before = deepcopy(fine)
+            path[key] += 1
+            with self.assertRaisesRegex(ValueError, "align pulse"):
+                api["pulse_observations"](run, self.criteria, None, fine)
+            path[key] -= 1
+            self.assertEqual(before, fine)
+
+    def test_pooled_miss_on_just_one_grid_does_not_establish_a_layered_advantage(self):
+        v = pulse_study()
+        v["illustrative_g"] = {"skin_A": 5.7, "skin_B": 16.3, "body_A": 24.3, "body_B": 63.7}
+        v["layers"][1]["resistance_before"] = .001
+        v["ineffective"] = [0, 1]
+        run = simulate(v, pulse=self.criteria, refine_by=[2, 3, 4])
+        present, absent = run["refinement"]["joint"]["observations"][-1]["cases"]
+        pair = present["command"]
+        self.assertTrue(pair["layered"]["passes"])
+        self.assertEqual(pair["pooled_control"]["failures"], [{"factor": 4, "conditions": ["all_skin_off"]}])
+        self.assertFalse(pair["pooled_control"]["passes"] or pair["layered_only"])
+        for layout in ("layered", "pooled_control"):
+            missing = absent["command"][layout]
+            self.assertIsNone(missing["min_skin_recovery"])
+            self.assertIsNone(missing["min_body_retention"])
+            self.assertFalse(missing["passes"])
+
+    def test_multi_grid_cli_preserves_success_and_reports_invalid_requests(self):
+        v = pulse_study()
+        v["layers"][1]["resistance_before"] = .001
+        args = ("--pulse", str(HERE/"pulse.json"))
+        code, result = invoke_cli(self, json.dumps(v), "/dev/stdin", *args,
+                                  "--refine-by", "2,3", "--refine-by", "4", "--hold-ends-s", "180", "200")
+        self.assertEqual(code, 0, result.get("reason"))
+        self.assertEqual(result["earliest"]["layered_only"], {"hold_end_s": 180, "knot": 6, "time_s": 36190})
+        self.assertIsNone(result["earliest"]["pooled_control"])
+        for bad in ("2,2", "3,2", "2,,4", "2,3,5"):
+            code, error = invoke_cli(self, json.dumps(v), "/dev/stdin", *args, "--refine-by", bad)
+            self.assertEqual(code, 2)
+            self.assertEqual(error["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+            self.assertFalse(error["admitted"] or error["grants"])
+            self.assertNotIn("command", error)
+
+    def test_multi_grid_preflight_charges_every_refinement_before_solving(self):
+        v = pulse_study()
+        for bad in ([], [True, 3], [2., 4], [4, 2], [2, 2], [2, 3, 4, 5]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "refine_by"):
+                simulate(v, pulse=self.criteria, refine_by=bad)
+        # An invalid area would fail inside solve. Budget must reject the whole request first.
+        v["area_m2"] = 0
+        with self.assertRaisesRegex(ValueError, "hold count"):
+            simulate(v, pulse=self.criteria, refine_by=[2, 3, 4], hold_ends_s=[150, 170, 180, 200])
+        with self.assertRaisesRegex(ValueError, "probe interval"):
+            simulate(dict(v, probe_s=15), pulse=self.criteria, refine_by=[2, 3, 4])
+        v["layers"][1]["cells"] = 11
+        with self.assertRaisesRegex(ValueError, "48 cells"):
+            simulate(v, pulse=self.criteria, refine_by=[2, 3, 4])
+
+    def test_offline_pulse_page_preserves_the_json_and_escapes_input(self):
+        v = pulse_study()
+        v["source"] = 'Label </script><b id="injected">film</b> & μ {{summary}}'
+        args = [sys.executable, "-IB", "-Werror", str(HERE/"reversible.py"), "/dev/stdin",
+                "--pulse", str(HERE/"pulse.json"), "--refine-by", "2", "--pulse-html"]
+        result = subprocess.run(args, input=json.dumps(v), capture_output=True, text=True, check=True, timeout=30)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn('<b id="injected">', result.stdout)
+        self.assertIn("No shared recovery", result.stdout)
+        data = result.stdout.split('<script type="application/json" id="report">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data), simulate(v, pulse=self.criteria, refine_by=2))
+        code, error = invoke_cli(self, "", HERE/"pulse-study.json", "--pulse-html")
+        self.assertEqual(code, 2)
+        self.assertEqual(error["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertIn("--pulse", error["reason"])
 
     def test_hold_search_preserves_draws_and_charges_all_programs(self):
         v = pulse_study()

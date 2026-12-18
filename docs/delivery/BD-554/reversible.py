@@ -1,10 +1,11 @@
 """Off-graph reversible network in a conducting film. All outputs are estimates."""
 import argparse
-from copy import deepcopy
 import json
+import runpy
+from copy import deepcopy
+from html import escape
 from math import ceil, comb, isclose, sqrt
 from pathlib import Path
-import runpy
 
 import numpy as np
 from scipy.integrate import BDF, solve_ivp
@@ -547,30 +548,68 @@ def pulse_outcome(layers, pulse, ref, knot):
                 passes=connected and off and recovered and retained)
 
 
+def refined_study(study, factor):
+    check(type(factor) is int and 2 <= factor <= 4, "use refine_by factors 2, 3 or 4")
+    check(sum(layer["cells"] for layer in study["layers"])*factor <= 48,
+          "refinement exceeds 48 cells")
+    fine = deepcopy(study)
+    fine["probe_s"] /= factor
+    for layer in fine["layers"]:
+        layer["cells"] *= factor
+    return fine
+
+
 def pulse_observations(result, pulse, law, refined=None):
     """Intersect complete batches and loss scenarios at each common plate time."""
     study = result["protocol"]
     times = [row[0] for row in study["plates_s_K_K"]]
     ref = study.get("track_from_knot", 0)
     stop = pulse["interrupt_knot"]
+    grids = [(1, result)]
+    if refined is not None:
+        levels = refined if isinstance(refined, list) else [refined]
+        check(levels, "supply at least one refined grid")
+        for level in levels:
+            protocol = level["protocol"]
+            factor = protocol["layers"][0]["cells"] // study["layers"][0]["cells"]
+            check(factor > grids[-1][0] and protocol == refined_study(study, factor)
+                  and level["inputs"] == result["inputs"]
+                  and level["command"]["grams"] == result["command"]["grams"]
+                  and level["draws"].keys() == result["draws"].keys()
+                  and all(row["grams"] == result["draws"][k]["grams"] for k, row in level["draws"].items()),
+                  "align pulse programs, refinement factors and whole batches")
+            grids.append((factor, level))
 
     def score(batch, i, knot):
+        check(all(batch[key]["cases"][i]["ineffective"] == study["ineffective"][i]
+                  for key in ("layered", "pooled_control")), "align pulse loss scenarios")
         pair = {key: pulse_outcome(batch[key]["cases"][i]["layers"], pulse, ref, knot)
                 for key in ("layered", "pooled_control")}
         pair["layered_only"] = pair["layered"]["passes"] and not pair["pooled_control"]["passes"]
         return pair
 
-    def compare(batch, i, knot, other=None):
-        base = score(batch, i, knot)
-        if other is None:
+    def compare(i, knot, draw=None):
+        pairs = [(factor, score(run["command"] if draw is None else run["draws"][draw], i, knot))
+                 for factor, run in grids]
+        base = pairs[0][1]
+        if len(pairs) == 1:
             return base
-        fine = score(other, i, knot)
-        # Require the control to fail on both grids for a layered-only result.
-        joint = dict(layered_only=base["layered_only"] and fine["layered_only"])
-        flags = ("connected_at_reference", "all_skin_off", "skin_recovered", "body_retained", "passes")
+        # The pooled control must fail separately on every grid. Negating
+        # its joint success would credit a single control miss as enough.
+        joint = {"layered_only": all(pair["layered_only"] for _, pair in pairs)}
+        conditions = ("connected_at_reference", "all_skin_off", "skin_recovered", "body_retained")
         for key in ("layered", "pooled_control"):
-            joint[key] = dict(passes=base[key]["passes"] and fine[key]["passes"],
-                              changed=[flag for flag in flags if base[key][flag] != fine[key][flag]])
+            changed = [flag for flag in (*conditions, "passes")
+                       if any(pair[key][flag] != base[key][flag] for _, pair in pairs[1:])]
+            joint[key] = {"passes": all(pair[key]["passes"] for _, pair in pairs), "changed": changed}
+            if len(pairs) > 2:
+                joint[key]["failures"] = [
+                    {"factor": factor, "conditions": [flag for flag in conditions if not pair[key][flag]]}
+                    for factor, pair in pairs if not pair[key]["passes"]]
+                # A missing reference on any grid leaves that minimum undefined.
+                for measure in ("skin_recovery", "body_retention"):
+                    values = [pair[key][measure] for _, pair in pairs]
+                    joint[key]["min_" + measure] = None if None in values else min(values)
         return joint
 
     def passed(pair, key):
@@ -582,9 +621,8 @@ def pulse_observations(result, pulse, law, refined=None):
         cases = []
         pairs = []
         for i, loss in enumerate(study["ineffective"]):
-            command = compare(result["command"], i, knot, refined["command"] if refined else None)
-            draws = {k: compare(batch, i, knot, refined["draws"][k] if refined else None)
-                     for k, batch in result["draws"].items()}
+            command = compare(i, knot)
+            draws = {k: compare(i, knot, k) for k in result["draws"]}
             case = dict(ineffective=loss, command=command, draws=draws)
             if law is not None:
                 case["empirical_fraction"] = {
@@ -684,32 +722,32 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
     if "dry_response" in study:
         validate_cards(study["dry_response"], study["layers"])
     paired = len(study["layers"]) > 1
-    runs = (1 + len(draws)) * (1 + int(paired))
-    steps = [step]
+    solves = (1 + len(draws)) * (1 + int(paired))
+    levels = []
     if refine_by is not None:
-        check(pulse is not None and type(refine_by) is int and 2 <= refine_by <= 4,
-              "use refine_by 2, 3 or 4 with pulse criteria")
-        check(sum(layer["cells"] for layer in study["layers"])*refine_by <= 48,
-              "refinement exceeds 48 cells")
-        fine = deepcopy(study)
-        fine["probe_s"] = step/refine_by
-        for layer in fine["layers"]:
-            layer["cells"] *= refine_by
-        steps.append(fine["probe_s"])
-    check(runs*len(steps)*len(programs) <= 24 and min(steps) > 0
+        factors = refine_by if isinstance(refine_by, list) else [refine_by]
+        check(pulse is not None and 1 <= len(factors) <= 3
+              and all(type(f) is int and 2 <= f <= 4 for f in factors)
+              and factors == sorted(set(factors)), "use increasing refine_by factors 2, 3 or 4 with pulse criteria")
+        levels = [(f, refined_study(study, f)) for f in factors]
+    steps = [step, *(fine["probe_s"] for _, fine in levels)]
+    check(solves*len(steps)*len(programs) <= 24 and min(steps) > 0
           and all(min(steps) >= s[0, -1]/48000 for _, s in programs)
-          and runs*sum(ceil(dt/h) for _, s in programs for h in steps for dt in np.diff(s[0])) <= 48000,
+          and solves*sum(ceil(dt/h) for _, s in programs for h in steps for dt in np.diff(s[0])) <= 48000,
           "reduce sample size, hold count or resolution, or increase probe interval")
 
     def evaluate(grid, schedule):
         def predict(weights):
-            result = dict(grams=weights, layered=solve(grid, weights, False, rates, schedule))
+            result = {"grams": weights.copy(), "layered": solve(grid, weights, False, rates, schedule)}
             if paired:
                 result["pooled_control"] = solve(grid, weights, True, rates, schedule)
             return result
 
-        result = dict(colour="Estimated", admitted=False, grants=[], inputs=source, protocol=grid,
-                      command=predict(masses), draws={k: predict(g) for k, g in draws.items()})
+        # Keep the reported histories independent. Editing a returned draw or
+        # plate knot on one grid must never change its comparison partner.
+        result = {"colour": "Estimated", "admitted": False, "grants": [], "inputs": deepcopy(source),
+                  "protocol": deepcopy(grid), "command": predict(masses),
+                  "draws": {k: predict(g) for k, g in draws.items()}}
         if law is not None:
             result["empirical"] = counted_networks(law, result["draws"])
         if pulse is not None:
@@ -718,10 +756,12 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
 
     def run(program, schedule):
         result = evaluate(dict(study, plates_s_K_K=program), schedule)
-        if refine_by is not None:
-            refined = evaluate(dict(fine, plates_s_K_K=program), schedule)
-            result["refinement"] = dict(factor=refine_by, refined=refined,
-                                        joint=pulse_observations(result, pulse, law, refined))
+        if levels:
+            runs = [{"factor": f, "refined": evaluate(dict(fine, plates_s_K_K=program), schedule)}
+                    for f, fine in levels]
+            joint = pulse_observations(result, pulse, law, [row["refined"] for row in runs])
+            # Keep the original two-grid output exactly for single-factor callers.
+            result["refinement"] = dict(runs[0], joint=joint) if len(runs) == 1 else {"levels": runs, "joint": joint}
         return result
 
     with np.errstate(over="raise", divide="raise", invalid="raise"):
@@ -732,12 +772,30 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
                     candidates=candidates, earliest=earliest_observations(candidates))
 
 
+def pulse_page(report):
+    """Embed a completed study. The page only selects results, never rescoring them."""
+    earliest = report["earliest"] if "candidates" in report else earliest_observations([report])
+    first = earliest["layered"]
+    if first is None:
+        summary = "No shared recovery for the layered film at the sampled times."
+    else:
+        summary = (f"Layered film meets both targets at {first['time_s']:,} s "
+                   f"with the pulse ending at {first['hold_end_s']:,} s.")
+    # JSON in a script element ends at a literal closing tag, even inside a string.
+    payload = json.dumps(report, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
+    template = (HERE / "pulse.html").read_text(encoding="utf-8")
+    return template.replace("{{summary}}", escape(summary)).replace("{{report}}", payload)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("study")
     cli.add_argument("--feed")
     cli.add_argument("--pulse", help="JSON criteria for skin interruption, recovery and original body strands")
-    cli.add_argument("--refine-by", help="With --pulse, multiply layer cells and divide probe interval by 2, 3 or 4")
+    cli.add_argument("--pulse-html", action="store_true",
+                     help="With --pulse, print an offline page including the complete downloadable JSON study")
+    cli.add_argument("--refine-by", action="append", help="With --pulse, refine cells and probe interval by one "
+                     "factor or a comma-separated increasing list, e.g. 2,3,4. Require agreement across all grids.")
     cli.add_argument("--hold-ends-s", nargs="+", help="With --pulse, test increasing hold end times from start")
     group = cli.add_mutually_exclusive_group()
     group.add_argument("--sample", help="Joint sample of weighing reports, or - for stdin")
@@ -745,13 +803,15 @@ def main():
     group.add_argument("--weighed", help="Normalized weighing support without a selected point, or - for stdin")
     args = cli.parse_args()
     try:
+        check(not args.pulse_html or args.pulse is not None, "supply --pulse criteria with --pulse-html")
         report = simulate(feed["read"](args.study), feed["read_optional"](args.feed),
                           feed["read_observations"](args.sample), feed["read_observations"](args.weighed),
                           empirical=feed["read_observations"](args.empirical),
                           pulse=feed["read_optional"](args.pulse),
-                          refine_by=int(args.refine_by) if args.refine_by is not None else None,
+                          refine_by=([int(f) for group in args.refine_by for f in group.split(",")]
+                                     if args.refine_by else None),
                           hold_ends_s=list(map(float, args.hold_ends_s)) if args.hold_ends_s else None)
-        print(json.dumps(report, allow_nan=False))
+        print(pulse_page(report) if args.pulse_html else json.dumps(report, allow_nan=False))
     except (ValueError, TypeError, AttributeError, ArithmeticError, KeyError, IndexError, OSError, RuntimeError) as err:
         print(json.dumps(dict(admitted=False, grants=[], refusal="FCHEM-RUNG-OUT-OF-DOMAIN",
                               reason=str(err), action="Check the complete weighed feed, site equivalents, "

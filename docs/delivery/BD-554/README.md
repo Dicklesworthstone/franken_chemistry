@@ -860,6 +860,59 @@ response implied.
   limits as a single study. A program must still fit in 86,400 s. Invalid requests return a typed refusal
   before integration.
 
+#### Test the same decision on more grids
+
+Use `--refine-by 2,3,4` to require the same observation on 10, 20, 30 and 40 cells. The factors apply
+to the original grid. Supply distinct increasing integers from 2 through 4. In Python pass
+`refine_by=[2, 3, 4]`. The solver checks total work first. Three holds × four grids × two layouts
+use the full 24 solves before any additional weighing draws. The 48-cell and 48,000-interval limits
+still apply. With two draws plus the command, one hold on four grids uses all 24 solves.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/reversible.py" "$D/pulse-study.json" --pulse "$D/pulse.json" \
+  --refine-by 2,3,4 --hold-ends-s 150 180 200 |
+  jq '{earliest, last: [.candidates[] | .refinement.joint |
+       {interrupt_s, cases: [.observations[-1].cases[] | {ineffective, film: .command.layered}]}]}'
+```
+
+With several factors, `refinement.levels[]` retains each `factor` and full `refined` run.
+`refinement.joint` compares them with the base at each knot. In each paired case, `failures` lists
+the factors and conditions that failed, with 1 denoting the base. An empty `changed` list can mean
+all grids failed alike. `min_skin_recovery` and `min_body_retention` take the minimum across grids
+for one layout, batch, loss and knot. A missing ratio makes that minimum null. Each control must
+fail separately for a layered-only pass. One factor still gives the original two-grid report.
+
+**Synthetic example, Estimated.** None of the three holds meets the common rule here. At 180 s
+on 40 cells the skin still has strands at zero ineffective bonds. At 7% ineffective bonds the
+weakest body cell retains only 8.24% at the last observation. These are separate scenarios.
+
+#### Inspect a pulse offline
+
+Add `--pulse-html` to print a self-contained page instead of JSON. Choose a batch, loss, pulse end
+and observation to compare the layered and pooled histories. The overall decision always covers
+every batch and loss. If a different case prevents a shared pass, use the button to jump to a
+failing case at the same time. The page includes the entire downloadable report, including any supplied
+sample labels and masses. Keep sensitive runs private. A refusal still emits JSON and exits 2.
+
+One follow-up calculation changes only the assumed thermal resistance at the interface, including
+in the pooled control. From the repository root, with `D` set as above, write a fresh example to scratch.
+
+```sh
+work=$(mktemp -d "${BUILD_SSD:?}/scratch/coating.XXXXXXXX")
+jq '.layers[1].resistance_before = 0.001' "$D/pulse-study.json" > "$work/contact.json"
+python3 -IB "$D/reversible.py" "$work/contact.json" --pulse "$D/pulse.json" \
+  --refine-by 2,3,4 --hold-ends-s 150 180 200 --pulse-html > "$work/pulse.html"
+```
+
+The 0.001 m² K/W assumption is one fifth of the film's bulk thermal resistance. With the original
+masses, the 180 and 200 s settings meet the rule at the last observation. The earlier one finishes
+at 36,190 s. Changing the body mesh from 8 to 10 cells and repeating on 12, 24, 36 and 48 total
+cells gives the same choices. **Moving 1 g from skin B to skin A defeats the 180 s choice.** Even
+with the added resistance the skin retains strands at zero loss on all four original grids.
+The resistance was chosen after inspecting the first failures. No suitable physical interface,
+manufacturing tolerance, adhesion, tack or strength has been demonstrated.
+
 ### Conditional frozen shear
 
 An optional `dry_response` object maps requested layer names to cards. Each card needs these fields.
