@@ -142,9 +142,9 @@ Verdict without a registry row · `molar-mass-enclosure`
 
 The enclosure is conditional on the atomic weights and the molar mass constant. A single midpoint can miss allowed values.
 
-A nonzero count vector with integers 0 ≤ nₑ ≤ 2⁵³, a standard weight interval Wₑ for every present element, and μ in the pinned Mᵤ interval. Only unlabelled counts enter this operation.
+A nonzero count vector with integers 0 ≤ nₑ ≤ 2⁵³, a standard weight interval Wₑ for every present element, and μ in the pinned Mᵤ interval. Only unlabelled counts enter this operation. The exact endpoints are 128-bit rationals, each a signed 128-bit numerator over a positive denominator. A computation whose exact result would not fit is refused and returns no result.
 
-For every wₑ in Wₑ and every allowed μ, μ Σ nₑwₑ lies in the exact rational result in g/mol. The binary64 result contains that entire interval. In kg/mol both quantities scale by 1/1000.
+For every wₑ in Wₑ and every allowed μ, μ Σ nₑwₑ lies in the exact rational result in g/mol. The binary64 result contains that entire interval. In kg/mol the exact result scales by 1/1000, and the binary64 result contains the scaled interval. It is not computed by dividing the g/mol pair by 1000.
 
 The engine adds products of exact counts and outward binary64 weight intervals and then multiplies by the outward interval for μ. The constant’s uncertainty is retained.
 

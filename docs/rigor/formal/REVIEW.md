@@ -79,4 +79,32 @@ The packet now includes [Binary64.lean](../../../formal/FChem/Binary64.lean) and
 `MolarMassSite`. The three review rounds above predate these additions. The new proof models finite bit patterns
 as rationals and proves that rounding each exact endpoint outward gives the tightest enclosing binary64 pair.
 Any finite pair passing the exact comparison includes that pair. This leaves the implementation of the Rust
-conversions and intermediate fs-ivl arithmetic to separate checks. The new statements await independent review.
+conversions and intermediate fs-ivl arithmetic to separate checks. They were reviewed separately in two rounds.
+
+## Binary64 review
+
+The method was the same as above. A fresh agent read only the packet: the `Binary64` definitions and statements,
+the water theorems in `MolarMassSite`, and `Interval` for meaning, all checked against `molar-mass-enclosure`. It was
+given no repository, build, web access or narrative, and had not seen the proofs.
+
+| Round | Packet sha256 (prefix) | Content |
+|---|---|---|
+| 1 | `31abac438dc58c70` | the packet built at `4d41e4d` |
+| 2 | `8171bf0e362055b1` | after the two dispositions below |
+
+The packet built from the committed tree (`d220f12c9159b045`) differs from round 2's only in the reviewer's two
+wording suggestions, which are applied as worded.
+
+| Finding (round 1) | Disposition | Round 2 |
+|---|---|---|
+| Every binary64 theorem assumes both exact endpoints are `Stored`: a numerator in [−2¹²⁷, 2¹²⁷) over a positive denominator. The entry neither stated nor derived this, so its containment claim said more than is proved. | The domain now says the exact endpoints are 128-bit rationals, each a signed 128-bit numerator over a positive denominator, and that a computation whose exact result would not fit is refused. That is how the Rust `Rational` is stored, and its checked arithmetic refuses on overflow. Fitting implies `Stored`. | Resolved |
+| "In kg/mol both quantities scale by 1/1000" is wrong for the binary64 result, which is the scaled exact interval rounded outward. | The proposition now says the exact result scales by 1/1000, and the binary64 result contains the scaled interval and is not computed by dividing the g/mol pair. | Resolved |
+
+The reviewer listed these as scope, not findings. Lean models one outward rounding of the exact interval. The engine
+instead rounds outward at each fs-ivl step, and its pair is checked separately: K-VER decodes both bounds exactly and
+refuses unless they enclose the exact endpoints (`58402d8`). That is the `passes` comparison, so `mem_outward` then
+gives every true value. The overflow refusal is engine behaviour that Rust tests check and Lean does not.
+`water_rounding` states only `passes` facts about the water pair. It does not state that `outward` equals that pair.
+
+Result: no unsupported inference or missing hypothesis in the binary64 statements or the water theorems, checked
+against the entry's domain and proposition.
