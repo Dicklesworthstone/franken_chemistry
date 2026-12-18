@@ -631,3 +631,88 @@ fn metamorphic_plus_100_k_offset_keeps_a_passed_rank_grant_and_never_yields_a_th
         failures.join("\n")
     );
 }
+
+/// One finite binary64 bound for the Lean comparison of `disjoint_order` (f20lj). `family` 0 draws halves in
+/// [-2, 2], with both signed zeros, so endpoints often tie; 1 draws within two ulps of `near`, so intervals nearly
+/// touch; 2 draws any finite bit pattern.
+fn order_bound(rng: &mut Rng, family: u64, near: f64) -> f64 {
+    match family {
+        0 => {
+            let x = (rng.below(9) as f64 - 4.0) / 2.0;
+            if x == 0.0 && rng.chance(50) { -0.0 } else { x }
+        }
+        1 => {
+            let bits = (near.to_bits() as i64 + rng.below(5) as i64 - 2)
+                .clamp(0, f64::MAX.to_bits() as i64);
+            let x = f64::from_bits(bits as u64);
+            if rng.chance(25) { -x } else { x }
+        }
+        _ => {
+            let bits = rng.next_u64();
+            let x = f64::from_bits(if bits >> 52 & 0x7ff == 0x7ff {
+                bits & !(1 << 62)
+            } else {
+                bits
+            });
+            assert!(x.is_finite());
+            x
+        }
+    }
+}
+
+/// f20lj: `disjoint_order` on generated finite bounds, for `formal/match/Order.lean`, which runs
+/// `FChem.Order.disjointOrder` on the same bounds read exactly as rationals. Each `FW59O` line holds the four bounds as
+/// their binary64 bit patterns and the side Rust ranks higher. One interval in ten keeps its endpoints unsorted.
+/// `FCHEM_FW59_ORDER` sets the count (default 30,000). Run with `-- --ignored --nocapture`.
+#[test]
+#[ignore = "a dump for the Lean comparison, not a check"]
+fn fw59_order_dump_bounds_and_rust_verdicts() {
+    const NEAR: [f64; 9] = [
+        0.0,
+        1.0,
+        0.1,
+        3.0,
+        1e-300,
+        f64::MIN_POSITIVE,
+        5e-324,
+        1e300,
+        f64::MAX,
+    ];
+    let cases: u64 = std::env::var("FCHEM_FW59_ORDER")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30_000);
+    let master = 590_005;
+    let (a, b) = (fixture::claim_id(1), fixture::claim_id(2));
+    println!("FW59O {{\"seed\":{master},\"cases\":{cases}}}");
+    for case in 0..cases {
+        let mut rng = Rng::new(case_seed(master, case));
+        let family = case % 3;
+        let near = rng.pick(&NEAR);
+        let mut interval = |rng: &mut Rng| {
+            let (x, y) = (
+                order_bound(rng, family, near),
+                order_bound(rng, family, near),
+            );
+            if rng.chance(90) && y < x {
+                (y, x)
+            } else {
+                (x, y)
+            }
+        };
+        let ((alo, ahi), (blo, bhi)) = (interval(&mut rng), interval(&mut rng));
+        let rust = match super::disjoint_order(a, (alo, ahi), b, (blo, bhi)) {
+            None => "none",
+            Some(o) if o.higher() == a && o.lower() == b => "a",
+            Some(o) if o.higher() == b && o.lower() == a => "b",
+            Some(_) => "malformed",
+        };
+        println!(
+            "FW59O {{\"case\":{case},\"family\":{family},\"a\":[\"{}\",\"{}\"],\"b\":[\"{}\",\"{}\"],\"rust\":\"{rust}\"}}",
+            alo.to_bits(),
+            ahi.to_bits(),
+            blo.to_bits(),
+            bhi.to_bits()
+        );
+    }
+}

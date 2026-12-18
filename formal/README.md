@@ -62,5 +62,15 @@ what its statement means, or that the Rust computes what the model computes. Two
      through `lake env lean --run`, on every record. It compares the verdicts as text, so a difference in any
      exact rational or in the cited lines counts.
   3. An honest dump must match exactly. Each mutant's dump must differ (`--planted NAME`).
+- **Ordering rule and simplex closure (f20lj).** These use the same harness.
+  - `rch exec --job --require-remote -- sh formal/closure_remote.sh` prints Rust's verdicts, plus two planted
+    mutations of each function:
+    - `disjoint_order` on 30,000 generated pairs of finite binary64 intervals, given as bit patterns: tied halves
+      with both signed zeros, bounds within two ulps of each other, and arbitrary finite bit patterns;
+    - `ExactSimplex::from_masses` on 20,000 generated amount lists, including zero totals and up to 64 slots.
+  - Locally, `match_vs_rust.py --model order` runs `match/Order.lean` on the intervals. It reads each bit pattern
+    exactly as a rational, so the comparison also tests the model's premise that Rust's `<` is the exact order.
+  - `--model simplex` runs `match/Simplex.lean`. A zero total must be refused; any other total must give the same
+    total and fractions.
 - **Molar mass (FW-59.02).** `bun formal/site_endpoints.ts` compares K-VER's endpoints for the admission figure's
   formulas with `MolarMassSite`.

@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """FW-59.04: compare the Lean model of `match_command` with Rust on FW-57.02's records.
 
-Usage: python3 -IB formal/match_vs_rust.py DUMP [--rust-source FILE] [--planted NAME] [--min-records N] [--log FILE]
+Usage: python3 -IB formal/match_vs_rust.py DUMP [--model M] [--rust-source FILE] [--planted NAME] [--min-records N]
+       [--log FILE]
+
+--model picks the pair compared (default `weighing`, described below). `order` compares `FChem.Order.disjointOrder`
+with Rust's `disjoint_order` through `formal/match/Order.lean`, and `simplex` compares `FChem.Simplex.fractions`
+with `derive_simplex` through `formal/match/Simplex.lean` (f20lj). Each script's docstring names its Rust test.
 
 DUMP is the output of the ignored Rust test `fw59_04_dump_records_and_rust_verdicts`
 (`crates/fchem-formulation/tests/weighed_feed/command.rs`), run with `-- --ignored --nocapture`. It can be a whole
@@ -28,10 +33,15 @@ from pathlib import Path
 
 FORMAL = Path(__file__).resolve().parent
 REPO = FORMAL.parent
-SCRIPT = FORMAL / "match" / "Match.lean"
-MODEL = FORMAL / "FChem" / "WeighingElim.lean"
-TEST = REPO / "crates/fchem-formulation/tests/weighed_feed/command.rs"
-RUST = REPO / "crates/fchem-formulation/src/basis/weighed/command.rs"
+# model: (Lean script, Lean model, Rust test, Rust source, log stage)
+MODELS = {
+    "weighing": ("Match.lean", "WeighingElim.lean", "crates/fchem-formulation/tests/weighed_feed/command.rs",
+                 "crates/fchem-formulation/src/basis/weighed/command.rs", "FW-59.04/match-vs-rust"),
+    "order": ("Order.lean", "Order.lean", "crates/fchem-claim/src/permission/implication/tests.rs",
+              "crates/fchem-claim/src/permission/implication.rs", "FW-59/order-vs-rust"),
+    "simplex": ("Simplex.lean", "Simplex.lean", "crates/fchem-formulation/tests/formulation.rs",
+                "crates/fchem-formulation/src/simplex.rs", "FW-59/simplex-vs-rust"),
+}
 SUMMARY = re.compile(r"^match-vs-rust: (PASS|FAIL) (.*)$", re.M)
 TIMEOUT_S = 3600
 
@@ -51,13 +61,17 @@ def rel(path: Path) -> str:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("dump", type=Path)
-    ap.add_argument("--rust-source", type=Path, default=RUST)
+    ap.add_argument("--model", choices=sorted(MODELS), default="weighing")
+    ap.add_argument("--rust-source", type=Path)
     ap.add_argument("--planted", help="name of the mutation the dump was built with")
     ap.add_argument("--min-records", type=int, default=10_000)
     ap.add_argument("--log", type=Path)
     args = ap.parse_args(argv)
+    script_name, model_name, test, rust, stage = MODELS[args.model]
+    script, model, test = FORMAL / "match" / script_name, FORMAL / "FChem" / model_name, REPO / test
+    rust_source = args.rust_source or REPO / rust
     start = time.monotonic()
-    p = subprocess.run(["lake", "env", "lean", "--run", str(SCRIPT.relative_to(FORMAL)), str(args.dump.resolve())],
+    p = subprocess.run(["lake", "env", "lean", "--run", str(script.relative_to(FORMAL)), str(args.dump.resolve())],
                        cwd=FORMAL, capture_output=True, text=True, timeout=TIMEOUT_S)
     sys.stdout.write(p.stdout)
     sys.stderr.write(p.stderr)
@@ -76,10 +90,10 @@ def main(argv: list[str]) -> int:
     if args.log:
         ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         rev = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        inputs = {rel(f): b3(f) for f in (args.dump, SCRIPT, MODEL, TEST, args.rust_source, Path(__file__))}
+        inputs = {rel(f): b3(f) for f in (args.dump, script, model, test, rust_source, Path(__file__))}
         row = {
             "ts": ts, "run": f"match-vs-rust-{ts}", "bead": "BD-001", "journey": None,
-            "stage": "FW-59.04/match-vs-rust" + ("/planted" if args.planted else ""), "crate": None,
+            "stage": stage + ("/planted" if args.planted else ""), "crate": None,
             "git_rev": rev or None, "inputs": inputs, "outcome": verdict, "refusal": None, "colour": None,
             "grants": [], "policy": None, "budget": {"wall_s": TIMEOUT_S, "rss_mib": 16384, "cores": 8},
             "elapsed_ms": int((time.monotonic() - start) * 1000),

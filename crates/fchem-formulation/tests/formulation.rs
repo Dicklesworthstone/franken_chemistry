@@ -453,3 +453,66 @@ fn separately_declared_functional_site_contributions_are_allowed() {
     assert_eq!(out.additional_equivalents, I::point(q("1/100")));
     assert_eq!(out.acid_equivalents, I::point(q("14/11221")));
 }
+
+/// f20lj: `ExactSimplex::from_masses` on generated nonnegative amounts, for `formal/match/Simplex.lean`, which runs
+/// `FChem.Simplex.fractions` on the same amounts. Each `FW59S` line holds the amounts in slot order and Rust's
+/// total and fractions, or `refused`. Case families, by `case % 4`:
+/// - 0: integers 0 to 4, so all-zero totals occur;
+/// - 1: fractions with denominators up to 12;
+/// - 2: family 1 times a common factor p/q with p, q up to 10^6;
+/// - 3: up to MAX_SLOTS slots.
+/// Amounts stay far below `i128` overflow, which the model leaves out. `FCHEM_FW59_SIMPLEX` sets the count (default
+/// 20,000). Run with `-- --ignored --nocapture`.
+#[test]
+#[ignore = "a dump for the Lean comparison, not a check"]
+fn fw59_simplex_dump_amounts_and_rust_fractions() {
+    let cases: u64 = std::env::var("FCHEM_FW59_SIMPLEX")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20_000);
+    let seed: u64 = 590_006;
+    let mut state = seed;
+    let mut draw = |bound: u64| {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (z ^ (z >> 31)) % bound
+    };
+    println!("FW59S {{\"seed\":{seed},\"cases\":{cases}}}");
+    for case in 0..cases {
+        let family = case % 4;
+        let slots = if family == 3 {
+            1 + draw(MAX_SLOTS as u64)
+        } else {
+            1 + draw(8)
+        };
+        let factor = R::new(1 + draw(1_000_000) as i128, 1 + draw(1_000_000) as i128).unwrap();
+        let mut map = BTreeMap::new();
+        for slot in 0..slots {
+            let value = match family {
+                0 => R::integer(draw(5) as i128),
+                _ => R::new(draw(1_000) as i128, 1 + draw(12) as i128).unwrap(),
+            };
+            let value = if family == 2 {
+                value.checked_mul(factor).unwrap()
+            } else {
+                value
+            };
+            map.insert(format!("s{slot:02}"), value);
+        }
+        let shown: Vec<String> = map.values().map(|v| format!("\"{v}\"")).collect();
+        let rust = match ExactSimplex::from_masses(map) {
+            Ok(d) => {
+                let fractions: Vec<String> =
+                    d.feed.fractions().values().map(|v| v.to_string()).collect();
+                format!("total={} fractions={}", d.total, fractions.join(","))
+            }
+            Err(_) => "refused".to_string(),
+        };
+        println!(
+            "FW59S {{\"case\":{case},\"family\":{family},\"amounts\":[{}],\"rust\":\"{rust}\"}}",
+            shown.join(",")
+        );
+    }
+}
