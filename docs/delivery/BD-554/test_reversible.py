@@ -10,9 +10,10 @@ import runpy
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
-from scipy.integrate import quad, solve_ivp
+from scipy.integrate import BDF, quad, solve_ivp
 
 HERE = Path(__file__).parent
 api = runpy.run_path(str(HERE / "reversible.py"))
@@ -752,6 +753,25 @@ class PulseTests(unittest.TestCase):
             sample["reports"].append(row)
         with self.assertRaisesRegex(ValueError, "sample size"):
             simulate(v, record, sample=sample, pulse=self.criteria, refine_by=2)
+
+    def test_pulse_ignores_stale_initial_bdf_difference(self):
+        # Run the real solver. Plant a signaling NaN in its unused workspace
+        # after allocation, before the film solver initializes that row.
+        initial = BDF.__init__
+        starts = []
+
+        def plant(solver, *args, **kwargs):
+            initial(solver, *args, **kwargs)
+            starts.append(solver.t)
+            solver.D[2].view(np.uint64).fill(0x7ff0000000000001)
+
+        study = pulse_study()
+        expected = simulate(study, pulse=self.criteria, refine_by=2)
+        with patch.object(BDF, "__init__", plant), np.errstate(invalid="raise"):
+            actual = simulate(study, pulse=self.criteria, refine_by=2)
+        # One preparation and every plate interval, two grids, both layouts.
+        self.assertEqual(len(starts), 4 * len(study["plates_s_K_K"]))
+        self.assertEqual(actual, expected)
 
     def test_pulse_cli_and_duplicate_criteria_refusal(self):
         code, report = invoke_cli(self, "", HERE/"pulse-study.json", "--pulse", str(HERE/"pulse.json"),

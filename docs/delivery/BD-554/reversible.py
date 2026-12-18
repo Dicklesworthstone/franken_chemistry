@@ -7,7 +7,7 @@ from pathlib import Path
 import runpy
 
 import numpy as np
-from scipy.integrate import solve_ivp
+from scipy.integrate import BDF, solve_ivp
 from scipy.optimize import brentq
 
 HERE = Path(__file__).parent
@@ -15,6 +15,20 @@ slab = runpy.run_path(str(HERE / "slab.py"))
 balance = runpy.run_path(str(HERE / "coexist.py"))
 feed = slab["common"]
 check, real, positive = slab["check"], slab["real"], slab["positive"]
+
+
+class _FilmBDF(BDF):
+    """Initialize the unused difference that SciPy reads on the first step."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # SciPy 1.18.1 starts at order 1 with only D[0:2] defined. Its first
+        # accepted step computes D[3] = d - D[2] before assigning D[2] = d.
+        # D[3] is overwritten before order selection, but stale signaling NaNs
+        # can already have raised invalid. Keep the state and derivative intact.
+        check(getattr(self, "order", None) == 1 and hasattr(self, "D"),
+              "check the initial difference layout of this SciPy BDF version")
+        self.D[2].fill(0.)
 
 
 def fields(obj, names):
@@ -304,7 +318,7 @@ def solve(study, grams, pooled, rates, schedule):
     age = study["age_s"]
     if age:
         cold = solve_ivp(lambda s, y: kinetics(col.t, y.reshape(base.shape)).ravel(),
-                         (0., age), base.ravel(), method="BDF", rtol=1e-10, atol=1e-13,
+                         (0., age), base.ravel(), method=_FilmBDF, rtol=1e-10, atol=1e-13,
                          jac=lambda s, y: kinetics(col.t, y.reshape(base.shape), jacobian=True, isothermal=True))
         check(cold.success, f"unresolved isothermal preparation: {cold.message}")
         feasible(cold.y.reshape(len(dh), n, -1))
@@ -353,7 +367,7 @@ def solve(study, grams, pooled, rates, schedule):
 
     for lo, hi in zip(times[:-1], times[1:]):
         step = study["probe_s"]
-        sol = solve_ivp(derivative, (lo, hi), state, method="BDF", rtol=1e-9, atol=1e-12,
+        sol = solve_ivp(derivative, (lo, hi), state, method=_FilmBDF, rtol=1e-9, atol=1e-12,
                         dense_output=True, max_step=step, jac=jacobian)
         check(sol.success, f"heat and reaction integration failed at {sol.t[-1]} s: {sol.message}")
         grid = np.union1d(sol.t, np.linspace(lo, hi, ceil((hi-lo)/step)+1))
