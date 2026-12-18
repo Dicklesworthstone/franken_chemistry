@@ -24,6 +24,10 @@ There were three rounds:
 | 2 | `fa78ff592d417282` | after the dispositions below |
 | 3 | `bcf91aff292e56f9` | round 2 with three `WeighingSite` statements no longer cut short (an extractor bug, below) |
 
+After round 3, the `IR-2` row gained the assumption the reviewer had used to recompute its figures: independent
+Gaussian errors with ±1 K = 1.96σ. The packet built from the committed tree (sha256 prefix `de5ba6270071df36`)
+differs from round 3's only in that clause.
+
 ## Findings and dispositions
 
 | Entry | Finding (round 1) | Disposition | Round 2–3 |

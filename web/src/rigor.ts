@@ -7,7 +7,7 @@ import { icon, title } from "./parts";
 
 type Ref = (id: string) => string;
 /** A step that runs today names the statement and evidence class that back it; a planned step names its bead. */
-type Step = [bead: string, name: string, line: string, needs?: [statement: string, rung: Rung]];
+type Step = [bead: string, name: string, line: string, needs?: [statement: string, rung: Rung | "lean"]];
 type Rung = "consistency" | "certified" | "independent";
 
 type Statement = {
@@ -23,9 +23,12 @@ const { component, uses } = Bun.TOML.parse(
 
 /** Evidence classes computed from the tree by check_statements.py (FW-70.01); the site build re-derives them. */
 const classes = JSON.parse(readFileSync(join(import.meta.dir, "../../docs/rigor/classes.json"), "utf8")) as {
-  statements: Record<string, { rung: Rung; evidence: Partial<Record<Rung, string[]>> }>;
+  statements: Record<string, { rung: Rung; evidence: Partial<Record<Rung | "lean", string[]>> }>;
 };
-const RUNG_NAME: Record<Rung, string> = { consistency: "tested", certified: "certified", independent: "independently checked" };
+// "lean" is evidence beside the rungs: proofs over the rationals of a transcription of the Rust, never a rung.
+const RUNG_NAME: Record<Rung | "lean", string> = {
+  consistency: "tested", certified: "certified", independent: "independently checked", lean: "proved in Lean",
+};
 const RUNG_LINE: Record<Rung, string> = {
   consistency: "The engine’s own tests refuse the weaker reading. The same code computes and checks.",
   certified: "Exact rational endpoints, reported with a binary64 enclosure rounded outward. The outward rounding has its own tests.",
@@ -80,7 +83,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
       ["", "Exact arithmetic", "The rational calculation uses CIAAW 2024 intervals and CODATA 2022 Mᵤ. A second calculation rounds outward at each floating-point step.", ["molar-mass-enclosure", "certified"]],
       ["", "Recomputed at admission", "K-VER recomputes the interval and admits only an exact match.", ["kver-molar-mass", "certified"]],
       ["", "A second checker", "Written clean-room, with its own arithmetic and its own transcription of the CIAAW tables, which matches the reference digit for digit.", ["molar-mass-enclosure", "independent"]],
-      ["FW-59", "A Lean proof", "The interval rules behind the enclosure, proved for every input instead of sampled."],
+      ["", "A Lean proof", "The rational interval rules behind the enclosure, proved for every input instead of sampled.", ["molar-mass-enclosure", "lean"]],
     ],
   ],
   [
@@ -91,7 +94,7 @@ const LADDERS: [name: string, sub: string, tone: string, steps: Step[]][] = [
       ["", "Exact elimination", "The shared calibration is solved in rational arithmetic, with no tolerance to tune.", ["weighing-command-match", "consistency"]],
       ["", "A witness for “consistent”", "A consistent batch comes back with the scale, offset and readings that explain it.", ["weighing-command-match", "consistency"]],
       ["", "A certificate for “flagged”", "A flagged batch names the readings that conflict, with a certificate a separate check confirms before the page shows it.", ["weighing-command-match", "consistency"]],
-      ["FW-59", "A proof of completeness", "Lean shows the elimination misses no calibration, then runs its algorithm against the Rust code on 10,000 records."],
+      ["", "A proof of completeness", "Lean shows the elimination misses no calibration, and its algorithm gives the Rust code’s verdict on all 40,000 records compared.", ["weighing-command-match", "lean"]],
     ],
   ],
 ];
@@ -140,9 +143,9 @@ const RULES: [bead: string, rule: string, glyph: Parameters<typeof icon>[0], tod
     "FW-59",
     "Proofs cover what tests sample",
     "check",
-    "Property and metamorphic tests run over generated inputs: permuted atoms, rescaled masses, reordered histories.",
+    "Lean 4 proves the interval rules, the weighing elimination and the ordering rule behind rank grants over the rationals. A second reviewer checked the theorem statements against their claims without seeing the proofs. Property tests sample the rest.",
     ["Reorder a history", "#history"],
-    "Lean 4 proofs of the interval rules, the weighing elimination and the ordering rule behind rank grants, each tied to its statement.",
+    "Extend the proofs to the floating-point rounding and to the claims that tests still only sample.",
     "#c4a7ff",
   ],
   [

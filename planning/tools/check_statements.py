@@ -16,6 +16,7 @@ REGISTRY = ROOT / "registries/claim_statements.toml"
 TRUST = ROOT / "registries/trust_model.toml"
 GUIDE = ROOT / "docs/rigor/STATEMENTS.md"
 CLASSES = ROOT / "docs/rigor/classes.json"
+REVIEW = ROOT / "docs/rigor/formal/REVIEW.md"
 LOG = ROOT / "docs/delivery/FW-56/log.jsonl"
 CLASS_LOG = ROOT / "docs/delivery/FW-70/log.jsonl"
 ENCLOSURE = "crates/fchem-admit/src/enclosure.rs"
@@ -251,6 +252,9 @@ def evidence_classes(data, trust, read, files=tree_files):
                         break
         if second:
             evidence["independent"] = sorted(second)
+        if item.get("lean"):
+            # FW-59: proofs over Q of a transcription of the Rust. Evidence beside the rungs, never a rung itself.
+            evidence["lean"] = sorted(item["lean"])
         out[key] = dict(rung=[r for r in RUNGS if r in evidence][-1], evidence=evidence)
     return out
 
@@ -303,7 +307,7 @@ def render(data, classes):
                   "**The following inference fails**", "", "> " + row["refused"], "",
                   "See " + links(row["rust_fns"]) + ".", "",
                   "Checks include " + links(row["tests_refusing_weaker"]) + ".", "",
-                  *lean_lines(row.get("lean", ())),
+                  *lean_lines(key, row.get("lean", ())),
                   evidence_line(classes[key]), ""]
     lines += ["The [statement source](../../registries/claim_statements.toml) names the Rust definitions and tests. "
               "Run `python3 -I planning/tools/check_statements.py` to check the references and this rendering. "
@@ -312,12 +316,16 @@ def render(data, classes):
     return "\n".join(lines)
 
 
-def lean_lines(refs):
+def lean_lines(key, refs):
     if not refs:
         return []
     named = ", ".join(f"[`{ref.rpartition('.')[2]}`](../../{ref.partition('::')[0]})" for ref in refs)
+    audited = REVIEW.exists() and f"`{key}`" in REVIEW.read_text(encoding="utf-8")
+    audit = ("A second reviewer, given only the theorem statements and this entry, left no discrepancy open "
+             "([formal/REVIEW.md](formal/REVIEW.md))." if audited else
+             "The audit of these theorem statements against this entry is still open.")
     return [f"Proved in Lean 4 over ℚ, for a transcription of the Rust: {named}. `formal/check.sh` checks the "
-            "proofs. The audit of these theorem statements against this entry is still open.", ""]
+            f"proofs. {audit}", ""]
 
 
 def evidence_line(cls):

@@ -41,6 +41,11 @@
           "crates/fchem-formulation/src/simplex.rs::new",
           "crates/fchem-formulation/tests/formulation.rs::exact_simplex_rejects_nonclosure_and_negative_amounts",
           "crates/fchem-formulation/tests/formulation.rs::mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints"
+        ],
+        "lean": [
+          "formal/FChem/Simplex.lean::FChem.Simplex.fraction_mem_unit",
+          "formal/FChem/Simplex.lean::FChem.Simplex.fractions_scale",
+          "formal/FChem/Simplex.lean::FChem.Simplex.fractions_sum_one"
         ]
       },
       "rung": "consistency"
@@ -125,6 +130,12 @@
         "independent": [
           "crates/fchem-formula/tests/xcheck_differential.rs with fchem-xcheck",
           "crates/fchem-formula/tests/xcheck_exhaustive.rs with fchem-xcheck"
+        ],
+        "lean": [
+          "formal/FChem/Interval.lean::FChem.Interval.mem_molarMass",
+          "formal/FChem/Interval.lean::FChem.Interval.molar_mass_enclosure",
+          "formal/FChem/Interval.lean::FChem.Interval.no_single_point_suffices",
+          "formal/FChem/Interval.lean::FChem.Interval.toKgPerMol_eq"
         ]
       },
       "rung": "independent"
@@ -163,6 +174,13 @@
           "crates/fchem-formulation/tests/recipe_cli/point.rs::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses",
           "crates/fchem-formulation/tests/weighed_feed/command.rs::every_verdict_carries_evidence_that_a_separate_checker_confirms",
           "crates/fchem-formulation/tests/weighed_feed/command.rs::matching_total_and_each_projection_can_hide_parallel_contradictions"
+        ],
+        "lean": [
+          "formal/FChem/WeighingElim.lean::FChem.WeighingElim.certificate_exists",
+          "formal/FChem/WeighingElim.lean::FChem.WeighingElim.checkConflict_sound",
+          "formal/FChem/WeighingElim.lean::FChem.WeighingElim.matchCommand_exact",
+          "formal/FChem/WeighingSite.lean::FChem.WeighingSite.coating_water_headline",
+          "formal/FChem/WeighingSite.lean::FChem.WeighingSite.each_possible_does_not_imply_jointly_possible"
         ]
       },
       "rung": "consistency"

@@ -68,6 +68,23 @@ class Statements(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Lean"):
                     check.validate(data, read)
 
+    def test_lean_evidence_is_listed_but_never_raises_a_rung(self):
+        with_lean = self.classes()
+        data = deepcopy(self.data)
+        for row in data["statement"].values():
+            row.pop("lean", None)
+        without = self.classes(data)
+        for key, row in self.rows.items():
+            with self.subTest(key=key):
+                self.assertEqual(with_lean[key]["rung"], without[key]["rung"])
+                self.assertEqual(with_lean[key]["evidence"].get("lean"), sorted(row["lean"]) if "lean" in row else None)
+
+    def test_the_audit_sentence_follows_the_review_record(self):
+        refs = self.rows["composition-closure"]["lean"]
+        self.assertIn("left no discrepancy open", check.lean_lines("composition-closure", refs)[0])
+        self.assertIn("still open", check.lean_lines("an-entry-the-review-never-saw", refs)[0])
+        self.assertEqual(check.lean_lines("composition-closure", ()), [])
+
     def test_helper_and_ignored_test_cannot_protect_a_statement(self):
         ref = self.rows["kver-molar-mass"]["tests_refusing_weaker"][0]
         path, name = ref.split("::")
