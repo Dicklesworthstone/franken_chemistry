@@ -76,6 +76,8 @@ because they force tied scales and parallel lines.
     molar mass.
 - **Not compared with the Rust.** `Order.lean` and `Simplex.lean` are proved but not run against the Rust on the
   same inputs. Their Done-when did not ask for it, but the epic's purpose names that comparison for every theorem.
+  Follow-up f20lj (69f5158) runs both: 30,000 interval pairs and 20,000 amount lists with 0 mismatches. Four planted
+  mutants are each caught. The rows are in `log.jsonl`.
 - **The audit.** It covers the headline statements of five files against five entries, not all 83 theorems. The
   packet rebuilt from 1624f52 (`de5ba627…`) differs from round 3 only in the IR-2 assumption clause, which was
   added at the reviewer's note.
@@ -86,5 +88,6 @@ because they force tied scales and parallel lines.
 
 ## Hashes
 
-`CLOSEOUT.b3` holds the BLAKE3 of the evidence files at the close-out commit. Check it from the repository root
-with `b3sum --check docs/delivery/FW-59/CLOSEOUT.b3`.
+`CLOSEOUT.b3` holds the BLAKE3 of the evidence files at 104928a. Later commits change some of them:
+`formal/match_vs_rust.py` gained `--model` in 69f5158. So check the hashes against an export of that commit:
+`git archive 104928a | tar -x -C DIR`, then `b3sum --check docs/delivery/FW-59/CLOSEOUT.b3` from `DIR`.
