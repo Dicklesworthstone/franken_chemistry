@@ -187,7 +187,10 @@ use mini_json::{JsonValue, json_escape, json_f64, parse_json};
 const SCHEMA_ID: &str = "fchem.cli-envelope.v1";
 const PROVENANCE: &str = "off-graph-probe:r003-thermochem";
 const FCHEM_VERSION: &str = env!("CARGO_PKG_VERSION");
-const GIT_REV: &str = "832d09651ce74c7d398cbfd716d268e52a01e090-dirty";
+/// The source revision `build.rs` recorded: `FCHEM_GIT_REV` when set, else `git rev-parse HEAD` with `-dirty` for
+/// local changes to the probe's inputs, else `unavailable`. It is never a fixed string, so an envelope cannot claim
+/// a revision it was not built from.
+const GIT_REV: &str = env!("FCHEM_BUILD_GIT_REV");
 const TOOLCHAIN_ID: &str = "nightly-2026-08-31";
 const MAX_RULE11_WALL_S: u64 = 3600;
 const MAX_RULE11_RSS_MIB: u64 = 16_384;

@@ -67,7 +67,9 @@ use r004_abinitio::thermo_compile::{
 use r004_abinitio::{AngularConvention, PROVENANCE_TAG};
 
 const FCHEM_VERSION: &str = env!("CARGO_PKG_VERSION");
-const GIT_REV: &str = "832d09651ce74c7d398cbfd716d268e52a01e090-dirty";
+/// The source revision `build.rs` recorded: `FCHEM_GIT_REV` when set, else `git rev-parse HEAD` with `-dirty` for
+/// local changes to the probe's inputs, else `unavailable`. Never a fixed string.
+const GIT_REV: &str = env!("FCHEM_BUILD_GIT_REV");
 const FRANKENSIM_REV: &str = "dca8bbb841e4f1303660983800cd6b8f6343fa16";
 const TOOLCHAIN_ID: &str = "nightly-2026-08-31";
 const MAX_INPUT_FILE_BYTES: u64 = 16 * 1024 * 1024;
