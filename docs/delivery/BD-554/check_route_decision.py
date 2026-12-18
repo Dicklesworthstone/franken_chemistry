@@ -47,7 +47,7 @@ def matches(case, decision, stop):
     return bool(stop and stop.get("refusal") == CODE and stop.get("cause") == reason and stop.get("fix"))
 
 
-def challenge(case, req, lock):
+def challenge(case, req, lock, ledger=None):
     if case in ("crystal", "no_load"):
         return s.freeze(fixture.request(case))
     if case == "exposed":
@@ -84,6 +84,13 @@ def challenge(case, req, lock):
             window = s.panel.trace.integrate(raw)["windows"]["60"]
             check(window["corrected_heat_J"] == [str(energy_J)] * 2, "milliunit integration")
 
+    if ledger is not None:
+        ledger.update(
+            submitted_devices=len(records),
+            submitted_timing=len(released["timing"]),
+            submitted_splits=len(released["splits"]),
+            release_sha256=s.digest(released),
+        )
     return s.decide(req, lock["commitment"], released)
 
 
@@ -101,8 +108,9 @@ def run():
     check(len(lock["timing"]["features"]) == 4, "timing training count")
     cases = {}
     for case in EXPECTED:
+        ledger = {"submitted_devices": 0, "submitted_timing": 0, "submitted_splits": 0, "release_sha256": None}
         try:
-            out = challenge(case, req, lock)
+            out = challenge(case, req, lock, ledger)
         except s.DomainError as exc:
             out = dict(exc.detail, decision="refused", stop=exc.detail)
         check(out["colour"] == "Estimated" and out["admitted"] is False and out["grants"] == [], case)
@@ -129,7 +137,15 @@ def run():
                 excess = F((144 if case == "short" else 145) - 60, 130) - F(1, 10)
                 check((excess**2 > F(22 * 32, 3 * 775)) == (case == "near"), case)
                 check(F(panel["comparisons"]["281.15/issued"]["mean_J_g"]) == excess + F(1, 10), case)
+        panel = out.get("performance", {})
+        if "release_sha256" in out:
+            check(out["release_sha256"] == ledger["release_sha256"], "release identity")
+        check(ledger["submitted_devices"] == (0 if case in ("crystal", "no_load", "exposed")
+                                             else 80 if case == "missing" else 81), "device denominator")
         cases[case] = {
+            **ledger,
+            "observed_devices": panel.get("observed", 0),
+            "scored_comparisons": len(panel.get("comparisons", {})),
             "decision": out["decision"],
             "refusal": stop["refusal"] if stop else None,
             "cause": stop["cause"] if stop else None,
@@ -156,6 +172,9 @@ def run():
         rights="generated fixtures only",
         issued_reports_sha256=inventory["reports_sha256"],
         commitment=lock["commitment"],
+        thresholds={k: lock["performance"]["design"][k] for k in (
+            "family_size", "risk", "power", "margin_J_g", "scheduled_blocks", "pilot_blocks", "load_J"
+        )},
         screen_units=288,
         control_traces=54,
         held_splits=3,

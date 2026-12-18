@@ -27,9 +27,12 @@ these assumptions or tolerances do not describe the apparatus.
 
 The program independently rebuilds the [binary support](ROUTE_SUPPORT.md), checks excess reserves,
 matches wet assays and dry forms, compares recovery to charged mass and bounds first-liquid composition
-by stoichiometric closure. The latter is conditional on one identified stoichiometric crystal or no
-detectable secondary phase, ignoring sub-limit traces. Two resolved liquids require both compositions
-for a heat comparison. Each discrepancy identifies the affected unit or set of histories.
+by stoichiometric closure. An identified crystal removes its own species in the stated proportions.
+For undetected solid and second liquid, the upper masses can be distributed arbitrarily among M, T
+and C. Bound every dry mole fraction over zero removal and the three pure-component removals.
+These vertices suffice because both numerator and positive denominator are affine in the masses.
+If the trace could exhaust a species, require a separate assay. Two resolved liquids require both
+compositions. Each discrepancy identifies the affected unit or set of histories.
 Overlapping intervals alone cannot establish equivalence. The full worst difference must meet the
 predeclared margin. Agreement at finite holds leaves slow metastability possible.
 

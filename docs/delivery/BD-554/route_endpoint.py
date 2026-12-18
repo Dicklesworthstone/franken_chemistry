@@ -71,7 +71,8 @@ def initial_check(entry, uid, label, protocol, region, seed_upper):
             and set(info) == {"crystal", "polymorph", "pure", "x"}
             and info["crystal"] == basis["phase_ids"]["crystal"]
             and info["pure"] is True
-            and history.ledger.identifier(info["polymorph"]),
+            and history.ledger.identifier(info["polymorph"])
+            and info["polymorph"].lower() != "none",
             "wrong crystal or unresolved form " + k,
             support.PHASE,
         )
@@ -103,9 +104,10 @@ def matched(entries):
 
 
 def terminal_check(item, entry):
-    """Bound the first liquid mole fractions by species closure for one dry stoichiometric solid."""
+    """Bound dry first-liquid mole fractions, including any undetected solid and second liquid."""
     phase = item["phase"]
     check(phase != "liquid_split", "second liquid needs both composition assays", FIX)
+    check(phase in ("below_detection", *crystal.SOLIDS), "unresolved solid composition", history.phases.FIX)
     end = item["endpoint"]
     bounds = [entry["mass"][k] for k in "MTC"]
     water = list(map(F, end["water_g"]))
@@ -113,10 +115,24 @@ def terminal_check(item, entry):
     check(max(mass_limits) - min(mass_limits) <= MASS_MARGIN, "recovery versus charged mass", FIX)
     possible = []
     solid_amounts = [F(0)] if phase == "below_detection" else list(map(F, end["crystal_g"]))
-    for m, t, c, s in product(*bounds, solid_amounts):
+    hidden = F(end["second_liquid_g"][1])
+    if phase == "below_detection":
+        hidden += F(end["crystal_g"][1])
+    # Unknown dry secondary material lives in a mass simplex. A positive-denominator
+    # linear fraction reaches its extrema at vertices. Debit all of it to each species
+    # in turn, as well as testing zero. Never treat a detection limit as an exact zero.
+    for m, t, c, s in product(*(set(v) for v in bounds), set(solid_amounts)):
         dm, dt = crystal.seed_parts(phase, s) if s else (0, 0)
-        check(m >= dm and t >= dt and m + t > s, "impossible crystal mass", FIX)
-        possible.append(crystal.coordinates(m - dm, t - dt, c))
+        a, b = m - dm, t - dt
+        check(min(a, b, c) >= 0 and a + b > 0, "impossible crystal mass", FIX)
+        possible.append(crystal.coordinates(a, b, c))
+        if hidden:
+            check(min(a, b, c) >= hidden and a + b > hidden, "unresolved trace composition", FIX)
+            possible.extend((
+                crystal.coordinates(a - hidden, b, c),
+                crystal.coordinates(a, b - hidden, c),
+                crystal.coordinates(a, b, c - hidden),
+            ))
     for key, coord in (("x_M", "x_M"), ("x_T", "x_T"), ("x_C", "z")):
         candidates = [r[coord] for r in possible] + list(map(F, end[key]))
         check(max(candidates) - min(candidates) <= history.WIDTH[key], "phase mass balance " + key, FIX)

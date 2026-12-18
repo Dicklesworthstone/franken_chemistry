@@ -97,9 +97,222 @@ Physical acquisition belongs to `fc-bd-001-jpuut`. No experiment can be marked c
 - [x] Check reference-cycle closure, branch changes, missing transitions, unsupported measurements and lag.
 - [x] Qualify the four vapor readings, gas corrections, branch and standard state in .29.
 - [x] Test the 1 J/g threshold, interior drift, shared gain, pure carrier and fallback to direct calorimetry.
-- [ ] Carry the .29 interval through the reciprocal-temperature heat identity in .2.
-- [ ] Check both signs, all three allocations, a kink, independent thermal support and an exposed ideal replay.
-- [ ] Repeat the full suite and compare the final evidence, dependencies, hashes and open queue.
+- [x] Carry the .29 interval through the reciprocal-temperature heat identity in .2.
+- [x] Check both signs, all three allocations, a kink, independent thermal support and an exposed ideal replay.
+- [x] Repeat the full suite and compare the final evidence, dependencies, hashes and open queue.
+- [x] Generate exact rational lever predictions for 38,841 edge commands and wet interior points in .16.
+- [x] Test independent Gibbs and reference integration, timing, masks, phase, latent and hardware counterexamples.
+- [x] Replay both exposure locks with local source bytes, reverse slots, convert units and compare receipts.
+- [x] Verify nonzero missing-arm exit and rerun the standalone .40 check without archival data.
+
+## Liquid stability and simultaneous calorimetry
+
+- [x] Recheck recent code, suite pins, private inputs, open work and the assumptions behind the proposed heat contrast.
+- [x] Use a separate LP with one solid reference per crystal and bath. Try ordered fusion curves, pure-liquid bounds and endpoint order.
+- [x] For `fc-bd-001-htf2g`, reproduce a signed contrast hit with a simultaneous miss. Test conflicting gains and offsets.
+- [x] Pass the unrounded enthalpies through the measurement calculation. Separate projection, original panel and corrected panel results.
+- [x] Preserve the one-sided inequality and verify its edge cases. Check exact joint contacts, zero errors and malformed input.
+- [x] For `fc-bd-001-w8r8k`, test a mass-preserving split of each proposed bath against the total molar mixing energy.
+- [x] Keep the stability inequalities independent of saturation error. Check exact primal and dual witnesses and reject malformed proofs.
+- [x] Replay all three liquid panels and both composition settings. Separate individual splits from simultaneous constraints.
+- [x] Identify decisive liquids and their dependence on post-reveal assumptions. Bound the energy change and sensitivity to extra allowance.
+- [x] Recover the ternary solver and its tests under their original names. Verify both hashes against the pre-edit manifest.
+- [x] For `fc-bd-001-fxzev`, reproduce late publication of both models after four types of positional or swapped disclosure.
+- [x] Spend reserved timing, blank and performance names before lock checks. Test fresh panels, tuples, cyclic input and replays.
+- [x] Cross-check using reversed components, activities, free solid potentials, explicit heat uncertainties and an independent optimizer.
+- [x] Wire the full result into the archive audit and suite. Challenge missing inputs, hash changes and altered certificates.
+- [x] Update the experiment priorities, calculator examples and assumptions. Keep physical acquisition and the failed forecast visible.
+- [x] Review the affected code again and rerun all Python tests, private replays, both audit modes and decision controls.
+- [x] Verify lint, UBS, web tests, links, hashes and diffs. Reconcile the tracker and dependencies against the export.
+
+### Liquid split and joint heat checks
+
+- [x] Trace all 12 comparisons to 23 distinct anchors on the [six-binary subset](../../docs/delivery/BD-554/ROUTE_LIQUID_SPLIT.md).
+  Check all six single-binary omissions at both stresses. Verify the two individual split bounds.
+- [x] Rebuild 8,188 endpoints and all four warm split limits. Compare 28 split and five joint heat optima
+  over 103,424 inequalities. The largest difference in minimum allowance was below 0.00000058 J/mol.
+- [x] Check 1,200 random constrained optima and 1,500 common-calibration decisions independently.
+  Exercise six invalid heat inputs and three invalid or missing split study inputs. Keep exposure and phase holds.
+- [x] Verify 1,213 Python tests in 91 files, including 281 route tests, 13 requested private replays
+  and 107 web tests. Match 14 early decisions, 38,847 ledger records and both audit modes.
+- [x] Verify 130 source and guide hashes, 215 relative links, Ruff and scoped whitespace. UBS on
+  89 files reported zero critical findings and 245 warnings. No native or physical qualification.
+- [x] Reconcile all nine follow-up acceptance items and the 41-issue research graph. Keep acquisition
+  open on `fc-bd-001-t0w3r` and `fc-bd-001-jpuut`. No specimen or observation was acquired.
+
+## Coupled liquid branches and complete packet review
+
+- [x] Verify the previous 124 source and guide digests and the active Beads queue.
+- [x] Claim and verify `fc-bd-001-pfpwc` at d254a81. Inspect both comparison witnesses and the derived classes.
+- [x] Review the rendered stats and stack against 13 crates and 1,463 source attributes. Check the pressure and acoustic citations.
+- [x] Run the statement gate, 12 statement, three negative-results, six novelty and six public claims tests.
+- [x] Run TypeScript and the full web suite. Confirm all 107 cases pass before closing the stale issue.
+- [x] For `fc-bd-001-ac8rs`, reproduce two late model locks after a holdout is sent in the wrong argument.
+- [x] Check all incoming fields before a protocol or digest failure, including nonces, timing-only runs and model locks.
+- [x] Exercise nested packets, aliases, wrong cohorts, malformed input, duplicate replay, genuine new panels and in-flight opening.
+- [x] Verify both conditional holdout and standalone replay behavior. Document where the in-process ledger stops.
+- [x] For `fc-bd-001-087pk`, derive the two chemical potentials from one binary molar excess Gibbs energy.
+- [x] Check the pure limits, Gibbs–Duhem consistency and the sign of each activity correction against bulk derivatives.
+- [x] Share supported composition intervals, pressure, branch identities and rounded energy bounds with the existing offsets study.
+- [x] Test energy, entropy and their combination. Check both stresses with and without the extra solvent.
+- [x] Compare single-crystal and combined constraints. Identify the smallest decisive set of liquids and controlling observations.
+- [x] Verify every simultaneous inequality or an exact nonnegative cancellation with no fitted change to the forecast.
+- [x] Test reordering, scale, degeneracy, corruption, disconnected branches and missing input.
+- [x] Compare with independent numerical optimization and swapped-component activities, including positive and zero bounds.
+- [x] For `fc-bd-001-tpz6v`, cancel integration constants and test the inverse-temperature mean using a nonlinear Gibbs energy.
+- [x] Identify unsupported equimolar intervals. Preserve the distinction between a liquid reference and observed phases.
+- [x] Compare the 333.15 K excess enthalpies against Gibbs derivatives and check the signed heat threshold.
+- [x] Exercise the calorimetry command with shared zero and gain, independent errors, equality, corrupted panels and unknown phases.
+- [x] For `fc-bd-001-nbo59`, compare previous pressure and exchange output bytes, then register both checks.
+- [x] Confirm an unregistered report, missing pin, changed coefficient or nonzero exit refuses under the intended policy.
+- [x] Connect results to the decision report and pinned archive replay. Check altered inputs and outcomes.
+- [x] Record the physical interpretation, assumptions, remaining ambiguity and follow-up measurements.
+- [x] Reread the modified code and docs, execute the full tests, replays, both audit modes and altered-command controls.
+- [x] Check Ruff, UBS, source hashes, links, JUnit and scoped diffs. Verify live Beads against JSONL and the TODO.
+
+### Paired-branch verification
+
+The [four-liquid test](../../docs/delivery/BD-554/ROUTE_RECIPROCITY.md) gives conditional predictions.
+Independent physical acquisition stays open on `fc-bd-001-t0w3r` and `fc-bd-001-jpuut`.
+
+- [x] Rebuild 8,188 endpoints with reversed component order and extensive Gibbs derivatives. Check
+  48 optima using 115,476 constraints with explicit crystal potentials. Maximum deviation below 0.00000035 J/mol.
+- [x] Check all four 333.15 K excess enthalpies with an inverse-temperature derivative. Maximum deviation
+  below 0.0000005 J/mol. Verify the heat transformation on 50 nonlinear coefficient functions.
+- [x] Enumerate 64 error extremes on each of two synthetic heat panels. Reject duplicate keys and
+  unresolved liquid phases. Verify the loss of the warm-bath sign guarantee between 16 and 17 J/mol
+  additional endpoint allowance. Keep the ±0.01 and unmeasured physical cases unresolved.
+- [x] Repeat 900 sparse optimization checks on the shared solver. Reproduce the previous order,
+  offset, exchange and pressure reports byte for byte and reject a changed certificate weight.
+- [x] Reconcile 1,201 passing tests in 90 files, including 269 route tests, and all 12 requested archive
+  replays. Match 14 early decisions offline and with the studies. Match 38,847 ledger rows under
+  reordered commands. Reject a missing arm. These checks confer no native or physical qualification.
+- [x] Verify 127 source and guide hashes, 202 relative links, Ruff and whitespace checks. The UBS
+  Python scan of 87 files found no critical findings and 241 warnings. Check the new pivot,
+  weight, inverse-temperature and normalization denominators and their indices.
+- [x] Check all five closures, including the earlier evidence repair and 12 follow-up acceptance
+  items, against exported JSONL. The original 41 records and 133 criteria remain in sync.
+- [x] Preserve the synthetic early commitment `d76636d53a4a4e57dc60be7537dfb1434e5c273f562565386b06f59da6fdf1c7`,
+  the marginal release `f5673bb1d6628b2d4f37b46bc6a2c75fb1da25ecdf43586097f03293b95c75df`
+  and the private audit `0d28176b4ca8fade611f91afb81194045281cd62cd7ab2030bdd018d7d526809`.
+  These unsigned digests identify this implementation. Earlier results below identify previous revisions.
+
+## Cross-solvent consistency and withheld device review
+
+- [x] Compare the current checkout with the prior 121 source and guide hashes, check the ready queue and active work.
+- [x] Review training, blinded release, transport fit, early screening, grouped loss and audit paths.
+- [x] Reproduce a rejected six-device training submission followed by two successful model locks.
+- [x] Track identities of foreign traces and missing labels even in training, including another cohort and wrong nonce.
+- [x] Exercise malformed nested responses and refused training through the shared decision holder.
+- [x] Score the exact locked transport output without reconstructing it by running a new fit after disclosure.
+- [x] Check lock tampering, pre-solve refusal, in-flight exposure and genuine disjoint training.
+- [x] Reject changes to the full private order report even when all counts match. Reuse the original recorded hash.
+- [x] Parse reports and costs with duplicate-key and nonfinite checks. Never read source paths supplied by child output.
+- [x] Construct simultaneous inequalities for constant energy, constant log activity and affine energy at every sampled bath.
+- [x] Account for boundaries, unsupported branches, both composition radii and the panel without the extra solvent.
+- [x] Reduce to independent columns and solve the minimax problem with an exact arithmetic certificate in both directions.
+- [x] Challenge signs, degeneracy, disconnected supports, intersecting pairs, reordering, equality and corrupted proofs.
+- [x] Compare against independent numerical optimizations and bulk Gibbs derivatives. Check the controlling rows and signs.
+- [x] Distinguish a joint contradiction from a surviving diagnostic. Retain the original scores, exposure and authority limits.
+- [x] Wire the result into the audit, name the measurements and conditions, and preserve the complete verification instructions.
+- [x] Execute full and offline audits, changed-input cases, original replays and independent tests.
+- [x] Inspect all changed logic again, run lint, UBS, source and diff checks, and resolve unexpected results.
+- [x] Read back live and exported Beads, criteria and dependencies. Leave physical acquisition with its existing owners.
+
+### Results of the cross-solvent review
+
+- [x] Close `fc-bd-001-byb2q` after checking 28 transport, selection and comparison tests, including
+  a malformed wrapper, a blank label alone and a nonfinite lock. Keep the synthetic session boundary.
+- [x] Close `fc-bd-001-ydhxx` after six audit tests, a one-weight substitution, a failed subprocess
+  and 11 invalid cost reports. Reproduce the original full `clearing-order` digest unchanged.
+- [x] Close `fc-bd-001-olntv` after the [joint solvent test](../../docs/delivery/BD-554/ROUTE_OFFSETS.md).
+  Recheck all five directed comparisons, ten row ranks and cancellation weights. Independent bulk
+  Gibbs derivatives on 11,780 endpoints and 158 numerical optimizations agree within 0.00000085 J/mol.
+- [x] Compare 300 sparse synthetic panels under three offset families to a second optimization with
+  a separate crystal variable at every bath. All 900 nonnegative radii agree. The ten remeasurement
+  targets are recorded on `fc-bd-001-t0w3r`. New evidence and independent custody remain open.
+- [x] Check JUnit totals of 1,190 tests across 89 files, including 259 route tests. All nine requested
+  exposed replays matched. The local archive and offline calculations agree on all 14 early outcomes.
+  The private ledgers agree on all 38,847 entries in both command orders. Missing arms still refuse.
+- [x] Check 124 source and guide hashes, relative links, Ruff and whitespace. The UBS Python scan
+  of 85 files reported zero critical findings and 236 warnings. Review the new divisions against
+  nonzero pivot and positive direction checks and the column indices against the retained axes.
+- [x] Match all nine acceptance items in the three follow-ups and all 133 in the initial research graph
+  to the exported tracker. No dependency cycle or ready thermal-route task remains.
+- [x] Record the new synthetic early commitment `f2358d5f3ef9ac8d80f13db5cb5841dbb132919dc3178b707208b9770a5d0f93`,
+  its marginal release `973a9f5055edb6ad040f08d56d268a19c842e7efa33bfbe6623dc220f8d8c06e`
+  and the private audit `c9d36d1df171c46a2b370042127f60a420371398aed1d27ff7a0f59031c1bf48`.
+  These hashes identify unsigned replays. The original masked chemistry forecasts are unchanged.
+
+## Release integrity and temperature coverage
+
+- [x] Read the live queue, dependency graph, prior results, scientific scope and acceptance criteria.
+- [x] Trace timing, transport, handoff and performance callers through to independent scoring.
+- [x] Reproduce a failed packet followed by a full 18-event score and a wrong-nonce release followed by two locks.
+- [x] Spend the original roster before envelope, preimage or response checks, including premature disclosures (.8).
+- [x] Keep altered identity fields from redirecting exposure and keep manifest creation single-use (.8).
+- [x] Route handoff verification through the same holder boundary, preserving both pins and joined forecasts (.33).
+- [x] Check refused releases, alias reuse, concurrent claims, valid joins and exact redaction (.8, .33).
+- [x] Serialize pitch model commitments with releases and track declared, submitted and embedded device IDs (.14).
+- [x] Route the timing-only challenge through the holder and retain the disjoint cohort control (.19).
+- [x] Bind failed and conflicting performance submissions while preserving identical replay (.28).
+- [x] Connect whole decisions to the holder, including split failures and timing disclosed before a stop (.35).
+- [x] Exercise foreign and partial payloads, late locks, overlapping sessions and concurrent first use.
+- [x] Inspect every solute-specific branch, pressure, unit, phase, uncertainty and original prediction lock.
+- [x] Derive a fusion-independent solvent comparison over measured temperatures without interpolation or fitted parameters.
+- [x] Account for unsupported intervals and boundary temperatures. Distinguish a counterexample from agreement.
+- [x] Check curvature, active limiting pairs, composition stress and independent numerical reproduction.
+- [x] Connect the new result to the research interface and document its physical assumptions and falsifiers.
+- [x] Re-read the resulting implementation and test adversarial inputs, changed pins and synthetic controls.
+- [x] Run relevant archived replays, offline and integrated calculations, full Python suite, Ruff and UBS.
+- [x] Check source stability, untouched locks, live Beads, tracked JSONL, task index and the physical evidence still missing.
+
+## Fresh model audit and solvent exchange
+
+- [x] Recheck the last 60 source hashes, forecast boundaries, graph and current reservations.
+- [x] Reproduce the reversed thermal sign, mismatched calibration and long exact product.
+- [x] Bind common scale to matching calibrations and retain uncertainty on unmatched readings.
+- [x] Carry exact converted values through the error ledger and keep short external input limits.
+- [x] Bind independent assays to temperature, pressure, phase and arm. Test relabeling and reorder.
+- [x] Review the reference cycle, device comparison, power, scoring, custody and held split inputs.
+- [x] Recheck the two acceptance drivers with both archived locks and negative controls.
+- [x] Reconstruct the solvent target from the exposed brackets with fixed sign and standard state.
+- [x] Freeze a reversible synthetic control. Check exchange both ways against independent integration.
+- [x] Challenge concentration, balance, overlap, autocorrelation and finite-size assumptions.
+- [x] Publish the conditional discrepancy and specify the missing microscopic measurements.
+- [x] Replay the independent pressure control, including the shared offset and paired cancellation.
+- [x] Cross-check the simultaneous null independently and challenge smoothing and event reuse.
+- [x] Verify shared closure on both dummy windows, the issued split and each pitch separately.
+- [x] Reject solid conversions from liquid, changed pilot mass and gain calls on incompatible absolute controls.
+- [x] Reconstruct common activity in three solvents for both solutes and cross-check 12 endpoint bands with reversed species.
+- [x] Construct exact observable and action tables from the cubic perturbations.
+- [x] Compare finite perturbations with the partial molar, temperature and insertion sensitivities.
+- [x] Reuse the FW-53 selector and custody commitment. Test repeated observations and jointly resolving sets.
+- [x] Exercise multiple stop reasons with zero, unknown, insufficient and sufficient research budget.
+- [x] Compare all optima and ambiguity witnesses to exhaustive small catalogs.
+- [x] Check carrier, both enantiomer assignments, atom counts, occupancy, mixed phases and missing evidence.
+- [x] Feed the phase register to an exact conditional global stability calculation.
+- [x] Compare an independent finite lever solver and challenge remote splits, ties and cutoffs.
+- [x] Integrate correlated composition paths, test the anchor and hold out an off-axis location.
+- [x] Check the next ready physics calculation and its independent falsifiers.
+- [x] Validate the six adversarial panels and their 576 assigned histories.
+- [x] Reconstruct two-mode susceptibility and bound low-wavevector extrapolation under rotation.
+- [x] Check the donor swap, conformer occupancy and a nondirectional confounder.
+- [x] Check the transport model against the frame contract, diffusion and moving-boundary controls.
+- [x] Separate blank intake, prediction, release and specimen holder authority.
+- [x] Test exposure, aliasing, scoring, hidden-label invariance and subset selection end to end.
+- [x] Run independent soluble-limit comparisons and mutation checks.
+- [x] Include undetected solid and second-liquid mass in composition closure and exercise a near-limit reversal.
+- [x] Separate independent mesh and time-step refinements to expose error cancellation.
+- [x] Check the infinite-rate wall ceiling and the gain threshold against the exact equal-rate pitch.
+- [x] Repeat the cross-solvent comparison at 281.15 and 285.15 K. Keep unavailable branches and count all 36 windows.
+- [x] Check all ordered pairs, reversed species, simultaneous witnesses and stress thresholds in the exposed CLI.
+- [x] Preserve device submissions, scored counts and release hashes on every early case including refused inputs.
+- [x] Compare private and public held-family ledgers. Confirm both opposite ranking controls.
+- [x] Review static findings and retest digest comparisons after switching to the shared comparison helper.
+- [x] Reconcile the final research evidence and all remaining non-software dependencies.
+- [x] Repeat the review against the integrated code and correct any additional defects.
+- [x] Verify all affected tests, manifests, acceptance receipts, static checks and remaining dependencies.
 
 ## Research sequence
 
@@ -111,10 +324,11 @@ Physical acquisition belongs to `fc-bd-001-jpuut`. No experiment can be marked c
 
 ## Selection and verification on 17 December 2026
 
-The 40 tasks have 130 checks. Three additional checks apply to the epic. Fifteen completed tasks
-account for 50 checked items. Of the 25 open tasks, 12 are ready. The next recommendation from
-`bv` is .31, freezing simple baselines and disagreement groups before viewing any responses.
-The whole-device comparison (.28) and the independent reference heat cycle (.6) are also ready.
+The 40 research tasks have 130 checks. Three additional checks apply to the epic.
+At the start of this review 24 tasks had closed with 79 checked items. The remaining 16 are
+now complete for software and decision design. Physical acquisition and independent custody
+remain open in `fc-bd-001-jpuut`. See the [decision table](../../docs/delivery/BD-554/ROUTE_AUDIT.md)
+and [empty handoff](../../docs/delivery/BD-554/ROUTE_HANDOFF.md).
 All 41 live records matched the export on title, type, status, priority, description, design, notes,
 acceptance criteria, close reason, labels, comment text and dependency targets. The checklist below
 matched all 133 acceptance lines.
@@ -161,6 +375,17 @@ python3 -IB -Werror docs/delivery/BD-554/test_route_power.py
 python3 -IB -Werror docs/delivery/BD-554/test_route_stack.py
 python3 -IB -Werror docs/delivery/BD-554/test_route_decision.py
 python3 -IB -Werror docs/delivery/BD-554/test_route_pitch.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_baseline.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_scoring.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_comparison.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_selection.py
+python3 -IB -Werror docs/delivery/BD-554/check_route_decision.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_reference.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_headspace.py
+python3 -IB -Werror docs/delivery/BD-554/test_route_window.py
+python3 -IB -Werror docs/delivery/BD-554/check_route_physics.py
+python3 -IB -Werror docs/delivery/BD-554/route_audit.py
+python3 -IB -Werror docs/delivery/BD-554/route_handoff.py --blank
 python3 -IB -Werror planning/tools/check_research_suite.py -j 3
 ```
 
@@ -171,7 +396,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py -j 3
   201 drift values and rejection of censored observations. A separate numerical check placed 2,048
   sampled values inside the computed bounds across 64 synthetic panels. See the
   [input contract and worked example](../../docs/delivery/BD-554/ROUTE_UNCERTAINTY.md).
-- .23 passed 13 tests. The [private binary replay](../../docs/delivery/BD-554/ROUTE_SUPPORT.md)
+- .23 passed 14 tests. The [private binary replay](../../docs/delivery/BD-554/ROUTE_SUPPORT.md)
   matched an independent calculation on 24 retained-mass and 12 paired-difference limits. All 30,906
   nominal grid checks were positive. For a synthetic charge with strict caps 1/5 and 4/9, the 1/90
   grid had 720 positive, 59 boundary and 3,407 unsupported allocations. The physical assays remain open.
@@ -179,7 +404,7 @@ python3 -IB -Werror planning/tools/check_research_suite.py -j 3
   energy intervals and signs. The [composition challenge](../../docs/delivery/BD-554/ROUTE_COCRYSTAL.md)
   distinguishes the original from 0.58 below a conditional 43.19 mg solute-error threshold. A mixed
   crystal can defeat both pure tests in the synthetic example. No physical phase was identified.
-- .8 passed 12 tests. The [synthetic rehearsal](../../docs/delivery/BD-554/ROUTE_CUSTODY.md) rejected
+- .8 passed 14 tests. The [synthetic rehearsal](../../docs/delivery/BD-554/ROUTE_CUSTODY.md) rejected
   116 invalid requests, reproduced identical forecasts on all 720 grid permutations and allowed only
   one of two concurrent releases from the same ledger. The full panel scored 40 of 48 method and
   endpoint comparisons. Its high-disagreement subset scored 18 of 18. These counts describe data
@@ -187,10 +412,10 @@ python3 -IB -Werror planning/tools/check_research_suite.py -j 3
 - .1 passed 7 tests. All 38,841 ideal edge calculations agreed with direct extensive heat to within
   3 × 10⁻¹⁴ J/g. The [mixing-enthalpy thresholds](../../docs/delivery/BD-554/ROUTE_ALLOCATION.md)
   describe a sign reversal that a future measurement can decide.
-- .25 passed 5 tests. The [worst-bath calculation](../../docs/delivery/BD-554/ROUTE_MAXIMIN.md)
+- .25 passed 6 tests. The [worst-bath calculation](../../docs/delivery/BD-554/ROUTE_MAXIMIN.md)
   matched 48 separate simplex and exhaustive-grid checks. The ideal isolated-carrier result depends
   on a model that failed the broad accuracy test.
-- .10 passed 7 tests and .24 passed 10. The [phase assay](../../docs/delivery/BD-554/ROUTE_HISTORY.md)
+- .10 passed 7 tests and .24 passed 12. The [phase assay](../../docs/delivery/BD-554/ROUTE_HISTORY.md)
   and [endpoint comparison](../../docs/delivery/BD-554/ROUTE_ENDPOINT.md) distinguish a compatible
   multiphase endpoint from a single liquid across 24 synthetic scenarios. Integration now rejects
   mismatched specimen mass, work, cumulative heat and an early trace cutoff.
@@ -199,16 +424,97 @@ python3 -IB -Werror planning/tools/check_research_suite.py -j 3
 - .27 passed 7 tests. A separate calculation verified 1,224 comparisons. The
   [sample-size example](../../docs/delivery/BD-554/ROUTE_POWER.md) uses synthetic pilot variance
   and an illustrative load. Neither is an application requirement.
-- .3 passed 5 tests. All 216 integrals from the [synthetic stack study](../../docs/delivery/BD-554/ROUTE_STACK.md)
+- .3 passed 6 tests. All 216 integrals from the [synthetic stack study](../../docs/delivery/BD-554/ROUTE_STACK.md)
   matched direct integration. The 2 mm design exhausts the example wall budget.
-- .34 passed 5 tests. The [cold-bath forecast](../../docs/delivery/BD-554/ROUTE_DECISION.md)
+- .34 passed 6 tests. The [cold-bath forecast](../../docs/delivery/BD-554/ROUTE_DECISION.md)
   stayed identical across three synthetic releases. A planted midpoint overlapped and both
   disjoint releases failed. A persistent 3:2 crystal stopped the forecast.
 - .36 passed 7 tests. The [held pitch](../../docs/delivery/BD-554/ROUTE_PITCH.md) uses separate
   synthetic units. Six CLI locks preceded their two-device releases. All 36 heat and timing pairs
   agreed with analytic pulses. Diffusion and wetting shared a quadratic timing law.
-- The research suite passed 1,049 tests in 64 files. Both previously exposed clearing replays matched.
-  The calculations remain Estimated. Independent confirmation still requires new specimens.
+- .31 passed 5 tests and .32 passed 4. The [forecast](../../docs/delivery/BD-554/ROUTE_BASELINE.md)
+  binds the scorer before the grid. The [paired score](../../docs/delivery/BD-554/ROUTE_SCORING.md)
+  reconciled 64 synthetic events. A 28-to-1 imbalance reversed the pooled ranking after family weighting.
+- .28 passed 7 tests. The [comparison](../../docs/delivery/BD-554/ROUTE_COMPARISON.md) reproduced all
+  24 means, radii and margins from 72 synthetic devices. The pitch-specific veto, concurrent opening
+  guard and independent negative control have separate tests.
+- .35 passed 4 tests and .40 passed 14 cases. The [early decision](../../docs/delivery/BD-554/ROUTE_SELECTION.md)
+  used 288 phase assignments, 54 vertex traces, three held splits, six timing devices and a separate
+  81-device panel. The ninth arm tests the actual robust allocation. All 27 simultaneous comparisons
+  matched separate calculations. A disabled background veto failed its negative control as required.
+  The expanded early receipt SHA-256 is `6416e00eaa9b351c15134e03d8dbf41a41aed14aaa6f7f68e1208a3965a5b8e3`.
+- .6 passed 7 tests. The [reference cycle](../../docs/delivery/BD-554/ROUTE_REFERENCE.md) matched
+  288 independently integrated synthetic corners including reverse paths, shared calibration and latent heat.
+- .29 passed 7 tests. All 16 [headspace extremes](../../docs/delivery/BD-554/ROUTE_HEADSPACE.md) agreed
+  with the log bounds. At 1% individual error a 1 J/g budget fails.
+- .2 passed 7 tests. The [temperature average](../../docs/delivery/BD-554/ROUTE_WINDOW.md) from the
+  exposed ideal assumptions was +4.90054023 J/g. A separate 1,024-node equilibrium integration agreed
+  within 7.3 × 10⁻¹⁴ J/g. A synthetic nonideal kink closed within 1.01 × 10⁻¹⁰ J/g.
+- .16 reproduced [the combined checks](../../docs/delivery/BD-554/ROUTE_PHYSICS.md) with the issued
+  milligrams and reversed gram inputs. The 38,841 edge and six interior rows matched byte for byte.
+  The largest solver discrepancy on these synthetic cards was 9.95 × 10⁻¹⁴ J/g. Eight negative controls
+  failed as expected, a missing arm exited 2 and the offline run succeeded without either study.
+  The ledger SHA-256 was `9bcfc5473d5a87ea265f17ad214954020b9240c7542b2a92739f355f3ad55a00`.
+- .37 reproduced 744 exact midpoint values, the simultaneous 188-density witness and all four
+  scenario counts. See the [pressure check](../../docs/delivery/BD-554/ROUTE_PRESSURE.md).
+- .38, .11 and .39 tested joint error, alternative costs, missing prices and the [next
+  observation](../../docs/delivery/BD-554/ROUTE_NEXT.md). The small paired design beats an uninformative
+  calculation in the synthetic example. Independent prices and real calibration remain pending.
+- .30, .9, .7 and .17 covered nine competitor classes, seven global tests, both integration directions,
+  six history panels and a hidden enthalpy at identical chemical potentials. The
+  [phase challenge](../../docs/delivery/BD-554/ROUTE_CHALLENGE.md) records the limits.
+- .12 checked 32 of 36 [solvent windows](../../docs/delivery/BD-554/ROUTE_EXCHANGE.md).
+  Four unbracketed thymol windows remain unavailable. Five of twelve intersections fail even
+  with a free solid reference. Check 8,224 points, 19 witness compositions and 56 ordered pairs.
+- .13, .14, .15 and .18 compared rotated contrasts, thermal lag and a donor substitution with
+  [independent calculations](../../docs/delivery/BD-554/ROUTE_LIMITS.md). All eight disabled safeguards
+  were detected. Both transient predictions miss both synthetic held devices.
+- .33 and .19 linked blank manifests to the existing holder, predictor and scorer. Each
+  [held comparison](../../docs/delivery/BD-554/ROUTE_HOLDOUT.md) kept all 18 attempted events
+  and repeated 48 independent loss checks. Synthetic signatures never authorize real scoring.
+- .20 separates the four questions in the [decision table](../../docs/delivery/BD-554/ROUTE_AUDIT.md).
+  Numerical results remain Estimated. Independent confirmation still requires new specimens.
+
+### Earlier release and solvent checks
+
+- [x] Repair the holder and release paths under .8, .14, .19, .28, .33 and .35. The failed
+  pin followed by 18 joined events and the wrong nonce followed by two model locks now refuse.
+- [x] In `fc-bd-001-lc8jy`, exercise nonfinite inputs, different holders sharing one ledger,
+  late fitting before the numerical solve and disclosure while the solve is running.
+- [x] In `fc-bd-001-jspj2`, include 32 floor-only rows and 35 reversed components. Bind the
+  new optional `clearing-order` replay to its full output. Retain the original score and locks.
+- [x] Check all 190 rows under both stresses. The [solvent test](../../docs/delivery/BD-554/ROUTE_ORDER.md)
+  specifies the four decisive readings, a test without the extra group assignment and two constant
+  correction hypotheses. No study is eligible for a new blind test.
+- [x] Cross-check order bounds and solvent cycles with 20,118 inequalities. Use the total excess
+  Gibbs energy derivative on 3,420 compositions and temperatures. Check all 18 energy endpoints
+  independently, with maximum absolute difference below 0.000001 J/mol.
+- [x] Run 1,180 tests in 88 files, including 249 cooling-route tests. All eight local source replays
+  matched. Repeat the four-track calculation with and without the archives. Both gave the same
+  14 early decisions. The 38,847-entry private ledgers matched byte for byte under reordered inputs.
+- [x] Check Ruff and the UBS Python core on 83 files. Ruff passed. UBS found no critical issues and
+  231 warnings about division, type checks, JSON parsing, indexing and parameter counts.
+  Python results confer no browser, native Rust or physical qualification.
+- [x] Preserve the new early lock `9aea9a29b5aa14cb90096db34b102fc12e4afd823f55c970a7aa3f8ff1653184`,
+  marginal synthetic release `531b573b9e61a8a29b1d6773a04ef63345294924f30c49207e7f5fdb4e2e338e`
+  and private audit `6289d9e73d22b1a073f0d65ae663c2652bf61fef6ece0be95cdbfa36f95f3948`.
+  All three SHA-256 values identify unsigned synthetic or exposed replays.
+
+### Earlier verification before the release and solvent changes
+
+- 1,161 tests passed in 87 files, including 230 cooling-route tests. Both clearing and all five
+  pressure replays matched. These studies were already exposed. After a final import spacing fix
+  in the selector, 13 affected tests and the private and offline decision replays passed again.
+- Both replays agreed on the 14 early outcomes, all 38,847 allocation checks and every physical
+  refusal. The private run reproduced the archive checks separately. The early lock was
+  `f6c8c52b64336c9706ef894cdc3e2c8b91976f9ed2c3c69bfe381d2b311b3af3`.
+  The marginal synthetic release was `452728a656be9cdae8a2950a980e2759d1817a6950f6239c051163558ae688a2`.
+  The combined private report was `21f6a55f4d4c8e4c230f8ac3120f5640667e002395c0c3815dc359cce086c1de`.
+  These are SHA-256 digests, without any independent timestamp or signature.
+- Ruff passed from the root. The UBS Python core checked 78 files against 48 rules and found zero
+  critical issues and 198 warnings. The warnings concern numerical division, exact type checks,
+  JSON parsing and index arithmetic. The 78 Python files and 37 route guides matched their manifest.
+  No Rust or browser qualification is inferred from this Python run.
 
 ## Where each rejected proposal is tested
 
@@ -276,11 +582,11 @@ P1 · No prerequisites · closed
 
 **.37 · Stress the shared-error ledger against the archived zero-curvature witnesses**
 
-P2 · Requires .22 · open
+P2 · Requires .22 · closed
 
-- [ ] Verify input definitions and all 2,976 designs or explicitly report inaccessible replay inputs.
-- [ ] Reproduce the feasible null and an infeasible joint synthetic case with signs and units.
-- [ ] Prove the new route ledger does not create information by duplicating an event or smoothing it.
+- [x] Verify input definitions and all 2,976 designs or explicitly report inaccessible replay inputs.
+- [x] Reproduce the feasible null and an infeasible joint synthetic case with signs and units.
+- [x] Prove the new route ledger does not create information by duplicating an event or smoothing it.
 
 **.23 · Bound the excess crystal domain before interpolating the carrier split**
 
@@ -323,11 +629,11 @@ P1 · No prerequisites · closed
 
 **.30 · Enumerate solid competitors and standardize formula-unit evidence**
 
-P1 · Requires .4 · open
+P1 · Requires .4 · closed
 
-- [ ] Give all pure and mixed competitors a reference, domain, evidence class and explicit missing fields.
-- [ ] Check formula normalization and sign against an independently balanced toy decomposition.
-- [ ] Retain a potentially decisive unknown phase as an unresolved result.
+- [x] Give all pure and mixed competitors a reference, domain, evidence class and explicit missing fields.
+- [x] Check formula normalization and sign against an independently balanced toy decomposition.
+- [x] Retain a potentially decisive unknown phase as an unresolved result.
 
 **.10 · Use two temperature histories to distinguish kinetics from equilibrium**
 
@@ -357,21 +663,21 @@ P1 · Requires .21 · closed
 
 **.7 · Map chemical potentials along two intersecting composition paths**
 
-P2 · Requires .5 · open
+P2 · Requires .5 · closed
 
-- [ ] Recover a known surface on connected tracks in both loop orientations with consistent units.
-- [ ] Show an inconsistent field and missing anchor fail distinctly and identify a useful transverse measurement.
-- [ ] Hold out one off-ratio prediction, returning an unscored lock if independent data are unavailable.
-- [ ] Use an exact nonseparable F=r z loop to catch an extra factor of (1−z) on the r leg. The correct differential
+- [x] Recover a known surface on connected tracks in both loop orientations with consistent units.
+- [x] Show an inconsistent field and missing anchor fail distinctly and identify a useful transverse measurement.
+- [x] Hold out one off-ratio prediction, returning an unscored lock if independent data are unavailable.
+- [x] Use an exact nonseparable F=r z loop to catch an extra factor of (1−z) on the r leg. The correct differential
   is z dr + r dz.
 
 **.9 · Bound global stability against crystals and distant liquid splits**
 
-P2 · Requires .5, .30 · open
+P2 · Requires .5, .30 · closed
 
-- [ ] Match the finite hull oracle on remote split, mixed-crystal and exact-tie cases.
-- [ ] Return gap, phase domain, missing competitors and numerical budget for incomplete searches.
-- [ ] Verify each lower-energy witness conserves all three species and explicitly label conditional stability.
+- [x] Match the finite hull oracle on remote split, mixed-crystal and exact-tie cases.
+- [x] Return gap, phase domain, missing competitors and numerical budget for incomplete searches.
+- [x] Verify each lower-energy witness conserves all three species and explicitly label conditional stability.
 
 ### Equilibrium heat and robust allocation
 
@@ -397,12 +703,12 @@ P2 · Requires .1 · closed
 
 **.2 · Predict a heat contrast from two carrier activity ratios**
 
-P1 · Requires .1, .29 · in_progress
+P1 · Requires .1, .29 · closed
 
-- [ ] Compare both ratio directions and pure-C contrasts on supported states, flag missing vapor support.
-- [ ] Reproduce the ideal 4.90054 J/g result to 1e−8 J/g against independent quadrature and close the nonideal
+- [x] Compare both ratio directions and pure-C contrasts on supported states, flag missing vapor support.
+- [x] Reproduce the ideal 4.90054 J/g result to 1e−8 J/g against independent quadrature and close the nonideal
   case.
-- [ ] Report the reciprocal-temperature average, propagated interval and choice of independent calorimetry for each
+- [x] Report the reciprocal-temperature average, propagated interval and choice of independent calorimetry for each
   failure.
 
 **.6 · Recover absolute heat with one independent reference cycle**
@@ -451,11 +757,11 @@ P1 · Requires .8 · closed
 
 **.33 · Prepare the independent acquisition and release packet for the existing specimen study**
 
-P1 · Requires .24, .27 · open
+P1 · Requires .24, .27 · closed
 
-- [ ] Deliver separate empty intake, forecast, outcome and release manifests with role and join rules.
-- [ ] Prove the staged synthetic handoff detects leaks and cannot grant real custody.
-- [ ] Link the actual acquisition owner and identify the first missing specimen or permission.
+- [x] Deliver separate empty intake, forecast, outcome and release manifests with role and join rules.
+- [x] Prove the staged synthetic handoff detects leaks and cannot grant real custody.
+- [x] Link the actual acquisition owner and identify the first missing specimen or permission.
 
 ### Device geometry, withheld rate test and early decisions
 
@@ -516,125 +822,125 @@ P1 · Requires .35 · closed
 
 **.38 · Turn the hidden free-energy directions into observable measurement contrasts**
 
-P2 · Requires .5, .22 · open
+P2 · Requires .5, .22 · closed
 
-- [ ] Document all observable units, candidate IDs, common standards and support constraints.
-- [ ] Verify the three blind directions and discriminatory controls independently.
-- [ ] Pass explicit prediction sets, uncertainty dependence and unresolved pairs to the cost selector.
+- [x] Document all observable units, candidate IDs, common standards and support constraints.
+- [x] Verify the three blind directions and discriminatory controls independently.
+- [x] Pass explicit prediction sets, uncertainty dependence and unresolved pairs to the cost selector.
 
 **.11 · Choose experiments that separate opposite decisions**
 
-P2 · Requires .8, .38 · open
+P2 · Requires .8, .38 · closed
 
-- [ ] Exhaustively verify minimum cost and worst residual loss on small fixtures including jointly informative
+- [x] Exhaustively verify minimum cost and worst residual loss on small fixtures including jointly informative
   groups.
-- [ ] Demonstrate an undetectable interior direction produces a surviving pair even with repeated observations.
-- [ ] Report assumptions, evidence limits and results for the empty and unaffordable catalogs.
+- [x] Demonstrate an undetectable interior direction produces a surviving pair even with repeated observations.
+- [x] Report assumptions, evidence limits and results for the empty and unaffordable catalogs.
 
 **.39 · Compile a budgeted next experiment for each unresolved route decision**
 
-P2 · Requires .11, .35 · open
+P2 · Requires .11, .35 · closed
 
-- [ ] Link each proposed observation to one opposite-action pair and predicted resolving precision.
-- [ ] Match an exhaustive small-catalog optimum including the no-test option.
-- [ ] Return a concrete alternative witness when no permissible experiment can decide.
+- [x] Link each proposed observation to one opposite-action pair and predicted resolving precision.
+- [x] Match an exhaustive small-catalog optimum including the no-test option.
+- [x] Return a concrete alternative witness when no permissible experiment can decide.
 
 ### Conditional molecular and transport work
 
 **.12 · Compute solvent exchange as a closed molecular free-energy cycle**
 
-P3 · No prerequisites · open
+P3 · No prerequisites · closed
 
-- [ ] Recover the analytic exchange in both directions with standard-state corrections applied once.
-- [ ] Reject wrong concentration, poor effective overlap, unbalanced endpoints and unsupported finite-size
+- [x] Recover the analytic exchange in both directions with standard-state corrections applied once.
+- [x] Reject wrong concentration, poor effective overlap, unbalanced endpoints and unsupported finite-size
   extrapolation.
-- [ ] Report interval agreement on the exposed contrast or a resource-bounded refusal with the missing physical
+- [x] Report interval agreement on the exposed contrast or a resource-bounded refusal with the missing physical
   inputs.
 
 **.13 · Reconstruct local concentration susceptibility with independent contrasts**
 
-P3 · No prerequisites · open
+P3 · No prerequisites · closed
 
-- [ ] Recover the three covariance entries on an ideal mixture with a rotated basis.
-- [ ] Refuse collinear contrasts, singular admissible covariances, contamination and canonical zero-mode data.
-- [ ] Publish conditioning, low-wavevector error and an independent useful contrast or explain irreducible
+- [x] Recover the three covariance entries on an ideal mixture with a rotated basis.
+- [x] Refuse collinear contrasts, singular admissible covariances, contamination and canonical zero-mode data.
+- [x] Publish conditioning, low-wavevector error and an independent useful contrast or explain irreducible
   ambiguity.
 
 **.14 · Predict the speed crossover with coupled species and heat transport**
 
-P3 · Requires .36 · open
+P3 · Requires .36 · closed
 
-- [ ] Pass manufactured diffusion, moving-front heat and blocked-channel conservation cases at refined mesh and
+- [x] Pass manufactured diffusion, moving-front heat and blocked-channel conservation cases at refined mesh and
   time steps.
-- [ ] Reject a negative mobility mode or an unidentified tracer substitution and log every rejected time step.
-- [ ] Forecast withheld pitch and 60 s advantage with convergence error and capture indistinguishable mechanisms.
-- [ ] Reject a model lock following reveal of its test cohort. Demonstrate two pre-reveal locks and the
+- [x] Reject a negative mobility mode or an unidentified tracer substitution and log every rejected time step.
+- [x] Forecast withheld pitch and 60 s advantage with convergence error and capture indistinguishable mechanisms.
+- [x] Reject a model lock following reveal of its test cohort. Demonstrate two pre-reveal locks and the
   fresh-cohort fallback.
 
 **.15 · Test directional association with a closed donor and acceptor swap**
 
-P3 · Requires .12 · open
+P3 · Requires .12 · closed
 
-- [ ] Cancel arbitrary additive row and column offsets exactly and detect a planted nonadditive term.
-- [ ] Retain an unresolved mechanism when polarity or sterics also explain the interaction.
-- [ ] Deliver the independent spectral or structural discriminator, signed prediction and masked transfer
+- [x] Cancel arbitrary additive row and column offsets exactly and detect a planted nonadditive term.
+- [x] Retain an unresolved mechanism when polarity or sterics also explain the interaction.
+- [x] Deliver the independent spectral or structural discriminator, signed prediction and masked transfer
   comparison or documented absence.
 
 ### Integration, negative controls and final decisions
 
 **.16 · Cross-check all carrier allocations, the vapor identity and the reference heat cycle**
 
-P1 · Requires .2, .6, .40 · open
+P1 · Requires .2, .6, .40 · closed
 
-- [ ] Record all 38,841 edge cases, interior points, units and analytic residual tolerances.
-- [ ] Kill hidden-phase, unsupported-vapor, missed-latent-event, timing and hardware mutations with their expected
+- [x] Record all 38,841 edge cases, interior points, units and analytic residual tolerances.
+- [x] Kill hidden-phase, unsupported-vapor, missed-latent-event, timing and hardware mutations with their expected
   reason.
-- [ ] Replay both archived clearing reports, reconcile hashes and run the offline decision smoke check.
+- [x] Replay both archived clearing reports, reconcile hashes and run the offline decision smoke check.
 
 **.17 · Challenge phase and entropy inferences with adversarial thermodynamic twins**
 
-P2 · Requires .7, .9, .24 · open
+P2 · Requires .7, .9, .24 · closed
 
-- [ ] Verify signs, Euler closure and convexity separately for entropy and temperature witnesses.
-- [ ] Catch the remote split, cocrystal scaling error, unsupported seed and false optical plateau.
-- [ ] Replay both histories through state, path and stability checks and retain unresolved bounds as such.
+- [x] Verify signs, Euler closure and convexity separately for entropy and temperature witnesses.
+- [x] Catch the remote split, cocrystal scaling error, unsupported seed and false optical plateau.
+- [x] Replay both histories through state, path and stability checks and retain unresolved bounds as such.
 
 **.18 · Check microscopic and transport calculations against independent soluble limits**
 
-P3 · Requires .13, .14, .15 · open
+P3 · Requires .13, .14, .15 · closed
 
-- [ ] Cross-check reversible exchange, rotated covariance, donor swap and front motion by independent solutions.
-- [ ] Show mutation sensitivity for disconnected sampling, singularity, confounding, negative entropy and coarse
+- [x] Cross-check reversible exchange, rotated covariance, donor swap and front motion by independent solutions.
+- [x] Show mutation sensitivity for disconnected sampling, singularity, confounding, negative entropy and coarse
   meshes.
-- [ ] Report per-model numerical tolerances, resource stops and any unavailable real simulation separately.
+- [x] Report per-model numerical tolerances, resource stops and any unavailable real simulation separately.
 
 **.19 · Detect leakage, selective scoring and cost errors in the holdout workflow**
 
-P1 · Requires .32, .33, .39 · open
+P1 · Requires .32, .33, .39 · closed
 
-- [ ] Reject every alias, timing, grid, changed-loss, missing-cost and selective-exclusion mutation with an
+- [x] Reject every alias, timing, grid, changed-loss, missing-cost and selective-exclusion mutation with an
   expected reason.
-- [ ] Confirm byte-identical forecast output under label removal and order changes and independently recompute
+- [x] Confirm byte-identical forecast output under label removal and order changes and independently recompute
   grouped losses.
-- [ ] Reconcile public and private denominators and prove an unsigned synthetic receipt never counts as real
+- [x] Reconcile public and private denominators and prove an unsigned synthetic receipt never counts as real
   custody.
-- [ ] Exercise early score followed by late transport fit on the same units and require explicit exposure or fresh
+- [x] Exercise early score followed by late transport fit on the same units and require explicit exposure or fresh
   disjoint units.
 
 **.20 · Audit the physics decisions and retain every negative result**
 
-P2 · Requires .16, .17, .18, .19, .37 · open
+P2 · Requires .16, .17, .18, .19, .37 · closed
 
-- [ ] Cover all 15 retained hypotheses and all 15 excluded shortcuts with tests or explicit boundaries.
-- [ ] Reconcile every prediction, refusal, failed arm and missing independent observation without promoting
+- [x] Cover all 15 retained hypotheses and all 15 excluded shortcuts with tests or explicit boundaries.
+- [x] Reconcile every prediction, refusal, failed arm and missing independent observation without promoting
   synthetic evidence.
-- [ ] Run the suite and applicable locked replays, then publish a rights-safe decision table and a separate
+- [x] Run the suite and applicable locked replays, then publish a rights-safe decision table and a separate
   physical handoff.
 
 **Epic · Decide which thermal mixing routes are worth building from phase and transport physics**
 
-- [ ] Reconcile every research child with its acceptance evidence and every failed or unavailable arm with its
+- [x] Reconcile every research child with its acceptance evidence and every failed or unavailable arm with its
   denominator.
-- [ ] Demonstrate the cheap decision without waiting for .12–.15 and preserve the independent test at .40.
-- [ ] Deliver .16–.20 receipts and distinguish scientific rejection, unresolved evidence and successful
+- [x] Demonstrate the cheap decision without waiting for .12–.15 and preserve the independent test at .40.
+- [x] Deliver .16–.20 receipts and distinguish scientific rejection, unresolved evidence and successful
   implementation.

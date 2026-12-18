@@ -2,6 +2,8 @@
 
 Use `python3 -IB -Werror route_comparison.py` with private JSON on standard input.
 See `test_route_comparison.design()` and `panel()` for synthetic inputs.
+Each pilot unit must match the corresponding device's whole mass at every bath.
+Equal specific energy alone cannot establish transfer of the pilot variance.
 Freeze the [pilot and load](ROUTE_POWER.md), pitch (8 or 4 mm) and ballast before opening
 any device. The selected stack always carries 30 g of hardware. Simpler comparators can
 have 14–30 g including the frame. All fills weigh 100 g, including the negative dummy.
@@ -31,6 +33,13 @@ outcome identifies diffusion. `gain_clear` describes only the simultaneous test.
 independent custody and manufacturing feasibility remain open.
 
 The session ledger binds the exposed lots, preparations, devices and pitch to the
-release even after a malformed observation. An identical retry is idempotent. A new
+release even after a malformed observation or mismatched commitment. For a verified lock,
+replaying the identical payload is idempotent. A conflict also spends any newly disclosed units. A new
 process has no durable holder state. Every receipt forbids independent reuse, including
 on the CLI. Timing devices have a disjoint namespace and the fine pitch stays sealed.
+Use the same holder for [selection](ROUTE_SELECTION.md) and [transport](ROUTE_TRANSPORT.md).
+The holder checks nested records and reserved device labels throughout the submitted packet,
+including a response in the request or commitment field. An exact timing, performance or
+blank identifier as a positional value also counts, even if a field name swaps device and
+blank. This check covers structured fields and whole identifiers. It cannot identify unlabeled
+specimens or recover identifiers embedded in prose, and the ledger is local to this process.

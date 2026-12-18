@@ -29,7 +29,24 @@ def equilibrium(packet, bath, forecast):
     return split.heat.compile_plane(packet, data)
 
 
-def freeze(request):
+def assigned_ids(frozen, timing_devices):
+    ids = panel.identities(frozen["performance"]["devices"]) | panel.identities(timing_devices)
+    for entry in frozen["splits"].values():
+        ids.update(panel.identities([entry["forecast"]["held"]]))
+    return ids
+
+
+def freeze(request, *, openings=None):
+    if openings is not None:
+        timing = request.get("timing") if isinstance(request, dict) else None
+        if not isinstance(timing, dict):
+            openings.claim(panel.enclosed_devices(request))
+            raise DomainError("missing timing request", FIX)
+        plan = openings.training_plan(
+            pitch.protocol, timing.get("nonce"), timing.get("training"), enclosed=panel.enclosed_devices(request)
+        )
+        with openings.guard:
+            check(panel.identities(plan["units"]).isdisjoint(openings.used), "timing cohort already exposed", FIX)
     check(
         isinstance(request, dict)
         and set(request) == KEYS
@@ -96,7 +113,11 @@ def freeze(request):
             for p in (__file__, opt.__file__, split.endpoint.support.__file__)
         },
     )
-    return dict(out, commitment=digest(out))
+    frozen = dict(out, commitment=digest(out))
+    if openings is not None:
+        with openings.guard:
+            check(assigned_ids(frozen, devices).isdisjoint(openings.used), "cohort already exposed", FIX)
+    return frozen
 
 
 def table(frozen, comparison):
@@ -149,8 +170,17 @@ def transfer(rows, groups):
     return sorted(failures)
 
 
-def decide(request, commitment, release):
+def decide(request, commitment, release, *, openings=None):
+    # A split veto can stop scoring, but cannot put any enclosed answers back under seal.
+    holder = openings if openings is not None else panel.Openings()
+    # Scan the entire delivery even when an unexpected wrapper or early veto stops scoring.
+    received = panel.identities([release])
+    if isinstance(request, dict):
+        received.update(panel.identities([request.get("timing")]))
+    pin = holder.disclose(received, [request, commitment, release])
     f = freeze(request)
+    if not f["stop"]:
+        holder.claim(assigned_ids(f, pitch.protocol(request["timing"]["nonce"])["units"]), pin)
     check(not f["stop"] and f["commitment"] == commitment, "invalid or changed early lock", FIX)
     check(
         isinstance(release, dict)
@@ -185,15 +215,15 @@ def decide(request, commitment, release):
     timing = pitch.score(**request["timing"], commitment=f["timing"]["commitment"], release=release["timing"])
     out["timing"] = timing
     trial = dict(request["performance"], allocation_mg=f["equilibrium"]["grid"]["first"])
-    result = panel.Openings().compare(trial, f["performance"]["commitment"], release["performance"])
+    result = panel.evaluate(f["performance"], release["performance"])
     rows = table(f, result)
     failures = transfer(rows, result["groups"])
     out.update(candidates=rows, performance=result, terminal_mismatches=failures)
+    if failures and result["stop_stage"] in (None, "gain"):
+        return dict(out, stop=DomainError("terminal control transfer failed", panel.LATE).detail)
     if result["stop"]:
         reject = result["stop_stage"] in ("phase", "gain")
         return dict(out, decision="no-build" if reject else "unresolved", stop=result["stop"])
-    if failures:
-        return dict(out, stop=DomainError("terminal control transfer failed", panel.LATE).detail)
     return dict(
         out,
         decision="research-candidate",

@@ -52,6 +52,9 @@ lies outside the ternary triangle. The actuation-only unit uses 100 g of inert d
 Every device has its own matched [blank trace](ROUTE_TRACE.md) with the same design, 2 J commanded
 activation work and zero residual differential work. The rehearsal requires one lot, matched
 thermal histories and a declared unobstructed front. A mismatched state vetoes a benefit.
+Both dummy windows, the terminal split residual and the terminal stack comparison with
+isolated carrier must each include zero within a total width of 0.05 J/g of fill.
+The [paired device comparison](ROUTE_COMPARISON.md) uses the same closure test.
 
 With triangular pulses the early example gains 30 J over the strongest simpler device, or 0.30 J/g
 of fill and 3/13 J/g of device. The issued split residual stays zero. In the reversal example the

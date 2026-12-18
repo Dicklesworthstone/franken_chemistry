@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import route_selection as s
+import route_transport as transport
 import test_route_comparison as devices
 import test_route_decision as split
 import test_route_pitch as timing
@@ -105,6 +106,89 @@ class TestSelection(unittest.TestCase):
         with self.assertRaises(s.DomainError):
             s.freeze(req)
 
+    def test_one_holder_for_all_panels(self):
+        holder = s.panel.Openings()
+        answers = release(self.req, self.lock)
+        args = self.req, self.lock["commitment"], answers
+        first = s.decide(*args, openings=holder)
+        self.assertEqual(first, s.decide(*args, openings=holder))
+        with self.assertRaisesRegex(s.DomainError, "reused"):
+            s.decide(*args[:2], release(self.req, self.lock, "tie"), openings=holder)
+        with self.assertRaisesRegex(s.DomainError, "exposed"):
+            transport.Rehearsal(holder).lock(**self.req["timing"])
+
+    def test_training_envelope_cannot_return_holdout(self):
+        for phase in ("freeze", "decide", "extra", "wrapped", "blank"):
+            holder = s.panel.Openings()
+            req = deepcopy(self.req)
+            held = timing.panel("held")
+            if phase == "extra":
+                req["timing"]["release"] = held
+            elif phase == "wrapped":
+                req = {"misdirected": [held]}
+            elif phase == "blank":
+                req["other"] = {"blank-" + next(iter(held)): None}
+            else:
+                req["timing"]["training"].update(held)
+            with self.subTest(phase=phase):
+                with self.assertRaises(s.DomainError):
+                    if phase != "decide":
+                        s.freeze(req, openings=holder)
+                    else:
+                        s.decide(req, "bad-pin", {}, openings=holder)
+                with self.assertRaisesRegex(s.DomainError, "exposed"):
+                    s.freeze(self.req, openings=holder)
+                with self.assertRaisesRegex(s.DomainError, "exposed"):
+                    transport.Rehearsal(holder).lock(**self.req["timing"])
+
+    def test_positional_performance_identifier_prevents_confirmation(self):
+        uid = next(iter(self.lock["performance"]["devices"]))
+        for name in (uid, "blank-" + uid):
+            holder = s.panel.Openings()
+            with self.assertRaises(s.DomainError):
+                s.freeze({"measurements": [[name, 0]]}, openings=holder)
+            with self.assertRaisesRegex(s.DomainError, "exposed"):
+                s.freeze(self.req, openings=holder)
+
+    def test_other_cohort_in_commitment_is_disclosed_even_when_vetoed(self):
+        holder = s.panel.Openings()
+        other = timing.NONCE + "-elsewhere"
+        wrong = {"unexpected": [timing.panel("held", session=other)]}
+        with self.assertRaises(s.DomainError):
+            s.decide(request("crystal"), wrong, {}, openings=holder)
+        with self.assertRaisesRegex(s.DomainError, "exposed"):
+            transport.Rehearsal(holder).lock(other, timing.panel("train", session=other))
+
+    def test_nonfinite_payload_consumes_all_delivered_panels(self):
+        holder = s.panel.Openings()
+        answers = release(self.req, self.lock)
+        answers["splits"][s.BATHS[0]]["origin"] = float("inf")
+        with self.assertRaisesRegex(s.DomainError, "unreadable disclosure"):
+            s.decide(self.req, self.lock["commitment"], answers, openings=holder)
+        with self.assertRaisesRegex(s.DomainError, "exposed"):
+            transport.Rehearsal(holder).lock(**self.req["timing"])
+        with self.assertRaisesRegex(s.DomainError, "reused"):
+            holder.claim(s.panel.identities(self.lock["performance"]["devices"]))
+
+    def test_failed_decision_cannot_return_enclosed_units(self):
+        for fault in ("missing split", "bad pin", "incomplete timing"):
+            holder = s.panel.Openings()
+            answers = release(self.req, self.lock)
+            pin = self.lock["commitment"]
+            if fault == "missing split":
+                answers["splits"].pop(s.BATHS[0])
+            elif fault == "bad pin":
+                pin = "0" * 64
+            else:
+                answers["timing"] = {}
+            with self.subTest(fault=fault):
+                with self.assertRaises(s.DomainError):
+                    s.decide(self.req, pin, answers, openings=holder)
+                with self.assertRaisesRegex(s.DomainError, "exposed"):
+                    transport.Rehearsal(holder).lock(**self.req["timing"])
+                with self.assertRaisesRegex(s.DomainError, "reused"):
+                    holder.claim(s.panel.identities(self.lock["performance"]["devices"]))
+
     def test_control_transfer_is_independent_of_residual(self):
         r = release(self.req, self.lock)
         for record in r["performance"].values():
@@ -116,6 +200,15 @@ class TestSelection(unittest.TestCase):
         self.assertTrue(outcome["performance"]["all_clear"])
         self.assertEqual(len(outcome["terminal_mismatches"]), 54)
         self.assertEqual(outcome["decision"], "unresolved")
+        for record in r["performance"].values():
+            if record["assignment"]["arm"] == "candidate":
+                samples = record["trace"]["samples_s_W_W"]
+                samples[3][1] = str(F(samples[3][1]) - 2)
+                samples[5][1] = str(F(samples[5][1]) + 2)
+        outcome = s.decide(self.req, self.lock["commitment"], r)
+        self.assertEqual(outcome["performance"]["stop_stage"], "gain")
+        self.assertEqual(outcome["decision"], "unresolved")
+        self.assertEqual(outcome["stop"]["cause"], "terminal control transfer failed")
 
 
 if __name__ == "__main__":

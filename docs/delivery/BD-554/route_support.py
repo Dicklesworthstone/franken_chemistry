@@ -29,11 +29,12 @@ def digest(value):
     return sha256(trial.encode(value)).hexdigest()
 
 
-def branches(groups):
+def branches(groups, *, solvent=3):
     """Use only liquid + solute-crystal groups at the pinned method and pressure."""
+    check(solvent in (3, 4, 6), "unsupported solvent branch", PHASE)
     out = {}
     for (i, j, x), group, point in score.rows(groups):
-        if (i, j) not in ((1, 3), (2, 3)):
+        if (i, j) not in ((1, solvent), (2, solvent)):
             continue
         phases = group["PhaseID"]
         solids = [p["RegNum"]["nOrgNum"] for p in phases if p["ePhase"] == "Crystal"]

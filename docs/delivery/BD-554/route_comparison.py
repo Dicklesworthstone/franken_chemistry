@@ -1,5 +1,6 @@
 """Blind synthetic device panel. Keep affine closure, kinetics and load decisions separate."""
 
+import re
 import sys
 from collections import defaultdict
 from fractions import Fraction as F
@@ -11,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import route_baseline as io
 import route_stack as stack
 from route_custody import matches
-from route_stack import history, power, trace
+from route_stack import closure, history, power, trace
 from thermal_estimates import DomainError, check, report
 
 ARMS = power.ARMS
@@ -76,6 +77,14 @@ def freeze(design, pitch, dead_g, allocation_mg=None):
     }
     pin = digest(protocol)
     lock = power.plan(dict(design, protocol_sha256=pin), robust=robust)
+    for block in design["pilot"]:
+        for arms in block["values"].values():
+            for name, (_, mass) in arms.items():
+                check(
+                    F(mass) == 100 + F(dead_g[name]),
+                    "pilot whole mass differs from frozen device",
+                    power.PILOT,
+                )
     devices = {}
     for block, entry in lock["private"].items():
         for code, (bath, arm) in entry["allocation"].items():
@@ -98,11 +107,6 @@ def freeze(design, pitch, dead_g, allocation_mg=None):
         masked=sorted(devices),
         unresolved=lock["unresolved"],
     )
-
-
-def closure(interval):
-    lo, hi = interval
-    return lo <= 0 <= hi and hi - lo <= WIDTH
 
 
 def diagnostic(values, weights, specs):
@@ -248,40 +252,127 @@ def analyze(lock, release):
     return result
 
 
+RESERVED = re.compile(r"(blank-)?(?:pitch36|perf28)-[0-9a-f]{24}")
+
+
+def identities(devices):
+    """Read device and cohort names even from a rejected or misaddressed delivery."""
+    kinds = {
+        "device": "device",
+        "unit": "device",
+        "blank": "blank",
+        "lot": "lot",
+        "prep": "prep",
+        "preparation": "prep",
+    }
+    seen = set()
+    if isinstance(devices, dict):
+        seen.update(("device", uid) for uid in devices if isinstance(uid, str))
+    # A failed envelope can still contain identifiable traces, including in lists.
+    pending, visited = [devices], set()
+    while pending:
+        row = pending.pop()
+        if isinstance(row, str):
+            # A positional record, unknown key or swapped field can still
+            # disclose a known specimen. Classify by its issued name as well.
+            match = RESERVED.fullmatch(row)
+            if match:
+                seen.add(("blank" if match[1] else "device", row))
+            continue
+        if not isinstance(row, (dict, list, tuple)) or id(row) in visited:
+            continue
+        visited.add(id(row))
+        if isinstance(row, (list, tuple)):
+            pending.extend(row)
+            continue
+        for key, value in row.items():
+            if key in kinds and isinstance(value, str):
+                seen.add((kinds[key], value))
+            if isinstance(key, str) and key.startswith(("pitch36-", "perf28-")):
+                seen.add(("device", key))
+            if isinstance(key, str) and key.startswith(("blank-pitch36-", "blank-perf28-")):
+                seen.add(("blank", key))
+            if isinstance(key, tuple):
+                pending.append(key)
+            if isinstance(value, (str, dict, list, tuple)):
+                pending.append(value)
+    return seen
+
+
+def enclosed_devices(packet):
+    # Screens and pilot records are intentionally open. Reserved timing and
+    # performance labels identify a disclosure in any part of a delivery.
+    return {
+        (kind, name)
+        for kind, name in identities([packet])
+        if name.startswith(("pitch36-", "perf28-", "blank-pitch36-", "blank-perf28-"))
+    }
+
+
 class Openings:
-    """Cooperative session ledger. Replays can never be promoted to fresh observations."""
+    """Share this holder across timing, transport, performance and integrated decisions."""
 
     def __init__(self):
         self.used = {}
         self.guard = Lock()
 
+    def claim(self, ids, replay_pin=None):
+        with self.guard:
+            conflict = any(i in self.used and not matches(replay_pin, self.used[i]) for i in ids)
+            # A mixed submission also discloses the fresh part, even on conflict.
+            for i in ids:
+                self.used.setdefault(i, replay_pin)
+            check(not conflict, "reused open cohort", power.FRESH)
+
+    def training_plan(self, protocol, nonce, training, *, enclosed=()):
+        """Only the assigned training devices and their blanks may be open before fitting."""
+        supplied = identities(training).union(enclosed, enclosed_devices(nonce))
+        try:
+            plan = protocol(nonce)
+        except DomainError:
+            self.claim(supplied)
+            raise
+        assigned = {k: value for k, value in plan["units"].items() if value["stage"] == "train"}
+        misplaced = supplied - identities(assigned)
+        if misplaced:
+            self.claim(misplaced)
+            raise DomainError("unassigned or exposed training device", power.FRESH)
+        return plan
+
+    def disclose(self, ids, packet):
+        ids = ids | enclosed_devices(packet)
+        try:
+            pin = digest(packet)
+        except (ValueError, TypeError, RecursionError) as exc:
+            self.claim(ids)
+            raise DomainError("unreadable disclosure", power.FRESH) from exc
+        self.claim(ids, pin)
+        return pin
+
     def compare(self, request, commitment, release):
-        check(
-            isinstance(request, dict) and set(request) in DESIGNS,
-            "unknown design fields",
-            FIX,
-        )
+        pin = self.disclose(identities(release), [request, commitment, release])
+        check(isinstance(request, dict) and set(request) in DESIGNS, "unknown design fields", FIX)
         lock = freeze(**request)
+        self.claim(identities(lock["devices"]), pin)
         check(
             lock["unresolved"] is None and matches(lock["commitment"], commitment),
             "unavailable or altered design",
             FIX,
         )
-        ids = {(k, r[k]) for r in lock["devices"].values() for k in ("lot", "prep")}
-        ids.update(("device", uid) for uid in lock["devices"])
-        receipt = report(
-            scope="synthetic replay only",
-            independent_reuse=False,
-            pitch=request["pitch"],
-            commitment=commitment,
-            device_ids_sha256=digest(lock["masked"]),
-            release_sha256=digest(release),
-        )
-        pin = digest(receipt)
-        with self.guard:
-            check(all(matches(pin, self.used.get(i, pin)) for i in ids), "reused open cohort", power.FRESH)
-            self.used.update(dict.fromkeys(ids, pin))
-        return dict(analyze(lock, release), receipt=receipt)
+        return evaluate(lock, release)
+
+
+def evaluate(lock, release):
+    """Score after the caller has recorded the entire delivery, including any other panels."""
+    receipt = report(
+        scope="synthetic replay only",
+        independent_reuse=False,
+        pitch=lock["protocol"]["pitch"],
+        commitment=lock["commitment"],
+        device_ids_sha256=digest(lock["masked"]),
+        release_sha256=digest(release),
+    )
+    return dict(analyze(lock, release), receipt=receipt)
 
 
 def main():

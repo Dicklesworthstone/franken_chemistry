@@ -48,7 +48,10 @@ def read_events(operation, rows):
               "duplicate role or incompatible units", FIX)
         check(row["censored"] is False, "censored observation", "Obtain a resolved reading for " + event)
         events.add(event)
-        center, radius = number(row["value"]), number(row["individual"])
+        # Internal conversions can multiply several short inputs. JSON readings still go through number().
+        value = row["value"]
+        center = value if isinstance(value, Fraction) else number(value)
+        radius = number(row["individual"])
         check(radius >= 0, "negative individual error", FIX)
         terms = {(): center, ("reading." + event,): radius}
         for kind in ("offset", "gain"):
@@ -106,7 +109,9 @@ def log_bound(x, upper):
         ctx.prec = 34
         ctx.rounding = ROUND_CEILING if upper else ROUND_FLOOR
         y = (Decimal(x.numerator) / Decimal(x.denominator)).ln()
-        return str(y if x == 1 else y.next_plus() if upper else y.next_minus())
+        # An argument rounded out to exactly 1 already has an exact bound of 0.
+        # Stepping past zero would introduce a spurious million-place exponent.
+        return str(y if y.is_zero() else y.next_plus() if upper else y.next_minus())
 
 
 def evaluate(panel):
@@ -131,7 +136,7 @@ def evaluate(panel):
     else:
         interval = [str(lo), str(hi)]
     zero = int(logarithm)
-    ordered = sorted(rows, key=lambda row: row["role"])
+    ordered = [dict(row, value=str(row["value"])) for row in sorted(rows, key=lambda row: row["role"])]
     return report(
         operation=operation, support=panel["support"], unit="1" if logarithm else "J/g",
         interval=interval, sign="positive" if lo > zero else "negative" if hi < zero else "unresolved",

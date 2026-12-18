@@ -19,6 +19,14 @@ Use `test_route_selection.request()` to generate the synthetic input and save th
 before generating a release. Submit a second object with `request`, `commitment` and `release`.
 No private study or simulator is needed. Timing, rights and provenance remain synthetic.
 
+In one process, pass the same `route_comparison.Openings()` to `freeze(request, openings=holder)`,
+`decide(..., openings=holder)` and `route_transport.Rehearsal(holder)`. A training delivery
+containing a held timing or performance trace spends its disclosed IDs, even in a malformed
+envelope. The holder checks for prior exposure before publishing a lock. All submitted panels
+count as disclosed even when an earlier split stops scoring. A panel sent in place of the
+commitment also counts. Only identical decision replays
+can reuse that release. A standalone CLI invocation has no record of other sessions.
+
 1. Repeat the [phase and split checks](ROUTE_DECISION.md) at 281.15, 285.15 and 293.15 K.
    Each screen has 96 assignments with fresh IDs by bath. Eighteen unseeded vertex traces
    supply the control envelopes. Each held split uses a distinct specimen and blank.
@@ -35,7 +43,8 @@ No private study or simulator is needed. Timing, rights and provenance remain sy
 4. Reproduce the full lock and compare held splits before opening timing and device data.
    Reject persistent phases. Withhold a decision for censored pairs, missing load,
    unresolved blank or late nonclosure. A fully observed failed kinetic comparison or
-   tie stops the build. Each comparison includes its required margin and the observation
+   tie stops the build. If terminal transfer also fails, classify the gain comparison
+   as unresolved until the controls agree. Each comparison includes its required margin and the observation
    needed to revisit it. Timing compatibility cannot establish mechanism or override any veto.
 5. Check terminal transfer for the three vertices, the issued split, the robust command
    and the selected stack. A common additive error can cancel out of every affine residual

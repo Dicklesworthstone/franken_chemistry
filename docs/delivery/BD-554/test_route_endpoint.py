@@ -49,6 +49,25 @@ class TestEndpoint(unittest.TestCase):
             self.assertFalse(out["admitted"])
             self.assertTrue(out["physical_use"]["fix"])
 
+    def test_undetected_material_changes_decision_near_margin(self):
+        data = e.example(*self.args)
+        r = data["history"]["records"][0]
+        uid = r["unit"]
+        entry = {"mass": {k: tuple(map(e.F, x)) for k, x in data["initial"][uid]["charge_g"].items()}}
+        point = e.crystal.coordinates(*(v[0] for v in entry["mass"].values()))
+        end = dict(r["samples"][-1], crystal_g=["0"] * 2, second_liquid_g=["0"] * 2)
+        end["x_M"] = [str(point["x_M"] + e.F(".00098"))] * 2
+        end["x_T"] = [str(point["x_T"] - e.F(".00098"))] * 2
+        item = {"phase":"below_detection","endpoint":end}
+        e.terminal_check(item, entry)
+        for field in ("crystal_g", "second_liquid_g"):
+            end[field] = ["0", "0.005"]
+            with self.assertRaisesRegex(e.DomainError, "mass balance"):
+                e.terminal_check(item, entry)
+            end[field] = ["0"] * 2
+        data["initial"][uid]["beds"]["M"]["polymorph"] = "none"
+        self.assertEqual(e.assess(*self.args, data)["heat_cancellation"], "unresolved")
+
     def test_same_images_with_wrong_assay_or_inconsistent_histories(self):
         for all_units in (False, True):
             data = e.example(*self.args)

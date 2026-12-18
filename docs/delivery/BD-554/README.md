@@ -12,16 +12,40 @@ It reads the JSON emitted by the Rust `recipe` example. All thermodynamic result
 This is an independent Python reference for BD-554. It does not issue an enclosure receipt, a probability
 law, a measurement or a grant. It has no dependency on a literature database.
 
+Start with the [cooling insert decision and its limits](ROUTE_AUDIT.md). Run
+`python3 -IB -Werror docs/delivery/BD-554/route_audit.py` for the four research checks,
+including the paired controls, transport limits and synthetic held-family comparison.
+
+To reproduce just the thermal and early device calculations, run
+`python3 -IB -Werror docs/delivery/BD-554/check_route_physics.py` from checkout.
+The [replay guide](ROUTE_PHYSICS.md) explains the synthetic inputs, independent checks
+and optional private study replays.
+
 | Question | Program |
 |---|---|
 | Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |
+| Can solvent effects explain the disagreement with the fusion inputs? | [Check exchange and the common activity across three solvents](ROUTE_EXCHANGE.md) |
+| Can any positive-heat crystal curve and a fixed offset per solvent explain the data? | [Check every binary row and the four-reading contradiction](ROUTE_ORDER.md) |
+| Can all solvent pairs agree separately and still fail together? | [Eliminate linear energy offsets with five comparisons](ROUTE_OFFSETS.md) |
+| Can the proposed warm mixtures stay homogeneous? | [Test a mass-conserving liquid split before interpreting the calorimetry](ROUTE_LIQUID_SPLIT.md) |
+| What heat measurements could rule out a correction to the liquid model? | [Test the signed contrast and all four heats with one calibration](ROUTE_RECIPROCITY.md) |
+| Does a donor substitution isolate the mechanism? | [Compare directional and packing controls](ROUTE_ASSOCIATION.md) |
+| Do the four models reproduce known solutions? | [Check independent solutions and disabled safeguards](ROUTE_LIMITS.md) |
+| Can the held scoring workflow detect a reversed ranking? | [Rehearse the two-stage release](ROUTE_HOLDOUT.md) |
+| Who can release a fresh experiment? | [Generate four blank manifests](ROUTE_HANDOFF.md) |
+| Can changing pitch reverse a 60 s comparison? | [Test a moving boundary with thermal lag](ROUTE_TRANSPORT.md) |
+| What can local concentration fluctuations reveal? | [Invert three independent contrasts and bound curvature](ROUTE_COVARIANCE.md) |
 | Where can both feeds retain crystals as the carrier split changes? | [Bound the supported region from the binary measurements](ROUTE_SUPPORT.md) |
 | How much heat could a different split absorb at equilibrium? | [Interpolate three supported controls and find the mixing-enthalpy threshold](ROUTE_ALLOCATION.md) |
 | Which split has the highest worst-bath heat uptake? | [Compare continuous and whole-milligram allocations](ROUTE_MAXIMIN.md) |
 | Could a mixed crystal persist even when both pure solids dissolve? | [Compare five compositions and test formula-unit energies](ROUTE_COCRYSTAL.md) |
+| Can the liquid lose to a distant phase split? | [List the competitors](ROUTE_PHASES.md) and [check conditional global stability](ROUTE_STABILITY.md) |
+| Can a dilution measurement predict an off-axis energy? | [Integrate chemical potentials on a rectangle](ROUTE_PATHS.md) and [replay adversarial phase cases](ROUTE_CHALLENGE.md) |
 | Do the routes reach a common state, and is it one liquid? | [Mask both temperature histories](ROUTE_HISTORY.md) and [test endpoint compatibility before predicting heat](ROUTE_ENDPOINT.md) |
 | How much of a measured pulse comes from the fill? | [Integrate device and blank power through timing, calibration and work uncertainty](ROUTE_TRACE.md) |
 | Can an independent temperature path recover the absolute heat sign? | [Close the cycle across separate and pooled scans, including latent steps](ROUTE_REFERENCE.md) |
+| Can vapor readings resolve a heat difference before preparing the final mixture? | [Check the instrument precision](ROUTE_HEADSPACE.md) and [predict a reciprocal-temperature average](ROUTE_WINDOW.md) |
+| Can repeated use of rounded measurements create a spurious effect? | [Reconstruct all 188 densities and check 2,976 pressure design scenarios](ROUTE_PRESSURE.md) |
 | How large must a first-minute gain be to beat every control? | [Freeze a load, masked assignments and simultaneous comparisons](ROUTE_POWER.md) |
 | Can shorter transport paths fit in the same mass and footprint? | [Compare interleaved beds with six simpler devices and a dummy](ROUTE_STACK.md) |
 | What result would stop the proposed cooling experiment first? | [Screen the cold bath and freeze a separate split prediction](ROUTE_DECISION.md) |
@@ -30,6 +54,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Can a model outperform simpler rules on independent families? | [Freeze the minima and disagreement panel](ROUTE_BASELINE.md), then [score a synthetic release](ROUTE_SCORING.md) |
 | Does the stack gain survive hardware mass, actuation and late closure? | [Compare matched devices across all three baths](ROUTE_COMPARISON.md) |
 | Does a robust equilibrium optimum also win in the first minute? | [Test the actual milligram command against the stack and simpler devices](ROUTE_SELECTION.md) |
+| Which measurement would resolve the device decision? | [Compute the observable differences](ROUTE_OBSERVABLES.md), [select a joint experiment](ROUTE_SELECTOR.md) and [replay the actual stop reason](ROUTE_NEXT.md) |
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
@@ -554,6 +579,9 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `pressure-branches` | [Competing crystals](#pressure-response-of-competing-crystals). Use the `thermal` workspace including the 2019 and 2014 pure-property sources. Runs `pressure_transfer.py --branches`. |
 | `pressure-joint` | [Shared melting curves and missing inputs](#sharing-pure-melting-curves). Uses the two pinned pressure files. Runs `pressure_transfer.py --joint`. |
 | `clearing`, `clearing-transfer` | [Mixing insert and separate transfer test](CLEARING.md#replay). Reproduce the masked forecasts, including both successes and failures. |
+| `clearing-order`, `clearing-offsets` | [Branch order](ROUTE_ORDER.md) and [simultaneous solvent tests](ROUTE_OFFSETS.md). Use the same clearing workspace. Both analyses follow reveal. |
+| `clearing-exchange`, `clearing-reciprocity`, `clearing-stability` | [Exchange](ROUTE_EXCHANGE.md), [paired branches](ROUTE_RECIPROCITY.md) and [liquid split](ROUTE_LIQUID_SPLIT.md). Same exposed clearing study. |
+| `density-pressure` | [Paired pressure and density sensitivity](ROUTE_PRESSURE.md). Same two archives as `density-curvature`. |
 | `lipid` | [Monoterpenes and two transfer studies](LIPID.md#replay). Checks the frozen forecasts, dose search, all 121 temperatures and four eutectics. |
 | `lipid-window` | [Divided reference](LIPID.md#divided-reference). Same workspace as `lipid`. Runs the post-reveal contrast and bath tests. |
 | `lipid-physics` | [Pure transition paths](LIPID.md#crystals-that-transform-before-melting). Same inputs as `lipid`. |

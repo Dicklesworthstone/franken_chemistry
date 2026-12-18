@@ -143,6 +143,21 @@ class TestStack(unittest.TestCase):
         with self.assertRaisesRegex(s.DomainError, "missing"):
             s.replay(**args)
 
+    def test_resolution_on_terminal_and_actuation_controls(self):
+        lock = s.schedule("281.15", NONCE)
+        for arm, window in (("coarse", "terminal"), ("issued", "terminal"), (s.BLANK, "60"), (s.BLANK, "terminal")):
+            args = example()
+            uid = next(k for k, v in lock["private"].items() if v["arm"] == arm)
+            budget = args["records"][uid]["trace"]["budgets"][window]
+            budget["wall_storage_J"] = ["-10000", "10000"]
+            out = s.replay(**args)
+            with self.subTest(arm=arm, window=window):
+                self.assertFalse(out["comparisons"]["coarse"]["positive_early_contrast"])
+                self.assertEqual(out["comparisons"]["half"]["positive_early_contrast"], arm == "coarse")
+                self.assertEqual(out["blank_compatible"], arm != s.BLANK)
+        self.assertTrue(s.closure((F("-0.025"), F("0.025"))))
+        self.assertFalse(s.closure((F("-0.025"), F("0.02501"))))
+
     def test_uncertainty_and_phase_veto(self):
         args = example()
         lock = s.schedule(args["bath"], NONCE)

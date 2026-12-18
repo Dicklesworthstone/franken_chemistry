@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clearing_trial as trial
 import route_cocrystal as crystal
+import route_phases as phases
 import route_uncertainty as ledger
 from thermal_estimates import DomainError, check, report
 
@@ -83,6 +84,7 @@ def schedule(bath, nonce):
         "difference_limits": {k: str(v) for k, v in WIDTH.items()},
         "max_undetected_g": str(NO_PHASE_LIMIT),
         "analysis_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),
+        "crystal_assignments": list(phases.PXRD),
         "key": key,
         "sheet": sheet,
     }
@@ -131,7 +133,7 @@ def read_point(sample, bath):
         ASSAY,
     )
     check(
-        sample["pxrd"] in ("none", *crystal.SOLIDS)
+        sample["pxrd"] in ("none", *phases.PXRD)
         and ledger.identifier(sample["polymorph"])
         and (sample["pxrd"] == "none") == (sample["polymorph"] == "none")
         and sample["microscopy"] in ("clear", "solid", "two_liquids")
@@ -309,6 +311,7 @@ def analyze(plan, data):
 
 def example(plan, phase="below_detection"):
     """Fully fabricated timeline. Values and timings are arithmetic controls, not measurements."""
+    check(phase in ("below_detection","liquid_split",*crystal.SOLIDS), "unsupported synthetic phase", ASSAY)
     proto = plan["private"]
     masses = tuple(map(F, proto["dose"]["total_g"]))
     m, t, c = masses

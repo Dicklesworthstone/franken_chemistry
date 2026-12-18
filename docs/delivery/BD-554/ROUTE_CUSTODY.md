@@ -69,6 +69,10 @@ For example, the first group's linear control misses the middle point by 16 K. I
 temperatures because the last is censored. On the second group's two disagreement points, the majority
 control misses one phase and the ideal model misses none. These are checks on data handling only.
 
+A release attempt spends the identities fixed at intake before checking authority, time order,
+the packet, the method or the outcome pin. A refused submission cannot be repaired and rescored
+as fresh. Concurrent calls may accept the release and create its manifest at most once each.
+
 No role is authenticated. The pins provide neither secrecy nor a time witness. The ledger protects sessions
 sharing the same set within a process. A new CLI execution is a replay. Work counters describe the bounded
 fixture, without certifying host limits. The general baseline runner and inferential scorer belong to .31

@@ -5,6 +5,10 @@ This is a proposed comparison for the original 100 g mixture in the existing spe
 The example limits and sample times are synthetic. Fix appropriate uncertainty, persistence and
 power criteria independently before any real use. Every result is Estimated with no grant.
 
+A persistent carrier crystal, solid solution or unassigned solid also vetoes the single-liquid target.
+Use the [phase register](ROUTE_PHASES.md) labels with an independent pattern and microscopy.
+The fixed M:T balance calculation cannot infer the composition of these phases.
+
 ## Private preparation and masked reading
 
 From this directory use Python 3.11+ and b3sum. Keep both configuration and output private.

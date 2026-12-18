@@ -131,6 +131,7 @@ def group(tag):
 
 
 def eligible(roster, history, spent):
+    require(type(roster) is list and type(spent) is set, LEAK, "missing roster or exposure ledger")
     permitted = {g["unit"]: g for g in map(group, ("A", "B"))}
     blocked = set(history["notebook"]) | set(history["notebook"].values())
     for doi, hashes in history["clearing"].items():
@@ -361,6 +362,7 @@ class Custody:
         self.history = exposures()
         self.roster = eligible(roster, self.history, spent)
         self.spent = spent
+        self._identities = frozenset(v for g in self.roster for v in g.values())
         self.state = "eligible"
 
     def preimage(self):
@@ -435,12 +437,17 @@ class Custody:
             response_blind_sha256=self.blind,
         )
 
-    def release(self, actor, lock, outcomes):
-        require(
-            self.state == "response_locked" and actor == "holder",
-            ORDER,
-            "premature or unauthorized release",
-        )
+    def release(self, actor, lock, outcomes, *, verify_packet=None):
+        # Receipt itself discloses the cohort, including failed, unauthorized and early submissions.
+        # Never use the mutable incoming packet to decide which roster just became ineligible.
+        with self._ledger_lock:
+            ready = self.state == "response_locked"
+            fresh = self._identities.isdisjoint(self.spent)
+            self.spent.update(self._identities)
+            if self.state not in ("exposed", "scored"):
+                self.state = "refused"
+            require(ready and actor == "holder", ORDER, "premature or unauthorized release")
+            require(fresh, REUSE, "reused group, pilot or alias")
         require(
             matches(self.pre, self.preimage())
             and matches(lock, self.blind)
@@ -448,20 +455,22 @@ class Custody:
             CHANGE,
             "changed lock",
         )
+        packet = verify_packet() if verify_packet is not None else None
+        answers = deepcopy(outcomes)
+        require(matches(OUTCOMES, digest(answers)), CHANGE, "outcome commitment mismatch")
         with self._ledger_lock:
-            eligible(self.roster, self.history, self.spent)
-            # Burn these cohorts even if the holder's payload later fails reconciliation.
-            self.spent.update(v for g in self.roster for v in g.values())
-        self.state = "exposed"
-        require(matches(OUTCOMES, digest(outcomes)), CHANGE, "outcome commitment mismatch")
-        self.answers = deepcopy(outcomes)
+            self.answers = answers
+            self.state = "exposed"
+        return packet
 
     def manifest(self):
-        require(
-            self.state == "exposed" and hasattr(self, "answers"),
-            ORDER,
-            "no accepted release",
-        )
+        with self._ledger_lock:
+            require(
+                self.state == "exposed" and hasattr(self, "answers"),
+                ORDER,
+                "no accepted release",
+            )
+            self.state = "scoring"
         require(
             matches(self.pre, self.preimage())
             and matches(self.blind, digest([self.pre, self.coordinates, self.panel]))

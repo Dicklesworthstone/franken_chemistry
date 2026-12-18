@@ -1,11 +1,20 @@
 """Conditional melting estimates for straight chains, with parity-matched references."""
+import re
 from dataclasses import dataclass
 from math import exp, fsum, hypot, isfinite, log, sqrt
-import re
 
 from liquidus import Groups, dot, liquidus
 from mixing import Mixture
-from thermal_estimates import DomainError, R, Solid, bounded, check, mw, report, triglyceride
+from thermal_estimates import (
+    DomainError,
+    R,
+    Solid,
+    bounded,
+    check,
+    mw,
+    report,
+    triglyceride,
+)
 
 # Broadhurst's n-alkane limit and offset, transferred here as hypotheses.
 # See docs/lab-notebook/thermal-memory/extension/CRYSTAL.md for falsification tests.
@@ -28,7 +37,7 @@ def _activity_data(counts, parameters, *, named, modified=False):
                     "OH (P)": "5", "CH3CO": "9", "CY-CH2": "42", "CY-CH2O": "43", "CHCL3": "45"}
         fix = "Use Dortmund subgroups and directed [A (K), B, C (1/K)] triples from one parameter set."
     elif named:
-        expected.update({"CH2O": "13", "CHCL3": "23"})
+        expected.update({"CH2O": "13", "CHCL3": "23", "ACCH2": "4", "ACCH": "4", "ACOH": "8"})
     if named:
         expected.update({"CH": "1", "C": "1", "CH3OH": "6"})
         if modified:
@@ -63,7 +72,7 @@ def _activity_data(counts, parameters, *, named, modified=False):
         row = interactions.get(i, {})
         check(isinstance(row, dict) and all(valid(row.get(j)) for j in main if i != j),
               "missing or invalid directed interaction", fix)
-    return dict(counts=counts, subgroups=groups, interaction_K=interactions)
+    return {"counts": counts, "subgroups": groups, "interaction_K": interactions}
 
 
 def solid_steps(tm_K, solid_transitions):
@@ -170,7 +179,7 @@ def transition_partition(grams, molar_mass_g_mol, tm_K, fusion_J_mol, temperatur
             check(0 <= liquid <= total*(1+1e-12), "liquid mass balance failed", fix)
             fractions = [min(1., liquid/total)]*2
             latent = [min(latent), max(latent)]
-        states.append(dict(T_K=t, liquid_mass_fraction=fractions, latent_J_g=latent))
+        states.append({"T_K": t, "liquid_mass_fraction": fractions, "latent_J_g": latent})
     return report(states=states, basis="Ideal liquid at fixed pressure, connected pure crystals, constant heats. "
                   "Latent J/g of total feed relative to all lowest-temperature crystals, excluding sensible heat. "
                   "Ranges describe phase coexistence only. No kinetics or input uncertainty included.")

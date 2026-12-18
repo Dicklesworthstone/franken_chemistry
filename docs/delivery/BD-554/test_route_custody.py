@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -104,10 +105,15 @@ class TestCustody(unittest.TestCase):
         s.open_grid("holder", pre, r.synthetic_grid())
         self.refusal(r.ORDER, s.release, "holder", pre, {})
         self.refusal(r.ORDER, s.pregrid)
-        s.lock()
+        self.refusal(r.ORDER, s.lock)
+        self.refusal(r.REUSE, start, s.spent)
+        s = locked()
         self.refusal(r.ORDER, s.manifest)
         self.refusal(r.ORDER, s.release, "predictor", s.blind, {})
+        self.refusal(r.REUSE, start, s.spent)
+        s = locked()
         self.refusal(r.CHANGE, s.release, "holder", pre, {})
+        self.refusal(r.REUSE, start, s.spent)
 
     def test_redacted_order_independent_forecasts_and_distinct_commits(self):
         base = locked()
@@ -173,9 +179,37 @@ class TestCustody(unittest.TestCase):
         updated["notebook"]["additional"] = "f" * 64
         with patch.object(r, "exposures", return_value=updated):
             self.refusal(r.CHANGE, s.release, "holder", s.blind, r.synthetic_outcomes())
+        self.refusal(r.REUSE, start, s.spent)
+        s = locked()
         s.release("holder", s.blind, r.synthetic_outcomes())
         with patch.object(r, "score", swapped):
             self.refusal(r.CHANGE, s.manifest)
+
+    def test_mutable_roster_cannot_redirect_exposure(self):
+        s = locked()
+        s.roster[0]["lot"] = "other"
+        self.refusal(r.CHANGE, s.release, "holder", s.blind, r.synthetic_outcomes())
+        self.assertEqual(s.spent, {v for row in roster() for v in row.values()})
+        for invalid in (None, {}, "AB"):
+            self.refusal(r.LEAK, r.Custody, invalid, set())
+
+    def test_concurrent_release_and_score_once(self):
+        s = locked()
+
+        def attempt(op):
+            try:
+                op()
+            except r.DomainError as err:
+                self.assertEqual(err.detail["refusal"], r.ORDER)
+                return False
+            return True
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            def submit():
+                s.release("holder", s.blind, r.synthetic_outcomes())
+
+            self.assertEqual(sum(pool.map(attempt, [submit, submit])), 1)
+            self.assertEqual(sum(pool.map(attempt, [s.manifest, s.manifest])), 1)
 
     def test_spent_across_sessions_and_device_renaming(self):
         spent = set()

@@ -23,6 +23,12 @@ def design(mode="clear"):
     dead = dict.fromkeys(c.ARMS, "30")
     if mode == "mass":
         dead["dry_binary"] = "14"
+    # Generate the same synthetic specific energies on the frozen whole-device basis.
+    for block in req["pilot"]:
+        for arms in block["values"].values():
+            for arm, (heat, mass) in arms.items():
+                whole = 100 + F(dead[arm])
+                arms[arm] = [str(F(heat) * whole / F(mass)), str(whole)]
     return {"design": req, "pitch": "half", "dead_g": dead}
 
 
@@ -133,6 +139,14 @@ class TestComparison(unittest.TestCase):
         self.assertTrue(lock["unresolved"])
         self.assertFalse(lock["devices"])
 
+    def test_pilot_must_match_each_device_mass(self):
+        for name in ("candidate", "dry_binary", "actuation_only"):
+            req = design("mass")
+            row = req["design"]["pilot"][-1]["values"][c.BATHS[-1]][name]
+            row[:] = [str(F(row[0]) / 2), str(F(row[1]) / 2)]
+            with self.subTest(name=name), self.assertRaisesRegex(c.DomainError, "pilot whole mass"):
+                c.freeze(**req)
+
     def test_lock_and_matched_hardware(self):
         for mode in ("mass", "arm", "work", "tail", "omit", "pitch", "reuse", "blank", "limit"):
             args = example()
@@ -182,6 +196,40 @@ class TestComparison(unittest.TestCase):
         with self.assertRaises(c.DomainError):
             session.compare(**broken)
         with self.assertRaises(c.DomainError):
+            session.compare(**args)
+
+    def test_failed_lock_and_foreign_units_remain_spent(self):
+        for bad in ("request", "commitment"):
+            args = example()
+            session = c.Openings()
+            with self.assertRaises(c.DomainError):
+                session.compare(**dict(args, **{bad: None}))
+            with self.assertRaisesRegex(c.DomainError, "reused open cohort"):
+                session.compare(**args)
+        session = c.Openings()
+        session.claim({("device", "known")})
+        with self.assertRaisesRegex(c.DomainError, "reused"):
+            session.claim(c.identities({"known": {"trace": {"device": "other"}}}))
+        with self.assertRaisesRegex(c.DomainError, "reused"):
+            session.claim({("device", "other")})
+
+    def test_nested_delivery_still_identifies_units(self):
+        data = [{"moved": [{"pitch36-abc": {"trace": {"device": "other", "blank": "b"}}}]}]
+        ids = c.identities(data)
+        self.assertEqual(ids, {("device", "pitch36-abc"), ("device", "other"), ("blank", "b")})
+        data.append(data)
+        self.assertEqual(c.identities(data), ids)
+
+    def test_nonfinite_received_before_digest_failure(self):
+        args = example()
+        row = next(iter(args["release"].values()))
+        session = c.Openings()
+        original = row["state"]
+        row["state"] = float("nan")
+        with self.assertRaisesRegex(c.DomainError, "unreadable disclosure"):
+            session.compare(**args)
+        row["state"] = original
+        with self.assertRaisesRegex(c.DomainError, "reused"):
             session.compare(**args)
 
     def test_conflicting_concurrent_openings_consume_one_cohort(self):

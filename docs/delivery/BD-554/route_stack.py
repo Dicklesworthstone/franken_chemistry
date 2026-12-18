@@ -86,6 +86,7 @@ def schedule(bath, nonce):
         "work_in_J": "2",
         "matched_blank_work_J": "2",
         "terminal_s": "120",
+        "max_residual_width_J_active_g": str(history.WIDTH["heat_J_g"]),
         "physical_budget": None,
         "minimum_gain_J_device_g": None,
         "reserved": "quarter",
@@ -143,6 +144,11 @@ def schedule(bath, nonce):
 
 def difference(a, b):
     return a[0] - b[1], a[1] - b[0]
+
+
+def closure(interval):
+    lo, hi = interval
+    return lo <= 0 <= hi and hi - lo <= history.WIDTH["heat_J_g"]
 
 
 def residual(values, weights):
@@ -209,7 +215,7 @@ def replay(bath, nonce, commitment, records):
     whole = values("60", "device")
     late = values("terminal", "active")
     early_d, late_d = (residual(v, weights) for v in (active, late))
-    blank_ok = all(v[BLANK][0] <= 0 <= v[BLANK][1] for v in (active, late))
+    blank_ok = all(closure(v[BLANK]) for v in (active, late))
     best = max(CONTROLS, key=lambda k: whole[k][1])
     ties = [k for k in CONTROLS if whole[k][1] == whole[best][1]]
 
@@ -221,7 +227,7 @@ def replay(bath, nonce, commitment, records):
         gap = difference(whole[arm], best_limits(whole))
         final = difference(late[arm], late["isolated"])
         common = all(state == "common_liquid" for k, state in states.items() if k == arm or k in CONTROLS)
-        compatible = common and late_d[0] <= 0 <= late_d[1] and final[0] <= 0 <= final[1]
+        compatible = common and closure(late_d) and closure(final)
         comparisons[arm] = {
             "uptake_J_device_g": trace.strings(whole[arm]),
             "limiting_controls": list(ties),
