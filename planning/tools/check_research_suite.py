@@ -1,17 +1,17 @@
 """Run offline research tests and any explicitly requested local source replays."""
 import argparse
-from concurrent.futures import ProcessPoolExecutor
-from hashlib import sha256
 import io
 import json
-from math import isfinite
 import os
-from pathlib import Path
 import subprocess
 import sys
-from time import monotonic
 import unittest
 import xml.etree.ElementTree as ET
+from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
+from math import isfinite
+from pathlib import Path
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
@@ -29,6 +29,12 @@ REPLAYS = {
     "pressure-joint": ROOT / "docs/delivery/BD-554/pressure_transfer.py",
     "clearing": ROOT / "docs/delivery/BD-554/clearing_score.py",
     "clearing-transfer": ROOT / "docs/delivery/BD-554/clearing_transfer.py",
+    "clearing-order": ROOT / "docs/delivery/BD-554/route_order.py",
+    "clearing-offsets": ROOT / "docs/delivery/BD-554/route_offsets.py",
+    "clearing-exchange": ROOT / "docs/delivery/BD-554/route_exchange.py",
+    "clearing-reciprocity": ROOT / "docs/delivery/BD-554/route_reciprocity.py",
+    "clearing-stability": ROOT / "docs/delivery/BD-554/route_liquid_split.py",
+    "density-pressure": ROOT / "docs/delivery/BD-554/route_pressure.py",
     "lipid": ROOT / "docs/delivery/BD-554/lipid_score.py",
     "lipid-window": ROOT / "docs/delivery/BD-554/lipid_window.py",
     "lipid-physics": ROOT / "docs/delivery/BD-554/lipid_physics.py",
@@ -112,6 +118,12 @@ REPORT_HASHES = {
     "pressure-joint": "d21ad59069caefde8087b623e54673c550f84a4b2851dcc8580e339e25c24320",
     "clearing": "390a4178be71044e0e5bed982840af66f5bbe3a8933fd5b675cd9a6d9613c24c",
     "clearing-transfer": "29c3b9536d355518915b937f4d3ce878157d7e71d5d2e86769ae93f2037c0060",
+    "clearing-order": "eb33c5bfb95e5d5a96773b34cc947a54754bde507ff017fd443369d425325a5b",
+    "clearing-offsets": "e883193d1fb5fed879889f253637e4196319944e24ed4d8bd37dbb8ff5d670ed",
+    "clearing-exchange": "6b80242b60d9dada2fde70072cb96175e922887888a6675511be07165f0503e5",
+    "clearing-reciprocity": "44915ac837540c75b28e16818eaa9e65b2edbca33b10932f2860a10920a2bcf7",
+    "clearing-stability": "a804ec21754aa36e12e42192cc78a8bcaec50098f047454ba4950705b6aa3143",
+    "density-pressure": "51d3fde400f648e295183a1f656188f6da0c767c065e8949961c874b22d9ceab",
     "lipid": "65be3ccdcb6a2e494396bfac70949414ec943983c4b6fda83488acefb8f64346",
     "lipid-window": "45690f376523ef25c32f9290855c6107c44c58b271c6c3f0fafc8db36ac81c8b",
     "lipid-physics": "edc8c5196ad415df49a9355f1b32f64fe0c8f58b9f0cbf385a3b7ea67ef8b04b",
@@ -275,6 +287,8 @@ def replay_sources(name, workspace):
         command.append("--sources")
     elif name == "diacid":
         command.append("--audit")
+    elif name in ("clearing-order", "clearing-offsets", "clearing-exchange", "clearing-reciprocity", "clearing-stability"):
+        command.append("--exposed")
     elif name in ("wax", "wax-ternary", "solute", "solute-heat", "transfer", "bath", "blend-challenge"):
         command.append("score")
     elif name in ("bath-audit", "bath-compare", "bath-direct"):
@@ -316,7 +330,7 @@ def replay_sources(name, workspace):
         command.extend(["--assay", "0.06", "0.07", "--assay-error", ".01", "--identified-solid", "1-dodecanol"])
     try:
         result = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, timeout=300)
+                                stderr=subprocess.DEVNULL, timeout=300, check=False)
     except subprocess.TimeoutExpired:
         return "source replay timed out"
     except OSError:
@@ -328,8 +342,14 @@ def replay_sources(name, workspace):
     return check_output(name, result.stdout)
 
 
+# These five original drivers perform their own comparisons and produce console output.
+SELF_CHECKING = frozenset({"thermal", "crystal", "acoustic", "liquid-response", "ternary-response"})
+
+
 def check_output(name, raw):
     """Preserve substantive comparisons as well as full-report locks."""
+    if name not in REPLAYS:
+        return "unknown replay"
     if name in REPORT_HASHES or name in ("acid", "surface", "contact"):
         try:
             report = read_report(raw)
@@ -347,9 +367,8 @@ def check_output(name, raw):
         if name == "acid-sources" and (report.get("matched_book_rows") != 3
                                        or report.get("independently_identified_lots") != 0):
             return "expected three source rows with no independently identified lots"
-        if name in REPORT_HASHES:
-            if sha256(raw).hexdigest() != REPORT_HASHES[name]:
-                return f"{name} comparison differs from the recorded replay"
+        if name in REPORT_HASHES and sha256(raw).hexdigest() != REPORT_HASHES[name]:
+            return f"{name} comparison differs from the recorded replay"
         if name == "surface":
             expected = {}
             for lock, output in (("freeze", "forecast"), ("phase", "bubbles"), ("transfer", "transfer"), ("opt", "opt")):
@@ -366,6 +385,8 @@ def check_output(name, raw):
                 return "expected the four original surface forecasts under retrospective masking"
         if name == "acid":
             return compare_archive(report, THERMAL / "acid-checks.json", "acid")
+    elif name not in SELF_CHECKING:
+        return f"missing recorded replay for {name}"
     return None
 
 

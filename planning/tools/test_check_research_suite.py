@@ -1,13 +1,14 @@
 """Exercise the local replay failure path without including any source data."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,7 +32,7 @@ class LocalReplays(unittest.TestCase):
             with self.subTest(reason=reason):
                 # An existing output directory also prevents recursive discovery on a regression.
                 result = subprocess.run([sys.executable, "-IB", suite.__file__, "--junit", self.workspace, *args],
-                                        capture_output=True, text=True, timeout=10)
+                                        capture_output=True, text=True, timeout=10, check=False)
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(reason, result.stderr)
                 self.assertNotIn(str(self.workspace), result.stderr)
@@ -80,9 +81,21 @@ class LocalReplays(unittest.TestCase):
             self.assertIn("unreadable", reason)
             self.assertNotIn(str(self.workspace), reason)
 
+    def test_missing_report_lock_does_not_downgrade_a_comparison(self):
+        self.assertIn("unknown", suite.check_output("unknown", b"{}"))
+        specialized = {"acid", "surface", "contact"}
+        self.assertEqual(suite.REPLAYS.keys() - suite.REPORT_HASHES.keys(), suite.SELF_CHECKING | specialized)
+        self.assertFalse(suite.REPORT_HASHES.keys() - suite.REPLAYS.keys())
+        with patch.dict(suite.REPORT_HASHES):
+            suite.REPORT_HASHES.pop("clearing-offsets")
+            self.assertIn("missing recorded replay", suite.check_output("clearing-offsets", b"{}"))
+
     def test_source_summary_alone_cannot_establish_reproduction(self):
-        summary = dict(colour="Estimated", admitted=False, grants=[], matched_book_rows=3,
-                       independently_identified_lots=0)
+        summary = {"colour": "Estimated", "admitted": False, "grants": [], "matched_book_rows": 3,
+                   "independently_identified_lots": 0}
+        for name in ("clearing-order", "clearing-offsets", "clearing-exchange", "clearing-reciprocity",
+                     "clearing-stability", "density-pressure"):
+            self.assertIn("recorded replay", suite.check_output(name, json.dumps(summary).encode()))
         self.assertIn("recorded replay", suite.check_output("acid-sources", json.dumps(summary).encode()))
         summary["independently_identified_lots"] = 1
         self.assertIn("no independently identified", suite.check_output("acid-sources", json.dumps(summary).encode()))
@@ -94,7 +107,8 @@ class LocalReplays(unittest.TestCase):
                      "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms",
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",
-                     "clearing", "clearing-transfer",
+                     "clearing", "clearing-transfer", "clearing-order", "clearing-offsets",
+                     "clearing-exchange", "clearing-reciprocity", "clearing-stability", "density-pressure",
                      "lipid", "lipid-window", "lipid-physics", "wax", "wax-contrast", "wax-bath",
                      "wax-ternary", "wax-weights", "wax-order", "solute", "solute-order", "solute-heat",
                      "transfer", "transfer-recheck", "transfer-order", "transfer-anchor",
