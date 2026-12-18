@@ -198,6 +198,41 @@ class CommandTests(unittest.TestCase):
                         for x, y in zip(match["offset_K"][sensor], bounds, strict=True):
                             self.assertAlmostEqual(x, y, places=12)
 
+    def test_failing_stability_does_not_discard_the_free_comparison(self):
+        doc = replay["replay"](.008, case=39, take=["1:probe_center:60", "1:rest_face:300",
+                                                  "2:probe_center:300"])["readings"]
+        doc["source"] = "Illustrative case 39 with opposite 0.006 K uniform probe errors"
+        doc["samples"][0]["uniform_K"] += .006
+        doc["samples"][2]["uniform_K"] -= .006
+        raw = json.dumps(doc)
+        baseline = self.invoke("--readings", "-", "--between", stdin=raw)
+        args = "--readings", "-", "--offset-K", ".008"
+        self.invoke(*args, "--between", stdin=raw, status=2)
+        for flags in ((), ("--between",), ("--check-resistance", ".0335")):
+            out = self.invoke(*args, "--both", *flags, stdin=raw, status=2)
+            fixed = out["fixed_sensors"]
+            self.assertEqual(fixed["refusal"], out["refusal"])
+            self.assertNotIn("last_use", fixed)
+            self.assertNotIn("schedule", fixed)
+            self.assertEqual(fixed["free_error_plan"], baseline["fixed_sensors"]["plan"])
+            for key in ("last_use", "case_indices", "minimum_gain_J_m2", "maximum_gain_J_m2"):
+                self.assertEqual(fixed["free_error"][key], baseline["fixed_sensors"][key])
+            if "between" in out:
+                self.assertEqual(out["between"]["refusal"], out["refusal"])
+                self.assertEqual(out["between_free_error"], baseline["between"])
+            if "direct" in out:
+                combined = out["direct"]["combined"]
+                self.assertEqual(combined["refusal"], out["refusal"])
+                self.assertIn(39, combined["free_error"]["case_indices"])
+        doc["samples"][0]["uniform_K"] = 350
+        out = self.invoke(*args, "--both", "--between", stdin=json.dumps(doc), status=2)
+        self.assertEqual(out["fixed_sensors"]["free_error"]["refusal"], out["refusal"])
+        self.assertEqual(out["between_free_error"]["refusal"], out["refusal"])
+        doc["samples"][0]["use"] = 3
+        invalid = self.invoke(*args, "--both", "--between", stdin=json.dumps(doc), status=2)
+        self.assertNotIn("fixed_sensors", invalid)
+        self.assertNotIn("between_free_error", invalid)
+
     def test_only_an_interior_fit_survives(self):
         doc = replay["replay"](.0095, case=39, take=["1:probe_center:60"])["readings"]
         doc["source"] = "Illustrative midpoint between cases 39 and 51, rounded to eight places"
@@ -207,6 +242,9 @@ class CommandTests(unittest.TestCase):
         self.invoke(*args, stdin=json.dumps(doc), status=2)
         out = self.invoke(*args, "--between", stdin=json.dumps(doc))
         self.assertEqual(out["fixed_sensors"]["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        paired = self.invoke(*args, "--between", "--both", stdin=json.dumps(doc))
+        self.assertEqual(paired["between"], out["between"])
+        self.assertIn("last_use", paired["fixed_sensors"]["free_error"])
         self.assertEqual({s["fit_grid"] for s in out["between"]["intervals"]}, {0, 1})
         for interval in out["between"]["intervals"]:
             if interval["fit_grid"] == 1 and interval["cases"] == [39, 51]:

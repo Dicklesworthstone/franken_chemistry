@@ -2670,6 +2670,13 @@ points. Inspect `cases[].points` and `cases[].between` for the two gain ranges o
 fit. To compare your own schedule, replace `--centres` with `--take` and the times below.
 
 For your own measurements replace `--case 39 --both --centres` with `--readings readings.json`.
+Add `--both` to keep the free-error comparison even if the assumed thermometer stability
+rules out every fit. Inspect `fixed_sensors.free_error`, `between_free_error` with
+`--between`, and `direct.combined.free_error` with `--check-resistance`. Each comparison
+uses the same readings. If the requested fixed model still has no fit after the requested
+calculation, the command returns a refusal and exits 2 even when free error fits. Check
+drift against an independent reference before choosing an error model.
+
 Use `--between` alone for a quick sensitivity check. The paired readings constrain **one**
 resistance on a single grid throughout. Each interval joins adjacent cases at fixed mixing
 law, freezing time and buried interface. Both articles must fit, with one fixed offset per

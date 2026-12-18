@@ -88,7 +88,33 @@ def segment_model(base, grids):
     return segments["Segments"](base, grids)
 
 
-def solve_resistance(base, grids, samples, offset, resistance):
+def no_fit(error, offset):
+    return {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": str(error), "fixed_offset_K": offset,
+            "repair": "Check thermometer drift and contact resistance independently. Measure both third-contact heats."}
+
+
+def sampled(grids, error, offset, samples, *, both, plan=False, centres=False):
+    try:
+        return offsets["compare"](grids, error, offset, samples, plan=plan, both=both and plan, centres=centres)
+    except offsets["NoFit"] as err:
+        if not both:
+            raise
+        result = no_fit(err, offset)
+    # A fixed sensor can fail even when each individual reading is in bounds.
+    # Retain the comparison on exactly these observations, without a joint plan.
+    try:
+        free = offsets["compare"](grids, error, 0, samples, plan=plan)
+    except offsets["NoFit"] as err:
+        result["free_error"] = no_fit(err, 0)
+    else:
+        result["free_error"] = {k: free[k] for k in ("case_indices", "last_use",
+                                                     "minimum_gain_J_m2", "maximum_gain_J_m2")}
+        if plan:
+            result["free_error_plan"] = free["plan"]
+    return result
+
+
+def solve_resistance(base, grids, samples, offset, resistance, *, both=False):
     """Add one real solver knot and compare the observations to the enlarged set of histories."""
     faces = base["study"]["face_grid_m2K_W"]
     check(type(resistance) in (int, float) and min(faces) < resistance < max(faces) and resistance not in faces,
@@ -108,7 +134,9 @@ def solve_resistance(base, grids, samples, offset, resistance):
     for (gains, signals), (new_gains, new_signals) in zip(grids, extra, strict=True):
         check(signals.keys() == new_signals.keys(), "additional resistance changes resolved sampling times")
         merged.append((gains + new_gains, {k: old + new_signals[k] for k, old in signals.items()}))
-    combined = offsets["compare"](merged, design["error_K"], offset, samples)
+    combined = sampled(merged, design["error_K"], offset, samples, both=both)
+    if "refusal" in combined:
+        return {"face_resistance_m2K_W": resistance, "combined": combined}
     first = len(base["cases"])
     keys = sorted((s["use"], s["channel"], s["time_s"]) for s in samples)
     alternatives = []
@@ -173,26 +201,28 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
     samples = study["paired_samples"](readings, base["specimen"], profile, test)
     result["readings"] = readings
     try:
-        result["fixed_sensors"] = offsets["compare"](grids, error, offset, samples, plan=True, both=both,
-                                                    centres=centres and case is None)
+        result["fixed_sensors"] = sampled(grids, error, offset, samples, plan=True, both=both,
+                                          centres=centres and case is None)
     except offsets["NoFit"] as err:
         if not between and resistance is None:
             raise
         result["fixed_sensors"] = {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": str(err),
                                    "repair": "Check additional resistances and measure contact resistance independently."}
     if resistance is not None:
-        result["direct"] = solve_resistance(base, grids, samples, offset, resistance)
+        result["direct"] = solve_resistance(base, grids, samples, offset, resistance, both=both)
     if between:
         model = segment_model(base, grids)
         try:
             result["between"] = model.describe(samples, offset)
         except model.NoFit as err:
-            if resistance is None:
+            if not both and resistance is None:
                 raise
-            result["between"] = {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": str(err),
-                                 "repair": "Compare the simulated readings with measured contact resistance."}
-        if both and "refusal" not in result["between"]:
-            result["between_free_error"] = model.describe(samples, 0)
+            result["between"] = no_fit(err, offset)
+        if both:
+            try:
+                result["between_free_error"] = model.describe(samples, 0)
+            except model.NoFit as err:
+                result["between_free_error"] = no_fit(err, 0)
         decision = result["fixed_sensors"].get("last_use")
         if decision in ("positive", "nonpositive") and result["between"].get("last_use") == "ambiguous":
             proposal = model.opposing_point(model.fit(samples, offset), decision)
@@ -215,6 +245,12 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
             result["direct"] = {"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN",
                                 "reason": "no interior opposing point for a definite sampled sign",
                                 "repair": "Measure the contact resistance and both third-contact heats."}
+    # An interpolated fit can exist without a sampled fit. A direct solve
+    # can likewise add a new fit. Never replace the requested model by a
+    # successful free-error comparison when deciding the command status.
+    primary = result["direct"]["combined"] if resistance is not None else result.get("between", result["fixed_sensors"])
+    if "refusal" in primary:
+        result.update({k: primary[k] for k in ("refusal", "reason", "repair")})
     return result
 
 
@@ -222,7 +258,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--offset-K", default="0", help="fixed component of the 0.010 K error per article and channel")
     cli.add_argument("--both", action="store_true",
-                     help="choose one schedule preserving separable comparisons at the given offset and at zero")
+                     help="plan at both offsets or also report free error when the requested offset has no fit")
     cli.add_argument("--centres", action="store_true",
                      help="also preserve full-schedule decisions at unperturbed finer-grid readings (retrospective)")
     cli.add_argument("--between", action="store_true",
@@ -244,6 +280,8 @@ def main():
                         resistance=None if args.check_resistance is None else float(args.check_resistance),
                         check_opposite=args.check_opposite)
         print(json.dumps(result, allow_nan=False))
+        if "refusal" in result:
+            return 2
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError,
             ImportError, subprocess.SubprocessError, RuntimeError) as err:
         print(json.dumps({"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": str(err),
