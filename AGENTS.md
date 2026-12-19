@@ -1,5 +1,8 @@
 # AGENTS.md — franken_chemistry
 
+**Use Eidetic Engine (`ee`) before starting work and before handoff.** Resume the workspace and retrieve the
+relevant research history first. See [Memory](#memory-ee-eidetic-engine-cli) for commands.
+
 > Guidelines for AI coding agents working in this repository. Initial **partial SR0 kernels** now exist in
 > `crates/`; `docs/implementation/SR0.md` records their scope and verification. The specification remains
 > `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. Bead BD-003 (repository skeleton, plan §56) owns the final form
@@ -168,6 +171,12 @@ ee decide record "<topic>" --chosen <x> --alternative <y> --rationale "<why>" --
 - Levels: `working` for task scratch, `episodic` for events and decisions, `semantic` for project facts,
   `procedural` for rules and anti-patterns.
 - Record the outcome in the same tick you use a memory.
+- The owner's research goal is to derive phase behavior from molecular structures and fundamental physics.
+  Keep measured inputs, calibrated comparisons and predictions from structure alone distinct. Before a new
+  test, check prior exposure and record the forecast and scoring rule before retrieving results.
+- Link each investigation in `ee` to its long-range goal and Bead. Record the physical assumptions, code
+  revision, inputs, decisive tests, negative results, limitations and next experiment. Preserve failed
+  forecasts when updating a hypothesis. Track task status in `br` and keep restricted payloads out of memory.
 - Exit 8 means run `ee migrate run --workspace "$W"`. Exit 10 means a wrong path: never `ee init` reflexively.
 - `ee preflight check` is advisory only; never wire it into a blocking hook.
 
