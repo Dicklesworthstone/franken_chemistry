@@ -1,7 +1,12 @@
 """Exercise the priority-wording review against public sources and planted claims."""
+import io
+import os
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_novelty as review
@@ -34,6 +39,30 @@ class Wording(unittest.TestCase):
         self.assertEqual(len(altered), len(hits) + 1)
         with self.assertRaisesRegex(ValueError, "unreviewed"):
             review.check("notebook", altered, self.approved)
+
+    def test_the_command_exits_1_for_a_claim_added_to_a_copy_of_a_notebook_page(self):
+        folder = TemporaryDirectory(prefix="fchem-novelty-", dir=os.getenv("BIG_SCRATCH"))
+        self.addCleanup(folder.cleanup)
+        book = Path(folder.name)
+        for path in review.BOOK.rglob("*"):
+            if path.suffix in (".md", ".html") and path.is_file():
+                copy = book / path.relative_to(review.BOOK)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_bytes(path.read_bytes())
+
+        def run():
+            out, err = io.StringIO(), io.StringIO()
+            with (mock.patch.object(review, "BOOK", book), mock.patch.object(review, "LOG", book / review.LOG.name),
+                  mock.patch.object(sys, "argv", ["check_novelty.py", "--no-log"]),
+                  redirect_stdout(out), redirect_stderr(err)):
+                return review.main(), err.getvalue()
+
+        self.assertEqual(run(), (0, ""))
+        page = book / "surface/RESULTS.md"
+        page.write_text(page.read_text() + "\n\nThis is an unprecedented coating.\n")
+        status, message = run()
+        self.assertEqual(status, 1)
+        self.assertIn("notebook: unreviewed priority wording", message)
 
     def test_changing_a_disclaimer_with_the_same_hit_count_is_rejected(self):
         before = [("study.html", "No new substance was isolated.")]
