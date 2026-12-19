@@ -8,8 +8,15 @@
 #
 # Extractors: claims-rows, tolerance-entries, oc-record (gate and optional arm), id-lines (first token per line),
 # tsv-first-column (vvreg: ids),
-# tsv-keys (rows = ["kind:column"]), toml-rows (rows = ["table:key", "a.b[]"]), json-keys (rows = ["dotted.path"];
-# strict JSON, so a repeated object key is unresolvable).
+# tsv-keys (rows = ["kind:column"]), tsv-header (a TSV with a header line; rows = the key columns, and every column name
+# is an identity too), toml-rows (rows = ["table:key", "table:k1+k2", "a.b[]", "a.b.*"]; `.*` is the keys of a table),
+# json-keys (rows = ["dotted.path"]; strict JSON, so a repeated object key is unresolvable), md-outline (headings, and
+# the first cell of each table row under its heading).
+#
+# registries/status_fields.toml and registries/test_liveness.toml are lint allowlists. Their lints refuse an entry that
+# excuses nothing, so an entry leaves when its code is fixed. `check-non-deletion` runs the same lint on the candidate:
+# a removed entry passes only when the lint no longer finds what it excused. Their row spec must stay exactly
+# "allow:package+file+name"; under any other spec a removed entry is a deletion.
 # A path may end in /<prefix>*<suffix> to cover every such file of one directory. `producer` names a file that must
 # exist and keep naming the registry's file name. Keyed rows are counted, so a key repeated on n rows (a rekey table's
 # added_axis lines) is n identities; a row whose extractor changes is judged under the base's extractor as well.
@@ -284,3 +291,40 @@ path = "docs/delivery/wedge-1-manifest.json"
 extractor = "json-keys"
 rows = ["claim_keys"]
 producer = "xtask/src/check_chem_claims/wedge_manifest.rs"
+
+# FW-56, FW-58.01 and FW-60.04 registries (BD-027.22).
+[[registry]]
+path = "registries/claim_statements.toml"
+extractor = "toml-rows"
+rows = ["pack.*", "statement.*"]
+
+[[registry]]
+path = "registries/trust_model.toml"
+extractor = "toml-rows"
+rows = ["component.*", "uses.*"]
+
+[[registry]]
+path = "registries/status_fields.toml"
+extractor = "toml-rows"
+rows = ["allow:package+file+name"]
+producer = "xtask/src/check_status_fields.rs"
+
+[[registry]]
+path = "registries/test_liveness.toml"
+extractor = "toml-rows"
+rows = ["allow:package+file+name"]
+producer = "xtask/src/check_test_liveness.rs"
+
+[[registry]]
+path = "crates/fchem-xcheck/data/ciaaw-2024-second.tsv"
+extractor = "tsv-header"
+rows = ["symbol", "Z"]
+
+[[registry]]
+path = "crates/fchem-xcheck/data/codata-2022-mu.tsv"
+extractor = "tsv-header"
+rows = ["symbol"]
+
+[[registry]]
+path = "crates/fchem-xcheck/data/SOURCES.md"
+extractor = "md-outline"

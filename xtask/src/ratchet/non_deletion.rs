@@ -17,6 +17,10 @@
 //! row's extractor changes, deletions are judged under the base's extractor as well as the candidate's, so a weaker
 //! extractor cannot hide one.
 //!
+//! The lint allowlists ([`EXCEPTIONS`]) are the one kind of row that may leave: their lints refuse an entry that
+//! excuses nothing, so an entry must go when its code is fixed. A removed entry passes only when its own lint, run on
+//! the candidate, no longer finds what it excused ([`StillFound`]); otherwise it is a deletion like any other.
+//!
 //! Contract shrink reuses `check-contracts`' CGR-07 rules ([`crate::check_contracts::check_file_shrink`],
 //! [`crate::check_contracts::check_section_shrinks`]) with a wider move set ([U] default of BD-060.03): a removed line
 //! counts as moved when it appears verbatim in any other `CONTRACT.md`, contract part or `docs/**.md` of the candidate.
@@ -35,6 +39,25 @@ use crate::registry_toml::TomlValue;
 
 /// Path → text at one revision.
 pub type Tree = BTreeMap<String, String>;
+
+/// The lint allowlists, whose entries retire with the code they excuse.
+pub const EXCEPTIONS: [&str; 2] = [
+    crate::check_status_fields::ALLOWLIST,
+    crate::check_test_liveness::ALLOWLIST,
+];
+
+/// The row spec an allowlist must be keyed by for its entries to retire.
+pub const EXCEPTION_KEY: &str = "allow:package+file+name";
+
+/// The identity [`EXCEPTION_KEY`] gives an allowlist entry, and the finding it excuses.
+#[must_use]
+pub fn exception_id(package: &str, file: &str, name: &str) -> String {
+    format!("allow:{package}::{file}::{name}")
+}
+
+/// For a path of [`EXCEPTIONS`], the [`exception_id`] of everything its lint finds in the candidate with no
+/// allowlist applied. `None` or an error retires nothing.
+pub type StillFound<'a> = &'a dyn Fn(&str) -> Option<Result<BTreeSet<String>, String>>;
 
 /// The coverage inventory.
 pub const INVENTORY: &str = "registries/non_deletion.toml";
@@ -65,8 +88,13 @@ pub enum Extractor {
     TsvFirstColumn,
     /// Kind-tagged TSV records (`kind:col`): a line whose first column is `kind` is identified by column `col`.
     TsvKeys(Vec<String>),
-    /// TOML table arrays keyed by a field (`table:key`) and string arrays at a dotted path (`a.b[]`).
+    /// A TSV with a header line: every column name, and every row under its values in the listed columns.
+    TsvHeader(Vec<String>),
+    /// TOML table arrays keyed by one or more fields (`table:key`, `table:k1+k2`), string arrays at a dotted path
+    /// (`a.b[]`) and the keys of the table at a dotted path (`a.b.*`).
     TomlRows(Vec<String>),
+    /// A Markdown file's headings, and the first cell of every table row under its heading.
+    MdOutline,
     /// The keys of JSON objects at dotted paths.
     JsonKeys(Vec<String>),
 }
@@ -196,17 +224,22 @@ pub fn parse_inventory(text: &str) -> Result<BTreeMap<String, Coverage>, String>
             "id-lines" => Extractor::IdLines,
             "tsv-first-column" => Extractor::TsvFirstColumn,
             "tsv-keys" => Extractor::TsvKeys(specs()?),
+            "tsv-header" => Extractor::TsvHeader(specs()?),
+            "md-outline" => Extractor::MdOutline,
             "toml-rows" => Extractor::TomlRows(specs()?),
             "json-keys" => Extractor::JsonKeys(specs()?),
             other => return Err(format!("{at}: unknown extractor `{other}`")),
         };
         if !matches!(
             extractor,
-            Extractor::TomlRows(_) | Extractor::JsonKeys(_) | Extractor::TsvKeys(_)
+            Extractor::TomlRows(_)
+                | Extractor::JsonKeys(_)
+                | Extractor::TsvKeys(_)
+                | Extractor::TsvHeader(_)
         ) && t.contains_key("rows")
         {
             return Err(format!(
-                "{at}: `rows` applies to toml-rows, tsv-keys and json-keys only"
+                "{at}: `rows` applies to toml-rows, tsv-keys, tsv-header and json-keys only"
             ));
         }
         let producer = t
@@ -353,6 +386,84 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
             }
             out.uncovered_tables.extend(unkeyed);
         }
+        Extractor::TsvHeader(keys) => {
+            let mut lines = text
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| !l.trim().is_empty() && !l.starts_with('#'));
+            let (_, header) = lines.next().ok_or("no header line")?;
+            let names: Vec<&str> = header.split('\t').collect();
+            for (i, name) in names.iter().enumerate() {
+                if name.trim().is_empty() || names[..i].contains(name) {
+                    return Err(format!(
+                        "column {i} of the header is empty or repeated: `{name}`"
+                    ));
+                }
+                out.ids.insert(format!("column:{name}"));
+            }
+            let cols = keys
+                .iter()
+                .map(|k| {
+                    names
+                        .iter()
+                        .position(|n| n == k)
+                        .ok_or_else(|| format!("the header has no key column `{k}`"))
+                })
+                .collect::<Result<Vec<usize>, String>>()?;
+            for (n, line) in lines {
+                let cells: Vec<&str> = line.split('\t').collect();
+                if cells.len() != names.len() {
+                    return Err(format!(
+                        "line {}: {} cells under {} columns",
+                        n + 1,
+                        cells.len(),
+                        names.len()
+                    ));
+                }
+                let id: Vec<&str> = cols.iter().map(|&c| cells[c].trim()).collect();
+                if id.iter().any(|v| v.is_empty()) {
+                    return Err(format!("line {}: an empty key cell", n + 1));
+                }
+                counted.insert(&mut out.ids, format!("row:{}", id.join("::")));
+            }
+        }
+        Extractor::MdOutline => {
+            let (mut fence, mut section, mut table_line) = (None, String::new(), 0);
+            for line in text.lines() {
+                let t = line.trim();
+                let marker = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
+                if fence.is_some() || marker.is_some() {
+                    match fence {
+                        None => fence = marker,
+                        Some(open) if marker == Some(open) => fence = None,
+                        Some(_) => {}
+                    }
+                    table_line = 0;
+                    continue;
+                }
+                let title = t.trim_start_matches('#');
+                if title.len() < t.len() && title.starts_with(' ') {
+                    title.trim().clone_into(&mut section);
+                    counted.insert(&mut out.ids, format!("heading:{section}"));
+                }
+                let Some(row) = t.strip_prefix('|') else {
+                    table_line = 0;
+                    continue;
+                };
+                table_line += 1;
+                // The header and the delimiter line come first.
+                if table_line > 2 {
+                    let cell = row.split('|').next().unwrap_or("").trim();
+                    counted.insert(&mut out.ids, format!("row:{section}:{cell}"));
+                }
+            }
+            if fence.is_some() {
+                return Err("an unclosed code fence".into());
+            }
+            if out.ids.is_empty() {
+                return Err("no heading or table row".into());
+            }
+        }
         Extractor::TomlRows(specs) => {
             let root = parse_with_decimals(text)?;
             let mut keyed = BTreeSet::new();
@@ -371,9 +482,14 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                             .ok_or_else(|| format!("`{path}` holds a non-string"))?;
                         counted.insert(&mut out.ids, format!("{path}[]:{s}"));
                     }
+                } else if let Some(path) = spec.strip_suffix(".*") {
+                    let t = toml_path(&root, path)
+                        .and_then(TomlValue::as_table)
+                        .ok_or_else(|| format!("`{path}` is not a table"))?;
+                    out.ids.extend(t.keys().map(|k| format!("{path}:{k}")));
                 } else {
                     let (table, key) = spec.split_once(':').ok_or_else(|| {
-                        format!("row spec `{spec}` is neither table:key nor a.b[]")
+                        format!("row spec `{spec}` is none of table:key, a.b[] and a.b.*")
                     })?;
                     keyed.insert(table.to_owned());
                     let Some(v) = root.get(table) else {
@@ -383,11 +499,16 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                         .as_array()
                         .ok_or_else(|| format!("`{table}` is not a table array"))?;
                     for (i, row) in a.iter().enumerate() {
-                        let id = row
-                            .as_table()
-                            .and_then(|t| t.get(key))
-                            .and_then(TomlValue::as_str)
-                            .ok_or_else(|| format!("{table}[{i}] has no string `{key}`"))?;
+                        let id = key
+                            .split('+')
+                            .map(|k| {
+                                row.as_table()
+                                    .and_then(|t| t.get(k))
+                                    .and_then(TomlValue::as_str)
+                                    .ok_or_else(|| format!("{table}[{i}] has no string `{k}`"))
+                            })
+                            .collect::<Result<Vec<_>, String>>()?
+                            .join("::");
                         counted.insert(&mut out.ids, format!("{table}:{id}"));
                     }
                 }
@@ -430,6 +551,8 @@ pub struct RegistryReport {
     pub base_ids: Option<usize>,
     pub now_ids: Option<usize>,
     pub removed: Vec<String>,
+    /// Allowlist entries that left with the code they excused (not deletions).
+    pub retired: Vec<String>,
     pub findings: Vec<Finding>,
 }
 
@@ -513,6 +636,7 @@ fn check_registry(
     base_cov: Option<&Coverage>,
     coverage_removed: bool,
     oc_paths: &mut BTreeMap<String, String>,
+    still_found: StillFound<'_>,
 ) -> RegistryReport {
     let mut rep = RegistryReport {
         path: p.to_owned(),
@@ -608,6 +732,26 @@ fn check_registry(
             removed.extend(bx.ids.difference(&nx.ids).cloned());
         }
     }
+    if after.is_some() && !removed.is_empty() && EXCEPTIONS.contains(&p) {
+        let keyed =
+            |c: &Coverage| c.extractor == Extractor::TomlRows(vec![EXCEPTION_KEY.to_owned()]);
+        match still_found(p) {
+            Some(Ok(found)) if keyed(cov) && base_cov.is_none_or(keyed) => {
+                let (kept, gone): (BTreeSet<_>, BTreeSet<_>) =
+                    removed.into_iter().partition(|id| found.contains(id));
+                removed = kept;
+                rep.retired = gone.into_iter().collect();
+            }
+            Some(Err(e)) => out.push(finding(
+                "cgr-07/unresolvable",
+                p,
+                format!(
+                    "entries were removed and the lint they excuse cannot judge the candidate: {e}"
+                ),
+            )),
+            _ => {}
+        }
+    }
     rep.removed = removed.into_iter().collect();
     if after.is_some() || old.extractor == Extractor::OcRecord {
         for id in &rep.removed {
@@ -628,9 +772,20 @@ fn contract_owner(p: &str) -> &str {
     dir.rsplit('/').next().unwrap_or(dir)
 }
 
-/// Run CGR-07 over a base and a candidate tree.
+/// Run CGR-07 over a base and a candidate tree, retiring no allowlist entry.
 #[must_use]
 pub fn check_non_deletion(base: &Tree, now: &Tree, base_label: &str) -> NdVerdict {
+    check_non_deletion_with(base, now, base_label, &|_| None)
+}
+
+/// [`check_non_deletion`], with the lints' findings on the candidate for the allowlists.
+#[must_use]
+pub fn check_non_deletion_with(
+    base: &Tree,
+    now: &Tree,
+    base_label: &str,
+    still_found: StillFound<'_>,
+) -> NdVerdict {
     let mut v = NdVerdict::default();
     let now_inv = load_inventory(now, "candidate", &mut v.inventory_findings).unwrap_or_default();
     let base_inv = load_inventory(base, "base", &mut v.inventory_findings).unwrap_or_default();
@@ -677,6 +832,7 @@ pub fn check_non_deletion(base: &Tree, now: &Tree, base_label: &str) -> NdVerdic
             coverage_for(&base_inv, p),
             removed_cov.contains(p),
             &mut oc_paths,
+            still_found,
         ));
     }
     let targets: Vec<(&String, &String)> = now.iter().filter(|(k, _)| is_move_target(k)).collect();

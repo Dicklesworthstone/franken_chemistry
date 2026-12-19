@@ -18,7 +18,8 @@ use super::Finding;
 use super::closures::{self, ClosureInput, check_closures, parse_dispositions, parse_issues};
 use super::gate_tolerances::{self, Change, TolInput, check_tolerances};
 use super::non_deletion::{
-    INVENTORY, SEEDS, Tree, check_non_deletion, is_contract, is_protected, parse_inventory,
+    INVENTORY, SEEDS, Tree, check_non_deletion_with, exception_id, is_contract, is_protected,
+    parse_inventory,
 };
 use super::tol_file::{Region, TolFile};
 use crate::check_chem_claims::check::read_gates;
@@ -532,6 +533,37 @@ pub fn base_tree(root: &Path, commit: &str) -> Result<Tree, String> {
     Ok(tree)
 }
 
+/// What the lint behind allowlist `path` finds under `root` with no allowlist applied
+/// ([`super::non_deletion::StillFound`]). A source item the lint could not read is an error: it may hide a finding.
+fn still_found(root: &Path, path: &str) -> Option<Result<BTreeSet<String>, String>> {
+    use crate::{check_status_fields as fields, check_test_liveness as liveness};
+    let judge = |refused: usize, ids: BTreeSet<String>| match refused {
+        0 => Ok(ids),
+        n => Err(format!("{n} source item(s) could not be read")),
+    };
+    if path == fields::ALLOWLIST {
+        Some(fields::load_workspace(root).and_then(|packages| {
+            let r = fields::check(&packages, &[]);
+            let ids = r
+                .findings
+                .iter()
+                .map(|f| exception_id(&f.package, &f.file, &f.name));
+            judge(r.refused.len(), ids.collect())
+        }))
+    } else if path == liveness::ALLOWLIST {
+        Some(liveness::load_workspace(root).and_then(|packages| {
+            let r = liveness::check(&packages, &[]);
+            let ids = r
+                .findings
+                .iter()
+                .map(|f| exception_id(&f.package, &f.file, &f.name));
+            judge(r.refused.len(), ids.collect())
+        }))
+    } else {
+        None
+    }
+}
+
 /// `check-non-deletion` (CGR-07).
 pub fn run_check_non_deletion(
     args: &[String],
@@ -587,7 +619,7 @@ pub fn run_check_non_deletion(
     };
     let mut now = candidate_tree(&root)?;
     fill_from_disk(&root, &base, &mut now)?;
-    let v = check_non_deletion(&base, &now, &label);
+    let v = check_non_deletion_with(&base, &now, &label, &|p| still_found(&root, p));
     let tag = if v.is_ok() { "PASS" } else { "FAIL" };
     let removed: usize = v.registries.iter().map(|r| r.removed.len()).sum();
     let mut text = String::new();
@@ -608,6 +640,9 @@ pub fn run_check_non_deletion(
             n(r.now_ids),
             if r.findings.is_empty() { "" } else { " FAIL" }
         );
+        for id in &r.retired {
+            let _ = writeln!(text, "    retired with the code it excused: {id}");
+        }
     }
     for f in v.findings() {
         let _ = writeln!(text, "  - {f}");
@@ -617,13 +652,14 @@ pub fn run_check_non_deletion(
         .iter()
         .map(|r| {
             format!(
-                "{{\"path\":{},\"base_ids\":{},\"candidate_ids\":{},\"removed\":{}}}",
+                "{{\"path\":{},\"base_ids\":{},\"candidate_ids\":{},\"removed\":{},\"retired\":{}}}",
                 jstr(&r.path),
                 r.base_ids
                     .map_or_else(|| "null".to_owned(), |n| n.to_string()),
                 r.now_ids
                     .map_or_else(|| "null".to_owned(), |n| n.to_string()),
-                r.removed.len()
+                r.removed.len(),
+                r.retired.len()
             )
         })
         .collect();
@@ -649,6 +685,17 @@ pub fn run_check_non_deletion(
                     format!(
                         "[{}]",
                         r.removed
+                            .iter()
+                            .map(|x| jstr(x))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    ),
+                )
+                .extra(
+                    "retired",
+                    format!(
+                        "[{}]",
+                        r.retired
                             .iter()
                             .map(|x| jstr(x))
                             .collect::<Vec<_>>()
