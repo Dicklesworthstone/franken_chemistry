@@ -13,6 +13,7 @@
 
 pub mod coupled;
 pub mod foam;
+pub mod joint;
 pub mod pcm_budget;
 pub mod realized;
 pub mod weighed;

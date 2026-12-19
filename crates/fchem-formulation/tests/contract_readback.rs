@@ -10,7 +10,13 @@
 
 use std::path::Path;
 
-const GATES: &[&str] = &["G-VV-CG0-04", "G-VV-CG0-03", "G-VV-CG3-07", "G-DATA-15"];
+const GATES: &[&str] = &[
+    "G-VV-CG0-04",
+    "G-VV-CG0-03",
+    "G-VV-CG3-07",
+    "G-DATA-15",
+    "G-DATA-90",
+];
 
 /// Public operations that must each appear in a `## Determinism class` row.
 const OPERATIONS: &[&str] = &[
@@ -26,6 +32,7 @@ const OPERATIONS: &[&str] = &[
     "RecipeDecl::compile",
     "final_after_co2_rows",
     "CandidateDesign",
+    "RealizedComposition::bind",
     "PU equivalent and dosage compilation",
 ];
 
@@ -51,24 +58,30 @@ fn read_back(contract: &str, root: &Path, gates_text: &str) -> Result<(), String
     let conformance = section(contract, "## Conformance tests")?;
     let mut named = Vec::new();
     for gate in GATES {
-        let row = conformance
+        let start = format!("| {gate} ");
+        let rows: Vec<&str> = conformance
             .lines()
-            .find(|line| line.starts_with(&format!("| {gate} ")))
-            .ok_or_else(|| format!("no conformance row for {gate}"))?;
-        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        if cells.len() < 6 || cells[2].is_empty() {
-            return Err(format!(
-                "{gate}: the row must name its planted defect and its tests"
-            ));
+            .filter(|line| line.starts_with(&start))
+            .collect();
+        if rows.is_empty() {
+            return Err(format!("no conformance row for {gate}"));
         }
-        for column in [3, 4] {
-            let names = test_names(cells[column]);
-            if names.is_empty() {
-                return Err(format!("{gate}: column {column} names no test"));
+        for row in rows {
+            let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+            if cells.len() < 6 || cells[2].is_empty() {
+                return Err(format!(
+                    "{gate}: the row must name its planted defect and its tests"
+                ));
             }
-            for name in names {
-                resolve(root, name).map_err(|e| format!("{gate}: {e}"))?;
-                named.push(name.to_owned());
+            for column in [3, 4] {
+                let names = test_names(cells[column]);
+                if names.is_empty() {
+                    return Err(format!("{gate}: column {column} names no test"));
+                }
+                for name in names {
+                    resolve(root, name).map_err(|e| format!("{gate}: {e}"))?;
+                    named.push(name.to_owned());
+                }
             }
         }
     }

@@ -13,6 +13,8 @@ pub enum RefusalCode {
     /// §31.8 / §29.6 DATA: a finite composition enclosure lacks a valid support,
     /// expression-class proof or strictly positive denominator bound.
     CompositionEnclosure,
+    /// §31.8 / §29.6 DATA: bounds on single fractions offered where one joint realization is needed.
+    MarginalComposition,
     Overflow,
     NonFinite,
     UnstatedUncertainty,
@@ -57,6 +59,7 @@ impl RefusalCode {
             Self::UnknownElement => "FCHEM-ID-UNKNOWN-ELEMENT",
             Self::CompositionUnclosed => "FCHEM-ID-COMPOSITION-UNCLOSED",
             Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+            Self::MarginalComposition => "FCHEM-DATA-MARGINAL-COMPOSITION",
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",

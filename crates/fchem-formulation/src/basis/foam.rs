@@ -38,7 +38,7 @@ pub struct FoamGasSupport {
     escaped: RationalInterval,
 }
 
-fn co2_g_per_mol() -> Result<Rational> {
+pub(super) fn co2_g_per_mol() -> Result<Rational> {
     Rational::new(44_009, 1000)
 }
 

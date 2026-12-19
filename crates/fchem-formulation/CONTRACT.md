@@ -165,12 +165,13 @@ Every refusal is a typed error carrying one canonical code; nothing is repaired 
 
 | Code | Cause and repair |
 |---|---|
-| `FCHEM-ID-COMPOSITION-UNCLOSED` | Non-unit simplex, negative amount, zero denominator domain, invalid semantic range, duplicate names, invalid pphp reference or excessive slots. Correct the input; no silent repair. |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | Non-unit simplex, negative amount, zero denominator domain, invalid semantic range, duplicate names, invalid pphp reference or excessive slots; or a joint realization whose streams do not add up to the dispensed mass. Correct the input; no silent repair. |
 | `FCHEM-CLM-UNSTATED-UNCERTAINTY` | Missing water accounting or non-command source. Provide explicit water/moisture bounds and their source, or a labelled dry assumption. |
 | `FCHEM-NUM-OVERFLOW` | Checked `i128` operation is not representable. Reduce the bounded problem or supply representable exact inputs; no bigint fallback. |
 | `FCHEM-ID-MISSING-AXIS` | A blank or over-long grade, supplier or revision label; a functionality distribution asked of a spec that is not a network precursor; a volume ratio without both densities at one temperature; a recipe file missing a required key; a `final-after-co2` row without its capsule, isocyanate or feed basis. State the missing value. |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | A composition-dependent operation on an opaque grade (or a capsule holding one), or an ensemble member offered as a resolved composition. Supply the composition, or keep the grade opaque and use measured cards. |
-| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed), or a coupled enclosure has invalid physical endpoints or a subdivision count outside 1..=65,536. Supply a strictly positive denominator throughout a valid support and a bounded solve. |
+| `FCHEM-DATA-MARGINAL-COMPOSITION` | Separate bounds on single fractions offered where one joint realization is needed. Bind the streams to one joint support and read every share from the same realization. |
+| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed), or a coupled enclosure has invalid physical endpoints or a subdivision count outside 1..=65,536; or a joint realization has a stream that can be negative, a total not proved positive, an unsupported point or law, a linear program asked for on a fraction that is not certified affine, or a record that does not replay. Supply a strictly positive denominator throughout a valid support and a bounded solve. |
 | `FCHEM-IO-*` | A recipe file's SMILES refused by `fchem-molgraph`; its code passes through unchanged. Correct the SMILES. |
 
 ## Determinism class
@@ -193,6 +194,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `WeighedFeed::achieved_pu_index`, `WeighedPuIndex::index_at` | `CertifiedEnclosure` | `Proof` (monotone site, assay and reading bounds, positive active-H denominator and linear-fractional extrema at the four shared calibration corners) | `same-isa` | `none` | x86-64 Linux |
+| `RealizedComposition::bind`, `from_foam`, `enclose_with`, its record codec | `CertifiedEnclosure`; `evaluate` is `ExactValue` | `Proof` (corners of a multilinear fraction, weak duality, or cells bounded at their corners; see the joint realization section) | `same-isa` | `none` (a `JointLaw` keeps the draws it was given and samples nothing) | x86-64 Linux (rch workers) |
 | `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
@@ -262,6 +264,10 @@ recipes), `tests/e2e_j0_network_index.rs` (J-B-01 `stoichiometry`) and `tests/co
 | G-VV-CG0-03 (PD-542; formulation arm) | a negative amount | `gates::pd_542_negative_amounts_are_refused_never_clipped`, `properties::cg0_03_negative_amounts_are_refused_never_clipped` | `gates::pd_542_negative_amounts_are_refused_never_clipped` |
 | G-VV-CG3-07 (PD-31; formulation part) | identity merging skipped (per-slot mixing entropy R ln 2 for a pure substance) | `gates::pd_31_same_identity_slots_merge` | `gates::pd_31_same_identity_slots_merge`, `properties::cg3_07_pure_endpoint_zero_component_and_same_identity_split` |
 | G-DATA-15 | water dropped from the index; a pphp dose entered as a simplex; `f64` sums | `g_data_15::the_three_planted_recipes_are_refused` | `g_data_15::section_31_5_reproduces_bit_identically`, `g_data_15::section_31_6_reproduces_bit_identically` |
+| G-DATA-90 (a) joint propagation | `independent-marginals`: each share drawn from its own bounds | `g_data_90::arm_a_joint_realizations_close_and_independent_marginals_are_refused` | `g_data_90::arm_a_joint_realizations_close_and_independent_marginals_are_refused` (10,000 realizations), `joint_realization::section_31_6_is_reproduced_on_its_own_support` |
+| G-DATA-90 (a) balance | `per-ingredient-noise`; `overwrite-programmed` | `g_data_90::arm_a_a_shared_scale_cancels_and_per_ingredient_noise_does_not`, `g_data_90::arm_a_a_reading_written_over_the_command_is_refused` | the same two tests, `shared_balance::a_common_scale_leaves_every_fraction_alone_and_an_offset_does_not` |
+| G-DATA-90 (b) nonlinear (PD-440) | a vertex-only solver that claims 0 for the maximum of x(1 − x) | `g_data_90::arm_b_pd_440_a_vertex_only_solver_is_refused_on_a_curved_share` | `g_data_90::arm_b_pd_440_a_vertex_only_solver_is_refused_on_a_curved_share`, `constrained_ranges::splitting_never_excludes_a_supported_realization` |
+| G-DATA-90 (c) denominator | `vanishing-denominator`: a finite fraction over a total that can be zero | `g_data_90::arm_c_a_finite_fraction_over_a_vanishing_total_is_caught` | `g_data_90::arm_c_a_finite_fraction_over_a_vanishing_total_is_caught`, `constrained_ranges::a_total_that_can_vanish_is_always_refused` |
 | `i128` overflow (no gate id) | three amounts of `i128::MAX/2` | `gates::overflow_is_refused_and_large_recipes_within_headroom_pass` | `gates::overflow_is_refused_and_large_recipes_within_headroom_pass` |
 
 The gate rows are evidence for the registry's `gate_evidence` records, which are not written yet (`fchem-claims.json`
@@ -271,6 +277,65 @@ has none for these gates), so no gate is claimed met.
 
 No output is a measured batch property, a prediction interval, or a `Verified` or `Validated` claim, and none
 qualifies a recipe for production.
+
+### Joint realization (§31.8, BD-554.01)
+
+`basis::joint::RealizedComposition` holds what one batch became, beside the recipe that commanded it (ADR-090). It
+names the recipe by `FormulationId` and never changes that identity. Its own identity is `RealizedCompositionRef`.
+
+`basis::weighed` has types with the same names for one case: a feed weighed on one balance. The recipe commands and
+their saved records use those. Use `basis::joint` when a batch has several balances, gas streams, reaction extents or
+losses. No command writes its records yet.
+
+Each stream's mass is an exact polynomial in named variables: readings, one scale and offset per balance, reaction
+extents, retained fractions and other inputs. All variables share one `JointSupport` of bounds and linear constraints.
+`bind` checks, for every value of the variables at once (INV-DATA-90):
+- the streams add up to the dispensed mass, as polynomials, else `FCHEM-ID-COMPOSITION-UNCLOSED`;
+- no stream mass can be negative and every basis total has a positive lower bound, else
+  `FCHEM-DATA-COMPOSITION-ENCLOSURE`;
+- the support has a point that satisfies it, so no bound holds only because the set is empty;
+- a weighed mass is a reading kept beside the programmed amount, never a copy of it.
+
+The mass checks use the linear constraints as well as the bounds, so a constraint can prove a total positive where the
+bounds alone cannot.
+
+Each basis is a `NormalizationMap` with its expression class, denominator bound and one `EnclosureReceipt` per stream.
+`Exact` means both ends occur in a realization that meets every constraint. Otherwise the receipt is `Conservative`
+and gives the gap to the values it did reach. The method is the first of these that applies:
+
+| Method | When | Why the bound holds |
+|---|---|---|
+| `box-corners` | stream and total are certified `AffineOverPositiveAffine`, and the extreme corners meet the constraints | an affine fraction with a positive total is monotone in each variable |
+| `linear-program` | the same certificate, when the constraints rule out an extreme corner | weak duality, which is valid for any multipliers the search suggests |
+| `subdivision` | any other fraction | each cell is bounded at its own corners when no variable is squared, otherwise by interval arithmetic, and dropped only when a constraint rules it out |
+| `interval-quotient` | the exact numbers need more than 128 bits | interval arithmetic |
+
+ADR-090 allows vertex bounds only under the affine certificate, so a curved fraction always takes the subdivision. When
+no variable is squared, one cell is often enough: the fraction is monotone in each variable alone, so its range over a
+cell is at the cell's corners, and the bound is `Exact` if a batch in the support reaches it.
+
+`enclose_with` runs one named method. It refuses a linear program for a fraction that is not certified affine, because
+the vertices of x(1 − x) on [0, 1] give 0 and its maximum is 1/4 (PD-440). A subdivision into n cells gives 1/2, 3/8, 9/32
+and 129/512 there for n = 2, 4, 16 and 256. Binding a batch uses 256 cells per end. The split takes coupled variables in
+turn. The plan fixes neither that rule nor a gap to aim for, so the receipt always reports the gap.
+
+Two fraction bounds need not occur together. Use `evaluate` for fractions from one batch. `from_marginals` always
+refuses `FCHEM-DATA-MARGINAL-COMPOSITION`, because separate bounds do not say which values occur together.
+
+A `JointLaw` is built only from a sample of whole draws or from a mean and covariance, each with its source. A
+covariance must be positive semidefinite and keep every equality constraint fixed. Each variable, and each sum an
+inequality limits, may vary no more than its bounds and mean allow. These conditions are necessary, not sufficient. A
+covariance fixes two moments and no shape.
+
+`to_bytes` and `from_bytes` store the declared inputs and the derived results. Reading derives the results again and
+refuses any difference. A batch whose record would be too large to read back is refused when it is bound.
+`from_weighed` and `from_foam` restate the batch models described below.
+
+`tests/joint_realization.rs` compares the bounds with `WeighedFeed::fraction_bounds`, `FoamComposition::marginals` and
+the printed §31.6 intervals, and runs 1,000 random batches. `tests/shared_balance.rs` checks that one balance's scale
+error cancels from every fraction and its offset does not. `tests/constrained_ranges.rs` compares the linear program
+with every vertex of 1,000 random supports, found separately. `tests/e2e_realized_foam.rs` logs the illustrative foam.
+All their data are synthetic.
 
 ### Weighed batch feed (§31.8, partial BD-554)
 
