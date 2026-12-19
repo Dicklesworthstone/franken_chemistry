@@ -9,6 +9,7 @@ mod diffusion;
 pub mod inventory;
 mod kinematics;
 pub mod network;
+pub mod phase_tpd;
 mod slab;
 
 pub use accumulation::{

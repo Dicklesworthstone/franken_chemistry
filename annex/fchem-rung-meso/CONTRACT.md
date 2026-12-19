@@ -880,6 +880,34 @@ identity preservation, diffusion-kind/domain rejection, and the exact 1/3 and
 remain unverified and unadmitted. This implements bounded parts of BD-353 without
 closing its admission, diffusion-conversion, reaction or general transport gates.
 
+### Global phase stability of a feed
+
+`migration::phase_tpd::phase_stability` decides whether a binary or ternary
+Flory-Huggins feed lowers its mixing energy by splitting. It covers the whole
+composition simplex with at most 8,192 boxes and returns one of three outcomes:
+a trial phase whose tangent-plane distance `fchem_elements` encloses below zero,
+a proof that no composition lies below the feed's tangent plane, or
+`FCHEM-CLM-BOUND-UNPROVEN`. Segment counts and interactions may be ranges; a
+verdict then holds for every value in them. The search is untrusted for a split:
+`tangent_plane_distance` re-proves the trial phase alone. A stability verdict
+rests on the box bounds in this module.
+
+The local curvature at the feed is reported beside the verdict. A feed between
+the binodal and the spinodal is locally convex and still splits. Inside the
+spinodal, `require_downhill_transport` refuses
+`FCHEM-RUNG-SPINODAL-UNREGULARIZED`. At a critical point or on the binodal the
+distance touches zero, no proof exists, and the search refuses.
+
+`phase_tpd` checks these against the closed-form binodal of a symmetric binary,
+the exact first-order threshold `4 ln 2` of a symmetric ternary, and 50-digit
+values of the defining expression. Every result is `Estimated` and unadmitted:
+Flory-Huggins and the supplied interactions may not describe a real blend.
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example phase_stability -- \
+  --segments 1000 1 4 --chi 0.3 0.3 0.9 --feed 0.4 0.2 0.4 --source "illustrative values"
+```
+
 ## Species-resolved sink accumulation
 
 `migration::accumulate` evaluates `M_i/A = 2 c_i0 sqrt(D_i t / pi)` for a

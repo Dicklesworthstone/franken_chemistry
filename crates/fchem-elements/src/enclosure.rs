@@ -5,6 +5,8 @@
 //! therefore cover the entire supported rational range, including its extrema.
 //! Numerical enclosure does not give a model empirical authority.
 
+pub mod phase_tpd;
+
 use crate::{Rational, RationalInterval};
 /// The same outward interval returned by both exact-input conversions.
 pub use fs_ivl::Interval;

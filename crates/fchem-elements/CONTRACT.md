@@ -20,6 +20,10 @@ Journey step served: J0-network stoichiometry stage (J-B-01, `stoichiometry`).
   division; an interval keeps its endpoint support and exact zero remains zero. Unlike the tighter
   `molar_mass::outward` adapter, this path does not require converting each binary64 endpoint back to an `i128`
   rational. Numerical enclosure supplies no empirical authority to the receiving model.
+- `enclosure::phase_tpd::{Composition, FloryHuggins}`: exact volume fractions that sum to one, and an outward
+  enclosure of the Flory-Huggins tangent-plane distance at one trial composition, over every declared segment count
+  and interaction. An upper bound below zero proves the feed unstable in that model, whoever proposed the trial. It
+  contains no search, and a feed fraction of zero is refused. The model may be wrong for a real mixture.
 - `table::AtomicWeightTable`: the pinned pack `data/ciaaw-2024.tsv` (CIAAW Standard Atomic Weights 2024, Isotopic
   Compositions 2024, CODATA 2022 `M_u`), compiled in and digest-checked (`PACK_BLAKE3_HEX`). Published intervals stay
   intervals; `v(u)` becomes `[v − u, v + u]`; no conventional value is substituted. Each weighted element carries a
@@ -135,6 +139,7 @@ BD-604's, so these rows are text.
 | `relative_molecular_mass`, `molar_mass`, `molar_mass_with`, `convert`, `MassEnclosure::from_exact` | CertifiedEnclosure (never ExactValue, §45.5 rule 3) | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `outward`, `f64_at_or_below`, `f64_at_or_above` | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `enclosure::rational_enclosure`, `enclosure::interval_enclosure` | CertifiedEnclosure | VerifiedInterval | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
+| `enclosure::phase_tpd::FloryHuggins::tangent_plane_distance` | CertifiedEnclosure of the declared model's value (its colour stays Estimated) | VerifiedInterval | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
 | `codec::encode`, `encode_fields`, `decode`, `domain_tag`, `domain_tag_for`, `Encoder`, `Decoder`, `Field` impls | ExactValue | none | cross-isa | none | shown: rch worker ISA; historical-schema extension requires its own test record |
 | `Id::of`, `display`, `pack_safe`, `short`, `from_display`, `from_pack_safe`, `from_full_bytes` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `codec::properties::OperationProperties::new`, `from_cells`, `compose`, `to_json`, the property types' `token`, `parse_token`, `weakest`, `intersect`, `DeterminismClass::declare`, `ArithmeticPath::compose`, `portability_from_cell`, their `Field` and `Canonical` encodings | ExactValue | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
