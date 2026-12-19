@@ -7,6 +7,12 @@
 //! - Any crate absent from genuine `crates_exercised` for 14 consecutive days is frozen and rejects
 //!   new public items (`pub` items, `pub use` re-exports, or widened visibility), emitting the three
 //!   distinct §54.0 rule 7 fields (`test_disposition`, `scientific_conclusion`, `portfolio_action`).
+//! - A frozen crate nobody touched is reported and passes (§44.4: the freeze blocks new public items, not every merge).
+//!   `--fail-on-frozen` fails on it (`kill-wedge-10/crate-frozen`), for a milestone exit, where G-SUB-06 asks for every
+//!   product crate in a receipt within 14 days.
+//! - A crate is as old as the commit that added its manifest. A receipt is as old as its run: its `recorded_on`, else
+//!   the last `ts` in the run log beside it, else the commit that added it, else (not yet committed) its modification
+//!   time. A tree without full history cannot be dated and is refused.
 
 pub mod eval;
 
@@ -76,6 +82,29 @@ fn str_set(obj: &BTreeMap<String, JsonValue>, key: &str) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+/// The date of the last line of the run log beside a receipt; `None` when there is no log.
+fn run_log_date(receipt: &Path) -> Result<Option<UtcDate>, String> {
+    let log = receipt.with_extension("jsonl");
+    if !log.is_file() {
+        return Ok(None);
+    }
+    let at = |e: String| format!("run log `{}`: {e}", log.display());
+    let text = std::fs::read_to_string(&log).map_err(|e| at(e.to_string()))?;
+    let mut last = None;
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let v = parse_json(line).map_err(|e| at(e.to_string()))?;
+        let day = v
+            .as_object()
+            .and_then(|o| o.get("ts"))
+            .and_then(JsonValue::as_str)
+            .and_then(|ts| ts.get(..10))
+            .ok_or_else(|| at("a line without a `ts` date".to_owned()))?;
+        last = last.max(Some(UtcDate::parse(day).map_err(at)?));
+    }
+    last.map(Some).ok_or_else(|| at("no lines".to_owned()))
+}
+
+/// The modification date, for a receipt not yet committed.
 fn receipt_file_date(path: &Path) -> UtcDate {
     if let Ok(md) = std::fs::metadata(path)
         && let Ok(mtime) = md.modified()
@@ -252,21 +281,45 @@ fn collect_crate_rs(dir: &Path, base: &Path, out: &mut Vec<(String, String)>) {
     }
 }
 
-fn git_first_date(root: &Path, rel: &str) -> Option<UtcDate> {
+/// Refuse a tree whose history cannot date its files: no repository, or a shallow clone, where every older file
+/// seems to have been added by the boundary commit.
+fn require_full_history(root: &Path) -> Result<(), String> {
     let out = Command::new("git")
-        .args(["log", "--reverse", "--format=%cs", "-n", "1", "--", rel])
+        .args(["rev-parse", "--is-shallow-repository"])
         .current_dir(root)
         .output()
-        .ok()?;
+        .map_err(|e| format!("run git: {e}"))?;
+    match String::from_utf8_lossy(&out.stdout).trim() {
+        "false" if out.status.success() => Ok(()),
+        "true" => Err(
+            "a shallow clone cannot date crates and receipts; fetch the full history".to_owned(),
+        ),
+        _ => Err(format!(
+            "crates and receipts are dated from Git history, which `{}` does not have",
+            root.display()
+        )),
+    }
+}
+
+/// The date of the commit that first touched `rel`; `None` when no commit has.
+fn git_first_date(root: &Path, rel: &str) -> Result<Option<UtcDate>, String> {
+    // `-n 1` would be applied before `--reverse` and name the latest commit.
+    let out = Command::new("git")
+        .args(["log", "--reverse", "--format=%cs", "--", rel])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("run git: {e}"))?;
     if !out.status.success() {
-        return None;
+        return Err(format!(
+            "git log -- {rel}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
-    let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    if s.is_empty() {
-        None
-    } else {
-        UtcDate::parse(&s).ok()
-    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .map(|s| UtcDate::parse(s.trim()))
+        .transpose()
 }
 
 fn git_crate_pub_items(
@@ -331,7 +384,13 @@ fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Res
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .replace('\\', "/");
-            let date = receipt_file_date(&p);
+            let date = match run_log_date(&p)? {
+                Some(d) => d,
+                None if p.starts_with(root) => {
+                    git_first_date(root, &rel)?.unwrap_or_else(|| receipt_file_date(&p))
+                }
+                None => receipt_file_date(&p),
+            };
             out.push(parse_receipt(&rel, &text, date)?);
         }
     }
@@ -348,10 +407,14 @@ pub struct Opts {
     pub eval_date: Option<UtcDate>,
     pub log: Option<PathBuf>,
     pub json: bool,
+    /// Fail while any non-exempt crate is frozen, changed or not.
+    pub fail_on_frozen: bool,
 }
 
 const CLI_USE: &str = "Usage: cargo xtask check-journey-coverage [--repo-root PATH] [--budget PATH] \
-[--receipts-dir PATH] [--base REV] [--eval-date YYYY-MM-DD] [--log PATH] [--json] [-h|--help]\n";
+[--receipts-dir PATH] [--base REV] [--eval-date YYYY-MM-DD] [--log PATH] [--json] [--fail-on-frozen] [-h|--help]\n\n\
+Exit 1 when a frozen crate (14 days without a genuine journey exercise) gained a public item or undocumented lines \
+(§44.4); with --fail-on-frozen, also while any non-exempt crate is frozen.\n";
 
 fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Opts>, String> {
     let mut opts = Opts {
@@ -362,6 +425,7 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
         eval_date: None,
         log: None,
         json: false,
+        fail_on_frozen: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -372,6 +436,10 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
             }
             "--json" => {
                 opts.json = true;
+                i += 1;
+            }
+            "--fail-on-frozen" => {
+                opts.fail_on_frozen = true;
                 i += 1;
             }
             "--no-base" => {
@@ -420,6 +488,7 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
         .map_err(|e| format!("read `{}`: {e}", budget_path.display()))?;
     let budget = LocBudget::parse(&budget_raw).map_err(|e| e.to_string())?;
     let eval_date = opts.eval_date.unwrap_or_else(UtcDate::today_utc);
+    require_full_history(root)?;
 
     let r_dir = opts
         .receipts_dir
@@ -457,7 +526,8 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
             .unwrap_or(cdir)
             .to_string_lossy()
             .replace('\\', "/");
-        let created_on = git_first_date(root, &format!("{rel}/Cargo.toml")).unwrap_or(eval_date);
+        // A crate no commit has yet was created today.
+        let created_on = git_first_date(root, &format!("{rel}/Cargo.toml"))?.unwrap_or(eval_date);
         let mut src_files = Vec::new();
         collect_crate_rs(&cdir.join("src"), &cdir.join("src"), &mut src_files);
         let cand_api = extract_pub_items_from_sources(&src_files);
@@ -488,26 +558,46 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
     })
 }
 
-/// Render human-readable verdict text.
+/// Render human-readable verdict text; a frozen crate is a finding only under `fail_on_frozen`.
 #[must_use]
-pub fn render(v: &eval::Verdict) -> String {
+pub fn render(v: &eval::Verdict, fail_on_frozen: bool) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
         "{} check-journey-coverage: {} crate(s), {} exercised, {} frozen, {} finding(s)",
-        if v.is_ok() { "PASS" } else { "FAIL" },
+        if passes(v, fail_on_frozen) {
+            "PASS"
+        } else {
+            "FAIL"
+        },
         v.crates_checked,
         v.exercised_crates.len(),
         v.frozen_crates.len(),
         v.findings.len()
     );
-    for c in &v.frozen_crates {
-        let _ = writeln!(s, "  frozen (KILL-WEDGE-10 window >= {FREEZE_DAYS}d): {c}");
+    for r in v.records.iter().filter(|r| r.frozen) {
+        let _ = writeln!(
+            s,
+            "  {} {}: {} days without a genuine journey exercise (limit {FREEZE_DAYS}); run a journey that \
+             exercises it and commit the receipt",
+            if fail_on_frozen {
+                "- [kill-wedge-10/crate-frozen]"
+            } else {
+                "frozen (KILL-WEDGE-10)"
+            },
+            r.crate_name,
+            r.absent_days
+        );
     }
     for f in &v.findings {
         let _ = writeln!(s, "  {f}");
     }
     s
+}
+
+/// Whether the verdict passes: no §44.4 finding and, under `fail_on_frozen`, no frozen crate.
+fn passes(v: &eval::Verdict, fail_on_frozen: bool) -> bool {
+    v.is_ok() && !(fail_on_frozen && !v.frozen_crates.is_empty())
 }
 
 /// `cargo xtask check-journey-coverage`.
@@ -525,6 +615,7 @@ pub fn run_cli(
     let started = Instant::now();
     let input = load_live(&opts)?;
     let v = eval::evaluate(&input);
+    let ok = passes(&v, opts.fail_on_frozen);
     if let Some(p) = &opts.log {
         let mut lines = Vec::new();
         let h = digest(
@@ -536,7 +627,7 @@ pub fn run_cli(
         lines.push(
             RunLine::check(BEAD, "check-journey-coverage", started)
                 .input("eval_date", h)
-                .outcome(if v.is_ok() { "PASS" } else { "FAIL" })
+                .outcome(if ok { "PASS" } else { "FAIL" })
                 .extra(
                     "frozen",
                     format!(
@@ -552,7 +643,6 @@ pub fn run_cli(
         );
         crate::check_substrate::write_lines(p, &lines)?;
     }
-    let ok = v.is_ok();
     let rec_json = v
         .records
         .iter()
@@ -570,7 +660,8 @@ pub fn run_cli(
         .collect::<Vec<_>>()
         .join(",");
     let json = format!(
-        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"records\":[{rec_json}],\"findings\":[{}]}}",
+        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"fail_on_frozen\":{},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"records\":[{rec_json}],\"findings\":[{}]}}",
+        opts.fail_on_frozen,
         v.crates_checked,
         v.exercised_crates
             .iter()
@@ -588,5 +679,12 @@ pub fn run_cli(
             .collect::<Vec<_>>()
             .join(",")
     );
-    Ok(crate::emit(ok, &render(&v), &json, opts.json, out, err))
+    Ok(crate::emit(
+        ok,
+        &render(&v, opts.fail_on_frozen),
+        &json,
+        opts.json,
+        out,
+        err,
+    ))
 }

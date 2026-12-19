@@ -225,7 +225,12 @@ fn bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes() {
             }
         ]
     }"#;
-    let receipt = parse_receipt("ledger/journeys/J-A-01/bd068_03.json", receipt_raw, d("2026-12-10")).unwrap();
+    let receipt = parse_receipt(
+        "ledger/journeys/J-A-01/bd068_03.json",
+        receipt_raw,
+        d("2026-12-10"),
+    )
+    .unwrap();
     let base_api = extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn a() {}\n".into())]);
     let mk = |name: &str| CrateCoverageInput {
         name: name.to_owned(),
@@ -252,13 +257,28 @@ fn bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes() {
         .filter(|r| r.frozen)
         .map(|r| r.crate_name.as_str())
         .collect();
-    assert!(frozen.contains("crate-absent-14d"), "absent 14d must freeze");
-    assert!(frozen.contains("crate-linked-only"), "linked-only must freeze");
-    assert!(frozen.contains("crate-span-noop"), "span-only no-op must freeze");
-    assert!(!frozen.contains("crate-consumed"), "genuinely consumed crate must pass");
+    assert!(
+        frozen.contains("crate-absent-14d"),
+        "absent 14d must freeze"
+    );
+    assert!(
+        frozen.contains("crate-linked-only"),
+        "linked-only must freeze"
+    );
+    assert!(
+        frozen.contains("crate-span-noop"),
+        "span-only no-op must freeze"
+    );
+    assert!(
+        !frozen.contains("crate-consumed"),
+        "genuinely consumed crate must pass"
+    );
 
     let line = xtask::journey::run_log::RunLine::check("BD-068.03", "g-sub-06/arms", started)
-        .input("receipt", xtask::journey::b3::digest(receipt_raw.as_bytes()))
+        .input(
+            "receipt",
+            xtask::journey::b3::digest(receipt_raw.as_bytes()),
+        )
         .outcome("PASS")
         .render()
         .expect("valid §56.0 log line");
@@ -282,11 +302,21 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     };
-    let crate_names = ["c-alpha", "c-beta", "c-gamma", "c-delta", "c-epsilon", "c-zeta"];
+    let crate_names = [
+        "c-alpha",
+        "c-beta",
+        "c-gamma",
+        "c-delta",
+        "c-epsilon",
+        "c-zeta",
+    ];
     let base_day = d("2026-11-01").days_since_epoch();
     let base_api = BTreeSet::from(["fn a".to_owned()]);
 
-    let frozen_set = |eval_date: UtcDate, receipts: Vec<xtask::check_journey_coverage::ReceiptCoverage>, crates: &[CrateCoverageInput]| -> BTreeSet<String> {
+    let frozen_set = |eval_date: UtcDate,
+                      receipts: Vec<xtask::check_journey_coverage::ReceiptCoverage>,
+                      crates: &[CrateCoverageInput]|
+     -> BTreeSet<String> {
         evaluate(&JourneyCoverageInput {
             eval_date,
             crates: crates.to_vec(),
@@ -346,7 +376,11 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
                 if is_genuine {
                     exercised.push(format!("\"{cn}\""));
                     noisy_exercised.push(format!("\"{cn}\""));
-                    let kind = if (bits & 8) == 0 { "quantity" } else { "refusal" };
+                    let kind = if (bits & 8) == 0 {
+                        "quantity"
+                    } else {
+                        "refusal"
+                    };
                     let row = format!("{{\"crate\":\"{cn}\",\"into\":\"{kind}\"}}");
                     consumed.push(row.clone());
                     noisy_consumed.push(row.clone());
@@ -368,9 +402,21 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
                 )
             };
             let lbl = format!("r_{case}_{ri}.json");
-            base_receipts.push(parse_receipt(&lbl, &mk_json(&linked, &exercised, &consumed), rec_day).unwrap());
-            noisy_receipts.push(parse_receipt(&lbl, &mk_json(&noisy_linked, &noisy_exercised, &noisy_consumed), rec_day).unwrap());
-            thinned_receipts.push(parse_receipt(&lbl, &mk_json(&linked, &exercised, &thin_consumed), rec_day).unwrap());
+            base_receipts.push(
+                parse_receipt(&lbl, &mk_json(&linked, &exercised, &consumed), rec_day).unwrap(),
+            );
+            noisy_receipts.push(
+                parse_receipt(
+                    &lbl,
+                    &mk_json(&noisy_linked, &noisy_exercised, &noisy_consumed),
+                    rec_day,
+                )
+                .unwrap(),
+            );
+            thinned_receipts.push(
+                parse_receipt(&lbl, &mk_json(&linked, &exercised, &thin_consumed), rec_day)
+                    .unwrap(),
+            );
         }
 
         let f_base = frozen_set(eval_date, base_receipts.clone(), &crates);
@@ -397,12 +443,231 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
     }
 
     let seed_digest = xtask::journey::b3::digest(&SEED.to_le_bytes());
-    let line = xtask::journey::run_log::RunLine::check("BD-068.04", "g-sub-06/property-1000", started)
-        .input("seed_0x6800041000", seed_digest)
-        .extra("cases", CASES.to_string())
-        .extra("seed", format!("\"{SEED:#x}\""))
-        .outcome("PASS")
-        .render()
-        .expect("valid §56.0 log line");
+    let line =
+        xtask::journey::run_log::RunLine::check("BD-068.04", "g-sub-06/property-1000", started)
+            .input("seed_0x6800041000", seed_digest)
+            .extra("cases", CASES.to_string())
+            .extra("seed", format!("\"{SEED:#x}\""))
+            .outcome("PASS")
+            .render()
+            .expect("valid §56.0 log line");
     assert!(line.contains("\"bead\":\"BD-068.04\"") && line.contains("\"cases\":1000"));
+}
+
+fn git_at(dir: &std::path::Path, date: &str, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_AUTHOR_NAME", "xtask-test")
+        .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
+        .env("GIT_COMMITTER_NAME", "xtask-test")
+        .env("GIT_COMMITTER_EMAIL", "xtask-test@local")
+        .env("GIT_AUTHOR_DATE", format!("{date}T12:00:00Z"))
+        .env("GIT_COMMITTER_DATE", format!("{date}T12:00:00Z"))
+        .output()
+        .expect("run git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn coverage(root: &std::path::Path, extra: &[&str], fail_on_frozen: bool) -> (i32, String) {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let root = root.to_str().expect("utf-8");
+    let args = ["check-journey-coverage", "--repo-root", root];
+    let strict: &[&str] = if fail_on_frozen {
+        &["--fail-on-frozen"]
+    } else {
+        &[]
+    };
+    let args = args.iter().chain(extra).chain(strict).copied();
+    let code = xtask::run_cli(args, &mut out, &mut err);
+    let text = String::from_utf8_lossy(&out).into_owned() + &String::from_utf8_lossy(&err);
+    (code, text)
+}
+
+/// BD-027.35: an untouched crate frozen for 14 days is reported, and fails only under `--fail-on-frozen`. The run is of 2026-12-01, its receipt is
+/// committed two days later, the manifest is edited on 2026-12-12 and every modification time is today, so any date but
+/// the run's own would hide the freeze.
+#[test]
+fn bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("g-sub-06-frozen-{}", std::process::id()));
+    let repo = dir.join("repo");
+    let write = |rel: &str, text: &str| {
+        let p = repo.join(rel);
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(p, text).expect("write");
+    };
+    let ws = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let budget = std::fs::read_to_string(ws.join("registries/loc_budget.toml")).expect("budget");
+    write("registries/loc_budget.toml", &budget);
+    let manifest = "[package]\nname = \"fchem-elements\"\nversion = \"0.0.0\"\n";
+    write("crates/fchem-elements/Cargo.toml", manifest);
+    write("crates/fchem-elements/src/lib.rs", "pub fn a() {}\n");
+    git_at(&repo, "2026-11-20", &["init", "-q"]);
+    git_at(&repo, "2026-11-20", &["add", "-A"]);
+    git_at(&repo, "2026-11-20", &["commit", "-q", "-m", "crate"]);
+    write(
+        "ledger/journeys/J-A-01/r.json",
+        "{\"crates_exercised\": [\"fchem-elements\"], \"crates_linked\": [\"fchem-elements\"]}",
+    );
+    write(
+        "ledger/journeys/J-A-01/r.jsonl",
+        "{\"ts\":\"2026-11-30T23:59:59Z\"}\n{\"ts\":\"2026-12-01T00:00:01Z\"}\n",
+    );
+    git_at(&repo, "2026-12-03", &["add", "-A"]);
+    git_at(&repo, "2026-12-03", &["commit", "-q", "-m", "receipt"]);
+    write(
+        "crates/fchem-elements/Cargo.toml",
+        &format!("{manifest}edition = \"2024\"\n"),
+    );
+    git_at(&repo, "2026-12-12", &["commit", "-q", "-a", "-m", "edit"]);
+
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-14"], true);
+    assert_eq!(code, 0, "day 13 is inside the window\n{text}");
+    assert!(text.contains("PASS") && text.contains("0 frozen"), "{text}");
+
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-15"], true);
+    assert_eq!(code, 1, "day 14 is frozen\n{text}");
+    assert!(text.contains("FAIL") && text.contains("1 frozen"), "{text}");
+    assert!(
+        text.contains("[kill-wedge-10/crate-frozen] fchem-elements: 14 days"),
+        "{text}"
+    );
+
+    // Without the flag the §44.4 merge semantics hold: an untouched frozen crate is reported and passes, a new public
+    // item in it fails.
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-15"], false);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("PASS") && text.contains("1 frozen"), "{text}");
+    write(
+        "crates/fchem-elements/src/lib.rs",
+        "pub fn a() {}\npub fn b() {}\n",
+    );
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-15"], false);
+    assert_eq!(code, 1, "a new public item on a frozen crate\n{text}");
+    assert!(text.contains("added 1 public item(s)"), "{text}");
+    write("crates/fchem-elements/src/lib.rs", "pub fn a() {}\n");
+
+    // A receipt without a run log lifts the freeze before it is committed (dated today) and after (dated by its commit).
+    write(
+        "ledger/journeys/J-A-01/r2.json",
+        "{\"crates_exercised\": [\"fchem-elements\"], \"crates_linked\": [\"fchem-elements\"]}",
+    );
+    let (code, text) = coverage(&repo, &[], true);
+    assert_eq!(code, 0, "an uncommitted receipt of today\n{text}");
+    git_at(&repo, "2026-12-15", &["add", "-A"]);
+    git_at(&repo, "2026-12-15", &["commit", "-q", "-m", "receipt 2"]);
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-28"], true);
+    assert_eq!(code, 0, "{text}");
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-29"], true);
+    assert_eq!(code, 1, "{text}");
+
+    // A run log that cannot date its run is an error, not a fallback to a later date.
+    write("ledger/journeys/J-A-01/r2.jsonl", "{\"stage\":\"s1\"}\n");
+    let (code, text) = coverage(&repo, &["--eval-date", "2026-12-28"], true);
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("r2.jsonl"), "{text}");
+
+    // In a shallow clone every file seems to have been added by the boundary commit.
+    let url = format!("file://{}", repo.display());
+    git_at(
+        &dir,
+        "2026-12-15",
+        &["clone", "-q", "--depth", "1", &url, "shallow"],
+    );
+    let (code, text) = coverage(&dir.join("shallow"), &["--eval-date", "2026-12-29"], true);
+    assert_eq!(code, 2, "a shallow clone cannot be judged\n{text}");
+    assert!(text.contains("shallow clone"), "{text}");
+}
+
+/// BD-027.36: five crates whose last run is 15 days old. Untouched they pass, a public item added to one of them fails
+/// and names it, `--fail-on-frozen` names all five, and one new run lifts the freeze from the crates it exercises only.
+#[test]
+fn bd_027_36_fail_on_frozen_names_every_stale_crate() {
+    const FIVE: [&str; 5] = [
+        "fchem-elements",
+        "fchem-formulation",
+        "fchem-molgraph",
+        "fchem-packs",
+        "fchem-polymer",
+    ];
+    let repo = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("g-sub-06-five-{}", std::process::id()));
+    let write = |rel: &str, text: &str| {
+        let p = repo.join(rel);
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(p, text).expect("write");
+    };
+    let receipt = |crates: &[&str]| {
+        let list = crates
+            .iter()
+            .map(|c| format!("\"{c}\""))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            "{{\"recorded_on\":\"DATE\",\"crates_exercised\":[{list}],\"crates_linked\":[{list}]}}"
+        )
+    };
+    let ws = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let budget = std::fs::read_to_string(ws.join("registries/loc_budget.toml")).expect("budget");
+    write("registries/loc_budget.toml", &budget);
+    for c in FIVE {
+        write(
+            &format!("crates/{c}/Cargo.toml"),
+            &format!("[package]\nname = \"{c}\"\nversion = \"0.0.0\"\n"),
+        );
+        write(&format!("crates/{c}/src/lib.rs"), "pub fn a() {}\n");
+    }
+    write(
+        "ledger/journeys/J-B-01/old.json",
+        &receipt(&FIVE).replace("DATE", "2026-12-04"),
+    );
+    git_at(&repo, "2026-11-30", &["init", "-q"]);
+    git_at(&repo, "2026-11-30", &["add", "-A"]);
+    git_at(&repo, "2026-11-30", &["commit", "-q", "-m", "five crates"]);
+    let day15 = ["--eval-date", "2026-12-19"];
+    let named = |text: &str| {
+        FIVE.into_iter()
+            .filter(|c| text.contains(&format!("[kill-wedge-10/crate-frozen] {c}: 15 days")))
+            .collect::<Vec<_>>()
+    };
+
+    let (code, text) = coverage(&repo, &day15, false);
+    assert_eq!(code, 0, "untouched\n{text}");
+    assert!(text.contains("5 frozen, 0 finding(s)"), "{text}");
+    let (code, text) = coverage(&repo, &day15, true);
+    assert_eq!(code, 1, "{text}");
+    assert_eq!(named(&text), FIVE, "{text}");
+
+    write(
+        "crates/fchem-molgraph/src/lib.rs",
+        "pub fn a() {}\npub fn b() {}\n",
+    );
+    let (code, text) = coverage(&repo, &day15, false);
+    assert_eq!(code, 1, "{text}");
+    assert!(
+        text.contains("KILL-WEDGE-10: `fchem-molgraph` frozen") && !text.contains("`fchem-packs`"),
+        "{text}"
+    );
+    write("crates/fchem-molgraph/src/lib.rs", "pub fn a() {}\n");
+
+    write(
+        "ledger/journeys/J-B-01/new.json",
+        &receipt(&FIVE[..4]).replace("DATE", "2026-12-19"),
+    );
+    let (code, text) = coverage(&repo, &day15, true);
+    assert_eq!(code, 1, "{text}");
+    assert_eq!(named(&text), ["fchem-polymer"], "{text}");
+    write(
+        "ledger/journeys/J-B-02/new.json",
+        &receipt(&FIVE[4..]).replace("DATE", "2026-12-19"),
+    );
+    let (code, text) = coverage(&repo, &day15, true);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("0 frozen"), "{text}");
 }
