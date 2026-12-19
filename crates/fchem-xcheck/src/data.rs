@@ -120,13 +120,13 @@ impl Table {
                 )));
             }
             let row = parse_weight_row(&fields).map_err(err)?;
-            if let Some(prev) = elements.last() {
-                if row.z <= prev.z {
-                    return Err(err(format!(
-                        "Z {} does not increase after {}",
-                        row.z, prev.z
-                    )));
-                }
+            if let Some(prev) = elements.last()
+                && row.z <= prev.z
+            {
+                return Err(err(format!(
+                    "Z {} does not increase after {}",
+                    row.z, prev.z
+                )));
             }
             if elements.iter().any(|e| e.symbol == row.symbol) {
                 return Err(err(format!("duplicate symbol `{}`", row.symbol)));

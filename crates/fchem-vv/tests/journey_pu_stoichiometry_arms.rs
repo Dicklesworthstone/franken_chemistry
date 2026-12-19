@@ -179,7 +179,7 @@ fn arm_no_stub_honest_index_from_the_cards_is_admitted() {
     log.push(
         arm_line("no-stub", "honest", &files, "Evaluated", t)
             .colour(Some("Verified"))
-            .and_then(|l| l.policy(Some(&admitted.policy())))
+            .and_then(|l| l.policy(Some(admitted.policy())))
             .expect("log line")
             .extra("nco_oh_index", json_str(&honest.to_string())),
     );

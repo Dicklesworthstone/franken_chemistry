@@ -665,7 +665,7 @@ fn order_bound(rng: &mut Rng, family: u64, near: f64) -> f64 {
 /// their binary64 bit patterns and the side Rust ranks higher. One interval in ten keeps its endpoints unsorted.
 /// `FCHEM_FW59_ORDER` sets the count (default 30,000). Run with `-- --ignored --nocapture`.
 #[test]
-#[ignore = "a dump for the Lean comparison, not a check"]
+#[ignore = "fc-bd-001-f20lj dump: run with --ignored --nocapture, then formal/match_vs_rust.py"]
 fn fw59_order_dump_bounds_and_rust_verdicts() {
     const NEAR: [f64; 9] = [
         0.0,

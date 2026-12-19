@@ -198,7 +198,7 @@ fn parse(bytes: &[u8], file: &str) -> Result<Document, String> {
     toml::parse(text).map_err(|e| format!("{file}: {e}"))
 }
 
-const INGREDIENT_KEYS: [&str; 13] = [
+const INGREDIENT_KEYS: [&str; 14] = [
     "id",
     "role",
     "slot",

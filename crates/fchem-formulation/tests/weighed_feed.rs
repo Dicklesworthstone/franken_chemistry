@@ -1,3 +1,5 @@
+// The site checks command.rs against the bytes the FW-59.04 Lean comparison used, so its lint is allowed here.
+#[allow(clippy::manual_is_multiple_of)]
 #[path = "weighed_feed/command.rs"]
 mod command;
 #[path = "weighed_feed/relations.rs"]

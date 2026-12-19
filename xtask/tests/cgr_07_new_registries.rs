@@ -8,7 +8,7 @@ mod ratchet_support;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use ratchet_support::{Tree, cli, scratch, swap, write_tree, ws_text};
+use ratchet_support::{Tree, scratch, swap, write_tree, ws_text};
 use xtask::ratchet::non_deletion::{
     Extractor, NdVerdict, check_non_deletion, check_non_deletion_with, exception_id, extract,
     parse_inventory,
@@ -362,6 +362,8 @@ fn git_in(dir: &Path, args: &[&str]) {
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .env("GIT_AUTHOR_NAME", "xtask-test")
         .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
         .env("GIT_COMMITTER_NAME", "xtask-test")
@@ -375,11 +377,19 @@ fn git_in(dir: &Path, args: &[&str]) {
     );
 }
 
-/// `check-non-deletion` on `repo` against its `HEAD`: the exit code and both streams.
+/// `check-non-deletion` on `repo` against its `HEAD`: the exit code and both streams. It runs the built binary, because
+/// the merge lane sets `GIT_DIR` to its own snapshot and a call inside this process would read that.
 fn run(repo: &Path) -> (i32, String) {
-    let root = repo.to_str().expect("utf-8");
-    let (code, out, err) = cli(&["check-non-deletion", "--workspace-root", root]);
-    (code, out + &err)
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .args(["check-non-deletion", "--workspace-root"])
+        .arg(repo)
+        .output()
+        .expect("run xtask");
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    (out.status.code().unwrap_or(-1), text)
 }
 
 fn committed(name: &str, t: &Tree) -> std::path::PathBuf {

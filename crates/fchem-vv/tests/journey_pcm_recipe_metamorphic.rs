@@ -273,7 +273,7 @@ fn exact_mass_rescaling_keeps_w_pcm_three_tenths_and_verified() {
                 .input("seed", seed_input(seed))
                 .input(RECIPE, b3(&f[RECIPE]))
                 .colour(Some("Verified"))
-                .and_then(|l| l.policy(Some(&admitted.policy())))
+                .and_then(|l| l.policy(Some(admitted.policy())))
                 .expect("log line")
                 .extra("factor", format!("\"{}/{}\"", k.0, k.1))
                 .extra("w_pcm", format!("\"{}\"", w.w)),

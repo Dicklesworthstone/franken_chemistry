@@ -79,10 +79,10 @@ fn figures(spec: &OcSpec) -> Result<Figures, String> {
             if (d - d_ind).abs() > 1e-9 || !printed_matches(printed.to_f64(), d) {
                 return Err(format!("{}: printed detection {} but P[X > {c}] at the alternative = {d}", spec.gate, printed.to_f64()));
             }
-            if let Some(min) = spec.min_detection {
-                if d < min.to_f64() {
-                    return Err(format!("{}: detection {d} under its minimum", spec.gate));
-                }
+            if let Some(min) = spec.min_detection
+                && d < min.to_f64()
+            {
+                return Err(format!("{}: detection {d} under its minimum", spec.gate));
             }
             Some(d)
         }

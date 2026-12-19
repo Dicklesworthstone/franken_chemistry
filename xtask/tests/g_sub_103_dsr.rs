@@ -41,6 +41,13 @@ impl Scratch {
     }
 }
 
+/// `new` made this directory, and a repository left in a worker's temporary directory stops later source syncs.
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 fn git_in(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .arg("-C")

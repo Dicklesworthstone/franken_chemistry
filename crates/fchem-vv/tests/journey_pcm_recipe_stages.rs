@@ -674,7 +674,7 @@ fn w_pcm_is_three_tenths_exact_and_verified_only_through_kver() {
             )
             .input(&index.recipe, b3(get(&index.recipe).expect("recipe")))
             .colour(Some("Verified"))
-            .and_then(|l| l.policy(Some(&admitted.policy())))
+            .and_then(|l| l.policy(Some(admitted.policy())))
             .expect("log line")
             .extra("profile", format!("\"{profile}\""))
             .extra("w_pcm", format!("\"{}\"", f.w))

@@ -43,8 +43,11 @@ pub fn enclosure_decimal(formula: &str) -> Result<(String, String), XcheckError>
     Ok((lo.to_decimal_string()?, hi.to_decimal_string()?))
 }
 
-/// [`enclosure`] with both ends as reduced `(numerator, denominator)` pairs.
-pub fn enclosure_fraction(formula: &str) -> Result<((i128, i128), (i128, i128)), XcheckError> {
+/// A reduced `(numerator, denominator)` pair.
+pub type Fraction = (i128, i128);
+
+/// [`enclosure`] with both ends as reduced fractions.
+pub fn enclosure_fraction(formula: &str) -> Result<(Fraction, Fraction), XcheckError> {
     let (lo, hi) = enclosure(formula)?;
     Ok((lo.to_pair(), hi.to_pair()))
 }

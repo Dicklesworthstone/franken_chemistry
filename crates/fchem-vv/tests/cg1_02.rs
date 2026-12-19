@@ -462,9 +462,11 @@ fn sig16(x: f64) -> f64 {
     format!("{x:.15e}").parse().expect("a decimal f64")
 }
 
+/// A named way to write a number as a decimal and read it back.
+type Decimal = (&'static str, fn(f64) -> f64);
+
 /// Decimal serializations: shortest round trip, 17 significant digits (exact), 16 (off by at most a few ULPs).
-const DECIMALS: [(&str, fn(f64) -> f64); 3] =
-    [("shortest", shortest), ("17", sig17), ("16", sig16)];
+const DECIMALS: [Decimal; 3] = [("shortest", shortest), ("17", sig17), ("16", sig16)];
 
 fn map(xs: &[f64], f: impl Fn(f64) -> f64) -> Vec<f64> {
     xs.iter().map(|&x| f(x)).collect()

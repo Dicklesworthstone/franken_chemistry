@@ -1209,6 +1209,14 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
+        // A repository left in a worker's temporary directory stops later source syncs.
+        struct RemoveOnDrop(PathBuf);
+        impl Drop for RemoveOnDrop {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = RemoveOnDrop(root.clone());
         let req = RunRequest {
             id: "J-Z-01".into(),
             profile: Some("one".into()),

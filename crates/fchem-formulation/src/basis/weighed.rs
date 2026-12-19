@@ -5,6 +5,7 @@
 mod article;
 mod check;
 mod co2;
+#[allow(clippy::large_enum_variant)] // Its answers are one per query, never stored in bulk.
 mod command;
 mod joint;
 mod normalization;

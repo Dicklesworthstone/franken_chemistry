@@ -1019,6 +1019,8 @@ fn git_in(dir: &std::path::Path, args: &[&str]) {
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .env("GIT_AUTHOR_NAME", "xtask-test")
         .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
         .env("GIT_COMMITTER_NAME", "xtask-test")
@@ -1042,13 +1044,14 @@ fn cli_base_rev_compares_a_contract_outside_the_walk_with_its_bytes_on_disk() {
     git_in(&repo, &["add", "-A"]);
     git_in(&repo, &["commit", "-q", "-m", "base"]);
     let root = repo.to_str().expect("utf-8");
-    let (code, out, err) = cli(&[
+    let args = [
         "check-non-deletion",
         "--workspace-root",
         root,
         "--base",
         "HEAD",
-    ]);
+    ];
+    let (code, out, err) = xtask_git_env(&args, None);
     assert_eq!(code, 0, "an unchanged tree passes\n{out}\n{err}");
     assert!(out.contains("contracts=1"), "{out}");
     let cut: String = demo_contract()
@@ -1057,13 +1060,7 @@ fn cli_base_rev_compares_a_contract_outside_the_walk_with_its_bytes_on_disk() {
         .map(|l| format!("{l}\n"))
         .collect();
     std::fs::write(repo.join(OUTSIDE), cut).expect("write");
-    let (code, out, err) = cli(&[
-        "check-non-deletion",
-        "--workspace-root",
-        root,
-        "--base",
-        "HEAD",
-    ]);
+    let (code, out, err) = xtask_git_env(&args, None);
     assert_eq!(code, 1, "a real cut still fails\n{out}\n{err}");
     assert!(
         err.contains("[cgr-07/contract-shrink] workers/fsim-worker/CONTRACT.md"),
@@ -1162,7 +1159,7 @@ fn a_workspace_root_below_its_git_root_is_refused_not_compared_with_nothing() {
         "HEAD",
     ];
     for a in [&args[..], &args[..3]] {
-        let (code, out, err) = cli(a);
+        let (code, out, err) = xtask_git_env(a, None);
         assert_eq!(
             code, 2,
             "{a:?}: refused, never a vacuous pass\n{out}\n{err}"

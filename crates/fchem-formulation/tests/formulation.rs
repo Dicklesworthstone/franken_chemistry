@@ -461,10 +461,11 @@ fn separately_declared_functional_site_contributions_are_allowed() {
 /// - 1: fractions with denominators up to 12;
 /// - 2: family 1 times a common factor p/q with p, q up to 10^6;
 /// - 3: up to MAX_SLOTS slots.
+///
 /// Amounts stay far below `i128` overflow, which the model leaves out. `FCHEM_FW59_SIMPLEX` sets the count (default
 /// 20,000). Run with `-- --ignored --nocapture`.
 #[test]
-#[ignore = "a dump for the Lean comparison, not a check"]
+#[ignore = "fc-bd-001-f20lj dump: run with --ignored --nocapture, then formal/match_vs_rust.py"]
 fn fw59_simplex_dump_amounts_and_rust_fractions() {
     let cases: u64 = std::env::var("FCHEM_FW59_SIMPLEX")
         .ok()

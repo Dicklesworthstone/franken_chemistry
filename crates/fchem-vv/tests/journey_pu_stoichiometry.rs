@@ -188,14 +188,14 @@ fn stage_two_gives_the_exact_index_and_balance_verified_through_kver() {
         )
         .input(RECIPE, b3(&files[RECIPE]))
         .colour(Some("Verified"))
-        .and_then(|l| l.policy(Some(&s.index.admitted_nominal().policy())))
+        .and_then(|l| l.policy(Some(s.index.admitted_nominal().policy())))
         .expect("log line")
         .extra("nco_oh_index", json_str(&s.index.nominal.to_string()))
         .extra(
             "exact_equivalents_balance",
             json_str(&s.equivalents.nominal.to_string()),
         )
-        .extra("kver_receipt", json_str(&s.index.admitted_nominal().receipt())),
+        .extra("kver_receipt", json_str(s.index.admitted_nominal().receipt())),
     );
     log.finish();
 }
@@ -814,7 +814,7 @@ fn rescaling_and_reordering_keep_the_formulation_id_and_the_index() {
                 .input("seed", seed_input(seed))
                 .input(RECIPE, b3(&f[RECIPE]))
                 .colour(Some("Verified"))
-                .and_then(|l| l.policy(Some(&s.index.admitted_nominal().policy())))
+                .and_then(|l| l.policy(Some(s.index.admitted_nominal().policy())))
                 .expect("log line")
                 .extra("relation", json_str("rescale"))
                 .extra("factor", json_str(&format!("{p}/{q}"))),

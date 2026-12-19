@@ -628,16 +628,22 @@ fn load_inventory(
     }
 }
 
+/// One registry's declared coverage on each side, and whether the candidate removed the declaration.
+struct DeclaredCoverage<'a> {
+    now: Option<&'a Coverage>,
+    base: Option<&'a Coverage>,
+    removed: bool,
+}
+
 fn check_registry(
     p: &str,
     base: &Tree,
     now: &Tree,
-    now_cov: Option<&Coverage>,
-    base_cov: Option<&Coverage>,
-    coverage_removed: bool,
+    declared: &DeclaredCoverage<'_>,
     oc_paths: &mut BTreeMap<String, String>,
     still_found: StillFound<'_>,
 ) -> RegistryReport {
+    let (now_cov, base_cov) = (declared.now, declared.base);
     let mut rep = RegistryReport {
         path: p.to_owned(),
         ..RegistryReport::default()
@@ -650,7 +656,7 @@ fn check_registry(
             "the whole registry was removed; rows and gate ids are never deleted (D21)".to_owned(),
         ));
     }
-    if now_cov.is_none() && !coverage_removed {
+    if now_cov.is_none() && !declared.removed {
         out.push(finding(
             "cgr-07/uncovered-registry",
             p,
@@ -828,9 +834,11 @@ pub fn check_non_deletion_with(
             p,
             base,
             now,
-            coverage_for(&now_inv, p),
-            coverage_for(&base_inv, p),
-            removed_cov.contains(p),
+            &DeclaredCoverage {
+                now: coverage_for(&now_inv, p),
+                base: coverage_for(&base_inv, p),
+                removed: removed_cov.contains(p),
+            },
             &mut oc_paths,
             still_found,
         ));

@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use xtask::check_color::source::PackageSource;
 use xtask::check_test_liveness::{Allow, FindingKind, check, load_with_tests, load_workspace, parse_allowlist, run_cli};
 
 fn repo_root() -> PathBuf {
@@ -13,7 +14,7 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn fixture(name: &str) -> xtask::check_color::source::PackageSource {
+fn fixture(name: &str) -> PackageSource {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_liveness").join(name);
     load_with_tests("fchem-fixture", &dir).expect("fixture loads")
 }
@@ -56,6 +57,30 @@ fn fw_60_04_planted_dead_tests_and_placeholders_fail_and_honest_ones_pass() {
     assert_eq!(honest.via.get("helper"), Some(&2), "{:?}", honest.via);
     assert_eq!(honest.via.get("should_panic"), Some(&1), "{:?}", honest.via);
     assert_eq!(honest.via.get("result"), Some(&1), "{:?}", honest.via);
+}
+
+/// BD-027.27: the two Lean dump tests were once ignored for a reason that named no bead, and the merge lane failed. The
+/// same attribute fails here, and names the test; the bead now in both of them clears it.
+#[test]
+fn bd_027_27_an_ignore_reason_must_name_its_bead() {
+    let scan = |reason: &str| {
+        let src = format!("#[test]\n#[ignore = \"{reason}\"]\nfn dump() {{ assert!(f()); }}\n");
+        check(&[PackageSource::new("fchem-fixture", &[("tests/dump.rs", src.as_str())])], &[])
+    };
+    let planted = scan("a dump for the Lean comparison, not a check");
+    let got: Vec<_> = planted.unallowed.iter().map(|f| (f.kind, f.name.as_str())).collect();
+    assert_eq!(got, [(FindingKind::Ignored, "dump")], "{planted:?}");
+    assert!(!planted.is_ok());
+
+    for file in ["crates/fchem-claim/src/permission/implication/tests.rs", "crates/fchem-formulation/tests/formulation.rs"] {
+        let text = std::fs::read_to_string(repo_root().join(file)).expect("dump source");
+        let reason = text
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("#[ignore = \"")?.strip_suffix("\"]"))
+            .unwrap_or_else(|| panic!("{file} has no ignored dump"));
+        let honest = scan(reason);
+        assert!(honest.is_ok(), "{file}: {honest:?}");
+    }
 }
 
 #[test]

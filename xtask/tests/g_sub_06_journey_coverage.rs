@@ -459,6 +459,8 @@ fn git_at(dir: &std::path::Path, date: &str, args: &[&str]) {
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .env("GIT_AUTHOR_NAME", "xtask-test")
         .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
         .env("GIT_COMMITTER_NAME", "xtask-test")
@@ -474,19 +476,39 @@ fn git_at(dir: &std::path::Path, date: &str, args: &[&str]) {
     );
 }
 
+/// Removes its directory when the test ends: a repository left under the target directory keeps rch from using that
+/// worker again.
+struct Scratch(std::path::PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    Scratch(
+        std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("{name}-{}", std::process::id())),
+    )
+}
+
+/// Runs the built binary: on the merge lane `GIT_DIR` names the lane's own snapshot, and a call inside this process
+/// would read that instead of `root`.
 fn coverage(root: &std::path::Path, extra: &[&str], fail_on_frozen: bool) -> (i32, String) {
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let root = root.to_str().expect("utf-8");
-    let args = ["check-journey-coverage", "--repo-root", root];
-    let strict: &[&str] = if fail_on_frozen {
-        &["--fail-on-frozen"]
-    } else {
-        &[]
-    };
-    let args = args.iter().chain(extra).chain(strict).copied();
-    let code = xtask::run_cli(args, &mut out, &mut err);
-    let text = String::from_utf8_lossy(&out).into_owned() + &String::from_utf8_lossy(&err);
-    (code, text)
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .arg("check-journey-coverage")
+        .arg("--repo-root")
+        .arg(root)
+        .args(extra)
+        .args(fail_on_frozen.then_some("--fail-on-frozen"))
+        .output()
+        .expect("run xtask");
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    (out.status.code().unwrap_or(-1), text)
 }
 
 /// BD-027.35: an untouched crate frozen for 14 days is reported, and fails only under `--fail-on-frozen`. The run is of 2026-12-01, its receipt is
@@ -494,9 +516,8 @@ fn coverage(root: &std::path::Path, extra: &[&str], fail_on_frozen: bool) -> (i3
 /// the run's own would hide the freeze.
 #[test]
 fn bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run() {
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("g-sub-06-frozen-{}", std::process::id()));
-    let repo = dir.join("repo");
+    let dir = scratch("g-sub-06-frozen");
+    let repo = dir.0.join("repo");
     let write = |rel: &str, text: &str| {
         let p = repo.join(rel);
         std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
@@ -576,11 +597,11 @@ fn bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run() {
     // In a shallow clone every file seems to have been added by the boundary commit.
     let url = format!("file://{}", repo.display());
     git_at(
-        &dir,
+        &dir.0,
         "2026-12-15",
         &["clone", "-q", "--depth", "1", &url, "shallow"],
     );
-    let (code, text) = coverage(&dir.join("shallow"), &["--eval-date", "2026-12-29"], true);
+    let (code, text) = coverage(&dir.0.join("shallow"), &["--eval-date", "2026-12-29"], true);
     assert_eq!(code, 2, "a shallow clone cannot be judged\n{text}");
     assert!(text.contains("shallow clone"), "{text}");
 }
@@ -596,8 +617,8 @@ fn bd_027_36_fail_on_frozen_names_every_stale_crate() {
         "fchem-packs",
         "fchem-polymer",
     ];
-    let repo = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("g-sub-06-five-{}", std::process::id()));
+    let dir = scratch("g-sub-06-five");
+    let repo = dir.0.join("repo");
     let write = |rel: &str, text: &str| {
         let p = repo.join(rel);
         std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
