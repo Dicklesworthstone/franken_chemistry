@@ -192,7 +192,7 @@ fn fw60_02c_cgx_04_null_variants_over_respelled_ids() {
     let (mut variants, mut false_alarms, mut planted, mut first) =
         (0usize, 0usize, 0usize, Vec::new());
     for case in 0..PAIRS {
-        let shared = 8 + rng.below(24) as usize;
+        let shared = 8 + rng.below(24);
         let (a, b) = pair_with_shared_prefix(&mut rng, shared);
         let by_hash: HashMap<MoleculeId, u8> = [(a, 1), (b, 2)].into_iter().collect();
         let by_ord: BTreeMap<MoleculeId, u8> = [(a, 1), (b, 2)].into_iter().collect();

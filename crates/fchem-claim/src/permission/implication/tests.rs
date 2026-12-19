@@ -689,7 +689,7 @@ fn fw59_order_dump_bounds_and_rust_verdicts() {
         let mut rng = Rng::new(case_seed(master, case));
         let family = case % 3;
         let near = rng.pick(&NEAR);
-        let mut interval = |rng: &mut Rng| {
+        let interval = |rng: &mut Rng| {
             let (x, y) = (
                 order_bound(rng, family, near),
                 order_bound(rng, family, near),

@@ -138,6 +138,7 @@ fn cg0_12_honest_valid_mwd_artefact_passes() {
 /// - Mn with Đ against Mn with Mw = Đ·Mn, including Đ = 1, the PD-21 boundary, in one case in eight;
 /// - exact moments against their point intervals;
 /// - a GPC trace in weight amounts against the same trace in number amounts n_i = c·w_i/M_i, scaled by a seeded c.
+///
 /// A false alarm is a refusal or a changed moment. The planted check compares the stored forms instead of the
 /// moments, so it must raise alarms on the same pairs.
 #[test]
