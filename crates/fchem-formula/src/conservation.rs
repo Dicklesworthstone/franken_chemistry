@@ -18,6 +18,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use fs_qty::chemistry::ConservationCertificate;
 
+pub mod crnt;
+
 /// Intake bound keeps matrix preparation bounded even for untrusted requests.
 pub const MAX_REACTION_TERMS: usize = 512;
 /// Bound on the reactions in one set.

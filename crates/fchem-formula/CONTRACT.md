@@ -44,6 +44,16 @@ Groups and adduct parts are flattened because this identity represents compositi
   the ordinary canonical certificate is preserved. The ordinary `verify_reaction` and `verify_reaction_set` APIs
   continue to refuse isotope-bearing input.
 
+- `conservation::crnt::NetworkStructure::analyze`: for up to 128 named species and 256 directed reactions, checks that
+  each reaction keeps every element, isotope label and the charge, then returns an exact integer basis of all linear
+  conservation laws, the complexes, linkage classes and rank, weak reversibility and Feinberg's deficiency.
+  Isomers stay distinct. `mass_action_verdict` states the deficiency-zero theorem, whose premise is mass-action
+  kinetics for every reaction: exactly one equilibrium per set of conserved totals, locally stable; no positive
+  equilibrium; or not decided. It never says that every start reaches the equilibrium.
+  `analyze_open` does the same with chosen species held at fixed amounts, such as water in humid air. Held species
+  still count in every balance; the laws and the verdict are about the others. A refused reaction lists every element,
+  isotope label and charge it changes, and a network over the limits refuses `FCHEM-NUM-OVERFLOW`.
+
 The runnable `formula` example exposes parsing, manual signed-coefficient `--reaction` verification, and
 `--balance REACTANT [REACTANT ...] --to PRODUCT [PRODUCT ...]`. Balance mode emits `fchem.balance.v1` with
 positive primitive coefficient strings, canonical formulas on the original sides, the certificate and the count
@@ -92,6 +102,7 @@ Rows follow §45.5 (CG5-01); integer only. Portability is the ISA set the tests 
 | `CompositionMatrix::build`, accessors, `elemental_matrix`, `charge_vector`, `species_ids`, `id`, `Canonical` encode/decode | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `verify_reaction`, `verify_reaction_set`, `verify_reaction_with_label_count` (the balance verdict) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `stoichiometry::balance_reaction` (the exact rational solver) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `conservation::crnt::NetworkStructure::{analyze, analyze_open}` and accessors | ExactValue | none | cross-isa | none | x86_64 Linux (rch) |
 
 ## Cancellation behavior
 
@@ -127,6 +138,9 @@ combustion and ionic-redox coefficients against the older conservation verifier,
 ordinary-certificate identity after labelled spectator cancellation, and multi-label preservation with an
 erasure defect. `formula_cli` exercises the actual runnable parser and renderer, including the solved coefficients,
 manual-certificate parity, isotope scope, ambiguity and wrong-side refusals, and bounded malformed inputs.
+`reaction_network` checks the network structure against published and hand-worked networks, an independent rank
+modulo a prime on 500 random networks, a foaming step that drops its CO2, and simulated mass-action kinetics.
+`crnt_deficiency` checks ester hydrolysis, irreversible foaming, two deficiency-one networks and planted leaks.
 
 ## No-claim boundaries
 

@@ -13,10 +13,12 @@ use fchem_durability::{
     DeclaredLaw, Direction, HistoryScissionSolution, InventoryAmount, InventoryEntry, Location,
     Mechanism, MigrantState, MigrantTransition, MobileSpeciesInventory, NetworkScissionMapping,
     PersistentChange, PhysicalTransfer, ReverseLaw, Species, SpeciesBasis, StoichiometricTerm,
-    TransitionLaws, TransitionReceipt, solve_history_plateau, solve_history_scission,
+    TransitionLaws, TransitionReceipt, reaction_structure, solve_history_plateau,
+    solve_history_scission,
 };
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formula::Formula;
+use fchem_formula::conservation::crnt::MassActionVerdict;
 use fchem_formulation::QuantityInput;
 use fchem_rung_network::{NetworkInput, NetworkRegime, NetworkSpecies, ReverseGelPoint};
 
@@ -354,9 +356,10 @@ pub fn execute_document(input: &str) -> CliOutcome {
         &document.run,
         "complete",
         &format!(
-            "{{\"steps\":{},\"actions\":{},\"species_balance_closed\":true,\"element_and_charge_closed\":true,\"balances\":{balance},\"state\":{final_state}}}",
+            "{{\"steps\":{},\"actions\":{},\"species_balance_closed\":true,\"element_and_charge_closed\":true,\"reaction_structure\":{},\"balances\":{balance},\"state\":{final_state}}}",
             state.ledger().len(),
-            document.actions.len()
+            document.actions.len(),
+            structure_json(&state, &document.actions)
         ),
         started.elapsed().as_millis(),
     ));
@@ -1228,6 +1231,53 @@ fn float_interval_json(lo: f64, hi: f64) -> Result<String> {
         ));
     }
     Ok(format!("{{\"lo\":{lo},\"hi\":{hi}}}"))
+}
+
+/// What the declared reactions and bindings conserve. An analysis that refuses does not undo the closed ledger.
+fn structure_json(state: &MigrantState, actions: &[HistoryAction]) -> String {
+    let transitions = actions.iter().filter_map(|action| match action {
+        HistoryAction::Transition(transition, _) => Some(transition),
+        HistoryAction::ExtentLimit { .. } | HistoryAction::Plateau { .. } => None,
+    });
+    let structure = match reaction_structure(state.inventory(), transitions) {
+        Ok(Some(structure)) => structure,
+        Ok(None) => return "null".into(),
+        Err(error) => {
+            return format!(
+                "{{\"refusal\":{},\"reason\":{}}}",
+                string(error.code.as_str()),
+                string(&error.reason)
+            );
+        }
+    };
+    let laws: Vec<String> = structure
+        .conservation_laws()
+        .iter()
+        .map(|law| {
+            let terms: Vec<String> = structure
+                .species()
+                .iter()
+                .zip(law)
+                .filter(|(_, weight)| **weight != 0)
+                .map(|(species, weight)| format!("{}:\"{weight}\"", string(species)))
+                .collect();
+            format!("{{{}}}", terms.join(","))
+        })
+        .collect();
+    let verdict = match structure.mass_action_verdict() {
+        MassActionVerdict::OnePositiveEquilibrium => "one-positive-equilibrium",
+        MassActionVerdict::NoPositiveEquilibrium => "no-positive-equilibrium",
+        MassActionVerdict::NotDecided => "not-decided",
+    };
+    format!(
+        "{{\"scope\":\"declared reactions and bindings; transfers excluded\",\"conserved_totals\":[{}],\"complexes\":{},\"linkage_classes\":{},\"rank\":{},\"deficiency\":{},\"weakly_reversible\":{},\"verdict\":\"{verdict}\",\"kinetics_premise\":\"mass-action\"}}",
+        laws.join(","),
+        structure.complexes(),
+        structure.linkage_classes(),
+        structure.rank(),
+        structure.deficiency(),
+        structure.weakly_reversible()
+    )
 }
 
 fn balance_json(report: &BalanceReport) -> String {

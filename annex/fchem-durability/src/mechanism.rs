@@ -7,8 +7,9 @@
 use crate::inventory::{
     InventoryAmount, InventoryEntry, Location, MobileSpeciesInventory, SpeciesBasis,
 };
-use crate::{text_field, undeclared};
+use crate::{MigrantTransition, ReverseLaw, text_field, undeclared};
 use fchem_elements::{Rational, Result};
+use fchem_formula::conservation::crnt::{NetworkReaction, NetworkStructure};
 use fchem_formula::conservation::verify_reaction_with_label_count;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,6 +46,63 @@ pub struct ExtentLimit {
     pub maximum_mol: Rational,
     /// Every tied consuming entry, ordered by species and location.
     pub limiting: Vec<LimitingReactant>,
+}
+
+/// The conservation laws and deficiency of the reactions and bindings among `transitions`, or `None` if there are none.
+///
+/// A declared reverse law adds the reverse reaction. A species in two locations counts as two, named
+/// `species@location`. Physical transfers are left out, because the theorem behind
+/// [`NetworkStructure::mass_action_verdict`] covers only mass-action reactions.
+pub fn reaction_structure<'a>(
+    inventory: &MobileSpeciesInventory,
+    transitions: impl IntoIterator<Item = &'a MigrantTransition>,
+) -> Result<Option<NetworkStructure>> {
+    let mut species = BTreeMap::new();
+    let mut reactions = Vec::new();
+    for transition in transitions {
+        let (MigrantTransition::Binding(change) | MigrantTransition::Reaction(change)) = transition
+        else {
+            continue;
+        };
+        change.mechanism.validate(inventory)?;
+        let (mut reactants, mut products) = (Vec::new(), Vec::new());
+        for term in &change.mechanism.terms {
+            let name = format!("{}@{}", term.species, term.location);
+            if let Some(
+                SpeciesBasis::Molecular { formula } | SpeciesBasis::BoundGroup { formula, .. },
+            ) = inventory.species().get(&term.species).map(|s| &s.basis)
+            {
+                species.insert(name.clone(), formula.clone());
+            }
+            if term.coefficient.is_negative() {
+                reactants.push((name, term.coefficient.checked_neg()?));
+            } else {
+                products.push((name, term.coefficient));
+            }
+        }
+        let id = &change.mechanism.id;
+        let mut steps = vec![NetworkReaction {
+            id: id.clone(),
+            reactants: reactants.clone(),
+            products: products.clone(),
+        }];
+        if matches!(change.laws.reverse, ReverseLaw::Declared(_)) {
+            steps.push(NetworkReaction {
+                id: format!("{id} reversed"),
+                reactants: products,
+                products: reactants,
+            });
+        }
+        for step in steps {
+            if !reactions.contains(&step) {
+                reactions.push(step);
+            }
+        }
+    }
+    if reactions.is_empty() {
+        return Ok(None);
+    }
+    NetworkStructure::analyze(&species, &reactions).map(Some)
 }
 
 impl Mechanism {

@@ -85,6 +85,21 @@ number of preceding physical steps. Queries and transitions share the command's
 reservoir limits, bound groups, sparse zeros, arithmetic extremes, chronological
 water depletion and unchanged state after query-only histories.
 
+### What the declared reactions conserve
+
+`reaction_structure` reads the reactions and bindings of a history and returns
+`fchem_formula::conservation::crnt::NetworkStructure`: every independent
+conserved total, the complexes, linkage classes and rank, and the deficiency. A
+declared reverse law adds the reverse reaction, and a species in two locations
+counts as two. Physical transfers are excluded. The command reports this as
+`reaction_structure` in its `complete` record, or `null` without a reaction. If
+the analysis refuses, that field holds the refusal and the closed ledger stands.
+
+A conserved total the chemistry should not have, such as one that keeps two
+products in lockstep, shows a missing or miscoded step. The verdict holds only if
+every step follows mass action with the authored coefficients as exponents. It
+does not establish that the declared laws do, and it gives no rate or amount.
+
 ## Transactionality and reconciliation
 
 ### Molar transport from an accepted checkpoint

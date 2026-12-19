@@ -291,3 +291,50 @@ fn help_and_missing_arguments_do_not_select_a_fixture_implicitly() {
     assert_eq!(outcome.exit_code, 2);
     assert!(outcome.output.contains("expected --input"));
 }
+
+#[test]
+fn the_final_record_says_what_the_declared_reactions_conserve() {
+    // Hand worked: ester + water -> acid + alcohol, booked as irreversible.
+    let one_way = command::execute_document(HYDROLYSIS);
+    let expected = concat!(
+        r#""conserved_totals":[{"acid@bulk":"1","alcohol@bulk":"-1"},{"acid@bulk":"1","ester@bulk":"1"},"#,
+        r#"{"acid@bulk":"1","water@bulk":"1"}],"complexes":2,"linkage_classes":1,"rank":1,"deficiency":0,"#,
+        r#""weakly_reversible":false,"verdict":"no-positive-equilibrium","kinetics_premise":"mass-action""#
+    );
+    assert!(
+        final_line(&one_way).contains(expected),
+        "{}",
+        one_way.output
+    );
+    // A declared reverse law, attached and detached: one reversible reaction.
+    let reversible = command::execute_document(BINDING);
+    let expected = r#""complexes":2,"linkage_classes":1,"rank":1,"deficiency":0,"weakly_reversible":true,"verdict":"one-positive-equilibrium""#;
+    assert!(
+        final_line(&reversible).contains(expected),
+        "{}",
+        reversible.output
+    );
+    let transfers = command::execute_document(TRANSFERS);
+    assert!(final_line(&transfers).contains(r#""reaction_structure":null"#));
+}
+
+#[test]
+fn a_network_over_the_limits_is_reported_without_undoing_the_ledger() {
+    let mut input = String::from("schema | fchem.migrant-ledger.v1\nrun | many-isomers\n");
+    for i in 0..130 {
+        input += &format!("molecule | m{i} | CH4O | isomer {i}\n");
+    }
+    input += "amount | m0 | bulk | mol | 1\nlaw | l | declared | declared\nirreversible | l | declared\n";
+    for i in 0..129 {
+        input += &format!(
+            "mechanism | s{i} | declared\nterm | s{i} | m{i} | bulk | -1\nterm | s{i} | m{} | bulk | 1\n",
+            i + 1
+        );
+    }
+    for i in 0..129 {
+        input += &format!("reaction | r{i} | s{i} | 1/2 | l | forward\n");
+    }
+    let outcome = command::execute_document(&input);
+    let expected = r#""reaction_structure":{"refusal":"FCHEM-NUM-OVERFLOW","#;
+    assert!(final_line(&outcome).contains(expected));
+}

@@ -156,7 +156,7 @@ pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<B
             .collect::<Result<Vec<_>>>()?,
     );
 
-    let pivots = reduce(&mut matrix, columns.len())?;
+    let pivots = reduce(&mut matrix, columns.len(), MAX_BALANCE_OPERATIONS)?;
     let nullity = columns.len() - pivots.len();
     if nullity == 0 {
         return Err(unclosed(
@@ -262,9 +262,13 @@ fn signed(value: i128, reactant: bool) -> Result<Rational> {
     }
 }
 
-fn reduce(matrix: &mut [Vec<Rational>], column_count: usize) -> Result<Vec<usize>> {
+/// Reduced row echelon form in place, within `work_remaining` rational operations. Returns the pivot columns.
+pub(crate) fn reduce(
+    matrix: &mut [Vec<Rational>],
+    column_count: usize,
+    mut work_remaining: usize,
+) -> Result<Vec<usize>> {
     let mut pivots = Vec::new();
-    let mut work_remaining = MAX_BALANCE_OPERATIONS;
     for column in 0..column_count {
         let row = pivots.len();
         let Some(next) = (row..matrix.len()).find(|index| !matrix[*index][column].is_zero()) else {
@@ -306,7 +310,8 @@ fn spend(remaining: &mut usize, operations: usize) -> Result<()> {
     Ok(())
 }
 
-fn primitive_integers(ratios: &[Rational]) -> Result<Vec<i128>> {
+/// The shortest integer vector along `ratios`, with the same signs.
+pub(crate) fn primitive_integers(ratios: &[Rational]) -> Result<Vec<i128>> {
     let mut denominator = 1_i128;
     for value in ratios {
         let common = gcd(denominator, value.denominator());
@@ -323,7 +328,10 @@ fn primitive_integers(ratios: &[Rational]) -> Result<Vec<i128>> {
                 .ok_or_else(overflow)
         })
         .collect::<Result<Vec<_>>>()?;
-    let common = values.iter().copied().fold(0, gcd);
+    let common = values
+        .iter()
+        .try_fold(0, |common, value| Some(gcd(common, value.checked_abs()?)))
+        .ok_or_else(overflow)?;
     for value in &mut values {
         *value /= common;
     }
