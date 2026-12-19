@@ -70,7 +70,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-journey-coverage`
 
-- **Command & enforces:** `cargo xtask check-journey-coverage` — enforces the 14-day `crates_exercised` freeze and `KILL-WEDGE-10` public-API lock (with §54.0 rule 7 three-field status records) over journey receipts.
+- **Command & enforces:** `cargo xtask check-journey-coverage` — enforces the 14-day `crates_exercised` freeze and `KILL-WEDGE-10` public-API lock (with §54.0 rule 7 three-field status records) over journey receipts. An untouched frozen crate is reported and passes; `--fail-on-frozen` exits 1 while any non-exempt crate is frozen (`kill-wedge-10/crate-frozen`), for a milestone exit. A crate is dated by the commit that added it and a receipt by its run log, or by its commit when it has no log, so a shallow clone or a tree without `.git` is refused.
 - **IDs:** `G-SUB-06`, `KILL-WEDGE-10`, `§37.1`, `§44.4`
 - **Planted defect:** crate linked-only or exercising only a no-op for >= 14 days trips the freeze and emits a three-field `KILL-WEDGE-10` record (`g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7`, `xtask/tests/g_sub_06_journey_coverage.rs`).
 - **Honest control:** actively exercised crate, crate inside its 13-day grace window, and explicitly exempt crate pass (`g_sub_06_honest_exercised_and_13d_and_exempt_pass`, `xtask/tests/g_sub_06_journey_coverage.rs`).
@@ -126,7 +126,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-closures`
 
-- **Command & enforces:** `cargo xtask check-closures` — audits closure evidence on closed beads and defect dispositions, rejecting generic or shared close reasons and reporting `KILL-VV-05` counts.
+- **Command & enforces:** `cargo xtask check-closures` — audits closure evidence on closed beads and defect dispositions, rejecting generic or shared close reasons and reporting `KILL-VV-05` counts. Run `check-closures --check-reason "<text>" [--bug]` before `br close` for the same verdict on one proposed reason.
 - **IDs:** `G-VV-CGR-08`, `CGR-08`, `PD-59`, `KILL-VV-05`
 - **Planted defect:** `PD-59` generic close reason (`cgr_08_planted_pd59_generic_close_reason_fails`) and identical close reason shared across two beads (`cgr_08_planted_pd59_shared_close_reason_fails_both_beads`, `xtask/tests/cgr_08.rs`).
 - **Honest control:** distinct evidence-cited bead closures with CI catch attribution (`cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch`, `xtask/tests/cgr_08.rs`).
