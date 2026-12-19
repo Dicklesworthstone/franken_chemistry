@@ -44,6 +44,7 @@ fn fixture_request() -> Request {
             .collect(),
             profile: None,
             corpus: None,
+            rights: None,
         },
         bead: None,
     }

@@ -263,9 +263,38 @@ pub fn run_profile_under(
     invalidations: Vec<fchem_vv::journey::Invalidation>,
     events: fchem_vv::journey::invalidation::EventRegister,
 ) -> fchem_vv::journey::entry::Executed {
+    let mut request = request(files, profile, corpus, bead);
+    request.config.invalidations = invalidations;
+    request.config.events = events;
+    fchem_vv::journey::entry::execute(&request, library)
+        .unwrap_or_else(|e| panic!("profile {profile:?}: {e}"))
+}
+
+/// [`run_profile`] judging a corpus card outside the seal against `rights` (BD-027.31).
+#[must_use]
+pub fn run_profile_rights(
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    profile: &str,
+    corpus: Option<std::path::PathBuf>,
+    rights: Option<fchem_vv::journey::runner::RightsLedger>,
+    bead: Option<&str>,
+) -> fchem_vv::journey::entry::Executed {
+    let mut request = request(files, Some(profile), corpus, bead);
+    request.config.rights = rights;
+    fchem_vv::journey::entry::execute(&request, &fchem_vv::journey::stages::library())
+        .unwrap_or_else(|e| panic!("profile {profile}: {e}"))
+}
+
+/// A request as the runs above make it: M0 on this host, the workspace's claims rows, no event and no rights ledger.
+fn request(
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    profile: Option<&str>,
+    corpus: Option<std::path::PathBuf>,
+    bead: Option<&str>,
+) -> fchem_vv::journey::entry::Request {
     use fchem_vv::journey::entry::{self, Request};
     use fchem_vv::journey::runner::RunConfig;
-    let request = Request {
+    Request {
         bundle: fchem_vv::journey::bundle::Bundle::from_files(files).expect("bundle"),
         id: None,
         config: RunConfig {
@@ -273,8 +302,8 @@ pub fn run_profile_under(
             host: entry::local_host(),
             max_attempts: 1,
             claims_rows: claims_rows(),
-            invalidations,
-            events,
+            invalidations: Vec::new(),
+            events: fchem_vv::journey::invalidation::EventRegister::new(),
             git_rev: fchem_vv::harness::log::git_rev(),
             toolchain: "unrecorded".into(),
             crates_linked: [
@@ -290,10 +319,10 @@ pub fn run_profile_under(
             .collect(),
             profile: profile.map(str::to_owned),
             corpus,
+            rights: None,
         },
         bead: bead.map(str::to_owned),
-    };
-    entry::execute(&request, library).unwrap_or_else(|e| panic!("profile {profile:?}: {e}"))
+    }
 }
 
 /// The FW-60 null runs' master seed: `FCHEM_TEST_SEED` (decimal) when set and valid, else `default` (the sibling

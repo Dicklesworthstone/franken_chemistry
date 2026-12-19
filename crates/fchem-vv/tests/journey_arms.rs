@@ -95,6 +95,7 @@ fn run_one(
         crates_linked: linked.iter().map(|s| (*s).to_owned()).collect(),
         profile: None,
         corpus: None,
+        rights: None,
     };
     runner::run(&spec, &bundle, &lib, &cfg).0
 }

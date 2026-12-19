@@ -365,6 +365,7 @@ fn run_direct(
         crates_linked: std::collections::BTreeSet::new(),
         profile: Some(profile.to_owned()),
         corpus: None,
+        rights: None,
     };
     runner::run(&spec(files), &bundle, lib, &cfg).0
 }

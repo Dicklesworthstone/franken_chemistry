@@ -10,6 +10,12 @@
 //! computed from the cards. Every card must resolve under its seal; one that does
 //! not makes the stage `Failed` (red), never a fallback card. A recipe refusal is the stage's typed `Refused`.
 //!
+//! One card outside the seal is a typed refusal instead (BD-027.31; §33.7: a purpose no grant covers refuses): when
+//! its listing names a `rights_source`, the rights ledger holds that source's two-curator record, and the record
+//! grants no active `Obtain` or no active `Compute`, the stage refuses `FCHEM-DATA-RIGHTS-PURPOSE` naming the pack,
+//! the record and the missing purposes. Any other reason (no ledger, no record, an altered record, rights that are
+//! granted while the pack is merely unsealed, a broken seal) stays `Failed`.
+//!
 //! Output: `formulation_id` (`fchem:formulation:<hex64>`) and `ingredient_licence_status`, one `id: tier, status,
 //! resolved under …` entry per card.
 //!
@@ -22,11 +28,15 @@ use fchem_formulation::{
     CompiledRecipe, IngredientRef, Rational, RecipeDecl, Role, parse_canonical_molecule_smiles,
     parse_linear_flory_schulz_polymer,
 };
+use fchem_packs::Rule;
+use fchem_packs::rights::{self, FreezeLatch, Purpose, RightsProfile, audit_artefact};
 
 use super::StageOutcome;
 use super::cards::{self, Card, Resolved, Source, Uncertainty};
 use super::reach::{Consumed, Destination};
-use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
+use super::runner::{
+    Attempt, Execution, RightsLedger, StageContext, StageImpl, StageReport, Value,
+};
 use crate::gauntlet::toml::{self, Value as Toml};
 
 /// A profile's compiled recipe and its resolved cards.
@@ -65,7 +75,7 @@ pub fn profile<'a>(ctx: &StageContext<'a>) -> Result<Option<&'a str>, NotIdentif
     Ok(ctx.profile)
 }
 
-/// Compile `profile`'s recipe and resolve its cards. `file(path)` returns a declared input's bytes.
+/// [`identify_under`] with no rights ledger: a card outside the seal is `Failed`.
 ///
 /// # Errors
 /// See [`NotIdentified`].
@@ -73,6 +83,20 @@ pub fn identify<'a, 'p>(
     file: &dyn Fn(&str) -> Option<&'a [u8]>,
     profile: impl Into<Option<&'p str>>,
     corpus: Option<&std::path::Path>,
+) -> Result<Identified, NotIdentified> {
+    identify_under(file, profile, corpus, None)
+}
+
+/// Compile `profile`'s recipe and resolve its cards. `file(path)` returns a declared input's bytes; `rights` is the
+/// ledger a card outside the seal is judged against.
+///
+/// # Errors
+/// See [`NotIdentified`].
+pub fn identify_under<'a, 'p>(
+    file: &dyn Fn(&str) -> Option<&'a [u8]>,
+    profile: impl Into<Option<&'p str>>,
+    corpus: Option<&std::path::Path>,
+    rights: Option<&RightsLedger>,
 ) -> Result<Identified, NotIdentified> {
     let profile: Option<&str> = profile.into();
     let (index, compiled) = compile(file, profile)?;
@@ -86,7 +110,8 @@ pub fn identify<'a, 'p>(
     let mut resolved = Vec::new();
     for (card, bytes) in &listed {
         bind(card, *bytes, &compiled).map_err(NotIdentified::Failed)?;
-        resolved.push(cards::resolve(card, *bytes, corpus).map_err(NotIdentified::Failed)?);
+        resolved
+            .push(cards::resolve(card, *bytes, corpus).map_err(|e| unresolved(card, e, rights))?);
     }
     // Every graded slot (an opaque grade, or a capsule whose shell is one) is a card's; a slot the recipe identifies
     // by its own structure (SMILES, or plain water) needs none.
@@ -135,6 +160,70 @@ pub fn compile<'a, 'p>(
             decides: format!("{}: {r}", index.recipe),
         })?;
     Ok((index, compiled))
+}
+
+/// The purposes a journey needs of a corpus pack: the bytes obtained, then computed with.
+const NEEDED: [Purpose; 2] = [Purpose::Obtain, Purpose::Compute];
+
+/// The catalogued code for a purpose no grant covers (§29.6).
+const RIGHTS_PURPOSE: &str = match Rule::RightsPurpose.code() {
+    Some(code) => code,
+    None => panic!("RightsPurpose has a catalogued code"),
+};
+
+/// A card that did not resolve: refused when it is outside the seal and its source's rights record explains why,
+/// else `Failed` with the seal's reason first.
+fn unresolved(card: &Card, e: cards::Unresolved, rights: Option<&RightsLedger>) -> NotIdentified {
+    let (true, Some(source), Some(ledger)) = (e.outside_seal, &card.rights_source, rights) else {
+        return NotIdentified::Failed(e.why);
+    };
+    match ungranted(source, ledger) {
+        Ok((profile, missing)) if !missing.is_empty() => NotIdentified::Refused {
+            by: "fchem-packs",
+            code: RIGHTS_PURPOSE.to_owned(),
+            decides: format!(
+                "{}; its source `{source}` grants no active {} (record {}, {}): a verified basis or an unexpired \
+                 ProvisionalGrant for {}, signed by two curators, then the two-key seal, decides it",
+                e.why,
+                missing.join(" or "),
+                profile.record_id.as_str(),
+                profile.basis,
+                missing.join(" and "),
+            ),
+        },
+        Ok(_) => NotIdentified::Failed(format!(
+            "{}; its source `{source}` grants every purpose needed, so the pack is only unsealed",
+            e.why
+        )),
+        Err(why) => NotIdentified::Failed(format!("{}; {why}", e.why)),
+    }
+}
+
+/// `source`'s audited rights profile and the [`NEEDED`] purposes it does not allow under any scope. Reading the
+/// record checks its id against its content and its two distinct signers.
+fn ungranted(
+    source: &str,
+    ledger: &RightsLedger,
+) -> Result<(RightsProfile, Vec<&'static str>), String> {
+    let at = |e: &dyn std::fmt::Display| format!("the rights ledger does not say why: {e}");
+    let records = rights::load_records_dir(&ledger.dir).map_err(|e| at(&e))?;
+    let latch = std::fs::read_to_string(ledger.dir.join("freeze-latch.toml"))
+        .map_err(|e| at(&format!("freeze-latch.toml: {e}")))
+        .and_then(|text| FreezeLatch::parse(&text).map_err(|e| at(&e)))?;
+    if !records
+        .get(source)
+        .is_some_and(|r| r.subject.kind_str() == "source")
+    {
+        return Err(at(&format!("no RightsRecord for source `{source}`")));
+    }
+    let profile =
+        audit_artefact(source, &records, ledger.as_of, Some(&latch)).map_err(|e| at(&e))?;
+    let missing = NEEDED
+        .into_iter()
+        .filter(|p| !profile.rows.iter().any(|r| r.purpose == *p && r.allowed))
+        .map(Purpose::as_str)
+        .collect();
+    Ok((profile, missing))
 }
 
 fn graded(ingredient: &IngredientRef) -> bool {
@@ -480,7 +569,7 @@ impl StageImpl for Identity {
             );
         }
         let result = profile(ctx).and_then(|p| {
-            let found = identify(&|path| ctx.file(path), p, ctx.corpus)?;
+            let found = identify_under(&|path| ctx.file(path), p, ctx.corpus, ctx.rights)?;
             let (polymers, molecules) = if ctx.inputs.iter().any(|path| path == "fixtures/identity.toml") {
                 let bytes = ctx.file("fixtures/identity.toml").ok_or_else(|| {
                     NotIdentified::Failed(
@@ -592,6 +681,8 @@ impl StageImpl for Identity {
                         "fchem_polymer::parse_bigsmiles / PolymerSpec::id".into()
                     } else if by == "fchem-molgraph" {
                         "fchem_molgraph::read_smiles / MoleculeId::of".into()
+                    } else if by == "fchem-packs" {
+                        "fchem_packs::rights::audit_artefact / SealedCorpus::resolve".into()
                     } else {
                         "fchem_formulation::RecipeDecl::compile".into()
                     },
@@ -633,6 +724,7 @@ mod fixture_tests {
                     estimator: None,
                     window_c: None,
                     rows: Vec::new(),
+                    rights_source: None,
                 },
                 digest: "b3:0000000000000000000000000000000000000000000000000000000000000000"
                     .into(),

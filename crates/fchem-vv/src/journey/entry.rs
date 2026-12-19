@@ -27,9 +27,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use fchem_packs::rights::Date;
+
 use super::bundle::Bundle;
 use super::receipt::JourneyReceipt;
-use super::runner::{self, HostClass, Library, RunConfig, StageTiming};
+use super::runner::{self, HostClass, Library, RightsLedger, RunConfig, StageTiming};
 use super::spec::JourneySpec;
 use super::{IntegrityStatus, Phase};
 use crate::harness::log::{LogLine, b3, emit, git_rev};
@@ -112,6 +114,7 @@ pub fn request_from_env() -> Result<Option<Request>, String> {
             crates_linked,
             profile: var("FCHEM_JOURNEY_PROFILE"),
             corpus: Some(workspace_corpus()),
+            rights: Some(workspace_rights()),
         },
         bead: match var("FCHEM_JOURNEY_BEAD") {
             Some(b) if bead_shaped(&b) => Some(b),
@@ -130,6 +133,37 @@ pub fn request_from_env() -> Result<Option<Request>, String> {
 #[must_use]
 pub fn workspace_corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/chemdb")
+}
+
+/// The workspace's rights ledger, `data/chemreg/rights`, judged at today's UTC date.
+#[must_use]
+pub fn workspace_rights() -> RightsLedger {
+    RightsLedger {
+        dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/chemreg/rights"),
+        as_of: utc_date(std::time::SystemTime::now()),
+    }
+}
+
+/// The UTC calendar date of `at` (a time before 1970 counts as 1970-01-01).
+fn utc_date(at: std::time::SystemTime) -> Date {
+    let secs = at
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let z = secs / 86_400 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    let small = |n: u64| u8::try_from(n).unwrap_or(u8::MAX);
+    Date::new(
+        u16::try_from(year).unwrap_or(u16::MAX),
+        small(month),
+        small(day),
+    )
+    .expect("a civil date")
 }
 
 /// `BD-<digits>` or `BD-<digits>.<digits>`.

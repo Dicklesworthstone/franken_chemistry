@@ -5,7 +5,8 @@
 //! `fchem.journey-card.v1` file in the journey directory, covered by the journey's `spec_hash` and never written into
 //! `data/chemdb`; BD-067.02's default) or a **corpus pack** (`pack_id = "<id>"`, resolved under the `data/chemdb` seal
 //! through `fchem_packs::seal`). A corpus card that does not resolve is an error the identity stage reports as
-//! `Failed`; there is no fallback card. Nothing here names a journey or a flagship (INV-WEDGE-01): ids and paths are
+//! `Failed`, or as a typed refusal when the card's `rights_source` shows the pack may not be obtained or computed
+//! with ([`super::identity`]); there is no fallback card. Nothing here names a journey or a flagship (INV-WEDGE-01): ids and paths are
 //! data.
 //!
 //! Green does NOT prove: that a synthetic card's values describe any real material (they are kernel-test values,
@@ -17,6 +18,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use fchem_formulation::Rational;
+use fchem_packs::Rule;
 use fchem_packs::licence::{Placement, parse_tier, placement};
 use fchem_packs::seal::{Partition, SealedCorpus};
 
@@ -76,6 +78,8 @@ pub struct Card {
     pub window_c: Option<(Rational, Rational)>,
     /// Its rows.
     pub rows: Vec<Row>,
+    /// For a corpus card, the source register id whose rights record governs obtaining its pack.
+    pub rights_source: Option<String>,
 }
 
 impl Card {
@@ -207,6 +211,7 @@ const INGREDIENT_KEYS: [&str; 13] = [
     "pack_id",
     "compiled_keys",
     "uncertainty_rows",
+    "rights_source",
     "status",
 ];
 const CARD_KEYS: [&str; 7] = [
@@ -299,6 +304,12 @@ fn card<'a>(
     {
         return Err(at(
             "its licence is pending (`status = \"licence-pending\"`); no profile may run it until it clears",
+        ));
+    }
+    let rights_source = opt_string(e, "rights_source", file)?;
+    if rights_source.is_some() && opt_string(e, "pack_id", file)?.is_none() {
+        return Err(at(
+            "`rights_source` governs a corpus pack; a fixture card has none",
         ));
     }
     let (source, bytes, estimator, window_c, rows) = match (
@@ -401,6 +412,7 @@ fn card<'a>(
         estimator,
         window_c,
         rows,
+        rights_source,
         id,
     };
     if card.derived_status() != card.uncertainty_status {
@@ -414,6 +426,30 @@ fn card<'a>(
     Ok((card, bytes))
 }
 
+/// Why a card did not resolve.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unresolved {
+    /// The seal agrees with its packs and the card's pack is not among them (fchem-packs `Rule::OutsideSeal`).
+    pub outside_seal: bool,
+    /// The reason, with the fchem-packs rule.
+    pub why: String,
+}
+
+impl From<String> for Unresolved {
+    fn from(why: String) -> Self {
+        Self {
+            outside_seal: false,
+            why,
+        }
+    }
+}
+
+impl From<Unresolved> for String {
+    fn from(e: Unresolved) -> Self {
+        e.why
+    }
+}
+
 /// Resolve `card`: a synthetic fixture under the journey's `spec_hash` (its bytes are part of the bundle), a corpus
 /// card under the `data/chemdb` seal at `corpus`. §32.4: a non-synthetic card never resolves as a fixture, and a
 /// synthetic card never resolves from the corpus.
@@ -425,14 +461,15 @@ pub fn resolve(
     card: &Card,
     bytes: Option<&[u8]>,
     corpus: Option<&Path>,
-) -> Result<Resolved, String> {
+) -> Result<Resolved, Unresolved> {
     match (&card.source, bytes) {
         (Source::Fixture(path), Some(bytes)) => {
             if !card.synthetic {
                 return Err(format!(
                     "card `{}`: a non-synthetic card resolves only under the corpus seal, never as fixture `{path}`",
                     card.id
-                ));
+                )
+                .into());
             }
             Ok(Resolved {
                 digest: format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex()),
@@ -445,7 +482,8 @@ pub fn resolve(
                 return Err(format!(
                     "card `{}`: a synthetic card never resolves from data/chemdb (§32.4)",
                     card.id
-                ));
+                )
+                .into());
             }
             let root = corpus.ok_or_else(|| {
                 format!(
@@ -461,14 +499,18 @@ pub fn resolve(
             };
             let sealed = SealedCorpus::scan(root, Partition::Root).map_err(fail)?;
             sealed.check_seal_file().map_err(fail)?;
-            let found = sealed.resolve(pack).map_err(fail)?;
+            let found = sealed.resolve(pack).map_err(|e| Unresolved {
+                outside_seal: e.rule == Rule::OutsideSeal,
+                why: fail(e),
+            })?;
             if found.rights.tier.display_name() != card.licence_tier {
                 return Err(format!(
                     "card `{}`: sealed pack `{pack}` is {} but the card is listed {}",
                     card.id,
                     found.rights.tier.display_name(),
                     card.licence_tier
-                ));
+                )
+                .into());
             }
             Ok(Resolved {
                 digest: format!("b3:{}", hex(&found.entry.content_hash)),
@@ -477,7 +519,7 @@ pub fn resolve(
             })
         }
         (Source::Fixture(path), None) => {
-            Err(format!("card `{}`: fixture `{path}` was not read", card.id))
+            Err(format!("card `{}`: fixture `{path}` was not read", card.id).into())
         }
     }
 }

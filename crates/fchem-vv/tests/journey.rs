@@ -95,6 +95,7 @@ fn config(host: HostClass) -> RunConfig {
         crates_linked: BTreeSet::new(),
         profile: None,
         corpus: None,
+        rights: None,
     }
 }
 

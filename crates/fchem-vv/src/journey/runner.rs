@@ -169,6 +169,8 @@ pub struct StageContext<'a> {
     pub profile: Option<&'a str>,
     /// The sealed corpus partition, if the run names one.
     pub corpus: Option<&'a Path>,
+    /// The rights ledger, if the run names one.
+    pub rights: Option<&'a RightsLedger>,
     /// The registered invalidation events (BD-068.07): a stage that mints a grant checks it against them.
     pub events: &'a EventRegister,
 }
@@ -211,6 +213,7 @@ struct CtxParts<'a> {
     values: &'a BTreeMap<String, Value>,
     profile: Option<&'a str>,
     corpus: Option<&'a Path>,
+    rights: Option<&'a RightsLedger>,
     events: &'a EventRegister,
 }
 
@@ -253,6 +256,15 @@ impl Library {
     }
 }
 
+/// The rights ledger a corpus card outside the seal is judged against (§33.7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RightsLedger {
+    /// The directory of two-curator records and the freeze latch (`data/chemreg/rights`).
+    pub dir: PathBuf,
+    /// The date a grant's expiry is judged at.
+    pub as_of: fchem_packs::rights::Date,
+}
+
 /// Run settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunConfig {
@@ -279,6 +291,8 @@ pub struct RunConfig {
     /// The sealed corpus partition a stage resolves cards under (`data/chemdb`); `None` names none, and a stage that
     /// needs one fails.
     pub corpus: Option<PathBuf>,
+    /// The rights ledger; `None` names none, and a corpus card outside the seal then fails without a rights reason.
+    pub rights: Option<RightsLedger>,
 }
 
 /// Per-stage timing the caller logs.
@@ -314,6 +328,7 @@ fn attempt_stage(
         values,
         profile,
         corpus,
+        rights,
         events,
     } = *ctx_parts;
     let mut charged = Duration::ZERO;
@@ -354,6 +369,7 @@ fn attempt_stage(
                         checkpoint: cp,
                         profile,
                         corpus,
+                        rights,
                         events,
                     };
                     imp.run(&mut ctx)
@@ -544,6 +560,7 @@ pub fn run(
                         values: &values,
                         profile: cfg.profile.as_deref(),
                         corpus: cfg.corpus.as_deref(),
+                        rights: cfg.rights.as_ref(),
                         events: &cfg.events,
                     },
                     cfg.max_attempts,

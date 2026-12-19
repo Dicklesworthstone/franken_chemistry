@@ -12,17 +12,17 @@
 //! whole directory and a transcript cannot record the hash of a directory holding it (`support::take_transcript`).
 //!
 //! Green does NOT prove: anything at M1 (stages 5–11 are `Absent`), or that the real-anchor pack is sealed: while
-//! `data/chemdb` does not resolve it, the real-anchor identity stage is `Failed` naming the pack (BD-056).
+//! `data/chemdb` does not resolve it, the real-anchor identity stage is a typed rights refusal naming it (BD-027.31).
 
 mod support;
 
 use std::collections::BTreeMap;
 
 use fchem_packs::seal::{Partition, SealedCorpus};
-use fchem_vv::journey::entry::workspace_corpus;
+use fchem_vv::journey::entry::{workspace_corpus, workspace_rights};
 use fchem_vv::journey::receipt::{JourneyReceipt, Json, StageRecord};
 use fchem_vv::journey::{StageOutcome, StageVerdict};
-use support::{journey_files, run_profile, take_transcript};
+use support::{journey_files, run_profile, run_profile_rights, take_transcript};
 
 const DIR: &str = "j-a-01-touch";
 const FRACTION: &str = "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction";
@@ -101,17 +101,33 @@ fn assert_m0(profile: &str, r: &JourneyReceipt) {
     }
     let identity = stage(r, "identity");
     if profile == "real-anchor" && !fsri_sealed() {
-        let StageOutcome::Failed { error } = &identity.outcome else {
+        let StageOutcome::Refused { code, decides } = &identity.outcome else {
             panic!(
                 "{}",
-                fail("identity", "Failed (pack not sealed)", &identity.outcome)
+                fail(
+                    "identity",
+                    "Refused (no grant for the pack)",
+                    &identity.outcome
+                )
             );
         };
         assert!(
-            error.contains(FSRI_PACK),
+            code == "FCHEM-DATA-RIGHTS-PURPOSE" && decides.contains(FSRI_PACK),
             "{}",
-            fail("identity", "the pack named", error)
+            fail(
+                "identity",
+                "the rights code and the pack named",
+                &identity.outcome
+            )
         );
+        for later in ["recipe", "latent_budget"] {
+            let rec = stage(r, later);
+            assert!(
+                matches!(rec.verdict, StageVerdict::Red(_)) && rec.produced.is_empty(),
+                "{}",
+                fail(later, "red and nothing produced", &rec.outcome)
+            );
+        }
         return;
     }
     assert_eq!(
@@ -189,10 +205,11 @@ fn the_transcript_matches_a_fresh_run_of_both_profiles() {
     let text = take_transcript(&mut files);
     let mut fresh = Vec::new();
     for profile in PROFILES {
-        let executed = run_profile(
+        let executed = run_profile_rights(
             files.clone(),
             profile,
             Some(workspace_corpus()),
+            Some(workspace_rights()),
             Some("BD-067.08"),
         );
         assert_m0(profile, &executed.receipt);

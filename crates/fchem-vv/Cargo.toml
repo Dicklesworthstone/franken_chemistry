@@ -116,6 +116,11 @@ required-features = ["gauntlet"]
 name = "journey_pcm_recipe_arms"
 required-features = ["gauntlet"]
 
+# BD-027.32: the real-anchor pack's typed rights refusal, and every missing pack the ledger does not explain.
+[[test]]
+name = "journey_rights_refusal"
+required-features = ["gauntlet"]
+
 # BD-067.08: the checked-in transcript against a fresh run of both profiles.
 [[test]]
 name = "journey_pcm_recipe_transcript"

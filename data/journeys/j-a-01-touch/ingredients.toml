@@ -43,6 +43,8 @@ note = "Seed-v1 matrix pack (all 8 uncertainty rows unstated -> weakest-wins NoC
 slot = "matrix"
 # The pack id BD-052.11's seal fixture uses (fixtures/seal.toml); BD-056 fixes the sealed id.
 pack_id = "fchem-matrix-fsri-memory-foam-pad-2022"
+# The data/chemreg source register id whose rights record governs obtaining the pack (BD-027.31).
+rights_source = "fsri-materials"
 compiled_keys = ["thermal-conductivity", "apparent-thermal-conductivity", "specific-heat-capacity", "volumetric-heat-capacity", "reference-normalization-density"]
 uncertainty_rows = 8
 

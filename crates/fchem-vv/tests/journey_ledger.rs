@@ -60,6 +60,7 @@ fn request(fx: &Fixture, profile: &str) -> Request {
             .collect(),
             profile: Some(profile.to_owned()),
             corpus: Some(workspace_corpus()),
+            rights: None,
         },
         bead: Some(BEAD.into()),
     }
