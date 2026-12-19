@@ -4,13 +4,25 @@ Off-graph expiring probe workspace (`ADR-016.8`, `BD-008`, plan §43.1 & §43.4)
 `registries/schedule.toml` (`status = "live"`, `expires_at = "G-WK-01"`). Never a dependency of any main
 workspace crate.
 
-## Mandatory Working-Directory Rule (`BD-008.01`)
+## Where to Run Cargo (`BD-008.01`)
 
-> **Every Cargo command for this probe MUST be run from inside `probes/r002-tierb/`.**
-> Never run via `--manifest-path probes/r002-tierb/Cargo.toml` from outside, because Cargo reads
-> `.cargo/config.toml` (`FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r002-probe-v1"`) relative to the
-> current working directory. Without the salt (or a canonical `FRANKENSIM_DEPGRAPH_RECEIPT`),
-> `fs-la/build.rs` panics fail-closed.
+Every command needs the salt in this probe's `.cargo/config.toml`
+(`FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r002-probe-v1"`). Without it (or a canonical
+`FRANKENSIM_DEPGRAPH_RECEIPT`), `fs-la/build.rs` panics fail-closed. Cargo finds that file only from the current
+directory, so `--manifest-path` alone does not work from outside. There are two ways that do:
+
+- **On rch workers, from the repository root**, naming both files:
+
+  ```bash
+  cargo check --locked --manifest-path probes/r002-tierb/Cargo.toml --config probes/r002-tierb/.cargo/config.toml
+  ```
+
+  rch then sends the whole repository. `fs-la` and `fs-material` read `.deps/frankensim/constellation.lock` and two
+  data files under `.deps/frankensim/data/`, which rch leaves out when the command starts in the probe directory. Such
+  a build succeeds only on a worker that already holds them.
+- **Without rch, from inside `probes/r002-tierb/`**, as below.
+
+Both resolve to the same dependency graph and salt.
 
 Root `.cargo/config.toml` settings (`[build] jobs = 8` and `RAYON_NUM_THREADS`) are inherited unchanged.
 

@@ -52,6 +52,40 @@ the format. Omitting the file leaves growth subject to the ordinary thresholds. 
 match the measured changes, including both paths of a move. CI cannot infer the scope of an owner
 approval from an earlier amendment for the same crate.
 
+#### Try the lane on a worker before committing (BD-027.14)
+
+A separate clone leaves the shared checkout alone. Keep it under the projects folder, where rch expects projects. Copy
+the changed files into it, commit them there, and never push that commit. Its result is a diagnosis. It is not evidence
+for a bead.
+
+```sh
+git clone --no-hardlinks --single-branch --branch main "$repo" "$parent/candidate" && cd "$parent/candidate"
+# copy the changed files in, then:
+git add -A && git commit -m "Scratch candidate. Never push."
+git clone --bare --no-hardlinks . git-input
+git --git-dir=git-input config core.bare false
+git --git-dir=git-input --work-tree=. read-tree HEAD
+printf '%s\n' git-input/ .rch/ 'merge-out*/' >> git-input/info/exclude
+mkdir -p .rch && printf '[compilation]\ndisk_headroom_gib = 12\n' > .rch/config.toml
+
+GIT_DIR=git-input GIT_WORK_TREE=. FCHEM_GIT_REV="$(git rev-parse HEAD)" FCHEM_MERGE_BASE="$base" \
+RCH_CANONICAL_PROJECT_ROOT="$parent" RCH_ALIAS_PROJECT_ROOT="$parent" \
+RCH_ENV_ALLOWLIST=FCHEM_GIT_REV,FCHEM_MERGE_BASE,GIT_DIR,GIT_WORK_TREE \
+rch exec --job --require-remote --result-dir merge-out -- \
+  cargo run -j 2 --locked -p xtask -- ci --lane merge --jobs 2 --emit-log --out-root merge-out --only "$checks"
+```
+
+- **Disk.** A job starts with a 6 GiB allowance. On 2026-12-19 the whole lane passed 6.5 GB and was stopped before any
+  check reported. `.rch/config.toml` raises the allowance, and `--only` splits the lane into runs that fit. Each split
+  run says PARTIAL, and no set of partial runs is a CI verdict.
+- **Location.** The 2026-12-19 runs used a clone outside the projects folder, which is why both `*_PROJECT_ROOT`
+  variables are set. A clone inside it has not been tried; it may not need them. Keep `--require-remote` either way.
+- **Time.** Run `journeys` on its own. Together with the five chemistry checks it was stopped at the 3,600 s limit on
+  2026-12-19, and nothing came back. Run separately, the checks took 286 s and the journeys 270 s after building.
+- **Expected failures.** `check-stack-lock` cannot resolve the probes, because `.deps/` is not in the clone.
+  `web-gates` needs the rendered site described below. `journeys` is red while the rights record for the J-A-01
+  real-anchor pack grants nothing (BD-027.12).
+
 What a run does, in order (`xtask/src/ci/`):
 
 1. The registry self-check: every check §47.5 lists is registered in its lane, no name twice, every existing check has

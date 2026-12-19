@@ -10,9 +10,18 @@ with admitted=false, no operation grants and no measured-corpus write.
 
 ## Run a query
 
-Use the pinned nightly and unchanged dependency revisions. Invoke Cargo from
-inside the probe directory so its .cargo/config.toml supplies the required
-dependency-graph salt:
+Use the pinned nightly and unchanged dependency revisions. The probe's
+.cargo/config.toml supplies the required dependency-graph salt, and Cargo finds
+it from inside the probe directory. To build on an rch worker, run from the
+repository root instead and name both files, so that the FrankenSim files read
+at build time are sent too:
+
+~~~sh
+cargo check --locked --manifest-path probes/r003-thermochem/Cargo.toml \
+  --config probes/r003-thermochem/.cargo/config.toml
+~~~
+
+From inside the probe directory:
 
 ~~~sh
 cd probes/r003-thermochem
