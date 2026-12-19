@@ -279,6 +279,92 @@ fn cgr_08_cli_runs_every_arm_writes_counts_and_logs_each_closure() {
     write_log("cgr_08.jsonl", &lines);
 }
 
+/// BD-027.24: `--check-reason` gives, before `br close`, the verdict the check gives after it. Every closed bead of
+/// the three fixture trackers is judged both ways.
+#[test]
+fn bd_027_24_check_reason_agrees_with_the_check_on_every_fixture_closure() {
+    let honest = fixtures().join("cgr08_issues_honest.jsonl");
+    let disp = fixtures().join("cgr08_dispositions.json");
+    let judge = |reason: &str, bug: bool, issues: &std::path::Path| {
+        let mut args = vec![
+            "check-closures",
+            "--issues",
+            issues.to_str().expect("utf-8"),
+            "--dispositions",
+            disp.to_str().expect("utf-8"),
+            "--check-reason",
+            reason,
+        ];
+        if bug {
+            args.push("--bug");
+        }
+        let (code, out, err) = cli(&args);
+        (code, out + &err)
+    };
+    // An empty tracker, so a fixture reason is not shared with itself.
+    let empty = scratch("cgr08-check-reason").join("issues.jsonl");
+    std::fs::write(&empty, "").expect("empty tracker");
+    let (mut passed, mut failed) = (0, 0);
+    for file in [
+        "cgr08_issues_honest.jsonl",
+        "cgr08_issues_pd59_planted.jsonl",
+        "cgr08_issues_shared_planted.jsonl",
+    ] {
+        let after = run(file);
+        for i in parse_issues(&fixture(file)).expect("issues") {
+            let Some(reason) = i.close_reason.as_deref().filter(|_| i.status == "closed") else {
+                continue;
+            };
+            let rules: BTreeSet<&str> = after
+                .about(&i.id)
+                .map(|f| f.rule)
+                .filter(|r| *r != "cgr-08/shared-reason")
+                .collect();
+            let (code, text) = judge(reason, i.issue_type == "bug", &empty);
+            assert_eq!(
+                code,
+                i32::from(!rules.is_empty()),
+                "{file} {}\n{text}",
+                i.id
+            );
+            for rule in &rules {
+                assert!(text.contains(rule), "{file} {}: {rule}\n{text}", i.id);
+            }
+            if rules.is_empty() {
+                passed += 1
+            } else {
+                failed += 1
+            }
+        }
+    }
+    assert!(
+        passed >= 4 && failed >= 1,
+        "{passed} passed, {failed} failed"
+    );
+
+    // A short path is the mistake the preflight exists for; the full path passes for a task but not for a bug.
+    let (code, text) = judge("See BD-554/BATH.md; all 20 tests passed.", false, &honest);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("cites nothing CGR-08 reads"), "{text}");
+    let full = "See docs/delivery/BD-554/BATH.md; all 20 tests passed.";
+    assert_eq!(judge(full, false, &honest).0, 0);
+    let (code, text) = judge(full, true, &honest);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("cgr-08/bug-no-citation"), "{text}");
+    let tested = "Fixed; crates/fchem-formula/tests/parse.rs::leading_zero_refuses passes.";
+    assert_eq!(judge(tested, true, &honest).0, 0);
+
+    // Another bead's reason is refused before it is reused.
+    let reused = parse_issues(&fixture("cgr08_issues_honest.jsonl"))
+        .expect("issues")
+        .into_iter()
+        .find_map(|i| i.close_reason)
+        .expect("a closed bead");
+    let (code, text) = judge(&reused, false, &honest);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("cgr-08/shared-reason"), "{text}");
+}
+
 mod null_support;
 
 #[test]

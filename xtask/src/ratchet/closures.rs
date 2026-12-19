@@ -204,10 +204,27 @@ fn tokens(reason: &str) -> Vec<&str> {
         .collect()
 }
 
-// Delivery also ships Python reference controls. Require a specific unittest
-// method so a validator script, notebook or module path alone cannot qualify.
+// The site's tests are Bun files, `web/{src,browser}/**/<name>.test.ts`. Their titles are prose, so the file is the citation,
+// as it is for a Rust `tests/<name>.rs`.
+fn web_test(token: &str) -> bool {
+    token
+        .strip_prefix("web/src/")
+        .or_else(|| token.strip_prefix("web/browser/"))
+        .and_then(|p| p.strip_suffix(".test.ts"))
+        .is_some_and(|p| {
+            p.split('/').all(|part| {
+                !part.is_empty()
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            })
+        })
+}
+
+// Delivery also ships Python reference controls, and the plan and evidence checkers have their own suite. Require a
+// specific unittest method so a validator script, notebook or module path alone cannot qualify.
 // As with Rust citations, checking what the method proves belongs to review.
-fn delivery_unittest(token: &str) -> bool {
+fn python_unittest(token: &str) -> bool {
     fn identifier(name: &str) -> bool {
         name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
             && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -218,7 +235,10 @@ fn delivery_unittest(token: &str) -> bool {
     let Some((class, method)) = name.split_once("::") else {
         return false;
     };
-    let Some(relative) = path.strip_prefix("docs/delivery/") else {
+    let Some(relative) = path
+        .strip_prefix("docs/delivery/")
+        .or_else(|| path.strip_prefix("planning/tools/"))
+    else {
         return false;
     };
     let mut parts = relative.rsplit('/');
@@ -244,7 +264,8 @@ pub fn cited_evidence(reason: &str) -> BTreeSet<&'static str> {
     let mut out = BTreeSet::new();
     for (i, t) in toks.iter().enumerate() {
         if (t.contains(".rs") && (t.contains("tests/") || t.contains(".rs::")))
-            || delivery_unittest(t)
+            || python_unittest(t)
+            || web_test(t)
         {
             out.insert("test");
         }

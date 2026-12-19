@@ -52,6 +52,17 @@ fn parse_and_check_envelope(line: &str, expect_claim: &str) -> JsonValue {
     v
 }
 
+/// The envelope's `git_rev` is the revision this build recorded, never a fixed string (fc-bd-001-ym3zm).
+#[test]
+fn the_envelope_reports_the_revision_it_was_built_from() {
+    let out = run_bin(&["--help-json"]);
+    assert_eq!(code_of(&out), 0, "{out:?}");
+    let text = stdout_str(&out);
+    let envelope = parse_json(text.trim()).expect("envelope JSON");
+    let built = env!("FCHEM_BUILD_GIT_REV");
+    assert_eq!(envelope.get("git_rev").and_then(JsonValue::as_str), Some(built), "{text}");
+}
+
 #[test]
 fn mix_reports_the_scope_of_the_azeotrope_search() {
     fn mixture(args: &[&str]) -> JsonValue {

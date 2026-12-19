@@ -35,7 +35,9 @@ pub const GATES: &str = "crates/fchem-vv/registers/gates.txt";
 
 pub const TOL_USE: &str = "Usage: cargo xtask check-tolerances [--workspace-root PATH] [--file PATH] [--oc-dir DIR] [--base REV | --base-file PATH [--base-oc-dir DIR] | --no-base] [--claims PATH] [--gates PATH] [--log PATH] [--json] [-h|--help]\n";
 pub const ND_USE: &str = "Usage: cargo xtask check-non-deletion [--workspace-root PATH] [--base REV | --base-dir DIR] [--log PATH] [--json] [-h|--help]\n";
-pub const CL_USE: &str = "Usage: cargo xtask check-closures [--workspace-root PATH] [--issues PATH | --target-rev SHA] [--dispositions PATH] [--counts PATH] [--gates PATH] [--write-counts] [--log PATH] [--json] [-h|--help]\n";
+pub const CL_USE: &str = "Usage: cargo xtask check-closures [--workspace-root PATH] [--issues PATH | --target-rev SHA] [--dispositions PATH] [--counts PATH] [--gates PATH] [--write-counts] [--log PATH] [--json] [-h|--help]\n       cargo xtask check-closures --check-reason TEXT [--bug] [--issues PATH] [--dispositions PATH] [--json]   (judge one reason before `br close`)\n";
+/// The id the proposed bead of `--check-reason` is judged under.
+const PROPOSED: &str = "(proposed)";
 
 fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
@@ -774,9 +776,17 @@ pub fn run_check_closures(
     let (mut ws, mut issues_p, mut disp_p, mut counts_p, mut log) = (None, None, None, None, None);
     let mut target_rev = None;
     let mut gates_p = None;
+    let (mut proposed, mut bug) = (None, false);
     let (mut write_counts, mut jm, mut i) = (false, false, 0);
     while i < args.len() {
         match args[i].as_str() {
+            "--check-reason" => {
+                proposed = Some(crate::next_arg(args, &mut i, "--check-reason")?.to_owned());
+            }
+            "--bug" => {
+                bug = true;
+                i += 1;
+            }
             "-h" | "--help" => {
                 let _ = write!(out, "{CL_USE}");
                 return Ok(0);
@@ -808,12 +818,19 @@ pub fn run_check_closures(
     if issues_p.is_some() && target_rev.is_some() {
         return Err("--issues conflicts with --target-rev".into());
     }
+    if proposed.is_none() && bug {
+        return Err("--bug says the bead of --check-reason is a bug; give both".into());
+    }
+    if proposed.is_some() && (write_counts || log.is_some()) {
+        return Err("--check-reason judges one reason; it writes no counts and no log".into());
+    }
     let issues_p = issues_p.unwrap_or_else(|| root.join(".beads/issues.jsonl"));
     let issues_text = match target_rev {
         Some(rev) => committed_issues(&root, rev)?,
         None => crate::read_text(&issues_p)?,
     };
-    let issues = parse_issues(&issues_text).map_err(|e| format!("{}: {e}", issues_p.display()))?;
+    let mut issues =
+        parse_issues(&issues_text).map_err(|e| format!("{}: {e}", issues_p.display()))?;
     let disp_p = disp_p.unwrap_or_else(|| root.join(closures::DISPOSITIONS));
     let disp_text = disp_p
         .is_file()
@@ -824,6 +841,49 @@ pub fn run_check_closures(
         .map(parse_dispositions)
         .transpose()
         .map_err(|e| format!("{}: {e}", disp_p.display()))?;
+    if let Some(reason) = proposed {
+        // The reason is judged as one more closed bead among the real ones, by the check itself.
+        let cited: Vec<&str> = closures::cited_evidence(&reason).into_iter().collect();
+        issues.push(closures::Issue {
+            id: PROPOSED.to_owned(),
+            issue_type: if bug { "bug" } else { "task" }.to_owned(),
+            status: "closed".to_owned(),
+            close_reason: Some(reason),
+        });
+        let v = check_closures(&ClosureInput {
+            issues: &issues,
+            dispositions: dispositions.as_deref(),
+            dispositions_digest: None,
+            gates: &BTreeSet::new(),
+            published_counts: None,
+        });
+        let found: Vec<_> = v.about(PROPOSED).collect();
+        let ok = found.is_empty();
+        let mut text = format!(
+            "{} check-closures --check-reason: cites {}\n",
+            if ok { "PASS" } else { "FAIL" },
+            if cited.is_empty() {
+                "nothing CGR-08 reads".to_owned()
+            } else {
+                cited.join(", ")
+            }
+        );
+        for f in &found {
+            let _ = writeln!(text, "  - {f}");
+        }
+        if !ok {
+            text.push_str(
+                "  Cite in full: crates/<c>/tests/<t>.rs::<test>, docs/delivery/<d>/test_<m>.py::<Class>::test_<name>, \
+                 web/src/<t>.test.ts, docs/delivery/<record>, ADR-<n> or b3:<hex>; a bug needs a test or a DISP-<n>.\n",
+            );
+        }
+        let json = format!(
+            "{{\"ok\":{ok},\"gate\":\"G-VV-CGR-08\",\"cites\":[{}],\"findings\":{}}}",
+            cited.iter().map(|c| jstr(c)).collect::<Vec<_>>().join(","),
+            findings_json(found.into_iter())
+        );
+        return Ok(crate::emit(ok, &text, &json, jm, out, err));
+    }
     let disp_digest = disp_text.as_deref().map(|t| digest(t.as_bytes()));
     let gates = read_gates(&crate::read_text(
         &gates_p.unwrap_or_else(|| root.join(GATES)),

@@ -67,6 +67,15 @@ fn scratch_path(name: &str) -> PathBuf {
     p
 }
 
+/// The envelope's `git_rev` is the revision this build recorded, never a fixed string (fc-bd-001-ym3zm).
+#[test]
+fn the_envelope_reports_the_revision_it_was_built_from() {
+    let (out, text) = run_cli(&["--help-json"]);
+    assert!(out.status.success(), "{out:?}");
+    let built = concat!("\"git_rev\":\"", env!("FCHEM_BUILD_GIT_REV"), "\"");
+    assert!(text.contains(built), "expected {built} in {text}");
+}
+
 #[test]
 fn fw54_12_cli_unit_help_preflight_and_planted_negatives() {
     let mut lines: Vec<String> = Vec::new();

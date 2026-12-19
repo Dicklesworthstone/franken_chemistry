@@ -167,6 +167,40 @@ fn python_bug_citations_require_a_delivery_test_class_and_method() {
 }
 
 #[test]
+fn checker_and_site_tests_are_citable_and_their_lookalikes_are_not() {
+    for citation in [
+        "planning/tools/test_check_web_gates.py::WebGates::test_full_diagnostic_is_retained_separately",
+        "web/src/contact.test.ts",
+        "web/src/figures/console.test.ts",
+        "web/browser/notebook.test.ts",
+    ] {
+        let reason = format!("Regression covered by `{citation}`.");
+        let result = run(&[issue("b", "bug", "closed", Some(&reason))], None);
+        assert!(rules_on(&result, "b").is_empty(), "{citation}");
+    }
+    for citation in [
+        "planning/tools/test_check_web_gates.py",
+        "planning/tools/check_web_gates.py::WebGates::test_x",
+        "planning/test_x.py::WebGates::test_x",
+        "contact.test.ts",
+        "web/src/contact.ts",
+        "web/src/.test.ts",
+        "web/src/../contact.test.ts",
+        "web/src//contact.test.ts",
+        "web/contact.test.ts",
+        "web/out/contact.test.ts",
+        "web/src/contact.test.ts.map",
+        "web/src/smoke.ts",
+    ] {
+        let result = run(&[issue("b", "bug", "closed", Some(citation))], None);
+        assert!(
+            rules_on(&result, "b").contains("cgr-08/bug-no-citation"),
+            "{citation}"
+        );
+    }
+}
+
+#[test]
 fn a_closed_bug_cites_a_regression_test_or_a_disposition() {
     let d = [disp("DISP-0001")];
     let issues = [

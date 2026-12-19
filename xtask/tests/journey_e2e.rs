@@ -178,15 +178,23 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         let stages = obj(receipt, "stages").as_array().expect("stages");
         let value = |key: &str| properties.get(key).and_then(JsonValue::as_str);
         if case == "real-anchor" {
-            // The current seal omits the FSRI matrix. No synthetic fallback is allowed.
+            // The seal omits the FSRI matrix because no grant covers obtaining it. No synthetic fallback is allowed.
             assert_eq!(obj(receipt, "profile").as_str(), Some("real-anchor"));
             let identity = obj(&stages[0], "outcome");
-            assert_eq!(obj(identity, "kind").as_str(), Some("Failed"));
-            let error = obj(identity, "error").as_str().unwrap();
-            assert!(error.contains("fchem-matrix-fsri-memory-foam-pad-2022"));
-            assert!(error.contains("data/chemdb seal"));
-            assert!(!properties.contains_key("latent_heat_budget_j_kg"));
-            assert!(!properties.contains_key("w_pcm"));
+            assert_eq!(obj(identity, "kind").as_str(), Some("Refused"));
+            assert_eq!(
+                obj(identity, "code").as_str(),
+                Some("FCHEM-DATA-RIGHTS-PURPOSE")
+            );
+            let decides = obj(identity, "decides").as_str().unwrap();
+            for part in [
+                "fchem-matrix-fsri-memory-foam-pad-2022",
+                "data/chemdb seal",
+                "fsri-materials",
+            ] {
+                assert!(decides.contains(part), "{decides}");
+            }
+            assert!(properties.is_empty(), "{properties:?}");
         } else if foam {
             assert_eq!(value("w_pcm"), Some("3/10"));
             assert_eq!(
