@@ -1,15 +1,21 @@
-/** Only the rigid double-zeta experiment belongs here. No transferred corrections or experimental data. */
+/** Rigid hydrogen. Keep the double-zeta gas and the larger-basis energy test separate. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type lock from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-lock.json";
 import type score from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-score.json";
 import type gas from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-gas.json";
+import type basisLock from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-lock.json";
+import type fragments from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple.json";
+import type basisScore from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-score.json";
 import { blob } from "./layout";
 import { icon } from "./parts";
 
 const folder = join(import.meta.dir, "../../docs/delivery/BD-554/origin/diagnostics");
 const sources = {
+  "H2.triple-lock.json": "bd1a0a9285d32a9d19b7104bfdd515dccfa4f02959298ef4aa83c27b4f862c21",
+  "H2.triple.json": "6615c0d7d4990f6c9f2f4acc4a34f8f9bbbef75ec810eb566160d4cfe7c29188",
+  "H2.triple-score.json": "42748b17d28475994e83bec25d3cc1292a294ae9447934bbf3072faaca682110",
   "H2.excitation-lock.json": "e51bb72e8e092481e6d21630475c1027660697e3db182333a319c71234061452",
   "H2.excitation-score.json": "f1b73aeedd36bebe27e5e390d8fa481a2a92ca88c866ceaa5bd098f4b91c889d",
   "H2.excitation-gas.json": "325aa8c9b2691cc65d2702b89dc3bd238ce390ac68b2fdb70cfbc342b990f634",
@@ -26,8 +32,58 @@ function paired(a: number[], b: number[], reported: {mean: number; SE: number}) 
   return { mean: reported.mean, SE: reported.SE };
 }
 
+// Reconstruct both counterpoise interactions from the two ghosts and dimer.
+// Keep this pointwise energy test separate from the 36-orbital gas integration.
+function basisComparison(plan: typeof basisLock, raw: typeof fragments, result: typeof basisScore, dz: typeof score) {
+  const c = result.comparison;
+  const limits = plan.limits;
+  const direct = raw.rows.filter(row => row.job[0] === "tz");
+  if (plan.sources["H2.excitation-score.json"] !== sources["H2.excitation-score.json"] ||
+      raw.lock !== sources["H2.triple-lock.json"] || result.lock !== raw.lock ||
+      result.input_sha256 !== sources["H2.triple.json"] || !result.usable ||
+      !Object.values(result.controls.checks).every(Boolean) || plan.frozen !== 0 ||
+      plan.orbitals.dz !== 36 || plan.orbitals.tz !== 92 || direct.length !== 15 || c.rows.length !== 15)
+    throw Error("Incompatible hydrogen basis test");
+
+  let weighted = 0, predicted = 0, weight = 0;
+  const rows = c.rows.map((row, k) => {
+    const { job, hartree } = direct[k]!;
+    const i = row.pose - 1;
+    const expected = dz.errors.excitation.actual_K[i]![dz.r_A.indexOf(row.r_A)];
+    const energy = (j: number) => (hartree[2]!.energies[j]! - hartree[0]!.energies[j]! -
+      hartree[1]!.energies[j]!) * plan.hartree_K;
+    const change = energy(3) - energy(2);
+    const bound = Math.max(limits.floor_K, limits.relative * Math.abs(row.forecast_K));
+    if (job[1] !== i || job[2] !== row.r_A || expected !== row.forecast_K ||
+        row.forecast_K !== plan.forecast_K[k] || row.bound_K !== bound ||
+        !(Math.abs(change - row.actual_K) < 1e-8) || row.hit !== (Math.abs(change - row.forecast_K) <= bound))
+      throw Error("Hydrogen basis change disagrees with fragments or forecast");
+    if (row.r_A === 3.32) {
+      const w = plan.orientations[i]![3]!;
+      weight += w;
+      weighted += w * change;
+      predicted += w * row.forecast_K;
+    }
+    return row;
+  });
+  const hits = rows.filter(row => row.hit).length;
+  if (hits !== c.hits || !(Math.abs(weight - 1) < 1e-12 &&
+      Math.abs(predicted - plan.well_forecast_K) < 1e-12 && Math.abs(weighted - c.well_actual_K) < 1e-8) ||
+      c.tests.negative !== rows.every(row => row.actual_K < 0) ||
+      c.tests.poses !== (hits >= limits.required) || c.tests.well !== (Math.abs(predicted - weighted) <= limits.well_K) ||
+      c.passed !== Object.values(c.tests).every(Boolean))
+    throw Error("Hydrogen basis verdict disagrees with the pointwise results");
+  return {
+    scope: "Rigid H2 pair energies in K. Full CI minus conventional CCSD(T). Angular average only at 3.32 Å.",
+    basis: plan.basis, orbitals: plan.orbitals, orientations: plan.orientations,
+    well_forecast_K: plan.well_forecast_K, well_actual_K: c.well_actual_K,
+    hits, required: limits.required, tests: c.tests, passed: c.passed, rows,
+  };
+}
+
 export function readHydrogen(read = (name: string) => readFileSync(join(folder, name))) {
-  function load<T extends typeof lock | typeof score | typeof gas>(name: keyof typeof sources): T {
+  type Input = typeof lock | typeof score | typeof gas | typeof basisLock | typeof fragments | typeof basisScore;
+  function load<T extends Input>(name: keyof typeof sources): T {
     const bytes = read(name);
     if (createHash("sha256").update(bytes).digest("hex") !== sources[name]) throw Error("Changed hydrogen input " + name);
     const result: T = JSON.parse(bytes.toString("utf8"));
@@ -63,6 +119,8 @@ export function readHydrogen(read = (name: string) => readFileSync(join(folder, 
     scope: "Rigid hydrogen pair, quantum B2 changes at a 19 Å cutoff. Paired sampling SE only.",
     basis: plan.basis, orbitals: plan.orbitals, bond_A: plan.bond_A, unit: paths.B2_unit, sources_sha256: sources,
     poses: { count: fitting.count, required: plan.limits.hits, fitting: fitting.hits, excitation: excitation.hits },
+    basisTest: basisComparison(load<typeof basisLock>("H2.triple-lock.json"),
+      load<typeof fragments>("H2.triple.json"), load<typeof basisScore>("H2.triple-score.json"), energy),
     rows,
   };
 }
@@ -70,7 +128,9 @@ export function readHydrogen(read = (name: string) => readFileSync(join(folder, 
 export const hydrogenData = readHydrogen();
 
 export function hydrogenComparison() {
-  const { poses, rows, orbitals } = hydrogenData;
+  const { poses, rows, orbitals, basisTest } = hydrogenData;
+  const kelvin = (x: number) => x.toFixed(5).replace("-", "−");
+  const misses = basisTest.rows.filter(row => !row.hit);
   // On a common axis a smaller effect at high temperature really does look smaller.
   const limit = 1.25;
   function change(label: string, value: { mean: number; SE: number }) {
@@ -88,7 +148,7 @@ export function hydrogenComparison() {
       <p>Bring two hydrogen molecules together. The way their four electrons move together affects the pressure of the gas. The second virial coefficient B₂ measures the contribution of molecular pairs. A lower value means more net attraction at the same temperature.</p>
       <p>We replaced an approximate treatment of electron repulsion called density fitting with direct integrals. Then we replaced CCSD(T) with full configuration interaction (CI), which allows all electron arrangements in the same ${orbitals} orbitals.</p>
       <p>The second change mattered more at every temperature. Both predictions of the energy shifts missed their targets. Removing fitting landed within tolerance for <strong>${poses.fitting} of ${poses.count}</strong> geometries and full CI for <strong>${poses.excitation} of ${poses.count}</strong>. Each needed ${poses.required}.</p>
-      <p class="rn-fine">The molecules have fixed bond lengths. We used a small orbital basis and a 19 Å cutoff. How much of this effect survives in a larger basis remains open. The original hydrogen phase forecast still misses its experimental target.</p>
+      <p class="rn-fine">The gas calculation uses fixed bond lengths, 36 orbitals and a 19 Å cutoff. The original hydrogen phase forecast still misses its experimental target.</p>
     </div>
     <fieldset class="rn-lab rn-hydrogen"><legend>Choose a gas temperature</legend>
       ${rows.map((r, i) => `<input class="sr" type="radio" name="h2-temp" id="h2-${r.T_K}" aria-controls="h2-shifts-${r.T_K}"${i ? "" : " checked"}>
@@ -103,6 +163,16 @@ export function hydrogenComparison() {
           <p class="rn-fine">Each comparison uses the same eight blocks of samples. The ± values cover sampling alone.</p>
         </div>`).join("")}
     </fieldset></div>
-    <p class="rn-links"><a href="/research/hydrogen.json" download>Paired changes and blocks · JSON${icon("down")}</a><a href="${blob("docs/delivery/BD-554/origin/README.md")}#what-changes-when-all-four-electrons-can-excite">Methods and forecasts${icon("out")}</a></p>
+    <details class="rn-basis">
+      <summary>Does the same energy correction work in 92 orbitals? ${basisTest.hits} of ${basisTest.rows.length} within tolerance</summary>
+      <p>Full CI lowered the energy in every case. We needed ${basisTest.required} matches to use the smaller calculation as a predictor. Both misses came from the same orientation, with the two bonds twisted 90° relative to one another.</p>
+      <p>At 3.32 Å the weighted average across nine orientations changed from <strong>${kelvin(basisTest.well_forecast_K)} K</strong> in 36 orbitals to <strong>${kelvin(basisTest.well_actual_K)} K</strong> in 92. That average just met the 0.15 K limit. It hid a larger error for one orientation.</p>
+      <table><caption>Both misses · full CI energy change in K</caption>
+        <thead><tr><th scope="col">Gap (Å)</th><th scope="col">36</th><th scope="col">92</th><th scope="col">Limit</th></tr></thead>
+        <tbody>${misses.map(row => `<tr><th scope="row">${row.r_A.toFixed(2)}</th><td>${kelvin(row.forecast_K)}</td><td>${kelvin(row.actual_K)}</td><td>${kelvin(row.bound_K)}</td></tr>`).join("")}</tbody>
+      </table>
+      <p class="rn-fine">The gap is the distance between molecular centers. The limit applies to the absolute difference between columns. We sampled only three orientations at each of the other two distances. A 92-orbital gas estimate would need more distances and orientations.</p>
+    </details>
+    <p class="rn-links"><a href="/research/hydrogen.json" download>Energy tests and gas samples · JSON${icon("down")}</a><a href="${blob("docs/delivery/BD-554/origin/README.md")}#what-changes-when-all-four-electrons-can-excite">Methods and forecasts${icon("out")}</a></p>
   </section>`;
 }

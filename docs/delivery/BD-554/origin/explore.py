@@ -23,6 +23,7 @@ import stretch_paths
 import stretch_relax
 import triple
 import triple_check
+import twist
 import virial
 import well_paths
 from study import check, read_json, refusal
@@ -792,7 +793,12 @@ def excitation_series():
 def triple_series():
     result = triple_check.archived()
     cfg = triple.protocol()
+    reduced = None
+    if result["usable"]:
+        well = [x for x in result["comparison"]["rows"] if x["r_A"] == 3.32]
+        reduced = twist.analyze(well, cfg["orientations"])
     return {
+        "twist": reduced,
         "checks": result["controls"]["checks"],
         "comparison": result["comparison"],
         "shell": result["classical_change_at_well_cm3_mol_A"],

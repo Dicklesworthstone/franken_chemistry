@@ -142,13 +142,13 @@ pub fn admit_chain_root(
             "rootless SecondaryCompilation / handbook value has no typed ChainRoot (INV-DATA-160)",
         ));
     };
-    if let ChainRoot::EvaluatedReference { group, .. } = root {
-        if primary_event_groups.is_empty() || primary_event_groups.iter().any(|g| g != group) {
-            return Err(role_refusal(format!(
-                "EvaluatedReference group {} does not match all primary-event DependenceGroupIds (§36.8)",
-                hex32(group.as_bytes())
-            )));
-        }
+    if let ChainRoot::EvaluatedReference { group, .. } = root
+        && (primary_event_groups.is_empty() || primary_event_groups.iter().any(|g| g != group))
+    {
+        return Err(role_refusal(format!(
+            "EvaluatedReference group {} does not match all primary-event DependenceGroupIds (§36.8)",
+            hex32(group.as_bytes())
+        )));
     }
     Ok(root.evidence_cap())
 }

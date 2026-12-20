@@ -1,6 +1,7 @@
 //! BD-453.04 G-ID-04 gate arms (both directions live, CGR-06):
 //! 1. Same-lab vs arbitrary-lab (`scope-overreach` planted vs honest `FCHEM-ID-REFERENCE-SCOPE`)
 //! 2. `sigma_R` decomposition (`sigma-readd` planted adding `sigma_R^2 + sigma_r^2` vs honest `sigma_L = 8.28 K`)
+//!
 //! Plus §48.2 conformance read-back verifying both `CONTRACT.md` entries resolve to existing `#[test]` functions.
 
 use fchem_registry::estimand::EstimandId;

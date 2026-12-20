@@ -5,6 +5,8 @@ import { fieldNotes } from "./field-notes";
 import { hydrogenData, readHydrogen } from "./hydrogen";
 import score from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-score.json";
 import gas from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-gas.json";
+import raw from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple.json";
+import lock from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-lock.json";
 
 test("the hydrogen section refuses changes to the forecast, its score or the gas", () => {
   const read = (name: string) => readFileSync(join(import.meta.dir, "../../docs/delivery/BD-554/origin/diagnostics", name));
@@ -15,7 +17,29 @@ test("the hydrogen section refuses changes to the forecast, its score or the gas
   }
 });
 
-test("only rigid quantum results reach the page and every signed change has a paired SE", () => {
+test("the 92-orbital pointwise failure survives the near pass on the mean", () => {
+  const test = hydrogenData.basisTest;
+  expect(test.passed).toBeFalse();
+  expect(test.tests).toEqual({ negative: true, poses: false, well: true });
+  expect(test.rows.filter(r => !r.hit).map(r => [r.r_A, r.pose])).toEqual([[2.7, 2], [3.32, 2]]);
+  expect(test.rows.length).toBe(15);
+  expect(test.hits).toBe(13);
+  expect(test.required).toBe(14);
+  const changes = raw.rows.filter(r => r.job[0] === "tz").map(({hartree}) =>
+    hartree.reduce((s, f) => s + (f.electrons === 4 ? 1 : -1) * (f.energies[3]! - f.energies[2]!), 0)
+    * lock.hartree_K);
+  let well = 0;
+  for (const [i, row] of test.rows.entries()) {
+    expect(row.actual_K).toBeCloseTo(changes[i]!, 8);
+    expect(row.forecast_K).toBe(lock.forecast_K[i]!);
+    if (row.r_A === 3.32) well += lock.orientations[row.pose - 1]![3]! * changes[i]!;
+  }
+  expect(well).toBeCloseTo(test.well_actual_K, 8);
+  expect(Math.abs(well - test.well_forecast_K)).toBeLessThan(lock.limits.well_K);
+  expect(test).not.toHaveProperty("B2");
+});
+
+test("every signed quantum gas change has a paired SE", () => {
   const html = fieldNotes();
   expect(html).toContain('href="#hydrogen"');
   expect(html).toContain('href="/research/hydrogen.json"');

@@ -46,6 +46,7 @@ now test the molecular interaction and the fluid approximation separately. Both 
 · [Electronic basis extrapolation](#can-basis-extrapolation-change-the-sign-of-the-hydrogen-gas-correction)
 · [Direct 6Z test](#could-we-predict-the-next-hydrogen-correlation-step)
 · [Four-electron test](#what-changes-when-all-four-electrons-can-excite)
+· [Direct 92-orbital test](#does-the-correction-survive-in-92-orbitals)
 · [Whole-molecule exchange](#can-exchange-of-whole-molecules-explain-the-discrepancy)
 
 ## Can pressure determine the coexistence temperature?
@@ -3069,6 +3070,105 @@ rose from 0.54533 to 1.31844. These results make a direct test of the
 excitation correction in a larger orbital space particularly valuable.
 Neither experimental phase forecast has changed.
 
+## Does the correction survive in 92 orbitals?
+
+**The sign survived. The forecast missed its accuracy target.** Full CI
+lowered the interaction energy relative to CCSD(T) at all 15 geometries.
+Only 13 met the pointwise tolerance. Both misses occurred for pose 2,
+with both bonds tilted 70.1° from the line of centers and a 90° twist.
+The two rows below use unrounded values for the decisions.
+
+| Separation (Å) | 36-orbital prediction (K) | 92-orbital change (K) | Error (K) | Limit (K) |
+|---:|---:|---:|---:|---:|
+| 2.70 | −3.97747 | −4.72168 | +0.74422 | 0.59662 |
+| 3.32 | −1.40788 | −1.62030 | +0.21242 | 0.21118 |
+
+The [forecast](diagnostics/H2.triple-lock.json) and scoring rule were recorded
+in Beads #2070 before evaluating the 92-orbital energies. The earlier energies,
+gas comparisons and both experimental targets were already exposed. We kept
+the 0.754933 Å bond and changed the basis from aug-cc-pVDZ to aug-cc-pVTZ.
+At each geometry the prediction was the signed double-zeta difference between
+full CI and conventional CCSD(T). We required all 15 changes to be negative,
+at least 14 errors within the larger of 0.020 K and 15% of the forecast
+magnitude, and a weighted change at 3.32 Å within 0.15 K of the prediction.
+
+### How did the larger calculation fit?
+
+The [solver](spin_pairs.py) keeps all four electrons and all 92 spatial orbitals.
+Each spin population has 4,186 two-electron determinants. The closed-shell
+starting vector is unchanged by exchanging the two spin populations. The
+Hamiltonian preserves that symmetry, so a symmetric coefficient matrix needs
+8,763,391 numbers in place of 17,522,596. Multiplying off-diagonal entries by
+√2 keeps dot products unchanged. For the interaction between opposite spins
+we regroup the indices into pairs, multiply in both symmetric and antisymmetric
+sectors and restore the determinant signs. No virtual orbitals were dropped.
+
+We checked the converged vector in the full determinant space by applying
+the Hamiltonian again with explicit electron indices. A small residual tests
+the eigenpair. It does not establish a rigorous lower bound or exclude a
+lower root. [Operator tests](test_spin_pairs.py) compare with explicit
+diagonalization at five orbitals and PySCF contractions through 36 orbitals.
+The [run](triple.py) used separate ghost calculations for both monomers,
+subtracting their energies from the dimer at each level before differencing
+methods. [Reconstruction tests](test_triple.py) use decimal arithmetic for
+the subtraction and perturb each numerical control to check that a failure
+withholds the comparison.
+
+The [19 calculations](diagnostics/H2.triple.json) took 604.25 s and peaked at
+10,667 MiB in one worker with five BLAS threads. All five numerical controls
+passed. The largest residual was 0.993 times its target. The largest differences
+between full CI and CCSD on a monomer and between equivalent ghosts were
+0.000124 K and 0.000110 K. The three double-zeta checks reproduced the old
+interactions within 0.00000020 K. Swapping and rotating pose 5 at 3.32 Å with
+tighter settings changed the interactions by at most 0.000211 K.
+
+### What does that tell us about the gas?
+
+The [score](diagnostics/H2.triple-score.json) gives a weighted change at
+3.32 Å of **−1.91174 K** against −1.76248 K predicted. The mean passed by
+only 0.00074 K. A repeat at one orientation cannot bound numerical errors
+at every geometry. The direct correction is more negative in 14 of 15 cases.
+The error at 3.32 Å varies from +0.03352 K to +0.21242 K across orientations.
+
+At that one radius, hold the triple-zeta CCSD(T) interaction U fixed. For
+each correction Δ, average exp(−U/T) × expm1(−Δ/T) with the nine angular
+weights and multiply by −2πr² × 0.602214076. At 100 K the change in the
+classical B₂ integrand is −0.96565 cm³/(mol·Å) using the smaller basis for Δ
+and −1.04742 using the larger. This is a local comparison. Poses 2, 5 and 8
+at 2.70 and 4.55 Å cannot give angular means at those radii. A gas integral
+needs the correction between radii and over the remaining orientations.
+The earlier quantum improvement remains conditional. Neither experimental
+phase prediction has been revised.
+
+### Could we use three expensive poses per radius?
+
+**At 3.32 Å this looks promising.** The [angular comparison](twist.py)
+uses the three right-angle twists, poses 2, 5 and 8. For each, subtract the
+36-orbital change from the direct 92-orbital change. Add that offset to
+the smaller calculation for the other twists with the same two polar tilts.
+For comparison, pool the three offsets using the polar weights and apply
+that one number to every pose. The results below are retrospective.
+All nine answers were visible when we chose this comparison.
+
+| Correction to the 36-orbital prediction | Mean absolute error on six other poses (K) | Largest absolute error on six (K) | Signed error of nine-pose mean (K) |
+|---|---:|---:|---:|
+| None | 0.12115 | 0.19804 | +0.14926 |
+| One common offset | 0.06099 | 0.12190 | −0.00615 |
+| Match both tilts | 0.00926 | 0.01945 | −0.00615 |
+
+The two adjusted means agree by construction. Averaging the three offsets
+before adding them preserves the weighted mean. It loses information about
+individual geometries. Of the weighted variance in the direct minus predicted
+change, 98.55% lies between the three tilt pairs. Only 1.45% lies between
+twists **within** a pair. These fractions describe this angular grid alone.
+
+The exponential in the classical gas calculation also distinguishes the two
+adjustments. At 100 K the local changes are −1.05128 with one offset and
+−1.05049 with separate offsets, against −1.04742 cm³/(mol·Å) directly.
+[Tests](test_twist.py) perturb the six comparison answers, check that neither
+prediction moves, and recheck the integrands at six temperatures. This saving
+would need a prospective test at other radii. The failed forecast above stands.
+
 ## Can exchange of whole molecules explain the discrepancy?
 
 **No for these hydrogen models.** The [exchange calculation](diagnostics/H2.exchange.json)
@@ -3365,6 +3465,9 @@ rch exec -- "$py" -IB -Werror "$p/test_radial_envelope.py"
 rch exec -- "$py" -IB -Werror "$p/test_basis_limit.py"
 rch exec -- "$py" -IB -Werror "$p/test_six_zeta.py"
 rch exec -- "$py" -IB -Werror "$p/test_excitation.py"
+rch exec -- "$py" -IB -Werror "$p/test_spin_pairs.py"
+rch exec -- "$py" -IB -Werror "$p/test_triple.py"
+rch exec -- "$py" -IB -Werror "$p/test_twist.py"
 rch exec -- "$py" -IB -Werror "$p/test_exchange.py"
 for species in N2 H2; do
   d="$p/frozen/$species"
@@ -3453,6 +3556,9 @@ rch exec -- "$py" -IB -Werror "$p/six_gas.py" | cmp - "$d/H2.six-gas.json"
 rch exec -- "$py" -IB -Werror "$p/excitation.py" | cmp - "$d/H2.excitation-lock.json"
 rch exec -- "$py" -IB -Werror "$p/excitation_check.py" "$d/H2.excitation.json" | cmp - "$d/H2.excitation-score.json"
 rch exec -- "$py" -IB -Werror "$p/excitation_gas.py" | cmp - "$d/H2.excitation-gas.json"
+rch exec -- "$py" -IB -Werror "$p/triple.py" | cmp - "$d/H2.triple-lock.json"
+rch exec -- "$py" -IB -Werror "$p/triple_check.py" "$d/H2.triple.json" | cmp - "$d/H2.triple-score.json"
+rch exec -- "$py" -IB -Werror "$p/twist.py"
 rch exec -- "$py" -IB -Werror "$p/exchange.py" | cmp - "$d/H2.exchange.json"
 rch exec -- "$py" -IB -Werror "$p/coupled.py" | cmp - "$d/rotors.json"
 rch exec -- "$py" -IB -Werror "$p/hydrogen_check.py" "$d/H2.qz.json" | cmp - "$d/H2.basis.json"
@@ -3525,6 +3631,22 @@ timings and memory readings differ.
 rch exec -- "$py" -IB -Werror "$p/test_excitation.py" --solver
 rch exec -- "$py" -IB -Werror "$p/excitation.py" --output "$TMPDIR/H2.excitation.json"
 rch exec -- "$py" -IB -Werror "$p/excitation_check.py" "$TMPDIR/H2.excitation.json"
+```
+
+The 92-orbital test has a separate budget. Replay its archived results with
+the two commands above for `triple.py` and `triple_check.py`. Check the
+explorer with `rch exec -- node "$p/test_triple_ui.mjs" "$TMPDIR/phase.html"`.
+For a separate electronic reproduction, start with an unused output path and
+the stated PySCF version. Use one worker and one OpenMP thread. Set the four
+BLAS limits only for this command. Charge any earlier attempt to the same
+2,480 s allowance with `--spent-s`. Compare energies by job and inspect all
+five controls. Peak memory and elapsed time will differ.
+
+```zsh
+rch exec -- "$py" -IB -Werror "$p/test_spin_pairs.py" --solver
+OPENBLAS_NUM_THREADS=5 VECLIB_MAXIMUM_THREADS=5 MKL_NUM_THREADS=5 BLIS_NUM_THREADS=5 OMP_NUM_THREADS=1 \
+  rch exec -- "$py" -IB -Werror "$p/triple.py" --output "$TMPDIR/H2.triple.json"
+rch exec -- "$py" -IB -Werror "$p/triple_check.py" "$TMPDIR/H2.triple.json"
 ```
 
 Replaying the 6Z score from stored fragment energies needs no external basis

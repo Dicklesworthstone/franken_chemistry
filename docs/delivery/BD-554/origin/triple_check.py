@@ -212,8 +212,7 @@ def archived():
     raw = (Path(__file__).resolve().parent / "diagnostics" / triple.RAW).read_bytes()
     result = score.load_diagnostic(triple.SCORE)
     check(
-        hashlib.sha256(raw).hexdigest() == score.DIAGNOSTICS[triple.RAW]
-        and result == evaluate(raw),
+        hashlib.sha256(raw).hexdigest() == score.DIAGNOSTICS[triple.RAW] and result == evaluate(raw),
         "changed triple-zeta inputs or score",
     )
     return result

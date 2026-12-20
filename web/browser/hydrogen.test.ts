@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { onSite } from "./site";
 import gas from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-gas.json";
+import score from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-score.json";
 import { hydrogenData } from "../src/hydrogen";
 
 test("hydrogen changes, paired errors and bar lengths agree at all six temperatures without scripting", async () => {
@@ -17,6 +18,19 @@ test("hydrogen changes, paired errors and bar lengths agree at all six temperatu
         for (const width of [320, 390, 1200]) {
           await p.setViewportSize({ width, height: 900 });
           const section = p.locator("#hydrogen");
+          const detail = section.locator(".rn-basis");
+          const toggle = detail.locator("summary");
+          expect(await toggle.innerText()).toContain(score.comparison.hits + " of 15");
+          await toggle.focus();
+          await p.keyboard.press("Enter");
+          const misses = score.comparison.rows.filter(row => !row.hit);
+          const format = (x: number) => x.toFixed(5).replace("-", "−");
+          expect(await detail.locator("tbody tr").evaluateAll(trs =>
+            trs.map(tr => Array.from(tr.querySelectorAll("th,td"), cell => cell.textContent))
+          )).toEqual(misses.map(row => [row.r_A.toFixed(2), format(row.forecast_K), format(row.actual_K), format(row.bound_K)]));
+          expect(await detail.innerText()).toContain(format(score.comparison.well_actual_K));
+          expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTrue();
+          await toggle.click();
           const radios = section.getByRole("radio");
           await radios.first().focus();
           // Focusing an unselected button does not select it.

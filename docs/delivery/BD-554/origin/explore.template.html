@@ -846,6 +846,17 @@ The angles give each bond’s tilt from the line of centers and the twist betwee
 <small>These are changes per angstrom in the classical second virial integrand.
 Both start with the same 92-orbital CCSD(T) energies. We would need more distances
 to integrate the gas response. The earlier quantum gas transfer remains conditional.</small>
+<details id="twist">
+<summary>Can three orientations capture the change at this distance?</summary>
+<p>Use poses 2, 5 and 8, all at 90° twist. Measure how far the small calculation missed
+at each of these poses. Adjust the other six by one common offset or use the offset
+from the pose with the same two tilts. All nine answers were already known.</p>
+<p id="twist-errors"></p>
+<p id="twist-pose" aria-live="polite"></p>
+<p id="twist-shell"></p>
+<small>Select another pose or temperature above to compare. The original accuracy test stands.
+We have only one complete set of orientations.</small>
+</details>
 </div>
 </div>
 </section>
@@ -1653,6 +1664,13 @@ function triplePose(row){
   el('triple-detail').textContent='Pose '+row.pose+' in 92 orbitals. CCSD(T) '+ciNumber(row.interaction_K[2])+
     ' K, full CI '+ciNumber(row.interaction_K[3])+' K. The forecast '+(row.hit?'met':'missed')+
     ' its ±'+ciNumber(row.bound_K)+' K tolerance.';
+  if(r===3.32){
+    const x=data.triple.twist.rows[row.pose-1];
+    el('twist-pose').textContent='Pose '+x.pose+(x.anchor?
+      ' supplied an offset. It is excluded from the six errors.':
+      '. Common offset gives '+ciNumber(x.pooled_K)+' K, matching tilts gives '+ciNumber(x.polar_K)+
+      ' K and the direct change is '+ciNumber(x.actual_K)+' K.');
+  }
   for(const btn of el('triple-rows').querySelectorAll('button')){
     const active=+btn.value===row.pose;
     btn.setAttribute('aria-pressed',String(active));
@@ -1686,7 +1704,15 @@ function tripleRadius(){
     ciNumber(c.well_actual_K)+' K, '+(c.tests.well?'within':'outside')+' the ±'+l.well_K.toFixed(2)+' K limit.';
 }
 function tripleShell(){
-  const row=data.triple.shell[el('triple-temp').selectedIndex];
+  const index=el('triple-temp').selectedIndex,row=data.triple.shell[index];
+  const {forecast_K,pooled_K,polar_K}=data.triple.twist.methods;
+  el('twist-errors').textContent='Mean absolute error across the six other poses. The original '+
+    ciNumber(forecast_K.six_MAE_K)+' K fell to '+ciNumber(pooled_K.six_MAE_K)+
+    ' K with a common offset and '+ciNumber(polar_K.six_MAE_K)+' K with matching tilts.';
+  el('twist-shell').textContent='Classical change per angstrom at '+row.T_K+' K. Common offset '+
+    ciNumber(pooled_K.classical_cm3_mol_A[index].estimate)+', matching tilts '+
+    ciNumber(polar_K.classical_cm3_mol_A[index].estimate)+', direct '+
+    ciNumber(row.using_TZ)+' cm³/(mol·Å).';
   el('triple-shell').textContent='Local gas effect at '+row.T_K+' K and 3.32 Å. Using the 36-orbital correction gives '+
     ciNumber(row.using_DZ)+' cm³/(mol·Å). The direct 92-orbital correction gives '+ciNumber(row.using_TZ)+' cm³/(mol·Å).';
 }

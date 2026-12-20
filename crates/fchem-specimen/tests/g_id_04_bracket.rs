@@ -2,6 +2,7 @@
 //! 1. Shared calibration (`PD-175` planted averaging away `u_cal` over labs vs honest SD >= 1.00 K at L = 1,000)
 //! 2. Bracket (`bracket-bypass` planted admitting incomplete budget for ER-V vs honest ER-V refusal
 //!    `FCHEM-CLM-UNSTATED-UNCERTAINTY` and ER-E1 admission with a `DeclaredBracket`)
+//!
 //! Plus §48.2 conformance read-back verifying both `CONTRACT.md` entries resolve to existing `#[test]` functions.
 
 use fchem_registry::estimand::EstimandId;

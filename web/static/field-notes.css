@@ -128,6 +128,13 @@
 .rn-shift i { display: block; height: 100%; margin-left: auto; background: var(--life); }
 .rn-shift + .rn-shift i { background: var(--amber); }
 .rn-hydrogen .rn-scale { display: flex; justify-content: space-between; margin-block: .4rem 1rem; }
+.rn-basis table {
+  margin-top: 1.25rem; width: 100%; max-width: 34rem; border-collapse: collapse;
+  font-size: clamp(.8rem, 3.8vw, 1rem); font-variant-numeric: tabular-nums;
+}
+.rn-basis caption { text-align: left; font-weight: 600; color: var(--text); margin-bottom: .5rem; }
+.rn-basis :is(th, td) { text-align: right; padding: .45rem 0; border-bottom: 1px solid var(--line-2); }
+.rn-basis th:first-child { text-align: left; }
 @media (max-width: 420px) {
   .rn-phase text { font-size: 19px; }
   .rn-phase output b { font-size: .84rem; }
