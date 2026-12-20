@@ -21,6 +21,8 @@ import pressure
 import score
 import stretch_paths
 import stretch_relax
+import triple
+import triple_check
 import virial
 import well_paths
 from study import check, read_json, refusal
@@ -787,6 +789,20 @@ def excitation_series():
     }
 
 
+def triple_series():
+    result = triple_check.archived()
+    cfg = triple.protocol()
+    return {
+        "checks": result["controls"]["checks"],
+        "comparison": result["comparison"],
+        "shell": result["classical_change_at_well_cm3_mol_A"],
+        "angles": cfg["orientations"],
+        "bond": cfg["bond_A"],
+        "limits": cfg["limits"],
+        "forecast": cfg["well_forecast_K"],
+    }
+
+
 def sixth_series():
     lock, result, gas = score.hydrogen_six()
     rows = []
@@ -1008,6 +1024,7 @@ if __name__ == "__main__":
         data["continuation"] = continuation_series()
         data["six"] = sixth_series()
         data["excitation"] = excitation_series()
+        data["triple"] = triple_series()
         data["mesh"] = mesh_series()
         full, _ = score.hydrogen_extension()
         data["reserved"] = {k: v["reserved"] for k, v in full["energy"].items()}

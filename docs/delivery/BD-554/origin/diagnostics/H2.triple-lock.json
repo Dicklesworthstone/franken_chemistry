@@ -1,0 +1,240 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.triple-lock.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "sources": {
+    "H2.excitation-lock.json": "e51bb72e8e092481e6d21630475c1027660697e3db182333a319c71234061452",
+    "H2.excitation-score.json": "f1b73aeedd36bebe27e5e390d8fa481a2a92ca88c866ceaa5bd098f4b91c889d",
+    "H2.excitation.json": "d4804eec6d73a24d0c10a5b6f4da02426708cc35e8a79b7e211fe0573bd617e4"
+  },
+  "orientations": [
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      0.5235987755982988,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      1.5707963267948966,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      2.6179938779914944,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      0.5235987755982988,
+      0.1512345679012345
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      1.5707963267948966,
+      0.1512345679012345
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      2.6179938779914944,
+      0.1512345679012345
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      0.5235987755982988,
+      0.04033433109520058
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      1.5707963267948966,
+      0.04033433109520058
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      2.6179938779914944,
+      0.04033433109520058
+    ]
+  ],
+  "bond_A": 0.7549331144586128,
+  "hartree_K": 315775.02480398706,
+  "pyscf": "2.15.0",
+  "basis": {
+    "dz": "aug-cc-pvdz",
+    "tz": "aug-cc-pvtz"
+  },
+  "orbitals": {
+    "dz": 36,
+    "tz": 92
+  },
+  "frozen": 0,
+  "levels": [
+    "RHF",
+    "CCSD",
+    "CCSD(T)",
+    "FCI"
+  ],
+  "jobs": [
+    [
+      "dz",
+      1,
+      2.7
+    ],
+    [
+      "dz",
+      4,
+      3.32
+    ],
+    [
+      "dz",
+      7,
+      4.55
+    ],
+    [
+      "tz",
+      1,
+      2.7
+    ],
+    [
+      "tz",
+      4,
+      2.7
+    ],
+    [
+      "tz",
+      7,
+      2.7
+    ],
+    [
+      "tz",
+      0,
+      3.32
+    ],
+    [
+      "tz",
+      1,
+      3.32
+    ],
+    [
+      "tz",
+      2,
+      3.32
+    ],
+    [
+      "tz",
+      3,
+      3.32
+    ],
+    [
+      "tz",
+      4,
+      3.32
+    ],
+    [
+      "tz",
+      5,
+      3.32
+    ],
+    [
+      "tz",
+      6,
+      3.32
+    ],
+    [
+      "tz",
+      7,
+      3.32
+    ],
+    [
+      "tz",
+      8,
+      3.32
+    ],
+    [
+      "tz",
+      1,
+      4.55
+    ],
+    [
+      "tz",
+      4,
+      4.55
+    ],
+    [
+      "tz",
+      7,
+      4.55
+    ],
+    [
+      "tight",
+      4,
+      3.32
+    ]
+  ],
+  "forecast_K": [
+    -3.9774655514104325,
+    -5.382491033517908,
+    -7.089388517706482,
+    -1.4298188544386417,
+    -1.407878377734031,
+    -1.4429885821330126,
+    -1.8867550438880727,
+    -1.8910029574874514,
+    -1.9122311575544781,
+    -2.420984802253356,
+    -2.437390701433827,
+    -2.458121116097317,
+    -0.21822940499217758,
+    -0.2843625482587999,
+    -0.34914012418880525
+  ],
+  "well_forecast_K": -1.7624780519718215,
+  "tolerances": {
+    "main": [
+      1e-11,
+      1e-07,
+      1e-10,
+      1e-08,
+      1e-08
+    ],
+    "tight": [
+      1e-12,
+      1e-08,
+      1e-12,
+      1e-10,
+      1e-09
+    ]
+  },
+  "limits": {
+    "floor_K": 0.02,
+    "relative": 0.15,
+    "required": 14,
+    "well_K": 0.15,
+    "ghost_K": 0.001,
+    "replay_K": 0.002,
+    "repeat_K": 0.002,
+    "residual_factor": 1.05
+  },
+  "max_s": 2480,
+  "max_MiB": 13000,
+  "blas_threads": 5,
+  "workers": 1,
+  "rules": [
+    "Existing fitted, long-range conventional, DZ full CI, gas and phase results exposed. Hold out the 92-orbital full CI corrections.",
+    "At fixed bond, subtract both ghost fragments separately at each level. Compare FCI minus conventional CCSD(T) with the signed DZ estimate.",
+    "Predict all 15 negative and at least 14 within max(0.02 K, 15% of absolute prediction). Require weighted well shift within 0.15 K of DZ.",
+    "Check full-space residuals, two-electron exactness, DZ recovery and a tighter rotated and swapped well repeat before interpretation.",
+    "Only the 3.32 A grid supports an angular mean. No integrated B2, complete-basis or experimental conclusion."
+  ]
+}

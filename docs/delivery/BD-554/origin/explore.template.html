@@ -73,6 +73,19 @@ button{cursor:pointer;font-size:14px}button:hover{background:#e2f0eb}
 #excitation td span{display:inline-block}
 #excitation .outcome{border-left:3px solid #007467;padding:8px 12px;background:#e2ede8}
 #excitation .outcome.failed{background:#fbf0df;border-color:#a3421e}
+#triple{border-top:2px solid #315962;margin-top:24px;font-variant-numeric:tabular-nums}
+#triple h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#triple-status{padding:10px 12px;background:#e2ede8;border-left:3px solid #007467}
+#triple-status.failed{background:#fbf0df;border-color:#a3421e}
+#triple-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center}
+#triple-model{display:block;max-width:100%;height:auto;margin:auto}
+#triple-model text{fill:#43575e;font:14px system-ui,sans-serif;text-anchor:middle}
+#triple caption{text-align:left;font-weight:600}
+#triple #triple-rows button{padding:6px 10px;min-width:36px;margin:0}
+#triple-rows tr.selected{background:#e2ede8}
+#triple-rows .missed{font-weight:bold;color:#903512}
+#triple-shell{border-left:3px solid #315962;padding:10px 12px;background:#f0f5f4}
+@media(max-width:720px){#triple-view{grid-template-columns:minmax(0,1fr);gap:8px}}
 #ci-plot{margin:16px 0 4px}
 #ci-plot div{position:relative;height:18px;background:#f2f1ec;margin:2px 0}
 #ci-plot div::before{content:"";display:block;height:100%;border-left:1px solid #62767b;position:absolute;left:50%}
@@ -491,7 +504,8 @@ The ± values describe sampling uncertainty in eight independent blocks. Each te
 <div id="five-normal">
 <p>Explore the <a href="#well">electronic interaction</a>, <a href="#stretch">bond vibrations</a>
 <a href="#response">larger-basis test</a>, <a href="#basis-limit">basis extrapolation</a>,
-<a href="#six">direct 6Z test</a>, <a href="#excitation">four-electron test</a>
+<a href="#six">direct 6Z test</a>, <a href="#excitation">four-electron test</a>,
+<a href="#triple">92-orbital test</a>
 or <a href="#mesh">angular sensitivity</a> at this temperature.</p>
 <h3>Can nine energies stand in for 234?</h3>
 <p id="five-holdout"></p>
@@ -794,6 +808,45 @@ means more attraction or less repulsion. The scale adjusts to the selection.</sm
 <small>Each comparison uses paired samples. The total includes both changes
 together. Sampling uncertainty excludes electronic structure error and
 uncertainty in the transfer.</small>
+</div>
+</section>
+<section id="triple">
+<h3>Does the extra attraction survive in 92 orbitals?</h3>
+<p>We used each 36-orbital correction to predict full CI minus CCSD(T)
+in a larger basis. Both calculations let all four electrons move through every
+orbital available to them. Negative values mean more attraction or less repulsion.</p>
+<p id="triple-status" aria-live="polite"></p>
+<div id="triple-results">
+<label>Distance <select id="triple-radius">
+<option value="2.70">2.70 Å · Wall</option><option selected value="3.32">3.32 Å · Well</option>
+<option value="4.55">4.55 Å · Exterior</option></select></label>
+<div id="triple-view">
+<div>
+<svg viewBox="0 0 300 146" width="400" id="triple-model" role="img" aria-labelledby="triple-title">
+<title id="triple-title"></title>
+<line x1="24" x2="276" y1="62" y2="62" stroke="#718488" stroke-dasharray="4 4"/>
+<g id="triple-left" stroke="#005f57" fill="#a5dbce"></g>
+<g id="triple-right" stroke="#964120" fill="#fad5bd"></g>
+<text id="triple-distance" x="150" y="95"></text>
+<text id="triple-angle" x="150" y="132"></text>
+</svg>
+<small>Select a pose to see the two H₂ molecules. Side view with fixed bond lengths.
+The angles give each bond’s tilt from the line of centers and the twist between them.</small>
+<p id="triple-detail" aria-live="polite"></p>
+</div>
+<table class="numbers"><caption id="triple-caption"></caption>
+<thead><tr><th>Pose</th><th>36</th><th>92</th><th>Error</th></tr></thead>
+<tbody id="triple-rows"></tbody></table>
+</div>
+<small id="triple-rule"></small>
+<p id="triple-average"></p>
+<div id="triple-local">
+<label>Temperature <select id="triple-temp"></select></label>
+<p id="triple-shell"></p>
+<small>These are changes per angstrom in the classical second virial integrand.
+Both start with the same 92-orbital CCSD(T) energies. We would need more distances
+to integrate the gas response. The earlier quantum gas transfer remains conditional.</small>
+</div>
 </div>
 </section>
 <section id="mesh">
@@ -1574,6 +1627,86 @@ function showExcitationGas(){
     +(row.T===100?'−0.10':'zero')+' with three paired SE.'
     +(transfer?' With the matched tail the total quantum shift is '+ciNumber(m)+' ± '+sixUncertainty(se)+' cm³/mol.':'');
 }
+function triplePose(row){
+  const {angles,bond}=data.triple,[a,b,phi]=angles[row.pose-1];
+  const r=row.r_A,scale=44;
+  const degrees=x=>(x*180/Math.PI).toFixed(1)+'°';
+  // Orthographic side projection. Rotate about the center line by half the twist.
+  function draw(id,center,cosine){
+    const g=el(id);
+    g.replaceChildren();
+    function add(tag,attrs){
+      const item=document.createElementNS(g.namespaceURI,tag);
+      for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v);
+      g.append(item);
+    }
+    const dx=scale*bond*cosine/2,dy=scale*bond*Math.sqrt(1-cosine*cosine)*Math.cos(phi/2)/2;
+    add('line',{x1:center-dx,x2:center+dx,y1:62+dy,y2:62-dy,'stroke-width':4});
+    for(const sign of [-1,1])add('circle',{cx:center+sign*dx,cy:62-sign*dy,r:6,'stroke-width':2});
+  }
+  draw('triple-left',150-scale*r/2,a);
+  draw('triple-right',150+scale*r/2,b);
+  const angle='Tilts '+degrees(Math.acos(a))+' and '+degrees(Math.acos(b))+' · Twist '+degrees(phi);
+  el('triple-distance').textContent=r.toFixed(2)+' Å';
+  el('triple-angle').textContent=angle;
+  el('triple-title').textContent='Pose '+row.pose+' at '+r.toFixed(2)+' Å. '+angle;
+  el('triple-detail').textContent='Pose '+row.pose+' in 92 orbitals. CCSD(T) '+ciNumber(row.interaction_K[2])+
+    ' K, full CI '+ciNumber(row.interaction_K[3])+' K. The forecast '+(row.hit?'met':'missed')+
+    ' its ±'+ciNumber(row.bound_K)+' K tolerance.';
+  for(const btn of el('triple-rows').querySelectorAll('button')){
+    const active=+btn.value===row.pose;
+    btn.setAttribute('aria-pressed',String(active));
+    btn.closest('tr').classList.toggle('selected',active);
+  }
+}
+function tripleRadius(){
+  const {comparison:c,limits:l,forecast}=data.triple,r=+el('triple-radius').value;
+  const rows=c.rows.filter(row=>row.r_A===r),table=el('triple-rows');
+  table.replaceChildren();
+  el('triple-caption').textContent='Full CI change at '+r.toFixed(2)+' Å · K';
+  for(const row of rows){
+    const tr=table.insertRow(),button=document.createElement('button');
+    button.type='button';
+    button.textContent=button.value=String(row.pose);
+    button.setAttribute('aria-label','Show pose '+row.pose);
+    button.onclick=()=>triplePose(row);
+    tr.insertCell().append(button);
+    for(const v of [row.forecast_K,row.actual_K])tr.insertCell().textContent=ciNumber(v);
+    const cell=tr.insertCell();
+    cell.classList.toggle('missed',!row.hit);
+    cell.textContent=ciNumber(row.error_K)+(row.hit?'':' ×');
+  }
+  triplePose(rows.find(x=>x.pose===5));
+  el('triple-rule').textContent='Error is the 36-orbital forecast minus the 92-orbital result. A × marks an error beyond the larger of '+
+    l.floor_K.toFixed(2)+' K and '+(l.relative*100).toFixed(0)+'% of the absolute forecast.';
+  el('triple-local').hidden=rows.length!==9;
+  el('triple-average').textContent=rows.length!==9?
+    'Only three poses were tested here. They cannot supply an angular average.':
+    'Weighted mean at 3.32 Å. The forecast was '+ciNumber(forecast)+' K. The calculation gave '+
+    ciNumber(c.well_actual_K)+' K, '+(c.tests.well?'within':'outside')+' the ±'+l.well_K.toFixed(2)+' K limit.';
+}
+function tripleShell(){
+  const row=data.triple.shell[el('triple-temp').selectedIndex];
+  el('triple-shell').textContent='Local gas effect at '+row.T_K+' K and 3.32 Å. Using the 36-orbital correction gives '+
+    ciNumber(row.using_DZ)+' cm³/(mol·Å). The direct 92-orbital correction gives '+ciNumber(row.using_TZ)+' cm³/(mol·Å).';
+}
+function initTriple(){
+  const {checks,comparison:c,shell,limits}=data.triple,status=el('triple-status');
+  const count=Object.values(checks).filter(Boolean).length;
+  status.textContent=count+' of '+Object.keys(checks).length+' numerical controls passed. ';
+  status.classList.toggle('failed',!c?.passed);
+  el('triple-results').hidden=!c;
+  if(!c){status.textContent+='The comparison is withheld.';return}
+  status.textContent+=c.hits+' of '+c.rows.length+' changes within tolerance. The predictions needed '+
+    limits.required+' and '+(c.tests.negative?'all signs held. ':'some signs failed. ')+
+    (c.passed?'All three forecast tests passed.':'The transfer missed the benchmark.');
+  el('triple-radius').onchange=tripleRadius;
+  for(const r of shell)el('triple-temp').add(new Option(r.T_K+' K',r.T_K));
+  el('triple-temp').onchange=tripleShell;
+  tripleRadius();
+  tripleShell();
+}
+initTriple();
 function showSix(){
   const s=data.six,k=el('six-model').value,j=+el('six-radius').value,e=s.errors[k],lim=s.limits;
   const summary=el('six-summary'),label=document.createElement('strong'),grid=el('six-matrix');
