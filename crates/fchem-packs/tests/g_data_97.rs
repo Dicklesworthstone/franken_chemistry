@@ -426,9 +426,9 @@ fn g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget() 
 #[test]
 fn g_data_97_contract_readback() {
     let contract = include_str!("../CONTRACT.md");
-    assert!(contract.contains("g_data_97::g_data_97_planted_forward_trace_as_observation_refuses"));
-    assert!(contract.contains("g_data_97::g_data_97_planted_relabelled_prediction_step_refuses"));
-    assert!(contract.contains("g_data_97::g_data_97_planted_nu_e_counted_as_independent_measurement_fails"));
-    assert!(contract.contains("g_data_97::g_data_97_planted_nu_e_offered_to_chemdb_refuses"));
-    assert!(contract.contains("g_data_97::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget"));
+    assert!(contract.contains("tests/g_data_97.rs::g_data_97_planted_forward_trace_as_observation_refuses"));
+    assert!(contract.contains("tests/g_data_97.rs::g_data_97_planted_relabelled_prediction_step_refuses"));
+    assert!(contract.contains("tests/g_data_97.rs::g_data_97_planted_nu_e_counted_as_independent_measurement_fails"));
+    assert!(contract.contains("tests/g_data_97.rs::g_data_97_planted_nu_e_offered_to_chemdb_refuses"));
+    assert!(contract.contains("tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget"));
 }

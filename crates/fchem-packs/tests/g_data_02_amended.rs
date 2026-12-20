@@ -231,8 +231,8 @@ fn g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted() {
 #[test]
 fn g_data_02_amended_contract_readback() {
     let contract = include_str!("../CONTRACT.md");
-    assert!(contract.contains("g_data_02_amended::g_data_02_amended_planted_run_rooted_chain_refuses"));
-    assert!(contract.contains("g_data_02_amended::g_data_02_amended_planted_relabelled_forward_prediction_refuses"));
-    assert!(contract.contains("g_data_02_amended::g_data_02_amended_planted_rootless_handbook_value_refuses"));
-    assert!(contract.contains("g_data_02_amended::g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted"));
+    assert!(contract.contains("tests/g_data_02_amended.rs::g_data_02_amended_planted_run_rooted_chain_refuses"));
+    assert!(contract.contains("tests/g_data_02_amended.rs::g_data_02_amended_planted_relabelled_forward_prediction_refuses"));
+    assert!(contract.contains("tests/g_data_02_amended.rs::g_data_02_amended_planted_rootless_handbook_value_refuses"));
+    assert!(contract.contains("tests/g_data_02_amended.rs::g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted"));
 }
