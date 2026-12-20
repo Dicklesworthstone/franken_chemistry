@@ -19,6 +19,12 @@ FROZEN = {
 }
 SCREENS = {"Tc_K": 0.15, "Pc_bar": 0.35, "Tb_K": 0.15}
 DIAGNOSTICS = {
+    "H2.support.json": "d5d553f9f12ab23abf97344638065d515d5326c2a21fe8ca16d33d87620215df",
+    "H2.tilt-score.json": "b95b8fea026f9311d3a1fa666cf69d9e73a9643384b222d4039a7d91505c4d66",
+    "H2.tilt.json": "50cab2232d071348e59fbe67d3b9394074f837b338c03ecf3947c84fb9ab8bb9",
+    "H2.tilt-predictions.json": "6a82b94a3ab1861333f6521e596c98a4e7dccbb78506a7f524ae3524c1606f2c",
+    "H2.tilt-radial.json": "528248fc474b77a69d43bbf5ae41b5b2c58e64e77e482081ee7e547a6f0c9e20",
+    "H2.tilt-lock.json": "0e5b81c4ba4c281bb604c8599d27335a549ab68ae7861c07520493217227c79c",
     "H2.triple-score.json": "42748b17d28475994e83bec25d3cc1292a294ae9447934bbf3072faaca682110",
     "H2.triple.json": "6615c0d7d4990f6c9f2f4acc4a34f8f9bbbef75ec810eb566160d4cfe7c29188",
     "H2.triple-lock.json": "bd1a0a9285d32a9d19b7104bfdd515dccfa4f02959298ef4aa83c27b4f862c21",

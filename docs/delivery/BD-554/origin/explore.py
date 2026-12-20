@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE))
 import bond_check
 import fluid
 import forecast
+import gas_support
 import hydrogen
 import hydrogen_phase
 import increment
@@ -21,6 +22,8 @@ import pressure
 import score
 import stretch_paths
 import stretch_relax
+import tilt
+import tilt_check
 import triple
 import triple_check
 import twist
@@ -1031,6 +1034,13 @@ if __name__ == "__main__":
         data["six"] = sixth_series()
         data["excitation"] = excitation_series()
         data["triple"] = triple_series()
+        data["tilt"] = {**tilt_check.archived(), "limits": tilt.protocol()["limits"]}
+        data["support"] = score.load_diagnostic(gas_support.ARCHIVE)
+        check(
+            data["support"]["forecast_sha256"] == score.FROZEN
+            and all(score.DIAGNOSTICS[k] == v for k, v in data["support"]["sources"].items()),
+            "inconsistent gas support study",
+        )
         data["mesh"] = mesh_series()
         full, _ = score.hydrogen_extension()
         data["reserved"] = {k: v["reserved"] for k, v in full["energy"].items()}

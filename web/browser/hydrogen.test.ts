@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { onSite } from "./site";
 import gas from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitation-gas.json";
 import score from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-score.json";
+import tilt from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt-score.json";
 import { hydrogenData } from "../src/hydrogen";
 
 test("hydrogen changes, paired errors and bar lengths agree at all six temperatures without scripting", async () => {
@@ -18,7 +19,7 @@ test("hydrogen changes, paired errors and bar lengths agree at all six temperatu
         for (const width of [320, 390, 1200]) {
           await p.setViewportSize({ width, height: 900 });
           const section = p.locator("#hydrogen");
-          const detail = section.locator(".rn-basis");
+          const detail = section.locator(".rn-basis:not(.rn-tilt)");
           const toggle = detail.locator("summary");
           expect(await toggle.innerText()).toContain(score.comparison.hits + " of 15");
           await toggle.focus();
@@ -31,29 +32,51 @@ test("hydrogen changes, paired errors and bar lengths agree at all six temperatu
           expect(await detail.innerText()).toContain(format(score.comparison.well_actual_K));
           expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTrue();
           await toggle.click();
+          const fresh = section.locator(".rn-tilt");
+          await fresh.locator("summary").focus();
+          await p.keyboard.press("Enter");
+          const methods = ["dz_K","pooled_K","polar_K","radial_K"] as const;
+          expect(await fresh.locator("tbody td").allInnerTexts()).toEqual(
+            methods.flatMap(key => tilt.radii.map(r => format(r.methods[key].mae_K))));
+          expect(await fresh.locator("strong").allInnerTexts()).toEqual(
+            [tilt.passed, tilt.radial_passed].map(pass => pass ? "passed" : "missed"));
+          expect(await fresh.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTrue();
+          await fresh.locator("summary").click();
           const radios = section.getByRole("radio");
           await radios.first().focus();
           // Focusing an unselected button does not select it.
           await p.keyboard.press("Space");
           for (const [i, r] of gas.rows.entries()) {
             if (i) await p.keyboard.press("ArrowRight");
-            const active = section.locator(".rn-view:visible");
-            expect(await radios.nth(i).isChecked()).toBeTrue();
-            expect(await active.getAttribute("id")).toBe("h2-shifts-" + r.T_K);
-            expect(await active.locator("h3").innerText()).toContain(r.T_K + " K");
+            // Capture the selected radio, plotted values and layout in a single browser frame.
+            const view = await section.locator(".rn-view:visible").evaluate(active => {
+              const area = active.closest("section")!;
+              return {
+                checked: Array.from(area.querySelectorAll<HTMLInputElement>('input[type="radio"]'), r => r.checked),
+                id: active.id,
+                title: active.querySelector("h3")?.innerText,
+                shifts: Array.from(active.querySelectorAll(".rn-shift"), bar => ({
+                  shown: bar.querySelector("b")!.innerText,
+                  percent: parseFloat(bar.querySelector("i")!.style.width),
+                })),
+                fits: area.scrollWidth <= area.clientWidth + 1 &&
+                  area.getBoundingClientRect().right <= innerWidth &&
+                  Array.from(area.querySelectorAll("label")).every(l => l.offsetWidth > 40),
+              };
+            });
+            expect(view.checked).toEqual(gas.rows.map((_, j) => j === i));
+            expect(view.id).toBe("h2-shifts-" + r.T_K);
+            expect(view.title).toContain(r.T_K + " K");
+            expect(view.shifts.length).toBe(2);
             for (const [j, key] of (["native_fit", "native_post"] as const).entries()) {
-              const shift = active.locator(".rn-shift").nth(j);
+              const { shown, percent } = view.shifts[j]!;
               const { mean, SE } = r.contrasts[key].quantum;
               const precision = j ? 5 : 6;
-              const shown = await shift.locator("b").innerText();
               expect(shown).toBe(mean.toFixed(precision) + " ± " + SE.toFixed(precision));
               expect(Number(shown.split(" ± ")[1])).toBeGreaterThan(0);
-              const percent = await shift.locator("i").evaluate(el => parseFloat(el.style.width));
               expect(percent).toBeCloseTo(-80 * mean, 3);
             }
-            expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
-              el.getBoundingClientRect().right <= innerWidth &&
-              Array.from(el.querySelectorAll("label")).every(l => l.offsetWidth > 40))).toBeTrue();
+            expect(view.fits).toBeTrue();
           }
         }
       }

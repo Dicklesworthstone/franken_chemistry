@@ -1,0 +1,123 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.tilt-radial.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "sources": {
+    "H2.triple-score.json": "42748b17d28475994e83bec25d3cc1292a294ae9447934bbf3072faaca682110",
+    "H2.tilt-lock.json": "0e5b81c4ba4c281bb604c8599d27335a549ab68ae7861c07520493217227c79c"
+  },
+  "rules": [
+    "Supplementary test registered while the new 90 degree jobs were running, before inspecting any new energies or computing target twists.",
+    "Hold the old scaled twist contrast fixed, interpolate the scaled right-angle offset in inverse distance, and add to DZ.",
+    "Predict all six other twists negative at each radius. Use the same MAE, maximum, weighted mean and shell limits as the anchor study.",
+    "Require at most half unchanged DZ MAE on the six twists at each radius. Report the six anchor errors and comparison with fresh anchors separately.",
+    "No threshold against fresh or pooled anchors. Require both radii. No extrapolation or integrated gas conclusion."
+  ],
+  "limits": {
+    "repeat_K": 0.002,
+    "replay_K": 0.002,
+    "ghost_K": 0.001,
+    "residual_factor": 1.05,
+    "mae_K": 0.025,
+    "max_K": 0.06,
+    "fraction_of_each_mae": 0.5,
+    "mean_K": 0.02,
+    "relative_shell": 0.02
+  },
+  "rows": [
+    {
+      "r_A": 2.95,
+      "pose": 1,
+      "radial_K": -3.054338197228607
+    },
+    {
+      "r_A": 2.95,
+      "pose": 2,
+      "radial_K": -3.050571851023861
+    },
+    {
+      "r_A": 2.95,
+      "pose": 3,
+      "radial_K": -3.080857924896296
+    },
+    {
+      "r_A": 2.95,
+      "pose": 4,
+      "radial_K": -3.8330646322109985
+    },
+    {
+      "r_A": 2.95,
+      "pose": 5,
+      "radial_K": -3.8479021211466224
+    },
+    {
+      "r_A": 2.95,
+      "pose": 6,
+      "radial_K": -3.883472807999425
+    },
+    {
+      "r_A": 2.95,
+      "pose": 7,
+      "radial_K": -4.7421250072628425
+    },
+    {
+      "r_A": 2.95,
+      "pose": 8,
+      "radial_K": -4.780577880831975
+    },
+    {
+      "r_A": 2.95,
+      "pose": 9,
+      "radial_K": -4.827755650314355
+    },
+    {
+      "r_A": 3.96,
+      "pose": 1,
+      "radial_K": -0.5799774740658977
+    },
+    {
+      "r_A": 3.96,
+      "pose": 2,
+      "radial_K": -0.576387435824426
+    },
+    {
+      "r_A": 3.96,
+      "pose": 3,
+      "radial_K": -0.5798812034446541
+    },
+    {
+      "r_A": 3.96,
+      "pose": 4,
+      "radial_K": -0.711847938557807
+    },
+    {
+      "r_A": 3.96,
+      "pose": 5,
+      "radial_K": -0.7107189870863104
+    },
+    {
+      "r_A": 3.96,
+      "pose": 6,
+      "radial_K": -0.711195745484664
+    },
+    {
+      "r_A": 3.96,
+      "pose": 7,
+      "radial_K": -0.8525149149289839
+    },
+    {
+      "r_A": 3.96,
+      "pose": 8,
+      "radial_K": -0.8508509963586381
+    },
+    {
+      "r_A": 3.96,
+      "pose": 9,
+      "radial_K": -0.8495869398273729
+    }
+  ]
+}

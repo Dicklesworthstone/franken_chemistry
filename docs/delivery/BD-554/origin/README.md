@@ -47,6 +47,8 @@ now test the molecular interaction and the fluid approximation separately. Both 
 · [Direct 6Z test](#could-we-predict-the-next-hydrogen-correlation-step)
 · [Four-electron test](#what-changes-when-all-four-electrons-can-excite)
 · [Direct 92-orbital test](#does-the-correction-survive-in-92-orbitals)
+· [Two new distances](#can-three-tilt-pairs-predict-the-other-twists)
+· [What the five distances miss](#how-much-of-the-gas-change-lies-outside-the-test)
 · [Whole-molecule exchange](#can-exchange-of-whole-molecules-explain-the-discrepancy)
 
 ## Can pressure determine the coexistence temperature?
@@ -3169,6 +3171,215 @@ adjustments. At 100 K the local changes are −1.05128 with one offset and
 prediction moves, and recheck the integrands at six temperatures. This saving
 would need a prospective test at other radii. The failed forecast above stands.
 
+## Can three tilt pairs predict the other twists?
+
+**Yes at both tested distances.** With three fresh right-angle inputs per
+distance, matching the two tilts reduced the mean absolute error on the six
+other twists by 94.9% at 2.95 Å and 90.7% at 3.96 Å against the unchanged
+prediction. Interpolating the earlier grid also passed its separate test.
+At 2.95 Å this second method underestimated the magnitude of the change at
+all nine poses. Small errors can still add up in a gas calculation.
+
+We tested two separations on opposite sides of the 3.32 Å comparison.
+The [plan](diagnostics/H2.tilt-lock.json) was recorded in Beads #2072 before
+running the [calculation](tilt.py). Previous double-zeta energies, earlier
+triple-zeta results at 2.70, 3.32 and 4.55 Å, gas comparisons and experimental
+targets were exposed. We found no previous triple-zeta full CI results at
+2.95 or 3.96 Å. The quantity to predict is still the interaction energy
+change from conventional CCSD(T) to full CI in 92 orbitals, in kelvin.
+
+1. Repeat two known 36-orbital calculations. Compute the 92-orbital changes
+   at a 90° twist for each pair of tilts at both distances. These are poses
+   2, 5 and 8. For each pose take the difference from its 36-orbital change.
+2. Apply each offset to the two other twists with the same tilts and distance.
+   A simpler prediction gives every pose at a distance the same weighted
+   average offset. A second reference keeps the 36-orbital values unchanged.
+3. Write the [predictions](diagnostics/H2.tilt-predictions.json) before
+   starting any of the twelve remaining twists. The digest in #2074 was
+   recorded after job 8 and before job 9 finished. The program checks it
+   again before every subsequent job. The [scorer](tilt_check.py) reconstructs
+   the prediction bytes from the six inputs.
+4. Compute all twelve targets and a tighter rotated repeat of pose 1 at
+   2.95 Å with the two molecules exchanged. Subtract both ghost monomers
+   separately at each electronic level. The five numerical controls from
+   the earlier test apply before either comparison can be reported.
+
+Each distance must pass separately. The six direct changes must be negative.
+Their predictions must have mean absolute error at most 0.025 K and at most
+half the error of each reference. The largest absolute error must be at most
+0.060 K. The weighted mean over all nine poses must be within 0.020 K.
+At each of 100, 150, 200, 250, 300 and 400 K the relative error in the local
+classical B₂ integrand change must be at most 2%. As above, we hold the
+92-orbital CCSD(T) energies fixed in this last comparison.
+
+### Could the older grid have predicted the same changes?
+
+The [supplementary prediction](diagnostics/H2.tilt-radial.json) was recorded
+in #2073 while the right-angle calculations were running. We had seen
+timings, no new energies. None of the twelve target jobs had begun. It uses
+the 15 older 92-orbital changes and the existing 36-orbital grid.
+
+Let D be the 92-orbital change minus the 36-orbital change. At a 90° twist,
+[interpolate](tilt_radial.py) r⁶D linearly in 1/r between the two adjacent
+old distances for the same tilts. For any other twist, add the difference
+between its r⁶D and the right-angle r⁶D at 3.32 Å. Divide by r⁶ and add the
+36-orbital prediction at the requested pose. The scaling is a hypothesis
+about a smooth residual. It does not establish the long-range law.
+
+Apply the same absolute, sign, weighted mean and local gas tests. Require
+at least a factor of two improvement over the unchanged prediction. This
+method uses no fresh angles, so we report its errors on the six right-angle
+inputs separately. Its comparison to the two methods using fresh inputs is
+descriptive. The two verdicts use the same direct energies.
+
+### How large were the errors?
+
+All five controls passed on the [21 calculations](diagnostics/H2.tilt.json).
+One worker with five BLAS threads took 748.7 s and peaked at 10,595 MiB.
+The largest residual was 0.918 times its target. Monomer disagreement was
+at most 0.000118 K and equivalent ghosts agreed within 0.000005 K. The
+36-orbital calculations reproduced the earlier results within 0.00000008 K.
+The tighter repeat changed the interaction energies by at most 0.000178 K.
+
+The [scores](diagnostics/H2.tilt-score.json) below use kelvin. The first two
+errors in each row use only poses 1, 3, 4, 6, 7 and 9. The last column uses
+all nine poses at that radius. Signed error is estimate minus direct.
+
+| Å | Prediction | Mean absolute error | Largest absolute error | Weighted mean error |
+|---:|---|---:|---:|---:|
+| 2.95 | Unchanged | 0.30779 | 0.42287 | +0.35084 |
+| 2.95 | Common offset | 0.09202 | 0.18928 | −0.01019 |
+| 2.95 | Match tilts | 0.01568 | 0.02931 | −0.01019 |
+| 2.95 | Older grid | 0.01453 | 0.02025 | +0.01375 |
+| 3.96 | Unchanged | 0.03249 | 0.06341 | +0.04282 |
+| 3.96 | Common offset | 0.02462 | 0.04735 | −0.00213 |
+| 3.96 | Match tilts | 0.00302 | 0.00749 | −0.00213 |
+| 3.96 | Older grid | 0.00307 | 0.00691 | −0.00201 |
+
+The direct weighted changes were −3.64373 K and −0.66980 K. For right-angle
+poses 2, 5 and 8, the older grid gave signed errors +0.010035, +0.011996 and
++0.014321 K at 2.95 Å, then −0.000007, −0.002815 and −0.006040 K at 3.96 Å.
+The smallest difference is below the scale of the control variations.
+
+At 100 K, the direct changes to the classical integrand were −0.81401 and
+−0.49789 cm³/(mol·Å). Matching tilts gave −0.81609 and −0.49940, and the
+older grid gave −0.81094 and −0.49941. Across all twelve distance and
+temperature combinations, the largest relative errors were 0.315% for
+matching tilts and 0.378% for the older grid.
+
+This supports using the cheaper rule for these two interior distances in
+this finite basis. The test does not bound errors between samples, at
+other bond lengths, in the core or beyond 4.55 Å. The next physical
+question is how much those regions contribute to the integrated result.
+Both original experimental misses and the failed 13-of-15 test stand.
+
+## How much of the gas change lies outside the test?
+
+**About a quarter on the smaller calculation.** At 100 K, 23.6% of the
+classical B₂ change lies outside 2.70–4.55 Å. The greatest missing contribution
+comes from distances **above** 4.55 Å. Near 400 K the shorter distances
+also matter. The missing share for the 92-orbital correction remains unknown.
+
+This is a [reanalysis](gas_support.py) of exposed results. Beads #2076
+recorded the expectation that at 100 K the outer contribution would exceed
+the inner one in magnitude. The [data](diagnostics/H2.support.json) include
+both original gas curves, their digests, each radial contribution and the
+paired path differences. Open **What lies outside?** in the offline explorer
+to switch temperatures and compare starting surfaces.
+
+### What can we measure on a complete grid?
+
+We know the conventional CCSD(T) and full CI interactions at 26 distances
+and nine orientations for rigid H₂ in 36 orbitals. Interpolate each
+interaction separately with shape-preserving cubic polynomials (PCHIP).
+Integrate the difference of Boltzmann factors over each interval with 32
+Gauss–Legendre nodes and the same nine angular weights. The impenetrable
+core below 1.80 Å and zero potential beyond 19 Å cancel in this comparison.
+The table gives signed classical changes in cm³/mol. Share uses the signed
+sum of both exterior regions divided by the signed total.
+
+| K | 1.80–2.70 Å | 2.70–4.55 Å | 4.55–19 Å | Total | Outside |
+|---:|---:|---:|---:|---:|---:|
+| 100 | −0.00566 | −0.94837 | −0.28669 | −1.24072 | 23.6% |
+| 150 | −0.01331 | −0.64507 | −0.18874 | −0.84712 | 23.9% |
+| 200 | −0.02010 | −0.49481 | −0.14067 | −0.65559 | 24.5% |
+| 250 | −0.02545 | −0.40333 | −0.11212 | −0.54090 | 25.4% |
+| 300 | −0.02952 | −0.34119 | −0.09320 | −0.46391 | 26.5% |
+| 400 | −0.03489 | −0.26157 | −0.06969 | −0.36614 | 28.6% |
+
+At 100 K the absolute tail contributions sum to 0.29960. The signed
+contributions from 4.55–5.50, 5.50–7.70 and 7.70–19 Å are −0.14240,
+−0.10732 and −0.03696. At 400 K the band from 2.40 to 2.70 Å alone
+contributes −0.03094.
+
+Apply the same electronic difference to the larger composite surface with
+bond motion. The outside share ranges from 20.7% to 29.3%. All twelve
+classical totals reproduce the earlier changes within 10⁻⁸ cm³/mol.
+The earlier quantum shifts at 100 K are −1.18549 ± 0.00164 on the native
+surface and −1.37652 ± 0.00242 on the composite. We subtracted paths within
+each of eight groups before calculating the sampling SE. Those whole-range
+quantum comparisons cannot assign contributions to classical distance bands.
+
+### How much could the larger basis add inside the window?
+
+First hide all but the same 33 points on the known grid. Retain the three
+90° twists at 2.70 and 4.55 Å and all nine poses at 2.95, 3.32 and 3.96 Å.
+Fill the missing endpoint twists with their contrasts to 90° at 3.32 Å,
+scaled by the inverse sixth power of distance. Interpolate the correction
+times r⁶ linearly in inverse distance. At 100 K this changes the known
+window integral by +0.00441 cm³/mol. The integral of absolute errors is
+0.00965. Both include errors from angular completion and interpolation.
+
+Now repeat on the **additional** energy D, the 92-orbital full CI correction
+minus the 36-orbital one. Apply D to the already corrected surface only
+between 2.70 and 4.55 Å. This keeps the underlying reference fixed.
+It does not construct a complete triple-zeta surface. All entries are
+classical sensitivities in cm³/mol at 100 K.
+
+| Reconstruction | Rigid 36-orbital surface | Larger composite |
+|---|---:|---:|
+| All five distances | −0.07817 | −0.09859 |
+| Original three distances | −0.07848 | −0.09864 |
+| Nearest complete set of twists for each endpoint | −0.07819 | −0.09862 |
+| Linear in D and r | −0.08615 | −0.10804 |
+| All five, integrate only 2.95–3.96 Å | −0.05744 | −0.07103 |
+
+Leaving out each complete distance before reconstructing either endpoint
+gave mean absolute errors of 0.01373, 0.00517 and 0.00303 K in order of
+increasing distance. When 3.32 Å was absent we used the closest remaining
+complete set to 3.32 Å. This is sensitivity to removing observations after
+seeing the answers. The interpolation choice moves the integral more than
+adding the two new distances. Neither comparison bounds unseen angular errors.
+
+### Can we limit the missing contribution?
+
+Only under extra assumptions. Suppose |D| is at most its largest observed
+value A = 0.74422 K in the core and at most C/r⁶ beyond R = 4.55 Å,
+where C = max r⁶|D| = 293.19 K·Å⁶. Keep the same hard core and a zero
+reference beyond 19 Å. On each interval [a,b] use the lesser endpoint
+reference energy for each angle to upper-bound its Boltzmann weight.
+Multiply the angular average by 2π × 0.602214076 and the following factors.
+
+* Inside 2.70 Å use expm1(A/T) × (b³ − a³)/3.
+* Outside R use R⁶ expm1(C/(TR⁶)) × (a⁻³ − b⁻³)/3. Convexity gives
+  expm1(zx) ≤ x expm1(z) for x = (R/r)⁶ in [0,1]. Beyond 19 Å take
+  b to infinity with unit reference weight.
+
+On the rigid surface at 100 K the resulting conditional absolute limits
+are 0.00355, 0.04034 and 0.00054 cm³/mol for the core, tail through 19 Å
+and remaining tail. Doubling A and C gives a combined 0.08890 cm³/mol.
+These assumptions have **no general guarantee**. Repeating the scale
+selection on the smaller correction using only the 33 retained points,
+even doubled limits miss 18 of 36 core and 9 of 99 outer grid values.
+That test concerns pointwise energies. It cannot establish a violation
+of the integrated limits for D.
+
+The next useful calculation samples the missing 4.55–7.70 Å range,
+starting at 5.10 and 6.70 Å, with a check near 2.40 Å for the warmer gas.
+It needs its own forecast and numerical noise controls for small differences.
+Neither the present calculation nor the two successful angular tests justify
+a revised quantum gas or phase prediction.
+
 ## Can exchange of whole molecules explain the discrepancy?
 
 **No for these hydrogen models.** The [exchange calculation](diagnostics/H2.exchange.json)
@@ -3468,6 +3679,8 @@ rch exec -- "$py" -IB -Werror "$p/test_excitation.py"
 rch exec -- "$py" -IB -Werror "$p/test_spin_pairs.py"
 rch exec -- "$py" -IB -Werror "$p/test_triple.py"
 rch exec -- "$py" -IB -Werror "$p/test_twist.py"
+rch exec -- "$py" -IB -Werror "$p/test_tilt.py"
+rch exec -- "$py" -IB -Werror "$p/test_gas_support.py"
 rch exec -- "$py" -IB -Werror "$p/test_exchange.py"
 for species in N2 H2; do
   d="$p/frozen/$species"
@@ -3559,6 +3772,10 @@ rch exec -- "$py" -IB -Werror "$p/excitation_gas.py" | cmp - "$d/H2.excitation-g
 rch exec -- "$py" -IB -Werror "$p/triple.py" | cmp - "$d/H2.triple-lock.json"
 rch exec -- "$py" -IB -Werror "$p/triple_check.py" "$d/H2.triple.json" | cmp - "$d/H2.triple-score.json"
 rch exec -- "$py" -IB -Werror "$p/twist.py"
+rch exec -- "$py" -IB -Werror "$p/tilt.py" | cmp - "$d/H2.tilt-lock.json"
+rch exec -- "$py" -IB -Werror "$p/tilt_radial.py" | cmp - "$d/H2.tilt-radial.json"
+rch exec -- "$py" -IB -Werror "$p/tilt_check.py" "$d/H2.tilt.json" "$d/H2.tilt-predictions.json" | cmp - "$d/H2.tilt-score.json"
+rch exec -- "$py" -IB -Werror "$p/gas_support.py" | cmp - "$d/H2.support.json"
 rch exec -- "$py" -IB -Werror "$p/exchange.py" | cmp - "$d/H2.exchange.json"
 rch exec -- "$py" -IB -Werror "$p/coupled.py" | cmp - "$d/rotors.json"
 rch exec -- "$py" -IB -Werror "$p/hydrogen_check.py" "$d/H2.qz.json" | cmp - "$d/H2.basis.json"
@@ -3647,6 +3864,23 @@ rch exec -- "$py" -IB -Werror "$p/test_spin_pairs.py" --solver
 OPENBLAS_NUM_THREADS=5 VECLIB_MAXIMUM_THREADS=5 MKL_NUM_THREADS=5 BLIS_NUM_THREADS=5 OMP_NUM_THREADS=1 \
   rch exec -- "$py" -IB -Werror "$p/triple.py" --output "$TMPDIR/H2.triple.json"
 rch exec -- "$py" -IB -Werror "$p/triple_check.py" "$TMPDIR/H2.triple.json"
+```
+
+For the two new distances, use the archive replay commands above. The
+[tests](test_tilt.py) also recompute the interaction differences using decimal
+arithmetic, check the split by orientation, and perturb the controls.
+`rch exec -- node "$p/test_tilt_ui.mjs" "$TMPDIR/phase.html"` checks the
+four methods and both verdicts. An electronic reproduction is a separate
+experiment with the same worker, memory and cumulative time limits as the
+earlier 92-orbital run. Use a fresh directory, charging prior attempts with
+`--spent-s`. The prediction digest includes the timing of the six inputs,
+so compare energies and errors by geometry across runs.
+
+```zsh
+run=$(mktemp -d "$TMPDIR/tilt.XXXXXXXX")
+OPENBLAS_NUM_THREADS=5 VECLIB_MAXIMUM_THREADS=5 MKL_NUM_THREADS=5 BLIS_NUM_THREADS=5 OMP_NUM_THREADS=1 \
+  rch exec -- "$py" -IB -Werror "$p/tilt.py" --output-dir "$run"
+rch exec -- "$py" -IB -Werror "$p/tilt_check.py" "$run/H2.tilt.json" "$run/H2.tilt-predictions.json"
 ```
 
 Replaying the 6Z score from stored fragment energies needs no external basis

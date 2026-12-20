@@ -86,7 +86,7 @@ fn bd_557_04_committed_partitions_and_independent_seals() {
     assert_ne!(m1.digest, m0.digest, "adding a model pack must change models seal");
     assert_eq!(i1.digest, i0.digest, "adding a model pack must NOT change inferred seal");
     let m1_text = m1.seal_text();
-    assert!(m1_text.contains("\tcalibrated\tcalibrated-model\t"));
+    assert!(m1_text.contains("\tCalibrated\tcalibrated-model\t"));
 
     // Add a role-bound latent-state pack to inferred/.
     let inf1 = emit_inferred_pack("fchem-inferred-nue-a", "1020");

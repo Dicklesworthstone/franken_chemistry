@@ -186,11 +186,15 @@ def fragment(atoms, cfg, mode, deadline):
 
 
 def calculate(path, spent):
+    return run_jobs(path, spent, protocol(), LOCK, "fchem.h2.triple.v1")
+
+
+def run_jobs(path, spent, cfg, lock, schema, before_job=None):
+    """Execute a pinned schedule. A forecast can be sealed between two jobs."""
     import pyscf
     from pyscf import lib
 
     start = time.monotonic()
-    cfg = protocol()
     check(
         0 <= spent < cfg["max_s"] - 180
         and pyscf.__version__ == cfg["pyscf"]
@@ -213,6 +217,8 @@ def calculate(path, spent):
     end = start + cfg["max_s"] - spent
     rows = []
     for job in cfg["jobs"]:
+        if before_job is not None:
+            before_job(job, rows)
         tick = time.monotonic()
         check(tick < end - 100, "insufficient time for another geometry")
         mode, i, r = job
@@ -239,11 +245,11 @@ def calculate(path, spent):
             flush=True,
         )
     return report(
-        schema="fchem.h2.triple.v1",
+        schema=schema,
         post_reveal=True,
         numerical_only=True,
         writes_to_chemdb=False,
-        lock=score.DIAGNOSTICS[LOCK],
+        lock=score.DIAGNOSTICS[lock],
         prior_charge_s=spent,
         elapsed_s=time.monotonic() - start,
         pyscf=pyscf.__version__,

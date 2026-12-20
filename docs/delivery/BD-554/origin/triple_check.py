@@ -14,9 +14,14 @@ from study import check, number, read_json, refusal, report
 
 
 def recover(data, plan):
+    check(len(plan["jobs"]) == 19, "wrong triple-zeta schedule")
+    return recover_jobs(data, plan, triple.LOCK, "fchem.h2.triple.v1")
+
+
+def recover_jobs(data, plan, lock, schema):
     check(
-        data["schema"] == "fchem.h2.triple.v1"
-        and data["lock"] == score.DIAGNOSTICS[triple.LOCK]
+        data["schema"] == schema
+        and data["lock"] == score.DIAGNOSTICS[lock]
         and data["colour"] == "Estimated"
         and data["admitted"] is False
         and data["grants"] == []
@@ -30,7 +35,7 @@ def recover(data, plan):
         and number(data["elapsed_s"])
         and 0 < data["elapsed_s"] < plan["max_s"] - data["prior_charge_s"]
         and isinstance(data["rows"], list)
-        and len(data["rows"]) == len(plan["jobs"]) == 19,
+        and len(data["rows"]) == len(plan["jobs"]),
         "incompatible triple-zeta calculation",
     )
     factor = plan["hartree_K"]
@@ -162,16 +167,16 @@ def compare(values, cfg):
     }
 
 
-def shell(rows, orientations, temperatures):
-    """Classical change per angstrom at the only fully sampled radius. No radial interpolation."""
-    well = [x for x in rows if x["r_A"] == 3.32]
+def shell(rows, orientations, temperatures, radius=3.32):
+    """Classical change per angstrom at a fully sampled radius. No radial interpolation."""
+    well = [x for x in rows if x["r_A"] == radius]
     check([x["pose"] for x in well] == list(range(1, 10)), "no angular coverage for a radial integrand")
 
     def shift(t, key):
         return (
             -2
             * math.pi
-            * 3.32**2
+            * radius**2
             / fluid.MOLAR
             * math.fsum(
                 a[3] * math.exp(-x["interaction_K"][2] / t) * math.expm1(-x[key] / t)

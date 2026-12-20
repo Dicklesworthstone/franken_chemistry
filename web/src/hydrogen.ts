@@ -8,11 +8,21 @@ import type gas from "../../docs/delivery/BD-554/origin/diagnostics/H2.excitatio
 import type basisLock from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-lock.json";
 import type fragments from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple.json";
 import type basisScore from "../../docs/delivery/BD-554/origin/diagnostics/H2.triple-score.json";
+import type tiltPlan from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt-lock.json";
+import type predictions from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt-predictions.json";
+import type radial from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt-radial.json";
+import type tiltFragments from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt.json";
+import type tiltScore from "../../docs/delivery/BD-554/origin/diagnostics/H2.tilt-score.json";
 import { blob } from "./layout";
 import { icon } from "./parts";
 
 const folder = join(import.meta.dir, "../../docs/delivery/BD-554/origin/diagnostics");
 const sources = {
+  "H2.tilt-lock.json": "0e5b81c4ba4c281bb604c8599d27335a549ab68ae7861c07520493217227c79c",
+  "H2.tilt-predictions.json": "6a82b94a3ab1861333f6521e596c98a4e7dccbb78506a7f524ae3524c1606f2c",
+  "H2.tilt-radial.json": "528248fc474b77a69d43bbf5ae41b5b2c58e64e77e482081ee7e547a6f0c9e20",
+  "H2.tilt.json": "50cab2232d071348e59fbe67d3b9394074f837b338c03ecf3947c84fb9ab8bb9",
+  "H2.tilt-score.json": "b95b8fea026f9311d3a1fa666cf69d9e73a9643384b222d4039a7d91505c4d66",
   "H2.triple-lock.json": "bd1a0a9285d32a9d19b7104bfdd515dccfa4f02959298ef4aa83c27b4f862c21",
   "H2.triple.json": "6615c0d7d4990f6c9f2f4acc4a34f8f9bbbef75ec810eb566160d4cfe7c29188",
   "H2.triple-score.json": "42748b17d28475994e83bec25d3cc1292a294ae9447934bbf3072faaca682110",
@@ -81,8 +91,50 @@ function basisComparison(plan: typeof basisLock, raw: typeof fragments, result: 
   };
 }
 
+// Recount the errors on the six twists at each distance. Never score the three
+// fresh right-angle inputs as forecasts for the tilt method.
+function angularTest(plan: typeof tiltPlan, sealed: typeof predictions, prior: typeof radial,
+    raw: typeof tiltFragments, result: typeof tiltScore) {
+  if (plan.sources["H2.triple-lock.json"] !== sources["H2.triple-lock.json"] ||
+      prior.sources["H2.triple-score.json"] !== sources["H2.triple-score.json"] ||
+      [sealed.lock, raw.lock, result.lock, prior.sources["H2.tilt-lock.json"]].some(v => v !== sources["H2.tilt-lock.json"]) ||
+      result.input_sha256 !== sources["H2.tilt.json"] || result.radial_sha256 !== sources["H2.tilt-radial.json"] ||
+      raw.predictions_sha256 !== sources["H2.tilt-predictions.json"] || result.predictions_sha256 !== raw.predictions_sha256 ||
+      !result.usable || !Object.values(result.controls.checks).every(Boolean) || result.radii.length !== 2 ||
+      sealed.rows.length !== 18 || prior.rows.length !== 18 || raw.rows.length !== 21)
+    throw Error("Incompatible hydrogen angle test");
+
+  for (const [i, r] of result.radii.entries()) {
+    if (r.r_A !== plan.radii_A[i] || r.rows.length !== 9 ||
+        r.passed !== Object.values(r.tests).every(Boolean) ||
+        r.radial.passed !== Object.values(r.radial.tests).every(Boolean))
+      throw Error("Changed hydrogen distance or verdict");
+    for (const [j, x] of r.rows.entries()) {
+      const stored = sealed.rows[9*i+j], older = prior.rows[9*i+j];
+      if (x.pose !== j+1 || x.r_A !== r.r_A || x.anchor !== (j % 3 === 1) ||
+          stored?.pose !== x.pose || stored.r_A !== x.r_A || stored.dz_K !== x.dz_K ||
+          stored.polar_K !== x.polar_K || stored.pooled_K !== x.pooled_K ||
+          older?.pose !== x.pose || older.r_A !== x.r_A || older.radial_K !== x.radial_K)
+        throw Error("Changed hydrogen angle prediction");
+    }
+    for (const key of ["dz_K", "pooled_K", "polar_K", "radial_K"] as const) {
+      const sum = r.rows.reduce((s,x) => x.anchor ? s : s + Math.abs(x[key]-x.actual_K), 0);
+      if (!(Math.abs(r.methods[key].mae_K - sum/6) < 1e-12)) throw Error("Changed hydrogen angle error");
+    }
+  }
+  if (result.passed !== result.radii.every(r => r.passed) ||
+      result.radial_passed !== result.radii.every(r => r.radial.passed))
+    throw Error("Changed hydrogen two-distance outcome");
+  return {
+    scope: "Two fixed separations. Errors in K on six orientations each. Local classical changes per angstrom only.",
+    limits: plan.limits, shell_unit: result.shell_unit, radii: result.radii,
+    passed: result.passed, radial_passed: result.radial_passed,
+  };
+}
+
 export function readHydrogen(read = (name: string) => readFileSync(join(folder, name))) {
-  type Input = typeof lock | typeof score | typeof gas | typeof basisLock | typeof fragments | typeof basisScore;
+  type Input = typeof lock | typeof score | typeof gas | typeof basisLock | typeof fragments | typeof basisScore
+    | typeof tiltPlan | typeof predictions | typeof radial | typeof tiltFragments | typeof tiltScore;
   function load<T extends Input>(name: keyof typeof sources): T {
     const bytes = read(name);
     if (createHash("sha256").update(bytes).digest("hex") !== sources[name]) throw Error("Changed hydrogen input " + name);
@@ -121,6 +173,9 @@ export function readHydrogen(read = (name: string) => readFileSync(join(folder, 
     poses: { count: fitting.count, required: plan.limits.hits, fitting: fitting.hits, excitation: excitation.hits },
     basisTest: basisComparison(load<typeof basisLock>("H2.triple-lock.json"),
       load<typeof fragments>("H2.triple.json"), load<typeof basisScore>("H2.triple-score.json"), energy),
+    tiltTest: angularTest(load<typeof tiltPlan>("H2.tilt-lock.json"), load<typeof predictions>("H2.tilt-predictions.json"),
+      load<typeof radial>("H2.tilt-radial.json"), load<typeof tiltFragments>("H2.tilt.json"),
+      load<typeof tiltScore>("H2.tilt-score.json")),
     rows,
   };
 }
@@ -128,7 +183,7 @@ export function readHydrogen(read = (name: string) => readFileSync(join(folder, 
 export const hydrogenData = readHydrogen();
 
 export function hydrogenComparison() {
-  const { poses, rows, orbitals, basisTest } = hydrogenData;
+  const { poses, rows, orbitals, basisTest, tiltTest } = hydrogenData;
   const kelvin = (x: number) => x.toFixed(5).replace("-", "−");
   const misses = basisTest.rows.filter(row => !row.hit);
   // On a common axis a smaller effect at high temperature really does look smaller.
@@ -172,6 +227,19 @@ export function hydrogenComparison() {
         <tbody>${misses.map(row => `<tr><th scope="row">${row.r_A.toFixed(2)}</th><td>${kelvin(row.forecast_K)}</td><td>${kelvin(row.actual_K)}</td><td>${kelvin(row.bound_K)}</td></tr>`).join("")}</tbody>
       </table>
       <p class="rn-fine">The gap is the distance between molecular centers. The limit applies to the absolute difference between columns. We sampled only three orientations at each of the other two distances. A 92-orbital gas estimate would need more distances and orientations.</p>
+    </details>
+    <details class="rn-basis rn-tilt">
+      <summary>Can three angles predict the other six?</summary>
+      <p>Take three calculations in 92 orbitals, each with a different pair of bond tilts. Use their corrections to predict what happens when the molecules twist. We saved the six predictions at each distance before calculating those energies directly.</p>
+      <table><caption>Mean absolute error per distance · K</caption>
+        <thead><tr><th scope="col">Method</th>${tiltTest.radii.map(r => `<th scope="col">${r.r_A.toFixed(2)} Å</th>`).join("")}</tr></thead>
+        <tbody>${(["dz_K","pooled_K","polar_K","radial_K"] as const).map((key,i) =>
+          `<tr><th scope="row">${["Unchanged","One offset","Match tilts","Older grid"][i]}</th>${tiltTest.radii.map(r =>
+            `<td>${kelvin(r.methods[key].mae_K)}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+      <p>Matching tilts <strong>${tiltTest.passed ? "passed" : "missed"}</strong> the two-distance test. It had to cut the error of both simpler methods by at least half at each distance. We also checked individual errors, the average over all nine orientations and the local gas effect.</p>
+      <p>The older grid <strong>${tiltTest.radial_passed ? "passed" : "missed"}</strong> its separate test. We made that prediction while the three-angle calculations were running, before seeing their energies. It used only the earlier distances and had to halve the unchanged error.</p>
+      <p class="rn-fine">Both tests require a mean absolute error of at most 0.025 K on the six other orientations at each distance. They test calculated energies. They cannot establish the accuracy of a gas or phase forecast against measurements.</p>
     </details>
     <p class="rn-links"><a href="/research/hydrogen.json" download>Energy tests and gas samples · JSON${icon("down")}</a><a href="${blob("docs/delivery/BD-554/origin/README.md")}#what-changes-when-all-four-electrons-can-excite">Methods and forecasts${icon("out")}</a></p>
   </section>`;

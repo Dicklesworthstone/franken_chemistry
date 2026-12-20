@@ -86,6 +86,33 @@ button{cursor:pointer;font-size:14px}button:hover{background:#e2f0eb}
 #triple-rows .missed{font-weight:bold;color:#903512}
 #triple-shell{border-left:3px solid #315962;padding:10px 12px;background:#f0f5f4}
 @media(max-width:720px){#triple-view{grid-template-columns:minmax(0,1fr);gap:8px}}
+#tilt{margin-top:24px;border-top:2px solid #315962;font-variant-numeric:tabular-nums}
+#tilt h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#tilt-controls{display:flex;flex-wrap:wrap;gap:10px 18px;margin:18px 0}
+#tilt-controls label{flex-wrap:wrap}
+#tilt-metrics{display:grid;gap:10px;margin:12px 0 18px}
+#tilt-metrics div{display:grid;grid-template-columns:1fr auto;gap:4px}
+#tilt-metrics i{display:block;grid-column:1/-1;height:8px;background:#e6ece9}
+#tilt-metrics b{display:block;height:100%;background:#617981}
+#tilt-metrics .active b{background:#007467}
+#tilt-metrics .active{color:#005d53;font-weight:600}
+#tilt .numbers caption{text-align:left;font-weight:600;margin-bottom:4px}
+#tilt tr.anchor{background:#eef2f2}
+#tilt-tests,#tilt-shell{padding:10px 12px;background:#eaf2ef;border-left:3px solid #007467}
+#tilt-tests.failed{background:#fbf0df;border-color:#a3421e}
+#tilt-tests li{margin:4px 0}
+#tilt-tests ul{padding-left:18px;margin:6px 0}
+#tilt-tests{margin:14px 0 20px}
+#gas-range{border-top:2px solid #315962;margin-top:24px;font-variant-numeric:tabular-nums}
+#gas-range h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#gas-range label{flex-wrap:wrap;margin:10px 0}
+#support-bar{display:flex;height:16px;margin:10px 0}
+#support-bar span:nth-child(1),#support-body tr:nth-child(1) i{background:#955634}
+#support-bar span:nth-child(2),#support-body tr:nth-child(2) i{background:#007467}
+#support-bar span:nth-child(3),#support-body tr:nth-child(3) i{background:#4d648e}
+#support-body i{display:inline-block;width:9px;height:9px;margin-right:5px}
+#gas-range .numbers caption{text-align:left;font-weight:600;margin-bottom:4px}
+#support-risk{padding:10px 12px;background:#fbf0df;border-left:3px solid #a3421e}
 #ci-plot{margin:16px 0 4px}
 #ci-plot div{position:relative;height:18px;background:#f2f1ec;margin:2px 0}
 #ci-plot div::before{content:"";display:block;height:100%;border-left:1px solid #62767b;position:absolute;left:50%}
@@ -506,6 +533,8 @@ The ± values describe sampling uncertainty in eight independent blocks. Each te
 <a href="#response">larger-basis test</a>, <a href="#basis-limit">basis extrapolation</a>,
 <a href="#six">direct 6Z test</a>, <a href="#excitation">four-electron test</a>,
 <a href="#triple">92-orbital test</a>
+<a href="#tilt">Predict other twists</a>
+<a href="#gas-range">What lies outside?</a>
 or <a href="#mesh">angular sensitivity</a> at this temperature.</p>
 <h3>Can nine energies stand in for 234?</h3>
 <p id="five-holdout"></p>
@@ -855,10 +884,74 @@ from the pose with the same two tilts. All nine answers were already known.</p>
 <p id="twist-pose" aria-live="polite"></p>
 <p id="twist-shell"></p>
 <small>Select another pose or temperature above to compare. The original accuracy test stands.
-We have only one complete set of orientations.</small>
+The <a href="#tilt">two-distance test</a> below uses fresh calculations.</small>
 </details>
 </div>
 </div>
+</section>
+<section id="tilt">
+<h3>How many expensive calculations do we need?</h3>
+<p>At two other distances we predicted the energy change from CCSD(T) to full CI
+in 92 orbitals. One method used three fresh calculations per distance, all with a
+90° twist. The other used only the earlier grid. We saved both predictions before
+calculating the six other twists at either distance.</p>
+<p id="tilt-status" aria-live="polite"></p>
+<div id="tilt-results">
+<div id="tilt-controls">
+<label>Separation <select id="tilt-radius"></select></label>
+<label>Method <select id="tilt-method">
+<option value="polar_K">Match tilts</option><option value="radial_K">Older grid</option>
+<option value="pooled_K">Common offset</option><option value="dz_K">Unchanged</option>
+</select></label>
+<label>Temperature <select id="tilt-temp"></select></label>
+</div>
+<p id="tilt-explain"></p>
+<strong>Mean absolute error on the six predictions · K</strong>
+<div id="tilt-metrics"></div>
+<small>Shorter bars mean smaller errors. Both distances use the same scale.</small>
+<div id="tilt-tests" aria-live="polite"></div>
+<table class="numbers">
+<caption id="tilt-caption"></caption>
+<thead><tr><th>Pose</th><th>Estimate</th><th>Direct</th><th>Error</th></tr></thead>
+<tbody id="tilt-rows"></tbody>
+</table>
+<small>* The three shaded rows supply the right-angle inputs. They are excluded
+from the six errors for every method. Error is estimate minus direct. The older
+grid also predicted these three inputs before we saw their values.</small>
+<p id="tilt-mean"></p>
+<p id="tilt-shell"></p>
+<small>Each local value uses all nine poses and identical direct CCSD(T) energies.
+These are changes per angstrom in the classical B₂ integrand. A gas coefficient
+requires integration over distance. Earlier results at 3.32 Å remain retrospective.</small>
+</div>
+</section>
+<section id="gas-range">
+<h3>How much of the gas correction lies outside the test?</h3>
+<p>We can check this on a smaller calculation. It covers 26 distances from 1.80 to
+19 Å. Only five of those distances have results in 92 orbitals. The green band
+spans those five distances.</p>
+<label>Temperature <select id="support-temp"></select></label>
+<label>Starting surface <select id="support-model">
+<option value="native">36 orbitals</option>
+<option value="transfer">Larger composite</option>
+</select></label>
+<p id="support-origin"></p>
+<div id="support-details" aria-live="polite">
+<strong id="support-share"></strong>
+<div id="support-bar" aria-hidden="true"></div>
+<table class="numbers">
+<caption>Classical B₂ change · cm³/mol</caption>
+<thead><tr><th>Range · Å</th><th>Change</th><th>Share</th></tr></thead>
+<tbody id="support-body"></tbody>
+</table>
+<p id="support-quantum"></p>
+<h4>What would 92 orbitals add?</h4>
+<p id="support-extra"></p>
+<p id="support-risk"></p>
+</div>
+<small>Both choices use the same nine orientations. The error bar measures sampling
+of eight paired groups of paths. It leaves out basis, angle and interpolation errors.
+Both original phase forecasts still miss their experimental targets.</small>
 </section>
 <section id="mesh">
 <h3>Can nine orientations settle the sign?</h3>
@@ -1733,6 +1826,114 @@ function initTriple(){
   tripleShell();
 }
 initTriple();
+function initTilt(){
+  const {controls,usable,passed,radial_passed,radii,limits:l}=data.tilt;
+  const status=el('tilt-status'),rad=el('tilt-radius'),temp=el('tilt-temp'),method=el('tilt-method');
+  const verdict=x=>x?'passed':'missed';
+  status.textContent=Object.values(controls.checks).filter(Boolean).length+' of 5 numerical controls passed. ';
+  el('tilt-results').hidden=!usable;
+  if(!usable){status.textContent+='Scores withheld.';return}
+  status.textContent+='Across both distances, matching tilts '+verdict(passed)+
+    ' the test. The older grid '+verdict(radial_passed)+' its separate test.';
+  for(const r of radii)rad.add(new Option(r.r_A.toFixed(2)+' Å'));
+  for(const x of radii[0].methods.polar_K.shell)temp.add(new Option(x.T_K+' K'));
+  const scale=Math.max(...radii.flatMap(r=>Object.values(r.methods).map(m=>m.mae_K)));
+  const explain={
+    dz_K:'Keep the 36-orbital prediction at each orientation.',
+    pooled_K:'Apply one weighted average offset from the three right-angle inputs to every orientation.',
+    polar_K:'Correct each 36-orbital prediction with the right-angle offset for those two bond tilts.',
+    radial_K:'Interpolate between earlier distances. This extra prediction was recorded during the right-angle calculations, before reading any of their energies.'
+  };
+  function render(){
+    const r=radii[rad.selectedIndex],key=method.value,m=r.methods[key],t=m.shell[temp.selectedIndex];
+    const tests=key==='polar_K'?r.tests:key==='radial_K'?r.radial.tests:null;
+    el('tilt-explain').textContent=explain[key];
+    const chart=el('tilt-metrics'),panel=el('tilt-tests'),table=el('tilt-rows');
+    chart.replaceChildren();
+    for(const option of method.options){
+      const value=r.methods[option.value].mae_K;
+      const row=document.createElement('div'),num=document.createElement('span');
+      const track=document.createElement('i'),bar=document.createElement('b');
+      row.classList.toggle('active',option.selected);
+      num.textContent=ciNumber(value);
+      bar.style.width=(scale?100*value/scale:0)+'%';
+      track.setAttribute('aria-hidden','true');track.append(bar);
+      row.append(option.textContent,num,track);chart.append(row);
+    }
+    panel.replaceChildren();
+    panel.classList.toggle('failed',!!tests&&!Object.values(tests).every(Boolean));
+    if(tests){
+      const labels={
+        negative:'All six direct changes negative',
+        absolute:'Mean absolute error ≤ '+l.mae_K+' K',
+        unchanged:'At most half the unchanged error',
+        pooled:'At most half the common-offset error',
+        maximum:'Largest error '+ciNumber(m.max_K)+' K, limit '+l.max_K+' K',
+        mean:'Absolute error of the weighted mean ≤ '+l.mean_K+' K',
+        shell:'Local error ≤ '+100*l.relative_shell+'% at every temperature'
+      };
+      const list=document.createElement('ul');
+      for(const [name,pass] of Object.entries(tests)){
+        const li=document.createElement('li');
+        li.textContent=(pass?'Pass · ':'Miss · ')+labels[name];list.append(li);
+      }
+      panel.append('Tests at '+rad.value,list);
+    }else panel.textContent='Reference method. Compare its error with the two predictions above.';
+    el('tilt-caption').textContent='Full CI change at '+rad.value+' · K';
+    table.replaceChildren();
+    for(const x of r.rows){
+      const tr=table.insertRow();tr.classList.toggle('anchor',x.anchor);
+      tr.insertCell().textContent=x.pose+(x.anchor?' *':'');
+      for(const v of [x[key],x.actual_K,x[key]-x.actual_K])tr.insertCell().textContent=ciNumber(v);
+    }
+    el('tilt-mean').textContent='Weighted mean change. Estimate '+ciNumber(m.mean_K)+' K, direct '+
+      ciNumber(r.direct_mean_K)+' K, error '+ciNumber(m.mean_error_K)+' K.';
+    el('tilt-shell').textContent='Local gas effect at '+t.T_K+' K. Estimate '+ciNumber(t.estimate)+
+      ', direct '+ciNumber(t.direct)+' cm³/(mol·Å). Relative error '+
+      (t.relative_error===null?'undefined.':ciNumber(t.relative_error*100)+'%.');
+  }
+  rad.onchange=method.onchange=temp.onchange=render;
+  render();
+}
+initTilt();
+function initSupport(){
+  const s=data.support,temp=el('support-temp'),model=el('support-model');
+  for(const r of s.rows)temp.add(new Option(r.T_K+' K'));
+  const percent=x=>(100*x).toFixed(1)+'%';
+  function render(){
+    const row=s.rows[temp.selectedIndex],m=row[model.value],q=m.quantum;
+    el('support-origin').textContent=model.value==='native'
+      ?'Replace conventional CCSD(T) with full CI in the same 36 orbitals.'
+      :'Apply the 36-orbital energy difference to a composite surface that includes bond motion. This assumes the difference transfers.';
+    const bands=Object.values(m.bands);
+    el('support-share').textContent=percent((bands[0].signed+bands[2].signed)/m.total)+
+      ' of the net change falls outside 2.70–4.55 Å.';
+    const bar=el('support-bar'),body=el('support-body');
+    bar.replaceChildren();body.replaceChildren();
+    for(const [i,label] of ['1.80–2.70','2.70–4.55','4.55–19'].entries()){
+      const value=bands[i].signed,part=value/m.total,span=document.createElement('span');
+      span.style.width=(100*part)+'%';
+      bar.append(span);
+      const tr=body.insertRow();
+      tr.insertCell().append(document.createElement('i'),label);
+      tr.insertCell().textContent=ciNumber(value);
+      tr.insertCell().textContent=percent(part);
+    }
+    el('support-quantum').textContent='Total classical change '+ciNumber(m.total)+
+      ' cm³/mol. The earlier quantum paths gave '+ciNumber(q.shift)+' ± '+ciNumber(q.SE)+' cm³/mol for the whole range.';
+    const w=m.additional.window;
+    el('support-extra').textContent='Inside the green band only, the extra classical change is '+
+      ciNumber(w.five)+' cm³/mol using five distances. Using three gives '+ciNumber(w.three)+
+      '. Straight lines between energies give '+ciNumber(w.linear)+'.';
+    const c=s.dz_test.core,t=s.dz_test.tail;
+    el('support-risk').textContent='The full correction remains unknown. Even doubling the assumed limits missed '+
+      c.outside[1]+' of '+c.count+' short-range points and '+t.outside[1]+' of '+t.count+
+      ' distant points on the smaller calculation.';
+  }
+  model.onchange=temp.onchange=render;
+  render();
+}
+initSupport();
 function showSix(){
   const s=data.six,k=el('six-model').value,j=+el('six-radius').value,e=s.errors[k],lim=s.limits;
   const summary=el('six-summary'),label=document.createElement('strong'),grid=el('six-matrix');
