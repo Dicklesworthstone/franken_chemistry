@@ -349,3 +349,10 @@ path = "registries/gate_inputs.toml"
 extractor = "toml-rows"
 rows = ["gate:id"]
 producer = "xtask/src/check_chem_claims/receipts.rs"
+
+[[registry]]
+# BD-126.02 / G-DATA-13: the property-key mandatory-axis registry. Every key, state axis and forbidden prefix stays.
+path = "registries/property_keys.toml"
+extractor = "toml-rows"
+rows = ["key:name", "state_axes[]", "forbidden_prefixes[]"]
+producer = "crates/fchem-packs/src/lint/endpoint_axes.rs"

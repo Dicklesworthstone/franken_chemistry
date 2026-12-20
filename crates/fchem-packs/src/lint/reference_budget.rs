@@ -93,9 +93,18 @@ impl DeclaredReferenceCard {
 pub struct ReferenceLintRecord {
     pub card_id: String,
     pub scope: DeclaredReferenceScope,
-    pub admitted_for_er_v: bool,
+    admitted_for_er_v: bool,
     pub missing_fields: Vec<String>,
     pub lint_refusal: Option<Refusal>,
+}
+
+impl ReferenceLintRecord {
+    /// Whether the pack-level lint admitted the card for ER-V. Only [`lint_reference_card`] sets it, so a consumer
+    /// cannot assemble an admitted record by hand and pass it to [`check_er_v_admissibility`] (FW-56.03).
+    #[must_use]
+    pub fn admitted_for_er_v(&self) -> bool {
+        self.admitted_for_er_v
+    }
 }
 
 fn component_declared(fields: &BTreeMap<String, AxisValue>, canonical: &str) -> bool {

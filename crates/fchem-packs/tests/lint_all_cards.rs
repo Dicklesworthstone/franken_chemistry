@@ -148,7 +148,7 @@ fn run_head_lint_pass(ws: &Path, reg: &KeyAxisRegistry) -> Vec<String> {
 
     let g_id_04_card = "card_id = \"ci-g-id-04\"\nmethod = \"dsc\"\nreference_scope = \"same_lab\"\noffered_for = \"ER-V\"\nrepeatability = 0.99\ncalibration = 1.00\nspecimen_heterogeneity = 0.45\nsystematic = 0.20\n";
     let rec = lint_reference_text(g_id_04_card).expect("G-ID-04 honest fixture");
-    assert!(rec.admitted_for_er_v);
+    assert!(rec.admitted_for_er_v());
     lines.push(
         Line::check("BD-126.07", "gate-fixture/g-id-04-lint/honest", started)
             .input("card", b3(g_id_04_card.as_bytes()))

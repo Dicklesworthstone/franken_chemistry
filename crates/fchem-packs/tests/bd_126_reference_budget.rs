@@ -50,7 +50,7 @@ fn bd_126_03_unit_same_lab_cross_lab_sigma_r_only_open_id_04_and_no_measurement_
     // Complete same-lab DSC reference passes lint and ER-V admissibility.
     let dsc_same = render(&same_lab_lines("dsc"));
     let rec = lint_reference_text(&dsc_same).expect("parses");
-    assert!(rec.admitted_for_er_v && rec.lint_refusal.is_none());
+    assert!(rec.admitted_for_er_v() && rec.lint_refusal.is_none());
     check_er_v_admissibility(&rec).expect("ER-V admitted");
     logs.push(
         Line::check("BD-126.03", "reference/same-lab/complete", started)
@@ -64,7 +64,7 @@ fn bd_126_03_unit_same_lab_cross_lab_sigma_r_only_open_id_04_and_no_measurement_
         .filter(|(k, _)| k != "calibration")
         .collect();
     let rec = lint_reference_text(&render(&no_cal)).expect("parses");
-    assert!(!rec.admitted_for_er_v);
+    assert!(!rec.admitted_for_er_v());
     let lint_err = rec.lint_refusal.as_ref().expect("lint refusal");
     assert_eq!(lint_err.rule, Rule::AxesMissing);
     assert_eq!(lint_err.code(), Some("FCHEM-DATA-AXES-MISSING"));
@@ -100,7 +100,7 @@ sigma_R = 8.38\n";
     // Cross-lab DMA complete passes; without between_lab refuses.
     let dma_cross = render(&cross_lab_lines("dma"));
     let rec = lint_reference_text(&dma_cross).expect("parses");
-    assert!(rec.admitted_for_er_v);
+    assert!(rec.admitted_for_er_v());
     check_er_v_admissibility(&rec).expect("complete cross-lab DMA admitted");
 
     let no_bl: Vec<_> = cross_lab_lines("dma")
@@ -163,7 +163,7 @@ fn bd_126_03_property_remove_any_component_and_field_order_invariance() {
         let pass_text = render(&lines);
         let rec = lint_reference_text(&pass_text).expect("parses");
         assert!(
-            rec.admitted_for_er_v && rec.lint_refusal.is_none(),
+            rec.admitted_for_er_v() && rec.lint_refusal.is_none(),
             "seed={seed} scope={} complete card failed: {:?}",
             rec.scope.as_str(),
             rec.lint_refusal

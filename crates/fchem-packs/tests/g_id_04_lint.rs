@@ -83,7 +83,7 @@ fn g_id_04_lint_honest_complete_same_lab_budget_passes() {
     let started = Instant::now();
     let rec = lint_reference_text(HONEST_COMPLETE_SAME_LAB).expect("parses");
     assert!(
-        rec.admitted_for_er_v && rec.lint_refusal.is_none(),
+        rec.admitted_for_er_v() && rec.lint_refusal.is_none(),
         "expected PASS on honest same-lab card, got {:?}\ncard:\n{HONEST_COMPLETE_SAME_LAB}",
         rec.lint_refusal
     );

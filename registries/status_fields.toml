@@ -11,3 +11,9 @@ package = "fchem-vv"
 file = "src/gauntlet/tolerances.rs"
 name = "exact"
 reason = "`semantics = \"exact\"` in a tolerance registry entry declares which comparison a gate runs (an exact match, bound 0), not a result about data. The reader enforces it: an exact entry with a non-zero bound is refused, and only the keys an exact entry may carry are accepted."
+
+[[allow]]
+package = "fchem-claim"
+file = "src/refusal/plan.rs"
+name = "compatible_hypothesis_set"
+reason = "The tag of `StructuralEquivalenceOrConfusionRef::CompatibleHypothesisSet` in the refusal plan's canonical encoding. It names which kind of reference follows (a hypothesis-set id and its precision), not a result about data. The encoder writes it and the decoder matches it to rebuild the same variant; renaming it would change every encoded plan's digest."
