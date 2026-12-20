@@ -9,12 +9,11 @@ mod support;
 
 use fchem_packs::Rule;
 use fchem_packs::emit::{emit, place};
-use fchem_packs::emit::material_tsv::Scalar;
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::pack::PackRole;
 use fchem_packs::seal::{Partition, SealedCorpus};
 use std::path::Path;
-use support::{Rng, calibrated, material, measured, request, scratch, workspace};
+use support::{Rng, Scalar, calibrated, material, measured, request, scratch, workspace};
 
 const SEED_PERM: u64 = 0xBD55_7004_2026_1220;
 const PERM_CASES: usize = 256;
@@ -145,8 +144,8 @@ fn bd_557_04_property_partition_seals_order_independent_256_permutations() {
 
     for case in 0..PERM_CASES {
         let mut order = [0usize, 1, 2, 3];
-        for i in (1..4).rev() {
-            let j = rng.below(i + 1);
+        for i in (1..4usize).rev() {
+            let j = rng.index(i + 1);
             order.swap(i, j);
         }
         let dir = scratch(&format!("bd55704-perm-{case}"));
