@@ -35,6 +35,185 @@ pub struct CommandRecord {
     pub log_sha256: String,
 }
 
+/// Honest read-containment observation bound into `qualification.json` (§46.6, R6X E08, BD-603.13).
+///
+/// Replaces the legacy constant-`false` stub: only Linux `strace -f -y` observation yields
+/// `OsTracedLinux` (and hard-containment credit when `undeclared_paths` is empty); macOS or hosts
+/// without `strace` honestly record `CleanExportUnobserved`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContainmentEvidence {
+    OsTracedLinux {
+        tool: String,
+        allowlist_b3: String,
+        /// Canonicalized allowlisted read paths observed during execution (sorted, deduplicated),
+        /// persisted for §49.3 rule 2 `observed_reads subset registries/gate_inputs.toml` reuse checks.
+        observed_reads: Vec<String>,
+        /// Canonicalized observed read paths outside the declared allowlist (non-empty => fail).
+        undeclared_paths: Vec<String>,
+    },
+    CleanExportUnobserved {
+        host_os: String,
+        reason: String,
+    },
+}
+
+fn is_valid_b3_digest(s: &str) -> bool {
+    s.strip_prefix("b3:").is_some_and(|h| {
+        h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+fn push_json_str_array(out: &mut String, items: &[String]) {
+    out.push('[');
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&jstr(item));
+    }
+    out.push(']');
+}
+
+impl ContainmentEvidence {
+    /// True iff OS-level syscall tracing observed one or more reads outside the declared allowlist.
+    #[must_use]
+    pub fn undeclared_reads_detected(&self) -> bool {
+        match self {
+            Self::OsTracedLinux {
+                undeclared_paths, ..
+            } => !undeclared_paths.is_empty(),
+            Self::CleanExportUnobserved { .. } => false,
+        }
+    }
+
+    /// True iff OS-level syscall tracing ran and observed zero undeclared reads (§46.6 hard credit).
+    #[must_use]
+    pub fn is_os_verified(&self) -> bool {
+        match self {
+            Self::OsTracedLinux {
+                tool,
+                allowlist_b3,
+                undeclared_paths,
+                ..
+            } => !tool.trim().is_empty() && is_valid_b3_digest(allowlist_b3) && undeclared_paths.is_empty(),
+            Self::CleanExportUnobserved { .. } => false,
+        }
+    }
+
+    /// Canonicalized observed allowlisted reads (empty when unobserved).
+    #[must_use]
+    pub fn observed_reads(&self) -> &[String] {
+        match self {
+            Self::OsTracedLinux { observed_reads, .. } => observed_reads,
+            Self::CleanExportUnobserved { .. } => &[],
+        }
+    }
+
+    /// Canonicalized undeclared read paths caught outside the allowlist.
+    #[must_use]
+    pub fn undeclared_paths(&self) -> &[String] {
+        match self {
+            Self::OsTracedLinux {
+                undeclared_paths, ..
+            } => undeclared_paths,
+            Self::CleanExportUnobserved { .. } => &[],
+        }
+    }
+
+    /// Deterministic JSON serialization.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut out = String::new();
+        match self {
+            Self::OsTracedLinux {
+                tool,
+                allowlist_b3,
+                observed_reads,
+                undeclared_paths,
+            } => {
+                let _ = write!(
+                    out,
+                    "{{\"kind\":\"os-traced-linux\",\"tool\":{},\"allowlist_b3\":{},\"observed_reads\":",
+                    jstr(tool),
+                    jstr(allowlist_b3),
+                );
+                push_json_str_array(&mut out, observed_reads);
+                out.push_str(",\"undeclared_paths\":");
+                push_json_str_array(&mut out, undeclared_paths);
+                out.push('}');
+            }
+            Self::CleanExportUnobserved { host_os, reason } => {
+                let _ = write!(
+                    out,
+                    "{{\"kind\":\"clean-export-unobserved\",\"host_os\":{},\"reason\":{}}}",
+                    jstr(host_os),
+                    jstr(reason),
+                );
+            }
+        }
+        out
+    }
+
+    /// Strict parse from a `qualification.json` object value.
+    pub fn from_json_value(v: &JsonValue) -> Result<Self, DsrError> {
+        let obj = v.as_object().ok_or_else(|| {
+            DsrError::new(
+                "dsr/receipt-parse",
+                "containment_evidence must be a JSON object",
+            )
+        })?;
+        let req_str = |k: &str| -> Result<String, DsrError> {
+            obj.get(k)
+                .and_then(JsonValue::as_str)
+                .map(str::to_owned)
+                .ok_or_else(|| {
+                    DsrError::new(
+                        "dsr/receipt-parse",
+                        format!("missing string `containment_evidence.{k}`"),
+                    )
+                })
+        };
+        let req_str_arr = |k: &str| -> Result<Vec<String>, DsrError> {
+            let arr = obj.get(k).and_then(JsonValue::as_array).ok_or_else(|| {
+                DsrError::new(
+                    "dsr/receipt-parse",
+                    format!("missing array `containment_evidence.{k}`"),
+                )
+            })?;
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr {
+                out.push(
+                    item.as_str()
+                        .ok_or_else(|| {
+                            DsrError::new(
+                                "dsr/receipt-parse",
+                                format!("non-string element in `containment_evidence.{k}`"),
+                            )
+                        })?
+                        .to_owned(),
+                );
+            }
+            Ok(out)
+        };
+        match req_str("kind")?.as_str() {
+            "os-traced-linux" => Ok(Self::OsTracedLinux {
+                tool: req_str("tool")?,
+                allowlist_b3: req_str("allowlist_b3")?,
+                observed_reads: req_str_arr("observed_reads")?,
+                undeclared_paths: req_str_arr("undeclared_paths")?,
+            }),
+            "clean-export-unobserved" => Ok(Self::CleanExportUnobserved {
+                host_os: req_str("host_os")?,
+                reason: req_str("reason")?,
+            }),
+            other => Err(DsrError::new(
+                "dsr/receipt-parse",
+                format!("unknown containment_evidence.kind `{other}`"),
+            )),
+        }
+    }
+}
+
 /// Qualification receipt written ONLY by the protected writer outside the candidate tree (§47.6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QualificationReceipt {
@@ -56,6 +235,7 @@ pub struct QualificationReceipt {
     pub dirty_after: bool,
     pub github_actions_run_id: Option<String>,
     pub out_dir_fresh: bool,
+    pub containment_evidence: ContainmentEvidence,
     pub undeclared_reads_detected: bool,
     pub source_mutated_during_build: bool,
     pub qualified: bool,
@@ -130,12 +310,13 @@ impl QualificationReceipt {
         let _ = write!(
             out,
             "],\"dirty_before\":{},\"dirty_after\":{},\"github_actions_run_id\":{},\
-             \"out_dir_fresh\":{},\"undeclared_reads_detected\":{},\"source_mutated_during_build\":{},\
+             \"out_dir_fresh\":{},\"containment_evidence\":{},\"undeclared_reads_detected\":{},\"source_mutated_during_build\":{},\
              \"qualified\":{}}}",
             self.dirty_before,
             self.dirty_after,
             ga_val,
             self.out_dir_fresh,
+            self.containment_evidence.to_json(),
             self.undeclared_reads_detected,
             self.source_mutated_during_build,
             self.qualified
@@ -239,6 +420,11 @@ impl QualificationReceipt {
             }
         };
 
+        let containment_val = obj.get("containment_evidence").ok_or_else(|| {
+            DsrError::new("dsr/receipt-parse", "missing object `containment_evidence`")
+        })?;
+        let containment_evidence = ContainmentEvidence::from_json_value(containment_val)?;
+
         Ok(Self {
             schema: req_str("schema")?,
             writer_authority_id: req_str("writer_authority_id")?,
@@ -258,6 +444,7 @@ impl QualificationReceipt {
             dirty_after: req_bool("dirty_after")?,
             github_actions_run_id,
             out_dir_fresh: req_bool("out_dir_fresh")?,
+            containment_evidence,
             undeclared_reads_detected: req_bool("undeclared_reads_detected")?,
             source_mutated_during_build: req_bool("source_mutated_during_build")?,
             qualified: req_bool("qualified")?,
@@ -465,10 +652,45 @@ pub fn verify_qualification_receipt(
             "qualification ran against a non-fresh / unattested OUT_DIR (R6X E08)",
         ));
     }
-    if receipt.undeclared_reads_detected {
+    if let ContainmentEvidence::OsTracedLinux {
+        tool,
+        allowlist_b3,
+        ..
+    } = &receipt.containment_evidence
+        && (tool.trim().is_empty() || !is_valid_b3_digest(allowlist_b3))
+    {
         return Err(DsrError::new(
-            "dsr/undeclared-read-detected",
-            "qualification detected an undeclared sibling/host read outside declared inputs (R6X E08)",
+            "dsr/invalid-containment-evidence",
+            "OsTracedLinux containment_evidence requires non-empty tool and valid b3:<hex64> allowlist_b3",
+        ));
+    }
+    if receipt.containment_evidence.undeclared_reads_detected() != receipt.undeclared_reads_detected
+    {
+        return Err(DsrError::new(
+            "dsr/containment-evidence-mismatch",
+            "receipt undeclared_reads_detected disagrees with containment_evidence",
+        ));
+    }
+    if receipt.undeclared_reads_detected {
+        let paths = receipt.containment_evidence.undeclared_paths();
+        let detail = if paths.is_empty() {
+            "qualification detected an undeclared sibling/host read outside declared inputs (R6X E08)"
+                .to_owned()
+        } else {
+            format!(
+                "qualification detected {} undeclared read(s) outside declared allowlist (R6X E08): {}",
+                paths.len(),
+                paths.join(", ")
+            )
+        };
+        return Err(DsrError::new("dsr/undeclared-read-detected", detail));
+    }
+    if (require_strong_principal || receipt.separation_mode == SeparationMode::StrongPrincipal)
+        && !receipt.containment_evidence.is_os_verified()
+    {
+        return Err(DsrError::new(
+            "dsr/containment-unobserved",
+            "strong-principal / hard-containment credit requires OsTracedLinux evidence with zero undeclared reads (§46.6)",
         ));
     }
     if receipt.source_mutated_during_build {

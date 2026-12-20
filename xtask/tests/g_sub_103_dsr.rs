@@ -14,10 +14,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use xtask::dsr::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
-use xtask::dsr::integrate::{IntegrateConfig, integrate_candidate, integrate_with_retry};
+use xtask::dsr::integrate::{
+    IntegrateConfig, IntegrationTargetMode, integrate_candidate, integrate_with_retry,
+};
 use xtask::dsr::policy::{QualificationPolicy, SeparationMode, StrongPrincipalAttestation, verify_policy_upgrade};
-use xtask::dsr::qualify::{QualifyConfig, RunnerOutcome, qualify_candidate_with};
-use xtask::dsr::receipt::{DsrAggregateReceipt, QualificationReceipt, verify_dsr_join};
+use xtask::dsr::qualify::{
+    QualifyConfig, RunnerOutcome, TraceAllowlist, analyze_strace_reads, evidence_from_trace,
+    qualify_candidate_with, resolve_path, run_command_with_containment,
+};
+use xtask::dsr::receipt::{
+    ContainmentEvidence, DsrAggregateReceipt, QualificationReceipt, verify_dsr_join,
+    verify_qualification_receipt,
+};
 use xtask::dsr::sha256::{compute_dsr_clean_snapshot, sha256_hex};
 use xtask::journey::b3;
 use xtask::journey::run_log::RunLine;
@@ -53,6 +61,8 @@ fn git_in(dir: &Path, args: &[&str]) -> String {
         .arg("-C")
         .arg(dir)
         .args(args)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_AUTHOR_NAME", "fchem-dsr-test")
@@ -132,7 +142,12 @@ fn ok_runner(_export: &Path, _out: &Path, _cmd: &str) -> Result<RunnerOutcome, x
         exit_code: 0,
         stdout: b"PASS ci\n".to_vec(),
         stderr: Vec::new(),
-        undeclared_reads_detected: false,
+        containment_evidence: ContainmentEvidence::OsTracedLinux {
+            tool: "strace-test-harness".to_owned(),
+            allowlist_b3: b3::digest(b"test-allowlist"),
+            observed_reads: vec![_export.join("src/lib.rs").to_string_lossy().into_owned()],
+            undeclared_paths: Vec::new(),
+        },
     })
 }
 
@@ -417,7 +432,10 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
                     exit_code: 1,
                     stdout: Vec::new(),
                     stderr: b"EACCES blocked mutation".to_vec(),
-                    undeclared_reads_detected: false,
+                    containment_evidence: ContainmentEvidence::CleanExportUnobserved {
+                        host_os: std::env::consts::OS.to_owned(),
+                        reason: "EACCES blocked mutation in test harness".to_owned(),
+                    },
                 });
             }
             // Restore exact original bytes! Leaving writable bit/mtime changed MUST still fail!
@@ -449,7 +467,12 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
                 exit_code: 0,
                 stdout: b"read sibling".to_vec(),
                 stderr: Vec::new(),
-                undeclared_reads_detected: true,
+                containment_evidence: ContainmentEvidence::OsTracedLinux {
+                    tool: "strace-test-harness".to_owned(),
+                    allowlist_b3: b3::digest(b"test-allowlist"),
+                    observed_reads: Vec::new(),
+                    undeclared_paths: vec!["/sibling/checkout/Cargo.toml".to_owned()],
+                },
             })
         },
     )
@@ -614,6 +637,7 @@ fn g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms() {
 
     let base_cfg = IntegrateConfig {
         bare_repo: bare.clone(),
+        target_mode: IntegrationTargetMode::ProtectedBare,
         candidate_commit: cand.clone(),
         expected_base: base.clone(),
         branch: "main".to_owned(),
@@ -845,4 +869,584 @@ fn g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms() {
         .render()
         .expect("valid §56.0 log");
     assert!(log_line.contains("\"bead\":\"BD-603.08\""));
+}
+
+/// BD-603.14 (unit + symlink/relative-openat arms): `strace -f -y` trace parser catches
+/// `openat(dirfd, "../../outside")`, symlink traversal, `openat2`, `newfstatat`, and direct
+/// sibling-checkout reads while accepting allowlisted reads and ignoring benign `-1 ENOENT` probes.
+#[test]
+fn bd_603_14_strace_parser_symlinks_relative_openat_and_allowlist() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let scratch = Scratch::new("strace_parser");
+    let export_dir = scratch.path().join("export");
+    let sub_dir = export_dir.join("crates/sub");
+    let out_dir = scratch.path().join("out_dir");
+    let outside_dir = scratch.path().join("outside");
+    let sibling_dir = scratch.path().join("live_checkout");
+    std::fs::create_dir_all(&sub_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    std::fs::create_dir_all(&sibling_dir).unwrap();
+
+    let allowed_src = export_dir.join("src_ok.rs");
+    std::fs::write(&allowed_src, "pub const OK: u32 = 1;\n").unwrap();
+    let outside_sentinel = outside_dir.join("outside_sentinel.txt");
+    std::fs::write(&outside_sentinel, "secret-outside\n").unwrap();
+    let sibling_file = sibling_dir.join("Cargo.toml");
+    std::fs::write(&sibling_file, "[workspace]\n").unwrap();
+
+    #[cfg(unix)]
+    let escape_link = {
+        let link = export_dir.join("escape_link");
+        std::os::unix::fs::symlink(&outside_dir, &link).unwrap();
+        link
+    };
+
+    let allowlist = TraceAllowlist::for_clean_export(&export_dir, &out_dir, &[]);
+    let canon_sub = resolve_path(&sub_dir);
+    let canon_sentinel = resolve_path(&outside_sentinel);
+    let canon_sibling = resolve_path(&sibling_file);
+    let canon_allowed = resolve_path(&allowed_src);
+
+    // 1. Clean trace with allowlisted reads + benign ENOENT parent probe -> PASS + OS-verified.
+    let clean_trace = format!(
+        "1001 openat(AT_FDCWD, \"src_ok.rs\", O_RDONLY) = 3<{}>\n\
+         1001 openat(AT_FDCWD, \"/nonexistent/parent/Cargo.toml\", O_RDONLY) = -1 ENOENT (No such file or directory)\n\
+         1001 newfstatat(3<{}>, \"\", {{st_mode=S_IFREG}}, AT_EMPTY_PATH) = 0\n",
+        canon_allowed.display(),
+        canon_sub.display()
+    );
+    let clean_ev = analyze_strace_reads(&clean_trace, &export_dir, &allowlist, "strace 6.8");
+    assert!(clean_ev.is_os_verified(), "clean trace must be OS-verified: {clean_ev:?}");
+    assert!(!clean_ev.undeclared_reads_detected());
+    assert!(
+        clean_ev
+            .observed_reads()
+            .contains(&canon_allowed.to_string_lossy().into_owned()),
+        "observed_reads should retain canonical allowlisted read"
+    );
+
+    // 2. Planted relative openat(dirfd, "../../../outside/outside_sentinel.txt") -> CAUGHT!
+    let rel_escape_trace = format!(
+        "2001 openat(5<{}>, \"../../../outside/outside_sentinel.txt\", O_RDONLY) = 6\n",
+        canon_sub.display()
+    );
+    let rel_ev = analyze_strace_reads(&rel_escape_trace, &export_dir, &allowlist, "strace 6.8");
+    assert!(rel_ev.undeclared_reads_detected());
+    assert!(!rel_ev.is_os_verified());
+    assert!(
+        rel_ev
+            .undeclared_paths()
+            .contains(&canon_sentinel.to_string_lossy().into_owned()),
+        "relative dirfd escape must resolve to canonical sentinel, got: {:?}",
+        rel_ev.undeclared_paths()
+    );
+
+    // 3. Planted openat2 + newfstatat + direct sibling open -> ALL CAUGHT!
+    let mixed_escape = format!(
+        "[pid 3001] openat2(5<{}>, \"../../../outside/outside_sentinel.txt\", {{flags=O_RDONLY}}, 24) = 7\n\
+         3001 open(\"{}\", O_RDONLY) = 8\n",
+        canon_sub.display(),
+        sibling_file.display()
+    );
+    let mixed_ev = analyze_strace_reads(&mixed_escape, &export_dir, &allowlist, "strace 6.8");
+    assert!(mixed_ev.undeclared_reads_detected());
+    assert!(
+        mixed_ev
+            .undeclared_paths()
+            .contains(&canon_sentinel.to_string_lossy().into_owned())
+    );
+    assert!(
+        mixed_ev
+            .undeclared_paths()
+            .contains(&canon_sibling.to_string_lossy().into_owned())
+    );
+
+    // 4. Planted symlink escape inside export_dir pointing outside -> CAUGHT via canonicalize!
+    #[cfg(unix)]
+    {
+        let _ = escape_link;
+        let symlink_trace =
+            "4001 openat(AT_FDCWD, \"escape_link/outside_sentinel.txt\", O_RDONLY) = 9\n";
+        let sym_ev = analyze_strace_reads(symlink_trace, &export_dir, &allowlist, "strace 6.8");
+        assert!(sym_ev.undeclared_reads_detected());
+        assert!(
+            sym_ev
+                .undeclared_paths()
+                .contains(&canon_sentinel.to_string_lossy().into_owned()),
+            "symlink escape must resolve outside allowlist, got: {:?}",
+            sym_ev.undeclared_paths()
+        );
+    }
+
+    // 5. Receipt verification rejects mismatched bool/evidence and refuses CleanExportUnobserved
+    //    for strong-principal hard-containment credit (§46.6).
+    let (bare, work, base) = make_authority_and_work(scratch.path());
+    let _ = bare;
+    let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+    let (rec, _) = qualify_candidate_with(
+        &QualifyConfig {
+            repo_root: work.clone(),
+            candidate_commit: base.clone(),
+            base_commit: base.clone(),
+            out_dir: scratch.path().join("run_check"),
+            policy: policy.clone(),
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
+        },
+        ok_runner,
+    )
+    .unwrap();
+
+    let mut tampered = rec.clone();
+    tampered.containment_evidence = rel_ev;
+    tampered.undeclared_reads_detected = false;
+    assert_eq!(
+        verify_qualification_receipt(&tampered, &policy, false, None)
+            .unwrap_err()
+            .rule,
+        "dsr/containment-evidence-mismatch"
+    );
+
+    let mut strong_policy = policy.clone();
+    strong_policy.separation_mode = SeparationMode::StrongPrincipal;
+    strong_policy.strong_promotion_enabled = true;
+    let att = StrongPrincipalAttestation {
+        verifier_principal: "uid:1001(verifier)".to_owned(),
+        candidate_principal: "uid:1002(candidate)".to_owned(),
+        principal_test_digest: b3::digest(b"bd-608-os-principal"),
+    };
+    let mut unobserved_rec = rec;
+    unobserved_rec.separation_mode = SeparationMode::StrongPrincipal;
+    unobserved_rec.policy_digest = strong_policy.canonical_digest();
+    unobserved_rec.containment_evidence = ContainmentEvidence::CleanExportUnobserved {
+        host_os: "macos".to_owned(),
+        reason: "no Linux strace".to_owned(),
+    };
+    assert_eq!(
+        verify_qualification_receipt(&unobserved_rec, &strong_policy, true, Some(&att))
+            .unwrap_err()
+            .rule,
+        "dsr/containment-unobserved"
+    );
+}
+
+/// A receipt lists the controls its run enforced. It used to copy the policy's list, so any control a policy named was
+/// reported as executed.
+#[test]
+fn bd_603_14_a_control_the_runner_does_not_implement_is_not_reported_as_executed() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let scratch = Scratch::new("controls");
+    let (_bare, work, base) = make_authority_and_work(scratch.path());
+    let qualify = |tag: &str, policy: &QualificationPolicy| {
+        qualify_candidate_with(
+            &QualifyConfig {
+                repo_root: work.clone(),
+                candidate_commit: base.clone(),
+                base_commit: base.clone(),
+                out_dir: scratch.path().join(tag),
+                policy: policy.clone(),
+                deps_closure: BTreeMap::new(),
+                fixtures: BTreeMap::new(),
+                work_out_dir_override: None,
+                strong_attestation: None,
+            },
+            ok_runner,
+        )
+        .unwrap()
+        .0
+    };
+    let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+    let honest = qualify("default", &policy);
+    assert_eq!(honest.controls_executed, policy.required_controls);
+    verify_qualification_receipt(&honest, &policy, false, None).expect("the default controls are enforced");
+
+    let mut wants_more = policy.clone();
+    wants_more.required_controls.push("network-off".to_owned());
+    let mut unlocked = policy;
+    unlocked.commands = vec!["cargo test".to_owned()];
+    for (tag, policy, missing) in [("more", wants_more, "network-off"), ("unlocked", unlocked, "locked-cargo")] {
+        let receipt = qualify(tag, &policy);
+        assert!(!receipt.controls_executed.iter().any(|c| c == missing), "{tag}: {receipt:?}");
+        let refusal = verify_qualification_receipt(&receipt, &policy, false, None).unwrap_err();
+        assert_eq!(refusal.rule, "dsr/mandatory-control-missing", "{tag}: {refusal:?}");
+    }
+}
+
+/// BD-603.14: "no undeclared read" counts only when the whole run was seen, and the calls strace splits, annotates
+/// or that execute a program are read like any other.
+#[test]
+fn bd_603_14_a_missing_or_truncated_trace_earns_no_containment_credit() {
+    let scratch = Scratch::new("strace_complete");
+    let export_dir = scratch.path().join("export");
+    let outside_dir = scratch.path().join("outside");
+    let out_dir = scratch.path().join("out_dir");
+    for dir in [&export_dir, &outside_dir, &out_dir] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(export_dir.join("in.rs"), "1").unwrap();
+    std::fs::write(outside_dir.join("secret"), "2").unwrap();
+    let allowlist = TraceAllowlist::for_clean_export(&export_dir, &out_dir, &[]);
+    let judge = |trace: std::io::Result<String>| evidence_from_trace(trace, &export_dir, &allowlist, "strace 6.8");
+    let secret = resolve_path(&outside_dir.join("secret"));
+    let (secret, outside) = (secret.display(), resolve_path(&outside_dir));
+    let outside = outside.display();
+
+    let whole = "10 openat(AT_FDCWD, \"in.rs\", O_RDONLY) = 3\n11 openat(AT_FDCWD, \"in.rs\", O_RDONLY) = 3\n\
+                 11 +++ exited with 0 +++\n10 +++ exited with 0 +++\n";
+    assert!(judge(Ok(whole.to_owned())).is_os_verified());
+
+    let unread = judge(Err(std::io::Error::other("no space left on device")));
+    let cut = whole.strip_suffix("10 +++ exited with 0 +++\n").unwrap();
+    for (name, evidence) in [
+        ("unreadable", unread),
+        ("empty", judge(Ok(String::new()))),
+        ("cut after one process ended", judge(Ok(cut.to_owned()))),
+        ("cut before any ended", judge(Ok("10 openat(AT_FDCWD, \"in.rs\", O_RDONLY) = 3\n".to_owned()))),
+    ] {
+        assert!(!evidence.is_os_verified(), "{name}: {evidence:?}");
+        assert!(matches!(evidence, ContainmentEvidence::CleanExportUnobserved { .. }), "{name}: {evidence:?}");
+    }
+
+    // What an incomplete trace does show still convicts, and so does each of these in a complete one.
+    for (name, calls) in [
+        ("incomplete", format!("10 openat(AT_FDCWD, \"{secret}\", O_RDONLY) = 3\n")),
+        ("executed program", format!("10 execve(\"{secret}\", [\"secret\"], 0x7ffd /* 9 vars */) = 0\n")),
+        ("statx", format!("10 statx(AT_FDCWD, \"{secret}\", 0, STATX_ALL, {{stx_mask=STATX_ALL}}) = 0\n")),
+        ("annotated cwd", format!("10 newfstatat(AT_FDCWD<{outside}>, \"secret\", {{st_mode=S_IFREG}}, 0) = 0\n")),
+        (
+            "split call",
+            format!(
+                "10 openat(AT_FDCWD, \"{secret}\", O_RDONLY <unfinished ...>\n\
+                 11 openat(AT_FDCWD, \"in.rs\", O_RDONLY) = 3\n10 <... openat resumed>) = 4\n"
+            ),
+        ),
+        ("never resumed", format!("10 openat(AT_FDCWD, \"{secret}\", O_RDONLY <unfinished ...>\n")),
+    ] {
+        let ending = if name == "incomplete" { "" } else { "11 +++ exited with 0 +++\n10 +++ killed by SIGKILL +++\n" };
+        let evidence = judge(Ok(format!("{calls}{ending}")));
+        assert_eq!(evidence.undeclared_paths(), [secret.to_string()], "{name}: {evidence:?}");
+    }
+
+    // A probe for a file that does not exist reads nothing, even when strace splits the call.
+    let probe = "10 openat(AT_FDCWD, \"/nonexistent/Cargo.toml\", O_RDONLY <unfinished ...>\n\
+                 11 +++ exited with 0 +++\n10 <... openat resumed>) = -1 ENOENT (No such file or directory)\n\
+                 10 +++ exited with 0 +++\n";
+    assert!(judge(Ok(probe.to_owned())).is_os_verified());
+}
+
+/// BD-603.14 (live Linux `strace -f -y` integration arm): runs `run_command_with_containment`
+/// on a planted command reading an outside sentinel vs a clean command reading only inside the
+/// clean export. On Linux workers with `strace`, proves real `OsTracedLinux` catches the planted
+/// escape and passes the clean run; on hosts without `strace`, proves honest `CleanExportUnobserved`.
+#[test]
+fn bd_603_14_live_containment_runner_catches_outside_read_and_passes_clean() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let scratch = Scratch::new("live_strace");
+    let (_bare, work, base) = make_authority_and_work(scratch.path());
+    let outside_sentinel = scratch.path().join("outside_sentinel.txt");
+    std::fs::write(&outside_sentinel, "FORBIDDEN-OUTSIDE-READ\n").unwrap();
+    let canon_sentinel = resolve_path(&outside_sentinel);
+
+    let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+    let cat_bin = if Path::new("/bin/cat").is_file() {
+        "/bin/cat"
+    } else {
+        "/usr/bin/cat"
+    };
+
+    // 1. Clean command reading ONLY `src/lib.rs` inside the exported worktree (direct binary,
+    //    bypassing any user PATH shell wrappers so TraceAllowlist stays strictly untainted).
+    let (clean_rec, _) = qualify_candidate_with(
+        &QualifyConfig {
+            repo_root: work.clone(),
+            candidate_commit: base.clone(),
+            base_commit: base.clone(),
+            out_dir: scratch.path().join("run_clean_live"),
+            policy: policy.clone(),
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
+        },
+        |export_dir, out_dir, _cmd| {
+            run_command_with_containment(export_dir, out_dir, cat_bin, &["src/lib.rs"], &[])
+        },
+    )
+    .unwrap();
+    assert!(clean_rec.qualified, "clean export read must qualify: {clean_rec:?}");
+    assert_eq!(
+        QualificationReceipt::from_json(&clean_rec.to_json()).unwrap(),
+        clean_rec
+    );
+
+    // 2. Planted escape command reading `outside_sentinel` outside export_dir and out_dir.
+    let sentinel_str = outside_sentinel.to_string_lossy().into_owned();
+    let (escape_rec, _) = qualify_candidate_with(
+        &QualifyConfig {
+            repo_root: work.clone(),
+            candidate_commit: base.clone(),
+            base_commit: base.clone(),
+            out_dir: scratch.path().join("run_escape_live"),
+            policy: policy.clone(),
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
+        },
+        |export_dir, out_dir, _cmd| {
+            run_command_with_containment(export_dir, out_dir, cat_bin, &[&sentinel_str], &[])
+        },
+    )
+    .unwrap();
+
+    let has_linux_strace = cfg!(target_os = "linux")
+        && Command::new("strace")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success());
+
+    if has_linux_strace {
+        assert!(
+            clean_rec.containment_evidence.is_os_verified(),
+            "Linux with strace MUST emit OsTracedLinux with zero undeclared reads: {:?}",
+            clean_rec.containment_evidence
+        );
+        assert!(
+            !escape_rec.qualified && escape_rec.undeclared_reads_detected,
+            "Linux strace MUST fail qualification on planted outside read: {escape_rec:?}"
+        );
+        assert!(
+            escape_rec
+                .containment_evidence
+                .undeclared_paths()
+                .contains(&canon_sentinel.to_string_lossy().into_owned()),
+            "undeclared_paths must cite canonical sentinel `{}`, got {:?}",
+            canon_sentinel.display(),
+            escape_rec.containment_evidence.undeclared_paths()
+        );
+        assert_eq!(
+            verify_qualification_receipt(&escape_rec, &policy, false, None)
+                .unwrap_err()
+                .rule,
+            "dsr/undeclared-read-detected"
+        );
+    } else {
+        assert!(
+            matches!(
+                clean_rec.containment_evidence,
+                ContainmentEvidence::CleanExportUnobserved { .. }
+            ),
+            "non-strace host MUST honestly emit CleanExportUnobserved, never fake OsTracedLinux"
+        );
+        assert!(!clean_rec.containment_evidence.is_os_verified());
+    }
+}
+
+/// BD-603.14 (ADR-124 `DirectMainMirrorCas` arms): proves atomic `main` + `master` +
+/// `refs/fchem/qualified/main` promotion in a non-bare scratch repo and planted refusals for
+/// pre-diverged `main != master`, detached HEAD, dirty worktree, linked worktree, and stale base.
+#[test]
+fn bd_603_14_direct_main_mirror_cas_honest_and_planted_rejections() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let scratch = Scratch::new("direct_mirror");
+    let target = scratch.path().join("target_checkout");
+    let producer = scratch.path().join("producer");
+    std::fs::create_dir_all(&target).unwrap();
+
+    // Initialize non-bare target repo on `main` with identical `master` mirror.
+    git_in(&target, &["init", "-q", "-b", "main"]);
+    std::fs::create_dir_all(target.join("src")).unwrap();
+    std::fs::write(target.join("Cargo.lock"), "# lock v1\nversion = 4\n").unwrap();
+    std::fs::write(target.join("src/lib.rs"), "pub fn answer() -> u32 { 42 }\n").unwrap();
+    git_in(&target, &["add", "."]);
+    git_in(&target, &["commit", "-q", "-m", "base"]);
+    let base = git_in(&target, &["rev-parse", "HEAD"]);
+    git_in(&target, &["branch", "master", &base]);
+
+    // Build a descendant candidate commit in a separate clone and fetch it into `refs/candidates/c1`
+    // so `target`'s `main` and `master` remain at `base`.
+    git_in(
+        scratch.path(),
+        &["clone", "-q", target.to_str().unwrap(), producer.to_str().unwrap()],
+    );
+    std::fs::write(producer.join("src/lib.rs"), "pub fn answer() -> u32 { 77 }\n").unwrap();
+    git_in(&producer, &["add", "src/lib.rs"]);
+    git_in(&producer, &["commit", "-q", "-m", "candidate-77"]);
+    let cand = git_in(&producer, &["rev-parse", "HEAD"]);
+    git_in(
+        &target,
+        &[
+            "fetch",
+            "-q",
+            producer.to_str().unwrap(),
+            &format!("{cand}:refs/candidates/c1"),
+        ],
+    );
+
+    let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+    let run_dir = scratch.path().join("run_direct_c1");
+    let (_qual_rec, qual_path) = qualify_candidate_with(
+        &QualifyConfig {
+            repo_root: target.clone(),
+            candidate_commit: cand.clone(),
+            base_commit: base.clone(),
+            out_dir: run_dir,
+            policy: policy.clone(),
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
+        },
+        ok_runner,
+    )
+    .unwrap();
+
+    let base_cfg = IntegrateConfig {
+        bare_repo: target.clone(),
+        target_mode: IntegrationTargetMode::DirectMainMirrorCas,
+        candidate_commit: cand.clone(),
+        expected_base: base.clone(),
+        branch: "main".to_owned(),
+        receipt_path: qual_path.clone(),
+        dsr_receipt_path: None,
+        policy: policy.clone(),
+        check_only: false,
+        require_strong_principal: false,
+        strong_attestation: None,
+        fixtures: BTreeMap::new(),
+    };
+
+    // Planted (1): Pre-diverged `main != master` refuses leaving BOTH refs untouched.
+    git_in(&target, &["update-ref", "refs/heads/master", &cand]);
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/mirror-diverged"
+    );
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/master"]), cand);
+    git_in(&target, &["update-ref", "refs/heads/master", &base]);
+
+    // Planted (2): Detached HEAD refuses cleanly.
+    git_in(&target, &["checkout", "-q", "--detach", &base]);
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/detached-head"
+    );
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/master"]), base);
+    git_in(&target, &["checkout", "-q", "main"]);
+
+    // Planted (3): Dirty working tree refuses cleanly without touching refs or dirty file.
+    let dirty_path = target.join("dirty_untracked.txt");
+    std::fs::write(&dirty_path, "do not overwrite\n").unwrap();
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/dirty-checkout"
+    );
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/master"]), base);
+    assert_eq!(
+        std::fs::read_to_string(&dirty_path).unwrap(),
+        "do not overwrite\n"
+    );
+    std::fs::remove_file(&dirty_path).unwrap();
+
+    // Planted (4): Linked worktree refuses cleanly (ADR-124 forbids worktrees).
+    let extra_wt = scratch.path().join("forbidden_wt");
+    git_in(
+        &target,
+        &["worktree", "add", "-q", "--detach", extra_wt.to_str().unwrap(), &base],
+    );
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/worktrees-forbidden"
+    );
+    git_in(&target, &["worktree", "remove", "--force", extra_wt.to_str().unwrap()]);
+
+    // Planted (5): Stale expected_base (competing commit advanced main+master) refuses cleanly!
+    let mut cfg_stale = base_cfg.clone();
+    cfg_stale.expected_base = "1".repeat(40);
+    assert_eq!(
+        integrate_candidate(&cfg_stale).unwrap_err().rule,
+        "dsr/cas-base-changed"
+    );
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/master"]), base);
+
+    // Honest `--check` via CLI (`xtask::run_cli`) passes without advancing refs.
+    let (mut cli_out, mut cli_err) = (Vec::new(), Vec::new());
+    let code = xtask::run_cli(
+        [
+            "integrate",
+            cand.as_str(),
+            "--repo",
+            target.to_str().unwrap(),
+            "--mode",
+            "direct-main-mirror",
+            "--receipt",
+            qual_path.to_str().unwrap(),
+            "--expected-base",
+            base.as_str(),
+            "--authority-id",
+            "installed-authority-v1",
+            "--check",
+            "--json",
+        ],
+        &mut cli_out,
+        &mut cli_err,
+    );
+    assert_eq!(
+        code,
+        0,
+        "CLI direct-main-mirror --check failed: {}",
+        String::from_utf8_lossy(&cli_err)
+    );
+    let cli_json = String::from_utf8_lossy(&cli_out);
+    assert!(cli_json.contains("\"target_mode\":\"direct-main-mirror\""));
+    assert!(cli_json.contains("\"mirror_ref\":\"refs/heads/master\""));
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
+
+    // Honest `DirectMainMirrorCas` promotion advances `main`, `master`, `refs/fchem/qualified/main`,
+    // and synchronizes the clean working tree to `cand`!
+    let promoted = integrate_candidate(&base_cfg).expect("honest direct-main-mirror promotion passes");
+    assert_eq!(promoted.target_mode, IntegrationTargetMode::DirectMainMirrorCas);
+    assert_eq!(promoted.mirror_ref.as_deref(), Some("refs/heads/master"));
+    assert_eq!(promoted.new_head, cand);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), cand);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/master"]), cand);
+    assert_eq!(git_in(&target, &["rev-parse", "refs/fchem/qualified/main"]), cand);
+    assert_eq!(
+        std::fs::read_to_string(target.join("src/lib.rs")).unwrap(),
+        "pub fn answer() -> u32 { 77 }\n"
+    );
+    assert!(
+        git_in(&target, &["status", "--porcelain"]).is_empty(),
+        "working tree must remain clean after read-tree fast-forward"
+    );
+
+    // Planted (6): Competing advance after promotion -> reusing old `expected_base` refuses cleanly!
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/cas-base-changed"
+    );
+
+    let log_line = RunLine::check("BD-603.14", "g-sub-103/direct-main-mirror-cas", started)
+        .input("base", b3::digest(base.as_bytes()))
+        .input("promoted", b3::digest(cand.as_bytes()))
+        .outcome("PASS")
+        .render()
+        .expect("valid §56.0 log");
+    assert!(log_line.contains("\"bead\":\"BD-603.14\""));
 }

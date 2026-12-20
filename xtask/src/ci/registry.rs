@@ -166,6 +166,63 @@ const fn missing(name: &'static str, lane: Lane, owner: &'static str, ids: &'sta
 /// Every registered check, in run order within each lane.
 pub const REGISTRY: &[Entry] = &[
     xtask(
+        "check-beads-hygiene",
+        &["check-beads-hygiene"],
+        "BD-074.07",
+        "CGR-06; CGR-08",
+        120,
+        &[
+            x(
+                "beads_hygiene",
+                "planted_stale_wetlab_dangling_and_closed_open_blocker_fail",
+                Planted,
+            ),
+            x(
+                "beads_hygiene",
+                "honest_clean_beads_graph_and_live_workspace_pass",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
+        "check-formal-pins",
+        &["check-formal-pins"],
+        "FW-71.05",
+        "NL-07; INV-SUB-12; CGR-06",
+        120,
+        &[
+            x(
+                "formal_pins",
+                "planted_rust_drift_pin_fails",
+                Planted,
+            ),
+            x(
+                "formal_pins",
+                "honest_workspace_formal_pins_pass",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
+        "check-probe-sync",
+        &["check-probe-sync"],
+        "BD-027.30",
+        "G-SUB-03; G-SUB-07; CGR-06",
+        120,
+        &[
+            x(
+                "probe_sync",
+                "planted_missing_overlay_and_rchignore_exclusion_fail",
+                Planted,
+            ),
+            x(
+                "probe_sync",
+                "honest_workspace_and_overlay_mirror_pass",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
         "check-schedule",
         &["check-schedule"],
         "BD-017",
@@ -1374,6 +1431,9 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-substrate"),
     (Lane::Merge, "check-runtime-identity"),
     (Lane::Merge, "check-stack-lock"),
+    (Lane::Merge, "check-probe-sync"),
+    (Lane::Merge, "check-formal-pins"),
+    (Lane::Merge, "check-beads-hygiene"),
     (Lane::Merge, "loc"),
     (Lane::Merge, "check-scope"),
     (Lane::Merge, "check-contracts"),

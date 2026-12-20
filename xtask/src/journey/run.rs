@@ -1198,9 +1198,47 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 mod tests {
     use super::*;
 
+    /// `merge_ledger` honours `GIT_DIR`, as a lane pointing Git at an exported candidate needs, so a test on a
+    /// scratch repository reruns itself in a child without the redirects. True once that child passed.
+    fn ran_in_child() -> bool {
+        let redirects = [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ];
+        if redirects.iter().all(|k| std::env::var_os(k).is_none()) {
+            return false;
+        }
+        let test = std::thread::current()
+            .name()
+            .expect("libtest thread name")
+            .to_owned();
+        let mut cmd = Command::new(std::env::current_exe().expect("test binary"));
+        for key in redirects {
+            cmd.env_remove(key);
+        }
+        let out = cmd
+            .args(["--exact", &test])
+            .output()
+            .expect("run isolated test");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && stdout.lines().any(|l| l == format!("test {test} ... ok")),
+            "{test} did not pass in isolation\n{stdout}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        true
+    }
+
     #[test]
     fn fresh_merge_uses_installed_baseline_and_all_candidate_events() {
         use std::fs;
+        if ran_in_child() {
+            return;
+        }
         let root = std::env::temp_dir().join(format!(
             "journey-merge-{}-{}",
             std::process::id(),

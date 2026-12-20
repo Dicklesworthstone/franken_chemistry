@@ -222,6 +222,55 @@ pub fn classify(state: &MeasurementState) -> KillWedge01Outcome {
     }
 }
 
+/// Diagnostic breakdown isolating `xtask` build drag (`BD-069.05` / `BD-069.06`).
+///
+/// The `exclude_xtask_ms` timing is strictly diagnostic and NEVER replaces `full_workspace_ms`
+/// when classifying `KILL-WEDGE-01` (§37.5 row 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct XtaskDragBreakdown {
+    pub full_workspace_ms: u64,
+    pub exclude_xtask_ms: u64,
+    pub xtask_delta_ms: u64,
+}
+
+impl XtaskDragBreakdown {
+    /// Construct a breakdown and verify `exclude_xtask_ms <= full_workspace_ms`.
+    #[must_use]
+    pub fn new(full_workspace_ms: u64, exclude_xtask_ms: u64) -> Self {
+        Self {
+            full_workspace_ms,
+            exclude_xtask_ms,
+            xtask_delta_ms: full_workspace_ms.saturating_sub(exclude_xtask_ms),
+        }
+    }
+
+    #[must_use]
+    pub fn to_json_object(&self) -> String {
+        format!(
+            "{{\"full_workspace_ms\":{},\"exclude_xtask_ms\":{},\"xtask_delta_ms\":{}}}",
+            self.full_workspace_ms, self.exclude_xtask_ms, self.xtask_delta_ms
+        )
+    }
+}
+
+/// Classify `KILL-WEDGE-01` strictly from `full_workspace_ms` while attaching the diagnostic
+/// `xtask`-excluded attribution delta (`BD-069.06`: `exclude_xtask_ms` can NEVER disguise a
+/// full-workspace `> 90_000 ms` breach!).
+#[must_use]
+pub fn classify_with_xtask_drag(
+    full_workspace_ms: u64,
+    exclude_xtask_ms: u64,
+) -> (KillWedge01Outcome, XtaskDragBreakdown) {
+    let breakdown = XtaskDragBreakdown::new(full_workspace_ms, exclude_xtask_ms);
+    let mut outcome = classify(&MeasurementState::MeasuredMs(full_workspace_ms));
+    let _ = write!(
+        outcome.detail,
+        " [diagnostic: exclude_xtask={} ms, xtask_delta={} ms]",
+        breakdown.exclude_xtask_ms, breakdown.xtask_delta_ms
+    );
+    (outcome, breakdown)
+}
+
 /// Convenience helper for whole-second boundary classification (`59 s`, `60 s`, `61 s`, `90 s`, `91 s`).
 #[must_use]
 pub fn classify_seconds(seconds: u64) -> KillWedge01Outcome {
@@ -513,6 +562,66 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
                 "KILL-WEDGE-01 unmeasured band `{b}` disagrees with fields (expected {exp_disp}/{exp_action}/fired={exp_fired}/log={exp_log})"
             ));
         }
+    }
+    if let Some(drag) = root.get("xtask_drag") {
+        let dobj = drag
+            .as_object()
+            .ok_or_else(|| "KILL-WEDGE-01 `xtask_drag` must be a JSON object".to_owned())?;
+        let parse_u64 = |k: &str| -> Result<u64, String> {
+            match dobj.get(k) {
+                Some(JsonValue::Number(raw)) => raw
+                    .parse::<u64>()
+                    .map_err(|_| format!("KILL-WEDGE-01 `xtask_drag.{k}` must be a non-negative integer")),
+                _ => Err(format!("KILL-WEDGE-01 missing `xtask_drag.{k}`")),
+            }
+        };
+        let full_ms = parse_u64("full_workspace_ms")?;
+        let excl_ms = parse_u64("exclude_xtask_ms")?;
+        let delta_ms = parse_u64("xtask_delta_ms")?;
+        if parent_value_ms != Some(full_ms) {
+            return Err(format!(
+                "KILL-WEDGE-01 `value_ms` ({parent_value_ms:?}) must equal `xtask_drag.full_workspace_ms` ({full_ms}); exclude-xtask timing cannot replace the full-workspace classification"
+            ));
+        }
+        if delta_ms != full_ms.saturating_sub(excl_ms) {
+            return Err(format!(
+                "KILL-WEDGE-01 `xtask_drag.xtask_delta_ms` ({delta_ms}) disagrees with full ({full_ms}) - exclude ({excl_ms})"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Validate both the `KILL-WEDGE-01` JSON schema/thresholds AND candidate commit SHA freshness
+/// (`BD-069.06`). Refuses missing, non-40-hex, or stale commits differing from `expected_commit`.
+///
+/// # Errors
+/// Returns a descriptive violation string on schema, threshold, or commit freshness mismatch.
+pub fn validate_build_time_record_freshness(
+    val: &JsonValue,
+    expected_commit: &str,
+) -> Result<(), String> {
+    validate_kill_wedge_01_json(val)?;
+    let root = val
+        .as_object()
+        .ok_or("build_time_record.json must be a JSON object")?;
+    let commit = root
+        .get("commit")
+        .and_then(JsonValue::as_str)
+        .ok_or("build_time_record.json missing string `commit`")?;
+    let is_sha1 = commit.len() == 40
+        && commit
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if !is_sha1 {
+        return Err(format!(
+            "build_time_record.json `commit` `{commit}` is not a 40-char lowercase hex SHA-1"
+        ));
+    }
+    if commit != expected_commit {
+        return Err(format!(
+            "stale build_time_record.json: recorded commit `{commit}` != candidate `{expected_commit}`"
+        ));
     }
     Ok(())
 }

@@ -21,6 +21,11 @@ use super::journeys::{self, JourneyOutcome, JourneysConfig};
 use super::lanes::{self, Lane};
 use super::log::{ArmsJudgement, arm_lines, json_strs, judge_arms, libtest_results};
 use super::registry::{self, Entry, Kind};
+use super::tiers::{
+    self, CachedMetadataSet, MergeTier, MetadataArgKind, StageDuration, TropicalLatencyCertificate,
+};
+use crate::check_color::cache::{self as rustdoc_cache, CacheConfig};
+use crate::check_schedule::WorkspaceMetadata;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
 use crate::json::format_json_string as jstr;
@@ -72,6 +77,46 @@ pub struct Judged {
     pub cause: String,
 }
 
+/// Optional cache settings for stratified merge-lane execution (BD-027.28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaneCachePolicy {
+    /// Disable the rustdoc cache (cold qualification run).
+    pub no_cache: bool,
+    /// Maximum S3-FIFO rustdoc cache size in MiB.
+    pub cache_max_mib: u64,
+    /// Optional explicit cache root directory.
+    pub cache_dir: Option<PathBuf>,
+}
+
+impl Default for LaneCachePolicy {
+    fn default() -> Self {
+        Self {
+            no_cache: false,
+            cache_max_mib: rustdoc_cache::DEFAULT_CACHE_MAX_MIB,
+            cache_dir: None,
+        }
+    }
+}
+
+impl LaneCachePolicy {
+    /// Read defaults, honoring `FCHEM_CI_NO_CACHE=1` and `FCHEM_CI_CACHE_MAX_MIB` if set.
+    #[must_use]
+    pub fn from_env() -> Self {
+        let no_cache = std::env::var("FCHEM_CI_NO_CACHE")
+            .ok()
+            .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        let cache_max_mib = std::env::var("FCHEM_CI_CACHE_MAX_MIB")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(rustdoc_cache::DEFAULT_CACHE_MAX_MIB);
+        Self {
+            no_cache,
+            cache_max_mib,
+            cache_dir: None,
+        }
+    }
+}
+
 /// A finished lane.
 #[derive(Debug, Clone)]
 pub struct LaneReport {
@@ -93,6 +138,10 @@ pub struct LaneReport {
     pub partial: bool,
     /// Wall time.
     pub elapsed: Duration,
+    /// Actual check execution order across Tier A -> Tier B -> Tier C (BD-027.28).
+    pub execution_order: Vec<String>,
+    /// Compositional Tropical / Max-Plus DAG latency certificate against RULE 1.1 (BD-027.28).
+    pub tropical_latency: Option<TropicalLatencyCertificate>,
 }
 
 impl LaneReport {
@@ -171,7 +220,13 @@ pub fn bridge_test_args(manifest: &str, module: &str) -> Vec<String> {
     .to_vec()
 }
 
-fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
+fn spec_of(
+    entry: &Entry,
+    cfg: &LaneConfig,
+    meta: Option<&CachedMetadataSet>,
+    rustdoc_dir: Option<&std::path::Path>,
+    policy: &LaneCachePolicy,
+) -> CheckSpec {
     let invocation = match entry.kind {
         Kind::Xtask(args) => {
             let mut argv: Vec<_> = args.iter().map(|s| (*s).to_owned()).collect();
@@ -190,7 +245,7 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
                     cfg.git_rev.clone().unwrap_or_default(),
                 ]);
             }
-            if matches!(args.first(), Some(&"check-gates" | &"check-closures")) {
+            if matches!(args.first(), Some(&"check-gates" | &"check-closures" | &"check-beads-hygiene")) {
                 // The child runs in cfg.root. Never use its compiled-in workspace or let
                 // a missing candidate silently select the unbound historical report.
                 argv.extend(["--workspace-root".into(), ".".into(), "--target-rev".into()]);
@@ -199,6 +254,34 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
                         .clone()
                         .unwrap_or_else(|| crate::journey::run_log::UNRECORDED_REV.to_owned()),
                 );
+            }
+            if let Some(m) = meta {
+                match tiers::metadata_arg_kind(entry.name) {
+                    MetadataArgKind::MainPath => {
+                        if let Some(p) = m.main_path() {
+                            argv.extend(["--metadata".into(), p.display().to_string()]);
+                        }
+                    }
+                    MetadataArgKind::WorkspaceMap => {
+                        for (ws, p) in m.workspace_paths() {
+                            argv.extend(["--metadata".into(), format!("{ws}={}", p.display())]);
+                        }
+                    }
+                    MetadataArgKind::None => {}
+                }
+            }
+            if tiers::accepts_rustdoc_dir(entry.name) {
+                if let Some(dir) = rustdoc_dir {
+                    argv.extend(["--rustdoc-dir".into(), dir.display().to_string()]);
+                } else if entry.name == "check-color" {
+                    if policy.no_cache {
+                        argv.push("--no-cache".into());
+                    }
+                    argv.extend([
+                        "--cache-max-mib".into(),
+                        policy.cache_max_mib.to_string(),
+                    ]);
+                }
             }
             Invocation::Xtask(argv)
         }
@@ -331,10 +414,16 @@ fn journeys_result(
     (done(outcome, stdout, stderr), outcomes, lines)
 }
 
-/// Run `cfg`'s lane.
+/// Run `cfg`'s lane with default/env cache settings.
+#[must_use]
+pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
+    run_lane_with_cache(cfg, &LaneCachePolicy::from_env())
+}
+
+/// Run `cfg`'s lane using explicit [`LaneCachePolicy`] (BD-027.28 stratified Tier A/B/C).
 #[must_use]
 #[allow(clippy::too_many_lines)]
-pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
+pub fn run_lane_with_cache(cfg: &LaneConfig, policy: &LaneCachePolicy) -> LaneReport {
     let t0 = Instant::now();
     let deadline = Deadline {
         at: t0 + cfg.lane_timeout,
@@ -383,31 +472,163 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
     let mut results: BTreeMap<&str, CheckResult> = BTreeMap::new();
     let mut journey_runs = Vec::new();
     let mut child_lines = Vec::new();
+    let mut execution_order: Vec<String> = Vec::new();
+    let mut metadata_prep_ms = 0_u64;
+    let mut rustdoc_prep_ms = 0_u64;
+
     if started_lane {
-        let specs: Vec<CheckSpec> = entries
-            .iter()
-            .filter(|e| e.kind != Kind::Journeys)
-            .map(|e| spec_of(e, cfg))
-            .collect();
-        for mut r in run_checks(&specs, &env, cfg.jobs, Some(&deadline)) {
-            let Some(entry) = entries.iter().find(|e| e.name == r.name) else {
-                continue;
-            };
-            if entry.kind == Kind::WebGates {
-                if let Some(line) =
-                    super::log::web_gate_record(&r.stdout, cfg.git_rev.as_deref(), &r.outcome)
-                {
-                    child_lines.push(line.to_owned());
-                } else if r.outcome == Outcome::Pass {
-                    r.outcome = Outcome::Fail { code: 1 };
-                    r.stderr
-                        .push_str("\nMissing or invalid web gate evidence for this revision.\n");
+        let mut record_batch = |batch: Vec<CheckResult>| {
+            for mut r in batch {
+                let Some(entry) = entries.iter().find(|e| e.name == r.name) else {
+                    continue;
+                };
+                if entry.kind == Kind::WebGates {
+                    if let Some(line) =
+                        super::log::web_gate_record(&r.stdout, cfg.git_rev.as_deref(), &r.outcome)
+                    {
+                        child_lines.push(line.to_owned());
+                    } else if r.outcome == Outcome::Pass {
+                        r.outcome = Outcome::Fail { code: 1 };
+                        r.stderr
+                            .push_str("\nMissing or invalid web gate evidence for this revision.\n");
+                    }
                 }
+                execution_order.push(entry.name.to_owned());
+                results.insert(entry.name, r);
             }
-            results.insert(entry.name, r);
+        };
+
+        if cfg.lane == Lane::Merge {
+            let tier_a: Vec<&Entry> = entries
+                .iter()
+                .filter(|e| e.kind != Kind::Journeys && tiers::classify(e) == MergeTier::TierA)
+                .collect();
+            let tier_b: Vec<&Entry> = entries
+                .iter()
+                .filter(|e| e.kind != Kind::Journeys && tiers::classify(e) == MergeTier::TierB)
+                .collect();
+            let tier_c: Vec<&Entry> = entries
+                .iter()
+                .filter(|e| e.kind != Kind::Journeys && tiers::classify(e) == MergeTier::TierC)
+                .collect();
+
+            // Tier A: strictly zero-cargo checks first; every Tier-A check runs even if one fails.
+            let specs_a: Vec<CheckSpec> = tier_a
+                .iter()
+                .map(|e| spec_of(e, cfg, None, None, policy))
+                .collect();
+            record_batch(run_checks(&specs_a, &env, cfg.jobs, Some(&deadline)));
+
+            // Tier B: single-pass workspace metadata shared across all metadata consumers.
+            let need_meta = tier_b
+                .iter()
+                .chain(tier_c.iter())
+                .any(|e| tiers::metadata_arg_kind(e.name) != MetadataArgKind::None);
+            let cache_root = policy
+                .cache_dir
+                .clone()
+                .unwrap_or_else(|| rustdoc_cache::CacheConfig::default_dir(&cfg.out_root));
+            let mut cached_meta: Option<CachedMetadataSet> = None;
+            let mut parsed_main_meta: Option<WorkspaceMetadata> = None;
+            if need_meta && cfg.root.join("Cargo.toml").is_file() {
+                let mt0 = Instant::now();
+                if let Ok(set) = tiers::prepare_metadata(&cfg.root, &cfg.cargo, &cache_root.join("metadata"))
+                    && let Some(main_p) = set.main_path()
+                    && let Ok(raw) = std::fs::read_to_string(main_p)
+                    && let Ok(parsed) = WorkspaceMetadata::parse_json(&raw)
+                {
+                    parsed_main_meta = Some(parsed);
+                    cached_meta = Some(set);
+                }
+                metadata_prep_ms = mt0.elapsed().as_millis() as u64;
+            }
+
+            let specs_b: Vec<CheckSpec> = tier_b
+                .iter()
+                .map(|e| spec_of(e, cfg, cached_meta.as_ref(), None, policy))
+                .collect();
+            record_batch(run_checks(&specs_b, &env, cfg.jobs, Some(&deadline)));
+
+            // Tier C: share closure-keyed rustdoc JSON cache across BOTH `check-color` & `check-ratchet`.
+            let need_shared_rustdoc = tier_c
+                .iter()
+                .filter(|e| tiers::accepts_rustdoc_dir(e.name))
+                .count()
+                >= 2;
+            let mut shared_rustdoc_dir: Option<PathBuf> = None;
+            if need_shared_rustdoc
+                && !policy.no_cache
+                && let Some(ws_meta) = &parsed_main_meta
+            {
+                let rt0 = Instant::now();
+                let pkgs = crate::check_color::workspace_packages(ws_meta);
+                if !pkgs.is_empty() {
+                    let rd_cfg = CacheConfig::new(
+                        cache_root.join("rustdoc"),
+                        policy.cache_max_mib,
+                        false,
+                    );
+                    let rd_target = cache_root.join("rustdoc-target");
+                    let resolved = rustdoc_cache::resolve_docs_and_texts_with(
+                        &cfg.root,
+                        ws_meta,
+                        &pkgs,
+                        &rd_cfg,
+                        |p| {
+                            crate::check_color::rustdoc::generate(
+                                &cfg.root,
+                                &p.name,
+                                &p.manifest,
+                                &rd_target,
+                            )
+                        },
+                    );
+                    if let Ok((docs, _stats)) = resolved {
+                        let texts: BTreeMap<String, String> = docs
+                            .into_iter()
+                            .map(|(doc, _, txt)| (doc.package, txt))
+                            .collect();
+                        if texts.len() == pkgs.len() {
+                            let stage = cache_root
+                                .join("rustdoc-stage")
+                                .join(format!("pid-{}", std::process::id()));
+                            if rustdoc_cache::materialize_rustdoc_dir(&pkgs, &texts, &stage).is_ok()
+                            {
+                                shared_rustdoc_dir = Some(stage);
+                            }
+                        }
+                    }
+                }
+                rustdoc_prep_ms = rt0.elapsed().as_millis() as u64;
+            }
+
+            let specs_c: Vec<CheckSpec> = tier_c
+                .iter()
+                .map(|e| {
+                    spec_of(
+                        e,
+                        cfg,
+                        cached_meta.as_ref(),
+                        shared_rustdoc_dir.as_deref(),
+                        policy,
+                    )
+                })
+                .collect();
+            record_batch(run_checks(&specs_c, &env, cfg.jobs, Some(&deadline)));
+            if let Some(stage) = &shared_rustdoc_dir {
+                rustdoc_cache::remove_rustdoc_dir(stage);
+            }
+        } else {
+            let specs: Vec<CheckSpec> = entries
+                .iter()
+                .filter(|e| e.kind != Kind::Journeys)
+                .map(|e| spec_of(e, cfg, None, None, policy))
+                .collect();
+            record_batch(run_checks(&specs, &env, cfg.jobs, Some(&deadline)));
         }
         if let Some(entry) = entries.iter().find(|e| e.kind == Kind::Journeys) {
             let (r, runs, lines) = journeys_result(entry, cfg, &env, &deadline);
+            execution_order.push(entry.name.to_owned());
             results.insert(entry.name, r);
             journey_runs = runs;
             child_lines.extend(lines);
@@ -543,6 +764,91 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
         });
     }
 
+    // Build Tropical / Max-Plus DAG latency certificate against RULE 1.1 (BD-027.28).
+    let mut dag_stages: Vec<StageDuration> = Vec::new();
+    let mut a_nodes = Vec::new();
+    let mut b_nodes = Vec::new();
+    let mut c_nodes = Vec::new();
+    for j in &judged {
+        let dur = j.result.elapsed.as_millis() as u64;
+        if j.entry.kind == Kind::Journeys {
+            continue;
+        }
+        match tiers::classify(&j.entry) {
+            MergeTier::TierA => {
+                let id = format!("tier-a:{}", j.entry.name);
+                dag_stages.push(StageDuration::new(id.clone(), Vec::new(), dur));
+                a_nodes.push(id);
+            }
+            MergeTier::TierB => b_nodes.push((j.entry.name, dur)),
+            MergeTier::TierC => c_nodes.push((j.entry.name, dur)),
+        }
+    }
+    let meta_deps = if !a_nodes.is_empty() {
+        a_nodes.clone()
+    } else {
+        Vec::new()
+    };
+    let mut tier_b_parents = meta_deps.clone();
+    if metadata_prep_ms > 0 || !b_nodes.is_empty() {
+        dag_stages.push(StageDuration::new(
+            "tier-b:metadata",
+            meta_deps,
+            metadata_prep_ms,
+        ));
+        tier_b_parents = vec!["tier-b:metadata".to_owned()];
+    }
+    let mut b_ids = Vec::new();
+    for (name, dur) in b_nodes {
+        let id = format!("tier-b:{name}");
+        dag_stages.push(StageDuration::new(id.clone(), tier_b_parents.clone(), dur));
+        b_ids.push(id);
+    }
+    let mut tier_c_parents = if !b_ids.is_empty() {
+        b_ids
+    } else {
+        tier_b_parents
+    };
+    if rustdoc_prep_ms > 0 || !c_nodes.is_empty() {
+        dag_stages.push(StageDuration::new(
+            "tier-c:rustdoc-cache",
+            tier_c_parents,
+            rustdoc_prep_ms,
+        ));
+        tier_c_parents = vec!["tier-c:rustdoc-cache".to_owned()];
+    }
+    let mut c_ids = Vec::new();
+    for (name, dur) in c_nodes {
+        let id = format!("tier-c:{name}");
+        dag_stages.push(StageDuration::new(id.clone(), tier_c_parents.clone(), dur));
+        c_ids.push(id);
+    }
+    let mut post_c = if !c_ids.is_empty() {
+        c_ids
+    } else {
+        tier_c_parents
+    };
+    if let Some(j) = judged.iter().find(|j| j.entry.kind == Kind::Journeys) {
+        dag_stages.push(StageDuration::new(
+            "tier-c:journeys",
+            post_c,
+            j.result.elapsed.as_millis() as u64,
+        ));
+        post_c = vec!["tier-c:journeys".to_owned()];
+    }
+    for (pkg, r) in &arm_runs {
+        dag_stages.push(StageDuration::new(
+            format!("arms:{pkg}"),
+            post_c.clone(),
+            r.elapsed.as_millis() as u64,
+        ));
+    }
+    let tropical_latency = tiers::compute_tropical_certificate(
+        &dag_stages,
+        cfg.lane_timeout.as_millis() as u64,
+    )
+    .ok();
+
     // A failure outside the named arms must still fail the lane. Preserve the
     // verdicts of completed sibling tests without dropping their suite's exit.
     steps.extend(arm_runs.into_values());
@@ -557,6 +863,8 @@ pub fn run_lane(cfg: &LaneConfig) -> LaneReport {
         exit: 0,
         partial,
         elapsed: t0.elapsed(),
+        execution_order,
+        tropical_latency,
     };
     render_lines(&mut report, cfg, child_lines, t0);
     let failed = !report.failed().is_empty() || !report.log_errors.is_empty();
@@ -708,21 +1016,20 @@ fn render_lines(report: &mut LaneReport, cfg: &LaneConfig, child_lines: Vec<Stri
         "Unavailable"
     };
     let names: Vec<&str> = report.judged.iter().map(|j| j.entry.name).collect();
-    push(
-        &mut lines,
-        &mut errors,
-        RunLine::check("BD-027.03", format!("ci/lane/{}", cfg.lane), t0)
-            .input("checks", digest(names.join(",").as_bytes()))
-            .outcome(lane_outcome)
-            .budget(cfg.lane_timeout.as_secs(), 16_384, 8)
-            .extra("checks", json_strs(&names))
-            .extra("failed", json_strs(&failed))
-            .extra("unavailable", json_strs(&unavailable))
-            .extra("partial", report.partial.to_string())
-            .extra("jobs", cfg.jobs.to_string())
-            .extra("wall_ms", t0.elapsed().as_millis().to_string())
-            .render(),
-    );
+    let mut lane_line = RunLine::check("BD-027.03", format!("ci/lane/{}", cfg.lane), t0)
+        .input("checks", digest(names.join(",").as_bytes()))
+        .outcome(lane_outcome)
+        .budget(cfg.lane_timeout.as_secs(), 16_384, 8)
+        .extra("checks", json_strs(&names))
+        .extra("failed", json_strs(&failed))
+        .extra("unavailable", json_strs(&unavailable))
+        .extra("partial", report.partial.to_string())
+        .extra("jobs", cfg.jobs.to_string())
+        .extra("wall_ms", t0.elapsed().as_millis().to_string());
+    if let Some(cert) = &report.tropical_latency {
+        lane_line = lane_line.extra("tropical_latency", cert.to_json());
+    }
+    push(&mut lines, &mut errors, lane_line.render());
     report.lines = lines;
     report.log_errors = errors;
 }

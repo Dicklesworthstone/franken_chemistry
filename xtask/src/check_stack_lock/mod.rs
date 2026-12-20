@@ -6,6 +6,7 @@
 
 pub mod eval;
 pub mod integrity;
+pub mod probe_sync;
 pub mod shared_rev;
 
 use std::collections::{BTreeMap, BTreeSet};

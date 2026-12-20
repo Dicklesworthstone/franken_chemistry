@@ -34,6 +34,8 @@ use crate::loc::records::{DebtStatus, UtcDate};
 pub const BUDGET_TOML: &str = "registries/loc_budget.toml";
 pub const RECEIPTS_DIR: &str = "ledger/journeys";
 pub const BEAD: &str = "BD-068.02";
+/// Early-warning age band (days without genuine journey exercise before day-14 freeze; BD-068.12).
+pub const WARN_DAYS: i64 = 10;
 pub const FREEZE_DAYS: i64 = 14;
 
 /// Parsed receipt record from `ledger/journeys/`.
@@ -366,7 +368,8 @@ fn git_crate_pub_items(
     Some((pub_items, loc))
 }
 
-fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Result<(), String> {
+/// Every receipt under `dir`, dated by its run log, then its first commit, then its file date.
+pub(crate) fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Result<(), String> {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return Ok(());
     };
@@ -575,6 +578,9 @@ pub fn render(v: &eval::Verdict, fail_on_frozen: bool) -> String {
         v.frozen_crates.len(),
         v.findings.len()
     );
+    for w in &v.approaching_freeze {
+        let _ = writeln!(s, "  warning: {w}");
+    }
     for r in v.records.iter().filter(|r| r.frozen) {
         let _ = writeln!(
             s,
@@ -659,8 +665,21 @@ pub fn run_cli(
         })
         .collect::<Vec<_>>()
         .join(",");
+    let warn_json = v
+        .approaching_freeze
+        .iter()
+        .map(|w| {
+            format!(
+                "{{\"code\":\"approaching-freeze\",\"crate\":{},\"absent_days\":{},\"days_remaining\":{}}}",
+                jstr(&w.crate_name),
+                w.absent_days,
+                w.days_remaining
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     let json = format!(
-        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"fail_on_frozen\":{},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"records\":[{rec_json}],\"findings\":[{}]}}",
+        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"fail_on_frozen\":{},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"warnings\":[{warn_json}],\"records\":[{rec_json}],\"findings\":[{}]}}",
         opts.fail_on_frozen,
         v.crates_checked,
         v.exercised_crates

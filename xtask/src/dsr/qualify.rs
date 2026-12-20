@@ -1,9 +1,10 @@
 //! `cargo xtask dsr-qualify` — clean export, hermetic boundary enforcement, and protected
 //! qualification receipt writer (BD-603.02, BD-603.03, BD-603.04; §47.6, R6X E08/E09).
 
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -12,7 +13,7 @@ use crate::{emit, next_arg, next_path};
 
 use super::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
 use super::policy::{QualificationPolicy, StrongPrincipalAttestation};
-use super::receipt::{CommandRecord, QualificationReceipt};
+use super::receipt::{CommandRecord, ContainmentEvidence, QualificationReceipt};
 use super::sha256::sha256_hex;
 use super::{DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, validate_sha1};
 
@@ -20,13 +21,546 @@ static QUALIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
 const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
 
+/// The system calls that name a file to read, inspect or execute. `?` lets strace skip one its kernel lacks.
+const TRACED_CALLS: &str = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx";
+
+/// Standard read-only system roots permitted for Linux `strace` build/test containment.
+const LINUX_SYSTEM_READ_ROOTS: [&str; 12] = [
+    "/usr",
+    "/lib",
+    "/lib64",
+    "/etc",
+    "/proc",
+    "/dev",
+    "/sys",
+    "/bin",
+    "/sbin",
+    "/run/systemd",
+    "/var/cache",
+    "/var/lib",
+];
+
+/// Declared filesystem allowlist for `OsTracedLinux` containment verification (BD-603.13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceAllowlist {
+    pub roots: Vec<PathBuf>,
+}
+
+impl TraceAllowlist {
+    /// Build an allowlist covering ONLY the clean export directory, the fresh `OUT_DIR`, explicit
+    /// declared extra roots (e.g., pinned `.deps/`, `CARGO_HOME`, `RUSTUP_HOME`, toolchain sysroot),
+    /// and standard read-only Linux system directories. Never allows `/tmp` wholesale or the
+    /// caller's live repository checkout.
+    #[must_use]
+    pub fn for_clean_export(
+        export_dir: &Path,
+        fresh_out_dir: &Path,
+        extra_roots: &[PathBuf],
+    ) -> Self {
+        let mut set: BTreeSet<PathBuf> = BTreeSet::new();
+        set.insert(resolve_path(export_dir));
+        set.insert(resolve_path(fresh_out_dir));
+        for root in extra_roots {
+            if !root.as_os_str().is_empty() {
+                set.insert(resolve_path(root));
+            }
+        }
+        for sys in LINUX_SYSTEM_READ_ROOTS {
+            let p = Path::new(sys);
+            set.insert(p.to_path_buf());
+            if let Ok(canon) = std::fs::canonicalize(p) {
+                set.insert(canon);
+            }
+        }
+        Self {
+            roots: set.into_iter().collect(),
+        }
+    }
+
+    /// Build a custom allowlist from explicit roots (canonicalized/normalized deterministically).
+    #[must_use]
+    pub fn from_roots(roots: &[PathBuf]) -> Self {
+        let mut set: BTreeSet<PathBuf> = BTreeSet::new();
+        for root in roots {
+            if !root.as_os_str().is_empty() {
+                set.insert(resolve_path(root));
+            }
+        }
+        Self {
+            roots: set.into_iter().collect(),
+        }
+    }
+
+    /// True iff `resolved_path` lies within one of the declared allowlist roots.
+    #[must_use]
+    pub fn allows(&self, resolved_path: &Path) -> bool {
+        self.roots
+            .iter()
+            .any(|root| resolved_path.starts_with(root))
+    }
+
+    /// Canonical `b3:<hex64>` digest over the sorted allowlist roots.
+    #[must_use]
+    pub fn digest(&self) -> String {
+        let mut buf = String::new();
+        for root in &self.roots {
+            buf.push_str(&root.to_string_lossy());
+            buf.push('\n');
+        }
+        b3::digest(buf.as_bytes())
+    }
+}
+
+fn normalize_lexical(path: &Path) -> PathBuf {
+    let mut cur = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::Prefix(p) => cur.push(p.as_os_str()),
+            Component::RootDir => cur.push(Path::new("/")),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                cur.pop();
+            }
+            Component::Normal(seg) => cur.push(seg),
+        }
+    }
+    cur
+}
+
+/// True iff `lex` is a tracee-relative `/proc/self/<leaf>` or `/proc/thread-self/<leaf>`
+/// inspection path (not `root`/`cwd`/`fd` escape portals) that must NOT be canonicalized against
+/// the host analyzer's own PID.
+fn is_tracee_proc_self_meta(lex: &Path) -> bool {
+    let mut comps = lex.components();
+    if comps.next() != Some(Component::RootDir) {
+        return false;
+    }
+    if comps.next().and_then(|c| c.as_os_str().to_str()) != Some("proc") {
+        return false;
+    }
+    let Some(pid_seg) = comps.next().and_then(|c| c.as_os_str().to_str()) else {
+        return false;
+    };
+    if !matches!(pid_seg, "self" | "thread-self") {
+        return false;
+    }
+    let Some(leaf) = comps.next().and_then(|c| c.as_os_str().to_str()) else {
+        return false;
+    };
+    !matches!(leaf, "root" | "cwd" | "fd" | "fdinfo")
+}
+
+/// Resolve symlinks and `..` / `.` components in POSIX `namei` order so symlink + `../`
+/// traversals cannot bypass the allowlist even when the final target no longer exists.
+#[must_use]
+pub fn resolve_path(path: &Path) -> PathBuf {
+    let lex = normalize_lexical(path);
+    if is_tracee_proc_self_meta(&lex) {
+        return lex;
+    }
+    if let Ok(canon) = std::fs::canonicalize(path) {
+        return canon;
+    }
+    let mut cur = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::Prefix(p) => cur.push(p.as_os_str()),
+            Component::RootDir => cur.push(Path::new("/")),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if let Ok(canon) = std::fs::canonicalize(&cur) {
+                    cur = canon;
+                }
+                cur.pop();
+            }
+            Component::Normal(seg) => {
+                cur.push(seg);
+                if let Ok(canon) = std::fs::canonicalize(&cur) {
+                    cur = canon;
+                }
+            }
+        }
+    }
+    cur
+}
+
+fn unescape_strace_quoted(input: &str) -> Option<(String, &str)> {
+    let rest = input.strip_prefix('"')?;
+    let mut out = String::new();
+    let mut chars = rest.char_indices();
+    while let Some((idx, ch)) = chars.next() {
+        if ch == '"' {
+            return Some((out, &rest[idx + 1..]));
+        }
+        if ch == '\\' {
+            let Some((_, esc)) = chars.next() else {
+                break;
+            };
+            match esc {
+                'n' => out.push('\n'),
+                'r' => out.push('\r'),
+                't' => out.push('\t'),
+                '\\' => out.push('\\'),
+                '"' => out.push('"'),
+                other => out.push(other),
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    None
+}
+
+fn parse_dirfd_arg<'a>(args: &'a str, pid_cwd: &Path) -> Option<(PathBuf, &'a str)> {
+    let trimmed = args.trim_start();
+    if let Some(after) = trimmed.strip_prefix("AT_FDCWD") {
+        // Newer strace writes `AT_FDCWD</cwd>` under `-y`, which also covers a child that inherited its directory.
+        let (dir, after) = match after.strip_prefix('<') {
+            Some(annotated) => {
+                let (dir, rest) = annotated.split_once('>')?;
+                (PathBuf::from(dir), rest)
+            }
+            None => (pid_cwd.to_path_buf(), after),
+        };
+        let after = after.trim_start().strip_prefix(',')?.trim_start();
+        return Some((dir, after));
+    }
+    // `strace -y` annotates numeric fds as `3</abs/dir/path>, ...`
+    let comma_or_lt = trimmed.find(['<', ','])?;
+    if trimmed.as_bytes()[comma_or_lt] == b'<' {
+        let after_lt = &trimmed[comma_or_lt + 1..];
+        let gt = after_lt.find('>')?;
+        let dir_str = &after_lt[..gt];
+        let after_gt = after_lt[gt + 1..].trim_start().strip_prefix(',')?.trim_start();
+        return Some((PathBuf::from(dir_str), after_gt));
+    }
+    // Unannotated numeric fd: fall back to pid_cwd rather than dropping the call.
+    let after = trimmed[comma_or_lt + 1..].trim_start();
+    Some((pid_cwd.to_path_buf(), after))
+}
+
+fn parse_pid_and_body(line: &str) -> (u32, &str) {
+    let trimmed = line.trim();
+    if let Some(rest) = trimmed.strip_prefix("[pid ")
+        && let Some((pid_str, tail)) = rest.split_once(']')
+        && let Ok(pid) = pid_str.trim().parse::<u32>()
+    {
+        return (pid, tail.trim_start());
+    }
+    if let Some((first, tail)) = trimmed.split_once(char::is_whitespace)
+        && let Ok(pid) = first.parse::<u32>()
+    {
+        return (pid, tail.trim_start());
+    }
+    (0, trimmed)
+}
+
+/// The trace's calls in completion order. Strace splits a call that another process interrupts into
+/// `name(args <unfinished ...>` and `<... name resumed>rest`; the halves are joined, so a missing-file probe is
+/// still recognised by its result. A call that never resumed is kept: it was attempted.
+fn joined_calls(trace_text: &str) -> Vec<(u32, Cow<'_, str>)> {
+    let mut calls = Vec::new();
+    let mut pending: BTreeMap<u32, &str> = BTreeMap::new();
+    for line in trace_text.lines() {
+        let (pid, body) = parse_pid_and_body(line);
+        if let Some(head) = body.strip_suffix("<unfinished ...>") {
+            pending.insert(pid, head.trim_end());
+        } else if body.starts_with("<... ") {
+            if let (Some(head), Some((_, tail))) = (pending.remove(&pid), body.split_once(" resumed>")) {
+                calls.push((pid, Cow::Owned(format!("{head}{tail}"))));
+            }
+        } else if !body.is_empty() {
+            calls.push((pid, Cow::Borrowed(body)));
+        }
+    }
+    calls.extend(pending.into_iter().map(|(pid, head)| (pid, Cow::Borrowed(head))));
+    calls
+}
+
+/// Whether the trace holds at least one process and records the end of every process it mentions.
+fn trace_is_complete(trace_text: &str) -> bool {
+    let mut running: BTreeSet<u32> = BTreeSet::new();
+    let mut ended = false;
+    for line in trace_text.lines() {
+        let (pid, body) = parse_pid_and_body(line);
+        if body.starts_with("+++ ") && body.ends_with(" +++") {
+            running.remove(&pid);
+            // A thread that calls execve takes over its leader's pid and gets no exit record of its own.
+            let taken_over = body
+                .strip_prefix("+++ superseded by execve in pid ")
+                .and_then(|rest| rest.strip_suffix(" +++")?.parse::<u32>().ok());
+            if let Some(thread) = taken_over {
+                running.remove(&thread);
+            }
+            ended = true;
+        } else if !body.is_empty() {
+            running.insert(pid);
+        }
+    }
+    ended && running.is_empty()
+}
+
+fn is_benign_missing_probe(body: &str) -> bool {
+    if let Some((_, rc)) = body.rsplit_once(" = ") {
+        let rc = rc.trim();
+        return rc.starts_with("-1 ENOENT") || rc.starts_with("-1 ENOTDIR");
+    }
+    false
+}
+
+fn extract_returned_fd_path(body: &str) -> Option<PathBuf> {
+    let (_, rc) = body.rsplit_once(" = ")?;
+    let rc = rc.trim();
+    if rc.starts_with("-1") {
+        return None;
+    }
+    let lt = rc.find('<')?;
+    let after_lt = &rc[lt + 1..];
+    let gt = after_lt.find('>')?;
+    let inner = &after_lt[..gt];
+    if inner.starts_with('/') {
+        Some(PathBuf::from(inner))
+    } else {
+        None
+    }
+}
+
+/// Parse observed filesystem read paths from `strace -f -y` output (resolving `AT_FDCWD`,
+/// `strace -y` `<dirfd>` annotations, `chdir`/`fchdir` per-PID working directories, symlinks,
+/// and `..` traversals). Benign `-1 ENOENT`/`ENOTDIR` negative probes are ignored.
+#[must_use]
+pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<PathBuf> {
+    let base_cwd = resolve_path(default_cwd);
+    let mut cwds: BTreeMap<u32, PathBuf> = BTreeMap::new();
+    let mut paths = Vec::new();
+
+    for (pid, call) in joined_calls(trace_text) {
+        let body = call.as_ref();
+        if is_benign_missing_probe(body) {
+            continue;
+        }
+        let Some((syscall, rest)) = body.split_once('(') else {
+            continue;
+        };
+        let pid_cwd = cwds.get(&pid).cloned().unwrap_or_else(|| base_cwd.clone());
+
+        match syscall {
+            "chdir" => {
+                if let Some((target, _)) = unescape_strace_quoted(rest.trim_start()) {
+                    let joined = if Path::new(&target).is_absolute() {
+                        PathBuf::from(target)
+                    } else {
+                        pid_cwd.join(target)
+                    };
+                    let resolved = resolve_path(&joined);
+                    cwds.insert(pid, resolved);
+                }
+            }
+            "fchdir" => {
+                let t = rest.trim_start();
+                if let Some(lt) = t.find('<')
+                    && let Some(gt) = t[lt + 1..].find('>')
+                {
+                    let dir = &t[lt + 1..lt + 1 + gt];
+                    if dir.starts_with('/') {
+                        cwds.insert(pid, resolve_path(Path::new(dir)));
+                    }
+                }
+            }
+            "openat" | "openat2" | "newfstatat" | "readlinkat" | "statx" | "execveat" => {
+                if let Some((dir_base, after_dirfd)) = parse_dirfd_arg(rest, &pid_cwd)
+                    && let Some((rel_or_abs, _)) = unescape_strace_quoted(after_dirfd)
+                {
+                    if !rel_or_abs.is_empty() {
+                        let p = Path::new(&rel_or_abs);
+                        let combined = if p.is_absolute() {
+                            p.to_path_buf()
+                        } else {
+                            dir_base.join(p)
+                        };
+                        paths.push(resolve_path(&combined));
+                    } else if dir_base.is_absolute() {
+                        paths.push(resolve_path(&dir_base));
+                    }
+                }
+                if matches!(syscall, "openat" | "openat2")
+                    && let Some(fd_path) = extract_returned_fd_path(body)
+                {
+                    paths.push(resolve_path(&fd_path));
+                }
+            }
+            "open" | "stat" | "lstat" | "readlink" | "execve" => {
+                if let Some((rel_or_abs, _)) = unescape_strace_quoted(rest.trim_start())
+                    && !rel_or_abs.is_empty()
+                {
+                    let p = Path::new(&rel_or_abs);
+                    let combined = if p.is_absolute() {
+                        p.to_path_buf()
+                    } else {
+                        pid_cwd.join(p)
+                    };
+                    paths.push(resolve_path(&combined));
+                }
+                if syscall == "open"
+                    && let Some(fd_path) = extract_returned_fd_path(body)
+                {
+                    paths.push(resolve_path(&fd_path));
+                }
+            }
+            _ => {}
+        }
+    }
+    paths
+}
+
+/// Classify parsed `strace -f -y` reads against `allowlist` into `ContainmentEvidence::OsTracedLinux`.
+#[must_use]
+pub fn analyze_strace_reads(
+    trace_text: &str,
+    default_cwd: &Path,
+    allowlist: &TraceAllowlist,
+    tool: &str,
+) -> ContainmentEvidence {
+    let mut observed: BTreeSet<String> = BTreeSet::new();
+    let mut undeclared: BTreeSet<String> = BTreeSet::new();
+    for resolved in parse_strace_read_paths(trace_text, default_cwd) {
+        let text = resolved.to_string_lossy().into_owned();
+        if allowlist.allows(&resolved) {
+            observed.insert(text);
+        } else {
+            undeclared.insert(text);
+        }
+    }
+    ContainmentEvidence::OsTracedLinux {
+        tool: tool.to_owned(),
+        allowlist_b3: allowlist.digest(),
+        observed_reads: observed.into_iter().collect(),
+        undeclared_paths: undeclared.into_iter().collect(),
+    }
+}
+
+/// Evidence from the trace file of one finished command. A trace that could not be read, or that stops before every
+/// process in it has ended (a full disk, a killed tracer), can still convict on what it shows, but the absence of an
+/// undeclared read in it shows nothing, so it earns no containment credit.
+#[must_use]
+pub fn evidence_from_trace(
+    trace: std::io::Result<String>,
+    default_cwd: &Path,
+    allowlist: &TraceAllowlist,
+    tool: &str,
+) -> ContainmentEvidence {
+    let unobserved = |reason: String| ContainmentEvidence::CleanExportUnobserved {
+        host_os: std::env::consts::OS.to_owned(),
+        reason,
+    };
+    let text = match trace {
+        Ok(text) => text,
+        Err(e) => return unobserved(format!("the strace output could not be read: {e}")),
+    };
+    let evidence = analyze_strace_reads(&text, default_cwd, allowlist, tool);
+    if evidence.undeclared_reads_detected() || trace_is_complete(&text) {
+        evidence
+    } else {
+        unobserved("the strace output is incomplete: not every traced process has an exit record".to_owned())
+    }
+}
+
+/// The controls this run enforced, so a policy that requires one the runner does not implement is refused instead of
+/// being reported as met. Reaching the receipt at all means the candidate has no GitHub workflow and the checkout was
+/// clean at the start.
+fn enforced_controls(commands: &[String], dirty_after: bool, out_dir_fresh: bool) -> Vec<String> {
+    // `cargo xtask` is the repository alias for `cargo run --package xtask --locked --`.
+    let locked = |command: &String| {
+        let mut words = command.split_whitespace();
+        words.next() == Some("cargo")
+            && words.next().is_some_and(|word| word == "xtask" || command.split_whitespace().any(|w| w == "--locked"))
+    };
+    [
+        ("no-github-actions", true),
+        ("clean-worktree", !dirty_after),
+        ("hermetic-out-dir", out_dir_fresh),
+        ("locked-cargo", !commands.is_empty() && commands.iter().all(locked)),
+    ]
+    .into_iter()
+    .filter(|(_, enforced)| *enforced)
+    .map(|(control, _)| control.to_owned())
+    .collect()
+}
+
+/// Merge containment evidence across multiple commands in one qualification run.
+fn merge_containment_evidence(evidences: Vec<ContainmentEvidence>) -> ContainmentEvidence {
+    let mut observed: BTreeSet<String> = BTreeSet::new();
+    let mut undeclared: BTreeSet<String> = BTreeSet::new();
+    let mut traced_tool: Option<String> = None;
+    let mut allowlist_digests: Vec<String> = Vec::new();
+    let mut unobserved: Option<(String, String)> = None;
+
+    for ev in evidences {
+        match ev {
+            ContainmentEvidence::OsTracedLinux {
+                tool,
+                allowlist_b3,
+                observed_reads,
+                undeclared_paths,
+            } => {
+                if traced_tool.is_none() {
+                    traced_tool = Some(tool);
+                }
+                allowlist_digests.push(allowlist_b3);
+                observed.extend(observed_reads);
+                undeclared.extend(undeclared_paths);
+            }
+            ContainmentEvidence::CleanExportUnobserved { host_os, reason } => {
+                if unobserved.is_none() {
+                    unobserved = Some((host_os, reason));
+                }
+            }
+        }
+    }
+
+    if !undeclared.is_empty() {
+        let allowlist_b3 = match allowlist_digests.as_slice() {
+            [only] => only.clone(),
+            many => b3::digest(many.join("\n").as_bytes()),
+        };
+        return ContainmentEvidence::OsTracedLinux {
+            tool: traced_tool.unwrap_or_else(|| "strace".to_owned()),
+            allowlist_b3,
+            observed_reads: observed.into_iter().collect(),
+            undeclared_paths: undeclared.into_iter().collect(),
+        };
+    }
+
+    if let Some((host_os, reason)) = unobserved {
+        return ContainmentEvidence::CleanExportUnobserved { host_os, reason };
+    }
+
+    if let Some(tool) = traced_tool {
+        let allowlist_b3 = match allowlist_digests.as_slice() {
+            [only] => only.clone(),
+            many => b3::digest(many.join("\n").as_bytes()),
+        };
+        ContainmentEvidence::OsTracedLinux {
+            tool,
+            allowlist_b3,
+            observed_reads: observed.into_iter().collect(),
+            undeclared_paths: Vec::new(),
+        }
+    } else {
+        ContainmentEvidence::CleanExportUnobserved {
+            host_os: std::env::consts::OS.to_owned(),
+            reason: "no commands executed".to_owned(),
+        }
+    }
+}
+
 /// Result of running one qualification command inside the clean exported worktree.
 #[derive(Debug, Clone)]
 pub struct RunnerOutcome {
     pub exit_code: i32,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
-    pub undeclared_reads_detected: bool,
+    pub containment_evidence: ContainmentEvidence,
 }
 
 /// Configuration for `qualify_candidate`.
@@ -390,8 +924,8 @@ where
 
     // 5. Execute commands inside clean exported worktree.
     let mut cmd_records = Vec::with_capacity(cfg.policy.commands.len());
+    let mut containment_evidences = Vec::with_capacity(cfg.policy.commands.len());
     let mut any_failed = false;
-    let mut undeclared_reads = false;
 
     if out_dir_fresh {
         for cmd_str in &cfg.policy.commands {
@@ -399,9 +933,7 @@ where
             if outcome.exit_code != 0 {
                 any_failed = true;
             }
-            if outcome.undeclared_reads_detected {
-                undeclared_reads = true;
-            }
+            containment_evidences.push(outcome.containment_evidence);
             let mut combined = outcome.stdout.clone();
             combined.extend_from_slice(&outcome.stderr);
             cmd_records.push(CommandRecord {
@@ -415,6 +947,9 @@ where
     } else {
         any_failed = true;
     }
+
+    let containment_evidence = merge_containment_evidence(containment_evidences);
+    let undeclared_reads = containment_evidence.undeclared_reads_detected();
 
     // Check post-run export tree invariance (bytes + readonly bit + mtime catches mutate-then-restore).
     let post_export_b3 = export_tree_snapshot_b3(&export_dir)?;
@@ -440,12 +975,13 @@ where
         features: cfg.policy.features.clone(),
         locks: inputs.locks,
         deps_closure: inputs.deps_closure,
-        controls_executed: cfg.policy.required_controls.clone(),
+        controls_executed: enforced_controls(&cfg.policy.commands, dirty_after, out_dir_fresh),
         commands: cmd_records,
         dirty_before: false,
         dirty_after,
         github_actions_run_id: None,
         out_dir_fresh,
+        containment_evidence,
         undeclared_reads_detected: undeclared_reads,
         source_mutated_during_build: source_mutated,
         qualified,
@@ -462,6 +998,120 @@ where
     Ok((receipt, receipt_path))
 }
 
+/// Check whether `strace` is available on Linux and return its version banner.
+fn probe_linux_strace() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let out = Command::new("strace").arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let first_line = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .unwrap_or("strace")
+        .trim()
+        .to_owned();
+    Some(if first_line.is_empty() {
+        "strace".to_owned()
+    } else {
+        first_line
+    })
+}
+
+/// Execute `program args...` inside `export_dir` with honest read-containment observation:
+/// - On Linux with `strace` available: executes under `strace -f -y` over [`TRACED_CALLS`], canonicalizes all read
+///   paths, and returns `ContainmentEvidence::OsTracedLinux` when the trace is complete.
+/// - On macOS or hosts lacking `strace`, or when the trace is unreadable or cut short: honestly records
+///   `ContainmentEvidence::CleanExportUnobserved` (never claiming OS-traced containment).
+///
+/// `LD_LIBRARY_PATH` and `LD_PRELOAD` are removed. Cargo puts its own target and toolchain directories in the first for
+/// everything it starts, so the command's loader would search outside the export.
+pub fn run_command_with_containment(
+    export_dir: &Path,
+    fresh_out_dir: &Path,
+    program: &str,
+    args: &[&str],
+    extra_allowlist_roots: &[PathBuf],
+) -> Result<RunnerOutcome, DsrError> {
+    let allowlist = TraceAllowlist::for_clean_export(export_dir, fresh_out_dir, extra_allowlist_roots);
+    if let Some(strace_banner) = probe_linux_strace() {
+        let trace_seq = QUALIFY_SEQ.fetch_add(1, Ordering::Relaxed);
+        let trace_base = std::env::var_os("BUILD_SSD")
+            .map(PathBuf::from)
+            .filter(|p| p.is_dir())
+            .or_else(|| fresh_out_dir.parent().map(Path::to_path_buf))
+            .unwrap_or_else(std::env::temp_dir);
+        let trace_file = trace_base.join(format!(
+            "fchem_dsr_strace_{}_{}.log",
+            std::process::id(),
+            trace_seq
+        ));
+
+        let out = Command::new("strace")
+            .args([
+                "-f",
+                "-y",
+                "-e",
+                TRACED_CALLS,
+                "-o",
+            ])
+            .arg(&trace_file)
+            .arg("--")
+            .arg(program)
+            .args(args)
+            .current_dir(export_dir)
+            .env("OUT_DIR", fresh_out_dir)
+            .env_remove("LD_LIBRARY_PATH")
+            .env_remove("LD_PRELOAD")
+            .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn strace {program}: {e}")))?;
+
+        let trace = std::fs::read_to_string(&trace_file);
+        let _ = std::fs::remove_file(&trace_file);
+        let containment_evidence =
+            evidence_from_trace(trace, export_dir, &allowlist, &strace_banner);
+
+        return Ok(RunnerOutcome {
+            exit_code: out.status.code().unwrap_or(1),
+            stdout: out.stdout,
+            stderr: out.stderr,
+            containment_evidence,
+        });
+    }
+
+    let out = Command::new(program)
+        .args(args)
+        .current_dir(export_dir)
+        .env("OUT_DIR", fresh_out_dir)
+        .env_remove("LD_LIBRARY_PATH")
+        .env_remove("LD_PRELOAD")
+        .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn {program}: {e}")))?;
+
+    let reason = if cfg!(target_os = "linux") {
+        "strace not available on PATH; clean-export isolation only (not eligible for G-SUB-103 hard-containment credit)"
+    } else {
+        "non-Linux host without Linux strace containment; clean-export isolation only (not eligible for G-SUB-103 hard-containment credit)"
+    };
+    Ok(RunnerOutcome {
+        exit_code: out.status.code().unwrap_or(1),
+        stdout: out.stdout,
+        stderr: out.stderr,
+        containment_evidence: ContainmentEvidence::CleanExportUnobserved {
+            host_os: std::env::consts::OS.to_owned(),
+            reason: reason.to_owned(),
+        },
+    })
+}
+
 /// Default production runner executing `cargo xtask ci --lane merge` inside the clean export.
 fn run_default_cargo_ci(
     export_dir: &Path,
@@ -475,21 +1125,26 @@ fn run_default_cargo_ci(
             format!("default runner only executes `cargo ...` commands, got `{cmd_str}`"),
         ));
     }
-    let out = Command::new("cargo")
-        .args(&tokens[1..])
-        .current_dir(export_dir)
-        .env("OUT_DIR", fresh_out_dir)
-        .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .output()
-        .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn cargo: {e}")))?;
-    Ok(RunnerOutcome {
-        exit_code: out.status.code().unwrap_or(1),
-        stdout: out.stdout,
-        stderr: out.stderr,
-        undeclared_reads_detected: false,
-    })
+    let mut extra_roots = Vec::new();
+    for env_key in ["CARGO_HOME", "RUSTUP_HOME"] {
+        if let Some(val) = std::env::var_os(env_key) {
+            extra_roots.push(PathBuf::from(val));
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let h = PathBuf::from(home);
+        extra_roots.push(h.join(".cargo"));
+        extra_roots.push(h.join(".rustup"));
+    }
+    if let Ok(sysroot) = Command::new("rustc").args(["--print", "sysroot"]).output()
+        && sysroot.status.success()
+    {
+        let s = String::from_utf8_lossy(&sysroot.stdout).trim().to_owned();
+        if !s.is_empty() {
+            extra_roots.push(PathBuf::from(s));
+        }
+    }
+    run_command_with_containment(export_dir, fresh_out_dir, "cargo", &tokens[1..], &extra_roots)
 }
 
 /// CLI entrypoint for `cargo xtask dsr-qualify`.

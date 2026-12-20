@@ -203,12 +203,22 @@ fn path_pkg_verified_in_deps(
         && !mp.split('/').any(|seg| matches!(seg, "." | ".."))
 }
 
+/// Detect Cargo `--locked` stale lockfile refusal messages so root-cause reporting stays distinct
+/// from downstream path-pin verification failures (`BD-027.19`).
+#[must_use]
+pub fn is_stale_lock_metadata_error(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("needs to be updated")
+        || (lower.contains("--locked") && lower.contains("lock"))
+        || lower.contains("cargo.lock")
+}
+
 fn check_lock_packages(
     ws: &str,
     pkgs: &[CargoLockPkg],
     rows: &[FdRow],
     deps_heads: &BTreeMap<String, String>,
-    meta: Option<&SubMeta>,
+    meta: Result<&SubMeta, &str>,
     shared_revs: &mut BTreeMap<String, BTreeSet<(String, String)>>,
     out: &mut Vec<Finding>,
 ) {
@@ -266,7 +276,7 @@ fn check_lock_packages(
             let actual = pkg.source.as_deref().unwrap_or("path");
             let expected_base = expected_src.strip_suffix(".git").unwrap_or(expected_src);
             if pkg.source.is_none() && (ws == "worker" || ws.starts_with("probe:")) {
-                if path_pkg_verified_in_deps(ws, pkg, &row.name, expected_rev, deps_heads, meta) {
+                if path_pkg_verified_in_deps(ws, pkg, &row.name, expected_rev, deps_heads, meta.ok()) {
                     if FRANKEN_REPOS.contains(&row.name.as_str()) {
                         let scope =
                             shared_rev::shared_rev_scope_key(ws, &row.name, &pkg.name, rows);
@@ -277,17 +287,23 @@ fn check_lock_packages(
                     }
                     continue;
                 }
-                push(
-                    out,
-                    Rule::LockRevMismatch,
-                    ws,
-                    &pkg.name,
-                    format!(
+                let detail = match meta {
+                    Err(meta_err)
+                        if deps_heads.get(&row.name).map(String::as_str) == Some(expected_rev) =>
+                    {
+                        format!(
+                            "row `{}` pins `{expected_src}?rev={expected_rev}` and `.deps/{}` HEAD matches, \
+                             but path verification could not run because metadata load failed ({meta_err})",
+                            row.id, row.name
+                        )
+                    }
+                    _ => format!(
                         "row `{}` pins `{expected_src}?rev={expected_rev}` and Cargo.lock has `path`, \
                          but `.deps/{}` HEAD, workspace, version or manifest_path did not match the pin",
                         row.id, row.name
                     ),
-                );
+                };
+                push(out, Rule::LockRevMismatch, ws, &pkg.name, detail);
                 continue;
             }
             let rev_ok = git_base_and_rev(actual)
@@ -573,6 +589,16 @@ pub fn evaluate(input: &StackLockInput) -> Verdict {
                 }
             }
         }
+        // Report metadata / stale-lock failure BEFORE cascading path-package checks so the root
+        // cause is immediately visible while keeping every fail-closed path finding intact (BD-027.19).
+        if let Err(e) = &ws.meta {
+            let detail = if is_stale_lock_metadata_error(e) {
+                format!("stale Cargo.lock prevents locked metadata load: {e}")
+            } else {
+                format!("metadata unavailable (cannot verify path pins or confinement): {e}")
+            };
+            push(&mut v.findings, Rule::Format, &ws.name, "metadata", detail);
+        }
         if let Some(lock_text) = check_lock_bytes(
             &ws.name,
             ws.lock_before.as_deref(),
@@ -586,7 +612,7 @@ pub fn evaluate(input: &StackLockInput) -> Verdict {
                         &pkgs,
                         &manifest.rows,
                         &ws.deps_heads,
-                        ws.meta.as_ref().ok(),
+                        ws.meta.as_ref().map_err(String::as_str),
                         &mut shared_revs,
                         &mut v.findings,
                     );
@@ -605,15 +631,8 @@ pub fn evaluate(input: &StackLockInput) -> Verdict {
                 Err(e) => push(&mut v.findings, Rule::Format, &ws.name, "Cargo.lock", e),
             }
         }
-        match &ws.meta {
-            Ok(meta) => check_confinement(&ws.name, meta, &manifest.rows, &mut v.findings),
-            Err(e) => push(
-                &mut v.findings,
-                Rule::Format,
-                &ws.name,
-                "metadata",
-                e.clone(),
-            ),
+        if let Ok(meta) = &ws.meta {
+            check_confinement(&ws.name, meta, &manifest.rows, &mut v.findings);
         }
     }
 

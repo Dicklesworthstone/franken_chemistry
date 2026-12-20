@@ -40,8 +40,9 @@ pub const REQUESTS_SCHEMA: &str = "fchem.lead-data-requests.v1";
 
 pub const REQUIRED_LEADS: [&str; 3] = ["palle-2023", "serrano-2021", "vevere-2025"];
 
-const USAGE: &str = "Usage: cargo xtask check-leads [--workspace-root PATH] [--log PATH] [--json] [-h|--help]\n\
+const USAGE: &str = "Usage: cargo xtask check-leads [--workspace-root PATH] [--verify-sent] [--log PATH] [--json] [-h|--help]\n\
   --workspace-root PATH  workspace root containing data/chemreg/leads (default: repo root)\n\
+  --verify-sent          refuse exit 0 while any required lead remains QUEUED without an owner ADR-* disposition (BD-561.09)\n\
   --log PATH             write §56.0 non-journey JSON lines for G-DATA-95 arms\n\
   --json                 emit a single JSON verdict document on stdout\n";
 
@@ -554,6 +555,11 @@ fn parse_report(file: &str, raw: &str, findings: &mut Vec<LeadFinding>) -> Optio
 /// Evaluate `data/chemreg/leads/`, `data/chemreg/rights/`, and `data/chemreg/source-register.toml`
 /// under `root` against `BD-561` / `G-DATA-95`.
 pub fn evaluate_workspace(root: &Path) -> Result<LeadsCheckReport, String> {
+    evaluate_workspace_with_options(root, false)
+}
+
+/// Evaluate `data/chemreg/leads/`, optionally refusing `QUEUED` author requests lacking an owner `ADR-*` disposition (`BD-561.09`).
+pub fn evaluate_workspace_with_options(root: &Path, verify_sent: bool) -> Result<LeadsCheckReport, String> {
     let leads_dir = root.join("data/chemreg/leads");
     if !std::fs::symlink_metadata(&leads_dir).is_ok_and(|m| m.is_dir()) {
         return Err(format!("missing leads directory `{}`", leads_dir.display()));
@@ -1169,6 +1175,10 @@ pub fn evaluate_workspace(root: &Path) -> Result<LeadsCheckReport, String> {
             let sent_on = str_val(t, "sent_on").unwrap_or("");
             let rseal = str_val(t, "report_seal").unwrap_or("");
             let req_items = str_val(t, "requested_items").unwrap_or("");
+            let owner_disp = str_val(t, "owner_disposition").unwrap_or("");
+            let valid_owner_adr = owner_disp
+                .strip_prefix("ADR-")
+                .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
             if !seen_reqs.insert(lid.clone()) {
                 findings.push(LeadFinding::new("completeness", "duplicate-author-request", &lid, "requests.toml", format!("duplicate request row for `{lid}`")));
             }
@@ -1187,7 +1197,17 @@ pub fn evaluate_workspace(root: &Path) -> Result<LeadsCheckReport, String> {
                 findings.push(LeadFinding::new("completeness", "bad-request-date", &lid, "requests.toml", format!("invalid drafted_on `{drafted_on}`")));
             }
             match status {
-                "QUEUED" if sent_on.is_empty() => {}
+                "QUEUED" if sent_on.is_empty() => {
+                    if verify_sent && !valid_owner_adr {
+                        findings.push(LeadFinding::new(
+                            "completeness",
+                            "lead-request-unsent",
+                            &lid,
+                            "requests.toml",
+                            format!("`--verify-sent` refuses QUEUED request for `{lid}` without an owner-signed `ADR-*` owner_disposition"),
+                        ));
+                    }
+                }
                 "QUEUED" => findings.push(LeadFinding::new("completeness", "queued-with-sent-date", &lid, "requests.toml", "QUEUED request must have empty sent_on")),
                 "SENT" | "RECEIVED" | "DECLINED" if is_valid_iso_date(sent_on) => {
                     if is_valid_iso_date(drafted_on) && sent_on < drafted_on {
@@ -1229,6 +1249,7 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
     let mut log_path: Option<PathBuf> = None;
     let mut json = false;
+    let mut verify_sent = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -1237,6 +1258,7 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
                 return 0;
             }
             "--json" => json = true,
+            "--verify-sent" => verify_sent = true,
             "--workspace-root" => {
                 i += 1;
                 let Some(v) = args.get(i) else {
@@ -1260,7 +1282,7 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         }
         i += 1;
     }
-    let report = match evaluate_workspace(&root) {
+    let report = match evaluate_workspace_with_options(&root, verify_sent) {
         Ok(r) => r,
         Err(e) => {
             let _ = writeln!(stderr, "error: check-leads: {e}");

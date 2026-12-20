@@ -6,6 +6,8 @@
 //! repository under `CARGO_TARGET_TMPDIR` (never the workspace's `.git`).
 
 mod ratchet_support;
+#[path = "ci_support/scratch_git.rs"]
+mod scratch_git;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -839,6 +841,9 @@ fn git_in(dir: &std::path::Path, args: &[&str], stdin: Option<&str>) -> String {
 
 #[test]
 fn an_unreadable_base_file_is_an_error_never_an_empty_base() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     // A base commit whose tree lists the tolerance file but whose blob is missing (a partial clone, a damaged object
     // store). Reading it as "absent at the base" would make every entry new and skip every diff rule.
     let repo = scratch("cgr05-missing-blob");
@@ -915,6 +920,9 @@ fn xtask_git_env(
 
 #[test]
 fn a_workspace_root_below_its_git_root_is_refused_for_a_base_rev() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     // An exported copy of the repository under its own `target/` (the observed case): there `git ls-tree` lists only
     // the export's part of the tree, so the base file looked absent, every entry new and every diff rule skipped.
     let repo = scratch("cgr05-nested-root");

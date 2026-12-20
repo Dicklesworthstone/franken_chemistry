@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::loc::records::UtcDate;
 
-use super::{FREEZE_DAYS, JourneyCoverageInput};
+use super::{FREEZE_DAYS, JourneyCoverageInput, WARN_DAYS};
 
 /// Rule identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,6 +65,28 @@ impl fmt::Display for Finding {
     }
 }
 
+/// Non-blocking early warning emitted when a non-exempt crate reaches `WARN_DAYS..FREEZE_DAYS`
+/// (`10..14`) days without genuine journey exercise (`KILL-WEDGE-10`, BD-068.12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApproachingFreezeWarning {
+    pub crate_name: String,
+    pub absent_days: i64,
+    pub days_remaining: i64,
+}
+
+impl fmt::Display for ApproachingFreezeWarning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "approaching-freeze (KILL-WEDGE-10): `{}` has {}d without genuine journey exercise ({}d remaining before day-{} freeze)",
+            self.crate_name,
+            self.absent_days,
+            self.days_remaining,
+            FREEZE_DAYS
+        )
+    }
+}
+
 /// Coverage verdict.
 #[derive(Debug, Clone, Default)]
 pub struct Verdict {
@@ -72,6 +94,7 @@ pub struct Verdict {
     pub exercised_crates: BTreeSet<String>,
     pub frozen_crates: BTreeSet<String>,
     pub linked_only_crates: BTreeSet<String>,
+    pub approaching_freeze: Vec<ApproachingFreezeWarning>,
     pub records: Vec<CrateRecord>,
     pub findings: Vec<Finding>,
 }
@@ -127,6 +150,13 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
             "re-enter a journey receipt's crates_exercised or obtain operator row ruling (BET-03)"
                 .to_owned();
         if absent_days < FREEZE_DAYS {
+            if absent_days >= WARN_DAYS {
+                v.approaching_freeze.push(ApproachingFreezeWarning {
+                    crate_name: c.name.clone(),
+                    absent_days,
+                    days_remaining: FREEZE_DAYS - absent_days,
+                });
+            }
             v.records.push(CrateRecord {
                 crate_name: c.name.clone(),
                 frozen: false,

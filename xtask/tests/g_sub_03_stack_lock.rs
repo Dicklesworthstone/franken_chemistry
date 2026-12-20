@@ -1220,3 +1220,115 @@ fn standalone_locks_follow_shared_production_edges() {
     )
     .unwrap();
 }
+
+/// BD-027.19: stale lockfiles / failed `cargo metadata --locked` loads report their root cause
+/// FIRST (before cascading path findings) while keeping all fail-closed findings visible and
+/// clearly distinguishing metadata failure from a wrong `.deps/` HEAD or spoofed path.
+#[test]
+fn bd_027_19_stale_lock_metadata_error_reported_before_cascading_path_findings() {
+    let probe_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+"#;
+    let mut good_heads = BTreeMap::new();
+    good_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
+    good_heads.insert("asupersync".to_owned(), "bbbb2222".to_owned());
+
+    // 1. Stale lockfile metadata failure: root-cause Rule::Format ("metadata") comes FIRST with
+    //    explicit stale Cargo.lock attribution; cascading LockRevMismatch remains fail-closed AND
+    //    cites "metadata load failed" rather than falsely blaming `.deps` HEAD.
+    let stale_err =
+        "cargo metadata --locked failed: the lock file Cargo.lock needs to be updated but --locked was passed";
+    let stale_v = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r003-thermochem".to_owned(),
+            meta: Err(stale_err.to_owned()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        }],
+    });
+    assert!(!stale_v.is_ok());
+    let first = &stale_v.findings[0];
+    assert_eq!(first.rule, Rule::Format);
+    assert_eq!(first.subject, "metadata");
+    assert!(
+        first.detail.contains("stale Cargo.lock prevents locked metadata load"),
+        "expected stale lock explanation first, got: {}",
+        first.detail
+    );
+    let path_findings: Vec<_> = stale_v
+        .findings
+        .iter()
+        .filter(|f| f.rule == Rule::LockRevMismatch)
+        .collect();
+    assert!(
+        !path_findings.is_empty(),
+        "fail-closed path findings must remain visible when metadata fails"
+    );
+    for pf in &path_findings {
+        assert!(
+            pf.detail.contains("metadata load failed") && pf.detail.contains("HEAD matches"),
+            "cascading path finding should cite metadata root cause: {}",
+            pf.detail
+        );
+    }
+
+    // 2. Non-stale generic missing-graph metadata error gets distinct "metadata unavailable" wording.
+    let missing_v = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r004-abinitio".to_owned(),
+            meta: Err("missing resolve graph".to_owned()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        }],
+    });
+    assert_eq!(missing_v.findings[0].rule, Rule::Format);
+    assert!(
+        missing_v.findings[0]
+            .detail
+            .contains("metadata unavailable"),
+        "expected distinct missing-graph explanation: {}",
+        missing_v.findings[0].detail
+    );
+
+    // 3. Separate wrong pin alongside failed metadata STILL reports DepsHead + mismatch wording!
+    let mut wrong_heads = good_heads.clone();
+    wrong_heads.insert("frankensim".to_owned(), "deadbeef".to_owned());
+    let wrong_pin_v = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r003-thermochem".to_owned(),
+            meta: Err(stale_err.to_owned()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: wrong_heads,
+        }],
+    });
+    assert!(wrong_pin_v.findings.iter().any(|f| f.rule == Rule::DepsHead));
+    assert!(wrong_pin_v.findings.iter().any(|f| {
+        f.rule == Rule::LockRevMismatch
+            && f.subject == "fs-qty"
+            && f.detail.contains("did not match the pin")
+    }));
+}

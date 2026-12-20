@@ -24,6 +24,8 @@ use xtask::upstream_audit::fetch::{
 use xtask::upstream_audit::{AuditOpts, run_audit};
 
 mod ci_support;
+#[path = "ci_support/scratch_git.rs"]
+mod scratch_git;
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -165,6 +167,9 @@ fn write_fake_br(dir: &Path, should_fail: bool) -> (PathBuf, PathBuf) {
 /// untracked file fails `Rule::Integrity`.
 #[test]
 fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let root = ci_support::scratch("arm_a");
     let clone_dir = root.join(".deps/frankensim");
     let rev = init_sample_repo(&clone_dir, "pub fn qty() -> u64 { 1 }\n");
@@ -429,6 +434,9 @@ fn g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks() {
 /// byte-identical; no change creates no bead; failing `br create` fails audit cleanly.
 #[test]
 fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immutable() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let root = ci_support::scratch("arm_b");
     let upstream = root.join("upstream-frankensim");
     let pinned_rev = init_sample_repo(&upstream, "pub fn qty() -> u64 { 1 }\n");
@@ -612,6 +620,9 @@ fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immuta
 /// unreachable-pin diff fail-closed, and `adapters/mcp` scope normalization.
 #[test]
 fn g_sub_105_hardening_regressions() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let root = ci_support::scratch("hardening");
 
     // 1. Non-git directory under `.deps/<sibling>` listed in `upstream.lock` must fail closed.
@@ -813,6 +824,9 @@ fn g_sub_105_hardening_regressions() {
 
 #[test]
 fn g_sub_105_constellation_sibling_staging_and_v0_crate_scoping() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let root = ci_support::scratch("constellation");
 
     // 1. Fixture sibling repository staged strictly into `<scratch_parent>/<lib>` at exact pin.

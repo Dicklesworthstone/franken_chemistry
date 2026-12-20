@@ -11,6 +11,7 @@
 //! [`enumeration`] is INV-SUB-06's enumeration ratchet (BD-025.02), `cargo xtask check-ratchet`, with its own rule
 //! slugs (`inv-sub-06/…`) and finding type.
 
+pub mod beads_hygiene;
 pub mod bignum;
 pub mod binomial;
 pub mod cli;

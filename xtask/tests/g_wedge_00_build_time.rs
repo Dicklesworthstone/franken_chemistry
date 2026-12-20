@@ -589,3 +589,79 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
             .contains("relative path inside workspace root")
     );
 }
+
+/// BD-069.06: exact millisecond boundaries (`59_999`, `60_000`, `60_001`, `90_000`, `90_001`),
+/// planted `full=95.0s / exclude_xtask=35.0s` anti-disguise attribution, and stale-SHA freshness refusal.
+#[test]
+fn bd_069_06_threshold_boundaries_xtask_drag_and_sha_freshness() {
+    use xtask::ci::build_time::{
+        MeasurementState, classify, classify_with_xtask_drag, validate_build_time_record_freshness,
+    };
+
+    // 1. Exact integer-millisecond boundary sweep under §54.0 rule 7.
+    let cases = [
+        (59_999, Band::TargetMet, false, TestDisposition::CriterionMet, PortfolioAction::Continue),
+        (60_000, Band::TargetMet, false, TestDisposition::CriterionMet, PortfolioAction::Continue),
+        (60_001, Band::TargetMissed, false, TestDisposition::CriterionNotMet, PortfolioAction::Continue),
+        (90_000, Band::TargetMissed, false, TestDisposition::CriterionNotMet, PortfolioAction::Continue),
+        (90_001, Band::KillFired, true, TestDisposition::CriterionNotMet, PortfolioAction::Stop),
+    ];
+    for (ms, band, fired, disp, action) in cases {
+        let o = classify(&MeasurementState::MeasuredMs(ms));
+        assert_eq!(o.band, band, "ms={ms}");
+        assert_eq!(o.fired, fired, "ms={ms}");
+        assert_eq!(o.test_disposition, disp, "ms={ms}");
+        assert_eq!(o.scientific_conclusion, ScientificConclusion::Inconclusive, "ms={ms}");
+        assert_eq!(o.portfolio_action, action, "ms={ms}");
+        assert_eq!(o.fallback.is_some(), fired, "ms={ms}");
+    }
+
+    // 2. Planted 1: full_workspace = 95.0 s, exclude_xtask = 35.0 s -> MUST fire KILL-WEDGE-01
+    //    while accurately reporting xtask_delta = 60.0 s (60_000 ms).
+    let (outcome, drag) = classify_with_xtask_drag(95_000, 35_000);
+    assert!(outcome.fired, "95.0s full workspace MUST fire KILL-WEDGE-01");
+    assert_eq!(outcome.band, Band::KillFired);
+    assert_eq!(outcome.test_disposition, TestDisposition::CriterionNotMet);
+    assert_eq!(outcome.portfolio_action, PortfolioAction::Stop);
+    assert_eq!(drag.xtask_delta_ms, 60_000);
+    assert!(
+        outcome.detail.contains("exclude_xtask=35000 ms")
+            && outcome.detail.contains("xtask_delta=60000 ms"),
+        "detail must preserve attribution: {}",
+        outcome.detail
+    );
+
+    // Planted disguise attempt: using exclude_xtask_ms (35_000) as `value_ms` while full is 95_000 -> REJECTED!
+    let disguised_json = format!(
+        r#"{{"value_ms":35000,"commit":"{}","outcome_log":"PASS","xtask_drag":{},"kill_wedge_01":{}}}"#,
+        "a".repeat(40),
+        drag.to_json_object(),
+        classify(&MeasurementState::MeasuredMs(35_000)).to_json_object()
+    );
+    let disguised = parse_json(&disguised_json).unwrap();
+    assert!(
+        validate_kill_wedge_01_json(&disguised)
+            .unwrap_err()
+            .contains("exclude-xtask timing cannot replace"),
+        "disguised exclude_xtask record must fail validation"
+    );
+
+    // 3. Planted 2: stale commit SHA in `build_time_record.json` -> fails freshness validator;
+    //    matching commit SHA -> passes!
+    let candidate = "b".repeat(40);
+    let stale = "a".repeat(40);
+    let fresh_json = format!(
+        r#"{{"value_ms":95000,"commit":"{candidate}","outcome_log":"FAIL","xtask_drag":{},"kill_wedge_01":{}}}"#,
+        drag.to_json_object(),
+        outcome.to_json_object()
+    );
+    let stale_json = fresh_json.replace(&candidate, &stale);
+    validate_build_time_record_freshness(&parse_json(&fresh_json).unwrap(), &candidate)
+        .expect("matching candidate commit passes freshness validation");
+    assert!(
+        validate_build_time_record_freshness(&parse_json(&stale_json).unwrap(), &candidate)
+            .unwrap_err()
+            .contains("stale build_time_record.json"),
+        "stale commit SHA must fail freshness validation"
+    );
+}

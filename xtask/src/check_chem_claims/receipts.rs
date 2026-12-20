@@ -498,7 +498,7 @@ fn project(path: &str, bytes: &[u8]) -> Vec<u8> {
     bytes.to_vec()
 }
 
-fn files_under(root: &Path, rel: &str) -> Result<Vec<String>, String> {
+pub(crate) fn files_under(root: &Path, rel: &str) -> Result<Vec<String>, String> {
     let p = root.join(rel.trim_end_matches('/'));
     if rel.ends_with('/') {
         let mut out = Vec::new();

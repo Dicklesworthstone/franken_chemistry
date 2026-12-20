@@ -1,0 +1,44 @@
+# Pinned `.deps/frankensim/` sync-overlay manifest (BD-027.30; docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md).
+#
+# Records the exact four files inside `.deps/frankensim/` that remote `rch` worker sync omits because of:
+#   1. Virtual-workspace closure sync (`[workspace]` without `[package]`): 3 non-crate root/data files (6,991 B total).
+#   2. Default `--exclude=target` rule: 1 Rust source file in a directory literally named `target/` (12,982 B).
+#
+# Protected by `registries/non_deletion.toml` (`extractor = "toml-rows"`, `rows = ["overlay:path"]`) and verified
+# by `cargo xtask check-probe-sync` (`xtask/src/check_stack_lock/probe_sync.rs`).
+
+schema = "fchem.probe-sync-overlay.v1"
+foundation = "FD-01"
+frankensim_rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+
+[[overlay]]
+path = ".deps/frankensim/constellation.lock"
+bytes = 1947
+sha256 = "6f1241fcbd72c8f6da6d877cf1bb5d6ba9c2d9c092ee201580c8f686f9b8d788"
+blake3 = "b3:b5fa60c9185817f42b83395fa3ee1c1a380bf4bdc3af3ec7caa8b08b915d717b"
+reason = "rch-virtual-workspace-root-file"
+reader = "crates/fs-la/build.rs:494"
+
+[[overlay]]
+path = ".deps/frankensim/data/matdb/seed-v1/breath-woodwind-exhaled-coltman1966-nederveen1969/manifest.tsv"
+bytes = 696
+sha256 = "7479fb5b24db29dd3be4d819537d7f76d63f09750241f78fa89bc00ecb3b83d4"
+blake3 = "b3:7a2aac0b32a7982901e60f26dc50af750319689b63e074027eb5f37dcb50edf9"
+reason = "rch-virtual-workspace-data-file"
+reader = "crates/fs-material/src/gas_species/input.rs:387"
+
+[[overlay]]
+path = ".deps/frankensim/data/matdb/seed-v1/breath-woodwind-exhaled-coltman1966-nederveen1969/properties.tsv"
+bytes = 4348
+sha256 = "d8dce35d354c0a6c443eb351fb2324273eb6b0f83a0b7816105e400434b3256e"
+blake3 = "b3:1d36e63cd8523bfb50712053444ee1df72f719aa613e1d6f5ba776dd73029893"
+reason = "rch-virtual-workspace-data-file"
+reader = "crates/fs-material/src/gas_species/input.rs:390"
+
+[[overlay]]
+path = ".deps/frankensim/crates/fs-material/src/comminution/kinetics/target/tests.rs"
+bytes = 12982
+sha256 = "fb10736ef9240d6d70f60bfabf10fc49bbdd9c8272d9aa3d2965eafcc412028d"
+blake3 = "b3:aae4f05101fd050b169cc72e149440ffd200dda1c35eb70648053993d91d1604"
+reason = "rch-default-exclude-target-dir"
+reader = "crates/fs-material/src/comminution/kinetics/mod.rs"

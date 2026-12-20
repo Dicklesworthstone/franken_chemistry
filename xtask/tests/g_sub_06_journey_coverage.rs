@@ -692,3 +692,214 @@ fn bd_027_36_fail_on_frozen_names_every_stale_crate() {
     assert_eq!(code, 0, "{text}");
     assert!(text.contains("0 frozen"), "{text}");
 }
+
+/// BD-027.36 honest arm: evaluate the real `ledger/journeys/` receipts on disk at 2026-12-19 using
+/// each receipt's companion `.jsonl` run date (`ts`), proving all 5 previously frozen crates are
+/// genuinely exercised and `frozen_crates` is empty (`0 frozen`) across all 13 M0 crates.
+#[test]
+fn bd_027_36_fresh_ledger_receipts_unfreeze_all_exercised_m0_crates() {
+    let ws = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let ledger = ws.join("ledger/journeys");
+    let mut receipts = Vec::new();
+    for jid in ["J-A-01", "J-B-01", "J-B-02"] {
+        let dir = ledger.join(jid);
+        for entry in std::fs::read_dir(&dir).expect("read journey ledger dir") {
+            let path = entry.expect("dir entry").path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let raw = std::fs::read_to_string(&path).expect("read receipt");
+            let log_path = path.with_extension("jsonl");
+            let fallback = if log_path.is_file() {
+                let log_text = std::fs::read_to_string(&log_path).expect("read log");
+                log_text
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .filter_map(|l| {
+                        let (_, rest) = l.split_once("\"ts\":\"")?;
+                        rest.get(..10).and_then(|s| UtcDate::parse(s).ok())
+                    })
+                    .max()
+                    .expect("log must have ts")
+            } else {
+                d("2026-12-04")
+            };
+            let rel = path.strip_prefix(&ws).unwrap_or(&path).to_string_lossy();
+            receipts.push(parse_receipt(&rel, &raw, fallback).expect("parse receipt"));
+        }
+    }
+    assert!(
+        receipts.iter().any(|r| r.recorded_on >= d("2026-12-19")),
+        "expected fresh 2026-12-19 receipts in ledger/journeys/"
+    );
+
+    let base_api = extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn a() {}\n".into())]);
+    let mk = |name: &str, exempt: bool, created: &str| CrateCoverageInput {
+        name: name.to_owned(),
+        exempt_14d_freeze: exempt,
+        created_on: d(created),
+        base_pub_items: base_api.clone(),
+        candidate_pub_items: base_api.clone(),
+        positive_loc_non_test_change: false,
+        has_recorded_debt_fix: false,
+    };
+    let crates = vec![
+        mk("fchem-admit", false, "2026-11-20"),
+        mk("fchem-claim", false, "2026-11-20"),
+        mk("fchem-elements", false, "2026-11-20"),
+        mk("fchem-formula", false, "2026-11-20"),
+        mk("fchem-formulation", false, "2026-11-20"),
+        mk("fchem-molgraph", false, "2026-11-20"),
+        mk("fchem-packs", false, "2026-11-20"),
+        mk("fchem-polymer", false, "2026-11-20"),
+        mk("fchem-registry", false, "2026-11-20"),
+        mk("fchem-runtime", false, "2026-11-20"),
+        mk("fchem-specimen", false, "2026-11-20"),
+        mk("fchem-vv", true, "2026-11-20"),
+        mk("fchem-xcheck", false, "2026-12-15"),
+    ];
+    let v = evaluate(&JourneyCoverageInput {
+        eval_date: d("2026-12-19"),
+        receipts,
+        crates,
+    });
+    assert!(v.is_ok(), "unexpected findings: {:?}", v.findings);
+    assert!(
+        v.frozen_crates.is_empty(),
+        "expected 0 frozen crates with fresh 2026-12-19 receipts, got {:?}",
+        v.frozen_crates
+    );
+    for unfrozen in [
+        "fchem-elements",
+        "fchem-formulation",
+        "fchem-molgraph",
+        "fchem-packs",
+        "fchem-polymer",
+        "fchem-xcheck",
+    ] {
+        assert!(
+            v.exercised_crates.contains(unfrozen),
+            "M0 crate {unfrozen} must be genuinely exercised in fresh receipts"
+        );
+    }
+    assert_eq!(
+        v.exercised_crates.len(),
+        12,
+        "all 12 non-exempt M0 crates must be exercised (fchem-vv exempt), got {:?}",
+        v.exercised_crates
+    );
+}
+
+/// BD-068.13: planted 10-day `approaching-freeze` warning boundary (9d/10d/11d/13d/14d),
+/// planted span-only & link-only `fchem-xcheck` rejection per BD-068.03, and CLI JSON output.
+#[test]
+fn bd_068_13_ten_day_warning_and_planted_span_only_xcheck_rejection() {
+    let base_api = extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn a() {}\n".into())]);
+    let mk = |name: &str, created: &str| CrateCoverageInput {
+        name: name.to_owned(),
+        exempt_14d_freeze: false,
+        created_on: d(created),
+        base_pub_items: base_api.clone(),
+        candidate_pub_items: base_api.clone(),
+        positive_loc_non_test_change: false,
+        has_recorded_debt_fix: false,
+    };
+
+    // 1. Boundary sweep: 9d -> no warning; 10d/11d/13d -> non-blocking warning naming crate + days
+    //    remaining; 14d -> frozen (moved out of approaching_freeze into frozen_crates).
+    let receipt_day = d("2026-12-01");
+    let genuine_receipt = parse_receipt(
+        "j-b-01/genuine.json",
+        r#"{
+          "recorded_on": "2026-12-01",
+          "crates_linked": ["fchem-xcheck"],
+          "crates_exercised": ["fchem-xcheck"],
+          "stages": [
+            {
+              "id": "stoichiometry",
+              "produced": ["stoichiometry_admission"],
+              "consumed": [
+                {"crate": "fchem-xcheck", "into": "quantity"}
+              ]
+            }
+          ]
+        }"#,
+        receipt_day,
+    )
+    .unwrap();
+
+    for (eval_s, want_warn_remaining, want_frozen) in [
+        ("2026-12-10", None, false),    // 9d: quiet
+        ("2026-12-11", Some(4), false), // 10d: 4d remaining
+        ("2026-12-12", Some(3), false), // 11d: 3d remaining (exact BD-068.13 arm)
+        ("2026-12-14", Some(1), false), // 13d: 1d remaining
+        ("2026-12-15", None, true),     // 14d: frozen
+    ] {
+        let v = evaluate(&JourneyCoverageInput {
+            eval_date: d(eval_s),
+            crates: vec![mk("fchem-xcheck", "2026-11-20")],
+            receipts: vec![genuine_receipt.clone()],
+        });
+        assert!(v.is_ok(), "untouched crate never fails merge at {eval_s}");
+        assert_eq!(v.frozen_crates.contains("fchem-xcheck"), want_frozen, "{eval_s}");
+        match want_warn_remaining {
+            Some(rem) => {
+                assert_eq!(v.approaching_freeze.len(), 1, "{eval_s}");
+                let w = &v.approaching_freeze[0];
+                assert_eq!(w.crate_name, "fchem-xcheck");
+                assert_eq!(w.days_remaining, rem);
+                let rendered = xtask::check_journey_coverage::render(&v, false);
+                assert!(
+                    rendered.contains("approaching-freeze")
+                        && rendered.contains("fchem-xcheck")
+                        && rendered.contains(&format!("{rem}d remaining")),
+                    "rendered text missing warning detail: {rendered}"
+                );
+            }
+            None => assert!(
+                v.approaching_freeze.is_empty(),
+                "unexpected warning at {eval_s}: {:?}",
+                v.approaching_freeze
+            ),
+        }
+    }
+
+    // 2. Planted span-only & link-only `fchem-xcheck` receipt MUST NOT count as genuine exercise
+    //    (freezes at 14d despite appearing in `crates_linked` and `crates_exercised` with a span!).
+    let spoofed_receipt = parse_receipt(
+        "j-b-01/span_only_xcheck.json",
+        r#"{
+          "recorded_on": "2026-12-18",
+          "crates_linked": ["fchem-xcheck"],
+          "crates_exercised": ["fchem-xcheck"],
+          "stages": [
+            {
+              "id": "stoichiometry",
+              "produced": ["stoichiometry_admission"],
+              "consumed": [
+                {"crate": "fchem-xcheck", "into": "span"}
+              ]
+            }
+          ]
+        }"#,
+        d("2026-12-18"),
+    )
+    .unwrap();
+    assert!(
+        !spoofed_receipt.genuinely_exercised.contains("fchem-xcheck"),
+        "span-only fchem-xcheck MUST be rejected by parse_receipt"
+    );
+    let spoofed_verdict = evaluate(&JourneyCoverageInput {
+        eval_date: d("2026-12-19"),
+        crates: vec![mk("fchem-xcheck", "2026-12-01")],
+        receipts: vec![spoofed_receipt],
+    });
+    assert!(
+        spoofed_verdict.frozen_crates.contains("fchem-xcheck"),
+        "span-only fchem-xcheck receipt MUST still freeze at 18d"
+    );
+    assert!(
+        spoofed_verdict.linked_only_crates.contains("fchem-xcheck"),
+        "span-only fchem-xcheck must remain linked-only"
+    );
+}

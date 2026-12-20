@@ -328,3 +328,24 @@ rows = ["symbol"]
 [[registry]]
 path = "crates/fchem-xcheck/data/SOURCES.md"
 extractor = "md-outline"
+
+[[registry]]
+# BD-027.30: pinned .deps/frankensim/ overlay files omitted by rch virtual-workspace sync or --exclude=target.
+path = "registries/probe_sync_overlay.toml"
+extractor = "toml-rows"
+rows = ["overlay:path"]
+producer = "xtask/src/check_stack_lock/probe_sync.rs"
+
+[[registry]]
+# FW-71.05: mechanical Rust-to-Lean source-hash pins for formal/FChem/*.lean.
+path = "formal/rust_source_pins.toml"
+extractor = "toml-rows"
+rows = ["pin:rust_path"]
+producer = "xtask/src/check_contracts/formal_pins.rs"
+
+[[registry]]
+# BD-063.10: Constructive Verifying-Trace fchem-exec-input-v1 gate input declarations.
+path = "registries/gate_inputs.toml"
+extractor = "toml-rows"
+rows = ["gate:id"]
+producer = "xtask/src/check_chem_claims/receipts.rs"

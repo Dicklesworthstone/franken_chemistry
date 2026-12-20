@@ -18,6 +18,12 @@ allowed = [
     "kill",
     "ps",
     "timeout",
+    # BD-027.33: `df -kP <path>` reads free space for the infra preflight (std has no statvfs, and FFI is barred).
+    "df",
+    # BD-603.13: `strace -f -y` records the files a qualification run opens; `rustc --print sysroot` names the
+    # toolchain root those reads may come from.
+    "strace",
+    "rustc",
 ]
 
 # Chemistry / oracle binaries forbidden outside `tests/oracles/` (G-SUB-11).

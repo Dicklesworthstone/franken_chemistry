@@ -8,13 +8,13 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::aggregate::{MAX_JOBS, Outcome, TAIL_LINES};
 use super::lanes::{self, Lane};
 use super::registry::{self, Kind};
-use super::run::{LaneConfig, LaneReport, run_lane};
+use super::run::{LaneCachePolicy, LaneConfig, LaneReport, run_lane_with_cache};
 use crate::journey::b3;
 use crate::{next_arg, next_path};
 
@@ -39,6 +39,10 @@ Options:
   --xtask PATH           the xtask binary checks run as (default: this binary)
   --cargo PATH           the cargo that runs batteries and arm suites (default: cargo, the rch shim)
   --sbh PATH             the sbh of the heavy-lane disk preflight (default: sbh)
+  --strict-infra         fail the lane immediately if check-infra-preflight reports warn or fail
+  --no-cache             bypass the closure-keyed rustdoc cache (cold qualification run)
+  --cache-max-mib N      S3-FIFO byte cap for rustdoc-cache in MiB (default 2048)
+  --cache-dir PATH       explicit cache directory for stratified metadata and rustdoc caches
   -h, --help             show this message
 ";
 
@@ -184,6 +188,8 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         (PathBuf::from("cargo"), PathBuf::from("sbh"), None, false);
     let mut phase = "M0".to_owned();
     let mut emit_log = false;
+    let mut strict_infra = false;
+    let mut cache_policy = LaneCachePolicy::from_env();
     let mut i = 0usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -198,6 +204,23 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             "--emit-log" => {
                 emit_log = true;
                 i += 1;
+            }
+            "--strict-infra" => {
+                strict_infra = true;
+                i += 1;
+            }
+            "--no-cache" => {
+                cache_policy.no_cache = true;
+                i += 1;
+            }
+            "--cache-max-mib" => {
+                let v = next_arg(args, &mut i, "--cache-max-mib")?;
+                cache_policy.cache_max_mib = v
+                    .parse()
+                    .map_err(|_| format!("`--cache-max-mib {v}` is not a number\n\n{USE}"))?;
+            }
+            "--cache-dir" => {
+                cache_policy.cache_dir = next_path(args, &mut i, "--cache-dir")?;
             }
             "--lane" => {
                 let v = next_arg(args, &mut i, "--lane")?;
@@ -277,6 +300,23 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     };
     let out_root = std::path::absolute(out_root.unwrap_or_else(|| root.clone()))
         .map_err(|e| format!("output root: {e}"))?;
+    if lane == Lane::Merge {
+        let ssd = std::env::var_os("BUILD_SSD")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        let pre = super::infra_preflight::run_live_preflight(
+            &root,
+            ssd.as_deref(),
+            Some(sbh.as_path()),
+            Some(Path::new("rch")),
+            super::infra_preflight::PreflightThresholds::default(),
+        );
+        let _ = write!(out, "{}", pre.to_text());
+        if strict_infra && pre.exit_code(true) != 0 {
+            let _ = write!(err, "{}", pre.to_text());
+            return Ok(1);
+        }
+    }
     let git_rev = Some(crate::journey::run_log::git_rev())
         .filter(|r| r != crate::journey::run_log::UNRECORDED_REV);
     let cfg = LaneConfig {
@@ -294,7 +334,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         only,
         phase,
     };
-    let report = run_lane(&cfg);
+    let report = run_lane_with_cache(&cfg, &cache_policy);
     let (text_out, text_err) = report_text(&report);
     let _ = write!(out, "{text_out}");
     let _ = write!(err, "{text_err}");

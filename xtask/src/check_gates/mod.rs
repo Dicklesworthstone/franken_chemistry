@@ -40,6 +40,8 @@ use crate::journey::run_log::RunLine;
 use crate::json::{JsonValue, parse_json_strict};
 use crate::registry_toml::{TomlValue, parse_toml};
 
+pub mod exec_inputs;
+
 #[cfg(test)]
 mod measurement_events;
 
@@ -65,11 +67,15 @@ pub const G_RUNG_01_COMPONENTS: [&str; 5] = [
 ];
 
 const USAGE: &str = "Usage: cargo xtask check-gates [--workspace-root PATH] [--target-rev SHA40] \
-[--branch single-isa|dual-isa] [--strict-m0] [--log PATH] [--json] [-h|--help]\n\
+[--branch single-isa|dual-isa] [--strict-m0] [--require-exact-commit] [--receipt-store PATH] \
+[--dump-exec-inputs] [--log PATH] [--json] [-h|--help]\n\
   --workspace-root PATH       workspace root (default: repo root)\n\
   --target-rev SHA40          40-hex candidate commit required for non-stale gate_evidence\n\
   --branch single-isa|dual-isa  ISA branch for G-VV-CG5-02 cross-ISA arm (default: single-isa)\n\
   --strict-m0                 fail closed unless all 29 M0 gates and G-RUNG-01 are CriterionMet\n\
+  --require-exact-commit      disable fchem-exec-input-v1 digest reuse (milestone snapshots)\n\
+  --receipt-store PATH        content-addressed store for ledger:b3:<hex> receipt refs\n\
+  --dump-exec-inputs          emit canonical fchem-exec-input-v1 five-digest JSON for all declared gates\n\
   --log PATH                  write §56.0 non-journey JSON lines (BD-063.01 / .05 / .06)\n\
   --json                      emit JSON report on stdout\n";
 
@@ -700,6 +706,15 @@ fn expected_exit_and_month(phase: &str) -> Option<(&'static str, i64)> {
 /// Evaluate the 74-row G-VV CG staging register, cross-file parity, `fchem-claims.json`
 /// `gate_evidence` entries, and `G-RUNG-01` bundle record under `root`.
 pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesCheckReport, String> {
+    evaluate_workspace_with_reuse(root, opts, &exec_inputs::ExecInputReusePolicy::default())
+}
+
+/// Evaluate under an explicit §49.3 rule-2 `fchem-exec-input-v1` reuse policy (`BD-063.10`).
+pub fn evaluate_workspace_with_reuse(
+    root: &Path,
+    opts: &GateCheckOptions,
+    reuse: &exec_inputs::ExecInputReusePolicy,
+) -> Result<GatesCheckReport, String> {
     if let Some(ref rev) = opts.target_rev
         && !is_sha40(rev)
     {
@@ -886,8 +901,10 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
     input_digests.insert("fchem_claims".to_owned(), format!("b3:{}", b3::hex(&b3::hash(claims_raw.as_bytes()))));
     let claims_val = parse_json_strict(&claims_raw).map_err(|e| format!("parse fchem-claims.json: {e}"))?;
     let mut evidence_map: BTreeMap<String, EvidenceRecord> = BTreeMap::new();
+    let mut last_runs: BTreeMap<String, String> = BTreeMap::new();
     let mut g_rung_01_declared: Option<String> = None;
     let mut round_trip_rec: Option<EvidenceRecord> = None;
+    let mut round_trip_last_run: Option<String> = None;
     let Some(root_obj) = claims_val.as_object() else {
         return Err("fchem-claims.json root must be a JSON object".to_owned());
     };
@@ -921,6 +938,9 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
                         match rec_obj.get("round_trip") {
                             None | Some(JsonValue::Null) => {}
                             Some(JsonValue::Object(rt_obj)) => {
+                                if let Some(lr) = rt_obj.get("last_run").and_then(JsonValue::as_str) {
+                                    round_trip_last_run = Some(lr.to_owned());
+                                }
                                 round_trip_rec = Some(parse_evidence_json(rt_obj));
                             }
                             Some(_) => {
@@ -958,6 +978,9 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
                             findings.push(GateFinding::new("bundle", "g-rung-01-missing-components", "G-RUNG-01", "G-RUNG-01 record must list its 5 component gate IDs"));
                         }
                     } else {
+                        if let Some(lr) = rec_obj.get("last_run").and_then(JsonValue::as_str) {
+                            last_runs.insert(gid.clone(), lr.to_owned());
+                        }
                         evidence_map.insert(gid.clone(), parse_evidence_json(rec_obj));
                     }
                 }
@@ -965,6 +988,12 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
             _ => findings.push(GateFinding::new("evidence", "bad-gate-evidence-map", "*", "top-level gate_evidence must be a JSON object")),
         }
     }
+
+    let gate_decls = if opts.target_rev.is_some() && !reuse.require_exact_commit {
+        exec_inputs::load_gate_inputs(root)?
+    } else {
+        None
+    };
 
     let has_single_isa = std::fs::symlink_metadata(root.join(SINGLE_ISA_RECORD)).is_ok_and(|m| m.is_file());
     let m0_id_set: BTreeSet<&str> = rows
@@ -997,10 +1026,25 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
         if row.live_phase != "M0" {
             continue;
         }
+        let rec = evidence_map.get(&row.id);
+        let mut eff_target = opts.target_rev.as_deref();
+        if let (Some(want), Some(r), Some(lr), Some(decls)) = (
+            opts.target_rev.as_deref(),
+            rec,
+            last_runs.get(&row.id),
+            gate_decls.as_ref(),
+        ) && r.commit != want
+        {
+            match exec_inputs::verify_reusable_receipt(root, &row.id, lr, want, decls, reuse) {
+                Ok(true) => eff_target = None,
+                Ok(false) => {}
+                Err(msg) => findings.push(GateFinding::new("evidence", "invalid-reuse-receipt", &row.id, msg)),
+            }
+        }
         let (disp, mut ef) = classify_gate_evidence(
             &row.id,
-            evidence_map.get(&row.id),
-            opts.target_rev.as_deref(),
+            rec,
+            eff_target,
             opts.branch,
             has_single_isa,
         );
@@ -1033,10 +1077,24 @@ pub fn evaluate_workspace(root: &Path, opts: &GateCheckOptions) -> Result<GatesC
         m0_dispositions.insert(row.id.clone(), disp);
     }
 
+    let mut rt_target = opts.target_rev.as_deref();
+    if let (Some(want), Some(r), Some(lr), Some(decls)) = (
+        opts.target_rev.as_deref(),
+        round_trip_rec.as_ref(),
+        round_trip_last_run.as_deref(),
+        gate_decls.as_ref(),
+    ) && r.commit != want
+    {
+        match exec_inputs::verify_reusable_receipt(root, "G-RUNG-01", lr, want, decls, reuse) {
+            Ok(true) => rt_target = None,
+            Ok(false) => {}
+            Err(msg) => findings.push(GateFinding::new("bundle", "invalid-reuse-receipt", "G-RUNG-01", msg)),
+        }
+    }
     let (rt_disp, mut rt_f) = classify_gate_evidence(
         "G-RUNG-01/round-trip",
         round_trip_rec.as_ref(),
-        opts.target_rev.as_deref(),
+        rt_target,
         opts.branch,
         has_single_isa,
     );
@@ -1137,6 +1195,11 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         .parent()
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
     let mut opts = GateCheckOptions::default();
+    let mut reuse = exec_inputs::ExecInputReusePolicy {
+        verify_git_ancestor: true,
+        ..exec_inputs::ExecInputReusePolicy::default()
+    };
+    let mut dump_exec_inputs = false;
     let mut log_path: Option<PathBuf> = None;
     let mut json = false;
     let mut i = 0;
@@ -1148,6 +1211,16 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
             }
             "--json" => json = true,
             "--strict-m0" => opts.strict_m0 = true,
+            "--require-exact-commit" => reuse.require_exact_commit = true,
+            "--dump-exec-inputs" => dump_exec_inputs = true,
+            "--receipt-store" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    let _ = writeln!(stderr, "`--receipt-store` requires a value\n{USAGE}");
+                    return 2;
+                };
+                reuse.receipt_store = Some(PathBuf::from(v));
+            }
             "--workspace-root" => {
                 i += 1;
                 let Some(v) = args.get(i) else {
@@ -1193,7 +1266,19 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         }
         i += 1;
     }
-    let mut report = match evaluate_workspace(&root, &opts) {
+    if dump_exec_inputs {
+        match exec_inputs::dump_exec_inputs_json(&root) {
+            Ok(doc) => {
+                let _ = writeln!(stdout, "{doc}");
+                return 0;
+            }
+            Err(e) => {
+                let _ = writeln!(stderr, "error: check-gates --dump-exec-inputs: {e}");
+                return 2;
+            }
+        }
+    }
+    let mut report = match evaluate_workspace_with_reuse(&root, &opts, &reuse) {
         Ok(r) => r,
         Err(e) => {
             let _ = writeln!(stderr, "error: check-gates: {e}");

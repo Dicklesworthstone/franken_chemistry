@@ -17,6 +17,7 @@
 //! nothing is found, 1 on any finding or refusal (an unreadable file or a missing rustdoc document is a refusal, so
 //! an arm that cannot run is never green), 2 on a usage error. One §56.0 line per package and rule goes to `--log`.
 
+pub mod cache;
 pub mod handle;
 pub mod lex;
 pub mod literal;
@@ -44,8 +45,8 @@ pub const BEAD_HANDLE: &str = "BD-023.02";
 pub const BEAD_PROMOTION: &str = "BD-023.03";
 
 const CLI_USE: &str = "Usage: cargo xtask check-color [--workspace-root PATH] [--metadata PATH] [--schedule PATH] \
-[--authority PATH] [--rustdoc-dir DIR] [--target-dir DIR] [--rules literal,handle,no-promotion,one-verifier] [--log PATH] \
-[--json] [-h|--help]\n";
+[--authority PATH] [--rustdoc-dir DIR] [--target-dir DIR] [--cache-dir DIR] [--cache-max-mib N] [--no-cache] \
+[--rules literal,handle,no-promotion,one-verifier] [--log PATH] [--json] [-h|--help]\n";
 
 /// What green does not prove, printed with every run.
 pub const NOT_CHECKED: &str = "NOT checked: colour minted by macro expansion, include!, build scripts or generated \
@@ -141,6 +142,12 @@ pub struct Options {
     pub schedule: PathBuf,
     /// `registries/authority_types.toml`.
     pub authority: PathBuf,
+    /// Optional rustdoc closure cache directory (defaults to `${RCH_TARGET_BASE:-<target_dir>}/rustdoc-cache`).
+    pub cache_dir: Option<PathBuf>,
+    /// Maximum S3-FIFO rustdoc cache size in MiB (BD-027.28; default 2048 MiB).
+    pub cache_max_mib: u64,
+    /// Bypass the rustdoc closure cache for cold-cache qualification runs.
+    pub no_cache: bool,
 }
 
 impl Options {
@@ -158,6 +165,9 @@ impl Options {
             target_dir: target.join("check-color"),
             schedule: root.join("registries/schedule.toml"),
             authority: root.join(no_promotion::CONFIG_PATH),
+            cache_dir: None,
+            cache_max_mib: cache::DEFAULT_CACHE_MAX_MIB,
+            no_cache: false,
         }
     }
 }
@@ -175,6 +185,8 @@ pub struct Report {
     pub numerical: Vec<String>,
     /// Every literal verdict (for tests).
     pub literal: Vec<literal::LiteralVerdict>,
+    /// Optional closure-cache resolution stats when closure caching ran.
+    pub cache_stats: Option<cache::CacheStats>,
 }
 
 impl Report {
@@ -329,10 +341,26 @@ pub fn run_literal_sources(
 
 fn load_docs(
     root: &Path,
+    meta: Option<&WorkspaceMetadata>,
     packages: &[Package],
     opts: &Options,
     r: &mut Report,
 ) -> Vec<(rustdoc::Doc, String)> {
+    if opts.rustdoc_dir.is_none()
+        && let Some(ws_meta) = meta
+    {
+        let cache_dir = opts
+            .cache_dir
+            .clone()
+            .unwrap_or_else(|| cache::CacheConfig::default_dir(&opts.target_dir));
+        let cfg = cache::CacheConfig::new(cache_dir, opts.cache_max_mib, opts.no_cache);
+        if let Ok((docs, stats)) = cache::resolve_docs_with(root, ws_meta, packages, &cfg, |p| {
+            rustdoc::generate(root, &p.name, &p.manifest, &opts.target_dir)
+        }) {
+            r.cache_stats = Some(stats);
+            return docs;
+        }
+    }
     let mut docs = Vec::new();
     for p in packages {
         let got = match &opts.rustdoc_dir {
@@ -640,6 +668,20 @@ fn run_verifier(
 /// # Errors
 /// An unreadable source tree, registry or configuration, or a log line the `check-log` reader refuses.
 pub fn run(root: &Path, packages: &[Package], opts: &Options) -> Result<Report, String> {
+    run_with_meta(root, None, packages, opts)
+}
+
+/// Run the selected rules over `packages` using `meta` for closure-keyed rustdoc caching and
+/// Salsa early cutoff (BD-027.28).
+///
+/// # Errors
+/// An unreadable source tree, registry or configuration, or a log line the `check-log` reader refuses.
+pub fn run_with_meta(
+    root: &Path,
+    meta: Option<&WorkspaceMetadata>,
+    packages: &[Package],
+    opts: &Options,
+) -> Result<Report, String> {
     let mut r = Report::default();
     if opts.literal {
         run_literal(packages, &mut r)?;
@@ -668,7 +710,7 @@ pub fn run(root: &Path, packages: &[Package], opts: &Options) -> Result<Report, 
     }
     let need_docs = opts.handle || opts.verifier || (opts.promotion && !numerical.is_empty());
     let (u, digests) = if need_docs {
-        let loaded = load_docs(root, packages, opts, &mut r);
+        let loaded = load_docs(root, meta, packages, opts, &mut r);
         let digests: Vec<String> = loaded.iter().map(|(_, d)| d.clone()).collect();
         (
             rustdoc::Universe::new(loaded.into_iter().map(|(d, _)| d).collect()),
@@ -703,6 +745,8 @@ pub fn run(root: &Path, packages: &[Package], opts: &Options) -> Result<Report, 
 pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
     let (mut root, mut meta_p, mut sched_p, mut auth_p) = (None, None, None, None);
     let (mut rustdoc_dir, mut target_dir, mut rules, mut log) = (None, None, None, None);
+    let (mut cache_dir, mut cache_max_mib, mut no_cache) =
+        (None, cache::DEFAULT_CACHE_MAX_MIB, false);
     let (mut json, mut i) = (false, 0);
     while i < args.len() {
         match args[i].as_str() {
@@ -714,12 +758,23 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
                 json = true;
                 i += 1;
             }
+            "--no-cache" => {
+                no_cache = true;
+                i += 1;
+            }
             "--workspace-root" => root = crate::next_path(args, &mut i, "--workspace-root")?,
             "--metadata" => meta_p = crate::next_path(args, &mut i, "--metadata")?,
             "--schedule" => sched_p = crate::next_path(args, &mut i, "--schedule")?,
             "--authority" => auth_p = crate::next_path(args, &mut i, "--authority")?,
             "--rustdoc-dir" => rustdoc_dir = crate::next_path(args, &mut i, "--rustdoc-dir")?,
             "--target-dir" => target_dir = crate::next_path(args, &mut i, "--target-dir")?,
+            "--cache-dir" => cache_dir = crate::next_path(args, &mut i, "--cache-dir")?,
+            "--cache-max-mib" => {
+                let raw = crate::next_arg(args, &mut i, "--cache-max-mib")?;
+                cache_max_mib = raw
+                    .parse()
+                    .map_err(|_| format!("invalid --cache-max-mib `{raw}`"))?;
+            }
             "--log" => log = crate::next_path(args, &mut i, "--log")?,
             "--rules" => rules = Some(crate::next_arg(args, &mut i, "--rules")?.to_owned()),
             f => {
@@ -764,6 +819,9 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         }
     }
     opts.rustdoc_dir = rustdoc_dir;
+    opts.cache_dir = cache_dir;
+    opts.cache_max_mib = cache_max_mib;
+    opts.no_cache = no_cache;
     if let Some(t) = target_dir {
         opts.target_dir = t;
     }
@@ -780,7 +838,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             root.display()
         ));
     }
-    let report = run(&root, &packages, &opts)?;
+    let report = run_with_meta(&root, Some(&meta), &packages, &opts)?;
     if let Some(p) = log {
         if let Some(par) = p.parent()
             && !par.as_os_str().is_empty()

@@ -91,6 +91,12 @@ Subcommands:
   integrate        Verify receipt + recomputed execution-input digest and atomically CAS-advance bare `main` (G-SUB-103, BD-603)
   plan             Typed `plan/spec/` compiler & scoped consequences (`plan check`), renderer (`plan render`), and capacity scheduler (`plan schedule`, BD-600/BD-601/BD-610)
   ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
+  check-infra-preflight  Read-only operational preflight: local disk vs 20 GiB sbh floor, $BUILD_SSD headroom, and rch fleet health (BD-027.33)
+  doctor                 Unified read-only diagnostic cockpit (< 10 s) with Cech 1-cocycle obstructions and Galaxy-Brain output (FW-71.01)
+  ldfi-audit             Lineage-Driven Fault Injection (LDFI) minimal cut-set dead-gate auditor and HDD shrinker (FW-72.01)
+  check-probe-sync       Verify probes, annex, admission-smoke path deps, .rchignore, and pinned .deps/frankensim/ sync overlay (BD-027.30)
+  check-formal-pins      Verify formal/rust_source_pins.toml BLAKE3 locks between transcribed Rust sources and formal/FChem/*.lean (FW-71.05)
+  check-beads-hygiene    Read-only beads queue hygiene check over .beads/issues.jsonl: dangling deps, closed-with-open-blocker, stale WIP, ready external-lab (BD-074.07)
   help             Show this subcommand list and exit 0
 ";
 
@@ -156,6 +162,12 @@ where
         "integrate" => dsr::integrate::run_cli(&items[1..], stdout, stderr),
         "plan" => plan::run_cli(&items[1..], stdout, stderr),
         "ci" => ci::cli::run_cli(&items[1..], stdout, stderr),
+        "check-infra-preflight" => ci::infra_preflight::run_cli(&items[1..], stdout, stderr),
+        "doctor" => ci::doctor::run_cli(&items[1..], stdout, stderr),
+        "ldfi-audit" => ci::ldfi::run_cli(&items[1..], stdout, stderr),
+        "check-probe-sync" => check_stack_lock::probe_sync::run_cli(&items[1..], stdout, stderr),
+        "check-formal-pins" => check_contracts::formal_pins::run_cli(&items[1..], stdout, stderr),
+        "check-beads-hygiene" => ratchet::beads_hygiene::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

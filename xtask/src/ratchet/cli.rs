@@ -745,10 +745,10 @@ pub fn run_check_non_deletion(
 
 // RCH excludes the Beads directory. Use only the candidate's tracked JSONL,
 // and reject a divergent local export instead of hiding it behind Git.
-fn committed_issues(root: &Path, rev: &str) -> Result<String, String> {
+pub(super) fn committed_issues(root: &Path, rev: &str) -> Result<String, String> {
     const ISSUES: &str = ".beads/issues.jsonl";
     if !crate::check_gates::is_sha40(rev) || resolve_rev(root, "HEAD")? != rev {
-        return Err("check-closures requires a full --target-rev matching HEAD".into());
+        return Err("a full --target-rev matching HEAD is required".into());
     }
     let entry = git(root, &["ls-tree", "-z", rev, "--", ISSUES])?;
     if !entry.starts_with(b"100644 blob ") {
@@ -943,10 +943,11 @@ pub fn run_check_closures(
     for f in v.findings() {
         let _ = writeln!(text, "  - {f}");
     }
+    let issues_digest = digest(issues_text.as_bytes());
     let json = format!(
         "{{\"ok\":{},\"gate\":\"G-VV-CGR-08\",\"issues\":{},\"dispositions\":{},\"closed_beads\":{closed},\"checked_dispositions\":{disp},\"eligible_incidents\":{eligible},\"attributed_catches\":{attributed},\"counts_written\":{},\"not_checked\":{},\"findings\":{}}}",
         v.is_ok(),
-        jstr(&digest(issues_text.as_bytes())),
+        jstr(&issues_digest),
         crate::opt_jstr(disp_digest.as_deref()),
         crate::opt_jstr(wrote.as_deref()),
         not_checked_json(&closures::NOT_CHECKED),
@@ -963,7 +964,7 @@ pub fn run_check_closures(
                         "FAIL"
                     })
                     .input("id", digest(c.id.as_bytes()))
-                    .input("issues", digest(issues_text.as_bytes()))
+                    .input("issues", issues_digest.clone())
                     .extra("subject", jstr(&c.id))
                     .extra("findings", findings_json(c.findings.iter()))
                     .render()?,
@@ -978,7 +979,7 @@ pub fn run_check_closures(
                     "FAIL"
                 })
                 .input("counts", digest(counts.as_bytes()))
-                .input("issues", digest(issues_text.as_bytes()))
+                .input("issues", issues_digest)
                 .extra("eligible_incidents", eligible.to_string())
                 .extra("attributed_catches", attributed.to_string())
                 .extra("findings", findings_json(v.file_findings.iter()))

@@ -38,7 +38,25 @@ fn scratch_ws(label: &str) -> PathBuf {
     let dir = ci_support::scratch(label);
     let real = repo_root();
     copy_dir(&real.join("data/chemreg"), &dir.join("data/chemreg"), &[]);
+    reset_requests_to_queued(&dir.join("data/chemreg/leads/requests.toml"));
     dir
+}
+
+/// Put every request in a scratch copy back to unsent, so the planted edits do not depend on whether the owner has
+/// sent the real emails yet.
+fn reset_requests_to_queued(path: &Path) {
+    let text: String = std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .filter(|line| !line.starts_with("owner_disposition"))
+        .map(|line| match line.split(" = ").next() {
+            Some("status") => "status = \"QUEUED\"\n".to_owned(),
+            Some("drafted_on") => "drafted_on = \"2026-12-05\"\n".to_owned(),
+            Some("sent_on") => "sent_on = \"\"\n".to_owned(),
+            _ => format!("{line}\n"),
+        })
+        .collect();
+    std::fs::write(path, text).unwrap();
 }
 
 fn reseal_file(path: &Path) -> String {
@@ -334,4 +352,71 @@ fn property_max_allowed_clusters_deduplicates_root_works_256_seeded_cases() {
         let c_dup = max_allowed_clusters(duped.iter().map(|(l, r, p)| (l.as_str(), *r, *p)));
         assert_eq!(c, c_dup, "case {case}: multiplying formulations widened cluster count!");
     }
+}
+
+#[test]
+fn bd_561_09_verify_sent_gate_and_planted_correspondence_rejections() {
+    use xtask::check_leads::{evaluate_workspace_with_options, run_cli};
+
+    // 1. Unsent requests: `--verify-sent` refuses exit 0 and names all 3 leads
+    let ws_queued = scratch_ws("bd561_09_queued");
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = run_cli(
+        &[
+            "--workspace-root".to_owned(),
+            ws_queued.to_str().unwrap().to_owned(),
+            "--verify-sent".to_owned(),
+            "--json".to_owned(),
+        ],
+        &mut out,
+        &mut err,
+    );
+    assert_eq!(code, 1, "QUEUED requests must fail --verify-sent");
+    let queued_rep = evaluate_workspace_with_options(&ws_queued, true).unwrap();
+    for lid in ["palle-2023", "serrano-2021", "vevere-2025"] {
+        assert!(
+            queued_rep
+                .findings
+                .iter()
+                .any(|f| f.rule == "lead-request-unsent" && f.lead_id == lid),
+            "expected lead-request-unsent for {lid}, got {:?}",
+            queued_rep.findings
+        );
+    }
+
+    // 2. Planted forged SENT missing date or invalid recipient_role -> fails closed
+    let ws_bad = scratch_ws("bd561_09_forged_sent");
+    let rp_bad = ws_bad.join("data/chemreg/leads/requests.toml");
+    let rt_bad = std::fs::read_to_string(&rp_bad)
+        .unwrap()
+        .replacen("status = \"QUEUED\"", "status = \"SENT\"", 1)
+        .replacen("recipient_role = \"corresponding_author\"", "recipient_role = \"bot\"", 1);
+    std::fs::write(&rp_bad, rt_bad).unwrap();
+    let r_bad = evaluate_workspace_with_options(&ws_bad, true).unwrap();
+    assert!(r_bad.findings.iter().any(|f| f.rule == "sent-without-date" && f.lead_id == "palle-2023"));
+    assert!(r_bad.findings.iter().any(|f| f.rule == "bad-request-role" && f.lead_id == "palle-2023"));
+
+    // 3. Planted mismatched DOI against sealed report -> fails closed
+    let ws_doi = scratch_ws("bd561_09_wrong_doi");
+    let rp_doi = ws_doi.join("data/chemreg/leads/requests.toml");
+    let rt_doi = std::fs::read_to_string(&rp_doi)
+        .unwrap()
+        .replacen("10.3390/polym15051154", "10.9999/forged.0000", 1);
+    std::fs::write(&rp_doi, rt_doi).unwrap();
+    let r_doi = evaluate_workspace_with_options(&ws_doi, false).unwrap();
+    assert!(r_doi.findings.iter().any(|f| f.rule == "request-doi-mismatch" && f.lead_id == "palle-2023"));
+
+    // 4. Honest SENT (valid ISO date >= drafted_on) or owner-signed ADR-* disposition passes `--verify-sent`
+    let ws_ok = scratch_ws("bd561_09_honest_sent_or_adr");
+    let rp_ok = ws_ok.join("data/chemreg/leads/requests.toml");
+    let rt_ok = std::fs::read_to_string(&rp_ok)
+        .unwrap()
+        .replacen("status = \"QUEUED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
+                  "status = \"SENT\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\"", 2)
+        .replacen("status = \"QUEUED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
+                  "status = \"QUEUED\"\nowner_disposition = \"ADR-126\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"", 1);
+    std::fs::write(&rp_ok, rt_ok).unwrap();
+    let r_ok = evaluate_workspace_with_options(&ws_ok, true).unwrap();
+    assert!(r_ok.is_ok(), "honest SENT + owner ADR-* disposition must pass --verify-sent: {}", r_ok.render_text());
 }

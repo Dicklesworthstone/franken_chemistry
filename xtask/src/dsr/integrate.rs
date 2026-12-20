@@ -17,17 +17,54 @@ use crate::{emit, next_arg, next_path};
 
 use super::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
 use super::policy::{QualificationPolicy, StrongPrincipalAttestation};
+use super::qualify::ensure_clean_checkout;
 use super::receipt::{
     DsrAggregateReceipt, QualificationReceipt, verify_dsr_join, verify_qualification_receipt,
 };
 use super::{DsrError, check_no_github_workflows, git_cmd, git_stdout, validate_sha1};
 
-const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> --bare-repo PATH --receipt PATH [--dsr-receipt PATH] [--policy PATH] [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n";
+const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> (--bare-repo PATH | --repo PATH) --receipt PATH [--mode protected-bare|direct-main-mirror] [--dsr-receipt PATH] [--policy PATH] [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n";
+
+/// Target repository integration mode (§47.6 protected bare authority vs ADR-124 direct main+master mirror CAS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IntegrationTargetMode {
+    /// Original §47.6 rule 3 protected bare repository target (refuses non-bare or checked-out branch).
+    #[default]
+    ProtectedBare,
+    /// ADR-124 Option A (`BD-003.01` / `BD-603.13`): direct non-bare `main` checkout with zero
+    /// linked worktrees, strict clean-tree & non-diverged `main == master` checks, and one atomic
+    /// `git update-ref --stdin` CAS transaction advancing `main`, `master`, and `refs/fchem/qualified/main`.
+    DirectMainMirrorCas,
+}
+
+impl IntegrationTargetMode {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ProtectedBare => "protected-bare",
+            Self::DirectMainMirrorCas => "direct-main-mirror",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Result<Self, DsrError> {
+        match raw {
+            "protected-bare" => Ok(Self::ProtectedBare),
+            "direct-main-mirror" => Ok(Self::DirectMainMirrorCas),
+            other => Err(DsrError::new(
+                "dsr/invalid-target-mode",
+                format!(
+                    "unknown integration target mode `{other}` (expected protected-bare|direct-main-mirror)"
+                ),
+            )),
+        }
+    }
+}
 
 /// Parameters for `integrate_candidate`.
 #[derive(Debug, Clone)]
 pub struct IntegrateConfig {
     pub bare_repo: PathBuf,
+    pub target_mode: IntegrationTargetMode,
     pub candidate_commit: String,
     pub expected_base: String,
     pub branch: String,
@@ -44,8 +81,10 @@ pub struct IntegrateConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntegrateOutcome {
     pub branch: String,
+    pub target_mode: IntegrationTargetMode,
     pub old_base: String,
     pub new_head: String,
+    pub mirror_ref: Option<String>,
     pub qualification_ref: String,
     pub execution_input_digest: String,
     pub check_only: bool,
@@ -54,11 +93,17 @@ pub struct IntegrateOutcome {
 impl IntegrateOutcome {
     #[must_use]
     pub fn to_json_line(&self) -> String {
+        let mirror = self
+            .mirror_ref
+            .as_deref()
+            .map_or_else(|| "null".to_owned(), jstr);
         format!(
-            "{{\"ok\":true,\"branch\":{},\"old_base\":{},\"new_head\":{},\"qualification_ref\":{},\"execution_input_digest\":{},\"check_only\":{}}}",
+            "{{\"ok\":true,\"branch\":{},\"target_mode\":{},\"old_base\":{},\"new_head\":{},\"mirror_ref\":{},\"qualification_ref\":{},\"execution_input_digest\":{},\"check_only\":{}}}",
             jstr(&self.branch),
+            jstr(self.target_mode.as_str()),
             jstr(&self.old_base),
             jstr(&self.new_head),
+            mirror,
             jstr(&self.qualification_ref),
             jstr(&self.execution_input_digest),
             self.check_only
@@ -99,8 +144,90 @@ pub fn ensure_protected_bare_target(bare_repo: &Path, branch: &str) -> Result<()
     Ok(())
 }
 
+/// Enforce ADR-124 Option A preconditions on a direct `main`+`master` mirror checkout (BD-603.13):
+/// - non-bare working checkout (never a bare repository),
+/// - target branch is `main`,
+/// - HEAD is attached directly to `refs/heads/main` (refuses detached HEAD),
+/// - zero linked git worktrees (AGENTS.md Rule 5),
+/// - clean working tree (refuses any modified/untracked file),
+/// - `refs/heads/main` and `refs/heads/master` both exist and match (`main == master`, refusing
+///   pre-existing mirror divergence so a half-applied mirror state is structurally impossible).
+pub fn ensure_direct_main_mirror_target(repo_root: &Path, branch: &str) -> Result<String, DsrError> {
+    if branch != "main" {
+        return Err(DsrError::new(
+            "dsr/direct-mirror-requires-main",
+            format!(
+                "ADR-124 direct-main-mirror mode operates only on `main` (mirrored to `master`), got `{branch}`"
+            ),
+        ));
+    }
+    let is_bare = git_stdout(repo_root, &["rev-parse", "--is-bare-repository"])?;
+    if is_bare != "false" {
+        return Err(DsrError::new(
+            "dsr/bare-target-not-allowed-in-direct-mode",
+            format!(
+                "direct-main-mirror target `{}` is bare (use `--mode protected-bare` for bare authorities)",
+                repo_root.display()
+            ),
+        ));
+    }
+    let sym = git_stdout(repo_root, &["symbolic-ref", "-q", "HEAD"]).map_err(|_| {
+        DsrError::new(
+            "dsr/detached-head",
+            format!(
+                "direct-main-mirror target `{}` is on a detached HEAD (must be attached to refs/heads/main)",
+                repo_root.display()
+            ),
+        )
+    })?;
+    if sym != "refs/heads/main" {
+        return Err(DsrError::new(
+            "dsr/wrong-checked-out-branch",
+            format!(
+                "direct-main-mirror target `{}` has HEAD at `{sym}`, expected `refs/heads/main`",
+                repo_root.display()
+            ),
+        ));
+    }
+    let wt_list = git_stdout(repo_root, &["worktree", "list", "--porcelain"])?;
+    let wt_count = wt_list
+        .lines()
+        .filter(|line| line.starts_with("worktree "))
+        .count();
+    if wt_count != 1 {
+        return Err(DsrError::new(
+            "dsr/worktrees-forbidden",
+            format!(
+                "direct-main-mirror target `{}` has {wt_count} worktrees (ADR-124 forbids linked worktrees)",
+                repo_root.display()
+            ),
+        ));
+    }
+    ensure_clean_checkout(repo_root)?;
+
+    let main_oid = git_stdout(repo_root, &["rev-parse", "--verify", "refs/heads/main"])
+        .map_err(|_| DsrError::new("dsr/missing-branch", "refs/heads/main does not exist"))?;
+    let master_oid =
+        git_stdout(repo_root, &["rev-parse", "--verify", "refs/heads/master"]).map_err(|_| {
+            DsrError::new(
+                "dsr/mirror-diverged",
+                "refs/heads/master mirror branch does not exist (ADR-124 requires main == master)",
+            )
+        })?;
+    if main_oid != master_oid {
+        return Err(DsrError::new(
+            "dsr/mirror-diverged",
+            format!(
+                "pre-existing main/master divergence refused before any ref change: main={main_oid}, master={master_oid}"
+            ),
+        ));
+    }
+    Ok(main_oid)
+}
+
 /// Verify and (unless `cfg.check_only`) atomically advance `refs/heads/<branch>` and
-/// `refs/fchem/qualified/<branch>` in a single `git update-ref --stdin` CAS transaction.
+/// `refs/fchem/qualified/<branch>` (plus `refs/heads/master` in `DirectMainMirrorCas` mode)
+/// in a single `git update-ref --stdin` CAS transaction.
 pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, DsrError> {
     validate_sha1("candidate_commit", &cfg.candidate_commit)?;
     validate_sha1("expected_base", &cfg.expected_base)?;
@@ -126,8 +253,15 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
-    // 1. Protected bare target + zero worktrees checking out `refs/heads/<branch>`.
-    ensure_protected_bare_target(&cfg.bare_repo, &cfg.branch)?;
+    // 1. Target repository mode preconditions.
+    match cfg.target_mode {
+        IntegrationTargetMode::ProtectedBare => {
+            ensure_protected_bare_target(&cfg.bare_repo, &cfg.branch)?;
+        }
+        IntegrationTargetMode::DirectMainMirrorCas => {
+            let _ = ensure_direct_main_mirror_target(&cfg.bare_repo, &cfg.branch)?;
+        }
+    }
 
     // 2. Candidate must exist as a commit in `bare_repo` and carry zero `.github/workflows/`.
     let cand_type = git_stdout(&cfg.bare_repo, &["cat-file", "-t", &cfg.candidate_commit])?;
@@ -225,11 +359,17 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
     }
 
     let qual_ref = format!("refs/fchem/qualified/{}", cfg.branch);
+    let mirror_ref = match cfg.target_mode {
+        IntegrationTargetMode::ProtectedBare => None,
+        IntegrationTargetMode::DirectMainMirrorCas => Some("refs/heads/master".to_owned()),
+    };
     if cfg.check_only {
         return Ok(IntegrateOutcome {
             branch: cfg.branch.clone(),
+            target_mode: cfg.target_mode,
             old_base: cfg.expected_base.clone(),
             new_head: cfg.candidate_commit.clone(),
+            mirror_ref,
             qualification_ref: qual_ref,
             execution_input_digest: recomputed_digest,
             check_only: true,
@@ -237,10 +377,23 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
     }
 
     // 7. Atomic single-transaction compare-and-swap via `git update-ref --stdin`.
-    let txn = format!(
-        "start\nupdate {branch_ref} {} {}\nupdate {qual_ref} {}\nprepare\ncommit\n",
-        cfg.candidate_commit, cfg.expected_base, cfg.candidate_commit
-    );
+    //    In `DirectMainMirrorCas` mode, BOTH `refs/heads/main` and `refs/heads/master` carry
+    //    `expected_base` as their old-value CAS precondition inside ONE transaction so a concurrent
+    //    update on either branch aborts cleanly with zero half-applied mirror state.
+    let txn = match cfg.target_mode {
+        IntegrationTargetMode::ProtectedBare => format!(
+            "start\nupdate {branch_ref} {} {}\nupdate {qual_ref} {}\nprepare\ncommit\n",
+            cfg.candidate_commit, cfg.expected_base, cfg.candidate_commit
+        ),
+        IntegrationTargetMode::DirectMainMirrorCas => format!(
+            "start\nupdate refs/heads/main {} {}\nupdate refs/heads/master {} {}\nupdate {qual_ref} {}\nprepare\ncommit\n",
+            cfg.candidate_commit,
+            cfg.expected_base,
+            cfg.candidate_commit,
+            cfg.expected_base,
+            cfg.candidate_commit
+        ),
+    };
     let mut child = git_cmd(&cfg.bare_repo)
         .args(["update-ref", "--stdin"])
         .stdin(Stdio::piped())
@@ -279,10 +432,23 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
+    // In `DirectMainMirrorCas`, synchronize the clean index + working tree safely from
+    // `expected_base` to `candidate_commit` using two-tree fast-forward plumbing (never reset --hard).
+    if cfg.target_mode == IntegrationTargetMode::DirectMainMirrorCas
+        && cfg.expected_base != cfg.candidate_commit
+    {
+        let _ = git_stdout(
+            &cfg.bare_repo,
+            &["read-tree", "-u", "-m", &cfg.expected_base, &cfg.candidate_commit],
+        )?;
+    }
+
     Ok(IntegrateOutcome {
         branch: cfg.branch.clone(),
+        target_mode: cfg.target_mode,
         old_base: cfg.expected_base.clone(),
         new_head: cfg.candidate_commit.clone(),
+        mirror_ref,
         qualification_ref: qual_ref,
         execution_input_digest: recomputed_digest,
         check_only: false,
@@ -325,6 +491,7 @@ where
 pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
     let mut candidate: Option<String> = None;
     let mut bare_repo: Option<PathBuf> = None;
+    let mut target_mode = IntegrationTargetMode::ProtectedBare;
     let mut receipt_path: Option<PathBuf> = None;
     let mut dsr_receipt_path: Option<PathBuf> = None;
     let mut policy_path: Option<PathBuf> = None;
@@ -355,6 +522,11 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
                 i += 1;
             }
             "--bare-repo" => bare_repo = next_path(args, &mut i, "--bare-repo")?,
+            "--repo" => bare_repo = next_path(args, &mut i, "--repo")?,
+            "--mode" => {
+                let raw = next_arg(args, &mut i, "--mode")?;
+                target_mode = IntegrationTargetMode::parse(raw).map_err(|e| e.to_string())?;
+            }
             "--receipt" => receipt_path = next_path(args, &mut i, "--receipt")?,
             "--dsr-receipt" => dsr_receipt_path = next_path(args, &mut i, "--dsr-receipt")?,
             "--policy" => policy_path = next_path(args, &mut i, "--policy")?,
@@ -381,7 +553,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         format!("missing required <CANDIDATE_SHA1> argument\n\n{INTEGRATE_USE}")
     })?;
     let bare_repo = bare_repo.ok_or_else(|| {
-        format!("missing required `--bare-repo PATH`\n\n{INTEGRATE_USE}")
+        format!("missing required `--bare-repo PATH` or `--repo PATH`\n\n{INTEGRATE_USE}")
     })?;
     let receipt_path = receipt_path.ok_or_else(|| {
         format!("missing required `--receipt PATH`\n\n{INTEGRATE_USE}")
@@ -406,6 +578,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 
     let cfg = IntegrateConfig {
         bare_repo,
+        target_mode,
         candidate_commit,
         expected_base,
         branch,

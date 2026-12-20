@@ -45,8 +45,8 @@ pub const FAIL_CLOSED: [(&str, &str); 6] = [
     ("rule-11-er-v-admission", "BD-049"),
     ("rule-14-dur4-cr07", "BD-147.03"),
     ("rule-14-conditional-prognosis", "BD-504"),
-    // No bead supplies a provider method-card applicability reader yet: every provider-conditioned gate joins the floor.
-    ("rule-6-provider-applicability", "unowned"),
+    // Provider method-card applicability reader awaits M1 BD-136.19/.20: every provider-conditioned gate joins the floor fail-closed.
+    ("rule-6-provider-applicability", "BD-136.19"),
 ];
 /// RULE 1.1 caps for rule 3.
 pub const RULE_1_1: (u64, u64, u64) = (16, 8, 3600);
