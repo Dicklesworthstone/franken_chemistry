@@ -122,13 +122,18 @@ fn committed_seals_recompute_from_the_tree() {
     let (code, out, err) = fchem_pack(&["seal", "--root", root_arg(&ws)]);
     assert_eq!(code, Some(0), "fchem-pack seal: {out}{err}");
     assert!(out.contains("data/chemdb: 4 packs, SEAL agrees\n"), "{out}");
-    // The M1 partitions are absent: no SEAL is checked, and none is claimed to agree.
-    for absent in ["data/chemdb/models", "data/chemdb/sharealike"] {
+    // BD-557.04: the models and inferred partitions exist, empty, each with its own SEAL.
+    for empty in ["data/chemdb/models", "data/inferred"] {
         assert!(
-            out.contains(&format!("{absent}: absent, no SEAL to check\n")),
+            out.contains(&format!("{empty}: 0 packs, SEAL agrees\n")),
             "{out}"
         );
     }
+    // The share-alike partition is absent: no SEAL is checked, and none is claimed to agree.
+    assert!(
+        out.contains("data/chemdb/sharealike: absent, no SEAL to check\n"),
+        "{out}"
+    );
     assert!(
         out.contains("data/chemreg: 5 records, 63 files, SEAL agrees"),
         "{out}"
