@@ -58,6 +58,8 @@ pub struct Admitted {
     lo: f64,
     hi: f64,
     semantics: &'static str,
+    effective_passes: usize,
+    xcheck_passed: bool,
 }
 
 impl Admitted {
@@ -96,6 +98,18 @@ impl Admitted {
     #[must_use]
     pub fn semantics(&self) -> &'static str {
         self.semantics
+    }
+
+    /// Maximum number of mutually independent passing K-VER checks stored on the receipt (FW-58.04).
+    #[must_use]
+    pub fn effective_passes(&self) -> usize {
+        self.effective_passes
+    }
+
+    /// Whether `fchem-xcheck` independently verified the exact endpoints on this admission (BD-068.12).
+    #[must_use]
+    pub fn xcheck_passed(&self) -> bool {
+        self.xcheck_passed
     }
 }
 
@@ -294,11 +308,16 @@ pub fn admit_under(
         }
     };
     let receipt = admission.handle().receipt();
-    if admitter.record(receipt).is_none() {
+    let Some(record) = admitter.record(receipt) else {
         return Err(NotIdentified::Failed(
             "K-VER returned an admission with no stored receipt".into(),
         ));
-    }
+    };
+    let effective_passes = record.effective_passes();
+    let xcheck_passed = record.independent_checks().iter().any(|c| {
+        c.checker == "fchem-xcheck"
+            && c.outcome == fchem_admit::admit::checks::CheckOutcome::Passed
+    });
     let receipt_id = receipt.display();
     if let Some((event_id, event)) = events.revoking(&receipt_id).next() {
         if !admitter.revoke(receipt) {
@@ -337,6 +356,8 @@ pub fn admit_under(
         lo,
         hi,
         semantics,
+        effective_passes,
+        xcheck_passed,
     })
 }
 

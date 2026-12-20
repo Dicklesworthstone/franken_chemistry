@@ -330,8 +330,10 @@ impl StoichiometryStage {
                 )));
             }
         }
-        // When water participates in the PU balance, verify PU-CONV-1's water molar mass (18.015 g/mol) against
-        // CIAAW 2024's exact H2O molar-mass enclosure through K-VER (fchem-formula + fchem-elements).
+        let run = fs_blake3::hash_bytes(ctx.file(&index.recipe).unwrap_or_default()).0;
+        // When water participates in the PU balance, admit PU-CONV-1's water molar mass (18.015 g/mol)
+        // against CIAAW 2024's exact H2O molar-mass enclosure through K-VER (fchem-formula +
+        // fchem-elements + independent clean-room second checker fchem-xcheck; BD-068.12).
         let water_checked = if compiled
             .pu_nominal
             .as_ref()
@@ -356,11 +358,29 @@ impl StoichiometryStage {
                     recomputed.exact.hi()
                 )));
             }
+            let water_claim = definitional(
+                &water_def,
+                m_h2o,
+                &Rule {
+                    key: "stoichiometry.water-molar-mass",
+                    estimator: "fchem:ciaaw-2024",
+                    rung: RUNG,
+                },
+                id.content_hash().0,
+                run,
+            )?;
+            let water_admitted = admit_under(&water_claim, &water_def, ctx.events)?;
+            if water_admitted.effective_passes() < 2 || !water_admitted.xcheck_passed() {
+                return Err(failed(format!(
+                    "H2O molar-mass K-VER admission lacked independent fchem-xcheck verification (effective_passes={}, xcheck_passed={})",
+                    water_admitted.effective_passes(),
+                    water_admitted.xcheck_passed()
+                )));
+            }
             true
         } else {
             false
         };
-        let run = fs_blake3::hash_bytes(ctx.file(&index.recipe).unwrap_or_default()).0;
         let s = stoichiometry_under(&compiled, id.content_hash().0, run, ctx.events)?;
         let (index_row, eq_row) =
             rows(ctx.file("recipe.toml").unwrap_or_default()).map_err(NotIdentified::Failed)?;
@@ -440,6 +460,11 @@ impl StageImpl for StoichiometryStage {
                         "stoichiometry_admission",
                         "fchem_elements::molar_mass::molar_mass (H2O via K-VER)",
                         "fchem-elements",
+                    ));
+                    consumed.push(into(
+                        "stoichiometry_admission",
+                        "fchem_xcheck::enclosure (H2O independent check via K-VER)",
+                        "fchem-xcheck",
                     ));
                 }
                 let mut produced = vec![

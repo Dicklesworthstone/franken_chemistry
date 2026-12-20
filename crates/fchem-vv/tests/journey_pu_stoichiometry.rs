@@ -722,7 +722,13 @@ fn the_runner_reports_both_stages_and_absent_network_stages() {
             s.name
         );
     }
-    for krate in ["fchem-formulation", "fchem-admit"] {
+    for krate in [
+        "fchem-formulation",
+        "fchem-admit",
+        "fchem-formula",
+        "fchem-elements",
+        "fchem-xcheck",
+    ] {
         assert!(receipt.crates_exercised.contains(krate), "{krate}");
     }
     log.push(
