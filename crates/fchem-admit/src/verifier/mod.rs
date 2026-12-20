@@ -7,6 +7,7 @@
 //! receipt it finds in the store; K-OBS and K-PROMO receipts never exist at M0 and are denied if presented.
 
 pub mod evidence;
+pub mod phase_tpd;
 #[cfg(test)]
 mod tests;
 

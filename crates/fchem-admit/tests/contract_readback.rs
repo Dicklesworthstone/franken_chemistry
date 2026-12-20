@@ -143,6 +143,7 @@ fn contract_names_existing_tests_codes_and_gates() {
         RefusalCode::MissingAnchor,
         RefusalCode::PooledMethod,
         RefusalCode::BoundUnproven,
+        RefusalCode::WitnessScope,
         RefusalCode::Claim(fchem_claim::RefusalCode::RawColor),
         RefusalCode::Claim(fchem_claim::RefusalCode::UnstatedUncertainty),
         // BD-551.04: raised through the recomputing crate's predicate check and nuclide table.

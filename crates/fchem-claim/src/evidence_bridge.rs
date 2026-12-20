@@ -13,6 +13,17 @@ use fs_evidence::{
 };
 use std::collections::BTreeMap;
 
+/// Cluster-exchangeable conformal risk bounds & `Detect-Calibrate-Bound` monitor (`FW-71.09`).
+pub mod conformal;
+/// Anytime-valid sequential E-processes over independent dependence clusters (`FW-71.09`).
+pub mod eprocess;
+/// Coupled Multi-Fidelity Control Variates (MLMC; `FW-72.09`, Family 18).
+pub mod multifidelity_cv;
+/// Submodular Expected Information Gain (EIG) experiment selector (`FW-71.09`, `GOAL-45`, `EP-21`).
+pub mod oed_eig;
+/// Seeded Sliced Wasserstein-1 covariate-shift certification & 1D Kantorovich-Rubinstein (`FW-72.09`, Family 24).
+pub mod shift_ot;
+
 /// A value a claim can carry: it has exactly one canonical encoding.
 pub trait ClaimValue: Clone + PartialEq + std::fmt::Debug {
     fn encode_value(&self, encoder: &mut Encoder);

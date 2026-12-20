@@ -10,6 +10,8 @@ use crate::units::{invalid, label, nonnegative};
 use fchem_elements::{Rational, Result};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod feasibility;
+
 /// Exact fractions on one commanded basis; construction never repairs a bad sum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExactSimplex(BTreeMap<String, Rational>);

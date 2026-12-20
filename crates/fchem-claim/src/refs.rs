@@ -212,3 +212,9 @@ opaque_ref!(
     JointGuaranteeKind,
     "joint-guarantee"
 );
+opaque_ref!(
+    /// A BD-555 dependence-cluster identity (`DependenceGroupId`) for anti-pseudoreplication checks (`FW-72.09`).
+    DependenceGroupRef,
+    DependenceGroupKind,
+    "dependence-group"
+);

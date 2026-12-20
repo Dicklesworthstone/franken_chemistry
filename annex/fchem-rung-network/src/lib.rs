@@ -12,6 +12,7 @@ pub mod entanglement;
 pub mod equilibrium;
 pub mod gel;
 pub mod input;
+pub mod krawczyk;
 pub mod plateau;
 pub mod recursion;
 pub mod scission;
@@ -28,6 +29,11 @@ pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
 pub use scission::{RandomBondScission, ReverseGelPoint, ScissionSolution, solve_scission};
 pub use tg::{DiBenedettoModel, DiBenedettoValidity, TgParameter, TgPrediction};
 
+pub use krawczyk::{
+    BOUND_UNPROVEN_CODE, KrawczykCertificate, KrawczykRefusal, MacoskoMillerSystem,
+    PolynomialIdentityWitness, RewriteWitnessError, RootCertification, krawczyk_step,
+    verify_survival_identity_q,
+};
 pub use recursion::{
     GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve,
     solve_at,

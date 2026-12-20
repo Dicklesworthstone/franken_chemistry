@@ -94,8 +94,9 @@
 mod compose;
 mod grant;
 mod implication;
+pub mod macaroon;
 mod policy;
-mod stats;
+pub(crate) mod stats;
 mod types;
 
 #[cfg(test)]
@@ -119,6 +120,7 @@ pub use implication::{
     AdmittedPrediction, EditOrder, IntervalEvidence, PairOrder, Z_MARGINAL_95, Z_PAIR_JOINT_95,
     order_pair, order_pair_with_budgets, simultaneous_half_width,
 };
+pub use macaroon::{CaveatKind, GrantMacaroon, MAX_CAVEAT_DEPTH, MacaroonRequest, permission_mask};
 pub use policy::{
     CeilingRow, GrantContext, OutputPolicyRow, POLICY_PATH, POLICY_SCHEMA, PermissionPolicy,
     PolicyStatus, V1_FINGERPRINT,

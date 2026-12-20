@@ -2,7 +2,8 @@
 //!
 //! The least finite-path fixed point describes a loop-free, equal-reactivity
 //! network. A rational branching criterion selects the no-gel branch exactly.
-//! Above gel, interval bisection brackets the positive survival root after
+//! Above gel, a Krawczyk step certifies the root where it is well conditioned.
+//! Close to gel, interval bisection brackets the positive survival root after
 //! algebraically removing the trivial zero-survival root. Every returned range
 //! encloses this model on its declared support; it carries no empirical grant.
 
@@ -11,6 +12,7 @@ use std::collections::BTreeMap;
 use fchem_elements::{Rational, RationalInterval, Result};
 use fs_ivl::Interval;
 
+use crate::krawczyk::{MacoskoMillerSystem, RootCertification};
 use crate::{FunctionalityDistribution, NetworkInput, domain, rational_enclosure};
 
 const ROOT_WIDTH: f64 = 1e-11;
@@ -58,6 +60,7 @@ pub struct RootReceipt {
     pub steps: u32,
     pub survival_root_width: f64,
     pub midpoint_residual_upper: f64,
+    pub certification: RootCertification,
 }
 
 /// Immutable solution at one selected conversion from the original input range.
@@ -495,6 +498,7 @@ pub fn solve_at(input: &NetworkInput, conversion_a: Rational) -> Result<NetworkP
                 steps: 0,
                 survival_root_width: 0.0,
                 midpoint_residual_upper: 0.0,
+                certification: RootCertification::ExactBoundary,
             },
         )
     } else {
@@ -504,18 +508,48 @@ pub fn solve_at(input: &NetworkInput, conversion_a: Rational) -> Result<NetworkP
             p_a: unit(rational_enclosure(conversion_a)),
             p_b: unit(rational_enclosure(conversion_b)),
         };
-        let (survival, steps) = map.root()?;
-        let a = unit(one() - survival);
-        let b = map.finite_b(survival);
-        (
-            a,
-            b,
-            RootReceipt {
-                steps,
-                survival_root_width: survival.width(),
-                midpoint_residual_upper: map.residual(a, b),
-            },
-        )
+        let system = MacoskoMillerSystem::new(
+            input.side_a(),
+            input.side_b(),
+            conversion_a,
+            conversion_b,
+        )?;
+        // Just above gel the Jacobian is nearly singular, so a certified box can be far wider than the bracket below
+        // reaches: 1.7e-7 for A3+B2 at a conversion 6e-8 past the gel point. Keep whichever method meets `ROOT_WIDTH`.
+        let certificate = system
+            .solve_certified()
+            .ok()
+            .filter(|c| c.enclosure.iter().all(|q| q.width() <= ROOT_WIDTH));
+        if let Some(cert) = certificate {
+            let a = unit(cert.enclosure[0]);
+            let b = unit(cert.enclosure[1]);
+            (
+                a,
+                b,
+                RootReceipt {
+                    steps: cert.iterations,
+                    survival_root_width: a.width().max(b.width()),
+                    midpoint_residual_upper: map.residual(a, b),
+                    certification: RootCertification::KrawczykUnique {
+                        contraction_norm_upper: cert.contraction_norm_upper,
+                    },
+                },
+            )
+        } else {
+            let (survival, steps) = map.root()?;
+            let a = unit(one() - survival);
+            let b = map.finite_b(survival);
+            (
+                a,
+                b,
+                RootReceipt {
+                    steps,
+                    survival_root_width: survival.width(),
+                    midpoint_residual_upper: map.residual(a, b),
+                    certification: RootCertification::SignBracketFallback,
+                },
+            )
+        }
     };
     let (species_sol, sol) = species_inventory(input, finite_a, finite_b)?;
     let sol_fraction = if gelled { sol } else { one() };

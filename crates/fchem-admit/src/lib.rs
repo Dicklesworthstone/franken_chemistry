@@ -18,6 +18,9 @@ pub mod policy;
 pub mod refusal;
 pub mod verifier;
 
+/// The tangent-plane witness check (`FW-72.05`) lives in the `verifier` family of this crate's charter.
+pub use verifier::phase_tpd;
+
 // The integration tests' support module, shared with the crate's own unit tests (it names this crate by path).
 #[cfg(test)]
 extern crate self as fchem_admit;

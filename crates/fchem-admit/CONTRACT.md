@@ -39,6 +39,15 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
     decision (`fc-bd-001-froji`). P-FCHEM-ADMIT-1 still applies.
   - See `tests/independent_checks.rs::site_formulas_have_two_passes_in_either_unit` and
     `tests/independent_checks.rs::unsupported_isotopes_and_other_families_do_not_borrow_agreement`.
+- `enclosure::cech_conflict` (FW-72.11): O(N) 1D Interval Cech 1-cocycle / Helly conflict witness over closed
+  finite intervals on one `SpecimenId` (`fchem_claim::refs::measurement::SpecimenId`), returning either the overlap
+  `[max_i lo_i, min_j hi_j]` or a minimal size-2 `ConflictWitness` (`H^1 != 0`) with private fields and read-only
+  accessors.
+- `enclosure::farkas` (FW-71.07) and `phase_tpd` (FW-72.05) check a supplied certificate and search for nothing:
+  an exact rational feasibility or infeasibility witness, and a trial phase whose tangent-plane distance has a
+  negative upper bound. A trial phase that fails the check is `NotProved`, which does not show the feed is stable.
+  See `tests/farkas_kver.rs::independent_farkas_verifier_accepts_honest_and_rejects_all_planted_forgeries` and
+  `tests/phase_tpd_kver.rs::asymmetric_polymer_solvent_and_ternary_witnesses_and_scope_refusal`.
 - `enclosure::Definition` names the four K-VER families: `MolarMass` (atomic-weight intervals), `SimplexFraction` and
   `PuStoichiometry` (exact equivalent and stoichiometric ratios, G-VV-CG0-04), `ReactionBalance` (element and charge
   balance, G-VV-CG0-01) and `MassUnitConversion` (IW-05).
@@ -135,6 +144,7 @@ refusal carries a reason and a ranked repair.
 | recomputing crate's `FCHEM-ID-*` / `FCHEM-NUM-*` | a K-VER definition that cannot be recomputed (charged formula, isotope-bearing reaction, isotope label without a nuclide-table row, unbalanced reaction, malformed recipe) | correct the definition |
 | `FCHEM-ID-ISOTOPE-CONVENTION` | `MaterialMolarMass` for a material declared outside the predicate without isotope data (an unlabelled atom of a modified element, or no element named), or declared normal over a labelled formula (BD-551.03/.04; raised through `fchem-elements`' predicate check, §29.6 owners `fchem-elements` with `fchem-admit`) | label every atom of each modified element, or declare the material normal if it is |
 | `FCHEM-ID-UNKNOWN-ELEMENT` | a molar-mass definition over an element without a standard atomic weight, or an isotope label without a row in the pinned nuclide-mass table (BD-551.02; OPEN-DATA-13) | use a weighted element or a rowed nuclide |
+| `FCHEM-GYM-WITNESS-SCOPE` | zero-solver Farkas / primal simplex verifier (`enclosure::farkas`) invoked with a blank declared scope label, empty/ragged matrix, or mismatched witness/dual vector dimensions (`FW-71.07`); or the tangent-plane verifier (`phase_tpd`) given compositions that do not fit its Flory-Huggins model (`FW-72.05`) | declare the exact linear recipe family scope and matching matrix/vector dimensions, or supply compositions that match the model |
 
 Not raised at M0, because deny-all subsumes them: `FCHEM-CLM-OUT-OF-REGIME`, `-NO-RAW`, `-INSUFFICIENT-CLUSTERS`,
 `-MATURITY`, `-SELECTION-NOT-COVERED`, `-OBSERVATION-USE` and `-EXPOSED-BENCHMARK`. `FCHEM-CLM-BOUND-UNPROVEN` is

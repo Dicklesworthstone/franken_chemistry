@@ -172,6 +172,7 @@ Every refusal is a typed error carrying one canonical code; nothing is repaired 
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | A composition-dependent operation on an opaque grade (or a capsule holding one), or an ensemble member offered as a resolved composition. Supply the composition, or keep the grade opaque and use measured cards. |
 | `FCHEM-DATA-MARGINAL-COMPOSITION` | Separate bounds on single fractions offered where one joint realization is needed. Bind the streams to one joint support and read every share from the same realization. |
 | `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed), or a coupled enclosure has invalid physical endpoints or a subdivision count outside 1..=65,536; or a joint realization has a stream that can be negative, a total not proved positive, an unsupported point or law, a linear program asked for on a fraction that is not certified affine, or a record that does not replay. Supply a strictly positive denominator throughout a valid support and a bounded solve. |
+| `FCHEM-GYM-WITNESS-SCOPE` | Linear feasibility/impossibility certificate (`simplex::feasibility`) queried with a blank declared scope label, empty/oversized slot list, or mismatched constraint vector dimensions. Declare the exact recipe family scope and matching slots. |
 | `FCHEM-IO-*` | A recipe file's SMILES refused by `fchem-molgraph`; its code passes through unchanged. Correct the SMILES. |
 
 ## Determinism class

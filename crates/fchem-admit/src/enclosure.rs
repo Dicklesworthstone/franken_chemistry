@@ -17,6 +17,11 @@ use fchem_formula::Formula;
 use fchem_formulation::{AcidConvention, ExactSimplex, InputKind, PuRecipe, QuantityInput};
 use std::collections::BTreeMap;
 
+/// 1D Interval Cech 1-cocycle / Helly conflict witness over one `SpecimenId` (`FW-72.11`).
+pub mod cech_conflict;
+/// Zero-solver `O(mn)` exact rational primal simplex & Farkas duality verifier (`FW-71.07`).
+pub mod farkas;
+
 /// The four K-VER families (§7.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Family {

@@ -64,6 +64,9 @@ pub enum RefusalCode {
     /// `VerifiedInterval` over its declared domain. The rule and the spelling are `fchem-elements`'
     /// (`codec::bound::require_sound_bound`), reused here, never re-minted.
     BoundUnproven,
+    /// `FCHEM-GYM-WITNESS-SCOPE` (§29.6 GYM row): feasibility/impossibility certificate verifier
+    /// called outside the declared linear recipe family or with mismatched dimensions/scope.
+    WitnessScope,
     /// A code owned by `fchem-claim`.
     Claim(fchem_claim::RefusalCode),
     /// The recomputing crate's code for a K-VER definition that cannot be recomputed.
@@ -86,6 +89,7 @@ impl RefusalCode {
             Self::MissingAnchor => "FCHEM-CLM-MISSING-ANCHOR",
             Self::PooledMethod => "FCHEM-ID-POOLED-METHOD",
             Self::BoundUnproven => fchem_elements::RefusalCode::BoundUnproven.as_str(),
+            Self::WitnessScope => "FCHEM-GYM-WITNESS-SCOPE",
             Self::Claim(code) => code.as_str(),
             Self::Input(code) => code.as_str(),
         }

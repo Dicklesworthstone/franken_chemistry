@@ -57,8 +57,18 @@ pub enum RefusalCode {
     NoMonotoneMap,
     /// `FCHEM-CLM-NO-USEFUL-BOUND`: a `NoUsefulBound` claim offered for a grant (GR-0, §6.4).
     NoUsefulBound,
-    /// `FCHEM-CLM-OUT-OF-REGIME`: an out-of-domain claim offered for a grant (GR-0, §6.4).
+    /// `FCHEM-CLM-OUT-OF-REGIME`: an out-of-domain claim offered for a grant (GR-0, §6.4) or a certified
+    /// Sliced-W1 covariate shift exceeding the declared threshold (`FW-72.09`).
     OutOfRegime,
+    /// `FCHEM-CLM-INSUFFICIENT-CLUSTERS`: fewer than `n_min` distinct dependence clusters offered for shift
+    /// certification or finite-sample statistical bounds (`FW-72.09`, §29.6).
+    InsufficientClusters,
+    /// `FCHEM-GYM-PSEUDOREPLICATION`: duplicate `DependenceGroupRef` clusters offered as independent units
+    /// (`FW-72.09`, `BD-555`, §29.6).
+    Pseudoreplication,
+    /// `FCHEM-CLM-SELECTION-NOT-COVERED`: conformal or predictive query offered under a frame or selection
+    /// policy not covered by the declared exchangeability scope (`FW-71.09`, `NL-71`, A12, §29.6).
+    SelectionNotCovered,
     /// `FCHEM-CLM-SOURCE-DOUBLE-COUNT`: an uncertainty source counted twice in a budget, including a
     /// reference noise already contained in a fitted discrepancy (§6.7, §6.9, PD-174; BD-452.03).
     SourceDoubleCount,
@@ -107,6 +117,9 @@ impl RefusalCode {
             Self::NoMonotoneMap => "FCHEM-CLM-NO-MONOTONE-MAP",
             Self::NoUsefulBound => "FCHEM-CLM-NO-USEFUL-BOUND",
             Self::OutOfRegime => "FCHEM-CLM-OUT-OF-REGIME",
+            Self::InsufficientClusters => "FCHEM-CLM-INSUFFICIENT-CLUSTERS",
+            Self::Pseudoreplication => "FCHEM-GYM-PSEUDOREPLICATION",
+            Self::SelectionNotCovered => "FCHEM-CLM-SELECTION-NOT-COVERED",
             Self::SourceDoubleCount => "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
             Self::UnitSensitivity => "FCHEM-CLM-UNIT-SENSITIVITY",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",

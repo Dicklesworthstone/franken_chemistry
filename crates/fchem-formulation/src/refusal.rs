@@ -26,6 +26,9 @@ pub enum FormulationCode {
     /// denominator whose lower bound is not strictly positive. The joint `RealizedComposition` that owns it at large is
     /// BD-554's; here it guards the §31.6 derivation rows (`basis::final_after_co2_rows`).
     CompositionEnclosure,
+    /// `FCHEM-GYM-WITNESS-SCOPE` (§29.6 GYM row): feasibility or impossibility certificate queried
+    /// outside its declared linear recipe family or with mismatched variable/scope dimensions.
+    WitnessScope,
     /// A structure-input code passed through unchanged from `fchem-molgraph` (`FCHEM-IO-SMILES-*`,
     /// `FCHEM-IO-GRAPH-SIZE-CAP`) when a recipe names an ingredient by SMILES; the catalogue spelling is kept.
     Io(&'static str),
@@ -39,6 +42,7 @@ impl FormulationCode {
             Self::DscTailUnbounded => RefusalCode::DscTailUnbounded.as_str(),
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+            Self::WitnessScope => "FCHEM-GYM-WITNESS-SCOPE",
             Self::Io(code) => code,
         }
     }

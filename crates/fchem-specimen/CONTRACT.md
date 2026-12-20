@@ -52,6 +52,10 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
 - `history::ExposureHistory` (kind `exposure`): an ordered list of segments, hashed in order. `ExposureHistoryId`
   is the order-sensitive identity; `prefix(n)` and `total_duration_s` are helpers. There is no dose function and no
   identity over sums.
+- `history::signature::ExposureSignature` (FW-72.07): exact-rational depth-2 truncated Chen-Lyons rough-path
+  signature (`S^(1)`, `S^(2)`, antisymmetric Levy area `A_ij = (1/2)(S^(2)_ij - S^(2)_ji)`, O(D^2) Chen
+  concatenation `chen_concat`, and `check_signature_regime` raising `FCHEM-ID-HISTORY-MISMATCH`). Strictly a
+  diagnostic feature/distance layer; `ExposureHistoryId` remains the sole 32-byte canonical cache key.
 - `checkpoint::StateCheckpointRef` (kind `checkpoint`): parent (`CheckpointParent::Specimen` for the root,
   `Checkpoint(id)` after), specimen id, applied-history-prefix id, depth, elapsed time (exact), age reference,
   reservoirs (`Reservoirs`, named exact values such as `specimen_moisture`) and state schema. `root`, `advance`

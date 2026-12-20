@@ -17,8 +17,10 @@ refusal journey's requirement and refusal stages (J-B-02, §39.11), and J-A-01 `
 `tests/e2e_latent_budget.rs`).
 
 Module families: [budget, claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
-At M0 `identified` and `passport` are not yet written (later beads). BD-048 writes `slot` (§12.2 slot types, the
-`SlotSpec` registry, `SlotClaim`), BD-450 writes `permission` (below), and BD-452 writes `budget` (below).
+At M0 `identified` is not yet written (later beads). BD-048 writes `slot` (§12.2 slot types, the
+`SlotSpec` registry, `SlotClaim`), BD-450 writes `permission` (below), BD-452 writes `budget` (below),
+and FW-72.11 writes `passport` (`GalaxyBrainCard` `fchem.galaxy-brain.v1` progressive disclosure Levels 0-3 and
+BLAKE3-linked `ArtifactGraph` `fchem.artifact-graph.v1`; display-only, zero epistemic authority).
 
 Layer edges: down to `fchem-elements` (L0: the shared codec, `Id<K>`, `Rational`, the codec refusal), plus the BD-048
 edges below. The `fchem-registry` edge is absent; `ClaimSubject`'s registry references stay opaque `Id<K>` newtypes in
@@ -118,6 +120,10 @@ graph and budget compiler here; target-scoped `MeasurementModel` in **BD-453**; 
   constructor. `GrantSet` (private fields; bound to one claim id and one policy fingerprint) holds `GrantEntry {grant,
   basis: GrantBasis (GR-1…GR-8, IR-1…IR-4, monotone map), guarantee: Option<PredictiveGuaranteeRef>}` (the slot is
   `None` at M0: OPEN-CLM-70, BD-451) and the `Withheld` kinds with the refusal a request for each gets.
+  `permission::macaroon` (FW-71.05): `GrantMacaroon` BLAKE3-HMAC attenuated capability chain over unordered
+  `UsePermission` masks and temperature regime windows (`MAX_CAVEAT_DEPTH = 16`), matching `FChem.Lattice.galois_sound`.
+  `GrantMacaroon::verify(root_key, &MacaroonRequest)` also refuses a request for another claim or policy, and one that
+  does not name the subject the token is bound to.
   `grant(claim, GrantRequest, GrantContext) -> Result<GrantSet>` applies GR-0…GR-8; `GrantSet::authorize(claim,
   UseRequest, EndpointRequirement)` re-applies them at a consuming endpoint, intersected with its requirement
   (DR-X3-05). `compose_grants(&[GrantInputLink], GrantStep)` is NL-07. `order_pair` / `order_pair_with_budgets` (IR-2),
@@ -235,7 +241,10 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-CLM-NO-IMPLICATION` | a request for a kind no held grant supports and no IR rule derives (§6.4), including every unmet GR condition | supply the record the GR rule checks, or request a supported kind |
 | `FCHEM-CLM-NO-MONOTONE-MAP` | `Rank` composed across scales without a declared monotone map, through a map not monotone on its grid, or a multi-input map with other inputs free | declare a monotone map for the step, with other inputs fixed or bounded |
 | `FCHEM-CLM-NO-USEFUL-BOUND` | GR-0: a `NoUsefulBound` claim offered to `grant()` | reformulate as the bound's cause suggests |
-| `FCHEM-CLM-OUT-OF-REGIME` | GR-0: an out-of-domain claim offered to `grant()` | query inside the provider's domain |
+| `FCHEM-CLM-OUT-OF-REGIME` | GR-0: an out-of-domain claim offered to `grant()`, or `evidence_bridge::shift_ot::certify_covariate_shift` finding `SW_1 > threshold` (implies `W_1 > threshold`; FW-72.09) | query inside the provider's domain or acquire in-family anchor measurements |
+| `FCHEM-CLM-INSUFFICIENT-CLUSTERS` | `evidence_bridge::shift_ot::certify_covariate_shift`: fewer than 8 distinct `DependenceGroupRef` clusters offered (FW-72.09) | acquire at least 8 independent dependence clusters before certifying shift |
+| `FCHEM-GYM-PSEUDOREPLICATION` | `evidence_bridge::{shift_ot,eprocess,conformal}`: duplicate `DependenceGroupRef` clusters offered as independent units (BD-555, FW-72.09, FW-71.09) | aggregate replicates to one summary per independent `DependenceGroupRef` |
+| `FCHEM-CLM-SELECTION-NOT-COVERED` | `evidence_bridge::conformal`: conformal prediction query offered under a frame or selection policy not covered by the declared `ExchangeabilityScope` (NL-71, A12, FW-71.09) | acquire selected-candidate confirmation or recalibrate within the target frame/selection policy |
 | `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `budget::compile_*` / `SourceGraph::add_source`: a source listed twice in one budget, cyclic containment, or a contribution re-adding a source already contained in a fitted discrepancy (`PD-174`) | remove the re-added source so each named source enters once |
 | `FCHEM-CLM-UNIT-SENSITIVITY` | `budget::SensitivityRef::check_units` / `compile_*`: wrong sensitivity dimension, mismatched target/source unit, or a unit rescale without the matching sensitivity rescale (never silently coerced) | supply a sensitivity matching `<output_unit>/<source_unit>` through `fs-qty` |
 
@@ -288,6 +297,8 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `SlotConversionTable::{load_default, shared, load_str, get, lookup, lookup_all, to_text, digest, digest_b3}`, `ConversionLaw` accessors, `SemanticsPattern::parse` | ExactValue (order-independent canonical TOML & BLAKE3 digest) | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `SlotClaim::{admit_with_conversion, admit_or_refuse}` (admission dispatch, colour/grant enforcement, `SlotRefusal`), `convert_plateau_to_equilibrium`, `convert_self_to_fick_dilute`, `convert_self_to_fick_finite_loading`, `convert_inventory_to_source_flux` | ExactValue (guard/refusal predicates and exact closed-form arithmetic) | n/a (exact; `+inf` unfitted discrepancy where §12.3 specifies) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `convert_shear_to_young_elastic`, `convert_complex_shear_to_young`, `convert_volume_basis_scalar`, `convert_stress_volume_basis`, `check_stress_power_conjugacy`, `convert_flux_frame`, `push_forward_gaussian_tangent`, `admit_incremental_modulus`, `Mat3` algebra | EmpiricalEstimate (binary64 closed-form continuum algebra; C1 closed forms verified to `1e-12` / `1e-6` relative) | n/a (exact closed-form continuum identities; binary64 rounding) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `passport::{GalaxyBrainCard, ArtifactGraph, ArtifactNode}`, `permission::macaroon::GrantMacaroon` | ExactValue (canonical JSON + BLAKE3 digests / HMAC chains) | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `evidence_bridge::shift_ot::{w1_1d, kantorovich_rubinstein_1d_bound, seeded_unit_projections, sliced_w1_points, certify_covariate_shift}`, `evidence_bridge::multifidelity_cv::MultiFidelityControlVariate` | EmpiricalEstimate (seeded BLAKE3 + `fs_math::det::{ln, sin_cos, sqrt}`; zero platform libm) | n/a (exact 1D KR bound & `SW_1 <= W_1` lower bound; cross-fitted MLMC, zero bias for independent pairs because each pair's weight and fallback use only the others) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 

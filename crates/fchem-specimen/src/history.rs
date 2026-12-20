@@ -8,6 +8,9 @@ use crate::exposure::ExposureSegment;
 use fchem_elements::Rational;
 use fchem_elements::codec::{Canonical, Decoder, Encoder, Id, IdKind};
 
+/// Depth-2 truncated Chen-Lyons rough-path signature & antisymmetric Levy area diagnostic (`FW-72.07`).
+pub mod signature;
+
 /// Identity kind of an exposure history (§30.2 kind `exposure`).
 #[derive(Debug)]
 pub enum ExposureKind {}
