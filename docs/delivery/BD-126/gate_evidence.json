@@ -40,7 +40,7 @@
       "test_file_blake3": "b3:0f41fc627d569babdada29c1ceab0995ac14e05258957343bf34bbe49338d8de",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "3/3 pass (0 fail, 0 ignored) on trj j-30160879672623726; FCHEM-DATA-AXES-MISSING naming recovery_time vs complete card PASS"
+      "value": "3/3 pass (0 fail, 0 ignored) on rch-worker j-30160879672623726; FCHEM-DATA-AXES-MISSING naming recovery_time vs complete card PASS"
     },
     {
       "gate_id": "G-DATA-13",
@@ -55,7 +55,7 @@
       "test_file_blake3": "b3:89119616b83ac7eda3bb1380e8c33c3898ea6ecde3d787c005e66c7650f17a01",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "3/3 pass (0 fail, 0 ignored) on trj j-30160879672623726; all 8 PD-549 cards refused FCHEM-DATA-AXES-MISSING and all 8 complete cards PASS"
+      "value": "3/3 pass (0 fail, 0 ignored) on rch-worker j-30160879672623726; all 8 PD-549 cards refused FCHEM-DATA-AXES-MISSING and all 8 complete cards PASS"
     },
     {
       "gate_id": "G-ID-04",
@@ -70,7 +70,7 @@
       "test_file_blake3": "b3:acd3bf7269cef462aa48bddfb07bbdba63d308a1e035a4f27a32b687c4b25336",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "4/4 pass (0 fail, 0 ignored) on trj j-30160879672623726; FCHEM-DATA-AXES-MISSING at lint and FCHEM-CLM-UNSTATED-UNCERTAINTY at ER-V use"
+      "value": "4/4 pass (0 fail, 0 ignored) on rch-worker j-30160879672623726; FCHEM-DATA-AXES-MISSING at lint and FCHEM-CLM-UNSTATED-UNCERTAINTY at ER-V use"
     }
   ]
 }

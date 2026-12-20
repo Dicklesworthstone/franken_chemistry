@@ -6,8 +6,8 @@
 - **Ledger Ingestion (D1P-025):** ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)
 - **Fallback if Any Arm Is Red (§8.7, §36, §50.1):** Gate stays red.
 - **Machine-Readable Records (`BD-063` form):**
-  - `BD-126.08` (`G-ID-03`, `G-DATA-13`, `G-ID-04` lint arm; scope arms open for `BD-453`): `docs/delivery/BD-126/gate_evidence.json` (`b3:32772179cba3051fb72c77e398cd4d5f6239871c32eeccc8a53bb3b3e1feac31`, `execution_input_digest = b3:87dd622a566c78b4b3b639ef89dac560ffe32f67490388699fe042ab35b55e71`, `rch` `trj` `j-30160879672623726`)
-  - `BD-453.07` (combined `G-ID-04`: `BD-126.06` lint arm + `BD-453.04`/`.05` four scope arms): `docs/delivery/BD-453/gate_evidence.json` (`b3:8e0dc96083f72f2c6ec73d93150c83b2a1565d2d2daf90b22373e3b3c2069668`, `execution_input_digest = b3:b4ed30bc84f6bd5a135f735da759744cd89ba140bbb947a56103b910eab55afd`, `rch` `trj` `j-30160879672623726` + `j-30160879672623292`)
+  - `BD-126.08` (`G-ID-03`, `G-DATA-13`, `G-ID-04` lint arm; scope arms open for `BD-453`): `docs/delivery/BD-126/gate_evidence.json` (`b3:32772179cba3051fb72c77e398cd4d5f6239871c32eeccc8a53bb3b3e1feac31`, `execution_input_digest = b3:87dd622a566c78b4b3b639ef89dac560ffe32f67490388699fe042ab35b55e71`, `rch` `rch-worker` `j-30160879672623726`)
+  - `BD-453.07` (combined `G-ID-04`: `BD-126.06` lint arm + `BD-453.04`/`.05` four scope arms): `docs/delivery/BD-453/gate_evidence.json` (`b3:8e0dc96083f72f2c6ec73d93150c83b2a1565d2d2daf90b22373e3b3c2069668`, `execution_input_digest = b3:b4ed30bc84f6bd5a135f735da759744cd89ba140bbb947a56103b910eab55afd`, `rch` `rch-worker` `j-30160879672623726` + `j-30160879672623292`)
 
 ## `G-ID-03`, `G-DATA-13`, and `G-ID-04` Two-Direction Arms (CGR-06; §48.2; §50.1)
 

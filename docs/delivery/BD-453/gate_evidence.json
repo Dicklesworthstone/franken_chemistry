@@ -48,7 +48,7 @@
       "test_file_blake3": "b3:acd3bf7269cef462aa48bddfb07bbdba63d308a1e035a4f27a32b687c4b25336",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "4/4 pass (0 fail, 0 ignored) on trj j-30160879672623726; FCHEM-DATA-AXES-MISSING at lint and FCHEM-CLM-UNSTATED-UNCERTAINTY at ER-V use"
+      "value": "4/4 pass (0 fail, 0 ignored) on rch-worker j-30160879672623726; FCHEM-DATA-AXES-MISSING at lint and FCHEM-CLM-UNSTATED-UNCERTAINTY at ER-V use"
     },
     {
       "gate_id": "G-ID-04",
@@ -63,7 +63,7 @@
       "test_file_blake3": "b3:56afc9eee170f252f7b7482d20d2df7f87c11b58df200a618471b1b321597cbe",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "5/5 pass on trj j-30160879672623292; FCHEM-ID-REFERENCE-SCOPE on arbitrary-lab vs SameLab PASS"
+      "value": "5/5 pass on rch-worker j-30160879672623292; FCHEM-ID-REFERENCE-SCOPE on arbitrary-lab vs SameLab PASS"
     },
     {
       "gate_id": "G-ID-04",
@@ -78,7 +78,7 @@
       "test_file_blake3": "b3:56afc9eee170f252f7b7482d20d2df7f87c11b58df200a618471b1b321597cbe",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "5/5 pass on trj j-30160879672623292; FAA 8.38/1.31 -> sigma_L=8.28 K and 1.86/0.99 -> sigma_L=1.57 K"
+      "value": "5/5 pass on rch-worker j-30160879672623292; FAA 8.38/1.31 -> sigma_L=8.28 K and 1.86/0.99 -> sigma_L=1.57 K"
     },
     {
       "gate_id": "G-ID-04",
@@ -93,7 +93,7 @@
       "test_file_blake3": "b3:e6a9adb87e00c4a512e83ad04bd2e3cf8136316eb13e93f4a3bea2816f8873b9",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "5/5 pass on trj j-30160879672623292; u_cal=1 K floors L=1000 mean SD at 1.00 K >= u_cal"
+      "value": "5/5 pass on rch-worker j-30160879672623292; u_cal=1 K floors L=1000 mean SD at 1.00 K >= u_cal"
     },
     {
       "gate_id": "G-ID-04",
@@ -108,7 +108,7 @@
       "test_file_blake3": "b3:e6a9adb87e00c4a512e83ad04bd2e3cf8136316eb13e93f4a3bea2816f8873b9",
       "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
       "date": "2026-12-20",
-      "value": "5/5 pass on trj j-30160879672623292; incomplete budget refuses FCHEM-CLM-UNSTATED-UNCERTAINTY for ER-V and produces DeclaredBracket for ER-E1"
+      "value": "5/5 pass on rch-worker j-30160879672623292; incomplete budget refuses FCHEM-CLM-UNSTATED-UNCERTAINTY for ER-V and produces DeclaredBracket for ER-E1"
     }
   ]
 }
