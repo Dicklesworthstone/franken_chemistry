@@ -15,6 +15,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_research_suite as suite
 
 
+class PhaseDiscovery(unittest.TestCase):
+    def test_phase_checks_include_the_frozen_driver_once(self):
+        paths = suite.phase_files(suite.PHASE)
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(set(paths), {*suite.PHASE.glob("test_*.py"),
+                                      suite.PHASE / "check_review.py", suite.PHASE / "check_diagnostics.py"})
+        # check.py is a CLI expecting explicit surface paths. test_frozen drives it for both species.
+        self.assertIn(suite.PHASE / "test_frozen.py", paths)
+        self.assertNotIn(suite.PHASE / "check.py", paths)
+
+    def test_missing_numerical_checks_are_not_silently_omitted(self):
+        with self.assertRaisesRegex(ValueError, "missing phase"):
+            suite.phase_files(suite.ROOT / "planning/tools")
+
+
 class LocalReplays(unittest.TestCase):
     def setUp(self):
         self.workspace = Path(tempfile.mkdtemp(dir=Path(os.environ["BUILD_SSD"]) / "scratch",

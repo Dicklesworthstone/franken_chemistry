@@ -497,3 +497,27 @@ fn bd_018_06_check_log_cli_validates_samples_and_rejects_planted_bad_lines() {
     let missing = run_xtask(&["check-log", "/no/such/path/missing.jsonl"]);
     assert_eq!(missing.status.code(), Some(2));
 }
+
+#[test]
+fn bd_078_01_check_log_validates_gated_outcome_and_delivery_logs() {
+    for rel in [
+        "docs/delivery/BD-078/bd_078_01_log.jsonl",
+        "docs/delivery/BD-128/bd_128_01_log.jsonl",
+        "docs/delivery/BD-453/bd_453_01_log.jsonl",
+        "docs/delivery/BD-453/bd_453_02_log.jsonl",
+        "docs/delivery/BD-453/bd_453_03_log.jsonl",
+        "docs/delivery/BD-453/bd_453_04_log.jsonl",
+        "docs/delivery/BD-453/bd_453_05_log.jsonl",
+        "docs/delivery/BD-453/bd_453_06_log.jsonl",
+        "docs/delivery/BD-557/bd_557_01_log.jsonl",
+    ] {
+        let p = repo_root().join(rel);
+        let res = run_xtask(&["check-log", p.to_str().unwrap(), "--json"]);
+        let out = String::from_utf8_lossy(&res.stdout);
+        let err = String::from_utf8_lossy(&res.stderr);
+        assert!(
+            res.status.success(),
+            "delivery log `{rel}` failed check-log: stdout={out} stderr={err}"
+        );
+    }
+}

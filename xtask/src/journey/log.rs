@@ -33,7 +33,7 @@ pub const JOURNEY_OUTCOMES: &[&str] =
     &["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"];
 
 /// Valid `outcome` values when `journey` is `null` (fail-closed list in `docs/delivery/LOG_SCHEMA.md`).
-pub const NON_JOURNEY_OUTCOMES: &[&str] = &["PASS", "PENDING", "FAIL", "Unavailable"];
+pub const NON_JOURNEY_OUTCOMES: &[&str] = &["PASS", "PENDING", "FAIL", "Unavailable", "gated"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogFinding {
@@ -737,6 +737,17 @@ mod tests {
             .replace("\"Evaluated\"", "\"Refused\"")
             .replace("\"refusal\":null", "\"refusal\":\"FCHEM-DUR-SERVICE-LIFE\"");
         assert_eq!(validate_log_line(1, &refused), Vec::new());
+
+        // Registered non-journey outcome `gated` (BD-078.01; ADR-015 / §56.7 item 5) passes on
+        // non-journey lines and fails on journey lines.
+        let gated_ok = sample_non_journey_line().replace("\"PASS\"", "\"gated\"");
+        assert_eq!(validate_log_line(1, &gated_ok), Vec::new());
+        let gated_journey = sample_journey_line().replace("\"Evaluated\"", "\"gated\"");
+        assert!(
+            validate_log_line(1, &gated_journey)
+                .iter()
+                .any(|f| f.field == "outcome")
+        );
 
         // Unlisted outcome fails.
         let unlisted = sample_non_journey_line().replace("\"PASS\"", "\"MAYBE\"");

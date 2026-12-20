@@ -1,0 +1,15 @@
+{
+  "bead": "BD-016.01",
+  "gate_evidence": {
+    "G-WK-00": {
+      "artefact": "planning/tools/fixtures/bd_078_01/kill_wk_03/G-WK-00_PROBE_RECEIPT.md",
+      "artefact_digest": "b3:7831c012f31147ce92554cb6c6f21e79289667d5b2ff59f43cc0227c7db03311",
+      "commit": "2af28635f920b11aed6953ed23691198c69d3936",
+      "date": "2026-12-09",
+      "value": "KILL-WK-03"
+    }
+  },
+  "recorded_at": "2026-12-09T18:16:13Z",
+  "repo_head": "2af28635f920b11aed6953ed23691198c69d3936",
+  "schema": "fchem.week1-gate-evidence.v1"
+}

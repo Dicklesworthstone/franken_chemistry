@@ -15,6 +15,7 @@ from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
+PHASE = ROOT / "docs/delivery/BD-554/origin"
 BOOK = ROOT / "docs/lab-notebook"
 THERMAL = BOOK / "thermal-memory/extension"
 MIXTURES = ("acoustic", "liquid-response", "ternary-response")
@@ -484,10 +485,21 @@ def run_file(task):
     return name, result.testsRun, ok, stream.getvalue()
 
 
+def phase_files(folder):
+    """The off-graph calculators use NumPy, SciPy and Node in addition to the core dependencies."""
+    checks = [folder / f for f in ("check_review.py", "check_diagnostics.py")]
+    tests = sorted(folder.glob("test_*.py"))
+    if folder / "test_frozen.py" not in tests or not all(path.is_file() for path in checks):
+        raise ValueError("missing phase tests or numerical checks")
+    return checks + tests
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", type=int, default=4, choices=range(1, 5), help="parallel test files (default 4)")
     parser.add_argument("--junit", type=Path, help="write one XML report per file to a new directory")
+    parser.add_argument("--with-phase", action="store_true",
+                        help="include the molecular phase study and frozen forecasts (NumPy, SciPy and Node)")
     parser.add_argument("--replay", action="append", default=[], metavar="STUDY=DIR",
                         help="also replay local sources (surface uses DIR/inputs and DIR/src, others DIR/quarantine), "
                              "repeat for " + ", ".join(REPLAYS))
@@ -507,7 +519,8 @@ def main():
     if not volume or not (Path(volume) / "scratch").is_dir():
         parser.error("set BUILD_SSD to a volume with a scratch/ directory for the Git history fixtures")
     # A pool of tests should not also start a pool per numerical library.
-    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS"):
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS",
+                     "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         os.environ[variable] = "1"
     files = []
     for directory in DIRECTORIES:
@@ -515,6 +528,11 @@ def main():
         if not group:
             parser.error(f"no tests discovered under {directory}")
         files.extend(group)
+    if args.with_phase:
+        try:
+            files.extend(phase_files(PHASE))
+        except ValueError as error:
+            parser.error(str(error))
     if args.junit:
         try:
             args.junit.mkdir()
