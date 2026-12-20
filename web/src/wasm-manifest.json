@@ -1,6 +1,6 @@
 {
   "schema": "fchem.wasm-manifest.v1",
-  "closure_b3": "b3:2943fd6a9018a0bdc006e2c084e80e2f759d8ffcc8685b24aa656bbea93d36e6",
+  "closure_b3": "b3:b6110f7a48fd759c219fc76a422e3c88c52418a79e27b5fe5163944adbf9b6a9",
   "crates": [
     "fchem-web",
     "fchem-admit",
@@ -13,6 +13,6 @@
     "fchem-specimen",
     "fchem-xcheck"
   ],
-  "file_count": 211,
-  "wasm_sha256": "8e5744f6ae2dc028c45498cca0cd6a19f5500f7438120f2001064604a2dc6750"
+  "file_count": 215,
+  "wasm_sha256": "86d8aedf96d9b76e84fc609423454dc81618c7c84d129f1133967a7b17d1cff2"
 }
