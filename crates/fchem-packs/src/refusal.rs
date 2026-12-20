@@ -88,6 +88,15 @@ pub enum Rule {
     LineageAuditMissing,
     /// §33.5, INV-DATA-91: a proposed calibration/confirmation split cuts a shared group.
     SplitCutsGroup,
+    /// §8.3, §8.4, §30.5, §36.6, G-ID-03/G-DATA-13/G-ID-04 lint (BD-126): a card missing mandatory axes or declared
+    /// §8.4 uncertainty-component fields at lint time.
+    AxesMissing,
+    /// §7.2 A6, §8.7, G-ID-04 ER-V use (BD-126.03/.06): ER-V use of a reference card refused for missing §8.4
+    /// declared uncertainty-component fields.
+    UnstatedUncertainty,
+    /// §7.7 INV-CLM-13, §32.10 INV-DATA-161 (BD-557.03): an anchor use offered a chain carrying
+    /// `LatentStateInference` (or lacking a measured physical anchor).
+    MissingAnchor,
 }
 
 impl Rule {
@@ -103,6 +112,9 @@ impl Rule {
             Self::RightsPurpose => Some("FCHEM-DATA-RIGHTS-PURPOSE"),
             Self::SplitCutsGroup => Some("FCHEM-DATA-SPLIT-CUTS-GROUP"),
             Self::LineageAuditMissing => Some("FCHEM-DATA-LINEAGE-AUDIT-MISSING"),
+            Self::AxesMissing => Some("FCHEM-DATA-AXES-MISSING"),
+            Self::UnstatedUncertainty => Some("FCHEM-CLM-UNSTATED-UNCERTAINTY"),
+            Self::MissingAnchor => Some("FCHEM-CLM-MISSING-ANCHOR"),
             _ => None,
         }
     }
@@ -145,6 +157,9 @@ impl Rule {
             Self::AuditSample => "G-DATA-03 sample registration",
             Self::LineageAuditMissing => "INV-DATA-10 lineage audit",
             Self::SplitCutsGroup => "§33.5 dependence split",
+            Self::AxesMissing => "§36.6/§8.3 mandatory card axes",
+            Self::UnstatedUncertainty => "§7.2 A6/§8.4 unstated reference uncertainty",
+            Self::MissingAnchor => "INV-CLM-13 missing measured anchor",
         }
     }
 }

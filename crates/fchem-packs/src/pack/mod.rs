@@ -163,6 +163,8 @@ pub enum PackRole {
     Reference,
     /// A calibrated constitutive card (`data/chemdb/models/` only).
     CalibratedModel,
+    /// A role-bound latent-state inference (`data/inferred/` only; §32.4, §36.8, BD-557.04).
+    LatentState,
 }
 
 impl PackRole {
@@ -171,13 +173,19 @@ impl PackRole {
             Self::Observation => "observation",
             Self::Reference => "reference",
             Self::CalibratedModel => "calibrated-model",
+            Self::LatentState => "latent-state",
         }
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        [Self::Observation, Self::Reference, Self::CalibratedModel]
-            .into_iter()
-            .find(|r| r.as_str() == text)
+        [
+            Self::Observation,
+            Self::Reference,
+            Self::CalibratedModel,
+            Self::LatentState,
+        ]
+        .into_iter()
+        .find(|r| r.as_str() == text)
     }
 }
 

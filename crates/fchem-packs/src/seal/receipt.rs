@@ -102,7 +102,12 @@ fn read_inputs(workspace: &Path, files: &mut BTreeMap<String, [u8; 32]>) -> Resu
             Err(e) => return Err(Refusal::io(&format!("read {path}"), &e)),
         }
     }
-    for partition in [Partition::Root, Partition::Models, Partition::ShareAlike] {
+    for partition in [
+        Partition::Root,
+        Partition::Models,
+        Partition::ShareAlike,
+        Partition::Inferred,
+    ] {
         let dir = workspace.join(partition.relative_dir());
         if !dir.is_dir() {
             continue;

@@ -45,6 +45,9 @@ const LIVE: &[&str] = &[
     "G-DATA-03 lineage",
     "KILL-DATA-01 trigger",
     "G-DATA-03 independent clusters",
+    "G-ID-03 (BD-126.04)",
+    "G-DATA-13 (BD-126.05)",
+    "G-ID-04 lint arm (BD-126.06)",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.

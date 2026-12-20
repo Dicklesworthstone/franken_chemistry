@@ -15,12 +15,15 @@
 //! [`card`]; it is not a no-laundering rule and is not in the registry.
 
 pub mod card;
+pub mod durability_axes;
+pub mod endpoint_axes;
 pub mod nl01;
 pub mod nl02;
 pub mod nl03;
 pub mod nl04;
 pub mod nl05;
 pub mod nl08;
+pub mod reference_budget;
 
 use crate::emit::material_tsv::MANIFEST_FILE;
 use crate::emit::{COMPILED_FILE, RIGHTS_FILE, SIDECAR_FILE};
@@ -47,6 +50,7 @@ pub fn check_role_class(role: PackRole, class: OriginClass) -> Result<()> {
     let admitted = match role {
         PackRole::Observation | PackRole::Reference => class == OriginClass::Measured,
         PackRole::CalibratedModel => class == OriginClass::Calibrated,
+        PackRole::LatentState => matches!(class, OriginClass::Measured | OriginClass::Computed),
     };
     if admitted {
         return Ok(());

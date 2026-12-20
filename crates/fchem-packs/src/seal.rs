@@ -33,10 +33,12 @@ const SEAL_DOMAIN: &str = "org.franken-chemistry.packs.corpus-seal.v1";
 pub enum Partition {
     /// `data/chemdb/`: T-OPEN and T-FACTS observation and reference packs.
     Root,
-    /// `data/chemdb/models/`: calibrated cards.
+    /// `data/chemdb/models/`: calibrated cards (`origin = Calibrated`, `role = calibrated-model`).
     Models,
     /// `data/chemdb/sharealike/`: T-SHAREALIKE packs, sealed apart.
     ShareAlike,
+    /// `data/inferred/`: role-bound `LatentStateInference` records (`role = latent-state`; BD-557.04).
+    Inferred,
 }
 
 impl Partition {
@@ -45,11 +47,12 @@ impl Partition {
             Self::Root => "data/chemdb",
             Self::Models => "data/chemdb/models",
             Self::ShareAlike => "data/chemdb/sharealike",
+            Self::Inferred => "data/inferred",
         }
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        [Self::Root, Self::Models, Self::ShareAlike]
+        [Self::Root, Self::Models, Self::ShareAlike, Self::Inferred]
             .into_iter()
             .find(|p| p.relative_dir() == text)
     }
@@ -310,6 +313,31 @@ impl SealedCorpus {
                         self.partition.relative_dir()
                     ),
                     "calibrated cards live only under data/chemdb/models/; observations never do",
+                ));
+            }
+            if self.partition == Partition::Models
+                && pack.composite.origin != fchem_claim::origin::OriginClass::Calibrated
+            {
+                return Err(Refusal::new(
+                    Rule::RoleDestination,
+                    format!(
+                        "{id} in data/chemdb/models/ has origin {}, expected calibrated",
+                        pack.composite.origin.as_str()
+                    ),
+                    "data/chemdb/models/ binds origin = Calibrated and role = calibrated-model in its seal",
+                ));
+            }
+            let inferred_ok = (pack.composite.role == PackRole::LatentState)
+                == (self.partition == Partition::Inferred);
+            if !inferred_ok {
+                return Err(Refusal::new(
+                    Rule::RoleDestination,
+                    format!(
+                        "{id} ({}) is in {}",
+                        pack.composite.role.as_str(),
+                        self.partition.relative_dir()
+                    ),
+                    "role-bound latent-state records live only under data/inferred/; observations never do",
                 ));
             }
             if tier == LicenseTier::AttributedFactsBounded {

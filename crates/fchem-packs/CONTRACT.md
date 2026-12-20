@@ -55,6 +55,10 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   checks a previously pinned record before an ER-E1 draw. See the [input format and
   limitations](../../docs/implementation/SR0.md#running-a-lineage-audit). A passing integrity check can return
   a shelved regime. Its label still carries the measured count and the MVC-2 fallback.
+  `identity::chain_root` (BD-557.02; §36.8, INV-DATA-160) defines `ChainRoot::{LabAcquisition, ReportedEvent,
+  EvaluatedReference}`, `RawPayloadRef`, `MeasurementModelRef`, `RootEvidenceCap`, and `admit_chain_root`
+  (capping `ReportedEvent` and `EvaluatedReference` at ER-E1, requiring matching `DependenceGroupId` on
+  `EvaluatedReference`, and refusing rootless handbook values with `FCHEM-DATA-ROLE-DESTINATION`).
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per
@@ -74,7 +78,10 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   `from_si`, `si_unit`, `parse_number`.
 - `emit`: `EmitRequest` → `emit` → `EmittedPack` (TSV, compiled `NormalizedPack`, sidecar, rights and further
   extensions, optional `NormalizedMaterialCardPack`, `COMPOSITE`); `place` (append-only, refuses NL-03 targets and
-  T-QUARANTINE).
+  T-QUARANTINE); `emit::place` (BD-557.03; §32.7 item 4, §36.8, NL-05/NL-07/NL-08/NL-10, INV-CLM-13, INV-DATA-161):
+  role-, root-, and rights-based eligibility across `Chemdb`, `ChemdbModels`, `Inferred`, and `LedgerComputed` as the
+  intersection over root and steps, `check_measured_use` (refusing `LatentStateInference`, `FCHEM-CLM-MISSING-ANCHOR`
+  for anchors), `fitted_card_tier`, and `propagate_chain_uncertainty` via `fchem-claim::budget::compile_derived`.
 - `emit::material_tsv`: the `material-tsv-v1` reader (manifest v1–v3, `observation`/`scalar`/`uncertainty`/`validity`)
   and writer (manifest v1, coherent SI, content-ordered ids).
 - `lint`: `check_role` (G-DATA-01: observation/reference packs take `Measured` origins only, calibrated cards
@@ -98,6 +105,14 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   c_p, h, s, g as separate sets; `ThermoRange::from_nasa9`), `lint_species`; `KineticsCard`
   (`fchem.kinetics-card.v1`; `RateConvention::{Concentration, Activity}`, `Standard`, `ConcUnit`, `in_unit`),
   `ln_kc`, `lint_kinetics`; `CardReport` (worst residual per `CardCheck`, findings).
+- `lint::{durability_axes, endpoint_axes, reference_budget}` (BD-126.01–.07; G-ID-03, G-DATA-13, G-ID-04 pack-level
+  lint arm): `DurabilityCard` / `lint_durability_card` / `lint_durability_text` (seven §8.3 axes, declared values
+  never defaulted, `*_known [0,0]` accepted, state never in key); `KeyAxisRegistry::load` reading
+  `registries/property_keys.toml` at lint time (never hardcoded constants) for every §30.5 key family, OPEN-ID-01
+  `heating_rate` and OPEN-ID-02 `basis`; `DeclaredReferenceCard` / `lint_reference_card` / `check_er_v_admissibility`
+  reading declared §8.4 component fields only (never `MeasurementModel`, R1P-096), refusing `FCHEM-DATA-AXES-MISSING`
+  at lint and `FCHEM-CLM-UNSTATED-UNCERTAINTY` (A6) on ER-V use, enforcing OPEN-ID-04 same-lab DSC scope, and never
+  emitting query-time codes `FCHEM-ID-MISSING-AXIS` or `FCHEM-ID-REFERENCE-SCOPE`.
 - `pack` (BD-053.02): `Sidecar::{encode, parse, run}` and `SidecarRole` (`fchem.sidecar.v1` with its input selection);
   `pack::computed::{ComputedPack, ComputedClaim, place_computed, check_place_computed, LEDGER_COMPUTED}` (computed
   transient packs under `ledger/computed/` only, claims in `fchem.computed-claims.v1` with no observation column).
@@ -219,9 +234,11 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 | `FCHEM-NUM-OVERFLOW` | A unit scale or converted value beyond its representation | Use a unit nearer the magnitude |
 | `FCHEM-DATA-RIGHTS-PURPOSE` | A use whose purpose no active grant or unexpired `ProvisionalGrant` covers, a frozen source (`KILL-DATA-90`), a PD-446 `Unknown` grant, or a malformed/unsigned `RightsRecord` (`BD-550`) | Obtain a verified basis, counsel re-sign, or unexpired `ProvisionalGrant` covering the purpose |
 | `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | An ER-E1 draw lacks a timely, pinned audit that replays against the nominated seal (BD-122) | Run the registered G-DATA-03 audit and cite its record |
+| `FCHEM-DATA-AXES-MISSING` | A durability card missing one of the seven §8.3 axes (G-ID-03), an endpoint card missing a §30.5 mandatory axis from `registries/property_keys.toml` (G-DATA-13), or an ER-V reference card missing declared §8.4 uncertainty-component fields or carrying only undecomposed `sigma_R` (G-ID-04 lint arm; BD-126) | Declare every mandatory axis or §8.4 component explicitly on the card (or `*_known [0,0]` where allowed) |
+| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | ER-V admissibility use of a reference card refused by the G-ID-04 pack-level lint (A6; BD-126.03/.06) | Supply the missing §8.4 component fields or downgrade to ER-E1 with a declared bracket |
+| `FCHEM-CLM-MISSING-ANCHOR` | Anchor use offered a chain carrying `LatentStateInference` or lacking an authenticated physical observation chain (INV-CLM-13; BD-557.03) | Supply a Measured physical observation chain without `LatentStateInference` |
 
-Owned and not yet raised: `FCHEM-DATA-AXES-MISSING` (BD-126). The row's other owners keep theirs: `fchem-cli`
-(`FCHEM-DATA-LAB-PROVENANCE-INCOMPLETE`), `fchem-formulation` and `fchem-vv`.
+The row's other owners keep theirs: `fchem-cli` (`FCHEM-DATA-LAB-PROVENANCE-INCOMPLETE`), `fchem-formulation` and `fchem-vv`.
 
 Typed refusals with no §29.6 code (catalogue gap, reported to the lead; `Rule::code()` is `None`, logs carry
 `refusal: null` and the rule name): hard reject, T-FACTS cap, co-pack, quarantine placement, NL-02 pack id,
@@ -274,6 +291,9 @@ Rows follow §45.5 as text until BD-604's typed properties land. Portability is 
 | `rights::tier::{tier_of, narrower_tier}` (BD-550.04) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
 | `rights::evidence::{EvidenceStore::{open, admit_payload, read_for_purpose, validate_internal_only}, ValidationVerdict::to_json}` (BD-550.06) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
 | `rights::audit::{audit_artefact, RightsProfile::format_table}` (BD-550.07) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `lint::{durability_axes, endpoint_axes, reference_budget}` (BD-126.01–.03) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `identity::chain_root::{ChainRoot::{encode, parse}, admit_chain_root}` (BD-557.02) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `emit::place::{check_place_eligibility, check_measured_use, fitted_card_tier, eligible_destinations_with_rights, propagate_chain_uncertainty}` (BD-557.03) | ExactValue (eligibility) / BoundedApproximation (`compile_derived` budget propagation) | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -341,6 +361,16 @@ Live rows (BD-052):
 | G-DATA-14 Swapped axes | swapped-axes | `tests/measurement_events.rs::swapped_axes` | `tests/measurement_events.rs::swapped_axes` |
 | G-DATA-14 Missing uncertainty | missing-uncertainty | `tests/measurement_events.rs::missing_uncertainty` | `tests/measurement_events.rs::missing_uncertainty` |
 | G-DATA-14 Honest agreeing pair | honest-agreeing-pair | `tests/measurement_events.rs::honest_agreeing_pair` | `tests/measurement_events.rs::honest_agreeing_pair` |
+| G-ID-03 (BD-126.04) | Durability card missing `recovery_time` | `tests/g_id_03.rs::g_id_03_planted_missing_recovery_time_refuses` | `tests/g_id_03.rs::g_id_03_honest_complete_durability_card_passes` |
+| G-DATA-13 (BD-126.05) | PD-549: endpoint card missing a §30.5 mandatory axis (one per M1 key family incl. DSC/DMA Tg and probe tack) | `tests/g_data_13.rs::g_data_13_pd_549_planted_missing_endpoint_axes_refuse` | `tests/g_data_13.rs::g_data_13_honest_complete_endpoint_cards_pass` |
+| G-ID-04 lint arm (BD-126.06) | Reference card for ER-V missing `calibration`; reference card carrying only undecomposed `sigma_R` | `tests/g_id_04_lint.rs::g_id_04_lint_planted_missing_calibration_refuses_lint_and_er_v`, `tests/g_id_04_lint.rs::g_id_04_lint_planted_undecomposed_sigma_r_only_refuses_lint_and_er_v` | `tests/g_id_04_lint.rs::g_id_04_lint_honest_complete_same_lab_budget_passes` |
+| G-DATA-02 amended: run-rooted (BD-557.06) | Run-rooted chain (with and without renamed provenance string) offered to `Chemdb` | `tests/g_data_02_amended.rs::g_data_02_amended_planted_run_rooted_chain_refuses` | `tests/g_data_02_amended.rs::g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted` |
+| G-DATA-02 amended: relabelled prediction (BD-557.06) | Forward prediction relabelled `ObservableExtraction` offered to `Chemdb` | `tests/g_data_02_amended.rs::g_data_02_amended_planted_relabelled_forward_prediction_refuses` | `tests/g_data_02_amended.rs::g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted` |
+| G-DATA-02 amended: rootless handbook (BD-557.06) | Rootless handbook `SecondaryCompilation` value offered to `Chemdb` | `tests/g_data_02_amended.rs::g_data_02_amended_planted_rootless_handbook_value_refuses` | `tests/g_data_02_amended.rs::g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted` |
+| G-DATA-97: forward trace as observation (BD-557.08) | Fabricated forward trace offered to the observation collection (`Chemdb`) | `tests/g_data_97.rs::g_data_97_planted_forward_trace_as_observation_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
+| G-DATA-97: relabelled prediction (BD-557.08) | Prediction step relabelled `ObservableExtraction` on the raw-DMA trace | `tests/g_data_97.rs::g_data_97_planted_relabelled_prediction_step_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
+| G-DATA-97: nu_e as independent measurement (BD-557.08) | `nu_e` inference counted as an independent `Measured` observation or anchor | `tests/g_data_97.rs::g_data_97_planted_nu_e_counted_as_independent_measurement_fails` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
+| G-DATA-97: nu_e to Chemdb (BD-557.08) | Role-bound `nu_e` `LatentStateInference` record offered to `Chemdb` | `tests/g_data_97.rs::g_data_97_planted_nu_e_offered_to_chemdb_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
 
 Each of the first four G-DATA-14 tests runs three matched controls and three planted pairs through the
 binary twice. The fifth checks three additional clean pairs only. The data lead owns this gate.

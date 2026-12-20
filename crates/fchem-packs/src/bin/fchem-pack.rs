@@ -338,7 +338,12 @@ fn seal(args: &Args) -> Result<()> {
         );
     }
     let mut corpora = Vec::new();
-    for partition in [Partition::Root, Partition::Models, Partition::ShareAlike] {
+    for partition in [
+        Partition::Root,
+        Partition::Models,
+        Partition::ShareAlike,
+        Partition::Inferred,
+    ] {
         let corpus = SealedCorpus::scan(&root.join(partition.relative_dir()), partition)?;
         // The no-laundering lint blocks the seal (BD-053.01): any finding refuses before SEAL is written or accepted.
         for report in corpus.lint(&registry)? {

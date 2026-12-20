@@ -8,6 +8,7 @@
 //! before they return or write, so any finding blocks the pack (BD-053.01; G-DATA-01).
 
 pub mod material_tsv;
+pub mod place;
 
 use crate::licence::{self, LicenseTier};
 use crate::lint;

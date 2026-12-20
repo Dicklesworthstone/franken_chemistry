@@ -12,11 +12,15 @@ use std::collections::BTreeMap;
 
 pub mod audit;
 mod census;
+pub mod chain_root;
 pub mod curation;
 mod groups;
 mod lineage;
 mod sample;
 pub use census::{Adjudication, Census, Disagreement, Side, Split};
+pub use chain_root::{
+    ChainRoot, MeasurementModelRef, RawPayloadRef, RootEvidenceCap, admit_chain_root,
+};
 pub use groups::{
     DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
     dependence_groups,
