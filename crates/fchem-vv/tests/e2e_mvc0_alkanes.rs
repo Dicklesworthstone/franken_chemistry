@@ -34,7 +34,7 @@ fn build_fixture_manifest() -> (MvcManifest, String) {
         for prop in PROPS {
             // Fixture convention: T_m, delta_H_f, rho(T), c_p(T) have stated MeasurementModels;
             // k(T) on odd-carbon alkanes is a multi-source spread-only fixture row (explicitly marked fixture).
-            let spread_only = *prop == "k_t" && (ai % 2 == 1);
+            let spread_only = prop == "k_t" && (ai % 2 == 1);
             let row = MvcRow {
                 pack_id: pack.clone(),
                 claim_id: format!("fixture-{alk}-{prop}"),

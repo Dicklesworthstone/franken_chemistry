@@ -164,7 +164,8 @@ pub fn pool_observations(
                     "cannot pool distinct method keys `{method_key}` and `{}` (§34.7)",
                     obs.method_key
                 ),
-                repair: "keep distinct method keys separate or apply an explicit registered transfer",
+                repair: "keep distinct method keys separate or apply an explicit registered transfer"
+                    .to_owned(),
             });
         }
         if !obs.value.is_finite() || !obs.sigma_r.is_finite() || obs.sigma_r <= 0.0 {
@@ -174,7 +175,7 @@ pub fn pool_observations(
                     "observation `{}` has invalid value={} or sigma_r={}",
                     obs.row_id, obs.value, obs.sigma_r
                 ),
-                repair: "supply finite value and strictly positive sigma_r",
+                repair: "supply finite value and strictly positive sigma_r".to_owned(),
             });
         }
         if !model.registered_groups.contains(&obs.dependence_group) {

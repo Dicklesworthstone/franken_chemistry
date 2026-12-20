@@ -138,6 +138,40 @@ class Fragments(unittest.TestCase):
                 target[path[-1]] = value
                 self.assertRaises(DomainError, audit.recover, data, self.plan)
 
+    def test_first_bad_repeat_survives_a_good_last_repeat(self):
+        # The duplicate here is a synthetic repeat of a *different* pose.
+        plan, raw = copy.deepcopy((self.plan, self.raw))
+        extra = copy.deepcopy(raw["rows"][3])
+        extra["job"][0] = "tight"
+        extra["peak_MiB"] = raw["rows"][-1]["peak_MiB"]
+        extra["hartree"][2]["energies"][3] += 1e-7
+        for state in extra["hartree"]:
+            state.update(residual=1e-10, independent=1e-10)
+        raw["rows"].insert(-1, extra)
+        plan["jobs"].insert(-1, extra["job"])
+        raw["elapsed_s"] += extra["wall_s"]
+        _, controls = audit.recover_jobs(raw, plan, triple.LOCK, "fchem.h2.triple.v1")
+        self.assertFalse(controls["checks"]["repeat"])
+        self.assertAlmostEqual(controls["max_repeat_K"], 1e-7 * plan["hartree_K"], delta=1e-9)
+
+    def test_absent_or_unpaired_controls_refuse(self):
+        for missing in ["dz", "tight", "tz", "symmetric"]:
+            plan, raw = copy.deepcopy((self.plan, self.raw))
+
+            def keep(row, missing=missing):
+                mode, i, _ = row["job"]
+                return i // 3 == 1 if missing == "symmetric" else mode != missing
+
+            raw["rows"] = [row for row in raw["rows"] if keep(row)]
+            plan["jobs"] = [row["job"] for row in raw["rows"]]
+            with self.subTest(missing=missing), self.assertRaises(DomainError):
+                audit.recover_jobs(raw, plan, triple.LOCK, "fchem.h2.triple.v1")
+        for job in (["other", 4, 3.32], ["tight", -1, 3.32], ["tight", 1, 5.1]):
+            plan, raw = copy.deepcopy((self.plan, self.raw))
+            plan["jobs"][-1] = raw["rows"][-1]["job"] = job
+            with self.subTest(job=job), self.assertRaises(DomainError):
+                audit.recover_jobs(raw, plan, triple.LOCK, "fchem.h2.triple.v1")
+
     def test_physical_controls_can_veto(self):
         for idx, frag, j, key in [
             (0, 2, 3, "recovery"),
