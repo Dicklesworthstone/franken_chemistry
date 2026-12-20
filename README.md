@@ -1227,6 +1227,11 @@ indexer, checks, share-card renderer and browser test use that same preview. Set
 media folder to stage share images. Run `bun run stills --only=notebook` against a preview to redraw just
 the two gallery images, then build into a fresh directory to pick up their new hashes.
 
+To include the [molecular phase study](docs/delivery/BD-554/origin/README.md) in the offline checks, run
+`rch exec -- "${FCHEM_QM_PYTHON:-python3}" -IB -Werror planning/tools/check_research_suite.py --with-phase`.
+Use the study’s Python environment with NumPy and SciPy, with Node on PATH. This also runs the
+original nitrogen and hydrogen checks and compares both forecasts byte for byte.
+
 Set `FCHEM_PUBLICATION=1` for a preview that requires a Rust conflict certificate for every incompatible
 weighing. With an older engine, ordinary previews label the geometric explanation separately. The release
 build rejects a preview path because Wrangler publishes `web/out/`. To compare the packaged engine with

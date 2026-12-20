@@ -1,0 +1,325 @@
+# Property-key mandatory-axis registry (plan §8.2, §8.3, §30.4, §30.5; BD-126.02; G-DATA-13).
+# Read at lint time by `fchem-packs::lint::endpoint_axes` (never duplicated as code constants).
+# Keys are snake_case without `fchem_` prefix (§30.4 rule 1). Specimen state is a mandatory axis,
+# never part of the key (INV-ID-02). Unknown context uses `<axis>_known [0,0]` (INV-ID-03),
+# except `heating_rate` which has no default (OPEN-ID-01).
+
+schema_version = "fchem.property-keys.v1"
+forbidden_prefixes = ["varnish_"]
+state_axes = ["cure_state", "aging_checkpoint", "moisture_content", "recovery_time", "counterface_class"]
+
+# --- Transition temperatures (§8.2, §30.5) ---
+
+[[key]]
+name = "tg_dsc_midpoint"
+family = "transition_temperatures_dsc"
+mandatory_axes = ["heating_rate", "cooling_rate", "thermal_history", "specimen_mass"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "tg_dsc_onset"
+family = "transition_temperatures_dsc"
+mandatory_axes = ["heating_rate", "cooling_rate", "thermal_history", "specimen_mass"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "tg_dma_tan_delta_peak"
+family = "transition_temperatures_dma"
+mandatory_axes = ["frequency", "heating_rate", "strain_amplitude", "deformation_mode", "specimen_geometry"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "tg_dma_loss_modulus_peak"
+family = "transition_temperatures_dma"
+mandatory_axes = ["frequency", "heating_rate", "strain_amplitude", "deformation_mode", "specimen_geometry"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "tg_dma_storage_onset"
+family = "transition_temperatures_dma"
+mandatory_axes = ["frequency", "heating_rate", "strain_amplitude", "deformation_mode", "specimen_geometry"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "tg_tma"
+family = "transition_temperatures_tma"
+mandatory_axes = ["heating_rate", "load", "specimen_geometry"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "glass_transition_temperature"
+family = "transition_temperatures_legacy"
+aliases = ["glass-transition-temperature"]
+mandatory_axes = ["test_method_known"]
+
+# --- Dynamic modulus and WLF (§8.3, §30.5) ---
+
+[[key]]
+name = "storage_modulus"
+family = "dynamic_modulus"
+mandatory_axes = ["frequency", "temperature", "deformation_mode", "strain_amplitude"]
+when_film_axes = ["specimen_support", "film_thickness"]
+when_compression_axes = ["static_precompression"]
+
+[[key]]
+name = "loss_modulus"
+family = "dynamic_modulus"
+mandatory_axes = ["frequency", "temperature", "deformation_mode", "strain_amplitude"]
+when_film_axes = ["specimen_support", "film_thickness"]
+when_compression_axes = ["static_precompression"]
+
+[[key]]
+name = "loss_tangent"
+family = "dynamic_modulus"
+mandatory_axes = ["frequency", "temperature", "deformation_mode", "strain_amplitude"]
+when_film_axes = ["specimen_support", "film_thickness"]
+when_compression_axes = ["static_precompression"]
+
+[[key]]
+name = "wlf_c1"
+family = "wlf"
+mandatory_axes = ["temperature_window", "mode"]
+
+[[key]]
+name = "wlf_c2"
+family = "wlf"
+mandatory_axes = ["temperature_window", "mode"]
+
+[[key]]
+name = "wlf_reference_temperature"
+family = "wlf"
+mandatory_axes = ["temperature_window", "mode"]
+
+# --- PCM calorics (§8.3, §30.5) ---
+
+[[key]]
+name = "latent_heat_fusion"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "latent_heat_crystallization"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "melting_onset_temperature"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "crystallization_onset_temperature"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "supercooling_degree"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "pcm_latent_retention"
+family = "pcm_calorics"
+mandatory_axes = ["cycle_index", "cycle_descriptor", "mass_basis"]
+
+[[key]]
+name = "crystallization_induction_time"
+family = "pcm_calorics"
+mandatory_axes = ["hold_temperature", "capsule_size_distribution", "cycle_index", "capsule_state"]
+
+[[key]]
+name = "recharge_latent_fraction"
+family = "pcm_calorics"
+mandatory_axes = ["hold_temperature", "hold_time", "capsule_size_fraction", "cycle_index", "remelt_temperature", "mass_basis"]
+
+[[key]]
+name = "recoverable_latent_fraction"
+family = "pcm_calorics"
+mandatory_axes = ["scan_rate", "cooling_rate", "thermal_history", "baseline_method", "cycle_index", "capsule_state", "mass_basis"]
+
+[[key]]
+name = "capsule_intact_fraction"
+family = "pcm_calorics"
+mandatory_axes = ["weighting", "method", "capsule_state", "sampled_volume"]
+
+[[key]]
+name = "enthalpy_relaxation_aging"
+family = "pcm_calorics"
+mandatory_axes = ["aging_temperature", "aging_time", "cooling_rate", "heating_rate", "specimen_mass"]
+no_unknown_axes = ["heating_rate"]
+
+[[key]]
+name = "heat_flow_curve"
+family = "pcm_calorics"
+mandatory_axes = ["heating_rate", "cycle_index", "specimen_mass", "baseline_method"]
+no_unknown_axes = ["heating_rate"]
+
+# --- Contact keys (§30.5) ---
+
+[[key]]
+name = "effusivity"
+family = "contact"
+mandatory_axes = ["contact_time", "initial_temperatures", "contact_condition", "contact_pressure", "compressive_strain"]
+
+[[key]]
+name = "contact_temperature"
+family = "contact"
+mandatory_axes = ["contact_time", "initial_temperatures", "contact_condition", "contact_pressure", "compressive_strain"]
+
+[[key]]
+name = "contact_heat_flux"
+family = "contact"
+mandatory_axes = ["contact_time", "initial_temperatures", "contact_condition", "contact_pressure", "compressive_strain"]
+
+# --- Compression set and slow recovery (§8.3, §30.5, OPEN-ID-02) ---
+
+[[key]]
+name = "compression_set_iso815_1"
+family = "compression_set"
+mandatory_axes = ["method_variant", "strain", "dwell_duration", "dwell_temperature", "recovery_time", "recovery_temperature"]
+
+[[key]]
+name = "compression_set_iso7214"
+family = "compression_set"
+mandatory_axes = ["method_variant", "strain", "dwell_duration", "dwell_temperature", "recovery_time", "recovery_temperature"]
+
+[[key]]
+name = "compression_set_iso1856"
+family = "compression_set"
+mandatory_axes = ["method_variant", "basis", "strain", "dwell_duration", "dwell_temperature", "recovery_time", "recovery_temperature"]
+
+[[key]]
+name = "compression_set_astm_d3574_d"
+family = "compression_set"
+mandatory_axes = ["method_variant", "basis", "strain", "dwell_duration", "dwell_temperature", "recovery_time", "recovery_temperature"]
+
+[[key]]
+name = "recovery_time_to_fraction"
+family = "compression_set"
+mandatory_axes = ["strain", "dwell_duration", "temperature", "height_fraction", "indentor_geometry"]
+
+# --- Probe tack (§8.3, §30.5) ---
+
+[[key]]
+name = "probe_tack_max_stress"
+family = "probe_tack"
+mandatory_axes = ["probe_material", "probe_geometry", "probe_surface_finish", "contact_time", "contact_pressure", "debond_rate", "temperature", "relative_humidity", "film_thickness", "substrate", "contamination"]
+
+[[key]]
+name = "probe_tack_work"
+family = "probe_tack"
+mandatory_axes = ["probe_material", "probe_geometry", "probe_surface_finish", "contact_time", "contact_pressure", "debond_rate", "temperature", "relative_humidity", "film_thickness", "substrate", "contamination"]
+
+[[key]]
+name = "probe_tack_curve"
+family = "probe_tack"
+mandatory_axes = ["probe_material", "probe_geometry", "probe_surface_finish", "contact_time", "contact_pressure", "debond_rate", "temperature", "relative_humidity", "film_thickness", "substrate", "contamination", "debond_mode"]
+
+# --- Network, extraction, oxidation, surface, sorption, comfort, permeation (§30.5) ---
+
+[[key]]
+name = "sol_fraction"
+family = "network"
+mandatory_axes = ["solvent", "extraction_time", "method"]
+
+[[key]]
+name = "crosslink_density_effective"
+family = "network"
+mandatory_axes = ["solvent", "extraction_time", "method"]
+
+[[key]]
+name = "extractables_fraction"
+family = "network"
+mandatory_axes = ["solvent", "extraction_time", "temperature", "method", "solvent_volume_ratio"]
+
+[[key]]
+name = "mass_change"
+family = "sorption"
+mandatory_axes = ["medium", "time", "temperature"]
+
+[[key]]
+name = "water_uptake_equilibrium"
+family = "sorption"
+mandatory_axes = ["temperature", "medium", "specimen_thickness"]
+any_of_axes = ["activity|rh"]
+
+[[key]]
+name = "medium_uptake_equilibrium"
+family = "sorption"
+mandatory_axes = ["temperature", "medium", "specimen_thickness"]
+any_of_axes = ["activity|rh"]
+
+[[key]]
+name = "oxidation_induction_time"
+family = "oxidation"
+mandatory_axes = ["hold_temperature", "atmosphere", "pan_type", "specimen_mass"]
+
+[[key]]
+name = "surface_roughness_sq"
+family = "surface"
+mandatory_axes = ["instrument_convention", "counterface", "temperature", "relative_humidity"]
+
+[[key]]
+name = "specular_gloss_60"
+family = "surface"
+mandatory_axes = ["instrument_convention", "counterface", "temperature", "relative_humidity"]
+
+[[key]]
+name = "water_contact_angle"
+family = "surface"
+mandatory_axes = ["instrument_convention", "counterface", "temperature", "relative_humidity"]
+
+[[key]]
+name = "kinetic_friction_coefficient"
+family = "surface"
+mandatory_axes = ["instrument_convention", "counterface", "temperature", "relative_humidity"]
+
+[[key]]
+name = "additive_surface_coverage"
+family = "surface"
+mandatory_axes = ["additive", "method", "rub_count", "wipe_count", "counterface", "load", "medium", "rest_time"]
+
+[[key]]
+name = "surface_liquid_mass"
+family = "surface"
+mandatory_axes = ["additive", "method", "rub_count", "wipe_count", "counterface", "load", "medium", "rest_time"]
+
+[[key]]
+name = "wipe_extract_mass"
+family = "surface"
+mandatory_axes = ["additive", "method", "rub_count", "wipe_count", "counterface", "load", "medium", "rest_time"]
+
+[[key]]
+name = "water_vapour_resistance"
+family = "comfort"
+mandatory_axes = ["temperature", "relative_humidity", "air_velocity", "compressive_strain", "specimen_thickness", "sweat_rate"]
+
+[[key]]
+name = "thermal_resistance"
+family = "comfort"
+mandatory_axes = ["temperature", "relative_humidity", "air_velocity", "compressive_strain", "specimen_thickness", "sweat_rate"]
+
+[[key]]
+name = "air_permeability"
+family = "comfort"
+mandatory_axes = ["temperature", "relative_humidity", "air_velocity", "compressive_strain", "specimen_thickness", "sweat_rate"]
+
+[[key]]
+name = "evaporative_heat_flux"
+family = "comfort"
+mandatory_axes = ["temperature", "relative_humidity", "air_velocity", "compressive_strain", "specimen_thickness", "sweat_rate"]
+
+[[key]]
+name = "permeability_steady"
+family = "permeation"
+mandatory_axes = ["permeant", "temperature", "upstream_pressure", "downstream_pressure", "relative_humidity", "specimen_thickness", "frame", "concentration_basis"]
+
+[[key]]
+name = "diffusion_fick_mutual"
+family = "permeation"
+mandatory_axes = ["permeant", "temperature", "upstream_pressure", "downstream_pressure", "relative_humidity", "specimen_thickness", "frame", "concentration_basis"]
+
+[[key]]
+name = "solubility_henry"
+family = "permeation"
+mandatory_axes = ["permeant", "temperature", "upstream_pressure", "downstream_pressure", "relative_humidity", "specimen_thickness", "frame", "concentration_basis"]
