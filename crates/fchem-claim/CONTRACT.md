@@ -17,7 +17,9 @@ refusal journey's requirement and refusal stages (J-B-02, §39.11), and J-A-01 `
 `tests/e2e_latent_budget.rs`).
 
 Module families: [budget, claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
-At M0 `identified` is not yet written (later beads). BD-048 writes `slot` (§12.2 slot types, the
+BD-128.01 writes `identified` (§26.6 `IdentifiedResult`, `IdentifiedForm`, `SetEnclosure` with `Sampled` by default,
+refuting invariance and never certifying it, never a `ClaimForm` or grant, and no point accessor for unidentified
+parameters). BD-048 writes `slot` (§12.2 slot types, the
 `SlotSpec` registry, `SlotClaim`), BD-450 writes `permission` (below), BD-452 writes `budget` (below),
 and FW-72.11 writes `passport` (`GalaxyBrainCard` `fchem.galaxy-brain.v1` progressive disclosure Levels 0-3 and
 BLAKE3-linked `ArtifactGraph` `fchem.artifact-graph.v1`; display-only, zero epistemic authority).
@@ -67,9 +69,11 @@ graph and budget compiler here; target-scoped `MeasurementModel` in **BD-453**; 
 - `refusal::{Refusal, RefusalCode}`; `refs`: opaque content-addressed references.
 - BD-066 (`refusal::*`, §7.6, §39.8, §39.10): `value::RefusalValue` (`{code, what, fix}` plus consumed denials; private
   fields; built only by `RefusalBuilder::build`), `value::DurCode` (`FCHEM-DUR-SERVICE-LIFE`, `FCHEM-DUR-BELOW-TESTED-T`),
-  `value::ConsumedDenial`, `value::RefusalDefect`; `plan::EvidenceActionPlan::Actions { steps, contingencies,
-  discrimination, cost, residual }` (the M0 form; `PlannedAction::Measure` only, `DiscriminationEstimate::NotEstimated`
-  the honest value, `ProtocolId` syntax `PROT-<FAMILY>-<NN>`); `requirement::Requirement` (an S-expression requirement
+  `value::ConsumedDenial`, `value::RefusalDefect`; `plan::EvidenceActionPlan::{Actions, NoKnownIdentifyingAction}`
+  (BD-502.01: `PlannedAction::{Measure, Design, SoftwareRepair, ElicitPreference}`, `CostEstimate::validate_has_range`,
+  `StructuralEquivalenceOrConfusionRef`, `InterventionSketch`, canonical `encode_canonical`/`decode_canonical` on both
+  `EvidenceActionPlan` and `RefusalValue`; `DiscriminationEstimate::NotEstimated` the honest value, `ProtocolId` syntax
+  `PROT-<FAMILY>-<NN>`); `requirement::Requirement` (an S-expression requirement
   file: task, mode, verbatim source, horizon, optional use and tested temperatures in K, owner inputs with OPEN ids,
   requirement atoms; unknown clauses refused); `mr47::{screen, decide, refused_claim}`; `plan_assembly::{assemble,
   residual, PlanDeclaration}`; `resolvable::{check, ProtocolRegister, PlanDefect}` (a tab-separated register list).
@@ -286,7 +290,7 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `refusal::requirement::Requirement::{parse, render}` and accessors, `ProtocolId::parse` (exact rationals, no float) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::mr47::{screen, decide}`, `RefusalBuilder::build`, `RefusalValue::{render, consume_denial}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::mr47::refused_claim` (BLAKE3 identities of canonical text; `NoClaim` numerics) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
-| `refusal::plan_assembly::{assemble, residual}` (exact rational cost sums), `EvidenceActionPlan::{render, cited}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::plan_assembly::{assemble, residual}` (exact rational cost sums), `EvidenceActionPlan::{render, cited, validate_cost_ranges, encode_canonical, decode_canonical}`, `RefusalValue::{encode_canonical, decode_canonical}` (`BD-502.01`) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::resolvable::{check, ProtocolRegister::parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::proxy_transfer::{check, MeasuredCitation::of, FormulationClaim::canonical_text}`, `KillStatus::{measured, of_run, encode, json, parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `permission::{UsePermission::{as_str, parse}, grant (GR-0, GR-1, GR-5, GR-6, GR-7, policy rows), GrantSet accessors and authorize, compose_grants, order_pair (enclosures), ContrastGrant::order_anchor_and_edit, ThresholdGrant::decide, ThresholdDecision::revalidate, ChemClaim::{grants, with_grants}}` | ExactValue (comparisons of declared f64 values; no arithmetic) | n/a (exact) | same-isa | none | shown: rch worker ISA |
@@ -298,6 +302,7 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `SlotClaim::{admit_with_conversion, admit_or_refuse}` (admission dispatch, colour/grant enforcement, `SlotRefusal`), `convert_plateau_to_equilibrium`, `convert_self_to_fick_dilute`, `convert_self_to_fick_finite_loading`, `convert_inventory_to_source_flux` | ExactValue (guard/refusal predicates and exact closed-form arithmetic) | n/a (exact; `+inf` unfitted discrepancy where §12.3 specifies) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `convert_shear_to_young_elastic`, `convert_complex_shear_to_young`, `convert_volume_basis_scalar`, `convert_stress_volume_basis`, `check_stress_power_conjugacy`, `convert_flux_frame`, `push_forward_gaussian_tangent`, `admit_incremental_modulus`, `Mat3` algebra | EmpiricalEstimate (binary64 closed-form continuum algebra; C1 closed forms verified to `1e-12` / `1e-6` relative) | n/a (exact closed-form continuum identities; binary64 rounding) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `passport::{GalaxyBrainCard, ArtifactGraph, ArtifactNode}`, `permission::macaroon::GrantMacaroon` | ExactValue (canonical JSON + BLAKE3 digests / HMAC chains) | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `identified::{IdentifiedResult, IdentifiedForm, SetEnclosure, SetRepresentation, CompatibilityTolerance}` (`BD-128.01`) | ExactValue (structural partial-identification outputs and invariance verdict predicates; `Sampled` never certifies) | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `evidence_bridge::shift_ot::{w1_1d, kantorovich_rubinstein_1d_bound, seeded_unit_projections, sliced_w1_points, certify_covariate_shift}`, `evidence_bridge::multifidelity_cv::MultiFidelityControlVariate` | EmpiricalEstimate (seeded BLAKE3 + `fs_math::det::{ln, sin_cos, sqrt}`; zero platform libm) | n/a (exact 1D KR bound & `SW_1 <= W_1` lower bound; cross-fitted MLMC, zero bias for independent pairs because each pair's weight and fallback use only the others) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 
 ## Cancellation behavior

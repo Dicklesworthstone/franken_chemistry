@@ -155,7 +155,7 @@ fn the_product_questions_plan_cites_the_ids_in_order_and_names_the_owner_inputs(
     }
     assert!(matches!(
         plan.discrimination(),
-        DiscriminationEstimate::NotEstimated { .. }
+        Some(DiscriminationEstimate::NotEstimated { .. })
     ));
     assert_eq!(resolvable::check(&plan, &register()), Ok(()));
     let text = plan.render();
@@ -193,14 +193,14 @@ fn parts(plan: &EvidenceActionPlan) -> Parts {
         steps: plan
             .steps()
             .iter()
-            .map(|s| {
-                let PlannedAction::Measure(m) = s;
-                m.clone()
+            .map(|s| match s {
+                PlannedAction::Measure(m) => m.clone(),
+                other => panic!("expected Measure step, got {other:?}"),
             })
             .collect(),
         contingencies: plan.contingencies().to_vec(),
-        discrimination: plan.discrimination().clone(),
-        cost: plan.cost().clone(),
+        discrimination: plan.discrimination().expect("Actions discrimination").clone(),
+        cost: plan.cost().expect("Actions cost").clone(),
         residual: plan.residual().to_vec(),
     }
 }

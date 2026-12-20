@@ -218,3 +218,9 @@ opaque_ref!(
     DependenceGroupKind,
     "dependence-group"
 );
+opaque_ref!(
+    /// A recorded uncertainty-propagation specification for an [`crate::identified::IdentifiedResult`] (§26.6; BD-128.01).
+    UncertaintyPropagationRef,
+    UncertaintyPropagationKind,
+    "uncertainty-propagation"
+);

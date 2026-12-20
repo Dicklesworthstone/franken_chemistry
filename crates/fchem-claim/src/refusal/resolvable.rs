@@ -245,60 +245,71 @@ pub fn check(
     plan: &EvidenceActionPlan,
     register: &ProtocolRegister,
 ) -> Result<(), Vec<PlanDefect>> {
+    let EvidenceActionPlan::Actions {
+        steps,
+        contingencies,
+        discrimination,
+        cost: plan_cost,
+        residual,
+    } = plan
+    else {
+        return Ok(());
+    };
     let mut defects = Vec::new();
-    let steps = plan.steps();
     if steps.is_empty() {
         defects.push(PlanDefect::NoSteps);
     }
-    let unit = &plan.cost().unit;
+    let unit = &plan_cost.unit;
     let mut sum = Some((Rational::ZERO, Rational::ZERO, Rational::ZERO));
     let mut previous: Option<Rational> = None;
     for (i, step) in steps.iter().enumerate() {
         let n = i + 1;
-        let PlannedAction::Measure(m) = step;
-        if m.protocols.is_empty() {
-            defects.push(PlanDefect::StepCitesNothing { step: n });
-        }
-        for c in &m.protocols {
-            match register.get(&c.id) {
-                None => defects.push(PlanDefect::Unregistered {
-                    step: n,
-                    id: c.id.clone(),
-                }),
-                Some(entry) => {
-                    if let Some(control) = &entry.mandatory_control
-                        && c.control.as_deref() != Some(control.as_str())
-                    {
-                        defects.push(PlanDefect::MissingControl {
-                            step: n,
-                            id: c.id.clone(),
-                            control: control.clone(),
-                        });
+        if let PlannedAction::Measure(m) = step {
+            if m.protocols.is_empty() {
+                defects.push(PlanDefect::StepCitesNothing { step: n });
+            }
+            for c in &m.protocols {
+                match register.get(&c.id) {
+                    None => defects.push(PlanDefect::Unregistered {
+                        step: n,
+                        id: c.id.clone(),
+                    }),
+                    Some(entry) => {
+                        if let Some(control) = &entry.mandatory_control
+                            && c.control.as_deref() != Some(control.as_str())
+                        {
+                            defects.push(PlanDefect::MissingControl {
+                                step: n,
+                                id: c.id.clone(),
+                                control: control.clone(),
+                            });
+                        }
                     }
                 }
             }
         }
-        match m.cost.range {
+        let step_cost = step.cost();
+        match step_cost.range {
             None => defects.push(PlanDefect::CostWithoutRange { step: n }),
-            r if !in_range(m.cost.expected, r) => {
+            r if !in_range(step_cost.expected, r) => {
                 defects.push(PlanDefect::CostOutsideRange { step: n })
             }
             _ => {}
         }
-        if &m.cost.unit != unit {
+        if &step_cost.unit != unit {
             defects.push(PlanDefect::MixedUnits { step: n });
             // Neither the ordering nor the sum is comparable across cost units.
             previous = None;
             sum = None;
             continue;
         }
-        if previous.is_some_and(|p| m.cost.expected < p) {
+        if previous.is_some_and(|p| step_cost.expected < p) {
             defects.push(PlanDefect::NotCheapestFirst { step: n });
         }
-        previous = Some(m.cost.expected);
-        sum = match (sum, m.cost.range) {
+        previous = Some(step_cost.expected);
+        sum = match (sum, step_cost.range) {
             (Some(acc), Some(range)) => {
-                let next = add(acc, m.cost.expected, range);
+                let next = add(acc, step_cost.expected, range);
                 if next.is_none() {
                     defects.push(PlanDefect::CostSumOverflow { step: n });
                 }
@@ -307,26 +318,26 @@ pub fn check(
             _ => None,
         };
     }
-    match plan.cost().range {
+    match plan_cost.range {
         None => defects.push(PlanDefect::TotalWithoutRange),
-        Some((lo, hi)) if sum.is_some_and(|actual| actual != (plan.cost().expected, lo, hi)) => {
+        Some((lo, hi)) if sum.is_some_and(|actual| actual != (plan_cost.expected, lo, hi)) => {
             defects.push(PlanDefect::TotalMismatch);
         }
         Some(_) => {}
     }
     let labels: Vec<&str> = steps.iter().map(PlannedAction::label).collect();
-    for (i, c) in plan.contingencies().iter().enumerate() {
+    for (i, c) in contingencies.iter().enumerate() {
         if !labels.contains(&c.after.as_str()) {
             defects.push(PlanDefect::ContingencyNamesNoStep { index: i + 1 });
         }
     }
-    if plan.contingencies().is_empty() {
+    if contingencies.is_empty() {
         defects.push(PlanDefect::NoContingencies);
     }
-    if plan.residual().is_empty() {
+    if residual.is_empty() {
         defects.push(PlanDefect::NoResidual);
     }
-    if let DiscriminationEstimate::Claimed { resolves, .. } = plan.discrimination() {
+    if let DiscriminationEstimate::Claimed { resolves, .. } = discrimination {
         defects.push(PlanDefect::DiscriminationClaimed {
             resolves: *resolves,
         });

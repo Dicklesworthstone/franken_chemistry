@@ -152,12 +152,12 @@ mod tests {
         let plan = assemble(&d, &req(""));
         assert_eq!(
             plan.cost(),
-            &CostEstimate {
+            Some(&CostEstimate {
                 unit: "u".into(),
                 expected: r("7/2"),
                 range: Some((r("9/4"), r("6"))),
                 basis: CostBasis::Illustrative,
-            }
+            })
         );
         assert_eq!(plan.steps().len(), 2);
         assert_eq!(plan.steps()[0].label(), "a", "the declared order is kept");
@@ -182,7 +182,7 @@ mod tests {
                 },
                 &req(""),
             );
-            assert_eq!(plan.cost().range, None);
+            assert_eq!(plan.cost().expect("cost").range, None);
         }
     }
 
@@ -208,7 +208,7 @@ mod tests {
         assert!(plan.residual().iter().all(|u| !u.item.contains("polyol")));
         assert!(matches!(
             plan.discrimination(),
-            DiscriminationEstimate::NotEstimated { .. }
+            Some(DiscriminationEstimate::NotEstimated { .. })
         ));
     }
 }

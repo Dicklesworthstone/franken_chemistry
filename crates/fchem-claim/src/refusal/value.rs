@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 
 use super::plan::{EvidenceActionPlan, quote};
 use crate::form::FchemCode;
+use fchem_elements::codec::{Decoder, Encoder};
 
 /// The durability codes this module raises (§29.6 DUR row; §39.10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -120,7 +121,7 @@ impl RefusalBuilder {
             .filter(|w| !w.trim().is_empty())
             .ok_or(RefusalDefect::MissingWhat)?;
         let fix = self.fix.ok_or(RefusalDefect::MissingFix)?;
-        if fix.steps().is_empty() {
+        if matches!(&fix, EvidenceActionPlan::Actions { steps, .. } if steps.is_empty()) {
             return Err(RefusalDefect::EmptyFix);
         }
         Ok(RefusalValue {
@@ -178,6 +179,60 @@ impl RefusalValue {
         out.push_str("fix ");
         out.push_str(&self.fix.render());
         out
+    }
+
+    /// Canonical §30.1 byte serialization of `{code, what, denials, fix}` (BD-502.01).
+    pub fn encode_canonical(&self) -> Vec<u8> {
+        let mut enc = Encoder::new();
+        enc.str_field("org.franken-chemistry.refusal-value.v1");
+        enc.str_field(self.code.as_str());
+        enc.str_field(&self.what);
+        enc.field(&(self.denials.len() as u64));
+        for d in &self.denials {
+            enc.str_field(&d.by);
+            enc.str_field(&d.decision);
+            enc.str_field(d.code.as_str());
+            enc.str_field(&d.reason);
+        }
+        self.fix.encode_into(&mut enc);
+        enc.finish()
+    }
+
+    /// Decode §30.1 canonical refusal bytes and verify bit-exact re-encoding (BD-502.01).
+    pub fn decode_canonical(bytes: &[u8]) -> Result<Self, String> {
+        let mut dec = Decoder::new(bytes);
+        let tag: String = dec.field().map_err(|e| format!("tag: {e}"))?;
+        if tag != "org.franken-chemistry.refusal-value.v1" {
+            return Err(format!("tag: unexpected `{tag}`"));
+        }
+        let code_s: String = dec.field().map_err(|e| format!("code: {e}"))?;
+        let code = DurCode::parse(&code_s).ok_or_else(|| format!("code: unknown `{code_s}`"))?;
+        let what: String = dec.field().map_err(|e| format!("what: {e}"))?;
+        let nd: u64 = dec.field().map_err(|e| format!("denials.len: {e}"))?;
+        let mut denials = Vec::with_capacity(nd as usize);
+        for i in 0..nd {
+            let by: String = dec.field().map_err(|e| format!("denials[{i}].by: {e}"))?;
+            let decision: String = dec.field().map_err(|e| format!("denials[{i}].decision: {e}"))?;
+            let cs: String = dec.field().map_err(|e| format!("denials[{i}].code: {e}"))?;
+            let dcode = FchemCode::parse(&cs)
+                .ok_or_else(|| format!("denials[{i}].code: invalid `{cs}`"))?;
+            let reason: String = dec.field().map_err(|e| format!("denials[{i}].reason: {e}"))?;
+            denials.push(ConsumedDenial { by, decision, code: dcode, reason });
+        }
+        let fix = EvidenceActionPlan::decode_from(&mut dec)?;
+        dec.finish().map_err(|e| format!("trailing: {e}"))?;
+        let mut val = Self::builder(code)
+            .what(what)
+            .fix(fix)
+            .build()
+            .map_err(|e| e.to_string())?;
+        for d in denials {
+            val.consume_denial(d);
+        }
+        if val.encode_canonical() != bytes {
+            return Err("non-canonical RefusalValue bytes".to_owned());
+        }
+        Ok(val)
     }
 }
 

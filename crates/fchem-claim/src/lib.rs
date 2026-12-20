@@ -21,6 +21,8 @@ pub mod claim;
 mod codec;
 pub mod evidence_bridge;
 pub mod form;
+// BD-128.01: §26.6 first-class partial identification outputs (IdentifiedResult, IdentifiedForm, SetEnclosure).
+pub mod identified;
 pub mod origin;
 // FW-72.11: Galaxy-Brain Transparency Cards (Levels 0-3) and Unified Artifact Graph.
 pub mod passport;
@@ -39,5 +41,9 @@ pub use budget::{
 };
 pub use claim::{ChemClaim, ClaimId, ClaimKey, ClaimParts, EstimatedDeclaration, EvidenceRung};
 pub use form::{ClaimForm, EditClassId};
+pub use identified::{
+    CompatibilityTolerance, CompatibleMember, ExtrapolationStatus, FunctionalId, IdentifiedForm,
+    IdentifiedResult, InvarianceVerdict, InverseClaimKind, SetEnclosure, SetRepresentation,
+};
 pub use origin::{ClaimOrigin, IngestCapability, ModelSource};
 pub use refusal::{Refusal, RefusalCode, Result};

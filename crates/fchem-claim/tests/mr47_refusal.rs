@@ -71,7 +71,9 @@ fn the_product_question_refuses_service_life_with_a_typed_value() {
     let value = refuse(PRODUCT_QUESTION).expect("refused");
     assert_eq!(value.code(), DurCode::ServiceLife);
     assert!(value.what().starts_with("MR47 (E007)"), "{}", value.what());
-    let EvidenceActionPlan::Actions { steps, .. } = value.fix();
+    let EvidenceActionPlan::Actions { steps, .. } = value.fix() else {
+        panic!("expected Actions fix on MR47 refusal");
+    };
     assert_eq!(steps.len(), 6);
     assert!(
         value.denials().is_empty(),
