@@ -1,0 +1,83 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "bead": "BD-557.09",
+  "parent_bead": "BD-557",
+  "crate": "fchem-packs",
+  "commit": "d86aa789b3b4a5add68de6d91e038bae1f1a7c53",
+  "tree": "f2678db9e9666fa34774c10a19d2f3b2249eb044",
+  "date": "2026-12-20",
+  "rch_job": "j-30160879672624066",
+  "execution_input_files": [
+    "crates/fchem-packs/src/emit/place.rs",
+    "crates/fchem-packs/src/seal.rs",
+    "crates/fchem-packs/tests/g_data_97.rs",
+    "crates/fchem-packs/tests/e2e_raw_dma_trace.rs",
+    "crates/fchem-packs/CONTRACT.md"
+  ],
+  "execution_input_digest": "b3:6709dc262267a118434a56f99dbab0434ecbb8b2cea389028e7bbc2967fa1401",
+  "fallback": "Block merge (\u00a750.1)",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (\u00a750.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "gates": [
+    {
+      "gate_id": "G-DATA-97",
+      "arm": "forward-trace-as-observation",
+      "child_bead": "BD-557.08",
+      "planted_defect": "Fabricated forward trace offered to Chemdb",
+      "planted_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_planted_forward_trace_as_observation_refuses",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_97.rs",
+      "test_file_blake3": "b3:8fa3156076fc50d686c1793e79c0c10eaf8347a5d45b4b54fcad179d853b12bc",
+      "commit": "d86aa789b3b4a5add68de6d91e038bae1f1a7c53",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30160879672624066; refused FCHEM-DATA-ROLE-DESTINATION"
+    },
+    {
+      "gate_id": "G-DATA-97",
+      "arm": "relabelled-prediction-step",
+      "child_bead": "BD-557.08",
+      "planted_defect": "Prediction step relabelled ObservableExtraction on the raw-DMA trace",
+      "planted_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_planted_relabelled_prediction_step_refuses",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_97.rs",
+      "test_file_blake3": "b3:8fa3156076fc50d686c1793e79c0c10eaf8347a5d45b4b54fcad179d853b12bc",
+      "commit": "d86aa789b3b4a5add68de6d91e038bae1f1a7c53",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30160879672624066; refused FCHEM-DATA-ROLE-DESTINATION"
+    },
+    {
+      "gate_id": "G-DATA-97",
+      "arm": "nu-e-counted-as-independent-measurement",
+      "child_bead": "BD-557.08",
+      "planted_defect": "nu_e inference counted as an independent Measured observation or anchor",
+      "planted_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_planted_nu_e_counted_as_independent_measurement_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_97.rs",
+      "test_file_blake3": "b3:8fa3156076fc50d686c1793e79c0c10eaf8347a5d45b4b54fcad179d853b12bc",
+      "commit": "d86aa789b3b4a5add68de6d91e038bae1f1a7c53",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30160879672624066; refused FCHEM-DATA-ROLE-DESTINATION / FCHEM-CLM-MISSING-ANCHOR"
+    },
+    {
+      "gate_id": "G-DATA-97",
+      "arm": "nu-e-offered-to-chemdb",
+      "child_bead": "BD-557.08",
+      "planted_defect": "Role-bound nu_e LatentStateInference record offered to Chemdb",
+      "planted_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_planted_nu_e_offered_to_chemdb_refuses",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_97.rs",
+      "test_file_blake3": "b3:8fa3156076fc50d686c1793e79c0c10eaf8347a5d45b4b54fcad179d853b12bc",
+      "commit": "d86aa789b3b4a5add68de6d91e038bae1f1a7c53",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30160879672624066; refused FCHEM-DATA-ROLE-DESTINATION"
+    }
+  ]
+}
