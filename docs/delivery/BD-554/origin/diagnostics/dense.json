@@ -1,0 +1,407 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.dense-test.v1",
+  "numerical_only": true,
+  "finite_boxes_only": true,
+  "post_reveal": true,
+  "post_selection": true,
+  "writes_to_chemdb": false,
+  "T_K": 103.91376274466162,
+  "activity_A3_inv": 0.0007034499651304265,
+  "absolute_limit": 0.02,
+  "input_sha256": "8903581bbaf23aebbbda32bd3bd9d162d3a51d0fe09914a9d3b9238dc41657d2",
+  "reference_sha256": {
+    "size.json": "8766a85f8565c466759bde57957e97f90134843e053d5ec518555b06731f8a78",
+    "grand-repeat.json": "19d57368ab5c2143b3b6d4156a3853c46b61a7ba355f694ea52df1a160f1e26c"
+  },
+  "primary": {
+    "delta_mu_over_kT": 0.001865723920472488,
+    "SE": 0.010286935892225284,
+    "within": true,
+    "beyond_3SE": false,
+    "SE_canonical": 0.009191429099590472,
+    "SE_grand": 0.004619381036237894
+  },
+  "by_canonical_then_grand": {
+    "first": {
+      "first": {
+        "canonical_streams": 2,
+        "grand_streams": 2,
+        "grand_groups": 2,
+        "grand_N": 136.746125,
+        "canonical_N": 138.99840103216988,
+        "grand_stream_N": [
+          138.328875,
+          135.163375
+        ],
+        "grand_halves_shift": [
+          -0.04153971286844181,
+          -0.04882985912699822
+        ],
+        "canonical_halves_shift": [
+          -0.03918917588320968,
+          -0.05069905136278721
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": -0.045242599824570906,
+            "SE": 0.027302611703883064,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0005292776415656668,
+            "SE_grand": 0.02729748103820481
+          },
+          "flow": {
+            "delta_mu_over_kT": -0.04725302876390769,
+            "SE": 0.02945694776863603,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0012260706546570188,
+            "SE_grand": 0.029431420668971114
+          },
+          "count_double": {
+            "delta_mu_over_kT": -0.04484013438645566,
+            "SE": 0.027457068859342116,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0010033586751065256,
+            "SE_grand": 0.027438729958140246
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.04674204638461177,
+            "SE": 0.029567314587809732,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0015836196079035414,
+            "SE_grand": 0.029524874950996316
+          }
+        }
+      },
+      "repeat": {
+        "canonical_streams": 2,
+        "grand_streams": 16,
+        "grand_groups": 8,
+        "grand_N": 137.98726171874998,
+        "canonical_N": 138.99840103216988,
+        "grand_stream_N": [
+          136.951,
+          138.3434375,
+          138.3728125,
+          137.9044375,
+          139.0178125,
+          139.221125,
+          137.4708125,
+          136.6845,
+          137.383625,
+          136.729375,
+          138.122625,
+          140.1628125,
+          138.7725625,
+          138.724625,
+          137.089125,
+          136.8455
+        ],
+        "grand_halves_shift": [
+          -0.020574929087363567,
+          -0.022893264708602007
+        ],
+        "canonical_halves_shift": [
+          -0.01640200872503201,
+          -0.0264820284109327
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": -0.021737708031559236,
+            "SE": 0.006758544102802674,
+            "within": false,
+            "beyond_3SE": true,
+            "SE_canonical": 0.0008418149705369856,
+            "SE_grand": 0.006705912760013257
+          },
+          "flow": {
+            "delta_mu_over_kT": -0.02114629601132323,
+            "SE": 0.0067065342682857045,
+            "within": false,
+            "beyond_3SE": true,
+            "SE_canonical": 0.00022671353328659882,
+            "SE_grand": 0.006702701161883556
+          },
+          "count_double": {
+            "delta_mu_over_kT": -0.02120326424840703,
+            "SE": 0.0067499812150454966,
+            "within": false,
+            "beyond_3SE": true,
+            "SE_canonical": 0.0002626906839403066,
+            "SE_grand": 0.006744867679060728
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.02054811664472278,
+            "SE": 0.006778564889812771,
+            "within": false,
+            "beyond_3SE": true,
+            "SE_canonical": 0.0007647473489348355,
+            "SE_grand": 0.006735287926859517
+          }
+        }
+      },
+      "new": {
+        "canonical_streams": 2,
+        "grand_streams": 16,
+        "grand_groups": 8,
+        "grand_N": 138.51605859375002,
+        "canonical_N": 138.99840103216988,
+        "grand_stream_N": [
+          139.323875,
+          136.6815,
+          138.593875,
+          138.93625,
+          138.056,
+          140.0058125,
+          140.287375,
+          137.91,
+          138.7561875,
+          138.1870625,
+          138.704,
+          139.1434375,
+          138.196125,
+          136.7428125,
+          138.896625,
+          137.836
+        ],
+        "grand_halves_shift": [
+          -0.013134819680272485,
+          -0.00812886845169791
+        ],
+        "canonical_halves_shift": [
+          -0.005753642704648925,
+          -0.014925482326738838
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": -0.010646457357580998,
+            "SE": 0.004584589715355253,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.001591907179268678,
+            "SE_grand": 0.004299336505873203
+          },
+          "flow": {
+            "delta_mu_over_kT": -0.011787023147468767,
+            "SE": 0.004033004101604509,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0005913359017588327,
+            "SE_grand": 0.003989416490522125
+          },
+          "count_double": {
+            "delta_mu_over_kT": -0.010047071374124002,
+            "SE": 0.0044337820668708125,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0009776031026630574,
+            "SE_grand": 0.0043246636389630095
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.011150241969351882,
+            "SE": 0.004017599782729223,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 8.61239059235519e-06,
+            "SE_grand": 0.00401759055167574
+          }
+        }
+      }
+    },
+    "new": {
+      "first": {
+        "canonical_streams": 4,
+        "grand_streams": 2,
+        "grand_groups": 2,
+        "grand_N": 136.746125,
+        "canonical_N": 138.43529571519232,
+        "grand_stream_N": [
+          138.328875,
+          135.163375
+        ],
+        "grand_halves_shift": [
+          -0.03203283039193934,
+          -0.04028822434209956
+        ],
+        "canonical_halves_shift": [
+          -0.03678815148887439,
+          -0.034896394662661895
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": -0.03621032433660892,
+            "SE": 0.03184048688981952,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.007795392530757531,
+            "SE_grand": 0.03087148296846425
+          },
+          "flow": {
+            "delta_mu_over_kT": -0.040068717449966096,
+            "SE": 0.03226584726031027,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.00663088490631876,
+            "SE_grand": 0.03157714782536297
+          },
+          "count_double": {
+            "delta_mu_over_kT": -0.036744117668118165,
+            "SE": 0.031641758671795514,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.0071199179143711265,
+            "SE_grand": 0.03083030425955546
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.04054965354122242,
+            "SE": 0.0320843314502013,
+            "within": false,
+            "beyond_3SE": false,
+            "SE_canonical": 0.005933370625291621,
+            "SE_grand": 0.031530928270973924
+          }
+        }
+      },
+      "repeat": {
+        "canonical_streams": 4,
+        "grand_streams": 16,
+        "grand_groups": 8,
+        "grand_N": 137.98726171874998,
+        "canonical_N": 138.43529571519232,
+        "grand_stream_N": [
+          136.951,
+          138.3434375,
+          138.3728125,
+          137.9044375,
+          139.0178125,
+          139.221125,
+          137.4708125,
+          136.6845,
+          137.383625,
+          136.729375,
+          138.122625,
+          140.1628125,
+          138.7725625,
+          138.724625,
+          137.089125,
+          136.8455
+        ],
+        "grand_halves_shift": [
+          -0.008871929924307933,
+          -0.011398283356991223
+        ],
+        "canonical_halves_shift": [
+          -0.009942518824124193,
+          -0.009487104210570146
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": -0.01013808983304455,
+            "SE": 0.011445227911990838,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.008807176104899752,
+            "SE_grand": 0.007309370083303824
+          },
+          "flow": {
+            "delta_mu_over_kT": -0.009859540731985472,
+            "SE": 0.010883580694015018,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.008206110588094215,
+            "SE_grand": 0.007149271133416638
+          },
+          "count_double": {
+            "delta_mu_over_kT": -0.010682495071863321,
+            "SE": 0.010926032857261696,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.008118922137425188,
+            "SE_grand": 0.007311723280074909
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.010399280918621745,
+            "SE": 0.010365299461771043,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.007502681081258031,
+            "SE_grand": 0.00715186755506028
+          }
+        }
+      },
+      "new": {
+        "canonical_streams": 4,
+        "grand_streams": 16,
+        "grand_groups": 8,
+        "grand_N": 138.51605859375002,
+        "canonical_N": 138.43529571519232,
+        "grand_stream_N": [
+          139.323875,
+          136.6815,
+          138.593875,
+          138.93625,
+          138.056,
+          140.0058125,
+          140.287375,
+          137.91,
+          138.7561875,
+          138.1870625,
+          138.704,
+          139.1434375,
+          138.196125,
+          136.7428125,
+          138.896625,
+          137.836
+        ],
+        "grand_halves_shift": [
+          -0.0008135449466631454,
+          0.004568749180479231
+        ],
+        "canonical_halves_shift": [
+          0.0024689516313318263,
+          0.00216152161150387
+        ],
+        "methods": {
+          "count": {
+            "delta_mu_over_kT": 0.001865723920472488,
+            "SE": 0.010286935892225284,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.009191429099590472,
+            "SE_grand": 0.004619381036237894
+          },
+          "flow": {
+            "delta_mu_over_kT": 0.0003020438448840812,
+            "SE": 0.009611547642988865,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.008495300415700083,
+            "SE_grand": 0.004495744536831558
+          },
+          "count_double": {
+            "delta_mu_over_kT": 0.0013284967696217407,
+            "SE": 0.009675800888767114,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.008499721064097767,
+            "SE_grand": 0.004623404013451475
+          },
+          "flow_double": {
+            "delta_mu_over_kT": -0.00023744756232879638,
+            "SE": 0.00901905175358545,
+            "within": true,
+            "beyond_3SE": false,
+            "SE_canonical": 0.007818962049172632,
+            "SE_grand": 0.004495233810098301
+          }
+        }
+      }
+    }
+  }
+}

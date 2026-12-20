@@ -5,29 +5,29 @@
   - **BD-453**: target-scoped `MeasurementModel` with typed components (`σ_r`, `σ_L`, `u_cal`) and `ReferenceScope` (`SameLab` / `CrossLab`) in `fchem-specimen` (`G-ID-04`);
   - **BD-454**: `Estimand` and registered `ProtocolTransfer` comparability in `fchem-registry` (`G-ID-70`).
 - **Owning Crate & Bead:** `fchem-claim` (BD-452.11 gate record, BD-452.12 historical close-out)
-- **Candidate Revision:** `dd4e6d2bee541030b61ec22acb12e636f8a6ac68`
-- **Source comparison:** RCH ran from the dirty f0aefa8 checkout. All registered execution inputs, root crates, xtask, registries, journey data and root lock matched the named revision byte for byte. The annex, tracker and heating replay are outside these gates.
-- **Verified Execution-Input Digest:** `b3:7dd91cacb80793b82649db4cb1872357fb698d3f5e74c48c4b7af0ae5b45e5bf`
-- **Date:** `2026-12-14`
-- **Outcome:** `PASS` (candidate-bound to `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` and execution-input digest `b3:7dd91cacb80793b82649db4cb1872357fb698d3f5e74c48c4b7af0ae5b45e5bf`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-CLM-73` `PENDING` per §50.0 & §49.3 rule 2)
+- **Candidate Revision:** `83ea7f32a195dd9889f1a4b64aa963cf8003fefb`
+- **Source comparison:** The run used a clone at the named revision. Every registered execution input equals the file at `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` byte for byte.
+- **Verified Execution-Input Digest:** `b3:1ae177db438cc1ae3fa572bfe2f87a413fff6f75dc2a7b2ac5f4e763f8ebaec7`
+- **Date:** `2026-12-20`
+- **Outcome:** `PASS` (candidate-bound to `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` and execution-input digest `b3:1ae177db438cc1ae3fa572bfe2f87a413fff6f75dc2a7b2ac5f4e763f8ebaec7`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-CLM-73` `PENDING` per §50.0 & §49.3 rule 2)
 - **Fallback if Any Arm Is Red (§6.7, §50.2):** Gate stays red; budgets use the conservative sum over unknown dependence (`Σ |s_i| * u_i`).
 - **Scheduled ledger handoff:** To be ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait).
-- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-452/gate_evidence.json` (`b3:9a81d7abcea3a44a076b18d5ee2080e2b055f41aaa835e52054a7ef7a8fdad93`)
-- **E2E `J-A-01` Ingredient Budget Log (`BD-452.10`):** `docs/delivery/BD-452/e2e_j0_touch_budget_dd4e6d2.jsonl` (`b3:e2c180237af5984826db6a0dcce4a85da0d423ed7096f94d4d5f697656c943c8`, j-30152259505491566, synthetic known answer evaluated and real anchor indeterminate)
-- **RH-13 Clippy Verification:** cargo clippy --workspace --all-targets --locked -j 1 -- -D warnings passed (j-30152259505491481, vmi1264463).
-- **Gate tests:** j-30152259505491566 passed all 57 producer tests across 13 targets, including all 16 check_slots tests and the live registry. The two tests of the resulting records run separately.
+- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-452/gate_evidence.json` (`b3:0df74508983bb86e95ffadaadf9eb7d04240a8d10e108ea3d24fea235ab3c4be`)
+- **E2E `J-A-01` Ingredient Budget Log (`BD-452.10`):** `docs/delivery/BD-452/e2e_j0_touch_budget_83ea7f3.jsonl` (`b3:25bb85179cfdc87fc2ec7918552928e48e080c3128b87aa3c264dbca5921552a`, j-30152259505491566, synthetic known answer evaluated and real anchor indeterminate)
+- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets --locked -- -D warnings` passed (rch run finished 2026-12-20T06:10:10Z, an rch worker).
+- **Gate tests:** rch run finished 2026-12-20T06:10:19Z passed the `fchem-claim` arms and rch run finished 2026-12-20T06:07:52Z passed `xtask/tests/check_slots.rs`. The tests of the records themselves run after this file is written.
 
 ## `last_run` Receipt (§50.0)
 
 | Field | Value |
 |---|---|
-| `commit` | `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` |
-| `date` | `2026-12-14` |
-| `gate_rev` | `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` |
-| `execution_input_digest` | `b3:7dd91cacb80793b82649db4cb1872357fb698d3f5e74c48c4b7af0ae5b45e5bf` |
-| `contract_blake3` | `b3:c6314ebb86dc615539d74ad3b29a3bf785ca5d985a4548c8a8d569da3869587f` (`crates/fchem-claim/CONTRACT.md`) |
+| `commit` | `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` |
+| `date` | `2026-12-20` |
+| `gate_rev` | `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` |
+| `execution_input_digest` | `b3:1ae177db438cc1ae3fa572bfe2f87a413fff6f75dc2a7b2ac5f4e763f8ebaec7` |
+| `contract_blake3` | `b3:643c5d560082eacb4215d8c1be588c593816fe98f5ee26b536495888b9c0053c` (`crates/fchem-claim/CONTRACT.md`) |
 | `scope` | `fchem-claim::budget joint uncertainty source graph, fs-qty unit-sensitivity checks, PD-173/PD-174 arms, GR-0/GR-3/IR-2 consumer wiring (G-CLM-73; ADR-073; INV-CLM-73)` |
-| `run_env` | rch Linux x86_64 vmi1264463, nightly-2026-08-31, RULE 1.1 cooperative limits |
+| `run_env` | an rch worker, Linux x86_64, nightly-2026-08-31, RULE 1.1 cooperative limits |
 | `outcome` | `PASS` |
 
 ## Two-Direction Arms (CGR-06; §48.2; §50.2)

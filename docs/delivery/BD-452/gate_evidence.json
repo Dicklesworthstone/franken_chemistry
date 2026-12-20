@@ -5,12 +5,12 @@
     "BD-454 (Estimand and registered ProtocolTransfer comparability in fchem-registry; G-ID-70)"
   ],
   "bead": "BD-452",
-  "commit": "dd4e6d2bee541030b61ec22acb12e636f8a6ac68",
+  "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
   "crate": "fchem-claim",
-  "date": "2026-12-14",
-  "e2e_log": "docs/delivery/BD-452/e2e_j0_touch_budget_dd4e6d2.jsonl",
-  "e2e_log_blake3": "b3:e2c180237af5984826db6a0dcce4a85da0d423ed7096f94d4d5f697656c943c8",
-  "execution_input_digest": "b3:7dd91cacb80793b82649db4cb1872357fb698d3f5e74c48c4b7af0ae5b45e5bf",
+  "date": "2026-12-20",
+  "e2e_log": "docs/delivery/BD-452/e2e_j0_touch_budget_83ea7f3.jsonl",
+  "e2e_log_blake3": "b3:25bb85179cfdc87fc2ec7918552928e48e080c3128b87aa3c264dbca5921552a",
+  "execution_input_digest": "b3:1ae177db438cc1ae3fa572bfe2f87a413fff6f75dc2a7b2ac5f4e763f8ebaec7",
   "fallback": "Gate stays red; conservative sum over unknown dependence (§6.7, §50.2)",
   "gates": [
     {
@@ -80,7 +80,7 @@
   ],
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30152259505491481",
+  "rch_clippy_job": "rch run finished 2026-12-20T06:10:10Z",
   "rch_job": "j-30152259505491566",
   "schema": "fchem.gate-arm-record.v1"
 }

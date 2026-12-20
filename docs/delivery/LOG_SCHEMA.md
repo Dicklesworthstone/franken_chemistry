@@ -47,6 +47,7 @@ Receipt fields such as `crates_exercised` and `crates_linked` (§37.1, §44.4) b
   - `"PENDING"` (§50.0)
   - `"FAIL"` (§41.7)
   - `"Unavailable"` (§46.1)
+  - `"gated"` (BD-078.01; ADR-015 / §56.7 item 5 branch gate held open, never closed as dropped)
 
 Any further non-journey outcome must be added to this document by the bead that first emits it;
 unlisted strings and non-string values fail validation.

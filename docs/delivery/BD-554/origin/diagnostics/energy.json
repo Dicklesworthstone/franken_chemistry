@@ -1,0 +1,527 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.pressure.v1",
+  "post_reveal": true,
+  "writes_to_chemdb": false,
+  "parent_sha256": "db91632cb066aaf7246f5f7b4671c6aa6a7efb9580c738a5016cd1c765fa4adf",
+  "model": "cutoff_9A",
+  "target": {
+    "T_K": 148.77504985391195,
+    "heat_J_mol": 5153.645313154746,
+    "liquid_mol_L": 19.85658926151712,
+    "liquid_packing": 0.2639773370295624,
+    "pressure_Pa": 2499938.899959279,
+    "vapor_mol_L": 2.8567286177115463
+  },
+  "burn_sweeps": 2400,
+  "sample_sweeps": 9600,
+  "insertions_per_sweep": 16,
+  "block_sweeps": 1200,
+  "runs": [
+    {
+      "phase": "vapor",
+      "particles": 125,
+      "seed": 37141,
+      "length_A": 41.72823751782548,
+      "shift_A": 1.6,
+      "mol_L": 2.8567286177115463,
+      "acceptance": 0.7410283333333333,
+      "closure_Z": 0.707450600282108,
+      "U_per_particle_K": {
+        "value": -89.87939023184212,
+        "block_SE": 1.2537613689866915,
+        "second_minus_first": -0.35471304254024005,
+        "inefficiency_sweeps": 159.72135097437013
+      },
+      "mu_ex_over_kT": {
+        "value": -0.5815566738996072,
+        "block_SE": 0.002763150041684921,
+        "second_minus_first": 0.006675784581589017,
+        "inefficiency_sweeps": 1.0659904434629466
+      },
+      "insertion_weight_fraction": 0.26852601399728054,
+      "max_insertion_share": 0.0012635639314860245,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9980562229392678,
+          "value": 0.7197107159891842,
+          "block_SE": 0.004752407379545322,
+          "second_minus_first": -0.0038516002485839656,
+          "inefficiency_sweeps": 3.9228351465754425,
+          "pressure_Pa": 2543262.8298024368,
+          "pressure_SE_Pa": 16793.7211048252,
+          "residual": 0.012260115707076191
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9923541462751458,
+          "value": 0.7196292354172913,
+          "block_SE": 0.004649387706580852,
+          "second_minus_first": -0.004242516792478851,
+          "inefficiency_sweeps": 3.9874692656257054,
+          "pressure_Pa": 2542974.8995198347,
+          "pressure_SE_Pa": 16429.6774701145,
+          "residual": 0.012178635135183247
+        }
+      ]
+    },
+    {
+      "phase": "liquid",
+      "particles": 125,
+      "seed": 37142,
+      "length_A": 21.865100913278027,
+      "shift_A": 0.65,
+      "mol_L": 19.85658926151712,
+      "acceptance": 0.4859725,
+      "closure_Z": 0.10177953266928273,
+      "U_per_particle_K": {
+        "value": -480.21922411271186,
+        "block_SE": 0.7617670518346105,
+        "second_minus_first": -0.07583593062520322,
+        "inefficiency_sweeps": 54.88439180911152
+      },
+      "mu_ex_over_kT": {
+        "value": -2.4721967518256607,
+        "block_SE": 0.030188835148488025,
+        "second_minus_first": 0.11189612131106275,
+        "inefficiency_sweeps": 1.0
+      },
+      "insertion_weight_fraction": 0.007537371822445554,
+      "max_insertion_share": 0.008116246000888437,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9893745603132094,
+          "value": 0.0009757352516304163,
+          "block_SE": 0.01887514245591837,
+          "second_minus_first": -0.009448524029244704,
+          "inefficiency_sweeps": 13.213290078872157,
+          "pressure_Pa": 23966.297030843143,
+          "pressure_SE_Pa": 463616.81597762235,
+          "residual": -0.10080379741765232
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9590497745861675,
+          "value": 0.0014260692495388083,
+          "block_SE": 0.018435517470707378,
+          "second_minus_first": -0.00807556881477221,
+          "inefficiency_sweeps": 13.24163407514186,
+          "pressure_Pa": 35027.53350756692,
+          "pressure_SE_Pa": 452818.61742925475,
+          "residual": -0.10035346341974392
+        }
+      ]
+    },
+    {
+      "phase": "vapor",
+      "particles": 125,
+      "seed": 98733,
+      "length_A": 41.72823751782548,
+      "shift_A": 1.6,
+      "mol_L": 2.8567286177115463,
+      "acceptance": 0.7386916666666666,
+      "closure_Z": 0.707450600282108,
+      "U_per_particle_K": {
+        "value": -91.44856854524043,
+        "block_SE": 1.1829856038616813,
+        "second_minus_first": -3.324512558038691,
+        "inefficiency_sweeps": 145.36191367172336
+      },
+      "mu_ex_over_kT": {
+        "value": -0.5890092151766125,
+        "block_SE": 0.0045206423274164066,
+        "second_minus_first": 0.0015182146075485292,
+        "inefficiency_sweeps": 1.0543479626190306
+      },
+      "insertion_weight_fraction": 0.2383110990892604,
+      "max_insertion_share": 0.0010380900910561123,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9980009366723105,
+          "value": 0.7099106168141457,
+          "block_SE": 0.003612533211783179,
+          "second_minus_first": -0.007039057229538407,
+          "inefficiency_sweeps": 3.8430810125999617,
+          "pressure_Pa": 2508631.932406395,
+          "pressure_SE_Pa": 12765.714383350996,
+          "residual": 0.0024600165320376455
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9920794255327818,
+          "value": 0.7092872103351462,
+          "block_SE": 0.003632678814761317,
+          "second_minus_first": -0.006916271777443895,
+          "inefficiency_sweeps": 3.8322681068016324,
+          "pressure_Pa": 2506428.982678575,
+          "pressure_SE_Pa": 12836.903490446388,
+          "residual": 0.0018366100530381457
+        }
+      ]
+    },
+    {
+      "phase": "liquid",
+      "particles": 125,
+      "seed": 98734,
+      "length_A": 21.865100913278027,
+      "shift_A": 0.65,
+      "mol_L": 19.85658926151712,
+      "acceptance": 0.4856783333333333,
+      "closure_Z": 0.10177953266928273,
+      "U_per_particle_K": {
+        "value": -479.94338755289095,
+        "block_SE": 0.7969073861445551,
+        "second_minus_first": -2.530790187514185,
+        "inefficiency_sweeps": 73.19652701667265
+      },
+      "mu_ex_over_kT": {
+        "value": -2.530379270313824,
+        "block_SE": 0.03264789551136127,
+        "second_minus_first": 0.06510301835764676,
+        "inefficiency_sweeps": 1.0
+      },
+      "insertion_weight_fraction": 0.007821724914897618,
+      "max_insertion_share": 0.006587484043800722,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9883057498783218,
+          "value": 0.015169129630081213,
+          "block_SE": 0.022859926634472588,
+          "second_minus_first": -0.0017353506648375861,
+          "inefficiency_sweeps": 20.737101862107703,
+          "pressure_Pa": 372588.63590960304,
+          "pressure_SE_Pa": 561492.2602310271,
+          "residual": -0.08661040303920152
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9547527342113701,
+          "value": 0.014623183622559766,
+          "block_SE": 0.022144337792107664,
+          "second_minus_first": -0.0035494780178242924,
+          "inefficiency_sweeps": 20.666275001975322,
+          "pressure_Pa": 359178.94905325695,
+          "pressure_SE_Pa": 543915.7560313296,
+          "residual": -0.08715634904672297
+        }
+      ]
+    },
+    {
+      "phase": "vapor",
+      "particles": 216,
+      "seed": 38141,
+      "length_A": 50.07388502139057,
+      "shift_A": 1.6,
+      "mol_L": 2.8567286177115463,
+      "acceptance": 0.7368576388888889,
+      "closure_Z": 0.707450600282108,
+      "U_per_particle_K": {
+        "value": -91.953378971393,
+        "block_SE": 0.9331717074171758,
+        "second_minus_first": 1.5468989392184227,
+        "inefficiency_sweeps": 139.22531502931076
+      },
+      "mu_ex_over_kT": {
+        "value": -0.5900881448605627,
+        "block_SE": 0.004123344634930491,
+        "second_minus_first": 0.007093045616511917,
+        "inefficiency_sweeps": 1.0161632279392747
+      },
+      "insertion_weight_fraction": 0.22969467027090243,
+      "max_insertion_share": 0.0014484312618265542,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9964377822085267,
+          "value": 0.7138731687052566,
+          "block_SE": 0.0029466219411188282,
+          "second_minus_first": 0.008852745853554757,
+          "inefficiency_sweeps": 3.196661151126677,
+          "pressure_Pa": 2522634.51804523,
+          "pressure_SE_Pa": 10412.564228709412,
+          "residual": 0.006422568423148589
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9859696025650116,
+          "value": 0.7137662976425334,
+          "block_SE": 0.0030239706574844453,
+          "second_minus_first": 0.009438274091045813,
+          "inefficiency_sweeps": 3.2079215879017333,
+          "pressure_Pa": 2522256.8646417623,
+          "pressure_SE_Pa": 10685.893652456054,
+          "residual": 0.006315697360425365
+        }
+      ]
+    },
+    {
+      "phase": "liquid",
+      "particles": 216,
+      "seed": 38142,
+      "length_A": 26.238121095933636,
+      "shift_A": 0.65,
+      "mol_L": 19.85658926151712,
+      "acceptance": 0.4811140046296296,
+      "closure_Z": 0.10177953266928273,
+      "U_per_particle_K": {
+        "value": -483.14514154730654,
+        "block_SE": 0.861574107208954,
+        "second_minus_first": -1.6649821902300346,
+        "inefficiency_sweeps": 63.345212538245946
+      },
+      "mu_ex_over_kT": {
+        "value": -2.481325020732413,
+        "block_SE": 0.02370262664812316,
+        "second_minus_first": 0.05424891772013807,
+        "inefficiency_sweeps": 1.0524847323654516
+      },
+      "insertion_weight_fraction": 0.008157026865266448,
+      "max_insertion_share": 0.00588015424628758,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9795978776016422,
+          "value": 0.05964215497985448,
+          "block_SE": 0.01617982101906269,
+          "second_minus_first": -0.006345009397422224,
+          "inefficiency_sweeps": 22.648269157723607,
+          "pressure_Pa": 1464948.2012854384,
+          "pressure_SE_Pa": 397413.5358959165,
+          "residual": -0.042137377689428254
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9209995555299313,
+          "value": 0.059682961645997845,
+          "block_SE": 0.0160227293211841,
+          "second_minus_first": -0.005052263996577336,
+          "inefficiency_sweeps": 22.683292504514874,
+          "pressure_Pa": 1465950.5066546418,
+          "pressure_SE_Pa": 393555.0032804896,
+          "residual": -0.04209657102328489
+        }
+      ]
+    },
+    {
+      "phase": "vapor",
+      "particles": 216,
+      "seed": 99733,
+      "length_A": 50.07388502139057,
+      "shift_A": 1.6,
+      "mol_L": 2.8567286177115463,
+      "acceptance": 0.7358029513888888,
+      "closure_Z": 0.707450600282108,
+      "U_per_particle_K": {
+        "value": -92.6659683374578,
+        "block_SE": 1.1316322639857224,
+        "second_minus_first": 2.475147333528639,
+        "inefficiency_sweeps": 185.9855973464509
+      },
+      "mu_ex_over_kT": {
+        "value": -0.5981332903263675,
+        "block_SE": 0.0034641706077050047,
+        "second_minus_first": 0.00866927270329998,
+        "inefficiency_sweeps": 1.0130439355368894
+      },
+      "insertion_weight_fraction": 0.2599735100730247,
+      "max_insertion_share": 0.0006524781850499345,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9966436792370645,
+          "value": 0.7099922734652744,
+          "block_SE": 0.003039473402947947,
+          "second_minus_first": 0.0024623978708267717,
+          "inefficiency_sweeps": 4.163428847069612,
+          "pressure_Pa": 2508920.4849053477,
+          "pressure_SE_Pa": 10740.676158011805,
+          "residual": 0.0025416731831663375
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9868623601906591,
+          "value": 0.7099449709505145,
+          "block_SE": 0.0029462613734830187,
+          "second_minus_first": 0.002407327278859833,
+          "inefficiency_sweeps": 4.205515592505906,
+          "pressure_Pa": 2508753.3306239503,
+          "pressure_SE_Pa": 10411.290080297542,
+          "residual": 0.0024943706684064093
+        }
+      ]
+    },
+    {
+      "phase": "liquid",
+      "particles": 216,
+      "seed": 99734,
+      "length_A": 26.238121095933636,
+      "shift_A": 0.65,
+      "mol_L": 19.85658926151712,
+      "acceptance": 0.47963252314814814,
+      "closure_Z": 0.10177953266928273,
+      "U_per_particle_K": {
+        "value": -486.190465478609,
+        "block_SE": 2.043812913475317,
+        "second_minus_first": 7.312384106975628,
+        "inefficiency_sweeps": 403.9796266352084
+      },
+      "mu_ex_over_kT": {
+        "value": -2.5282333652206694,
+        "block_SE": 0.05069161921202479,
+        "second_minus_first": -0.028918604948503956,
+        "inefficiency_sweeps": 1.0
+      },
+      "insertion_weight_fraction": 0.005541038701703558,
+      "max_insertion_share": 0.008978059797750232,
+      "Z": [
+        {
+          "delta_ln_V": 0.002,
+          "weight_fraction": 0.9790657140857225,
+          "value": 0.06736491421406166,
+          "block_SE": 0.008689931171403095,
+          "second_minus_first": 0.0008563494542320647,
+          "inefficiency_sweeps": 40.662721058792094,
+          "pressure_Pa": 1654636.891322438,
+          "pressure_SE_Pa": 213444.65241306555,
+          "residual": -0.03441461845522108
+        },
+        {
+          "delta_ln_V": 0.004,
+          "weight_fraction": 0.9192527462581822,
+          "value": 0.06715767441673426,
+          "block_SE": 0.008807278082610831,
+          "second_minus_first": 0.0032021869985307755,
+          "inefficiency_sweeps": 40.464041331323884,
+          "pressure_Pa": 1649546.6062978262,
+          "pressure_SE_Pa": 216326.96185608016,
+          "residual": -0.034621858252548474
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "particles": 125,
+      "vapor_seed": 37141,
+      "liquid_seed": 37142,
+      "liquid_minus_vapor_mu_over_kT": 0.04821869665774492,
+      "mu_gap_SE": 0.030315025412746225,
+      "contrasts": [
+        {
+          "delta_ln_V": 0.002,
+          "liquid_minus_vapor_Pa": -2519296.5327715934,
+          "gap_SE_Pa": 463920.87808782136,
+          "vapor_minus_liquid_H_J_mol": 4134.530053021724
+        },
+        {
+          "delta_ln_V": 0.004,
+          "liquid_minus_vapor_Pa": -2507947.366012268,
+          "gap_SE_Pa": 453116.579471899,
+          "vapor_minus_liquid_H_J_mol": 4133.872206593864
+        }
+      ],
+      "energy_test": {
+        "closure_delta_U_J_mol": 4404.439535591318,
+        "delta_U_J_mol": 3245.4659571786365,
+        "SE_J_mol": 12.197649947842663,
+        "difference_J_mol": -1158.973578412682,
+        "ten_percent_and_three_SE": true
+      }
+    },
+    {
+      "particles": 125,
+      "vapor_seed": 98733,
+      "liquid_seed": 98734,
+      "liquid_minus_vapor_mu_over_kT": -0.0025112805534132088,
+      "mu_gap_SE": 0.032959388470862015,
+      "contrasts": [
+        {
+          "delta_ln_V": 0.002,
+          "liquid_minus_vapor_Pa": -2136043.296496792,
+          "gap_SE_Pa": 561637.3578770066,
+          "vapor_minus_liquid_H_J_mol": 4089.510164029897
+        },
+        {
+          "delta_ln_V": 0.004,
+          "liquid_minus_vapor_Pa": -2147250.033625318,
+          "gap_SE_Pa": 544067.2162061926,
+          "vapor_minus_liquid_H_J_mol": 4089.414346620304
+        }
+      ],
+      "energy_test": {
+        "closure_delta_U_J_mol": 4404.439535591318,
+        "delta_U_J_mol": 3230.125649985319,
+        "SE_J_mol": 11.859456163456032,
+        "difference_J_mol": -1174.3138856059995,
+        "ten_percent_and_three_SE": true
+      }
+    },
+    {
+      "particles": 216,
+      "vapor_seed": 38141,
+      "liquid_seed": 38142,
+      "liquid_minus_vapor_mu_over_kT": 0.047621898711947996,
+      "mu_gap_SE": 0.024058605134103853,
+      "contrasts": [
+        {
+          "delta_ln_V": 0.002,
+          "liquid_minus_vapor_Pa": -1057686.3167597915,
+          "gap_SE_Pa": 397549.9214024723,
+          "vapor_minus_liquid_H_J_mol": 4061.8229690882827
+        },
+        {
+          "delta_ln_V": 0.004,
+          "liquid_minus_vapor_Pa": -1056306.3579871205,
+          "gap_SE_Pa": 393700.04944152315,
+          "vapor_minus_liquid_H_J_mol": 4061.6402940133107
+        }
+      ],
+      "energy_test": {
+        "closure_delta_U_J_mol": 4404.439535591318,
+        "delta_U_J_mol": 3252.549286466911,
+        "SE_J_mol": 10.56008561402043,
+        "difference_J_mol": -1151.8902491244075,
+        "ten_percent_and_three_SE": true
+      }
+    },
+    {
+      "particles": 216,
+      "vapor_seed": 99733,
+      "liquid_seed": 99734,
+      "liquid_minus_vapor_mu_over_kT": 0.008758699689496496,
+      "mu_gap_SE": 0.050809848812373055,
+      "contrasts": [
+        {
+          "delta_ln_V": 0.002,
+          "liquid_minus_vapor_Pa": -854283.5935829098,
+          "gap_SE_Pa": 213714.72052262953,
+          "vapor_minus_liquid_H_J_mol": 4066.8648616506853
+        },
+        {
+          "delta_ln_V": 0.004,
+          "liquid_minus_vapor_Pa": -859206.7243261242,
+          "gap_SE_Pa": 216577.3519715717,
+          "vapor_minus_liquid_H_J_mol": 4067.0627016046715
+        }
+      ],
+      "energy_test": {
+        "closure_delta_U_J_mol": 4404.439535591318,
+        "delta_U_J_mol": 3271.944720807653,
+        "SE_J_mol": 19.424127214836776,
+        "difference_J_mol": -1132.4948147836653,
+        "ten_percent_and_three_SE": true
+      }
+    }
+  ],
+  "same_direction_over_three_block_SE": {
+    "liquid": false,
+    "vapor": false,
+    "pressure_gap": false
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.thermal-prediction.v1",
+  "post_reveal": true,
+  "writes_to_chemdb": false,
+  "parent_sha256": "db91632cb066aaf7246f5f7b4671c6aa6a7efb9580c738a5016cd1c765fa4adf",
+  "input_sha256": "258194cdf2972f7c2cda55318a01de9120a231634708727b2613cf32630f0d9a",
+  "length_A": 18.5,
+  "temperature_K": 135,
+  "derivatives": {
+    "dP_Pa_K": 78385.51537063398,
+    "ddP_Pa_K2": 2786.8130603000427,
+    "dlogz_K": 0.035559305813674336,
+    "ddlogz_K2": -0.0007187215015601895,
+    "dlow_mol_L_K": 0.09951012494586205,
+    "dhigh_mol_L_K": -0.20599422844122983
+  },
+  "derivative_SE": {
+    "dP_Pa_K": 350.76486857007734,
+    "ddP_Pa_K2": 45.62261761970757,
+    "dlogz_K": 0.00011327918576775888,
+    "ddlogz_K2": 9.581690298177759e-06,
+    "dlow_mol_L_K": 0.0014178575328437507,
+    "dhigh_mol_L_K": 0.007074270889509489
+  },
+  "predictions": [
+    {
+      "T_K": 131,
+      "pressure_Pa": 1298640.843647708,
+      "activity_A3_inv": 0.0005972489313454616,
+      "low_mol_L": 1.4635695496861005,
+      "high_mol_L": 25.497289385859766
+    },
+    {
+      "T_K": 139,
+      "pressure_Pa": 1925724.9666127798,
+      "activity_A3_inv": 0.0007937816658710234,
+      "low_mol_L": 2.259650549252997,
+      "high_mol_L": 23.849335558329926
+    }
+  ],
+  "block_SE": [
+    {
+      "pressure_Pa": 6825.4289891503195,
+      "activity_A3_inv": 1.4641567447049039e-06,
+      "low_mol_L": 0.00977803912619477,
+      "high_mol_L": 0.08966017944042673
+    },
+    {
+      "pressure_Pa": 8451.02746964418,
+      "activity_A3_inv": 1.850047732213176e-06,
+      "low_mol_L": 0.015491395109467076,
+      "high_mol_L": 0.08230352658128588
+    }
+  ],
+  "relative_limits": {
+    "pressure_Pa": 0.03,
+    "low_mol_L": 0.08,
+    "high_mol_L": 0.03,
+    "activity_A3_inv": 0.02
+  },
+  "slope_relative_limit": 0.1
+}

@@ -1,0 +1,49 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.pair.correlation.v1",
+  "species": "N2",
+  "basis": "aug-cc-pvdz",
+  "pyscf": "2.15.0",
+  "post_reveal": true,
+  "writes_to_chemdb": false,
+  "rows": [
+    {
+      "rank": 1,
+      "angle_index": 12,
+      "r_A": 4.12,
+      "MP2_K": -160.3368075783351,
+      "CCSD_K": -84.95575702374245,
+      "CCSD_T_K": -117.71179967024223,
+      "triples_K": -32.75604264649978,
+      "shift_K": 42.62500790809288,
+      "MP2_replay_error_K": -1.180194885819219e-06,
+      "elapsed_s": 129.80184616701445
+    },
+    {
+      "rank": 12,
+      "angle_index": 0,
+      "r_A": 3.8,
+      "MP2_K": -135.22773653978012,
+      "CCSD_K": -52.4976119573069,
+      "CCSD_T_K": -84.66095755395926,
+      "triples_K": -32.16334559665236,
+      "shift_K": 50.56677898582086,
+      "MP2_replay_error_K": 6.506777765480365e-07,
+      "elapsed_s": 125.85720258299261
+    },
+    {
+      "rank": 24,
+      "angle_index": 23,
+      "r_A": 4.8,
+      "MP2_K": -56.99335675589849,
+      "CCSD_K": -15.96565957664808,
+      "CCSD_T_K": -33.40726329424545,
+      "triples_K": -17.441603717597374,
+      "shift_K": 23.586093461653036,
+      "MP2_replay_error_K": 4.801553288302784e-07,
+      "elapsed_s": 132.93673612497514
+    }
+  ]
+}

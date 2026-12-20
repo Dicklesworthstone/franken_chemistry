@@ -1,0 +1,13 @@
+/** Serialize the actual FrankenChemistry graph, without thermodynamic data. */
+import { rustAtBuild, wasmBytes } from "../../../../web/src/facts";
+import { createHash } from "node:crypto";
+
+const result = rustAtBuild().smiles(process.argv[2] ?? "N#N");
+if (result.status !== 0) {
+  console.error(result.line);
+  process.exit(2);
+}
+console.log(JSON.stringify({
+  graph: JSON.parse(result.line),
+  wasm_sha256: createHash("sha256").update(wasmBytes).digest("hex"),
+}));

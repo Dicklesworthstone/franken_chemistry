@@ -1,0 +1,2192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When liquid and vapor merge · FrankenChemistry</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ee;color:#17282e;font:16px/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}
+main{max-width:960px;margin:auto;padding:26px 4vw 36px}h1{font:normal clamp(2rem,5vw,3.3rem)/1.04 Georgia,serif;letter-spacing:-.04em;margin:18px 0 12px}
+p{margin:.6em 0}small{font-size:.82rem;letter-spacing:.02em}header{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.tag{color:#804316;border:1px solid #9c6540;padding:3px 10px;border-radius:20px}
+fieldset{border:0;margin:20px 0 0;padding:0;display:flex;gap:12px;flex-wrap:wrap}
+label{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center}
+select,button{font:inherit;color:inherit;background:white;padding:8px;border:1px solid #8a979b;border-radius:5px}
+button{cursor:pointer;font-size:14px}button:hover{background:#e2f0eb}
+#test-panel{margin-top:20px;padding:18px;border-radius:10px;background:#e2ede8}
+#test-panel h2{font:normal 1.6rem Georgia,serif;margin:0 0 8px}
+#population h2{font:normal 1.8rem Georgia,serif;margin:26px 0 8px}
+#population figure{margin-top:12px}#population dl{grid-template-columns:1fr 1fr}
+#population dd{font-size:clamp(.95rem,2.2vw,1.2rem)}
+#counts{font-variant-numeric:tabular-nums}
+#population small{display:block;color:#465c60}
+#toggle-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+#toggle-box button[aria-pressed=true]{background:#173a45;color:white}
+#warning{border-left:3px solid #a24826;padding-left:12px}
+#bond-option{margin-top:12px}#matched{flex:none;min-width:auto;width:18px;height:18px;margin:0}
+#spin h2{font:normal 1.8rem Georgia,serif;margin:26px 0 8px}
+#spin figure{margin-top:14px}#spin label{margin:6px 0 12px}
+#spin output{width:46px}#spin small{color:#465c60;display:block}
+#spin button{margin:0 3px 4px 0}
+#spin button[aria-pressed=true]{background:#173a45;color:white}
+#spin-bars{margin:18px 0;font-size:14px;font-variant-numeric:tabular-nums}
+#spin-bars div{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#spin-bars span{height:11px;display:block;border-radius:2px;margin:4px 0 12px}
+#spin-diff{padding:10px;background:#f0f5f4;font-variant-numeric:tabular-nums}
+#five-mix{background:#e2ede8;border-left:3px solid #036a80;padding:12px;font-variant-numeric:tabular-nums}
+#five-mix strong{display:block;font-size:1.15rem}
+#five-study summary{margin:14px 0 6px;font-weight:650;cursor:pointer}
+#five-study small{margin-top:8px}
+#tail-note{border-left:3px solid #a24826;padding-left:12px}
+#tail-match,#well{margin-top:18px;padding-top:3px;border-top:2px solid #315962}
+#tail-change,#well-change{padding:10px 12px;background:#e2ede8;font-variant-numeric:tabular-nums}
+#tail-change strong,#well-change strong{display:block;color:#164c40;font-size:1.15rem}
+#well-controls{display:flex;flex-wrap:wrap;gap:0 20px}
+#well-grid{background:#fff;border-radius:4px;cursor:pointer}
+#well-grid text{font-size:22px}
+#well-verdict{padding-left:12px;border-left:3px solid #a24826}
+#well-shift{display:block;font-size:.9rem}
+#well .missed{font-weight:700;color:#963917}
+#stretch{border-top:2px solid #315962;margin-top:18px}
+#stretch-controls{display:flex;flex-wrap:wrap;gap:0 18px}
+#stretch-controls label{flex-wrap:wrap}
+#stretch-curve{max-width:620px;margin:0 auto;font-size:21px}
+#stretch-effect{padding:12px;background:#e2ede8;font-variant-numeric:tabular-nums}
+#stretch-effect strong{display:block;font-size:1.15rem;color:#164c40}
+#stretch-verdict{border-left:3px solid #a24826;padding-left:12px}
+#response{border-top:2px solid #315962;margin-top:18px}
+#response-controls{display:flex;gap:0 18px;flex-wrap:wrap}
+#response-controls label{flex-wrap:wrap}
+#response-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center;gap:4px;
+  font-size:clamp(12px,2vw,15px);font-variant-numeric:tabular-nums;margin:14px 0}
+#spin #response-map button{padding:10px 0;margin:0;border:1px solid transparent;font-size:inherit;
+  background:linear-gradient(to top,#aed8ce var(--used),#e5f1ed var(--used))}
+#spin #response-map button.missed{background:#f5d4c1;color:#80330c;font-weight:700}
+#spin #response-map button[aria-pressed=true]{border-color:#16363e;box-shadow:inset 0 0 0 2px #16363e;color:#152d36}
+#response-detail{border-left:3px solid #036a80;padding-left:12px;font-variant-numeric:tabular-nums}
+#response-gas{background:#e2ede8;padding:12px;margin:16px 0 6px;font-variant-numeric:tabular-nums}
+#response-gas strong{display:block;color:#164c40;font-size:1.1rem}
+#basis-limit,#six,#excitation{border-top:2px solid #315962;margin-top:24px;font-variant-numeric:tabular-nums}
+#basis-limit h3,#six h3,#excitation h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#basis-options,#six-options,#excitation .options{display:flex;flex-wrap:wrap;gap:0 16px}
+#basis-limit caption,#six caption,#excitation caption{text-align:left;font-weight:600}
+#excitation td span{display:inline-block}
+#excitation .outcome{border-left:3px solid #007467;padding:8px 12px;background:#e2ede8}
+#excitation .outcome.failed{background:#fbf0df;border-color:#a3421e}
+#ci-plot{margin:16px 0 4px}
+#ci-plot div{position:relative;height:18px;background:#f2f1ec;margin:2px 0}
+#ci-plot div::before{content:"";display:block;height:100%;border-left:1px solid #62767b;position:absolute;left:50%}
+#ci-plot span{height:4px;position:absolute;top:7px;background:#87a5a5}
+#ci-plot i,#ci-plot b{position:absolute;width:10px;height:10px;top:4px;transform:translateX(-50%)}
+#ci-plot i{border:2px solid #a3421e;background:#fff}
+#ci-plot b{background:#005b55;border-radius:50%}
+#ci-axis{display:flex;justify-content:space-between;font-size:13px}
+#ci-legend{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+#ci-legend span:first-child{color:#903512}
+#ci-legend span:last-child{color:#005b55}
+#ci-endpoints{border-left:3px solid #315962;padding:8px 12px;background:#f0f5f4}
+#ci-endpoints strong{display:block;color:#174a4f}
+#basis-limit tr.primary,#six tr.primary{background:#e2ede8;color:#164c40;font-weight:650}
+#six-summary{padding:12px;background:#f0f5f4}
+#six-summary strong{display:block;color:#164c40}
+#six-matrix{display:grid;grid-template-columns:repeat(26,1fr);gap:2px;margin-top:12px}
+#six-matrix div{display:grid;gap:2px;padding:3px 0;border-block:2px solid transparent;cursor:pointer}
+#six-matrix div:hover{border-color:#008086}
+#six-matrix div.selected{border-color:#17282e}
+#six-matrix span{height:8px;background:#005b55}
+#six-matrix .missed{background:#a3421e}
+#six-matrix .selected span{outline:1px solid #17282e}
+#six-axis{display:flex;justify-content:space-between;font-size:13px}
+#six td span{display:inline-block}
+#basis-summary{border-left:3px solid #006c77;padding-left:12px}
+#basis-chart{font-size:13px;display:grid;grid-template-columns:65px 1fr;align-items:center;gap:3px 6px;margin:12px 0}
+#basis-chart .axis{grid-column:2;display:flex;justify-content:space-between}
+#basis-chart .track{background:#f1f0ea;position:relative;height:18px}
+#basis-chart .track::before{content:"";position:absolute;left:71.42857%;height:100%;border-left:1px solid #173a45}
+#basis-chart .interval{position:absolute;top:6px;height:6px;background:#427583;border-radius:3px}
+#basis-chart .interval::before{content:"";position:absolute;left:calc(50% - 5px);top:-2px;width:10px;height:10px;border-radius:50%;background:#17282e}
+#basis-chart .primary{background:#007467}
+@media(max-width:520px){#basis-limit td span{display:block}}
+#mesh{border-top:2px solid #315962;margin-top:24px}
+#mesh caption{text-align:left;font-weight:600}
+#mesh th,#mesh td{font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+  #mesh table{table-layout:fixed}
+  #mesh th:first-child{width:22%}
+  #mesh td span{display:block}
+}
+#radial{margin:18px 0;font-variant-numeric:tabular-nums}
+#radial h4{font:normal 1.45rem Georgia,serif;margin:14px 0 6px}
+#radial label{flex-wrap:wrap}
+#radial-result{background:#e2ede8;padding:10px 12px}
+#radial-result strong{display:block;color:#164c40;font-size:1.1rem}
+#radial details{margin-top:12px}
+#radial summary{cursor:pointer;font-weight:600}
+#radial-limit{border-left:3px solid #a24826;padding-left:12px}
+#witness{background:#f5f1e9;border-left:4px solid #a24826;padding:10px 14px;margin:20px 0}
+#witness h4{margin:4px 0}
+#witness label{flex-wrap:wrap}
+#witness-output{font-weight:bold;display:block;font-variant-numeric:tabular-nums}
+#witness-track{position:relative;height:22px;margin:12px 0 0;background:#e2dbce}
+#witness-track::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#173a45}
+#witness-bar{position:absolute;top:2px;height:18px;background:#006c77}
+#witness-scale{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin-top:3px}
+#offgrid{margin:18px 0 24px;font-variant-numeric:tabular-nums}
+#offgrid h4{font:normal 1.45rem Georgia,serif;margin-bottom:6px}
+#offgrid-options{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+#offgrid label{flex-wrap:wrap}
+#offgrid-verdict,#radius-verdict{border-left:3px solid #006c77;padding-left:10px}
+#offgrid-verdict.missed,#radius-verdict.missed{border-color:#a24826}
+#offgrid-pole{background:#e2ede8;padding:10px 12px}
+#offgrid-errors,#offgrid-mode{word-break:normal;text-wrap:pretty}
+#radius details{margin:14px 0}
+#radius summary{font-weight:600;cursor:pointer}
+#radius-cost{background:#e2ede8;padding:10px 12px}
+#five-study h3{margin:1.2em 0 .4em}
+#five-study td:last-child{white-space:nowrap}
+@media(max-width:400px){#five-study .numbers{font-size:12px}}
+#thermal{margin-top:20px;padding:16px;background:#e2ede8;border-radius:10px}
+#thermal h2{margin:0 0 8px;font:normal 1.6rem Georgia,serif}
+#thermal table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#thermal th,#thermal td{text-align:right;padding:8px 2px;border-bottom:1px solid #bfd1ca}
+#thermal th:first-child,#thermal td:first-child{text-align:left}
+#thermal small{display:block;margin-top:12px}#thermal button[aria-expanded=true]{background:#173a45;color:white}
+#isobar{margin:22px 0}
+#isobar h2{font:normal 1.8rem Georgia,serif;margin:0 0 8px}
+#isobar h3{font-size:1.25rem;margin:.6em 0}
+#isobar button[aria-expanded=true]{background:#173a45;color:white}
+#isobar .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#isobar small{display:block;color:#465c60}
+.numbers{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.numbers th,.numbers td{text-align:right;padding:8px 3px;border-bottom:1px solid #d6dfdb}
+.numbers th:first-child,.numbers td:first-child{text-align:left}
+.numbers td.missed{font-weight:700;color:#9a3917}
+#isobar-summary{margin:.75em 0;padding:10px;background:#f0f5f4}
+#volume-study{border-top:1px solid #c0cdc7;margin:24px 0;padding-top:20px}
+#volume-study h2{font:normal 1.8rem Georgia,serif;margin:0 0 8px}
+#volume-study small{display:block;color:#465c60}
+#volume-study label{flex-wrap:wrap;gap:6px}
+#volume-study fieldset{margin-top:10px;gap:6px}
+#volume-study button[aria-pressed=true]{background:#173a45;color:white}
+#volume-study h3{font-size:1rem;margin:1.1em 0 .3em}
+#volume-study summary{cursor:pointer;font-weight:600}
+#exchange-status{display:block;font-size:.9rem;font-weight:500;margin:4px 0 0 18px;color:#245b53}
+#exchange-status.missed{color:#9a3917;font-weight:650}
+#volume-note{padding:10px;background:#f0f5f4}
+#volume-study details{margin:14px 0 6px}
+#repeat-note{border-left:3px solid #a24826;padding-left:12px}
+#crossing{margin:26px 0}
+#crossing h2{font:normal 1.8rem Georgia,serif;margin:0 0 8px}
+#crossing figure{margin-top:12px}
+#crossing small{display:block;color:#465c60}
+#crossing-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+#inverse-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+#inverse-result{border-left:3px solid #a24826;padding:4px 0 4px 10px}
+#crossing button[aria-pressed=true]{background:#173a45;color:white}
+#crossing output{width:70px}
+#crossing label{margin:12px 0;flex-wrap:wrap}
+#crossing svg{font-size:17px}
+#crossing-summary{background:#f0f5f4;padding:10px}
+#crossing summary{cursor:pointer;margin-top:12px;font-weight:600}
+#crossing-time{border-left:3px solid #a24826;margin-top:12px;padding:4px 10px}
+#common label{flex-wrap:wrap}
+#common input{min-height:36px}
+#common small{display:block;color:#465c60}
+#common h2{font:normal 1.8rem Georgia,serif;margin:26px 0 8px}
+#common-bars{font-variant-numeric:tabular-nums}
+#common-bars b{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:15px}
+#common-bars .probability{height:12px;margin:4px 0 10px;background:#e6e9e6}
+#common-bars .probability span{display:block;height:100%;background:#036a80}
+#common-bars .probability:last-of-type span{background:#a24826}
+#common-change{padding:10px;background:#f0f5f4}
+#drift-summary{border-left:3px solid #a24826;padding-left:12px}
+#common summary{font-weight:600;cursor:pointer}
+#dilute{border-top:1px solid #c0cdc7;margin:26px 0;padding-top:20px}
+#dilute h2{font:normal 1.8rem Georgia,serif;margin:0 0 8px}
+#dilute figure{margin-top:12px}#dilute small{display:block;color:#465c60}
+#dilute h3{margin:16px 0 4px;font-size:1rem}
+#dilute label{flex-wrap:wrap;margin-bottom:10px}
+#dilute tbody{font-variant-numeric:tabular-nums}
+#dilute-pressure{padding:10px 12px;margin:14px 0 0;background:#f0f5f4;border-radius:6px}
+#dilute-pressure h3{margin-top:0}
+#dilute-pressure p{font-size:14px}
+#dilute-bars{display:grid;gap:9px;margin:12px 0}
+#dilute-bars div{display:grid;grid-template-columns:105px 130px 1fr;align-items:center;gap:4px;font-size:14px}
+#dilute-bars div b{font-variant-numeric:tabular-nums}
+#dilute-bars span{display:block;height:7px;border-radius:2px;background:#173a45}
+#dilute-bars div:nth-child(2) span{background:#167161}
+#dilute-bars div:last-child span{background:#9a643a}
+@media(max-width:540px){#dilute .numbers{font-size:12px}
+#dilute-bars div{grid-template-columns:1fr auto}#dilute-bars span{grid-column:1/-1}}
+#phase-split{display:flex;justify-content:space-between;font-weight:650;font-variant-numeric:tabular-nums}
+#phase-strip{height:9px;background:#a24826;margin:5px 0 12px}
+#phase-strip span{height:100%;display:block;background:#036a80}
+@media(max-width:540px){#crossing svg{font-size:24px}}
+@media(max-width:470px){#population dl{grid-template-columns:1fr}#population #counts{font-size:24px}
+.numbers{font-size:12px}.numbers th,.numbers td{padding:7px 1px}
+#thermal{padding:12px 8px}#thermal table{font-size:12px}}
+#test-panel button{margin:4px 4px 4px 0}#test-panel button[aria-pressed=true]{background:#173a45;color:white}
+#energies{font-size:14px;font-variant-numeric:tabular-nums;margin:16px 0}
+.bar{background:#f7faf9;height:8px;margin:4px 0 10px}.bar span{display:block;background:#167161;height:100%}
+#energies .bar:first-of-type span{background:#173a45}
+figure{margin:22px 0 12px;background:white;border:1px solid #d0d7d3;padding:12px 16px;border-radius:10px}
+svg{width:100%;display:block;font:14px system-ui}text{fill:#354e55}
+input{accent-color:#173a45;flex:1;min-width:60px}output{font-variant-numeric:tabular-nums;width:80px;text-align:right}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin:18px 0 8px}
+dt{font-size:14px}dd{margin:0;font:600 clamp(16px,2.6vw,22px) system-ui;font-variant-numeric:tabular-nums}
+.v{color:#036a80}.l{color:#a24826}footer{border-top:1px solid #cad4cf;margin-top:22px;padding-top:12px;color:#465c60;font-size:14px}
+@media(max-width:630px){main{padding:18px 12px}dl{grid-template-columns:1fr 1fr}figure{padding:8px}svg{font-size:20px}select{max-width:70vw}}
+</style>
+<main>
+<header><small>FRANKENCHEMISTRY &nbsp; / &nbsp; PHASE BEHAVIOR</small><small class="tag">Estimated</small></header>
+<h1>When liquid and vapor merge</h1>
+<p>Follow two densities at the same pressure and temperature. Warm the fluid to its critical point to see them meet.</p>
+<fieldset>
+<label>Molecule <select id="gas"><option value="N2">N₂ · Nitrogen</option><option value="H2">H₂ · Hydrogen</option></select></label>
+<label>Model <select id="model"><option value="primary">Primary · full attraction</option><option value="composite">CCSD(T) correction</option><option value="qz">Larger basis (QZ)</option><option value="qz_cc">QZ + correction</option><option value="h2_19">5Z + TZ · 19 Å cutoff</option><option value="h2_tail">5Z + TZ · matched tail</option><option value="h2_qz_19">5Z + QZ · 19 Å cutoff</option><option value="h2_qz_tail">5Z + QZ · matched tail</option><option value="linear_attraction">First-order attraction</option><option value="basis">Smaller electronic basis</option><option value="cutoff_9A">9 Å cutoff</option></select></label>
+</fieldset>
+<label id="bond-option" hidden><input type="checkbox" id="matched">Use the correction computed at the same N₂ bond length</label>
+<p id="warning" aria-live="polite" hidden></p>
+<figure>
+<svg viewBox="0 0 680 320" role="img" aria-label="Saturation temperature in kelvin versus density in moles per litre. Vapor on the left, liquid on the right."></svg>
+<label for="step">Temperature <input type="range" min="0" value="0" id="step"><output for="step" id="temperature"></output></label>
+<button id="normal" type="button">Boiling at 1 atm</button>
+<button id="critical" type="button">Critical point</button>
+<dl aria-live="polite">
+<div class="v"><dt>Vapor density</dt><dd id="vapor"></dd></div>
+<div class="l"><dt>Liquid density</dt><dd id="liquid"></dd></div>
+<div><dt>Pressure</dt><dd id="pressure"></dd></div>
+<div><dt>Heat of vaporization</dt><dd id="heat"></dd></div>
+</dl>
+</figure>
+<p id="summary"></p>
+<section id="test-panel">
+<h2>Does the nitrogen model hold up?</h2>
+<p>Jump to a prediction and compare it with independent simulations of rotating molecules at the same two densities. Both use nitrogen with a 9 Å cutoff.</p>
+<div id="trials"></div>
+<div id="results" hidden aria-live="polite">
+<p><strong>Internal energy difference</strong> · vapor minus liquid in kJ/mol</p>
+<div id="energies"></div>
+<p id="contrast"></p>
+<small>Each simulation bar shows a separate pair of boxes. The ± values estimate sampling error from blocks of sweeps. These simulations test the two densities selected by the model. Neither equilibrium nor experimental agreement follows from this comparison.</small>
+</div>
+</section>
+<section id="population">
+<h2>Do two densities emerge on their own?</h2>
+<p>Nitrogen molecules rotate and move in a box. Each simulation samples every particle count
+up to a fixed limit. Dashed lines show the densities predicted by the fluid approximation
+using the same interaction and 9 Å cutoff.</p>
+<label>Compare <select id="isotherm">
+<option value="135">135 K · box size</option>
+<option value="100">100 K · electronic basis</option>
+</select></label>
+<div id="toggle-box" role="group" aria-label="Nitrogen simulation"></div>
+<p id="conditions"></p>
+<figure>
+<svg id="counts" viewBox="0 0 680 292" role="img" aria-label="Probability of each particle count against density. The dashed lines show the earlier model’s predicted densities."></svg>
+<figcaption id="support" aria-live="polite"></figcaption>
+<dl id="stats">
+<div class="v"><dt>Low-density mean (mol/L)</dt><dd id="low"></dd></div>
+<div class="l"><dt>High-density mean (mol/L)</dt><dd id="high"></dd></div>
+<div><dt>Pressure from branch weight (MPa)</dt><dd id="freePressure"></dd></div>
+<div><dt id="gap-label">Internal energy gap (kJ/mol)</dt><dd id="gap"></dd></div>
+</dl>
+<small id="original"></small>
+</figure>
+<p id="basis-effect" hidden></p>
+<p>We adjust the activity until the two shaded regions each contain half the probability.
+That alone can happen in a gas. The test also requires two interior peaks, each at least
+twice as high as the probability at the split, and less than 0.1% in the last four bins.</p>
+<small>The ± values describe sampling variation across 16 blocks. Box size, incomplete mixing,
+missing many-body forces and uncertainty in the pair energies can have larger effects.
+The high-density pressure check from changing the box volume remains noisy.
+These are finite-box estimates. The main chart above uses the fluid approximation.</small>
+</section>
+<section id="thermal">
+<h2>Can one temperature predict two more?</h2>
+<p>Fluctuations in energy and molecule count at 135 K predict the pressure at two nearby temperatures.
+Both predictions were frozen before the new simulations ran. All three runs use the 18.5 Å box.</p>
+<table aria-label="Predicted and independently simulated pressure in MPa">
+<thead><tr><th>Temp.</th><th>Predicted</th><th>Simulated</th><th>Error</th></tr></thead>
+<tbody id="predicted"></tbody></table>
+<p><button type="button" id="reveal" aria-expanded="false" aria-controls="predicted slope">Reveal the runs</button></p>
+<small id="slope" hidden></small>
+<small>Pressure in MPa. This checks a prediction against new simulations of the same molecules and interaction.
+It gives no independent experimental evidence.</small>
+</section>
+<section id="isobar">
+<h2>Can we start with pressure and find the temperature?</h2>
+<p>Choose a pressure for nitrogen. Each estimate uses fluctuations in energy and particle count at 100 K.
+The two endpoints have separate simulations at the predicted temperatures.</p>
+<figure>
+<label>Pressure <input id="target-pressure" type="range" min="0" value="0" step="1"><output id="pressure-value" for="target-pressure"></output></label>
+<div class="controls">
+<button type="button" id="lower-target">0.50 MPa</button>
+<button type="button" id="upper-target">1.25 MPa</button>
+<button id="check-isobar" type="button" aria-controls="isobar-body isobar-summary" aria-expanded="false">Test prediction</button>
+</div>
+<h3 id="isobar-temp" aria-live="polite"></h3>
+<table class="numbers" aria-label="Fixed pressure prediction and numerical check">
+<thead><tr><th>Quantity</th><th>Predicted</th><th>Simulated</th><th>Error</th></tr></thead>
+<tbody id="isobar-body"></tbody></table>
+<p id="isobar-summary" hidden aria-live="polite"></p>
+<small>Densities in mol/L, enthalpy gap in kJ/mol and activity in 10⁻³ Å⁻³. The ± value estimates
+the sampling error in the predicted temperature. The test measures the pressure reached at that temperature.
+Each error is relative to the new simulation.</small>
+</figure>
+<small>Finite 18.5 Å box · 9 Å cutoff · larger electronic basis with the matched bond.
+The endpoint predictions were frozen before the simulations. Intermediate points are untested estimates.
+No experimental values entered the calculation.</small>
+</section>
+<section id="volume-study">
+<h2>What changes in a bigger box?</h2>
+<p>Keep the nitrogen molecules, their interaction and the temperature fixed.
+Increasing the box edge from 18.5 to 21.5 Å gives them 57% more space.</p>
+<figure>
+<label>Temperature <select id="volume-temp"></select></label>
+<fieldset aria-label="Compare with the 21.5 Å simulation">
+<button type="button" id="compare-small" aria-pressed="true">Compare boxes</button>
+<button type="button" id="compare-forecast" aria-pressed="false">Test forecast</button>
+</fieldset>
+<h3 id="volume-title" aria-live="polite"></h3>
+<table class="numbers" aria-label="Comparison with larger nitrogen simulation">
+<thead><tr><th>Quantity</th><th id="volume-source"></th><th>21.5 Å</th><th>Δ</th></tr></thead>
+<tbody id="volume-body"></tbody></table>
+<p id="volume-note" aria-live="polite"></p>
+<small>Δ is the first result minus the second, relative to the second. A star marks a difference
+larger than three combined block standard errors. Densities in mol/L, ΔH in kJ/mol, activity in 10⁻³ Å⁻³.</small>
+<details id="exchange">
+<summary>Can particle exchange reproduce the same densities?<span id="exchange-status" aria-live="polite"></span></summary>
+<p>At the original activity, a separate simulation lets the molecule count fluctuate within each phase.
+The last column gives the change in chemical potential, in units of kT, needed for the fixed-count
+calculation to reproduce that average.</p>
+<table class="numbers" aria-label="Independent chemical potential check">
+<thead><tr><th>Phase</th><th>Fixed N<br>sum</th><th>Open<br>box</th><th>Δμ/kT ± SE</th></tr></thead>
+<tbody id="exchange-body"></tbody></table>
+<p id="exchange-note"></p>
+<p id="repeat-note" hidden></p>
+<small>Counts are averages in the larger box. The runs cannot cross between phases, so this checks each
+phase separately. The relative probabilities of the two phases remain untested by this method.</small>
+</details>
+</figure>
+<small>Both boxes are finite. These calculations test the model against new simulations.
+They give no experimental or bulk accuracy guarantee.</small>
+</section>
+<section id="crossing">
+<h2>Which nitrogen phase is more likely?</h2>
+<p>At 103.91 K, molecules can enter or leave either box. To help the simulation travel
+between phases, we encouraged visits to intermediate counts. Compare the raw visits with
+the probabilities after removing that bias. Each box has its own starting activity.</p>
+<figure>
+<label>Box edge <select id="crossing-box">
+<option value="crossing">18.5 Å</option><option value="bridge">21.5 Å</option></select></label>
+<small id="crossing-state"></small>
+<div id="crossing-controls" role="group" aria-label="Distribution shown">
+<button type="button" id="physical-law" aria-pressed="true">Bias removed</button>
+<button type="button" id="raw-law" aria-pressed="false">Raw visits</button>
+</div>
+<div id="phase-split"><span class="v" id="vapor-share"></span><span class="l" id="liquid-share"></span></div>
+<div id="phase-strip" aria-hidden="true"><span></span></div>
+<svg id="exchange-plot" viewBox="0 0 640 250" role="img" aria-label="Molecule count and fraction of visits in each count"></svg>
+<figcaption id="crossing-caption" aria-live="polite"></figcaption>
+<div id="activity-controls">
+<label>Activity change <input type="range" id="activity-change" min="-30" max="30" step="any" value="0">
+<output for="activity-change" id="activity-label"></output></label>
+<div id="inverse-controls" role="group" aria-label="Set liquid probability">Liquid target
+<button type="button" id="reset-activity">Reset</button></div>
+<p id="inverse-result" hidden aria-live="polite"></p>
+<p>Higher activity favors configurations with more molecules. Move the slider to reweight the
+same samples at a nearby activity. The dashed curve comes from the earlier fixed-count calculation.</p>
+</div>
+<small id="crossing-summary"></small>
+<small id="crossing-time"></small>
+<details id="bridge-pressure" hidden>
+<summary>Vapor pressure at the original activity</summary>
+<p id="bridge-status"></p>
+<table class="numbers" aria-label="Vapor pressure from whole-box exchange">
+<thead><tr><th>Normalization</th><th>kPa ± SE</th></tr></thead>
+<tbody id="bridge-values"></tbody>
+</table>
+</details>
+</figure>
+<small>These are simulation visits. The number of steps between visits does not measure physical time.
+Solid phases and quantum nuclear motion are outside this calculation.</small>
+</section>
+<section id="common">
+<h2>What if both boxes share one gas reservoir?</h2>
+<p>At 103.91 K, a larger volume makes the transition sharper. Move the activity through
+the middle of the two curves. These estimates use the original six streams per box.</p>
+<figure>
+<label>Activity (10⁻⁶ Å⁻³) <input id="common-z" type="range" min="693" max="717" value="700">
+<output for="common-z" id="common-label"></output></label>
+<div id="common-bars"></div>
+<p id="common-change" aria-live="polite"></p>
+<small>Each bar shows liquid probability. Each ± gives one sampling standard error.</small>
+<p id="common-width"></p>
+<details id="drift-detail">
+<summary>What did a longer warmup change?</summary>
+<p id="drift-summary"></p>
+<table class="numbers">
+<thead><tr><th>Log odds</th><th>Mean ± SE</th><th>Outcome</th></tr></thead>
+<tbody id="drift-rows"></tbody></table>
+<small>Late minus early uses 12 independent streams. Start compares liquid with vapor
+in six pairs. These diagnostics stay fixed while you move the activity slider.</small>
+<p id="start-width"></p>
+</details>
+</figure>
+</section>
+<section id="dilute">
+<h2>Can three molecules sharpen a pressure estimate?</h2>
+<p id="third-lead"></p>
+<figure>
+<label>Geometry <select id="third-box">
+<option value="0">18.5 Å box</option><option value="1">21.5 Å box</option>
+<option value="2">No periodic images</option></select></label>
+<table class="numbers" aria-label="Nitrogen third virial coefficient in cubic centimeters squared per mole squared">
+<thead><tr><th>Integration</th><th>B₃ ± SE</th><th id="shift-label">Image shift</th></tr></thead>
+<tbody id="third-body"></tbody></table>
+<p id="third-effect" aria-live="polite"></p>
+<small id="third-note"></small>
+<div id="dilute-pressure">
+<h3 id="anchor-heading"></h3>
+<p id="gas-test"></p>
+<p>Keep all sampled gas states. Set the pressure scale using the known weights of the first
+two counts, then include the calculated two- and three-molecule weights.</p>
+<label>Integration <select id="third-method"><option value="0">Side lengths</option>
+<option value="1">Cartesian positions</option></select></label>
+<small>Pressure ± one standard error in kPa. Bar length shows uncertainty.</small>
+<div id="dilute-bars"></div>
+<p id="anchor-effect" aria-live="polite"></p>
+</div>
+</figure>
+<small>Numerical estimates for a fixed nitrogen interaction. Uncertainty here excludes errors
+in the interaction itself. Both original experimental screens remain failed.</small>
+</section>
+<section id="spin">
+<h2>How does quantum motion change hydrogen gas?</h2>
+<p>The second virial coefficient B₂ describes the first departure from ideal gas behavior.
+At low density, a larger B₂ raises the predicted pressure. Compare three ways of treating
+the same pair of molecules, then change how many are in the odd rotational states of orthohydrogen.</p>
+<figure>
+<label>Gas temperature <select id="spin-temp"></select></label>
+<label>Ortho fraction <input type="range" min="0" max="100" value="75" id="fraction"><output for="fraction" id="mix"></output></label>
+<div id="presets" role="group" aria-label="Ortho fraction presets">
+<button type="button" data-value="0">Para</button>
+<button type="button" data-value="75">Normal</button>
+<button type="button" data-value="100">Ortho</button></div>
+<div id="spin-bars" aria-label="Second virial coefficient in cubic centimeters per mole"></div>
+<p id="spin-diff" aria-live="polite"></p>
+<small>All values in cm³/mol. The middle calculation averages over orientations before the quantum calculation.
+The last follows two rotating axes as the separation changes. These curves use 24 angular cells.
+The ± values describe sampling uncertainty in eight independent blocks. Each temperature uses its own scale.</small>
+<section id="five-study">
+<h3>How far can spin move the estimate?</h3>
+<p>Keep the temperature and mixture above. Use the electronic basis from the spin comparison
+(MP2 5Z with the TZ correlation correction) on a separate nine-angle grid.</p>
+<div id="five-mix" aria-live="polite">
+<span id="five-label"></span><strong id="five-value"></strong>
+<span id="five-range"></span>
+</div>
+<small id="five-sensitivity"></small>
+<div id="five-normal">
+<p>Explore the <a href="#well">electronic interaction</a>, <a href="#stretch">bond vibrations</a>
+<a href="#response">larger-basis test</a>, <a href="#basis-limit">basis extrapolation</a>,
+<a href="#six">direct 6Z test</a>, <a href="#excitation">four-electron test</a>
+or <a href="#mesh">angular sensitivity</a> at this temperature.</p>
+<h3>Can nine energies stand in for 234?</h3>
+<p id="five-holdout"></p>
+<table class="numbers" aria-label="Normal hydrogen quantum B2 error compared with the full five-zeta surface">
+<thead><tr><th>Approximation</th><th>ΔB₂ ± paired SE</th></tr></thead>
+<tbody id="five-errors"></tbody></table>
+<small>Each row subtracts the full 5Z calculation in cm³/mol. Extrapolating B₂ directly skips
+the step of predicting a new potential.</small>
+<details id="five-bands">
+<summary>Why the energy ranking can reverse</summary>
+<p>Contributions from different distances can cancel. Compare the signed errors in the
+<b>classical</b> integral. Quantum paths cross several distance bands.</p>
+<table class="numbers" aria-label="Classical B2 errors by separation">
+<thead><tr><th>Distance (Å)</th><th>Inverse cube</th><th>Nine poses</th></tr></thead>
+<tbody id="five-shells"></tbody></table>
+</details>
+<details id="tail-comparison">
+<summary>What happens beyond 19 Å?</summary>
+<p id="tail-note"></p>
+<table class="numbers" aria-label="Estimated change to classical B2 from 19 to 40 angstroms">
+<thead><tr><th>Outer interaction</th><th>ΔB₂ (cm³/mol)</th></tr></thead>
+<tbody id="tail-errors"></tbody></table>
+<small>These are classical changes at the selected temperature. The third row keeps the original
+energy at 19 Å. The final row recomputes that energy too. All estimates above retain their original cutoff.</small>
+</details>
+<section id="tail-match">
+<h3>What changes when the attraction extends to infinity?</h3>
+<div id="tail-change" aria-live="polite">
+<span id="match-label"></span><strong id="match-value"></strong><span id="match-before"></span>
+</div>
+<small>Normal hydrogen, rigid molecules. The ± values cover path sampling. The estimate still
+has the wrong sign at 100 K. The phase curves above use classical motion.</small>
+<p id="match-solver"></p>
+<table class="numbers" aria-label="Classical contributions to the change in B2 in cubic centimeters per mole">
+<thead><tr><th>Classical contribution</th><th>ΔB₂ (cm³/mol)</th></tr></thead>
+<tbody id="match-terms"></tbody></table>
+<small id="match-switch"></small>
+<details id="match-charge">
+<summary>Where did the excess attraction come from?</summary>
+<p>The auxiliary electron density lost a small amount of charge. Requiring each fragment to
+keep its charge reduced the RMS error against direct Hartree–Fock energies.</p>
+<table class="numbers" aria-label="RMS error in the Hartree–Fock interaction in microkelvin">
+<thead><tr><th>Basis · cases</th><th>Fit (µK)</th><th>Fixed (µK)</th></tr></thead>
+<tbody id="charge-errors"></tbody></table>
+<small>Both five-zeta reference checks use one orientation. The matched tail above uses
+direct TZ calculations without density fitting.</small>
+<h3>Does the fix carry through to MP2?</h3>
+<p id="match-composite"></p>
+<small>Independent check on the 19–40 Å interval. Both calculations use the same TZ
+correlation increment. The next test changes the increment inside the join.</small>
+</details>
+</section>
+<section id="well">
+<h3>How much does a larger correlation basis change the gas?</h3>
+<p>Keep the five-zeta MP2 interaction fixed. Recompute the difference between CCSD(T)
+and MP2 with four sets of valence functions (QZ) in place of three (TZ).</p>
+<div id="well-change" aria-live="polite">
+<span id="well-label"></span><strong id="well-value"></strong><span id="well-shift"></span>
+</div>
+<small>Normal hydrogen, including the matched tail. The change uses paired paths.
+All ± values describe sampling error only.</small>
+<p id="well-verdict"></p>
+<table class="numbers" aria-label="Contributions to the change in B2 at the 19 angstrom cutoff">
+<thead><tr><th>At 19 Å cutoff</th><th>cm³/mol ± SE</th></tr></thead>
+<tbody id="well-terms"></tbody></table>
+<small>Each term averages the effect of switching it first and switching it last.</small>
+<h3>Can 27 calculations predict the remaining 207?</h3>
+<p>Three distances at nine orientations fix the QZ to TZ ratio of the correction.
+Compare its predictions against direct calculations at 23 other distances.</p>
+<div id="well-controls">
+<label>Method <select id="well-method"><option value="sparse">27 poses</option>
+<option value="tz">Reuse TZ</option><option value="inverse">Inverse cube</option></select></label>
+<label>Distance <select id="well-radius"></select></label>
+</div>
+<svg id="well-grid" viewBox="0 0 640 292" role="img" aria-label="Energy errors by orientation and increasing separation"></svg>
+<small>Columns run from 1.8 to 19 Å in grid order. Each row is an orientation. Darker teal means
+more of the error allowance was used. A cross marks a miss. Select a column or use the distance menu.</small>
+<p id="well-result" aria-live="polite"></p>
+<details id="well-details">
+<summary>Inspect the nine signed errors</summary>
+<table class="numbers" aria-label="Predicted minus calculated increment in kelvin">
+<thead><tr><th>Pose</th><th>Error (K)</th><th>Limit (K)</th></tr></thead>
+<tbody id="well-poses"></tbody></table>
+<small>Each limit is 0.2 K or 10% of the absolute QZ correction, whichever is larger.</small>
+</details>
+<h3>Can a cheaper calculation fill in missing angles?</h3>
+<p id="well-angles"></p>
+<p>For the full QZ energy, start with a cheaper 24-angle surface and fit the difference
+at nine angles. Compare all three methods on the same 24 new calculations at 3.32 Å.</p>
+<table class="numbers" aria-label="Full QZ interaction energy errors at the 24 reserved orientations">
+<thead><tr><th>Method</th><th>RMS (K)</th><th>Max (K)</th></tr></thead>
+<tbody id="well-transfer"></tbody></table>
+<p id="well-mesh"></p>
+<small>Only the QZ energy at one distance was tested directly. Both changes to B₂
+estimate how sensitive the five-zeta model is to the choice of angular grid.</small>
+</section>
+<section id="stretch">
+<h3>What happens when the H₂ bond stretches?</h3>
+<p>Even in its lowest energy state, a hydrogen molecule samples a range of bond lengths.
+That changes how it interacts with its neighbor and how easily it rotates.</p>
+<div id="stretch-controls">
+<label>Gas <select id="stretch-temp"></select></label>
+<label>Rotation <select id="stretch-inertia">
+<option>Original bond</option><option>Energy minimum</option><option selected>Effective length</option>
+</select></label>
+</div>
+<svg id="stretch-curve" viewBox="0 0 540 240" role="img" aria-label="Hydrogen ground state probability density versus bond length"></svg>
+<small id="stretch-length"></small>
+<p id="stretch-nodes"></p>
+<table class="numbers" aria-label="Second virial coefficient at the selected rotational inertia">
+<thead><tr><th>Interaction</th><th>B₂ (cm³/mol) ± SE</th></tr></thead>
+<tbody id="stretch-models"></tbody></table>
+<small>Each row uses the selected rotation. All calculations below compare the original model
+with one that changes both the interaction and rotation. Normal hydrogen, proton masses,
+nine angles and a 19 Å cutoff throughout.</small>
+<h3>Which change matters more?</h3>
+<div id="stretch-effect" aria-live="polite">
+<span id="stretch-label"></span><strong id="stretch-value"></strong>
+<span id="stretch-split"></span>
+</div>
+<small>Each contribution averages the two orders of switching. Shared paths give a paired
+sampling error for each change. All shifts are in cm³/mol.</small>
+<p id="stretch-transfer"></p>
+<p id="stretch-verdict"></p>
+<details><summary>Test the approximations</summary>
+<p id="stretch-relax"></p><p id="stretch-rotation"></p>
+<p id="stretch-bands"></p><p id="stretch-reserve"></p>
+<small>The gas calculation uses direct energies at 234 poses. The separate checks at new distances
+and angles test how accurately we can interpolate the change in energy.</small>
+</details>
+</section>
+<section id="response">
+<h3>Does the bond correction survive a larger basis?</h3>
+<p>One shortcut copies the change in interaction energy from the smaller basis.
+The other calculates how that change depends on the basis at six distances.
+Both predict 18 new poses. Choose the energy contribution and inspect any square.
+The six-distance model scales the correction by r⁶ before interpolation.
+Try r⁵ to see how much that choice matters.</p>
+<div id="response-controls">
+<label>Test <select id="response-model">
+<option value="sparse">Six distances · r⁶</option><option value="alternate">Six distances · r⁵</option>
+<option value="transfer">Copy TZ</option>
+</select></label>
+<label>Energy <select id="response-term">
+<option value="2">Combined</option><option value="0">MP2</option><option value="1">CCSD(T) − MP2</option>
+</select></label>
+<label>Change <select id="response-law">
+<option value="0">Vibration</option><option value="1">Rotation</option>
+</select></label>
+<label>Gas <select id="response-temp"></select></label>
+</div>
+<small>Vibration compares the ground-state average with the rigid bond. Rotation adds the
+temperature-dependent extension. Only the second comparison changes with temperature.</small>
+<p id="response-count"></p>
+<button type="button" id="response-worst">Show largest relative miss</button>
+<div id="response-map" role="group" aria-label="Fraction of the energy error allowance used by each pose"></div>
+<small>Columns give separation in Å. Each row samples a different pair of polar angles.
+Fill shows the fraction of the allowed error. Orange × marks a miss.</small>
+<div id="response-detail" aria-live="polite"></div>
+<div id="response-gas" aria-live="polite"></div>
+<small>Normal hydrogen at the selected temperature, with a 19 Å cutoff. The gas estimate
+uses the six-distance r⁶ model. All changes use shared paths. The ± values describe
+sampling errors only.</small>
+<div id="response-rotation">
+<h4>Why did the rotational effect change sign at 400 K?</h4>
+<p>We missed two predictions. At 100 K we expected the decrease in B₂ to be
+smaller than 0.1 cm³/mol. At 400 K we expected rotation to increase B₂.
+The change in the MP2 response was large enough to reverse the sign.</p>
+<table class="numbers">
+<caption id="response-caption"></caption>
+<thead><tr><th>Contribution</th><th>ΔB₂ (cm³/mol)</th></tr></thead>
+<tbody id="response-split"></tbody>
+</table>
+<small>Start at the top and add the three changes to get the bottom row.
+We calculated them after seeing the sign reversal and averaged over all six
+orders of changing the electronic terms. The experimental forecasts still failed.</small>
+</div>
+<h3>What if two hydrogen molecules trade places?</h3>
+<p id="exchange-limit"></p>
+<small>These estimates bound a missing contribution to the dilute calculation for our
+angular cells. They say nothing about exchange in a dense liquid.</small>
+</section>
+<section id="basis-limit">
+<h3>Can the electronic basis change the sign of B₂?</h3>
+<p>At 100 K, extrapolating the electronic energies brings the quantum estimate below zero.
+The three powers control how quickly the remaining correction decays. A smaller power
+continues more of the last observed change.</p>
+<div id="basis-options">
+<label>Gas <select id="basis-temp"></select></label>
+<label>Range <select id="basis-range"><option value="1">Matched tail</option>
+<option value="0">19 Å cutoff</option></select></label>
+</div>
+<table class="numbers">
+<caption id="basis-caption"></caption>
+<thead><tr><th>Model</th><th>Classical</th><th>Quantum ± SE</th></tr></thead>
+<tbody id="basis-values"></tbody>
+</table>
+<div id="basis-plot">
+<div id="basis-chart" aria-hidden="true"></div>
+<small>Quantum B₂ at 100 K in cm³/mol. Bars extend three sampling errors either side of the
+estimate. The vertical line marks zero.</small>
+</div>
+<p id="basis-summary" aria-live="polite"></p>
+<small id="basis-controls"></small>
+<p>All powers hold the bond response fixed. The primary choice of p = 3 was set before
+integration. Each quantum estimate still exceeds the earlier experimental comparison.
+These calculations cannot establish convergence to the exact energy.</p>
+</section>
+<section id="six">
+<h3>Can four and five predict six?</h3>
+<p>We predicted how much the hydrogen interaction would change when we added a sixth
+level of orbital functions. Each square compares a prediction with a new MP2 correlation
+calculation. Both use the same fixed bond length.</p>
+<div id="six-options">
+<label>Forecast <select id="six-model">
+<option value="primary">p = 3 · primary</option><option value="slow">p = 2.5</option>
+<option value="fast">p = 3.5</option><option value="zero">No change</option>
+</select></label>
+<label>Distance <select id="six-radius"></select></label>
+</div>
+<p id="six-summary" aria-live="polite"></p>
+<div id="six-matrix" aria-hidden="true"></div>
+<div id="six-axis"><span>1.80 Å</span><span>26 distances in order</span><span>19 Å</span></div>
+<small>Rows are orientations. Darker green means closer to the error limit.
+Rust and × indicate errors above the larger of 0.15 K and 30% of the direct
+change. Select a column or use the distance menu to see the values.</small>
+<table class="numbers">
+<caption id="six-caption"></caption>
+<thead><tr><th>Pose</th><th>Forecast</th><th>Direct</th><th>Error</th></tr></thead>
+<tbody id="six-poses"></tbody>
+</table>
+<small id="six-mean"></small>
+<details><summary>Which poses?</summary>
+<p>Rows 1–3 tilt both axes by 70.1° from the intermolecular line. Rows 4–6
+use 70.1° and 30.6°. Rows 7–9 use 30.6° twice. Within each group the
+relative azimuth runs through 30°, 90° and 150°.</p></details>
+<p id="six-verdict"></p>
+<div id="six-gas">
+<label>Gas temperature <select id="six-temp"></select></label>
+<p id="six-error"></p>
+<table class="numbers">
+<caption id="six-matched"></caption>
+<thead><tr><th>Model</th><th>Classical</th><th>Quantum ± SE</th></tr></thead>
+<tbody id="six-values"></tbody>
+</table>
+<small id="six-sign"></small>
+<p>The 6Z row uses both direct reference and correlation energies. The last row extends
+only the correlation from 5Z and 6Z with p = 3. All rows keep the same higher-order
+correction and bond model. Sampling errors omit electronic and model uncertainty.</p>
+<h4>What changed the extrapolation?</h4>
+<p>First change the two basis levels used for the correlation limit, keeping the 5Z
+reference fixed. Then change the reference as well. Each row uses the same paths
+and the 19 Å cutoff.</p>
+<table class="numbers">
+<caption id="six-pair-caption"></caption>
+<thead><tr><th>Change</th><th>Classical</th><th>Quantum ± SE</th></tr></thead>
+<tbody id="six-pair"></tbody>
+</table>
+<small id="six-pair-note"></small>
+</div>
+</section>
+<section id="excitation">
+<h3>How much attraction does CCSD(T) miss?</h3>
+<p>Keep the same 36 spatial orbitals. First replace the fitted integrals with
+direct integrals in CCSD(T). Then let all four electrons move through the
+entire basis using full configuration interaction (CI). Each step changes
+one approximation.</p>
+<div class="options">
+<label>Step <select id="ci-method"><option value="excitation">CCSD(T) → full CI</option>
+<option value="fitting">Fitted → direct</option></select></label>
+<label>Distance <select id="ci-radius"></select></label>
+</div>
+<p id="ci-verdict" class="outcome" aria-live="polite"></p>
+<div id="ci-legend"><span>□ Predicted change</span><span>● Calculated change</span></div>
+<div id="ci-plot" aria-hidden="true"></div>
+<div id="ci-axis" aria-hidden="true"></div>
+<small>Each row is one orientation, in the same order as the 6Z test. Negative
+means more attraction or less repulsion. The scale adjusts to the selection.</small>
+<table class="numbers">
+<caption id="ci-caption"></caption>
+<thead><tr><th>Pose</th><th>Forecast</th><th>Direct</th><th>Error</th></tr></thead>
+<tbody id="ci-poses"></tbody></table>
+<p id="ci-mean"></p>
+<small id="ci-controls"></small>
+<div id="ci-gas">
+<h4>How far could this move B₂?</h4>
+<div class="options">
+<label>Gas <select id="ci-temp"></select></label>
+<label>Model <select id="ci-model">
+<option value="native">Rigid double zeta</option>
+<option value="transfer">Transfer to 6Z</option></select></label>
+</div>
+<p id="ci-model-note"></p>
+<p id="ci-endpoints"></p>
+<table class="numbers">
+<caption id="ci-gas-caption"></caption>
+<thead><tr><th>Change</th><th>Classical</th><th>Quantum ± SE</th></tr></thead>
+<tbody id="ci-changes"></tbody></table>
+<p id="ci-status" aria-live="polite"></p>
+<small>Each comparison uses paired samples. The total includes both changes
+together. Sampling uncertainty excludes electronic structure error and
+uncertainty in the transfer.</small>
+</div>
+</section>
+<section id="mesh">
+<h3>Can nine orientations settle the sign?</h3>
+<p id="mesh-support"></p>
+<div id="mesh-results">
+<label>Gas temperature <select id="mesh-temp"></select></label>
+<table class="numbers">
+<caption id="mesh-caption"></caption>
+<thead><tr><th>Angles</th><th>Gas B₂</th><th>Centrifugal change</th></tr></thead>
+<tbody id="mesh-body"></tbody>
+</table>
+<small>All three models use the same nine larger-basis orientations for bond motion.
+The 24-cell and smooth models interpolate between them. The ± values cover sampling only.</small>
+<section id="radial">
+<h4>How much do two new distances change the gas?</h4>
+<p>Adjust the mean energy at 3.15 and 3.48 Å while keeping the angular differences fixed.
+Try a narrower correction or isolate either distance to see where the changes cancel.</p>
+<label>Correction <select id="radial-mode">
+<option value="full">Both · 9 directions</option>
+<option value="sparse">Both · 5 directions</option>
+<option value="narrow">Half width · 9 directions</option>
+<option value="narrow_sparse">Half width · 5 directions</option>
+<option value="inner">3.15 Å only · 9 directions</option>
+<option value="outer">3.48 Å only · 9 directions</option>
+</select></label>
+<div id="radial-result" aria-live="polite"><strong id="radial-compare"></strong><span id="radial-verdict"></span></div>
+<table class="numbers">
+<caption>Shift from the original calculation · cm³/mol</caption>
+<thead><tr><th>Effect</th><th>Classical</th><th>Quantum ± SE</th></tr></thead>
+<tbody id="radial-body"></tbody>
+</table>
+<small>The second row isolates the shift in the centrifugal effect. Pairing the same paths
+resolves tiny shifts even when the absolute estimate has a much larger sampling error.</small>
+<details id="radial-range">
+<summary>Could a different shape reverse the signs?</summary>
+<p id="radial-limit"></p>
+<table class="numbers">
+<caption id="radial-caption"></caption>
+<thead><tr><th>Scale</th><th>Gas B₂</th><th>Centrifugal</th></tr></thead>
+<tbody id="radial-bounds"></tbody>
+</table>
+<p id="radial-signs"></p>
+<small>Assume the correction vanishes outside 2.70–4.12 Å and stays within the chosen
+energy limits everywhere inside. Each limit on the expected shift includes both signed
+rotors. Compare it with the original distance from zero less three sampling errors.
+The 18 poses cannot establish the assumed limits at unseen geometries.</small>
+</details>
+</section>
+<div id="witness">
+<h4>Try a hidden angular change at 400 K</h4>
+<p>This hypothetical energy correction vanishes at all nine orientations.
+Choose its strength and watch what happens to the centrifugal effect at fixed temperature.</p>
+<label>Peak change <select id="witness-mode"></select></label>
+<div id="witness-track" aria-hidden="true"><div id="witness-bar"></div></div>
+<div id="witness-scale" aria-hidden="true"><span>−0.008</span><span>0</span><span>+0.008</span></div>
+<div id="witness-output" aria-live="polite"></div>
+<p id="witness-geometry"></p>
+<small>This hypothetical change tests sensitivity. The independent calculation below probes its peak.</small>
+</div>
+<section id="offgrid">
+<h4>What did twelve new orientations reveal?</h4>
+<p id="offgrid-verdict"></p>
+<div id="offgrid-options">
+<label>Bond motion <select id="offgrid-law">
+<option value="thermal">Centrifugal change</option><option value="ground">J = 0 shift</option>
+</select></label>
+<label>Energy term <select id="offgrid-term">
+<option value="2">Combined</option><option value="0">MP2</option><option value="1">CCSD(T) − MP2</option>
+</select></label>
+</div>
+<table class="numbers">
+<caption id="offgrid-caption"></caption>
+<thead><tr><th>Gap</th><th>Predicted</th><th>Direct</th></tr></thead>
+<tbody id="offgrid-body"></tbody>
+</table>
+<p id="offgrid-errors"></p>
+<small>The nine directions and the smooth fit predict the same angular mean.
+The largest single error compares the fit with one new orientation.
+Only the mean has a pass limit.</small>
+<h4>Can we improve the axial predictions?</h4>
+<p>We fitted two angular terms using only the nine new directions away from the poles.
+Three axial directions per distance were excluded. The data were already known.</p>
+<table class="numbers">
+<caption id="polar-label"></caption>
+<thead><tr><th>Gap</th><th>Original</th><th>Corrected</th></tr></thead>
+<tbody id="polar-body"></tbody>
+</table>
+<p id="polar-outcome" aria-live="polite"></p>
+<small>The correction preserves the angular mean. The gas calculation and the separate
+3.95 Å probe below still use the original model.</small>
+<section id="radius">
+<h4>Does the correction work at 3.15 Å?</h4>
+<p>We predicted the effect of bond motion between the two distances above.
+The larger basis calculations for displaced bonds came later.</p>
+<p id="radius-verdict"></p>
+<p id="radius-axial"></p>
+<label>Baseline <select id="radius-mode">
+<option value="forecast">Frozen prediction</option>
+<option value="matched_diagnostic">Recomputed · diagnostic</option>
+</select></label>
+<table class="numbers">
+<caption id="radius-label"></caption>
+<thead><tr><th>Group</th><th>Original</th><th>Corrected</th></tr></thead>
+<tbody id="radius-body"></tbody>
+</table>
+<p id="radius-errors" aria-live="polite"></p>
+<small>Rows show weighted RMS errors on three axial and nine interior orientations, then the
+largest absolute error across all twelve. Recomputing the nine baseline directions isolates
+the contribution of interpolation. Only the frozen prediction counts toward the verdict.</small>
+<details id="radius-trace">
+<summary>How much does the angular fit matter for the gas?</summary>
+<p id="radius-summary"></p>
+<table class="numbers">
+<caption id="radius-temperature"></caption>
+<thead><tr><th>Term</th><th>Original</th><th>Corrected</th></tr></thead>
+<tbody id="radius-local"></tbody>
+</table>
+<small>Signed errors in the classical B₂ integrand, in cm³ mol⁻¹ Å⁻¹. Both predictions use
+the same direct rigid energies and the combined energy term. J = 0 uses the ground state.
+Δ rot. gives the centrifugal change from that state. The last two rows replace each predicted mean with
+the direct mean so that only the angular shape differs. One distance cannot give B₂.</small>
+</details>
+<h4>Can five directions recover the mean?</h4>
+<p id="radius-cost"></p>
+<h4>Did it work on new data at 3.48 Å?</h4>
+<p id="trial-verdict"></p>
+<p id="trial-values" aria-live="polite"></p>
+<small>We saved the prediction from five directions before computing the last four.
+Only the larger-basis displacements were new. The target was to halve at least
+six of seven combined errors and fourteen of twenty-one across all energy terms.</small>
+<details id="sparse-study">
+<summary>Compare errors across five distances</summary>
+<p>We omitted each distance from the interpolation, then used five directions to correct
+its mean. All energies were already known. Each row compares against all nine directions.</p>
+<table class="numbers">
+<caption id="sparse-caption"></caption>
+<thead><tr><th>Å</th><th>Interpolated</th><th>Five poses</th></tr></thead>
+<tbody id="sparse-body"></tbody>
+</table>
+<p id="sparse-count" aria-live="polite"></p>
+<table class="numbers">
+<caption id="sparse-local-label"></caption>
+<thead><tr><th>Poses</th><th>J = 0</th><th>Δ rot.</th></tr></thead>
+<tbody id="sparse-local"></tbody>
+</table>
+<small>Signed errors in the classical B₂ integrand, in cm³ mol⁻¹ Å⁻¹. Starting with the frozen
+polar correction, change just its mean using zero, five or nine new directions.
+Δ rot. gives the centrifugal change from J = 0. The reference uses twelve different
+directions and both energy terms.</small>
+</details>
+</section>
+<p id="offgrid-pole" aria-live="polite"></p>
+<details id="offgrid-hidden"><summary>How would a hidden change affect the two means?</summary>
+<p id="offgrid-mode"></p>
+<small>These combined energy differences use the particular angular shape above.
+The two trial strengths bracket the earlier sign reversal. Other shapes could give different results.</small>
+</details>
+</section>
+</div>
+</section>
+</div>
+</section>
+<section id="spin-basis">
+<h3>Which electronic approximation matters?</h3>
+<p>Same temperature and quantum paths, with normal hydrogen on a separate nine-angle grid.</p>
+<table class="numbers" aria-label="Quantum B2 at different electronic approximations">
+<thead><tr><th>Pair energy</th><th>B₂ ± sampling error</th></tr></thead>
+<tbody id="correlations"></tbody></table>
+<p id="radial-change"></p>
+<small>DZ, TZ and QZ denote successively larger electronic bases. The added correction is
+CCSD(T) minus MP2 in the indicated basis. The extra distances were held out of the direct curve.</small>
+</section>
+</figure>
+<small>Fixed mixture · rigid H₂ · 64 steps per path. This calculation omits vibration and exchange
+of whole molecules. It probes dilute gas behavior at 100–400 K. It supplies no liquid boundary.</small>
+</section>
+<footer>Rigid molecules · correlated electronic pair energies · approximate classical fluid.
+Each curve starts at the model’s normal boiling point and ends at its critical point.
+Switching models rescales the axes. The critical point is the limiting state.
+The phase curves omit solids and quantum nuclear motion. Neither original prediction passed the full experimental screen.
+All points are calculated locally from the archived surfaces. No experimental values enter this diagram.</footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id);
+el('target-pressure').max=String(data.isobars.length-1);
+const observables=[
+  ['pressure_Pa','P (MPa)',1e6],['low_mol_L','Vapor',1],['high_mol_L','Liquid',1],
+  ['enthalpy_gap_J_mol','ΔH',1000],['activity_A3_inv','Activity',.001]];
+for(const [i,row] of data.sizes.entries()){
+  el('volume-temp').add(new Option(row.T_K.toFixed(2)+' K'+(row.transfer?'':' · source'),String(i)));
+}
+function showSize(forecast){
+  const r=data.sizes[+el('volume-temp').value],a=r.response;
+  forecast=forecast&&!!r.transfer;
+  el('compare-forecast').hidden=!r.transfer;
+  el('compare-forecast').setAttribute('aria-pressed',String(forecast));
+  el('compare-small').setAttribute('aria-pressed',String(!forecast));
+  el('volume-title').textContent=forecast?'Forecast from 100 K vs. larger box':'Same temperature, two volumes';
+  el('volume-source').textContent=forecast?'Forecast':'18.5 Å';
+  const series=forecast?r.transfer:r.volume;
+  el('volume-body').replaceChildren();
+  for(const [k,label,unit] of observables){
+    const tr=el('volume-body').insertRow(),s=series[k];
+    tr.insertCell().textContent=label;
+    tr.insertCell().textContent=(s.prediction/unit).toFixed(3);
+    tr.insertCell().textContent=(s.simulation/unit).toFixed(3);
+    const cell=tr.insertCell();
+    cell.textContent=(s.signed_pct>0?'+':'')+s.signed_pct.toFixed(2)+'%'+(s.beyond_3SE?'*':'');
+    if(!s.within)cell.className='missed';
+  }
+  const values=Object.values(series);
+  el('volume-note').textContent=values.filter(v=>v.within).length+' of 5 differences meet the declared limits. '
+    +'The limits are 3% for pressure, 8% for vapor density, 3% for liquid density, 5% for ΔH and 2% for activity.'
+    +(r.transfer?'':' The 100 K run supplied the forecast, so only the two boxes are compared here.');
+  el('exchange-body').replaceChildren();
+  const shift=o=>o.delta_mu_over_kT.toFixed(3)+' ± '+o.SE.toFixed(3);
+  for(const [name,b] of [['Vapor',a.gas],['Liquid',a.dense]]){
+    const tr=el('exchange-body').insertRow();
+    tr.insertCell().textContent=name;
+    tr.insertCell().textContent=b.canonical_N.toFixed(2);
+    tr.insertCell().textContent=b.grand_N.toFixed(2);
+    const cell=tr.insertCell();
+    cell.textContent=shift(b);
+    if(!b.within)cell.className='missed';
+  }
+  const hits=[a.gas,a.dense,a.gas_minus_dense].filter(o=>o.within).length;
+  el('exchange-status').textContent=hits+' of 3 initial checks within ±'+a.absolute_limit
+    +(r.repeat?' · See the failed checks and repeats':'');
+  el('exchange-status').classList.toggle('missed',hits<3);
+  el('exchange-note').textContent='Vapor minus liquid gives '+shift(a.gas_minus_dense)+'. '
+    +'The ± values give one sampling standard error.';
+  el('repeat-note').hidden=!r.repeat;
+  el('repeat-note').textContent=r.repeat?
+    'The first liquid check missed. Repeating the open-box runs gave '+shift(r.repeat)
+    +'. Only '+r.repeat.repeats_within+' of '+r.repeats+' repeats met the limit. With fresh samples on both sides, the shift was '
+    +shift(r.dense)+(r.dense.within?' (within the limit).':' (outside the limit).')
+    +' Both follow-ups targeted this miss. The uncertainty still extends past the limit at two standard errors.':'';
+}
+el('volume-temp').onchange=()=>showSize(el('compare-forecast').getAttribute('aria-pressed')==='true');
+el('compare-small').onclick=()=>showSize(false);
+el('compare-forecast').onclick=()=>showSize(true);
+showSize(false);
+function showCrossing(raw){
+  const c=data[el('crossing-box').value];
+  raw=raw||!c.resolved;
+  el('crossing-controls').hidden=!c.resolved;
+  el('activity-controls').hidden=raw;
+  el('raw-law').setAttribute('aria-pressed',String(raw));
+  el('physical-law').setAttribute('aria-pressed',String(!raw));
+  const delta=Number(el('activity-change').value)/1000;
+  const chosen=c.targets?.find(r=>Math.abs(r.change_pct-100*delta)<1e-8);
+  el('activity-label').textContent=(delta>0?'+':'')+(100*delta).toFixed(chosen?3:2)+'%';
+  for(const b of el('inverse-controls').querySelectorAll('[data-target]')){
+    b.setAttribute('aria-pressed',String(Number(b.dataset.target)===chosen?.probability));
+  }
+  el('inverse-result').hidden=!chosen;
+  if(chosen)el('inverse-result').textContent='For a '+Math.round(chosen.probability*100)
+    +'% chance of liquid, the estimated chemical potential change is '
+    +(chosen.delta_mu_J_mol>0?'+':'')+chosen.delta_mu_J_mol.toFixed(2)+' ± '
+    +chosen.SE.delta_mu_J_mol.toFixed(2)+' J/mol. This is a probability for the whole box.';
+  el('activity-change').setAttribute('aria-valuetext',el('activity-label').textContent);
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const distribution=hist=>{
+    const w=hist.map((p,n)=>p*(raw?1:Math.pow(1+delta,n)));
+    const total=sum(w);
+    return w.map(p=>p/total);
+  };
+  const p=distribution(raw?c.visits:c.probability),q=raw?[]:distribution(c.reference);
+  const gas=sum(p.slice(0,c.split+1));
+  el('vapor-share').textContent=(raw?'N ≤ '+c.split+' · ':'Vapor ')+(100*gas).toFixed(1)+'%';
+  el('liquid-share').textContent=(raw?'N ≥ '+(c.split+1)+' · ':'Liquid ')+(100*(1-gas)).toFixed(1)+'%';
+  el('phase-strip').firstElementChild.style.width=(gas*100)+'%';
+  const max=Math.ceil(Math.max(...p,...q)*100)/100;
+  const x=n=>62+(n+.5)*560/p.length, y=v=>194-164*v/max;
+  let svg='';
+  for(const t of [0,max/2,max]){
+    svg+='<path stroke="#dce4e2" d="M62 '+y(t)+'h560"/><text x="53" text-anchor="end" y="'+(y(t)+6)+'">'+Number((100*t).toFixed(1))+'%</text>';
+  }
+  for(const n of (p.length===200?[0,40,80,120,160,199]:[0,25,50,75,100,125])){
+    svg+='<text text-anchor="middle" x="'+x(n)+'" y="218">'+n+'</text>';
+  }
+  svg+='<text x="342" y="246" text-anchor="middle">Molecules in the box</text>';
+  const width=512/p.length;
+  for(const [n,v] of p.entries()){
+    svg+='<rect x="'+(x(n)-width/2)+'" y="'+y(v)+'" width="'+width+'" height="'+(194-y(v))+'" fill="'+(n<=c.split?'#036a80':'#a24826')+'"/>';
+  }
+  if(!raw){
+    // Each molecule count is discrete. Draw the reference as stepwise bins.
+    const outline='M62 194'+q.map((v,n)=>'V'+y(v)+'H'+(62+560*(n+1)/q.length)).join('');
+    svg+='<path id="fixed-count-law" stroke="#17282e" stroke-width="2.5" stroke-dasharray="5 4" fill="none" d="'+outline+'"/>';
+  }
+  el('exchange-plot').innerHTML=svg;
+  el('crossing-caption').textContent=raw?'Fraction of recorded sweeps at each count, including the sampling bias.':
+    'Liquid probability from the earlier calculation at this activity is '+(100*sum(q.slice(c.split+1))).toFixed(1)+'%.';
+  el('crossing-summary').textContent=c.trips+' complete round trips across six runs. '+(c.resolved?
+    'At the original activity, the log ratio of liquid to vapor weights was '+c.ratio.toFixed(3)+' ± '+c.se.toFixed(3)
+    +' against '+(Math.abs(c.reference_ratio)<1e-10?0:c.reference_ratio).toFixed(3)+' ± '+c.reference_se.toFixed(3)+' from fixed counts (one sampling standard error). '
+    +'The difference '+(c.within?'met':'missed')+' the comparison criteria.':
+    'Too little overlap or precision to estimate physical probabilities.');
+}
+el('raw-law').onclick=()=>showCrossing(true);
+el('physical-law').onclick=()=>showCrossing(false);
+el('activity-change').oninput=()=>showCrossing(false);
+function chooseBox(){
+  const key=el('crossing-box').value,c=data[key],time=data.sensitivity[key];
+  el('crossing-time').hidden=!c.resolved;
+  if(c.resolved)el('crossing-time').textContent='Time check at the starting activity. Log odds went from '
+    +time.halves[0].toFixed(3)+' in the first half to '+time.halves[1].toFixed(3)+' in the second. '
+    +'Paired change '+time.shift.log_odds_shift.toFixed(3)+' ± '+time.shift.paired_se.toFixed(3)
+    +'. Slow relaxation could affect this estimate.';
+  el('activity-change').value=0;
+  el('crossing-state').textContent='Starting activity '+c.activity.toPrecision(7)+' Å⁻³ · vapor through '+c.split+' molecules';
+  for(const b of el('inverse-controls').querySelectorAll('[data-target]'))b.remove();
+  for(const r of c.targets||[]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.target=String(r.probability);
+    button.textContent=Math.round(r.probability*100)+'%';
+    button.onclick=()=>{el('activity-change').value=10*r.change_pct;showCrossing(false)};
+    el('reset-activity').before(button);
+  }
+  el('bridge-pressure').hidden=!c.pressure;
+  el('bridge-pressure').open=false;
+  const rows=el('bridge-values');
+  rows.replaceChildren();
+  if(c.pressure){
+    rows.closest('table').hidden=!c.pressure.resolved;
+    el('bridge-status').textContent=c.pressure.resolved?
+      'Only counts 0–59 enter this sum. The pressure comparisons '+(c.pressure.within?'passed.':'missed at least one limit.'):
+      c.pressure.cause+'. '+c.pressure.fix;
+    if(c.pressure.resolved){
+      const add=(label,v,se)=>{
+        const row=rows.insertRow();
+        row.insertCell().textContent=label;
+        row.insertCell().textContent=v.toFixed(2)+' ± '+se.toFixed(2);
+      };
+      add('Fixed counts',c.predicted_kPa,c.forecast_se_kPa);
+      for(const [key,label] of [['S01','0–1'],['S03_A','0–3 · sides'],['S03_B','0–3 · Cartesian']]){
+        const m=c.pressure.methods[key];
+        add(label,m.pressure_Pa/1000,m.se_Pa/1000);
+      }
+    }
+  }
+  showCrossing(false);
+}
+el('crossing-box').onchange=chooseBox;
+el('reset-activity').onclick=()=>{el('activity-change').value=0;showCrossing(false)};
+chooseBox();
+function showCommon(){
+  const c=data.common.curves, i=el('common-z').valueAsNumber-693;
+  el('common-label').textContent=String(Math.round(c.activity_A3_inv[i]*1e6));
+  const pct=v=>(100*v).toFixed(1);
+  const bars=el('common-bars');
+  bars.replaceChildren();
+  for(const b of c.boxes){
+    const label=document.createElement('b'),value=document.createElement('span');
+    value.textContent=pct(b.liquid[i])+' ± '+pct(b.se.liquid[i])+'%';
+    label.append(b.length_A+' Å',value);
+    const track=document.createElement('div'),bar=document.createElement('span');
+    track.className='probability';
+    bar.style.width=pct(b.liquid[i])+'%';
+    track.append(bar);
+    bars.append(label,track);
+  }
+  el('common-change').textContent='Large minus small '+pct(c.large_minus_small[i])+' ± '
+    +pct(c.difference_se[i])+' percentage points.';
+}
+el('common-z').oninput=showCommon;
+showCommon();
+{
+  const d=data.common;
+  const width=d.curves.boxes.map(b=>b.width_J_mol.toFixed(3)+' ± '+b.se.width_J_mol.toFixed(3));
+  el('common-width').textContent='To go from 10% to 90% liquid, the chemical potential rose by '
+    +width[0]+' J/mol in the smaller box and '+width[1]+' J/mol in the larger one.';
+  el('drift-summary').textContent='After 100,000 warmup sweeps, 12 new streams in the 21.5 Å box made '
+    +d.trips+' round trips. Both errors exceeded the preset '+d.limit.toFixed(2)
+    +' limit. Slow relaxation is still possible.';
+  for(const [label,r] of [['Time',d.time],['Start',d.start]]){
+    const row=el('drift-rows').insertRow();
+    for(const item of [label,r.mean.toFixed(3)+' ± '+r.se.toFixed(3),r.outcome])row.insertCell().textContent=item;
+  }
+  el('start-width').textContent='The new width was '+d.long_width.toFixed(3)+' ± '+d.long_width_se.toFixed(3)
+    +' J/mol. In '+d.start_width.filter(v=>v<0).length+' of six pairs the liquid start gave a narrower width.'
+    +' The two starts also used different seed parities, so the cause is unclear.';
+}
+function showDilute(){
+  const g=data.dilute,i=+el('third-box').value,box=g.boxes[i];
+  const values=box?box.values:g.isolated;
+  el('third-lead').textContent='At '+g.T.toFixed(3)+' K, two calculations give each nitrogen molecule one orientation '
+    +'shared by both its neighbors. Compare the third virial coefficient B₃, which controls the cubic term in gas pressure.';
+  el('third-body').replaceChildren();
+  el('shift-label').hidden=!box;
+  const estimate=(r,digits)=>r.mean.toFixed(digits)+' ± '+r.se.toFixed(digits);
+  for(const [j,name] of ['Side lengths','Cartesian'].entries()){
+    const row=el('third-body').insertRow();
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=estimate(values[j],1);
+    if(box)row.insertCell().textContent=estimate(box.shifts[j],i===0?2:(j===0?4:3));
+  }
+  el('third-effect').textContent=box?'Three edges can form a loop across the box boundary. '
+    +box.images.map(([n,y])=>n+(n===6?' axial':' diagonal')+' images contribute '+y.toFixed(n===6?3:6)).join('. ')+'.':
+    'Averaging each pair independently gives '+g.independent.toFixed(1)+'. Sharing each orientation changes B₃ by '
+    +(g.isolated[0].mean-g.independent).toFixed(1)+'. The fluid approximation gives '+g.closure.toFixed(1)+'.';
+  el('third-note').textContent='B₃ and shifts in cm⁶/mol². '+(g.agreement?'The integrations agree within the preset limits.':'Some numerical comparisons failed.')
+    +(i===2?' Choose a box to see its pressure test.':'');
+  el('dilute-pressure').hidden=!box;
+  if(!box)return;
+  el('anchor-heading').textContent=i?'Confined vapor pressure':'Pressure at equal phase weights';
+  el('gas-test').textContent=i?'We froze the forecast before running 64 new trajectories. '
+    +'The gas was limited to 0–59 molecules at fixed activity, so this test cannot establish coexistence.':
+    'We reanalyzed the same six runs that crossed between vapor and liquid.';
+  const p=(i?g.confined:g.pressure)[+el('third-method').value],largest=Math.max(p.old_se,p.se,p.canonical_se);
+  const bars=el('dilute-bars');
+  bars.replaceChildren();
+  for(const [name,x,se] of [['Counts 0–1',p.old,p.old_se],['Counts 0–3',p.new,p.se],[i?'Forecast':'Fixed counts',p.canonical,p.canonical_se]]){
+    const row=document.createElement('div'),v=document.createElement('b'),bar=document.createElement('span');
+    v.textContent=(x/1000).toFixed(2)+' ± '+(se/1000).toFixed(2);
+    bar.style.width=100*se/largest+'%';
+    row.append(name,v,bar);
+    bars.append(row);
+  }
+  el('anchor-effect').textContent='The standard error '+(p.se_ratio<1?'fell':'rose')+' by '
+    +Math.abs(100*(1-p.se_ratio)).toFixed(1)+'%. The paired pressure change was '
+    +(p.paired_shift>0?'+':'')+(p.paired_shift/1000).toFixed(2)+' ± '+(p.paired_se/1000).toFixed(2)
+    +' kPa. '+(i?(g.transfer?'Both integrations passed the forecast and precision checks.':'A transfer check failed.'):
+      (g.gain?'Both integrations met the precision target.':'The precision target was missed.'));
+}
+for(const id of ['third-box','third-method'])el(id).onchange=showDilute;
+showDilute();
+function showIsobar(show){
+  const r=data.isobars[+el('target-pressure').value],button=el('check-isobar');
+  el('pressure-value').textContent=(r.target/1e6).toFixed(2)+' MPa';
+  el('target-pressure').setAttribute('aria-valuetext',el('pressure-value').textContent);
+  button.hidden=!r.tests;
+  show=show&&!!r.tests;
+  button.setAttribute('aria-expanded',String(show));
+  button.textContent=show?'Hide test':'Test prediction';
+  el('isobar-temp').textContent=r.T.toFixed(2)+(r.tests?' ± '+r.SE.toFixed(2):'')+' K predicted';
+  el('isobar-body').replaceChildren();
+  el('isobar-summary').hidden=!show&&!!r.tests;
+  const display=show&&r.resolved;
+  for(const [k,label,unit] of observables){
+    const tr=el('isobar-body').insertRow(),obs=r.tests?.[k];
+    tr.insertCell().textContent=label;
+    tr.insertCell().textContent=(r.prediction[k]/unit).toFixed(3);
+    tr.insertCell().textContent=display?(obs.simulation/unit).toFixed(3):'—';
+    const cell=tr.insertCell();
+    cell.textContent=display?((obs.signed_pct>0?'+':'')+obs.signed_pct.toFixed(2)+'%'):'—';
+    if(display&&!obs.within)cell.className='missed';
+  }
+  if(!r.tests){
+    el('isobar-summary').textContent='No independent simulation here. Select either endpoint to test its prediction.';
+    return;
+  }
+  const hits=Object.values(r.tests).filter(o=>o.within).length;
+  el('isobar-summary').textContent=!display?'The peak checks have not established a resolved pair of phases.':
+    hits+' of 5 predictions fall within the declared limits. At the same temperature, the earlier fluid approximation predicts '
+    +(r.conventional.pressure_Pa.prediction/1e6).toFixed(3)+' MPa and an enthalpy gap of '
+    +(r.conventional.enthalpy_gap_J_mol.prediction/1000).toFixed(3)+' kJ/mol.';
+}
+el('target-pressure').oninput=()=>showIsobar(false);
+el('lower-target').onclick=()=>{el('target-pressure').value='0';showIsobar(false)};
+el('upper-target').onclick=()=>{el('target-pressure').value=el('target-pressure').max;showIsobar(false)};
+el('check-isobar').onclick=()=>showIsobar(el('check-isobar').getAttribute('aria-expanded')!=='true');
+showIsobar(false);
+for(const [index,row] of data.spin.entries())el('spin-temp').add(new Option(row.T+' K',String(index)));
+for(const [j,r] of data.well.r.entries())el('well-radius').add(new Option(r+' Å',String(j)));
+el('well-radius').value=String(data.well.r.indexOf(2.95));
+function showWell(){
+  const {r,limits,scores,fine,terms,transfer}=data.well;
+  const i=+el('spin-temp').value,j=+el('well-radius').value,key=el('well-method').value;
+  const v=terms[i],s=scores[key],b=v.errors[key],t=data.spin[i].T;
+  const value=x=>{
+    const d=x.SE>0 && x.SE<0.000005?8:5;
+    return x.mean.toFixed(d)+' ± '+x.SE.toFixed(d);
+  };
+  el('well-label').textContent=t+' K · matched B₂ in cm³/mol';
+  el('well-value').textContent=value(v.matched);
+  el('well-shift').textContent='Change from TZ · '+value(v.shift);
+  el('well-verdict').textContent=t===100
+    ?'We predicted a decrease of 0.05 to 1.00 cm³/mol at the 19 Å cutoff. B₂ rose instead. The CCSD change outweighed the triples correction. The matched result still has the wrong sign.'
+    :'The larger basis raises B₂ at this temperature too. All six matched estimates lie above the earlier experimental comparisons.';
+  el('well-terms').replaceChildren();
+  for(const [label,x] of [['CCSD − MP2',v.split.ccsd],['Triples',v.split.triples],
+      ['Total change',v.split.total],['New B₂',v.inner]]){
+    const row=el('well-terms').insertRow();
+    row.insertCell().textContent=label;
+    row.insertCell().textContent=value(x);
+  }
+  el('well-result').textContent=s.hits+' of '+s.count+' energies met tolerance. At '+t
+    +' K the error in B₂ at the 19 Å cutoff was '+value({mean:b.error,SE:b.paired_SE})
+    +' cm³/mol. This '+(b.within?'met':'missed')+' the sign and precision test.';
+  el('well-poses').replaceChildren();
+  const map=el('well-grid'),ns=map.namespaceURI;
+  map.replaceChildren();
+  function mark(tag,attrs,caption){
+    const node=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+    if(caption)node.textContent=caption;
+    map.append(node);
+  }
+  for(const [a,errors] of s.signed_K.entries()){
+    const y=12+27*a;
+    mark('text',{x:10,y:y+19},String(a+1));
+    for(const [k,error] of errors.entries()){
+      const x=34+26*k,miss=Math.abs(error)>limits[a][k];
+      const shade=90-58*Math.sqrt(Math.min(1,Math.abs(error)/limits[a][k]));
+      mark('rect',{x,y,width:23,height:24,rx:2,fill:miss?'#a34121':'hsl(171 43% '+shade+'%)'});
+      if(miss)mark('path',{d:'M'+(x+5)+' '+(y+6)+'l13 12m-13 0l13 -12',stroke:'white','stroke-width':3});
+    }
+    const tr=el('well-poses').insertRow(),bad=Math.abs(errors[j])>limits[a][j];
+    tr.insertCell().textContent=String(a+1);
+    tr.insertCell().textContent=errors[j].toFixed(5)+(bad?' ×':'');
+    tr.insertCell().textContent=limits[a][j].toFixed(5);
+    if(bad)tr.className='missed';
+  }
+  mark('rect',{x:32+26*j,y:8,width:27,height:248,fill:'none',stroke:'#153248','stroke-width':4});
+  for(const k of [0,5,11,17,22])mark('text',{x:45+26*k,y:282,'text-anchor':'middle'},r[k]+'');
+  const rms=k=>fine.methods[k].rms_K.toFixed(4)+' K';
+  el('well-angles').textContent=fine.supported?'At 3.32 Å, the RMS error in the basis change across 24 new orientations was '
+    +rms('constant')+' for a constant, '+rms('cells')+' for angular cells and '+rms('harmonics')
+    +' for a smooth angular fit. The fit '+(fine.harmonic_within?'met':'missed')+' its declared targets at this distance.'
+    :'The reference controls leave the angular comparison unresolved.';
+  el('well-transfer').replaceChildren();
+  for(const [k,label] of [['cells','Cells'],['harmonics','Smooth fit'],['transfer','Fit difference']]){
+    const tr=el('well-transfer').insertRow(),e=transfer.methods[k];
+    tr.insertCell().textContent=label;
+    tr.insertCell().textContent=e.rms_K.toFixed(4);
+    tr.insertCell().textContent=e.max_K.toFixed(4);
+  }
+  el('well-mesh').textContent='At '+t+' K and a 19 Å cutoff, transferring the correction to 24 angles changes B₂ by '
+    +value(v.angles.fine)+' cm³/mol using cells and '+value(v.angles.smooth)
+    +' cm³/mol with a smooth fit. Both changes use the nine-angle QZ estimate as the reference.';
+}
+for(const id of ['well-method','well-radius'])el(id).addEventListener('change',showWell);
+el('well-grid').onclick=event=>{
+  const svg=el('well-grid'),p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const j=Math.floor((p.x-33)/26);
+  if(j>=0 && j<data.well.r.length){el('well-radius').value=String(j);showWell()}
+};
+for(const [index,row] of data.stretch.rows.entries())el('stretch-temp').add(new Option(row.T_K+' K',String(index)));
+el('stretch-temp').onchange=()=>{el('spin-temp').value=el('stretch-temp').value;spin()};
+el('stretch-inertia').onchange=showStretch;
+function showStretch(){
+  const {props,density,lengths,nodes,holds,rows,relax,checks}=data.stretch;
+  const i=el('spin-temp').selectedIndex,j=el('stretch-inertia').selectedIndex;
+  el('stretch-temp').selectedIndex=i;
+  const {T_K,quantum,changes,shifts}=rows[i],{net,transfer}=changes;
+  const value=x=>{
+    const d=x.SE>0&&x.SE<0.000005?8:5;
+    return x.mean.toFixed(d)+' ± '+x.SE.toFixed(d);
+  };
+  const svg=el('stretch-curve');
+  svg.replaceChildren();
+  function item(tag,attrs,label){
+    const s=document.createElementNS(svg.namespaceURI,tag);
+    for(const [k,v] of Object.entries(attrs))s.setAttribute(k,v);
+    if(label)s.textContent=label;
+    svg.appendChild(s);
+  }
+  const X=r=>38+(r-0.4)*580,Y=p=>200-36*p;
+  for(const y of [0,2,4]){
+    item('line',{x1:38,x2:502,y1:Y(y),y2:Y(y),stroke:'#cad4cf'});
+    item('text',{x:8,y:Y(y)+6},String(y));
+  }
+  item('text',{x:38,y:25},'Probability per Å');
+  item('path',{d:'M38 200 '+density.map(([r,p])=>'L'+X(r)+' '+Y(p)).join(' ')+' L502 200 Z',
+    fill:'#c8e3dc',stroke:'#12675e','stroke-width':2});
+  for(const r of [0.4,0.6,0.8,1,1.2])
+    item('text',{x:X(r),y:230,'text-anchor':'middle'},r.toFixed(1)+' Å');
+  const mark=X(lengths[j]);
+  item('line',{x1:mark,x2:mark,y1:20,y2:200,stroke:'#a24826','stroke-width':3});
+  item('text',{x:mark+9,y:25},lengths[j].toFixed(5)+' Å');
+  for(const [k,r] of nodes.length_A.entries())
+    item('circle',{cx:X(r),cy:200,r:10*Math.sqrt(nodes.weight[k]),fill:'#173a45'});
+  el('stretch-length').textContent='The orange line sets rotational inertia. The mean bond is '
+    +props.mean_A.toFixed(5)+' Å. Short bonds weigh more in the rotational energy, so the effective length is '
+    +props.effective_A.toFixed(5)+' Å.';
+  el('stretch-nodes').textContent='The two dots approximate the distribution. Each molecule independently takes '
+    +nodes.length_A.map((r,k)=>r.toFixed(4)+' Å ('+(100*nodes.weight[k]).toFixed(1)+'%)').join(' or ')+'.';
+  el('stretch-models').replaceChildren();
+  for(const [name,key] of [['Original bond','rigid'],['Minimum','equilibrium'],['Averaged','averaged']]){
+    const tr=el('stretch-models').insertRow();
+    tr.insertCell().textContent=name;
+    tr.insertCell().textContent=value(quantum[key][j]);
+  }
+  el('stretch-label').textContent=T_K+' K · combined change in B₂ (cm³/mol)';
+  el('stretch-value').textContent=value(net.total);
+  el('stretch-split').textContent='Interaction '+value(net.interaction)+' · Rotation '+value(net.inertia);
+  el('stretch-transfer').textContent='Adding the same energy correction to the larger basis changes B₂ by '
+    +value(transfer.total)+', giving '+value(quantum.high_averaged[2])+' cm³/mol. This assumes the correction transfers across bases.';
+  el('stretch-verdict').textContent='At 100 K we expected the combined change to lie between −3 and −0.1 cm³/mol. '
+    +'The calculated shift of '+value(rows[0].changes.net.total)+(checks.net_within?' falls inside':' falls outside')
+    +' that range. The larger-basis result still has the wrong sign at 100 K. The tests below show why our separate prediction about rotation failed at 400 K.';
+  el('stretch-relax').textContent=relax.join(' of ')+' checks passed for allowing the bonds to respond to each other. '
+    +(shifts.relaxed?'That changes the averaged result by '+value(shifts.relaxed)+' cm³/mol.':'The gas estimate excludes that response.');
+  el('stretch-rotation').textContent='Free rotation lengthens the mean bond by '+data.stretch.extension[i].toFixed(6)
+    +' Å at '+T_K+' K. '+data.stretch.rotation+' of 108 checks passed. '
+    +(shifts.rotating?'Applying that redistribution alone changes B₂ by '+value(shifts.rotating)+' cm³/mol.':'The gas estimate excludes that response.');
+  if(data.stretch.bands){
+    const b=data.stretch.bands[i],signed=x=>(x>0?'+':'')+x.toFixed(6);
+    el('stretch-bands').textContent='We predicted a decrease at every temperature. At '+T_K+' K, '
+      +b.positive+' of '+b.blocks+' blocks show an increase. In the classical calculation, distances below 3.64 Å contribute '
+      +signed(b.short)+' and longer distances contribute '+signed(b.long)+' cm³/mol. '
+      +'Their sum is '+signed(b.classical)+'. A quantum path can cross both regions.';
+  }
+  el('stretch-reserve').textContent='At reserved poses, '+holds[0].join(' of ')+' distance tests and '
+    +holds[1].join(' of ')+' angle tests met the energy tolerance.';
+}
+for(const [i,row] of data.response.exchange.entries())el('response-temp').add(new Option(row.T_K+' K',String(i)));
+el('response-temp').onchange=()=>{el('spin-temp').value=el('response-temp').value;spin()};
+for(const k of ['model','term','law'])el('response-'+k).onchange=showResponse;
+let responsePose=0;
+function showResponse(){
+  const a=data.response,i=el('spin-temp').selectedIndex,t=a.exchange[i].T_K;
+  el('response-temp').selectedIndex=i;
+  const law=+el('response-law').value?i+1:0,k=+el('response-term').value,model=el('response-model').value;
+  const cells=a.poses.map(([angle,r],j)=>{
+    const error=a[model][j][law][k],limit=a.limits[j][law][k],actual=a.actual[j][law][k];
+    return {angle,r,error,limit,actual,fraction:Math.abs(error)/limit};
+  });
+  const map=el('response-map');
+  const worst=cells.reduce((j,c,k)=>c.fraction>cells[j].fraction?k:j,0);
+  const hits=cells.filter(c=>c.fraction<=1).length;
+  el('response-count').textContent=hits+' of '+cells.length+' pose predictions met tolerance. '
+    +'We allow 10% of the calculated change or '+(law?'0.005':'0.05')+' K, whichever is larger.';
+  el('response-worst').textContent=hits===cells.length?'Show closest to the limit':'Show largest miss relative to the limit';
+  el('response-worst').onclick=()=>select(worst);
+  function select(j){
+    responsePose=j;
+    for(const b of map.querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.pose===j));
+    const {angle,r,error,limit,actual}=cells[j];
+    const [alpha,beta,phi]=a.angles[angle].map(x=>x.toFixed(1)+'°');
+    el('response-detail').textContent='Pose '+(angle+1)+' at '+r+' Å · polar angles '+alpha+' and '+beta
+      +' · relative azimuth '+phi+' · calculated '+actual.toFixed(6)
+      +' K · predicted '+(actual+error).toFixed(6)+' K · error '+error.toFixed(6)+' K · limit '+limit.toFixed(6)+' K';
+  }
+  map.replaceChildren();
+  for(const r of new Set(cells.map(c=>c.r))){
+    const label=document.createElement('span');label.textContent=r;map.appendChild(label);
+  }
+  for(let row=0;row<3;++row)for(let j=row;j<cells.length;j+=3){
+    const c=cells[j],b=document.createElement('button');
+    b.type='button';
+    b.dataset.pose=j;
+    b.textContent=c.fraction>1?'×':c.fraction>0&&c.fraction<0.005?'<.01':c.fraction.toFixed(2);
+    b.classList.toggle('missed',c.fraction>1);
+    b.style.setProperty('--used',Math.min(100,100*c.fraction)+'%');
+    b.setAttribute('aria-label','Pose '+(c.angle+1)+' at '+c.r+' Å, '+(c.fraction>1?'missed':'within')+' tolerance');
+    b.onclick=()=>select(j);
+    map.appendChild(b);
+  }
+  select(responsePose);
+  const panel=el('response-gas');
+  panel.replaceChildren();
+  el('response-rotation').hidden=!a.rotating;
+  if(a.supported){
+    const {changes,quantum}=a.gas[i];
+    const value=x=>x.mean.toFixed(6)+' ± '+(x.SE<.00001?x.SE.toExponential(2):x.SE.toFixed(6));
+    const title=document.createElement('strong');
+    title.textContent=t+' K · B₂ before centrifugal extension '+value(quantum.corrected)+' cm³/mol';
+    panel.append(title,'Change from copying TZ '+value(changes.total)+' cm³/mol. '
+      +(a.rotating?'Centrifugal change '+value(changes.centrifugal)+' cm³/mol.':'The rotation checks failed, so the gas estimate excludes that response.'));
+    if(a.rotating){
+      const terms=a.terms[i],table=el('response-split');
+      table.replaceChildren();
+      el('response-caption').textContent=t+' K · contribution from centrifugal extension';
+      for(const [label,x] of [['Copy TZ',changes.centrifugal_transfer],['Baseline',terms.average],
+          ['MP2 response',terms.mp2],['CCSD(T) − MP2',terms.increment],['Larger basis',changes.centrifugal]]){
+        const row=table.insertRow();
+        row.insertCell().textContent=label;
+        row.insertCell().textContent=(x.mean>0?'+':'')+value(x);
+      }
+    }
+  }else{
+    panel.textContent=a.numerics?'The reserved bond shifts failed the six-distance test. No larger-basis gas estimate was computed.'
+      :'The numerical controls failed. No gas estimate was computed.';
+  }
+  const bound=a.exchange[i];
+  el('exchange-limit').textContent='At '+t+' K, the exchange contribution for identical spinless free molecules would have magnitude '
+    +bound.free.toFixed(5)+' cm³/mol. With the repulsive core in these models, its magnitude is below '
+    +roundUp(bound.hard)+' cm³/mol. Even an assumed finite barrier of 1,500 K inside 1.8 Å gives an upper estimate of '
+    +roundUp(bound.finite)+' cm³/mol.';
+}
+function roundUp(x){
+  const power=Math.floor(Math.log10(x));
+  return (Math.ceil(x/10**(power-2))*10**(power-2)).toExponential(2);
+}
+for(const [i,r] of data.six.r.entries())el('six-radius').add(new Option(r.toFixed(2)+' Å',String(i)));
+el('six-radius').value=String(data.six.r.indexOf(3.32));
+el('six-radius').onchange=el('six-model').onchange=showSix;
+function sixUncertainty(x){
+  return x>0&&x<0.00001?x.toExponential(1):x.toFixed(5);
+}
+for(const [i,row] of data.six.rows.entries())el('six-temp').add(new Option(row.T+' K',String(i)));
+el('six-temp').onchange=()=>{el('spin-temp').value=el('six-temp').value;spin()};
+for(const [i,r] of data.excitation.r.entries())el('ci-radius').add(new Option(r.toFixed(2)+' Å',String(i)));
+el('ci-radius').value=String(data.excitation.r.indexOf(3.32));
+el('ci-radius').onchange=el('ci-method').onchange=showExcitation;
+for(const [i,row] of data.excitation.rows.entries())el('ci-temp').add(new Option(row.T+' K',String(i)));
+el('ci-temp').onchange=()=>{el('spin-temp').value=el('ci-temp').value;spin()};
+el('ci-model').onchange=showExcitationGas;
+function ciNumber(x){
+  return x!==0&&Math.abs(x)<0.0001?x.toExponential(2):x.toFixed(5);
+}
+function showExcitation(){
+  const s=data.excitation,k=el('ci-method').value,j=+el('ci-radius').value,e=s.errors[k];
+  const actual=e.actual_K.map(row=>row[j]),pred=e.prediction_K.map(row=>row[j]);
+  const verdict=el('ci-verdict'),plot=el('ci-plot'),table=el('ci-poses');
+  verdict.classList.toggle('failed',!e.passed);
+  verdict.textContent=e.hits+' of 234 within tolerance. Mean absolute error '+ciNumber(e.MAE_K)
+    +' K. The prediction of '+(k==='fitting'?'1%':'10%')+' of the fitted triples correction '
+    +(e.passed?'passed all three checks.':'failed on '+[
+      e.checks.poses?'':'pose count',e.checks.well?'':'well averages',e.checks.negative?'':'well signs'
+    ].filter(Boolean).join(' and ')+'.');
+  const limit=1.08*Math.max(...actual.map(Math.abs),...pred.map(Math.abs),1e-12);
+  const percent=x=>50+50*x/limit;
+  plot.replaceChildren();
+  table.replaceChildren();
+  const axis=el('ci-axis');
+  axis.replaceChildren();
+  for(const x of [-limit,0,limit]){
+    const mark=document.createElement('span');
+    mark.textContent=(x===0?'0':ciNumber(x))+' K';
+    axis.append(mark);
+  }
+  el('ci-caption').textContent='Interaction change at '+s.r[j].toFixed(2)+' Å · K';
+  for(const [i,y] of actual.entries()){
+    const x=pred[i],lo=percent(Math.min(x,y)),hi=percent(Math.max(x,y));
+    const track=document.createElement('div'),link=document.createElement('span');
+    const forecast=document.createElement('i'),direct=document.createElement('b');
+    link.style.left=lo+'%';
+    link.style.width=hi-lo+'%';
+    forecast.style.left=percent(x)+'%';
+    direct.style.left=percent(y)+'%';
+    track.append(link,forecast,direct);
+    plot.append(track);
+    const tr=table.insertRow();
+    for(const value of [i+1,ciNumber(x),ciNumber(y)])tr.insertCell().textContent=value;
+    const cell=tr.insertCell(),miss=Math.abs(x-y)>Math.max(e.absolute_K,e.relative*Math.abs(x));
+    cell.textContent=ciNumber(x-y)+(miss?' ×':'');
+    cell.classList.toggle('missed',miss);
+  }
+  el('ci-mean').textContent='Angular mean change '+ciNumber(e.angular_K[j])+' K. Mean forecast error '
+    +ciNumber(e.angular_error_K[j])+' K. A × marks an error beyond the larger of '
+    +e.absolute_K.toFixed(2)+' K and 50% of the absolute forecast.';
+  el('ci-controls').textContent=Object.values(s.controls).filter(Boolean).length
+    +' of 4 control groups passed across 243 calculations. '+(s.gas?'':'Gas propagation withheld.');
+  el('ci-gas').hidden=!s.gas;
+  if(s.gas)showExcitationGas();
+}
+function showExcitationGas(){
+  const s=data.excitation,i=el('spin-temp').selectedIndex,row=s.rows[i];
+  const key=el('ci-model').value,transfer=key==='transfer',body=el('ci-changes');
+  el('ci-temp').selectedIndex=i;
+  el('ci-model-note').textContent=transfer?
+    'Sensitivity only. Apply the double-zeta fitting change to the CCSD(T) minus MP2 increment and the full CI remainder to the 6Z model. Keep the bond response fixed.':
+    'Compare the three rigid double-zeta surfaces directly with the same free-rotor paths.';
+  const panel=el('ci-endpoints'),result=document.createElement('strong');
+  const display=([value,error])=>ciNumber(value)+' ± '+sixUncertainty(error);
+  result.textContent=(transfer?'With both changes ':'Full CI ')+display(row[key][1]);
+  panel.replaceChildren((transfer?'6Z with matched exterior ':'Fitted CCSD(T) at 19 Å ')+display(row[key][0]),
+    result,'Quantum B₂ in cm³/mol at '+row.T+' K.');
+  el('ci-gas-caption').textContent=row.T+' K · B₂ change at 19 Å · cm³/mol';
+  body.replaceChildren();
+  for(const [term,name] of [['fit','Fitting'],['post','Full CI'],['both','Total']]){
+    const [c,m,se]=row.changes[key+'_'+term],tr=body.insertRow(),span=document.createElement('span');
+    tr.insertCell().textContent=name;
+    tr.insertCell().textContent=ciNumber(c);
+    span.textContent='± '+sixUncertainty(se);
+    tr.insertCell().append(ciNumber(m)+' ',span);
+  }
+  const test=s.gas.models[key][i], [,m,se]=row.matched;
+  el('ci-status').textContent='The fitting shift '+(test.fit?'met':'missed')+' the 0.05 limit. '
+    +'The full CI shift '+(test.post?'met':'missed')+' the prediction of a change below '
+    +(row.T===100?'−0.10':'zero')+' with three paired SE.'
+    +(transfer?' With the matched tail the total quantum shift is '+ciNumber(m)+' ± '+sixUncertainty(se)+' cm³/mol.':'');
+}
+function showSix(){
+  const s=data.six,k=el('six-model').value,j=+el('six-radius').value,e=s.errors[k],lim=s.limits;
+  const summary=el('six-summary'),label=document.createElement('strong'),grid=el('six-matrix');
+  label.textContent=e.hits+' of 234 within tolerance';
+  summary.replaceChildren(label,'Mean absolute error '+e.MAE_K.toFixed(5)+' K. Predicting no change gives '
+    +s.errors.zero.MAE_K.toFixed(5)+' K. The three well averages '+(e.well?'all met':'missed')
+    +' the '+lim.well_mean_K.toFixed(2)+' K test'+(e.well?'.':' at one or more distances.'));
+  const body=el('six-poses'),format=x=>x!==0&&Math.abs(x)<0.0001?x.toExponential(2):x.toFixed(4);
+  body.replaceChildren();
+  grid.replaceChildren();
+  el('six-caption').textContent='5Z to 6Z change at '+s.r[j].toFixed(2)+' Å · K';
+  for(const index of s.r.keys()){
+    const col=document.createElement('div');
+    col.classList.toggle('selected',index===j);
+    col.title=s.r[index].toFixed(2)+' Å';
+    col.onclick=()=>{el('six-radius').value=String(index);showSix()};
+    for(const i of s.actual.keys()){
+      const pred=s.forecasts[k][i][index],actual=s.actual[i][index],delta=pred-actual;
+      const tolerance=Math.max(lim.absolute_K,lim.relative*Math.abs(actual)),miss=Math.abs(delta)>tolerance;
+      const cell=document.createElement('span');
+      cell.classList.toggle('missed',miss);
+      if(!miss)cell.style.opacity=0.16+0.84*Math.sqrt(Math.abs(delta)/tolerance);
+      col.append(cell);
+      if(index!==j)continue;
+      const tr=body.insertRow();
+      for(const x of [i+1,format(pred),format(actual)])tr.insertCell().textContent=x;
+      const error=tr.insertCell();
+      error.textContent=format(delta)+(miss?' ×':'');
+      error.classList.toggle('missed',miss);
+    }
+    grid.append(col);
+  }
+  el('six-mean').textContent='Angular mean of forecast minus direct at this distance is '+format(e.mean_K[j])+' K.';
+  el('six-verdict').textContent='The primary forecast '+(s.checks.passed?'passed':'failed')
+    +' the electronic test. '+s.controls+' of 9 numerical controls passed.'
+    +(s.gas?'':' Gas integration was withheld.');
+  el('six-gas').hidden=!s.gas;
+  if(!s.gas)return;
+  const i=el('spin-temp').selectedIndex,row=s.rows[i],values=el('six-values');
+  el('six-temp').selectedIndex=i;
+  const [c,m,se]=row.errors[k];
+  el('six-error').textContent='With the 19 Å cutoff and 5Z reference energy, the B₂ forecast errors are '
+    +c.toFixed(5)+' classical and '+m.toFixed(5)+' ± '+sixUncertainty(se)+' quantum cm³/mol. '
+    +(s.gas.limits[k][i]?'Both fit':'At least one exceeds')+' the 0.10 limit including three paired SE.';
+  el('six-matched').textContent=row.T+' K · matched tail · cm³/mol';
+  values.replaceChildren();
+  for(const [key,name] of [['finite','5Z'],['full','6Z'],['continued','5/6 limit']]){
+    const [classical,mean,error]=row.matched[key],tr=values.insertRow(),span=document.createElement('span');
+    tr.classList.toggle('primary',key==='full');
+    tr.insertCell().textContent=name;
+    tr.insertCell().textContent=classical.toFixed(5);
+    span.textContent='± '+error.toFixed(5);
+    tr.insertCell().append(mean.toFixed(5)+' ',span);
+  }
+  el('six-sign').textContent='The 6Z quantum estimate '+(s.gas.sign[i]?'supports':'does not resolve')
+    +' the predicted '+(row.T===100?'negative':'positive')+' sign by three SE.';
+  const bodyPair=el('six-pair');
+  el('six-pair-caption').textContent=row.T+' K · change in B₂ · cm³/mol';
+  bodyPair.replaceChildren();
+  for(const [key,name] of [['update','4/5 → 5/6'],['reference_limit','RHF 5 → 6'],['net','Total']]){
+    const [classic,avg,err]=row.pair[key],tr=bodyPair.insertRow(),span=document.createElement('span');
+    tr.classList.toggle('primary',key==='net');
+    tr.insertCell().textContent=name;
+    tr.insertCell().textContent=classic.toFixed(5);
+    span.textContent='± '+sixUncertainty(err);
+    tr.insertCell().append(avg.toFixed(5)+' ',span);
+  }
+  const verdict=name=>s.pair.within[name][i]?'within':'outside';
+  el('six-pair-note').textContent='With three paired SE, the change of basis pair is '+verdict('update')
+    +' the 0.10 limit. The RHF shift is '+verdict('reference_limit')+' the 0.02 limit after extrapolation and '
+    +verdict('reference')+' it at finite 6Z.';
+}
+for(const [i,row] of data.continuation.rows.entries())el('basis-temp').add(new Option(row.T+' K',String(i)));
+el('basis-temp').onchange=()=>{el('spin-temp').value=el('basis-temp').value;spin()};
+el('basis-range').onchange=showBasis;
+function showBasis(){
+  const i=el('spin-temp').selectedIndex, m=Number(el('basis-range').value);
+  el('basis-temp').selectedIndex=i;
+  const {powers,rows}=data.continuation, r=rows[i], body=el('basis-values'), plot=el('basis-chart');
+  const names={finite:'Finite',mp2:'MP2 only',increment:'Increment',total_mp2:'Total MP2'};
+  el('basis-caption').textContent=r.T+' K · '+(m?'matched tail':'19 Å cutoff')+' · cm³/mol';
+  el('basis-plot').hidden=i!==0;
+  body.replaceChildren();
+  plot.replaceChildren();
+  for(const [key,options] of Object.entries(r.methods)){
+    if(!options[m])continue;
+    const [classical,mean,se]=options[m], tr=body.insertRow(), error=document.createElement('span');
+    const label=names[key]||'p = '+powers[key];
+    tr.classList.toggle('primary',key==='primary');
+    tr.insertCell().textContent=label;
+    tr.insertCell().textContent=classical.toFixed(5);
+    error.textContent='± '+se.toFixed(5);
+    tr.insertCell().append(mean.toFixed(5)+' ',error);
+    if(i===0){
+      const name=document.createElement('span'),track=document.createElement('div'),bar=document.createElement('span');
+      name.textContent=label;
+      track.className='track';
+      bar.className='interval'+(key==='primary'?' primary':'');
+      bar.style.left=100*(mean-3*se+1)/1.4+'%';
+      bar.style.width=100*(6*se)/1.4+'%';
+      track.append(bar);
+      plot.append(name,track);
+    }
+  }
+  const axis=document.createElement('div');
+  axis.className='axis';
+  for(const value of ['−1.0','+0.4']){
+    const mark=document.createElement('span');
+    mark.textContent=value;
+    axis.append(mark);
+  }
+  plot.append(axis);
+  const delta=r.methods.primary[m][1]-r.methods.finite[m][1];
+  el('basis-summary').textContent='At '+r.T+' K, the primary extrapolation changes B₂ by '
+    +delta.toFixed(5)+' ± '+r.shiftSE[m].toFixed(5)+' cm³/mol relative to the finite basis.'
+    +(Math.abs(r.methods.finite[m][1])<=3*r.methods.finite[m][2]?' The finite-basis interval includes zero.':'');
+  el('basis-controls').textContent=m?'The outer interaction replaces the inner one smoothly from 11 to 19 Å. Choose the cutoff to isolate the contributions.'
+    :'MP2 only changes its correlation energy. Increment changes CCSD(T) minus MP2 alone. Total MP2 continues both steps including the Hartree–Fock change.';
+}
+function showMesh(){
+  const m=data.mesh;
+  el('mesh-results').hidden=!m;
+  if(!m){
+    el('mesh-support').textContent='The angular controls failed. No finer gas comparison was made.';
+    return;
+  }
+  const i=el('spin-temp').selectedIndex,table=el('mesh-body');
+  el('mesh-temp').selectedIndex=i;
+  el('mesh-support').textContent='When we left each orientation out of the fit, '
+    +m.transfer+' of 126 angular means met tolerance. Copying the smaller basis passed '
+    +m.copy+'. At 3.32 Å the smaller basis passed '+m.tz+' of 21 checks against 24 separate orientations.';
+  el('mesh-caption').textContent=data.spin[i].T+' K · normal hydrogen · cm³/mol';
+  table.replaceChildren();
+  for(const [j,row] of m.gas[i].entries()){
+    const tr=table.insertRow();
+    tr.insertCell().textContent=['9 cells','24 cells','Smooth'][j];
+    for(const [v,se] of row){
+      const uncertainty=document.createElement('span');
+      uncertainty.textContent='± '+se.toFixed(6);
+      tr.insertCell().append(v.toFixed(6)+' ',uncertainty);
+    }
+  }
+  showRadial();
+  showOffgrid();
+}
+function showRadial(){
+  const i=el('mesh-temp').selectedIndex, test=data.mesh.radial, row=test.rows[i];
+  const shifts=row.shifts[el('radial-mode').value];
+  el('radial-compare').textContent=row.T+' K · B₂ moves from '+row.initial.toFixed(6)+' to '
+    +(row.initial+shifts[0][1]).toFixed(6)+' cm³/mol';
+  el('radial-verdict').textContent=test.hits+' of 96 shift limits met across six temperatures. '
+    +(test.passed?'All sign and slice checks passed.':'Some study checks failed.');
+  const body=el('radial-body'), limits=el('radial-bounds');
+  body.replaceChildren();
+  limits.replaceChildren();
+  for(const [j,[value,delta,se]] of shifts.entries()){
+    const tr=body.insertRow(), uncertainty=document.createElement('span');
+    tr.insertCell().textContent=j?'Rotation':'Gas B₂';
+    tr.insertCell().textContent=value.toExponential(3);
+    uncertainty.textContent='± '+se.toExponential(2);
+    tr.insertCell().append(delta.toExponential(3)+' ',uncertainty);
+  }
+  el('radial-limit').textContent='The mean-based limits miss '+test.counts[0]+' of '+test.poses
+    +' ground shifts and '+test.counts[i+1]+' of '+test.poses+' thermal shifts at '+row.T
+    +' K. Using the largest individual errors raises the assumed limits to '
+    +row.caps[0].toExponential(3)+' K and '+row.caps[1].toExponential(3)+' K, respectively.';
+  el('radial-caption').textContent=row.T+' K · sensitivity in cm³/mol';
+  for(const [j,label] of ['Mean','Pose','Margin'].entries()){
+    const tr=limits.insertRow();
+    tr.insertCell().textContent=label;
+    for(const values of row.bounds){
+      const cell=tr.insertCell();
+      cell.textContent=values[j].toExponential(4);
+      cell.classList.toggle('missed',j<2 && values[j]>=values[2]);
+    }
+  }
+  const [gas,rotation]=row.bounds;
+  el('radial-signs').textContent='With the larger limits, '
+    +(gas[1]<gas[2]?'B₂ stays positive':'the B₂ sign is unresolved')+' and '
+    +(rotation[1]<rotation[2]?'the centrifugal effect stays negative.':'the centrifugal sign is unresolved.');
+}
+function showTrial(test,j,term){
+  const e=test.errors, hits=e.hits.reduce((a,b)=>a+b,0);
+  el('trial-verdict').textContent=(test.passed?'Passed. ':'Missed. ')+test.controls+' of 6 numerical controls and '
+    +e.absolute_hits+' of 21 absolute limits passed. The method halved '+e.hits[2]+' of 7 combined errors and '
+    +hits+' of 21 overall.';
+  const format=grid=>grid[j][term].toFixed(8)+' K';
+  const law=j?data.spin[j-1].T+' K change':'J = 0 shift';
+  el('trial-values').textContent=law+' · '+el('offgrid-term').selectedOptions[0].text+'. '
+    +'The nine-direction mean moved from '+format(test.old)+' to a prediction of '+format(test.new)
+    +'. The direct mean was '+format(e.direct_mean_K)+'. For the four unseen directions alone we predicted '
+    +format(test.held)+' against '+format(e.reserve_mean_K)+'. Applying one common shift increased '
+    +e.point_regressions[j][term]+' of 4 individual errors.';
+}
+function showSparse(test,j,term,i){
+  const rule=test.rule, local=test.local_cm3_per_mol_A;
+  el('radius-cost').textContent='Retrospective test. Five directions used '+rule.displacements
+    +' of '+rule.full_displacements+' displaced calculations per distance. They cut the combined mean error by at least half in '
+    +test.hits[2]+' of 35 comparisons and the local gas error at 3.15 Å in '+local.sparse_hits+' of 12.';
+  const body=el('sparse-body'), table=el('sparse-local');
+  body.replaceChildren();
+  table.replaceChildren();
+  const name=el('offgrid-term').selectedOptions[0].text;
+  el('sparse-caption').textContent=(j?test.T_K[j-1]+' K change':'J = 0 shift')+' · '+name+' · signed mean errors in K';
+  let misses=0;
+  for(const entry of test.rows){
+    const row=body.insertRow(), missed=!entry.halved[j][term];
+    row.insertCell().textContent=entry.r_A.toFixed(2);
+    row.insertCell().textContent=entry.original_error_K[j][term].toExponential(3);
+    const value=row.insertCell();
+    value.textContent=entry.sparse_error_K[j][term].toExponential(3);
+    value.classList.toggle('missed',missed);
+    if(missed)misses++;
+  }
+  el('sparse-count').textContent='At least twofold improvement in '+(5-misses)+' of 5 rows shown and '
+    +test.hits[term]+' of 35 across all bond distributions for '+name+'.';
+  el('sparse-local-label').textContent=test.T_K[i]+' K · local errors at 3.15 Å';
+  for(const [method,n] of [['original',0],['sparse',5],['full',9]]){
+    const row=table.insertRow();
+    row.insertCell().textContent=n;
+    for(const key of ['ground','rotation'])row.insertCell().textContent=local[method][key][i].toExponential(3);
+  }
+}
+function showRadius(test,j,term){
+  const frozen=test.forecast, mode=el('radius-mode').value, result=test[mode];
+  const verdict=el('radius-verdict'), body=el('radius-body');
+  const count=key=>frozen.gates[key].filter(Boolean).length;
+  verdict.classList.toggle('missed',!test.passed);
+  verdict.textContent=(test.passed?'Passed. ':'Missed. ')+test.controls+' of 13 numerical controls and '
+    +frozen.mean.hits+' of 21 angular means passed. For the combined energy, axial RMS fell by at least half in '
+    +count('pole')+' of 7 cases. Interior RMS held steady or fell in '+count('interior')
+    +' of 7 and the worst error did so in '+count('worst')+' of 7.';
+  const law=j?data.spin[j-1].T+' K change':'J = 0 shift';
+  const [old,predicted,direct]=test.axial.map(grid=>grid[j][term].toFixed(6));
+  el('radius-axial').textContent='End to end, the original model predicted '+old+' K and the correction gave '
+    +predicted+' K. The direct calculation gave '+direct+' K.';
+  el('radius-label').textContent=law+' · '+el('offgrid-term').selectedOptions[0].text+' · errors in K';
+  body.replaceChildren();
+  for(const [key,label] of [['pole','Axial'],['interior','Inner'],['worst','Worst']]){
+    const row=body.insertRow();
+    row.insertCell().textContent=label;
+    for(const method of ['original','corrected'])
+      row.insertCell().textContent=result[method][key][j][term].toFixed(7);
+  }
+  el('radius-errors').textContent=(mode==='forecast'?'Frozen prediction. ':'Diagnostic only. ')
+    +'Individual errors increased for '+result.regressions[j][term]+' of 12 orientations. '
+    +'The mean error was '+Math.abs(result.mean.error_K[j][term]).toExponential(3)+' K.';
+  const local=test.local, i=el('mesh-temp').selectedIndex, table=el('radius-local');
+  showSparse(test.sparse,j,term,i);
+  showTrial(test.trial,j,term);
+  el('radius-trace').hidden=!local;
+  if(!local)return;
+  el('radius-summary').textContent='The correction reduced the absolute error by less than 20% or made it larger in '
+    +local.below_20_percent_gain+' of 12 comparisons. This is a separate test of the frozen predictions.';
+  el('radius-temperature').textContent=data.spin[i].T+' K · signed errors at 3.15 Å';
+  table.replaceChildren();
+  for(const suffix of ['','_centered']){
+    for(const key of ['ground','rotation']){
+      const row=table.insertRow();
+      row.insertCell().textContent=(key==='ground'?'J = 0':'Δ rot.')+(suffix?' shape':'');
+      for(const method of ['original','corrected'])
+        row.insertCell().textContent=local[method+suffix][key][i].toExponential(3);
+    }
+  }
+}
+function showOffgrid(){
+  const test=data.mesh.offgrid, verdict=el('offgrid-verdict');
+  const j=el('offgrid-law').value==='ground'?0:el('mesh-temp').selectedIndex+1;
+  const term=+el('offgrid-term').value, body=el('offgrid-body');
+  showRadius(test.radius,j,term);
+  verdict.textContent=test.controls+' of 4 numerical controls and '+test.hits+' of 42 mean energy checks passed. '
+    +(test.eligible?'The original gas comparison qualified for replay.':'The gas results above are historical. The new checks blocked replay.');
+  verdict.classList.toggle('missed',!test.eligible);
+  el('offgrid-caption').textContent=(j?data.spin[j-1].T+' K change from J = 0':'J = 0 shift from rigid bonds')+' · energy in K';
+  body.replaceChildren();
+  const errors=[];
+  for(const [k,r] of test.radii.entries()){
+    const row=body.insertRow(),pred=test.predicted[k][j][term],direct=test.actual[k][j][term];
+    const err=Math.abs(pred-direct),limit=test.limits[k][j][term];
+    row.insertCell().textContent=r.toFixed(2)+' Å';
+    row.insertCell().textContent=pred.toFixed(6);
+    const value=row.insertCell();
+    value.textContent=direct.toFixed(6);
+    value.classList.toggle('missed',err>limit);
+    errors.push('At '+r.toFixed(2)+' Å the mean error was '+err.toFixed(7)+' K '
+      +(err>limit?'(above ':'(within ')+limit.toFixed(5)+' K). The largest single error was '
+      +test.worst[k][j][term].toFixed(6)+' K.');
+  }
+  el('offgrid-errors').textContent=errors.join(' ');
+  const poles=el('polar-body');
+  poles.replaceChildren();
+  el('polar-label').textContent=(j?data.spin[j-1].T+' K change':'J = 0 shift')+' · weighted RMS error in K';
+  const exceptions=[];
+  for(const [k,entry] of test.polar.entries()){
+    const row=poles.insertRow();
+    row.insertCell().textContent=test.radii[k].toFixed(2)+' Å';
+    row.insertCell().textContent=entry.before[j][term].toFixed(7);
+    row.insertCell().textContent=entry.after[j][term].toFixed(7);
+    exceptions.push(entry.worse[j][term]);
+  }
+  el('polar-outcome').textContent='Individual errors increased for '+exceptions[0]+' of 3 orientations at the wall and '
+    +exceptions[1]+' of 3 in the well.';
+  const p=test.probe;
+  el('offgrid-pole').textContent='End to end at '+p.r_A.toFixed(2)+' Å, the combined '
+    +(j?data.spin[j-1].T+' K change':'J = 0 shift')+' was '+p.direct_K[j].toFixed(6)
+    +' K. The smooth model predicted '+p.predicted_K[j].toFixed(6)+' K. '
+    +'The difference corresponds locally to a peak of '+p.equivalent_K[j].toFixed(4)
+    +' K in the hypothetical model. One orientation cannot establish its shape.';
+  el('offgrid-mode').textContent=test.hiddenMean.map((z,k)=>
+    'At '+test.radii[k].toFixed(2)+' Å the new mean minus the old mean was '
+    +z.direct_minus_predicted_K[j].toExponential(3)+' K. Peaks of +4 and +8 K would add '
+    +z.plus_four_K[j].toExponential(3)+' and '+z.plus_eight_K[j].toExponential(3)+' K.').join(' ');
+}
+function showWitness(){
+  const m=data.mesh;
+  const [amplitude,x,se]=m.witness[el('witness-mode').selectedIndex];
+  const bar=el('witness-bar'),size=50*x/.008;
+  bar.style.left=(50+Math.min(size,0))+'%';
+  bar.style.width=Math.abs(size)+'%';
+  bar.style.background=x>0?'#a24826':'#006c77';
+  el('witness-output').textContent='400 K · '+(x>0?'+':'')+x.toFixed(6)+' ± '+se.toFixed(6)+' cm³/mol';
+  el('witness-geometry').textContent='At the nine sampled angles the change is zero. With both bonds '
+    +m.bond.toFixed(5)+' Å long and aligned along the line between the molecules, '
+    +m.peak.toFixed(2)+' Å apart, the change is '+amplitude+' K.';
+}
+if(data.mesh){
+  for(const [i,row] of data.spin.entries())el('mesh-temp').add(new Option(row.T+' K',String(i)));
+  el('mesh-temp').onchange=()=>{el('spin-temp').value=el('mesh-temp').value;spin()};
+  el('radial-mode').onchange=showRadial;
+  el('offgrid-law').onchange=el('offgrid-term').onchange=el('radius-mode').onchange=showOffgrid;
+  for(const [a] of data.mesh.witness)el('witness-mode').add(new Option((a>0?'+':'')+a+' K',String(a)));
+  el('witness-mode').value='0';
+  el('witness-mode').onchange=showWitness;
+  showWitness();
+}
+function spin(){
+  const {base,pairs,electronic,radial,T,five}=data.spin[+el('spin-temp').value],f=+el('fraction').value/100;
+  if(f===0.75){showWell();showStretch();showResponse();showBasis();showSix();showExcitation();showMesh()}
+  el('excitation').hidden=f!==0.75;
+  el('six').hidden=f!==0.75;
+  el('basis-limit').hidden=f!==0.75;
+  el('mix').textContent=el('fraction').value+'%';
+  el('fraction').setAttribute('aria-valuetext',el('mix').textContent+' ortho');
+  for(const b of el('presets').children)b.setAttribute('aria-pressed',String(b.dataset.value===el('fraction').value));
+  const stats=values=>{
+    const mean=values.reduce((a,b)=>a+b,0)/values.length;
+    return [mean,Math.sqrt(values.reduce((s,x)=>s+(x-mean)**2,0)/(values.length*(values.length-1)))];
+  };
+  const moving=pairs.map(([a,b,c])=>a*(1-f)**2+2*b*f*(1-f)+c*f*f);
+  const central=pairs.map(row=>row[3]);
+  const [u,ue]=stats(moving),[v,ve]=stats(central);
+  const top=Math.max(base+u,base+v,base);
+  const container=el('spin-bars');
+  container.replaceChildren();
+  for(const [label,value,se,color] of [
+    ['Classical pair',base,0,'#52676c'],['Translation only',base+v,ve,'#036a80'],
+    ['Translation + rotation',base+u,ue,'#a24826']]){
+    const row=document.createElement('div'),num=document.createElement('strong'),ink=document.createElement('span');
+    num.textContent=value.toFixed(3)+(se?' ± '+se.toFixed(3):'');
+    row.append(label,num);ink.style.width=100*value/top+'%';ink.style.background=color;
+    container.append(row,ink);
+  }
+  const [delta,se]=stats(moving.map((value,i)=>value-central[i]));
+  el('spin-diff').textContent='Change from translation only · '+(delta>0?'+':'')+delta.toFixed(3)+' ± '+se.toFixed(3);
+  const [mean,err]=stats(five.pairs.map(([a,b,c])=>a*(1-f)**2+2*b*f*(1-f)+c*f*f));
+  el('five-label').textContent=T+' K · '+el('mix').textContent+' ortho · B₂ in cm³/mol';
+  el('five-value').textContent=mean.toFixed(5)+' ± '+err.toFixed(5);
+  el('five-range').textContent='All mixtures span '+five.range.min.toFixed(5)+' to '+five.range.max.toFixed(5)+'.';
+  el('five-sensitivity').textContent='Allowing for sampling and the change from 32 to 64 steps gives '
+    +five.sensitivity.map(x=>x.toFixed(5)).join(' to ')+'. The experimental reference falls below this range '
+    +'at all six temperatures. Errors in the interaction and the rigid model remain open.';
+  el('five-normal').hidden=f!==0.75;
+  const m=five.matched;
+  const b2=v=>v.mean.toFixed(5)+' ± '+v.SE.toFixed(5);
+  el('match-label').textContent=T+' K · matched B₂ in cm³/mol';
+  el('match-value').textContent=b2(m.quantum);
+  el('match-before').textContent='19 Å cutoff · '+b2(m.inner);
+  el('match-solver').textContent='Direct TZ calculations at 11–19 Å predicted '+m.count
+    +' of 36 reserved interaction energies and '+m.means+' of 4 angular means within tolerance. '
+    +'The numerical noise estimate was '+(m.noise*1e6).toFixed(3)+' µK. Beyond 40 Å the curve is an extrapolation.';
+  el('match-terms').replaceChildren();
+  for(const [label,value] of [['Join · 11–19 Å',m.terms.join],['Tail · 19–40 Å',m.terms.to_40],
+      ['Beyond 40 Å',m.terms.past_40]]){
+    const row=el('match-terms').insertRow();
+    row.insertCell().textContent=label;
+    row.insertCell().textContent=value.toFixed(6);
+  }
+  el('match-switch').textContent='Using the direct knots from 19 to 40 Å gives '+m.direct.toFixed(6)
+    +' for that interval. Starting the join at 14 or 16 Å changes quantum B₂ by '
+    +m.switch.map(x=>x.toFixed(6)).join(' or ')+' cm³/mol.';
+  el('charge-errors').replaceChildren();
+  for(const [basis,[n,raw,fixed]] of Object.entries(m.charge)){
+    const row=el('charge-errors').insertRow();
+    row.insertCell().textContent=basis+' · '+n;
+    for(const rms of [raw,fixed])row.insertCell().textContent=(rms*1e6).toFixed(4);
+  }
+  el('match-composite').textContent='With charge conserved in the reference, the new expansion predicted '
+    +m.fixed.count+' of 36 reserved 5Z composite energies within tolerance. The original forecast got '
+    +m.fixed.previous+' of these 36. The numerical noise estimate rose to '+(1e6*m.fixed.noise).toFixed(3)
+    +' µK. At '+T+' K the classical contribution changed by '
+    +(m.fixed.change>0?'+':'')+m.fixed.change.toFixed(6)+' cm³/mol relative to direct TZ.';
+  const saved=data.reserved;
+  const tail=five.tail;
+  el('tail-note').textContent='At '+T+' K, extending the interaction exposes a numerical problem. '
+    +tail.counts[0]+' of 36 predicted energies met tolerance with the original solver settings. '
+    +tail.counts[1]+' met it with tighter settings.';
+  el('tail-errors').replaceChildren();
+  for(const [name,key] of [['Forecast','forecast'],['Original settings','original'],
+      ['Tighter past 19 Å','sameEdge'],['Tighter from 19 Å','tight']]){
+    const row=el('tail-errors').insertRow();
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=tail[key].toFixed(6);
+  }
+  el('five-holdout').textContent='Of '+saved.nine.count+' reserved energies, '+saved.nine.within
+    +' met the tolerance using nine poses at 3.32 Å, '+saved.inverse_cube.within
+    +' using inverse-cube extrapolation and '+saved.QZ_dTZ.within+' using QZ unchanged.';
+  el('five-errors').replaceChildren();
+  for(const [key,name] of [['QZ_dTZ','Reuse QZ'],['inverse_cube','Inverse cube'],['nine','Nine poses'],['scalar','Extrapolate B₂']]){
+    const row=el('five-errors').insertRow(),e=five.errors[key];
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=e.error.toFixed(6)+' ± '+e.paired_SE.toFixed(6);
+  }
+  el('five-shells').replaceChildren();
+  for(let i=0;i<data.bands.length;i++){
+    const row=el('five-shells').insertRow(),sum=i===data.bands.length-1;
+    row.insertCell().textContent=sum?'Total':data.bands[i]+'–'+data.bands[i+1];
+    for(const terms of [five.shells.inverse_cube,five.shells.nine])
+      row.insertCell().textContent=(sum?terms.reduce((a,b)=>a+b,0):terms[i]).toFixed(5);
+  }
+  el('spin-basis').hidden=f!==0.75;
+  el('correlations').replaceChildren();
+  for(const [k,name] of [
+    ['TZ_dDZ','MP2 TZ + DZ correction'],['TZ_ccsd','Direct CCSD TZ'],
+    ['TZ_direct','Direct CCSD(T) TZ'],['TZ_refined','With extra distances'],
+    ['QZ_dDZ','MP2 QZ + DZ correction'],['QZ_dTZ','MP2 QZ + TZ correction']]){
+    const row=el('correlations').insertRow(),val=electronic[k];
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=val.mean.toFixed(3)+' ± '+val.SE.toFixed(3);
+  }
+  el('radial-change').textContent='Adding three distances at each of nine orientations changes B₂ by '
+    +(radial.mean>0?'+':'')+radial.mean.toFixed(4)+' ± '+radial.SE.toFixed(4)+' cm³/mol.';
+}
+for(const b of el('presets').children)b.onclick=()=>{el('fraction').value=b.dataset.value;spin()};
+for(const id of ['fraction','spin-temp'])el(id).addEventListener('input',spin);
+spin();
+const trials=data.N2.cutoff_9A.points;
+const buttons=[];
+trials.forEach((row,i)=>{
+  if(!row.test) return;
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent='N₂ · '+row.T_K.toFixed(2)+' K';
+  button.onclick=()=>{
+    el('gas').value='N2'; el('model').value='cutoff_9A'; el('step').value=String(i); render();
+  };
+  buttons.push([button,row]);
+  el('trials').append(button);
+});
+function compare(p){
+  for(const [button,row] of buttons) button.setAttribute('aria-pressed',String(row===p));
+  el('results').hidden=!p.test;
+  el('energies').replaceChildren();
+  el('contrast').textContent='';
+  if(!p.test) return;
+  const {model,pairs}=p.test;
+  const top=Math.max(model,...pairs.map(row=>row.energy));
+  function bar(label,value,error){
+    const line=document.createElement('div'), ink=document.createElement('span');
+    line.className='bar';
+    ink.style.width=(100*value/top)+'%';
+    line.append(ink);
+    el('energies').append(label+' · '+value.toFixed(3)+(error===undefined?'':' ± '+error.toFixed(3)),line);
+  }
+  bar('Fluid model',model);
+  pairs.forEach((row,j)=>bar(row.n+' molecules · run '+(1+j%2),row.energy,row.se));
+  const gaps=pairs.map(row=>row.pressureGap);
+  el('contrast').textContent='The fluid model predicts equal pressures. The simulated pressure difference (liquid minus vapor) ranges from '+Math.min(...gaps).toFixed(2)+' to '+Math.max(...gaps).toFixed(2)+' MPa using the smaller volume step. The pressure difference remains inconclusive across run sizes and sampling errors.';
+}
+function showBox(i){
+  const {boxes,change}=data.population;
+  const {est:r,se,seeds,closure,temperature}=boxes[i];
+  const matched=temperature===100;
+  const vapor=matched?closure.low_mol_L:closure.vapor_mol_L;
+  const liquid=matched?closure.high_mol_L:closure.liquid_mol_L;
+  const key=matched?'enthalpy_gap_J_mol':'energy_gap_J_mol';
+  el('gap-label').textContent=(matched?'Enthalpy':'Internal energy')+' gap (kJ/mol)';
+  el('conditions').textContent=matched
+   ? '100 K · 18.5 Å box. Change the MP2 basis from triple (TZ) to quadruple zeta (QZ) with the same bond length and correlation correction.'
+   : '135 K · original interaction. Compare two sizes of the simulation box.';
+  el('basis-effect').hidden=!matched;
+  if(matched){
+    const d=change.enthalpy_gap_J_mol;
+    el('basis-effect').textContent='Switching from TZ to QZ increases the simulated enthalpy gap by '
+      +(d.simulation/1000).toFixed(3)+' ± '+(d.SE/1000).toFixed(3)+' kJ/mol. The approximation predicts '
+      +(d.closure/1000).toFixed(3)+' kJ/mol. Of the four changes tested, only pressure meets the tolerance of 10% or three standard errors, whichever is larger.';
+  }
+  for(const [j,b] of [...el('toggle-box').children].entries())b.setAttribute('aria-pressed',String(j===i));
+  const p=r.probability,dx=r.mol_L_per_particle,split=r.split_after;
+  const height=Math.ceil(Math.max(...p)*100)/100;
+  const x=d=>72+575*d/35,y=q=>226-178*q/height;
+  let s='<text x="12" y="26">Probability per count</text><text text-anchor="middle" x="360" y="280">Density (mol/L)</text>';
+  for(let j=0;j<=4;j++){
+    const q=height*j/4;
+    s+='<path stroke="#dce3e2" d="M72 '+y(q)+'H647"/><text x="65" y="'+(y(q)+6)+'" text-anchor="end">'+(q*100).toFixed(1)+'%</text>';
+  }
+  for(let j=0;j<=35;j+=5)s+='<text x="'+x(j)+'" y="249" text-anchor="middle">'+j+'</text>';
+  for(const [a,b,c] of [[0,split,'#036a80'],[split+1,p.length-1,'#a24826']]){
+    let path='M'+x((a-.5)*dx)+' 226';
+    for(let n=a;n<=b;n++)path+='V'+y(p[n])+'H'+x((n+.5)*dx);
+    s+='<path fill="'+c+'" fill-opacity=".72" stroke="'+c+'" d="'+path+'V226Z"/>';
+  }
+  for(const d of [vapor,liquid])
+    s+='<path stroke="#17282e" stroke-width="2.5" stroke-dasharray="6 4" d="M'+x(d)+' 43V226"/>';
+  el('counts').innerHTML=s;
+  el('support').textContent=(r.resolved?'Two distinct peaks appear at '+r.low_peak+' and '+r.high_peak+' molecules.':'Unresolved. The forced split does not establish two phases.')
+    +' Independent runs passing the test · '+seeds.filter(Boolean).length+'/2. Sampled counts · 0–'+(p.length-1)+'.';
+  el('stats').hidden=!r.resolved;
+  function put(id,key,unit){
+    el(id).textContent=r.resolved?(r[key]/unit).toFixed(3)+' ± '+(se[key]/unit).toFixed(3):'';
+  }
+  put('low','low_mol_L',1);put('high','high_mol_L',1);put('freePressure','pressure_Pa',1e6);put('gap',key,1000);
+  el('original').textContent='Fluid approximation at '+temperature+' K · '+vapor.toFixed(2)+' and '
+    +liquid.toFixed(2)+' mol/L · '+(closure.pressure_Pa/1e6).toFixed(3)+' MPa · '+(closure[key]/1000).toFixed(3)+' kJ/mol.';
+}
+data.population.boxes.forEach(({label},i)=>{
+  const b=document.createElement('button');
+  b.type='button'; b.textContent=label; b.onclick=()=>showBox(i); el('toggle-box').append(b);
+});
+function isotherm(){
+  const chosen=Number(el('isotherm').value);
+  const boxes=data.population.boxes;
+  boxes.forEach(({temperature},i)=>el('toggle-box').children[i].hidden=temperature!==chosen);
+  showBox(boxes.findIndex(b=>b.temperature===chosen));
+}
+el('isotherm').onchange=isotherm;
+isotherm();
+function reveal(on){
+  el('reveal').setAttribute('aria-expanded',String(on));
+  el('reveal').textContent=on?'Hide the runs':'Reveal the runs';
+  el('predicted').replaceChildren();
+  for(const {temp,comparisons} of data.population.neighbors){
+    const r=comparisons.pressure_Pa;
+    const row=el('predicted').insertRow();
+    const signed=(r.signed_pct>0?'+':'')+r.signed_pct.toFixed(2)+'%';
+    for(const s of [temp+' K',(r.estimate/1e6).toFixed(4),on?(r.direct/1e6).toFixed(4):'—',on?signed:'—'])
+      row.insertCell().textContent=s;
+  }
+  const d=data.population.slope;
+  el('slope').hidden=!on;
+  el('slope').textContent='Pressure slope · '+(d.estimate/1000).toFixed(2)+' kPa/K predicted at 135 K, '
+    +(d.direct/1000).toFixed(2)+' kPa/K across the two independent runs.';
+}
+el('reveal').onclick=()=>reveal(el('reveal').getAttribute('aria-expanded')!=='true');
+reveal(false);
+function render(){
+  const nitrogen=el('gas').value==='N2';
+  const available=data[el('gas').value];
+  for(const option of el('model').options)option.disabled=option.hidden=!(option.value in available);
+  if(!(el('model').value in available))el('model').value='primary';
+  const qz=el('model').value.startsWith('qz');
+  el('warning').hidden=!qz && el('model').value!=='composite';
+  el('warning').textContent=qz
+    ? 'Retrospective estimate. The larger basis was evaluated directly at all 504 geometries.'+
+      (el('model').value==='qz_cc'?' The coupled-cluster correction still comes from a smaller basis.':'')
+    : nitrogen
+    ? 'Retrospective estimate. The correction was computed at a longer bond. At the bond used here, it missed two of six reserved poses.'
+    : 'Retrospective estimate. The electronic correction improved dilute behavior but increased the boiling-point error.';
+  const model=el('model').value;
+  if(model.startsWith('h2_')){
+    el('warning').hidden=false;
+    el('warning').textContent='Retrospective classical H₂ estimate. MP2 5Z with a '
+      +(model.startsWith('h2_qz_')?'QZ':'TZ')+' correction '
+      +(model.endsWith('_19')?'ends at 19 Å.':'joins a direct TZ tail over 11–19 Å and extrapolates beyond 40 Å.')
+      +' These curves omit quantum nuclear motion.';
+  }
+  const canMatch=nitrogen && (model==='composite'||model==='qz_cc');
+  el('bond-option').hidden=!canMatch;
+  if(!canMatch)el('matched').checked=false;
+  const match=canMatch && el('matched').checked;
+  if(canMatch && !match && qz)el('warning').textContent+=' It missed two of six reserved poses at the new bond length.';
+  if(match)el('warning').textContent='Retrospective estimate. Matching the 1.1142 Å bond brought all six reserved poses within tolerance. The correction still uses a smaller basis.';
+  const key=match?(qz?'matched_qz':'matched'):model;
+  const {points}=data[el("gas").value][key];
+  el("step").max=String(points.length-1);
+  const p=points[+el("step").value],c=points.at(-1),first=points[0];
+  compare(p);
+  const max=5*Math.ceil(first.liquid_mol_L/5);
+  const x=d=>90+555*d/max,y=t=>253-203*(t-first.T_K)/(c.T_K-first.T_K);
+  let s='<text x="10" y="24">T (K)</text><text text-anchor="middle" x="362" y="312">Density (mol/L)</text>';
+  for(let i=0;i<=4;i++){
+    const t=first.T_K+(c.T_K-first.T_K)*i/4;
+    s+='<path stroke="#dce3e2" d="M90 '+y(t)+'H645"/><text x="73" text-anchor="end" y="'+(5+y(t))+'">'+t.toFixed(1)+'</text>';
+  }
+  for(let i=0;i<=5;i++)s+='<text x="'+x(max*i/5)+'" y="282" text-anchor="middle">'+(max*i/5)+'</text>';
+  const branch=(field,pts)=>pts.map(d=>x(d[field])+','+y(d.T_K)).join(' ');
+  const v=branch('vapor_mol_L',points),l=branch('liquid_mol_L',[...points].reverse());
+  s+='<polygon fill="#d7e8df" opacity=".5" points="'+v+' '+l+'"/>';
+  s+='<path stroke="#315962" stroke-width="1.5" stroke-dasharray="5 4" d="M'+x(p.vapor_mol_L)+' '+y(p.T_K)+'H'+x(p.liquid_mol_L)+'"/>';
+  for(const [line,color,d] of [[v,'#036a80',p.vapor_mol_L],[l,'#a24826',p.liquid_mol_L]])
+    s+='<polyline stroke-width="3" fill="none" stroke="'+color+'" points="'+line+'"/><circle fill="'+color+'" cx="'+x(d)+'" cy="'+y(p.T_K)+'" r="6"/>';
+  s+='<circle cx="'+x(c.vapor_mol_L)+'" cy="50" r="5" fill="#173a45"/><text x="'+x(c.vapor_mol_L)+'" text-anchor="middle" y="30">Critical point</text>';
+  document.querySelector('svg').innerHTML=s;
+  el('temperature').textContent=p.T_K.toFixed(2)+' K';
+  el('step').setAttribute('aria-valuetext',el('temperature').textContent);
+  el('vapor').textContent=p.vapor_mol_L.toFixed(3)+' mol/L';
+  el('liquid').textContent=p.liquid_mol_L.toFixed(3)+' mol/L';
+  el('pressure').textContent=(p.pressure_Pa/1e3).toFixed(p===first?3:1)+' kPa';
+  el('heat').textContent=(p.heat_J_mol/1000).toFixed(3)+' kJ/mol';
+  el('summary').textContent='This model predicts boiling at '+first.T_K.toFixed(2)+' K at one atmosphere and a critical point at '+c.T_K.toFixed(2)+' K.';
+}
+for(const id of ['gas','model','step','matched']) el(id).addEventListener('input',render);
+el('normal').onclick=()=>{el('step').value='0'; render()};
+el('critical').onclick=()=>{el('step').value=el('step').max; render()};
+render();
+</script>
+</html>

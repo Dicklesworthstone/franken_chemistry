@@ -1,0 +1,153 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.blocking.v1",
+  "post_reveal": true,
+  "exploratory": true,
+  "numerical_only": true,
+  "finite_boxes_only": true,
+  "writes_to_chemdb": false,
+  "cases": [
+    {
+      "length_A": 18.5,
+      "source_sha256": "0b401444cc03cf0bce0988b2b1c165837ffc981dc080b93554040470c642f61c",
+      "locked_se": 0.07249773644182199,
+      "log_ratio": -0.1836039470313982,
+      "independent_sweep_se": 0.0018554338342435474,
+      "deletions": [
+        {
+          "sweeps": 20000,
+          "groups": 192,
+          "se": 0.07782664589638948,
+          "variance_over_independent": 1759.4044433932647
+        },
+        {
+          "sweeps": 40000,
+          "groups": 96,
+          "se": 0.07935480528349317,
+          "variance_over_independent": 1829.176095080342
+        },
+        {
+          "sweeps": 80000,
+          "groups": 48,
+          "se": 0.07249773644182207,
+          "variance_over_independent": 1526.7149224256073
+        },
+        {
+          "sweeps": 160000,
+          "groups": 24,
+          "se": 0.07714729820285213,
+          "variance_over_independent": 1728.8228684510193
+        },
+        {
+          "sweeps": 320000,
+          "groups": 12,
+          "se": 0.10077282733975235,
+          "variance_over_independent": 2949.822904807628
+        },
+        {
+          "sweeps": 640000,
+          "groups": 6,
+          "se": 0.07138190028659576,
+          "variance_over_independent": 1480.0802620463862
+        }
+      ],
+      "late_minus_early": {
+        "log_odds_shift": -0.10729746471733975,
+        "paired_se": 0.2733041851789868,
+        "by_pair": [
+          0.2873493081672559,
+          -0.8442762479584478,
+          -0.292753399068575,
+          0.07159006092300624,
+          0.298145960091043,
+          0.3474674999836497
+        ],
+        "as_extreme": 52,
+        "assignments": 64
+      },
+      "liquid_minus_vapor_start": {
+        "log_odds_shift": -0.16888645567141122,
+        "paired_se": 0.12110067816936217,
+        "by_pair": [
+          -0.28496084075090256,
+          -0.007214309800844421,
+          -0.08072009435004562
+        ],
+        "as_extreme": 2,
+        "assignments": 8
+      }
+    },
+    {
+      "length_A": 21.5,
+      "source_sha256": "bca2c1ddaef3679000096dd4b10139a1c1d114bb98f5385d6d829ca9bdf859e2",
+      "locked_se": 0.0634227436482041,
+      "log_ratio": -0.2835158522853312,
+      "independent_sweep_se": 0.002511492328555987,
+      "deletions": [
+        {
+          "sweeps": 20000,
+          "groups": 192,
+          "se": 0.06813397067315376,
+          "variance_over_independent": 735.9760581318716
+        },
+        {
+          "sweeps": 40000,
+          "groups": 96,
+          "se": 0.0685011294250747,
+          "variance_over_independent": 743.9294513078238
+        },
+        {
+          "sweeps": 80000,
+          "groups": 48,
+          "se": 0.05996487134192741,
+          "variance_over_independent": 570.072512074968
+        },
+        {
+          "sweeps": 160000,
+          "groups": 24,
+          "se": 0.06672809831069339,
+          "variance_over_independent": 705.9172331578117
+        },
+        {
+          "sweeps": 320000,
+          "groups": 12,
+          "se": 0.06965373578082297,
+          "variance_over_independent": 769.1749225403714
+        },
+        {
+          "sweeps": 640000,
+          "groups": 6,
+          "se": 0.06342274364820394,
+          "variance_over_independent": 637.7145695687561
+        }
+      ],
+      "late_minus_early": {
+        "log_odds_shift": 0.25599151808929677,
+        "paired_se": 0.11541251589290157,
+        "by_pair": [
+          0.4751801803517225,
+          0.5369621625616587,
+          0.28704836605151407,
+          -0.24871107671536183,
+          0.4174504564321074,
+          0.08664683711838275
+        ],
+        "as_extreme": 6,
+        "assignments": 64
+      },
+      "liquid_minus_vapor_start": {
+        "log_odds_shift": 0.174055861198123,
+        "paired_se": 0.09493466168202833,
+        "by_pair": [
+          0.3510009246296021,
+          0.014520124354100272,
+          0.14528174239071912
+        ],
+        "as_extreme": 2,
+        "assignments": 8
+      }
+    }
+  ]
+}

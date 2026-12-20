@@ -23,6 +23,7 @@ and optional private study replays.
 
 | Question | Program |
 |---|---|
+| Can we predict a phase boundary from molecular structure alone? | [From N≡N to liquid and vapor via a quantum dimer calculation](origin/README.md) |
 | Which carbonyl should carry a carbon-13 label? | [Enumerate label sites and estimate spectral separation](isotope/README.md#screen-a-molecule) · [See the locked gas-phase tests](isotope/README.md#locked-tests) |
 | Can a gas blend separate density from sound speed? | [Two routes to a common center and the measured-data challenge](gas/README.md) |
 | Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |

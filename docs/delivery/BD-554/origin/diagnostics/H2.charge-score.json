@@ -1,0 +1,83 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.charge-score.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "input_sha256": "05c1783261f6027c7769b2fc8d877d52ca1fadd69cd63752b3d0c57575d3711f",
+  "direct": "ea01a07aab5114b10bcd299f209992694583f2482d408ee598b3c7ca1c868ce6",
+  "precision": "1ed031102dcb3f1fc391c2fbde2eb2551b736813d7189c137484f1144886da83",
+  "results": {
+    "TZ": {
+      "rows": [
+        {
+          "r_A": 19,
+          "predicted_K": -2.5752660053293476e-05,
+          "raw_K": -2.6500064785168424e-05,
+          "corrected_K": -1.463831599574913e-10,
+          "relative_error": 0.02820388319553302,
+          "within": true
+        },
+        {
+          "r_A": 24,
+          "predicted_K": -2.0387522542190666e-05,
+          "raw_K": -2.0748187452866098e-05,
+          "corrected_K": -7.093072109425208e-11,
+          "relative_error": 0.017382959908896045,
+          "within": true
+        },
+        {
+          "r_A": 36,
+          "predicted_K": -1.3591681694793778e-05,
+          "raw_K": -1.3696571577708418e-05,
+          "corrected_K": 1.8663629385538074e-10,
+          "relative_error": 0.007658112274268047,
+          "within": true
+        },
+        {
+          "r_A": 40,
+          "predicted_K": -1.22325135253144e-05,
+          "raw_K": -1.2308418676233666e-05,
+          "corrected_K": -3.4087999308931235e-10,
+          "relative_error": 0.006166929555770695,
+          "within": true
+        }
+      ],
+      "cases": 36,
+      "raw_rms_K": 1.910349633994657e-05,
+      "corrected_rms_K": 1.6583233132350908e-08,
+      "max_residual_K": 7.362194765891256e-08,
+      "reduction": 0.9991319268034892,
+      "within": true
+    },
+    "5Z": {
+      "rows": [
+        {
+          "r_A": 19,
+          "predicted_K": -0.00022013254804126268,
+          "raw_K": -0.0002259871258890028,
+          "corrected_K": 5.889755812726015e-09,
+          "relative_error": 0.025906687492524227,
+          "within": true
+        },
+        {
+          "r_A": 40,
+          "predicted_K": -0.00010456296031959977,
+          "raw_K": -0.00010514378053665745,
+          "corrected_K": 1.6196828485020258e-08,
+          "relative_error": 0.005524056811474276,
+          "within": true
+        }
+      ],
+      "cases": 2,
+      "raw_rms_K": 0.00017624612854345593,
+      "corrected_rms_K": 1.2186600766963353e-08,
+      "max_residual_K": 1.6196828485020258e-08,
+      "reduction": 0.9999308546470344,
+      "within": true
+    }
+  },
+  "within": true
+}

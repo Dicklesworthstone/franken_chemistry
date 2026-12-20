@@ -1,0 +1,103 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.pressure-anchor.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "finite_boxes_only": true,
+  "writes_to_chemdb": false,
+  "crossing_sha256": "0b401444cc03cf0bce0988b2b1c165837ffc981dc080b93554040470c642f61c",
+  "dilute_sha256": "0381d7e7d46889b24667111b691de7c91e7efbd6be4521c7e9dd4b16d12d9cdc",
+  "length_A": 18.5,
+  "T_K": 103.91376274466162,
+  "activity_A3_inv": 0.0007048835623500708,
+  "observed_01_given_03": 0.16329493285083835,
+  "methods": {
+    "A": {
+      "Q_over_Vn": [
+        1.0,
+        1.0,
+        0.5351843362842428,
+        0.20426228416908832
+      ],
+      "pressure_Pa": {
+        "old": 1253361.4165926445,
+        "old_se": 4309.539074074225,
+        "new": 1258894.0236982198,
+        "se": 1695.1838236204676,
+        "stream_se": 1592.7143493428498,
+        "batch_se": 1695.1838132686753,
+        "integration_se": 0.18734028284613816,
+        "paired_shift": 5532.607105575347,
+        "paired_se": 4312.116579624302,
+        "canonical": 1253353.1764227662,
+        "canonical_se": 7511.446629522712,
+        "difference": 5540.84727545362,
+        "difference_se": 7700.355749186697,
+        "se_ratio": 0.39335617904442066,
+        "consistent": true
+      },
+      "enthalpy_gap_J_mol": {
+        "old": 3933.5391016952467,
+        "old_se": 5.783529603035812,
+        "new": 3936.1166152486317,
+        "se": 5.5550601091440805,
+        "stream_se": 5.489843866554126,
+        "batch_se": 5.5550601084584565,
+        "integration_se": 8.727750026654951e-05,
+        "paired_shift": 2.5775135533848905,
+        "paired_se": 2.0100684246344773,
+        "canonical": 3934.038497782201,
+        "canonical_se": 14.794661045285146,
+        "difference": 2.07811746643074,
+        "difference_se": 15.80318601615135,
+        "se_ratio": 0.9604965290102766,
+        "consistent": true
+      }
+    },
+    "B": {
+      "Q_over_Vn": [
+        1.0,
+        1.0,
+        0.5351823287032041,
+        0.2042605629757086
+      ],
+      "pressure_Pa": {
+        "old": 1253361.4165926445,
+        "old_se": 4309.539074074225,
+        "new": 1258892.7480358442,
+        "se": 1695.186406726006,
+        "stream_se": 1592.7140157395486,
+        "batch_se": 1695.1834350435145,
+        "integration_se": 3.1741302271079053,
+        "paired_shift": 5531.331443199637,
+        "paired_se": 4312.117400571249,
+        "canonical": 1253353.1764227662,
+        "canonical_se": 7511.446629522712,
+        "difference": 5539.571613078006,
+        "difference_se": 7700.3563178411905,
+        "se_ratio": 0.3933567784369529,
+        "consistent": true
+      },
+      "enthalpy_gap_J_mol": {
+        "old": 3933.5391016952467,
+        "old_se": 5.783529603035812,
+        "new": 3936.1160209470663,
+        "se": 5.5550595762179,
+        "stream_se": 5.489843581720645,
+        "batch_se": 5.5550593793961776,
+        "integration_se": 0.001478753781799306,
+        "paired_shift": 2.5769192518196076,
+        "paired_se": 2.0100685064857546,
+        "canonical": 3934.038497782201,
+        "canonical_se": 14.794661045285146,
+        "difference": 2.077523164865397,
+        "difference_se": 15.803185828819705,
+        "se_ratio": 0.9604964368647847,
+        "consistent": true
+      }
+    }
+  },
+  "precision_gain": true
+}

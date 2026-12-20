@@ -1,0 +1,225 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.radial-mean-lock.v1",
+  "retrospective": true,
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "sources": {
+    "H2.stretch-basis-lock.json": "568924bd5767ab7f45d3b25ccde5ecccd9931721bf1bde5c509a6474cd188a5d",
+    "H2.stretch-basis-paths.json": "5b04abde2fce70cec7ecf01c58d30019a81673657df24f3f2128b61a746e9d8b",
+    "H2.sparse-mean.json": "f916e6e592687bcadc741424af4d9bd66dbdf224848c607149a83d5a9888bd12",
+    "H2.polar-radius-lock.json": "af68c4a45630e64fe36455a3fef9fedd52349c17ff9ce3ac83d5fa18febb67a8",
+    "H2.polar-radius-score.json": "137cfa22fa737f82379438a2cb70e5a0ee2333e0fea10bf7c26afd64ebae3354",
+    "H2.sparse-trial-lock.json": "c5f92bb8fd9748bf55021a03b5c1aa3e7b18adf1d8c269ef52de920869548583",
+    "H2.sparse-trial.prediction.json": "b26876bf56af92cf1386cc5b6ee11ab7b586a42650ef10e3a6267a8f30198301",
+    "H2.sparse-trial-score.json": "b6c24593262d8f8cc2701d1912dad11d22a5b0f8f3a18f8e3a9e6682a6dcc720"
+  },
+  "T_K": [
+    100,
+    150,
+    200,
+    250,
+    300,
+    400
+  ],
+  "shells_A": [
+    [
+      2.7,
+      3.15,
+      3.32
+    ],
+    [
+      3.32,
+      3.48,
+      4.12
+    ]
+  ],
+  "offsets_K": {
+    "full": [
+      [
+        0.00381812252166068,
+        -0.00011456393432910803,
+        -0.0001316416106230646,
+        -0.00016119917178743814,
+        -0.00019822441539709565,
+        -0.00023916298245929183,
+        -0.00032539258939109824
+      ],
+      [
+        -0.00366774552735659,
+        -2.488853094010995e-05,
+        -2.8648756594319453e-05,
+        -3.518784624467453e-05,
+        -4.3434685504651806e-05,
+        -5.262558744206668e-05,
+        -7.223532921760418e-05
+      ]
+    ],
+    "sparse": [
+      [
+        0.003747752248620639,
+        -0.00011817962081713112,
+        -0.0001358002257961706,
+        -0.0001662999129508571,
+        -0.00020450969124119822,
+        -0.000246763692403119,
+        -0.0003357837645962119
+      ],
+      [
+        -0.0035883039917774776,
+        -2.4605655921342366e-05,
+        -2.8322419940975105e-05,
+        -3.478548774831806e-05,
+        -4.29356624964447e-05,
+        -5.2017814646924836e-05,
+        -7.139202499573092e-05
+      ]
+    ]
+  },
+  "variants": {
+    "full": [
+      "full",
+      1,
+      [
+        1,
+        1
+      ]
+    ],
+    "sparse": [
+      "sparse",
+      1,
+      [
+        1,
+        1
+      ]
+    ],
+    "narrow": [
+      "full",
+      0.5,
+      [
+        1,
+        1
+      ]
+    ],
+    "narrow_sparse": [
+      "sparse",
+      0.5,
+      [
+        1,
+        1
+      ]
+    ],
+    "inner": [
+      "full",
+      1,
+      [
+        1,
+        0
+      ]
+    ],
+    "outer": [
+      "full",
+      1,
+      [
+        0,
+        1
+      ]
+    ]
+  },
+  "seeds": [
+    [
+      8601000,
+      8601001,
+      8601002,
+      8601003,
+      8601004,
+      8601005,
+      8601006,
+      8601007
+    ],
+    [
+      8601100,
+      8601101,
+      8601102,
+      8601103,
+      8601104,
+      8601105,
+      8601106,
+      8601107
+    ],
+    [
+      8601200,
+      8601201,
+      8601202,
+      8601203,
+      8601204,
+      8601205,
+      8601206,
+      8601207
+    ],
+    [
+      8601300,
+      8601301,
+      8601302,
+      8601303,
+      8601304,
+      8601305,
+      8601306,
+      8601307
+    ],
+    [
+      8601400,
+      8601401,
+      8601402,
+      8601403,
+      8601404,
+      8601405,
+      8601406,
+      8601407
+    ],
+    [
+      8601500,
+      8601501,
+      8601502,
+      8601503,
+      8601504,
+      8601505,
+      8601506,
+      8601507
+    ]
+  ],
+  "molecular_g_mol": 2.014552935266639,
+  "effective_A": 0.7526460677348575,
+  "samples": 8192,
+  "cutoff_A": 19.0,
+  "slices": [
+    16,
+    32,
+    64
+  ],
+  "odd_fraction": 0.75,
+  "time_limit_s": 480,
+  "limits": {
+    "B2": 0.005,
+    "rotation": 0.0002,
+    "sparse_B2": 0.00025,
+    "sparse_rotation": 2e-05
+  },
+  "controls": {
+    "replay": 1e-10,
+    "quadrature": 1e-09,
+    "slices": 0.05
+  },
+  "rules": [
+    "Both new means and old experimental errors exposed. No new physical evidence.",
+    "Add scalar cubic smoothstep corrections to the original potential after interpolation.",
+    "Match both old classical values and every seed and slice. Independently integrate classical changes.",
+    "All six variants at all temperatures must stay inside both change limits, including three paired SE.",
+    "Compare sparse minus full at each width within the tighter limits. Also test classical magnitudes.",
+    "Every rotating B2 at 100 K stays positive and every 400 K rotation effect negative by three SE.",
+    "Require final quantum slice changes within 0.05 including three SE. No extrapolation or model promotion."
+  ]
+}

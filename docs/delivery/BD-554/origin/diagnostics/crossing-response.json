@@ -1,0 +1,56 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.n2.crossing-response.v1",
+  "post_reveal": true,
+  "exploratory": true,
+  "numerical_only": true,
+  "finite_boxes_only": true,
+  "writes_to_chemdb": false,
+  "crossing_sha256": "0b401444cc03cf0bce0988b2b1c165837ffc981dc080b93554040470c642f61c",
+  "T_K": 103.91376274466162,
+  "length_A": 18.5,
+  "reference_activity_A3_inv": 0.000703283415579896,
+  "targets": [
+    {
+      "probability": 0.1,
+      "activity_A3_inv": 0.0006859242774197288,
+      "change_pct": -2.4682990918893917,
+      "delta_mu_J_mol": -21.593390430868304,
+      "d_probability_d_log_activity": 7.230484970726268,
+      "SE": {
+        "activity_A3_inv": 6.19451353388687e-07,
+        "change_pct": 0.08807990344516871,
+        "delta_mu_J_mol": 0.7802478151618015,
+        "d_probability_d_log_activity": 0.009856006632567983
+      }
+    },
+    {
+      "probability": 0.5,
+      "activity_A3_inv": 0.0007048835623500708,
+      "change_pct": 0.22752516762470568,
+      "delta_mu_J_mol": 1.963555143138525,
+      "d_probability_d_log_activity": 20.20095629823459,
+      "SE": {
+        "activity_A3_inv": 6.337360772997242e-07,
+        "change_pct": 0.09011105100170506,
+        "delta_mu_J_mol": 0.7767615980020219,
+        "d_probability_d_log_activity": 0.026453150966337186
+      }
+    },
+    {
+      "probability": 0.9,
+      "activity_A3_inv": 0.0007242739529786025,
+      "change_pct": 2.98464842675105,
+      "delta_mu_J_mol": 25.40964166946077,
+      "d_probability_d_log_activity": 7.299698897981585,
+      "SE": {
+        "activity_A3_inv": 6.623969096173625e-07,
+        "change_pct": 0.09418634009322364,
+        "delta_mu_J_mol": 0.7901513783025876,
+        "d_probability_d_log_activity": 0.009512540294215355
+      }
+    }
+  ]
+}

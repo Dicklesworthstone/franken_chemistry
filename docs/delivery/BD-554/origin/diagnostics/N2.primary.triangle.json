@@ -1,0 +1,85 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.pair.triangle.v1",
+  "species": "N2",
+  "grid": "primary",
+  "B3_unit": "cm6/mol2",
+  "rows": [
+    {
+      "T_K": 109.05041477749491,
+      "radial_points": 1400,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 2.8931374135350842e-06,
+      "closure": 1831.0874502828758,
+      "independent_edges": -3846.0195018669883,
+      "shared_rotors": -3169.568842666481,
+      "rotation_correction": 676.4506592005076,
+      "scramble_SE": 28.21685284287385
+    },
+    {
+      "T_K": 109.05041477749491,
+      "radial_points": 2800,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 2.55572884246611e-07,
+      "closure": 1831.0874502828758,
+      "independent_edges": -3846.0333305129047,
+      "shared_rotors": -3172.260406155686,
+      "rotation_correction": 673.7729243572192,
+      "scramble_SE": 28.52854736803683
+    },
+    {
+      "T_K": 171.06128709196213,
+      "radial_points": 1400,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 1.26598102012127e-06,
+      "closure": 1735.8231494533325,
+      "independent_edges": 1811.6575970331621,
+      "shared_rotors": 1988.0956821598413,
+      "rotation_correction": 176.43808512667903,
+      "scramble_SE": 9.511868341072997
+    },
+    {
+      "T_K": 171.06128709196213,
+      "radial_points": 2800,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 1.267936825893862e-07,
+      "closure": 1735.8231494533325,
+      "independent_edges": 1811.6529780755131,
+      "shared_rotors": 1987.8469100713671,
+      "rotation_correction": 176.19393199585372,
+      "scramble_SE": 9.364087275405344
+    },
+    {
+      "T_K": 300.0,
+      "radial_points": 1400,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 5.801491842535995e-07,
+      "closure": 1589.9684383345561,
+      "independent_edges": 1202.5950757320936,
+      "shared_rotors": 1263.9852447922206,
+      "rotation_correction": 61.390169060126986,
+      "scramble_SE": 2.747241999979482
+    },
+    {
+      "T_K": 300.0,
+      "radial_points": 2800,
+      "replicate_count": 8,
+      "samples_per_rep": 65536,
+      "B2_drift_cm3_mol": 6.344283186170184e-08,
+      "closure": 1589.9684383345561,
+      "independent_edges": 1202.5929044967968,
+      "shared_rotors": 1263.890140169936,
+      "rotation_correction": 61.2972356731392,
+      "scramble_SE": 2.7130627419457274
+    }
+  ],
+  "writes_to_chemdb": false,
+  "post_reveal": true
+}

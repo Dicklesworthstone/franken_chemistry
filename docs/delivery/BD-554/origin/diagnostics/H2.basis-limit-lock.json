@@ -1,0 +1,206 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.basis-limit-lock.v1",
+  "retrospective": true,
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "sources": {
+    "H2.qz.json": "e039d7a7c8a3d15a666cf5265c27aa87b22e4df1736f96db5feddb515aa57fd3",
+    "H2.5z.json": "8481309119f9758c92e0c67377af7b8b1c8c325d01f2cb2ea2e8f52b76826a44",
+    "H2.cc-tz.json": "4cf269dcb565b132e6e38f82520ab471c58bade67e252e2e9a2ea64773aae0a1",
+    "H2.well.json": "a35aad8a6b42ec7bdf0519c23e0901015de7776c638af2fb23e2c5c17e51f58b",
+    "H2.stretch-basis-score.json": "af3f604601f15146560e079dbf1eaaf4032fafc29fc8225044220a83e9a11252",
+    "H2.stretch-basis-paths.json": "5b04abde2fce70cec7ecf01c58d30019a81673657df24f3f2128b61a746e9d8b",
+    "H2.asymptote-score.json": "698b9ccace32d9d23a51ee607c91d9357786a164293c9227d48c599b8c85bc95",
+    "H2.matched-tail.json": "9942f064fdc964fe64fe49766945bb974823a00b30ab47e27d80c7ef31910f21"
+  },
+  "T_K": [
+    100,
+    150,
+    200,
+    250,
+    300,
+    400
+  ],
+  "inner": [
+    [
+      8601000,
+      8601001,
+      8601002,
+      8601003,
+      8601004,
+      8601005,
+      8601006,
+      8601007
+    ],
+    [
+      8601100,
+      8601101,
+      8601102,
+      8601103,
+      8601104,
+      8601105,
+      8601106,
+      8601107
+    ],
+    [
+      8601200,
+      8601201,
+      8601202,
+      8601203,
+      8601204,
+      8601205,
+      8601206,
+      8601207
+    ],
+    [
+      8601300,
+      8601301,
+      8601302,
+      8601303,
+      8601304,
+      8601305,
+      8601306,
+      8601307
+    ],
+    [
+      8601400,
+      8601401,
+      8601402,
+      8601403,
+      8601404,
+      8601405,
+      8601406,
+      8601407
+    ],
+    [
+      8601500,
+      8601501,
+      8601502,
+      8601503,
+      8601504,
+      8601505,
+      8601506,
+      8601507
+    ]
+  ],
+  "outer": [
+    [
+      7123000,
+      7123001,
+      7123002,
+      7123003,
+      7123004,
+      7123005,
+      7123006,
+      7123007
+    ],
+    [
+      7123100,
+      7123101,
+      7123102,
+      7123103,
+      7123104,
+      7123105,
+      7123106,
+      7123107
+    ],
+    [
+      7123200,
+      7123201,
+      7123202,
+      7123203,
+      7123204,
+      7123205,
+      7123206,
+      7123207
+    ],
+    [
+      7123300,
+      7123301,
+      7123302,
+      7123303,
+      7123304,
+      7123305,
+      7123306,
+      7123307
+    ],
+    [
+      7123400,
+      7123401,
+      7123402,
+      7123403,
+      7123404,
+      7123405,
+      7123406,
+      7123407
+    ],
+    [
+      7123500,
+      7123501,
+      7123502,
+      7123503,
+      7123504,
+      7123505,
+      7123506,
+      7123507
+    ]
+  ],
+  "effective_A": 0.7526460677348575,
+  "odd_fraction": 0.75,
+  "samples": 8192,
+  "slices": [
+    16,
+    32,
+    64
+  ],
+  "molecular_g_mol": 2.014552935266639,
+  "cutoff_A": 19.0,
+  "powers": {
+    "primary": 3,
+    "slow": 2.5,
+    "fast": 3.5
+  },
+  "methods": [
+    "finite",
+    "primary",
+    "slow",
+    "fast",
+    "mp2",
+    "increment",
+    "total_mp2"
+  ],
+  "joins_A": [
+    11.0,
+    14.0,
+    16.0
+  ],
+  "matched": [
+    "finite",
+    "primary",
+    "slow",
+    "fast"
+  ],
+  "limits": {
+    "baseline": 1e-10,
+    "slices": 0.05,
+    "switch": 0.05,
+    "join": 0.001,
+    "change_100": [
+      -1.5,
+      -0.2
+    ]
+  },
+  "time_limit_s": 720,
+  "rules": [
+    "Rigid MP2 correlation 4/5 and CCSD(T) minus MP2 increment 3/4. Fix 5Z RHF and all bond responses.",
+    "At power 3 also move each step alone and test continuing total MP2 with the increment.",
+    "Positive finite cutoff and negative primary cutoff and three continued matched estimates at 100 K.",
+    "Primary matched minus finite matched at 100 K inside the change interval. Other matched temperatures positive.",
+    "At every temperature the isolated MP2 decrease exceeds the absolute increment change.",
+    "Use three sampling SE on all comparisons. No empirical selection or assertion of convergence."
+  ]
+}

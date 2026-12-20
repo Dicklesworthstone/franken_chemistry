@@ -1,14 +1,14 @@
 {
   "adr": "ADR-050",
   "bead": "BD-350",
-  "commit": "dd4e6d2bee541030b61ec22acb12e636f8a6ac68",
+  "commit": "83ea7f32a195dd9889f1a4b64aa963cf8003fefb",
   "conversion_table": "crates/fchem-claim/data/slot_conversions.toml",
   "conversion_table_blake3": "b3:6ee4395d09495e3a46366de7238514057ba98855fbb443d00bb101853b47c75a",
   "crate": "fchem-claim",
-  "date": "2026-12-14",
-  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot_dd4e6d2.jsonl",
-  "e2e_log_blake3": "b3:ae3f30ff439ec0313aa049f5f5dece8bb1756e5e6b23d887803507c1b30f63b1",
-  "execution_input_digest": "b3:43adb9728c5d5b0c1cf9586ff229f16ea417831db4eb768b305c9e40916180a0",
+  "date": "2026-12-20",
+  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot_83ea7f3.jsonl",
+  "e2e_log_blake3": "b3:c2466fc83d57b77a5f0edfa1c8be30904c98039c6fadb6ab7f96db6f52a36262",
+  "execution_input_digest": "b3:eb5eb234734ec82f10dd23e66f7319a534cfda340f0e842bf5113304be10fee2",
   "fallback": "Equal-unit substitution refuses FCHEM-RUNG-SLOT-SEMANTICS; gate stays red (§12.2, §12.7, §50.2)",
   "gates": [
     {
@@ -92,12 +92,13 @@
   "gf_70_fixture": "crates/fchem-claim/tests/fixtures/gf_70_constrained_film.toml",
   "gf_70_fixture_blake3": "b3:f03b70c020feb50deea1c80be0b13332d8e0158bac06cb56dabb76ea737e1635",
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
-  "log": "docs/delivery/BD-350/log_dd4e6d2.jsonl",
-  "log_blake3": "b3:7f28de4b7468c8bc6d2c57820d768795e9198300da8c8772d42964d13c091f78",
+  "log": "docs/delivery/BD-350/log_83ea7f3.jsonl",
+  "log_blake3": "b3:ad9f95ccb74248cc31b467daf4948a15ec0f3e05059bb7d761ac93fe32231c7e",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30152259505491481",
+  "rch_clippy_job": "rch run finished 2026-12-20T06:10:10Z",
   "rch_jobs": [
-    "j-30152259505491566"
+    "rch run finished 2026-12-20T06:07:52Z",
+    "rch run finished 2026-12-20T06:10:19Z"
   ],
   "schema": "fchem.gate-arm-record.v1"
 }

@@ -2,29 +2,29 @@
 
 - **Gate ID:** `G-RUNG-09` (extended by `BD-350.01` / `BD-350.03`; plan §12.2, §12.4, §12.7, §50.0, §50.2; **INV-RUNG-01**, **INV-RUNG-50**)
 - **Owning Crate & Bead:** `xtask check-slots` (conformance owner `fchem-claim`, `BD-350.01` & `BD-350.09`; `WP-10`, M1)
-- **Candidate Revision:** `dd4e6d2bee541030b61ec22acb12e636f8a6ac68`
-- **Source comparison:** RCH ran from the dirty f0aefa8 checkout. All registered execution inputs, root crates, xtask, registries, journey data and root lock matched the named revision byte for byte. The annex, tracker and heating replay are outside these gates.
-- **Verified Execution-Input Digest:** `b3:43adb9728c5d5b0c1cf9586ff229f16ea417831db4eb768b305c9e40916180a0`
-- **Date:** `2026-12-14`
-- **Outcome:** `PASS` (candidate-bound to `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` and execution-input digest `b3:43adb9728c5d5b0c1cf9586ff229f16ea417831db4eb768b305c9e40916180a0`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves the gate `PENDING` per §50.0)
+- **Candidate Revision:** `83ea7f32a195dd9889f1a4b64aa963cf8003fefb`
+- **Source comparison:** The run used a clone at the named revision. Every registered execution input equals the file at `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` byte for byte.
+- **Verified Execution-Input Digest:** `b3:eb5eb234734ec82f10dd23e66f7319a534cfda340f0e842bf5113304be10fee2`
+- **Date:** `2026-12-20`
+- **Outcome:** `PASS` (candidate-bound to `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` and execution-input digest `b3:eb5eb234734ec82f10dd23e66f7319a534cfda340f0e842bf5113304be10fee2`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves the gate `PENDING` per §50.0)
 - **New Lint Rules Enforced:**
   - `G-RUNG-09/missing-semantics` (`BD-350.01`): every registered `[[slot]]` in `slots.toml` must carry a valid §12.2 `SlotSemantics` (`mechanical`, `diffusion`, `source`, `tensor`, or `scalar`); omitting or mangling `semantics` fails `xtask check-slots` (exit `1`) and blocks merge.
   - `G-RUNG-09/incompatible-admission` (`BD-350.03`): an `[[admission]]` offering unequal `offered_semantics` without a matching registered §12.3 conversion row in `crates/fchem-claim/data/slot_conversions.toml` fails `xtask check-slots` (exit `1`).
 - **Scheduled ledger handoff:** To be ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait).
-- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-350/gate_evidence.json` (`b3:c0401bf21c2cba89bc16b65f464dc548abc6d88fca06372945358db79089aa16`)
-- **Gate tests:** j-30152259505491566 passed all 57 producer tests across 13 targets, including all 16 check_slots tests and the live registry. The two tests of the resulting records run separately.
+- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-350/gate_evidence.json` (`b3:b58d11ca05c27d4875b791b6823f0c04fe02e31169940cee3183a656208459d0`)
+- **Gate tests:** rch run finished 2026-12-20T06:10:19Z passed the `fchem-claim` arms and rch run finished 2026-12-20T06:07:52Z passed `xtask/tests/check_slots.rs`. The tests of the records themselves run after this file is written.
 
 ## `last_run` Receipt (§50.0)
 
 | Field | Value |
 |---|---|
-| `commit` | `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` |
-| `date` | `2026-12-14` |
-| `gate_rev` | `dd4e6d2bee541030b61ec22acb12e636f8a6ac68` |
-| `execution_input_digest` | `b3:43adb9728c5d5b0c1cf9586ff229f16ea417831db4eb768b305c9e40916180a0` |
-| `contract_blake3` | `b3:c6314ebb86dc615539d74ad3b29a3bf785ca5d985a4548c8a8d569da3869587f` (`crates/fchem-claim/CONTRACT.md`) |
+| `commit` | `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` |
+| `date` | `2026-12-20` |
+| `gate_rev` | `83ea7f32a195dd9889f1a4b64aa963cf8003fefb` |
+| `execution_input_digest` | `b3:eb5eb234734ec82f10dd23e66f7319a534cfda340f0e842bf5113304be10fee2` |
+| `contract_blake3` | `b3:643c5d560082eacb4215d8c1be588c593816fe98f5ee26b536495888b9c0053c` (`crates/fchem-claim/CONTRACT.md`) |
 | `scope` | `xtask check-slots G-RUNG-09/missing-semantics and G-RUNG-09/incompatible-admission lint extension` |
-| `run_env` | rch Linux x86_64 vmi1264463, nightly-2026-08-31, RULE 1.1 cooperative limits |
+| `run_env` | an rch worker, Linux x86_64, nightly-2026-08-31, RULE 1.1 cooperative limits |
 | `outcome` | `PASS` |
 
 ## Two-Direction Extension Arm (CGR-06; §48.2; §50.2)
