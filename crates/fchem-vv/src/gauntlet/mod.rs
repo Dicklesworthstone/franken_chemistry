@@ -10,12 +10,16 @@
 
 pub mod asymptotic;
 pub mod binomial;
+pub mod clusters;
 pub mod det;
 pub mod floor;
 pub mod lint;
 pub mod oc_envelope;
 pub mod oracle;
+pub mod pooling;
 pub mod register;
+pub mod scores;
+pub mod spread;
 pub mod tolerances;
 pub mod toml;
 

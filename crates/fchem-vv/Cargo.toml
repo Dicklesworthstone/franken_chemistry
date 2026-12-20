@@ -220,5 +220,55 @@ required-features = ["gauntlet"]
 name = "liveness_cli"
 required-features = ["gauntlet"]
 
+# BD-559.01: BetweenSourceSpread, ModelResidual and UnresolvedDiscrepancy kept out of MeasurementModel.
+[[test]]
+name = "bd_559_spread"
+required-features = ["gauntlet"]
+
+# BD-559.02: Use rules — spread as measurement uncertainty refuses FCHEM-DATA-SPREAD-AS-UNCERTAINTY.
+[[test]]
+name = "bd_559_use_rules"
+required-features = ["gauntlet"]
+
+# BD-559.03: Registered hierarchical pooling over dependence groups and transfer conditions.
+[[test]]
+name = "bd_559_pooling"
+required-features = ["gauntlet"]
+
+# BD-559.04: G-DATA-98 arm (a) — ten copies of one biased table.
+[[test]]
+name = "g_data_98_a"
+required-features = ["gauntlet"]
+
+# BD-559.05: G-DATA-98 arm (b) — two DSC scan rates without transfer model.
+[[test]]
+name = "g_data_98_b"
+required-features = ["gauntlet"]
+
+# BD-559.06: G-DATA-98 arm (c) — between-lab component requires identifying design.
+[[test]]
+name = "g_data_98_c"
+required-features = ["gauntlet"]
+
+# BD-559.07: E2e MVC-0 item 1 alkane fixture manifest census.
+[[test]]
+name = "e2e_mvc0_alkanes"
+required-features = ["gauntlet"]
+
+# BD-158.01: Closed-form CRPS, Winkler interval and Brier proper scores.
+[[test]]
+name = "bd_158_proper_scores"
+required-features = ["gauntlet"]
+
+# BD-158.02: Propriety of CRPS, Winkler interval and Brier scores + planted improper scores.
+[[test]]
+name = "propriety"
+required-features = ["gauntlet"]
+
+# BD-158.03: Deterministic transitive-closure dependence-block freezing and grouped-split enforcement.
+[[test]]
+name = "bd_158_clusters"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true
