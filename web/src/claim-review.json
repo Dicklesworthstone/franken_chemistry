@@ -1,6 +1,6 @@
 {
   "fig-hero": "9d6c1619e214007abb2f98c61840446b5d5f4e2772442100dacde57ebf288727",
-  "web/wasm/pkg/engine.wasm": "86d8aedf96d9b76e84fc609423454dc81618c7c84d129f1133967a7b17d1cff2",
+  "web/wasm/pkg/engine.wasm": "08408c2e4f27c1cd12de016581cab570c3f1556c974e740164b303651df44371",
   "web/src/figures/engine.ts": "9b1ecfc799d9d67e1df705acea22f32f57db9f1fd6e234ffc41caebd40ecf294",
   "web/src/figures/shared.ts": "001a612c361b704deaaecebca9a493dce0268a43674c183d013c86e35e5586ae",
   "web/src/figures/receipt.ts": "e81cf96cc8a0ee63027d3f267cf666dbb18eed9e114feb116f4f6cd15ee5d3e7",

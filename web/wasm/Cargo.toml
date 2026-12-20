@@ -1,3 +1,5 @@
+cargo-features = ["trim-paths"]
+
 [package]
 name = "fchem-web"
 version = "0.1.0"
@@ -38,6 +40,9 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
+# Panic locations name sources by package, not by the builder's directories, so every checkout and rch worker
+# builds the same module (fc-bd-001-hwyd4; src/wasm.ts adds the crate-identity half).
+trim-paths = "all"
 strip = true
 debug = false
 overflow-checks = true

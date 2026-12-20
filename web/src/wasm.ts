@@ -50,6 +50,13 @@ const cargo = [
   "wasm32-unknown-unknown",
   "--manifest-path",
   manifest,
+  // Path-independent identities for the crates/fchem-* crates (see the script), so every checkout builds the same
+  // module. Cargo leaves the wrapper out of its fingerprint, so the cfg (read by no code) keeps it from reusing a
+  // crate compiled without the wrapper.
+  "--config",
+  'build.rustc-wrapper="web/wasm/stable-metadata.sh"',
+  "--config",
+  'build.rustflags=["--cfg", "fchem_stable_metadata"]',
 ];
 // Run from the repo root so the shim syncs crates/fchem-* alongside the bridge.
 await sh(cargo, repo, { RCH_SYNC_TIMEOUT_MS: "400000", CARGO_TARGET_DIR: targetDir });
