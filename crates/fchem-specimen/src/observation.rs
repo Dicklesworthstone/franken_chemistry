@@ -12,6 +12,14 @@
 //! `PhysicalMeasurementEventId` (BD-555, M1) are typed 32-byte id fields here, required on every observation; the
 //! intermediate `ProvenanceStep`s and their roles are BD-557's (M1), so only the chain's root is carried.
 
+// BD-453.01 / .02: target-scoped MeasurementModel, UncertaintyComponent, ComponentKind, ReferenceScope,
+// AnchorObservationRef, and C128 decomposition/variance formulas (§8.4, INV-ID-05).
+pub mod measurement;
+// BD-557.01: ProvenanceStep, StepInput, StepReceipt, six TransformRoles, §36.8 role table and origin map.
+pub mod provenance;
+// BD-453.03: scope-follows-budget evaluator and ER-E1 declared brackets (G-ID-04, OPEN-ID-04).
+pub mod scope;
+
 use crate::refusal::{Error, Refusal, Result};
 use crate::specimen::{SpecimenId, SpecimenRef};
 use crate::{Hash32, blank, undecodable};
@@ -258,6 +266,22 @@ impl ObservationRef {
     /// `fchem.observation.<hex64>`.
     pub fn pack_safe(&self) -> String {
         self.id().pack_safe()
+    }
+
+    /// Mark this observation as an anchor with its mandatory [`measurement::MeasurementModel`] (INV-ID-05; §8.4).
+    pub fn into_anchor(
+        self,
+        model: measurement::MeasurementModel,
+    ) -> Result<measurement::AnchorObservationRef> {
+        measurement::AnchorObservationRef::new(self, measurement::AnchorRole::Anchor, model)
+    }
+
+    /// Mark this observation as a reference with its mandatory [`measurement::MeasurementModel`] (INV-ID-05; §8.4).
+    pub fn into_reference(
+        self,
+        model: measurement::MeasurementModel,
+    ) -> Result<measurement::AnchorObservationRef> {
+        measurement::AnchorObservationRef::new(self, measurement::AnchorRole::Reference, model)
     }
 }
 

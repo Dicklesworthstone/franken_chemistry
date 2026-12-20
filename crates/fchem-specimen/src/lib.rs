@@ -37,14 +37,34 @@ pub use interpretation::{
     EnsembleRef, InterpretationAssertion, InterpretationRevision, InterpretationRevisionId,
     InterpretationStore, ObservationRefId,
 };
+pub use observation::measurement::{
+    self, AnchorObservationRef, AnchorRole, CalibrationRegime, ComponentKind,
+    DecomposedReproducibility, DispersionInput, IndependenceGroupId, LabId, MeasurementModel,
+    MethodId, ReferenceScope, SigmaSource, TransferCondition, UncertaintyComponent,
+    UncertaintySourceId, VarianceEstimate, accept_as_sigma, c128_l_lab_mean, c128_single_lab_mean,
+    c128_single_new, decompose_reproducibility,
+};
+pub use observation::provenance::{
+    self, AnalyticalRecordId, AssumptionId, CardRefId, EvidenceEligibility, MappedClaimOrigin,
+    MeasurementModelRef, OriginBy, OriginContext, OriginMapping, ProvenanceStep, ProvenanceStepId,
+    RoleDestination, RoleTableEntry, StepInput, StepReceipt, StepReceiptKind, TransformRole,
+    measurement_model_ref,
+};
+pub use observation::scope::{
+    self, ClaimScope, DeclaredBracket, EvidenceRungTarget, REQUIRED_SAME_LAB_COMPONENTS,
+    ScopeDecision, evaluate_reference_scope, has_identified_between_lab_transfer,
+    missing_same_lab_components,
+};
 pub use observation::{
     Censoring, ChainRoot, ObservationDraft, ObservationRef, OfferedRoot,
     PhysicalMeasurementEventId, RightsRecordId,
 };
 pub use refusal::{Error, Refusal, RefusalCode, Result};
 pub use specimen::{CandidateDesign, SpecimenId, SpecimenRef, VirtualSpecimen};
-/// Re-exported so a consumer that may not depend on `fchem-registry` directly (such as the `fchem-vv` journey target)
-/// can name the recipe, route and phase-state types passed into `SpecimenRef` and `SpecimenRef::material_state`.
+/// Re-exported so a consumer that may not depend on `fchem-registry` directly (such as the `fchem-vv` journey target
+/// or `fchem-claim` tests) can name the recipe, route, phase-state, and estimand types passed into `SpecimenRef` and
+/// `MeasurementModel`.
+pub use fchem_registry::estimand::EstimandId;
 pub use fchem_registry::{FormulationId, MaterialState, MaterialStateKind, PhaseTag, ProcessRouteId};
 
 use fchem_elements::codec::{Decoder, Encoder, Field};

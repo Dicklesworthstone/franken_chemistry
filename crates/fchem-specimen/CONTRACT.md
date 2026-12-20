@@ -67,6 +67,15 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
   `RightsRecordId` (kind `rights-record`), `PhysicalMeasurementEventId` (kind `measurement-event`) and the
   `ChainRoot` (`LabAcquisition`, `ReportedEvent`, `EvaluatedReference`). Built from `ObservationDraft`, whose
   `OfferedRoot` may also be a `SimulatedTrace`, which `ObservationRef::new` refuses.
+  `observation::measurement` (BD-453.01 / .02; §8.4, INV-ID-05) attaches a mandatory target-scoped `MeasurementModel`
+  (`estimand`, `method`, `lab`, `independence_group`, `components`, `scope`, `n_replicates`, `calibration_regime`),
+  `UncertaintyComponent` (`kind`, `value`, `dof`, `source`, `transfer`), the six `ComponentKind`s, and
+  `ReferenceScope` (`SameLab` / `CrossLab`) to every anchor or reference `ObservationRef` via `AnchorObservationRef`,
+  refusing duplicate `UncertaintySourceId`s with `FCHEM-CLM-SOURCE-DOUBLE-COUNT` (BD-452), and provides the C128
+  decomposition and shared-`u_cal` variance algebra. `observation::scope` (BD-453.03; G-ID-04, OPEN-ID-04) evaluates
+  scope-follows-budget rules (`FCHEM-ID-REFERENCE-SCOPE`, `FCHEM-CLM-UNSTATED-UNCERTAINTY`, ER-E1 `DeclaredBracket`).
+  `observation::provenance` (BD-557.01; §36.8, ADR-094) defines `ProvenanceStep`, `StepInput`, `StepReceipt`, the six
+  `TransformRole`s, the §36.8 role table (with ED-10 no-silent-scoring flags), and the origin map.
 - `refusal::Refusal` (code, reason, `next_actions`) and `refusal::Error` (`Refused`, `SimulatedRoot`,
   `OutOfDomain`) with `code()` and `repair()`.
 - `interpretation::InterpretationRevision` (kind `interp`, BD-552.04): unchanged `SpecimenId`, a
@@ -109,7 +118,9 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
 | `FCHEM-ID-MISSING-AXIS` | A blank lot, geometry, cut label, medium, solver name or version, age reference, schema or reservoir name; a virtual specimen with no solver or no seed; an observation with no rights record or measurement event, or a blank method, revision or instrument | State the missing value; a virtual specimen names every solver version and its seed |
 | `FCHEM-PROT-NO-CONDITIONING` | A virtual specimen built with no conditioning stage or an empty one (§24.1) | Add the conditioning segments the protocol prescribes |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes (the shared codec's code): an unknown tag, a non-`ChainRoot` observation root, a root checkpoint at depth ≠ 0, trailing bytes | Supply encoder-produced bytes |
-| `FCHEM-ID-REFERENCE-SCOPE` | Not raised yet: arrives with BD-453 (M1, G-ID-04) | — |
+| `FCHEM-ID-REFERENCE-SCOPE` | `decompose_reproducibility` offered `sigma_R < sigma_r` (undefined between-lab variance; BD-453.02), or a reference lacking an identified between-lab component / `TransferCondition` for cross-lab scope (BD-453, G-ID-04) | Supply an interlaboratory study with `sigma_R >= sigma_r` and a registered `TransferCondition`, or stay at `SameLab` scope |
+| `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | Two `UncertaintyComponent` entries in one `MeasurementModel` share an `UncertaintySourceId` (BD-452 / BD-453.01) | Keep each named uncertainty source once per `MeasurementModel` |
+| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | Incomplete `MeasurementModel` budget offered for ER-V (A6) or for ER-E1 without a `DeclaredBracket` (BD-453.03; G-ID-04) | Complete all four same-lab components (`Repeatability`, `Calibration`, `SpecimenHeterogeneity`, `SystematicCorrection`), or supply an ER-E1 `DeclaredBracket` |
 
 Two errors carry no §29.6 code, because §29.6 lists none for them: `Error::SimulatedRoot` (NL-05: a synthetic
 specimen or a simulated trace offered as an observation root; repair: measure a physical specimen) and
@@ -138,6 +149,10 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `ObservationRef::new`, accessors, `matdb_id`, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `EnsembleRef::new`, accessors, `InterpretationAssertion` field codec | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
 | `InterpretationRevision::new`, accessors, `id`, its codec | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
+| `MeasurementModel::{new, canonical_encode, canonical_decode, canonical_content_hash, structural_identity_hash}`, `AnchorObservationRef::{new, canonical_encode, canonical_decode}` (`BD-453.01`) | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `decompose_reproducibility`, `c128_single_new`, `c128_single_lab_mean`, `c128_l_lab_mean`, `MeasurementModel::compile_c128_l_lab_mean`, `accept_as_sigma` (`BD-453.02`) | EmpiricalEstimate | n/a (closed-form C128 balanced random-effects algebra; binary64 rounding) | same-isa | none | cross-ISA arm not measured |
+| `evaluate_reference_scope`, `missing_same_lab_components`, `has_identified_between_lab_transfer` (`BD-453.03`) | ExactValue | n/a (exact scope/completeness predicates + C128 compile) | same-isa | none | cross-ISA arm not measured |
+| `ProvenanceStep::{new, canonical_encode, canonical_decode}`, `TransformRole::{role_table_entry, origin_mapping}`, `measurement_model_ref` (`BD-557.01`) | ExactValue | n/a (exact canonical BLAKE3 step identity and §36.8 role/origin maps) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `InterpretationStore::insert_specimen`, `insert_observation`, `insert_revision` | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
 | `InterpretationStore::specimen`, `observation`, `revision`, `live_revisions`, record counts, `seal` | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
 
@@ -179,6 +194,10 @@ Live arms:
 |---|---|---|---|
 | G-ID-01 order-reversal identity (BD-045.05) | Additive dose used as identity | `g_id_01_order::g_id_01_planted_arm_additive_dose_identity_fails` | `g_id_01_order::g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys` |
 | G-ID-06 state distinctness (BD-045.06) | A specimen cut changes `MaterialStateId` | `g_id_06_state::g_id_06_planted_arm_specimen_cut_in_material_state_fails` | `g_id_06_state::g_id_06_honest_arm_specimen_cut_and_exposure_never_enter_material_state` |
+| G-ID-04 same-lab vs arbitrary-lab (BD-453.04) | Planted `scope-overreach` admits arbitrary-lab transfer from same-lab budget | `g_id_04_scope::g_id_04_planted_arm_scope_overreach_fails` | `g_id_04_scope::g_id_04_honest_arm_same_lab_admitted_and_arbitrary_lab_refused` |
+| G-ID-04 σ_R decomposition (BD-453.04) | Planted `sigma-readd` adds reported `σ_R` to `σ_r²` | `g_id_04_scope::g_id_04_planted_arm_sigma_readd_fails` | `g_id_04_scope::g_id_04_honest_arm_sigma_r_decomposes_to_8_28_k_without_readd` |
+| G-ID-04 shared calibration (BD-453.05) | `PD-175`: shared calibration offset averaged away over labs | `g_id_04_bracket::g_id_04_planted_arm_pd175_shared_calibration_averaged_away_fails` | `g_id_04_bracket::g_id_04_honest_arm_shared_calibration_never_falls_below_u_cal` |
+| G-ID-04 bracket ER-V vs ER-E1 (BD-453.05) | Planted `bracket-bypass` admits incomplete budget for ER-V | `g_id_04_bracket::g_id_04_planted_arm_bracket_bypass_for_er_v_fails` | `g_id_04_bracket::g_id_04_honest_arm_incomplete_budget_refused_er_v_and_bracketed_er_e1` |
 
 Unit, property and e2e tests: `tests/specimen.rs` (BD-045.01: hashed fields, refusals, 1,000-case round trip and C1
 replay), `tests/exposure_history.rs` (BD-045.02: fields, B4 pair, refusals, 1,000-case reorder metamorphic test),

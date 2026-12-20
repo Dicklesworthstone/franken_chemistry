@@ -16,8 +16,18 @@ pub enum RefusalCode {
     /// `FCHEM-ID-HISTORY-MISMATCH`: a checkpoint chain that does not match the specimen and ordered history it is
     /// offered with (BD-045.03 default).
     HistoryMismatch,
+    /// `FCHEM-ID-REFERENCE-SCOPE`: a reference uncertainty model lacks an identified between-lab component or
+    /// valid `TransferCondition` for the requested scope, including undefined `sigma_R < sigma_r` decomposition
+    /// (§8.4; BD-453).
+    ReferenceScope,
     /// `FCHEM-PROT-NO-CONDITIONING`: a virtual specimen without a conditioning stage (§24.1).
     NoConditioning,
+    /// `FCHEM-CLM-SOURCE-DOUBLE-COUNT`: two uncertainty components in one [`crate::MeasurementModel`] share an
+    /// `UncertaintySourceId` (BD-452 / BD-453.01 double-count rule; §6.7, §8.4).
+    SourceDoubleCount,
+    /// `FCHEM-CLM-UNSTATED-UNCERTAINTY`: an incomplete [`crate::MeasurementModel`] budget offered for ER-V
+    /// (or for ER-E1 without a declared bracket) (A6; §7.2, §8.7 G-ID-04; BD-453.03).
+    UnstatedUncertainty,
     /// Malformed canonical bytes or an identity shorter than 32 bytes, with the shared codec's code.
     Codec(fchem_elements::RefusalCode),
 }
@@ -28,7 +38,10 @@ impl RefusalCode {
         match self {
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
             Self::HistoryMismatch => "FCHEM-ID-HISTORY-MISMATCH",
+            Self::ReferenceScope => "FCHEM-ID-REFERENCE-SCOPE",
             Self::NoConditioning => "FCHEM-PROT-NO-CONDITIONING",
+            Self::SourceDoubleCount => "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
+            Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
             Self::Codec(code) => code.as_str(),
         }
     }
