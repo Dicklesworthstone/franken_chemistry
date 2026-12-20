@@ -1,6 +1,8 @@
 /** Companion to the study archive. These follow-ups do not add trials to TRIALS.toml. */
 import { blob } from "./layout";
 import { icon, title } from "./parts";
+import { phaseComparison } from "./phase-comparison";
+import { hydrogenComparison } from "./hydrogen";
 
 const notes = (path: string, label: string) => `<a href="${blob("docs/delivery/BD-554/" + path)}">${label}${icon("out")}</a>`;
 
@@ -244,6 +246,8 @@ function heatChart() {
 const topics = [
   ["isotopes", "Isotope labels"],
   ["gases", "Gas mixtures"],
+  ["nitrogen", "Nitrogen phases"],
+  ["hydrogen", "Hydrogen gas"],
   ["melting", "Heat indicators"],
   ["cooling", "Cooling inserts"],
   ["transfer", "Transfer tests"],
@@ -309,6 +313,9 @@ export function fieldNotes() {
     ${meterExperiment()}
     <p class="rn-links">${notes("gas/README.md","Six papers and scores")}${notes("gas/PROTOCOL.md","Sound forecast protocol")}${notes("gas/forecast.py","Gas calculation")}<a href="/research/estimates.json" download>Blend estimates · JSON${icon("down")}</a><a href="/notebook/acoustic/">Earlier liquid acoustics${icon("right")}</a></p>
   </section>
+
+  ${phaseComparison()}
+  ${hydrogenComparison()}
 
   <section id="melting" aria-labelledby="melting-title">
     <div class="rn-split"><div class="rn-copy">

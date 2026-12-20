@@ -87,7 +87,7 @@ const AUDIENCES: [who: string, glyph: Icon, tone: string, blurb: string, before:
     "The command examples return JSON, including typed refusal codes and next actions.",
     [
       ["Try the browser command examples", "#agent"],
-      [`${codes.size} refusal codes an agent can branch on`, "#codes"],
+      [`Inspect examples from ${codes.size} refusal codes in the Rust source`, "#codes"],
       ["Controls and foils that expose false positives", "#foils"],
       ["Budgets that fit one machine: 16 GiB, 8 cores, an hour", "#stack"],
     ],

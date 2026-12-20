@@ -301,7 +301,7 @@ const ROLES: { id: string; who: string; glyph: Icon; tone: string; promise: stri
     promise: "An interface made for software: one JSON line per call, and refusals an agent can act on.",
     steps: [
       ["Call the calculators from the browser and read their JSON responses", "live", "Live on the home page", "/#agent"],
-      [`Branch on ${codes.size} typed refusal codes, each with next actions`, "live", "Catalogued on the home page", "/#codes"],
+      ["Read the refusal code and next action for an ambiguous reaction", "live", "Try “Two reactions in one”", "/#try"],
       ["Test an agent’s verdicts against planted foils that reward shortcuts", "recorded", "Recorded coating journey", "/#foils"],
       ["Screen hundreds of polyols with group-contribution Tg, ranked beside a null comparator", "planned", "Milestone M1", ref("5")],
     ],
@@ -460,7 +460,7 @@ function company(d: ReturnType<typeof usesData>) {
     ["world", String(d.imports), "imports in the engine module", `The calculators are a ${engineKB} KiB WebAssembly module that imports nothing, so it cannot open a connection or read a file. It runs in your tab, and nothing you type into a calculator is sent anywhere.`],
     ["layers", "BLAKE3", "content addresses", "Molecules, ingredients, formulations, process routes and exposure histories are named by a hash of their content. Two sites holding the same ID hold the same record."],
     ["evidence", "Receipts", "on balances, doses and claims", "Balances carry a certificate, doses carry their arithmetic receipts, and an admitted claim carries a receipt beside the policy and the atomic-weight table it was checked against."],
-    ["cross", String(codes.size), "typed refusal codes", "When an answer would need a guess, the engine stops with a code and the next action, instead of returning a plausible number."],
+    ["cross", String(codes.size), "refusal codes in Rust", "This counts distinct codes in the source. Try a reaction with multiple possible balances to see how the browser reports the ambiguity."],
     ["check", `${crates.length}`, `Rust crates${safe === crates.length ? ", no unsafe code" : ""}`, `The workspace is pure Rust${safe === crates.length ? ", and every crate forbids unsafe code" : ""}. The same code runs in the browser and from the command line.`],
     ["test", "Audited", "tests that catch planted bugs", "A mutation audit plants small changes in the molar-mass code and checks that the tests notice. The report lists every change that survived, and why."],
   ];

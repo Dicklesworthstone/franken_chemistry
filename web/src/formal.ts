@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { root } from "./facts";
 
 const log = "docs/delivery/FW-59/log.jsonl";
-export const audit = log + "#L64";
+export const audit = log + "#L66";
 export const comparison = log + "#L62";
 export const reviewNotes = "docs/rigor/formal/REVIEW.md";
 

@@ -100,6 +100,38 @@
 .rn-gas .tk i, .rn-track .tk i { left: 0; }
 .rn-gas thead { font-size: .79rem; color: var(--muted); }
 .rn figure .rn-fine { margin-top: 1.1rem; }
+.rn-phase svg { display: block; width: 100%; margin-block: 1.1rem .4rem; }
+.rn-phase text { font: 500 16px var(--mono); fill: var(--muted); }
+.rn-phase .rn-curve-0 { color: var(--life); }
+.rn-phase .rn-curve-1 { color: var(--amber); }
+.rn-phase [data-phase-mark] { fill: currentColor; stroke: var(--ink); stroke-width: 1.5; }
+.rn-phase [data-phase-mark] :is(circle, rect) { fill: currentColor; }
+.rn-phase label, .rn-phase output span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .15rem 1rem;
+  font-size: .94rem;
+  padding-block: .3rem;
+}
+.rn-phase input { width: 100%; height: 2.75rem; accent-color: var(--life); cursor: pointer; }
+.rn-phase output span:last-child { border-top: 1px solid var(--line-2); margin-top: .5rem; padding-top: .7rem; }
+.rn-phase output b { font: 500 .9rem var(--mono); }
+.rn-hydrogen label:nth-of-type(n+4) { grid-row: 2; }
+.rn-hydrogen .rn-view { grid-row: 3; min-width: 0; margin-top: 1rem; }
+.rn-hydrogen .rn-key { margin-top: .4rem; }
+.rn-shift { margin-top: 1.2rem; }
+.rn-shift b { display: block; font: 500 .9rem/1.6 var(--mono); color: var(--life); }
+.rn-shift + .rn-shift b { color: var(--amber); }
+.rn-shift div { margin-top: .4rem; background: var(--line-2); height: .8rem; }
+.rn-shift i { display: block; height: 100%; margin-left: auto; background: var(--life); }
+.rn-shift + .rn-shift i { background: var(--amber); }
+.rn-hydrogen .rn-scale { display: flex; justify-content: space-between; margin-block: .4rem 1rem; }
+@media (max-width: 420px) {
+  .rn-phase text { font-size: 19px; }
+  .rn-phase output b { font-size: .84rem; }
+}
 .rn-heat { grid-template-columns: repeat(2, 1fr); }
 .rn-heat .rn-fine { grid-column: 1/-1; margin-top: .5rem; }
 .rn-heat .rn-key { margin-block: .6rem 2rem; }

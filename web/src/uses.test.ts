@@ -7,8 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkUses, usesLanding } from "./claims";
 import { layout, clashes, type Graph } from "./depict";
-import { recipeToml, rustAtBuild, wasmBytes } from "./facts";
-import { ask } from "./figures/console-view";
+import { codes, recipeToml, rustAtBuild, wasmBytes } from "./facts";
+import { ask, PRESETS } from "./figures/console-view";
 import { historyText } from "./figures/shared";
 import { balanced, CHARGE, fhtml, hill, INDUSTRIES, MOLECULES, REACTIONS, usesPage } from "./uses";
 
@@ -213,6 +213,21 @@ test("the molecule wall keeps reviewed hydrogen labels across symmetric layout t
   const altered = html.replace(">NH₂</text>", ">H₂N</text>");
   expect(altered).not.toBe(html);
   expect(() => checkUses(altered)).toThrow("/uses/#wall");
+});
+
+test("the refusal inventory and the browser example each have their own evidence", () => {
+  expect(page).toContain("refusal codes in Rust");
+  const preset = PRESETS.find(p => p.label === "Two reactions in one")!;
+  expect(page).toContain(`Try “${preset.label}”`);
+  const response = ask(e, preset.input);
+  expect(response.ok).toBeFalse();
+  const refusal = response.json!;
+  expect(refusal.code).toBe("FCHEM-ID-COMPOSITION-UNCLOSED");
+  expect(codes.has(refusal.code)).toBeTrue();
+  expect(response.html).toContain(refusal.code);
+  expect(response.html).toContain(refusal.next_actions[0]);
+  const html = "<main>" + usesLanding() + "</main>";
+  expect(() => checkUses(html.replace("refusal codes in Rust", "refusal codes in the browser"))).toThrow("/uses/#company");
 });
 
 test("the engine module imports nothing and the site scripts send no input", () => {

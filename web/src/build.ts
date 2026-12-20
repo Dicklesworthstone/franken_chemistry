@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { homeNav } from "./home";
 import { wasmBytes } from "./facts";
 import { fieldNotes, researchData } from "./field-notes";
+import { phaseData } from "./phase-comparison";
+import { hydrogenData } from "./hydrogen";
 import { experimentData, experiments } from "./experiments";
 import { keep } from "./html";
 import { host, origin, shell, type Shell } from "./layout";
@@ -80,7 +82,7 @@ const engine = `/assets/engine-${hash(wasmBytes)}.wasm`;
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
   // The engine console (src/figures/console.ts) wires itself, as its own entry, beside the home page's figures.
-  entrypoints: [...["home", "notebook", "probe"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
+  entrypoints: [...["home", "notebook", "probe", "phase-comparison"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -92,16 +94,19 @@ if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not 
 let client = "";
 let notebookClient = "";
 let probeClient = "";
+let phaseClient = "";
 let consoleClient = "";
 for (const file of bundle.outputs) {
   const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
   if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/notebook-")) notebookClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/probe-")) probeClient = path;
+  if (file.kind === "entry-point" && path.startsWith("/assets/phase-comparison-")) phaseClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/console-")) consoleClient = path;
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
 if (!client || !notebookClient || !probeClient || !consoleClient) throw Error("Missing the home, notebook, probe or console bundle");
+if (!phaseClient) throw Error("Missing the phase comparison bundle");
 
 /* ---------- Pages ---------- */
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
@@ -151,10 +156,12 @@ page({
   description: "Move a carbon-13 label, inspect six gas studies and compare melting forecasts for a heat indicator. See which measurements would decide each proposal.",
   share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
   body: keep(fieldNotes()),
-  head: researchHead,
+  head: `${researchHead}<script type="module" src="${phaseClient}"></script>`,
   solid: true,
 });
 emit("research/estimates.json", JSON.stringify(researchData, null, 2) + "\n");
+emit("research/nitrogen.json", JSON.stringify(phaseData, null, 2) + "\n");
+emit("research/hydrogen.json", JSON.stringify(hydrogenData, null, 2) + "\n");
 page({
   path: "/research/measurements/",
   title: "What should we measure next? · Research notes",
