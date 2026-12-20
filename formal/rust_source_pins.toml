@@ -1,0 +1,105 @@
+# Mechanical Rust-to-Lean source-hash lock (`FW-71.05`; verified by `cargo xtask check-formal-pins`).
+#
+# Editing any transcribed Rust source file invalidates its BLAKE3 pin here until the paired Lean 4
+# model in `formal/FChem/` and its review/comparison check are re-verified and re-pinned.
+# Protected by `registries/non_deletion.toml` (`extractor = "toml-rows"`, `rows = ["pin:rust_path"]`).
+
+schema = "fchem.formal-pins.v1"
+
+[[pin]]
+rust_path = "crates/fchem-elements/src/exact.rs"
+blake3 = "b3:f9cabf85b675b6133c4bf2bc75153e922de7571678cd5b521ae29f9f0f43b83b"
+lean_module = "formal/FChem/Interval.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "python3 -IB formal/match_vs_rust.py"
+
+[[pin]]
+rust_path = "crates/fchem-admit/src/enclosure.rs"
+blake3 = "b3:da21a3122768374d5981e6501e58ad8ea7914c25180261c77e4872c70ca0121a"
+lean_module = "formal/FChem/MolarMassSite.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "./formal/check.sh"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/permission/implication.rs"
+blake3 = "b3:dbb199ccdec7b66c2c6728e2ed7536eaf1892df4366ff404a6f2bc3a72323044"
+lean_module = "formal/FChem/Order.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "./formal/check.sh"
+
+[[pin]]
+rust_path = "crates/fchem-formulation/src/simplex.rs"
+blake3 = "b3:e78d4566164e0babed263288f12274ca29c0a137fc65b9b879911ea3656ba7c9"
+lean_module = "formal/FChem/Simplex.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "./formal/check.sh"
+
+[[pin]]
+rust_path = "crates/fchem-formulation/src/basis/weighed/command.rs"
+blake3 = "b3:182b91a9c67764900678a08d651b722a41d3bd1854eeefa5a60ecc430111c2f1"
+lean_module = "formal/FChem/WeighingElim.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "python3 -IB formal/match_vs_rust.py"
+
+[[pin]]
+rust_path = "crates/fchem-elements/src/codec/properties.rs"
+blake3 = "b3:8ac934ddd7866062f327d7c9d95f07e4661e8d8179e31f512fc4fef5aee6f9ad"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/origin.rs"
+blake3 = "b3:89112beb884df54077f7e7db7c341d5de00f9372be0f585d940009d1aae2d9ac"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/claim/rung.rs"
+blake3 = "b3:21e2c2e21a9195d95eb007408828c745fb64675c07e6bbfaae87c0bd9ed13348"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/claim/compose.rs"
+blake3 = "b3:d292eb0fd2b557083d043cf9a0b48321378a68f5751a07be4e197f3c0fb909a0"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/permission/mod.rs"
+blake3 = "b3:32a4015dad918aa8902c31c7f91ca04f26cf6cf7943a78a5f10bafa8751bca0b"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/permission/macaroon.rs"
+blake3 = "b3:fe2176589a6f3158a78ce19c4d800546e5c2e5248c173c6fbb4cd73585ce6282"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-claim/src/slot/verdict.rs"
+blake3 = "b3:a0d2c04d6c77c147f3569f75a0d420f5f7c91edcdc4604a8a4ef093653273851"
+lean_module = "formal/FChem/Lattice.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
+
+[[pin]]
+rust_path = "crates/fchem-admit/src/enclosure/farkas.rs"
+blake3 = "b3:01d7224473c7fb87c619afc0ea273c83bc041f20ae8b7f9aadfa2160c6fe2e87"
+lean_module = "formal/FChem/Farkas.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-admit --test farkas_kver"
+
+[[pin]]
+rust_path = "crates/fchem-formulation/src/simplex/feasibility.rs"
+blake3 = "b3:a6d7fefe1e187966db2925607085c5e9ac45ff30dd252245f512d44241fb62df"
+lean_module = "formal/FChem/Farkas.lean"
+review_doc = "docs/rigor/STATEMENTS.md"
+comparison_command = "cargo test --locked -p fchem-formulation --test feasibility_farkas"

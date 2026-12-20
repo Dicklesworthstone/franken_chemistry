@@ -6,3 +6,5 @@ import FChem.MolarMassSite
 import FChem.Binary64
 import FChem.Order
 import FChem.Simplex
+import FChem.Lattice
+import FChem.Farkas

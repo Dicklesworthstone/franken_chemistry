@@ -13,6 +13,7 @@ use crate::check_schedule::WorkspaceMetadata;
 use crate::json::format_json_string as jstr;
 use crate::{opt_jstr, read_text};
 
+pub mod formal_pins;
 pub mod properties;
 
 pub const FRANKENSIM_PIN_REV: &str = "dca8bbb841e4f1303660983800cd6b8f6343fa16";
