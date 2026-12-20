@@ -37,6 +37,21 @@ test("the installation check and external reader both reject substituted bytes",
   expect(result.stdout.length).toBe(0);
 });
 
+test("one changed character in the reviewed digest stops both checks, and each names both digests", async () => {
+  const review = JSON.parse(readFileSync(new URL("./claim-review.json", import.meta.url), "utf8"));
+  // The last character, because a message that shortens digests would print the same text for both.
+  const altered = sha.slice(0, -1) + (parseInt(sha.at(-1)!, 16) ^ 1).toString(16);
+  const preflight = (digest: string) =>
+    Bun.spawnSync(["bun", fileURLToPath(new URL("./engine-pin.ts", import.meta.url)), "/dev/stdin"], {
+      stdin: Buffer.from(JSON.stringify({ ...review, "web/wasm/pkg/engine.wasm": digest })),
+    });
+  expect(preflight(sha).exitCode).toBe(0);
+  const planted = preflight(altered);
+  expect(planted.exitCode).toBe(1);
+  for (const digest of [altered, sha]) expect(planted.stderr.toString()).toContain(digest);
+  await expect(checkCandidate(path, altered)).rejects.toThrow(`expected ${altered}, found ${sha}`);
+});
+
 test("the external reader preserves raw answers alongside browser compatibility results", () => {
   const result = replay(sha);
   expect(result.exitCode, result.stderr.toString()).toBe(0);

@@ -6,7 +6,7 @@
     "wasm": "bun src/wasm.ts",
     "check:wasm": "bun src/check-wasm.ts",
     "build": "bun src/build.ts && pagefind --site \"${OUT_DIR:-out}\" --quiet && bun src/check.ts",
-    "test": "tsc && bun test src",
+    "test": "bun src/engine-pin.ts && tsc && bun test src",
     "test:browser": "bun test browser",
     "test:gates": "python3 -IB ../planning/tools/check_web_gates.py --site \"${OUT_DIR:-out}\"",
     "test:claims": "python3 -IB ../planning/tools/check_novelty.py --site \"${OUT_DIR:-out}\"",

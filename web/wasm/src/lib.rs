@@ -332,6 +332,25 @@ fn run(call: impl FnOnce(String) -> (String, u8)) -> i32 {
     }
 }
 
+/// Build-closure manifest for `FW-71.03`: exact BLAKE3 source-closure digest across `web/wasm`
+/// and all 9 consumed M0 crates (8 direct + transitive `fchem-xcheck`).
+pub fn build_manifest() -> (String, u8) {
+    let closure_b3 = env!("FCHEM_WASM_CLOSURE_B3");
+    let file_count = env!("FCHEM_WASM_FILE_COUNT");
+    let json = format!(
+        concat!(
+            "{{\"schema\":\"fchem.wasm-manifest.v1\",",
+            "\"closure_b3\":\"{}\",",
+            "\"crates\":[\"fchem-web\",\"fchem-admit\",\"fchem-claim\",\"fchem-elements\",",
+            "\"fchem-formula\",\"fchem-formulation\",\"fchem-molgraph\",\"fchem-polymer\",",
+            "\"fchem-specimen\",\"fchem-xcheck\"],",
+            "\"file_count\":{}}}"
+        ),
+        closure_b3, file_count
+    );
+    (json, 0)
+}
+
 /// The thin, named entry points. `#[unsafe(no_mangle)]` counts as unsafe code; there is no `unsafe` block here.
 #[allow(unsafe_code)]
 mod exports {
@@ -340,6 +359,10 @@ mod exports {
     #[unsafe(no_mangle)]
     pub extern "C" fn fc_input(len: usize) -> usize {
         input_buffer(len)
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn fc_build_manifest() -> i32 {
+        run(|_| build_manifest())
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn fc_formula() -> i32 {
@@ -521,5 +544,15 @@ mod tests {
         let (out, status) = smiles("O");
         assert_eq!(status, 0, "{out}");
         assert!(out.contains("\"molar_mass\":{\"lo\":"), "{out}");
+    }
+
+    #[test]
+    fn build_manifest_emits_valid_closure_digest() {
+        let (out, status) = build_manifest();
+        assert_eq!(status, 0, "{out}");
+        assert!(out.contains("\"schema\":\"fchem.wasm-manifest.v1\""), "{out}");
+        assert!(out.contains("\"closure_b3\":\"b3:"), "{out}");
+        assert!(out.contains("\"fchem-xcheck\""), "{out}");
+        assert!(out.contains("\"fchem-web\""), "{out}");
     }
 }

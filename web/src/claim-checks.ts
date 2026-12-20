@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readBuildManifest } from "./check-wasm";
 import { crates, jb02, recipeToml, root, rustAtBuild, safe, wasmBytes, weighingToml } from "./facts";
 import {
   ADMIT_SUBMIT, GPC, REACTIONS, admitText, balanceArgs, foamArgs, frac, gpcAnswers, gpcText, gpcTrace,
@@ -12,8 +13,11 @@ export function checkCalculators() {
   const module = new WebAssembly.Module(wasmBytes);
   assert.deepEqual(WebAssembly.Module.imports(module), []);
   const calls = WebAssembly.Module.exports(module).map(x => x.name)
-    .filter(name => /^fc_/.test(name) && !["fc_input", "fc_output_len", "fc_output_ptr"].includes(name));
+    .filter(name => /^fc_/.test(name) && !["fc_input", "fc_output_len", "fc_output_ptr", "fc_build_manifest"].includes(name));
   assert.deepEqual(calls.sort(), ["fc_admit", "fc_formula", "fc_history", "fc_mwd", "fc_pu", "fc_recipe", "fc_smiles", "fc_weighed"]);
+  const manifest = readBuildManifest(new WebAssembly.Instance(module, {}));
+  assert(manifest, "Missing fc_build_manifest in engine.wasm");
+  assert.match(manifest.closure_b3, /^b3:[0-9a-f]{64}$/);
 
   const e = rustAtBuild();
   const id = e.smiles("CO").json.molecule_id;
@@ -84,8 +88,8 @@ export function checkJourneys() {
   const heat = card.row.find(x => x.property === "latent_heat")!;
   assert.deepEqual([heat.value, heat.unit, heat.rel_half_width], ["200", "kJ/kg", "1/20"]);
 
-  // Keep the successful synthetic run distinct from the failed anchor run.
-  type Stage = { stage: string; run: string; journey: string; outcome: string; attempts: number;
+  // Keep the successful synthetic run distinct from the rights-refused anchor run (BD-027.31).
+  type Stage = { stage: string; run: string; journey: string; outcome: string; refusal: string | null; attempts: number;
     colour: string | null; grants: unknown[] };
   const stages = (path: string, journey: string) => read(path + "/transcript.jsonl").trim().split("\n")
     .map(line => JSON.parse(line) as Stage).filter(row => row.journey === journey);
@@ -101,11 +105,13 @@ export function checkJourneys() {
   assert.equal(stage(success, "recipe").colour, "Verified");
   const budget = stage(success, "latent_budget");
   assert.deepEqual([budget.outcome, budget.colour, budget.grants], ["Evaluated", "Estimated", []]);
-  const failed = runs.find(run => run !== success);
-  assert(failed, "Missing anchor run");
-  assert.equal(stage(failed, "identity").outcome, "Failed");
+  const refused = runs.find(run => run !== success);
+  assert(refused, "Missing anchor run");
+  const anchorId = stage(refused, "identity");
+  assert.equal(anchorId.outcome, "Refused");
+  assert.equal(anchorId.refusal, "FCHEM-DATA-RIGHTS-PURPOSE");
   for (const name of ["recipe", "latent_budget"]) {
-    const skipped: Stage = stage(failed, name);
+    const skipped: Stage = stage(refused, name);
     assert.deepEqual([skipped.outcome, skipped.attempts, skipped.grants], ["Failed", 0, []]);
   }
   for (const name of ["initial_touch", "sustained_absorption"]) {

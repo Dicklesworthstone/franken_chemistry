@@ -1,0 +1,18 @@
+{
+  "schema": "fchem.wasm-manifest.v1",
+  "closure_b3": "b3:2943fd6a9018a0bdc006e2c084e80e2f759d8ffcc8685b24aa656bbea93d36e6",
+  "crates": [
+    "fchem-web",
+    "fchem-admit",
+    "fchem-claim",
+    "fchem-elements",
+    "fchem-formula",
+    "fchem-formulation",
+    "fchem-molgraph",
+    "fchem-polymer",
+    "fchem-specimen",
+    "fchem-xcheck"
+  ],
+  "file_count": 211,
+  "wasm_sha256": "8e5744f6ae2dc028c45498cca0cd6a19f5500f7438120f2001064604a2dc6750"
+}

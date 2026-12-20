@@ -1,4 +1,5 @@
 /** Exercise the exact module that would be installed, without modifying the package. */
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Engine, wrap } from "./figures/engine";
 import { massChecks } from "./figures/receipt";
@@ -6,6 +7,63 @@ import { checkRingDirections } from "./identity-closure";
 import { ADMIT_SUBMIT, admitText, weighingStrip } from "./figures/shared";
 
 const repo = resolve(import.meta.dir, "../..");
+const decoder = new TextDecoder();
+
+export interface WasmManifest {
+  schema: string;
+  closure_b3: string;
+  crates: string[];
+  file_count: number;
+  wasm_sha256?: string;
+}
+
+/** Read the raw zero-import `fc_build_manifest()` export from an instantiated WASM module. */
+export function readBuildManifest(instance: WebAssembly.Instance): WasmManifest | null {
+  const ex = instance.exports as Record<string, unknown>;
+  if (
+    typeof ex.fc_build_manifest !== "function" ||
+    typeof ex.fc_output_ptr !== "function" ||
+    typeof ex.fc_output_len !== "function" ||
+    !(ex.memory instanceof WebAssembly.Memory)
+  ) {
+    return null;
+  }
+  const status = (ex.fc_build_manifest as () => number)();
+  if (status !== 0) return null;
+  const ptr = (ex.fc_output_ptr as () => number)();
+  const len = (ex.fc_output_len as () => number)();
+  const text = decoder.decode(new Uint8Array(ex.memory.buffer, ptr, len));
+  const parsed = JSON.parse(text) as WasmManifest;
+  if (
+    parsed.schema !== "fchem.wasm-manifest.v1" ||
+    typeof parsed.closure_b3 !== "string" ||
+    !parsed.closure_b3.startsWith("b3:") ||
+    !Array.isArray(parsed.crates)
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+/** Validate `fc_build_manifest()` against an expected `wasm-manifest.json` record. */
+export function manifestProblem(
+  got: WasmManifest | null,
+  expected: WasmManifest,
+): string | null {
+  if (!got) {
+    return [
+      `wasm-manifest mismatch: engine.wasm does not export fc_build_manifest() (expected closure ${expected.closure_b3.slice(0, 15)}).`,
+      "  Rebuild the WebAssembly bridge: cd web && bun run wasm",
+    ].join("\n");
+  }
+  if (got.closure_b3 !== expected.closure_b3) {
+    return [
+      `wasm-manifest mismatch: engine.wasm closure ${got.closure_b3.slice(0, 15)} != expected ${expected.closure_b3.slice(0, 15)}.`,
+      "  Rebuild the WebAssembly bridge: cd web && bun run wasm",
+    ].join("\n");
+  }
+  return null;
+}
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
 
@@ -33,14 +91,33 @@ export function checkMassReceipts(engine: Engine) {
   }
 }
 
-export async function checkCandidate(candidate: string, expected?: string): Promise<ArrayBuffer> {
+export async function checkCandidate(
+  candidate: string,
+  expected?: string,
+  expectedManifest?: WasmManifest,
+): Promise<ArrayBuffer> {
   const path = resolve(candidate);
   const bytes = await Bun.file(path).arrayBuffer();
   const sha = Bun.SHA256.hash(bytes, "hex");
-  if (expected !== undefined && sha !== expected) throw Error("candidate SHA-256 mismatch");
+  if (expected !== undefined && sha !== expected) throw Error(`candidate SHA-256 mismatch: expected ${expected}, found ${sha}`);
   const mod = new WebAssembly.Module(bytes);
   const imports = WebAssembly.Module.imports(mod);
   if (imports.length) throw Error("the engine must import nothing, but imports " + JSON.stringify(imports));
+  // Validate fc_build_manifest() FIRST so stale builds fail with one actionable wasm-manifest message.
+  const builtManifest = readBuildManifest(new WebAssembly.Instance(mod));
+  if (!builtManifest) {
+    throw Error("wasm-manifest mismatch: candidate does not export valid fc_build_manifest()");
+  }
+  const manifestPath = join(repo, "web/src/wasm-manifest.json");
+  const wantManifest =
+    expectedManifest ??
+    (expected !== undefined && existsSync(manifestPath)
+      ? (JSON.parse(readFileSync(manifestPath, "utf8")) as WasmManifest)
+      : undefined);
+  if (wantManifest) {
+    const problem = manifestProblem(builtManifest, wantManifest);
+    if (problem) throw Error(problem);
+  }
   const env = { ...process.env, FCHEM_CENSUS_WASM: path, FCHEM_CENSUS_SHA256: sha };
   const problems: string[] = [];
   console.log("Checking WebAssembly " + sha);
