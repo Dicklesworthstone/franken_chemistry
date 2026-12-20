@@ -1,0 +1,86 @@
+# Metadata & Seal Record for Standalone PolyMetriX Tg Observation Partition (BD-122.10 / BD-122.11)
+# ZERO raw or quarantined dataset bytes are committed to git (plan §32.4, §33.2, NL-01).
+# The offline source CSV lives outside git at `cache/raw/polymetrix-15210035/LAMALAB_CURATED_Tg_structured_polymerclass.csv`.
+#
+# NO PARTITION HAS BEEN BUILT FROM IT. This file records the source pin, its row counts and a planned layout. The
+# verification suite runs on invented rows (see `[materialization]`), so it tests the audit machinery at this size and
+# is not evidence about the dataset. BD-122.07's real G-DATA-03 audit still has no input.
+
+schema = "fchem.partition-seal-record.v1"
+bead = "BD-122.10"
+companion_test_bead = "BD-122.11"
+unblocks = "BD-122.07"
+
+[materialization]
+built = false
+verification_rows = "synthetic: placeholder Tg values, polymer ids hashed from row numbers, classes dealt in turn"
+missing = [
+  "PolymerSpecId: it hashes a molar-mass distribution, which the dataset does not give. fchem-polymer cannot state one as unknown; partial knowledge is BD-562's MwdAmbiguitySet (INV-ID-91), an M2 bead",
+  "PhysicalMeasurementEvent: the dataset gives no method, scan rate or other condition",
+  "two-key extraction record: none exists for these rows",
+]
+
+[source]
+dataset = "PolyMetriX CuratedGlassTempDataset"
+doi = "10.5281/zenodo.15210035"
+record_id = "15210035"
+pin_file = "crates/fchem-polymer/tests/fixtures/polymetrix_15210035.pin.toml"
+offline_path = "cache/raw/polymetrix-15210035/LAMALAB_CURATED_Tg_structured_polymerclass.csv"
+size_bytes = 5_296_460
+md5 = "833ca70192089b0613b3292394b91c57"
+blake3 = "b3:fe04efa1deaf6a71107c53072d2819506a70ae5b9c2b216aa2df7d4865e10940"
+columns = 112
+licence_dataset_level = "CC-BY-4.0"
+upstream_terms = "unknown"
+
+[denominator]
+total_rows = 7_367
+parsed_rows = 7_239
+refused_rows = 128
+refusal_code = "FCHEM-IO-BIGSMILES-DESC"
+refusal_reason = "PSMILES attachment site bonded by double (=) or triple (#) bond; retained in companion refusals.tsv"
+denominator_identity = "7239 + 128 == 7367"
+
+[compilation_sources_all]
+GREA = 7_170
+Qiu = 152
+Xie = 21
+Schrodinger = 15
+Nguyen = 7
+Uchicago = 2
+
+[compilation_sources_parsed]
+GREA = 7_044
+Qiu = 152
+Xie = 20
+Schrodinger = 14
+Nguyen = 7
+Uchicago = 2
+
+[compilation_sources_refused]
+GREA = 126
+Xie = 1
+Schrodinger = 1
+
+[lineage_bound]
+# Honest pre-audit bound recorded per ADR-124 OPEN-OWN-13(c-e) and SilverValley 2026-12-19 audit:
+# Zenodo 15210035 exposes only `meta.source` (6 secondary compilation labels) with no row-level
+# primary DOI, laboratory, or sample identifier column across its 22 `meta.polymer_class` regimes
+# (at most 5 distinct labels in any class; 6 total across the entire file).
+distinct_compilation_labels = 6
+polymer_class_regimes = 22
+max_distinct_labels_per_class = 5
+kill_data_01_threshold = 14
+expected_g_data_03_verdict = "MEASURED-MISS"
+expected_licence_disposition = "T-QUARANTINE (CC-BY-compilation,unresolved)"
+note = "Zero primary references fabricated; BD-122.07 records honest MEASURED-MISS and quarantine hold until a row-level primary-reference map is obtained."
+
+# Planned, not present on disk.
+[partition_layout]
+out_of_git_root = "cache/upstream/polymetrix-15210035-partition/"
+manifest = "manifest.tsv"
+refusals = "refusals.tsv"
+frame = "frame.tsv"
+lineage = "lineage.tsv"
+corpus_seal = "data/chemdb/SEAL"
+verification_suite = "crates/fchem-packs/tests/polymetrix_tg_partition.rs"

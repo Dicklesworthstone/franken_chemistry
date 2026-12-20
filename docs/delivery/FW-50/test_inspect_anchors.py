@@ -10,8 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import inspect_anchors as anchors
 import foam_effusivity as foam
+import inspect_anchors as anchors
 
 
 class Literature(unittest.TestCase):
@@ -47,13 +47,25 @@ class Literature(unittest.TestCase):
         self.assertEqual(gap["synthetic_pcm"], "synthetic-gf-02a-pcm")
         self.assertEqual(gap["licence_pending"], "fchem-mvc0-n-octadecane")
 
+    def test_real_matrix_binds_the_ungranted_source(self):
+        matrix = {"rights_source": "fsri-materials"}
+        record = {"subject_kind": "source", "subject_id": "fsri-materials", "basis_kind": "unknown"}
+        anchors.check_matrix_source(matrix, record)
+        for card in ({}, {"rights_source": "another-source"}):
+            with self.assertRaises(ValueError):
+                anchors.check_matrix_source(card, record)
+        for change in ({"subject_kind": "pack"}, {"subject_id": "other"},
+                       {"basis_kind": "licence"}, {"grant": [{"allowed": True}]}):
+            with self.assertRaises(ValueError):
+                anchors.check_matrix_source(matrix, record | change)
+
     def test_foam_latent_heat_is_not_apparent_heat_capacity(self):
         rows = self.packs["PMC6212961"]["rows"]
         foam = {r["property"]: r for r in rows if r["specimen"] == "PUF-PCM5.0"}
         latent = foam["latent_heat_melting_dsc"]
         self.assertEqual((latent["value"], latent["unit"]), ("5242.0", "m^2*s^-2"))
-        self.assertEqual(latent["uncertainty"], dict(half_width="126.6", unit="m^2*s^-2",
-                                                    confidence="0.682689492137086", confidence_unit="1"))
+        self.assertEqual(latent["uncertainty"], {"half_width": "126.6", "unit": "m^2*s^-2",
+                                                 "confidence": "0.682689492137086", "confidence_unit": "1"})
         sensible = foam["specific_heat_capacity_sensible"]
         self.assertEqual((sensible["value"], sensible["unit"], sensible["uncertainty"]),
                          ("1620.0", "m^2*s^-2*K^-1", None))
@@ -96,6 +108,7 @@ class Literature(unittest.TestCase):
             ("chemreg/rights/fchem-pcm-ma11101896.toml", b"allowed = true", b"allowed = false"),
             ("journeys/j-a-01-touch/anchors_ccby.toml", b"fchem-pcm-ma11101896", b"fchem-pu-ijms23147904"),
             (profile, b"unconditioned", b"conditioned"),
+            (profile, b'rights_source = "fsri-materials"', b'rights_source = "other"'),
             (profile, b"fchem-matrix-fsri-memory-foam-pad-2022", b"fchem-pcm-ma11101896"),
             (profile, b'synthetic = true', b'synthetic = false'),
             (base + "COMPOSITE", b"properties.tsv", b"sidecar.tsv"),
@@ -113,7 +126,7 @@ class Literature(unittest.TestCase):
                 self.assertIn(old, data)
                 altered = data.replace(old, new, 1)
                 with self.assertRaises(ValueError):
-                    anchors.inventory(lambda p: altered if p == path else anchors.read_bytes(p))
+                    anchors.inventory(lambda p, target=path, blob=altered: blob if p == target else anchors.read_bytes(p))
 
     def test_thermal_inputs_cannot_cross_history_source_or_unit(self):
         source = self.packs["PMC8235355"]

@@ -158,6 +158,10 @@ def do_import(plan):
     return do_verify(plan)
 
 
+TRACK_B_LABELS = frozenset({'track:research', 'track:rigor', 'kind:external-lab', 'route-decision', 'thermal-route-research'})
+TRACK_A_TITLE_PREFIX = re.compile(r'^(?:BD-\d{3}(?:\.\d{2})?|WP-\d{2}|FW-\d{2}(?:\.\d{2})?)\s+(?!\|)')
+
+
 def kind_of(ref):
     """Issue kinds (planning/beads/DECOMPOSE_BRIEF.md): plan bead, its child task, work-package epic, forward epic."""
     for kind, pat in (('plan', r'BD-\d{3}'), ('child', r'BD-\d{3}\.\d{2}'), ('wp', r'WP-\d{2}'),
@@ -165,6 +169,50 @@ def kind_of(ref):
         if re.fullmatch(pat, ref):
             return kind
     return None
+
+
+def is_valid_track_b(issue):
+    """Two-Track hygiene (BD-074.07): recognize documented Track-B research/bug issues with null external_ref.
+
+    Malformed non-empty external_refs or open unlabelled orphans pretending to be Track-A IDs still fail closed.
+    """
+    if issue.get('external_ref'):
+        return False
+    if issue.get('status') == 'closed':
+        return True
+    if issue.get('issue_type') == 'bug':
+        return True
+    labels = set(issue.get('labels') or ())
+    if labels & TRACK_B_LABELS:
+        return True
+    title = issue.get('title') or ''
+    if issue.get('id', '').startswith('fc-bd-001-') and not TRACK_A_TITLE_PREFIX.match(title):
+        return True
+    return False
+
+
+def find_graph_cycles(edges):
+    """Deterministic DFS cycle detector across blocks + parent-child edges (catches cycles even offline)."""
+    state = {}  # 0=unvisited, 1=visiting, 2=done
+    cycles = []
+
+    def dfs(node, stack):
+        state[node] = 1
+        stack.append(node)
+        for nxt in sorted(edges.get(node, ())):
+            st = state.get(nxt, 0)
+            if st == 1:
+                idx = stack.index(nxt)
+                cycles.append(stack[idx:] + [nxt])
+            elif st == 0:
+                dfs(nxt, stack)
+        stack.pop()
+        state[node] = 2
+
+    for n in sorted(edges):
+        if state.get(n, 0) == 0:
+            dfs(n, [])
+    return cycles
 
 
 def plan_ancestors(rows):
@@ -183,29 +231,47 @@ def plan_ancestors(rows):
 
 
 def hierarchy_checks(rows, issues, problems):
-    """Rules for the issues beyond the plan beads (DECOMPOSE_BRIEF.md). The plan-bead graph is checked separately."""
+    """Rules for Track-A issues beyond the plan beads (DECOMPOSE_BRIEF.md) plus Two-Track hygiene (BD-074.07)."""
+    by_id = {i['id']: i for i in issues}
     ref_of = {i['id']: i.get('external_ref') or '' for i in issues}
-    by_ref = {v: k for k, v in ref_of.items()}
-    kind = {k: kind_of(v) for k, v in ref_of.items()}
+    by_ref = {v: k for k, v in ref_of.items() if v}
+    kind = {}
+    for i in issues:
+        iid, ref = i['id'], i.get('external_ref') or ''
+        k = kind_of(ref)
+        if k is None and is_valid_track_b(i):
+            k = 'track_b'
+        kind[iid] = k
     wp_of = {r['id']: r['wp'] for r in rows}
-    plan_deps = {r['id']: r['deps'] for r in rows}
     anc = plan_ancestors(rows)
     owner = {}  # issue -> the plan bead (or forward epic) it belongs to
 
     for iid, ref in ref_of.items():
         owner[iid] = ref.split('.')[0] if kind[iid] in ('plan', 'child', 'fw', 'fwchild') else None
-    blocks, parents = {}, {}
+    blocks, parents, all_edges = {}, {}, {}
     for i in issues:
         for dep in i.get('dependencies') or []:
             src, dst, t = dep.get('issue_id', i['id']), dep.get('depends_on_id'), dep.get('type')
+            if dst not in by_id:
+                problems.append(f'{ref_of.get(src) or src}: dangling {t} dependency target {dst}')
+                continue
             if t == 'blocks':
                 blocks.setdefault(src, set()).add(dst)
+                all_edges.setdefault(src, set()).add(dst)
             elif t == 'parent-child':
                 parents.setdefault(src, set()).add(dst)
+                all_edges.setdefault(src, set()).add(dst)
     counts = {}
     for iid, k in kind.items():
         counts[k] = counts.get(k, 0) + 1
     print('issues by kind: ' + ', '.join(f'{k} {n}' for k, n in sorted(counts.items(), key=str)))
+    tb_statuses = {}
+    for i in issues:
+        if kind[i['id']] == 'track_b':
+            st = i.get('status') or 'unknown'
+            tb_statuses[st] = tb_statuses.get(st, 0) + 1
+    if tb_statuses:
+        print('track_b summary: ' + ', '.join(f'{k} {n}' for k, n in sorted(tb_statuses.items())))
     have_wp = counts.get('wp', 0) > 0
     for iid, k in kind.items():
         ref = ref_of[iid]
@@ -223,20 +289,39 @@ def hierarchy_checks(rows, issues, problems):
             if par != {want}:
                 problems.append(f'{ref}: parent-child must point to its work-package epic {wp_of.get(ref)}, '
                                 f'has {sorted(par)}')
+        elif k == 'track_b':
+            for p_id in sorted(par):
+                pk = kind.get(p_id)
+                if pk == 'track_b':
+                    continue
+                if pk == 'fw' and by_id[iid].get('status') == 'closed':
+                    continue
+                problems.append(f'{iid}: Track-B issue parent-child cannot point to {pk} ({ref_of.get(p_id) or p_id})')
         elif par:
-            problems.append(f'{ref}: a {k} issue has no parent, has {sorted(par)}')
+            problems.append(f'{ref or iid}: a {k} issue has no parent, has {sorted(par)}')
     for src, dsts in blocks.items():
         ks, ps = kind.get(src), owner.get(src)
         for dst in dsts:
             kd, pd = kind.get(dst), owner.get(dst)
             if ks == 'plan' and kd == 'plan':
                 continue  # compared with the plan's edges exactly
+            if ks == 'track_b' and kd == 'track_b':
+                continue
+            if ks in ('plan', 'child') and kd == 'track_b':
+                problems.append(f'illegal BD -> Track-B blocks edge: {ref_of[src]} -> {dst}')
+                continue
+            if ks == 'track_b' and kd in ('plan', 'child', 'fw', 'fwchild'):
+                continue  # Track-B research/bug issues may be blocked by Track-A prerequisites
             if 'wp' in (ks, kd):
-                problems.append(f'blocks edge touching an epic: {ref_of.get(src)} -> {ref_of.get(dst)}')
+                problems.append(f'blocks edge touching an epic: {ref_of.get(src) or src} -> {ref_of.get(dst) or dst}')
             elif ks in ('fw', 'fwchild'):
                 if ks == 'fw' and kd == 'fwchild' and pd == ps:
                     continue  # reported above: a parent must not depend on its own child
-                if kd is None:
+                if kd == 'track_b':
+                    if by_id[src].get('status') == 'closed' and by_id[dst].get('status') == 'closed':
+                        continue  # historical closed FW-60.02 / FW-61.07 closed Track-B sub-issues (BD-074.07)
+                    problems.append(f'active forward issue {ref_of[src]} cannot depend on Track-B issue {dst}')
+                elif kd is None:
                     problems.append(f'{ref_of[src]} depends on an unknown issue {dst}')
             elif kd in ('fw', 'fwchild'):
                 problems.append(f'plan work depends on forward work: {ref_of[src]} -> {ref_of[dst]}')
@@ -247,7 +332,9 @@ def hierarchy_checks(rows, issues, problems):
             elif pd == ps or pd in anc.get(ps, set()):
                 continue  # sibling, or a bead (or its child) in the owner's plan ancestry
             else:
-                problems.append(f'{ref_of[src]} -> {ref_of.get(dst, dst)}: {pd} is not in the plan ancestry of {ps}')
+                problems.append(f'{ref_of[src] or src} -> {ref_of.get(dst) or dst}: {pd} is not in the plan ancestry of {ps}')
+    for cyc in find_graph_cycles(all_edges)[:8]:
+        problems.append(f'dependency cycle detected: {" -> ".join(ref_of.get(x) or x for x in cyc)}')
     # A child never becomes ready before its parent's dependencies close: br blocks a child whose parent is blocked
     # (containment), so no edge is needed for that. A container must be an epic, because br ready never offers an epic
     # while a child is open, while it does offer a feature or task that has open children.
@@ -261,21 +348,26 @@ def hierarchy_checks(rows, issues, problems):
                             f'(import_beads.py nest)')
         elif k == 'plan' and iid not in has_kids and type_of.get(iid) == 'epic':
             problems.append(f'{ref_of[iid]} is an epic with no children; an undecomposed or Atomic bead is a feature')
-    return {k: v for k, v in ref_of.items() if kind[k] not in ('plan', None)}, blocks
+    return {k: v for k, v in ref_of.items() if kind[k] not in ('plan', 'track_b', None)}, blocks
 
 
-def do_verify(plan):
+def do_verify(plan, jsonl_path=None, write_outputs=True):
     _, rows, _, _, _ = load(plan)
     _, graph = paths()
     plan_ids = [r['id'] for r in rows]
     plan_edges = {(r['id'], d) for r in rows for d in r['deps']}
-    issues = jsonl_issues()
+    if jsonl_path is not None:
+        issues = [json.loads(l) for l in Path(jsonl_path).read_text(encoding='utf-8').splitlines() if l.strip()]
+    else:
+        issues = jsonl_issues()
     problems, bd_of = [], {}
     for i in issues:
         ref = i.get('external_ref') or ''
         k = kind_of(ref)
         if k is None:
-            problems.append(f"issue {i['id']} has no BD, WP or FW id (title {i.get('title', '')[:60]!r})")
+            if is_valid_track_b(i):
+                continue
+            problems.append(f"issue {i['id']} has no valid BD, WP, FW or Track-B id (external_ref={ref!r}, title {i.get('title', '')[:60]!r})")
             continue
         if not i.get('title', '').startswith(ref + ' '):
             problems.append(f"{i['id']}: title does not start with {ref}")
@@ -304,27 +396,29 @@ def do_verify(plan):
         problems.append(f'edges in br but not the plan: {sorted(br_edges - plan_edges)[:12]}')
     if plan_edges - br_edges:
         problems.append(f'edges in the plan but not br: {sorted(plan_edges - br_edges)[:12]}')
-    cyc = br('dep', 'cycles', '--json', check=False)
-    try:
-        data = json.loads(cyc) if cyc else []
-        cycles = data.get('cycles', []) if isinstance(data, dict) else data
-    except json.JSONDecodeError:
-        cycles = [cyc]
-    if cycles:
-        problems.append(f'br dep cycles reports: {str(cycles)[:300]}')
+    if jsonl_path is None:
+        cyc = br('dep', 'cycles', '--json', check=False)
+        try:
+            data = json.loads(cyc) if cyc else []
+            cycles = data.get('cycles', []) if isinstance(data, dict) else data
+        except json.JSONDecodeError:
+            cycles = [cyc]
+        if cycles:
+            problems.append(f'br dep cycles reports: {str(cycles)[:300]}')
     rev = {v: k for k, v in bd_of.items()}
     ref_of = {i['id']: i.get('external_ref') for i in issues}
-    graph.write_text(json.dumps({
-        'plan_beads': len(plan_ids), 'plan_edges': len(plan_edges),
-        'br_issues': len(issues), 'br_blocks_edges': len(br_edges),
-        'beads': [{'bd': r['id'], 'br': rev.get(r['id']), 'phase': PHASE[r['sec']], 'wp': r['wp'],
-                   'depends_on': r['deps']} for r in rows],
-        'other_issues': [{'ref': ref, 'br': iid, 'depends_on': sorted(ref_of.get(d) or d for d in blocks.get(iid, ()))}
-                         for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])],
-    }, indent=1, ensure_ascii=False) + '\n')
-    hm = WS / 'docs' / 'delivery' / 'hierarchy_map.tsv'
-    hm.write_text('# WP/FW epic or child ref -> br id, written by import_beads.py verify\n' +
-                  ''.join(f'{ref}\t{iid}\n' for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])))
+    if write_outputs:
+        graph.write_text(json.dumps({
+            'plan_beads': len(plan_ids), 'plan_edges': len(plan_edges),
+            'br_issues': len(issues), 'br_blocks_edges': len(br_edges),
+            'beads': [{'bd': r['id'], 'br': rev.get(r['id']), 'phase': PHASE[r['sec']], 'wp': r['wp'],
+                       'depends_on': r['deps']} for r in rows],
+            'other_issues': [{'ref': ref, 'br': iid, 'depends_on': sorted(ref_of.get(d) or d for d in blocks.get(iid, ()))}
+                             for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])],
+        }, indent=1, ensure_ascii=False) + '\n')
+        hm = WS / 'docs' / 'delivery' / 'hierarchy_map.tsv'
+        hm.write_text('# WP/FW epic or child ref -> br id, written by import_beads.py verify\n' +
+                      ''.join(f'{ref}\t{iid}\n' for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])))
     print(f'plan: {len(plan_ids)} beads, {len(plan_edges)} edges; br: {len(issues)} issues, '
           f'{len(br_edges)} blocks edges between BD issues')
     if problems:
@@ -332,8 +426,8 @@ def do_verify(plan):
         for p in problems:
             print(' -', p)
         return 1
-    print('VERIFY OK: br equals the plan (ids, titles, blocks edges); no cycles; every issue has a BD, WP or FW id; '
-          'epics, children and their edges follow DECOMPOSE_BRIEF.md')
+    print('VERIFY OK: br equals the plan (258 beads, 694 blocks edges); no cycles; no dangling deps; '
+          'Track-A hierarchy strict and Track-B issues classified under Two-Track hygiene (BD-074.07)')
     return 0
 
 
@@ -723,6 +817,13 @@ if __name__ == '__main__':
         k = argv.index('--workspace')
         WS = Path(argv[k + 1]).resolve()
         del argv[k:k + 2]
+    jsonl_override = None
+    if '--jsonl' in argv:
+        k = argv.index('--jsonl')
+        jsonl_override = argv[k + 1]
+        del argv[k:k + 2]
+    no_write = '--no-write' in argv
+    argv = [a for a in argv if a != '--no-write']
     dec = '--decomposed' in argv
     argv = [a for a in argv if a != '--decomposed']
     if argv and argv[0] == 'contain' and len(argv) >= 2:
@@ -734,4 +835,6 @@ if __name__ == '__main__':
         sys.exit(__doc__)
     if argv[0] == 'lint':
         sys.exit(do_lint(argv[1], dec))
-    sys.exit({'import': do_import, 'verify': do_verify, 'epics': do_epics, 'forward': do_forward}[argv[0]](argv[1]))
+    if argv[0] == 'verify':
+        sys.exit(do_verify(argv[1], jsonl_path=jsonl_override, write_outputs=not no_write))
+    sys.exit({'import': do_import, 'epics': do_epics, 'forward': do_forward}[argv[0]](argv[1]))

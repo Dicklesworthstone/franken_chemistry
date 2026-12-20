@@ -9,13 +9,13 @@ from hmac import compare_digest
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[3] / "data"
-# Reviewed bytes from CLOSEOUT_RECEIPT.md, plus the J-A profile at d3f9b050.
+# Reviewed bytes from CLOSEOUT_RECEIPT.md, plus the J-A profile at 6ba5132 (matrix rights_source).
 PINS = {
     "chemdb/SEAL": "414a219dff434cf4cf3aca5c6c65f282c1d644753c3d1b652d96dc8b20cc01e2",
     "chemreg/SEAL": "8bd95b46f35faee18c2e97423d9d02a66ad01eb57bef91435e92407bb817d83a",
     "journeys/j-a-01-touch/anchors_ccby.toml": "e33816f8adbed9f489ddf013ffd50ddbce0d02da411197af6496a1d7e55b7ef4",
     "journeys/j-b-01-network/anchors_ccby.toml": "a33ea1274b9c2f06a01c24c55dbbbf8d4c8e914e7a9e0982c8fa8163aaa0920e",
-    "journeys/j-a-01-touch/ingredients.toml": "0876f472d1fa98fd4696b2cb3f09ccf3337c289b8e002a11e04170997d329261",
+    "journeys/j-a-01-touch/ingredients.toml": "39774286658c17722bf1e4004c76fd071b9d9276cc6ea337797418dd11237fcd",
 }
 PARTS = {
     "compiled": "pack.bin", "manifest": "manifest.tsv", "provenance_ext": "provenance_ext.bin",
@@ -94,12 +94,21 @@ def claims(source, pmcid):
         else:
             require(kind == "absolute" and u_unit == unit and confidence_unit == "1",
                     f"{key} incompatible uncertainty")
-            uncertainty = dict(half_width=delta, unit=u_unit, confidence=confidence, confidence_unit=confidence_unit)
+            uncertainty = {"half_width": delta, "unit": u_unit, "confidence": confidence,
+                           "confidence_unit": confidence_unit}
         # The pure PCM reference is 100% by definition, outside the foam calculation.
         model = MODELS.get(prop) if specimen != "PCM" else None
-        rows.append(dict(claim=key, observation=oid, specimen=specimen, method=method, context=context,
-                         property=prop, value=value, unit=unit, uncertainty=uncertainty, model=model))
+        rows.append({"claim": key, "observation": oid, "specimen": specimen, "method": method,
+                     "context": context, "property": prop, "value": value, "unit": unit,
+                     "uncertainty": uncertainty, "model": model})
     return rows
+
+
+def check_matrix_source(matrix, record):
+    require(record.get("subject_kind") == "source"
+            and matrix.get("rights_source") == record.get("subject_id") == "fsri-materials"
+            and record.get("basis_kind") == "unknown" and not record.get("grant"),
+            "review changed matrix rights source or grants")
 
 
 def inventory(load=read_bytes):
@@ -143,10 +152,12 @@ def inventory(load=read_bytes):
             rows = claims(parts["source"], anchor["pmcid"])
             require(len(rows) == anchor["claims"]
                     and len({r["observation"] for r in rows}) == anchor["observations"], f"{pack} counts")
-            sources.append(dict(journey=journey["journey_id"], pack=pack, pmcid=anchor["pmcid"],
-                                doi=anchor["doi"], attribution=notice, publication_xml=root[2],
-                                rights=record["id"], content_hash=packs[pack][0], composite=packs[pack][1],
-                                exclusions=anchor["open_anomalies"], rows=rows))
+            sources.append({
+                "journey": journey["journey_id"], "pack": pack, "pmcid": anchor["pmcid"],
+                "doi": anchor["doi"], "attribution": notice, "publication_xml": root[2],
+                "rights": record["id"], "content_hash": packs[pack][0], "composite": packs[pack][1],
+                "exclusions": anchor["open_anomalies"], "rows": rows,
+            })
     require(sorted(s["pack"] for s in sources) == sorted(packs), "unbound or repeated pack")
     ingredients = tomllib.loads(pinned["journeys/j-a-01-touch/ingredients.toml"].decode())
     cards = {c["id"]: c for c in ingredients["ingredient"]}
@@ -155,17 +166,21 @@ def inventory(load=read_bytes):
     fixture = next(cards[key] for key in selected if cards[key]["synthetic"])
     pending = next(c for c in cards.values() if c.get("status") == "licence-pending")
     fsri = rights("fsri-materials")
-    require(matrix["pack_id"] not in packs and pending["pack_id"] not in packs
-            and fsri["basis_kind"] == "unknown" and not fsri.get("grant"), "review changed profile inputs")
-    return dict(seal=seal[-1][1], sources=sources, grants=[],
-                scope="Publication extracts only. The lab-acquisition roots point to paper XML. "
-                      "Unmarked rows can include derived observables. The curator encoded reported standard "
-                      "deviations as half-widths using a normal one-sigma convention. "
-                      "No independent events or validation established.",
-                real_anchor=dict(missing_matrix=matrix["pack_id"], required_specimen=matrix["id"],
-                                 expected_unstated_rows=matrix["uncertainty_rows"], required_keys=matrix["compiled_keys"],
-                                 rights_record=fsri["id"], basis=fsri["basis_kind"], grants=[],
-                                 synthetic_pcm=fixture["id"], licence_pending=pending["pack_id"]))
+    check_matrix_source(matrix, fsri)
+    require(matrix["pack_id"] not in packs and pending["pack_id"] not in packs, "review changed profile inputs")
+    return {
+        "seal": seal[-1][1], "sources": sources, "grants": [],
+        "scope": "Publication extracts only. The lab-acquisition roots point to paper XML. "
+                 "Unmarked rows can include derived observables. The curator encoded reported standard "
+                 "deviations as half-widths using a normal one-sigma convention. "
+                 "No independent events or validation established.",
+        "real_anchor": {
+            "missing_matrix": matrix["pack_id"], "required_specimen": matrix["id"],
+            "expected_unstated_rows": matrix["uncertainty_rows"], "required_keys": matrix["compiled_keys"],
+            "rights_record": fsri["id"], "basis": fsri["basis_kind"], "grants": [],
+            "synthetic_pcm": fixture["id"], "licence_pending": pending["pack_id"],
+        },
+    }
 
 
 def render(report, detail):
