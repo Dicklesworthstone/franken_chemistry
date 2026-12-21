@@ -329,7 +329,7 @@ fn simpson(a: f64, b: f64, n_in: usize, f: impl Fn(f64) -> f64) -> Result<f64, S
     if a == b {
         return Ok(0.0);
     }
-    let n = if n_in % 2 == 0 { n_in } else { n_in + 1 };
+    let n = if n_in.is_multiple_of(2) { n_in } else { n_in + 1 };
     let h = (b - a) / (n as f64);
     let mut sum = check_eval(f(a))? + check_eval(f(b))?;
     for i in 1..n {

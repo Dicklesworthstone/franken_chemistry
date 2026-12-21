@@ -428,6 +428,117 @@ fn a_licence_pending_card_is_refused_at_load() {
     log.finish();
 }
 
+/// BD-027.13: a card whose licence tier is flipped to another valid tier stops at the identity stage, and no later
+/// stage reports a number. The listing, the card file and the recipe each state the tier, and the recipe also cites
+/// the card file's hash, so a flip in any one, two or three of them is caught by the next that disagrees. A tier that
+/// keeps its material in quarantine, and a name that is no tier, are refused in the listing alone.
+///
+/// Green does NOT prove a tier is right: a consistent edit of all three with a new hash is a different declaration.
+#[test]
+fn a_flipped_licence_tier_stops_at_identity_and_no_number_follows() {
+    const LISTING: &str = "ingredients.toml";
+    const CARD: &str = "cards/synthetic-matrix-pad.toml";
+    const RECIPE: &str = "recipes/known-answer.toml";
+    const FACTS: &str = "T-FACTS";
+    let files = journey_files(DIR);
+    let id = journey_id(&files);
+    let mut log = Log::new("bd027_13_flipped_tier.jsonl");
+    // Only the synthetic matrix card's own tier, the first after its name in each file.
+    let flip = |files: &mut Files, path: &str, to: &str| {
+        let text = std::str::from_utf8(&files[path]).expect("utf-8");
+        let card = text
+            .find("\"synthetic-matrix-pad\"")
+            .expect("the matrix card");
+        let tier = card + text[card..].find("\"T-OPEN\"").expect("its tier");
+        let changed = format!("{}\"{to}\"{}", &text[..tier], &text[tier + 8..]);
+        files.insert(path.into(), changed.into_bytes());
+    };
+    let run = |files: Files| {
+        run_profile(
+            files,
+            "known-answer",
+            Some(empty_corpus()),
+            Some("BD-027.13"),
+        )
+        .receipt
+    };
+    let honest = run(files.clone());
+    for (name, key, value) in [
+        ("recipe", "w_pcm", "3/10"),
+        ("latent_budget", "latent_heat_budget_j_kg", "60000"),
+    ] {
+        let shown = produced(stage(&honest, name), key).and_then(|p| p.value.as_deref());
+        assert_eq!(shown, Some(value), "honest {name}");
+    }
+    let cases: [(&str, &[&str], &str, &str); 7] = [
+        ("listing", &[LISTING], FACTS, "disagrees with the listing"),
+        ("card", &[CARD], FACTS, "disagrees with the listing"),
+        (
+            "recipe",
+            &[RECIPE],
+            FACTS,
+            "slot `matrix` states tier T-FACTS",
+        ),
+        (
+            "listing and card",
+            &[LISTING, CARD],
+            FACTS,
+            "slot `matrix` states tier T-OPEN",
+        ),
+        (
+            "all three",
+            &[LISTING, CARD, RECIPE],
+            FACTS,
+            "slot `matrix` cites spec",
+        ),
+        (
+            "quarantined",
+            &[LISTING],
+            "T-QUARANTINE",
+            "places the card in quarantine",
+        ),
+        (
+            "no such tier",
+            &[LISTING],
+            "T-CLOSED",
+            "is not a §33.2 tier",
+        ),
+    ];
+    for (case, paths, tier, why) in cases {
+        let t = Instant::now();
+        let mut planted = files.clone();
+        for path in paths {
+            flip(&mut planted, path, tier);
+        }
+        let receipt = run(planted);
+        let identity = stage(&receipt, "identity");
+        let StageOutcome::Failed { error } = &identity.outcome else {
+            panic!("{case}: {:?}", identity.outcome);
+        };
+        assert!(error.contains(why), "{case}: {error}");
+        assert!(error.contains("synthetic-matrix-pad"), "{case}: {error}");
+        assert!(matches!(identity.verdict, StageVerdict::Red(_)), "{case}");
+        for record in &receipt.stages {
+            assert!(record.produced.is_empty(), "{case}: {record:?}");
+            assert_eq!(record.claim_colour, None, "{case}: {}", record.name);
+        }
+        log.push(
+            line(
+                "BD-027.13",
+                "identity",
+                "fchem-formulation",
+                &id,
+                "Failed",
+                t,
+            )
+            .input("spec_hash", format!("b3:{}", receipt.spec_hash))
+            .extra("case", fchem_vv::harness::log::json_str(case))
+            .extra("error", fchem_vv::harness::log::json_str(error)),
+        );
+    }
+    log.finish();
+}
+
 /// BD-067.03 through the runner: the identity stage is `Evaluated` (green) for known-answer and `Failed` (red) for a
 /// real-anchor reference outside the seal; nothing downstream claims a value it could not compute.
 #[test]

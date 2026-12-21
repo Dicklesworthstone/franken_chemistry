@@ -23,20 +23,20 @@ fn bd_158_01_crps_gaussian_piecewise_linear_and_quadrature_fallback() {
     let started = Instant::now();
     let tol = g_data_04_bound();
 
-    // Exact analytic standard-Normal CRPS reference values:
-    // CRPS(N(0, 1), 0) = sqrt(2/pi) - 1/sqrt(pi) = 0.23369497725510913
-    // CRPS(N(0, 1), 1) = 1*(2*Phi(1)-1) + 2*phi(1) - 1/sqrt(pi) = 0.6024414034375832
-    // CRPS(N(0, 1), -2) = 2*(2*Phi(2)-1) + 2*phi(2) - 1/sqrt(pi) = 1.4527687158059751
+    // Exact analytic standard-Normal CRPS reference values (verified to 25 digits):
+    // CRPS(N(0, 1), 0)  = sqrt(2/pi) - 1/sqrt(pi)                        = 0.23369497725510907
+    // CRPS(N(0, 1), ±1) = 1*(2*Phi(1)-1) + 2*phi(1) - 1/sqrt(pi)         = 0.6024413576276163
+    // CRPS(N(0, 1), ±2) = 2*(2*Phi(2)-1) + 2*phi(2) - 1/sqrt(pi)         = 1.452791821685903
     let std_norm = RegisteredFullDistribution::Gaussian {
         mean: 0.0,
         std_dev: 1.0,
     };
     let cases = [
-        (0.0_f64, 0.233_694_977_255_109_13_f64),
-        (1.0_f64, 0.602_441_403_437_583_2_f64),
-        (-1.0_f64, 0.602_441_403_437_583_2_f64),
-        (2.0_f64, 1.452_768_715_805_975_1_f64),
-        (-2.0_f64, 1.452_768_715_805_975_1_f64),
+        (0.0_f64, 0.233_694_977_255_109_07_f64),
+        (1.0_f64, 0.602_441_357_627_616_3_f64),
+        (-1.0_f64, 0.602_441_357_627_616_3_f64),
+        (2.0_f64, 1.452_791_821_685_903_f64),
+        (-2.0_f64, 1.452_791_821_685_903_f64),
     ];
     for (y, expected) in cases {
         let got = crps(&std_norm, y).expect("Gaussian CRPS");
@@ -61,7 +61,7 @@ fn bd_158_01_crps_gaussian_piecewise_linear_and_quadrature_fallback() {
         std_dev: 2.5,
     };
     let s_got = crps(&shifted, 302.5).expect("shifted CRPS");
-    let s_exp = 2.5 * 0.602_441_403_437_583_2;
+    let s_exp = 2.5 * 0.602_441_357_627_616_3;
     assert!((s_got.score - s_exp).abs() <= tol);
 
     // Piecewise-linear CDF: Uniform(0, 1) has exact CRPS(y) = y^2 - y + 1/3 for y in [0, 1].
