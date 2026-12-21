@@ -256,7 +256,7 @@ pub fn certify_covariate_shift(
         return Err(Refusal::new(
             RefusalCode::OutOfRegime,
             format!(
-                "certified multivariate Sliced-W1 lower bound {sw1:.6} > threshold {max_sw1:.6} (implies W_1 > threshold)"
+                "certified multivariate Sliced-W1 lower bound {sw1} > threshold {max_sw1} (implies W_1 > threshold)"
             ),
             "Target scaffold lies outside the calibrated covariate regime; acquire in-family anchor measurements.",
         ));

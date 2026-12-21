@@ -8,8 +8,9 @@
 use super::super::fixture::{self, ClaimSpec, NETWORK_SCOPE};
 use super::super::test_log::{GrantLine, b3_of};
 use super::super::{
-    ArmContract, DeclaredMonotoneMap, EndpointRequirement, FamilyRegistration, GrantContext,
-    GrantInput, GrantInputLink, GrantRequest, GrantSet, GrantStep, OperationGrant,
+    ArmContract, CaveatKind, DeclaredMonotoneMap, EndpointRequirement, FamilyRegistration,
+    GrantContext, GrantInput, GrantInputLink, GrantMacaroon, GrantRequest, GrantSet, GrantStep,
+    MacaroonRequest, OperationGrant,
     RankAgreementRecord, RankGrant, ScoredPair, UsePermission, UseRequest, compose_grants, grant,
 };
 use crate::claim::MaturityLevel;
@@ -567,5 +568,33 @@ fn incompatible_input_map_scopes_do_not_silently_share_separation_coordinates() 
         let out = compose_grants(&links, &first).unwrap();
         assert_eq!(out.kinds(), [UsePermission::SeedPrior]);
         assert_eq!(rank_refusal(&out), RefusalCode::NoImplication);
+    }
+}
+
+/// FW-71.05: a capability minted from a grant set carries exactly the permissions that set holds, for that set's own
+/// claim and policy, and a caveat naming every permission gives back none it lacks.
+#[test]
+fn a_macaroon_minted_from_a_grant_set_holds_exactly_its_permissions() {
+    let key = [0x42; 32];
+    let sets = [rank_set(71), prior_set(72), empty_set()];
+    assert!(sets[0].holds(UsePermission::Rank) && !sets[1].holds(UsePermission::Rank));
+    for (i, set) in sets.iter().enumerate() {
+        let root = GrantMacaroon::mint_from_grant_set(set, &key, 250.0, 350.0).unwrap();
+        let widened = root.attenuate(CaveatKind::RestrictPerms(u8::MAX)).unwrap();
+        let ask = |holder: &GrantSet, permission| {
+            let request = MacaroonRequest {
+                claim: holder.claim(),
+                policy_fingerprint: holder.policy_fingerprint(),
+                permission,
+                temp_k: 300.0,
+                subject: None,
+            };
+            [root.verify(&key, &request).is_ok(), widened.verify(&key, &request).is_ok()]
+        };
+        for permission in UsePermission::KINDS {
+            assert_eq!(ask(set, permission), [set.holds(permission); 2], "set {i}, {permission}");
+            let other = &sets[(i + 1) % sets.len()];
+            assert_eq!(ask(other, permission), [false; 2], "set {i} answered for another claim");
+        }
     }
 }

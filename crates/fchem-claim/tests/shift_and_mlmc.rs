@@ -131,6 +131,15 @@ fn planted_pseudoreplication_insufficient_clusters_and_out_of_regime_refusals() 
         RefusalCode::OutOfRegime
     );
 
+    // The refused lower bound is printed exactly. Six decimals would print 2e-7 as 0.000000 and 0.0000007 as 0.000001.
+    let near = |i: u8, dx: f64| ClusterPoint::new(group(i), vec![dx, 0.0]).unwrap();
+    let base: Vec<ClusterPoint> = (0..10u8).map(|i| near(i + 1, 0.0)).collect();
+    let moved: Vec<ClusterPoint> = (0..10u8).map(|i| near(220 + i, 1e-6)).collect();
+    let bound = certify_covariate_shift(&base, &moved, 1.0, seed).unwrap().sliced_w1();
+    let refusal = certify_covariate_shift(&base, &moved, 2e-7, seed).unwrap_err();
+    assert!(bound > 2e-7);
+    assert!(format!("{refusal:?}").contains(&format!("lower bound {bound} > threshold {}", 2e-7)));
+
     // Honest in-regime target set passes
     let in_regime: Vec<ClusterPoint> = (0..10u8)
         .map(|i| ClusterPoint::new(group(150 + i), vec![0.05 + f64::from(i) * 0.1, f64::from(i) * -0.05]).unwrap())

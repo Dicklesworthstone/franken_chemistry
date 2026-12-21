@@ -209,7 +209,8 @@ impl RefusalValue {
         let code = DurCode::parse(&code_s).ok_or_else(|| format!("code: unknown `{code_s}`"))?;
         let what: String = dec.field().map_err(|e| format!("what: {e}"))?;
         let nd: u64 = dec.field().map_err(|e| format!("denials.len: {e}"))?;
-        let mut denials = Vec::with_capacity(nd as usize);
+        // The count is unchecked input: grow with the entries that decode, never reserve for the claim.
+        let mut denials = Vec::new();
         for i in 0..nd {
             let by: String = dec.field().map_err(|e| format!("denials[{i}].by: {e}"))?;
             let decision: String = dec.field().map_err(|e| format!("denials[{i}].decision: {e}"))?;

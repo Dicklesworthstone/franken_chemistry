@@ -43,7 +43,7 @@ const DECLARATION_DOMAIN: &str = "org.franken-chemistry.estimated-declaration.v1
 
 /// The crate's public operations that accept bytes, a colour, a declaration or a composition step, as
 /// (source file, function, carries a colour). A colour-free decode is listed so the scan can match it.
-const BOUNDARIES: [(&str, &str, bool); 18] = [
+const BOUNDARIES: [(&str, &str, bool); 20] = [
     ("budget/source.rs", "decode", false),
     ("budget/source.rs", "decode", false),
     ("claim/declaration.rs", "new", true),
@@ -63,6 +63,9 @@ const BOUNDARIES: [(&str, &str, bool); 18] = [
     // Both take bytes only as a random seed; the shift summary holds distances and counts.
     ("evidence_bridge/shift_ot.rs", "certify_covariate_shift", false),
     ("evidence_bridge/shift_ot.rs", "seeded_unit_projections", false),
+    // A refusal and its plan hold text, costs and codes; neither type has a colour field.
+    ("refusal/plan.rs", "decode_canonical", false),
+    ("refusal/value.rs", "decode_canonical", false),
 ];
 
 /// Every `pub fn` (not `pub(crate)`) outside `#[cfg(test)]` code whose parameter list takes bytes, a `Color`, an

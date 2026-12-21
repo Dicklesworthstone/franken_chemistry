@@ -2,13 +2,14 @@
 //! `NoKnownIdentifyingAction` in `fchem-claim`, serialized canonically inside `RefusalValue`
 //! (§7.6; INV-CLM-12; INV-WEDGE-01).
 
+use fchem_claim::form::FchemCode;
 use fchem_claim::refusal::plan::{
     Contingency, CostBasis, CostEstimate, DesignAction, DesignStrategy, DiscriminationEstimate,
     ElicitPreferenceAction, EvidenceActionPlan, InterventionSketch, MeasureAction, PlannedAction,
     ProtocolCitation, ProtocolId, SoftwareRepairAction, StructuralEquivalenceOrConfusionRef,
     Unresolved,
 };
-use fchem_claim::refusal::value::{DurCode, RefusalValue};
+use fchem_claim::refusal::value::{ConsumedDenial, DurCode, RefusalValue};
 use fchem_elements::Rational;
 
 const SEED_BD_502_01: u64 = 0xBD50_2001_2026_1220;
@@ -331,6 +332,71 @@ fn bd_502_01_property_1000_seeded_plans_roundtrip_and_canonical_bytes_stable() {
         assert_eq!(
             decoded, rv,
             "seed={SEED_BD_502_01:#x} case={case} round-trip mismatch:\nleft={decoded:?}\nright={rv:?}"
+        );
+    }
+}
+
+/// Green proves: every eight-byte field of a refusal's bytes, its five list lengths included, can claim `u64::MAX`
+/// and the decoder answers with an error that names the list, without reserving memory for the claim.
+#[test]
+fn a_forged_length_is_refused_at_every_list_without_reserving_for_it() {
+    let cost = || cost_with_range("1", "2", "3");
+    let plan = EvidenceActionPlan::Actions {
+        steps: vec![PlannedAction::Measure(MeasureAction {
+            label: "dsc".into(),
+            protocols: vec![ProtocolCitation {
+                id: ProtocolId::parse("PROT-DSC-01").expect("protocol id"),
+                control: None,
+            }],
+            cost: cost(),
+        })],
+        contingencies: vec![Contingency {
+            after: "dsc".into(),
+            if_observed: "two peaks".into(),
+            then: "repeat at a slower rate".into(),
+        }],
+        discrimination: DiscriminationEstimate::NotEstimated {
+            pending: "BD-506".into(),
+        },
+        cost: cost(),
+        residual: vec![Unresolved {
+            item: "crystal form".into(),
+            cites: "EP-21".into(),
+        }],
+    };
+    let mut value = RefusalValue::builder(DurCode::ServiceLife)
+        .what("lifetime")
+        .fix(plan)
+        .build()
+        .expect("builds");
+    value.consume_denial(ConsumedDenial {
+        by: "policy".into(),
+        decision: "deny".into(),
+        code: FchemCode::parse("FCHEM-DUR-SERVICE-LIFE").expect("code"),
+        reason: "untested temperature".into(),
+    });
+    let bytes = value.encode_canonical();
+    assert_eq!(RefusalValue::decode_canonical(&bytes).as_ref(), Ok(&value));
+
+    // A framed `u64` is its frame length, 8, then the number.
+    let errors: Vec<String> = (0..bytes.len() - 15)
+        .filter(|at| bytes[*at..at + 8] == 8_u64.to_le_bytes())
+        .map(|at| {
+            let mut forged = bytes.clone();
+            forged[at + 8..at + 16].copy_from_slice(&u64::MAX.to_le_bytes());
+            RefusalValue::decode_canonical(&forged).expect_err("a forged field decoded")
+        })
+        .collect();
+    for list in [
+        "denials[1]",
+        "steps[1]",
+        "protocols[1]",
+        "contingencies[",
+        "residual[1]",
+    ] {
+        assert!(
+            errors.iter().any(|e| e.contains(list)),
+            "no forged length reached {list}: {errors:?}"
         );
     }
 }

@@ -627,14 +627,15 @@ impl EvidenceActionPlan {
         match kind.as_str() {
             "actions" => {
                 let n_steps: u64 = dec.field().map_err(|e| format!("steps.len: {e}"))?;
-                let mut steps = Vec::with_capacity(n_steps as usize);
+                // Every count here is unchecked input: grow with the entries that decode, never reserve for the claim.
+                let mut steps = Vec::new();
                 for idx in 0..n_steps {
                     let ak: String = dec.field().map_err(|e| format!("steps[{idx}].kind: {e}"))?;
                     let action = match ak.as_str() {
                         "measure" => {
                             let label: String = dec.field().map_err(|e| format!("steps[{idx}].label: {e}"))?;
                             let np: u64 = dec.field().map_err(|e| format!("steps[{idx}].protocols.len: {e}"))?;
-                            let mut protocols = Vec::with_capacity(np as usize);
+                            let mut protocols = Vec::new();
                             for j in 0..np {
                                 let pid: String = dec.field().map_err(|e| format!("steps[{idx}].protocols[{j}].id: {e}"))?;
                                 let id = ProtocolId::parse(&pid)
@@ -674,7 +675,7 @@ impl EvidenceActionPlan {
                     steps.push(action);
                 }
                 let nc: u64 = dec.field().map_err(|e| format!("contingencies.len: {e}"))?;
-                let mut contingencies = Vec::with_capacity(nc as usize);
+                let mut contingencies = Vec::new();
                 for idx in 0..nc {
                     contingencies.push(Contingency {
                         after: dec.field().map_err(|e| format!("contingencies[{idx}].after: {e}"))?,
@@ -695,7 +696,7 @@ impl EvidenceActionPlan {
                 };
                 let cost = CostEstimate::decode_from(dec)?;
                 let nr: u64 = dec.field().map_err(|e| format!("residual.len: {e}"))?;
-                let mut residual = Vec::with_capacity(nr as usize);
+                let mut residual = Vec::new();
                 for idx in 0..nr {
                     residual.push(Unresolved {
                         item: dec.field().map_err(|e| format!("residual[{idx}].item: {e}"))?,
