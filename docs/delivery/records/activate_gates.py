@@ -113,7 +113,9 @@ def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
             continue
         if name.startswith("open"):
             kind = "dir" if "O_DIRECTORY" in args else "file"
-            used[kind].update({path, fd_path or path})
+            # `/proc/self/fd/N` can lead to a pipe, which strace names `pipe:[inode]`: a channel, not a file.
+            to_pipe = fd_path and re.fullmatch(r"pipe:\[\d+\]", fd_path)
+            used[kind].update({path, path if to_pipe else fd_path or path})
         elif name in ("execve", "execveat"):
             used["file"].add(path)
         else:
@@ -140,12 +142,16 @@ def compiled_from(dep_info: str, root: str) -> set[str]:
 def classify(used: dict[str, set[str]], root: str, target: str, homes: list[str]) -> dict[str, list[str]]:
     """Repository paths (a directory ends in `/`), and paths outside it that are neither system, tool nor build output.
 
-    A `stat` of a directory is dropped: every canonicalized path inspects its own ancestors.
+    A `stat` of a directory is dropped: every canonicalized path inspects its own ancestors. So is a search for an
+    enclosing Git repository that finds none: `.git` and `HEAD` both looked for, and both absent, in one directory.
     """
+    no_repo = {os.path.dirname(p) for p in used["absent"] if os.path.basename(p) == ".git"}
+    no_repo &= {os.path.dirname(p) for p in used["absent"] if os.path.basename(p) == "HEAD"}
+    searched = {f"{d}/{name}" for d in no_repo for name in (".git", "HEAD")}
     inside, outside = set(), set()
     for kind, paths in used.items():
         for p in paths:
-            if p == target or p.startswith(target + "/"):
+            if p == target or p.startswith(target + "/") or (kind == "absent" and p in searched):
                 continue
             if p == root or p.startswith(root + "/"):
                 is_dir = kind == "dir" or os.path.isdir(p)
@@ -206,6 +212,10 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     out.mkdir(parents=True, exist_ok=True)
     home = os.path.expanduser("~")
     homes = [os.environ.get("CARGO_HOME", f"{home}/.cargo"), os.environ.get("RUSTUP_HOME", f"{home}/.rustup")]
+    empty_home = scratch / "home"
+    empty_home.mkdir(parents=True, exist_ok=True)
+    if any(empty_home.iterdir()):
+        sys.exit(f"{empty_home} is not empty")
     gates, captures = {}, []
     for gate in sorted(wanted):
         by_crate: dict[str, tuple[set[str], set[str]]] = {}
@@ -223,7 +233,9 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             # `--lib` always runs: its header is what ties the integration-test sections to this crate.
             cmd = ["cargo", "test", "--locked", "-j", "2", "--no-fail-fast", "-p", crate, *FEATURES.get(crate, []),
                    *sorted(flags | {"--lib"}), "--", "--exact", *sorted(names)]
-            env = {**os.environ, "FCHEM_TRACE_DIR": str(traces),
+            # An empty home, so no test reads the worker's own Git or shell settings.
+            env = {**os.environ, "HOME": str(empty_home), "CARGO_HOME": homes[0], "RUSTUP_HOME": homes[1],
+                   "FCHEM_TRACE_DIR": str(traces),
                    RUNNER: f"{sys.executable} -I {pathlib.Path(__file__).resolve()} trace-one"}
             p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             capture = out / f"{gate}.{crate}.txt"
@@ -231,6 +243,8 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             captures.append(capture)
             if p.returncode:
                 problems.append(f"{crate}: cargo test exited {p.returncode}")
+            if left := sorted(f.name for f in empty_home.iterdir()):  # the trace skips the build tree, this home included
+                problems.append(f"{crate}: the tests' home is no longer empty: {left[:5]}")
             notes = sorted(traces.glob("*.json"))
             if len(notes) != len(flags | {"--lib"}):
                 problems.append(f"{crate}: {len(notes)} traced binaries, expected {len(flags | {'--lib'})}")
@@ -380,6 +394,19 @@ def self_test() -> int:
     refuses("unknown directory", honest.replace("AT_FDCWD</w>", "AT_FDCWD"), "no known directory")
     refuses("garbled", honest.replace("= 3</w/data/x.toml>", ""), "unreadable call")
     check("outside", see(honest.replace("/usr/lib/libc.so.6", "/w2/secret"))["outside"], ["/w2/secret"])
+
+    opened = lambda to: honest.replace(end, f'10 openat(AT_FDCWD</w>, "/proc/self/fd/9", O_RDWR|O_CLOEXEC) = 9<{to}>\n' + end)
+    check("a pipe", see(opened("pipe:[77]"))["outside"], [])
+    check("a socket", see(opened("socket:[77]"))["outside"], ["socket:[77]"])
+    check("a descriptor of a file", see(opened("/w2/secret"))["outside"], ["/w2/secret"])
+    look = lambda name, ret: f'10 openat(AT_FDCWD</w>, "/w/{name}", O_RDONLY) = {ret}\n'
+    gone = "-1 ENOENT (No such file or directory)"
+    added = lambda *calls: sorted(set(see(honest.replace(end, "".join(calls) + end))["reads"]) - set(see(honest)["reads"]))
+    check("no repository around", added(look(".git", gone), look("HEAD", gone)), [])
+    check("HEAD alone", added(look("HEAD", gone)), ["HEAD"])
+    check(".git alone", added(look(".git", gone)), [".git"])
+    check("a HEAD that is read", added(look(".git", gone), look("HEAD", "5</w/HEAD>")), [".git", "HEAD"])
+    check("HEAD elsewhere", added(look(".git", gone), look("a/HEAD", gone)), [".git", "a/HEAD"])
 
     dep_info = "/w/target/debug/deps/t-0abc: crates/a/src/lib.rs a\\ b\n\ncrates/a/src/lib.rs:\na\\ b:\n\n# env-dep:X=y:\n"
     check("compiled sources", compiled_from(dep_info, "/w"), {"/w/crates/a/src/lib.rs", "/w/a b"})

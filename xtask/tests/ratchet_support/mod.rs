@@ -97,7 +97,8 @@ pub fn oc_fixtures() -> BTreeMap<String, String> {
 
 /// True when `p` is a file in the workspace or the fixture directory (as `check-tolerances` resolves history evidence).
 pub fn exists(p: &str) -> bool {
-    ws_root().join(p).is_file() || fixtures().join(p).is_file()
+    // Fixtures first: a lookup of `oc/…` at the workspace root would be an input no gate can declare.
+    fixtures().join(p).is_file() || ws_root().join(p).is_file()
 }
 
 /// Parse a tolerance text, panicking with the error.
