@@ -98,7 +98,8 @@ pub fn classify(entry: &Entry) -> MergeTier {
     MergeTier::TierA
 }
 
-/// How `entry` accepts shared `--metadata`, if at all.
+/// How `entry` accepts shared `--metadata`, if at all. `check-stack-lock` compares two revisions in this lane, and
+/// that comparison resolves every workspace, probes included, itself.
 #[must_use]
 pub fn metadata_arg_kind(entry_name: &str) -> MetadataArgKind {
     match entry_name {
@@ -111,9 +112,7 @@ pub fn metadata_arg_kind(entry_name: &str) -> MetadataArgKind {
         | "check-licenses"
         | "check-color"
         | "check-ratchet" => MetadataArgKind::MainPath,
-        "check-stack-lock" | "check-substrate" | "check-runtime-identity" => {
-            MetadataArgKind::WorkspaceMap
-        }
+        "check-substrate" | "check-runtime-identity" => MetadataArgKind::WorkspaceMap,
         _ => MetadataArgKind::None,
     }
 }

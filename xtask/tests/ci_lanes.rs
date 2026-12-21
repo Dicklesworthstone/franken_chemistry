@@ -89,6 +89,45 @@ fn merge_never_runs_an_unbound_stack_comparison() {
     ci_support::assert_lines_validate(&report.lines);
 }
 
+/// Plant: the lane at 1b94d7bc handed `check-stack-lock` its shared metadata. A comparison between revisions refuses
+/// that (`g_sub_03_stack_lock` holds the refusal), so the check stopped before it compared anything.
+#[test]
+fn the_stack_comparison_resolves_live_while_other_checks_share_metadata() {
+    let root = workspace("live-stack-metadata");
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
+    let cargo = script(
+        &root,
+        "cargo",
+        "if [ \"$1\" = metadata ]; then\n\
+         echo '{\"packages\":[],\"workspace_members\":[],\"workspace_root\":\"/w\",\"resolve\":null}'\n\
+         exit 0\nfi\n\
+         echo 'test planted_defect_is_caught ... ok'\n\
+         echo 'test honest_control_passes ... ok'",
+    );
+    let echo = script(&root, "fake-xtask", "echo \"args: $*\"");
+    let check = |name: &'static str, kind| Entry {
+        kind,
+        ..battery(Lane::Merge, name)
+    };
+    let entries = [
+        check("check-stack-lock", Kind::Xtask(&["check-stack-lock"])),
+        check("check-substrate", Kind::Xtask(&["check-substrate"])),
+    ];
+    let mut cfg = lane(Lane::Merge, &root, &root, &entries, &echo, &cargo, &root.join("unused"));
+    let rev = "c".repeat(40);
+    cfg.git_rev = Some(rev.clone());
+    let report = run_lane(&cfg);
+    let args = |name: &str| {
+        let judged = report.judged.iter().find(|j| j.entry.name == name).unwrap();
+        judged.result.tail(20)
+    };
+    let (stack, substrate) = (args("check-stack-lock"), args("check-substrate"));
+    assert!(substrate.contains("--metadata main="), "{substrate}");
+    assert!(stack.contains(&format!("--git-rev {rev}")), "{stack}");
+    assert!(!stack.contains("--metadata"), "{stack}");
+    ci_support::assert_report_lines(&report);
+}
+
 #[test]
 fn merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass() {
     let root = repo_root();
