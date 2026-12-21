@@ -72,7 +72,7 @@ const USAGE: &str = "Usage: cargo xtask check-gates [--workspace-root PATH] [--t
   --workspace-root PATH       workspace root (default: repo root)\n\
   --target-rev SHA40          40-hex candidate commit required for non-stale gate_evidence\n\
   --branch single-isa|dual-isa  ISA branch for G-VV-CG5-02 cross-ISA arm (default: single-isa)\n\
-  --strict-m0                 fail closed unless all 29 M0 gates and G-RUNG-01 are CriterionMet\n\
+  --strict-m0                 fail closed unless all 29 M0 gates and G-RUNG-01 are CriterionMet (needs --target-rev)\n\
   --require-exact-commit      disable fchem-exec-input-v1 digest reuse (milestone snapshots)\n\
   --receipt-store PATH        content-addressed store for ledger:b3:<hex> receipt refs\n\
   --dump-exec-inputs          emit canonical fchem-exec-input-v1 five-digest JSON for all declared gates\n\
@@ -1278,6 +1278,14 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
             }
         }
     }
+    if opts.strict_m0 && opts.target_rev.is_none() {
+        // Without a revision every record counts, however old, so a strict pass would say nothing about this tree.
+        let _ = writeln!(
+            stderr,
+            "error: check-gates: --strict-m0 requires --target-rev, the commit the records must hold for\n{USAGE}"
+        );
+        return 2;
+    }
     let mut report = match evaluate_workspace_with_reuse(&root, &opts, &reuse) {
         Ok(r) => r,
         Err(e) => {
@@ -1318,6 +1326,11 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
                 report.findings.push(finding);
             }
         }
+    } else if !json {
+        let _ = writeln!(
+            stdout,
+            "gate records are historical: no --target-rev was given, so none is shown to hold for a commit"
+        );
     }
     if let Some(lp) = log_path {
         let lines = match report.log_lines(started) {

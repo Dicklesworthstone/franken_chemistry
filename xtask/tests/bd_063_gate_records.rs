@@ -191,6 +191,33 @@ fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
     assert!(j.contains("\"verdict\":\"PASS\"") && j.contains("\"total_rows\":74"), "{j}");
 }
 
+/// The recorded evidence says 29 of 29 met, whatever commit it was measured at. Strict mode must not turn that into a
+/// pass for a tree nobody named, and a named commit with no records must fail.
+#[test]
+fn bd_063_strict_mode_needs_a_revision() {
+    let run = |args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = xtask::check_gates::run_cli(&args, &mut out, &mut err);
+        (
+            code,
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    };
+    for args in [&["--strict-m0"][..], &["--json", "--strict-m0"]] {
+        let (code, out, err) = run(args);
+        assert_eq!((code, out.as_str()), (2, ""), "{args:?}");
+        assert!(err.contains("--strict-m0 requires --target-rev"), "{err}");
+    }
+    let zeros = "0".repeat(40);
+    let (code, out, _) = run(&["--strict-m0", "--target-rev", &zeros]);
+    assert_eq!(code, 1, "{out}");
+    let (code, out, _) = run(&[]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.starts_with("gate records are historical"), "{out}");
+}
+
 #[test]
 fn bd_063_planted_defects_are_rejected() {
     let base = evaluate_workspace(&repo_root(), &GateCheckOptions::default()).unwrap();
