@@ -564,6 +564,7 @@ inputs = [
   "source:crates/fchem-xcheck/",
   "policy:docs/delivery/SINGLE_ISA_BRANCH.md",
   "policy:fchem-claims.json",
+  "policy:registries/fchem-golden-couplings.json",
   "obligation:crates/fchem-vv/registers/g_vv_staging.toml",
   "fixture:crates/fchem-vv/fchem-gate-tolerances.toml",
   "fixture:data/chemreg/phase_vocabulary.toml",
