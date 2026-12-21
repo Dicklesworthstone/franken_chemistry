@@ -4,7 +4,7 @@ from functools import cache
 import json
 from pathlib import Path
 import re
-from subprocess import CalledProcessError, TimeoutExpired, check_output
+from subprocess import CalledProcessError, DEVNULL, TimeoutExpired, check_output
 import sys
 from time import monotonic
 import tomllib
@@ -183,9 +183,10 @@ def tree_files(pattern):
     return sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
 
 
-def has_active_test(code):
-    attrs = re.findall(r"(?m)((?:^[ \t]*#\[[^\]]*\]\s*)+)fn\s+\w+\s*\(", code)
-    return any(re.search(r"#\[\s*test\s*\]", a) and not re.search(r"\bignore\b", a) for a in attrs)
+def active_tests(code):
+    found = re.findall(r"(?m)((?:^[ \t]*#\[[^\]]*\]\s*)+)fn\s+(\w+)\s*\(", code)
+    return {name for attrs, name in found
+            if re.search(r"#\[\s*test\s*\]", attrs) and not re.search(r"\bignore\b", attrs)}
 
 
 def shipped_dependencies(spec):
@@ -205,8 +206,8 @@ def evidence_classes(data, trust, read, files=tree_files):
                  their shipped dependencies, and every check the trust model lists for fs-ivl is an active #[test]:
                  exact endpoints with an outward binary64 enclosure.
     independent  an active test file names a function of the statement through its crate and also uses a crate
-                 with no shipped dependency (plain, per-target or build) and which the statement's crates cannot reach: a second
-                 implementation sharing no code with the first.
+                 with no shipped dependency (plain, per-target or build) and which the statement's crates cannot
+                 reach: a second implementation sharing no code with the first.
     The rules read names. A file that imports both sides and calls the function counts whether or not it compares
     the answers, so a class indexes evidence and is not itself evidence.
     """
@@ -228,7 +229,7 @@ def evidence_classes(data, trust, read, files=tree_files):
 
     tests = {}
     for path in files("crates/*/tests/**/*.rs"):
-        if "/fixtures/" not in path and has_active_test(code := rust_code(read(path))):
+        if "/fixtures/" not in path and active_tests(code := rust_code(read(path))):
             tests[path] = code
 
     def outward_checks():
@@ -265,6 +266,66 @@ def evidence_classes(data, trust, read, files=tree_files):
             evidence["lean"] = sorted(item["lean"])
         out[key] = dict(rung=[r for r in RUNGS if r in evidence][-1], evidence=evidence)
     return out
+
+
+def checks_behind(refs, read):
+    """The active tests behind some evidence entries, as one tree has them."""
+    out = set()
+    for ref in refs:
+        target, _, checker = ref.partition(" with ")
+        path, _, name = target.partition("::")
+        try:
+            code = rust_code(read(path))
+        except (OSError, ValueError):
+            continue
+        if not checker:
+            out |= {ref} if name in active_tests(code) else set()
+        elif re.search(rf"\b{checker.replace('-', '_')}::", code):
+            out |= {f"{path}::{test}" for test in active_tests(code)}
+    return out
+
+
+def class_moves(before, after, read_before, read_after):
+    """(statement, old class, new class, tests new since then) for each statement whose class differs (FW-70.03)."""
+    for key in sorted(before.keys() & after.keys()):
+        old, new = before[key]["rung"], after[key]["rung"]
+        if old != new:
+            refs = after[key]["evidence"].get(new, ())
+            yield key, old, new, sorted(checks_behind(refs, read_after) - checks_behind(refs, read_before))
+
+
+def git(*args):
+    return check_output(["git", *args], cwd=ROOT, stderr=DEVNULL, timeout=20).decode("utf-8")
+
+
+def at(rev):
+    def read(name):
+        try:
+            return git("show", f"{rev}:{name}")
+        except CalledProcessError as error:
+            raise OSError(f"{name} is not in {rev}") from error
+    return cache(read)
+
+
+def earlier_classes():
+    """HEAD, then the last commit under each earlier version of classes.json: (revision, classes, reader)."""
+    name = CLASSES.relative_to(ROOT).as_posix()
+    changes = git("log", "--first-parent", "--format=%H", "--", name).split()
+    for rev in ["HEAD", *(f"{c}^" for c in changes[:-1])] if changes else []:
+        read = at(rev)
+        yield rev, json.loads(read(name))["statements"], read
+
+
+def rises_have_evidence(classes, read, earlier):
+    """Refuse a class that is higher than in an earlier version with no active test added since (FW-70.03). A weaker
+    rule, an edited trust record or a removed dependency can all raise a class; none of them is new evidence."""
+    moves = {}
+    for rev, before, read_before in earlier:
+        for key, old, new, added in class_moves(before, classes, read_before, read):
+            if RUNGS.index(new) > RUNGS.index(old):
+                require(added, f"{key} rose from {old} to {new} since {rev[:12]} with no new test behind it")
+            moves.setdefault(key, f"{key}: {old} -> {new} since {rev[:12]}" + (f", new {', '.join(added)}" if added else ""))
+    return list(moves.values())
 
 
 def classes_json(classes):
@@ -366,6 +427,12 @@ def main():
         stats = validate(data, read)
         classes = evidence_classes(data, tomllib.loads(read(TRUST.relative_to(ROOT).as_posix())), read)
         stats.update({rung: sum(c["rung"] == rung for c in classes.values()) for rung in RUNGS})
+        if (ROOT / ".git").exists():
+            moves = rises_have_evidence(classes, read, earlier_classes())
+            stats["class_moves"] = len(moves)
+            print(*moves, sep="\n", end="\n" if moves else "", file=sys.stderr)
+        else:
+            print("class rises not checked: no git history here", file=sys.stderr)
         guide = render(data, classes)
         if args.write_classes:
             CLASSES.write_text(classes_json(classes), encoding="utf-8")

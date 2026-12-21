@@ -180,6 +180,56 @@ class Statements(unittest.TestCase):
         trust["uses"]["kver-balance"].remove("fs-ivl")
         self.assertEqual(self.classes(trust=trust)["kver-balance"]["rung"], "consistency")
 
+    def test_a_class_rises_only_with_a_new_test(self):
+        paths = ("crates/fchem-formula/tests/xcheck_differential.rs", "crates/fchem-formula/tests/xcheck_exhaustive.rs")
+        now, key = self.classes(), "molar-mass-enclosure"
+        lower = deepcopy(now)
+        lower[key]["rung"] = "certified"
+
+        def refused(before, read_before, after=now, read_after=read):
+            with self.assertRaisesRegex(ValueError, f"{key} rose from .* with no new test behind it"):
+                check.rises_have_evidence(after, read_after, [("planted", before, read_before)])
+
+        # The same tests stood behind the lower class: only the rule, the registry or a manifest changed.
+        refused(lower, read)
+        # Switching the only new test off removes the evidence again.
+        without = lambda p: read(p).replace("#[test]", "") if p in paths else read(p)
+        ignored = lambda p: read(p).replace("#[test]", "#[test]\n#[ignore]") if p in paths else read(p)
+        refused(lower, without, read_after=ignored)
+        # Honest: the second-checker tests arrive with the rise.
+        moves = check.rises_have_evidence(now, read, [("planted", lower, without)])
+        self.assertEqual(len(moves), 1)
+        self.assertIn(f"{key}: certified -> independent since planted, new crates/fchem-formula/tests/xcheck_", moves[0])
+
+        def absent(p):
+            if p in paths:
+                raise OSError(p)
+            return read(p)
+        self.assertEqual(moves, check.rises_have_evidence(now, read, [("planted", lower, absent)]))
+        # An unsupported rise is refused against any earlier version, not only the last one.
+        with self.assertRaisesRegex(ValueError, "since older"):
+            check.rises_have_evidence(now, read, [("newer", now, read), ("older", lower, read)])
+
+    def test_a_trust_record_edit_is_not_new_evidence(self):
+        trust, key = tomllib.loads(check.TRUST.read_text()), "weighing-command-match"
+        trust["uses"][key].append("fs-ivl")
+        data = deepcopy(self.data)
+        data["statement"][key]["rust_fns"] = data["statement"]["molar-mass-enclosure"]["rust_fns"]
+        raised = self.classes(data=data, trust=trust)
+        self.assertGreater(check.RUNGS.index(raised[key]["rung"]), 0)
+        with self.assertRaisesRegex(ValueError, f"{key} rose"):
+            check.rises_have_evidence(raised, read, [("planted", self.classes(), read)])
+
+    def test_a_fall_is_reported_and_the_real_history_passes(self):
+        now, key = self.classes(), "molar-mass-enclosure"
+        higher, lower = deepcopy(now), deepcopy(now)
+        lower[key]["rung"] = "consistency"
+        self.assertEqual(check.rises_have_evidence(lower, read, [("planted", higher, read)]),
+                         [f"{key}: independent -> consistency since planted"])
+        earlier = list(check.earlier_classes())
+        self.assertGreaterEqual(len(earlier), 4)
+        check.rises_have_evidence(now, read, earlier)
+
     def test_a_hand_written_class_is_refused(self):
         for field in ("class", "evidence_class", "strength"):
             data = deepcopy(self.data)
