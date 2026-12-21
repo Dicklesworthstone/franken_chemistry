@@ -4,8 +4,11 @@
 //! `i % 251`, produced with `b3sum`) and the journey e2e test cross-checks it against `fs-blake3` through the receipt's
 //! `spec_hash`.
 //!
-//! What green does NOT prove: speed (this is the portable single-threaded form), or the keyed and derive-key modes,
-//! which are not implemented.
+//! Inputs over 1 MiB are hashed on four threads: `check-stack-lock` reads about 2 GB of `.deps/` in an unoptimised build,
+//! and one thread needs longer than the check's time limit.
+//!
+//! What green does NOT prove: speed (this is the portable form, without SIMD), or the keyed and derive-key modes, which
+//! are not implemented.
 
 const IV: [u32; 8] = [
     0x6A09_E667,
@@ -20,6 +23,10 @@ const IV: [u32; 8] = [
 const MSG_PERMUTATION: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 const BLOCK_LEN: usize = 64;
 const CHUNK_LEN: usize = 1024;
+/// A power-of-two number of chunks, so every whole leaf is a complete subtree of the hash.
+const LEAF_LEN: usize = 1024 * CHUNK_LEN;
+/// Half the 8-core limit, because a lane runs other checks at the same time.
+const THREADS: usize = 4;
 const CHUNK_START: u32 = 1;
 const CHUNK_END: u32 = 2;
 const PARENT: u32 = 4;
@@ -153,9 +160,13 @@ fn subtree(input: &[u8], counter: u64) -> Output {
     let left_len = usize::try_from(left_chunks).unwrap_or(usize::MAX) * CHUNK_LEN;
     let l = subtree(&input[..left_len], counter).chaining_value();
     let r = subtree(&input[left_len..], counter + left_chunks).chaining_value();
+    parent(&l, &r)
+}
+
+fn parent(l: &[u32; 8], r: &[u32; 8]) -> Output {
     let mut block = [0u32; 16];
-    block[..8].copy_from_slice(&l);
-    block[8..].copy_from_slice(&r);
+    block[..8].copy_from_slice(l);
+    block[8..].copy_from_slice(r);
     Output {
         cv: IV,
         block,
@@ -165,10 +176,46 @@ fn subtree(input: &[u8], counter: u64) -> Output {
     }
 }
 
+/// The chaining value of every leaf, each thread taking an equal run of them.
+fn leaf_values(input: &[u8]) -> Vec<[u32; 8]> {
+    let leaves: Vec<&[u8]> = input.chunks(LEAF_LEN).collect();
+    let mut values = vec![[0u32; 8]; leaves.len()];
+    let share = leaves.len().div_ceil(THREADS);
+    std::thread::scope(|s| {
+        for (t, (run, out)) in leaves
+            .chunks(share)
+            .zip(values.chunks_mut(share))
+            .enumerate()
+        {
+            s.spawn(move || {
+                for (i, (leaf, value)) in run.iter().zip(out).enumerate() {
+                    let counter = ((t * share + i) * (LEAF_LEN / CHUNK_LEN)) as u64;
+                    *value = subtree(leaf, counter).chaining_value();
+                }
+            });
+        }
+    });
+    values
+}
+
+/// Join two or more leaves as [`subtree`] would: the left side takes the largest power of two that leaves one over.
+fn join(values: &[[u32; 8]]) -> Output {
+    let left = values.len().next_power_of_two() / 2;
+    let value = |side: &[[u32; 8]]| match side {
+        [one] => *one,
+        more => join(more).chaining_value(),
+    };
+    parent(&value(&values[..left]), &value(&values[left..]))
+}
+
 /// BLAKE3 of `input`.
 #[must_use]
 pub fn hash(input: &[u8]) -> [u8; 32] {
-    subtree(input, 0).root()
+    if input.len() <= LEAF_LEN {
+        subtree(input, 0).root()
+    } else {
+        join(&leaf_values(input)).root()
+    }
 }
 
 /// Lowercase hex of `bytes`.
@@ -283,6 +330,40 @@ mod tests {
             digest(b"abc"),
             "b3:6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
         );
+    }
+
+    /// The same input pattern hashed by `b3sum` 1.8, either side of the size where threads take over.
+    #[test]
+    fn threaded_hashes_match_b3sum_and_the_single_threaded_form() {
+        for (n, want) in [
+            (
+                LEAF_LEN,
+                "74cb441fd087764ca9c3694da742ebe30cbeb3060a17009ca81825c7a8d10343",
+            ),
+            (
+                LEAF_LEN + 1,
+                "2f053cd7472cf0cd2f9adaf45c1180255b91b9a865404a63671a0ee5f792ed33",
+            ),
+            (
+                2 * LEAF_LEN,
+                "96fbba37478c16b7614c890b26832f67b541cf14e69ab8ebf0c739818588c9f1",
+            ),
+            (
+                3 * LEAF_LEN + 1025,
+                "0f28f2b0a420e6f867b062268346a4fd56ecdaa3f16f0cccada991d3b850025a",
+            ),
+            (
+                5 * LEAF_LEN + 1,
+                "a2eed482c537df008175a978a474f0a2f257d3ef11f7ac1f6fa9f5e49af4d345",
+            ),
+        ] {
+            let mut input: Vec<u8> = (0..n).map(|i| u8::try_from(i % 251).unwrap()).collect();
+            let before = hash(&input);
+            assert_eq!(hex(&before), want, "length {n}");
+            assert_eq!(before, subtree(&input, 0).root(), "length {n}");
+            input[n / 2] ^= 1;
+            assert_ne!(hash(&input), before, "a flipped bit at length {n}");
+        }
     }
 
     #[test]
