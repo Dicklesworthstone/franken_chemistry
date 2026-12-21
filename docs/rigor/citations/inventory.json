@@ -1,12 +1,12 @@
 {
  "counts": {
-  "files_scanned": 2853,
-  "files_with_citations": 389,
-  "distinct_dois": 211,
-  "distinct_urls": 573,
-  "distinct_author_year": 50,
+  "files_scanned": 4239,
+  "files_with_citations": 529,
+  "distinct_dois": 299,
+  "distinct_urls": 784,
+  "distinct_author_year": 57,
   "malformed": 3,
-  "not_doi": 8
+  "not_doi": 10
  },
  "files": {
   "CHANGELOG.md": {
@@ -69,6 +69,16 @@
    "urls": 2,
    "author_year": 0
   },
+  "crates/fchem-claim/src/evidence_bridge/eprocess.rs": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 1
+  },
+  "crates/fchem-claim/src/evidence_bridge/oed_eig.rs": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 2
+  },
   "crates/fchem-elements/CONTRACT.md": {
    "dois": 0,
    "urls": 1,
@@ -109,6 +119,11 @@
    "urls": 0,
    "author_year": 1
   },
+  "crates/fchem-molgraph/tests/alkane_census.rs": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
   "crates/fchem-molgraph/tests/fixtures/pubchem_nih_smoke.tier.toml": {
    "dois": 0,
    "urls": 1,
@@ -140,6 +155,11 @@
    "author_year": 0
   },
   "crates/fchem-packs/tests/measurement_events.rs": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "crates/fchem-packs/tests/polymetrix_tg_partition.rs": {
    "dois": 1,
    "urls": 0,
    "author_year": 0
@@ -444,6 +464,611 @@
    "urls": 0,
    "author_year": 0
   },
+  "docs/delivery/BD-003.04/cargo_metadata_no_deps.json": {
+   "dois": 0,
+   "urls": 48,
+   "author_year": 0
+  },
+  "docs/delivery/BD-003/log.jsonl": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-005_BD-010/log.jsonl": {
+   "dois": 0,
+   "urls": 44,
+   "author_year": 0
+  },
+  "docs/delivery/BD-006/log.jsonl": {
+   "dois": 0,
+   "urls": 3,
+   "author_year": 0
+  },
+  "docs/delivery/BD-007_X_R1_8_CLOSURE_REPORT.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md": {
+   "dois": 8,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-008/ja_cyclic_hysteresis.json": {
+   "dois": 12,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-008/jb_coating_dma.json": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-008/log.jsonl": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-008/pcm_touch_experiment.json": {
+   "dois": 11,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md": {
+   "dois": 7,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md": {
+   "dois": 14,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md": {
+   "dois": 10,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md": {
+   "dois": 20,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-027/ci_merge_log.txt": {
+   "dois": 0,
+   "urls": 14,
+   "author_year": 0
+  },
+  "docs/delivery/BD-122/polymetrix_tg_partition_seal.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-181/log.jsonl": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/ALCOHOLS.md": {
+   "dois": 12,
+   "urls": 22,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/BATH.md": {
+   "dois": 33,
+   "urls": 67,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/CLEARING.md": {
+   "dois": 6,
+   "urls": 9,
+   "author_year": 3
+  },
+  "docs/delivery/BD-554/LIPID.md": {
+   "dois": 17,
+   "urls": 21,
+   "author_year": 1
+  },
+  "docs/delivery/BD-554/README.md": {
+   "dois": 12,
+   "urls": 20,
+   "author_year": 3
+  },
+  "docs/delivery/BD-554/ROUTE_COCRYSTAL.md": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/ROUTE_EXCHANGE.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/ROUTE_ORDER.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/ROUTE_PHASES.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/TRIESTERS.md": {
+   "dois": 8,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/clearing_score.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/clearing_transfer.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/contact/README.md": {
+   "dois": 11,
+   "urls": 17,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/gas/README.md": {
+   "dois": 6,
+   "urls": 14,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/gas/explore.py": {
+   "dois": 2,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/heat_meter.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 1
+  },
+  "docs/delivery/BD-554/isomer/CHAIN.md": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/PROTOCOL.md": {
+   "dois": 5,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/REPLAY.md": {
+   "dois": 3,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/RESULTS.md": {
+   "dois": 10,
+   "urls": 8,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/chain.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/chain_score.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/FOUR.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/PROTOCOL.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/README.md": {
+   "dois": 9,
+   "urls": 12,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/REPLAY.md": {
+   "dois": 0,
+   "urls": 6,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/mechanism/PANEL.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/mechanism/README.md": {
+   "dois": 5,
+   "urls": 12,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isomer/transfer/mechanism/investigate.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isotope/README.md": {
+   "dois": 0,
+   "urls": 12,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isotope/REPLAY.md": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/isotope/view.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/lipid_trial.py": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/lipid_window.html": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/origin/README.md": {
+   "dois": 2,
+   "urls": 20,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/pressure_transfer.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/route_custody.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/route_phases.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_bath.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_blend.py": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_capacity.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_challenge.py": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_cloud.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_compression.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_contact.py": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_curvature.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_heat.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_ties.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_trial.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/solvent_vapor.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/test_foam_contact.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/test_research_cli.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/test_route_custody.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/test_route_handoff.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/wax_transfer.py": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-600/m0_exit_record_form.md": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/DEPENDENCY_ADMISSION.md": {
+   "dois": 0,
+   "urls": 3,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/ANOMALIES.md": {
+   "dois": 3,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md": {
+   "dois": 5,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/log.jsonl": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/stage_ccby_packs.py": {
+   "dois": 14,
+   "urls": 8,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/manifest.tsv": {
+   "dois": 1,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/provenance_ext.json": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/manifest.tsv": {
+   "dois": 1,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/provenance_ext.json": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/manifest.tsv": {
+   "dois": 1,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/provenance_ext.json": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/manifest.tsv": {
+   "dois": 1,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/provenance_ext.json": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-rights/fchem-pcm-ma11101896.draft.toml": {
+   "dois": 3,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-rights/fchem-pcm-polym13121987.draft.toml": {
+   "dois": 3,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-rights/fchem-pu-ijms23147904.draft.toml": {
+   "dois": 3,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged-rights/fchem-pu-polym13081255.draft.toml": {
+   "dois": 3,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/staged_packs_summary.json": {
+   "dois": 5,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-50/verify_fw50_02_03_04.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-51/fchem_envelope_v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-51/golden_envelopes.json": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-51/validate_envelope_v1.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-52/ch4_c_flux.svg": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-52/ch4_n_flux.svg": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-52/h2o2_explosion_peninsula.svg": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-52/phase_equilibria.json": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 2
+  },
+  "docs/delivery/FW-53/jb_discrimination_audit.json": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/schemas/discrimination_receipt.v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/schemas/experiment_design_space.v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/schemas/hypothesis_set.v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/schemas/instrument_noise_model.v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/schemas/pre_analysis_seal.v1.schema.json": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-53/validate_oed_schemas.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-54/CLOSEOUT_RECEIPT.md": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 1
+  },
+  "docs/delivery/FW-55/CLOSEOUT_RECEIPT.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-55/DENOVO_DISCOVERY_REPORT.md": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 1
+  },
+  "docs/delivery/FW-55/MLIP_LICENCE_AND_COST_AUDIT.md": {
+   "dois": 1,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-55/denovo_discovery_benchmark.json": {
+   "dois": 0,
+   "urls": 0,
+   "author_year": 3
+  },
+  "docs/delivery/FW-55/staged-rights/fchem-mlip-aimnet2-rxn.draft.toml": {
+   "dois": 2,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-57/CLOSEOUT.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-57/log.jsonl": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/delivery/FW-65/RESULTS.md": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/FW-65/SEAL.md": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/G-DATA-17.check.jsonl": {
+   "dois": 4,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/G-DATA-17.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/G-DATA-17_BRANCH_INPUT.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/G-WEDGE-00-row4.parse.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/REALITY_CHECK_2026-12-18.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
   "docs/implementation/R003_LAB.md": {
    "dois": 0,
    "urls": 1,
@@ -502,6 +1127,31 @@
   "docs/lab-notebook/acoustic/metadata.py": {
    "dois": 0,
    "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/acoustic/replication/CLAIM.md": {
+   "dois": 7,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/lab-notebook/acoustic/replication/code/replicate.py": {
+   "dois": 8,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/lab-notebook/acoustic/replication/code/report.py": {
+   "dois": 6,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/acoustic/replication/out/REPORT.md": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/acoustic/replication/out/results.json": {
+   "dois": 109,
+   "urls": 0,
    "author_year": 0
   },
   "docs/lab-notebook/acoustic/scores.json": {
@@ -777,6 +1427,41 @@
   "docs/lab-notebook/pressure/intake.py": {
    "dois": 0,
    "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/CLAIM.md": {
+   "dois": 7,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/code/analysis.py": {
+   "dois": 8,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/code/report.py": {
+   "dois": 6,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/code/report_notes.md": {
+   "dois": 4,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/compare.py": {
+   "dois": 6,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/out/REPORT.md": {
+   "dois": 84,
+   "urls": 1,
+   "author_year": 0
+  },
+  "docs/lab-notebook/pressure/replication/out/results.json": {
+   "dois": 63,
+   "urls": 0,
    "author_year": 0
   },
   "docs/lab-notebook/reversible-coating/RESULTS.md": {
@@ -1069,6 +1754,11 @@
    "urls": 5,
    "author_year": 1
   },
+  "docs/rigor/STANDARDS.md": {
+   "dois": 0,
+   "urls": 8,
+   "author_year": 0
+  },
   "docs/rigor/citations/errata.toml": {
    "dois": 6,
    "urls": 0,
@@ -1128,16 +1818,6 @@
    "dois": 3,
    "urls": 0,
    "author_year": 3
-  },
-  "planning/brenner/.beads/.br_history/issues.20261127_214409_006925000.jsonl": {
-   "dois": 1,
-   "urls": 0,
-   "author_year": 0
-  },
-  "planning/brenner/.beads/.br_history/issues.20261128_013505_592761000.jsonl": {
-   "dois": 1,
-   "urls": 0,
-   "author_year": 0
   },
   "planning/brenner/.beads/issues.jsonl": {
    "dois": 1,
@@ -1449,6 +2129,11 @@
    "urls": 1,
    "author_year": 0
   },
+  "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md": {
+   "dois": 4,
+   "urls": 6,
+   "author_year": 0
+  },
   "planning/reviews/R1_agy_1.md": {
    "dois": 2,
    "urls": 7,
@@ -1615,6 +2300,11 @@
    "author_year": 0
   },
   "planning/tools/make_licence_map.py": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
+  "planning/tools/test_check_citations.py": {
    "dois": 0,
    "urls": 1,
    "author_year": 0
@@ -1809,6 +2499,11 @@
    "urls": 1,
    "author_year": 0
   },
+  "web/src/field-notes.ts": {
+   "dois": 0,
+   "urls": 4,
+   "author_year": 0
+  },
   "web/src/heights.ts": {
    "dois": 0,
    "urls": 2,
@@ -1920,7 +2615,7 @@
    "author_year": 0
   },
   "xtask/tests/g_data_95_leads.rs": {
-   "dois": 2,
+   "dois": 4,
    "urls": 0,
    "author_year": 0
   },
@@ -1944,6 +2639,11 @@
    "urls": 11,
    "author_year": 0
   },
+  "xtask/tests/probe_sync.rs": {
+   "dois": 0,
+   "urls": 1,
+   "author_year": 0
+  },
   "xtask/tests/runtime_identity.rs": {
    "dois": 0,
    "urls": 2,
@@ -1962,6 +2662,15 @@
     [
      "docs/lab-notebook/NOVELTY_LOG.md",
      33
+    ]
+   ]
+  },
+  {
+   "doi": "10.1002/aic.16194",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     543
     ]
    ]
   },
@@ -2081,6 +2790,24 @@
    ]
   },
   {
+   "doi": "10.1016/0021-9614(74)90009-3",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     280
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/0378-3812(82)85001-2",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     284
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.applthermaleng.2011.01.008",
    "sites": [
     [
@@ -2143,14 +2870,83 @@
    "doi": "10.1016/j.egyr.2016.10.002",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     1342
+    ],
+    [
      "docs/lab-notebook/contact/work.md",
      58
     ]
    ]
   },
   {
+   "doi": "10.1016/j.energy.2025.139857",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     56
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.est.2024.110675",
    "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     24
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     49
+    ],
+    [
+     "docs/delivery/FW-50/ANOMALIES.md",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md",
+     15
+    ],
+    [
+     "docs/delivery/FW-50/log.jsonl",
+     2
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     22
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     685
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/provenance_ext.json",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/provenance_ext.json",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/provenance_ext.json",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/provenance_ext.json",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged_packs_summary.json",
+     8
+    ],
+    [
+     "docs/delivery/FW-50/verify_fw50_02_03_04.py",
+     14
+    ],
+    [
+     "docs/delivery/FW-50/verify_fw50_02_03_04.py",
+     104
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -2180,6 +2976,31 @@
     [
      "docs/lab-notebook/coating-kinetics/protocol.md",
      5
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2004.10.021",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     220
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     277
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     860
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     868
+    ],
+    [
+     "docs/delivery/BD-554/wax_transfer.py",
+     17
     ]
    ]
   },
@@ -2257,11 +3078,58 @@
    ]
   },
   {
+   "doi": "10.1016/j.fluid.2010.09.015",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     108
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.fluid.2010.10.010",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/protocol.md",
      14
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2011.01.028",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     14
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     15
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     368
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     369
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     619
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2013.06.021",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     239
+    ],
+    [
+     "docs/delivery/BD-554/solvent_challenge.py",
+     29
     ]
    ]
   },
@@ -2279,6 +3147,123 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      103
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     12
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     28
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     34
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     13
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report_notes.md",
+     44
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     14
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     17
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     31
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     67
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     82
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     134
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     147
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     171
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     172
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     173
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     188
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     236
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     59
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     351
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     357
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     422
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     915
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     921
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     945
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1199
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1407
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2013.10.048",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     341
+    ],
+    [
+     "docs/delivery/BD-554/solvent_ties.py",
+     20
     ]
    ]
   },
@@ -2298,6 +3283,14 @@
   {
    "doi": "10.1016/j.fluid.2014.01.004",
    "sites": [
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     26
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     258
+    ],
     [
      "docs/lab-notebook/NOVELTY_LOG.md",
      23
@@ -2394,6 +3387,22 @@
    "doi": "10.1016/j.fluid.2014.09.007",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     170
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     296
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     448
+    ],
+    [
+     "docs/delivery/BD-554/pressure_transfer.py",
+     22
+    ],
+    [
      "docs/lab-notebook/pressure/REPLAY.md",
      33
     ],
@@ -2410,6 +3419,186 @@
      62
     ],
     [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     11
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     27
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     33
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     12
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report_notes.md",
+     45
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     13
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     16
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     30
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     66
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     81
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     108
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     146
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     168
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     169
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     170
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     171
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     171
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     172
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     172
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     173
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     173
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     175
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     187
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     237
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     39
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     62
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     63
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     67
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     68
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     72
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     73
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     90
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     265
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     271
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     328
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     680
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     688
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     712
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     736
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     760
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     784
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     809
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     884
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1196
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1401
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
      151
     ],
@@ -2424,6 +3613,23 @@
     [
      "docs/lab-notebook/thermal-memory/extension/RESULTS.md",
      68
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2014.10.013",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     566
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2183
+    ],
+    [
+     "docs/delivery/BD-554/solvent_contact.py",
+     23
     ]
    ]
   },
@@ -2457,6 +3663,19 @@
    ]
   },
   {
+   "doi": "10.1016/j.fluid.2015.06.015",
+   "sites": [
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     11
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     259
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.fluid.2015.09.038",
    "sites": [
     [
@@ -2466,6 +3685,119 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      92
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     14
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     30
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     15
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     15
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     19
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     33
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     69
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     84
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     103
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     104
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     149
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     177
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     178
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     179
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     190
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     93
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     524
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     530
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     579
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1247
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1253
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1419
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2015.12.048",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     83
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_EXCHANGE.md",
+     11
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_ORDER.md",
+     4
+    ],
+    [
+     "docs/delivery/BD-554/clearing_score.py",
+     19
+    ],
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     52
     ]
    ]
   },
@@ -2492,6 +3824,119 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      91
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     13
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     29
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     14
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report_notes.md",
+     48
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     14
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     18
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     32
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     68
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     83
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     100
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     101
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     102
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     148
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     174
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     175
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     176
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     189
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     240
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     76
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     446
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     452
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     501
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1202
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1208
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1413
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.fluid.2016.04.008",
+   "sites": [
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     12
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     259
     ]
    ]
   },
@@ -2519,6 +3964,26 @@
   {
    "doi": "10.1016/j.fluid.2017.04.007",
    "sites": [
+    [
+     "docs/delivery/BD-554/isomer/CHAIN.md",
+     12
+    ],
+    [
+     "docs/delivery/BD-554/isomer/REPLAY.md",
+     37
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     69
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     178
+    ],
+    [
+     "docs/delivery/BD-554/isomer/chain.py",
+     26
+    ],
     [
      "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
      42
@@ -2611,6 +4076,14 @@
   {
    "doi": "10.1016/j.fluid.2019.05.020",
    "sites": [
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     27
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     258
+    ],
     [
      "docs/lab-notebook/thermal-memory/REPLAY.md",
      35
@@ -2786,6 +4259,23 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2009.06.001",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     613
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     674
+    ],
+    [
+     "docs/delivery/BD-554/solvent_heat.py",
+     15
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2009.08.016",
    "sites": [
     [
@@ -2837,6 +4327,57 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2011.08.012",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1149
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2255
+    ],
+    [
+     "docs/delivery/BD-554/solvent_compression.py",
+     11
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2011.12.005",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     202
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2012.07.018",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     883
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1089
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2235
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2324
+    ],
+    [
+     "docs/delivery/BD-554/solvent_capacity.py",
+     14
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2012.08.024",
    "sites": [
     [
@@ -2863,6 +4404,23 @@
     [
      "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
      20
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2012.11.005",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     683
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2200
+    ],
+    [
+     "docs/delivery/BD-554/solvent_vapor.py",
+     17
     ]
    ]
   },
@@ -2901,6 +4459,23 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2014.01.020",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1228
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2271
+    ],
+    [
+     "docs/delivery/BD-554/solvent_curvature.py",
+     14
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2014.03.029",
    "sites": [
     [
@@ -2910,6 +4485,23 @@
     [
      "docs/lab-notebook/thermal-memory/extension/lattice_trial.py",
      27
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2014.05.020",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     558
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2181
+    ],
+    [
+     "docs/delivery/BD-554/solvent_contact.py",
+     21
     ]
    ]
   },
@@ -2943,6 +4535,19 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2015.05.020",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     23
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     105
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2016.01.019",
    "sites": [
     [
@@ -2960,6 +4565,19 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2016.03.036",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     86
+    ],
+    [
+     "docs/delivery/BD-554/gas/explore.py",
+     38
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2016.05.008",
    "sites": [
     [
@@ -2969,6 +4587,94 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      94
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     15
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     31
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     16
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     15
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     20
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     34
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     70
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     85
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     105
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     106
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     150
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     180
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     181
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     182
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     191
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     110
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     600
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     606
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     655
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1285
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1291
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1425
     ]
    ]
   },
@@ -3204,6 +4910,94 @@
      1
     ],
     [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     15
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     24
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     19
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     9
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     31
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     49
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     67
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     139
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     213
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     294
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     375
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     458
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     539
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     558
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     620
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     703
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     722
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     784
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     865
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     946
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1197
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1248
+    ],
+    [
      "docs/lab-notebook/acoustic/scores.json",
      4
     ],
@@ -3242,6 +5036,24 @@
     [
      "docs/lab-notebook/ternary-response/thermal_scores.json",
      1004
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2018.11.004",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     201
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.jct.2019.07.011",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     87
     ]
    ]
   },
@@ -3363,6 +5175,10 @@
    "doi": "10.1016/j.solmat.2017.08.005",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     1314
+    ],
+    [
      "docs/lab-notebook/pressure/RESULTS.md",
      115
     ]
@@ -3403,8 +5219,118 @@
    ]
   },
   {
+   "doi": "10.1016/j.tca.2006.03.011",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     15
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     84
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     488
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     738
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     833
+    ],
+    [
+     "docs/delivery/BD-554/lipid_trial.py",
+     22
+    ],
+    [
+     "docs/delivery/BD-554/solvent_trial.py",
+     18
+    ],
+    [
+     "docs/delivery/BD-554/wax_transfer.py",
+     23
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2009.06.012",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     101
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2009.06.018",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/CHAIN.md",
+     4
+    ],
+    [
+     "docs/delivery/BD-554/isomer/REPLAY.md",
+     44
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     174
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     198
+    ],
+    [
+     "docs/delivery/BD-554/isomer/chain_score.py",
+     52
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2012.02.020",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     107
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2012.04.032",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     106
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2012.09.024",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     177
+    ],
+    [
+     "docs/delivery/BD-554/clearing_transfer.py",
+     21
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.tca.2014.05.022",
    "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     45
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     621
+    ],
     [
      "docs/lab-notebook/thermal-memory/REPLAY.md",
      36
@@ -3474,6 +5400,158 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      93
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     10
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     18
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/analysis.py",
+     26
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report.py",
+     11
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report_notes.md",
+     41
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/compare.py",
+     13
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     15
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     29
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     37
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     64
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     65
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     80
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     94
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     95
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     96
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     97
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     98
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     99
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     145
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     163
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     164
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     165
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     166
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     167
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     186
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     233
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     12
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     131
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     137
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     218
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     242
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     969
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1130
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1136
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1330
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1353
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1375
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/results.json",
+     1395
     ]
    ]
   },
@@ -3491,6 +5569,27 @@
     [
      "docs/lab-notebook/thermal-memory/protocol.md",
      25
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.tca.2016.10.003",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     85
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     833
+    ],
+    [
+     "docs/delivery/BD-554/lipid_trial.py",
+     25
+    ],
+    [
+     "docs/delivery/BD-554/wax_transfer.py",
+     23
     ]
    ]
   },
@@ -3613,8 +5712,53 @@
    ]
   },
   {
+   "doi": "10.1021/acs.cgd.1c00306",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     138
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     140
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_COCRYSTAL.md",
+     3
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_PHASES.md",
+     8
+    ],
+    [
+     "docs/delivery/BD-554/route_phases.py",
+     19
+    ],
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     163
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/acs.jced.5b00330",
    "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     169
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     295
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     447
+    ],
+    [
+     "docs/delivery/BD-554/pressure_transfer.py",
+     20
+    ],
     [
      "docs/lab-notebook/thermal-memory/REPLAY.md",
      36
@@ -3654,6 +5798,15 @@
    ]
   },
   {
+   "doi": "10.1021/acs.jced.5b00625",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     91
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/acs.jced.5c00403",
    "sites": [
     [
@@ -3663,6 +5816,28 @@
     [
      "docs/lab-notebook/ice/research.html",
      46
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/acs.jced.5c00694",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     33
+    ],
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     126
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/acs.jced.6b00120",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     90
     ]
    ]
   },
@@ -3700,6 +5875,30 @@
    "doi": "10.1021/acs.jced.6b00628",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     1038
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     1045
+    ],
+    [
+     "docs/delivery/BD-554/isomer/PROTOCOL.md",
+     18
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     53
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/PANEL.md",
+     20
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     118
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      28
     ],
@@ -3714,6 +5913,28 @@
     [
      "docs/lab-notebook/thermal-memory/extension/diacid_trial.py",
      11
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/acs.jced.6b00687",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     89
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/acs.jced.6b00720",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     88
+    ],
+    [
+     "docs/delivery/BD-554/gas/explore.py",
+     38
     ]
    ]
   },
@@ -3769,6 +5990,31 @@
     [
      "docs/lab-notebook/melting/trial.md",
      9
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/acs.jced.8b01200",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     83
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     138
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     833
+    ],
+    [
+     "docs/delivery/BD-554/lipid_trial.py",
+     17
+    ],
+    [
+     "docs/delivery/BD-554/lipid_window.html",
+     67
     ]
    ]
   },
@@ -3903,6 +6149,75 @@
    ]
   },
   {
+   "doi": "10.1021/i200013a024",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     349
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/ja01339a024",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1036
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je00016a010",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     166
+    ],
+    [
+     "docs/delivery/BD-554/solvent_blend.py",
+     164
+    ],
+    [
+     "docs/delivery/BD-554/solvent_blend.py",
+     169
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je020149l",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     561
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     717
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2182
+    ],
+    [
+     "docs/delivery/BD-554/solvent_contact.py",
+     22
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je025524o",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     205
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     639
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/je030117d",
    "sites": [
     [
@@ -3951,6 +6266,90 @@
      1
     ],
     [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     13
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     22
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     297
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     19
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     7
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     29
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     47
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     65
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     115
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     195
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     276
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     357
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     440
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     521
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     602
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     685
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     766
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     847
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     928
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1182
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1236
+    ],
+    [
      "docs/lab-notebook/acoustic/scores.json",
      82
     ],
@@ -3961,6 +6360,19 @@
     [
      "docs/lab-notebook/liquid-response/revisit.json",
      1151
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je0340856",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     204
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     638
     ]
    ]
   },
@@ -3982,6 +6394,15 @@
     [
      "docs/lab-notebook/ternary-response/size_scores.json",
      43
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je049607b",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     103
     ]
    ]
   },
@@ -4043,6 +6464,82 @@
      1
     ],
     [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     14
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     23
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     19
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     8
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     30
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     48
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     66
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     127
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     204
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     285
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     366
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     449
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     530
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     611
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     694
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     775
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     856
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     937
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1242
+    ],
+    [
      "docs/lab-notebook/acoustic/scores.json",
      160
     ],
@@ -4087,6 +6584,82 @@
     [
      "docs/lab-notebook/acoustic/isolated/secondary.json",
      1
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     12
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     21
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     18
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     6
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     28
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     46
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     64
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     103
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     186
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     267
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     348
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     431
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     512
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     593
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     676
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     757
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     838
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     919
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1229
     ],
     [
      "docs/lab-notebook/acoustic/scores.json",
@@ -4141,6 +6714,23 @@
     [
      "docs/lab-notebook/ternary-response/scores.json",
      525
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je0505321",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     462
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2161
+    ],
+    [
+     "docs/delivery/BD-554/solvent_cloud.py",
+     14
     ]
    ]
   },
@@ -4203,6 +6793,86 @@
     [
      "docs/lab-notebook/acoustic/isolated/secondary.json",
      1
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     10
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     18
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     19
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     18
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     4
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     26
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     44
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     62
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     79
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     168
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     249
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     330
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     413
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     494
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     575
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     658
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     739
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     820
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     901
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1217
     ],
     [
      "docs/lab-notebook/acoustic/scores.json",
@@ -4296,6 +6966,14 @@
    "doi": "10.1021/je100749m",
    "sites": [
     [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     52
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     31
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      34
     ],
@@ -4311,6 +6989,64 @@
     [
      "docs/lab-notebook/coexistence/work.md",
      24
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je200681k",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/PROTOCOL.md",
+     19
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     144
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     50
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je200800f",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/PROTOCOL.md",
+     4
+    ],
+    [
+     "docs/delivery/BD-554/isomer/PROTOCOL.md",
+     11
+    ],
+    [
+     "docs/delivery/BD-554/isomer/REPLAY.md",
+     43
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     142
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     152
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     48
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     61
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     62
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     33
     ]
    ]
   },
@@ -4357,6 +7093,19 @@
    ]
   },
   {
+   "doi": "10.1021/je2011314",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     238
+    ],
+    [
+     "docs/delivery/BD-554/solvent_challenge.py",
+     28
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/je300902c",
    "sites": [
     [
@@ -4383,6 +7132,77 @@
     [
      "docs/lab-notebook/vapor/report.html",
      76
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je301301j",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1229
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1515
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2272
+    ],
+    [
+     "docs/delivery/BD-554/solvent_curvature.py",
+     15
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je400686f",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/PROTOCOL.md",
+     18
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     143
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     166
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     168
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     49
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     32
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je500684w",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     33
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     52
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     53
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     51
     ]
    ]
   },
@@ -4426,6 +7246,19 @@
    ]
   },
   {
+   "doi": "10.1021/je7005049",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     228
+    ],
+    [
+     "docs/delivery/BD-554/solvent_challenge.py",
+     19
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/je700626v",
    "sites": [
     [
@@ -4460,6 +7293,27 @@
     [
      "docs/lab-notebook/surface/research.html",
      39
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je800628a",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     101
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     145
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     485
+    ],
+    [
+     "docs/delivery/BD-554/solvent_trial.py",
+     16
     ]
    ]
   },
@@ -4562,6 +7416,122 @@
      1
     ],
     [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     11
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     20
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/replicate.py",
+     296
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     18
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     5
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     27
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     45
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     63
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     91
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     177
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     232
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     258
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     313
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     339
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     394
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     422
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     477
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     503
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     584
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     639
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     667
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     748
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     803
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     829
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     884
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     910
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     965
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1175
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/results.json",
+     1223
+    ],
+    [
      "docs/lab-notebook/acoustic/scores.json",
      394
     ],
@@ -4597,6 +7567,15 @@
     [
      "docs/lab-notebook/liquid-response/sparse_scores.json",
      652
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je9010932",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     102
     ]
    ]
   },
@@ -4665,6 +7644,19 @@
    ]
   },
   {
+   "doi": "10.1039/c5ra15190b",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     58
+    ],
+    [
+     "docs/delivery/G-DATA-17.check.jsonl",
+     5
+    ]
+   ]
+  },
+  {
    "doi": "10.1039/c7sm00134g",
    "sites": [
     [
@@ -4688,6 +7680,15 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      738
+    ]
+   ]
+  },
+  {
+   "doi": "10.1063/1.1672048",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1082
     ]
    ]
   },
@@ -4845,11 +7846,50 @@
    ]
   },
   {
+   "doi": "10.1134/s0036024408080037",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     127
+    ],
+    [
+     "docs/delivery/BD-554/solvent_bath.py",
+     371
+    ],
+    [
+     "docs/delivery/BD-554/solvent_blend.py",
+     218
+    ]
+   ]
+  },
+  {
    "doi": "10.1134/s0036024416060091",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      88
+    ]
+   ]
+  },
+  {
+   "doi": "10.1134/s0036024417110097",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/investigate.py",
+     27
+    ]
+   ]
+  },
+  {
+   "doi": "10.1134/s0036024418050199",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     80
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     43
     ]
    ]
   },
@@ -4903,6 +7943,15 @@
    ]
   },
   {
+   "doi": "10.15587/1729-4061.2023.273437",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     57
+    ]
+   ]
+  },
+  {
    "doi": "10.1590/0104-1428.01320",
    "sites": [
     [
@@ -4914,6 +7963,10 @@
   {
    "doi": "10.1617/s11527-024-02556-y",
    "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     32
+    ],
     [
      "planning/brenner/analyses/B4_representation_and_durability.md",
      181
@@ -4964,6 +8017,14 @@
    "doi": "10.17632/ygxk82g498.1",
    "sites": [
     [
+     "docs/delivery/BD-554/heat_meter.py",
+     1
+    ],
+    [
+     "docs/delivery/BD-554/heat_meter.py",
+     527
+    ],
+    [
      "docs/lab-notebook/heat-flow/trial.md",
      3
     ],
@@ -4983,6 +8044,27 @@
     [
      "data/chemreg/source-register.toml",
      601
+    ]
+   ]
+  },
+  {
+   "doi": "10.26434/chemrxiv-2025-hpdmg",
+   "sites": [
+    [
+     "docs/delivery/FW-55/CLOSEOUT_RECEIPT.md",
+     32
+    ],
+    [
+     "docs/delivery/FW-55/MLIP_LICENCE_AND_COST_AUDIT.md",
+     72
+    ],
+    [
+     "docs/delivery/FW-55/staged-rights/fchem-mlip-aimnet2-rxn.draft.toml",
+     3
+    ],
+    [
+     "docs/delivery/FW-55/staged-rights/fchem-mlip-aimnet2-rxn.draft.toml",
+     14
     ]
    ]
   },
@@ -5057,6 +8139,15 @@
    ]
   },
   {
+   "doi": "10.3390/app8101831",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     36
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/coatings9010013",
    "sites": [
     [
@@ -5077,6 +8168,58 @@
   {
    "doi": "10.3390/ijms23147904",
    "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     17
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     34
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     55
+    ],
+    [
+     "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md",
+     56
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     546
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     551
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     664
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/provenance_ext.json",
+     6
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-ijms23147904.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-ijms23147904.draft.toml",
+     13
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-ijms23147904.draft.toml",
+     16
+    ],
+    [
+     "docs/delivery/FW-50/staged_packs_summary.json",
+     49
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -5112,8 +8255,150 @@
    ]
   },
   {
+   "doi": "10.3390/jcs10010010",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     49
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     8
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     13
+    ],
+    [
+     "docs/delivery/G-DATA-17.check.jsonl",
+     6
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma11020195",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     51
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/ma11101896",
    "sites": [
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     167
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     171
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     189
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     203
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     11
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     21
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     22
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     23
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     24
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     25
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     26
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     18
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     37
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     44
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     2275
+    ],
+    [
+     "docs/delivery/BD-554/test_research_cli.py",
+     69
+    ],
+    [
+     "docs/delivery/FW-50/ANOMALIES.md",
+     7
+    ],
+    [
+     "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md",
+     53
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     258
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     262
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     345
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/provenance_ext.json",
+     6
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-ma11101896.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-ma11101896.draft.toml",
+     13
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-ma11101896.draft.toml",
+     16
+    ],
+    [
+     "docs/delivery/FW-50/staged_packs_summary.json",
+     13
+    ],
+    [
+     "docs/delivery/FW-51/golden_envelopes.json",
+     113
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -5721,11 +9006,83 @@
    ]
   },
   {
+   "doi": "10.3390/ma13153285",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     54
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/ma14164707",
    "sites": [
     [
      "docs/lab-notebook/phase/protocol.md",
      5
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma15062307",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     50
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma15155380",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     47
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma16030964",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     33
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma16031072",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     53
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma17040888",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     53
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma18040728",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     33
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/ma18235317",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     55
     ]
    ]
   },
@@ -5781,8 +9138,69 @@
    ]
   },
   {
+   "doi": "10.3390/micro2030026",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     48
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/molecules27238520",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     46
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/molecules30112466",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     53
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/nano13192635",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     33
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym10050504",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     54
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/polym11050825",
    "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     52
+    ],
+    [
+     "docs/delivery/G-DATA-17.check.jsonl",
+     2
+    ],
+    [
+     "docs/delivery/G-DATA-17.toml",
+     19
+    ],
+    [
+     "docs/delivery/G-DATA-17_BRANCH_INPUT.toml",
+     22
+    ],
     [
      "planning/tools/check_branch_input.py",
      158
@@ -5803,8 +9221,103 @@
    ]
   },
   {
+   "doi": "10.3390/polym11101616",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     58
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym12030666",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     55
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym13050795",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     52
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/polym13081255",
    "sites": [
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     217
+    ],
+    [
+     "docs/delivery/BD-008/jb_coating_dma.json",
+     8
+    ],
+    [
+     "docs/delivery/BD-008/log.jsonl",
+     13
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     13
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     48
+    ],
+    [
+     "docs/delivery/FW-50/ANOMALIES.md",
+     8
+    ],
+    [
+     "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md",
+     55
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     454
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     459
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     536
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/provenance_ext.json",
+     6
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-polym13081255.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-polym13081255.draft.toml",
+     13
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-polym13081255.draft.toml",
+     16
+    ],
+    [
+     "docs/delivery/FW-50/staged_packs_summary.json",
+     37
+    ],
+    [
+     "docs/delivery/FW-53/jb_discrimination_audit.json",
+     9
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -5876,8 +9389,153 @@
    ]
   },
   {
+   "doi": "10.3390/polym13111790",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     45
+    ]
+   ]
+  },
+  {
    "doi": "10.3390/polym13121987",
    "sites": [
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     168
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     178
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     198
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     11
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     12
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     13
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     14
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     15
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     16
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     17
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     18
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     19
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     20
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     21
+    ],
+    [
+     "docs/delivery/BD-008/ja_cyclic_hysteresis.json",
+     22
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     12
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     27
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     28
+    ],
+    [
+     "docs/delivery/BD-008/pcm_touch_experiment.json",
+     29
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     14
+    ],
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     43
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     2268
+    ],
+    [
+     "docs/delivery/BD-554/test_foam_contact.py",
+     493
+    ],
+    [
+     "docs/delivery/BD-554/test_research_cli.py",
+     101
+    ],
+    [
+     "docs/delivery/FW-50/CLOSEOUT_RECEIPT.md",
+     54
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     355
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     360
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     445
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/provenance_ext.json",
+     6
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-polym13121987.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-polym13121987.draft.toml",
+     13
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-polym13121987.draft.toml",
+     16
+    ],
+    [
+     "docs/delivery/FW-50/staged_packs_summary.json",
+     25
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -6185,7 +9843,7 @@
     ],
     [
      "xtask/tests/g_data_95_leads.rs",
-     147
+     163
     ]
    ]
   },
@@ -6206,6 +9864,18 @@
    "doi": "10.3390/polym13234256",
    "sites": [
     [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     25
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     34
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     49
+    ],
+    [
      "docs/implementation/SR0.md",
      219
     ]
@@ -6214,6 +9884,14 @@
   {
    "doi": "10.3390/polym13244381",
    "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     30
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     50
+    ],
     [
      "docs/implementation/SR0.md",
      219
@@ -6224,8 +9902,21 @@
    "doi": "10.3390/polym14194058",
    "sites": [
     [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md",
+     50
+    ],
+    [
      "docs/implementation/SR0.md",
      219
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym14245419",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     56
     ]
    ]
   },
@@ -6239,6 +9930,10 @@
     [
      "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
      7862
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     54
     ],
     [
      "planning/beads/archive/BD-560.md",
@@ -6334,7 +10029,38 @@
     ],
     [
      "xtask/tests/g_data_95_leads.rs",
-     261
+     277
+    ],
+    [
+     "xtask/tests/g_data_95_leads.rs",
+     405
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym16030362",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     52
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym16111578",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     51
+    ]
+   ]
+  },
+  {
+   "doi": "10.3390/polym16233291",
+   "sites": [
+    [
+     "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md",
+     51
     ]
    ]
   },
@@ -6412,6 +10138,15 @@
    ]
   },
   {
+   "doi": "10.3390/polym17202778",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     57
+    ]
+   ]
+  },
+  {
    "doi": "10.3758/bf03193662",
    "sites": [
     [
@@ -6474,6 +10209,18 @@
      15478
     ],
     [
+     "docs/delivery/BD-122/polymetrix_tg_partition_seal.toml",
+     25
+    ],
+    [
+     "docs/delivery/BD-600/m0_exit_record_form.md",
+     28
+    ],
+    [
+     "docs/delivery/G-WEDGE-00-row4.parse.toml",
+     21
+    ],
+    [
      "planning/beads/archive/BD-013.md",
      68
     ],
@@ -6488,14 +10235,6 @@
     [
      "planning/beads/archive/BD-134.md",
      76
-    ],
-    [
-     "planning/brenner/.beads/.br_history/issues.20261127_214409_006925000.jsonl",
-     13
-    ],
-    [
-     "planning/brenner/.beads/.br_history/issues.20261128_013505_592761000.jsonl",
-     13
     ],
     [
      "planning/brenner/.beads/issues.jsonl",
@@ -6691,11 +10430,15 @@
     ],
     [
      "crates/fchem-molgraph/tests/valence.rs",
-     251
+     283
     ],
     [
      "crates/fchem-packs/tests/measurement_events.rs",
      811
+    ],
+    [
+     "crates/fchem-packs/tests/polymetrix_tg_partition.rs",
+     3
     ],
     [
      "crates/fchem-polymer/tests/fixtures/polymetrix_15210035.pin.toml",
@@ -6847,6 +10590,10 @@
    "doi": "10.6084/m9.figshare.14282933.v1",
    "sites": [
     [
+     "docs/delivery/G-DATA-17.check.jsonl",
+     7
+    ],
+    [
      "data/chemreg/source-register.toml",
      233
     ]
@@ -6878,6 +10625,15 @@
      30
     ]
    ]
+  },
+  {
+   "doi": "10.9999/forged.0000",
+   "sites": [
+    [
+     "xtask/tests/g_data_95_leads.rs",
+     405
+    ]
+   ]
   }
  ],
  "urls": [
@@ -6886,7 +10642,7 @@
    "sites": [
     [
      "web/src/stills.ts",
-     43
+     45
     ]
    ]
   },
@@ -6943,13 +10699,25 @@
    "sites": [
     [
      "web/src/build.ts",
-     200
+     257
     ]
    ]
   },
   {
    "url": "http://www.w3.org/2000/svg",
    "sites": [
+    [
+     "docs/delivery/FW-52/ch4_c_flux.svg",
+     1
+    ],
+    [
+     "docs/delivery/FW-52/ch4_n_flux.svg",
+     1
+    ],
+    [
+     "docs/delivery/FW-52/h2o2_explosion_peninsula.svg",
+     1
+    ],
     [
      "probes/r003-thermochem/examples/h2o2_explosion_peninsula.rs",
      662
@@ -6964,11 +10732,11 @@
     ],
     [
      "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
-     2153
+     2156
     ],
     [
      "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
-     2710
+     2713
     ],
     [
      "web/static/icon.svg",
@@ -7003,11 +10771,46 @@
    ]
   },
   {
+   "url": "https://acp.copernicus.org/articles/20/13131/2020/acp-20-13131-2020.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     19
+    ]
+   ]
+  },
+  {
    "url": "https://addi.ehu.eus/bitstream/handle/10810/55512/polymers-14-00623-v3.pdf?isAllowed=y&sequence=1",
    "sites": [
     [
      "planning/brenner/analyses/ADJ_cod1_X3.md",
      38
+    ]
+   ]
+  },
+  {
+   "url": "https://animorepository.dlsu.edu.ph/faculty_research/5779/",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     199
+    ],
+    [
+     "web/src/field-notes.ts",
+     291
+    ]
+   ]
+  },
+  {
+   "url": "https://api.crossref.org/works/",
+   "sites": [
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+     22
+    ],
+    [
+     "docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md",
+     40
     ]
    ]
   },
@@ -7158,6 +10961,10 @@
    "url": "https://arxiv.org/abs/2012.02176",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     2798
+    ],
+    [
      "docs/lab-notebook/contact/work.md",
      74
     ]
@@ -7242,6 +11049,15 @@
    ]
   },
   {
+   "url": "https://arxiv.org/pdf/2201.01932#page=25",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     115
+    ]
+   ]
+  },
+  {
    "url": "https://ascmo.copernicus.org/articles/7/53/2021/",
    "sites": [
     [
@@ -7308,11 +11124,29 @@
    ]
   },
   {
+   "url": "https://butlerov.com/files/reports/2015/vol42/6/115/115-116.pdf#page=2",
+   "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1039
+    ]
+   ]
+  },
+  {
    "url": "https://butlerov.com/files/reports/2015/vol42/6/115/15-42-6-115-19_07_201652.pdf",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      46
+    ]
+   ]
+  },
+  {
+   "url": "https://bv.fapesp.br/pt/dissertacoes-teses/75623/estudo-do-equilibrio-solido-liquido-em-sistemas-binarios-de",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     240
     ]
    ]
   },
@@ -7339,6 +11173,69 @@
    ]
   },
   {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=109944&amp;charge=0",
+   "sites": [
+    [
+     "web/src/field-notes.ts",
+     291
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=109944&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     206
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     126
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     128
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     129
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=78933&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     207
+    ]
+   ]
+  },
+  {
+   "url": "https://cccbdb.nist.gov/exp2x.asp?casno=NUMBER&charge=0",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/REPLAY.md",
+     80
+    ]
+   ]
+  },
+  {
    "url": "https://ccreton.simm.espci.fr/sites/ccreton.simm.espci.fr/IMG/pdf/1999_lakrout_j_adhesion.pdf",
    "sites": [
     [
@@ -7357,6 +11254,15 @@
     [
      "planning/reviews/R1_cc_3.md",
      816
+    ]
+   ]
+  },
+  {
+   "url": "https://central.bac-lac.gc.ca/.item?app=Library&id=TC-NSHD-49088&oclc_number=1008602208&op=pdf#page=92",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     285
     ]
    ]
   },
@@ -7388,6 +11294,24 @@
    ]
   },
   {
+   "url": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/DeVoes_Thermodynamics_and_Chemistry/12%3A_Equilibrium_Conditions_in_Multicomponent_Systems/12.01%3A_Effects_of_Temperature",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     360
+    ]
+   ]
+  },
+  {
+   "url": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/DeVoes_Thermodynamics_and_Chemistry/13%3A_The_Phase_Rule_and_Phase_Diagrams/13.02%3A__Phase_Diagrams-_Binary_Systems",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     25
+    ]
+   ]
+  },
+  {
    "url": "https://chemicals.readthedocs.io/chemicals.dippr.html#chemicals.dippr.EQ101",
    "sites": [
     [
@@ -7397,8 +11321,21 @@
    ]
   },
   {
+   "url": "https://chemistry.csueastbay.edu/~pfleming/chem/351/chap06/gibbs_helmholtz.htm",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     91
+    ]
+   ]
+  },
+  {
    "url": "https://ciaaw.org/atomic-weights.htm",
    "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     17
+    ],
     [
      "planning/reviews/R3X_deep_review_external.md",
      985
@@ -7406,6 +11343,15 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      1015
+    ]
+   ]
+  },
+  {
+   "url": "https://coolprop.org/fluid_properties/Mixtures.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     44
     ]
    ]
   },
@@ -7447,6 +11393,86 @@
   {
    "url": "https://creativecommons.org/licenses/by/4.0/",
    "sites": [
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     258
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     266
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     356
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     364
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     455
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     463
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     547
+    ],
+    [
+     "docs/delivery/FW-50/stage_ccby_packs.py",
+     555
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/manifest.tsv",
+     3
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-ma11101896/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/manifest.tsv",
+     3
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pcm-polym13121987/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/manifest.tsv",
+     3
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-ijms23147904/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/manifest.tsv",
+     3
+    ],
+    [
+     "docs/delivery/FW-50/staged-packs/fchem-pu-polym13081255/manifest.tsv",
+     4
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-ma11101896.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pcm-polym13121987.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-ijms23147904.draft.toml",
+     12
+    ],
+    [
+     "docs/delivery/FW-50/staged-rights/fchem-pu-polym13081255.draft.toml",
+     12
+    ],
     [
      "docs/lab-notebook/cooling-rate/compression.jsonl",
      1
@@ -7850,6 +11876,46 @@
    ]
   },
   {
+   "url": "https://csl.isc.irk.ru/BD/%D0%96%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/%D0%96%D1%83%D1%80%D0%BD%D0%B0%D0%BB%20%D1%84%D0%B8%D0%B7%20%D1%85%D0%B8%D0%BC%D0%B8%D0%B8%201989-2010/%D0%96%D0%A4%D0%A5_%D0%A2-82_%D0%9D%D0%BE%D0%BC%D0%B5%D1%80_08_2008.pdf#page=22",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     129
+    ]
+   ]
+  },
+  {
+   "url": "https://ctj-isuct.ru/public/journals/2/2015/v58_n12_2015_full.pdf#page=20",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     96
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     55
+    ]
+   ]
+  },
+  {
+   "url": "https://ctj-isuct.ru/public/journals/2/2015/v58_n12_2015_full.pdf#page=21",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     117
+    ]
+   ]
+  },
+  {
+   "url": "https://ctj-isuct.ru/public/journals/2/2015/v58_n12_2015_full.pdf#page=22",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     109
+    ]
+   ]
+  },
+  {
    "url": "https://data.isis.stfc.ac.uk/doi/STUDY/101225420/",
    "sites": [
     [
@@ -7934,6 +12000,18 @@
   {
    "url": "https://data.mendeley.com/datasets/ygxk82g498/1",
    "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1906
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     1957
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     2006
+    ],
     [
      "docs/lab-notebook/heat-flow/work.md",
      61
@@ -8231,6 +12309,41 @@
    ]
   },
   {
+   "url": "https://doi.org/",
+   "sites": [
+    [
+     "docs/delivery/BD-554/route_custody.py",
+     153
+    ],
+    [
+     "docs/delivery/BD-554/test_route_custody.py",
+     65
+    ],
+    [
+     "docs/delivery/BD-554/test_route_handoff.py",
+     61
+    ]
+   ]
+  },
+  {
+   "url": "https://duncan.cbe.cornell.edu/cheme2200/THERMOLECTURES/ChemE_2200_lecture_T10.pdf#page=5",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1043
+    ]
+   ]
+  },
+  {
+   "url": "https://dwsim.org/help/main/72-model-and-data.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     544
+    ]
+   ]
+  },
+  {
    "url": "https://eurekamag.com/research/111/996/111996357.php",
    "sites": [
     [
@@ -8288,11 +12401,11 @@
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     889
+     866
     ],
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     893
+     870
     ]
    ]
   },
@@ -8302,6 +12415,15 @@
     [
      "xtask/tests/check_corpus_licenses.rs",
      1345
+    ]
+   ]
+  },
+  {
+   "url": "https://example.org",
+   "sites": [
+    [
+     "planning/tools/test_check_citations.py",
+     31
     ]
    ]
   },
@@ -8336,12 +12458,74 @@
    "url": "https://frankenchemistry.com",
    "sites": [
     [
+     "docs/delivery/FW-57/CLOSEOUT.md",
+     29
+    ],
+    [
+     "docs/delivery/FW-57/log.jsonl",
+     16
+    ],
+    [
      "web/src/layout.ts",
      5
     ],
     [
      "web/src/smoke.ts",
      7
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/fchem_envelope_v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-51/fchem_envelope_v1.schema.json",
+     3
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/oed/discrimination_receipt.v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-53/schemas/discrimination_receipt.v1.schema.json",
+     3
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/oed/experiment_design_space.v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-53/schemas/experiment_design_space.v1.schema.json",
+     3
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/oed/hypothesis_set.v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-53/schemas/hypothesis_set.v1.schema.json",
+     3
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/oed/instrument_noise_model.v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-53/schemas/instrument_noise_model.v1.schema.json",
+     3
+    ]
+   ]
+  },
+  {
+   "url": "https://frankenchemistry.local/schemas/oed/pre_analysis_seal.v1.schema.json",
+   "sites": [
+    [
+     "docs/delivery/FW-53/schemas/pre_analysis_seal.v1.schema.json",
+     3
     ]
    ]
   },
@@ -8417,6 +12601,15 @@
    ]
   },
   {
+   "url": "https://github.com/CoolProp/CoolProp/tree/v7.1.0/dev/fluids",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     124
+    ]
+   ]
+  },
+  {
    "url": "https://github.com/Dicklesworthstone/",
    "sites": [
     [
@@ -8444,6 +12637,10 @@
     [
      "README.md",
      10
+    ],
+    [
+     "docs/delivery/DEPENDENCY_ADMISSION.md",
+     15
     ],
     [
      "planning/reviews/R2_agy_1.md",
@@ -8499,11 +12696,11 @@
     ],
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     156
+     126
     ],
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     168
+     138
     ]
    ]
   },
@@ -8604,6 +12801,10 @@
    "url": "https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd",
    "sites": [
     [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     70
+    ],
+    [
      "xtask/src/check_runtime_identity.rs",
      759
     ],
@@ -8614,6 +12815,19 @@
     [
      "registries/runtime-identity.toml",
      27
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd#0.7.0",
+   "sites": [
+    [
+     "docs/delivery/BD-006/log.jsonl",
+     1
+    ],
+    [
+     "docs/delivery/BD-006/log.jsonl",
+     3
     ]
    ]
   },
@@ -8653,11 +12867,11 @@
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     332
+     304
     ],
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     338
+     310
     ]
    ]
   },
@@ -8666,7 +12880,7 @@
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     114
+     84
     ]
    ]
   },
@@ -8700,6 +12914,58 @@
      21
     ],
     [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
      "planning/changelog/CHANGELOG_RESEARCH.md",
      9
     ],
@@ -8716,6 +12982,10 @@
   {
    "url": "https://github.com/Dicklesworthstone/franken_chemistry.git",
    "sites": [
+    [
+     "docs/delivery/BD-003/log.jsonl",
+     1
+    ],
     [
      "planning/evidence-bundle/v1/entries/C070.toml",
      19
@@ -9156,6 +13426,10 @@
    "url": "https://github.com/Dicklesworthstone/franken_networkx",
    "sites": [
     [
+     "docs/delivery/DEPENDENCY_ADMISSION.md",
+     16
+    ],
+    [
      "xtask/tests/g_sub_03_stack_lock.rs",
      80
     ]
@@ -9284,6 +13558,22 @@
     [
      "README.md",
      9
+    ],
+    [
+     "docs/delivery/BD-007_X_R1_8_CLOSURE_REPORT.md",
+     10
+    ],
+    [
+     "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+     48
+    ],
+    [
+     "docs/delivery/DEPENDENCY_ADMISSION.md",
+     14
+    ],
+    [
+     "docs/delivery/REALITY_CHECK_2026-12-18.md",
+     330
     ],
     [
      "docs/templates/CONTRACT.md",
@@ -9547,7 +13837,7 @@
     ],
     [
      "probes/r002-tierb/README.md",
-     25
+     37
     ],
     [
      "probes/r003-thermochem/Cargo.toml",
@@ -9563,7 +13853,7 @@
     ],
     [
      "crates/fchem-admit/Cargo.toml",
-     18
+     20
     ],
     [
      "crates/fchem-claim/Cargo.toml",
@@ -9667,7 +13957,11 @@
     ],
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     144
+     114
+    ],
+    [
+     "xtask/tests/probe_sync.rs",
+     67
     ]
    ]
   },
@@ -9916,6 +14210,199 @@
    ]
   },
   {
+   "url": "https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16",
+   "sites": [
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     66
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     67
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     68
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     69
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     71
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     72
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     73
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     74
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     75
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     76
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     77
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     78
+    ],
+    [
+     "docs/delivery/BD-027/ci_merge_log.txt",
+     79
+    ]
+   ]
+  },
+  {
    "url": "https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8",
    "sites": [
     [
@@ -9956,7 +14443,7 @@
    "sites": [
     [
      "xtask/tests/g_sub_105_integrity.rs",
-     109
+     79
     ]
    ]
   },
@@ -9981,6 +14468,10 @@
   {
    "url": "https://github.com/Healthcare-Robotics/thermal-ambiguity-ToH/tree/70dbe35c6096b3793ed0565656d6ff2a30fdcf5a/robot_study/test",
    "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     2793
+    ],
     [
      "docs/lab-notebook/contact/work.md",
      74
@@ -10050,6 +14541,42 @@
    ]
   },
   {
+   "url": "https://github.com/lvpp/pysac/blob/092cb5dbd0e2a1485bd254d7264583b7b95d0c3e/pysac.py",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     863
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/lvpp/sigma/releases/download/20.06/HF_TZVP.zip",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2180
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/lvpp/sigma/releases/tag/20.06",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     537
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/lvpp/sigma/tree/a4b6616dd508330df8b5852ba4f5fda95cac8ef4/pars/GMHB1808",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     538
+    ]
+   ]
+  },
+  {
    "url": "https://github.com/openforcefield/openff-forcefields",
    "sites": [
     [
@@ -10068,6 +14595,33 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      360
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/opensmiles/OpenSMILES/blob/9240a2887158699503605bc838e1de9a9f7883f4/dy_arom_examples.smi",
+   "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     49
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/opensmiles/OpenSMILES/blob/9240a2887158699503605bc838e1de9a9f7883f4/opensmiles.asciidoc",
+   "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     48
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/opensmiles/OpenSMILES/blob/master/opensmiles.asciidoc#L1320-L1334",
+   "sites": [
+    [
+     "docs/delivery/FW-65/RESULTS.md",
+     76
     ]
    ]
   },
@@ -10101,6 +14655,186 @@
   {
    "url": "https://github.com/rust-lang/crates.io-index",
    "sites": [
+    [
+     "docs/delivery/BD-003.04/cargo_metadata_no_deps.json",
+     1
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     10
+    ],
+    [
+     "docs/delivery/BD-005_BD-010/log.jsonl",
+     11
+    ],
     [
      "planning/tools/verify_bd_005_010_closure.py",
      156
@@ -10155,13 +14889,30 @@
     ],
     [
      "registries/trusted-boundary.toml",
-     50
+     56
+    ]
+   ]
+  },
+  {
+   "url": "https://github.com/rust-lang/crates.io-index#asupersync@0.4.11",
+   "sites": [
+    [
+     "docs/delivery/BD-181/log.jsonl",
+     16
     ]
    ]
   },
   {
    "url": "https://github.com/rust-lang/crates.io-index#asupersync@0.6.2",
    "sites": [
+    [
+     "docs/delivery/BD-006/log.jsonl",
+     2
+    ],
+    [
+     "docs/delivery/BD-008/log.jsonl",
+     8
+    ],
     [
      "planning/tools/verify_bd_006_singleton.py",
      195
@@ -10295,6 +15046,28 @@
    ]
   },
   {
+   "url": "https://goldbook.iupac.org/terms/view/A00116",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     89
+    ]
+   ]
+  },
+  {
+   "url": "https://goldbook.iupac.org/terms/view/P04533",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     276
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1004
+    ]
+   ]
+  },
+  {
    "url": "https://hero.epa.gov/reference/4891587/",
    "sites": [
     [
@@ -10304,11 +15077,89 @@
    ]
   },
   {
+   "url": "https://hero.epa.gov/reference/4940894/",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     71
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     539
+    ]
+   ]
+  },
+  {
+   "url": "https://huggingface.co/isayevlab/aimnet2-rxn",
+   "sites": [
+    [
+     "docs/delivery/FW-55/staged-rights/fchem-mlip-aimnet2-rxn.draft.toml",
+     14
+    ],
+    [
+     "docs/delivery/FW-55/staged-rights/fchem-mlip-aimnet2-rxn.draft.toml",
+     15
+    ]
+   ]
+  },
+  {
+   "url": "https://huggingface.co/isayevlab/aimnet2-rxn/resolve/main/ensemble_0.safetensors",
+   "sites": [
+    [
+     "docs/delivery/FW-55/CLOSEOUT_RECEIPT.md",
+     27
+    ],
+    [
+     "docs/delivery/FW-55/MLIP_LICENCE_AND_COST_AUDIT.md",
+     55
+    ]
+   ]
+  },
+  {
    "url": "https://hugomvale.github.io/polykin/reference/hmt/diffusion/uptake_constc_sheet/",
    "sites": [
     [
      "annex/fchem-rung-meso/CONTRACT.md",
-     931
+     959
+    ]
+   ]
+  },
+  {
+   "url": "https://ichbe.sgu.ru/en/node/756",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/PROTOCOL.md",
+     4
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     79
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     44
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     108
+    ]
+   ]
+  },
+  {
+   "url": "https://ichbe.sgu.ru/sites/ichbe.sgu.ru/files/text-pdf/2022/04/3-2016_himiya.28-31.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     49
+    ]
+   ]
+  },
+  {
+   "url": "https://ichbe.sgu.ru/sites/ichbe.sgu.ru/files/text-pdf/2022/04/3-2016_himiya.28-31.pdf#page=2",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     84
     ]
    ]
   },
@@ -10415,6 +15266,60 @@
    ]
   },
   {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2107
+    ]
+   ]
+  },
+  {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=219",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     315
+    ]
+   ]
+  },
+  {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=224",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     302
+    ]
+   ]
+  },
+  {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-56.pdf#page=226",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     303
+    ]
+   ]
+  },
+  {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-59.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     21
+    ]
+   ]
+  },
+  {
+   "url": "https://iupac.github.io/SolubilityDataSeries/volumes/SDS-59.pdf#page=117",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     40
+    ]
+   ]
+  },
+  {
    "url": "https://iupac.org/standard-atomic-weights-of-three-technology-critical-elements-revised/",
    "sites": [
     [
@@ -10475,8 +15380,40 @@
    "url": "https://json-schema.org/draft/2020-12/schema",
    "sites": [
     [
+     "docs/delivery/FW-51/fchem_envelope_v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-51/validate_envelope_v1.py",
+     113
+    ],
+    [
+     "docs/delivery/FW-53/schemas/discrimination_receipt.v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-53/schemas/experiment_design_space.v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-53/schemas/hypothesis_set.v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-53/schemas/instrument_noise_model.v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-53/schemas/pre_analysis_seal.v1.schema.json",
+     2
+    ],
+    [
+     "docs/delivery/FW-53/validate_oed_schemas.py",
+     428
+    ],
+    [
      "probes/r003-thermochem/src/bin/r003-lab-fw52.rs",
-     650
+     653
     ],
     [
      "probes/r004-abinitio/tests/oracles/oracle_fixture_v1.schema.json",
@@ -10611,6 +15548,15 @@
    ]
   },
   {
+   "url": "https://ndl.ethernet.edu.et/bitstream/123456789/76604/1/48.pdf#page=139",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     129
+    ]
+   ]
+  },
+  {
    "url": "https://ndownloader.figshare.com/files/1503990",
    "sites": [
     [
@@ -10625,6 +15571,37 @@
     [
      "docs/lab-notebook/acoustic/REPLAY.md",
      36
+    ]
+   ]
+  },
+  {
+   "url": "https://ntrs.nasa.gov/api/citations/19720017989/downloads/19720017989.pdf#page=5",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     3482
+    ]
+   ]
+  },
+  {
+   "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote641.pdf#page=104",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1033
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1159
+    ]
+   ]
+  },
+  {
+   "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote641.pdf#page=89",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1039
     ]
    ]
   },
@@ -10651,17 +15628,69 @@
    ]
   },
   {
+   "url": "https://nvlpubs.nist.gov/nistpubs/jres/114/5/V114.N05.A01.pdf#page=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1218
+    ]
+   ]
+  },
+  {
+   "url": "https://nvlpubs.nist.gov/nistpubs/jres/68A/jresv68An1p121_A1b.pdf#page=2",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1102
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1171
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1252
+    ]
+   ]
+  },
+  {
+   "url": "https://ocw.mit.edu/courses/10-626-electrochemical-energy-systems-spring-2014/44f585f1fafca125ca338f3d72560a08_MIT10_626S14_S11lec38.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1286
+    ]
+   ]
+  },
+  {
+   "url": "https://ocw.mit.edu/courses/3-012-fundamentals-of-materials-science-fall-2005/035a066821e0c4505acb061efe0f7107_lec19t_note.pdf#page=5",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     50
+    ]
+   ]
+  },
+  {
    "url": "https://oeis.org/A000602",
    "sites": [
     [
      "web/src/alkane-census.test.ts",
      1
+    ],
+    [
+     "crates/fchem-molgraph/tests/alkane_census.rs",
+     2
     ]
    ]
   },
   {
    "url": "https://olsenlabmit.github.io/BigSMILES/docs/line_notation.html",
    "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     14
+    ],
     [
      "crates/fchem-polymer/tests/oracles/bigsmiles_suite/SOURCE.md",
      6
@@ -10696,6 +15725,15 @@
    ]
   },
   {
+   "url": "https://opensmiles.org/opensmiles.html",
+   "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     12
+    ]
+   ]
+  },
+  {
    "url": "https://opus4.kobv.de/opus4-bam/files/54844/Prohaska-et-al_TSAW-2021-PAC-2022.pdf",
    "sites": [
     [
@@ -10714,6 +15752,33 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      747
+    ]
+   ]
+  },
+  {
+   "url": "https://oulurepo.oulu.fi/server/api/core/bitstreams/e73938eb-c3e4-4b33-8f9d-c3f2cddf4915/content#page=16",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     198
+    ]
+   ]
+  },
+  {
+   "url": "https://pages.nist.gov/thermoextrap/examples/usage/basic/Macrostate_Dist_Extrap.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     947
+    ]
+   ]
+  },
+  {
+   "url": "https://pages.nist.gov/tmmc-lnpy/examples/usage/Basic_usage.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     887
     ]
    ]
   },
@@ -10794,6 +15859,15 @@
    ]
   },
   {
+   "url": "https://patents.google.com/patent/US20060233986A1/en",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     50
+    ]
+   ]
+  },
+  {
    "url": "https://patents.google.com/patent/US20220244108A1/en",
    "sites": [
     [
@@ -10803,6 +15877,33 @@
     [
      "docs/lab-notebook/thermal-memory/extension/CHALLENGE.md",
      114
+    ]
+   ]
+  },
+  {
+   "url": "https://patents.google.com/patent/US3826141A/en",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     69
+    ]
+   ]
+  },
+  {
+   "url": "https://patents.google.com/patent/US5060506A/en",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     71
+    ]
+   ]
+  },
+  {
+   "url": "https://patents.google.com/patent/US7036452B1/en",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     177
     ]
    ]
   },
@@ -10821,6 +15922,41 @@
     [
      "MOR_CASE.md",
      163
+    ]
+   ]
+  },
+  {
+   "url": "https://patents.google.com/patent/US9681832B2/en",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     34
+    ]
+   ]
+  },
+  {
+   "url": "https://path.web.ua.pt/file/j.tca.2009.06.018.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/REPLAY.md",
+     45
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     32
+    ],
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     71
+    ]
+   ]
+  },
+  {
+   "url": "https://path.web.ua.pt/file/j.tca.2009.06.018.pdf#page=6",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     199
     ]
    ]
   },
@@ -10857,6 +15993,10 @@
   {
    "url": "https://physics.nist.gov/cgi-bin/cuu/Value?mu",
    "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     18
+    ],
     [
      "crates/fchem-elements/data/ciaaw-2024.tsv",
      31
@@ -11005,6 +16145,15 @@
    ]
   },
   {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8388617/",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     295
+    ]
+   ]
+  },
+  {
    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9096936/",
    "sites": [
     [
@@ -11063,6 +16212,15 @@
    ]
   },
   {
+   "url": "https://porousmedia.rice.edu/resources/david_ting_thesis.pdf#page=122",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     198
+    ]
+   ]
+  },
+  {
    "url": "https://proceedings.neurips.cc/paper_files/paper/2019/hash/8fb21ee7a2207526da55a679f0332de2-Abstract.html",
    "sites": [
     [
@@ -11074,6 +16232,10 @@
   {
    "url": "https://pubchem.ncbi.nlm.nih.gov/",
    "sites": [
+    [
+     "docs/delivery/FW-65/SEAL.md",
+     46
+    ],
     [
      "data/chemreg/rights/pubchem-nih.toml",
      11
@@ -11089,6 +16251,19 @@
    ]
   },
   {
+   "url": "https://pubchem.ncbi.nlm.nih.gov/compound/537910",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     119
+    ],
+    [
+     "web/src/field-notes.ts",
+     297
+    ]
+   ]
+  },
+  {
    "url": "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines",
    "sites": [
     [
@@ -11098,11 +16273,38 @@
    ]
   },
   {
+   "url": "https://pubchem.ncbi.nlm.nih.gov/pug_rest/PUG_REST.html",
+   "sites": [
+    [
+     "docs/delivery/FW-65/SEAL.md",
+     47
+    ]
+   ]
+  },
+  {
    "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/241,2519,5234,517045,5950,62695,5287573,24602,71583,5793,2244,7611,931,7416,753,8064,7570,11443,25517,1118/property/Title,SMILES,ConnectivitySMILES/CSV",
    "sites": [
     [
      "crates/fchem-molgraph/tests/fixtures/pubchem_nih_smoke.tier.toml",
      18
+    ]
+   ]
+  },
+  {
+   "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/inchikey/GOQRKXBLBLOWLQ-AZXPZELESA-N/cids/JSON",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     122
+    ]
+   ]
+  },
+  {
+   "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/inchikey/GOQRKXBLBLOWLQ-HOSYLAQJSA-N/cids/JSON",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     123
     ]
    ]
   },
@@ -11133,6 +16335,24 @@
    ]
   },
   {
+   "url": "https://pubs.acs.org/doi/10.1021/je200800f",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     62
+    ]
+   ]
+  },
+  {
+   "url": "https://pubs.acs.org/doi/10.1021/je500684w",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     53
+    ]
+   ]
+  },
+  {
    "url": "https://pubs.acs.org/doi/10.1021/jp712160k",
    "sites": [
     [
@@ -11142,6 +16362,15 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      748
+    ]
+   ]
+  },
+  {
+   "url": "https://pubs.acs.org/doi/abs/10.1021/acs.cgd.1c00306",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ROUTE_PHASES.md",
+     8
     ]
    ]
   },
@@ -11240,8 +16469,30 @@
    "url": "https://pure.tue.nl/ws/portalfiles/portal/106457116/1_s2.0_S235248471630049X_main.pdf#page=4",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     2129
+    ],
+    [
      "docs/lab-notebook/contact/work.md",
      59
+    ]
+   ]
+  },
+  {
+   "url": "https://pypi.org/project/basis-set-exchange/0.12/",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     2812
+    ]
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/CalebBell/thermo/master/thermo/Phase%20Change/UNIFAC%20LLE%20interaction%20parameters.tsv",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2134
     ]
    ]
   },
@@ -11273,6 +16524,51 @@
    ]
   },
   {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2306
+    ]
+   ]
+  },
+  {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content#page=104",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     965
+    ]
+   ]
+  },
+  {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/63ba1e3b-98ad-4d0d-bb0c-a0207aad3049/content#page=86",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     967
+    ]
+   ]
+  },
+  {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/c4fd1b0d-820c-4526-bd5f-f2183e4ce43f/content",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2202
+    ]
+   ]
+  },
+  {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/c4fd1b0d-820c-4526-bd5f-f2183e4ce43f/content#page=87",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     685
+    ]
+   ]
+  },
+  {
    "url": "https://ri.conicet.gov.ar/server/api/core/bitstreams/8e55d88b-4494-4e29-9c91-00e1eab3dc81/content",
    "sites": [
     [
@@ -11299,6 +16595,15 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      1241
+    ]
+   ]
+  },
+  {
+   "url": "https://ronlevygroup.cst.temple.edu/courses/2020_fall/chem5302/lectures/lecture-notes-7.pdf#page=5",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1110
     ]
    ]
   },
@@ -11369,6 +16674,23 @@
    ]
   },
   {
+   "url": "https://sciencejournals.ru/view-article/?a=FizKhim2002002Alenova&j=fizkhim&n=3&v=94&y=2020",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     95
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     50
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     111
+    ]
+   ]
+  },
+  {
    "url": "https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf",
    "sites": [
     [
@@ -11420,6 +16742,54 @@
    ]
   },
   {
+   "url": "https://srd.nist.gov/JPCRD/jpcrd249.pdf#page=6",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1100
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1202
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     3505
+    ]
+   ]
+  },
+  {
+   "url": "https://srdata.nist.gov/solubility/IUPAC/SDS-10/SDS-10.pdf#page=22",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2018
+    ]
+   ]
+  },
+  {
+   "url": "https://srdata.nist.gov/solubility/intro.aspx#Glossary.htm",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     42
+    ]
+   ]
+  },
+  {
+   "url": "https://srdata.nist.gov/solubility/sol_detail.aspx?sysID=59_98",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     39
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2066
+    ]
+   ]
+  },
+  {
    "url": "https://store.astm.org/e1640-13.html",
    "sites": [
     [
@@ -11429,6 +16799,15 @@
     [
      "planning/reviews/R1_cc_3.md",
      817
+    ]
+   ]
+  },
+  {
+   "url": "https://stp.clarku.edu/simulations/widom/index.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1005
     ]
    ]
   },
@@ -11493,8 +16872,25 @@
    ]
   },
   {
+   "url": "https://thermo.readthedocs.io/_modules/thermo/unifac.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     351
+    ]
+   ]
+  },
+  {
    "url": "https://thermo.readthedocs.io/thermo.unifac.html",
    "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     344
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     553
+    ],
     [
      "docs/lab-notebook/melting/trial.md",
      17
@@ -11511,6 +16907,15 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/REPLAY.md",
+     33
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/",
    "sites": [
     [
@@ -11518,8 +16923,32 @@
      10
     ],
     [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     17
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/code/report.py",
+     121
+    ],
+    [
+     "docs/lab-notebook/acoustic/replication/out/REPORT.md",
+     119
+    ],
+    [
      "docs/lab-notebook/pressure/intake.py",
      12
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     17
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/code/report_notes.md",
+     4
+    ],
+    [
+     "docs/lab-notebook/pressure/replication/out/REPORT.md",
+     196
     ],
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
@@ -11536,6 +16965,41 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      1017
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/$doi.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     835
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     220
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     277
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     860
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2004.10.021.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     868
     ]
    ]
   },
@@ -11580,11 +17044,55 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2010.09.015.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     108
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2011.01.028.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     15
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     369
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     619
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2013.06.021.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     239
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2013.10.024.html",
    "sites": [
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      90
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2013.10.048.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     341
     ]
    ]
   },
@@ -11664,6 +17172,18 @@
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.09.007.html",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     170
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     296
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     448
+    ],
+    [
      "docs/lab-notebook/pressure/RESULTS.md",
      89
     ],
@@ -11678,6 +17198,24 @@
     [
      "docs/lab-notebook/thermal-memory/extension/RESULTS.md",
      68
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.10.013.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     566
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.10.013.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2183
     ]
    ]
   },
@@ -11708,6 +17246,27 @@
     [
      "docs/lab-notebook/pressure/RESULTS.md",
      92
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2015.12.048.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     83
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_EXCHANGE.md",
+     11
+    ],
+    [
+     "docs/delivery/BD-554/ROUTE_ORDER.md",
+     4
+    ],
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     52
     ]
    ]
   },
@@ -11889,6 +17448,19 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2009.06.001.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     613
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     674
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2009.08.016.html",
    "sites": [
     [
@@ -11920,6 +17492,55 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2011.08.012.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1149
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2011.08.012.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2255
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2011.12.005.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     202
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.07.018.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1089
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.07.018.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2235
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2324
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.08.024.html",
    "sites": [
     [
@@ -11947,6 +17568,24 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.11.005.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     683
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2012.11.005.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2200
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2013.01.019.html",
    "sites": [
     [
@@ -11965,11 +17604,47 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.01.020.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1228
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.01.020.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2271
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.03.029.html",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      35
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.05.020.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     558
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2014.05.020.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2181
     ]
    ]
   },
@@ -11987,6 +17662,19 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2015.05.020.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     23
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     105
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2016.01.019.html",
    "sites": [
     [
@@ -11996,6 +17684,19 @@
     [
      "docs/lab-notebook/surface/research.html",
      39
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2016.03.036.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     86
+    ],
+    [
+     "docs/delivery/BD-554/gas/explore.py",
+     38
     ]
    ]
   },
@@ -12093,6 +17794,24 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2018.11.004.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     201
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.jct.2019.07.011.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     87
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2005.03.009.html",
    "sites": [
     [
@@ -12115,6 +17834,72 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2006.03.011.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     15
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     84
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     488
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     738
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2009.06.012.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     101
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2009.06.018.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     198
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2012.02.020.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     107
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2012.04.032.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     106
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2012.09.024.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     177
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2014.05.022.html",
    "sites": [
     [
@@ -12124,6 +17909,15 @@
     [
      "docs/lab-notebook/thermal-memory/extension/RESULTS.md",
      48
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2014.05.022.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     621
     ]
    ]
   },
@@ -12146,11 +17940,29 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2015.12.010.json",
+   "sites": [
+    [
+     "docs/lab-notebook/pressure/replication/CLAIM.md",
+     18
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2016.02.008.html",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/RESULTS.md",
      95
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.tca.2016.10.003.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     85
     ]
    ]
   },
@@ -12191,8 +18003,29 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/$id.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     44
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.5b00330.html",
    "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     169
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     295
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     447
+    ],
     [
      "docs/lab-notebook/thermal-memory/RESULTS.md",
      99
@@ -12208,6 +18041,24 @@
     [
      "docs/lab-notebook/thermal-memory/extension/RESULTS.md",
      67
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.5b00625.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     91
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00120.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     90
     ]
    ]
   },
@@ -12241,12 +18092,55 @@
    "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00628.html",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     1038
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/PANEL.md",
+     20
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     118
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      28
     ],
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      93
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00628.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1045
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00687.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     89
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.6b00720.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     88
+    ],
+    [
+     "docs/delivery/BD-554/gas/explore.py",
+     38
     ]
    ]
   },
@@ -12282,11 +18176,64 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.8b01200.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     83
+    ],
+    [
+     "docs/delivery/BD-554/lipid_window.html",
+     67
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/acs.jced.9b00668.html",
    "sites": [
     [
      "docs/lab-notebook/vapor/report.html",
      73
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je020149l.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     561
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     717
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je020149l.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2182
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je025524o.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     205
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je025524o.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     639
     ]
    ]
   },
@@ -12313,11 +18260,38 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je0340856.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     204
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je0340856.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     638
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/je0342825.html",
    "sites": [
     [
      "docs/lab-notebook/ternary-response/RESULTS.md",
      116
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je049607b.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     103
     ]
    ]
   },
@@ -12385,6 +18359,24 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je0505321.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     462
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je0505321.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2161
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/je050538q.html",
    "sites": [
     [
@@ -12403,6 +18395,15 @@
     [
      "docs/lab-notebook/acoustic/RESULTS.md",
      103
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je060052p.json",
+   "sites": [
+    [
+     "docs/lab-notebook/acoustic/replication/CLAIM.md",
+     18
     ]
    ]
   },
@@ -12440,6 +18441,10 @@
    "url": "https://trc.nist.gov/ThermoML/10.1021/je100749m.html",
    "sites": [
     [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     31
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      34
     ]
@@ -12451,6 +18456,23 @@
     [
      "docs/lab-notebook/coexistence/work.md",
      24
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je200800f.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     152
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     61
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     33
     ]
    ]
   },
@@ -12473,6 +18495,15 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je2011314.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     238
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/je300902c.json",
    "sites": [
     [
@@ -12487,6 +18518,64 @@
     [
      "docs/lab-notebook/vapor/report.html",
      76
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je301301j.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1229
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1515
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je301301j.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2272
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je400686f.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     32
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je400686f.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     166
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je500684w.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     33
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je500684w.json",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     52
     ]
    ]
   },
@@ -12509,6 +18598,15 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je7005049.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     228
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1021/je700626v.html",
    "sites": [
     [
@@ -12527,6 +18625,23 @@
     [
      "docs/lab-notebook/surface/research.html",
      39
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je800628a.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     101
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     145
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     485
     ]
    ]
   },
@@ -12588,6 +18703,24 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je9010932.html",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     102
+    ]
+   ]
+  },
+  {
+   "url": "https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=960106#page=7",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1267
+    ]
+   ]
+  },
+  {
    "url": "https://ufdcimages.uflib.ufl.edu/UF/E0/02/49/31/00001/cupid_d.pdf#page=33",
    "sites": [
     [
@@ -12597,11 +18730,56 @@
    ]
   },
   {
+   "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2298
+    ]
+   ]
+  },
+  {
+   "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=92",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1514
+    ]
+   ]
+  },
+  {
    "url": "https://vtechworks.lib.vt.edu/handle/10919/39057",
    "sites": [
     [
      "MOR_CASE.md",
      161
+    ]
+   ]
+  },
+  {
+   "url": "https://vtechworks.lib.vt.edu/server/api/core/bitstreams/d217f981-22e3-49fd-9a33-6d4b76f640ea/content#page=183",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     353
+    ]
+   ]
+  },
+  {
+   "url": "https://vwir.dissercat.com/content/fazovye-ravnovesiya-v-sistemakh-iz-dvukhosnovnykh-karbonovykh-kislot-hooc-ch2n-cooh-n3-4-7",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/FOUR.md",
+     6
+    ]
+   ]
+  },
+  {
+   "url": "https://web.cas.org/marketing/pdf/RTECS_guide.pdf#page=8",
+   "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     16
     ]
    ]
   },
@@ -12628,6 +18806,24 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=$id&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     47
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C100516&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     212
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C107313&Mask=24",
    "sites": [
     [
@@ -12642,6 +18838,19 @@
     [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      25
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     223
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     862
     ]
    ]
   },
@@ -12700,6 +18909,42 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C110827&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2201
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C110827&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     690
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C110941&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     22
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C111160&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     23
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=24",
    "sites": [
     [
@@ -12718,11 +18963,65 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C111875&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     640
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C111875&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     214
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C112301&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     211
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C112403&Mask=4",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/extension/PARAFFINS.md",
      19
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C112721&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     641
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C112721&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     234
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C112721&Mask=D&Units=SI#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     279
     ]
    ]
   },
@@ -12749,6 +19048,24 @@
     [
      "docs/lab-notebook/vapor/methods.md",
      23
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C124185&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     213
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1024
     ]
    ]
   },
@@ -12806,6 +19123,15 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C50000&Mask=80#IR-Spec",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     170
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C504632&Mask=4",
    "sites": [
     [
@@ -12815,6 +19141,15 @@
     [
      "docs/lab-notebook/surface/RESULTS.md",
      123
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C505486&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     24
     ]
    ]
   },
@@ -12860,6 +19195,24 @@
     [
      "docs/lab-notebook/coexistence/work.md",
      34
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C581420&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     118
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C582161&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     119
     ]
    ]
   },
@@ -12918,6 +19271,28 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     2201
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     121
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     691
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C64186&Mask=4",
    "sites": [
     [
@@ -12958,6 +19333,37 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C67561&Mask=4",
+   "sites": [
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     120
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=800",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     127
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=4#Thermo-Phase",
+   "sites": [
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     1023
+    ],
+    [
+     "docs/delivery/BD-554/origin/README.md",
+     3463
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C79094&Mask=4",
    "sites": [
     [
@@ -12972,6 +19378,24 @@
     [
      "docs/lab-notebook/vapor/methods.md",
      23
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C79209&Mask=80#IR-Spec",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     171
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C{CAS[name",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/view.py",
+     43
     ]
    ]
   },
@@ -13010,8 +19434,21 @@
    ]
   },
   {
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?JCAMP=CNUMBER&Index=0&Type=IR",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/REPLAY.md",
+     72
+    ]
+   ]
+  },
+  {
    "url": "https://webbook.nist.gov/chemistry/",
    "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     166
+    ],
     [
      "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
      73
@@ -13023,6 +19460,10 @@
     [
      "planning/brenner/analyses/X2_cc2_on_B5.md",
      218
+    ],
+    [
+     "web/src/field-notes.ts",
+     291
     ]
    ]
   },
@@ -13036,6 +19477,33 @@
     [
      "crates/fchem-elements/tests/isotope.rs",
      140
+    ]
+   ]
+  },
+  {
+   "url": "https://www.academia.edu/109106505/Towards_automated_characterisation_of_liquid_liquid_equilibria",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     428
+    ]
+   ]
+  },
+  {
+   "url": "https://www.academia.edu/53930789/The_volume_characteristics_of_solution_of_naphthalene_in_heptane_ethanol_mixtures_at_298_15_K",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     130
+    ]
+   ]
+  },
+  {
+   "url": "https://www.academia.edu/96617072/Phase_Equilibrium_of_Fats_and_Monoterpenes_and_How_It_Affects_Chocolate_Quality",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     112
     ]
    ]
   },
@@ -13088,7 +19556,7 @@
    "sites": [
     [
      "docs/implementation/R003_LAB.md",
-     145
+     154
     ]
    ]
   },
@@ -13205,7 +19673,7 @@
     ],
     [
      "crates/fchem-elements/CONTRACT.md",
-     62
+     66
     ],
     [
      "crates/fchem-elements/data/ciaaw-2024.tsv",
@@ -13231,8 +19699,38 @@
    ]
   },
   {
+   "url": "https://www.daylight.com/dayhtml/doc/theory/theory.smarts.html",
+   "sites": [
+    [
+     "docs/rigor/STANDARDS.md",
+     13
+    ]
+   ]
+  },
+  {
+   "url": "https://www.daylight.com/dayhtml/doc/theory/theory.smiles.html",
+   "sites": [
+    [
+     "docs/delivery/FW-65/RESULTS.md",
+     73
+    ]
+   ]
+  },
+  {
    "url": "https://www.ddbst.com/PublishedParametersUNIFACDO.html",
    "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     17
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     665
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     1122
+    ],
     [
      "docs/lab-notebook/coexistence/work.md",
      29
@@ -13246,6 +19744,42 @@
   {
    "url": "https://www.ddbst.com/published-parameters-unifac.html",
    "sites": [
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     315
+    ],
+    [
+     "docs/delivery/BD-554/ALCOHOLS.md",
+     622
+    ],
+    [
+     "docs/delivery/BD-554/BATH.md",
+     16
+    ],
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     65
+    ],
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     489
+    ],
+    [
+     "docs/delivery/BD-554/README.md",
+     1090
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     41
+    ],
+    [
+     "docs/delivery/BD-554/TRIESTERS.md",
+     260
+    ],
+    [
+     "docs/delivery/BD-554/contact/README.md",
+     19
+    ],
     [
      "docs/lab-notebook/coexistence/work.md",
      29
@@ -13333,6 +19867,15 @@
     [
      "xtask/tests/corpus_support/mod.rs",
      442
+    ]
+   ]
+  },
+  {
+   "url": "https://www.electronicsandbooks.com/edt/manual/Magazine/J/Journal%20of%20Chemical%20%26%20Engineering%20Data/31-39/je00016a010.pdf",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     168
     ]
    ]
   },
@@ -13546,6 +20089,10 @@
    "url": "https://www.mdpi.com/1996-1944/19/2/356",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     1343
+    ],
+    [
      "docs/lab-notebook/coexistence/work.md",
      39
     ],
@@ -13728,6 +20275,15 @@
    ]
   },
   {
+   "url": "https://www.merckmillipore.com/deepweb/assets/sigmaaldrich/marketing/global/documents/107/257/acta-vol37.pdf#page=7",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isotope/README.md",
+     120
+    ]
+   ]
+  },
+  {
    "url": "https://www.mit.edu/%7Ejgt/Content-Web/Teaching/8333/8333%202025%20Recitation%207.pdf#page=4",
    "sites": [
     [
@@ -13788,6 +20344,10 @@
   {
    "url": "https://www.nist.gov/mml/acmd/trc/thermoml/thermoml-archive",
    "sites": [
+    [
+     "docs/delivery/BD-554/isomer/RESULTS.md",
+     105
+    ],
     [
      "planning/reviews/R3X_deep_review_external.md",
      1017
@@ -13897,6 +20457,50 @@
    ]
   },
   {
+   "url": "https://www.pleiades.online/cgi-perl/search.pl?name=physcha&number=11&page=2065&type=abstract&year=17",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     5
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     146
+    ]
+   ]
+  },
+  {
+   "url": "https://www.pleiades.online/cgi-perl/search.pl?name=physcha&number=5&page=896&type=abstract&year=18",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/README.md",
+     88
+    ],
+    [
+     "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+     51
+    ]
+   ]
+  },
+  {
+   "url": "https://www.pleiades.online/cgi-perl/search.pl?name=physcha&number=6&page=1293&type=abstract&year=16",
+   "sites": [
+    [
+     "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
+     13
+    ]
+   ]
+  },
+  {
+   "url": "https://www.princeton.edu/~maelabs/mae324/09/09mae_27.htm",
+   "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1029
+    ]
+   ]
+  },
+  {
    "url": "https://www.qualitymag.com/articles/92793-glass-transition-temperature-of-polymeric-materials",
    "sites": [
     [
@@ -13968,6 +20572,15 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      741
+    ]
+   ]
+  },
+  {
+   "url": "https://www.sciencedirect.com/science/article/pii/S0021961412002960",
+   "sites": [
+    [
+     "docs/delivery/BD-554/BATH.md",
+     1087
     ]
    ]
   },
@@ -14047,6 +20660,15 @@
    ]
   },
   {
+   "url": "https://www.sciencedirect.com/science/article/pii/S0378381218305302",
+   "sites": [
+    [
+     "planning/idea_wizard/COOLING_ROUTE_PHYSICS.md",
+     300
+    ]
+   ]
+  },
+  {
    "url": "https://www.sciencedirect.com/science/article/pii/S1359431105000566",
    "sites": [
     [
@@ -14114,6 +20736,15 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      65
+    ]
+   ]
+  },
+  {
+   "url": "https://www.tuvsud.com/en-gb/-/media/regions/uk/pdf-files/event-documents/gfmw-2024/technical-papers/1-single-phase-1-christian-hagenvik_equinor.pdf#page=17",
+   "sites": [
+    [
+     "docs/delivery/BD-554/gas/README.md",
+     5
     ]
    ]
   },
@@ -14579,6 +21210,10 @@
    "ref": "Gama et al. 2018",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     2275
+    ],
+    [
      "docs/lab-notebook/cooling-rate/COMPRESSION.md",
      26
     ],
@@ -14676,8 +21311,21 @@
    "ref": "Gross et al. 1954",
    "sites": [
     [
+     "docs/delivery/BD-554/CLEARING.md",
+     213
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/PARAFFINS.md",
      18
+    ]
+   ]
+  },
+  {
+   "ref": "Guthrie et al. 1962",
+   "sites": [
+    [
+     "docs/delivery/BD-554/LIPID.md",
+     862
     ]
    ]
   },
@@ -14847,6 +21495,10 @@
    "ref": "Knapp et al. 1982",
    "sites": [
     [
+     "docs/delivery/FW-52/phase_equilibria.json",
+     472
+    ],
+    [
      "probes/r003-thermochem/examples/phase_equilibria_lab.rs",
      844
     ],
@@ -14915,6 +21567,19 @@
    ]
   },
   {
+   "ref": "Leskovec et al. 2007",
+   "sites": [
+    [
+     "crates/fchem-claim/src/evidence_bridge/oed_eig.rs",
+     8
+    ],
+    [
+     "crates/fchem-claim/src/evidence_bridge/oed_eig.rs",
+     176
+    ]
+   ]
+  },
+  {
    "ref": "Marsaglia and Tsang 2000",
    "sites": [
     [
@@ -14929,6 +21594,15 @@
     [
      "probes/w7-md-pilot/tests/params_and_system.rs",
      45
+    ]
+   ]
+  },
+  {
+   "ref": "Miltenburg et al. 2003",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     211
     ]
    ]
   },
@@ -15015,8 +21689,25 @@
    ]
   },
   {
+   "ref": "Perino and Serra 2018",
+   "sites": [
+    [
+     "docs/delivery/BD-554/README.md",
+     1906
+    ],
+    [
+     "docs/delivery/BD-554/heat_meter.py",
+     1
+    ]
+   ]
+  },
+  {
    "ref": "Poling et al. 2001",
    "sites": [
+    [
+     "docs/delivery/FW-52/phase_equilibria.json",
+     472
+    ],
     [
      "probes/r003-thermochem/examples/phase_equilibria_lab.rs",
      1192
@@ -15038,6 +21729,15 @@
     [
      "probes/r003-thermochem/examples/phase_equilibria_lab.rs",
      731
+    ]
+   ]
+  },
+  {
+   "ref": "Pritchard et al. 2019",
+   "sites": [
+    [
+     "docs/delivery/FW-54/CLOSEOUT_RECEIPT.md",
+     116
     ]
    ]
   },
@@ -15065,6 +21765,15 @@
     [
      "planning/brenner/analyses/B5_wedge_data_premortem.md",
      278
+    ]
+   ]
+  },
+  {
+   "ref": "Ramdas et al. 2023",
+   "sites": [
+    [
+     "crates/fchem-claim/src/evidence_bridge/eprocess.rs",
+     2
     ]
    ]
   },
@@ -15165,6 +21874,10 @@
    "ref": "Sobolciak et al. 2021",
    "sites": [
     [
+     "docs/delivery/BD-554/README.md",
+     2268
+    ],
+    [
      "web/src/notebook/cards/foam-precision.json",
      15
     ],
@@ -15222,6 +21935,15 @@
    ]
   },
   {
+   "ref": "Todd et al. 1936",
+   "sites": [
+    [
+     "docs/delivery/BD-554/CLEARING.md",
+     212
+    ]
+   ]
+  },
+  {
    "ref": "Vevere et al. 2025",
    "sites": [
     [
@@ -15269,6 +21991,22 @@
   {
    "ref": "Wang et al. 2014",
    "sites": [
+    [
+     "docs/delivery/FW-55/DENOVO_DISCOVERY_REPORT.md",
+     79
+    ],
+    [
+     "docs/delivery/FW-55/denovo_discovery_benchmark.json",
+     37
+    ],
+    [
+     "docs/delivery/FW-55/denovo_discovery_benchmark.json",
+     260
+    ],
+    [
+     "docs/delivery/FW-55/denovo_discovery_benchmark.json",
+     428
+    ],
     [
      "probes/r005-mlip-scout/src/discovery.rs",
      1385
@@ -15319,17 +22057,17 @@
   {
    "text": "10.1/c",
    "path": "xtask/tests/g_data_95_leads.rs",
-   "line": 314
+   "line": 333
   },
   {
    "text": "10.1/d",
    "path": "xtask/tests/g_data_95_leads.rs",
-   "line": 314
+   "line": 333
   },
   {
    "text": "10.1/e",
    "path": "xtask/tests/g_data_95_leads.rs",
-   "line": 314
+   "line": 333
   }
  ],
  "not_doi": [
@@ -15337,6 +22075,16 @@
    "text": "10.5601/D",
    "path": "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md",
    "line": 3950
+  },
+  {
+   "text": "10.1021/$id",
+   "path": "docs/delivery/BD-554/isomer/REPLAY.md",
+   "line": 35
+  },
+  {
+   "text": "10.1021/$id",
+   "path": "docs/delivery/BD-554/isomer/transfer/REPLAY.md",
+   "line": 44
   },
   {
    "text": "10.1016/j.jct",

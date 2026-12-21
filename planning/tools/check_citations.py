@@ -1,6 +1,7 @@
 """Citation audit (FW-67). `inventory` lists every DOI, URL and author-year reference with file and line.
 
-Scanned: every top-level Markdown file (the plan and README included), docs/ (the notebook included), planning/, the
+Scanned: every top-level Markdown file (the plan and README included), docs/ (the notebook and the delivery records
+included; not docs/rigor/citations/ and docs/delivery/FW-67/, which this tool writes), planning/, the
 site's sources under web/src and web/static, data/, probes/, annex/, xtask/, scripts/, registries/ and the
 crates' sources, data and notes. A DOI is `10.<4-9 digits>/<suffix>`; text introduced as a DOI (`doi:`, `DOI `,
 `doi.org/`) that does not parse as one is reported as malformed. Author-year references are the forms
@@ -39,7 +40,7 @@ LOG = ROOT / "docs/delivery/FW-67/log.jsonl"
 SOURCES = ("*.md", "docs/**/*", "planning/**/*", "data/**/*", "probes/**/*", "web/src/**/*", "web/static/**/*",
            "crates/**/*", "annex/**/*", "xtask/**/*", "scripts/**/*", "registries/**/*")
 SUFFIXES = {".md", ".py", ".ts", ".rs", ".toml", ".tsv", ".json", ".html", ".svg", ".txt", ".css", ".jsonl", ".csv"}
-SKIP = ("/target/", "/node_modules/", "/.rch-tmp/", "/docs/delivery/", "/docs/rigor/citations/")
+SKIP = ("/target/", "/node_modules/", "/.rch-tmp/", "/docs/delivery/FW-67/", "/docs/rigor/citations/")
 ERRATA_REL = "docs/rigor/citations/errata.toml"
 TRAIL = ".,;:)]}>'\"`*_\\"
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>\]`|]+")
@@ -167,6 +168,8 @@ def fetch(doi):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as e:
+            if e.code not in (404, 410):
+                return None, f"{source} network error: HTTP {e.code}"  # an outage says nothing about the DOI
             reasons.append(f"{source} HTTP {e.code}")
             continue
         except (urllib.error.URLError, TimeoutError) as e:
@@ -199,7 +202,8 @@ def context(path, line, own=False, cache={}):
     return lines[line - 1] if own and 0 < line <= len(lines) else " ".join(lines[max(0, line - 2): line + 1])
 
 
-SURNAME = r"[A-Z][a-zA-ZÀ-ſ'’-]+"
+# A name has a lower-case letter: "AB and AL" labels two diagrams, not two authors.
+SURNAME = r"[A-Z](?=[a-zA-ZÀ-ſ'’-]*[a-zß-ÿ])[a-zA-ZÀ-ſ'’-]+"
 NAMED = re.compile(rf"\b({SURNAME})(?: et al\b| (?:and|&) {SURNAME})")
 MD_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
 HTML_LINK = re.compile(r"<a\b[^>]*href=\"([^\"]*)\"[^>]*>(.*?)</a>", re.S)
@@ -286,6 +290,7 @@ def resolve_self_test():
              (f'<a href="https://doi.org/{d}">Karaipekli and Sarı</a>', "mismatch"),
              (f"[Sarı, Karaipekli and Smith](https://doi.org/{d})", "match"),
              (f"Thermal Conductivity and Paraffin Composites, doi:{d}", "match"),  # title words, not a lead name
+             (f"[Adipic in AB and AL](https://doi.org/{d})", "nothing to compare"),
              (f"see {d}", "nothing to compare")]
     got = classify([dict(doi=d, sites=[["fixture.md", 1, text]]) for text, _ in cases], {d: rec})
     bad = {text: (g["verdict"], want) for (text, want), g in zip(cases, got) if g["verdict"] != want}

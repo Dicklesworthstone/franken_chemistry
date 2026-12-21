@@ -5,11 +5,12 @@ registries/claim_statements.toml, and the public functions of every workspace cr
 statements name, are marked). Each surface is
 classified by the places that name it: test (a Rust test file or #[cfg(test)] module, a web *.test.ts or the
 smoke), check (the claims gate's own checks), site (web pages and the console), cli (xtask, scripts, tools),
-code (other shipped code only) or nothing. Comments do not count as references.
+code (other shipped code only) or nothing. Comments do not count as references. Only the item a #[cfg(test)]
+applies to is test code; the rest of its file is still shipped code.
 
-No-claim: classification is by name, so a name shared with other code can hide an orphan; the scan never
-invents one. Exercised means called by something, not correct, and "code" says nothing about whether the caller
-is itself exercised.
+No-claim: classification is by name, so a name shared with other code can hide an orphan. A function built by a
+macro is not listed. Exercised means called by something, not correct, and "code" says nothing about whether the
+caller is itself exercised.
 
 Usage: python3 -IB planning/tools/check_surfaces.py [--write] [--log]
 """
@@ -64,9 +65,12 @@ DORMANT = {
 SKIP = ("/target/", "/.rch-tmp/", "/node_modules/", "/out/")
 TS_TEST = re.compile(r"(\.test\.ts|/smoke\.ts|/browser[^/]*\.ts)$")
 TS_CHECK = ("web/src/claim-checks.ts", "web/src/claims.ts", "web/src/check.ts")
-RUST_COMMENT = re.compile(r"//[^\n]*")
+# Rust comments and literals. Masking keeps every offset, so a match's line number is the source's own.
+RUST_LEX = re.compile(r'(?P<comment>//[^\n]*|/\*.*?\*/)|b?r(?P<h>#*)".*?"(?P=h)|b?"(?:\\.|[^"\\])*"'
+                      r"|b?'(?:\\[^']*|[^'\\])'", re.S)
+CFG_TEST = re.compile(r"#\[cfg\(\s*(?:test|all\(\s*test\b[^\]]*)\s*\)*\]")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-PUB_FN = re.compile(r"^[ \t]*pub (?:const )?fn ([a-z_][a-z0-9_]*)", re.M)
+PUB_FN = re.compile(r'\bpub\s+(?:(?:const|async|unsafe|extern(?:\s+"[^"]*")?)\s+)*fn\s+([A-Za-z_]\w*)')
 EXPORT = re.compile(r'pub extern "C" fn (fc_[a-z_]+)')
 # An engine method wraps an export inline on its own line, through an arrow or one arm of a ternary
 # (`formula: (args) => call(x.fc_formula, ...)`, `admit: mode === "installed" ? admission : text => call(x.fc_admit,
@@ -103,20 +107,44 @@ def load(root):
     return files
 
 
+def blank(text):
+    return re.sub(r"[^\n]", " ", text)
+
+
+def split_tests(text):
+    """(shipped, test) halves of a Rust source, each as long as the source: comments are blanked in both, and every
+    item under #[cfg(test)] is blanked in the first and kept in the second."""
+    text = RUST_LEX.sub(lambda m: blank(m.group(0)) if m.group("comment") else m.group(0), text)
+    bare = RUST_LEX.sub(lambda m: blank(m.group(0)), text)  # braces inside literals must not count
+    shipped, test, at = [], [], 0
+    while m := CFG_TEST.search(bare, at):
+        end, depth = m.end(), 0
+        while end < len(bare):
+            c = bare[end]
+            end += 1
+            depth += (c in "([{") - (c in ")]}")
+            if depth < 0 or depth == 0 and c in ";}":
+                break  # the item's closing brace or semicolon, or the end of the block, field or argument list around it
+        shipped += [text[at:m.start()], blank(text[m.start():end])]
+        test += [blank(text[at:m.start()]), text[m.start():end]]
+        at = end
+    return "".join(shipped + [text[at:]]), "".join(test + [blank(text[at:])])
+
+
 def regions(files):
     """(path, kind, text) for every scanned region, comments removed from Rust."""
     out = []
     for path, text in files.items():
         if path.endswith(".rs"):
-            text = RUST_COMMENT.sub("", text)
+            shipped, test = split_tests(text)
             if "/tests/" in path or "/benches/" in path:
-                out.append((path, "test", text))
+                out.append((path, "test", shipped))
+                out.append((path, "test", test))
                 continue
-            head, sep, tail = text.partition("#[cfg(test)]")
             kind = "cli" if path.startswith("xtask/") or "/src/bin/" in path else "code"
-            out.append((path, kind, head))
-            if sep:
-                out.append((path, "test", tail))
+            out.append((path, kind, shipped))
+            if test.strip():
+                out.append((path, "test", test))
         elif path.endswith(".ts"):
             kind = "test" if TS_TEST.search(path) else "check" if path in TS_CHECK else "site"
             out.append((path, kind, text))
@@ -167,6 +195,9 @@ def classify(files):
                 kinds = {k for p, k, t in regs if p.startswith("web/src/") and p != "web/src/figures/engine.ts" and call.search(t)}
             elif re.search(r"x\." + fc + r"\(", engine):
                 kinds = {"code"}  # buffer plumbing used by every call
+            # An export can also be read off an instantiated module without the engine wrapper (`ex.fc_build_manifest`).
+            named = re.compile(r"\.\s*" + fc + r"\b")
+            kinds |= {k for p, k, t in regs if p.startswith("web/src/") and p != "web/src/figures/engine.ts" and named.search(t)}
             add("wasm export", fc, f"{path}:{line}", sorted(kinds, key=ORDER.index))
 
     # Binaries: run by a test through CARGO_BIN_EXE_<name>, or named by xtask, scripts or tools.
@@ -195,10 +226,11 @@ def classify(files):
             crates.add(fpath.split("/")[1])
             add("statement fn", fn, ref, kinds_of(fn.split("::")[-1], index, fpath))
     for path, kind, text in regs:
-        if kind != "code" or not path.startswith("crates/"):
-            continue
+        if kind != "code" or not path.startswith("crates/") or "/examples/" in path:
+            continue  # an example calls the library; it is not part of it
+        text = RUST_LEX.sub(lambda m: blank(m.group(0)), text)  # a generator's string literals define no function
         for m in PUB_FN.finditer(text):
-            line = files[path][: files[path].find(m.group(0))].count("\n") + 1
+            line = text.count("\n", 0, m.start()) + 1
             add("pub fn", m.group(1), f"{path}:{line}", kinds_of(m.group(1), index, path), key=f"{path}::{m.group(1)}")
     return surfaces, sorted(crates)
 
@@ -212,11 +244,16 @@ def stale_dormant(surfaces):
 def self_test():
     """The planted orphans must come back as nothing, and a tested function as test."""
     files = {
-        "crates/fchem-demo/src/lib.rs": "pub fn planted_orphan() {}\npub fn used_by_test() {}\n// planted_orphan()\n",
+        "crates/fchem-demo/src/lib.rs": "pub fn planted_orphan() {}\npub fn used_by_test() {}\n// planted_orphan()\n"
+                                        "#[cfg(test)]\nmod tests { const S: &str = \"}\"; fn t() { super::before(); } }\n"
+                                        "#[must_use] pub const fn after_tests() -> u8 { 0 }\npub fn before() {}\n"
+                                        "const GENERATED: &str = \"pub fn in_a_string() {}\";\n",
         "crates/fchem-demo/tests/t.rs": "fn t() { fchem_demo::used_by_test(); }\n",
         "crates/fchem-demo/Cargo.toml": '[[bin]]\nname = "fchem-planted"\npath = "src/bin/x.rs"\n',
         "web/wasm/src/lib.rs": 'pub extern "C" fn fc_planted() -> i32 { 0 }\npub extern "C" fn fc_used() -> i32 { 0 }\n'
-                               'pub extern "C" fn fc_named() -> i32 { 0 }\npub extern "C" fn fc_ternary() -> i32 { 0 }\n',
+                               'pub extern "C" fn fc_named() -> i32 { 0 }\npub extern "C" fn fc_ternary() -> i32 { 0 }\n'
+                               'pub extern "C" fn fc_direct() -> i32 { 0 }\n',
+        "web/src/check-demo.ts": "const status = (ex.fc_direct as () => number)();\n",
         "web/src/figures/engine.ts": "    used: (t) => guard(x.fc_used, t),\n    named: viaName,\n"
                                      '    ternary: mode === "a" ? other : (t) => call(x.fc_ternary, t),\n'
                                      "  function viaName(t) {\n    return call(x.fc_named, t);\n  }\n",
@@ -229,8 +266,14 @@ def self_test():
     want = {("pub fn", "planted_orphan"): ["nothing"], ("pub fn", "used_by_test"): ["test"],
             ("statement fn", "used_by_test"): ["test"], ("wasm export", "fc_planted"): ["nothing"],
             ("wasm export", "fc_used"): ["site"], ("wasm export", "fc_named"): ["test"],
-            ("wasm export", "fc_ternary"): ["site"], ("binary", "fchem-planted"): ["nothing"]}
+            ("wasm export", "fc_ternary"): ["site"], ("wasm export", "fc_direct"): ["site"],
+            ("binary", "fchem-planted"): ["nothing"],
+            # Shipped code after a test module, behind an attribute on its own line: still a surface.
+            ("pub fn", "after_tests"): ["nothing"], ("pub fn", "before"): ["test"], ("pub fn", "in_a_string"): None}
     bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
+    lines = {s["name"]: s["where"].rsplit(":", 1)[1] for s in classify(files)[0] if s["group"] == "pub fn"}
+    if (lines.get("after_tests"), lines.get("before")) != ("6", "7"):
+        bad["lines"] = (lines, "after_tests at 6, before at 7")
     # A dormant entry hides its surface from the nothing list only while nothing calls it.
     DORMANT["crates/fchem-demo/src/lib.rs::planted_orphan"] = ("planted", "self-test")
     try:

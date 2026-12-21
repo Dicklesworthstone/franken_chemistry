@@ -22,6 +22,24 @@
   "retrieved": "2026-12-16T01:07:57Z"
  },
  {
+  "title": "An open and extensible sigma‐profile database for COSMO‐based models",
+  "authors": [
+   "Ferrarini",
+   "Flôres",
+   "Muniz",
+   "de Soares"
+  ],
+  "years": [
+   2018
+  ],
+  "container": "AIChE Journal",
+  "type": "journal-article",
+  "doi": "10.1002/aic.16194",
+  "source": "crossref",
+  "raw_sha256": "45e019ca39a1f08f46032c288702e41c8265141acb1b606cf0636959ea66b071",
+  "retrieved": "2026-12-21T20:19:35Z"
+ },
+ {
   "title": "Consistent Estimation of the Expected Brier Score in General Survival Models with Right‐Censored Event Times",
   "authors": [
    "Gerds",
@@ -144,6 +162,38 @@
   "retrieved": "2026-12-16T01:07:59Z"
  },
  {
+  "title": "Enthalpies of phase change and heat capacities of some long-chain alcohols. Adiabatic semi-microcalorimeter for studies of polymorphism",
+  "authors": [
+   "Mosselman",
+   "Mourik",
+   "Dekker"
+  ],
+  "years": [
+   1974
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/0021-9614(74)90009-3",
+  "source": "crossref",
+  "raw_sha256": "1730664ee0476f311be563d3ccdfa38238792da70f6b0fb2e0d875e29a64e942",
+  "retrieved": "2026-12-21T20:19:36Z"
+ },
+ {
+  "title": "The isothermal flash problem. Part I. Stability",
+  "authors": [
+   "Michelsen"
+  ],
+  "years": [
+   1982
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/0378-3812(82)85001-2",
+  "source": "crossref",
+  "raw_sha256": "01e619815b7366dd320694967dd32bea4a79f71cdbd381ecbb259acaa436c8bd",
+  "retrieved": "2026-12-21T20:19:36Z"
+ },
+ {
   "title": "Thermal properties of lauric acid/1-tetradecanol binary system for energy storage",
   "authors": [
    "Zuo",
@@ -213,6 +263,23 @@
   "retrieved": "2026-12-16T01:08:01Z"
  },
  {
+  "title": "Development of polyurethane rigid foam – phase change material composites with latent heat storage capacity for thermal insulation: Insights from the ECHO project",
+  "authors": [
+   "Bayraktar",
+   "Aydogan",
+   "Aydın"
+  ],
+  "years": [
+   2026
+  ],
+  "container": "Energy",
+  "type": "journal-article",
+  "doi": "10.1016/j.energy.2025.139857",
+  "source": "crossref",
+  "raw_sha256": "bdd4850094088c35a04516290c61a5b683cfb9a38152310cc3741410786e588f",
+  "retrieved": "2026-12-21T20:19:36Z"
+ },
+ {
   "title": "Study of paraffinic and biobased microencapsulated PCMs with reduced graphene oxide as thermal energy storage elements in cement-based materials for building applications",
   "authors": [
    "Erkizia",
@@ -279,6 +346,22 @@
   "source": "crossref",
   "raw_sha256": "84419f67f55e0c263270a347fd9ed09a67f2e2da2b54589395584a2cdf0a6d64",
   "retrieved": "2026-12-16T01:08:02Z"
+ },
+ {
+  "title": "Experimental solubility data of various n-alkane waxes: effects of alkane chain length, alkane odd versus even carbon number structures, and solvent chemistry on solubility",
+  "authors": [
+   "Jennings",
+   "Weispfennig"
+  ],
+  "years": [
+   2005
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2004.10.021",
+  "source": "crossref",
+  "raw_sha256": "a258989002e439f28f5e5b0b7fac3f6286917813d9694f0c243f69345a813298",
+  "retrieved": "2026-12-21T20:19:37Z"
  },
  {
   "title": "The influence of temperature on the liquid–liquid–solid equilibria of the ternary system water+ethanol+1-dodecanol",
@@ -370,6 +453,24 @@
   "retrieved": "2026-12-16T01:08:04Z"
  },
  {
+  "title": "The measurement of solid–liquid equilibrium data of binary and ternary organic systems for imidacloprid+2-nitroaminoimidazoline+NMP by DSC",
+  "authors": [
+   "Zhou",
+   "Shi",
+   "Chen",
+   "Wang"
+  ],
+  "years": [
+   2011
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2010.09.015",
+  "source": "crossref",
+  "raw_sha256": "c3aab2637b3682e891765c4f59e5669cebf5229fcad193955f5e40645d8ca02f",
+  "retrieved": "2026-12-21T20:19:37Z"
+ },
+ {
   "title": "Liquid–liquid equilibria for mixtures containing water, methanol, fatty acid methyl esters, and glycerol",
   "authors": [
    "Lee",
@@ -385,6 +486,41 @@
   "source": "crossref",
   "raw_sha256": "ce7b4501f647ddba18f242200c8430649d4e9da58c0b520cb91b510bce87017a",
   "retrieved": "2026-12-16T01:08:04Z"
+ },
+ {
+  "title": "The solid–liquid phase diagrams of binary mixtures of even saturated fatty alcohols",
+  "authors": [
+   "Carareto",
+   "Costa",
+   "Rolemberg",
+   "Krähenbühl",
+   "Meirelles"
+  ],
+  "years": [
+   2011
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2011.01.028",
+  "source": "crossref",
+  "raw_sha256": "9d81ed1cf84c23ffce7c2d00c4b5fd58a4b4abf3ce95c8a4023957e537cdee56",
+  "retrieved": "2026-12-21T20:19:37Z"
+ },
+ {
+  "title": "Thermodynamic and spectral investigations of binary liquid mixtures of 2-butoxy ethanol with alcohols at temperature range of 293.15–313.15K",
+  "authors": [
+   "Dubey",
+   "Kaur"
+  ],
+  "years": [
+   2013
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2013.06.021",
+  "source": "crossref",
+  "raw_sha256": "90dc44d5b41a340a1a66fbeaa609a6aba492fcf9808e297c59887393df37b0a7",
+  "retrieved": "2026-12-21T20:19:38Z"
  },
  {
   "title": "Solid–liquid equilibrium in ternary mixtures of ethyl laurate, ethyl palmitate and ethyl myristate",
@@ -403,6 +539,25 @@
   "source": "crossref",
   "raw_sha256": "6700f7a20efc925f0720302d0c3c59fb241401becb35cab0c7e34d10c6b5a91b",
   "retrieved": "2026-12-16T01:08:05Z"
+ },
+ {
+  "title": "Towards automated characterisation of liquid–liquid equilibria",
+  "authors": [
+   "Dechambre",
+   "Pauls",
+   "Greiner",
+   "Leonhard",
+   "Bardow"
+  ],
+  "years": [
+   2014
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2013.10.048",
+  "source": "crossref",
+  "raw_sha256": "482fa499f7fb9a572ef1596b489ddc05455ede4133d4512e7af31b41591747ce",
+  "retrieved": "2026-12-21T20:19:38Z"
  },
  {
   "title": "Experimentation and thermodynamic representations of binaries containing compounds of low boiling points: Pentane and alkyl methanoates",
@@ -495,6 +650,23 @@
   "retrieved": "2026-12-16T01:08:06Z"
  },
  {
+  "title": "Thermodynamic properties of cyclohexane–methanol liquid mixture from shear viscosity measurements",
+  "authors": [
+   "Hammami",
+   "Bouanz",
+   "Toumi"
+  ],
+  "years": [
+   2014
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2014.10.013",
+  "source": "crossref",
+  "raw_sha256": "e1fc312ea51278bb3e58150ffea294550c6be7f2ac309feffe46e00969679329",
+  "retrieved": "2026-12-21T20:19:38Z"
+ },
+ {
   "title": "Densities, surface tensions, and isobaric vapor–liquid equilibria for the mixtures of 2-propanol, water, and 1,2-propanediol",
   "authors": [
    "Chang",
@@ -513,6 +685,24 @@
   "retrieved": "2026-12-16T01:08:06Z"
  },
  {
+  "title": "Binary solid–liquid equilibrium systems containing fatty acids, fatty alcohols and triolein by differential scanning calorimetry",
+  "authors": [
+   "de Matos",
+   "da Costa",
+   "de Almeida Meirelles",
+   "Batista"
+  ],
+  "years": [
+   2015
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2015.06.015",
+  "source": "crossref",
+  "raw_sha256": "6e991f6230c3d623f18cded6f3fa069a4eefab277ca3fcb86e29c0d96eb6babb",
+  "retrieved": "2026-12-21T20:19:39Z"
+ },
+ {
   "title": "Solid-liquid equilibrium of binary and ternary systems formed by ethyl laurate, ethyl palmitate and dodecylcylohexane: Experimental data and thermodynamic modeling",
   "authors": [
    "Robustillo",
@@ -528,6 +718,23 @@
   "source": "crossref",
   "raw_sha256": "6d5ed4e5213f73dba0c6b33f053b1b555467265fc567ee69d33cf0cfdc8727c1",
   "retrieved": "2026-12-16T01:08:07Z"
+ },
+ {
+  "title": "(Solid + liquid) equilibrium phase diagrams in binary mixtures containing terpenes: New experimental data and analysis of several modelling strategies with modified UNIFAC (Dortmund) and PC-SAFT equation of state",
+  "authors": [
+   "Okuniewski",
+   "Paduszyński",
+   "Domańska"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2015.12.048",
+  "source": "crossref",
+  "raw_sha256": "813d5409e99bab790c0d6d8a76053b1d0bf922efd7efb9f71a3846cba77da48d",
+  "retrieved": "2026-12-21T20:19:39Z"
  },
  {
   "title": "Enhancing the description of SSLE data for binary and ternary fatty mixtures",
@@ -565,6 +772,24 @@
   "source": "crossref",
   "raw_sha256": "ad55ed57436c7303927f990df53e1a576df81e149bd2a0c17929a0a2bc1940a4",
   "retrieved": "2026-12-16T01:08:07Z"
+ },
+ {
+  "title": "Binary solid–liquid equilibrium systems containing fatty acids, fatty alcohols and trilaurin by differential scanning calorimetry",
+  "authors": [
+   "de Matos",
+   "da Costa",
+   "Meirelles",
+   "Batista"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "Fluid Phase Equilibria",
+  "type": "journal-article",
+  "doi": "10.1016/j.fluid.2016.04.008",
+  "source": "crossref",
+  "raw_sha256": "68ed9afae5795ee87ef4e0e12f2cdc5f8565d11874e843d2093db89395789392",
+  "retrieved": "2026-12-21T20:19:39Z"
  },
  {
   "title": "Solid-liquid equilibria of eicosane, tetracosane or biphenyl + 1-octadecanol, or + 1-eicosanol mixtures",
@@ -817,6 +1042,22 @@
   "retrieved": "2026-12-16T01:08:15Z"
  },
  {
+  "title": "Thermodynamic properties of solvation of aromatic compounds in cyclohexane, heptane, benzene, 1,4-dioxane, and chloroform at 298.15 K",
+  "authors": [
+   "Sugiura",
+   "Ogawa"
+  ],
+  "years": [
+   2009
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2009.06.001",
+  "source": "crossref",
+  "raw_sha256": "fde73e81ab323e436a49db72648443e061589a727f20e233dfec482fd25a38cd",
+  "retrieved": "2026-12-21T20:19:40Z"
+ },
+ {
   "title": "Thermophysical properties of the binary mixtures (1,8-cineole + 1-alkanol) at T= (298.15 and 313.15) K and at atmospheric pressure",
   "authors": [
    "Alfaro",
@@ -872,6 +1113,62 @@
   "retrieved": "2026-12-16T01:08:16Z"
  },
  {
+  "title": "Thermodynamic characterization of the mixture (1-butanol + iso-octane): Densities, viscosities, and isobaric heat capacities at high pressures",
+  "authors": [
+   "Torín-Ollarves",
+   "Segovia",
+   "Martín",
+   "Villamañán"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2011.08.012",
+  "source": "crossref",
+  "raw_sha256": "72945d08154ea11fb092c67536f80c2249ea18b4b74b39885b3dcf919357e2d5",
+  "retrieved": "2026-12-21T20:19:40Z"
+ },
+ {
+  "title": "Solubility of high-value compounds in ethyl lactate: Measurements and modeling",
+  "authors": [
+   "Manic",
+   "Villanueva",
+   "Fornari",
+   "Queimada",
+   "Macedo",
+   "Najdanovic–Visak"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2011.12.005",
+  "source": "crossref",
+  "raw_sha256": "665c1c284e4d88152abeb8234f19daa1493016ff9b1b245ba1686e1978035ec5",
+  "retrieved": "2026-12-21T20:19:40Z"
+ },
+ {
+  "title": "Heat capacities and densities of the binary mixtures containing ethanol, cyclohexane or 1-hexene at high pressures",
+  "authors": [
+   "Vega-Maza",
+   "Carmen Martín",
+   "Martin Trusler",
+   "Segovia"
+  ],
+  "years": [
+   2013
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2012.07.018",
+  "source": "crossref",
+  "raw_sha256": "1511822e18567c03514bc333f9835ee16dc25e604d886db42a10214f5840df06",
+  "retrieved": "2026-12-21T20:19:41Z"
+ },
+ {
   "title": "Viscosity and density data for the ternary system water(1)–ethanol(2)–ethylene glycol(3) between 298.15 K and 328.15 K",
   "authors": [
    "Quijada-Maldonado",
@@ -910,6 +1207,23 @@
   "retrieved": "2026-12-16T01:08:16Z"
  },
  {
+  "title": "Isothermal (vapour + liquid) equilibria for binary mixtures of diisopropyl ether with (methanol, or ethanol, or 1-butanol): Experimental data, correlations, and predictions",
+  "authors": [
+   "Reddy",
+   "Benecke",
+   "Ramjugernath"
+  ],
+  "years": [
+   2013
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2012.11.005",
+  "source": "crossref",
+  "raw_sha256": "44c72c6fbff71520c7e82e78284285eb30d37ea653eed9cc3fdd3dfb9008979b",
+  "retrieved": "2026-12-21T20:19:41Z"
+ },
+ {
   "title": "Solid–liquid phase equilibrium study of n-octadecane + lauryl alcohol binary mixtures",
   "authors": [
    "Wei",
@@ -943,6 +1257,24 @@
   "retrieved": "2026-12-16T01:08:18Z"
  },
  {
+  "title": "Densities, viscosities, and isobaric heat capacities of the system (1-butanol + cyclohexane) at high pressures",
+  "authors": [
+   "Torín-Ollarves",
+   "Martín",
+   "Chamorro",
+   "Segovia"
+  ],
+  "years": [
+   2014
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2014.01.020",
+  "source": "crossref",
+  "raw_sha256": "a82d95175aced2b95688f597f530c7e0820e439539769870246024cea594e431",
+  "retrieved": "2026-12-21T20:19:41Z"
+ },
+ {
   "title": "(Solid + liquid) phase equilibria and heat capacity of (diphenyl ether + biphenyl) mixtures used as thermal energy storage materials",
   "authors": [
    "Cabaleiro",
@@ -958,6 +1290,25 @@
   "source": "crossref",
   "raw_sha256": "16577e3a13c83bd1c414d6a450990dac7e6425aa6edd8283f1e99612faa19aa9",
   "retrieved": "2026-12-16T01:08:18Z"
+ },
+ {
+  "title": "Excess enthalpy for the (benzene + cyclohexane) mixture over a wide range of temperature and pressure",
+  "authors": [
+   "Fang",
+   "Tsukamoto",
+   "Maebayashi",
+   "Ohba",
+   "Ogawa"
+  ],
+  "years": [
+   2014
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2014.05.020",
+  "source": "crossref",
+  "raw_sha256": "e2e6e160bd60617cc7c9653109af38a7917e694cbae75a56a7b5f77c1460183b",
+  "retrieved": "2026-12-21T20:19:41Z"
  },
  {
   "title": "The binary (solid + liquid) phase diagrams of (caprylic or capric acid) + (1-octanol or 1-decanol)",
@@ -978,6 +1329,22 @@
   "retrieved": "2026-12-16T01:08:18Z"
  },
  {
+  "title": "Phase equilibrium, crystallization behavior and thermodynamic studies of (m-dinitrobenzene + vanillin) eutectic system",
+  "authors": [
+   "Singh",
+   "Singh"
+  ],
+  "years": [
+   2015
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2015.05.020",
+  "source": "crossref",
+  "raw_sha256": "c943f2fc3bddd62c0636c1752cc2a5849606fe327e5e42fc23490145675a64a5",
+  "retrieved": "2026-12-21T20:19:42Z"
+ },
+ {
   "title": "Excess properties and isobaric (vapor + liquid) equilibrium at sub-atmospheric pressures of binary (1,2-propanediol + 1,3-propanediol) system: Measurement and modelling",
   "authors": [
    "Rane",
@@ -994,6 +1361,25 @@
   "source": "crossref",
   "raw_sha256": "4d03da271b266b00362324e9dac8973717204bca708f5147a9554ae679207188",
   "retrieved": "2026-12-16T01:08:19Z"
+ },
+ {
+  "title": "Speed-of-sound measurements in (argon + carbon dioxide) over the temperature range from (275 to 500) K at pressures up to 8 MPa",
+  "authors": [
+   "Wegge",
+   "McLinden",
+   "Perkins",
+   "Richter",
+   "Span"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2016.03.036",
+  "source": "crossref",
+  "raw_sha256": "d66f11b299125a1ff31f0abcaa09cecd89648da1e90e3d111d0b8d0189881620",
+  "retrieved": "2026-12-21T20:19:42Z"
  },
  {
   "title": "Solid–liquid phase equilibria of (n-octadecane with myristic, and palmitic acid) binary mixtures used as phase change materials (PCMs)",
@@ -1180,6 +1566,46 @@
   "source": "crossref",
   "raw_sha256": "779ea35a127976e28cb1b5ee03af211962886b780031a9ea3eda729f88cad3d1",
   "retrieved": "2026-12-16T01:08:22Z"
+ },
+ {
+  "title": "Polymorphism and thermophysical properties of l- and dl-menthol",
+  "authors": [
+   "Štejfa",
+   "Bazyleva",
+   "Fulem",
+   "Rohlíček",
+   "Skořepová",
+   "Růžička",
+   "Blokhin"
+  ],
+  "years": [
+   2019
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2018.11.004",
+  "source": "crossref",
+  "raw_sha256": "079f22b9be92023c67bf620af8bc720516565f20deccfeb5748bef0461008275",
+  "retrieved": "2026-12-21T20:19:42Z"
+ },
+ {
+  "title": "Speeds of sound for (CH4 + He) mixtures from p = (0.5 to 20) MPa at T = (273.16 to 375) K",
+  "authors": [
+   "Lozano-Martín",
+   "Rojo",
+   "Martín",
+   "Vega-Maza",
+   "Segovia"
+  ],
+  "years": [
+   2019
+  ],
+  "container": "The Journal of Chemical Thermodynamics",
+  "type": "journal-article",
+  "doi": "10.1016/j.jct.2019.07.011",
+  "source": "crossref",
+  "raw_sha256": "ad0a397209b4ae0ea807b378df0340f8f8a67571c72454a59f7050f56f8bed16",
+  "retrieved": "2026-12-21T20:19:43Z"
  },
  {
   "title": "A theory of coupled diffusion and large deformation in polymeric gels",
@@ -1416,6 +1842,107 @@
   "retrieved": "2026-12-16T01:08:26Z"
  },
  {
+  "title": "Solid–liquid equilibria and purity determination for binary n-alkane+naphthalene systems",
+  "authors": [
+   "Khimeche",
+   "Boumrah",
+   "Benziane",
+   "Dahmani"
+  ],
+  "years": [
+   2006
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2006.03.011",
+  "source": "crossref",
+  "raw_sha256": "ca20f83ab75434018dc2214bb26067ef6fbfdc1d615f6698590d23205455788d",
+  "retrieved": "2026-12-21T20:19:43Z"
+ },
+ {
+  "title": "Thermal, solid–liquid equilibrium, crystallization, and microstructural studies of organic monotectic alloy: 4,4′-Dibromobiphenyl–succinonitrile",
+  "authors": [
+   "Rai",
+   "Reddi"
+  ],
+  "years": [
+   2009
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2009.06.012",
+  "source": "crossref",
+  "raw_sha256": "9616e8ad801fc145a1a7cd141cd9a9fa7a2b2f4ef2f71ecc29971b6832018af5",
+  "retrieved": "2026-12-21T20:19:43Z"
+ },
+ {
+  "title": "The solid–liquid phase diagrams of binary mixtures of even saturated fatty acids differing by six carbon atoms",
+  "authors": [
+   "Costa",
+   "Rolemberg",
+   "Meirelles",
+   "Coutinho",
+   "Krähenbühl"
+  ],
+  "years": [
+   2009
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2009.06.018",
+  "source": "crossref",
+  "raw_sha256": "1539189d8bb6018d920a3d1a863d3a401b2175bb696c5cc7d88a05a7d00007ee",
+  "retrieved": "2026-12-21T20:19:44Z"
+ },
+ {
+  "title": "Synthesis and characterization of novel binary organic monotectic and eutectic alloys",
+  "authors": [
+   "Sharma",
+   "Rai"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2012.02.020",
+  "source": "crossref",
+  "raw_sha256": "681ade9e7d7a60dc7a4d5b3326ac55ea39d27348fec35c1a1219165f75762503",
+  "retrieved": "2026-12-21T20:19:44Z"
+ },
+ {
+  "title": "Solid–liquid equilibria of three binary systems of anthracene with 2-phenylimidazole, 4,5-diphenylimidazole and 2,4,5-triphenylimidazole",
+  "authors": [
+   "Sifaoui",
+   "Rogalski"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2012.04.032",
+  "source": "crossref",
+  "raw_sha256": "078e393d235521b217df3da483f5de553fba3c5e5c9e19050ce7e65bd5c8d3fe",
+  "retrieved": "2026-12-21T20:19:44Z"
+ },
+ {
+  "title": "DSC study and phase diagrams calculation of binary systems of paracetamol",
+  "authors": [
+   "Klímová",
+   "Leitner"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2012.09.024",
+  "source": "crossref",
+  "raw_sha256": "515087ac7c11d27515a5a8a2d3611de9b51c5335954e8076ed69656cfae86be7",
+  "retrieved": "2026-12-21T20:19:45Z"
+ },
+ {
   "title": "On the solid–liquid phase diagrams of binary mixtures of even saturated fatty alcohols: Systems exhibiting peritectic reaction",
   "authors": [
    "Carareto",
@@ -1490,6 +2017,24 @@
   "source": "crossref",
   "raw_sha256": "407f8f869eab17e271febf91d70783b87cc71576a3c93aeb7ba983b45227c900",
   "retrieved": "2026-12-16T01:08:27Z"
+ },
+ {
+  "title": "Solid-liquid equilibria of indole binary systems",
+  "authors": [
+   "Boudouh",
+   "Barkat",
+   "González",
+   "Djemai"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "Thermochimica Acta",
+  "type": "journal-article",
+  "doi": "10.1016/j.tca.2016.10.003",
+  "source": "crossref",
+  "raw_sha256": "43bd5a0a518de61f0487fd1568df462b19931cf220483dc09f968ec8f6fb3501",
+  "retrieved": "2026-12-21T20:19:45Z"
  },
  {
   "title": "Novel model for the prediction of SSLE temperatures and crystallization paths of any mixture containing palmitic, stearic, oleic, linoleic and linolenic acid",
@@ -1595,6 +2140,24 @@
   "retrieved": "2026-12-16T01:08:29Z"
  },
  {
+  "title": "Experimental Investigation and Modeling of Cocrystal Formation in L-Menthol/Thymol Eutectic System",
+  "authors": [
+   "Alhadid",
+   "Jandl",
+   "Mokrushina",
+   "Minceva"
+  ],
+  "years": [
+   2021
+  ],
+  "container": "Crystal Growth &amp; Design",
+  "type": "journal-article",
+  "doi": "10.1021/acs.cgd.1c00306",
+  "source": "crossref",
+  "raw_sha256": "b607f4a7103b6388b487c0815af286b83135dd295b27a85ad36c7b43682a4ec2",
+  "retrieved": "2026-12-21T20:19:45Z"
+ },
+ {
   "title": "High Pressure Solid–Liquid Equilibrium of Fatty Alcohols Binary Systems from 1-Dodecanol, 1-Tetradecanol, 1-Hexadecanol, and 1-Octadecanol",
   "authors": [
    "Dorighello Carareto",
@@ -1611,6 +2174,23 @@
   "source": "crossref",
   "raw_sha256": "f95feb60b2a0c8ad415eb0547df91cf27e6eda0fa2466d3795dfd8e2380dc6c2",
   "retrieved": "2026-12-16T01:08:29Z"
+ },
+ {
+  "title": "Accurate Density Measurements on Ternary Mixtures (Carbon Dioxide + Nitrogen + Argon) at Temperatures from (323.15 to 423.15) K with Pressures from (3 to 31) MPa using a Single-Sinker Densimeter",
+  "authors": [
+   "Yang",
+   "Wang",
+   "Li"
+  ],
+  "years": [
+   2015
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.5b00625",
+  "source": "crossref",
+  "raw_sha256": "42f3a1e76716436d5001afd7ad79d76eafc75abfac0ab0505c7ca253f1f86d76",
+  "retrieved": "2026-12-21T20:19:46Z"
  },
  {
   "title": "Thermodynamic Description of Aqueous Mixtures of New Antifreezes",
@@ -1632,6 +2212,44 @@
   "source": "crossref",
   "raw_sha256": "41c5f5d0da0e23f885af1692923646ca5d2c56807d7016ec8f92ed807a2dc952",
   "retrieved": "2026-12-16T01:08:30Z"
+ },
+ {
+  "title": "Liquid Structuring and Dynamics in Hydrophobic Deep Eutectic Mixtures of MEN/THY and 1-Decanol",
+  "authors": [
+   "Alcalde",
+   "Benito",
+   "Atilhan",
+   "Trenzado",
+   "Aparicio"
+  ],
+  "years": [
+   2026
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.5c00694",
+  "source": "crossref",
+  "raw_sha256": "0b809b128f8398ade504c18882a157c4235b4d3431783b802ce8ee9c3370842d",
+  "retrieved": "2026-12-21T20:19:46Z"
+ },
+ {
+  "title": "Vapor-Phase (<i>p</i>, ρ, <i>T, x</i>) Behavior and Virial Coefficients for the Binary Mixture (0.05 Argon + 0.95 Carbon Dioxide) over the Temperature Range from (273.15 to 323.15) K with Pressures up to 9 MPa",
+  "authors": [
+   "Yang",
+   "Richter",
+   "Ben Souissi",
+   "Kleinrahm",
+   "Span"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.6b00120",
+  "source": "crossref",
+  "raw_sha256": "843aa7a60f4fcf3ba23c7917317b0e18962e47364023429c2ed5f0d5bde8a619",
+  "retrieved": "2026-12-21T20:19:46Z"
  },
  {
   "title": "Solid–Liquid Equilibria in the Binary Systems of Saturated Fatty Acids or Triglycerides (C12 to C18) + Hexadecane",
@@ -1689,6 +2307,42 @@
   "retrieved": "2026-12-16T01:08:31Z"
  },
  {
+  "title": "Vapor-Phase (<i>p</i>, ρ, <i>T</i>, <i>x</i>) Behavior and Virial Coefficients for the (Argon + Carbon Dioxide) System",
+  "authors": [
+   "Ben Souissi",
+   "Richter",
+   "Yang",
+   "Kleinrahm",
+   "Span"
+  ],
+  "years": [
+   2016,
+   2017
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.6b00687",
+  "source": "crossref",
+  "raw_sha256": "7052d161c0c069598f92cb5cb57d54f7194f7b2482239571db76274465b4ed56",
+  "retrieved": "2026-12-21T20:19:46Z"
+ },
+ {
+  "title": "Speed-of-Sound Measurements in Compressed Nitrogen and Dry Air",
+  "authors": [
+   "Meier",
+   "Kabelac"
+  ],
+  "years": [
+   2016
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.6b00720",
+  "source": "crossref",
+  "raw_sha256": "cb6fc54e7cc01a5c83af6374dc7a4f6b38c5ccd0e536638273c6994cd28b329c",
+  "retrieved": "2026-12-21T20:19:47Z"
+ },
+ {
   "title": "Excess Molar Volumes, Excess Molar Isentropic Compressibilities, Viscosity Deviations, and Activation Parameters for 1-Ethyl-3-methyl-imidazolium Trifluoro-methanesulfonate + Dimethyl Sulfoxide and/or Acetonitrile at <i>T</i> = 298.15 to 323.15 K and <i>P</i> = 0.1 MPa",
   "authors": [
    "Anwar",
@@ -1739,6 +2393,26 @@
   "source": "crossref",
   "raw_sha256": "22921b97a5fc2a0fa7a08f424710567ef73986ae7824e20a00025e5085718262",
   "retrieved": "2026-12-16T01:08:32Z"
+ },
+ {
+  "title": "Phase Equilibrium of Fats and Monoterpenes and How It Affects Chocolate Quality",
+  "authors": [
+   "Di Prinzio",
+   "Pontes",
+   "Costa",
+   "Meirelles",
+   "Batista",
+   "Maximo"
+  ],
+  "years": [
+   2019
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/acs.jced.8b01200",
+  "source": "crossref",
+  "raw_sha256": "94ad6a36d98d15d38fdd6130ff5c5a7c8f02e54f7d4efcb40c70a30319e5917e",
+  "retrieved": "2026-12-21T20:19:47Z"
  },
  {
   "title": "Measurement of VLE Data by Using an Experimental Installation with Automatic Control: Modeling of Binary Systems of Methyl Acetate or Ethyl Acetate with <i>n</i>-Heptane or 2,2,4-Trimethylpentane at Both 0.1 and 1.5 MPa",
@@ -1921,6 +2595,95 @@
   "retrieved": "2026-12-16T01:08:35Z"
  },
  {
+  "title": "UNIFAC parameter table for prediction of liquid-liquid equilibriums",
+  "authors": [
+   "Magnussen",
+   "Rasmussen",
+   "Fredenslund"
+  ],
+  "years": [
+   1981,
+   2002
+  ],
+  "container": "Industrial &amp; Engineering Chemistry Process Design and Development",
+  "type": "journal-article",
+  "doi": "10.1021/i200013a024",
+  "source": "crossref",
+  "raw_sha256": "b8550c68d77e2832d0d4f405645e3aec169beda5f575d45ea547e2e060497342",
+  "retrieved": "2026-12-21T20:19:47Z"
+ },
+ {
+  "title": "The Heat Capacity and Entropy of Nitrogen. Heat of Vaporization. Vapor Pressures of Solid and Liquid. The Reaction 1/2 N<sub>2</sub> + 1/2 O<sub>2</sub> = NO from Spectroscopic Data",
+  "authors": [
+   "Giauque",
+   "Clayton"
+  ],
+  "years": [
+   1933,
+   2002
+  ],
+  "container": "Journal of the American Chemical Society",
+  "type": "journal-article",
+  "doi": "10.1021/ja01339a024",
+  "source": "crossref",
+  "raw_sha256": "707cce3fde5b775eaed58934321f3bc98b4d14f063f31764844db65c591f2788",
+  "retrieved": "2026-12-21T20:19:48Z"
+ },
+ {
+  "title": "Vapor-Liquid Equilibria of Methanol + Hexane, Methanol + Heptane, Ethanol + Hexane, Ethanol + Heptane, and Ethanol + Octane at 298.15 K",
+  "authors": [
+   "Hongo",
+   "Tsuji",
+   "Fukuchi",
+   "Arai"
+  ],
+  "years": [
+   1994,
+   2002
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je00016a010",
+  "source": "crossref",
+  "raw_sha256": "bd7789c9d09f3b450d54d09b21c133eb9d426725a0c1b590c0646e772bd4cf86",
+  "retrieved": "2026-12-21T20:19:48Z"
+ },
+ {
+  "title": "Excess Molar Enthalpies for Binary Mixtures of Ethanol + Acetone, + Octane, + Cyclohexane and 1-Propanol + Acetone, + Octane, + Heptane at 323.15 K",
+  "authors": [
+   "Lien",
+   "Lin",
+   "Lee"
+  ],
+  "years": [
+   2003
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je020149l",
+  "source": "crossref",
+  "raw_sha256": "9b47a2a819fc75d9243de2f60613a9d8c001b4d3c766e8807b965055ef597632",
+  "retrieved": "2026-12-21T20:19:48Z"
+ },
+ {
+  "title": "Heat Capacities and Derived Thermodynamic Functions of 1-Dodecanol and 1-Tridecanol between 10 K and 370 K and Heat Capacities of 1-Pentadecanol and 1-Heptadecanol between 300 K and 380 K and Correlations for the Heat Capacity and the Entropy of Liquid <i>n</i>-Alcohols",
+  "authors": [
+   "van Miltenburg",
+   "van den Berg",
+   "Ramirez"
+  ],
+  "years": [
+   2002,
+   2003
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je025524o",
+  "source": "crossref",
+  "raw_sha256": "ed478836fb12c1c4771e15bccb534540758eaeb2c68c581b093639f6c66227a4",
+  "retrieved": "2026-12-21T20:19:49Z"
+ },
+ {
   "title": "Isobaric Vapor−Liquid Equilibria and Excess Properties for the Binary Systems of Methyl Esters + Heptane",
   "authors": [
    "Ortega",
@@ -1958,6 +2721,23 @@
   "retrieved": "2026-12-16T01:08:36Z"
  },
  {
+  "title": "Heat Capacities and Derived Thermodynamic Functions of 1-Hexanol, 1-Heptanol, 1-Octanol, and 1-Decanol between 5 K and 390 K",
+  "authors": [
+   "van Miltenburg",
+   "Gabrielová",
+   "Růžička"
+  ],
+  "years": [
+   2003
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je0340856",
+  "source": "crossref",
+  "raw_sha256": "25bec6b2c09b5deac6848105f2bc7c3ecf2dd848f3d98dc848013002fbb3171a",
+  "retrieved": "2026-12-21T20:19:49Z"
+ },
+ {
   "title": "Dynamic Viscosities, Densities, and Speed of Sound and Derived Properties of the Binary Systems Acetic Acid with Water, Methanol, Ethanol, Ethyl Acetate and Methyl Acetate at <i>T </i>= (293.15, 298.15, and 303.15) K at Atmospheric Pressure",
   "authors": [
    "González",
@@ -1973,6 +2753,24 @@
   "source": "crossref",
   "raw_sha256": "f4e8f6f3fa6c957c3ad141c0d736ed7ed66534a99b298fc6216c89648bfcbc3f",
   "retrieved": "2026-12-16T01:08:36Z"
+ },
+ {
+  "title": "Solid−Liquid Phase Equilibria of Binary and Ternary Mixtures for 2,6-Dimethylnaphthalene and 2,7-Dimethylnaphthalene with Ethanol or Methanol",
+  "authors": [
+   "Cheon",
+   "Kim",
+   "Kim",
+   "Kim"
+  ],
+  "years": [
+   2005
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je049607b",
+  "source": "crossref",
+  "raw_sha256": "3a04a842a2ec4fdb53ab6337e70223c5a1695a6dd07c18040ed0b470ed0b7a89",
+  "retrieved": "2026-12-21T20:19:49Z"
  },
  {
   "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of Acetone, Ethanol, and 2,2,4-Trimethylpentane",
@@ -2091,6 +2889,23 @@
   "retrieved": "2026-12-16T01:08:38Z"
  },
  {
+  "title": "Liquid−Liquid Coexistence Curves for Binary Systems:  Methanol + Cyclohexane and + Several Isomers of Hexane",
+  "authors": [
+   "Trejo",
+   "Yañez",
+   "Eustaquio-Rincón"
+  ],
+  "years": [
+   2006
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je0505321",
+  "source": "crossref",
+  "raw_sha256": "19e931da2f4e6db382e5190d36f7f9aba947a298b607e2795d3964c9837bff4e",
+  "retrieved": "2026-12-21T20:19:50Z"
+ },
+ {
   "title": "Densities, Viscosities, and Refractive Indices for Binary and Ternary Mixtures of\n                    <i>N,N</i>\n                    -Dimethylacetamide (1) + 2-Methylbutan-2-ol (2) + Ethyl Acetate (3) at 298.15 K for the Liquid Region and at Ambient Pressure",
   "authors": [
    "Iloukhani",
@@ -2200,6 +3015,40 @@
   "retrieved": "2026-12-16T01:08:40Z"
  },
  {
+  "title": "Solid–Liquid Equilibria for Three Binary Mixtures of Benzoic Acid with Heptanedioic Acid, 3-Methylpentanedioic Acid, and 2,3-Dimethylbutanedioic Acid",
+  "authors": [
+   "Wang",
+   "Deng"
+  ],
+  "years": [
+   2011,
+   2012
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je200681k",
+  "source": "crossref",
+  "raw_sha256": "5b269168f418d75eadce8f6497104289af3b4ddfe4dc4f23ed3259c3ceeee8ce",
+  "retrieved": "2026-12-21T20:19:50Z"
+ },
+ {
+  "title": "Solid–Liquid Equilibria for Six Binary Mixtures Involving Heptanedioic Acid, Pentanedioic Acid, Hexanedioic Acid, 2,3-Dimethylbutanedioic Acid, 2,2-Dimethylbutanedioic Acid, and 3-Methylheptanedioic Acid",
+  "authors": [
+   "Wang",
+   "Li",
+   "Chen"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je200800f",
+  "source": "crossref",
+  "raw_sha256": "d39eed1fa9ebe485f78baa9a64fdb13bc8561a15f143ad16b497afc804ca2cdc",
+  "retrieved": "2026-12-21T20:19:50Z"
+ },
+ {
   "title": "Densities, Viscosities, Refractive Indexes, and Surface Tensions for Mixtures of Ethanol, Benzyl Acetate, and Benzyl Alcohol",
   "authors": [
    "Chen",
@@ -2236,6 +3085,25 @@
   "retrieved": "2026-12-16T01:08:41Z"
  },
  {
+  "title": "Excess Volumes of Ternary Mixtures 2,2,4-Trimethylpentane + Diisopropyl Ether or Methyl <i>tert</i>-Butyl Ether + Methanol, Ethanol, or 1-Propanol at 298.15 K",
+  "authors": [
+   "Vela",
+   "Artal",
+   "Embid",
+   "Bravo",
+   "Otín"
+  ],
+  "years": [
+   2012
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je2011314",
+  "source": "crossref",
+  "raw_sha256": "9602b16343e061789a6f41ecaaa01f7ea80005f3a720a1c1a4d76e224984b5fe",
+  "retrieved": "2026-12-21T20:19:51Z"
+ },
+ {
   "title": "Vapor Pressures and Vaporization, Sublimation, and Fusion Enthalpies of Some Fatty Acids",
   "authors": [
    "Wilson",
@@ -2269,6 +3137,56 @@
   "source": "crossref",
   "raw_sha256": "4653fcd1a1d2415f675ea698c822f0c532e56e6d1b28854ab3590f93cf67fee7",
   "retrieved": "2026-12-16T01:08:42Z"
+ },
+ {
+  "title": "Density, Viscosity, and Isobaric Heat Capacity of the Mixture (1-Butanol + 1-Hexene)",
+  "authors": [
+   "Torín-Ollarves",
+   "Segovia",
+   "Martín",
+   "Villamañán"
+  ],
+  "years": [
+   2013
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je301301j",
+  "source": "crossref",
+  "raw_sha256": "78e0e34ea477e9b72d6239198b19a61d0cdcd4074c05a3008ccd65aeabcc0b1f",
+  "retrieved": "2026-12-21T20:19:51Z"
+ },
+ {
+  "title": "Solid–Liquid Equilibria for Six Binary Mixtures of Pentanedioic Acid, Octanedioic Acid, 3-Methylheptanedioic Acid, 2,2-Dimethylbutanedioic Acid, and 2,3-Dimethylbutanedioic Acid",
+  "authors": [
+   "Wang",
+   "Chang"
+  ],
+  "years": [
+   2013
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je400686f",
+  "source": "crossref",
+  "raw_sha256": "7a6f65887f2b75027996f2523d3725e0d34ec454e1cf5fbe7bd6518ec11323f3",
+  "retrieved": "2026-12-21T20:19:51Z"
+ },
+ {
+  "title": "Solid–Liquid Equilibria for Six Binary Mixtures of Nonanedioic Acids, Decanedioic Acid, 3-Methylheptanedioic Acid, 2,2-Dimethylbutanedioic Acid, and 2,3-Dimethylbutanedioic Acid",
+  "authors": [
+   "Wang",
+   "Chan"
+  ],
+  "years": [
+   2014
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je500684w",
+  "source": "crossref",
+  "raw_sha256": "6da7c495d218f3c29fb458bccfad4f8b98063a22d3491b5fdc0549ec5fa0a377",
+  "retrieved": "2026-12-21T20:19:52Z"
  },
  {
   "title": "Speed of Sound, Density, and Related Thermodynamic Excess Properties of Binary Mixtures of Butan-2-one with C1–C4 <i>n</i>-Alkanols and Chloroform",
@@ -2325,6 +3243,26 @@
   "retrieved": "2026-12-16T01:08:43Z"
  },
  {
+  "title": "Naphthalene Solubility in Binary Solvent Mixtures of 2,2,4-Trimethylpentane + Alcohols at 298.15 K",
+  "authors": [
+   "Shayanfar",
+   "Soltani",
+   "Jabbaribar",
+   "Hamidi",
+   "Acree, Jr.",
+   "Jouyban"
+  ],
+  "years": [
+   2008
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je7005049",
+  "source": "crossref",
+  "raw_sha256": "26ee602c541d1ef33990056bf0f9826dbabbf5152efa0d646e040ba18870396f",
+  "retrieved": "2026-12-21T20:19:52Z"
+ },
+ {
   "title": "Densities, Viscosities, Refractive Indexes, and Surface Tensions for Binary and Ternary Mixtures of Tetrahydofuran, 2-Propanol, and 2,2,4-Trimethylpentane",
   "authors": [
    "Ku",
@@ -2357,6 +3295,25 @@
   "source": "crossref",
   "raw_sha256": "a0cf22f95d3963b435974b9b404dd2a3a3a187839626e8f491d7429acd2efa33",
   "retrieved": "2026-12-16T01:08:44Z"
+ },
+ {
+  "title": "Measurement and Correlation for Solubilities of Naphthalene in Acetone, Toluene, Xylene, Ethanol, Heptane, and 1-Butanol",
+  "authors": [
+   "Cui",
+   "Luo",
+   "Zhang",
+   "Mao",
+   "Liu"
+  ],
+  "years": [
+   2009
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je800628a",
+  "source": "crossref",
+  "raw_sha256": "985e48271920ac2d2ca306392bd71730ef36b6ed5133156d732d1bf57c1d84a3",
+  "retrieved": "2026-12-21T20:19:52Z"
  },
  {
   "title": "Binary Liquid−Liquid Equilibrium (LLE) for Methyl <i>tert</i>-Amyl Ether (TAME) + Water from (288.15 to 313.15) K and Ternary LLE for Systems of TAME + C<sub>1</sub>−C<sub>4</sub> Alcohols + Water at 298.15 K",
@@ -2454,6 +3411,23 @@
   "retrieved": "2026-12-16T01:08:45Z"
  },
  {
+  "title": "Thermal Properties of Alkali Bis(fluorosulfonyl)amides and Their Binary Mixtures",
+  "authors": [
+   "Kubota",
+   "Nohira",
+   "Hagiwara"
+  ],
+  "years": [
+   2010
+  ],
+  "container": "Journal of Chemical &amp; Engineering Data",
+  "type": "journal-article",
+  "doi": "10.1021/je9010932",
+  "source": "crossref",
+  "raw_sha256": "228bb65ca75c3eea2b99dbc0d819f6f2f59874b3c1d00ac51b8a295abd877b66",
+  "retrieved": "2026-12-21T20:19:53Z"
+ },
+ {
   "title": "System-Size Dependence of Diffusion Coefficients and Viscosities from Molecular Dynamics Simulations with Periodic Boundary Conditions",
   "authors": [
    "Yeh",
@@ -2527,6 +3501,24 @@
   "retrieved": "2026-12-16T01:08:47Z"
  },
  {
+  "title": "Tailoring the hard domain cohesiveness in polyurethanes by interplay between the functionality and the content of chain extender",
+  "authors": [
+   "Ionita",
+   "Gaina",
+   "Cristea",
+   "Banabic"
+  ],
+  "years": [
+   2015
+  ],
+  "container": "RSC Advances",
+  "type": "journal-article",
+  "doi": "10.1039/c5ra15190b",
+  "source": "crossref",
+  "raw_sha256": "1c18b249b03c07d4b2d22ea7fcc86511e4be79c1a90998e06190dfbc7452fa90",
+  "retrieved": "2026-12-21T20:19:53Z"
+ },
+ {
   "title": "Predation with the tongue through viscous adhesion, a scaling approach",
   "authors": [
    "Houze",
@@ -2577,6 +3569,22 @@
   "source": "crossref",
   "raw_sha256": "002567c1c75c4aeb6ffe0ee9696d4553c5d218eb9e9334486d1b07cbfd1bf0d9",
   "retrieved": "2026-12-16T01:08:48Z"
+ },
+ {
+  "title": "Equation of State for Nonattracting Rigid Spheres",
+  "authors": [
+   "Carnahan",
+   "Starling"
+  ],
+  "years": [
+   1969
+  ],
+  "container": "The Journal of Chemical Physics",
+  "type": "journal-article",
+  "doi": "10.1063/1.1672048",
+  "source": "crossref",
+  "raw_sha256": "807fc6eb4495aa863b43738da395a2dfb4b4569377b2d9a4d2f6eb35df8833b8",
+  "retrieved": "2026-12-21T20:19:53Z"
  },
  {
   "title": "Second-Order Transition Temperatures and Related Properties of Polystyrene. I. Influence of Molecular Weight",
@@ -2730,6 +3738,24 @@
   "retrieved": "2026-12-16T01:08:51Z"
  },
  {
+  "title": "The volume characteristics of solution of naphthalene in heptane-ethanol mixtures at 298.15 K",
+  "authors": [
+   "Dyshin",
+   "Eliseeva",
+   "Kiselev",
+   "Al’per"
+  ],
+  "years": [
+   2008
+  ],
+  "container": "Russian Journal of Physical Chemistry A",
+  "type": "journal-article",
+  "doi": "10.1134/s0036024408080037",
+  "source": "crossref",
+  "raw_sha256": "d410bab7c55dbffe853a874eb2e27eacb9fa92f0806c06609a779a780b0b74c8",
+  "retrieved": "2026-12-21T20:19:53Z"
+ },
+ {
   "title": "Phase diagram of a system of adipic, glutaric, and sebacic acids",
   "authors": [
    "Kolyado",
@@ -2745,6 +3771,41 @@
   "source": "crossref",
   "raw_sha256": "77885c01de23d49bf0040778b751a66f3bd75ffda3c475915ba12a5bb6a5872e",
   "retrieved": "2026-12-16T01:08:51Z"
+ },
+ {
+  "title": "Phase diagrams of systems composed of dibasic acids: Pentanedioic, hexanedioic, and nonanedioic",
+  "authors": [
+   "Kolyado",
+   "Alenova",
+   "Garkushin",
+   "Moshchenskii"
+  ],
+  "years": [
+   2017
+  ],
+  "container": "Russian Journal of Physical Chemistry A",
+  "type": "journal-article",
+  "doi": "10.1134/s0036024417110097",
+  "source": "crossref",
+  "raw_sha256": "8559600c7127ce6243ebe6fdadfe0cf2269a01917312de56b422e18af65eb70d",
+  "retrieved": "2026-12-21T20:19:54Z"
+ },
+ {
+  "title": "Phase Diagram for a Four-Component System of Pentanedioic, Hexanedioic, Nonanedioic, and Decanedioic Acids",
+  "authors": [
+   "Kolyado",
+   "Alenova",
+   "Garkushin"
+  ],
+  "years": [
+   2018
+  ],
+  "container": "Russian Journal of Physical Chemistry A",
+  "type": "journal-article",
+  "doi": "10.1134/s0036024418050199",
+  "source": "crossref",
+  "raw_sha256": "7fb71bd76905ba3ebbcfb562c34e79241dfa6e464bd07539739bb18808efe684",
+  "retrieved": "2026-12-21T20:19:54Z"
  },
  {
   "title": "Crack and pull-off dynamics of adhesive, viscoelastic solids",
@@ -2849,6 +3910,25 @@
   "source": "crossref",
   "raw_sha256": "0dea11fbcdf6db339133a6c780c2dba66c84908709261d6ec4ad20dbd659b621",
   "retrieved": "2026-12-16T01:08:52Z"
+ },
+ {
+  "title": "Analysis of the thermal characteristics of the paraffin wax/high-density polyethylene (HDPE) composite as a form-stable phase change material (FSPCM) for thermal energy storage",
+  "authors": [
+   "Rahmalina",
+   "Zada",
+   "Soefihandini",
+   "Ismail",
+   "Suyitno"
+  ],
+  "years": [
+   2023
+  ],
+  "container": "Eastern-European Journal of Enterprise Technologies",
+  "type": "journal-article",
+  "doi": "10.15587/1729-4061.2023.273437",
+  "source": "crossref",
+  "raw_sha256": "11b5b308fde1a823ad0727c941f9e88f6d487ea8c8404920ab543fa8dae2e4b0",
+  "retrieved": "2026-12-21T20:19:54Z"
  },
  {
   "title": "Thermal performance of nanoencapsulated phase change material in high molecular weight polystyrene",
@@ -2980,6 +4060,28 @@
   "retrieved": "2026-12-16T01:08:57Z"
  },
  {
+  "title": "AIMNet2-rxn: A Machine Learned Potential for Generalized Reaction Modeling on a Millions-of-Pathways Scale",
+  "authors": [
+   "Anstine",
+   "Zhao",
+   "Zubatiuk",
+   "Zhang",
+   "Singla",
+   "Nikitin",
+   "Savoie",
+   "Isayev"
+  ],
+  "years": [
+   2025
+  ],
+  "container": "",
+  "type": "posted-content",
+  "doi": "10.26434/chemrxiv-2025-hpdmg",
+  "source": "crossref",
+  "raw_sha256": "fa0df149a24b86b8a935ef9a3e12a6d6801777c71a9ace3100dd9f8f0a359b7b",
+  "retrieved": "2026-12-21T20:19:55Z"
+ },
+ {
   "title": "Freezing Points of Bulking Agents Used in Manufacture of Low-Calorie Frozen Desserts",
   "authors": [
    "Baer",
@@ -3069,6 +4171,22 @@
   "retrieved": "2026-12-16T01:09:00Z"
  },
  {
+  "title": "Linked Data Aware Agent Development Framework for Mobile Devices",
+  "authors": [
+   "Boztepe",
+   "Erdur"
+  ],
+  "years": [
+   2018
+  ],
+  "container": "Applied Sciences",
+  "type": "journal-article",
+  "doi": "10.3390/app8101831",
+  "source": "crossref",
+  "raw_sha256": "d663edcc2b9d113eca6cb4c035cc57ed07a5eb677ab25005d3387f59e62c2536",
+  "retrieved": "2026-12-21T20:19:55Z"
+ },
+ {
   "title": "Coupling the Microscopic Healing Behaviour of Coatings to the Thermoreversible Diels-Alder Network Formation",
   "authors": [
    "Brancart",
@@ -3128,6 +4246,41 @@
   "retrieved": "2026-12-16T01:09:02Z"
  },
  {
+  "title": "Effect of Paraffin Microcapsule and Carbon Nanotube Content on the Thermal Behavior of Thermoplastic Polyurethane Nanocomposites with Thermal Energy Storage Capability",
+  "authors": [
+   "Rigotti",
+   "Dorigato",
+   "Pegoretti"
+  ],
+  "years": [
+   2026
+  ],
+  "container": "Journal of Composites Science",
+  "type": "journal-article",
+  "doi": "10.3390/jcs10010010",
+  "source": "crossref",
+  "raw_sha256": "c57ead3a9f44c2ab2492be1bf42b6e1c60a4f8d61788483d1db56962f639b8cc",
+  "retrieved": "2026-12-21T20:19:55Z"
+ },
+ {
+  "title": "Novel Formulations of Phase Change Materials—Epoxy Composites for Thermal Energy Storage",
+  "authors": [
+   "Arce",
+   "Alvarez Feijoo",
+   "Suarez Garcia",
+   "Luhrs"
+  ],
+  "years": [
+   2018
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma11020195",
+  "source": "crossref",
+  "raw_sha256": "658d17393fb5b3b5a31d574e18b3614f5fe1216533507c37f672177c603af5fb",
+  "retrieved": "2026-12-21T20:19:56Z"
+ },
+ {
   "title": "Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite",
   "authors": [
    "Gama",
@@ -3147,6 +4300,23 @@
   "source": "crossref",
   "raw_sha256": "f21f848455b6445e4b769d619a88f0507797b4d91af342a62c5aae7f01da9ec2",
   "retrieved": "2026-12-16T01:09:02Z"
+ },
+ {
+  "title": "Form-Stable Phase Change Materials Based on SEBS and Paraffin: Influence of Molecular Parameters of Styrene-b-(Ethylene-co-Butylene)-b-Styrene on Shape Stability and Retention Behavior",
+  "authors": [
+   "Rickert",
+   "Klein",
+   "Schönberger"
+  ],
+  "years": [
+   2020
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma13153285",
+  "source": "crossref",
+  "raw_sha256": "c9f3bbf652f990f60d44b8e3d2b30d588a3e7f6d5b7dccd53406b93bd2af6760",
+  "retrieved": "2026-12-21T20:19:56Z"
  },
  {
   "title": "Characterization of Fatty Acids as Biobased Organic Materials for Latent Heat Storage",
@@ -3170,6 +4340,134 @@
   "source": "crossref",
   "raw_sha256": "a82e7ce7cf482d9c8bb0f6afa9d16e29b83785fed02731981fd3499ab07ed2d4",
   "retrieved": "2026-12-16T01:09:03Z"
+ },
+ {
+  "title": "Multilayer Nonwoven Inserts with Aerogel/PCMs for the Improvement of Thermophysiological Comfort in Protective Clothing against the Cold",
+  "authors": [
+   "Greszta",
+   "Bartkowiak",
+   "Dąbrowska",
+   "Gliścińska",
+   "Machnowski",
+   "Kozikowski"
+  ],
+  "years": [
+   2022
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma15062307",
+  "source": "crossref",
+  "raw_sha256": "a91e78043a0c872266b55d21c7e8d58084a3b5c28369c1faa2a102797d7d923c",
+  "retrieved": "2026-12-21T20:19:56Z"
+ },
+ {
+  "title": "Enhanced Thermal Performance of Composite Phase Change Materials Based on Hybrid Graphene Aerogels for Thermal Energy Storage",
+  "authors": [
+   "Shang",
+   "Zhang",
+   "An",
+   "Li"
+  ],
+  "years": [
+   2022
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma15155380",
+  "source": "crossref",
+  "raw_sha256": "53beef400ee6d22485a23201f01dea99a6f5acadf1620393e34b64a4612f410a",
+  "retrieved": "2026-12-21T20:19:57Z"
+ },
+ {
+  "title": "Thermal Regulation Performance of Shape-Stabilized-Phase-Change-Material-Based Prefabricated Wall for Green Grain Storage",
+  "authors": [
+   "Zeng",
+   "Hu",
+   "Li"
+  ],
+  "years": [
+   2023
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma16030964",
+  "source": "crossref",
+  "raw_sha256": "6eef820b097c34690a278f1b4e1a97122db8ed01316219b29b9f8f153bf17ea5",
+  "retrieved": "2026-12-21T20:19:57Z"
+ },
+ {
+  "title": "Synthesis of Novel Shape Memory Thermoplastic Polyurethanes (SMTPUs) from Bio-Based Materials for Application in 3D/4D Printing Filaments",
+  "authors": [
+   "Jung",
+   "Lee",
+   "Park",
+   "Shin"
+  ],
+  "years": [
+   2023
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma16031072",
+  "source": "crossref",
+  "raw_sha256": "ab8a44ae1c88f50fd267a2e2129bdc529adc83b4ef71004c90a41a38986ff398",
+  "retrieved": "2026-12-21T20:19:57Z"
+ },
+ {
+  "title": "Thermal Stability and Flame Retardancy of Rigid Polyurethane Foam Composites Filled with Phase-Change Microcapsule",
+  "authors": [
+   "Cao",
+   "Cao",
+   "Zhou",
+   "Yu"
+  ],
+  "years": [
+   2024
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma17040888",
+  "source": "crossref",
+  "raw_sha256": "bced3490c774c855941f43973f50d7cc3f1a2febfe72ca092e2a054bf4d460ec",
+  "retrieved": "2026-12-21T20:19:58Z"
+ },
+ {
+  "title": "Recycled Aluminum Paraffin Composite for Passive Cooling Application in Buildings",
+  "authors": [
+   "Thalmaier",
+   "Cobîrzan",
+   "Fechete-Tutunaru",
+   "Balan"
+  ],
+  "years": [
+   2025
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma18040728",
+  "source": "crossref",
+  "raw_sha256": "6e3059628cb7a8a163fd06bbdc0690922be2086b39a7c2e95d599abd18cce8f6",
+  "retrieved": "2026-12-21T20:19:58Z"
+ },
+ {
+  "title": "Thermoregulatory Performance and Thermal Comfort Analysis of Phase-Change Fiber Seamless Knitted Fabrics",
+  "authors": [
+   "Cheng",
+   "Chang",
+   "Fei",
+   "Jin",
+   "Zhao"
+  ],
+  "years": [
+   2025
+  ],
+  "container": "Materials",
+  "type": "journal-article",
+  "doi": "10.3390/ma18235317",
+  "source": "crossref",
+  "raw_sha256": "169730afdd16c94cb2300817095f905d8a8461fab34ca63ce7fc2de38ca2652e",
+  "retrieved": "2026-12-21T20:19:58Z"
  },
  {
   "title": "Accelerated Thermal Cycling Test of Microencapsulated Paraffin Wax/Polyaniline Made by Simple Preparation Method for Solar Thermal Energy Storage",
@@ -3231,6 +4529,104 @@
   "retrieved": "2026-12-16T01:09:05Z"
  },
  {
+  "title": "Multifunctional Carbon-Based Hybrid Foams for Shape-Stabilization of Phase Change Materials, Thermal Energy Storage, and Electromagnetic Interference Shielding Functions",
+  "authors": [
+   "Gioti",
+   "Karakassides",
+   "Asimakopoulos",
+   "Baikousi",
+   "Salmas",
+   "Viskadourakis",
+   "Kenanakis",
+   "Karakassides"
+  ],
+  "years": [
+   2022
+  ],
+  "container": "Micro",
+  "type": "journal-article",
+  "doi": "10.3390/micro2030026",
+  "source": "crossref",
+  "raw_sha256": "6b9d462437741cb42ae92dc77a69847564ad12e2765c2fbad25f4e18d5a82809",
+  "retrieved": "2026-12-21T20:19:59Z"
+ },
+ {
+  "title": "Development of Novel Polypropylene Syntactic Foams Containing Paraffin Microcapsules for Thermal Energy Storage Applications",
+  "authors": [
+   "Galvagnini",
+   "Dorigato",
+   "Fambri",
+   "Pegoretti"
+  ],
+  "years": [
+   2022
+  ],
+  "container": "Molecules",
+  "type": "journal-article",
+  "doi": "10.3390/molecules27238520",
+  "source": "crossref",
+  "raw_sha256": "cab9f3238fcfaf79a73dda5f21fb0f2d7b85b421dd5fdb27779b00d415fce4b6",
+  "retrieved": "2026-12-21T20:19:59Z"
+ },
+ {
+  "title": "Bio-Based Polyurethane Asphalt Binder with Continuous Polymer-Phase Structure: Critical Role of Isocyanate Index in Governing Thermomechanical Performance and Phase Morphology",
+  "authors": [
+   "Yang",
+   "Cao",
+   "Wu",
+   "Xi",
+   "Cai",
+   "Yuan",
+   "Zhang",
+   "Xie"
+  ],
+  "years": [
+   2025
+  ],
+  "container": "Molecules",
+  "type": "journal-article",
+  "doi": "10.3390/molecules30112466",
+  "source": "crossref",
+  "raw_sha256": "841b2e2637591adb2193ecc233407bc7ee2418cda9133d1e4712d4c2a3b7bb50",
+  "retrieved": "2026-12-21T20:19:59Z"
+ },
+ {
+  "title": "Thermal Energy Storage Using a Hybrid Composite Based on Technical-Grade Paraffin-AP25 Wax as a Phase Change Material",
+  "authors": [
+   "Nabwey",
+   "Tony"
+  ],
+  "years": [
+   2023
+  ],
+  "container": "Nanomaterials",
+  "type": "journal-article",
+  "doi": "10.3390/nano13192635",
+  "source": "crossref",
+  "raw_sha256": "e246f72c04b83cb9b4d32fe3978dfe72b25b49668133e14866322475bb4126a6",
+  "retrieved": "2026-12-21T20:20:00Z"
+ },
+ {
+  "title": "One-Pot Synthesis and Characterization of Novel Shape-Memory Poly(ε-Caprolactone) Based Polyurethane-Epoxy Co-networks with Diels–Alder Couplings",
+  "authors": [
+   "Czifrák",
+   "Lakatos",
+   "Karger-Kocsis",
+   "Daróczi",
+   "Zsuga",
+   "Kéki"
+  ],
+  "years": [
+   2018
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym10050504",
+  "source": "crossref",
+  "raw_sha256": "23fbb8bcf98db4b861b31caf184436832ed6adf3b4c705827145d581e45d7e9b",
+  "retrieved": "2026-12-21T20:20:00Z"
+ },
+ {
   "title": "Designed Polyurethanes for Potential Biomedical and Pharmaceutical Applications: Novel Synthetic Strategy for Preparing Sucrose Containing Biocompatible and Biodegradable Polyurethane Networks",
   "authors": [
    "Nagy",
@@ -3270,6 +4666,68 @@
   "retrieved": "2026-12-16T01:09:05Z"
  },
  {
+  "title": "The Design and Manufacture of a Multilayer Low-Temperature Protective Composite Fabric Based on Active Heating Materials and Passive Insulating Materials",
+  "authors": [
+   "Sun",
+   "Wang",
+   "Li",
+   "Fan"
+  ],
+  "years": [
+   2019
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym11101616",
+  "source": "crossref",
+  "raw_sha256": "0c557c6cbad5f85334895147654917a57ec81ec5e6070366af5821a8fe35e5d6",
+  "retrieved": "2026-12-21T20:20:00Z"
+ },
+ {
+  "title": "Influence of Polyol/Crosslinker Blend Composition on Phase Separation and Thermo-Mechanical Properties of Polyurethane Thin Films",
+  "authors": [
+   "Arévalo-Alquichire",
+   "Morales-Gonzalez",
+   "Navas-Gómez",
+   "Diaz",
+   "Gómez-Tejedor",
+   "Serrano",
+   "Valero"
+  ],
+  "years": [
+   2020
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym12030666",
+  "source": "crossref",
+  "raw_sha256": "83c41fefe58d3b4414d95e22a95c6c286ed4087b38c78c21cc0aafa4a1ba1a1a",
+  "retrieved": "2026-12-21T20:20:01Z"
+ },
+ {
+  "title": "Chemical and Thermo-Mechanical Properties of Waterborne Polyurethane Dispersion Derived from Jatropha Oil",
+  "authors": [
+   "Saalah",
+   "Abdullah",
+   "Aung",
+   "Salleh",
+   "Awang Biak",
+   "Basri",
+   "Jusoh",
+   "Mamat",
+   "Osman Al Edrus"
+  ],
+  "years": [
+   2021
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym13050795",
+  "source": "crossref",
+  "raw_sha256": "d9f84df6db8a102d27551e797be973d6b33acf59a22bb138a75cdb950f59d6d6",
+  "retrieved": "2026-12-21T20:20:01Z"
+ },
+ {
   "title": "Fully Bio-Based Thermosetting Polyurethanes from Bio-Based Polyols and Isocyanates",
   "authors": [
    "Morales-Cerrada",
@@ -3285,6 +4743,25 @@
   "source": "crossref",
   "raw_sha256": "99b41a74fa271cb8130107202f36b167477a82f80c83466425a327969d10d1d5",
   "retrieved": "2026-12-16T01:09:06Z"
+ },
+ {
+  "title": "Thermophysical Properties of Multifunctional Syntactic Foams Containing Phase Change Microcapsules for Thermal Energy Storage",
+  "authors": [
+   "Galvagnini",
+   "Dorigato",
+   "Fambri",
+   "Fredi",
+   "Pegoretti"
+  ],
+  "years": [
+   2021
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym13111790",
+  "source": "crossref",
+  "raw_sha256": "a35bea4f3e475b0357dce6405e379d0a75cd2b448f6ab2adc35c213021d047b1",
+  "retrieved": "2026-12-21T20:20:01Z"
  },
  {
   "title": "Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends",
@@ -3403,6 +4880,26 @@
   "retrieved": "2026-12-16T01:09:09Z"
  },
  {
+  "title": "Study on Mechanical Properties of Polyurethane Cross-Linked P(E-co-T)/PEG Blended Polyether Elastomer",
+  "authors": [
+   "Jin",
+   "Pang",
+   "Yang",
+   "Guo",
+   "He",
+   "Zhai"
+  ],
+  "years": [
+   2022
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym14245419",
+  "source": "crossref",
+  "raw_sha256": "d7309fcb1fc0a2db0a4411c8c5e437295a6a146338c39f69a4893b4601d476f3",
+  "retrieved": "2026-12-21T20:20:02Z"
+ },
+ {
   "title": "Effects of NCO/OH Ratios on Bio-Based Polyurethane Film Properties Made from Acacia mangium Liquefied Wood",
   "authors": [
    "Palle",
@@ -3425,6 +4922,66 @@
   "retrieved": "2026-12-16T01:09:09Z"
  },
  {
+  "title": "Flexible Polyolefin Elastomer/Paraffin Wax/Alumina/Graphene Nanoplatelets Phase Change Materials with Enhanced Thermal Conductivity and Mechanical Performance for Solar Conversion and Thermal Energy Storage Applications",
+  "authors": [
+   "Tian",
+   "Wang",
+   "Wang",
+   "Xue",
+   "Liu",
+   "Yang"
+  ],
+  "years": [
+   2024
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym16030362",
+  "source": "crossref",
+  "raw_sha256": "27cfde93e2f25d60b8c5ff49636297bf2f4e4dd221a5d88b9aebc354efee8dca",
+  "retrieved": "2026-12-21T20:20:02Z"
+ },
+ {
+  "title": "UV-Cured Highly Crosslinked Polyurethane Acrylate to Serve as a Barrier against Chemical Warfare Agent Simulants",
+  "authors": [
+   "Chen",
+   "Xiao",
+   "Li",
+   "Cui",
+   "Wang"
+  ],
+  "years": [
+   2024
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym16111578",
+  "source": "crossref",
+  "raw_sha256": "4126d91378b6990bd07437b37807b7d992b0f6b405fdcd89fae25774684491c0",
+  "retrieved": "2026-12-21T20:20:02Z"
+ },
+ {
+  "title": "Preparation of Thermal Conductivity-Enhanced, Microencapsulated Phase Change Materials Using Cellulose-Assisted Graphene Dispersion for Thermal Regulation in Textiles",
+  "authors": [
+   "Meng",
+   "Li",
+   "Zhang",
+   "Zhao",
+   "Li",
+   "Zhang",
+   "Li"
+  ],
+  "years": [
+   2024
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym16233291",
+  "source": "crossref",
+  "raw_sha256": "ee929ce44326c09bead94eab5a128985ba0d969e6eb02f142619c8ff6c27fa9e",
+  "retrieved": "2026-12-21T20:20:03Z"
+ },
+ {
   "title": "Phase-Change Materials as Cryo-Shock Absorbers in Rigid Polyurethane Cryogenic Insulation Foams",
   "authors": [
    "Vevere",
@@ -3443,6 +5000,26 @@
   "source": "crossref",
   "raw_sha256": "5ef721b599b20a21b707eadb72a01346dd809fca0989797854e0c066a536955c",
   "retrieved": "2026-12-16T01:09:10Z"
+ },
+ {
+  "title": "Recycling of Polyurethanes via Covalent Adaptable Networks: The Role of Crosslink Density in Performance Recovery",
+  "authors": [
+   "Miravalle",
+   "Olariu",
+   "Cecone",
+   "Brunella",
+   "Bracco",
+   "Zanetti"
+  ],
+  "years": [
+   2025
+  ],
+  "container": "Polymers",
+  "type": "journal-article",
+  "doi": "10.3390/polym17202778",
+  "source": "crossref",
+  "raw_sha256": "94235e9703e543845e0329bd8ca4934ebccd560fe55a91c1ee0cfe4f1298f945",
+  "retrieved": "2026-12-21T20:20:03Z"
  },
  {
   "title": "Contribution of thermal cues to material discrimination and localization",
@@ -3811,5 +5388,10 @@
   "source": "datacite",
   "raw_sha256": "e492eda64aa2566810485e424a2b80cd509a9124cabb4ac254546ba217289522",
   "retrieved": "2026-12-16T01:09:27Z"
+ },
+ {
+  "doi": "10.9999/forged.0000",
+  "not_found": "crossref HTTP 404; datacite HTTP 404",
+  "retrieved": "2026-12-21T20:22:25Z"
  }
 ]

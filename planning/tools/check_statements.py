@@ -188,16 +188,24 @@ def has_active_test(code):
     return any(re.search(r"#\[\s*test\s*\]", a) and not re.search(r"\bignore\b", a) for a in attrs)
 
 
+def shipped_dependencies(spec):
+    """Package names in every table that reaches shipped code: plain, per-target and build. A rename is followed to its
+    package; dev-dependencies are test code and do not count."""
+    tables = [spec, *spec.get("target", {}).values()]
+    entries = [item for table in tables for kind in ("dependencies", "build-dependencies") for item in table.get(kind, {}).items()]
+    return {value.get("package", name) if isinstance(value, dict) else name for name, value in entries}
+
+
 def evidence_classes(data, trust, read, files=tree_files):
     """Each statement's evidence class, computed from the tree; nothing here reads a stated class (FW-70.01).
 
     consistency  every named function exists and every refusal test is an active #[test] (validate checks both);
                  the same code computes and checks.
     certified    the statement's trust record uses fs-ivl, the crates defining its functions reach fs-ivl through
-                 their [dependencies], and every check the trust model lists for fs-ivl is an active #[test]:
+                 their shipped dependencies, and every check the trust model lists for fs-ivl is an active #[test]:
                  exact endpoints with an outward binary64 enclosure.
     independent  an active test file names a function of the statement through its crate and also uses a crate
-                 whose [dependencies] table is empty and which the statement's crates cannot reach: a second
+                 with no shipped dependency (plain, per-target or build) and which the statement's crates cannot reach: a second
                  implementation sharing no code with the first.
     The rules read names. A file that imports both sides and calls the function counts whether or not it compares
     the answers, so a class indexes evidence and is not itself evidence.
@@ -205,7 +213,7 @@ def evidence_classes(data, trust, read, files=tree_files):
     crates = {}
     for manifest in files("crates/*/Cargo.toml"):
         spec = tomllib.loads(read(manifest))
-        crates[manifest.split("/")[1]] = (spec["package"]["name"], set(spec.get("dependencies", {})))
+        crates[manifest.split("/")[1]] = (spec["package"]["name"], shipped_dependencies(spec))
     names_by_dir = {d: name for d, (name, _) in crates.items()}
     deps = {name: d for name, d in crates.values()}
 

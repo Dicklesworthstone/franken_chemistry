@@ -160,6 +160,17 @@ class Statements(unittest.TestCase):
         self.assertEqual(classes["molar-mass-enclosure"]["rung"], "certified")
         self.assertEqual(classes["standard-atomic-weight-interval"]["rung"], "consistency")
 
+    def test_every_dependency_table_can_end_independence(self):
+        for table in ("[dependencies]", "[build-dependencies]", '[target."cfg(unix)".dependencies]', '[target.x.build-dependencies]'):
+            for line in ("shared.workspace = true", 'shared = "1"', 'alias = { package = "shared", path = "../shared" }'):
+                with self.subTest(table=table, line=line):
+                    self.assertEqual(check.shipped_dependencies(tomllib.loads(f"{table}\n{line}\n")), {"shared"})
+        self.assertEqual(check.shipped_dependencies(tomllib.loads('[dev-dependencies]\nshared = "1"\n')), set())
+        manifest = "crates/fchem-xcheck/Cargo.toml"
+        extra = '\n[target."cfg(unix)".dependencies]\nfchem-elements = { path = "../fchem-elements" }\n'
+        classes = self.classes(source=lambda p: read(p) + (extra if p == manifest else ""))
+        self.assertEqual(classes["molar-mass-enclosure"]["rung"], "certified")
+
     def test_removing_an_outward_rounding_check_drops_certified(self):
         trust = tomllib.loads(check.TRUST.read_text())
         ref = trust["component"]["fs-ivl"]["checks"][0]
