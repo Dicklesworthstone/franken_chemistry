@@ -1,0 +1,445 @@
+# Where each quantity shipped in data/chemdb is printed in the paper it cites (FW-67.03).
+# `column` is the header text from top to bottom; superscripts are written with ^. `row` is for a table with the
+# specimens across the top; `quote` is for numbers given only in the text. A printed number times `scale` plus
+# `offset` is the shipped number, exactly. Checked by planning/tools/check_cited_numbers.py.
+
+[[pack]]
+id = "fchem-pcm-ma11101896"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+value = [
+  { quantity = "melting_onset_temperature_dsc", table = "Table 2", column = "T1 (°C)", offset = "273.15" },
+  { quantity = "melting_peak_temperature_dsc", table = "Table 2", column = "T2 (°C)", offset = "273.15" },
+  { quantity = "melting_end_temperature_dsc", table = "Table 2", column = "T3 (°C)", offset = "273.15" },
+  { quantity = "latent_heat_melting_dsc", table = "Table 2", column = "Enthalpy (J·g^-1)", scale = "1000" },
+  { quantity = "pcm_mass_fraction_dsc_eq4", table = "Table 2", column = "% PCM", scale = "0.01" },
+  { quantity = "bulk_density", table = "Table 3", column = "Density (kg·m^-3)" },
+  { quantity = "thermal_conductivity_kd2pro", table = "Table 3", column = "Thermal Conductivity (W·m^-1·K^-1)" },
+  { quantity = "compressive_young_modulus", table = "Table 3", column = "Young Modulus (kPa)", scale = "1000" },
+  { quantity = "compressive_toughness", table = "Table 3", column = "Toughness (J·m^-3)" },
+  { quantity = "compressive_stress_10pct", table = "Table 3", column = "Compressive Stress σ10% (kPa)", scale = "1000" },
+  { quantity = "specific_heat_capacity_sensible", quote = { "PUF-PCM5.0" = "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs", "PUF" = "833 J·kg^-1·K^-1, Table S1)" }, number = "(\\d+) J·kg" },
+]
+
+[[pack]]
+id = "fchem-pcm-polym13121987"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "bulk_density", table = "Table 3", column = "Density(g/cm^3)", scale = "1000" },
+  { quantity = "pore_volume_fraction", table = "Table 3", column = "φpores(vol.%)", scale = "0.01" },
+  { quantity = "gel_content_wt", table = "Table 3", column = "Gel Portion(wt.%)", scale = "0.01" },
+  { quantity = "thermal_conductivity_tps", table = "Table 4", column = "λ, W·m^-1·K^-1" },
+  { quantity = "thermal_diffusivity_tps", table = "Table 4", column = "k, mm^2/s", scale = "0.000001" },
+  { quantity = "specific_heat_capacity_dsc_sapphire", table = "Table 4", column = "cp, J·g^-1·K^-1", scale = "1000" },
+  { quantity = "paraffin_melting_temperature_dsc", table = "Table 5", column = "Heating / Paraffin / Tm (°C)", offset = "273.15" },
+  { quantity = "paraffin_melting_enthalpy_dsc", table = "Table 5", column = "Heating / Paraffin / ΔHm (J/g)", scale = "1000" },
+  { quantity = "lldpe_melting_temperature_dsc", table = "Table 5", column = "Heating / LLDPE / Tm (°C)", offset = "273.15" },
+  { quantity = "lldpe_melting_enthalpy_dsc", table = "Table 5", column = "Heating / LLDPE / ΔHm (J/g)", scale = "1000" },
+  { quantity = "paraffin_crystallization_temperature_dsc", table = "Table 5", column = "Cooling / Paraffin / Tc (°C)", offset = "273.15" },
+  { quantity = "paraffin_crystallization_enthalpy_dsc", table = "Table 5", column = "Cooling / Paraffin / ΔHc (J/g)", scale = "1000" },
+  { quantity = "lldpe_crystallization_temperature_dsc", table = "Table 5", column = "Cooling / LLDPE / Tc (°C)", offset = "273.15" },
+  { quantity = "lldpe_crystallization_enthalpy_dsc", table = "Table 5", column = "Cooling / LLDPE / ΔHc (J/g)", scale = "1000" },
+  { quantity = "paraffin_solid_solid_temp_heat_dsc", table = "Table 6", column = "Heating / Ts-s (°C)", offset = "273.15" },
+  { quantity = "paraffin_solid_solid_enthalpy_heat_dsc", table = "Table 6", column = "Heating / ∆Hs-s (J/g)", scale = "1000" },
+  { quantity = "paraffin_solid_liquid_melting_temp_dsc", table = "Table 6", column = "Heating / Ts-l (°C)", offset = "273.15" },
+  { quantity = "paraffin_solid_liquid_melting_enthalpy_dsc", table = "Table 6", column = "Heating / ∆Hs-l (J/g)", scale = "1000" },
+  { quantity = "paraffin_solid_solid_temp_cool_dsc", table = "Table 6", column = "Cooling / Ts-s (°C)", offset = "273.15" },
+  { quantity = "paraffin_solid_solid_enthalpy_cool_dsc", table = "Table 6", column = "Cooling / ∆Hs-s (J/g)", scale = "1000" },
+  { quantity = "paraffin_solid_liquid_cryst_temp_dsc", table = "Table 6", column = "Cooling / Ts-l (°C)", offset = "273.15" },
+  { quantity = "paraffin_solid_liquid_cryst_enthalpy_dsc", table = "Table 6", column = "Cooling / ∆Hs-l (J/g)", scale = "1000" },
+]
+
+[[pack]]
+id = "fchem-pu-ijms23147904"
+doi = "10.3390/ijms23147904"
+article = "cache/raw/epmc/PMC9319899.xml"
+article_b3 = "52c145e06bf87aee6c92b81692d9d5182b2b9e4e431818ece91ad0fabb71e06c"
+value = [
+  { quantity = "bulk_density", table = "Table 1", column = "Density (g/cm^3)", scale = "1000" },
+  { quantity = "degree_of_swelling_toluene_295K", table = "Table 1", column = "Q" },
+  { quantity = "gel_content_toluene_pct", table = "Table 1", column = "G (%)", scale = "0.01" },
+  { quantity = "swollen_polymer_volume_fraction", table = "Table 1", column = "v1" },
+  { quantity = "crosslink_density_flory_rehner_toluene", table = "Table 1", column = "Crosslink Density (νe)(mol/cm^3)", scale = "1000000" },
+  { quantity = "tensile_young_modulus", table = "Table 2", column = "E (MPa)", scale = "1000000" },
+  { quantity = "ultimate_elongation_pct", table = "Table 2", column = "εR (%)", scale = "0.01" },
+  { quantity = "tensile_strength_break", table = "Table 2", column = "σR (MPa)", scale = "1000000" },
+  { quantity = "Tg_DSC_onset", table = "Table 3", column = "Tg(°C)", offset = "273.15" },
+  { quantity = "Tm_DSC_onset", table = "Table 3", column = "Tm (°C)", offset = "273.15" },
+  { quantity = "crosslink_density_dma_10Hz_affine", table = "Table 4", column = "νd (mol/cm^3)", scale = "1000000" },
+]
+
+[[pack]]
+id = "fchem-pu-polym13081255"
+doi = "10.3390/polym13081255"
+article = "cache/raw/epmc/PMC8069015.xml"
+article_b3 = "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785"
+value = [
+  { quantity = "gelation_time_rheology_avg", table = "Table 2", row = "Average", scale = "60" },
+  { quantity = "Tg_DSC_mid", table = "Table 3", column = "Tg (°C) ^a", offset = "273.15" },
+  { quantity = "Talpha_DMA_1Hz", table = "Table 3", column = "Tα (°C) ^b", offset = "273.15" },
+  { quantity = "Eprime_DMA_Talpha_minus50", table = "Table 3", column = "E’ (Pa) (Glassy) / (Tα - 50 °C)" },
+  { quantity = "Eprime_DMA_Talpha_plus50", table = "Table 3", column = "E’ (Pa) (Rubbery) / (Tα + 50 °C)" },
+  { quantity = "crosslink_density_dma_affine", table = "Table 3", column = "ν (mol·m^-3)" },
+  { quantity = "tga_td5_argon", table = "Table 3", column = "Td5% (°C) / Argon", offset = "273.15" },
+  { quantity = "tga_char_800C_argon", table = "Table 3", column = "Char Yield (800 °C, %) / Argon", scale = "0.01" },
+  { quantity = "tga_td5_air", table = "Table 3", column = "Td5% (°C) / Air", offset = "273.15" },
+  { quantity = "tga_char_800C_air", table = "Table 3", column = "Char Yield (800 °C, %) / Air", scale = "0.01" },
+  { quantity = "SI_THF_pct", table = "Table 4", column = "SI (%)", scale = "0.01" },
+  { quantity = "GC_pct", table = "Table 4", column = "GC (%)", scale = "0.01" },
+  { quantity = "ShoreA", table = "Table 4", column = "Shore A Hardness (ShA)" },
+]
+
+# Table values typed into code. `const` names a list of `{ id: ..., field: number }` blocks, `text` is one line of code
+# whose numbers are given in order. Every number that the paper does not print is declared with its reason.
+
+[[code]]
+id = "touch-foams"
+file = "probes/r002-tierb/examples/pcm_touch_experiment.rs"
+const = "MA11101896_FOAMS"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+not_from_source = [
+  { specimen = "PUF", fields = ["w_pcm", "dh_comp_j_g"], why = "control foam without wax; zero by construction" },
+  { specimen = "PUF-PCM2.5", fields = ["cp_sens_j_kg_k"], why = "interpolated between the two published heat capacities" },
+  { specimen = "PUF-PCM7.5", fields = ["cp_sens_j_kg_k"], why = "held at the value published for PUF-PCM5.0" },
+  { specimen = "PUF-PCM10.0", fields = ["cp_sens_j_kg_k"], why = "held at the value published for PUF-PCM5.0" },
+  { specimen = "PUF-EG1.00-PCM5.0", fields = ["cp_sens_j_kg_k"], why = "held at the value published for PUF-PCM5.0" },
+]
+value = [
+  { quantity = "rho_kg_m3", table = "Table 3", column = "Density (kg·m^-3)" },
+  { quantity = "k_w_m_k", table = "Table 3", column = "Thermal Conductivity (W·m^-1·K^-1)" },
+  { quantity = "cp_sens_j_kg_k", quote = { "PUF-PCM5.0" = "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs", "PUF" = "833 J·kg^-1·K^-1, Table S1)" }, number = "(\\d+) J·kg" },
+  { quantity = "w_pcm", table = "Table 2", column = "% PCM", scale = "0.01" },
+  { quantity = "tm_c", table = "Table 2", column = "T2 (°C)" },
+  { quantity = "dh_comp_j_g", table = "Table 2", column = "Enthalpy (J·g^-1)" },
+  { quantity = "dh_sd_j_g", table = "Table 2", column = "Enthalpy (J·g^-1)", part = "spread" },
+]
+
+[[code]]
+id = "touch-wax-foams"
+file = "probes/r002-tierb/examples/pcm_touch_experiment.rs"
+const = "POLYM13121987_FOAMS"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+not_from_source = [
+  { specimen = "P1", fields = ["dh_comp_j_g"], why = "no wax, so no wax melting; zero by construction" },
+  { specimen = "P05", fields = ["dh_comp_j_g"], why = "no wax, so no wax melting; zero by construction" },
+  { specimen = "PW1_afterL", fields = ["rho_kg_m3", "k_w_m_k", "cp_sens_j_kg_k", "alpha_tab_mm2_s"], why = "taken from the fresh foam; the paper does not report it after leakage" },
+  { specimen = "PW05_afterL", fields = ["rho_kg_m3", "k_w_m_k", "cp_sens_j_kg_k", "alpha_tab_mm2_s"], why = "taken from the fresh foam; the paper does not report it after leakage" },
+  { specimen = "PW1_afterL", fields = ["w_pcm"], why = "0.30 times the enthalpy ratio after and before leakage (Table 6)" },
+  { specimen = "PW05_afterL", fields = ["w_pcm"], why = "0.30 times the enthalpy ratio after and before leakage (Table 6)" },
+  { specimen = "PW1_afterL", fields = ["tm_c", "tc_c", "dh_comp_j_g"], why = "Table 6; checked by the entries touch-*-leaked" },
+  { specimen = "PW05_afterL", fields = ["tm_c", "tc_c", "dh_comp_j_g"], why = "Table 6; checked by the entries touch-*-leaked" },
+]
+value = [
+  { quantity = "rho_kg_m3", table = "Table 3", column = "Density(g/cm^3)", scale = "1000" },
+  { quantity = "k_w_m_k", table = "Table 4", column = "λ, W·m^-1·K^-1" },
+  { quantity = "cp_sens_j_kg_k", table = "Table 4", column = "cp, J·g^-1·K^-1", scale = "1000" },
+  { quantity = "alpha_tab_mm2_s", table = "Table 4", column = "k, mm^2/s" },
+  { quantity = "w_pcm", table = "Table 1", column = "PW", scale = "0.01" },
+  { quantity = "tm_c", table = "Table 5", column = "Heating / Paraffin / Tm (°C)" },
+  { quantity = "tc_c", table = "Table 5", column = "Cooling / Paraffin / Tc (°C)" },
+  { quantity = "dh_comp_j_g", table = "Table 5", column = "Heating / Paraffin / ΔHm (J/g)" },
+  { quantity = "dh_sd_j_g", table = "Table 5", column = "Heating / Paraffin / ΔHm (J/g)", part = "spread" },
+]
+
+[[code]]
+id = "cycle-wax-foams"
+file = "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs"
+const = "LLDPE_WAX_SERIES"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+not_from_source = [
+  { specimen = "PW1", fields = ["k_max_s_inv"], why = "assumed crystallization rate, marked parametric in the code" },
+  { specimen = "PW1_afterL", fields = ["k_max_s_inv"], why = "assumed crystallization rate, marked parametric in the code" },
+  { specimen = "PW05", fields = ["k_max_s_inv"], why = "assumed crystallization rate, marked parametric in the code" },
+  { specimen = "PW05_afterL", fields = ["k_max_s_inv"], why = "assumed crystallization rate, marked parametric in the code" },
+  { specimen = "PW1_afterL", fields = ["rho_kg_m3", "k_w_m_k", "cp_j_kg_k"], why = "taken from the fresh foam; the paper does not report it after leakage" },
+  { specimen = "PW05_afterL", fields = ["rho_kg_m3", "k_w_m_k", "cp_j_kg_k"], why = "taken from the fresh foam; the paper does not report it after leakage" },
+  { specimen = "PW1_afterL", fields = ["w_pcm"], why = "0.30 times the enthalpy ratio after and before leakage (Table 6)" },
+  { specimen = "PW05_afterL", fields = ["w_pcm"], why = "0.30 times the enthalpy ratio after and before leakage (Table 6)" },
+  { specimen = "PW1_afterL", fields = ["tm_c", "tc_c", "dh_comp_j_g"], why = "Table 6; checked by the entries cycle-*-leaked" },
+  { specimen = "PW05_afterL", fields = ["tm_c", "tc_c", "dh_comp_j_g"], why = "Table 6; checked by the entries cycle-*-leaked" },
+]
+value = [
+  { quantity = "rho_kg_m3", table = "Table 3", column = "Density(g/cm^3)", scale = "1000" },
+  { quantity = "k_w_m_k", table = "Table 4", column = "λ, W·m^-1·K^-1" },
+  { quantity = "cp_j_kg_k", table = "Table 4", column = "cp, J·g^-1·K^-1", scale = "1000" },
+  { quantity = "w_pcm", table = "Table 1", column = "PW", scale = "0.01" },
+  { quantity = "tm_c", table = "Table 5", column = "Heating / Paraffin / Tm (°C)" },
+  { quantity = "tc_c", table = "Table 5", column = "Cooling / Paraffin / Tc (°C)" },
+  { quantity = "dh_comp_j_g", table = "Table 5", column = "Heating / Paraffin / ΔHm (J/g)" },
+]
+
+[[code]]
+id = "touch-PW1-leaked"
+file = "probes/r002-tierb/examples/pcm_touch_experiment.rs"
+text = "tm_c: Some(39.7),\n        tc_c: Some(36.3),\n        dh_comp_j_g: 14.8,"
+specimen = "PW1afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "melting", table = "Table 6", column = "Heating / Ts-l (°C)" },
+  { quantity = "freezing", table = "Table 6", column = "Cooling / Ts-l (°C)" },
+  { quantity = "enthalpy", table = "Table 6", column = "Heating / ∆Hs-l (J/g)" },
+]
+
+[[code]]
+id = "cycle-PW1-leaked"
+file = "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs"
+text = "tm_c: 39.7,\n        tc_c: 36.3,"
+specimen = "PW1afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "melting", table = "Table 6", column = "Heating / Ts-l (°C)" },
+  { quantity = "freezing", table = "Table 6", column = "Cooling / Ts-l (°C)" },
+]
+
+[[code]]
+id = "cycle-PW1-leaked-heat"
+file = "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs"
+text = "        dh_comp_j_g: 14.8,"
+specimen = "PW1afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "enthalpy", table = "Table 6", column = "Heating / ∆Hs-l (J/g)" },
+]
+
+[[code]]
+id = "touch-PW05-leaked"
+file = "probes/r002-tierb/examples/pcm_touch_experiment.rs"
+text = "tm_c: Some(40.1),\n        tc_c: Some(36.9),\n        dh_comp_j_g: 14.0,"
+specimen = "PW05afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "melting", table = "Table 6", column = "Heating / Ts-l (°C)" },
+  { quantity = "freezing", table = "Table 6", column = "Cooling / Ts-l (°C)" },
+  { quantity = "enthalpy", table = "Table 6", column = "Heating / ∆Hs-l (J/g)" },
+]
+
+[[code]]
+id = "cycle-PW05-leaked"
+file = "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs"
+text = "tm_c: 40.1,\n        tc_c: 36.9,"
+specimen = "PW05afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "melting", table = "Table 6", column = "Heating / Ts-l (°C)" },
+  { quantity = "freezing", table = "Table 6", column = "Cooling / Ts-l (°C)" },
+]
+
+[[code]]
+id = "cycle-PW05-leaked-heat"
+file = "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs"
+text = "        dh_comp_j_g: 14.0,"
+specimen = "PW05afterL"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "enthalpy", table = "Table 6", column = "Heating / ∆Hs-l (J/g)" },
+]
+
+[[code]]
+id = "coating-films"
+file = "probes/r002-tierb/examples/jb_coating_dma_experiment.rs"
+const = "POLYM13081255_PU"
+doi = "10.3390/polym13081255"
+article = "cache/raw/epmc/PMC8069015.xml"
+article_b3 = "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785"
+value = [
+  { quantity = "tg_dsc_c", table = "Table 3", column = "Tg (°C) ^a" },
+  { quantity = "t_alpha_c", table = "Table 3", column = "Tα (°C) ^b" },
+  { quantity = "e_glass_pa", table = "Table 3", column = "E’ (Pa) (Glassy) / (Tα - 50 °C)" },
+  { quantity = "e_rubber_pa", table = "Table 3", column = "E’ (Pa) (Rubbery) / (Tα + 50 °C)" },
+  { quantity = "nu_tab_mol_m3", table = "Table 3", column = "ν (mol·m^-3)" },
+  { quantity = "si_thf_pct", table = "Table 4", column = "SI (%)" },
+  { quantity = "gc_pct", table = "Table 4", column = "GC (%)" },
+  { quantity = "shore_a", table = "Table 4", column = "Shore A Hardness (ShA)" },
+  { quantity = "shore_a_sd", table = "Table 4", column = "Shore A Hardness (ShA)", part = "spread" },
+  { quantity = "t_gel_min", table = "Table 2", row = "Average" },
+]
+
+[[code]]
+id = "audit-film-modulus"
+file = "probes/r003-thermochem/crates/fchem-oed-probe/tests/case_jb_power_audit.rs"
+text = "const L2_E_PRIME_0_MPA: f64 = 2.0;"
+specimen = "L2"
+doi = "10.3390/polym13081255"
+article = "cache/raw/epmc/PMC8069015.xml"
+article_b3 = "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785"
+value = [
+  { quantity = "modulus_MPa", table = "Table 3", column = "E’ (Pa) (Rubbery) / (Tα + 50 °C)", scale = "0.000001" },
+]
+
+[[code]]
+id = "audit-film-gel"
+file = "probes/r003-thermochem/crates/fchem-oed-probe/tests/case_jb_power_audit.rs"
+text = "const L2_GEL_CONTENT_0_PCT: f64 = 96.0;"
+specimen = "L2"
+doi = "10.3390/polym13081255"
+article = "cache/raw/epmc/PMC8069015.xml"
+article_b3 = "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785"
+value = [
+  { quantity = "gel_pct", table = "Table 4", column = "GC (%)" },
+]
+
+[[code]]
+id = "smoke-foam-density"
+file = "probes/r002-tierb/tests/tierb_smoke.rs"
+text = "let rho = 91.9_f64;\n    let cp = 1620.0_f64;"
+specimen = "PUF-PCM5.0"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+value = [
+  { quantity = "density", table = "Table 3", column = "Density (kg·m^-3)" },
+  { quantity = "heat_capacity", quote = { "PUF-PCM5.0" = "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs", "PUF" = "833 J·kg^-1·K^-1, Table S1)" }, number = "(\\d+) J·kg" },
+]
+
+[[code]]
+id = "smoke-foam-wax"
+file = "probes/r002-tierb/tests/tierb_smoke.rs"
+text = "let w_pcm = 0.051_f64;\n    let dh_pcm"
+specimen = "PUF-PCM5.0"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+value = [
+  { quantity = "wax_fraction", table = "Table 2", column = "% PCM", scale = "0.01" },
+]
+
+[[code]]
+id = "smoke-wax-heat"
+file = "probes/r002-tierb/tests/tierb_smoke.rs"
+text = "let dh_pcm = 103_389.1_f64; //"
+specimen = "PCM"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+value = [
+  { quantity = "enthalpy", table = "Table 2", column = "Enthalpy (J·g^-1)", scale = "1000" },
+]
+
+[[code]]
+id = "touch-wax-heat"
+file = "probes/r002-tierb/examples/pcm_touch_experiment.rs"
+text = "const MICRONAL_DH_J_G: &str = \"103.3891\";"
+specimen = "PCM"
+doi = "10.3390/ma11101896"
+article = "cache/raw/epmc/PMC6212961.xml"
+article_b3 = "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"
+value = [
+  { quantity = "enthalpy", table = "Table 2", column = "Enthalpy (J·g^-1)" },
+]
+
+[[code]]
+id = "contact-P1"
+file = "annex/fchem-rung-meso/tests/thermal_cli.rs"
+text = "evaluate(\"P1\", \"0.086\", \"143\", \"1310\","
+specimen = "P1"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "conductivity", table = "Table 4", column = "λ, W·m^-1·K^-1" },
+  { quantity = "density", table = "Table 3", column = "Density(g/cm^3)", scale = "1000" },
+  { quantity = "heat_capacity", table = "Table 4", column = "cp, J·g^-1·K^-1", scale = "1000" },
+]
+
+[[code]]
+id = "contact-PW1"
+file = "annex/fchem-rung-meso/tests/thermal_cli.rs"
+text = "evaluate(\"PW1\", \"0.066\", \"84\", \"2920\","
+specimen = "PW1"
+doi = "10.3390/polym13121987"
+article = "cache/raw/epmc/PMC8235355.xml"
+article_b3 = "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"
+value = [
+  { quantity = "conductivity", table = "Table 4", column = "λ, W·m^-1·K^-1" },
+  { quantity = "density", table = "Table 3", column = "Density(g/cm^3)", scale = "1000" },
+  { quantity = "heat_capacity", table = "Table 4", column = "cp, J·g^-1·K^-1", scale = "1000" },
+]
+
+[[code]]
+id = "scan-TD-CA"
+file = "docs/lab-notebook/thermal-memory/extension/witness.py"
+text = "(\"TD-CA\", [19.13, 22.74, 25.49], [13.32, 11.93, 10.63])"
+specimen = "TD-CA"
+doi = "10.3390/ma6104758"
+article = "cache/raw/epmc/PMC5452832.xml"
+article_b3 = "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c"
+value = [
+  { quantity = "melting_onset", table = "Table 5", column = "Melting / Onset temperature (°C)" },
+  { quantity = "melting_peak", table = "Table 5", column = "Melting / Peak temperature (°C)" },
+  { quantity = "melting_end", table = "Table 5", column = "Melting / End temperature (°C)" },
+  { quantity = "freezing_onset", table = "Table 5", column = "Solidification / Onset temperature (°C)" },
+  { quantity = "freezing_peak", table = "Table 5", column = "Solidification / Peak temperature (°C)" },
+  { quantity = "freezing_end", table = "Table 5", column = "Solidification / End temperature (°C)" },
+]
+
+[[code]]
+id = "scan-TD-LA"
+file = "docs/lab-notebook/thermal-memory/extension/witness.py"
+text = "(\"TD-LA\", [24.40, 26.59, 27.91], [24.43, 21.94, 18.65])"
+specimen = "TD-LA"
+doi = "10.3390/ma6104758"
+article = "cache/raw/epmc/PMC5452832.xml"
+article_b3 = "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c"
+value = [
+  { quantity = "melting_onset", table = "Table 5", column = "Melting / Onset temperature (°C)" },
+  { quantity = "melting_peak", table = "Table 5", column = "Melting / Peak temperature (°C)" },
+  { quantity = "melting_end", table = "Table 5", column = "Melting / End temperature (°C)" },
+  { quantity = "freezing_onset", table = "Table 5", column = "Solidification / Onset temperature (°C)" },
+  { quantity = "freezing_peak", table = "Table 5", column = "Solidification / Peak temperature (°C)" },
+  { quantity = "freezing_end", table = "Table 5", column = "Solidification / End temperature (°C)" },
+]
+
+[[code]]
+id = "scan-TD-MA"
+file = "docs/lab-notebook/thermal-memory/extension/witness.py"
+text = "(\"TD-MA\", [34.45, 36.46, 38.05], [31.98, 30.51, 29.43])"
+specimen = "TD-MA"
+doi = "10.3390/ma6104758"
+article = "cache/raw/epmc/PMC5452832.xml"
+article_b3 = "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c"
+value = [
+  { quantity = "melting_onset", table = "Table 5", column = "Melting / Onset temperature (°C)" },
+  { quantity = "melting_peak", table = "Table 5", column = "Melting / Peak temperature (°C)" },
+  { quantity = "melting_end", table = "Table 5", column = "Melting / End temperature (°C)" },
+  { quantity = "freezing_onset", table = "Table 5", column = "Solidification / Onset temperature (°C)" },
+  { quantity = "freezing_peak", table = "Table 5", column = "Solidification / Peak temperature (°C)" },
+  { quantity = "freezing_end", table = "Table 5", column = "Solidification / End temperature (°C)" },
+]
+
+[[code]]
+id = "scan-TD-LA-2016"
+file = "docs/lab-notebook/thermal-memory/extension/witness.py"
+text = "heating_C=[24.2, 26.5, 28.8], cooling_C=[24.8, 22, 19.9],"
+specimen = "TD-LA"
+doi = "10.3390/ma9110896"
+article = "cache/raw/epmc/PMC5457220.xml"
+article_b3 = "e42269d7dcc81b117cede07c8be51da263b9381a4fb12e801dcea81ab3cbbc4a"
+value = [
+  { quantity = "melting_onset", table = "Table 4", column = "Phase Change Point (°C) / Melting / Onset" },
+  { quantity = "melting_peak", table = "Table 4", column = "Phase Change Point (°C) / Melting / Peak" },
+  { quantity = "melting_end", table = "Table 4", column = "Phase Change Point (°C) / Melting / End" },
+  { quantity = "freezing_onset", table = "Table 4", column = "Phase Change Point (°C) / Freezing / Onset" },
+  { quantity = "freezing_peak", table = "Table 4", column = "Phase Change Point (°C) / Freezing / Peak" },
+  { quantity = "freezing_end", table = "Table 4", column = "Phase Change Point (°C) / Freezing / End" },
+]

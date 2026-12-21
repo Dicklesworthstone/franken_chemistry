@@ -151,6 +151,15 @@ assert(pageCheck.verdicts >= 6, `Only ${pageCheck.verdicts} tagged verdicts acro
   console.log(said.trim());
 }
 
+// Every number the data packs ship is in the table of the paper it cites (FW-67.03). The papers are not in git, so a
+// checkout without them compares the packs with the recorded table cells.
+{
+  const numbers = Bun.spawnSync(["python3", "-IB", "planning/tools/check_cited_numbers.py"], { cwd: resolve(root, "..") });
+  const said = numbers.stdout.toString() + numbers.stderr.toString();
+  assert.equal(numbers.exitCode, 0, "A shipped number is not in its cited source (FW-67.03):\n" + said);
+  console.log("PASS cited numbers (FW-67.03): " + said.trim().split("\n").at(-1));
+}
+
 // The evidence classes the rigor page shows are re-derived from the tree, so a removed second checker or
 // containment test fails the build instead of leaving a stale class on the page (FW-70.01).
 {

@@ -1,0 +1,4654 @@
+{
+ "generated_by": "planning/tools/check_cited_numbers.py --write",
+ "entries": {
+  "fchem-pcm-ma11101896": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "places": {
+    "melting_onset_temperature_dsc": "Table 2 / T1 (°C)",
+    "melting_peak_temperature_dsc": "Table 2 / T2 (°C)",
+    "melting_end_temperature_dsc": "Table 2 / T3 (°C)",
+    "latent_heat_melting_dsc": "Table 2 / Enthalpy (J·g^-1)",
+    "pcm_mass_fraction_dsc_eq4": "Table 2 / % PCM",
+    "bulk_density": "Table 3 / Density (kg·m^-3)",
+    "thermal_conductivity_kd2pro": "Table 3 / Thermal Conductivity (W·m^-1·K^-1)",
+    "compressive_young_modulus": "Table 3 / Young Modulus (kPa)",
+    "compressive_toughness": "Table 3 / Toughness (J·m^-3)",
+    "compressive_stress_10pct": "Table 3 / Compressive Stress σ10% (kPa)",
+    "specific_heat_capacity_sensible": "text / quoted"
+   },
+   "values": [
+    [
+     "claim-1",
+     "PUF-PCM7.5",
+     "bulk_density",
+     "103.0",
+     "6.0",
+     "103.0 ± 6.0"
+    ],
+    [
+     "claim-2",
+     "PUF-EG1.00-PCM5.0",
+     "bulk_density",
+     "115.4",
+     "5.8",
+     "115.4 ± 5.8"
+    ],
+    [
+     "claim-3",
+     "PUF-PCM10.0",
+     "bulk_density",
+     "118.2",
+     "7.9",
+     "118.2 ± 7.9"
+    ],
+    [
+     "claim-4",
+     "PUF",
+     "bulk_density",
+     "43.8",
+     "1.4",
+     "43.8 ± 1.4"
+    ],
+    [
+     "claim-5",
+     "PUF-EG0.50",
+     "bulk_density",
+     "74.0",
+     "3.7",
+     "74.0 ± 3.7"
+    ],
+    [
+     "claim-6",
+     "PUF-PCM2.5",
+     "bulk_density",
+     "81.8",
+     "2.9",
+     "81.8 ± 2.9"
+    ],
+    [
+     "claim-7",
+     "PUF-EG0.75",
+     "bulk_density",
+     "84.2",
+     "2.6",
+     "84.2 ± 2.6"
+    ],
+    [
+     "claim-8",
+     "PUF-EG1.25",
+     "bulk_density",
+     "84.8",
+     "4.6",
+     "84.8 ± 4.6"
+    ],
+    [
+     "claim-9",
+     "PUF-PCM5.0",
+     "bulk_density",
+     "91.9",
+     "4.0",
+     "91.9 ± 4.0"
+    ],
+    [
+     "claim-10",
+     "PUF-EG1.00",
+     "bulk_density",
+     "92.9",
+     "3.9",
+     "92.9 ± 3.9"
+    ],
+    [
+     "claim-11",
+     "PUF-EG1.50",
+     "bulk_density",
+     "99.3",
+     "5.0",
+     "99.3 ± 5.0"
+    ],
+    [
+     "claim-12",
+     "PUF-EG0.75",
+     "compressive_stress_10pct",
+     "114000.0",
+     "7000.0",
+     "114 ± 7"
+    ],
+    [
+     "claim-13",
+     "PUF-EG1.00",
+     "compressive_stress_10pct",
+     "144000.0",
+     "8000.0",
+     "144 ± 8"
+    ],
+    [
+     "claim-14",
+     "PUF-PCM2.5",
+     "compressive_stress_10pct",
+     "144000.0",
+     "8000.0",
+     "144 ± 8"
+    ],
+    [
+     "claim-15",
+     "PUF-EG1.25",
+     "compressive_stress_10pct",
+     "152000.0",
+     "8000.0",
+     "152 ± 8"
+    ],
+    [
+     "claim-16",
+     "PUF-EG1.50",
+     "compressive_stress_10pct",
+     "162000.0",
+     "8000.0",
+     "162 ± 8"
+    ],
+    [
+     "claim-17",
+     "PUF-PCM5.0",
+     "compressive_stress_10pct",
+     "167000.0",
+     "11000.0",
+     "167 ± 11"
+    ],
+    [
+     "claim-18",
+     "PUF-PCM7.5",
+     "compressive_stress_10pct",
+     "175000.0",
+     "12000.0",
+     "175 ± 12"
+    ],
+    [
+     "claim-19",
+     "PUF-EG1.00-PCM5.0",
+     "compressive_stress_10pct",
+     "193000.0",
+     "11000.0",
+     "193 ± 11"
+    ],
+    [
+     "claim-20",
+     "PUF-PCM10.0",
+     "compressive_stress_10pct",
+     "193000.0",
+     "12000.0",
+     "193 ± 12"
+    ],
+    [
+     "claim-21",
+     "PUF",
+     "compressive_stress_10pct",
+     "55000.0",
+     "2000.0",
+     "55 ± 2"
+    ],
+    [
+     "claim-22",
+     "PUF-EG0.50",
+     "compressive_stress_10pct",
+     "95000.0",
+     "4000.0",
+     "95 ± 4"
+    ],
+    [
+     "claim-23",
+     "PUF",
+     "compressive_toughness",
+     "15560.0",
+     "1371.0",
+     "15560 ± 1371"
+    ],
+    [
+     "claim-24",
+     "PUF-EG0.50",
+     "compressive_toughness",
+     "29313.0",
+     "1344.0",
+     "29313 ± 1344"
+    ],
+    [
+     "claim-25",
+     "PUF-EG0.75",
+     "compressive_toughness",
+     "34500.0",
+     "2027.0",
+     "34500 ± 2027"
+    ],
+    [
+     "claim-26",
+     "PUF-PCM2.5",
+     "compressive_toughness",
+     "40280.0",
+     "2132.0",
+     "40280 ± 2132"
+    ],
+    [
+     "claim-27",
+     "PUF-EG1.00",
+     "compressive_toughness",
+     "40640.0",
+     "1754.0",
+     "40640 ± 1754"
+    ],
+    [
+     "claim-28",
+     "PUF-EG1.25",
+     "compressive_toughness",
+     "42775.0",
+     "2814.0",
+     "42775 ± 2814"
+    ],
+    [
+     "claim-29",
+     "PUF-EG1.50",
+     "compressive_toughness",
+     "45075.0",
+     "4738.0",
+     "45075 ± 4738"
+    ],
+    [
+     "claim-30",
+     "PUF-PCM5.0",
+     "compressive_toughness",
+     "47467.0",
+     "2605.0",
+     "47467 ± 2605"
+    ],
+    [
+     "claim-31",
+     "PUF-PCM7.5",
+     "compressive_toughness",
+     "51960.0",
+     "7412.0",
+     "51960 ± 7412"
+    ],
+    [
+     "claim-32",
+     "PUF-EG1.00-PCM5.0",
+     "compressive_toughness",
+     "58856.0",
+     "2163.0",
+     "58856 ± 2163"
+    ],
+    [
+     "claim-33",
+     "PUF-PCM10.0",
+     "compressive_toughness",
+     "59983.0",
+     "3068.0",
+     "59983 ± 3068"
+    ],
+    [
+     "claim-34",
+     "PUF-EG0.50",
+     "compressive_young_modulus",
+     "1334000.0",
+     "43000.0",
+     "1334 ± 43"
+    ],
+    [
+     "claim-35",
+     "PUF-EG0.75",
+     "compressive_young_modulus",
+     "1541000.0",
+     "59000.0",
+     "1541 ± 59"
+    ],
+    [
+     "claim-36",
+     "PUF-PCM2.5",
+     "compressive_young_modulus",
+     "1729000.0",
+     "57000.0",
+     "1729 ± 57"
+    ],
+    [
+     "claim-37",
+     "PUF-EG1.00",
+     "compressive_young_modulus",
+     "1739000.0",
+     "74000.0",
+     "1739 ± 74"
+    ],
+    [
+     "claim-38",
+     "PUF-EG1.25",
+     "compressive_young_modulus",
+     "1812000.0",
+     "66000.0",
+     "1812 ± 66"
+    ],
+    [
+     "claim-39",
+     "PUF-EG1.50",
+     "compressive_young_modulus",
+     "1875000.0",
+     "89000.0",
+     "1875 ± 89"
+    ],
+    [
+     "claim-40",
+     "PUF-PCM5.0",
+     "compressive_young_modulus",
+     "2079000.0",
+     "91000.0",
+     "2079 ± 91"
+    ],
+    [
+     "claim-41",
+     "PUF-PCM7.5",
+     "compressive_young_modulus",
+     "2312000.0",
+     "85000.0",
+     "2312 ± 85"
+    ],
+    [
+     "claim-42",
+     "PUF-EG1.00-PCM5.0",
+     "compressive_young_modulus",
+     "2765000.0",
+     "113000.0",
+     "2765 ± 113"
+    ],
+    [
+     "claim-43",
+     "PUF-PCM10.0",
+     "compressive_young_modulus",
+     "2771000.0",
+     "117000.0",
+     "2771 ± 117"
+    ],
+    [
+     "claim-44",
+     "PUF",
+     "compressive_young_modulus",
+     "643000.0",
+     "27000.0",
+     "643 ± 27"
+    ],
+    [
+     "claim-45",
+     "PCM",
+     "latent_heat_melting_dsc",
+     "103389.1",
+     null,
+     "103.3891"
+    ],
+    [
+     "claim-46",
+     "PUF-PCM10.0",
+     "latent_heat_melting_dsc",
+     "10381.1",
+     "344.8",
+     "10.3811 ± 0.3448"
+    ],
+    [
+     "claim-47",
+     "PUF-PCM2.5",
+     "latent_heat_melting_dsc",
+     "2598.9",
+     "141.5",
+     "2.5989 ± 0.1415"
+    ],
+    [
+     "claim-48",
+     "PUF-EG1.00-PCM5.0",
+     "latent_heat_melting_dsc",
+     "5149.9",
+     "482.09999999999997",
+     "5.1499 ± 0.4821"
+    ],
+    [
+     "claim-49",
+     "PUF-PCM5.0",
+     "latent_heat_melting_dsc",
+     "5242.0",
+     "126.6",
+     "5.2420 ± 0.1266"
+    ],
+    [
+     "claim-50",
+     "PUF-PCM7.5",
+     "latent_heat_melting_dsc",
+     "7617.7",
+     "209.0",
+     "7.6177 ± 0.2090"
+    ],
+    [
+     "claim-51",
+     "PUF-PCM7.5",
+     "melting_end_temperature_dsc",
+     "299.28",
+     null,
+     "26.13"
+    ],
+    [
+     "claim-52",
+     "PUF-PCM2.5",
+     "melting_end_temperature_dsc",
+     "299.31",
+     null,
+     "26.16"
+    ],
+    [
+     "claim-53",
+     "PUF-PCM5.0",
+     "melting_end_temperature_dsc",
+     "299.63",
+     null,
+     "26.48"
+    ],
+    [
+     "claim-54",
+     "PUF-PCM10.0",
+     "melting_end_temperature_dsc",
+     "299.89",
+     null,
+     "26.74"
+    ],
+    [
+     "claim-55",
+     "PUF-EG1.00-PCM5.0",
+     "melting_end_temperature_dsc",
+     "299.95",
+     null,
+     "26.80"
+    ],
+    [
+     "claim-56",
+     "PCM",
+     "melting_end_temperature_dsc",
+     "300.66",
+     null,
+     "27.51"
+    ],
+    [
+     "claim-57",
+     "PUF-PCM5.0",
+     "melting_onset_temperature_dsc",
+     "296.72",
+     null,
+     "23.57"
+    ],
+    [
+     "claim-58",
+     "PUF-PCM7.5",
+     "melting_onset_temperature_dsc",
+     "296.92",
+     null,
+     "23.77"
+    ],
+    [
+     "claim-59",
+     "PCM",
+     "melting_onset_temperature_dsc",
+     "297.02",
+     null,
+     "23.87"
+    ],
+    [
+     "claim-60",
+     "PUF-PCM2.5",
+     "melting_onset_temperature_dsc",
+     "297.1",
+     null,
+     "23.95"
+    ],
+    [
+     "claim-61",
+     "PUF-PCM10.0",
+     "melting_onset_temperature_dsc",
+     "297.26",
+     null,
+     "24.11"
+    ],
+    [
+     "claim-62",
+     "PUF-EG1.00-PCM5.0",
+     "melting_onset_temperature_dsc",
+     "297.44",
+     null,
+     "24.29"
+    ],
+    [
+     "claim-63",
+     "PUF-PCM2.5",
+     "melting_peak_temperature_dsc",
+     "298.46",
+     null,
+     "25.31"
+    ],
+    [
+     "claim-64",
+     "PUF-PCM5.0",
+     "melting_peak_temperature_dsc",
+     "298.49",
+     null,
+     "25.34"
+    ],
+    [
+     "claim-65",
+     "PUF-PCM7.5",
+     "melting_peak_temperature_dsc",
+     "298.56",
+     null,
+     "25.41"
+    ],
+    [
+     "claim-66",
+     "PUF-PCM10.0",
+     "melting_peak_temperature_dsc",
+     "298.93",
+     null,
+     "25.78"
+    ],
+    [
+     "claim-67",
+     "PUF-EG1.00-PCM5.0",
+     "melting_peak_temperature_dsc",
+     "299.06",
+     null,
+     "25.91"
+    ],
+    [
+     "claim-68",
+     "PCM",
+     "melting_peak_temperature_dsc",
+     "299.31",
+     null,
+     "26.16"
+    ],
+    [
+     "claim-69",
+     "PUF-PCM2.5",
+     "pcm_mass_fraction_dsc_eq4",
+     "0.025",
+     "0.001",
+     "2.5 ± 0.1"
+    ],
+    [
+     "claim-70",
+     "PUF-EG1.00-PCM5.0",
+     "pcm_mass_fraction_dsc_eq4",
+     "0.05",
+     "0.005",
+     "5.0 ± 0.5"
+    ],
+    [
+     "claim-71",
+     "PUF-PCM5.0",
+     "pcm_mass_fraction_dsc_eq4",
+     "0.051",
+     "0.001",
+     "5.1 ± 0.1"
+    ],
+    [
+     "claim-72",
+     "PUF-PCM7.5",
+     "pcm_mass_fraction_dsc_eq4",
+     "0.07400000000000001",
+     "0.002",
+     "7.4 ± 0.2"
+    ],
+    [
+     "claim-73",
+     "PUF-PCM10.0",
+     "pcm_mass_fraction_dsc_eq4",
+     "0.1",
+     "0.003",
+     "10.0 ± 0.3"
+    ],
+    [
+     "claim-74",
+     "PCM",
+     "pcm_mass_fraction_dsc_eq4",
+     "1.0",
+     null,
+     "100"
+    ],
+    [
+     "claim-75",
+     "PUF-PCM5.0",
+     "specific_heat_capacity_sensible",
+     "1620.0",
+     null,
+     "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs"
+    ],
+    [
+     "claim-76",
+     "PUF",
+     "specific_heat_capacity_sensible",
+     "833.0",
+     null,
+     "833 J·kg^-1·K^-1, Table S1)"
+    ],
+    [
+     "claim-77",
+     "PUF",
+     "thermal_conductivity_kd2pro",
+     "0.035",
+     "0.002",
+     "0.035 ± 0.002"
+    ],
+    [
+     "claim-78",
+     "PUF-PCM2.5",
+     "thermal_conductivity_kd2pro",
+     "0.036",
+     "0.001",
+     "0.036 ± 0.001"
+    ],
+    [
+     "claim-79",
+     "PUF-PCM5.0",
+     "thermal_conductivity_kd2pro",
+     "0.037",
+     "0.002",
+     "0.037 ± 0.002"
+    ],
+    [
+     "claim-80",
+     "PUF-PCM7.5",
+     "thermal_conductivity_kd2pro",
+     "0.038",
+     "0.003",
+     "0.038 ± 0.003"
+    ],
+    [
+     "claim-81",
+     "PUF-PCM10.0",
+     "thermal_conductivity_kd2pro",
+     "0.039",
+     "0.001",
+     "0.039 ± 0.001"
+    ],
+    [
+     "claim-82",
+     "PUF-EG0.50",
+     "thermal_conductivity_kd2pro",
+     "0.039",
+     "0.001",
+     "0.039 ± 0.001"
+    ],
+    [
+     "claim-83",
+     "PUF-EG0.75",
+     "thermal_conductivity_kd2pro",
+     "0.04",
+     "0.001",
+     "0.040 ± 0.001"
+    ],
+    [
+     "claim-84",
+     "PUF-EG1.25",
+     "thermal_conductivity_kd2pro",
+     "0.042",
+     "0.001",
+     "0.042 ± 0.001"
+    ],
+    [
+     "claim-85",
+     "PUF-EG1.00",
+     "thermal_conductivity_kd2pro",
+     "0.042",
+     "0.001",
+     "0.042 ± 0.001"
+    ],
+    [
+     "claim-86",
+     "PUF-EG1.50",
+     "thermal_conductivity_kd2pro",
+     "0.043",
+     "0.002",
+     "0.043 ± 0.002"
+    ],
+    [
+     "claim-87",
+     "PUF-EG1.00-PCM5.0",
+     "thermal_conductivity_kd2pro",
+     "0.044",
+     "0.002",
+     "0.044 ± 0.002"
+    ]
+   ],
+   "last_binary_place_differs": [
+    "claim-48 PUF-EG1.00-PCM5.0 latent_heat_melting_dsc",
+    "claim-72 PUF-PCM7.5 pcm_mass_fraction_dsc_eq4"
+   ],
+   "in_the_source_but_not_shipped": []
+  },
+  "fchem-pcm-polym13121987": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "places": {
+    "bulk_density": "Table 3 / Density(g/cm^3)",
+    "pore_volume_fraction": "Table 3 / φpores(vol.%)",
+    "gel_content_wt": "Table 3 / Gel Portion(wt.%)",
+    "thermal_conductivity_tps": "Table 4 / λ, W·m^-1·K^-1",
+    "thermal_diffusivity_tps": "Table 4 / k, mm^2/s",
+    "specific_heat_capacity_dsc_sapphire": "Table 4 / cp, J·g^-1·K^-1",
+    "paraffin_melting_temperature_dsc": "Table 5 / Heating / Paraffin / Tm (°C)",
+    "paraffin_melting_enthalpy_dsc": "Table 5 / Heating / Paraffin / ΔHm (J/g)",
+    "lldpe_melting_temperature_dsc": "Table 5 / Heating / LLDPE / Tm (°C)",
+    "lldpe_melting_enthalpy_dsc": "Table 5 / Heating / LLDPE / ΔHm (J/g)",
+    "paraffin_crystallization_temperature_dsc": "Table 5 / Cooling / Paraffin / Tc (°C)",
+    "paraffin_crystallization_enthalpy_dsc": "Table 5 / Cooling / Paraffin / ΔHc (J/g)",
+    "lldpe_crystallization_temperature_dsc": "Table 5 / Cooling / LLDPE / Tc (°C)",
+    "lldpe_crystallization_enthalpy_dsc": "Table 5 / Cooling / LLDPE / ΔHc (J/g)",
+    "paraffin_solid_solid_temp_heat_dsc": "Table 6 / Heating / Ts-s (°C)",
+    "paraffin_solid_solid_enthalpy_heat_dsc": "Table 6 / Heating / ∆Hs-s (J/g)",
+    "paraffin_solid_liquid_melting_temp_dsc": "Table 6 / Heating / Ts-l (°C)",
+    "paraffin_solid_liquid_melting_enthalpy_dsc": "Table 6 / Heating / ∆Hs-l (J/g)",
+    "paraffin_solid_solid_temp_cool_dsc": "Table 6 / Cooling / Ts-s (°C)",
+    "paraffin_solid_solid_enthalpy_cool_dsc": "Table 6 / Cooling / ∆Hs-s (J/g)",
+    "paraffin_solid_liquid_cryst_temp_dsc": "Table 6 / Cooling / Ts-l (°C)",
+    "paraffin_solid_liquid_cryst_enthalpy_dsc": "Table 6 / Cooling / ∆Hs-l (J/g)"
+   },
+   "values": [
+    [
+     "claim-1",
+     "P05",
+     "bulk_density",
+     "128.0",
+     null,
+     "0.128"
+    ],
+    [
+     "claim-2",
+     "P1",
+     "bulk_density",
+     "143.0",
+     null,
+     "0.143"
+    ],
+    [
+     "claim-3",
+     "PW05",
+     "bulk_density",
+     "80.0",
+     null,
+     "0.080"
+    ],
+    [
+     "claim-4",
+     "PW1",
+     "bulk_density",
+     "84.0",
+     null,
+     "0.084"
+    ],
+    [
+     "claim-5",
+     "LLDPE",
+     "bulk_density",
+     "941.0",
+     null,
+     "0.941"
+    ],
+    [
+     "claim-6",
+     "PW05",
+     "gel_content_wt",
+     "0.439",
+     "0.008",
+     "43.9 (0.8)"
+    ],
+    [
+     "claim-7",
+     "PW1",
+     "gel_content_wt",
+     "0.5970000000000001",
+     "0.001",
+     "59.7 (0.1)"
+    ],
+    [
+     "claim-8",
+     "P05",
+     "gel_content_wt",
+     "0.76",
+     "0.01",
+     "76.0 (1.0)"
+    ],
+    [
+     "claim-9",
+     "P1",
+     "gel_content_wt",
+     "0.841",
+     "0.004",
+     "84.1 (0.4)"
+    ],
+    [
+     "claim-10",
+     "P1",
+     "lldpe_crystallization_enthalpy_dsc",
+     "115000.0",
+     "1600.0",
+     "115.0 (1.6)"
+    ],
+    [
+     "claim-11",
+     "P05",
+     "lldpe_crystallization_enthalpy_dsc",
+     "116800.0",
+     "4200.0",
+     "116.8 (4.2)"
+    ],
+    [
+     "claim-12",
+     "PW05",
+     "lldpe_crystallization_enthalpy_dsc",
+     "80900.0",
+     "100.0",
+     "80.9 (0.1)"
+    ],
+    [
+     "claim-13",
+     "PW1",
+     "lldpe_crystallization_enthalpy_dsc",
+     "82700.0",
+     "3800.0",
+     "82.7 (3.8)"
+    ],
+    [
+     "claim-14",
+     "PW1",
+     "lldpe_crystallization_temperature_dsc",
+     "383.35",
+     "0.6",
+     "110.2 (0.6)"
+    ],
+    [
+     "claim-15",
+     "PW05",
+     "lldpe_crystallization_temperature_dsc",
+     "385.55",
+     "0.6",
+     "112.4 (0.6)"
+    ],
+    [
+     "claim-16",
+     "P1",
+     "lldpe_crystallization_temperature_dsc",
+     "387.55",
+     "1.1",
+     "114.4 (1.1)"
+    ],
+    [
+     "claim-17",
+     "P05",
+     "lldpe_crystallization_temperature_dsc",
+     "389.65",
+     "0.6",
+     "116.5 (0.6)"
+    ],
+    [
+     "claim-18",
+     "P05",
+     "lldpe_melting_enthalpy_dsc",
+     "113100.0",
+     "3800.0",
+     "113.1 (3.8)"
+    ],
+    [
+     "claim-19",
+     "P1",
+     "lldpe_melting_enthalpy_dsc",
+     "114400.0",
+     "2700.0",
+     "114.4 (2.7)"
+    ],
+    [
+     "claim-20",
+     "PW05",
+     "lldpe_melting_enthalpy_dsc",
+     "80800.0",
+     "3400.0",
+     "80.8 (3.4)"
+    ],
+    [
+     "claim-21",
+     "PW1",
+     "lldpe_melting_enthalpy_dsc",
+     "81100.0",
+     "4000.0",
+     "81.1 (4.0)"
+    ],
+    [
+     "claim-22",
+     "PW1",
+     "lldpe_melting_temperature_dsc",
+     "390.35",
+     "0.5",
+     "117.2 (0.5)"
+    ],
+    [
+     "claim-23",
+     "PW05",
+     "lldpe_melting_temperature_dsc",
+     "394.75",
+     "0.6",
+     "121.6 (0.6)"
+    ],
+    [
+     "claim-24",
+     "P1",
+     "lldpe_melting_temperature_dsc",
+     "399.95",
+     "0.4",
+     "126.8 (0.4)"
+    ],
+    [
+     "claim-25",
+     "P05",
+     "lldpe_melting_temperature_dsc",
+     "401.35",
+     "0.7",
+     "128.2 (0.7)"
+    ],
+    [
+     "claim-26",
+     "PW1",
+     "paraffin_crystallization_enthalpy_dsc",
+     "23300.0",
+     "100.0",
+     "23.3 (0.1)"
+    ],
+    [
+     "claim-27",
+     "PW05",
+     "paraffin_crystallization_enthalpy_dsc",
+     "24700.0",
+     "200.0",
+     "24.7 (0.2)"
+    ],
+    [
+     "claim-28",
+     "PW05",
+     "paraffin_crystallization_temperature_dsc",
+     "310.25",
+     "0.4",
+     "37.1 (0.4)"
+    ],
+    [
+     "claim-29",
+     "PW1",
+     "paraffin_crystallization_temperature_dsc",
+     "311.55",
+     "0.1",
+     "38.4 (0.1)"
+    ],
+    [
+     "claim-30",
+     "PW1",
+     "paraffin_melting_enthalpy_dsc",
+     "22400.0",
+     "1100.0",
+     "22.4 (1.1)"
+    ],
+    [
+     "claim-31",
+     "PW05",
+     "paraffin_melting_enthalpy_dsc",
+     "25100.0",
+     "1100.0",
+     "25.1 (1.1)"
+    ],
+    [
+     "claim-32",
+     "PW1",
+     "paraffin_melting_temperature_dsc",
+     "315.85",
+     "0.4",
+     "42.7 (0.4)"
+    ],
+    [
+     "claim-33",
+     "PW05",
+     "paraffin_melting_temperature_dsc",
+     "316.05",
+     "0.4",
+     "42.9 (0.4)"
+    ],
+    [
+     "claim-34",
+     "PW05afterL",
+     "paraffin_solid_liquid_cryst_enthalpy_dsc",
+     "13500.0",
+     null,
+     "13.5"
+    ],
+    [
+     "claim-35",
+     "PW1afterL",
+     "paraffin_solid_liquid_cryst_enthalpy_dsc",
+     "15000.0",
+     null,
+     "15.0"
+    ],
+    [
+     "claim-36",
+     "PW05",
+     "paraffin_solid_liquid_cryst_enthalpy_dsc",
+     "19700.0",
+     null,
+     "19.7"
+    ],
+    [
+     "claim-37",
+     "PW1",
+     "paraffin_solid_liquid_cryst_enthalpy_dsc",
+     "19900.0",
+     null,
+     "19.9"
+    ],
+    [
+     "claim-38",
+     "PW1afterL",
+     "paraffin_solid_liquid_cryst_temp_dsc",
+     "309.45",
+     null,
+     "36.3"
+    ],
+    [
+     "claim-39",
+     "PW1",
+     "paraffin_solid_liquid_cryst_temp_dsc",
+     "309.75",
+     null,
+     "36.6"
+    ],
+    [
+     "claim-40",
+     "PW05",
+     "paraffin_solid_liquid_cryst_temp_dsc",
+     "309.85",
+     null,
+     "36.7"
+    ],
+    [
+     "claim-41",
+     "PW05afterL",
+     "paraffin_solid_liquid_cryst_temp_dsc",
+     "310.05",
+     null,
+     "36.9"
+    ],
+    [
+     "claim-42",
+     "PW05afterL",
+     "paraffin_solid_liquid_melting_enthalpy_dsc",
+     "14000.0",
+     null,
+     "14.0"
+    ],
+    [
+     "claim-43",
+     "PW1afterL",
+     "paraffin_solid_liquid_melting_enthalpy_dsc",
+     "14800.0",
+     null,
+     "14.8"
+    ],
+    [
+     "claim-44",
+     "PW1",
+     "paraffin_solid_liquid_melting_enthalpy_dsc",
+     "19500.0",
+     null,
+     "19.5"
+    ],
+    [
+     "claim-45",
+     "PW05",
+     "paraffin_solid_liquid_melting_enthalpy_dsc",
+     "20600.0",
+     null,
+     "20.6"
+    ],
+    [
+     "claim-46",
+     "PW1afterL",
+     "paraffin_solid_liquid_melting_temp_dsc",
+     "312.85",
+     null,
+     "39.7"
+    ],
+    [
+     "claim-47",
+     "PW1",
+     "paraffin_solid_liquid_melting_temp_dsc",
+     "313.05",
+     null,
+     "39.9"
+    ],
+    [
+     "claim-48",
+     "PW05afterL",
+     "paraffin_solid_liquid_melting_temp_dsc",
+     "313.25",
+     null,
+     "40.1"
+    ],
+    [
+     "claim-49",
+     "PW05",
+     "paraffin_solid_liquid_melting_temp_dsc",
+     "314.55",
+     null,
+     "41.4"
+    ],
+    [
+     "claim-50",
+     "PW05afterL",
+     "paraffin_solid_solid_enthalpy_cool_dsc",
+     "600.0",
+     null,
+     "0.6"
+    ],
+    [
+     "claim-51",
+     "PW1afterL",
+     "paraffin_solid_solid_enthalpy_cool_dsc",
+     "800.0",
+     null,
+     "0.8"
+    ],
+    [
+     "claim-52",
+     "PW1",
+     "paraffin_solid_solid_enthalpy_cool_dsc",
+     "900.0",
+     null,
+     "0.9"
+    ],
+    [
+     "claim-53",
+     "PW05afterL",
+     "paraffin_solid_solid_enthalpy_heat_dsc",
+     "800.0",
+     null,
+     "0.8"
+    ],
+    [
+     "claim-54",
+     "PW1afterL",
+     "paraffin_solid_solid_enthalpy_heat_dsc",
+     "900.0",
+     null,
+     "0.9"
+    ],
+    [
+     "claim-55",
+     "PW1",
+     "paraffin_solid_solid_temp_cool_dsc",
+     "285.15",
+     null,
+     "12.0"
+    ],
+    [
+     "claim-56",
+     "PW1afterL",
+     "paraffin_solid_solid_temp_cool_dsc",
+     "285.55",
+     null,
+     "12.4"
+    ],
+    [
+     "claim-57",
+     "PW05afterL",
+     "paraffin_solid_solid_temp_cool_dsc",
+     "286.15",
+     null,
+     "13.0"
+    ],
+    [
+     "claim-58",
+     "PW1afterL",
+     "paraffin_solid_solid_temp_heat_dsc",
+     "289.25",
+     null,
+     "16.1"
+    ],
+    [
+     "claim-59",
+     "PW05afterL",
+     "paraffin_solid_solid_temp_heat_dsc",
+     "289.75",
+     null,
+     "16.6"
+    ],
+    [
+     "claim-60",
+     "P1",
+     "pore_volume_fraction",
+     "0.836",
+     null,
+     "83.6"
+    ],
+    [
+     "claim-61",
+     "P05",
+     "pore_volume_fraction",
+     "0.841",
+     null,
+     "84.1"
+    ],
+    [
+     "claim-62",
+     "PW05",
+     "pore_volume_fraction",
+     "0.85",
+     null,
+     "85.0"
+    ],
+    [
+     "claim-63",
+     "PW1",
+     "pore_volume_fraction",
+     "0.868",
+     null,
+     "86.8"
+    ],
+    [
+     "claim-64",
+     "P05",
+     "specific_heat_capacity_dsc_sapphire",
+     "1240.0",
+     null,
+     "1.24"
+    ],
+    [
+     "claim-65",
+     "P1",
+     "specific_heat_capacity_dsc_sapphire",
+     "1310.0",
+     null,
+     "1.31"
+    ],
+    [
+     "claim-66",
+     "PW05",
+     "specific_heat_capacity_dsc_sapphire",
+     "1720.0",
+     null,
+     "1.72"
+    ],
+    [
+     "claim-67",
+     "PW1",
+     "specific_heat_capacity_dsc_sapphire",
+     "2920.0",
+     null,
+     "2.92"
+    ],
+    [
+     "claim-68",
+     "PW05",
+     "thermal_conductivity_tps",
+     "0.054",
+     null,
+     "0.054"
+    ],
+    [
+     "claim-69",
+     "PW1",
+     "thermal_conductivity_tps",
+     "0.066",
+     null,
+     "0.066"
+    ],
+    [
+     "claim-70",
+     "P05",
+     "thermal_conductivity_tps",
+     "0.073",
+     null,
+     "0.073"
+    ],
+    [
+     "claim-71",
+     "P1",
+     "thermal_conductivity_tps",
+     "0.086",
+     null,
+     "0.086"
+    ],
+    [
+     "claim-72",
+     "PW1",
+     "thermal_diffusivity_tps",
+     "2.69E-7",
+     null,
+     "0.269"
+    ],
+    [
+     "claim-73",
+     "PW05",
+     "thermal_diffusivity_tps",
+     "3.93E-7",
+     null,
+     "0.393"
+    ],
+    [
+     "claim-74",
+     "P1",
+     "thermal_diffusivity_tps",
+     "4.59E-7",
+     null,
+     "0.459"
+    ],
+    [
+     "claim-75",
+     "P05",
+     "thermal_diffusivity_tps",
+     "4.6E-7",
+     null,
+     "0.460"
+    ]
+   ],
+   "last_binary_place_differs": [
+    "claim-7 PW1 gel_content_wt"
+   ],
+   "in_the_source_but_not_shipped": [
+    "fchem-pcm-polym13121987 LLDPE gel_content_wt: 0"
+   ]
+  },
+  "fchem-pu-ijms23147904": {
+   "doi": "10.3390/ijms23147904",
+   "article": "cache/raw/epmc/PMC9319899.xml",
+   "article_b3": "52c145e06bf87aee6c92b81692d9d5182b2b9e4e431818ece91ad0fabb71e06c",
+   "places": {
+    "bulk_density": "Table 1 / Density (g/cm^3)",
+    "degree_of_swelling_toluene_295K": "Table 1 / Q",
+    "gel_content_toluene_pct": "Table 1 / G (%)",
+    "swollen_polymer_volume_fraction": "Table 1 / v1",
+    "crosslink_density_flory_rehner_toluene": "Table 1 / Crosslink Density (νe)(mol/cm^3)",
+    "tensile_young_modulus": "Table 2 / E (MPa)",
+    "ultimate_elongation_pct": "Table 2 / εR (%)",
+    "tensile_strength_break": "Table 2 / σR (MPa)",
+    "Tg_DSC_onset": "Table 3 / Tg(°C)",
+    "Tm_DSC_onset": "Table 3 / Tm (°C)",
+    "crosslink_density_dma_10Hz_affine": "Table 4 / νd (mol/cm^3)"
+   },
+   "values": [
+    [
+     "claim-1",
+     "SUPUR-4",
+     "Tg_DSC_onset",
+     "218.05",
+     null,
+     "-55.1"
+    ],
+    [
+     "claim-2",
+     "SUPUR-5",
+     "Tg_DSC_onset",
+     "218.55",
+     null,
+     "-54.6"
+    ],
+    [
+     "claim-3",
+     "SUPUR-6",
+     "Tg_DSC_onset",
+     "218.85",
+     null,
+     "-54.3"
+    ],
+    [
+     "claim-4",
+     "SUPUR-3",
+     "Tg_DSC_onset",
+     "219.05",
+     null,
+     "-54.1"
+    ],
+    [
+     "claim-5",
+     "SUPUR-2",
+     "Tg_DSC_onset",
+     "219.05",
+     null,
+     "-54.1"
+    ],
+    [
+     "claim-6",
+     "SUPUR-1",
+     "Tg_DSC_onset",
+     "219.35",
+     null,
+     "-53.8"
+    ],
+    [
+     "claim-7",
+     "SUPUR-7",
+     "Tg_DSC_onset",
+     "220.45",
+     null,
+     "-52.7"
+    ],
+    [
+     "claim-8",
+     "SUPUR-8",
+     "Tg_DSC_onset",
+     "224.65",
+     null,
+     "-48.5"
+    ],
+    [
+     "claim-9",
+     "SUPUR-9",
+     "Tg_DSC_onset",
+     "231.85",
+     null,
+     "-41.3"
+    ],
+    [
+     "claim-10",
+     "SUPUR-10",
+     "Tg_DSC_onset",
+     "235.55",
+     null,
+     "-37.6"
+    ],
+    [
+     "claim-11",
+     "SUPUR-4",
+     "Tm_DSC_onset",
+     "287.55",
+     null,
+     "14.4"
+    ],
+    [
+     "claim-12",
+     "SUPUR-5",
+     "Tm_DSC_onset",
+     "288.25",
+     null,
+     "15.1"
+    ],
+    [
+     "claim-13",
+     "SUPUR-3",
+     "Tm_DSC_onset",
+     "290.45",
+     null,
+     "17.3"
+    ],
+    [
+     "claim-14",
+     "SUPUR-2",
+     "Tm_DSC_onset",
+     "290.45",
+     null,
+     "17.3"
+    ],
+    [
+     "claim-15",
+     "SUPUR-1",
+     "Tm_DSC_onset",
+     "291.25",
+     null,
+     "18.1"
+    ],
+    [
+     "claim-16",
+     "SUPUR-6",
+     "Tm_DSC_onset",
+     "295.85",
+     null,
+     "22.7"
+    ],
+    [
+     "claim-17",
+     "SUPUR-7",
+     "Tm_DSC_onset",
+     "298.15",
+     null,
+     "25.0"
+    ],
+    [
+     "claim-18",
+     "SUPUR-4",
+     "bulk_density",
+     "1090.0",
+     null,
+     "1.09"
+    ],
+    [
+     "claim-19",
+     "SUPUR-6",
+     "bulk_density",
+     "1140.0",
+     null,
+     "1.14"
+    ],
+    [
+     "claim-20",
+     "SUPUR-3",
+     "bulk_density",
+     "1150.0",
+     null,
+     "1.15"
+    ],
+    [
+     "claim-21",
+     "SUPUR-2",
+     "bulk_density",
+     "1160.0",
+     null,
+     "1.16"
+    ],
+    [
+     "claim-22",
+     "SUPUR-8",
+     "bulk_density",
+     "1160.0",
+     null,
+     "1.16"
+    ],
+    [
+     "claim-23",
+     "SUPUR-7",
+     "bulk_density",
+     "1180.0",
+     null,
+     "1.18"
+    ],
+    [
+     "claim-24",
+     "SUPUR-9",
+     "bulk_density",
+     "1180.0",
+     null,
+     "1.18"
+    ],
+    [
+     "claim-25",
+     "SUPUR-10",
+     "bulk_density",
+     "1180.0",
+     null,
+     "1.18"
+    ],
+    [
+     "claim-26",
+     "SUPUR-1",
+     "bulk_density",
+     "1230.0",
+     null,
+     "1.23"
+    ],
+    [
+     "claim-27",
+     "SUPUR-5",
+     "bulk_density",
+     "970.0",
+     null,
+     "0.97"
+    ],
+    [
+     "claim-28",
+     "SUPUR-7",
+     "crosslink_density_dma_10Hz_affine",
+     "1900.0",
+     null,
+     "1.9 × 10^-3"
+    ],
+    [
+     "claim-29",
+     "SUPUR-9",
+     "crosslink_density_dma_10Hz_affine",
+     "1900.0",
+     null,
+     "1.9 × 10^-3"
+    ],
+    [
+     "claim-30",
+     "SUPUR-8",
+     "crosslink_density_dma_10Hz_affine",
+     "2400.0",
+     null,
+     "2.4 × 10^-3"
+    ],
+    [
+     "claim-31",
+     "SUPUR-6",
+     "crosslink_density_dma_10Hz_affine",
+     "3100.0",
+     null,
+     "3.1 × 10^-3"
+    ],
+    [
+     "claim-32",
+     "SUPUR-4",
+     "crosslink_density_dma_10Hz_affine",
+     "3200.0",
+     null,
+     "3.2 × 10^-3"
+    ],
+    [
+     "claim-33",
+     "SUPUR-3",
+     "crosslink_density_dma_10Hz_affine",
+     "3300.0",
+     null,
+     "3.3 × 10^-3"
+    ],
+    [
+     "claim-34",
+     "SUPUR-2",
+     "crosslink_density_dma_10Hz_affine",
+     "3800.0",
+     null,
+     "3.8 × 10^-3"
+    ],
+    [
+     "claim-35",
+     "SUPUR-1",
+     "crosslink_density_dma_10Hz_affine",
+     "3900.0",
+     null,
+     "3.9 × 10^-3"
+    ],
+    [
+     "claim-36",
+     "SUPUR-9",
+     "crosslink_density_flory_rehner_toluene",
+     "1500.0",
+     null,
+     "1.5 × 10^-3"
+    ],
+    [
+     "claim-37",
+     "SUPUR-8",
+     "crosslink_density_flory_rehner_toluene",
+     "1700.0",
+     null,
+     "1.7 × 10^-3"
+    ],
+    [
+     "claim-38",
+     "SUPUR-7",
+     "crosslink_density_flory_rehner_toluene",
+     "1800.0",
+     null,
+     "1.8 × 10^-3"
+    ],
+    [
+     "claim-39",
+     "SUPUR-5",
+     "crosslink_density_flory_rehner_toluene",
+     "2100.0",
+     null,
+     "2.1 × 10^-3"
+    ],
+    [
+     "claim-40",
+     "SUPUR-6",
+     "crosslink_density_flory_rehner_toluene",
+     "2100.0",
+     null,
+     "2.1 × 10^-3"
+    ],
+    [
+     "claim-41",
+     "SUPUR-10",
+     "crosslink_density_flory_rehner_toluene",
+     "2100.0",
+     null,
+     "2.1 × 10^-3"
+    ],
+    [
+     "claim-42",
+     "SUPUR-1",
+     "crosslink_density_flory_rehner_toluene",
+     "2200.0",
+     null,
+     "2.2 × 10^-3"
+    ],
+    [
+     "claim-43",
+     "SUPUR-3",
+     "crosslink_density_flory_rehner_toluene",
+     "2500.0",
+     null,
+     "2.5 × 10^-3"
+    ],
+    [
+     "claim-44",
+     "SUPUR-2",
+     "crosslink_density_flory_rehner_toluene",
+     "2600.0",
+     null,
+     "2.6 × 10^-3"
+    ],
+    [
+     "claim-45",
+     "SUPUR-4",
+     "crosslink_density_flory_rehner_toluene",
+     "2700.0",
+     null,
+     "2.7 × 10^-3"
+    ],
+    [
+     "claim-46",
+     "SUPUR-1",
+     "degree_of_swelling_toluene_295K",
+     "1.72",
+     null,
+     "1.72"
+    ],
+    [
+     "claim-47",
+     "SUPUR-2",
+     "degree_of_swelling_toluene_295K",
+     "1.74",
+     null,
+     "1.74"
+    ],
+    [
+     "claim-48",
+     "SUPUR-3",
+     "degree_of_swelling_toluene_295K",
+     "1.8",
+     null,
+     "1.80"
+    ],
+    [
+     "claim-49",
+     "SUPUR-4",
+     "degree_of_swelling_toluene_295K",
+     "1.88",
+     null,
+     "1.88"
+    ],
+    [
+     "claim-50",
+     "SUPUR-6",
+     "degree_of_swelling_toluene_295K",
+     "1.88",
+     null,
+     "1.88"
+    ],
+    [
+     "claim-51",
+     "SUPUR-7",
+     "degree_of_swelling_toluene_295K",
+     "2.13",
+     null,
+     "2.13"
+    ],
+    [
+     "claim-52",
+     "SUPUR-8",
+     "degree_of_swelling_toluene_295K",
+     "2.16",
+     null,
+     "2.16"
+    ],
+    [
+     "claim-53",
+     "SUPUR-9",
+     "degree_of_swelling_toluene_295K",
+     "2.25",
+     null,
+     "2.25"
+    ],
+    [
+     "claim-54",
+     "SUPUR-10",
+     "degree_of_swelling_toluene_295K",
+     "2.27",
+     null,
+     "2.27"
+    ],
+    [
+     "claim-55",
+     "SUPUR-5",
+     "degree_of_swelling_toluene_295K",
+     "2.36",
+     null,
+     "2.36"
+    ],
+    [
+     "claim-56",
+     "SUPUR-10",
+     "gel_content_toluene_pct",
+     "0.748",
+     null,
+     "74.8"
+    ],
+    [
+     "claim-57",
+     "SUPUR-7",
+     "gel_content_toluene_pct",
+     "0.855",
+     null,
+     "85.5"
+    ],
+    [
+     "claim-58",
+     "SUPUR-9",
+     "gel_content_toluene_pct",
+     "0.8640000000000001",
+     null,
+     "86.4"
+    ],
+    [
+     "claim-59",
+     "SUPUR-8",
+     "gel_content_toluene_pct",
+     "0.8840000000000001",
+     null,
+     "88.4"
+    ],
+    [
+     "claim-60",
+     "SUPUR-5",
+     "gel_content_toluene_pct",
+     "0.9059999999999999",
+     null,
+     "90.6"
+    ],
+    [
+     "claim-61",
+     "SUPUR-4",
+     "gel_content_toluene_pct",
+     "0.923",
+     null,
+     "92.3"
+    ],
+    [
+     "claim-62",
+     "SUPUR-3",
+     "gel_content_toluene_pct",
+     "0.951",
+     null,
+     "95.1"
+    ],
+    [
+     "claim-63",
+     "SUPUR-2",
+     "gel_content_toluene_pct",
+     "0.958",
+     null,
+     "95.8"
+    ],
+    [
+     "claim-64",
+     "SUPUR-6",
+     "gel_content_toluene_pct",
+     "0.9690000000000001",
+     null,
+     "96.9"
+    ],
+    [
+     "claim-65",
+     "SUPUR-1",
+     "gel_content_toluene_pct",
+     "0.9770000000000001",
+     null,
+     "97.7"
+    ],
+    [
+     "claim-66",
+     "SUPUR-9",
+     "swollen_polymer_volume_fraction",
+     "0.357",
+     null,
+     "0.357"
+    ],
+    [
+     "claim-67",
+     "SUPUR-8",
+     "swollen_polymer_volume_fraction",
+     "0.373",
+     null,
+     "0.373"
+    ],
+    [
+     "claim-68",
+     "SUPUR-7",
+     "swollen_polymer_volume_fraction",
+     "0.386",
+     null,
+     "0.386"
+    ],
+    [
+     "claim-69",
+     "SUPUR-5",
+     "swollen_polymer_volume_fraction",
+     "0.411",
+     null,
+     "0.411"
+    ],
+    [
+     "claim-70",
+     "SUPUR-6",
+     "swollen_polymer_volume_fraction",
+     "0.412",
+     null,
+     "0.412"
+    ],
+    [
+     "claim-71",
+     "SUPUR-10",
+     "swollen_polymer_volume_fraction",
+     "0.416",
+     null,
+     "0.416"
+    ],
+    [
+     "claim-72",
+     "SUPUR-1",
+     "swollen_polymer_volume_fraction",
+     "0.42",
+     null,
+     "0.420"
+    ],
+    [
+     "claim-73",
+     "SUPUR-3",
+     "swollen_polymer_volume_fraction",
+     "0.442",
+     null,
+     "0.442"
+    ],
+    [
+     "claim-74",
+     "SUPUR-2",
+     "swollen_polymer_volume_fraction",
+     "0.452",
+     null,
+     "0.452"
+    ],
+    [
+     "claim-75",
+     "SUPUR-4",
+     "swollen_polymer_volume_fraction",
+     "0.459",
+     null,
+     "0.459"
+    ],
+    [
+     "claim-76",
+     "SUPUR-9",
+     "tensile_strength_break",
+     "10000000.0",
+     "1300000.0",
+     "10 ± 1.3"
+    ],
+    [
+     "claim-77",
+     "SUPUR-4",
+     "tensile_strength_break",
+     "16000000.0",
+     "1800000.0",
+     "16 ± 1.8"
+    ],
+    [
+     "claim-78",
+     "SUPUR-7",
+     "tensile_strength_break",
+     "17000000.0",
+     "500000.0",
+     "17 ± 0.5"
+    ],
+    [
+     "claim-79",
+     "SUPUR-8",
+     "tensile_strength_break",
+     "17000000.0",
+     "700000.0",
+     "17 ± 0.7"
+    ],
+    [
+     "claim-80",
+     "SUPUR-3",
+     "tensile_strength_break",
+     "22000000.0",
+     "2000000.0",
+     "22 ± 2.0"
+    ],
+    [
+     "claim-81",
+     "SUPUR-1",
+     "tensile_strength_break",
+     "23000000.0",
+     "500000.0",
+     "23 ± 0.5"
+    ],
+    [
+     "claim-82",
+     "SUPUR-2",
+     "tensile_strength_break",
+     "26000000.0",
+     "2900000.0",
+     "26 ± 2.9"
+    ],
+    [
+     "claim-83",
+     "SUPUR-6",
+     "tensile_strength_break",
+     "27000000.0",
+     "800000.0",
+     "27 ± 0.8"
+    ],
+    [
+     "claim-84",
+     "SUPUR-5",
+     "tensile_strength_break",
+     "5000000.0",
+     "500000.0",
+     "5 ± 0.5"
+    ],
+    [
+     "claim-85",
+     "SUPUR-10",
+     "tensile_strength_break",
+     "7000000.0",
+     "1500000.0",
+     "7 ± 1.5"
+    ],
+    [
+     "claim-86",
+     "SUPUR-10",
+     "tensile_young_modulus",
+     "1300000.0",
+     "100000.0",
+     "1.3 ± 0.1"
+    ],
+    [
+     "claim-87",
+     "SUPUR-9",
+     "tensile_young_modulus",
+     "1700000.0",
+     "200000.0",
+     "1.7 ± 0.2"
+    ],
+    [
+     "claim-88",
+     "SUPUR-4",
+     "tensile_young_modulus",
+     "2600000.0",
+     "500000.0",
+     "2.6 ± 0.5"
+    ],
+    [
+     "claim-89",
+     "SUPUR-8",
+     "tensile_young_modulus",
+     "2900000.0",
+     "100000.0",
+     "2.9 ± 0.1"
+    ],
+    [
+     "claim-90",
+     "SUPUR-7",
+     "tensile_young_modulus",
+     "3100000.0",
+     "100000.0",
+     "3.1 ± 0.1"
+    ],
+    [
+     "claim-91",
+     "SUPUR-1",
+     "tensile_young_modulus",
+     "3800000.0",
+     "100000.0",
+     "3.8 ± 0.1"
+    ],
+    [
+     "claim-92",
+     "SUPUR-5",
+     "tensile_young_modulus",
+     "44000000.0",
+     "5500000.0",
+     "44 ± 5.5"
+    ],
+    [
+     "claim-93",
+     "SUPUR-3",
+     "tensile_young_modulus",
+     "4500000.0",
+     "300000.0",
+     "4.5 ± 0.3"
+    ],
+    [
+     "claim-94",
+     "SUPUR-2",
+     "tensile_young_modulus",
+     "4600000.0",
+     "600000.0",
+     "4.6 ± 0.6"
+    ],
+    [
+     "claim-95",
+     "SUPUR-6",
+     "tensile_young_modulus",
+     "6900000.0",
+     "100000.0",
+     "6.9 ± 0.1"
+    ],
+    [
+     "claim-96",
+     "SUPUR-5",
+     "ultimate_elongation_pct",
+     "0.1",
+     "0.06",
+     "10 ± 6"
+    ],
+    [
+     "claim-97",
+     "SUPUR-7",
+     "ultimate_elongation_pct",
+     "10.200000000000001",
+     "0.26",
+     "1020 ± 26"
+    ],
+    [
+     "claim-98",
+     "SUPUR-8",
+     "ultimate_elongation_pct",
+     "10.47",
+     "0.18",
+     "1047 ± 18"
+    ],
+    [
+     "claim-99",
+     "SUPUR-10",
+     "ultimate_elongation_pct",
+     "10.950000000000001",
+     "0.48",
+     "1095 ± 48"
+    ],
+    [
+     "claim-100",
+     "SUPUR-6",
+     "ultimate_elongation_pct",
+     "8.290000000000001",
+     "0.11",
+     "829 ± 11"
+    ],
+    [
+     "claim-101",
+     "SUPUR-4",
+     "ultimate_elongation_pct",
+     "9.05",
+     "0.16",
+     "905 ± 16"
+    ],
+    [
+     "claim-102",
+     "SUPUR-1",
+     "ultimate_elongation_pct",
+     "9.19",
+     "0.11",
+     "919 ± 11"
+    ],
+    [
+     "claim-103",
+     "SUPUR-3",
+     "ultimate_elongation_pct",
+     "9.21",
+     "0.37",
+     "921 ± 37"
+    ],
+    [
+     "claim-104",
+     "SUPUR-9",
+     "ultimate_elongation_pct",
+     "9.35",
+     "0.46",
+     "935 ± 46"
+    ],
+    [
+     "claim-105",
+     "SUPUR-2",
+     "ultimate_elongation_pct",
+     "9.88",
+     "0.63",
+     "988 ± 63"
+    ]
+   ],
+   "last_binary_place_differs": [
+    "claim-58 SUPUR-9 gel_content_toluene_pct",
+    "claim-59 SUPUR-8 gel_content_toluene_pct",
+    "claim-60 SUPUR-5 gel_content_toluene_pct",
+    "claim-64 SUPUR-6 gel_content_toluene_pct",
+    "claim-65 SUPUR-1 gel_content_toluene_pct",
+    "claim-97 SUPUR-7 ultimate_elongation_pct",
+    "claim-99 SUPUR-10 ultimate_elongation_pct",
+    "claim-100 SUPUR-6 ultimate_elongation_pct"
+   ],
+   "in_the_source_but_not_shipped": [
+    "fchem-pu-ijms23147904 PCD(2) Tm_DSC_onset: 47"
+   ]
+  },
+  "fchem-pu-polym13081255": {
+   "doi": "10.3390/polym13081255",
+   "article": "cache/raw/epmc/PMC8069015.xml",
+   "article_b3": "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785",
+   "places": {
+    "gelation_time_rheology_avg": "Table 2 / Average",
+    "Tg_DSC_mid": "Table 3 / Tg (°C) ^a",
+    "Talpha_DMA_1Hz": "Table 3 / Tα (°C) ^b",
+    "Eprime_DMA_Talpha_minus50": "Table 3 / E’ (Pa) (Glassy) / (Tα - 50 °C)",
+    "Eprime_DMA_Talpha_plus50": "Table 3 / E’ (Pa) (Rubbery) / (Tα + 50 °C)",
+    "crosslink_density_dma_affine": "Table 3 / ν (mol·m^-3)",
+    "tga_td5_argon": "Table 3 / Td5% (°C) / Argon",
+    "tga_char_800C_argon": "Table 3 / Char Yield (800 °C, %) / Argon",
+    "tga_td5_air": "Table 3 / Td5% (°C) / Air",
+    "tga_char_800C_air": "Table 3 / Char Yield (800 °C, %) / Air",
+    "SI_THF_pct": "Table 4 / SI (%)",
+    "GC_pct": "Table 4 / GC (%)",
+    "ShoreA": "Table 4 / Shore A Hardness (ShA)"
+   },
+   "values": [
+    [
+     "claim-1",
+     "D2",
+     "Eprime_DMA_Talpha_minus50",
+     "1100000000.0",
+     null,
+     "1.1·10^9"
+    ],
+    [
+     "claim-2",
+     "T1",
+     "Eprime_DMA_Talpha_minus50",
+     "1300000000.0",
+     null,
+     "1.3·10^9"
+    ],
+    [
+     "claim-3",
+     "T2",
+     "Eprime_DMA_Talpha_minus50",
+     "1400000000.0",
+     null,
+     "1.4·10^9"
+    ],
+    [
+     "claim-4",
+     "L2",
+     "Eprime_DMA_Talpha_minus50",
+     "2200000000.0",
+     null,
+     "2.2·10^9"
+    ],
+    [
+     "claim-5",
+     "D1",
+     "Eprime_DMA_Talpha_minus50",
+     "860000000.0",
+     null,
+     "8.6·10^8"
+    ],
+    [
+     "claim-6",
+     "L1",
+     "Eprime_DMA_Talpha_minus50",
+     "930000000.0",
+     null,
+     "9.3·10^8"
+    ],
+    [
+     "claim-7",
+     "T2",
+     "Eprime_DMA_Talpha_plus50",
+     "1200000.0",
+     null,
+     "1.2·10^6"
+    ],
+    [
+     "claim-8",
+     "T1",
+     "Eprime_DMA_Talpha_plus50",
+     "1400000.0",
+     null,
+     "1.4·10^6"
+    ],
+    [
+     "claim-9",
+     "L1",
+     "Eprime_DMA_Talpha_plus50",
+     "1700000.0",
+     null,
+     "1.7·10^6"
+    ],
+    [
+     "claim-10",
+     "L2",
+     "Eprime_DMA_Talpha_plus50",
+     "2000000.0",
+     null,
+     "2.0·10^6"
+    ],
+    [
+     "claim-11",
+     "D1",
+     "Eprime_DMA_Talpha_plus50",
+     "21000000.0",
+     null,
+     "2.1·10^7"
+    ],
+    [
+     "claim-12",
+     "D2",
+     "Eprime_DMA_Talpha_plus50",
+     "6300000.0",
+     null,
+     "6.3·10^6"
+    ],
+    [
+     "claim-13",
+     "D1",
+     "GC_pct",
+     "0.75",
+     null,
+     "75"
+    ],
+    [
+     "claim-14",
+     "T1",
+     "GC_pct",
+     "0.92",
+     null,
+     "92"
+    ],
+    [
+     "claim-15",
+     "L1",
+     "GC_pct",
+     "0.9400000000000001",
+     null,
+     "94"
+    ],
+    [
+     "claim-16",
+     "T2",
+     "GC_pct",
+     "0.9400000000000001",
+     null,
+     "94"
+    ],
+    [
+     "claim-17",
+     "L2",
+     "GC_pct",
+     "0.96",
+     null,
+     "96"
+    ],
+    [
+     "claim-18",
+     "D2",
+     "GC_pct",
+     "0.98",
+     null,
+     "98"
+    ],
+    [
+     "claim-19",
+     "D2",
+     "SI_THF_pct",
+     "1.07",
+     null,
+     "107"
+    ],
+    [
+     "claim-20",
+     "L2",
+     "SI_THF_pct",
+     "2.66",
+     null,
+     "266"
+    ],
+    [
+     "claim-21",
+     "D1",
+     "SI_THF_pct",
+     "2.75",
+     null,
+     "275"
+    ],
+    [
+     "claim-22",
+     "L1",
+     "SI_THF_pct",
+     "3.5300000000000002",
+     null,
+     "353"
+    ],
+    [
+     "claim-23",
+     "T1",
+     "SI_THF_pct",
+     "4.03",
+     null,
+     "403"
+    ],
+    [
+     "claim-24",
+     "T2",
+     "SI_THF_pct",
+     "4.2",
+     null,
+     "420"
+    ],
+    [
+     "claim-25",
+     "L1",
+     "ShoreA",
+     "38.0",
+     "0.2",
+     "38.0 ± 0.2"
+    ],
+    [
+     "claim-26",
+     "T2",
+     "ShoreA",
+     "41.2",
+     "1.0",
+     "41.2 ± 1.0"
+    ],
+    [
+     "claim-27",
+     "T1",
+     "ShoreA",
+     "49.4",
+     "0.4",
+     "49.4 ± 0.4"
+    ],
+    [
+     "claim-28",
+     "L2",
+     "ShoreA",
+     "57.1",
+     "3.0",
+     "57.1 ± 3.0"
+    ],
+    [
+     "claim-29",
+     "D1",
+     "ShoreA",
+     "57.3",
+     "1.0",
+     "57.3 ± 1.0"
+    ],
+    [
+     "claim-30",
+     "D2",
+     "ShoreA",
+     "85.2",
+     "1.2",
+     "85.2 ± 1.2"
+    ],
+    [
+     "claim-31",
+     "T1",
+     "Talpha_DMA_1Hz",
+     "243.15",
+     null,
+     "-30"
+    ],
+    [
+     "claim-32",
+     "T2",
+     "Talpha_DMA_1Hz",
+     "250.15",
+     null,
+     "-23"
+    ],
+    [
+     "claim-33",
+     "D1",
+     "Talpha_DMA_1Hz",
+     "256.15",
+     null,
+     "-17"
+    ],
+    [
+     "claim-34",
+     "L1",
+     "Talpha_DMA_1Hz",
+     "259.15",
+     null,
+     "-14"
+    ],
+    [
+     "claim-35",
+     "L2",
+     "Talpha_DMA_1Hz",
+     "280.15",
+     null,
+     "7"
+    ],
+    [
+     "claim-36",
+     "D2",
+     "Talpha_DMA_1Hz",
+     "306.15",
+     null,
+     "33"
+    ],
+    [
+     "claim-37",
+     "T2",
+     "Tg_DSC_mid",
+     "232.15",
+     null,
+     "-41"
+    ],
+    [
+     "claim-38",
+     "T1",
+     "Tg_DSC_mid",
+     "235.15",
+     null,
+     "-38"
+    ],
+    [
+     "claim-39",
+     "D1",
+     "Tg_DSC_mid",
+     "241.15",
+     null,
+     "-32"
+    ],
+    [
+     "claim-40",
+     "L1",
+     "Tg_DSC_mid",
+     "246.15",
+     null,
+     "-27"
+    ],
+    [
+     "claim-41",
+     "L2",
+     "Tg_DSC_mid",
+     "261.15",
+     null,
+     "-12"
+    ],
+    [
+     "claim-42",
+     "D2",
+     "Tg_DSC_mid",
+     "294.15",
+     null,
+     "21"
+    ],
+    [
+     "claim-43",
+     "T2",
+     "crosslink_density_dma_affine",
+     "160.0",
+     null,
+     "160"
+    ],
+    [
+     "claim-44",
+     "T1",
+     "crosslink_density_dma_affine",
+     "192.0",
+     null,
+     "192"
+    ],
+    [
+     "claim-45",
+     "L1",
+     "crosslink_density_dma_affine",
+     "221.0",
+     null,
+     "221"
+    ],
+    [
+     "claim-46",
+     "L2",
+     "crosslink_density_dma_affine",
+     "243.0",
+     null,
+     "243"
+    ],
+    [
+     "claim-47",
+     "D2",
+     "crosslink_density_dma_affine",
+     "710.0",
+     null,
+     "710"
+    ],
+    [
+     "claim-48",
+     "T1",
+     "gelation_time_rheology_avg",
+     "19980.0",
+     "420.0",
+     "333 ± 7"
+    ],
+    [
+     "claim-49",
+     "D2",
+     "gelation_time_rheology_avg",
+     "2100.0",
+     "180.0",
+     "35 ± 3"
+    ],
+    [
+     "claim-50",
+     "L2",
+     "gelation_time_rheology_avg",
+     "25500.0",
+     "5580.0",
+     "425 ± 93"
+    ],
+    [
+     "claim-51",
+     "T2",
+     "gelation_time_rheology_avg",
+     "5040.0",
+     "240.0",
+     "84 ± 4"
+    ],
+    [
+     "claim-52",
+     "D1",
+     "gelation_time_rheology_avg",
+     "6420.0",
+     "60.0",
+     "107 ± 1"
+    ],
+    [
+     "claim-53",
+     "L1",
+     "gelation_time_rheology_avg",
+     "8520.0",
+     "120.0",
+     "142 ± 2"
+    ],
+    [
+     "claim-54",
+     "L1",
+     "tga_char_800C_air",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-55",
+     "L2",
+     "tga_char_800C_air",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-56",
+     "T1",
+     "tga_char_800C_air",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-57",
+     "T2",
+     "tga_char_800C_air",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-58",
+     "D1",
+     "tga_char_800C_air",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-59",
+     "D2",
+     "tga_char_800C_air",
+     "0.01",
+     null,
+     "1"
+    ],
+    [
+     "claim-60",
+     "T1",
+     "tga_char_800C_argon",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-61",
+     "T2",
+     "tga_char_800C_argon",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-62",
+     "D1",
+     "tga_char_800C_argon",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "claim-63",
+     "L1",
+     "tga_char_800C_argon",
+     "0.01",
+     null,
+     "1"
+    ],
+    [
+     "claim-64",
+     "L2",
+     "tga_char_800C_argon",
+     "0.02",
+     null,
+     "2"
+    ],
+    [
+     "claim-65",
+     "D2",
+     "tga_char_800C_argon",
+     "0.04",
+     null,
+     "4"
+    ],
+    [
+     "claim-66",
+     "L2",
+     "tga_td5_air",
+     "561.15",
+     null,
+     "288"
+    ],
+    [
+     "claim-67",
+     "T2",
+     "tga_td5_air",
+     "563.15",
+     null,
+     "290"
+    ],
+    [
+     "claim-68",
+     "T1",
+     "tga_td5_air",
+     "570.15",
+     null,
+     "297"
+    ],
+    [
+     "claim-69",
+     "L1",
+     "tga_td5_air",
+     "590.15",
+     null,
+     "317"
+    ],
+    [
+     "claim-70",
+     "D2",
+     "tga_td5_air",
+     "592.15",
+     null,
+     "319"
+    ],
+    [
+     "claim-71",
+     "D1",
+     "tga_td5_air",
+     "605.15",
+     null,
+     "332"
+    ],
+    [
+     "claim-72",
+     "T2",
+     "tga_td5_argon",
+     "565.15",
+     null,
+     "292"
+    ],
+    [
+     "claim-73",
+     "L2",
+     "tga_td5_argon",
+     "572.15",
+     null,
+     "299"
+    ],
+    [
+     "claim-74",
+     "T1",
+     "tga_td5_argon",
+     "576.15",
+     null,
+     "303"
+    ],
+    [
+     "claim-75",
+     "D2",
+     "tga_td5_argon",
+     "588.15",
+     null,
+     "315"
+    ],
+    [
+     "claim-76",
+     "L1",
+     "tga_td5_argon",
+     "589.15",
+     null,
+     "316"
+    ],
+    [
+     "claim-77",
+     "D1",
+     "tga_td5_argon",
+     "599.15",
+     null,
+     "326"
+    ]
+   ],
+   "last_binary_place_differs": [
+    "claim-15 L1 GC_pct",
+    "claim-16 T2 GC_pct",
+    "claim-22 L1 SI_THF_pct"
+   ],
+   "in_the_source_but_not_shipped": []
+  },
+  "touch-foams": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "file": "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+   "places": {
+    "rho_kg_m3": "Table 3 / Density (kg·m^-3)",
+    "k_w_m_k": "Table 3 / Thermal Conductivity (W·m^-1·K^-1)",
+    "cp_sens_j_kg_k": "text / quoted",
+    "w_pcm": "Table 2 / % PCM",
+    "tm_c": "Table 2 / T2 (°C)",
+    "dh_comp_j_g": "Table 2 / Enthalpy (J·g^-1)",
+    "dh_sd_j_g": "Table 2 / Enthalpy (J·g^-1)"
+   },
+   "values": [
+    [
+     "typed",
+     "PUF",
+     "rho_kg_m3",
+     "43.8",
+     null,
+     "43.8 ± 1.4"
+    ],
+    [
+     "typed",
+     "PUF",
+     "k_w_m_k",
+     "0.035",
+     null,
+     "0.035 ± 0.002"
+    ],
+    [
+     "typed",
+     "PUF",
+     "cp_sens_j_kg_k",
+     "833.0",
+     null,
+     "833 J·kg^-1·K^-1, Table S1)"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "rho_kg_m3",
+     "81.8",
+     null,
+     "81.8 ± 2.9"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "k_w_m_k",
+     "0.036",
+     null,
+     "0.036 ± 0.001"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "w_pcm",
+     "0.025",
+     null,
+     "2.5 ± 0.1"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "tm_c",
+     "25.31",
+     null,
+     "25.31"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "dh_comp_j_g",
+     "2.5989",
+     null,
+     "2.5989 ± 0.1415"
+    ],
+    [
+     "typed",
+     "PUF-PCM2.5",
+     "dh_sd_j_g",
+     "0.1415",
+     null,
+     "2.5989 ± 0.1415"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "rho_kg_m3",
+     "91.9",
+     null,
+     "91.9 ± 4.0"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "k_w_m_k",
+     "0.037",
+     null,
+     "0.037 ± 0.002"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "cp_sens_j_kg_k",
+     "1620.0",
+     null,
+     "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "w_pcm",
+     "0.051",
+     null,
+     "5.1 ± 0.1"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "tm_c",
+     "25.34",
+     null,
+     "25.34"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "dh_comp_j_g",
+     "5.2420",
+     null,
+     "5.2420 ± 0.1266"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "dh_sd_j_g",
+     "0.1266",
+     null,
+     "5.2420 ± 0.1266"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "rho_kg_m3",
+     "103.0",
+     null,
+     "103.0 ± 6.0"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "k_w_m_k",
+     "0.038",
+     null,
+     "0.038 ± 0.003"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "w_pcm",
+     "0.074",
+     null,
+     "7.4 ± 0.2"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "tm_c",
+     "25.41",
+     null,
+     "25.41"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "dh_comp_j_g",
+     "7.6177",
+     null,
+     "7.6177 ± 0.2090"
+    ],
+    [
+     "typed",
+     "PUF-PCM7.5",
+     "dh_sd_j_g",
+     "0.2090",
+     null,
+     "7.6177 ± 0.2090"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "rho_kg_m3",
+     "118.2",
+     null,
+     "118.2 ± 7.9"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "k_w_m_k",
+     "0.039",
+     null,
+     "0.039 ± 0.001"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "w_pcm",
+     "0.100",
+     null,
+     "10.0 ± 0.3"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "tm_c",
+     "25.78",
+     null,
+     "25.78"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "dh_comp_j_g",
+     "10.3811",
+     null,
+     "10.3811 ± 0.3448"
+    ],
+    [
+     "typed",
+     "PUF-PCM10.0",
+     "dh_sd_j_g",
+     "0.3448",
+     null,
+     "10.3811 ± 0.3448"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "rho_kg_m3",
+     "115.4",
+     null,
+     "115.4 ± 5.8"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "k_w_m_k",
+     "0.044",
+     null,
+     "0.044 ± 0.002"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "w_pcm",
+     "0.050",
+     null,
+     "5.0 ± 0.5"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "tm_c",
+     "25.91",
+     null,
+     "25.91"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "dh_comp_j_g",
+     "5.1499",
+     null,
+     "5.1499 ± 0.4821"
+    ],
+    [
+     "typed",
+     "PUF-EG1.00-PCM5.0",
+     "dh_sd_j_g",
+     "0.4821",
+     null,
+     "5.1499 ± 0.4821"
+    ]
+   ]
+  },
+  "touch-wax-foams": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+   "places": {
+    "rho_kg_m3": "Table 3 / Density(g/cm^3)",
+    "k_w_m_k": "Table 4 / λ, W·m^-1·K^-1",
+    "cp_sens_j_kg_k": "Table 4 / cp, J·g^-1·K^-1",
+    "alpha_tab_mm2_s": "Table 4 / k, mm^2/s",
+    "w_pcm": "Table 1 / PW",
+    "tm_c": "Table 5 / Heating / Paraffin / Tm (°C)",
+    "tc_c": "Table 5 / Cooling / Paraffin / Tc (°C)",
+    "dh_comp_j_g": "Table 5 / Heating / Paraffin / ΔHm (J/g)",
+    "dh_sd_j_g": "Table 5 / Heating / Paraffin / ΔHm (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "P1",
+     "rho_kg_m3",
+     "143.0",
+     null,
+     "0.143"
+    ],
+    [
+     "typed",
+     "P1",
+     "k_w_m_k",
+     "0.086",
+     null,
+     "0.086"
+    ],
+    [
+     "typed",
+     "P1",
+     "cp_sens_j_kg_k",
+     "1310.0",
+     null,
+     "1.31"
+    ],
+    [
+     "typed",
+     "P1",
+     "alpha_tab_mm2_s",
+     "0.459",
+     null,
+     "0.459"
+    ],
+    [
+     "typed",
+     "P1",
+     "w_pcm",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "typed",
+     "P05",
+     "rho_kg_m3",
+     "128.0",
+     null,
+     "0.128"
+    ],
+    [
+     "typed",
+     "P05",
+     "k_w_m_k",
+     "0.073",
+     null,
+     "0.073"
+    ],
+    [
+     "typed",
+     "P05",
+     "cp_sens_j_kg_k",
+     "1240.0",
+     null,
+     "1.24"
+    ],
+    [
+     "typed",
+     "P05",
+     "alpha_tab_mm2_s",
+     "0.460",
+     null,
+     "0.460"
+    ],
+    [
+     "typed",
+     "P05",
+     "w_pcm",
+     "0.0",
+     null,
+     "0"
+    ],
+    [
+     "typed",
+     "PW1",
+     "rho_kg_m3",
+     "84.0",
+     null,
+     "0.084"
+    ],
+    [
+     "typed",
+     "PW1",
+     "k_w_m_k",
+     "0.066",
+     null,
+     "0.066"
+    ],
+    [
+     "typed",
+     "PW1",
+     "cp_sens_j_kg_k",
+     "2920.0",
+     null,
+     "2.92"
+    ],
+    [
+     "typed",
+     "PW1",
+     "alpha_tab_mm2_s",
+     "0.269",
+     null,
+     "0.269"
+    ],
+    [
+     "typed",
+     "PW1",
+     "w_pcm",
+     "0.30",
+     null,
+     "30"
+    ],
+    [
+     "typed",
+     "PW1",
+     "tm_c",
+     "42.7",
+     null,
+     "42.7 (0.4)"
+    ],
+    [
+     "typed",
+     "PW1",
+     "tc_c",
+     "38.4",
+     null,
+     "38.4 (0.1)"
+    ],
+    [
+     "typed",
+     "PW1",
+     "dh_comp_j_g",
+     "22.4",
+     null,
+     "22.4 (1.1)"
+    ],
+    [
+     "typed",
+     "PW1",
+     "dh_sd_j_g",
+     "1.1",
+     null,
+     "22.4 (1.1)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "rho_kg_m3",
+     "80.0",
+     null,
+     "0.080"
+    ],
+    [
+     "typed",
+     "PW05",
+     "k_w_m_k",
+     "0.054",
+     null,
+     "0.054"
+    ],
+    [
+     "typed",
+     "PW05",
+     "cp_sens_j_kg_k",
+     "1720.0",
+     null,
+     "1.72"
+    ],
+    [
+     "typed",
+     "PW05",
+     "alpha_tab_mm2_s",
+     "0.393",
+     null,
+     "0.393"
+    ],
+    [
+     "typed",
+     "PW05",
+     "w_pcm",
+     "0.30",
+     null,
+     "30"
+    ],
+    [
+     "typed",
+     "PW05",
+     "tm_c",
+     "42.9",
+     null,
+     "42.9 (0.4)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "tc_c",
+     "37.1",
+     null,
+     "37.1 (0.4)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "dh_comp_j_g",
+     "25.1",
+     null,
+     "25.1 (1.1)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "dh_sd_j_g",
+     "1.1",
+     null,
+     "25.1 (1.1)"
+    ]
+   ]
+  },
+  "cycle-wax-foams": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs",
+   "places": {
+    "rho_kg_m3": "Table 3 / Density(g/cm^3)",
+    "k_w_m_k": "Table 4 / λ, W·m^-1·K^-1",
+    "cp_j_kg_k": "Table 4 / cp, J·g^-1·K^-1",
+    "w_pcm": "Table 1 / PW",
+    "tm_c": "Table 5 / Heating / Paraffin / Tm (°C)",
+    "tc_c": "Table 5 / Cooling / Paraffin / Tc (°C)",
+    "dh_comp_j_g": "Table 5 / Heating / Paraffin / ΔHm (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW1",
+     "rho_kg_m3",
+     "84.0",
+     null,
+     "0.084"
+    ],
+    [
+     "typed",
+     "PW1",
+     "k_w_m_k",
+     "0.066",
+     null,
+     "0.066"
+    ],
+    [
+     "typed",
+     "PW1",
+     "cp_j_kg_k",
+     "2920.0",
+     null,
+     "2.92"
+    ],
+    [
+     "typed",
+     "PW1",
+     "w_pcm",
+     "0.30",
+     null,
+     "30"
+    ],
+    [
+     "typed",
+     "PW1",
+     "tm_c",
+     "42.7",
+     null,
+     "42.7 (0.4)"
+    ],
+    [
+     "typed",
+     "PW1",
+     "tc_c",
+     "38.4",
+     null,
+     "38.4 (0.1)"
+    ],
+    [
+     "typed",
+     "PW1",
+     "dh_comp_j_g",
+     "22.4",
+     null,
+     "22.4 (1.1)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "rho_kg_m3",
+     "80.0",
+     null,
+     "0.080"
+    ],
+    [
+     "typed",
+     "PW05",
+     "k_w_m_k",
+     "0.054",
+     null,
+     "0.054"
+    ],
+    [
+     "typed",
+     "PW05",
+     "cp_j_kg_k",
+     "1720.0",
+     null,
+     "1.72"
+    ],
+    [
+     "typed",
+     "PW05",
+     "w_pcm",
+     "0.30",
+     null,
+     "30"
+    ],
+    [
+     "typed",
+     "PW05",
+     "tm_c",
+     "42.9",
+     null,
+     "42.9 (0.4)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "tc_c",
+     "37.1",
+     null,
+     "37.1 (0.4)"
+    ],
+    [
+     "typed",
+     "PW05",
+     "dh_comp_j_g",
+     "25.1",
+     null,
+     "25.1 (1.1)"
+    ]
+   ]
+  },
+  "touch-PW1-leaked": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+   "places": {
+    "melting": "Table 6 / Heating / Ts-l (°C)",
+    "freezing": "Table 6 / Cooling / Ts-l (°C)",
+    "enthalpy": "Table 6 / Heating / ∆Hs-l (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW1afterL",
+     "melting",
+     "39.7",
+     null,
+     "39.7"
+    ],
+    [
+     "typed",
+     "PW1afterL",
+     "freezing",
+     "36.3",
+     null,
+     "36.3"
+    ],
+    [
+     "typed",
+     "PW1afterL",
+     "enthalpy",
+     "14.8",
+     null,
+     "14.8"
+    ]
+   ]
+  },
+  "cycle-PW1-leaked": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs",
+   "places": {
+    "melting": "Table 6 / Heating / Ts-l (°C)",
+    "freezing": "Table 6 / Cooling / Ts-l (°C)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW1afterL",
+     "melting",
+     "39.7",
+     null,
+     "39.7"
+    ],
+    [
+     "typed",
+     "PW1afterL",
+     "freezing",
+     "36.3",
+     null,
+     "36.3"
+    ]
+   ]
+  },
+  "cycle-PW1-leaked-heat": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs",
+   "places": {
+    "enthalpy": "Table 6 / Heating / ∆Hs-l (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW1afterL",
+     "enthalpy",
+     "14.8",
+     null,
+     "14.8"
+    ]
+   ]
+  },
+  "touch-PW05-leaked": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+   "places": {
+    "melting": "Table 6 / Heating / Ts-l (°C)",
+    "freezing": "Table 6 / Cooling / Ts-l (°C)",
+    "enthalpy": "Table 6 / Heating / ∆Hs-l (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW05afterL",
+     "melting",
+     "40.1",
+     null,
+     "40.1"
+    ],
+    [
+     "typed",
+     "PW05afterL",
+     "freezing",
+     "36.9",
+     null,
+     "36.9"
+    ],
+    [
+     "typed",
+     "PW05afterL",
+     "enthalpy",
+     "14.0",
+     null,
+     "14.0"
+    ]
+   ]
+  },
+  "cycle-PW05-leaked": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs",
+   "places": {
+    "melting": "Table 6 / Heating / Ts-l (°C)",
+    "freezing": "Table 6 / Cooling / Ts-l (°C)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW05afterL",
+     "melting",
+     "40.1",
+     null,
+     "40.1"
+    ],
+    [
+     "typed",
+     "PW05afterL",
+     "freezing",
+     "36.9",
+     null,
+     "36.9"
+    ]
+   ]
+  },
+  "cycle-PW05-leaked-heat": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs",
+   "places": {
+    "enthalpy": "Table 6 / Heating / ∆Hs-l (J/g)"
+   },
+   "values": [
+    [
+     "typed",
+     "PW05afterL",
+     "enthalpy",
+     "14.0",
+     null,
+     "14.0"
+    ]
+   ]
+  },
+  "coating-films": {
+   "doi": "10.3390/polym13081255",
+   "article": "cache/raw/epmc/PMC8069015.xml",
+   "article_b3": "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785",
+   "file": "probes/r002-tierb/examples/jb_coating_dma_experiment.rs",
+   "places": {
+    "tg_dsc_c": "Table 3 / Tg (°C) ^a",
+    "t_alpha_c": "Table 3 / Tα (°C) ^b",
+    "e_glass_pa": "Table 3 / E’ (Pa) (Glassy) / (Tα - 50 °C)",
+    "e_rubber_pa": "Table 3 / E’ (Pa) (Rubbery) / (Tα + 50 °C)",
+    "nu_tab_mol_m3": "Table 3 / ν (mol·m^-3)",
+    "si_thf_pct": "Table 4 / SI (%)",
+    "gc_pct": "Table 4 / GC (%)",
+    "shore_a": "Table 4 / Shore A Hardness (ShA)",
+    "shore_a_sd": "Table 4 / Shore A Hardness (ShA)",
+    "t_gel_min": "Table 2 / Average"
+   },
+   "values": [
+    [
+     "typed",
+     "L1",
+     "tg_dsc_c",
+     "-27.0",
+     null,
+     "-27"
+    ],
+    [
+     "typed",
+     "L1",
+     "t_alpha_c",
+     "-14.0",
+     null,
+     "-14"
+    ],
+    [
+     "typed",
+     "L1",
+     "e_glass_pa",
+     "9.3E+8",
+     null,
+     "9.3·10^8"
+    ],
+    [
+     "typed",
+     "L1",
+     "e_rubber_pa",
+     "1.7E+6",
+     null,
+     "1.7·10^6"
+    ],
+    [
+     "typed",
+     "L1",
+     "nu_tab_mol_m3",
+     "221.0",
+     null,
+     "221"
+    ],
+    [
+     "typed",
+     "L1",
+     "si_thf_pct",
+     "353.0",
+     null,
+     "353"
+    ],
+    [
+     "typed",
+     "L1",
+     "gc_pct",
+     "94.0",
+     null,
+     "94"
+    ],
+    [
+     "typed",
+     "L1",
+     "shore_a",
+     "38.0",
+     null,
+     "38.0 ± 0.2"
+    ],
+    [
+     "typed",
+     "L1",
+     "shore_a_sd",
+     "0.2",
+     null,
+     "38.0 ± 0.2"
+    ],
+    [
+     "typed",
+     "L1",
+     "t_gel_min",
+     "142.0",
+     null,
+     "142 ± 2"
+    ],
+    [
+     "typed",
+     "L2",
+     "tg_dsc_c",
+     "-12.0",
+     null,
+     "-12"
+    ],
+    [
+     "typed",
+     "L2",
+     "t_alpha_c",
+     "7.0",
+     null,
+     "7"
+    ],
+    [
+     "typed",
+     "L2",
+     "e_glass_pa",
+     "2.2E+9",
+     null,
+     "2.2·10^9"
+    ],
+    [
+     "typed",
+     "L2",
+     "e_rubber_pa",
+     "2.0E+6",
+     null,
+     "2.0·10^6"
+    ],
+    [
+     "typed",
+     "L2",
+     "nu_tab_mol_m3",
+     "243.0",
+     null,
+     "243"
+    ],
+    [
+     "typed",
+     "L2",
+     "si_thf_pct",
+     "266.0",
+     null,
+     "266"
+    ],
+    [
+     "typed",
+     "L2",
+     "gc_pct",
+     "96.0",
+     null,
+     "96"
+    ],
+    [
+     "typed",
+     "L2",
+     "shore_a",
+     "57.1",
+     null,
+     "57.1 ± 3.0"
+    ],
+    [
+     "typed",
+     "L2",
+     "shore_a_sd",
+     "3.0",
+     null,
+     "57.1 ± 3.0"
+    ],
+    [
+     "typed",
+     "L2",
+     "t_gel_min",
+     "425.0",
+     null,
+     "425 ± 93"
+    ],
+    [
+     "typed",
+     "T1",
+     "tg_dsc_c",
+     "-38.0",
+     null,
+     "-38"
+    ],
+    [
+     "typed",
+     "T1",
+     "t_alpha_c",
+     "-30.0",
+     null,
+     "-30"
+    ],
+    [
+     "typed",
+     "T1",
+     "e_glass_pa",
+     "1.3E+9",
+     null,
+     "1.3·10^9"
+    ],
+    [
+     "typed",
+     "T1",
+     "e_rubber_pa",
+     "1.4E+6",
+     null,
+     "1.4·10^6"
+    ],
+    [
+     "typed",
+     "T1",
+     "nu_tab_mol_m3",
+     "192.0",
+     null,
+     "192"
+    ],
+    [
+     "typed",
+     "T1",
+     "si_thf_pct",
+     "403.0",
+     null,
+     "403"
+    ],
+    [
+     "typed",
+     "T1",
+     "gc_pct",
+     "92.0",
+     null,
+     "92"
+    ],
+    [
+     "typed",
+     "T1",
+     "shore_a",
+     "49.4",
+     null,
+     "49.4 ± 0.4"
+    ],
+    [
+     "typed",
+     "T1",
+     "shore_a_sd",
+     "0.4",
+     null,
+     "49.4 ± 0.4"
+    ],
+    [
+     "typed",
+     "T1",
+     "t_gel_min",
+     "333.0",
+     null,
+     "333 ± 7"
+    ],
+    [
+     "typed",
+     "T2",
+     "tg_dsc_c",
+     "-41.0",
+     null,
+     "-41"
+    ],
+    [
+     "typed",
+     "T2",
+     "t_alpha_c",
+     "-23.0",
+     null,
+     "-23"
+    ],
+    [
+     "typed",
+     "T2",
+     "e_glass_pa",
+     "1.4E+9",
+     null,
+     "1.4·10^9"
+    ],
+    [
+     "typed",
+     "T2",
+     "e_rubber_pa",
+     "1.2E+6",
+     null,
+     "1.2·10^6"
+    ],
+    [
+     "typed",
+     "T2",
+     "nu_tab_mol_m3",
+     "160.0",
+     null,
+     "160"
+    ],
+    [
+     "typed",
+     "T2",
+     "si_thf_pct",
+     "420.0",
+     null,
+     "420"
+    ],
+    [
+     "typed",
+     "T2",
+     "gc_pct",
+     "94.0",
+     null,
+     "94"
+    ],
+    [
+     "typed",
+     "T2",
+     "shore_a",
+     "41.2",
+     null,
+     "41.2 ± 1.0"
+    ],
+    [
+     "typed",
+     "T2",
+     "shore_a_sd",
+     "1.0",
+     null,
+     "41.2 ± 1.0"
+    ],
+    [
+     "typed",
+     "T2",
+     "t_gel_min",
+     "84.0",
+     null,
+     "84 ± 4"
+    ],
+    [
+     "typed",
+     "D1",
+     "tg_dsc_c",
+     "-32.0",
+     null,
+     "-32"
+    ],
+    [
+     "typed",
+     "D1",
+     "t_alpha_c",
+     "-17.0",
+     null,
+     "-17"
+    ],
+    [
+     "typed",
+     "D1",
+     "e_glass_pa",
+     "8.6E+8",
+     null,
+     "8.6·10^8"
+    ],
+    [
+     "typed",
+     "D1",
+     "e_rubber_pa",
+     "2.1E+7",
+     null,
+     "2.1·10^7"
+    ],
+    [
+     "typed",
+     "D1",
+     "si_thf_pct",
+     "275.0",
+     null,
+     "275"
+    ],
+    [
+     "typed",
+     "D1",
+     "gc_pct",
+     "75.0",
+     null,
+     "75"
+    ],
+    [
+     "typed",
+     "D1",
+     "shore_a",
+     "57.3",
+     null,
+     "57.3 ± 1.0"
+    ],
+    [
+     "typed",
+     "D1",
+     "shore_a_sd",
+     "1.0",
+     null,
+     "57.3 ± 1.0"
+    ],
+    [
+     "typed",
+     "D1",
+     "t_gel_min",
+     "107.0",
+     null,
+     "107 ± 1"
+    ],
+    [
+     "typed",
+     "D2",
+     "tg_dsc_c",
+     "21.0",
+     null,
+     "21"
+    ],
+    [
+     "typed",
+     "D2",
+     "t_alpha_c",
+     "33.0",
+     null,
+     "33"
+    ],
+    [
+     "typed",
+     "D2",
+     "e_glass_pa",
+     "1.1E+9",
+     null,
+     "1.1·10^9"
+    ],
+    [
+     "typed",
+     "D2",
+     "e_rubber_pa",
+     "6.3E+6",
+     null,
+     "6.3·10^6"
+    ],
+    [
+     "typed",
+     "D2",
+     "nu_tab_mol_m3",
+     "710.0",
+     null,
+     "710"
+    ],
+    [
+     "typed",
+     "D2",
+     "si_thf_pct",
+     "107.0",
+     null,
+     "107"
+    ],
+    [
+     "typed",
+     "D2",
+     "gc_pct",
+     "98.0",
+     null,
+     "98"
+    ],
+    [
+     "typed",
+     "D2",
+     "shore_a",
+     "85.2",
+     null,
+     "85.2 ± 1.2"
+    ],
+    [
+     "typed",
+     "D2",
+     "shore_a_sd",
+     "1.2",
+     null,
+     "85.2 ± 1.2"
+    ],
+    [
+     "typed",
+     "D2",
+     "t_gel_min",
+     "35.0",
+     null,
+     "35 ± 3"
+    ]
+   ]
+  },
+  "audit-film-modulus": {
+   "doi": "10.3390/polym13081255",
+   "article": "cache/raw/epmc/PMC8069015.xml",
+   "article_b3": "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785",
+   "file": "probes/r003-thermochem/crates/fchem-oed-probe/tests/case_jb_power_audit.rs",
+   "places": {
+    "modulus_MPa": "Table 3 / E’ (Pa) (Rubbery) / (Tα + 50 °C)"
+   },
+   "values": [
+    [
+     "typed",
+     "L2",
+     "modulus_MPa",
+     "2.0",
+     null,
+     "2.0·10^6"
+    ]
+   ]
+  },
+  "audit-film-gel": {
+   "doi": "10.3390/polym13081255",
+   "article": "cache/raw/epmc/PMC8069015.xml",
+   "article_b3": "ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785",
+   "file": "probes/r003-thermochem/crates/fchem-oed-probe/tests/case_jb_power_audit.rs",
+   "places": {
+    "gel_pct": "Table 4 / GC (%)"
+   },
+   "values": [
+    [
+     "typed",
+     "L2",
+     "gel_pct",
+     "96.0",
+     null,
+     "96"
+    ]
+   ]
+  },
+  "smoke-foam-density": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "file": "probes/r002-tierb/tests/tierb_smoke.rs",
+   "places": {
+    "density": "Table 3 / Density (kg·m^-3)",
+    "heat_capacity": "text / quoted"
+   },
+   "values": [
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "density",
+     "91.9",
+     null,
+     "91.9 ± 4.0"
+    ],
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "heat_capacity",
+     "1620.0",
+     null,
+     "its specific heat is higher than that of the PUF model (1620 J·kg^-1·K^-1 vs"
+    ]
+   ]
+  },
+  "smoke-foam-wax": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "file": "probes/r002-tierb/tests/tierb_smoke.rs",
+   "places": {
+    "wax_fraction": "Table 2 / % PCM"
+   },
+   "values": [
+    [
+     "typed",
+     "PUF-PCM5.0",
+     "wax_fraction",
+     "0.051",
+     null,
+     "5.1 ± 0.1"
+    ]
+   ]
+  },
+  "smoke-wax-heat": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "file": "probes/r002-tierb/tests/tierb_smoke.rs",
+   "places": {
+    "enthalpy": "Table 2 / Enthalpy (J·g^-1)"
+   },
+   "values": [
+    [
+     "typed",
+     "PCM",
+     "enthalpy",
+     "103389.1",
+     null,
+     "103.3891"
+    ]
+   ]
+  },
+  "touch-wax-heat": {
+   "doi": "10.3390/ma11101896",
+   "article": "cache/raw/epmc/PMC6212961.xml",
+   "article_b3": "2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+   "file": "probes/r002-tierb/examples/pcm_touch_experiment.rs",
+   "places": {
+    "enthalpy": "Table 2 / Enthalpy (J·g^-1)"
+   },
+   "values": [
+    [
+     "typed",
+     "PCM",
+     "enthalpy",
+     "103.3891",
+     null,
+     "103.3891"
+    ]
+   ]
+  },
+  "contact-P1": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "annex/fchem-rung-meso/tests/thermal_cli.rs",
+   "places": {
+    "conductivity": "Table 4 / λ, W·m^-1·K^-1",
+    "density": "Table 3 / Density(g/cm^3)",
+    "heat_capacity": "Table 4 / cp, J·g^-1·K^-1"
+   },
+   "values": [
+    [
+     "typed",
+     "P1",
+     "conductivity",
+     "0.086",
+     null,
+     "0.086"
+    ],
+    [
+     "typed",
+     "P1",
+     "density",
+     "143",
+     null,
+     "0.143"
+    ],
+    [
+     "typed",
+     "P1",
+     "heat_capacity",
+     "1310",
+     null,
+     "1.31"
+    ]
+   ]
+  },
+  "contact-PW1": {
+   "doi": "10.3390/polym13121987",
+   "article": "cache/raw/epmc/PMC8235355.xml",
+   "article_b3": "fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c",
+   "file": "annex/fchem-rung-meso/tests/thermal_cli.rs",
+   "places": {
+    "conductivity": "Table 4 / λ, W·m^-1·K^-1",
+    "density": "Table 3 / Density(g/cm^3)",
+    "heat_capacity": "Table 4 / cp, J·g^-1·K^-1"
+   },
+   "values": [
+    [
+     "typed",
+     "PW1",
+     "conductivity",
+     "0.066",
+     null,
+     "0.066"
+    ],
+    [
+     "typed",
+     "PW1",
+     "density",
+     "84",
+     null,
+     "0.084"
+    ],
+    [
+     "typed",
+     "PW1",
+     "heat_capacity",
+     "2920",
+     null,
+     "2.92"
+    ]
+   ]
+  },
+  "scan-TD-CA": {
+   "doi": "10.3390/ma6104758",
+   "article": "cache/raw/epmc/PMC5452832.xml",
+   "article_b3": "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c",
+   "file": "docs/lab-notebook/thermal-memory/extension/witness.py",
+   "places": {
+    "melting_onset": "Table 5 / Melting / Onset temperature (°C)",
+    "melting_peak": "Table 5 / Melting / Peak temperature (°C)",
+    "melting_end": "Table 5 / Melting / End temperature (°C)",
+    "freezing_onset": "Table 5 / Solidification / Onset temperature (°C)",
+    "freezing_peak": "Table 5 / Solidification / Peak temperature (°C)",
+    "freezing_end": "Table 5 / Solidification / End temperature (°C)"
+   },
+   "values": [
+    [
+     "typed",
+     "TD-CA",
+     "melting_onset",
+     "19.13",
+     null,
+     "19.13"
+    ],
+    [
+     "typed",
+     "TD-CA",
+     "melting_peak",
+     "22.74",
+     null,
+     "22.74"
+    ],
+    [
+     "typed",
+     "TD-CA",
+     "melting_end",
+     "25.49",
+     null,
+     "25.49"
+    ],
+    [
+     "typed",
+     "TD-CA",
+     "freezing_onset",
+     "13.32",
+     null,
+     "13.32"
+    ],
+    [
+     "typed",
+     "TD-CA",
+     "freezing_peak",
+     "11.93",
+     null,
+     "11.93"
+    ],
+    [
+     "typed",
+     "TD-CA",
+     "freezing_end",
+     "10.63",
+     null,
+     "10.63"
+    ]
+   ]
+  },
+  "scan-TD-LA": {
+   "doi": "10.3390/ma6104758",
+   "article": "cache/raw/epmc/PMC5452832.xml",
+   "article_b3": "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c",
+   "file": "docs/lab-notebook/thermal-memory/extension/witness.py",
+   "places": {
+    "melting_onset": "Table 5 / Melting / Onset temperature (°C)",
+    "melting_peak": "Table 5 / Melting / Peak temperature (°C)",
+    "melting_end": "Table 5 / Melting / End temperature (°C)",
+    "freezing_onset": "Table 5 / Solidification / Onset temperature (°C)",
+    "freezing_peak": "Table 5 / Solidification / Peak temperature (°C)",
+    "freezing_end": "Table 5 / Solidification / End temperature (°C)"
+   },
+   "values": [
+    [
+     "typed",
+     "TD-LA",
+     "melting_onset",
+     "24.40",
+     null,
+     "24.40"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "melting_peak",
+     "26.59",
+     null,
+     "26.59"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "melting_end",
+     "27.91",
+     null,
+     "27.91"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_onset",
+     "24.43",
+     null,
+     "24.43"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_peak",
+     "21.94",
+     null,
+     "21.94"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_end",
+     "18.65",
+     null,
+     "18.65"
+    ]
+   ]
+  },
+  "scan-TD-MA": {
+   "doi": "10.3390/ma6104758",
+   "article": "cache/raw/epmc/PMC5452832.xml",
+   "article_b3": "f7c75b17c84224202aac2a5e470bdee5a8896e17d1138e77847cce3023d9a93c",
+   "file": "docs/lab-notebook/thermal-memory/extension/witness.py",
+   "places": {
+    "melting_onset": "Table 5 / Melting / Onset temperature (°C)",
+    "melting_peak": "Table 5 / Melting / Peak temperature (°C)",
+    "melting_end": "Table 5 / Melting / End temperature (°C)",
+    "freezing_onset": "Table 5 / Solidification / Onset temperature (°C)",
+    "freezing_peak": "Table 5 / Solidification / Peak temperature (°C)",
+    "freezing_end": "Table 5 / Solidification / End temperature (°C)"
+   },
+   "values": [
+    [
+     "typed",
+     "TD-MA",
+     "melting_onset",
+     "34.45",
+     null,
+     "34.45"
+    ],
+    [
+     "typed",
+     "TD-MA",
+     "melting_peak",
+     "36.46",
+     null,
+     "36.46"
+    ],
+    [
+     "typed",
+     "TD-MA",
+     "melting_end",
+     "38.05",
+     null,
+     "38.05"
+    ],
+    [
+     "typed",
+     "TD-MA",
+     "freezing_onset",
+     "31.98",
+     null,
+     "31.98"
+    ],
+    [
+     "typed",
+     "TD-MA",
+     "freezing_peak",
+     "30.51",
+     null,
+     "30.51"
+    ],
+    [
+     "typed",
+     "TD-MA",
+     "freezing_end",
+     "29.43",
+     null,
+     "29.43"
+    ]
+   ]
+  },
+  "scan-TD-LA-2016": {
+   "doi": "10.3390/ma9110896",
+   "article": "cache/raw/epmc/PMC5457220.xml",
+   "article_b3": "e42269d7dcc81b117cede07c8be51da263b9381a4fb12e801dcea81ab3cbbc4a",
+   "file": "docs/lab-notebook/thermal-memory/extension/witness.py",
+   "places": {
+    "melting_onset": "Table 4 / Phase Change Point (°C) / Melting / Onset",
+    "melting_peak": "Table 4 / Phase Change Point (°C) / Melting / Peak",
+    "melting_end": "Table 4 / Phase Change Point (°C) / Melting / End",
+    "freezing_onset": "Table 4 / Phase Change Point (°C) / Freezing / Onset",
+    "freezing_peak": "Table 4 / Phase Change Point (°C) / Freezing / Peak",
+    "freezing_end": "Table 4 / Phase Change Point (°C) / Freezing / End"
+   },
+   "values": [
+    [
+     "typed",
+     "TD-LA",
+     "melting_onset",
+     "24.2",
+     null,
+     "24.2"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "melting_peak",
+     "26.5",
+     null,
+     "26.5"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "melting_end",
+     "28.8",
+     null,
+     "28.8"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_onset",
+     "24.8",
+     null,
+     "24.8"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_peak",
+     "22",
+     null,
+     "22"
+    ],
+    [
+     "typed",
+     "TD-LA",
+     "freezing_end",
+     "19.9",
+     null,
+     "19.9"
+    ]
+   ]
+  }
+ }
+}
