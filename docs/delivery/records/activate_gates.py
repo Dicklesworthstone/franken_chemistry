@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Run the M0 gates at one revision and write the receipts `check-gates` reuses (BD-063.11; plan §49.3 rule 2).
+
+    activate_gates.py run --out DIR [--gate ID]...     on a Linux worker, with FCHEM_GIT_REV set
+    activate_gates.py record DIR/activation.json...    in a clean checkout of that revision; add --apply to write
+    activate_gates.py --test
+
+`run` takes each gate's planted and honest tests from the registry `fchem-liveness` prints, runs exactly those tests
+under strace, and lets `fchem-liveness` judge the captures. Split the gates over several runs to stay under an hour.
+`record` writes `docs/delivery/BD-063/receipts/<gate>.json` and the gate's `gate_evidence` row, but only for a gate
+whose every arm is live, whose traces are complete, and which read nothing outside its entry in
+`registries/gate_inputs.toml`. Every other gate is listed with the reason and keeps its old row.
+
+What a receipt does NOT prove: that the plan's planted defects are the right ones, that the tests read nothing through
+a call strace was not asked to report, or anything about another ISA or host class.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+RECEIPTS = "docs/delivery/BD-063/receipts"
+CLAIMS = "fchem-claims.json"
+BUNDLE = "G-RUNG-01"
+FEATURES = {"fchem-vv": ["--features", "gauntlet"]}
+RUNNER = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"
+# The calls `xtask dsr-qualify` traces (TRACED_CALLS in xtask/src/dsr/qualify.rs), and the exits that show an end.
+CALLS = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx"
+SYSTEM = ("/usr/", "/lib/", "/lib64/", "/etc/", "/proc/", "/dev/", "/sys/", "/bin/", "/sbin/", "/run/", "/var/", "/tmp/")
+
+LINE = re.compile(r"^(\d+)\s+(.*)$")
+CALL = re.compile(r"^(\w+)\((.*)\)\s+=\s+(-?\d+)(?:<(.*?)>)?(?:\s+([A-Z]+)\b.*)?$")
+PATH_ARG = re.compile(r'^(?:(AT_FDCWD|\d+)(?:<(.*?)>)?,\s*)?"((?:[^"\\]|\\.)*)"')
+
+
+class TraceError(Exception):
+    """The trace cannot show what the test read."""
+
+
+def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
+    """Absolute paths by how they were used: `file` read, `dir` listed, `stat` inspected, `absent` looked for.
+
+    Refuses a trace that does not start the test binary, or in which some process has no recorded end: what is missing
+    from such a trace shows nothing.
+    """
+    used: dict[str, set[str]] = {"file": set(), "dir": set(), "stat": set(), "absent": set()}
+    begun: dict[str, str] = {}
+    where: dict[str, str] = {}
+    pids, ended, started = set(), set(), False
+    for raw in text.splitlines():
+        m = LINE.match(raw)
+        if not m:
+            raise TraceError(f"unreadable line: {raw[:120]}")
+        pid, rest = m.groups()
+        if not pids:
+            where[pid] = cwd
+        pids.add(pid)
+        if rest.startswith("+++ "):
+            ended.add(pid)
+            continue
+        if rest.startswith("--- "):
+            continue
+        if rest.endswith("<unfinished ...>"):
+            begun[pid] = rest[: -len("<unfinished ...>")].rstrip()
+            continue
+        r = re.match(r"^<\.\.\. \w+ resumed>(.*)$", rest)
+        if r:
+            if pid not in begun:
+                raise TraceError(f"a call resumed that never began: {raw[:120]}")
+            rest = begun.pop(pid) + r[1]
+        c = CALL.match(rest)
+        if not c:
+            if rest.endswith("= ?"):  # the process ended inside the call
+                continue
+            raise TraceError(f"unreadable call: {raw[:160]}")
+        name, args, ret, fd_path, errno = c.groups()
+        if name == "fchdir":
+            to = re.match(r"^\d+<(.*)>$", args)
+            if to and ret == "0":
+                where[pid] = to[1]
+            continue
+        a = PATH_ARG.match(args)
+        if not a:
+            continue  # a call on an open descriptor or a null path names nothing new
+        base, base_path, path = a.groups()
+        path = re.sub(r"\\([0-7]{1,3})", lambda o: chr(int(o[1], 8)), path).replace('\\"', '"').replace("\\\\", "\\")
+        if path == "" and base_path:
+            continue  # AT_EMPTY_PATH: the descriptor itself, already recorded when it was opened
+        if not path.startswith("/"):
+            start = base_path or where.get(pid) if base in (None, "AT_FDCWD") else base_path
+            if not start:
+                raise TraceError(f"a relative path with no known directory: {raw[:160]}")
+            path = f"{start}/{path}"
+        path = os.path.normpath(path)
+        ok = not ret.startswith("-")
+        if name == "chdir":
+            if ok:
+                where[pid] = path
+            continue
+        if name in ("execve", "execveat") and ok and os.path.basename(path) == os.path.basename(exe):
+            started = True
+        if not ok:
+            if errno in ("ENOENT", "ENOTDIR"):
+                used["absent"].add(path)
+            continue
+        if name.startswith("open"):
+            kind = "dir" if "O_DIRECTORY" in args else "file"
+            used[kind].update({path, fd_path or path})
+        elif name in ("execve", "execveat"):
+            used["file"].add(path)
+        else:
+            used["stat"].add(path)
+    if not started:
+        raise TraceError(f"the trace never starts {os.path.basename(exe)}")
+    if pids - ended:
+        raise TraceError(f"no recorded end for {len(pids - ended)} of {len(pids)} processes")
+    return used
+
+
+def compiled_from(dep_info: str, root: str) -> set[str]:
+    """The sources rustc read to build a test binary, from the dependency file it writes beside the binary.
+
+    A gate that only computes opens no file while it runs; these are then its whole observed input.
+    """
+    names = (line[:-1].replace("\\ ", " ") for line in dep_info.splitlines() if line.endswith(":") and line[0] not in "# ")
+    found = {os.path.normpath(os.path.join(root, n)) for n in names}
+    if not found:
+        raise TraceError("the compiler's dependency file names no source")
+    return found
+
+
+def classify(used: dict[str, set[str]], root: str, target: str, homes: list[str]) -> dict[str, list[str]]:
+    """Repository paths (a directory ends in `/`), and paths outside it that are neither system, tool nor build output.
+
+    A `stat` of a directory is dropped: every canonicalized path inspects its own ancestors.
+    """
+    inside, outside = set(), set()
+    for kind, paths in used.items():
+        for p in paths:
+            if p == target or p.startswith(target + "/"):
+                continue
+            if p == root or p.startswith(root + "/"):
+                is_dir = kind == "dir" or os.path.isdir(p)
+                if kind == "stat" and is_dir:
+                    continue
+                inside.add((os.path.relpath(p, root) + ("/" if is_dir else "")))
+            elif not (p + "/").startswith(SYSTEM + tuple(h.rstrip("/") + "/" for h in homes)):
+                if kind in ("file", "dir"):
+                    outside.add(p)
+    return {"reads": sorted(inside), "outside": sorted(outside)}
+
+
+def registry(lines: list[str]) -> dict[str, list[dict]]:
+    """Each gate's arms, from the listing `fchem-liveness` prints."""
+    arms: dict[str, list[dict]] = {}
+    for r in map(json.loads, lines):
+        if r["stage"] == "registry/list":
+            tests = [t for t in (r["planted_test"], r["honest_test"]) if t]
+            arms.setdefault(r["gate"], []).append({"arm": r["arm"], "planted": r["planted_test"], "tests": tests})
+    return arms
+
+
+def split_test(locator: str) -> tuple[str, str, str]:
+    """`crate/tests/x.rs::a::b` → (crate, cargo target flag, libtest name)."""
+    file, name = locator.split("::", 1)
+    crate, rel = file.split("/", 1)
+    return crate, ("--lib" if rel.startswith("src/") else f"--test={pathlib.PurePath(rel).stem}"), name
+
+
+def liveness(captures: list[pathlib.Path]) -> list[str]:
+    cmd = ["cargo", "run", "--quiet", "--locked", "-j", "2", "-p", "fchem-vv", *FEATURES["fchem-vv"],
+           "--bin", "fchem-liveness", "--", *map(str, captures)]
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if p.returncode not in (0, 1, 3):  # 1 and 3 report gates that are red or did not run, M1 gates included
+        sys.exit(f"fchem-liveness exited {p.returncode}: {p.stderr[-2000:]}")
+    return [line for line in p.stdout.splitlines() if line.startswith("{")]
+
+
+def trace_one(argv: list[str]) -> None:
+    """Cargo's test runner: start one test binary under strace."""
+    out = pathlib.Path(os.environ["FCHEM_TRACE_DIR"]) / f"{pathlib.Path(argv[0]).name}.trace"
+    note = {"exe": argv[0], "cwd": os.getcwd()}
+    out.with_suffix(".json").write_text(json.dumps(note), encoding="utf-8")
+    os.execvp("strace", ["strace", "-f", "-y", "-o", str(out), "-e", CALLS, "--", *argv])
+
+
+def run(out: pathlib.Path, only: list[str]) -> int:
+    rev = os.environ.get("FCHEM_GIT_REV", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", rev) or sys.platform != "linux":
+        sys.exit("run needs FCHEM_GIT_REV (40 lowercase hex) and a Linux host")
+    wanted = set(only) or set(json.loads((ROOT / CLAIMS).read_text(encoding="utf-8"))["gate_evidence"])
+    arms = registry(liveness([]))
+    if wanted - set(arms):
+        sys.exit(f"no registered arms for {sorted(wanted - set(arms))}")
+    meta = json.loads(subprocess.check_output(["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=ROOT))
+    target = meta["target_directory"]
+    scratch = pathlib.Path(target) / "gate-traces" / rev[:12]
+    out.mkdir(parents=True, exist_ok=True)
+    home = os.path.expanduser("~")
+    homes = [os.environ.get("CARGO_HOME", f"{home}/.cargo"), os.environ.get("RUSTUP_HOME", f"{home}/.rustup")]
+    gates, captures = {}, []
+    for gate in sorted(wanted):
+        by_crate: dict[str, tuple[set[str], set[str]]] = {}
+        for t in {t for a in arms[gate] for t in a["tests"]}:
+            crate, flag, name = split_test(t)
+            flags, names = by_crate.setdefault(crate, (set(), set()))
+            flags.add(flag)
+            names.add(name)
+        reads, outside, problems = set(), set(), []
+        for crate, (flags, names) in sorted(by_crate.items()):
+            traces = scratch / gate / crate
+            traces.mkdir(parents=True, exist_ok=True)
+            for old in traces.iterdir():
+                old.rename(old.with_name(old.name + ".old"))  # a stale trace must not stand in for a missing one
+            # `--lib` always runs: its header is what ties the integration-test sections to this crate.
+            cmd = ["cargo", "test", "--locked", "-j", "2", "--no-fail-fast", "-p", crate, *FEATURES.get(crate, []),
+                   *sorted(flags | {"--lib"}), "--", "--exact", *sorted(names)]
+            env = {**os.environ, "FCHEM_TRACE_DIR": str(traces),
+                   RUNNER: f"{sys.executable} -I {pathlib.Path(__file__).resolve()} trace-one"}
+            p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            capture = out / f"{gate}.{crate}.txt"
+            capture.write_text(p.stdout, encoding="utf-8")
+            captures.append(capture)
+            if p.returncode:
+                problems.append(f"{crate}: cargo test exited {p.returncode}")
+            notes = sorted(traces.glob("*.json"))
+            if len(notes) != len(flags | {"--lib"}):
+                problems.append(f"{crate}: {len(notes)} traced binaries, expected {len(flags | {'--lib'})}")
+            for note in notes:
+                n = json.loads(note.read_text(encoding="utf-8"))
+                try:
+                    used = parse_trace(note.with_suffix(".trace").read_text(encoding="utf-8", errors="replace"), n["exe"], n["cwd"])
+                    used["file"] |= compiled_from(pathlib.Path(n["exe"] + ".d").read_text(encoding="utf-8"), str(ROOT))
+                    found = classify(used, str(ROOT), target, homes)
+                except (OSError, TraceError) as e:
+                    problems.append(f"{crate}: {note.stem}: {e}")
+                    continue
+                reads.update(found["reads"])
+                outside.update(found["outside"])
+        gates[gate] = {"arms": arms[gate], "reads": sorted(reads), "outside": sorted(outside), "problems": problems}
+        print(f"{gate}: {len(reads)} repository paths read, {len(outside)} outside, {problems or 'no problems'}", flush=True)
+    log = liveness(captures)
+    (out / "liveness.jsonl").write_text("\n".join(log) + "\n", encoding="utf-8")
+    for r in map(json.loads, log):
+        kind, _, rest = r["stage"].partition("/")
+        if kind == "liveness" and rest.startswith("gate/") and rest[5:] in gates:
+            gates[rest[5:]]["state"] = r["state"]
+    env = {"isa": os.uname().machine, "host_class": "rch-linux"}
+    doc = {"schema": "fchem-gate-activation-v1", "revision": rev, "date": datetime.date.today().isoformat(), "env": env, "gates": gates}
+    (out / "activation.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    live = sum(g.get("state") == "live" for g in gates.values())
+    print(f"{live} of {len(gates)} gates live at {rev}")
+    return 0 if live == len(gates) else 1
+
+
+def why_not(gate: dict, covers) -> str | None:
+    """The reason a gate gets no receipt, or None."""
+    if gate.get("state") != "live":
+        return f"not live: {gate.get('state')}"
+    if gate["problems"]:
+        return "; ".join(gate["problems"])
+    if not gate["reads"]:
+        return "the trace shows no repository read"
+    if gate["outside"]:
+        return "reads outside the repository: " + ", ".join(gate["outside"][:5])
+    undeclared = [r for r in gate["reads"] if not covers(r)]
+    if undeclared:
+        return f"{len(undeclared)} undeclared: " + ", ".join(undeclared[:8])
+    return None
+
+
+def merge(docs: list[dict]) -> dict:
+    """One activation from several `run --gate` parts: same revision and environment, no gate in two of them."""
+    for d in docs[1:]:
+        if any(d[k] != docs[0][k] for k in ("schema", "revision", "env")):
+            sys.exit("the activations differ in schema, revision or environment")
+    gates = [g for d in docs for g in d["gates"]]
+    if len(gates) != len(set(gates)):
+        sys.exit(f"in more than one activation: {sorted({g for g in gates if gates.count(g) > 1})}")
+    return {**docs[0], "gates": {g: {**v, "date": d["date"]} for d in docs for g, v in d["gates"].items()}}
+
+
+def record(paths: list[pathlib.Path], apply: bool) -> int:
+    sys.path.insert(0, str(HERE))
+    import verify_index as vi
+
+    doc = merge([json.loads(p.read_text(encoding="utf-8")) for p in paths])
+    rev = doc["revision"]
+    git = lambda *a: subprocess.check_output(["git", *a], cwd=ROOT, text=True).strip()
+    if git("rev-parse", "HEAD") != rev or git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit(f"record needs a clean checkout of {rev}")
+    decls, cache = vi.parse_gate_inputs(ROOT / vi.GATE_INPUTS_PATH), {}
+    text = (ROOT / CLAIMS).read_text(encoding="utf-8")
+    claims = json.loads(text)
+    head, tail = text.rsplit('\n  "gate_evidence": ', 1)
+    one_line = lambda m: "[" + " ".join(m[1].split()) + "]"  # the file keeps a list of strings on one line
+    render = lambda e: re.sub(r"\[([^\]]*)\]", one_line, json.dumps(e, indent=2, sort_keys=True)).replace("\n", "\n  ") + "\n}\n"
+    if render(claims["gate_evidence"]) != tail:
+        sys.exit(f"{CLAIMS}: gate_evidence is not in its usual form; not rewriting it")
+    written, held = {}, {}
+    for gate, g in sorted(doc["gates"].items()):
+        decl = decls.get(gate)
+        why = why_not(g, lambda r: vi._covers(decl, r)) if decl else "declares no inputs"
+        if not why and (missing := vi.undeclared_build_inputs(ROOT, decl)):
+            why = "compiles undeclared inputs: " + ", ".join(sorted(missing)[:5])
+        if not why and any(doc["env"].get(k) != v for k, v in decl["env"].items()):
+            why = f"ran on {doc['env']}, declared {decl['env']}"
+        if why:
+            held[gate] = why
+            continue
+        body = json.dumps({
+            "schema": vi.RECEIPT_SCHEMA, "gate": gate, "row": gate, "revision": rev, "digest_version": vi.DIGEST_VERSION,
+            "digests": vi.compute_exec_digests(ROOT, decl, cache), "observed_reads": g["reads"], "env": doc["env"],
+            "outcomes": {"planted": "FAIL", "honest": "PASS"}, "tested_subject": None, "target_subject": None,
+            "oc_envelope": None,
+        }, indent=1) + "\n"
+        written[f"{RECEIPTS}/{gate}.json"] = body
+        fresh = {"commit": rev, "date": g["date"], "artefact_digest": vi.b3_bytes(body.encode()),
+                 "last_run": f"receipt:{RECEIPTS}/{gate}.json", "planted_outcome": "FAIL", "honest_outcome": "PASS",
+                 "outcome": "PASS", "method": "measured"}
+        row = claims["gate_evidence"].setdefault(gate, {})
+        row.update(fresh)
+        if gate == BUNDLE:
+            row["round_trip"].update(fresh)
+    for gate, why in held.items():
+        print(f"no receipt: {gate}: {why}")
+    print(f"{len(written)} receipts, {len(held)} held back, at {rev}{'' if apply else ' (dry run; --apply writes them)'}")
+    if apply:
+        (ROOT / RECEIPTS).mkdir(parents=True, exist_ok=True)
+        for rel, body in written.items():
+            (ROOT / rel).write_text(body, encoding="utf-8")
+        (ROOT / CLAIMS).write_text(head + '\n  "gate_evidence": ' + render(claims["gate_evidence"]), encoding="utf-8")
+    return 1 if held else 0
+
+
+def self_test() -> int:
+    exe, cwd = "/w/target/debug/deps/t-0abc", "/w/crates/a"
+    first = f'10 execve("{exe}", ["t"], 0x7f /* 9 vars */) = 0\n'
+    end = "10 +++ exited with 0 +++\n"
+    honest = first + (
+        '10 openat(AT_FDCWD</w/crates/a>, "../../data/x.toml", O_RDONLY|O_CLOEXEC) = 3</w/data/x.toml>\n'
+        '10 openat(AT_FDCWD</w/crates/a>, "/w/registries", O_RDONLY|O_CLOEXEC|O_DIRECTORY) = 3</w/registries>\n'
+        '10 newfstatat(3</w/registries>, "", {st_mode=S_IFDIR|0755, st_size=4096, ...}, AT_EMPTY_PATH) = 0\n'
+        '10 statx(AT_FDCWD</w/crates/a>, "/w/gone.toml", AT_STATX_SYNC_AS_STAT, STATX_ALL, 0x7ffc) = -1 ENOENT (No such file or directory)\n'
+        '10 openat(AT_FDCWD</w/crates/a>, "/w/target/tmp/o", O_WRONLY|O_CREAT|O_CLOEXEC, 0666) = 4</w/target/tmp/o>\n'
+        '10 openat(AT_FDCWD</w/crates/a>, "/usr/lib/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/libc.so.6>\n'
+        '10 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED} ---\n'
+        '11 openat(AT_FDCWD</w>, "a b", O_RDONLY <unfinished ...>\n'
+        '10 readlink("/w/link", 0x7ffd, 4095) = -1 EINVAL (Invalid argument)\n'
+        '11 <... openat resumed>) = 3</w/a b>\n'
+        '11 +++ exited with 0 +++\n') + end
+    see = lambda t: classify(parse_trace(t, exe, cwd), "/w", "/w/target", ["/h/.cargo"])
+    failures = []
+
+    def check(name, got, want):
+        if got != want:
+            failures.append(f"{name}: got {got!r}, want {want!r}")
+
+    def refuses(name, text, needle):
+        try:
+            got = see(text)
+        except TraceError as e:
+            got = str(e)
+        if not (isinstance(got, str) and needle in got):
+            failures.append(f"{name}: got {got!r}, want a refusal naming {needle!r}")
+
+    check("reads", see(honest), {"reads": ["a b", "data/x.toml", "gone.toml", "registries/"], "outside": []})
+    refuses("empty trace", "", "never starts")
+    refuses("another binary", honest.replace("t-0abc", "u-0abc"), "never starts")
+    refuses("cut short", honest[: -len(end)], "no recorded end")
+    refuses("child still running", honest.replace("11 +++ exited with 0 +++\n", ""), "no recorded end")
+    refuses("unknown directory", honest.replace("AT_FDCWD</w>", "AT_FDCWD"), "no known directory")
+    refuses("garbled", honest.replace("= 3</w/data/x.toml>", ""), "unreadable call")
+    check("outside", see(honest.replace("/usr/lib/libc.so.6", "/w2/secret"))["outside"], ["/w2/secret"])
+
+    dep_info = "/w/target/debug/deps/t-0abc: crates/a/src/lib.rs a\\ b\n\ncrates/a/src/lib.rs:\na\\ b:\n\n# env-dep:X=y:\n"
+    check("compiled sources", compiled_from(dep_info, "/w"), {"/w/crates/a/src/lib.rs", "/w/a b"})
+    try:
+        failures.append(f"an empty dependency file: got {compiled_from('', '/w')!r}")
+    except TraceError:
+        pass
+    part = lambda gate, **kw: {"schema": "s", "revision": "r", "env": {}, "date": "d", "gates": {gate: {"state": "live"}}, **kw}
+    check("two parts", sorted(merge([part("A"), part("B", date="e")])["gates"].items()),
+          [("A", {"state": "live", "date": "d"}), ("B", {"state": "live", "date": "e"})])
+    for name, second in [("the same gate twice", part("A")), ("two revisions", part("B", revision="q")), ("two hosts", part("B", env={"isa": "x"}))]:
+        try:
+            failures.append(f"{name}: merged into {merge([part('A'), second])!r}")
+        except SystemExit:
+            pass
+
+    covers = lambda r: r.startswith(("data/", "registries/"))
+    good = {"state": "live", "problems": [], "reads": ["data/x.toml", "registries/"], "outside": []}
+    check("a good gate", why_not(good, covers), None)
+    for name, change, needle in [
+        ("a red gate", {"state": "red(planted-failed)"}, "not live"), ("a gate that did not run", {"state": None}, "not live"),
+        ("a failed run", {"problems": ["a: cargo test exited 101"]}, "exited 101"), ("no reads", {"reads": []}, "no repository read"),
+        ("an undeclared read", {"reads": ["data/x.toml", "crates/b/src/lib.rs"]}, "crates/b/src/lib.rs"),
+        ("a read elsewhere", {"outside": ["/w2/secret"]}, "/w2/secret"),
+    ]:
+        if needle not in str(why_not({**good, **change}, covers)):
+            failures.append(f"{name}: accepted or misreported: {why_not({**good, **change}, covers)!r}")
+    check("a unit test", split_test("a/src/p.rs::p::t::x"), ("a", "--lib", "p::t::x"))
+    check("an integration test", split_test("a/tests/g.rs::x"), ("a", "--test=g", "x"))
+    print("\n".join(failures) or "activate_gates: all self-tests pass")
+    return 1 if failures else 0
+
+
+def main() -> int:
+    if sys.argv[1:2] == ["trace-one"]:
+        trace_one(sys.argv[2:])
+    if sys.argv[1:] == ["--test"]:
+        return self_test()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--out", type=pathlib.Path, required=True)
+    r.add_argument("--gate", action="append", default=[])
+    c = sub.add_parser("record")
+    c.add_argument("activation", type=pathlib.Path, nargs="+")
+    c.add_argument("--apply", action="store_true")
+    args = ap.parse_args()
+    return run(args.out.resolve(), args.gate) if args.cmd == "run" else record(args.activation, args.apply)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
