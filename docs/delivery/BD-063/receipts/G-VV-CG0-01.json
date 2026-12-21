@@ -1,0 +1,49 @@
+{
+ "schema": "franken-chemistry-gate-receipt-v1",
+ "gate": "G-VV-CG0-01",
+ "row": "G-VV-CG0-01",
+ "revision": "d4485410811d0fc6e23c526d6300b912687407d3",
+ "digest_version": "fchem-exec-input-v1",
+ "digests": {
+  "dependency": "b3:f520ffd474af25e29bc6641e05f74ed7656fc59dad7a0eb87b26e3c6ce7dd5e8",
+  "policy": "b3:9c251ec08f178e4f6d595c0a4d7d748cabbbd0303ddf53db4a011ab5e6e4da6e",
+  "obligation": "b3:368db3cb105275a4687bf0c616884b0d149c119cb500cd484322f5056edca758",
+  "fixture": "b3:861a65510844444c8fb6b0d3221af2b8d14c1ed73631caed54090abdd200f468",
+  "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
+ },
+ "observed_reads": [
+  "crates/fchem-formula/src/conservation.rs",
+  "crates/fchem-formula/src/conservation/crnt.rs",
+  "crates/fchem-formula/src/lib.rs",
+  "crates/fchem-formula/src/matrix.rs",
+  "crates/fchem-formula/src/stoichiometry.rs",
+  "crates/fchem-formula/tests/cg0_01.rs",
+  "crates/fchem-formula/tests/support/mod.rs",
+  "crates/fchem-polymer/src/ambiguity/identity.rs",
+  "crates/fchem-polymer/src/ambiguity/linear.rs",
+  "crates/fchem-polymer/src/ambiguity/mod.rs",
+  "crates/fchem-polymer/src/architecture.rs",
+  "crates/fchem-polymer/src/bigsmiles.rs",
+  "crates/fchem-polymer/src/lib.rs",
+  "crates/fchem-polymer/src/microstructure.rs",
+  "crates/fchem-polymer/src/mwd.rs",
+  "crates/fchem-polymer/src/network.rs",
+  "crates/fchem-polymer/src/polymer.rs",
+  "crates/fchem-polymer/src/record.rs",
+  "crates/fchem-polymer/src/refusal.rs",
+  "crates/fchem-polymer/src/spec.rs",
+  "crates/fchem-polymer/tests/cg0_01_polymer.rs",
+  "crates/fchem-polymer/tests/support/mod.rs"
+ ],
+ "env": {
+  "host_class": "rch-linux",
+  "isa": "x86_64"
+ },
+ "outcomes": {
+  "planted": "FAIL",
+  "honest": "PASS"
+ },
+ "tested_subject": null,
+ "target_subject": null,
+ "oc_envelope": null
+}

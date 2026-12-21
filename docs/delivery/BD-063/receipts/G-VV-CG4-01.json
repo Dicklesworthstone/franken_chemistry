@@ -1,0 +1,51 @@
+{
+ "schema": "franken-chemistry-gate-receipt-v1",
+ "gate": "G-VV-CG4-01",
+ "row": "G-VV-CG4-01",
+ "revision": "d4485410811d0fc6e23c526d6300b912687407d3",
+ "digest_version": "fchem-exec-input-v1",
+ "digests": {
+  "dependency": "b3:1ea681569ba9d6f1d9c5769f02c00029db18be4d1a10440eaca2769007a30e3b",
+  "policy": "b3:9c251ec08f178e4f6d595c0a4d7d748cabbbd0303ddf53db4a011ab5e6e4da6e",
+  "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
+  "fixture": "b3:e1387bca6a9f25f1eb237123a215c7894e88c088af9e3af01b6de2d09cc1b881",
+  "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
+ },
+ "observed_reads": [
+  "crates/fchem-runtime/src/budget.rs",
+  "crates/fchem-runtime/src/budget/kernel.rs",
+  "crates/fchem-runtime/src/campaign.rs",
+  "crates/fchem-runtime/src/checkpoint.rs",
+  "crates/fchem-runtime/src/currency/accounting.rs",
+  "crates/fchem-runtime/src/currency/allocator.rs",
+  "crates/fchem-runtime/src/currency/measure.rs",
+  "crates/fchem-runtime/src/currency/mod.rs",
+  "crates/fchem-runtime/src/enter.rs",
+  "crates/fchem-runtime/src/envelope.rs",
+  "crates/fchem-runtime/src/envelope/threads.rs",
+  "crates/fchem-runtime/src/error.rs",
+  "crates/fchem-runtime/src/host.rs",
+  "crates/fchem-runtime/src/lab.rs",
+  "crates/fchem-runtime/src/lib.rs",
+  "crates/fchem-runtime/src/lineage.rs",
+  "crates/fchem-runtime/src/profile.rs",
+  "crates/fchem-runtime/src/profile/reserve.rs",
+  "crates/fchem-runtime/src/region.rs",
+  "crates/fchem-runtime/tests/common/intervals.rs",
+  "crates/fchem-runtime/tests/common/journey.rs",
+  "crates/fchem-runtime/tests/common/mod.rs",
+  "crates/fchem-runtime/tests/common/null.rs",
+  "crates/fchem-runtime/tests/lab_cg4_01.rs"
+ ],
+ "env": {
+  "host_class": "rch-linux",
+  "isa": "x86_64"
+ },
+ "outcomes": {
+  "planted": "FAIL",
+  "honest": "PASS"
+ },
+ "tested_subject": null,
+ "target_subject": null,
+ "oc_envelope": null
+}
