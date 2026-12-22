@@ -789,6 +789,31 @@ class PulseTests(unittest.TestCase):
         self.assertEqual(error["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
         self.assertNotIn("command", error)
 
+    def test_preparation_reuse_keeps_inventory_and_stiffness_budget(self):
+        v = dict(binary(), age_s=.1)
+        rates = np.array([[0.], [0.], [log(.1)], [0.]])
+        schedule = np.array(v["plates_s_K_K"][:2]).T
+        prepared = {}
+
+        def run(a, cache):
+            return api["solve"](v, dict(a=a, b=50), False, rates, schedule, preparations=cache)
+
+        first = run(50, prepared)
+        self.assertEqual(len(prepared), 1)
+        key = next(iter(prepared))
+        base, calls = prepared[key]
+        self.assertGreater(calls, 0)
+        self.assertTrue(base.flags.owndata)
+        self.assertEqual(run(50, prepared), first)
+        different = run(45, prepared)
+        self.assertEqual(len(prepared), 2)
+        self.assertEqual(different, run(45, None))
+        self.assertNotEqual(first["knots"][0]["extent_mol_kg"], different["knots"][0]["extent_mol_kg"])
+        # Plant an exhausted preparation. The first heating evaluation must refuse.
+        prepared[key] = (base, 50_000)
+        with self.assertRaisesRegex(ValueError, "50000 kinetic evaluations"):
+            run(50, prepared)
+
     def test_hold_search_matches_every_standalone_program(self):
         ends = [150, 180, 200]
         v = pulse_study()

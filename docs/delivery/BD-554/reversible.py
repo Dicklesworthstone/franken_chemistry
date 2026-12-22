@@ -283,7 +283,7 @@ def _film_jacobian(col, forward_slope, kr, thermal_slope=None, dh=None):
     return jac
 
 
-def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None):
+def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparations=None):
     col, (a, b), weight = column(study, grams, pooled)
     n = col.n
     fa, fb = [p["functionality"] for p in study["precursors"]]
@@ -317,13 +317,24 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None):
     # Preparation is isothermal, starting from separate unreacted feeds.
     base = np.zeros((len(dh), n))
     age = study["age_s"]
-    if age:
+    # Before the plate program starts, the isothermal IVP depends only on
+    # the rates, age, initial temperatures and site inventories. Keep the
+    # two layouts separate and charge the same work to every candidate.
+    key = None
+    if age and preparations is not None:
+        key = (pooled, age, rates.tobytes(), col.t.tobytes(), a.tobytes(), b.tobytes())
+    if key is not None and key in preparations:
+        base, calls = preparations[key]
+    elif age:
         cold = solve_ivp(lambda s, y: kinetics(col.t, y.reshape(base.shape)).ravel(),
                          (0., age), base.ravel(), method=_FilmBDF, rtol=1e-10, atol=1e-13,
                          jac=lambda s, y: kinetics(col.t, y.reshape(base.shape), jacobian=True, isothermal=True))
         check(cold.success, f"unresolved isothermal preparation: {cold.message}")
         feasible(cold.y.reshape(len(dh), n, -1))
         base = cold.y[:, -1].reshape(base.shape)
+        if key is not None:
+            # Retain only the endpoint, never the solver's entire trajectory.
+            preparations[key] = (base.copy(), calls)
     state = np.r_[col.t, base.ravel(), 0.]
     times, front, rear = schedule
 
@@ -333,7 +344,7 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None):
         dz = kinetics(t, y[n:-1].reshape(base.shape))
         # (kJ/mol)(mol/kg) = J/g. Negative dh releases heat on association.
         dt = (-np.diff(flow)/col.mass - dh @ dz)/col.cp
-        return np.r_[dt, dz.ravel(), flow[0]-flow[-1]]
+        return np.concatenate((dt, dz.ravel(), [flow[0]-flow[-1]]))
 
     def jacobian(s, y):
         return kinetics(y[:n], y[n:-1].reshape(base.shape), jacobian=True)
@@ -751,13 +762,17 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
           and solves*sum(ceil(dt/h) for _, s in programs for h in steps for dt in np.diff(s[0])) <= 48000,
           "reduce sample size, hold count or resolution, or increase probe interval")
 
+    preparations = {} if len(programs) > 1 else None
+
     def evaluate(grid, schedule):
         def predict(weights):
             criteria = pulse if pulse_cells else None
             result = {"grams": weights.copy(),
-                      "layered": solve(grid, weights, False, rates, schedule, cell_criteria=criteria)}
+                      "layered": solve(grid, weights, False, rates, schedule,
+                                       cell_criteria=criteria, preparations=preparations)}
             if paired:
-                result["pooled_control"] = solve(grid, weights, True, rates, schedule, cell_criteria=criteria)
+                result["pooled_control"] = solve(grid, weights, True, rates, schedule,
+                                                 cell_criteria=criteria, preparations=preparations)
             return result
 
         # Keep the reported histories independent. Editing a returned draw or
