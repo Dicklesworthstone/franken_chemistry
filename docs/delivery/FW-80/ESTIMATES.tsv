@@ -1,0 +1,96 @@
+bead	id	resource	least_h	likely_h	most_h	runs	after	basis
+BD-027.07	fc-bd-027-gjk.7	agent	2	6	24	D	-	two full merge-lane runs (green, and one with a check that must fail); reopened because check-stack-lock, upstream-audit and ci --lane merge exited 1; fixes land in BD-027.14
+BD-027.08	fc-bd-027-gjk.8	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-027.12	fc-bd-027-gjk.12	agent	1	3	10	D	-	in progress (SilverValley): remaining is the real-anchor transcript at the candidate and the refusal under the rights ruling of 2026-12-22
+BD-027.13	fc-bd-027-gjk.13	agent	0.5	1.5	6	B D	-	licence-tier test landed (d448541); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-027.14	fc-bd-027-gjk.14	agent	1	2	8	D	CODE-027.14	after its code lands: candidate-bound diagnostics checked in the merge-lane run
+BD-027.15	fc-bd-027-gjk.15	agent	0.5	1.5	6	A D	-	planted-run test on main (063f0ec); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.02	fc-bd-062-05p.2	agent	0.5	1	4	A B	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.03	fc-bd-062-05p.3	agent	0.5	1.5	6	B C	-	registry digests per ISA and build mode; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.04	fc-bd-062-05p.4	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.06	fc-bd-062-05p.6	agent	0.5	1	4	B C	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.07	fc-bd-062-05p.7	agent	0.5	1	4	A C	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-062.08	fc-bd-062-05p.8	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-063.03	fc-bd-063-msb.3	agent	0.5	1	4	C	-	five gate_evidence records from the snapshot refresh
+BD-063.07	fc-bd-063-msb.7	agent	0.5	1.5	6	A C	-	evaluator fixtures and check-chem-claims at the candidate; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-063.08	fc-bd-063-msb.8	agent	0.5	1	3	A	-	freeze the wedge manifest at the candidate and record its digest
+BD-063.09	fc-bd-063-msb.9	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-063.11	fc-bd-063-msb.11	agent	1	3	12	C	-	in progress (Antigravity): verifies the full refresh; remaining is checking the snapshot refresh's receipts and the planted leaf invalidation
+BD-068.01	fc-bd-068-lyv.1	agent	0.5	1	4	D	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.02	fc-bd-068-lyv.2	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.03	fc-bd-068-lyv.3	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.04	fc-bd-068-lyv.4	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.05	fc-bd-068-lyv.5	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.07	fc-bd-068-lyv.7	agent	0.25	1	4	B	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.08	fc-bd-068-lyv.8	agent	0.25	1	4	B	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.09	fc-bd-068-lyv.9	agent	0.25	1	4	B	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.10	fc-bd-068-lyv.10	agent	0.5	1	4	D	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.11	fc-bd-068-lyv.11	agent	0.5	1.5	4	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-068.12	fc-bd-068-lyv.12	agent	0.5	1	4	B D	-	code on main (778d3e3); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-068.13	fc-bd-068-lyv.13	agent	0.25	0.75	3	A	-	serves no exit row but is a child of BD-068, which BD-075 waits on; written and verified on 51ae946; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-069.01	fc-bd-069-aum.1	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-069.02	fc-bd-069-aum.2	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-069.03	fc-bd-069-aum.3	agent	0.5	1.5	5	E	-	records the ten incremental builds of run E with every field
+BD-069.04	fc-bd-069-aum.4	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-069.05	fc-bd-069-aum.5	agent	1	2	6	E	-	serves no exit row but is a child of BD-069; adds the builds without xtask to run E and isolates the xtask share
+BD-069.06	fc-bd-069-aum.6	agent	0.25	0.75	3	A	-	serves no exit row but is a child of BD-069; written on 51ae946; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-074.01	fc-bd-074-sfc.1	agent	1	2	6	-	-	file the week-1 and gate records from the snapshot refresh and index them
+BD-074.02	fc-bd-074-sfc.2	agent	0.5	1	4	A	-	check CHECKS.md entries against the candidate's xtask; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-074.03	fc-bd-074-sfc.3	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-074.04	fc-bd-074-sfc.4	agent	0.5	1	3	-	-	compare five ADR records with Appendix J; needs no run
+BD-074.05	fc-bd-074-sfc.5	agent	0.5	1.5	4	D	-	README fixes named in the 22 December reality check, then check-maturity
+BD-074.06	fc-bd-074-sfc.6	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-075.01	fc-bd-075-p0b.1	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.02	fc-bd-075-p0b.2	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.03	fc-bd-075-p0b.3	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.04	fc-bd-075-p0b.4	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.05	fc-bd-075-p0b.5	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.06	fc-bd-075-p0b.6	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.07	fc-bd-075-p0b.7	agent	0.5	1	4	G	CODE-075.07	after its three live tests land: run G at the candidate
+BD-075.08	fc-bd-075-p0b.8	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.09	fc-bd-075-p0b.9	agent	0.25	0.5	3	-	-	record check written on main (6e6a1f25, a4985db9); closes when exit_record.py draft passes at the candidate
+BD-075.10	fc-bd-075-p0b.10	agent	1	2	6	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence; the G-WEDGE-00 record and its commit
+BD-075.11	fc-bd-075-p0b.11	agent	0.5	1.5	5	A	-	reconcile capacity scope with live grants; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-075.12	fc-bd-075-p0b.12	agent	0.5	1.5	5	A	-	capacity challenge fixtures; the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-075.13	fc-bd-075-p0b.13	agent	1	3	10	A C	-	serves no exit row but is a child of BD-075; partial progress on 51ae946; six SR0 rows promoted only with genuine evidence
+BD-075.14	fc-bd-075-p0b.14	agent	0.5	2	6	A C	-	serves no exit row but is a child of BD-075; end-to-end check of the six green and twelve ungated rows
+BD-561.05	fc-bd-561-pma.5	owner	0.25	48	336	-	-	calendar wait: the owner approved the three drafts on 2026-12-21 and sends them from their own account; agents do not send them
+BD-561.08	fc-bd-561-pma.8	agent	0.5	1	3	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence; the request log and the G-DATA-95 record
+BD-603.01	fc-bd-603-vnl.1	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.02	fc-bd-603-vnl.2	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.03	fc-bd-603-vnl.3	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.04	fc-bd-603-vnl.4	agent	1	2	8	A F	CODE-603	after the uncommitted fixes land: CI in the clean export and the qualification.json receipt
+BD-603.05	fc-bd-603-vnl.5	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.06	fc-bd-603-vnl.6	agent	1	3	12	A F	CODE-603	after the dsr-receipt fix lands: one clean hosted dsr quality run and the full receipt join
+BD-603.07	fc-bd-603-vnl.7	agent	0.25	0.75	3	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.08	fc-bd-603-vnl.8	agent	0.25	1	4	A	-	the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.09	fc-bd-603-vnl.9	agent	1	2	8	F	-	one real integration of the candidate through run F, logged
+BD-603.10	fc-bd-603-vnl.10	agent	0.5	1.5	4	-	-	close-out: rerun the siblings' Done-when at the candidate and assemble the evidence
+BD-603.11	fc-bd-603-vnl.11	agent	0.25	0.75	3	A	-	ADR-124 route on main (c634f08); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.12	fc-bd-603-vnl.12	agent	1	2	6	A F	-	rehearsal with a real exported candidate and inert destinations, run F
+BD-603.13	fc-bd-603-vnl.13	agent	0.25	0.75	3	A	-	code on main (b85aa7a); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+BD-603.14	fc-bd-603-vnl.14	agent	0.25	0.75	3	A	-	code on main (b85aa7a); the code is on main (FW-80.01); cites the shared run(s) at the candidate, then a closing comment
+FW-74.02	fc-bd-001-fw-74-m0-one-candidate-rqvct.2	agent	2	8	40	-	-	in progress (PurpleJay): no worker execution yet at cfffb254; every package's test line through rch; clippy lines wait for sbh (FW-79.01 does not cover clippy)
+FW-74.04	fc-bd-001-fw-74-m0-one-candidate-rqvct.4	agent	2	6	30	-	PIN	tracker estimate 360 min; p was 68 min side by side on 21 December (FW-74.04 comment); most allows three attempts with fixes
+FW-75.01	fc-bd-001-fw-75-receipts-that-survive-unrelated-ed-ujjwq.1	agent	0.5	2	8	-	-	in progress (SilverValley): code on main; needs one real gate run with timing
+FW-75.05	fc-bd-001-fw-75-receipts-that-survive-unrelated-ed-ujjwq.5	agent	2	5	16	-	-	tracker estimate 300 min: one rch job per gate into an out-of-tree store
+FW-79.10	fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.10	owner	0.25	24	160	-	-	calendar wait for the owner's answer; default no on 2026-12-29, after which the refresh waits for sbh check (FW-79.11)
+BD-027	fc-bd-027-gjk	milestone	0	0	0	-	-	epic: closes when its open children close
+BD-062	fc-bd-062-05p	milestone	0	0	0	-	-	epic: closes when its open children close
+BD-063	fc-bd-063-msb	milestone	0	0	0	-	-	epic: closes when its open children close
+BD-068	fc-bd-068-lyv	milestone	0	0	0	-	-	epic: closes when its open children close
+BD-069	fc-bd-069-aum	milestone	0	0	0	-	-	epic: closes when its open children close
+BD-561	fc-bd-561-pma	milestone	0	0	0	-	-	epic: closes when its open children close
+CODE-027.14	-	agent	1	4	12	-	-	model row: BD-027.14's merge-lane fixes (SilverValley) on main before the pin
+CODE-075.07	-	agent	1	3	10	-	-	model row: BD-075.07's three live interop tests pass on rch and land
+CODE-603	-	agent	0.5	2	8	-	-	model row: the uncommitted BD-603.04 and BD-603.06 fixes pass their queued tests and land
+LANDED	-	milestone	0	0	0	-	FW-74.02,CODE-027.14,CODE-075.07,CODE-603	model row: the outstanding code is on main and the first candidate can be pinned
+RETRY	-	retry	2	6	24	-	LANDED	model row: each failed candidate attempt costs finding the failing run, a fix, a new pin and a rerun (p was 68 min on 21 December); the count of failures is geometric in --attempt-pass
+PIN	-	milestone	0	0	0	-	RETRY	model row: the candidate r whose runs all pass is pinned (snapshot refresh, FW-74.04 step 3)
+RUN-A	-	machine	0.5	2	12	-	PIN	model row: cargo test -p xtask at r through rch, queue included
+RUN-B	-	machine	0.5	2	12	-	PIN	model row: cargo test -p fchem-vv --features gauntlet at r
+RUN-C	-	milestone	0	0	0	-	FW-74.04	model row: the snapshot refresh is FW-74.04 itself
+RUN-D	-	machine	1	3	16	-	PIN	model row: xtask ci --lane merge twice (green, and a check that must fail)
+RUN-E	-	machine	1	3	12	-	PIN	model row: the ten incremental builds, with and without xtask
+RUN-F	-	machine	1	3	16	-	PIN	model row: one hosted dsr quality run and one real integration
+RUN-G	-	machine	0.5	1	6	-	PIN	model row: the three live interop checks of BD-075.07

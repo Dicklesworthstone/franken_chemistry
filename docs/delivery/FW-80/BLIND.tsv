@@ -1,0 +1,11 @@
+bead	least_h	likely_h	most_h	basis
+BD-027.19	2	4	10	fixtures for stale, wrong-pin, bad-path and missing-graph cases plus three affected suites through rch
+BD-027.18	2	5	12	offline locked resolution in nine workspaces, three lock diffs reviewed, suites through rch
+BD-027.27	1	2	6	verification of existing honest and planted arms and one Lean parity comparison
+BD-027.32	1.5	3	8	a regression suite of planted and honest cases over two existing checks
+BD-027.31	2	4	10	one optional rights directory threaded into J-A-01's real-anchor path, a typed refusal, tests
+BD-027.36	1	2	6	three planted tests against an existing freeze check
+BD-027.35	2	4	10	fresh journey receipts for five crates and one opt-in flag with its tests
+BD-027.25	1	2.5	6	an end-to-end and planted suite for an existing checker over the live tracker
+BD-027.24	4	10	24	234 closure violations each traced to a commit, test and digest, plus a pre-close validator
+BD-027.26	1	2	5	two ignored tests resolved or allowed, liveness check rerun
