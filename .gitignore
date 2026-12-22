@@ -120,3 +120,8 @@ core
 core.*
 SESSION_*.md
 .skill-loop-progress*.md
+
+# FW-79.03 ruling 2026-12-22 (owner delegation): kept on disk, not committed by a wholesale add
+/BD-111.05
+/BD-119.02
+/web/media/share/

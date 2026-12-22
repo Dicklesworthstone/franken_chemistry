@@ -202,6 +202,8 @@ bv --robot-insights      # graph diagnostics (never bare `bv`, it opens a TUI)
 - JSONL under `.beads/` is tracked truth; the SQLite DB is disposable and gitignored.
 - `br` never runs git.
 - Close a bead only on cited evidence that its "Done when" tests passed.
+- A new bead under the M0-exit epics (BD-027, 062, 063, 068, 069, 074, 075, 561, 603) names the §37.5 or §54.2 exit
+  row it serves, or goes under another epic (FW-80.04, ruled 2026-12-22).
 
 ---
 
