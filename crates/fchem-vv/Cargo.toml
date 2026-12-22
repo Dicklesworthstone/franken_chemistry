@@ -46,6 +46,9 @@ fs-detaudit = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "
 # BD-604.06: the G-VV-103 and CG5-01 map arms type rows with the §45.5 reader and call the bound rule it owns. A
 # dev-dependency only: the six normal fchem-* dependencies are unchanged (§44.2 row 26, check-layers).
 fchem-elements.workspace = true
+# BD-075.07: the schedule's own reconciliation (`plan::grants`) judges the live allocator's grants in one test. xtask has
+# no dependencies of its own.
+xtask = { path = "../../xtask" }
 
 [[bin]]
 name = "fchem-liveness"
@@ -308,6 +311,11 @@ required-features = ["gauntlet"]
 # BD-560.08: E2e J0-network (J-B-01) validation-target census in §56.0 JSON-lines.
 [[test]]
 name = "e2e_j0_network_census"
+required-features = ["gauntlet"]
+
+# BD-075.07, check 1: declared runner slots against the allocator's live grants.
+[[test]]
+name = "bd_075_07_interop"
 required-features = ["gauntlet"]
 
 # BD-451.07 / BD-505.04: G-CLM-71 400-frame winner's-curse OC envelope judged by BD-505's OcEnvelopeDriver.

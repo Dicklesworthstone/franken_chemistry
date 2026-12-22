@@ -154,6 +154,8 @@ pub struct Line {
     pub outcome: &'static str,
     pub refusal: Option<String>,
     pub colour: Option<&'static str>,
+    /// The JSON array of grants the line records (`GrantSet::summary_json`).
+    pub grants: String,
     pub policy: Option<String>,
     pub budget: Budget,
     pub extra: Vec<(String, String)>,
@@ -171,6 +173,7 @@ impl Line {
             outcome: "PASS",
             refusal: None,
             colour: None,
+            grants: "[]".to_owned(),
             policy: None,
             budget: RULE_1_1,
             extra: Vec::new(),
@@ -194,6 +197,11 @@ impl Line {
 
     pub fn colour(mut self, colour: &'static str) -> Self {
         self.colour = Some(colour);
+        self
+    }
+
+    pub fn grants(mut self, summary: String) -> Self {
+        self.grants = summary;
         self
     }
 
@@ -277,7 +285,7 @@ impl Line {
         });
         let mut line = format!(
             "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":{},\"stage\":{},\"crate\":\"fchem-admit\",\"git_rev\":{},\
-             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":{},\"grants\":[],\"policy\":{},\
+             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":{},\"grants\":{},\"policy\":{},\
              \"budget\":{{\"wall_s\":{},\"rss_mib\":{},\"cores\":{}}},\"elapsed_ms\":{}",
             json_str(&rfc3339_now()),
             json_str(&run),
@@ -289,6 +297,7 @@ impl Line {
             json_str(self.outcome),
             self.refusal.as_deref().map_or("null".to_owned(), json_str),
             self.colour.map_or("null".to_owned(), json_str),
+            self.grants,
             self.policy.as_deref().map_or("null".to_owned(), json_str),
             self.budget.0,
             self.budget.1,

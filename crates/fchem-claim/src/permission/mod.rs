@@ -15,9 +15,9 @@
 //!
 //! Grants confer no colour: nothing here mints `Verified` or `Validated` (that is `fchem-admit`, CGR-03). A grant
 //! states which uses the evidence licenses under policy v1; it says nothing about whether the evidence is right. At M0
-//! K-OBS, K-PROMO and `EndpointValidation` are deny-all (D-005), so GR-4 and GR-8 grant nothing, and no grant is issued
-//! from a live K-VER handle (`fchem-admit` depends on this crate, §44.2): GR-7 and IR-2 run against crate-internal test
-//! fixtures here and against live handles at BD-075 / BD-136.
+//! K-OBS, K-PROMO and `EndpointValidation` are deny-all (D-005), so GR-4 and GR-8 grant nothing, and no production grant
+//! comes from a live K-VER handle (`fchem-admit` depends on this crate, §44.2): GR-7 and IR-2 run against crate-internal
+//! test fixtures here and against live handles in `fchem-admit`'s tests (BD-075.07).
 //!
 //! **INV-CLM-70, compile-time.** `UsePermission` has no ordering, so none of these compile:
 //!

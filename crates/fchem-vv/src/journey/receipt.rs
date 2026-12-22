@@ -9,9 +9,16 @@
 //! a fresh receipt whose `spec_hash` matches the candidate (INV-WEDGE-04); that check is the exit-record beads' and
 //! `fchem doctor`'s, not this module's. `verdicts`, `null_margins`, `passport` and `replay` need M1 crates and stay
 //! empty here, with `replay.reason` naming them; green does NOT mean a scientific verdict was reached.
+//!
+//! `resources` (BD-075.07) is what the run charged: its lineage's `ResourceContract`, the charge in each of the eleven
+//! §46.7 currencies and one record per stage attempt. The reader refuses one that disagrees with the rest of the
+//! receipt ([`JourneyReceipt::check_resources`]). A receipt written before 2026-12-22 has none and still reads back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+
+use fchem_runtime::currency::accounting::{Interval, union_measure};
+use fchem_runtime::{Allocator, Currency, LineageId};
 
 use super::reach::{Consumed, Destination};
 use super::{
@@ -457,6 +464,8 @@ pub struct JourneyReceipt {
     pub properties: BTreeMap<String, String>,
     /// Budget charged.
     pub budget_used: BudgetUsed,
+    /// What the run charged to its lineage ([`resources`]); `None` in a receipt written before BD-075.07.
+    pub resources: Option<Json>,
     /// Arena verdicts (M1; empty).
     pub verdicts: Vec<String>,
     /// Null margins (M1; empty).
@@ -476,6 +485,52 @@ pub struct JourneyReceipt {
     pub replay: Vec<String>,
     /// How the run ended.
     pub run_outcome: RunOutcome,
+}
+
+/// Currencies the journey runner has no meter for. Their charge is zero because nothing reports them, so the receipt
+/// names them: a zero there is not a measurement.
+pub const UNMETERED: [Currency; 3] = [
+    Currency::CpuBandwidth,
+    Currency::LogicalPartitions,
+    Currency::StorageBytes,
+];
+
+/// The receipt's `resources`: `lineage`'s contract, charges and attempts in `allocator`. `stages` names the stage of
+/// each attempt, in the order they were settled.
+///
+/// # Errors
+/// An unopened lineage, or a stage list that does not name every attempt.
+pub fn resources(
+    allocator: &Allocator,
+    lineage: LineageId,
+    stages: &[String],
+) -> Result<Json, String> {
+    let contract = allocator.contract(lineage).map_err(|e| e.to_string())?;
+    let records = allocator.attempts(lineage).map_err(|e| e.to_string())?;
+    if records.len() != stages.len() {
+        return Err(format!(
+            "{} attempts charged but {} named",
+            records.len(),
+            stages.len()
+        ));
+    }
+    let attempts = records
+        .iter()
+        .zip(stages)
+        .map(|(record, stage)| match Json::parse(&record.to_json())? {
+            Json::Obj(mut fields) => {
+                fields.insert("stage".into(), Json::Str(stage.clone()));
+                Ok(Json::Obj(fields))
+            }
+            _ => Err("an attempt record is not an object".to_owned()),
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(obj(vec![
+        ("contract", Json::parse(&contract.to_json())?),
+        ("charges", Json::parse(&contract.charges().to_json())?),
+        ("attempts", Json::Arr(attempts)),
+        ("unmetered", strs(UNMETERED.map(Currency::name))),
+    ]))
 }
 
 fn outcome_json(o: &StageOutcome) -> Json {
@@ -602,6 +657,86 @@ impl JourneyReceipt {
         }
     }
 
+    /// Checks that `resources` holds the run's `ResourceContract`, a charge in every currency and the lineage's charge
+    /// for every attempt, and that they agree with the stages and with `budget_used` (BD-075.07; §46.7).
+    ///
+    /// # Errors
+    /// The field that is missing, or the two figures that disagree.
+    pub fn check_resources(&self) -> Result<(), String> {
+        let r = self
+            .resources
+            .as_ref()
+            .ok_or("the receipt has no `resources`, so no ResourceContract")?;
+        let contract = r.get("contract")?;
+        let lineage = contract.str_at("lineage")?;
+        if lineage != format!("b3:{}", self.spec_hash) {
+            return Err(format!(
+                "charged to lineage `{lineage}`, not the run's spec_hash `{}`",
+                self.spec_hash
+            ));
+        }
+        let charges = r.get("charges")?;
+        for currency in Currency::ALL {
+            charges
+                .get(currency.name())
+                .and_then(|c| c.int_at("value"))
+                .map_err(|e| format!("charge `{}`: {e}", currency.name()))?;
+        }
+        let mut spans = Vec::new();
+        let mut seen: BTreeMap<String, u64> = BTreeMap::new();
+        let mut last = String::new();
+        for a in r.arr_at("attempts")? {
+            let (stage, kind) = (a.str_at("stage")?, a.str_at("kind")?);
+            let count = seen.entry(stage.clone()).or_default();
+            *count += 1;
+            let want = if *count == 1 { "first" } else { "retry" };
+            if kind != want {
+                return Err(format!(
+                    "attempt {count} of stage `{stage}` is charged as `{kind}`, not `{want}`"
+                ));
+            }
+            if kind == "retry" && last != "failed" {
+                return Err(format!(
+                    "stage `{stage}` was retried after a {last} attempt"
+                ));
+            }
+            last = a.str_at("outcome")?;
+            match a.arr_at("interval")? {
+                [Json::Int(start), Json::Int(end)] => spans.push(Interval::new(*start, *end)),
+                other => return Err(format!("bad attempt interval {other:?}")),
+            }
+        }
+        for s in &self.stages {
+            let charged = seen.remove(&s.name).unwrap_or(0);
+            if charged != s.attempts {
+                return Err(format!(
+                    "stage `{}` made {} attempts and {charged} are charged",
+                    s.name, s.attempts
+                ));
+            }
+        }
+        if let Some(stage) = seen.keys().next() {
+            return Err(format!(
+                "an attempt is charged to an unknown stage `{stage}`"
+            ));
+        }
+        let wall = charges.get(Currency::ElapsedWall.name())?.int_at("value")?;
+        let union = union_measure(spans);
+        if wall != union {
+            return Err(format!(
+                "elapsed wall charged {wall} ticks, the attempts cover {union}"
+            ));
+        }
+        let ms = u128::from(wall) * u128::from(contract.int_at("tick_nanos")?) / 1_000_000;
+        if ms != u128::from(self.budget_used.wall_ms) {
+            return Err(format!(
+                "elapsed wall charged {ms} ms, `budget_used` says {} ms",
+                self.budget_used.wall_ms
+            ));
+        }
+        Ok(())
+    }
+
     /// `ledger/journeys/<id>/<spec_hash>.<rev12>.json`, or `<spec_hash>.<profile>.<rev12>.json` for a profile run.
     #[must_use]
     pub fn relative_path(&self) -> String {
@@ -673,7 +808,7 @@ impl JourneyReceipt {
         };
         let verdict = self.verdict();
         let evaluation = self.evaluation_coverage();
-        obj(vec![
+        let mut receipt = obj(vec![
             ("schema", Json::Str(RECEIPT_SCHEMA.into())),
             ("journey", Json::Str(self.journey.clone())),
             ("profile", opt(self.profile.as_deref())),
@@ -786,7 +921,11 @@ impl JourneyReceipt {
                     ),
                 ]),
             ),
-        ])
+        ]);
+        if let (Json::Obj(fields), Some(resources)) = (&mut receipt, &self.resources) {
+            fields.insert("resources".into(), resources.clone());
+        }
+        receipt
     }
 
     /// The canonical JSON text.
@@ -894,6 +1033,7 @@ impl JourneyReceipt {
             crates_exercised: j.strs_at("crates_exercised")?.into_iter().collect(),
             properties,
             budget_used,
+            resources: j.get("resources").ok().cloned(),
             verdicts: j.strs_at("verdicts")?,
             null_margins: j.strs_at("null_margins")?,
             passport: j.opt_str_at("passport")?,
@@ -922,6 +1062,9 @@ impl JourneyReceipt {
                 "stored evaluation coverage {stored_evaluation:?} disagrees with the recomputed {:?}",
                 receipt.evaluation_coverage()
             ));
+        }
+        if receipt.resources.is_some() {
+            receipt.check_resources()?;
         }
         let stored = j.get("verdict")?.str_at("colour")?;
         if stored != receipt.verdict().label() {

@@ -22,9 +22,11 @@ use fchem_runtime::currency::allocator::{
 };
 use fchem_runtime::currency::measure::ManualClock;
 use fchem_runtime::currency::{ClockPrecision, Currency, Enforcement};
-use fchem_runtime::lineage::{RunEstimate, admit, run_attempt};
+use fchem_runtime::lineage::{RunEstimate, admit, run_attempt, run_judged};
 use fchem_runtime::profile::RuntimeProfile;
-use fchem_runtime::{Envelope, LineageId, RULE_1_1, ResourceError, RuntimeConfig, enter};
+use fchem_runtime::{
+    Envelope, FchemError, LineageId, RULE_1_1, ResourceError, RuntimeConfig, enter,
+};
 
 const CASES: u64 = 1_000;
 
@@ -439,6 +441,60 @@ fn a_refused_reservation_runs_nothing_and_charges_nothing() {
             && alloc.attempts(l).map(|a| a.len()) == Ok(0),
         "an 11 s attempt on a 10 s lineage never runs",
         format!("{out:?}"),
+        None,
+    );
+    case.pass(None);
+}
+
+#[test]
+fn a_judged_attempt_is_charged_as_its_caller_judges_it() {
+    let case = Case::new("BD-075.07", "envelope/lineage/judged");
+    let (alloc, clock) = manual();
+    let l = lineage("judged");
+    open(&alloc, l, 10);
+    let judge = |ok: &bool| {
+        if *ok {
+            AttemptOutcome::Completed
+        } else {
+            AttemptOutcome::Failed
+        }
+    };
+    let out = entered(async |cx: &Cx| {
+        let run = |kind, reserve, value| {
+            run_judged(cx, &alloc, l, kind, share(reserve), judge, |_cp, _kb| {
+                clock.advance(Duration::from_secs(4));
+                value
+            })
+        };
+        let lost = run(AttemptKind::First, 5, false);
+        let good = run(AttemptKind::Retry, 5, true);
+        // 2 s are left, so a 5 s reservation is refused: its kernel does not run and the clock does not move.
+        let refused = run(AttemptKind::Retry, 5, true);
+        (
+            matches!(lost, Outcome::Ok(false)),
+            matches!(good, Outcome::Ok(true)),
+            matches!(
+                refused,
+                Outcome::Err(FchemError::Resource(ResourceError::LineageExhausted { .. }))
+            ),
+        )
+    });
+    let charged: Vec<_> = alloc
+        .attempts(l)
+        .unwrap_or_default()
+        .iter()
+        .map(|r| (r.kind, r.outcome))
+        .collect();
+    case.check(
+        out == Some((true, true, true))
+            && charged
+                == [
+                    (AttemptKind::First, AttemptOutcome::Failed),
+                    (AttemptKind::Retry, AttemptOutcome::Completed),
+                ]
+            && alloc.remaining_wall_ticks(l) == Ok(2),
+        "a returned value judged a failure is charged as failed; a refused reservation charges nothing",
+        format!("{out:?} {charged:?}"),
         None,
     );
     case.pass(None);

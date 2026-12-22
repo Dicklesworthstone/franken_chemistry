@@ -6,6 +6,9 @@
 //! - each run stage executes inside `fchem_runtime::enter` and `run_bounded` under its envelope: the journey file's
 //!   per-run envelope, met with RULE 1.1 and with what is left of the journey total, so retries and resumes are charged
 //!   cumulatively (`budget_used`) and a stage that outlives the remaining wall is cancelled;
+//! - every attempt, retries included, is reserved and charged in `fchem-runtime`'s one allocator to one lineage, the
+//!   journey's `spec_hash`, under the journey total as its `ResourceContract` (§46.3 row 6, §46.7; BD-075.07). The
+//!   receipt's `resources` holds the contract, the charge in each currency and every attempt;
 //! - on a host class without a qualified hard boundary (`macos-dev`, and every host at M0 because no class is qualified
 //!   yet) only in-process stages run, cooperatively, and the receipt says so; a child-process or worker stage refuses
 //!   `FCHEM-SUB-HOST-UNQUALIFIED`;
@@ -26,21 +29,27 @@
 //!   profile. An input missing for any other reason fails the stage.
 //!
 //! The envelope is cooperative here: `run_bounded` stops a stage at a checkpoint after the deadline, and memory and
-//! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
+//! cores are not enforced (BD-030's). Memory is charged as the reservation, tagged estimated. Green does NOT prove a
+//! stage stayed inside 16 GiB or 8 cores.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use fchem_runtime::currency::CampaignEvent;
+use fchem_runtime::currency::allocator::{AttemptKind, AttemptOutcome};
+use fchem_runtime::lineage::run_judged;
+use fchem_runtime::profile::reserve::ProfileReservations;
 use fchem_runtime::{
-    Checkpoint, Envelope, LineageId, RULE_1_1, RuntimeConfig, RuntimeProfile, enter, run_bounded,
+    Allocator, Checkpoint, ClockPrecision, Envelope, LineageId, RULE_1_1, RuntimeConfig,
+    RuntimeProfile, Share, enter,
 };
 
 use super::bundle::{Bundle, hex};
 use super::invalidation::EventRegister;
 use super::no_stub;
 use super::reach::{self, Consumed, StageTrace};
-use super::receipt::{BudgetUsed, JourneyReceipt, Produced, StageRecord};
+use super::receipt::{BudgetUsed, JourneyReceipt, Json, Produced, StageRecord};
 use super::spec::JourneySpec;
 use super::{
     Coverage, IntegrityStatus, Invalidation, Phase, RunOutcome, StageOutcome, StageVerdict,
@@ -314,6 +323,82 @@ pub struct StageTiming {
     pub charged: Duration,
 }
 
+/// The lineage clock's precision. An attempt's wall is charged in whole ticks, rounded outward.
+const PRECISION: ClockPrecision = ClockPrecision::MILLISECOND;
+
+fn runtime_profile() -> RuntimeProfile {
+    RuntimeProfile::m0("fchem-vv-journey", 1)
+}
+
+/// The run's account: one allocator, and the one lineage every stage attempt is charged to.
+struct Account {
+    allocator: Allocator,
+    lineage: LineageId,
+}
+
+impl Account {
+    fn open(spec: &JourneySpec) -> Account {
+        let account = Account {
+            allocator: Allocator::new(),
+            lineage: LineageId(spec.spec_hash),
+        };
+        account
+            .allocator
+            .open_lineage(account.lineage, spec.budget.journey_total, PRECISION);
+        account
+    }
+
+    /// Wall charged so far, every attempt included.
+    fn charged(&self) -> Duration {
+        self.allocator
+            .contract(self.lineage)
+            .map_or(Duration::ZERO, |c| {
+                PRECISION.duration(c.wall().charged_ticks())
+            })
+    }
+
+    /// Wall left of the journey total.
+    fn remaining(&self) -> Duration {
+        self.allocator
+            .remaining_wall_ticks(self.lineage)
+            .map_or(Duration::ZERO, |t| PRECISION.duration(t))
+    }
+
+    /// Attempts charged so far.
+    fn attempts(&self) -> u64 {
+        self.allocator
+            .attempts(self.lineage)
+            .map_or(0, |a| u64::try_from(a.len()).unwrap_or(u64::MAX))
+    }
+
+    /// Spends the campaign unit each attempt costs (§46.8: no free retries) and returns the receipt's `resources`.
+    /// `stages` names the stage of each attempt, in order.
+    fn settle(&self, stages: &[String]) -> Result<Json, String> {
+        let attempts = self.attempts();
+        if attempts > 0 {
+            self.allocator
+                .with_contract(self.lineage, |c| {
+                    c.spend_campaign(CampaignEvent::Attempt, attempts)
+                })
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+        }
+        super::receipt::resources(&self.allocator, self.lineage, stages)
+    }
+}
+
+/// The class an attempt is charged under. A transient failure is a failure, whether or not it is retried.
+fn judged(attempt: &Attempt) -> AttemptOutcome {
+    match attempt {
+        Attempt::Transient(_) => AttemptOutcome::Failed,
+        Attempt::Done(report) => match report.outcome {
+            StageOutcome::Failed { .. } => AttemptOutcome::Failed,
+            StageOutcome::Refused { .. } => AttemptOutcome::Refused,
+            _ => AttemptOutcome::Completed,
+        },
+    }
+}
+
 struct Ran {
     report: StageReport,
     attempts: u64,
@@ -328,7 +413,7 @@ fn attempt_stage(
     imp: &dyn StageImpl,
     ctx_parts: &CtxParts<'_>,
     max_attempts: u32,
-    charged_before: Duration,
+    account: &Account,
 ) -> Ran {
     let CtxParts {
         bundle,
@@ -339,37 +424,39 @@ fn attempt_stage(
         rights,
         events,
     } = *ctx_parts;
-    let mut charged = Duration::ZERO;
-    let mut attempts = 0u64;
+    let (charged_before, attempts_before) = (account.charged(), account.attempts());
+    let ran = |report: StageReport, envelope: Envelope, cancelled: Option<String>| Ran {
+        report,
+        attempts: account.attempts() - attempts_before,
+        charged: account.charged().saturating_sub(charged_before),
+        envelope,
+        cancelled,
+    };
+    let mut kind = AttemptKind::First;
     let mut envelope = spec.budget.per_run.meet(RULE_1_1);
     loop {
-        let remaining = spec
-            .budget
-            .journey_total
-            .remaining_wall(charged_before + charged);
+        let remaining = account.remaining();
         if remaining.is_zero() {
-            return Ran {
-                report: failed("the journey total wall budget is spent"),
-                attempts,
-                charged,
+            return ran(
+                failed("the journey total wall budget is spent"),
                 envelope,
-                cancelled: Some("journey total wall budget spent".into()),
-            };
+                Some("journey total wall budget spent".into()),
+            );
         }
         envelope = Envelope {
             wall: envelope.wall.min(remaining),
             ..envelope
         };
-        attempts += 1;
-        let lineage = LineageId(fs_blake3::hash_bytes(
-            format!("{}/{stage_name}/{attempts}", hex(&spec.spec_hash.0)).as_bytes(),
-        ));
-        let env = envelope;
-        let started = Instant::now();
-        let outcome = enter(
-            RuntimeConfig::with_profile(RuntimeProfile::m0("fchem-vv-journey", 1)),
-            async |cx| {
-                run_bounded(cx, &lineage, env, cx.budget(), |cp, _kb| {
+        let share = Share::of_envelope(envelope, PRECISION);
+        let outcome = enter(RuntimeConfig::with_profile(runtime_profile()), async |cx| {
+            run_judged(
+                cx,
+                &account.allocator,
+                account.lineage,
+                kind,
+                share,
+                judged,
+                |cp, _kb| {
                     let mut ctx = StageContext {
                         bundle,
                         inputs,
@@ -381,51 +468,23 @@ fn attempt_stage(
                         events,
                     };
                     imp.run(&mut ctx)
-                })
-            },
-        );
-        charged += started.elapsed();
+                },
+            )
+        });
+        kind = AttemptKind::Retry;
+        let attempts = account.attempts() - attempts_before;
         if outcome.is_cancelled() {
             let why = format!("stage `{stage_name}` cancelled: {outcome:?}");
-            return Ran {
-                report: failed(&why),
-                attempts,
-                charged,
-                envelope,
-                cancelled: Some(why),
-            };
+            return ran(failed(&why), envelope, Some(why));
         }
         match outcome.into_result() {
-            Ok(Attempt::Done(report)) => {
-                return Ran {
-                    report,
-                    attempts,
-                    charged,
-                    envelope,
-                    cancelled: None,
-                };
-            }
+            Ok(Attempt::Done(report)) => return ran(report, envelope, None),
             Ok(Attempt::Transient(_)) if attempts < u64::from(max_attempts.max(1)) => {}
             Ok(Attempt::Transient(why)) => {
-                return Ran {
-                    report: failed(&format!(
-                        "transient failure after {attempts} attempts: {why}"
-                    )),
-                    attempts,
-                    charged,
-                    envelope,
-                    cancelled: None,
-                };
+                let why = format!("transient failure after {attempts} attempts: {why}");
+                return ran(failed(&why), envelope, None);
             }
-            Err(e) => {
-                return Ran {
-                    report: failed(&format!("{e:?}")),
-                    attempts,
-                    charged,
-                    envelope,
-                    cancelled: None,
-                };
-            }
+            Err(e) => return ran(failed(&format!("{e:?}")), envelope, None),
         }
     }
 }
@@ -546,8 +605,11 @@ pub fn run(
         ..spec.clone()
     };
     let mut values: BTreeMap<String, Value> = BTreeMap::new();
-    let mut charged = Duration::ZERO;
-    let mut attempts_total = 0u64;
+    let account = Account::open(spec);
+    let reserved =
+        ProfileReservations::open(&account.allocator, account.lineage, &runtime_profile());
+    // The stage of each attempt, in the order the allocator settled them.
+    let mut attempted: Vec<String> = Vec::new();
     let mut records = Vec::new();
     let mut timings = Vec::new();
     let mut traces = Vec::new();
@@ -619,7 +681,7 @@ pub fn run(
                         events: &cfg.events,
                     },
                     cfg.max_attempts,
-                    charged,
+                    &account,
                 );
                 attempts = ran.attempts;
                 stage_charged = ran.charged;
@@ -635,8 +697,7 @@ pub fn run(
                 stage.owner_crate, stage.name
             ))
         };
-        charged += stage_charged;
-        attempts_total += attempts;
+        attempted.extend((0..attempts).map(|_| stage.name.clone()));
         let ran = !matches!(report.outcome, StageOutcome::Absent { .. });
         let mut produced = Vec::new();
         let mut produced_keys = Vec::new();
@@ -742,6 +803,17 @@ pub fn run(
     } else {
         "in-process stages only, cooperative RULE 1.1 envelope (no qualified host boundary)"
     };
+    let settled = match &reserved {
+        Ok(_) => account.settle(&attempted),
+        Err(refused) => Err(refused.to_string()),
+    };
+    let resources = match settled {
+        Ok(resources) => Some(resources),
+        Err(why) => {
+            integrity.push(format!("the run's charges are not recorded: {why}"));
+            None
+        }
+    };
     let receipt = JourneyReceipt {
         journey: spec.id.clone(),
         profile: cfg.profile.clone(),
@@ -756,11 +828,12 @@ pub fn run(
         crates_exercised: reach::crates_exercised(&traces),
         properties,
         budget_used: BudgetUsed {
-            wall_ms: u64::try_from(charged.as_millis()).unwrap_or(u64::MAX),
-            attempts: attempts_total,
+            wall_ms: u64::try_from(account.charged().as_millis()).unwrap_or(u64::MAX),
+            attempts: account.attempts(),
             retries_charged: spec.budget.retries_charged,
             total_wall_s: spec.budget.journey_total.wall.as_secs(),
         },
+        resources,
         verdicts: Vec::new(),
         null_margins: Vec::new(),
         passport: None,

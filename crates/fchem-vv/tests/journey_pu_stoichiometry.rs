@@ -944,6 +944,9 @@ fn the_transcript_matches_a_fresh_run() {
     let mut files = journey_files(DIR);
     let text = take_transcript(&mut files);
     let executed = run(&files, "BD-065.06");
+    // BD-075.07, check 3: the fresh receipt holds the run's ResourceContract, its charge in each currency and every
+    // attempt on the journey's one lineage.
+    assert_eq!(executed.receipt.check_resources(), Ok(()));
     let fresh: Vec<String> = executed.lines.iter().map(|l| project(l)).collect();
     let recorded: Vec<String> = text
         .lines()

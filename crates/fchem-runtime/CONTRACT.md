@@ -44,7 +44,9 @@ enforcement. `currency::accounting` holds the interval union (`union_measure`) a
 admission over a `HostCapacity` record. `campaign` holds `ExecutionAttempt`, `ExecutionGroupId`, `ExecutionGroup`,
 `ResumableStudy`, `Campaign` (`dry_run`, `execute`), `FeasibilityReport` and `CampaignLedger`. `lineage::admit`
 compares a caller's `RunEstimate` with the lineage's remaining envelope; `lineage::run_attempt` reserves, runs under
-`run_bounded` and settles one attempt. `budget::kernel` holds `BudgetedCheckpoint` and `KernelArena`;
+`run_bounded` and settles one attempt; `lineage::run_judged` does the same for an attempt whose class its caller judges
+(a journey stage that returned but failed is charged as failed). `budget::kernel` holds `BudgetedCheckpoint` and
+`KernelArena`;
 `envelope::threads` holds `ensure_thread_env`, `verify_thread_env`, `apply_thread_env` and `core_grant`;
 `profile::reserve::ProfileReservations` charges a profile's workers, blocking and control capacity to a lineage.
 
@@ -117,7 +119,7 @@ is the gym area's).
 | `HostCapacity::ceiling_cores`, `HostLedger::{new, capacity, live, held_cores, admit, retire}`, `RecordSlots` claim and release (BD-602.04) | `ExactValue` (integer cores) | n/a (exact) | `same-isa` (integer only, over fixture records) | None | shown on x86_64 Linux (rch) only |
 | `Campaign::{dry_run, execute}`, `FeasibilityReport::{canonical_text, digest}`, `CampaignLedger::{attach, spend, spent}`, `ResumableStudy::{new, declare_reference, reference, stopping_criterion, checkpoint, begin_attempt, record_checkpoint, resume}`, `ExecutionAttempt::{new, envelope}`, `ExecutionGroup::{open, restart}` (BD-602.05) | `ExactValue` (nearest-rank integer quantiles, BLAKE3 digests) | n/a (exact) | `same-isa` for the report, its digest and the refusals; an attempt's interval keeps the `Allocator` row | None | shown on x86_64 Linux (rch) only |
 | `lineage::{admit, outcome_class}` (BD-030.01) | `ExactValue` (integer comparison) | n/a (exact) | `same-isa` (integer only) | None | shown on x86_64 Linux (rch) only |
-| `lineage::run_attempt` (BD-030.03) | `ExactValue` (the record's integers; the kernel's value keeps its own row) | n/a (exact) | `none` (wall clock and `/proc/self` CPU) | None | shown on x86_64 Linux (rch) only |
+| `lineage::{run_attempt, run_judged}` (BD-030.03, BD-075.07) | `ExactValue` (the record's integers; the kernel's value keeps its own row) | n/a (exact) | `none` (wall clock and `/proc/self` CPU) | None | shown on x86_64 Linux (rch) only |
 | `BudgetedCheckpoint::{new, steps, observed, budget}`, `KernelArena::{new, try_alloc, held, limit, refused}`, `ArenaLease::bytes`, `Checkpoint::arena` (BD-030.02) | `ExactValue` (step and byte counts) | n/a (exact) | `none` for where a wall stop lands (runtime clock; virtual under the lab); step and byte stops are integer comparisons | None | shown on x86_64 Linux (rch) only |
 | `threads::{core_grant, verify_thread_env, apply_thread_env}` (BD-030.04) | `ExactValue` | n/a (exact) | `same-isa` (integer parse and comparison) | None | shown on x86_64 Linux (rch) only |
 | `ensure_thread_env` (BD-030.04) | `ExactValue` | n/a (exact) | `one-host` (reads the process environment; re-executes in place on Unix) | None | exec shown on x86_64 Linux (rch) only |

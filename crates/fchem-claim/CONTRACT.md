@@ -444,9 +444,10 @@ the G-GYM-15 passport audit over receipts is BD-100's (M1).
 BD-450's grants say which uses the evidence licenses under permission policy v1; they say nothing about whether the
 evidence is right. A rank-agreement or contrast record's pairs, a family's registered contract and a provider's policy
 scope are the caller's statements at M0 (no ledger, BD-063; no per-slot admission registry, BD-117; no method-card
-registry); `grant()` recomputes the statistics from the pairs but cannot show they were measured. No grant is issued
-from a live K-VER, K-OBS or K-PROMO handle until BD-075 and BD-136: GR-4 and GR-8 grant nothing at M0, and GR-7 and
-IR-2 run only against crate-internal fixtures.
+registry); `grant()` recomputes the statistics from the pairs but cannot show they were measured. No production grant
+comes from a live K-VER, K-OBS or K-PROMO handle: GR-4 and GR-8 grant nothing at M0, and GR-7 and IR-2 run against
+crate-internal fixtures here and against live K-VER handles in `fchem-admit`'s tests, through a dev-only door
+(BD-075.07). An enclosure states no unit, so whoever builds a `KverAdmission` puts it in the convention.
 `grant()` leaves the `PredictiveGuaranteeRef` slot empty, and
 `grant_under_selection()` fills it (BD-451). There, an optimizer-selected query needs a guarantee that lists its policy,
 or a selected-candidate confirmation of the same quantity, frame and frozen policy (OPEN-CLM-70 registers no

@@ -12,8 +12,9 @@
 //! - GR-3's anchor must be a `Measured` claim (its origin is sealed by the ingest capability), named by its id.
 //! - GR-4 (K-OBS, K-PROMO) and GR-8 (`EndpointValidation`) take inputs that have no value at M0 (D-005; BD-050,
 //!   BD-459), so they grant nothing.
-//! - GR-7 takes a [`KverAdmission`], which only this crate's test fixture constructs at M0 (`fchem-admit` depends on
-//!   this crate, §44.2): no production grant comes from a live K-VER handle until BD-075 wires it.
+//! - GR-7 takes a [`KverAdmission`], which no production build can construct (`fchem-admit` depends on this crate,
+//!   §44.2). BD-075.07 checks the rule against live K-VER handles through a dev-only door
+//!   (`crates/fchem-admit/tests/gr7_ir2_live_kver.rs`).
 //! - Every kind is then checked against the provider scope's permission-policy row (INV-CLM-71).
 
 use super::UsePermission;
@@ -227,8 +228,9 @@ pub(crate) fn anchor_ref(id: ClaimId) -> AnchorRef {
 }
 
 /// A current claim-bound K-VER admission of a `Verified` enclosure of a definitional quantity (GR-7), under a pinned
-/// convention and applicability predicate. No public constructor: `fchem-admit` issues K-VER and depends on this crate
-/// (§44.2), so at M0 only this crate's test fixture builds one; BD-075 checks the rule against live handles.
+/// convention and applicability predicate. No production build can construct one: `fchem-admit` issues K-VER and depends
+/// on this crate (§44.2). This crate's test fixture builds one, and `fchem-admit`'s tests carry live handles here
+/// through [`KverAdmission::issue_for_admission_fixtures`] (BD-075.07).
 #[derive(Clone, Debug, PartialEq)]
 pub struct KverAdmission {
     pub(crate) claim: ClaimId,
@@ -236,6 +238,28 @@ pub struct KverAdmission {
     pub(crate) hi: f64,
     pub(crate) convention: ConventionRef,
     pub(crate) predicate: TargetFrameRef,
+}
+
+impl KverAdmission {
+    /// Fixture-only door (`admission-fixtures` feature, dev-only; guarded by `tests/admission_door_guard.rs`):
+    /// `fchem-admit`'s test of GR-7 and IR-2 states here what a live K-VER handle admits. The door checks nothing, so
+    /// a grant through it is worth what its caller checked.
+    #[cfg(feature = "admission-fixtures")]
+    #[doc(hidden)]
+    pub fn issue_for_admission_fixtures(
+        claim: ClaimId,
+        (lo, hi): (f64, f64),
+        convention: ConventionRef,
+        predicate: TargetFrameRef,
+    ) -> Self {
+        Self {
+            claim,
+            lo,
+            hi,
+            convention,
+            predicate,
+        }
+    }
 }
 
 /// A current claim-bound K-PROMO or K-OBS admission (GR-4). Uninhabited: both are deny-all at M0 (D-005; BD-050).

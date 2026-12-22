@@ -87,9 +87,12 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 dotfiles skipped, links and special files refused; `spec_hash` is BLAKE3 over it); `spec::JourneySpec::from_bundle`
 (strict `journey.toml` reader); `receipt::JourneyReceipt` (canonical JSON, schema `fchem.journey-receipt.v1`, written
 to `ledger/journeys/<id>/<spec_hash>.<rev12>.json`, or `<spec_hash>.<profile>.<rev12>.json` for a profile run; the
-reader refuses a stored verdict that disagrees with the recomputed one); `reach::crates_exercised` (ADR-118);
+reader refuses a stored verdict that disagrees with the recomputed one; its `resources` record holds the run's
+`ResourceContract`, the charge in each §46.7 currency, the three currencies nothing measures here (`UNMETERED`) and
+every attempt, and `check_resources` names what is missing or disagrees); `reach::crates_exercised` (ADR-118);
 `no_stub::check` (INV-WEDGE-02); `runner::run` (stages under
-`fchem-runtime`'s RULE 1.1 envelope, cumulative retry charging, host-class rule, claims-row withholding);
+`fchem-runtime`'s RULE 1.1 envelope, every attempt charged to the one lineage named by the journey's `spec_hash`,
+host-class rule, claims-row withholding);
 `stages::library` (the fixture stage adapters over `fchem-claim` and `fchem-packs` public operations, and the BD-065 and
 BD-067 journey stage adapters listed under the tests below); `entry` (the
 environment contract between `xtask journey run` and the target). Outcomes: `Absent` is neither green nor red;
@@ -244,9 +247,9 @@ stable messages and no `FCHEM-` code (§29.6 has none for them); the repair is a
 
 Synchronous and bounded: every operation is a pure function of its inputs (or reads the files it is given), linear
 in the register, registry, capture or source size, except `journey::runner::run`. That runs each stage inside
-`fchem-runtime::enter` and `run_bounded` under the per-run envelope met with RULE 1.1 and with the journey's remaining
-total; a stage polls its `Checkpoint`, a spent budget or a cancel ends the stage, later stages are drained as
-`Failed`, and the receipt records `RunOutcome::Cancelled` (red). The envelope is cooperative on `macos-dev` and
+`fchem-runtime::enter` and `lineage::run_judged` under the per-run envelope met with RULE 1.1 and with the journey's
+remaining total; a stage polls its `Checkpoint`, a spent budget or a cancel ends the stage, later stages are drained
+as `Failed`, and the receipt records `RunOutcome::Cancelled` (red). The envelope is cooperative on `macos-dev` and
 unqualified hosts (§46.6).
 
 ## Unsafe boundary

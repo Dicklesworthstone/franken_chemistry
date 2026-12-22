@@ -851,6 +851,150 @@ fn one_stage_run(
     runner::run(&sp, &input_bundle(), &lib, cfg).0
 }
 
+/// The object at `path` in a receipt's `resources` (a number selects an array item).
+fn at<'a>(mut j: &'a mut Json, path: &[&str]) -> &'a mut BTreeMap<String, Json> {
+    for key in path {
+        j = match j {
+            Json::Obj(m) => m.get_mut(*key).expect("key"),
+            Json::Arr(a) => &mut a[key.parse::<usize>().expect("index")],
+            other => panic!("`{key}` in {other:?}"),
+        };
+    }
+    match j {
+        Json::Obj(m) => m,
+        other => panic!("not an object: {other:?}"),
+    }
+}
+
+/// BD-075.07, check 3: the receipt holds the run's `ResourceContract`, a charge in each currency and every attempt on
+/// one lineage. A receipt that lacks one of them, or that states another figure, is refused and the field is named.
+#[test]
+fn bd075_07_a_receipt_accounts_for_its_contract_every_currency_and_every_attempt() {
+    let mut log = Log::new("bd075_07_resources.jsonl");
+    let t = Instant::now();
+    let flaky = |fails| {
+        Box::new(Flaky {
+            fails,
+            seen: AtomicU32::new(0),
+            nap: Duration::from_millis(5),
+        })
+    };
+    let ok = [AllowedOutcome::Evaluated];
+    let cfg = config(HostClass::MacosDev);
+    let r = one_stage_run(flaky(2), &ok, &cfg, Duration::from_secs(5));
+    assert_eq!(r.check_resources(), Ok(()));
+    assert_eq!(JourneyReceipt::parse(&r.render()).as_ref(), Ok(&r));
+    let mut resources = r.resources.clone().expect("resources");
+    // Two transient failures and the attempt that succeeded, all on the lineage the spec hash names. Before
+    // BD-075.07 each attempt was a new lineage, so each would have been a first attempt.
+    let attempts: Vec<(Json, Json)> = ["0", "1", "2"]
+        .iter()
+        .map(|i| {
+            let a = at(&mut resources, &["attempts", i]);
+            (a["kind"].clone(), a["outcome"].clone())
+        })
+        .collect();
+    let word = |s: &str| Json::Str(s.into());
+    assert_eq!(
+        attempts,
+        [
+            (word("first"), word("failed")),
+            (word("retry"), word("failed")),
+            (word("retry"), word("completed")),
+        ]
+    );
+    let lineage = &at(&mut resources, &["contract"])["lineage"];
+    assert_eq!(*lineage, word(&format!("b3:{}", r.spec_hash)));
+    let units = &at(&mut resources, &["charges", "campaign_budget"])["value"];
+    assert_eq!(*units, Json::Int(3), "each attempt costs one unit");
+
+    type Plant = Box<dyn Fn(&mut JourneyReceipt)>;
+    let edit = |f: fn(&mut Json)| -> Plant {
+        Box::new(move |r| f(r.resources.as_mut().expect("resources")))
+    };
+    let mut plants: Vec<(String, Plant)> = vec![
+        (
+            "no ResourceContract".into(),
+            Box::new(|r| r.resources = None),
+        ),
+        (
+            "missing `contract`".into(),
+            edit(|j| drop(at(j, &[]).remove("contract"))),
+        ),
+        (
+            "not the run's spec_hash".into(),
+            edit(|j| {
+                at(j, &["contract"]).insert("lineage".into(), Json::Str("b3:00".into()));
+            }),
+        ),
+        (
+            "made 3 attempts and 2 are charged".into(),
+            edit(|j| match at(j, &[]).get_mut("attempts") {
+                Some(Json::Arr(a)) => drop(a.pop()),
+                other => panic!("{other:?}"),
+            }),
+        ),
+        (
+            "attempt 2 of stage `s` is charged as `first`".into(),
+            edit(|j| {
+                at(j, &["attempts", "1"]).insert("kind".into(), Json::Str("first".into()));
+            }),
+        ),
+        (
+            "retried after a completed attempt".into(),
+            edit(|j| {
+                at(j, &["attempts", "0"]).insert("outcome".into(), Json::Str("completed".into()));
+            }),
+        ),
+        (
+            "elapsed wall charged 1 ticks".into(),
+            edit(|j| {
+                at(j, &["charges", "elapsed_wall"]).insert("value".into(), Json::Int(1));
+            }),
+        ),
+        (
+            "`budget_used` says".into(),
+            Box::new(|r| r.budget_used.wall_ms += 1),
+        ),
+    ];
+    for currency in fchem_runtime::Currency::ALL {
+        plants.push((
+            format!("charge `{}`: missing", currency.name()),
+            Box::new(move |r| {
+                let j = r.resources.as_mut().expect("resources");
+                at(j, &["charges"]).remove(currency.name());
+            }),
+        ));
+    }
+    for (named, plant) in &plants {
+        let mut bad = r.clone();
+        plant(&mut bad);
+        let why = bad.check_resources().expect_err(named);
+        assert!(
+            why.contains(named.as_str()),
+            "wanted `{named}`, got `{why}`"
+        );
+        // The reader refuses it too. An older receipt has no `resources` at all, and that one still reads back.
+        let back = JourneyReceipt::parse(&bad.render());
+        match bad.resources {
+            Some(_) => assert_eq!(back, Err(why)),
+            None => assert_eq!(back.as_ref(), Ok(&bad)),
+        }
+    }
+    // A cancelled attempt and a refused stage are charged too.
+    let r = one_stage_run(Box::new(Spinner), &ok, &cfg, Duration::from_millis(50));
+    assert_eq!(r.check_resources(), Ok(()));
+    let mut resources = r.resources.clone().expect("resources");
+    let a = at(&mut resources, &["attempts", "0"]);
+    assert_eq!(a["outcome"], word("cancelled"));
+    log.push(
+        LogLine::check("BD-075.07", "g-wedge-00/interop/3/planted", t)
+            .input("receipt", b3(r.render().as_bytes()))
+            .extra("planted", plants.len().to_string()),
+    );
+    log.finish();
+}
+
 #[test]
 fn bd064_06_direct_host_construction_cannot_assert_a_hard_boundary() {
     let mut log = Log::new("bd064_06_direct_host.jsonl");

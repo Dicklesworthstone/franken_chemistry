@@ -600,6 +600,7 @@ dependencies = [
  "fs-mms",
  "fs-package",
  "fs-vvreg",
+ "xtask",
 ]
 
 [[package]]

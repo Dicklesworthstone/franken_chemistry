@@ -12,6 +12,8 @@
 //!   elapsed wall, CPU seconds, entitlement, charged memory, diagnostic RSS peak, process count and the enforcing
 //!   mechanism (cooperative; a host boundary is BD-606's). Under OPEN-OWN-02's default (binding, no chains) a retry
 //!   storm or resumed chain stops when the next reservation no longer fits, and everything run so far stays charged.
+//! - [`run_judged`] is the same path for a caller that judges the value the kernel returned: a value it will retry is
+//!   charged as `failed`, so no retry in the record follows a completed attempt (BD-075.07; the journey runner).
 
 use std::time::Duration;
 
@@ -112,6 +114,46 @@ pub fn run_attempt<T>(
     budget: Budget,
     f: impl FnOnce(&mut dyn Checkpoint, KernelBudget) -> T,
 ) -> Result<(Outcome<T, FchemError>, AttemptRecord), ResourceError> {
+    charge(
+        cx,
+        allocator,
+        lineage,
+        (kind, share, budget),
+        outcome_class,
+        f,
+    )
+}
+
+/// Runs and charges one attempt as [`run_attempt`] does, under the context's own budget, with `judge` naming the class
+/// a returned value is charged under. Its record is the last of [`Allocator::attempts`]. A refused reservation is
+/// `Outcome::Err` with the allocator's error: nothing ran and nothing was charged.
+pub fn run_judged<T>(
+    cx: &Cx,
+    allocator: &Allocator,
+    lineage: LineageId,
+    kind: AttemptKind,
+    share: Share,
+    judge: impl FnOnce(&T) -> AttemptOutcome,
+    f: impl FnOnce(&mut dyn Checkpoint, KernelBudget) -> T,
+) -> Outcome<T, FchemError> {
+    let class = |outcome: &Outcome<T, FchemError>| match outcome {
+        Outcome::Ok(value) => judge(value),
+        other => outcome_class(other),
+    };
+    match charge(cx, allocator, lineage, (kind, share, cx.budget()), class, f) {
+        Ok((outcome, _)) => outcome,
+        Err(refused) => Outcome::Err(refused.into()),
+    }
+}
+
+fn charge<T>(
+    cx: &Cx,
+    allocator: &Allocator,
+    lineage: LineageId,
+    (kind, share, budget): (AttemptKind, Share, Budget),
+    class: impl FnOnce(&Outcome<T, FchemError>) -> AttemptOutcome,
+    f: impl FnOnce(&mut dyn Checkpoint, KernelBudget) -> T,
+) -> Result<(Outcome<T, FchemError>, AttemptRecord), ResourceError> {
     let precision = allocator.contract(lineage)?.precision();
     let lease = allocator.begin_attempt(lineage, kind, share)?;
     let cpu_before = self_cpu_ticks(precision);
@@ -123,7 +165,7 @@ pub fn run_attempt<T>(
         _ => None,
     };
     let report = AttemptReport {
-        outcome: outcome_class(&outcome),
+        outcome: class(&outcome),
         ended: true,
         cpu,
         group_memory: None,

@@ -165,6 +165,7 @@ fn receipt(records: Vec<StageRecord>) -> JourneyReceipt {
             retries_charged: true,
             total_wall_s: 60,
         },
+        resources: None,
         verdicts: Vec::new(),
         null_margins: Vec::new(),
         passport: None,
