@@ -24,6 +24,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -190,12 +191,23 @@ def liveness(captures: list[pathlib.Path]) -> list[str]:
     return [line for line in p.stdout.splitlines() if line.startswith("{")]
 
 
+def test_env(env: dict[str, str]) -> dict[str, str]:
+    """The environment of one test binary: an empty home, so it cannot read the worker's own Git or shell settings.
+
+    Cargo itself keeps the real home, because a worker's `cargo` can be a wrapper that runs `$HOME/.cargo/bin/cargo`.
+    A test that starts `cargo` would meet the same wrapper, so the toolchain Cargo reports in `CARGO` comes first on PATH.
+    """
+    env = dict(env)
+    home, tools = env.pop("FCHEM_TEST_HOME"), str(pathlib.PurePath(env["CARGO"]).parent)
+    return {**env, "HOME": home, "PATH": f"{tools}:{env['PATH']}"}
+
+
 def trace_one(argv: list[str]) -> None:
     """Cargo's test runner: start one test binary under strace."""
     out = pathlib.Path(os.environ["FCHEM_TRACE_DIR"]) / f"{pathlib.Path(argv[0]).name}.trace"
     note = {"exe": argv[0], "cwd": os.getcwd()}
     out.with_suffix(".json").write_text(json.dumps(note), encoding="utf-8")
-    os.execvp("strace", ["strace", "-f", "-y", "-o", str(out), "-e", CALLS, "--", *argv])
+    os.execvpe("strace", ["strace", "-f", "-y", "-o", str(out), "-e", CALLS, "--", *argv], test_env(dict(os.environ)))
 
 
 def run(out: pathlib.Path, only: list[str]) -> int:
@@ -233,8 +245,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             # `--lib` always runs: its header is what ties the integration-test sections to this crate.
             cmd = ["cargo", "test", "--locked", "-j", "2", "--no-fail-fast", "-p", crate, *FEATURES.get(crate, []),
                    *sorted(flags | {"--lib"}), "--", "--exact", *sorted(names)]
-            # An empty home, so no test reads the worker's own Git or shell settings.
-            env = {**os.environ, "HOME": str(empty_home), "CARGO_HOME": homes[0], "RUSTUP_HOME": homes[1],
+            env = {**os.environ, "FCHEM_TEST_HOME": str(empty_home), "CARGO_HOME": homes[0], "RUSTUP_HOME": homes[1],
                    "FCHEM_TRACE_DIR": str(traces),
                    RUNNER: f"{sys.executable} -I {pathlib.Path(__file__).resolve()} trace-one"}
             p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -422,6 +433,19 @@ def self_test() -> int:
             failures.append(f"{name}: merged into {merge([part('A'), second])!r}")
         except SystemExit:
             pass
+
+    # A worker's `cargo` can be a wrapper that needs the real home; a test must reach the toolchain's own `cargo`.
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp)
+        for name, body in [("wrapper", 'exec "$HOME/.cargo/bin/cargo"'), ("toolchain", 'echo "ran with $HOME"')]:
+            (d / name).mkdir()
+            (d / name / "cargo").write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+            (d / name / "cargo").chmod(0o755)
+        (d / "home").mkdir()
+        env = {"HOME": "/real", "PATH": f"{d}/wrapper:/usr/bin:/bin", "CARGO": f"{d}/toolchain/cargo", "FCHEM_TEST_HOME": f"{d}/home"}
+        start = lambda e: subprocess.run(["sh", "-c", "cargo"], env=e, capture_output=True, text=True)
+        check("a test that starts cargo", start(test_env(env)).stdout, f"ran with {d}/home\n")
+        check("the wrapper in an empty home", start({**env, "HOME": env["FCHEM_TEST_HOME"]}).returncode != 0, True)
 
     covers = lambda r: r.startswith(("data/", "registries/"))
     good = {"state": "live", "problems": [], "reads": ["data/x.toml", "registries/"], "outside": []}
