@@ -607,12 +607,10 @@ def words(text: str) -> list[str]:
 # ---- reading the evidence ----------------------------------------------------------------------------------------------
 
 def cargo_outcomes(log: str) -> dict[str, str]:
-    """`target::test` to its outcome, from `cargo test` output. The worse outcome wins when a name occurs twice."""
-    out, target, rank = {}, "", {"ok": 0, "ignored": 1, "FAILED": 2}
-    for line in log.splitlines():
-        if m := re.search(r"Running .*?\(\S*/deps/(\w+)-[0-9a-f]{16}\)", line):
-            target = m[1]
-        elif m := re.match(r"test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", line):
+    """`target::test` to its outcome, from the log of one `cargo test` run. The worse outcome wins when a name occurs twice."""
+    out, rank = {}, {"ok": 0, "ignored": 1, "FAILED": 2}
+    for target, report in index("cargo_log").runs(log):
+        for m in re.finditer(r"^test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", report, re.M):
             key = f"{target}::{m[1]}"
             out[key] = max(out.get(key, "ok"), m[2], key=rank.get)
     # Without its data file the parse test passes and proves nothing, so its own comparison line has to be in the log.
@@ -636,8 +634,8 @@ def spec_hash(files: dict[str, bytes], b3) -> str:
     return b3(body + b"".join(frame(p) + frame(b) for p, b in keep)).removeprefix("b3:")
 
 
-def index():
-    spec = importlib.util.spec_from_file_location("verify_index", HERE.parent / "records/verify_index.py")
+def index(name: str = "verify_index"):
+    spec = importlib.util.spec_from_file_location(name, HERE.parent / f"records/{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.dont_write_bytecode = True
     spec.loader.exec_module(module)
@@ -1064,12 +1062,27 @@ def self_test() -> int:
     same("one other byte", spec_hash({"a": b"2", "transcript.jsonl": b""}, b3) in spec_hashes(files, b3), False)
     same("another transcript", spec_hash({"a": b"1", "transcript.jsonl": b"other"}, b3) in spec_hashes(files, b3), False)
     # reading a log
-    log = ("     Running tests/kver.rs (/w/target/debug/deps/kver-0123456789abcdef)\ntest a ... ok\ntest m::b ... FAILED\n"
-           "   Running unittests src/lib.rs (target/debug/deps/fchem_x-0123456789abcdef)\ntest a ... ignored, slow\ntest kver ... ok\n")
+    end = lambda word, n: f"test result: {word}. {n} passed; 0 failed; 0 ignored\n"
+    # The two streams of a worker's log interleave: the second binary is announced before the first one reports.
+    second = "   Running unittests src/lib.rs (/w/debug/build/fchem-x/0123456789abcdef/out/fchem_x-0123456789abcdef)\n"
+    log = ("     Running tests/kver.rs (/w/target/debug/deps/kver-0123456789abcdef)\nrunning 2 tests\n" + second +
+           "test a ... ok\ntest m::b ... FAILED\n" + end("FAILED", 1) + "running 2 tests\ntest a ... ignored, slow\ntest kver ... ok\n" + end("ok", 1))
     same("cargo output", cargo_outcomes(log), {"kver::a": "ok", "kver::m::b": "FAILED", "fchem_x::a": "ignored", "fchem_x::kver": "ok"})
-    parse = "     Running tests/polymetrix_full.rs (target/debug/deps/polymetrix_full-0123456789abcdef)\n"
+    docs = "   Doc-tests fchem_x\nrunning 1 test\ntest src/lib.rs - f (line 1) ... ok\n" + end("ok", 1)
+    same("documentation tests are left out", cargo_outcomes(log + docs), cargo_outcomes(log))
+
+    def refused(text: str) -> bool:
+        try:
+            return not cargo_outcomes(text)
+        except ValueError:
+            return True
+
+    same("a binary that never reported", refused(log.replace("running 2 tests\ntest a ... ignored", "test a ... ignored")), True)
+    same("a report cut short", refused(log.removesuffix(end("ok", 1))), True)
+    same("two runs in one log", refused(log + docs + log), True)
+    parse = "     Running tests/polymetrix_full.rs (target/debug/deps/polymetrix_full-0123456789abcdef)\nrunning 1 test\n"
     line = '{"stage":"g-wedge-00-row4-compare","inputs":{"file":"b3:0","run1":"b3:aa","run2":"b3:aa"},"outcome":"PASS"}\n'
-    done = "test polymetrix_full_set_two_runs ... ok\n"
+    done = "test polymetrix_full_set_two_runs ... ok\n" + end("ok", 1)
     same("the parse test with its data", cargo_outcomes(parse + line + done)[PARSE], "ok")
     same("the parse test without its data", cargo_outcomes(parse + done)[PARSE] == "ok", False)
     same("two parse runs that differ", cargo_outcomes(parse + line.replace('run2":"b3:aa', 'run2":"b3:ab') + done)[PARSE] == "ok", False)
@@ -1119,7 +1132,11 @@ def main() -> int:
         case ["tests", rev, *logs] if logs:
             vi, seen, taken = index(), {}, []
             for p in map(pathlib.Path, logs):
-                got = cargo_outcomes(p.read_text(encoding="utf-8", errors="replace"))
+                try:
+                    got = cargo_outcomes(p.read_text(encoding="utf-8", errors="replace"))
+                except ValueError as e:
+                    print(f"{p.name}: {e}", file=sys.stderr)
+                    return 1
                 taken.append({"log": p.name, "blake3": vi.b3_file(p), "tests": len(got), "failed": sorted(k for k, o in got.items() if o == "FAILED")})
                 seen |= {k: o for k, o in got.items() if k in NAMED_TESTS and seen.get(k) != "FAILED"}
             rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
