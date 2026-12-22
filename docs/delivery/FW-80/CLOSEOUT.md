@@ -27,3 +27,21 @@ sequence in 47% of runs.
 45 beads arrived and 48 closed (3.2 and 3.4 a day); 71 are open. At the net rate the chain takes 331 days to drain; if
 arrivals stopped, 21 days. The graph forecast assumes no arrivals, so the date depends on arrivals stopping (FW-80.04's
 rule), on one candidate passing, on rch admitting the runs, and on BD-561.05, more than on agent hours.
+
+## Why FW-80 closes without two weeks of closures above arrivals
+
+FW-80 closes on two consecutive weeks of closures above arrivals, or on a report saying why not. This is that report.
+The two weeks were not both net positive:
+
+| Week (each ending at 14:26Z) | Arrivals | Closures |
+|---|---:|---:|
+| 8 to 15 December | 17 | 27 |
+| 15 to 22 December | 28 | 21 |
+
+All 28 arrivals in the second week were one batch, created between 23:21 and 23:22Z on 18 December by a gap-planning
+round (BD-027.22 to .36, BD-063.10 and .11, BD-068.12 and .13, BD-069.05 and .06, BD-074.07 and .08, BD-075.13 and .14,
+BD-561.09, BD-603.13 and .14). Nineteen of them have since closed. In the 3.6 days after the batch, no bead arrived on
+the chain and 21 closed. The chain grows by planning rounds, not by a steady inflow. FW-80.04's rule makes each new
+bead name the exit row it serves, but it does not stop a round. A future gap round under these epics should therefore
+be weighed against the forecast's no-arrival assumption before it is filed. Counts use `m0_finish.littles_law` at the
+snapshot above.
