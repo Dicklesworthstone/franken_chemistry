@@ -13,7 +13,10 @@ COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY*.pdf
 /cache
 cache/raw
 cache/upstream
-evidence
+# The rights-restricted store is the top-level folder. A bare "evidence" also drops the tracked
+# crates/*/evidence files, and then the gates do not see the whole revision.
+/evidence
+franken_chemistry/evidence
 quarantine
 planning/reviews/snapshots
 .rch-*
