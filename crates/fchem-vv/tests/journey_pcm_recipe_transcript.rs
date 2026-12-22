@@ -17,12 +17,14 @@
 mod support;
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 use fchem_packs::seal::{Partition, SealedCorpus};
+use fchem_vv::harness::log::{LogLine, b3, json_str};
 use fchem_vv::journey::entry::{workspace_corpus, workspace_rights};
 use fchem_vv::journey::receipt::{JourneyReceipt, Json, StageRecord};
 use fchem_vv::journey::{StageOutcome, StageVerdict};
-use support::{journey_files, run_profile, run_profile_rights, take_transcript};
+use support::{Log, journey_files, run_profile, run_profile_rights, take_transcript};
 
 const DIR: &str = "j-a-01-touch";
 const FRACTION: &str = "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction";
@@ -240,7 +242,10 @@ fn the_transcript_matches_a_fresh_run_of_both_profiles() {
     );
 }
 
-/// Registry membership alone cannot bind a different physical quantity to either output.
+/// Registry membership alone cannot bind a different physical quantity to either output. BD-027.13 GOAL-01: each
+/// wrong key is refused at the stage that reads it, carries no grant, and no later stage shows a value, a colour
+/// or a policy; one check line per case records the stage, field, attempted key, value presence, the later
+/// stages' values and the grant (`bd027_13_wrong_key.jsonl`), and the runs' own §56.0 lines are kept beside it.
 #[test]
 fn unrelated_registered_rows_cannot_release_pcm_numbers() {
     const CLOSURE: &str = "formulation/sr0-exact-simplex/composition-closure";
@@ -250,6 +255,8 @@ fn unrelated_registered_rows_cannot_release_pcm_numbers() {
     for row in [FRACTION, BUDGET, CLOSURE, INDEX, DSC] {
         assert!(rows.contains(row), "test needs a real registry row: {row}");
     }
+    let mut log = Log::new("bd027_13_wrong_key.jsonl");
+    let mut runs = Vec::new();
     for (field, row) in [
         ("w_pcm_claims_row", INDEX),
         ("w_pcm_claims_row", DSC),
@@ -273,7 +280,9 @@ fn unrelated_registered_rows_cannot_release_pcm_numbers() {
             input.replace(BUDGET, row)
         };
         assert_ne!(input, changed);
+        let planted = b3(changed.as_bytes());
         files.insert(path.into(), changed.into_bytes());
+        let t = Instant::now();
         let result = run_profile(
             files,
             "known-answer",
@@ -283,6 +292,44 @@ fn unrelated_registered_rows_cannot_release_pcm_numbers() {
         let recipe = stage(&result.receipt, "recipe");
         let latent = stage(&result.receipt, "latent_budget");
         let rejected = if fraction { recipe } else { latent };
+        // Every stage after the rejected one: what it shows (a value), and what it was granted.
+        let later: Vec<&StageRecord> = result
+            .receipt
+            .stages
+            .iter()
+            .skip_while(|s| s.name != rejected.name)
+            .skip(1)
+            .collect();
+        let shown: Vec<String> = later
+            .iter()
+            .flat_map(|s| {
+                s.produced
+                    .iter()
+                    .filter(|p| p.value.is_some())
+                    .map(move |p| format!("{}.{}", s.name, p.key))
+            })
+            .collect();
+        let granted: Vec<String> = std::iter::once(rejected)
+            .chain(later.iter().copied())
+            .filter(|s| s.claim_colour.is_some() || s.admission_policy.is_some())
+            .map(|s| format!("{} {:?} {:?}", s.name, s.claim_colour, s.admission_policy))
+            .collect();
+        let list = |v: &[String]| {
+            format!("[{}]", v.iter().map(|s| json_str(s)).collect::<Vec<_>>().join(","))
+        };
+        log.push(
+            LogLine::check("BD-027.13", "wrong_key", t)
+                .input(path, planted)
+                .extra("rejected_stage", json_str(&rejected.name))
+                .extra("field", json_str(field))
+                .extra("attempted_key", json_str(row))
+                .extra("value_present", (!rejected.produced.is_empty()).to_string())
+                .extra("later_values", list(&shown))
+                .extra("later_grants", list(&granted)),
+        );
+        runs.extend(result.lines.iter().cloned());
+        assert!(shown.is_empty(), "{field} = {row}: a later stage shows {shown:?}");
+        assert!(granted.is_empty(), "{field} = {row}: granted {granted:?}");
         assert!(
             matches!(&rejected.outcome, StageOutcome::Failed { error } if error.contains(field)),
             "{field} = {row}: {:?}",
@@ -298,6 +345,11 @@ fn unrelated_registered_rows_cannot_release_pcm_numbers() {
         assert_eq!(value(latent, "latent_heat_budget_j_kg"), None);
         assert!(matches!(latent.verdict, StageVerdict::Red(_)));
     }
+    assert_eq!(log.len(), 7);
+    log.finish();
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    fchem_vv::harness::log::emit(Some(dir), "bd027_13_wrong_key_runs.jsonl", &runs)
+        .expect("runs log");
 }
 
 fn known(files: BTreeMap<String, Vec<u8>>) -> JourneyReceipt {
