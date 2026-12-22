@@ -57,7 +57,9 @@
       "name": "fchem-gym",
       "manifest_path": "/fixture/ws/crates/fchem-gym/Cargo.toml",
       "dependencies": [
-        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
+        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" },
+        { "name": "fchem-claim", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-claim" },
+        { "name": "fchem-registry", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-registry" }
       ]
     },
     {
@@ -66,7 +68,12 @@
       "manifest_path": "/fixture/ws/crates/fchem-cli/Cargo.toml",
       "dependencies": [
         { "name": "fchem-gym", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-gym" },
-        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
+        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" },
+        { "name": "fchem-elements", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-elements" },
+        { "name": "fchem-formula", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-formula" },
+        { "name": "fchem-formulation", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-formulation" },
+        { "name": "fchem-molgraph", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-molgraph" },
+        { "name": "fchem-polymer", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-polymer" }
       ]
     },
     {

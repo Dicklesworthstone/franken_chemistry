@@ -324,14 +324,14 @@ fn signature_channels_level1_bounds_max_levy_discrepancy_and_medium_matching() {
     let channels = sig_wa.channels();
     assert_eq!(channels.len(), 9);
     assert_eq!(channels[0], "duration_s");
-    assert!(channels.iter().any(|c| c == "medium:air"));
-    assert!(channels.iter().any(|c| c == "medium:water"));
 
     let l1 = sig_wa.level1();
     assert_eq!(l1.len(), 9);
     let idx_dur = sig_wa.channel_index("duration_s").expect("dur");
     let idx_air = sig_wa.channel_index("medium:air").expect("air");
     let idx_water = sig_wa.channel_index("medium:water").expect("water");
+    assert_eq!(channels[idx_air], "medium:air");
+    assert_eq!(channels[idx_water], "medium:water");
     assert_eq!(l1[idx_dur], Rational::integer(350));
     assert_eq!(l1[idx_air], Rational::integer(250));
     assert_eq!(l1[idx_water], Rational::integer(100));
