@@ -67,6 +67,12 @@ STATE = STORE / "keeper"
 WINDOW = HERE / "WINDOW.toml"
 WEEK_S = 7 * 86400
 GREEN = {"honest": "PASS", "planted": "FAIL"}
+# The two receipt kinds use the vocabulary of the validator that reads them. A gate receipt (`row` is the gate) is read
+# by check-gates (`xtask/src/check_gates/exec_inputs.rs`: honest PASS, planted FAIL or CAUGHT); a claim-row receipt
+# (`row` names a claims-registry row) by check-chem-claims (`xtask/src/check_chem_claims/receipts.rs`: honest passed,
+# planted failed). Each kind is green only in its own vocabulary.
+GATE_PLANTED_CAUGHT = ("FAIL", "CAUGHT")
+ROW_GREEN = {"honest": "passed", "planted": "failed"}
 
 
 class Refused(Exception):
@@ -113,8 +119,8 @@ class Repo:
 
     def close(self) -> None:
         if self._batch is not None:
-            self._batch.stdin.close()
-            self._batch.wait()
+            # Close both pipes and drain any outstanding response before reaping Git.
+            self._batch.communicate()
             self._batch = None
 
     def ls_tree(self, rev: str, paths: list[str]) -> dict[str, str]:
@@ -306,10 +312,22 @@ def digest_at(points: list[list], i: int):
 
 # ----------------------------------------------------------------------------------------------------- receipts
 
+def is_green(doc: dict) -> bool:
+    """Honest arm passed and planted arm caught, in the vocabulary of the receipt's own kind."""
+    if not all(isinstance(doc.get(key), str) and doc[key].strip() for key in ("row", "gate")):
+        return False
+    o = doc.get("outcomes")
+    if not isinstance(o, dict) or set(o) != {"honest", "planted"}:
+        return False
+    if doc.get("row") == doc.get("gate"):
+        return o["honest"] == "PASS" and o["planted"] in GATE_PLANTED_CAUGHT
+    return o == ROW_GREEN
+
+
 def _record(doc: dict, source: str) -> dict:
     return {"id": source, "gate": doc.get("gate"), "revision": doc.get("revision") or "",
             "digest_version": doc.get("digest_version"), "digests": doc.get("digests"),
-            "green": doc.get("outcomes") == GREEN}
+            "green": is_green(doc)}
 
 
 def known_receipts(repo: Repo, head: str, store: pathlib.Path) -> tuple[list[dict], list[str]]:

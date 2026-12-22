@@ -128,6 +128,16 @@ class Base(unittest.TestCase):
 
 
 class Digests(Base):
+    def test_batch_reader_closes_both_pipes_and_can_reopen(self):
+        repo = self.h.repo
+        expected = repo.show(self.r["r5"], vi.GATE_INPUTS_PATH)
+        batch = repo._batch
+        repo.close()
+        self.assertTrue(batch.stdin.closed and batch.stdout.closed)
+        self.assertEqual(batch.returncode, 0)
+        repo.close()
+        self.assertEqual(repo.show(self.r["r5"], vi.GATE_INPUTS_PATH), expected)
+
     def test_parity_with_verify_index_on_the_checkout(self):
         decls = vi.parse_gate_inputs(self.h.root / vi.GATE_INPUTS_PATH)
         mine = K.all_digests(self.h.repo, self.r["r5"])
@@ -243,12 +253,42 @@ class Ledger(Base):
         self.assertEqual(K.m0_gates(h.repo, r6), ["G-A", "G-B", "G-R"])
         doc, _ = self.tick("row")
         self.assertEqual((doc["gates_total"], doc["gates"]["G-R"]["why"]), (3, "no receipt"))
-        row = json.loads(h.receipt("G-R", r6))
+        row = json.loads(h.receipt("G-R", r6, dict(K.ROW_GREEN)))
         row["row"] = "Q-1"
         h.commit("row receipt", {f"{REC}Q-1/G-R.json": json.dumps(row) + "\n"})
         doc, ledger = self.tick("row")
         self.assertEqual((doc["green_at_head"], doc["gates"]["G-R"]["fresh"]), (3, True))
         self.assertEqual(K.check(h.repo, ledger, self.chain(), ["G-A", "G-B", "G-R"], self.store, h.run("rev-parse", "HEAD").strip()), [])
+
+    def test_each_receipt_kind_is_green_only_in_its_own_validators_vocabulary(self):
+        gate = {"gate": "G-A", "row": "G-A"}
+        row = {"gate": "G-A", "row": "formulation/sr0-pu-conv-1/commanded-isocyanate-index"}
+        cases = [(gate, {"honest": "PASS", "planted": "FAIL"}, True),
+                 (gate, {"honest": "PASS", "planted": "CAUGHT"}, True),
+                 (gate, {"honest": "passed", "planted": "failed"}, False),
+                 (gate, {"honest": "PASS", "planted": "PASS"}, False),
+                 (gate, {"honest": "PASS", "planted": "FAIL", "extra": "x"}, False),
+                 (row, {"honest": "passed", "planted": "failed"}, True),
+                 (row, {"honest": "PASS", "planted": "FAIL"}, False),
+                 (row, {"honest": "passed", "planted": "passed"}, False),
+                 (row, {"honest": "failed", "planted": "failed"}, False),
+                 (row, None, False)]
+        for kind, outcomes, want in cases:
+            with self.subTest(row=kind["row"], outcomes=outcomes):
+                self.assertIs(K.is_green({**kind, "outcomes": outcomes}), want)
+        for kind in ({}, {"gate": "G-A"}, {"row": "G-A"}, {"gate": "G-A", "row": " "},
+                     {"gate": None, "row": None}, {"gate": "G-A", "row": 3}):
+            for outcomes in (K.GREEN, K.ROW_GREEN):
+                self.assertFalse(K.is_green({**kind, "outcomes": outcomes}))
+
+    def test_a_row_receipt_in_the_gate_vocabulary_is_fresh_but_not_green(self):
+        h = self.h
+        h.run("checkout", "-q", "-b", "row-vocab", self.r["r1"])
+        row = json.loads(h.receipt("G-B", self.r["r1"]))
+        row["row"] = "Q-1"
+        rev = h.commit("row receipt, gate words", {f"{REC}Q-1/G-B.json": json.dumps(row) + "\n"})
+        receipts, _ = K.known_receipts(h.repo, rev, self.store)
+        self.assertEqual(K.scratch(h.repo, rev, ["G-B"], receipts), {"G-B": (True, False)})
 
     def test_a_fresh_receipt_with_a_failing_arm_is_fresh_but_not_green(self):
         h = self.h
