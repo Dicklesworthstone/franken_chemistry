@@ -1,0 +1,805 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.exterior-lock.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "sources": {
+    "H2.tilt-lock.json": "0e5b81c4ba4c281bb604c8599d27335a549ab68ae7861c07520493217227c79c",
+    "H2.tilt-score.json": "b95b8fea026f9311d3a1fa666cf69d9e73a9643384b222d4039a7d91505c4d66",
+    "H2.triple-score.json": "42748b17d28475994e83bec25d3cc1292a294ae9447934bbf3072faaca682110",
+    "H2.excitation-score.json": "f1b73aeedd36bebe27e5e390d8fa481a2a92ca88c866ceaa5bd098f4b91c889d",
+    "H2.support.json": "d5d553f9f12ab23abf97344638065d515d5326c2a21fe8ca16d33d87620215df"
+  },
+  "orientations": [
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      0.5235987755982988,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      1.5707963267948966,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.33998104358485626,
+      2.6179938779914944,
+      0.14176443433689825
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      0.5235987755982988,
+      0.1512345679012345
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      1.5707963267948966,
+      0.1512345679012345
+    ],
+    [
+      0.33998104358485626,
+      0.8611363115940526,
+      2.6179938779914944,
+      0.1512345679012345
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      0.5235987755982988,
+      0.04033433109520058
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      1.5707963267948966,
+      0.04033433109520058
+    ],
+    [
+      0.8611363115940526,
+      0.8611363115940526,
+      2.6179938779914944,
+      0.04033433109520058
+    ]
+  ],
+  "bond_A": 0.7549331144586128,
+  "hartree_K": 315775.02480398706,
+  "pyscf": "2.15.0",
+  "basis": {
+    "dz": "aug-cc-pvdz",
+    "tz": "aug-cc-pvtz"
+  },
+  "orbitals": {
+    "dz": 36,
+    "tz": 92
+  },
+  "frozen": 0,
+  "levels": [
+    "RHF",
+    "CCSD",
+    "CCSD(T)",
+    "FCI"
+  ],
+  "max_MiB": 13000,
+  "blas_threads": 5,
+  "workers": 1,
+  "T_K": [
+    100,
+    150,
+    200,
+    250,
+    300,
+    400
+  ],
+  "max_s": 3100,
+  "tolerances": {
+    "main": [
+      1e-11,
+      1e-07,
+      1e-12,
+      1e-10,
+      1e-08
+    ],
+    "tight": [
+      1e-12,
+      1e-08,
+      1e-13,
+      1e-11,
+      1e-09
+    ]
+  },
+  "jobs": [
+    [
+      "dz",
+      0,
+      5.1
+    ],
+    [
+      "tz",
+      0,
+      5.1
+    ],
+    [
+      "dz",
+      1,
+      5.1
+    ],
+    [
+      "tz",
+      1,
+      5.1
+    ],
+    [
+      "dz_tight",
+      1,
+      5.1
+    ],
+    [
+      "tight",
+      1,
+      5.1
+    ],
+    [
+      "dz",
+      2,
+      5.1
+    ],
+    [
+      "tz",
+      2,
+      5.1
+    ],
+    [
+      "dz",
+      3,
+      5.1
+    ],
+    [
+      "tz",
+      3,
+      5.1
+    ],
+    [
+      "dz",
+      4,
+      5.1
+    ],
+    [
+      "tz",
+      4,
+      5.1
+    ],
+    [
+      "dz_tight",
+      4,
+      5.1
+    ],
+    [
+      "tight",
+      4,
+      5.1
+    ],
+    [
+      "dz",
+      5,
+      5.1
+    ],
+    [
+      "tz",
+      5,
+      5.1
+    ],
+    [
+      "dz",
+      6,
+      5.1
+    ],
+    [
+      "tz",
+      6,
+      5.1
+    ],
+    [
+      "dz",
+      7,
+      5.1
+    ],
+    [
+      "tz",
+      7,
+      5.1
+    ],
+    [
+      "dz_tight",
+      7,
+      5.1
+    ],
+    [
+      "tight",
+      7,
+      5.1
+    ],
+    [
+      "dz",
+      8,
+      5.1
+    ],
+    [
+      "tz",
+      8,
+      5.1
+    ],
+    [
+      "dz",
+      0,
+      6.7
+    ],
+    [
+      "tz",
+      0,
+      6.7
+    ],
+    [
+      "dz",
+      1,
+      6.7
+    ],
+    [
+      "tz",
+      1,
+      6.7
+    ],
+    [
+      "dz_tight",
+      1,
+      6.7
+    ],
+    [
+      "tight",
+      1,
+      6.7
+    ],
+    [
+      "dz",
+      2,
+      6.7
+    ],
+    [
+      "tz",
+      2,
+      6.7
+    ],
+    [
+      "dz",
+      3,
+      6.7
+    ],
+    [
+      "tz",
+      3,
+      6.7
+    ],
+    [
+      "dz",
+      4,
+      6.7
+    ],
+    [
+      "tz",
+      4,
+      6.7
+    ],
+    [
+      "dz_tight",
+      4,
+      6.7
+    ],
+    [
+      "tight",
+      4,
+      6.7
+    ],
+    [
+      "dz",
+      5,
+      6.7
+    ],
+    [
+      "tz",
+      5,
+      6.7
+    ],
+    [
+      "dz",
+      6,
+      6.7
+    ],
+    [
+      "tz",
+      6,
+      6.7
+    ],
+    [
+      "dz",
+      7,
+      6.7
+    ],
+    [
+      "tz",
+      7,
+      6.7
+    ],
+    [
+      "dz_tight",
+      7,
+      6.7
+    ],
+    [
+      "tight",
+      7,
+      6.7
+    ],
+    [
+      "dz",
+      8,
+      6.7
+    ],
+    [
+      "tz",
+      8,
+      6.7
+    ],
+    [
+      "dz",
+      0,
+      2.4
+    ],
+    [
+      "tz",
+      0,
+      2.4
+    ],
+    [
+      "dz",
+      1,
+      2.4
+    ],
+    [
+      "tz",
+      1,
+      2.4
+    ],
+    [
+      "dz",
+      2,
+      2.4
+    ],
+    [
+      "tz",
+      2,
+      2.4
+    ],
+    [
+      "dz",
+      3,
+      2.4
+    ],
+    [
+      "tz",
+      3,
+      2.4
+    ],
+    [
+      "dz",
+      4,
+      2.4
+    ],
+    [
+      "tz",
+      4,
+      2.4
+    ],
+    [
+      "dz_tight",
+      4,
+      2.4
+    ],
+    [
+      "tight",
+      4,
+      2.4
+    ],
+    [
+      "dz",
+      5,
+      2.4
+    ],
+    [
+      "tz",
+      5,
+      2.4
+    ],
+    [
+      "dz",
+      6,
+      2.4
+    ],
+    [
+      "tz",
+      6,
+      2.4
+    ],
+    [
+      "dz",
+      7,
+      2.4
+    ],
+    [
+      "tz",
+      7,
+      2.4
+    ],
+    [
+      "dz",
+      8,
+      2.4
+    ],
+    [
+      "tz",
+      8,
+      2.4
+    ],
+    [
+      "dz",
+      0,
+      4.55
+    ],
+    [
+      "tz",
+      0,
+      4.55
+    ],
+    [
+      "dz",
+      2,
+      4.55
+    ],
+    [
+      "tz",
+      2,
+      4.55
+    ],
+    [
+      "dz",
+      3,
+      4.55
+    ],
+    [
+      "tz",
+      3,
+      4.55
+    ],
+    [
+      "dz",
+      5,
+      4.55
+    ],
+    [
+      "tz",
+      5,
+      4.55
+    ],
+    [
+      "dz",
+      6,
+      4.55
+    ],
+    [
+      "tz",
+      6,
+      4.55
+    ],
+    [
+      "dz",
+      8,
+      4.55
+    ],
+    [
+      "tz",
+      8,
+      4.55
+    ],
+    [
+      "dz",
+      0,
+      2.7
+    ],
+    [
+      "tz",
+      0,
+      2.7
+    ],
+    [
+      "dz",
+      2,
+      2.7
+    ],
+    [
+      "tz",
+      2,
+      2.7
+    ],
+    [
+      "dz",
+      3,
+      2.7
+    ],
+    [
+      "tz",
+      3,
+      2.7
+    ],
+    [
+      "dz",
+      5,
+      2.7
+    ],
+    [
+      "tz",
+      5,
+      2.7
+    ],
+    [
+      "dz",
+      6,
+      2.7
+    ],
+    [
+      "tz",
+      6,
+      2.7
+    ],
+    [
+      "dz",
+      8,
+      2.7
+    ],
+    [
+      "tz",
+      8,
+      2.7
+    ]
+  ],
+  "forecasts": [
+    {
+      "pose": 1,
+      "r_A": 5.1,
+      "D_K": -0.012955671176436093
+    },
+    {
+      "pose": 2,
+      "r_A": 5.1,
+      "D_K": -0.014050221620817337
+    },
+    {
+      "pose": 3,
+      "r_A": 5.1,
+      "D_K": -0.012570156223618973
+    },
+    {
+      "pose": 4,
+      "r_A": 5.1,
+      "D_K": -0.007341351069305145
+    },
+    {
+      "pose": 5,
+      "r_A": 5.1,
+      "D_K": -0.007303749535416497
+    },
+    {
+      "pose": 6,
+      "r_A": 5.1,
+      "D_K": -0.006610294634159673
+    },
+    {
+      "pose": 7,
+      "r_A": 5.1,
+      "D_K": -0.0001706087262159341
+    },
+    {
+      "pose": 8,
+      "r_A": 5.1,
+      "D_K": 0.00023733775780533558
+    },
+    {
+      "pose": 9,
+      "r_A": 5.1,
+      "D_K": 0.0007501268854141228
+    },
+    {
+      "pose": 1,
+      "r_A": 6.7,
+      "D_K": -0.0025201834612714894
+    },
+    {
+      "pose": 2,
+      "r_A": 6.7,
+      "D_K": -0.0027330993256748787
+    },
+    {
+      "pose": 3,
+      "r_A": 6.7,
+      "D_K": -0.0024451917148053037
+    },
+    {
+      "pose": 4,
+      "r_A": 6.7,
+      "D_K": -0.0014280658482519531
+    },
+    {
+      "pose": 5,
+      "r_A": 6.7,
+      "D_K": -0.0014207514634907094
+    },
+    {
+      "pose": 6,
+      "r_A": 6.7,
+      "D_K": -0.0012858581376656672
+    },
+    {
+      "pose": 7,
+      "r_A": 6.7,
+      "D_K": -3.3187419185199606e-05
+    },
+    {
+      "pose": 8,
+      "r_A": 6.7,
+      "D_K": 4.616778890191027e-05
+    },
+    {
+      "pose": 9,
+      "r_A": 6.7,
+      "D_K": 0.0001459173627310138
+    },
+    {
+      "pose": 1,
+      "r_A": 2.4,
+      "D_K": -1.407961597907274
+    },
+    {
+      "pose": 2,
+      "r_A": 2.4,
+      "D_K": -1.50874508665862
+    },
+    {
+      "pose": 3,
+      "r_A": 2.4,
+      "D_K": -1.3724643377214407
+    },
+    {
+      "pose": 4,
+      "r_A": 2.4,
+      "D_K": -1.232014582201594
+    },
+    {
+      "pose": 5,
+      "r_A": 2.4,
+      "D_K": -1.2285523262707196
+    },
+    {
+      "pose": 6,
+      "r_A": 2.4,
+      "D_K": -1.1647007197968933
+    },
+    {
+      "pose": 7,
+      "r_A": 2.4,
+      "D_K": -0.8928308477733947
+    },
+    {
+      "pose": 8,
+      "r_A": 2.4,
+      "D_K": -0.8552681478589553
+    },
+    {
+      "pose": 9,
+      "r_A": 2.4,
+      "D_K": -0.8080517974938625
+    },
+    {
+      "pose": 1,
+      "r_A": 4.55,
+      "D_K": -0.02569286846013408
+    },
+    {
+      "pose": 3,
+      "r_A": 4.55,
+      "D_K": -0.024928339564853044
+    },
+    {
+      "pose": 4,
+      "r_A": 4.55,
+      "D_K": -0.014558903570074118
+    },
+    {
+      "pose": 6,
+      "r_A": 4.55,
+      "D_K": -0.013109118640421863
+    },
+    {
+      "pose": 7,
+      "r_A": 4.55,
+      "D_K": -0.00033834044574932153
+    },
+    {
+      "pose": 9,
+      "r_A": 4.55,
+      "D_K": 0.0014876042416396688
+    },
+    {
+      "pose": 1,
+      "r_A": 2.7,
+      "D_K": -0.6945054768484257
+    },
+    {
+      "pose": 3,
+      "r_A": 2.7,
+      "D_K": -0.6769957367753883
+    },
+    {
+      "pose": 4,
+      "r_A": 2.7,
+      "D_K": -0.6077160599890757
+    },
+    {
+      "pose": 6,
+      "r_A": 2.7,
+      "D_K": -0.5745121386766106
+    },
+    {
+      "pose": 7,
+      "r_A": 2.7,
+      "D_K": -0.440406836805419
+    },
+    {
+      "pose": 9,
+      "r_A": 2.7,
+      "D_K": -0.39858785905158045
+    }
+  ],
+  "limits": {
+    "repeat_K": 0.002,
+    "replay_K": 0.002,
+    "ghost_K": 0.001,
+    "residual_factor": 1.05,
+    "noise_floor_K": 2e-05,
+    "old_noise_K": 0.001,
+    "mae_K_A6": 45,
+    "max_K_A6": 100,
+    "mean_K_A6": 30,
+    "fraction_of_zero_mae": 0.5,
+    "quadrature_cm3_mol": 1e-09
+  },
+  "rules": [
+    "Earlier DZ, conventional, 33 TZ points, gas and experimental comparisons exposed. No new fluid data.",
+    "D is full CI minus conventional CCSD(T) in TZ less the same change in DZ, each with two ghost subtractions.",
+    "Freeze r^6 D from the nearest 90 degree boundary plus the scaled twist contrast at 3.32 A. Null D=0.",
+    "Apply all fragment controls first. Recompute both bases at every new pose. Rotate and exchange both bases on repeats.",
+    "New sign threshold in K is max(0.00002, twice largest paired repeat change in D, eight times max monomer or symmetry discrepancy).",
+    "Keep raw values. Withhold signs at or below threshold. Use 0.001 K separately on previously exposed D.",
+    "At EACH radius score only new points. Require scaled MAE <=45, maximum <=100 and MAE <= half zero MAE.",
+    "Require a resolved negative weighted nine-pose mean with scaled absolute mean error <=30 at each radius. Use old pivots on both sides at the boundaries.",
+    "Keep individual sign outcomes and unresolved counts separate. All five radii must pass. Do not adjust after scoring.",
+    "Integrate D on the corrected native and transferred references, 2.4 to 6.7 A only. Interpolate r^6 D in 1/r and separately D in r.",
+    "Require 32 vs 64 node agreement per band. Report signed per-pose terms and vary all nodes by their noise scale in both directions.",
+    "Predict more negative combined outer bands than inner flank at 100 K, reversed at 400 K on the native reference. Require both interpolants and both noise directions.",
+    "No extrapolated gas value, quantum or phase inference. Preserve earlier failures."
+  ]
+}

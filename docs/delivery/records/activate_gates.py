@@ -11,6 +11,11 @@ under strace, and lets `fchem-liveness` judge the captures. Split the gates over
 whose every arm is live, whose traces are complete, and which read nothing outside its entry in
 `registries/gate_inputs.toml`. Every other gate is listed with the reason and keeps its old row.
 
+A claim row needs receipts issued under its own key, so `record` also writes `receipts/<qoi>/<gate>.json` for each
+implemented row and stores it `green`, but only when its whole battery earned receipts here and the two tests the row
+cites for each gate ran and exercise that row's subject (plan §49.5: evidence about another subject is a proxy).
+`check-chem-claims` then derives the state itself and fails if it differs.
+
 What a receipt does NOT prove: that the plan's planted defects are the right ones, that the tests read nothing through
 a call strace was not asked to report, or anything about another ISA or host class.
 """
@@ -31,6 +36,20 @@ ROOT = HERE.parents[2]
 RECEIPTS = "docs/delivery/BD-063/receipts"
 CLAIMS = "fchem-claims.json"
 BUNDLE = "G-RUNG-01"
+# What a test in a crate that tests other crates exercises. A test elsewhere exercises its own crate.
+SHARED = {
+    "fchem-admit/tests/g_id_92.rs::g_id_92_no_batch_value_planted_renderings_fail": "formulation",
+    "fchem-admit/tests/g_id_92.rs::g_id_92_no_batch_value_honest_conditional_renderings_pass": "formulation",
+    "fchem-vv/tests/cgo_03.rs::cgo_03_planted_self_signed_ciaaw_record_or_misread_weight_fails": "elements",
+    "fchem-vv/tests/cgo_03.rs::cgo_03_honest_ciaaw_pack_matches_a_second_transcription": "elements",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_planted_a_crate_level_single_class_is_rejected": "elements",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_honest_per_operation_rows_pass": "elements",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_planted_one_class_for_formulation_is_rejected": "formulation",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_honest_formulation_rows_pass": "formulation",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_planted_one_class_for_molgraph_is_rejected": "molgraph",
+    "fchem-vv/tests/g_vv_103.rs::cg5_01_map_honest_molgraph_rows_pass": "molgraph",
+}
+SPELLED = {"FAIL": "failed", "PASS": "passed"}  # `check-gates` reads the first form, `check-chem-claims` the second
 FEATURES = {"fchem-vv": ["--features", "gauntlet"]}
 RUNNER = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"
 # The calls `xtask dsr-qualify` traces (TRACED_CALLS in xtask/src/dsr/qualify.rs), and those that start a process.
@@ -146,11 +165,12 @@ def compiled_from(dep_info: str, root: str) -> set[str]:
     return found
 
 
-def classify(used: dict[str, set[str]], root: str, target: str, homes: list[str]) -> dict[str, list[str]]:
+def classify(used: dict[str, set[str]], root: str, built: set[str], homes: list[str]) -> dict[str, list[str]]:
     """Repository paths (a directory ends in `/`), and paths outside it that are neither system, tool nor build output.
 
     A `stat` of a directory is dropped: every canonicalized path inspects its own ancestors. So is a search for an
     enclosing Git repository that finds none: `.git` and `HEAD` both looked for, and both absent, in one directory.
+    `built` is where Cargo writes: its target directory and, where a worker sets `build.build-dir`, its build directory.
     """
     no_repo = {os.path.dirname(p) for p in used["absent"] if os.path.basename(p) == ".git"}
     no_repo &= {os.path.dirname(p) for p in used["absent"] if os.path.basename(p) == "HEAD"}
@@ -158,7 +178,7 @@ def classify(used: dict[str, set[str]], root: str, target: str, homes: list[str]
     inside, outside = set(), set()
     for kind, paths in used.items():
         for p in paths:
-            if p == target or p.startswith(target + "/") or (kind == "absent" and p in searched):
+            if any((p + "/").startswith(b + "/") for b in built) or (kind == "absent" and p in searched):
                 continue
             if p == root or p.startswith(root + "/"):
                 is_dir = kind == "dir" or os.path.isdir(p)
@@ -220,12 +240,15 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     rev = os.environ.get("FCHEM_GIT_REV", "")
     if not re.fullmatch(r"[0-9a-f]{40}", rev) or sys.platform != "linux":
         sys.exit("run needs FCHEM_GIT_REV (40 lowercase hex) and a Linux host")
-    wanted = set(only) or set(json.loads((ROOT / CLAIMS).read_text(encoding="utf-8"))["gate_evidence"])
+    claims = json.loads((ROOT / CLAIMS).read_text(encoding="utf-8"))
+    batteries = [r["gate_battery"] for r in claims["rows"] if r["implementation_status"] == "implemented"]
+    wanted = set(only) or set(claims["gate_evidence"]).union(*batteries)
     arms = registry(liveness([]))
     if wanted - set(arms):
         sys.exit(f"no registered arms for {sorted(wanted - set(arms))}")
     meta = json.loads(subprocess.check_output(["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=ROOT))
     target = meta["target_directory"]
+    built = {target, meta.get("build_directory", target)}
     scratch = pathlib.Path(target) / "gate-traces" / rev[:12]
     out.mkdir(parents=True, exist_ok=True)
     home = os.path.expanduser("~")
@@ -270,7 +293,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
                 try:
                     used = parse_trace(note.with_suffix(".trace").read_text(encoding="utf-8", errors="replace"), n["exe"], n["cwd"])
                     used["file"] |= compiled_from(pathlib.Path(n["exe"] + ".d").read_text(encoding="utf-8"), str(ROOT))
-                    found = classify(used, str(ROOT), target, homes)
+                    found = classify(used, str(ROOT), built, homes)
                 except (OSError, TraceError) as e:
                     problems.append(f"{crate}: {note.stem}: {e}")
                     continue
@@ -319,6 +342,50 @@ def merge(docs: list[dict]) -> dict:
     return {**docs[0], "gates": {g: {**v, "date": d["date"]} for d in docs for g, v in d["gates"].items()}}
 
 
+def tested_subject(locator: str) -> str | None:
+    crate = locator.split("/", 1)[0]
+    return SHARED.get(locator) if crate in ("fchem-admit", "fchem-vv") else crate.removeprefix("fchem-")
+
+
+def row_receipts(text: str, bodies: dict[str, str], ran: dict[str, set[str]]) -> tuple[str, dict[str, str], dict[str, list[str]]]:
+    """The claims text with each fully covered implemented row `green`, its receipts, and what the other rows lack."""
+    written, lacking = {}, {}
+    for row in json.loads(text)["rows"]:
+        if row["implementation_status"] != "implemented":
+            continue
+        qoi = row["qoi"]
+        family, lacks = row["subject_family"], []
+        for gate in sorted(row["gate_battery"]):
+            cited = [row["gate_evidence"][gate][arm] for arm in ("planted", "honest")]
+            if gate not in bodies:
+                lacks.append(f"no receipt for {gate}")
+            elif not set(cited) <= ran[gate]:
+                lacks.append(f"{gate} did not run the tests it cites")
+            elif {tested_subject(t) for t in cited} != {family}:
+                lacks.append(f"{gate}'s tests do not exercise {family}")
+        if lacks:
+            lacking[qoi] = lacks
+            continue
+        for gate in row["gate_battery"]:
+            path = f"{RECEIPTS}/{qoi}/{gate}.json"
+            key = "/".join(row[k] for k in ("subject_family", "numerical_image", "qoi"))
+            receipt = json.loads(bodies[gate])
+            outcomes = {arm: SPELLED[o] for arm, o in receipt["outcomes"].items()}
+            subject = {"tested_subject": family, "target_subject": family}
+            written[path] = json.dumps({**receipt, "row": key, "outcomes": outcomes, **subject}, indent=1) + "\n"
+            row["gate_evidence"][gate]["last_run"] = f"receipt:{path}"
+        start = text.index(f'      "qoi": {json.dumps(qoi)},\n')
+        end = text.index("\n    }", start)
+        block = text[start:end]
+        for field, value in (("gate_evidence", row["gate_evidence"]), ("gate", "green")):
+            line = f'      "{field}": {json.dumps(value, ensure_ascii=False)},'
+            block, n = re.subn(rf'^      "{field}": .*$', lambda _: line, block, flags=re.M)
+            if n != 1:
+                sys.exit(f"{CLAIMS}: row {qoi} is not in its usual form; not rewriting it")
+        text = text[:start] + block + text[end:]
+    return text, written, lacking
+
+
 def record(paths: list[pathlib.Path], apply: bool) -> int:
     sys.path.insert(0, str(HERE))
     import verify_index as vi
@@ -331,12 +398,12 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
     decls, cache = vi.parse_gate_inputs(ROOT / vi.GATE_INPUTS_PATH), {}
     text = (ROOT / CLAIMS).read_text(encoding="utf-8")
     claims = json.loads(text)
-    head, tail = text.rsplit('\n  "gate_evidence": ', 1)
+    tail = text.rsplit('\n  "gate_evidence": ', 1)[1]
     one_line = lambda m: "[" + " ".join(m[1].split()) + "]"  # the file keeps a list of strings on one line
     render = lambda e: re.sub(r"\[([^\]]*)\]", one_line, json.dumps(e, indent=2, sort_keys=True)).replace("\n", "\n  ") + "\n}\n"
     if render(claims["gate_evidence"]) != tail:
         sys.exit(f"{CLAIMS}: gate_evidence is not in its usual form; not rewriting it")
-    written, held = {}, {}
+    written, held, bodies = {}, {}, {}
     for gate, g in sorted(doc["gates"].items()):
         decl = decls.get(gate)
         why = why_not(g, lambda r: vi._covers(decl, r)) if decl else "declares no inputs"
@@ -353,20 +420,29 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
             "outcomes": {"planted": "FAIL", "honest": "PASS"}, "tested_subject": None, "target_subject": None,
             "oc_envelope": None,
         }, indent=1) + "\n"
+        bodies[gate] = body
+        if gate not in claims["gate_evidence"]:
+            continue  # not an M0 table gate: it serves claim rows only
         written[f"{RECEIPTS}/{gate}.json"] = body
         fresh = {"commit": rev, "date": g["date"], "artefact_digest": vi.b3_bytes(body.encode()),
                  "last_run": f"receipt:{RECEIPTS}/{gate}.json", "planted_outcome": "FAIL", "honest_outcome": "PASS",
                  "outcome": "PASS", "method": "measured"}
-        row = claims["gate_evidence"].setdefault(gate, {})
+        row = claims["gate_evidence"][gate]
         row.update(fresh)
         if gate == BUNDLE:
             row["round_trip"].update(fresh)
+    ran = {gate: {t for a in g["arms"] for t in a["tests"]} for gate, g in doc["gates"].items()}
+    text, for_rows, lacking = row_receipts(text, bodies, ran)
+    head = text.rsplit('\n  "gate_evidence": ', 1)[0]
+    written |= for_rows
     for gate, why in held.items():
         print(f"no receipt: {gate}: {why}")
+    for qoi, lacks in lacking.items():
+        print(f"row {qoi} keeps its state: {'; '.join(lacks)}")
     print(f"{len(written)} receipts, {len(held)} held back, at {rev}{'' if apply else ' (dry run; --apply writes them)'}")
     if apply:
-        (ROOT / RECEIPTS).mkdir(parents=True, exist_ok=True)
         for rel, body in written.items():
+            (ROOT / rel).parent.mkdir(parents=True, exist_ok=True)
             (ROOT / rel).write_text(body, encoding="utf-8")
         (ROOT / CLAIMS).write_text(head + '\n  "gate_evidence": ' + render(claims["gate_evidence"]), encoding="utf-8")
     return 1 if held else 0
@@ -389,7 +465,7 @@ def self_test() -> int:
         '11 <... openat resumed>) = 3</w/a b>\n'
         '11 +++ exited with 0 +++\n') + end
     gone = "-1 ENOENT (No such file or directory)"
-    see = lambda t: classify(parse_trace(t, exe, cwd), "/w", "/w/target", ["/h/.cargo"])
+    see = lambda t: classify(parse_trace(t, exe, cwd), "/w", {"/w/target", "/b/55/38"}, ["/h/.cargo"])
     failures = []
 
     def check(name, got, want):
@@ -422,6 +498,8 @@ def self_test() -> int:
             "no known directory")
     refuses("garbled", honest.replace("= 3</w/data/x.toml>", ""), "unreadable call")
     check("outside", see(honest.replace("/usr/lib/libc.so.6", "/w2/secret"))["outside"], ["/w2/secret"])
+    check("Cargo's build directory", see(honest.replace("/usr/lib/libc.so.6", "/b/55/38/tmp/o"))["outside"], [])
+    check("beside the build directory", see(honest.replace("/usr/lib/libc.so.6", "/b/55/380/o"))["outside"], ["/b/55/380/o"])
 
     opened = lambda to: honest.replace(end, f'10 openat(AT_FDCWD</w>, "/proc/self/fd/9", O_RDWR|O_CLOEXEC) = 9<{to}>\n' + end)
     check("a pipe", see(opened("pipe:[77]"))["outside"], [])
@@ -474,6 +552,36 @@ def self_test() -> int:
     ]:
         if needle not in str(why_not({**good, **change}, covers)):
             failures.append(f"{name}: accepted or misreported: {why_not({**good, **change}, covers)!r}")
+
+    rows = lambda **kw: "\n".join(  # two rows that share both gates, in the file's own layout
+        ['{', '  "rows": ['] + [f'''    {{
+      "subject_family": "f",
+      "numerical_image": "n",
+      "qoi": "{q}",
+      "implementation_status": "{kw.get(q, "implemented")}",
+      "gate": "ungated",
+      "gate_battery": ["G-1", "G-2"],
+      "gate_evidence": {{"G-1": {{"planted": "fchem-f/a.rs::ü", "honest": "fchem-f/a.rs::h", "last_run": null}}, "G-2": {{"planted": "fchem-f/a.rs::p", "honest": "fchem-f/a.rs::h", "last_run": null}}}},
+      "notes": ""
+    }}{"," if q == "a" else ""}''' for q in ("a", "b")] + ["  ]", "}"])
+    one = {g: json.dumps({"gate": g, "row": g, "outcomes": {"planted": "FAIL", "honest": "PASS"}}) for g in ("G-1", "G-2")}
+    ran = {g: {f"fchem-f/a.rs::{t}" for t in "üph"} for g in one}
+    text, files, lacking = row_receipts(rows(b="unimplemented"), one, ran)
+    a, b = json.loads(text)["rows"]
+    check("a covered row", (a["gate"], a["gate_evidence"]["G-2"]["last_run"]), ("green", f"receipt:{RECEIPTS}/a/G-2.json"))
+    check("its receipt names the row", json.loads(files[f"{RECEIPTS}/a/G-1.json"]),
+          {"gate": "G-1", "row": "f/n/a", "outcomes": {"planted": "failed", "honest": "passed"},
+           "tested_subject": "f", "target_subject": "f"})
+    check("an unimplemented row", (b["gate"], len(files), lacking), ("ungated", 2, {}))
+    check("only those two lines change", sum(x != y for x, y in zip(text.split("\n"), rows(b="unimplemented").split("\n"), strict=True)), 2)
+    nothing = lambda why: (rows(), {}, {"a": [why], "b": [why]})
+    check("one gate missing", row_receipts(rows(), {"G-1": one["G-1"]}, ran), nothing("no receipt for G-2"))
+    check("a cited test that did not run", row_receipts(rows(), one, {**ran, "G-2": {"fchem-f/a.rs::p"}}),
+          nothing("G-2 did not run the tests it cites"))
+    for other in ("fchem-g/a.rs::p", "fchem-vv/a.rs::p"):  # another crate's test, and an unlisted one in a shared crate
+        swapped = rows().replace("fchem-f/a.rs::p", other)
+        check(f"evidence from {other}", row_receipts(swapped, one, {**ran, "G-2": {other, "fchem-f/a.rs::h"}}),
+              (swapped, {}, {q: ["G-2's tests do not exercise f"] for q in "ab"}))
     check("a unit test", split_test("a/src/p.rs::p::t::x"), ("a", "--lib", "p::t::x"))
     check("an integration test", split_test("a/tests/g.rs::x"), ("a", "--test=g", "x"))
     print("\n".join(failures) or "activate_gates: all self-tests pass")

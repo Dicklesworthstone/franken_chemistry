@@ -11,6 +11,7 @@ use crate::plan::capacity::{
     ScenarioInputs, ScenarioKind, build_scenario_inputs, classify_spec_edges,
     reconcile_runner_slots,
 };
+use crate::plan::grants::GrantReport;
 use crate::plan::spec::{EdgeKind, PlanSpec};
 use crate::plan::status::TestDisposition;
 
@@ -927,7 +928,11 @@ pub struct PhaseExitSchedule {
     pub fail_closed_note: Option<String>,
     pub held_beads: Vec<String>,
     pub schedule_deficit_hours: u32,
-    pub feasible_under_scenario: bool,
+    /// Operations scheduled in this phase, and their hours.
+    pub scheduled_operations: usize,
+    pub scheduled_hours: u32,
+    /// `None` when nothing is scheduled: a phase without work has no date to be feasible (BD-075.12).
+    pub feasible_under_scenario: Option<bool>,
 }
 
 /// Marginal bottleneck effect / shadow price of adding +1 slot to a scarce resource (§54.16).
@@ -949,6 +954,8 @@ pub struct ScenarioScheduleReport {
     pub worker_gate_dispositions: BTreeMap<String, TestDisposition>,
     pub phase_exits: Vec<PhaseExitSchedule>,
     pub marginal_bottlenecks: Vec<MarginalBottleneck>,
+    /// Scheduled operations a lab delay can move. Zero means the delay was not tested, not that it is harmless.
+    pub lab_exposed_operations: usize,
 }
 
 /// Full three-scenario report emitted by `cargo xtask plan schedule` (BD-601.05, .06).
@@ -960,9 +967,19 @@ pub struct PlanScheduleReport {
     pub base_feasible: bool,
     pub capacity_improvement_claim_permitted: bool,
     pub runner_reconciliation: RunnerSlotReconciliation,
+    /// The live claims checked against captured grants, when a ledger was given (BD-075.11).
+    pub operation_grants: Option<GrantReport>,
 }
 
 impl PlanScheduleReport {
+    /// The base schedule is feasible, runner slots reconcile and every live claim is granted.
+    #[must_use]
+    pub fn ok(&self) -> bool {
+        self.base_feasible
+            && self.runner_reconciliation.ok
+            && self.operation_grants.as_ref().is_none_or(GrantReport::ok)
+    }
+
     #[must_use]
     pub fn to_json(&self) -> String {
         let fmt_sc = |r: &ScenarioScheduleReport| -> String {
@@ -993,12 +1010,16 @@ impl PlanScheduleReport {
                         .as_deref()
                         .map_or_else(|| "null".to_owned(), jstr);
                     let hb: Vec<String> = p.held_beads.iter().map(|b| jstr(b)).collect();
+                    let feasible = p
+                        .feasible_under_scenario
+                        .map_or_else(|| "null".to_owned(), |v| v.to_string());
                     format!(
-                        "{{\"phase\":{},\"latest_close_hours\":{lc},\"earliest_exit_hours\":{ee},\"blocked_reason\":{br},\"fail_closed_note\":{fcn},\"held_beads\":[{}],\"schedule_deficit_hours\":{},\"feasible\":{}}}",
+                        "{{\"phase\":{},\"latest_close_hours\":{lc},\"earliest_exit_hours\":{ee},\"blocked_reason\":{br},\"fail_closed_note\":{fcn},\"held_beads\":[{}],\"schedule_deficit_hours\":{},\"scheduled_operations\":{},\"scheduled_hours\":{},\"feasible\":{feasible}}}",
                         jstr(&p.phase),
                         hb.join(","),
                         p.schedule_deficit_hours,
-                        p.feasible_under_scenario
+                        p.scheduled_operations,
+                        p.scheduled_hours
                     )
                 })
                 .collect();
@@ -1016,7 +1037,7 @@ impl PlanScheduleReport {
                 })
                 .collect();
             format!(
-                "{{\"scenario\":{},\"effective_source\":{},\"open_port_100_fail_closed\":{},\"solver_mode\":{},\"makespan_hours\":{},\"time_to_decisive_info_hours\":{},\"min_usable_completion_hours\":{},\"critical_path\":[{}],\"proceeding_beads\":[{}],\"held_beads\":[{}],\"worker_gate_dispositions\":{{{}}},\"phase_exits\":[{}],\"marginal_bottlenecks\":[{}]}}",
+                "{{\"scenario\":{},\"effective_source\":{},\"open_port_100_fail_closed\":{},\"solver_mode\":{},\"makespan_hours\":{},\"time_to_decisive_info_hours\":{},\"min_usable_completion_hours\":{},\"critical_path\":[{}],\"proceeding_beads\":[{}],\"held_beads\":[{}],\"worker_gate_dispositions\":{{{}}},\"phase_exits\":[{}],\"marginal_bottlenecks\":[{}],\"lab_exposed_operations\":{}}}",
                 jstr(r.inputs.scenario.as_str()),
                 jstr(r.inputs.effective_source.as_str()),
                 r.inputs.open_port_100_fail_closed,
@@ -1029,7 +1050,8 @@ impl PlanScheduleReport {
                 held.join(","),
                 wg.join(","),
                 pe.join(","),
-                mb.join(",")
+                mb.join(","),
+                r.lab_exposed_operations
             )
         };
         let viols: Vec<String> = self
@@ -1038,9 +1060,13 @@ impl PlanScheduleReport {
             .iter()
             .map(|v| jstr(v))
             .collect();
-        let ok = self.base_feasible && self.runner_reconciliation.ok;
+        let grants = self
+            .operation_grants
+            .as_ref()
+            .map_or_else(|| "null".to_owned(), GrantReport::to_json);
+        let ok = self.ok();
         format!(
-            "{{\"ok\":{ok},\"gate\":\"G-PORT-102\",\"base_feasible\":{},\"capacity_improvement_claim_permitted\":{},\"runner_reconciliation\":{{\"ok\":{},\"violations\":[{}],\"live_allocator_handoff\":{}}},\"scenarios\":{{\"optimistic\":{},\"base\":{},\"stress\":{}}}}}",
+            "{{\"ok\":{ok},\"gate\":\"G-PORT-102\",\"base_feasible\":{},\"capacity_improvement_claim_permitted\":{},\"runner_reconciliation\":{{\"ok\":{},\"violations\":[{}],\"live_allocator_handoff\":{}}},\"operation_grants\":{grants},\"scenarios\":{{\"optimistic\":{},\"base\":{},\"stress\":{}}}}}",
             self.base_feasible,
             self.capacity_improvement_claim_permitted,
             self.runner_reconciliation.ok,
@@ -1055,11 +1081,7 @@ impl PlanScheduleReport {
 
 impl fmt::Display for PlanScheduleReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let status = if self.base_feasible && self.runner_reconciliation.ok {
-            "PASS"
-        } else {
-            "FAIL"
-        };
+        let status = if self.ok() { "PASS" } else { "FAIL" };
         writeln!(
             f,
             "{status} G-PORT-102 plan schedule (base_feasible={}, runner_reconciliation_ok={}, capacity_claim_permitted={})",
@@ -1106,6 +1128,16 @@ impl fmt::Display for PlanScheduleReport {
         }
         for v in &self.runner_reconciliation.violations {
             writeln!(f, "  RUNNER-SLOT FAIL: {v}")?;
+        }
+        for o in self.operation_grants.iter().flat_map(|g| &g.offences) {
+            writeln!(
+                f,
+                "  GRANT FAIL: `{}` attempt {}: {} {}",
+                o.operation,
+                o.attempt,
+                o.fault.as_str(),
+                o.detail
+            )?;
         }
         Ok(())
     }
@@ -1166,8 +1198,14 @@ pub fn generate_schedule_report(
     )?;
 
     // §54.0 rule 8: phase dates are feasible ONLY under the base scenario's schedule!
+    // A phase without work decides nothing, and a schedule without any work is not feasible.
+    let verdicts = || {
+        base.phase_exits
+            .iter()
+            .filter_map(|p| p.feasible_under_scenario)
+    };
     let base_feasible =
-        runner_reconciliation.ok && base.phase_exits.iter().all(|p| p.feasible_under_scenario);
+        runner_reconciliation.ok && verdicts().all(|v| v) && verdicts().next().is_some();
 
     Ok(PlanScheduleReport {
         optimistic,
@@ -1176,6 +1214,7 @@ pub fn generate_schedule_report(
         base_feasible,
         capacity_improvement_claim_permitted: reg.calendars_and_observed_controls_present,
         runner_reconciliation,
+        operation_grants: None,
     })
 }
 
@@ -1299,6 +1338,7 @@ fn run_scenario(
 
     let bead_map: BTreeMap<&str, _> = spec.beads.iter().map(|b| (b.id.as_str(), b)).collect();
     let mut ops = Vec::new();
+    let mut lab_exposed_operations = 0usize;
     for bid in &proceeding_beads {
         let bead = bead_map[bid.as_str()];
         let cap = &bead_caps[bid];
@@ -1325,6 +1365,7 @@ fn run_scenario(
                 preds.extend(inter_bead_preds.iter().cloned());
             }
             let release_time = if cap.requires_lab || op.demand.contains_key("lab") {
+                lab_exposed_operations += 1;
                 inputs.lab_delay_hours
             } else {
                 0
@@ -1398,7 +1439,9 @@ fn run_scenario(
                 fail_closed_note: None,
                 held_beads: phase_held,
                 schedule_deficit_hours: 0,
-                feasible_under_scenario: false,
+                scheduled_operations: 0,
+                scheduled_hours: 0,
+                feasible_under_scenario: Some(false),
             });
             continue;
         }
@@ -1429,16 +1472,12 @@ fn run_scenario(
         } else {
             Some(notes.join("; "))
         };
-        let finish = solution
-            .ops
-            .values()
-            .filter(|o| o.phase == phase)
-            .map(|o| o.finish)
-            .max();
+        let in_phase = || solution.ops.values().filter(|o| o.phase == phase);
+        let finish = in_phase().map(|o| o.finish).max();
         let (deficit, feasible) = match (finish, latest_close) {
-            (Some(f), Some(lc)) if f > lc => (f - lc, false),
-            (Some(_), _) => (0, true),
-            (None, _) => (0, true),
+            (Some(f), Some(lc)) if f > lc => (f - lc, Some(false)),
+            (Some(_), _) => (0, Some(true)),
+            (None, _) => (0, None),
         };
         phase_exits.push(PhaseExitSchedule {
             phase: phase.to_owned(),
@@ -1448,6 +1487,8 @@ fn run_scenario(
             fail_closed_note,
             held_beads: phase_held,
             schedule_deficit_hours: deficit,
+            scheduled_operations: in_phase().count(),
+            scheduled_hours: in_phase().map(scheduled_hours).sum(),
             feasible_under_scenario: feasible,
         });
     }
@@ -1488,7 +1529,39 @@ fn run_scenario(
         worker_gate_dispositions,
         phase_exits,
         marginal_bottlenecks,
+        lab_exposed_operations,
     })
+}
+
+fn scheduled_hours(op: &ScheduledOp) -> u32 {
+    op.intervals.iter().map(|&(s, e)| e - s).sum()
+}
+
+/// G-PORT-102 arm validator (BD-075.12): `after` is a speedup over `before` only if it does all of the same work.
+/// Losing the Linux runner shortens the live optimistic schedule because it drops beads.
+///
+/// # Errors
+/// Names the first operation that is missing or cut short, or says that `after` is not shorter.
+pub fn validate_speedup_claim(
+    before: &ScheduleSolution,
+    after: &ScheduleSolution,
+) -> Result<(), String> {
+    for (id, op) in &before.ops {
+        let need = scheduled_hours(op);
+        let done = after.ops.get(id).map_or(0, scheduled_hours);
+        if done < need {
+            return Err(format!(
+                "G-PORT-102: `{id}` has {done} of its {need} hours in the shorter schedule"
+            ));
+        }
+    }
+    if after.makespan >= before.makespan {
+        return Err(format!(
+            "G-PORT-102: {}h is not shorter than {}h",
+            after.makespan, before.makespan
+        ));
+    }
+    Ok(())
 }
 
 /// G-PORT-102 arm validator (`BD-601.10`): reject any claim that a phase date is feasible from

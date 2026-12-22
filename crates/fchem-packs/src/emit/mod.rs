@@ -7,6 +7,9 @@
 //! partition directory, append-only. Both run the `fchem-packs lint` harness (every registered no-laundering check)
 //! before they return or write, so any finding blocks the pack (BD-053.01; G-DATA-01).
 
+pub mod agnostic;
+pub mod constitutive;
+pub mod interface_tsv;
 pub mod material_tsv;
 pub mod place;
 

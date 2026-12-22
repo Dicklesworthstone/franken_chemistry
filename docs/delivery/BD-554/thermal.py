@@ -1,5 +1,6 @@
 """Run one BD-554 phase-change calculation on a JSON request (file or -). Never issues grants."""
 import argparse
+from copy import deepcopy
 from io import StringIO
 import json
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
 import thermal_crystal as crystal
+from thermal_comparison import compare_estimate, melting_comparison
 import thermal_equilibrium as equilibrium
 import thermal_pressure
 import thermal_panel
@@ -193,6 +195,13 @@ def _series_support(record, amounts, layout, command, trials, acid_window=None, 
 
 
 def estimate(request):
+    """Keep a completed report independent of inputs reused for later calculations."""
+    # Copy once at the public boundary, after validation and selection. Copying the
+    # request first would also traverse withheld measurements and rejected inputs.
+    return deepcopy(_estimate(request))
+
+
+def _estimate(request):
     model.check(isinstance(request, dict) and request.keys() == {"operation", "inputs"}
                 and isinstance(request["inputs"], dict), "expected operation and inputs")
     op, args = request["operation"], dict(request["inputs"])
@@ -242,33 +251,43 @@ def estimate(request):
 
 def melting_request(smiles, *, liquidus_evidence=None, **options):
     """Keep phase calculations and the explicit empirical reference path disjoint."""
-    if "phase_data" in options:
-        phase_data = options.pop("phase_data")
-        model.check(not options and equilibrium.valid_phase_data(phase_data),
-                    "supply phase data alone, without homologs or a target melting point", equilibrium.REPAIR)
-        estimate = equilibrium.fusion(smiles, **phase_data)
-        pressure = phase_data["pressure_Pa"]
-        upper = estimate["tm_interval_K"][1]
-    else:
-        model.check("references_K" in options, "molecular identity alone does not specify phase free energies",
-                    equilibrium.REPAIR)
-        pressure = options.pop("reference_pressure_Pa", None)
-        model.check(pressure is None or model.bounded(pressure, 1e-9, 1e12), "invalid reference pressure")
-        estimate = melting(smiles, **options)
-        estimate["reference_pressure_Pa"] = pressure
-        estimate["basis"] = "Empirical homolog comparison, no free-energy calculation or pressure correction."
-        upper = estimate["tm_K"]
+    compare = "comparison" in options
+    comparison = options.pop("comparison", None)
+    constraint = floor = None
     if liquidus_evidence is not None:
         model.check(isinstance(liquidus_evidence, dict)
                     and liquidus_evidence.keys() == {"pressure_Pa", "observations"},
                     "supply a pressure and pure-crystal liquidus observations")
-        constraint = equilibrium.liquidus_constraint(smiles, **liquidus_evidence)
+        constraint, floor = equilibrium.liquidus_bound(smiles, **liquidus_evidence)
+    if "phase_data" in options:
+        phase_data = options.pop("phase_data")
+        model.check(not options and equilibrium.valid_phase_data(phase_data),
+                    "supply phase data alone, without homologs or a target melting point", equilibrium.REPAIR)
+        pressure = phase_data["pressure_Pa"]
+    else:
+        phase_data = None
+        model.check(("references_K" in options) != ("library_K" in options),
+                    "supply explicit references or a homolog library, or calculate phase free energies",
+                    equilibrium.REPAIR)
+        pressure = options.pop("reference_pressure_Pa", None)
+        model.check(pressure is None or model.bounded(pressure, 1e-9, 1e12), "invalid reference pressure")
+    if constraint is not None:
         model.check(pressure == constraint["pressure_Pa"], "missing or mismatched pressure",
                     "Use phase calculations or explicit reference_pressure_Pa at the observation pressure.")
-        model.check(upper >= constraint["conditional_floor_K"],
-                    "melting result lies below the pure-crystal equilibrium constraint",
-                    "Check crystal identity, pressure and equilibrium. Recalculate liquid and solid free energies.")
+    if phase_data is not None:
+        estimate = equilibrium.fusion(smiles, **phase_data, minimum_K=floor)
+    else:
+        if "library_K" in options:
+            estimate = _from_library(smiles, options)
+        else:
+            estimate = melting(smiles, **options)
+        estimate["reference_pressure_Pa"] = pressure
+        estimate.setdefault("basis", "Empirical homolog comparison, no free-energy calculation or pressure correction.")
+        equilibrium.check_liquidus(estimate["tm_K"], floor)
+    if constraint is not None:
         estimate["liquidus_check"] = constraint
+    if compare:
+        estimate["comparison"] = compare_estimate(smiles, estimate, comparison)
     return estimate
 
 
@@ -278,6 +297,51 @@ def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5, m
                 "Supply a measured fusion temperature for the exact acid and solid form in crystal_curve.")
     return _trial_melting(smiles, references_K, exploratory=exploratory, reference_error_K=reference_error_K,
                           max_reference_shift_K=max_reference_shift_K)
+
+
+def melting_neighbors(smiles, library_K, **options):
+    """The library-only shortcut also accepts pressure, liquidus and comparison inputs."""
+    if options.keys() & {"reference_pressure_Pa", "liquidus_evidence", "comparison"}:
+        return melting_request(smiles, library_K=library_K, **options)
+    return _from_library(smiles, dict(options, library_K=library_K))
+
+
+def _from_library(smiles, spec, pair=()):
+    """Select by identity only. Neither mixture component may be used as a reference."""
+    allowed = {"library_K", "supplement_K", "withheld", "reference_error_K", "max_reference_shift_K"}
+    model.check(isinstance(spec, dict) and "library_K" in spec and spec.keys() <= allowed,
+                "supply a single library specification without an explicit melting point or references")
+    n, family = crystal.chain(smiles)
+    library_K = spec["library_K"]
+    supplement_K, withheld = spec.get("supplement_K"), spec.get("withheld")
+    extra = {} if supplement_K is None else supplement_K
+    blocked = [] if withheld is None else withheld
+    fix = "Supply two measured homologs of the same family outside the held group, preferably on opposite sides."
+    model.check(isinstance(blocked, list) and len(blocked) <= 20 and all(isinstance(k, str) for k in blocked)
+                and len(set(blocked)) == len(blocked), "invalid withheld structures", fix)
+    excluded = set(blocked) | {smiles}
+    for k in excluded:
+        crystal.chain(k)
+    # A measured partner may be outside the chain domain (e.g. biphenyl).
+    excluded.update(pair)
+    candidates = {}
+    for bank in (library_K, extra):
+        model.check(isinstance(bank, dict) and len(bank) <= 20, "expected a map of even C6–C24 homologs", fix)
+        for key in bank:
+            i, group = crystal.chain(key)
+            if key not in excluded and group == family:
+                candidates[i] = key
+    pair = crystal.nearest_pair(n, candidates)
+    model.check(pair is not None, "no eligible pair after withholding", fix)
+    selected = [candidates[i] for i in pair]
+    refs = {k: library_K[k] if k in library_K else extra[k] for k in selected}
+    result = melting(smiles, refs, reference_error_K=spec.get("reference_error_K", 0.5),
+                     max_reference_shift_K=spec.get("max_reference_shift_K"))
+    return dict(result, selected=[{"smiles": k, "tm_K": refs[k],
+                                   "source": "library" if k in library_K else "supplement"}
+                                  for k in selected], withheld=sorted(excluded),
+                basis="Closest eligible pair of measured homologs. Shorter chain wins distance ties. "
+                      "No prediction of a specific lot, polymorph or instrumental endpoint.")
 
 
 def _trial_melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5, max_reference_shift_K=None):
@@ -337,6 +401,8 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
         if spec.keys() == {"tm_K"}:
             model.check(model.bounded(spec["tm_K"], 150, 500), "invalid supplied melting point")
             pure.append(dict(tm_K=spec["tm_K"], origin="supplied"))
+        elif "library_K" in spec:
+            pure.append(_from_library(key, spec, pair))
         else:
             refs = spec.get("references_K")
             model.check(isinstance(refs, dict) and all(s not in refs for s in pair)
@@ -363,12 +429,12 @@ def crystal_curve(pair, temperatures, fusion_J_mol, target_x, parameters, *, exp
                 raise model.DomainError("unresolved liquidus", "Check the parameters and measure the phase boundary.") from error
             ideal.append(out["ideal_K"])
             corrected.append(out["unifac_K"])
-    return model.report(pair=pair, temperatures=pure, target_x=target_x, ideal_K=ideal, unifac_K=corrected,
-                        solid_transitions=solid_transitions, fusion_J_mol=fusion_J_mol,
+    return model.report(pair=pair.copy(), temperatures=pure, target_x=target_x.copy(), ideal_K=ideal, unifac_K=corrected,
+                        solid_transitions=deepcopy(solid_transitions), fusion_J_mol=fusion_J_mol.copy(),
                         basis="one homogeneous liquid, pure crystals and supplied constant fusion heats")
 
 
-def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=None):
+def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=None, neighbors=None):
     """First component mole fractions. Substitute measured T or estimate it from neighbors."""
     model.check(isinstance(pair, list) and len(pair) == 2 and pair[0] != pair[1]
                 and isinstance(target_x, list) and 1 <= len(target_x) <= 1024
@@ -381,7 +447,10 @@ def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=
     model.check(melting_K is None or isinstance(melting_K, list) and len(melting_K) == 2
                 and all(model.bounded(t, 150, 500) for t in melting_K), "expected two pure melting points in K")
     temperatures = None
-    if references_K is not None:
+    if neighbors is not None:
+        model.check(melting_K is None and references_K is None, "choose one source of melting temperatures")
+        temperatures = [_from_library(s, neighbors, pair) for s in pair]
+    elif references_K is not None:
         model.check(melting_K is None and isinstance(references_K, list) and len(references_K) == 2
                     and all(isinstance(ref, dict) and all(k not in pair for k in ref) for ref in references_K),
                     "use two reference maps excluding both targets, or supply measured melting points")
@@ -396,7 +465,7 @@ def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=
             fields["tm_K"] = temperatures[i]["tm_K"]
         cards.append(model.Solid(**fields))
     te, xe = model.invariant(cards)
-    return model.report(pair=pair, fragments=estimates, supplied_melting_K=melting_K,
+    return model.report(pair=pair.copy(), fragments=estimates, supplied_melting_K=deepcopy(melting_K),
                         **({"temperature_estimates": temperatures} if temperatures else {}),
                         liquidus_K=[model.binary(cards, x) for x in target_x],
                         eutectic_K=te, eutectic_x_first=xe,
@@ -408,7 +477,9 @@ def compare_crystal(smiles, cards, result, partner=None):
     model.check(smiles not in cards, "remove the target from the comparison library")
     pure = result if partner is None else result["pure"]
     n, suffix = crystal.chain(smiles)
-    nearby = sorted(pure["train"], key=lambda i: (abs(i-n), i))[:2]
+    nearby = crystal.nearest_pair(n, pure["train"])
+    model.check(nearby is not None, "no eligible pair for crystal comparison",
+                "Supply two nearby measurements in the same family with at most four carbons between them.")
     keys = ["C"*i + suffix for i in nearby]
     prediction = melting(smiles, {k: cards[k].tm_K for k in keys})
     pure["crystal_temperature"] = prediction
@@ -515,6 +586,8 @@ def calculate(op, args):
             return model.pressure(props, pair, family_cards=cards, **args)
         return history.history(props, **args)
     supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
+                 "melting_comparison": melting_comparison,
+                 "melting_neighbors": melting_neighbors,
                  "phase_curve": equilibrium.phase_curve,
                  "pressure_consistency": thermal_pressure.pressure_consistency,
                  "pressure_interval": thermal_pressure.pressure_interval,

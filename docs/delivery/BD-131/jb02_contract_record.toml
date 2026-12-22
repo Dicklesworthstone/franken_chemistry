@@ -1,0 +1,36 @@
+# BD-131.01 J-B-02 contract record (plan §37.1, §37.2, §37.3, §37.4, §39.11; INV-WEDGE-01, INV-WEDGE-03, R1P-108).
+# Records J-B-02 on the shared J0-touch contract: one journey.toml schema (fchem.journey.v1),
+# §37.1 rules, §37.3 RULE 1.1 envelope per run stage, and fchem.passport.v1 (BD-131.06).
+schema = "fchem.jb02-contract-record.v1"
+bead = "BD-131.01"
+journey_id = "J-B-02"
+aliases = []
+index_path = "data/journeys/INDEX.toml"
+index_blake3 = "b3:6bd0d5e6d110d8931e44805bd42186342ad1729e4ceef95f324e8cd644bf312d"
+journey_dir = "data/journeys/j-b-02-coating-refusal"
+journey_toml_blake3 = "b3:f5f504e41d1317ff3fe0de653012ac9e35f15618224afae5471398192f73f390"
+j0_touch_toml = "data/journeys/j-a-01-touch/journey.toml"
+j0_touch_toml_blake3 = "b3:7d906a5fea2eafd498704ae5f082e273c6607162ac4e669578b2b148a731f042"
+spec_hash = "b3:98282b2222fb843c35153e9415f1485bde2000824b2649b8ef1f3bfb06e28d89"
+cadence = "EveryMerge"
+owning_gate = "G-WEDGE-00"
+passport_schema = "fchem.passport.v1"
+passport_bead = "BD-131.06"
+worker_or_child_process_stages = 0
+
+[rule_1_1_envelope]
+max_rss_mib = 16384
+max_cores = 8
+max_wall_s = 3600
+declared_per_run_wall_s = 30
+declared_per_run_rss_mib = 1024
+declared_per_run_cores = 1
+retries_charged_cumulatively = true
+qualified_host_enforcement = "hard on a qualified host class (§37.3); worker/child-process stages on macos-dev refuse FCHEM-SUB-HOST-UNQUALIFIED"
+
+[m1_stage_outcomes]
+requirement_parse = "Evaluated"
+mr47_refusal = "Refused(FCHEM-DUR-SERVICE-LIFE)"
+dur0_screen = "Absent_at_M1_first_phase_M2"
+measurement_plan = "Evaluated"
+passport = "Evaluated"

@@ -18,6 +18,10 @@
 
 use super::UsePermission;
 use super::implication::Z_MARGINAL_95;
+use super::endpoint::{
+    EndpointQueryContext, EndpointValidation, check_endpoint_inputs_gr0, check_endpoint_scope,
+    endpoint_scope_refusal, parse_policy_fingerprint_b3,
+};
 use super::policy::GrantContext;
 use super::types::{
     ArmContract, Authorization, ContrastContract, ContrastGrant, ContrastPurpose, GrantBasis,
@@ -238,10 +242,6 @@ pub struct KverAdmission {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimBoundAdmission {}
 
-/// An `EndpointValidation` for the claim's own frozen pipeline (GR-8, NL-70). Uninhabited before BD-459 (M2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EndpointValidation {}
-
 /// What `grant()` reads besides the claim. `scope` names the provider's permission-policy row (the caller's statement
 /// at M0; the method-card registry binds it later).
 #[derive(Clone, Copy, Debug, Default)]
@@ -255,6 +255,9 @@ pub struct GrantRequest<'a> {
     pub kver: Option<&'a KverAdmission>,
     pub admission: Option<&'a ClaimBoundAdmission>,
     pub endpoint_validation: Option<&'a EndpointValidation>,
+    /// BD-459.02: query context (six bound axes, endpoint-node flag, and GR-0 load-bearing input
+    /// states) verified whenever `endpoint_validation` is `Some(...)`.
+    pub endpoint_query: Option<&'a EndpointQueryContext<'a>>,
     /// BD-452.06: compiled joint uncertainty budget feeding GR-3 contrast band widths and GR-0
     /// `Unstated` anchor refusal without ever altering grant kinds, colour, or origin.
     pub compiled_budget: Option<&'a CompiledBudget>,
@@ -543,10 +546,7 @@ pub fn grant<U: ClaimValue>(
     if let Some(admission) = request.admission {
         match *admission {}
     }
-    if let Some(validation) = request.endpoint_validation {
-        match *validation {}
-    }
-    // GR-0.
+    // GR-0 (always runs BEFORE GR-8 EndpointValidation; §6.4, §6.7, BD-459.02).
     if claim.form().is_no_useful_bound() {
         return Err(refusal(
             RefusalCode::NoUsefulBound,
@@ -555,18 +555,29 @@ pub fn grant<U: ClaimValue>(
         ));
     }
     if !claim.evidence().model.in_domain {
+        let code = if request.endpoint_validation.is_some() {
+            RefusalCode::OutOfDomain
+        } else {
+            RefusalCode::OutOfRegime
+        };
         return Err(refusal(
-            RefusalCode::OutOfRegime,
+            code,
             "GR-0: the claim is out of its model's domain".into(),
             "Query inside the provider's declared domain, or extend the domain with new evidence.",
         ));
     }
-    if claim.numerical_kind() == NumericalKind::NoClaim {
+    if claim.numerical_kind() == NumericalKind::NoClaim
+        || (request.endpoint_validation.is_some()
+            && claim.declared().is_none_or(|d| !d.dispersion().is_finite()))
+    {
         return Err(refusal(
             RefusalCode::UnstatedUncertainty,
-            "GR-0: NoClaim numerics on a load-bearing input".into(),
+            "GR-0: NoClaim or Unstated uncertainty on a load-bearing input".into(),
             "State the input's numerical certificate and uncertainty sources (A6).",
         ));
+    }
+    if let Some(eq) = request.endpoint_query {
+        check_endpoint_inputs_gr0(eq.input_states)?;
     }
     // BD-452.06 (GR-0; §12.3): an Unstated anchor or NoClaim compiled budget makes the absolute
     // value NoClaim and refuses the contrast before any grant is constructed.
@@ -582,6 +593,32 @@ pub fn grant<U: ClaimValue>(
             "State finite uncertainty on the anchor and every load-bearing source in the joint graph.",
         ));
     }
+    // BD-459.02 (GR-8, NL-70): check EndpointValidation strictly AFTER GR-0. On any mismatch,
+    // refuse FCHEM-CLM-ENDPOINT-SCOPE (plus FCHEM-CLM-SELECTION-NOT-COVERED on selection axis).
+    // On exact match, bind the endpoint's GR-8 ThresholdGrant and ER rung exclusively to this
+    // endpoint claim (zero propagation back to components).
+    let matched_endpoint = if let Some(validation) = request.endpoint_validation {
+        let query = request.endpoint_query.ok_or_else(|| {
+            endpoint_scope_refusal(
+                "EndpointValidation offered without EndpointQueryContext declaring the six bound axes and endpoint-node role (GR-8, BD-459.02)"
+                    .into(),
+                "Provide EndpointQueryContext naming pipeline_digest, endpoint, loss, population, selection_policy, protocol, risk_contract and is_endpoint_node.",
+            )
+        })?;
+        let active_fp = parse_policy_fingerprint_b3(policy.fingerprint())?;
+        check_endpoint_scope(validation, claim.id(), active_fp, query)
+            .map_err(|mismatch| mismatch.refusal)?;
+        Some((
+            GrantEntry::with_guarantee(
+                OperationGrant::ThresholdGrant(validation.to_threshold_grant()),
+                GrantBasis::Gr8,
+                validation.guarantee().id(),
+            ),
+            validation.endpoint_rung().clone(),
+        ))
+    } else {
+        None
+    };
     let mut candidates: Vec<(OperationGrant, GrantBasis)> = Vec::new();
     let mut withheld: Vec<Withheld> = Vec::new();
     let mut unmet = |kind: UsePermission, why: String| {
@@ -699,12 +736,21 @@ pub fn grant<U: ClaimValue>(
         outside.append(&mut withheld);
         withheld = outside;
     }
-    Ok(GrantSet::assemble(
+    let mut endpoint_rung_out = None;
+    if let Some((gr8_entry, er_rung)) = matched_endpoint {
+        entries.push(gr8_entry);
+        endpoint_rung_out = Some(er_rung);
+    }
+    let mut assembled = GrantSet::assemble(
         claim.id(),
         policy.fingerprint().to_owned(),
         entries,
         withheld,
-    ))
+    );
+    if let Some(er_rung) = endpoint_rung_out {
+        assembled = assembled.with_endpoint_rung(er_rung);
+    }
+    Ok(assembled)
 }
 
 impl GrantSet {

@@ -1,6 +1,7 @@
 """Recheck both trials from original files. Run after scoring and keep inputs outside Git."""
 import json
 import sys
+from hashlib import sha256
 from math import fsum, isclose, log
 from pathlib import Path
 
@@ -15,9 +16,45 @@ import sensitivity
 import trial
 from trial import R, require
 
+ORIGINAL_CANDIDATE = "689a958421535614fa9e9d4c0226efc227124c3883256ffdf4084c8b5e95947c"
+
 
 def agrees(x, y):
     require(isclose(x, y, abs_tol=1e-7), "independent calculation disagrees")
+
+
+def wire(result):
+    """Exactly the bytes written by trial.dump. In particular False cannot become 0."""
+    return (json.dumps(result, sort_keys=True, allow_nan=False, separators=(",", ":"))+"\n").encode()
+
+
+def check_candidate(raw, recipe, training):
+    """Check the weighed recipe independently and retain the original, explicitly labelled replay."""
+    a, b, f = (recipe[k] for k in ("x8_in_A", "x12_in_B", "A_in_pool"))
+    prior = sha256(raw).hexdigest() == ORIGINAL_CANDIDATE
+    expected = {**recipe, "tests": {}}
+    if prior:
+        print("Historical candidate only. Off-nominal corners used mole share. See docs/rigor/INDICATOR.md.")
+        expected.pop("corner_basis")
+    for name, values in recipe["tests"].items():
+        cards = [p for n in (8, 12) for p in chain.components((n, n+6), training)[1][name]]
+        mass = [p.g_mol for p in cards]
+        corners, old = [], []
+        for da, db, df in itertools.product((-candidate.TOL, candidate.TOL), repeat=3):
+            left, right, w = a+da, b+db, f+df
+            na = w/(mass[0]*left+mass[1]*(1-left))
+            nb = (1-w)/(mass[2]*right+mass[3]*(1-right))
+            share = na/(na+nb)
+            corners.append(candidate.prediction(cards, left, right, share))
+            if prior:
+                old.append(candidate.prediction(cards, left, right, w))
+        for col, (low, high) in zip(zip(*corners, strict=True), values["corner_span_C"], strict=True):
+            agrees(min(col), low)
+            agrees(max(col), high)
+        expected["tests"][name] = dict(values)
+        if prior:
+            expected["tests"][name]["corner_span_C"] = [[min(c), max(c)] for c in zip(*old, strict=True)]
+    require(raw == wire(expected), "changed replay candidate.json")
 
 
 def verify(work):
@@ -26,8 +63,8 @@ def verify(work):
     first = score.score(q, grid/"curves.json")
     second = chain_score.audit(q, grid/"chain.json")
     recipe = candidate.screen(q/"acids.json")
-    for path, result in [(q/"scores.json", first), (q/"audit.json", second), (work/"candidate.json", recipe)]:
-        require(json.loads(path.read_bytes()) == json.loads(json.dumps(result)), "changed replay "+path.name)
+    for path, result in [(q/"scores.json", first), (q/"audit.json", second)]:
+        require(path.read_bytes() == wire(result), "changed replay "+path.name)
 
     # Without the outcome file, the target is absent from trial.pure_inputs. Identify
     # unexpected component keys after opening. The supplemental result cannot count as coverage.
@@ -35,7 +72,10 @@ def verify(work):
     bank = trial.library(data)
     target = first["panels"][trial.TARGET]
     require(target["excluded"] == {"DG": 15, "GP": 15} and not target["pass"], "coverage")
-    panel = json.loads((grid/"curves.json").read_bytes())["panels"][trial.TARGET]
+    try:
+        panel = json.loads((grid/"curves.json").read_bytes())["panels"][trial.TARGET]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError("invalid frozen panel") from exc
     for pair in target["excluded"]:
         panel[pair] = {"crossing": trial.model.minimum([bank[k] for k in pair], "ideal")}
     diag = score.panel(q, trial.TARGET, bank, panel)
@@ -60,6 +100,7 @@ def verify(work):
 
     pure = q/"acids.json"
     training = chain.references(pure)
+    check_candidate((work/"candidate.json").read_bytes(), recipe, training)
     pdf, arc = chain_score.original(q/"source.pdf"), chain_score.archive(q/"target2.json")
     for k in (8, 10, 12, 14):
         ids = k, k+6
@@ -98,8 +139,7 @@ def verify(work):
         print("Post-reveal interpolation only, C", n, lo[1]+(hi[1]-lo[1])*(x-lo[0])/(hi[0]-lo[0])-273.15)
     require(recipe["rank"][1:] == [64, 35] and recipe["n_commands"] == 6039, "changed design")
     stress = sensitivity.compare(q)
-    require(json.loads((work/"sensitivity.json").read_bytes()) == json.loads(json.dumps(stress)),
-            "changed sensitivity replay")
+    require((work/"sensitivity.json").read_bytes() == wire(stress), "changed sensitivity replay")
     require(stress["counts"] == {"all_targets": 10, "gap_and_order": 21, "split_35": 22, "joint": 0},
             "changed multi-input screen")
     results = stress["selected_C"]

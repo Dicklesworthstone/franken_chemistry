@@ -52,6 +52,49 @@ def coupled(n):
 
 
 class PhaseCurve(unittest.TestCase):
+    def test_estimates_and_reused_input_records_do_not_share_mutable_state(self):
+        for model in ("separate", "shared_lattices", "regular_lattices", "contrast"):
+            with self.subTest(model=model):
+                if model == "contrast":
+                    cmd = dict(operation="eutectic_contrast", inputs=dict(
+                        pair=["A", "B"], pressure_Pa=100000, molar_mass_g_mol={"A": 125, "B": 180},
+                        low_x_first=[.2, .3], high_x_first=[.6, .7]))
+                else:
+                    cmd = request(pure(), pure(3000), [0., .25, 1.])
+                    cmd["inputs"].update(solid_model=model, liquid_interaction_J_mol=[150, 250])
+                    if model == "regular_lattices":
+                        cmd["inputs"]["solid_interaction_J_mol"] = {"alpha": [75, 90]}
+
+                original = deepcopy(cmd)
+                out = thermal.estimate(cmd)
+                self.assertEqual(cmd, original)
+                self.assertEqual(out["pair"], ["A", "B"])
+                saved = deepcopy(out)
+                inputs = cmd["inputs"]
+                inputs["pair"].reverse()
+                if model == "contrast":
+                    inputs["molar_mass_g_mol"]["A"] = 150
+                    inputs["low_x_first"][0] = .15
+                else:
+                    inputs["liquid_interaction_J_mol"][0] = 160
+                    if model == "regular_lattices":
+                        inputs["solid_interaction_J_mol"]["alpha"][0] = 80
+                self.assertEqual(out, saved)
+
+                # Two retained results must also be independent of one another and of a future run.
+                first = thermal.estimate(original)
+                second = thermal.estimate(original)
+                first["pair"].reverse()
+                if model == "contrast":
+                    first["molar_mass_g_mol"].clear()
+                    first["high_x_first"].reverse()
+                else:
+                    first["liquid_interaction_J_mol"].reverse()
+                    if model == "regular_lattices":
+                        first["solid_interaction_J_mol"]["alpha"].clear()
+                self.assertEqual(second, saved)
+                self.assertEqual(thermal.estimate(original), saved)
+
     def test_shared_lattice_matches_common_tangent(self):
         # Cross-check with the independent convex-envelope solver.
         xs = [0, .1, .25, .5, .9, 1]

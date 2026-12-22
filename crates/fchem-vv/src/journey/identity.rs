@@ -8,7 +8,9 @@
 //! capsule): the card and the recipe name the same ingredient. Every PU value the recipe states for a card's slot (OH
 //! number, acid number, NCO content) must be that card's row, nominal and range, so the balance and the index are
 //! computed from the cards. Every card must resolve under its seal; one that does
-//! not makes the stage `Failed` (red), never a fallback card. A recipe refusal is the stage's typed `Refused`.
+//! not makes the stage `Failed` (red), never a fallback card. A corpus card's pack must also come, in every one of its
+//! provenance chains, from the document the recipe cites as the grade's `spec`: a pack sealed under the same id from
+//! another specimen fails (BD-027.12). A recipe refusal is the stage's typed `Refused`.
 //!
 //! One card outside the seal is a typed refusal instead (BD-027.31; §33.7: a purpose no grant covers refuses): when
 //! its listing names a `rights_source`, the rights ledger holds that source's two-curator record, and the record
@@ -25,8 +27,8 @@
 use std::collections::BTreeMap;
 
 use fchem_formulation::{
-    CompiledRecipe, IngredientRef, Rational, RecipeDecl, Role, parse_canonical_molecule_smiles,
-    parse_linear_flory_schulz_polymer,
+    CompiledRecipe, IngredientRef, OpaqueGrade, Rational, RecipeDecl, Role,
+    parse_canonical_molecule_smiles, parse_linear_flory_schulz_polymer,
 };
 use fchem_packs::Rule;
 use fchem_packs::rights::{self, FreezeLatch, Purpose, RightsProfile, audit_artefact};
@@ -110,8 +112,10 @@ pub fn identify_under<'a, 'p>(
     let mut resolved = Vec::new();
     for (card, bytes) in &listed {
         bind(card, *bytes, &compiled).map_err(NotIdentified::Failed)?;
-        resolved
-            .push(cards::resolve(card, *bytes, corpus).map_err(|e| unresolved(card, e, rights))?);
+        let found =
+            cards::resolve(card, *bytes, corpus).map_err(|e| unresolved(card, e, rights))?;
+        comes_from_the_cited_document(&found, &compiled).map_err(NotIdentified::Failed)?;
+        resolved.push(found);
     }
     // Every graded slot (an opaque grade, or a capsule whose shell is one) is a card's; a slot the recipe identifies
     // by its own structure (SMILES, or plain water) needs none.
@@ -236,8 +240,8 @@ fn graded(ingredient: &IngredientRef) -> bool {
     }
 }
 
-/// The card fills the slot it names, with its role, and (for a fixture card) with a grade whose spec is the card.
-fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<(), String> {
+/// The grade of the slot `card` names, once the slot exists and has the card's role.
+fn grade_of<'r>(card: &Card, compiled: &'r CompiledRecipe) -> Result<&'r OpaqueGrade, String> {
     let slot = compiled.spec.slots().get(&card.slot).ok_or_else(|| {
         format!(
             "card `{}` names slot `{}`, which the recipe lacks",
@@ -255,19 +259,43 @@ fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<
             slot.role().name()
         ));
     }
-    let grade = match slot.ingredient() {
-        IngredientRef::OpaqueGrade(g) => g,
+    match slot.ingredient() {
+        IngredientRef::OpaqueGrade(g) => Ok(g),
         IngredientRef::PcmSubassembly { shell, .. } => match shell.as_ref() {
-            IngredientRef::OpaqueGrade(g) => g,
-            _ => {
-                return Err(format!(
-                    "slot `{}`: the capsule's shell is not a graded card",
-                    card.slot
-                ));
-            }
+            IngredientRef::OpaqueGrade(g) => Ok(g),
+            _ => Err(format!(
+                "slot `{}`: the capsule's shell is not a graded card",
+                card.slot
+            )),
         },
-        _ => return Err(format!("slot `{}` names no graded card", card.slot)),
-    };
+        _ => Err(format!("slot `{}` names no graded card", card.slot)),
+    }
+}
+
+/// The document the recipe cites as the grade's spec is one that all the resolved card's values come from.
+fn comes_from_the_cited_document(
+    found: &Resolved,
+    compiled: &CompiledRecipe,
+) -> Result<(), String> {
+    let card = &found.card;
+    let cited = grade_of(card, compiled)?.spec().doc_hash();
+    if found.documents.contains(&cited.0) {
+        return Ok(());
+    }
+    Err(format!(
+        "slot `{}` cites spec b3:{}, but not every value of card `{}` ({}, resolved under {}) comes from that \
+         document; another specimen under the same id is another material",
+        card.slot,
+        cited.to_hex(),
+        card.id,
+        found.digest,
+        found.under
+    ))
+}
+
+/// The card fills the slot it names, with its role, and (for a fixture card) with a grade whose spec is the card.
+fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<(), String> {
+    let grade = grade_of(card, compiled)?;
     if grade.spec().tier().display_name() != card.licence_tier {
         return Err(format!(
             "slot `{}` states tier {} but card `{}` is listed {}",
@@ -415,10 +443,14 @@ fn verify_identity_fixture(
             )));
         }
         let str_key = |k: &str| -> Option<&str> {
-            block.entries.iter().find(|(ek, _)| ek == k).and_then(|(_, v)| match v {
-                Toml::Str(s) => Some(s.as_str()),
-                _ => None,
-            })
+            block
+                .entries
+                .iter()
+                .find(|(ek, _)| ek == k)
+                .and_then(|(_, v)| match v {
+                    Toml::Str(s) => Some(s.as_str()),
+                    _ => None,
+                })
         };
         let ingredient = str_key("ingredient").ok_or_else(|| {
             NotIdentified::Failed("fixtures/identity.toml: row lacks `ingredient`".into())
@@ -486,7 +518,9 @@ fn verify_identity_fixture(
             ))
         })?;
         let mwd_text = str_key("mwd").ok_or_else(|| {
-            NotIdentified::Failed(format!("fixtures/identity.toml `{ingredient}`: lacks `mwd`"))
+            NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: lacks `mwd`"
+            ))
         })?;
         let parts: Vec<&str> = mwd_text.split(':').collect();
         if parts.len() != 4 || parts[0] != "number" || parts[1] != "flory-schulz" {
@@ -530,10 +564,12 @@ fn verify_identity_fixture(
                 "fixtures/identity.toml `{ingredient}`: mwd `{mwd_text}` must supply both `mn=` and `mw=`"
             )));
         };
-        parse_linear_flory_schulz_polymer(bigsmiles, mn, mw).map_err(|r| NotIdentified::Refused {
-            by: "fchem-polymer",
-            code: r.code.as_str().to_owned(),
-            decides: format!("fixtures/identity.toml `{ingredient}`: {r}"),
+        parse_linear_flory_schulz_polymer(bigsmiles, mn, mw).map_err(|r| {
+            NotIdentified::Refused {
+                by: "fchem-polymer",
+                code: r.code.as_str().to_owned(),
+                decides: format!("fixtures/identity.toml `{ingredient}`: {r}"),
+            }
         })?;
         verified_polymers += 1;
     }
@@ -570,7 +606,11 @@ impl StageImpl for Identity {
         }
         let result = profile(ctx).and_then(|p| {
             let found = identify_under(&|path| ctx.file(path), p, ctx.corpus, ctx.rights)?;
-            let (polymers, molecules) = if ctx.inputs.iter().any(|path| path == "fixtures/identity.toml") {
+            let (polymers, molecules) = if ctx
+                .inputs
+                .iter()
+                .any(|path| path == "fixtures/identity.toml")
+            {
                 let bytes = ctx.file("fixtures/identity.toml").ok_or_else(|| {
                     NotIdentified::Failed(
                         "declared input `fixtures/identity.toml` is missing from the journey bundle"
@@ -724,11 +764,13 @@ mod fixture_tests {
                     estimator: None,
                     window_c: None,
                     rows: Vec::new(),
+                    compiled_keys: Vec::new(),
                     rights_source: None,
                 },
                 digest: "b3:0000000000000000000000000000000000000000000000000000000000000000"
                     .into(),
                 under: "spec_hash",
+                documents: Vec::new(),
             })
             .collect()
     }

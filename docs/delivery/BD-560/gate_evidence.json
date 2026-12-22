@@ -1,0 +1,82 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "bead": "BD-560.09",
+  "parent_bead": "BD-560",
+  "crate": "fchem-vv",
+  "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+  "date": "2026-12-20",
+  "rch_job": "j-30162036042235995",
+  "execution_input_files": [
+    "crates/fchem-vv/src/gauntlet/target_audit.rs",
+    "crates/fchem-vv/tests/g_data_99_palle.rs",
+    "crates/fchem-vv/tests/g_data_99_shared_t.rs",
+    "crates/fchem-vv/tests/e2e_j0_network_census.rs",
+    "crates/fchem-vv/CONTRACT.md"
+  ],
+  "execution_input_digest": "b3:8f59d05a1fc2977ada99831543a69a52876db72b2eab2eae029b2d1b68229580",
+  "fallback": "Gate stays red; unaudited targets uncounted (\u00a750.1)",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (\u00a750.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "gates": [
+    {
+      "gate_id": "G-DATA-99",
+      "arm": "arm-a-palle-2023-tautology",
+      "child_bead": "BD-560.06",
+      "planted_defect": "palle-2023-tautology: circular target E = 3 nu_e R T validated against its own nu_e scored as independent",
+      "planted_test": "crates/fchem-vv/tests/g_data_99_palle.rs::g_data_99_palle_planted_circular_target_scored_as_independent_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_99_palle.rs::g_data_99_palle_honest_refuses_tautology_and_accepts_conditional_nu_e",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_99_palle.rs",
+      "test_file_blake3": "b3:4a67027103c7a1116127ad40e9c0a91198a7eb8813d69690291884117f218a8e",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30162036042235995; planted refused FCHEM-DATA-CIRCULAR-TARGET, honest accepted conditional nu_e across all 24 ratio permutations"
+    },
+    {
+      "gate_id": "G-DATA-99",
+      "arm": "dependence-group-nu-e-and-e-prime",
+      "child_bead": "BD-560.06",
+      "planted_defect": "two-unit-count: nu_e and E' of the same specimens counted as two independent evidence units",
+      "planted_test": "crates/fchem-vv/tests/g_data_99_palle.rs::g_data_99_palle_planted_two_unit_count_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_99_palle.rs::g_data_99_palle_honest_nu_e_and_e_prime_share_one_dependence_group",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_99_palle.rs",
+      "test_file_blake3": "b3:4a67027103c7a1116127ad40e9c0a91198a7eb8813d69690291884117f218a8e",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30162036042235995; nu_e and E' share one DependenceGroupId and count as 1 evidence unit"
+    },
+    {
+      "gate_id": "G-DATA-99",
+      "arm": "arm-b-shared-t-pd441",
+      "child_bead": "BD-560.07",
+      "planted_defect": "PD-441: set-intersection-only auditor refusing legitimate shared-T (400 +- 2 K) validation",
+      "planted_test": "crates/fchem-vv/tests/g_data_99_shared_t.rs::g_data_99_shared_t_planted_pd441_set_intersection_only_auditor_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_99_shared_t.rs::g_data_99_shared_t_honest_accepts_conditional_scope_with_single_counted_t",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_99_shared_t.rs",
+      "test_file_blake3": "b3:08596fab414e1136be4dec35d4d1cf5415959c19620c0ed3e959c0dcf6cc3f7c",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30162036042235995; honest conditional shared-T residual SD 0.20000 MPa (matching) / 0.24993 MPa (opposite) via BD-452.02"
+    },
+    {
+      "gate_id": "G-DATA-99",
+      "arm": "leakage-through-fitting",
+      "child_bead": "BD-560.07",
+      "planted_defect": "fitting-leakage: validation target consumed via fitting/inversion accepted as independent",
+      "planted_test": "crates/fchem-vv/tests/g_data_99_shared_t.rs::g_data_99_shared_t_planted_leakage_accepted_as_independent_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_99_shared_t.rs::g_data_99_shared_t_honest_leakage_refuses_circular_target",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_99_shared_t.rs",
+      "test_file_blake3": "b3:08596fab414e1136be4dec35d4d1cf5415959c19620c0ed3e959c0dcf6cc3f7c",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "6/6 pass on rch-worker j-30162036042235995; fitting leakage refused FCHEM-DATA-CIRCULAR-TARGET across 256 renamed/expanded graphs"
+    }
+  ]
+}

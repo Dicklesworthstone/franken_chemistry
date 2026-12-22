@@ -1,0 +1,87 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.window-lock.v1",
+  "post_reveal": true,
+  "numerical_only": true,
+  "writes_to_chemdb": false,
+  "registration": "fc-bd-001-gycjk #2127",
+  "sources": {
+    "H2.basis-limit-lock.json": "a7765cabbbf916eb537a612cad3d2464f9a966b4da7ec36b118df65148130b68",
+    "H2.excitation-gas.json": "325aa8c9b2691cc65d2702b89dc3bd238ce390ac68b2fdb70cfbc342b990f634",
+    "H2.exterior-score.json": "16c4f7aae3d8512f6a9773c1d6559eabe88b1d937cf6edcf431221c8420d5f0c",
+    "H2.exterior-gas.json": "596458207c673e16ff587675565c462f672d8fa35ca95df8b60a94ee64d7b3ea"
+  },
+  "T_K": [
+    100,
+    150,
+    200,
+    250,
+    300,
+    400
+  ],
+  "slices": [
+    16,
+    32,
+    64
+  ],
+  "samples": 8192,
+  "effective_A": 0.7526460677348575,
+  "molecular_g_mol": 2.014552935266639,
+  "odd_fraction": 0.75,
+  "cutoff_A": 19.0,
+  "blocks": 8,
+  "batch": 512,
+  "seed_source": "inner in H2.basis-limit-lock.json",
+  "models": {
+    "native": "ci",
+    "transfer": "post"
+  },
+  "methods": [
+    "scaled",
+    "linear"
+  ],
+  "scenarios": [
+    "low",
+    "signed",
+    "high"
+  ],
+  "bands": [
+    "inner",
+    "window",
+    "near",
+    "far"
+  ],
+  "edges_A": [
+    2.4,
+    2.7,
+    4.55,
+    5.1,
+    6.7
+  ],
+  "unit": "cm3/mol",
+  "limits": {
+    "baseline": 1e-10,
+    "closure": 1e-11,
+    "slices": 0.001,
+    "weakening": 0.001,
+    "SE": 3
+  },
+  "max_s": 900,
+  "cumulative_s": 3600,
+  "max_MiB": 2048,
+  "workers": 1,
+  "blas_threads": 1,
+  "rules": [
+    "All D, classical bands, prior quantum DZ blocks and earlier misses exposed. No fluid score.",
+    "Keep U throughout. Switch D on each slice in [2.40,6.70) A only. No extrapolation.",
+    "Use one common coupling for all bands. Add the classical reference to the paired gap change.",
+    "Null is classical. Score central inputs at 64 slices. Require strict three paired SE margins.",
+    "Require |mean(64-32)| + 3 SE <= 0.001 on each tested quantity. Score each screen separately.",
+    "All 24 totals negative. At 100 K both scaled quantum totals minus classical exceed +0.001.",
+    "At 100 and 400 K inner and outer negative for both references and rules. Outer = near + far.",
+    "Outer more negative at 100 K and inner more negative at 400 K. No fitted crossover.",
+    "Report common node shifts, direct path sums and anchor assignment as diagnostics only."
+  ]
+}

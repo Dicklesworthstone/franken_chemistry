@@ -356,10 +356,15 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
     );
     let mut lines = Vec::new();
     let file = b3::digest(text.as_bytes());
+    let mut implemented = 0;
     for r in &reg.rows {
         let t = Instant::now();
+        // The implemented rows have left their entry state; `m0_exit_claims.rs` checks them.
+        if r.implementation_status == ImplStatus::Implemented {
+            implemented += 1;
+            continue;
+        }
         let ok = r.gate == GateState::Ungated
-            && r.implementation_status == ImplStatus::Unimplemented
             && r.evidence.is_empty()
             && r.gate_evidence.is_empty()
             && r.live_default == Flag::No;
@@ -378,6 +383,7 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
                 .expect("line"),
         );
     }
+    assert_eq!(implemented, 6);
     let keys: BTreeSet<String> = reg.keys().into_iter().collect();
     let seeds = [
         "elements/sr0-ciaaw-pack/standard-atomic-weight-interval",

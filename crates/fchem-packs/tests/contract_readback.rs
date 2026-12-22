@@ -48,6 +48,13 @@ const LIVE: &[&str] = &[
     "G-ID-03 (BD-126.04)",
     "G-DATA-13 (BD-126.05)",
     "G-ID-04 lint arm (BD-126.06)",
+    "G-DATA-18 Month-4 tripwire (BD-124.03)",
+    "G-DATA-16 (BD-127.08)",
+    "G-DATA-05 re-ordered claims (BD-127.08)",
+    "G-DATA-05 dropped normalization receipt (BD-127.08)",
+    "G-DATA-92 strip extension (BD-556.06)",
+    "G-DATA-92 covariance-only change (BD-556.06)",
+    "G-DATA-92 old-schema round trip (BD-556.06)",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.

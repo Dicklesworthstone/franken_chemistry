@@ -337,9 +337,17 @@ def last_crossing(roots, start):
             sorted(name for name, (_, last) in roots.items() if last >= lower))
 
 
-def pure_result(grid, drives, provenance):
+def check_liquidus(upper, minimum_K):
+    """Compare the unrounded bounds, including when both render as the same float."""
+    check(minimum_K is None or upper >= minimum_K,
+          "melting result lies below the pure-crystal equilibrium constraint",
+          "Check crystal identity, pressure and equilibrium. Recalculate liquid and solid free energies.")
+
+
+def pure_result(grid, drives, provenance, *, minimum_K=None):
     roots = {s: (a.crossing(0), b.crossing(0)) for s, (a, b) in drives.items()}
     bounds, candidates = last_crossing(roots, grid[0])
+    check_liquidus(max(b for _, b in roots.values()), minimum_K)
     method = "fixed-pressure Gibbs–Helmholtz bounds"
     if "molecules_per_cell" in provenance:
         method = "fixed-pressure finite-cell partition sums"
@@ -369,8 +377,8 @@ def pure_result(grid, drives, provenance):
                   basis="Conditional on complete condensed phases, common reference, Cp >= 0 and positive fusion heat.")
 
 
-def fusion(smiles, pressure_Pa, grid_K, liquid, crystals, **extra):
-    return pure_result(*prepare(smiles, pressure_Pa, grid_K, liquid, crystals, **extra))
+def fusion(smiles, pressure_Pa, grid_K, liquid, crystals, *, minimum_K=None, **extra):
+    return pure_result(*prepare(smiles, pressure_Pa, grid_K, liquid, crystals, **extra), minimum_K=minimum_K)
 
 
 def gas_constant(prepared):
@@ -729,6 +737,10 @@ def activity_contrast(temperatures, fractions):
 
 
 def liquidus_constraint(smiles, pressure_Pa, observations):
+    return liquidus_bound(smiles, pressure_Pa, observations)[0]
+
+
+def liquidus_bound(smiles, pressure_Pa, observations):
     """Necessary lower limit for ordinary fusion. A mixed crystal supplies no such bound."""
     fix = "Supply equilibrium temperatures and uncertainties for the specified pure crystal in liquid at one pressure."
     check(identifier(smiles) and bounded(pressure_Pa, 1e-9, 1e12)
@@ -759,8 +771,10 @@ def liquidus_constraint(smiles, pressure_Pa, observations):
         extra["activity_basis"] = ("Positive fusion enthalpy throughout, stable pure crystals at one pressure. "
                                    "Indices start at zero. A witness excludes ideal liquid under these conditions. "
                                    "Absence of a witness cannot establish ideality.")
-    return report(smiles=smiles, pressure_Pa=pressure_Pa, rows=len(bounds),
-                  nominal_floor_K=max(row["T_K"] for row in observations),
-                  conditional_floor_K=outward(max(a for a, _ in bounds), True), **extra,
-                  basis="Necessary if the named pure crystal is at stable equilibrium and all stated limits hold. "
-                        "No simultaneous confidence or upper limit inferred.")
+    floor = max(a for a, _ in bounds)
+    result = report(smiles=smiles, pressure_Pa=pressure_Pa, rows=len(bounds),
+                    nominal_floor_K=max(row["T_K"] for row in observations),
+                    conditional_floor_K=outward(floor, True), **extra,
+                    basis="Necessary if the named pure crystal is at stable equilibrium and all stated limits hold. "
+                          "No simultaneous confidence or upper limit inferred.")
+    return result, floor

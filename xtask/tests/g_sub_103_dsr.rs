@@ -1533,9 +1533,9 @@ impl Direct {
     }
 }
 
-/// The §56.0 line of one BD-603.11 arm.
-fn print_line(stage: &str, started: Instant, direct: &Direct) {
-    let line = RunLine::check("BD-603.11", stage, started)
+/// The §56.0 line of one arm.
+fn print_line(bead: &str, stage: &str, started: Instant, direct: &Direct) {
+    let line = RunLine::check(bead, stage, started)
         .input("base", b3::digest(direct.base.as_bytes()))
         .input("candidate", b3::digest(direct.candidate.as_bytes()))
         .outcome("PASS")
@@ -1619,7 +1619,7 @@ fn bd_603_11_a_checkout_that_cannot_follow_refuses_before_any_ref_moves() {
     ] {
         assert_eq!(std::fs::read_to_string(direct.target.join(name)).unwrap(), text, "{name}");
     }
-    print_line("g-sub-103/checkout-cannot-follow", started, &direct);
+    print_line("BD-603.11", "g-sub-103/checkout-cannot-follow", started, &direct);
 }
 
 /// §47.6 rule 6: no candidate code runs at integration privilege. With `core.hooksPath` set to a tracked directory
@@ -1647,7 +1647,7 @@ fn bd_603_11_a_candidate_hook_does_not_run_during_the_promotion() {
     std::fs::write(direct.target.join("src/lib.rs"), "pub fn answer() -> u32 { 78 }\n").unwrap();
     git_in(&direct.target, &["add", "src/lib.rs"]);
     assert!(marker.exists(), "the planted hook never runs, so this test would prove nothing");
-    print_line("g-sub-103/candidate-hook", started, &direct);
+    print_line("BD-603.11", "g-sub-103/candidate-hook", started, &direct);
 }
 
 /// BD-603.11: which repository each flag accepts, and what a receipt must show before `main` may move.
@@ -1761,5 +1761,231 @@ fn bd_603_11_mode_policy_and_evidence_table() {
     assert_eq!(direct.refusal(&replay).rule, "dsr/stale-receipt");
     assert_eq!(direct.state(), before, "a row of the table moved a ref");
     assert_eq!(git_in(&bare, &["rev-parse", "refs/heads/main"]), direct.base);
-    print_line("g-sub-103/mode-policy-evidence", started, &direct);
+    print_line("BD-603.11", "g-sub-103/mode-policy-evidence", started, &direct);
+}
+
+impl Direct {
+    /// A second qualified candidate for the same base, with another answer in `src/lib.rs`.
+    fn sibling(&self) -> IntegrateConfig {
+        let producer = self.scratch.path().join("producer");
+        git_in(&producer, &["checkout", "-q", "--detach", &self.base]);
+        std::fs::write(producer.join("src/lib.rs"), "pub fn answer() -> u32 { 78 }\n").unwrap();
+        git_in(&producer, &["commit", "-q", "-a", "-m", "sibling"]);
+        let candidate = git_in(&producer, &["rev-parse", "HEAD"]);
+        let refspec = format!("{candidate}:refs/candidates/c2");
+        git_in(&self.target, &["fetch", "-q", producer.to_str().unwrap(), &refspec]);
+        let (_, receipt_path) = qualify_candidate_with(
+            &QualifyConfig {
+                repo_root: producer,
+                candidate_commit: candidate.clone(),
+                base_commit: self.base.clone(),
+                out_dir: self.scratch.path().join("run2"),
+                policy: self.config.policy.clone(),
+                deps_closure: BTreeMap::new(),
+                fixtures: BTreeMap::new(),
+                work_out_dir_override: None,
+                strong_attestation: None,
+            },
+            ok_runner,
+        )
+        .unwrap();
+        IntegrateConfig { candidate_commit: candidate, receipt_path, ..self.config.clone() }
+    }
+
+    /// `main`, its mirror and the qualified ref all name `commit`, and the files are that commit's.
+    fn assert_whole_at(&self, commit: &str, when: &str) {
+        for name in ["refs/heads/main", "refs/heads/master", "refs/fchem/qualified/main"] {
+            assert_eq!(git_in(&self.target, &["rev-parse", name]), commit, "{when}: {name}");
+        }
+        assert_eq!(git_in(&self.target, &["status", "--porcelain"]), "", "{when}: files");
+    }
+}
+
+/// BD-603.12: one receipt earns one promotion, whether it comes back later or from four callers at once.
+#[test]
+fn bd_603_12_one_receipt_is_accepted_once() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let direct = Direct::new("replay", |_| {}, |_| {});
+    integrate_candidate(&direct.config).expect("the first use");
+    assert_eq!(direct.refusal(&direct.config).rule, "dsr/cas-base-changed");
+    // `xtask integrate` takes the current tip as the default base, so a repeated command arrives like this.
+    let again = IntegrateConfig { expected_base: direct.candidate.clone(), ..direct.config.clone() };
+    for check_only in [true, false] {
+        let refused = direct.refusal(&IntegrateConfig { check_only, ..again.clone() });
+        assert_eq!(refused.rule, "dsr/already-integrated");
+    }
+    print_line("BD-603.12", "g-sub-103/receipt-replayed", started, &direct);
+
+    for round in 0..6 {
+        let direct = Direct::new("replay_race", |_| {}, |_| {});
+        let results = race(&[&direct.config; 4]);
+        let accepted = results.iter().filter(|r| r.is_ok()).count();
+        assert_eq!(accepted, 1, "round {round}: {results:?}");
+        direct.assert_whole_at(&direct.candidate, &format!("round {round}"));
+    }
+    print_line("BD-603.12", "g-sub-103/receipt-raced", started, &direct);
+}
+
+/// Every configuration promoted at the same moment, each from its own thread.
+fn race(configs: &[&IntegrateConfig]) -> Vec<Result<(), xtask::dsr::DsrError>> {
+    let gate = std::sync::Barrier::new(configs.len());
+    std::thread::scope(|s| {
+        let threads: Vec<_> = configs
+            .iter()
+            .map(|&config| {
+                let gate = &gate;
+                s.spawn(move || {
+                    gate.wait();
+                    integrate_candidate(config).map(|_| ())
+                })
+            })
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    })
+}
+
+/// BD-603.12: two qualified candidates for one base, promoted at the same moment. One wins whole, one is refused.
+#[test]
+fn bd_603_12_a_competing_advance_leaves_one_whole_winner() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let mut last = None;
+    for round in 0..8 {
+        let direct = Direct::new("compete", |_| {}, |_| {});
+        let sibling = direct.sibling();
+        let results = race(&[&direct.config, &sibling]);
+        let (winner, loser) = match (&results[0], &results[1]) {
+            (Ok(()), Err(_)) => (&direct.candidate, &sibling),
+            (Err(_), Ok(())) => (&sibling.candidate_commit, &direct.config),
+            both => panic!("round {round}: {both:?}"),
+        };
+        direct.assert_whole_at(winner, &format!("round {round}"));
+        // The loser does not descend from the new tip. Naming that tip as its base would drop the winner's commit.
+        let retried = IntegrateConfig { expected_base: winner.clone(), ..loser.clone() };
+        assert_eq!(direct.refusal(&retried).rule, "dsr/not-fast-forward", "round {round}");
+        last = Some(direct);
+    }
+    print_line("BD-603.12", "g-sub-103/competing-advance", started, &last.unwrap());
+}
+
+/// BD-603.12: other Git processes take the index lock for a moment at any time; even `git status` does. A promotion
+/// that meets one is refused before anything moves or finishes whole. It never moves the refs and leaves the files.
+#[test]
+fn bd_603_12_a_passing_index_lock_never_leaves_the_files_behind() {
+    use std::sync::atomic::AtomicBool;
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let (mut whole, mut refused) = (0, 0);
+    let mut last = None;
+    for round in 0..12 {
+        let direct = Direct::new("passing_lock", |_| {}, |_| {});
+        let lock = direct.target.join(".git/index.lock");
+        let done = AtomicBool::new(false);
+        // Failures leave the scope as values: a panic in it would wait for the lock thread, which waits for `done`.
+        let verdict: Result<u32, String> = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    // Taken the way Git takes it: created only if absent, then removed by its owner.
+                    if std::fs::OpenOptions::new().write(true).create_new(true).open(&lock).is_ok() {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                        let _ = std::fs::remove_file(&lock);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(15));
+                }
+            });
+            let mut refusals = 0;
+            let verdict = loop {
+                match integrate_candidate(&direct.config) {
+                    Ok(_) => break Ok(refusals),
+                    Err(e) => {
+                        let main = std::fs::read_to_string(direct.target.join(".git/refs/heads/main"));
+                        let unmoved = main.is_ok_and(|m| m.trim() == direct.base);
+                        if e.rule != "dsr/checkout-cannot-follow" || !unmoved {
+                            break Err(format!("main unmoved {unmoved}: {e}"));
+                        }
+                        refusals += 1;
+                    }
+                }
+            };
+            done.store(true, Ordering::Relaxed);
+            verdict
+        });
+        refused += verdict.unwrap_or_else(|e| panic!("round {round}: {e}"));
+        direct.assert_whole_at(&direct.candidate, &format!("round {round}"));
+        whole += 1;
+        last = Some(direct);
+    }
+    println!("{whole} promotions whole, {refused} refused before any ref moved");
+    print_line("BD-603.12", "g-sub-103/passing-index-lock", started, &last.unwrap());
+}
+
+/// BD-603.12: the command killed at twelve moments. The refs are at the base or at the candidate, never apart, and
+/// what remains is either promoted by running the command again or repaired by the command the refusal names.
+#[test]
+fn bd_603_12_an_interrupted_promotion_is_whole_or_repairable() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let refs = ["refs/heads/main", "refs/heads/master"];
+    let repair = |direct: &Direct| {
+        git_in(&direct.target, &["read-tree", "-u", "-m", &direct.base, &direct.candidate]);
+        direct.assert_whole_at(&direct.candidate, "repaired");
+    };
+    let (mut before, mut after) = (0, 0);
+    for step in 0..12u64 {
+        let direct = Direct::new("interrupt", |_| {}, |_| {});
+        let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(["integrate", &direct.candidate, "--repo"])
+            .arg(&direct.target)
+            .arg("--receipt")
+            .arg(&direct.config.receipt_path)
+            .args(["--authority-id", "installed-authority-v1", "--expected-base", &direct.base])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        // The last step lets it finish.
+        if step < 11 {
+            std::thread::sleep(std::time::Duration::from_millis(step * 12));
+            let _ = child.kill();
+        }
+        child.wait().unwrap();
+        // A Git process it had already started ends by itself.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let at = refs.map(|name| git_in(&direct.target, &["rev-parse", name]));
+        assert_eq!(at[0], at[1], "step {step}: main and master are apart");
+        if at[0] == direct.base {
+            before += 1;
+            integrate_candidate(&direct.config).unwrap_or_else(|e| panic!("step {step}: {e}"));
+            direct.assert_whole_at(&direct.candidate, &format!("step {step}"));
+        } else {
+            after += 1;
+            assert_eq!(at[0], direct.candidate, "step {step}");
+            if !git_in(&direct.target, &["status", "--porcelain"]).is_empty() {
+                assert_eq!(direct.refusal(&direct.config).rule, "dsr/dirty-checkout", "step {step}");
+                repair(&direct);
+            }
+        }
+    }
+    assert!(before > 0 && after > 0, "{before} stopped before the refs moved, {after} after");
+
+    // Exactly between the two moves, set up by hand: the refs have moved and the files have not.
+    let direct = Direct::new("between", |_| {}, |_| {});
+    for name in refs.iter().chain(&["refs/fchem/qualified/main"]) {
+        git_in(&direct.target, &["update-ref", name, &direct.candidate]);
+    }
+    for expected_base in [&direct.base, &direct.candidate] {
+        let config = IntegrateConfig { expected_base: expected_base.clone(), ..direct.config.clone() };
+        assert_eq!(direct.refusal(&config).rule, "dsr/dirty-checkout");
+    }
+    repair(&direct);
+    print_line("BD-603.12", "g-sub-103/interrupted", started, &direct);
 }

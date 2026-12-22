@@ -27,11 +27,48 @@ trials, use the [contact replay](../delivery/BD-554/README.md) with a private in
 
 ## Reviewing a change
 
+The local `web/wasm/pkg/engine.wasm` is ignored by Git. After changing revisions it can be missing or
+left over from a different review. To restore a copy from an earlier build or its fingerprinted preview
+asset, run these commands from `web/`. The file name is immaterial.
+
+```sh
+bun run wasm:restore
+bun run test
+```
+
+The command looks for an exact local copy in `wasm/pkg/`, `out/assets/` (or `$OUT_DIR/assets/`) and
+previous recovery directories. To use a specific file, run `bun run wasm:restore /absolute/path/to/engine.wasm`.
+Recovery requires the exact SHA-256 in **both** review files, checks the embedded source digest, crate
+order and file count, then runs the [candidate checks](STANDARDS.md#testing-a-replacement-before-installation).
+It reports where it preserved any displaced module under `wasm/pkg/`. A new installation keeps a separate
+copy of the qualified bytes. An identical installation stays in place. Missing, duplicate or inconsistent
+review fields stop recovery. Neither record is rewritten.
+
+This restores what the site used at review time. Local Rust edits may have changed the inputs since then.
+Use `bun run wasm` with `b3sum` available to build a new module and run the native bridge tests. The installer
+compares the embedded digest, crate list and file count against the source files before and after qualification.
+The older 215-file manifest omitted the transitive registry crate and some embedded inputs. Restoring that
+reviewed build cannot establish a match to current sources. Review any changed digest against the affected
+examples before updating the claim review.
+
 From `web/`, use `bun src/claims.ts nulls` to inspect the contact sentences and the checks behind them.
 Omit the section ID to see changed claims. Each entry in [claims.ts](../../web/src/claims.ts) covers the
 ordered sentences in a section, including captions and controls. [The review file](../../web/src/claim-review.json)
-records the SHA-256 of each serialized entry and the bytes of each cited input. A missing test or changed
-input fails before rendering. `bun src/check.ts` checks the rendered site again.
+records the SHA-256 of each review entry and of each cited input. A missing test or changed input fails before
+rendering. `bun src/check.ts` checks the rendered site again.
+
+Adding a Rust test changes the number shown twice on the home page. A
+[second scan](../../web/src/source-claims.ts) checks both occurrences and the rounded Rust line count
+against the checkout when it reads the page. It counts lines in `*.rs` files under `crates/*` with a Cargo
+manifest, including tests and examples. An empty file contributes zero lines. A final line counts even
+without a newline. A line containing only `#[test]`, optional whitespace and an optional trailing `//`
+comment counts once. This measures source text. It says nothing about which tests ran.
+
+The review command shows the actual sentences. For these three numbers only, after checking the exact
+value and formatting, the review digest binds the counter name, its position and the rest of its sentence.
+Both counting implementations and the [counter tests](../../web/src/source-claims.test.ts) are pinned.
+A stale page fails. A correct new total alone needs no change to the review file. Crate counts, refusal
+codes, unsafe-code claims, calculator results and every other number still require literal review.
 
 Read the affected sentences against the changed inputs and rerun the relevant examples. Correct any
 disagreement before changing the corresponding review hashes. Use `shasum -a 256` on the input files.

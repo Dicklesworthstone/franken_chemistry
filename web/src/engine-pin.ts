@@ -4,11 +4,21 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type WasmManifest, manifestProblem, readBuildManifest } from "./check-wasm";
+import { type WasmManifest, manifestProblem, readBuildManifest, readPinnedManifest, readReviewRecord, recovery } from "./check-wasm";
 
 const name = "web/wasm/pkg/engine.wasm";
-const manifestName = "web/src/wasm-manifest.json";
 const repo = resolve(import.meta.dir, "../..");
+const conflictingPins = (reviewed: unknown, manifest: WasmManifest) =>
+  `Conflicting engine pins for ${name}: claim-review.json ${reviewed}, wasm-manifest.json ${manifest.wasm_sha256}`;
+
+/** A missing manifest or conflicting pins must stop both preflight and recovery. */
+export function enginePins(root = repo, reviewPath = join(root, "web/src/claim-review.json")) {
+  const reviewed = readReviewRecord(reviewPath)[name];
+  const manifest = readPinnedManifest(root);
+  if (typeof reviewed !== "string" || !/^[0-9a-f]{64}$/.test(reviewed) || reviewed !== manifest.wasm_sha256)
+    throw Error(conflictingPins(reviewed, manifest));
+  return { path: join(root, name), reviewed, manifest };
+}
 
 /** What is wrong with the installed engine, or null. */
 export function engineProblem(
@@ -16,16 +26,18 @@ export function engineProblem(
   reviewed: string,
   expectedManifest?: WasmManifest,
 ): string | null {
-  if (!bytes) {
+  const found = bytes && Bun.SHA256.hash(bytes, "hex");
+  if (!bytes || found !== reviewed) {
     return [
-      `${name} is missing.`,
+      bytes ? `${name} is not the build the site was reviewed against.` : `${name} is missing.`,
       `  expected SHA-256 ${reviewed}`,
-      "  To build it from the current Rust: cd web && bun run wasm",
-      "  After a build with a new digest, review the claims that use it and record it in web/src/claim-review.json.",
-      "  To run the tests on this engine anyway: cd web && bun test src",
+      ...(found ? [`  found SHA-256    ${found}`] : []),
+      recovery,
     ].join("\n");
   }
   if (expectedManifest) {
+    if (expectedManifest.wasm_sha256 !== undefined && expectedManifest.wasm_sha256 !== reviewed)
+      return conflictingPins(reviewed, expectedManifest);
     let actual: WasmManifest | null = null;
     try {
       actual = readBuildManifest(new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(bytes))));
@@ -35,16 +47,7 @@ export function engineProblem(
     const mp = manifestProblem(actual, expectedManifest);
     if (mp) return mp;
   }
-  const found = Bun.SHA256.hash(bytes, "hex");
-  if (found === reviewed) return null;
-  return [
-    `${name} is not the build the site was reviewed against.`,
-    `  expected SHA-256 ${reviewed}`,
-    `  found SHA-256    ${found}`,
-    "  To build it from the current Rust: cd web && bun run wasm",
-    "  After a build with a new digest, review the claims that use it and record it in web/src/claim-review.json.",
-    "  To run the tests on this engine anyway: cd web && bun test src",
-  ].join("\n");
+  return null;
 }
 
 /** The repository's own crates in a Cargo.lock: the packages without a registry or Git source. */
@@ -54,15 +57,12 @@ export function localCrates(lock: string): string[] {
 
 // Usage: bun src/engine-pin.ts [REVIEW_JSON]
 if (import.meta.main) {
-  const path = join(repo, name);
-  const review = JSON.parse(readFileSync(process.argv[2] ?? join(repo, "web/src/claim-review.json"), "utf8"));
-  const manifestPath = join(repo, manifestName);
-  const expectedManifest = existsSync(manifestPath)
-    ? (JSON.parse(readFileSync(manifestPath, "utf8")) as WasmManifest)
-    : undefined;
-  const problem = engineProblem(existsSync(path) ? readFileSync(path) : null, review[name], expectedManifest);
-  if (problem) {
-    console.error(problem);
+  try {
+    const { path, reviewed, manifest } = enginePins(repo, process.argv[2]);
+    const problem = engineProblem(existsSync(path) ? readFileSync(path) : null, reviewed, manifest);
+    if (problem) throw Error(problem);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   }
 }

@@ -136,6 +136,18 @@ fn build_coherent_fixture(name: &str) -> PathBuf {
     .unwrap();
 
     // 4. The engine manifest in the form `bun run wasm` writes: one closure digest over the sources.
+    let mut lock = String::from("version = 4\n");
+    for name in ["fchem-elements", "fchem-web", "fchem-xcheck"] {
+        let pkg = format!("name = \"{name}\"\nversion = \"0.1.0\"\n");
+        let base = if name == "fchem-web" {
+            dir.join("web/wasm")
+        } else {
+            dir.join("crates").join(name)
+        };
+        std::fs::write(base.join("Cargo.toml"), format!("[package]\n{pkg}")).unwrap();
+        lock.push_str(&format!("\n[[package]]\n{pkg}"));
+    }
+    std::fs::write(dir.join("web/wasm/Cargo.lock"), lock).unwrap();
     let example = "crates/fchem-formula/examples/formula.rs";
     std::fs::create_dir_all(dir.join("crates/fchem-formula/examples")).unwrap();
     std::fs::write(dir.join(example), "fn main() {}\n").unwrap();
@@ -340,7 +352,77 @@ fn five_planted_faults_and_three_cech_overlap_corruptions_localize_and_fail() {
 #[test]
 fn engine_closure_matches_an_independent_calculation() {
     let dir = build_coherent_fixture("doctor-closure-known");
-    assert_eq!(wasm_closure(&dir).unwrap(), ("b3:0268c94e6b2e936daee5795c778ec39179e3d3e7663f173eb0f87260fa8c0886".to_owned(), 5));
+    // Keep the original five input bytes fixed. The bridge also requires three manifests and the lock.
+    let mut subset = b"org.franken-chemistry.web.wasm-closure.v1\n".to_vec();
+    for rel in [
+        "crates/fchem-elements/src/lib.rs",
+        "crates/fchem-formula/examples/formula.rs",
+        "crates/fchem-xcheck/src/lib.rs",
+        "web/wasm/build.rs",
+        "web/wasm/src/lib.rs",
+    ] {
+        let hash = digest(&std::fs::read(dir.join(rel)).unwrap());
+        subset.extend_from_slice(format!("{rel}\0{}\n", &hash[3..]).as_bytes());
+    }
+    assert_eq!(
+        digest(&subset),
+        "b3:0268c94e6b2e936daee5795c778ec39179e3d3e7663f173eb0f87260fa8c0886"
+    );
+    assert_eq!(
+        wasm_closure(&dir).unwrap(),
+        (
+            "b3:9775cdf47272a0ede0122cd23664116ebb6a3a85f71fd3d3b9cb00ceee549659".to_owned(),
+            9
+        )
+    );
+}
+
+#[test]
+fn missing_inputs_and_unlisted_dependencies_cannot_disappear_from_the_engine_digest() {
+    use std::io::Write;
+
+    let dir = build_coherent_fixture("doctor-missing-input");
+    let build = dir.join("web/wasm/build.rs");
+    let source = std::fs::read_to_string(&build).unwrap();
+    std::fs::write(build, source.replace("formula.rs", "absent.rs")).unwrap();
+    assert!(wasm_closure(&dir).unwrap_err().contains("absent.rs"));
+
+    let dir = build_coherent_fixture("doctor-unlisted-script");
+    std::fs::write(dir.join("crates/fchem-xcheck/build.rs"), "fn main() {}\n").unwrap();
+    assert!(
+        wasm_closure(&dir)
+            .unwrap_err()
+            .contains("unlisted build script")
+    );
+
+    let dir = build_coherent_fixture("doctor-local-dependency");
+    let mut lock = std::fs::OpenOptions::new()
+        .append(true)
+        .open(dir.join("web/wasm/Cargo.lock"))
+        .unwrap();
+    writeln!(
+        lock,
+        "\n[[package]]\nname = \"fchem-registry\"\nversion = \"0.1.0\""
+    )
+    .unwrap();
+    assert!(wasm_closure(&dir).unwrap_err().contains("local packages"));
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_source_directories_are_refused_before_recursion() {
+    let dir = build_coherent_fixture("doctor-linked-input");
+    let src = dir.join("web/wasm/src");
+    std::os::unix::fs::symlink(dir.join("crates/fchem-xcheck/src"), src.join("alias")).unwrap();
+    assert!(wasm_closure(&dir).unwrap_err().contains("symlink"));
+}
+
+#[test]
+fn actual_engine_sources_match_the_local_lock() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let (closure, files) = wasm_closure(root).unwrap();
+    println!("FW-71.03 checkout {closure} files={files}");
+    assert!(files > 0 && closure.starts_with("b3:"));
 }
 
 /// An input that cannot be read must fail the run, and an old receipt is fine once a newer one exercises its crate.

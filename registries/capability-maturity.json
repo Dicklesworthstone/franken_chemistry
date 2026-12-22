@@ -8,5 +8,48 @@
     "L4": "Experimentally validated",
     "L5": "Supported product"
   },
-  "capabilities": []
+  "capabilities": [
+    {
+      "id": "elements/sr0-ciaaw-pack/standard-atomic-weight-interval",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-VV-CG3-04", "G-VV-CG5-01", "G-VV-CGO-03"],
+      "owner_crate": "fchem-elements"
+    },
+    {
+      "id": "formulation/sr0-exact-simplex/composition-closure",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01"],
+      "owner_crate": "fchem-formulation"
+    },
+    {
+      "id": "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-DATA-15", "G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01"],
+      "owner_crate": "fchem-formulation"
+    },
+    {
+      "id": "formulation/sr0-pu-conv-1/commanded-isocyanate-index",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-DATA-15", "G-ID-92", "G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01"],
+      "owner_crate": "fchem-formulation"
+    },
+    {
+      "id": "formulation/sr0-pu-conv-1/active-hydrogen-equivalents",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-DATA-15", "G-ID-92", "G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01"],
+      "owner_crate": "fchem-formulation"
+    },
+    {
+      "id": "molgraph/sr0-canonical-label/structure-identity",
+      "level": "L2",
+      "level_name": "Numerically verified",
+      "evidence": ["G-VV-CG3-01", "G-VV-CG3-02", "G-VV-CG5-01", "G-VV-CGX-04"],
+      "owner_crate": "fchem-molgraph"
+    }
+  ]
 }

@@ -27,7 +27,7 @@
       }
     },
     "capabilities": {
-      "description": "One entry per capability, added by that capability's bead; empty at M0.",
+      "description": "One entry per capability, added by that capability's bead.",
       "type": "array",
       "items": { "$ref": "#/$defs/capability" }
     }

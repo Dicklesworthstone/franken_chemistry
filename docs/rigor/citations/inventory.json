@@ -1,10 +1,10 @@
 {
  "counts": {
-  "files_scanned": 4240,
-  "files_with_citations": 529,
-  "distinct_dois": 299,
-  "distinct_urls": 784,
-  "distinct_author_year": 57,
+  "files_scanned": 4544,
+  "files_with_citations": 549,
+  "distinct_dois": 310,
+  "distinct_urls": 853,
+  "distinct_author_year": 58,
   "malformed": 3,
   "not_doi": 10
  },
@@ -203,6 +203,11 @@
    "dois": 0,
    "urls": 9,
    "author_year": 0
+  },
+  "crates/fchem-vv/tests/g_data_99_palle.rs": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 1
   },
   "crates/fchem-xcheck/data/SOURCES.md": {
    "dois": 1,
@@ -464,6 +469,11 @@
    "urls": 0,
    "author_year": 0
   },
+  "data/mvc0-manifest/item5_absence.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
   "docs/delivery/BD-003.04/cargo_metadata_no_deps.json": {
    "dois": 0,
    "urls": 48,
@@ -597,6 +607,26 @@
   "docs/delivery/BD-554/TRIESTERS.md": {
    "dois": 8,
    "urls": 2,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/acid_calorimetry.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/acid_crystal.py": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/acid_endpoints.py": {
+   "dois": 2,
+   "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/acid_lineage.py": {
+   "dois": 0,
+   "urls": 1,
    "author_year": 0
   },
   "docs/delivery/BD-554/clearing_score.py": {
@@ -797,6 +827,11 @@
   "docs/delivery/BD-554/solvent_vapor.py": {
    "dois": 1,
    "urls": 0,
+   "author_year": 0
+  },
+  "docs/delivery/BD-554/test_acid_lineage.py": {
+   "dois": 0,
+   "urls": 2,
    "author_year": 0
   },
   "docs/delivery/BD-554/test_foam_contact.py": {
@@ -1754,9 +1789,59 @@
    "urls": 5,
    "author_year": 1
   },
+  "docs/rigor/ACID_COMPARISON.md": {
+   "dois": 1,
+   "urls": 3,
+   "author_year": 0
+  },
+  "docs/rigor/ACID_CONTRAST.md": {
+   "dois": 5,
+   "urls": 7,
+   "author_year": 0
+  },
+  "docs/rigor/ACID_CRYSTAL.md": {
+   "dois": 5,
+   "urls": 5,
+   "author_year": 0
+  },
+  "docs/rigor/ACID_LINEAGE.md": {
+   "dois": 5,
+   "urls": 40,
+   "author_year": 0
+  },
+  "docs/rigor/DENSITY_LINEAGE.md": {
+   "dois": 4,
+   "urls": 7,
+   "author_year": 0
+  },
+  "docs/rigor/DIACID_EVIDENCE.md": {
+   "dois": 4,
+   "urls": 7,
+   "author_year": 0
+  },
+  "docs/rigor/DIACID_IDENTITY.md": {
+   "dois": 5,
+   "urls": 5,
+   "author_year": 0
+  },
+  "docs/rigor/INDICATOR.md": {
+   "dois": 0,
+   "urls": 2,
+   "author_year": 0
+  },
+  "docs/rigor/NAPHTHALENE_TRANSFER.md": {
+   "dois": 2,
+   "urls": 3,
+   "author_year": 0
+  },
   "docs/rigor/STANDARDS.md": {
    "dois": 0,
    "urls": 8,
+   "author_year": 0
+  },
+  "docs/rigor/WAX_ACTIVITY.md": {
+   "dois": 3,
+   "urls": 11,
    "author_year": 0
   },
   "docs/rigor/citations/errata.toml": {
@@ -1818,6 +1903,16 @@
    "dois": 3,
    "urls": 0,
    "author_year": 3
+  },
+  "planning/brenner/.beads/.br_history/issues.20261127_214409_006925000.jsonl": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
+  },
+  "planning/brenner/.beads/.br_history/issues.20261128_013505_592761000.jsonl": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 0
   },
   "planning/brenner/.beads/issues.jsonl": {
    "dois": 1,
@@ -2306,7 +2401,7 @@
   },
   "planning/tools/test_check_citations.py": {
    "dois": 0,
-   "urls": 1,
+   "urls": 2,
    "author_year": 0
   },
   "planning/tools/verify_bd_005_010_closure.py": {
@@ -2469,6 +2564,11 @@
    "urls": 0,
    "author_year": 1
   },
+  "probes/w7-md-pilot/w7-reference.toml": {
+   "dois": 1,
+   "urls": 0,
+   "author_year": 1
+  },
   "registries/capability-maturity.schema.json": {
    "dois": 0,
    "urls": 1,
@@ -2621,7 +2721,7 @@
   },
   "xtask/tests/g_sub_03_stack_lock.rs": {
    "dois": 0,
-   "urls": 28,
+   "urls": 30,
    "author_year": 0
   },
   "xtask/tests/g_sub_04.rs": {
@@ -2781,6 +2881,19 @@
    ]
   },
   {
+   "doi": "10.1007/s11746-009-1423-2",
+   "sites": [
+    [
+     "docs/delivery/BD-554/acid_calorimetry.py",
+     63
+    ],
+    [
+     "docs/rigor/ACID_COMPARISON.md",
+     21
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/0017-9310(86)90148-1",
    "sites": [
     [
@@ -2871,7 +2984,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1342
+     1355
     ],
     [
      "docs/lab-notebook/contact/work.md",
@@ -3001,6 +3114,14 @@
     [
      "docs/delivery/BD-554/wax_transfer.py",
      17
+    ],
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     12
+    ],
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     145
     ]
    ]
   },
@@ -3346,6 +3467,10 @@
     [
      "docs/lab-notebook/thermal-memory/protocol.md",
      21
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     252
     ]
    ]
   },
@@ -3388,15 +3513,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     170
+     173
     ],
     [
      "docs/delivery/BD-554/README.md",
-     296
+     299
     ],
     [
      "docs/delivery/BD-554/README.md",
-     448
+     451
     ],
     [
      "docs/delivery/BD-554/pressure_transfer.py",
@@ -4053,6 +4178,14 @@
     [
      "docs/lab-notebook/thermal-memory/extension/lattice_trial.py",
      21
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     16
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     135
     ]
    ]
   },
@@ -4119,6 +4252,10 @@
     [
      "docs/lab-notebook/thermal-memory/protocol.md",
      20
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     253
     ]
    ]
   },
@@ -4297,6 +4434,15 @@
    ]
   },
   {
+   "doi": "10.1016/j.jct.2010.01.003",
+   "sites": [
+    [
+     "probes/w7-md-pilot/w7-reference.toml",
+     41
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.jct.2011.05.034",
    "sites": [
     [
@@ -4404,6 +4550,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
      20
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     136
     ]
    ]
   },
@@ -5105,6 +5255,24 @@
    ]
   },
   {
+   "doi": "10.1016/j.molstruc.2025.143392",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     22
+    ]
+   ]
+  },
+  {
+   "doi": "10.1016/j.molstruc.2025.145044",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     24
+    ]
+   ]
+  },
+  {
    "doi": "10.1016/j.mtcomm.2022.104058",
    "sites": [
     [
@@ -5176,7 +5344,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1314
+     1327
     ],
     [
      "docs/lab-notebook/pressure/RESULTS.md",
@@ -5745,15 +5913,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     169
+     172
     ],
     [
      "docs/delivery/BD-554/README.md",
-     295
+     298
     ],
     [
      "docs/delivery/BD-554/README.md",
-     447
+     450
     ],
     [
      "docs/delivery/BD-554/pressure_transfer.py",
@@ -5876,11 +6044,11 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1038
+     1051
     ],
     [
      "docs/delivery/BD-554/README.md",
-     1045
+     1058
     ],
     [
      "docs/delivery/BD-554/isomer/PROTOCOL.md",
@@ -5913,6 +6081,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/diacid_trial.py",
      11
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     81
     ]
    ]
   },
@@ -6158,11 +6330,20 @@
    ]
   },
   {
+   "doi": "10.1021/ie0003887",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     42
+    ]
+   ]
+  },
+  {
    "doi": "10.1021/ja01339a024",
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1036
+     1044
     ]
    ]
   },
@@ -6180,6 +6361,15 @@
     [
      "docs/delivery/BD-554/solvent_blend.py",
      169
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je000205n",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     146
     ]
    ]
   },
@@ -6373,6 +6563,15 @@
     [
      "docs/delivery/BD-554/ALCOHOLS.md",
      638
+    ]
+   ]
+  },
+  {
+   "doi": "10.1021/je034180e",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     147
     ]
    ]
   },
@@ -7006,6 +7205,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/README.md",
      50
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     31
     ]
    ]
   },
@@ -7047,6 +7250,14 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      33
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     24
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     27
     ]
    ]
   },
@@ -7109,6 +7320,14 @@
    "doi": "10.1021/je300902c",
    "sites": [
     [
+     "docs/delivery/BD-554/acid_endpoints.py",
+     59
+    ],
+    [
+     "docs/delivery/BD-554/acid_endpoints.py",
+     73
+    ],
+    [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      83
     ],
@@ -7123,6 +7342,14 @@
     [
      "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
      152
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     165
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     255
     ]
    ]
   },
@@ -7153,6 +7380,22 @@
     [
      "docs/delivery/BD-554/solvent_curvature.py",
      15
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     11
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     12
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     143
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     144
     ]
    ]
   },
@@ -7182,6 +7425,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      32
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     32
     ]
    ]
   },
@@ -7203,6 +7450,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/README.md",
      51
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     32
     ]
    ]
   },
@@ -7314,6 +7565,10 @@
     [
      "docs/delivery/BD-554/solvent_trial.py",
      16
+    ],
+    [
+     "docs/rigor/NAPHTHALENE_TRANSFER.md",
+     37
     ]
    ]
   },
@@ -7631,6 +7886,19 @@
    ]
   },
   {
+   "doi": "10.1039/b307208h",
+   "sites": [
+    [
+     "docs/delivery/BD-554/acid_crystal.py",
+     161
+    ],
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     16
+    ]
+   ]
+  },
+  {
    "doi": "10.1039/b700551b",
    "sites": [
     [
@@ -7688,7 +7956,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1082
+     1090
     ]
    ]
   },
@@ -7868,6 +8136,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      88
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     15
     ]
    ]
   },
@@ -7877,6 +8149,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/investigate.py",
      27
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     30
     ]
    ]
   },
@@ -7890,6 +8166,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      43
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     31
     ]
    ]
   },
@@ -7930,6 +8210,15 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      854
+    ]
+   ]
+  },
+  {
+   "doi": "10.14459/2018mp1452571.001",
+   "sites": [
+    [
+     "docs/rigor/NAPHTHALENE_TRANSFER.md",
+     50
     ]
    ]
   },
@@ -8345,7 +8634,7 @@
     ],
     [
      "docs/delivery/BD-554/README.md",
-     2275
+     2288
     ],
     [
      "docs/delivery/BD-554/test_research_cli.py",
@@ -9204,6 +9493,10 @@
     [
      "planning/tools/check_branch_input.py",
      158
+    ],
+    [
+     "data/mvc0-manifest/item5_absence.toml",
+     20
     ]
    ]
   },
@@ -9486,7 +9779,7 @@
     ],
     [
      "docs/delivery/BD-554/README.md",
-     2268
+     2281
     ],
     [
      "docs/delivery/BD-554/test_foam_contact.py",
@@ -10028,6 +10321,10 @@
      785
     ],
     [
+     "crates/fchem-vv/tests/g_data_99_palle.rs",
+     4
+    ],
+    [
      "xtask/tests/g_data_95_leads.rs",
      277
     ],
@@ -10235,6 +10532,14 @@
     [
      "planning/beads/archive/BD-134.md",
      76
+    ],
+    [
+     "planning/brenner/.beads/.br_history/issues.20261127_214409_006925000.jsonl",
+     13
+    ],
+    [
+     "planning/brenner/.beads/.br_history/issues.20261128_013505_592761000.jsonl",
+     13
     ],
     [
      "planning/brenner/.beads/issues.jsonl",
@@ -10553,6 +10858,24 @@
    ]
   },
   {
+   "doi": "10.5517/ccdc.csd.cc2l4xnb",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     25
+    ]
+   ]
+  },
+  {
+   "doi": "10.5517/ccdc.csd.cc2l4xpc",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     23
+    ]
+   ]
+  },
+  {
    "doi": "10.5683/sp3/e93e3u",
    "sites": [
     [
@@ -10582,6 +10905,10 @@
     ],
     [
      "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
+     19
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
      19
     ]
    ]
@@ -10669,8 +10996,21 @@
    ]
   },
   {
+   "url": "http://msds.chem.ox.ac.uk.invalid/",
+   "sites": [
+    [
+     "docs/delivery/BD-554/test_acid_lineage.py",
+     97
+    ]
+   ]
+  },
+  {
    "url": "http://msds.chem.ox.ac.uk/",
    "sites": [
+    [
+     "docs/delivery/BD-554/test_acid_lineage.py",
+     28
+    ],
     [
      "docs/lab-notebook/thermal-memory/extension/acid_equilibrium.py",
      223
@@ -10700,6 +11040,15 @@
     [
      "web/src/build.ts",
      257
+    ]
+   ]
+  },
+  {
+   "url": "http://www.srcinc.com/what-we-do/product.aspx?id=133",
+   "sites": [
+    [
+     "docs/delivery/BD-554/acid_lineage.py",
+     340
     ]
    ]
   },
@@ -10785,6 +11134,15 @@
     [
      "planning/brenner/analyses/ADJ_cod1_X3.md",
      38
+    ]
+   ]
+  },
+  {
+   "url": "https://amsdottorato.unibo.it/2145/1/CHATGILIALOGLU_ALEXANDROS_TESI.pdf#page=34",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     47
     ]
    ]
   },
@@ -10962,7 +11320,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     2798
+     2811
     ],
     [
      "docs/lab-notebook/contact/work.md",
@@ -11093,6 +11451,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      69
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     36
     ]
    ]
   },
@@ -11102,6 +11464,132 @@
     [
      "MOR_CASE.md",
      200
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     264
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=114",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     123
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=125",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     131
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=129",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     131
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=153",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     131
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=166",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     150
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=167",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     131
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=53",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     121
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=56",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     122
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=64",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     144
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=65",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     129
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=66",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     145
+    ]
+   ]
+  },
+  {
+   "url": "https://backoffice.biblio.ugent.be/download/6935174/6935175#page=96",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     130
+    ]
+   ]
+  },
+  {
+   "url": "https://biblio.ugent.be/publication/6935174",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     120
     ]
    ]
   },
@@ -11128,7 +11616,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1039
+     1052
     ]
    ]
   },
@@ -11903,6 +12391,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      117
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     55
     ]
    ]
   },
@@ -11912,6 +12404,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      109
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     111
     ]
    ]
   },
@@ -12002,15 +12498,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1906
+     1919
     ],
     [
      "docs/delivery/BD-554/README.md",
-     1957
+     1970
     ],
     [
      "docs/delivery/BD-554/README.md",
-     2006
+     2019
     ],
     [
      "docs/lab-notebook/heat-flow/work.md",
@@ -12112,6 +12608,24 @@
     [
      "planning/brenner/analyses/B4_representation_and_durability.md",
      167
+    ]
+   ]
+  },
+  {
+   "url": "https://discovery.ucl.ac.uk/id/eprint/10105047/1/An_investigation_into_the_mech.pdf#page=157",
+   "sites": [
+    [
+     "docs/rigor/ACID_COMPARISON.md",
+     16
+    ]
+   ]
+  },
+  {
+   "url": "https://discovery.ucl.ac.uk/id/eprint/10105047/1/An_investigation_into_the_mech.pdf#page=75",
+   "sites": [
+    [
+     "docs/rigor/ACID_COMPARISON.md",
+     14
     ]
    ]
   },
@@ -12423,7 +12937,11 @@
    "sites": [
     [
      "planning/tools/test_check_citations.py",
-     31
+     33
+    ],
+    [
+     "planning/tools/test_check_citations.py",
+     52
     ]
    ]
   },
@@ -12433,6 +12951,15 @@
     [
      "docs/lab-notebook/vapor/methods.md",
      25
+    ]
+   ]
+  },
+  {
+   "url": "https://feos-org.github.io/feos/api/generated/feos.EquationOfState.pcsaft.html",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     71
     ]
    ]
   },
@@ -14184,6 +14711,14 @@
     [
      "xtask/tests/g_sub_03_stack_lock.rs",
      1095
+    ],
+    [
+     "xtask/tests/g_sub_03_stack_lock.rs",
+     1365
+    ],
+    [
+     "xtask/tests/g_sub_03_stack_lock.rs",
+     1378
     ]
    ]
   },
@@ -14470,7 +15005,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     2793
+     2806
     ],
     [
      "docs/lab-notebook/contact/work.md",
@@ -15142,6 +15677,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      108
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     112
     ]
    ]
   },
@@ -15262,6 +15801,15 @@
     [
      "planning/reviews/R6X_deep_review_external.md",
      743
+    ]
+   ]
+  },
+  {
+   "url": "https://irlib.pccu.edu.tw/handle/987654321/24162",
+   "sites": [
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     26
     ]
    ]
   },
@@ -15491,6 +16039,15 @@
    ]
   },
   {
+   "url": "https://lutpub.lut.fi/bitstream/handle/10024/168159/roosta_et_al_estimating_contact_published_version.pdf?sequence=3#page=7",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     155
+    ]
+   ]
+  },
+  {
    "url": "https://mail.tonyohagan.co.uk/academic/abs/calib.html",
    "sites": [
     [
@@ -15557,11 +16114,24 @@
    ]
   },
   {
+   "url": "https://ndltd.ncl.edu.tw/cgi-bin/gs32/gsweb.cgi?o=dnclcdr&s=id%3D%22100PCCU0159006%22.&searchmode=basic",
+   "sites": [
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     36
+    ]
+   ]
+  },
+  {
    "url": "https://ndownloader.figshare.com/files/1503990",
    "sites": [
     [
      "docs/lab-notebook/thermal-memory/extension/CRYSTAL.md",
      172
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     257
     ]
    ]
   },
@@ -15575,11 +16145,20 @@
    ]
   },
   {
+   "url": "https://ntk.kubstu.ru/data/mc/0056/2288.pdf#page=4",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     139
+    ]
+   ]
+  },
+  {
    "url": "https://ntrs.nasa.gov/api/citations/19720017989/downloads/19720017989.pdf#page=5",
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     3482
+     4573
     ]
    ]
   },
@@ -15588,11 +16167,11 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1033
+     1041
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     1159
+     1167
     ]
    ]
   },
@@ -15601,7 +16180,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1039
+     1047
     ]
    ]
   },
@@ -15632,7 +16211,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1218
+     1226
     ]
    ]
   },
@@ -15641,15 +16220,24 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1102
+     1110
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     1171
+     1179
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     1252
+     1260
+    ]
+   ]
+  },
+  {
+   "url": "https://nvlpubs.nist.gov/nistpubs/jres/74A/jresv74An2p203_A1b.pdf",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     128
     ]
    ]
   },
@@ -15658,7 +16246,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1286
+     1299
     ]
    ]
   },
@@ -15716,6 +16304,33 @@
    ]
   },
   {
+   "url": "https://openaccess.city.ac.uk/id/eprint/25310/1/Maindocument_revised.pdf#page=29",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     156
+    ]
+   ]
+  },
+  {
+   "url": "https://opendata.uni-halle.de/bitstream/1981185920/81538/1/StillerTony_Reaktorgest%C3%BCtzte%20Herstellung%20hochschmelzender%20PCM.pdf#page=34",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     216
+    ]
+   ]
+  },
+  {
+   "url": "https://opendata.uni-halle.de/bitstream/1981185920/81538/1/StillerTony_Reaktorgest%C3%BCtzte%20Herstellung%20hochschmelzender%20PCM.pdf#page=41",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     219
+    ]
+   ]
+  },
+  {
    "url": "https://openforcefield.github.io/standards/standards/smirnoff/",
    "sites": [
     [
@@ -15756,6 +16371,15 @@
    ]
   },
   {
+   "url": "https://orbit.dtu.dk/files/105172037/Xiaodong_Liang_978_87_93054_46_2.pdf#page=155",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     154
+    ]
+   ]
+  },
+  {
    "url": "https://oulurepo.oulu.fi/server/api/core/bitstreams/e73938eb-c3e4-4b33-8f9d-c3f2cddf4915/content#page=16",
    "sites": [
     [
@@ -15769,7 +16393,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     947
+     955
     ]
    ]
   },
@@ -15778,7 +16402,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     887
+     895
     ]
    ]
   },
@@ -16082,6 +16706,15 @@
    ]
   },
   {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2859081/",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     32
+    ]
+   ]
+  },
+  {
    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953805/",
    "sites": [
     [
@@ -16230,6 +16863,15 @@
    ]
   },
   {
+   "url": "https://ptacts.uspto.gov/ptacts/public-informations/petitions/1508715/download-documents?artifactId=yv8be3V3i78_JoPDj5qteCPwpbexNFmG4QTLMFNWb3NqAzB-6WI9m9o#page=8",
+   "sites": [
+    [
+     "docs/rigor/ACID_COMPARISON.md",
+     45
+    ]
+   ]
+  },
+  {
    "url": "https://pubchem.ncbi.nlm.nih.gov/",
    "sites": [
     [
@@ -16247,6 +16889,15 @@
     [
      "data/chemreg/source-register.toml",
      136
+    ]
+   ]
+  },
+  {
+   "url": "https://pubchem.ncbi.nlm.nih.gov/compound/21510350",
+   "sites": [
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     25
     ]
    ]
   },
@@ -16335,6 +16986,15 @@
    ]
   },
   {
+   "url": "https://pubs.acs.org/doi/10.1021/je000205n",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     146
+    ]
+   ]
+  },
+  {
    "url": "https://pubs.acs.org/doi/10.1021/je200800f",
    "sites": [
     [
@@ -16371,6 +17031,15 @@
     [
      "docs/delivery/BD-554/ROUTE_PHASES.md",
      8
+    ]
+   ]
+  },
+  {
+   "url": "https://pubs.acs.org/iecred/article-supplement/5457661/pdf/ie6c04052_si_001/#page=1",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     157
     ]
    ]
   },
@@ -16470,7 +17139,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     2129
+     2142
     ],
     [
      "docs/lab-notebook/contact/work.md",
@@ -16483,7 +17152,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     2812
+     2820
     ]
    ]
   },
@@ -16520,6 +17189,15 @@
     [
      "MOR_CASE.md",
      160
+    ]
+   ]
+  },
+  {
+   "url": "https://researchspace.ukzn.ac.za/server/api/core/bitstreams/393ae72d-5732-4834-b0ae-d679665b1c09/content#page=47",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     143
     ]
    ]
   },
@@ -16603,7 +17281,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1110
+     1118
     ]
    ]
   },
@@ -16687,6 +17365,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      111
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     54
     ]
    ]
   },
@@ -16746,15 +17428,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1100
+     1108
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     1202
+     1210
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     3505
+     4596
     ]
    ]
   },
@@ -16807,7 +17489,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1005
+     1013
     ]
    ]
   },
@@ -16854,6 +17536,24 @@
    ]
   },
   {
+   "url": "https://support.ccdc.cam.ac.uk/support/solutions/articles/103000306188",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     27
+    ]
+   ]
+  },
+  {
+   "url": "https://teqp.readthedocs.io/en/stable/models/PCSAFT.html",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     63
+    ]
+   ]
+  },
+  {
    "url": "https://textiles.ncsu.edu/tpacc/comfort-performance/qmax-warm-cool-touch-test/",
    "sites": [
     [
@@ -16894,6 +17594,15 @@
     [
      "docs/lab-notebook/melting/trial.md",
      17
+    ]
+   ]
+  },
+  {
+   "url": "https://thermotools.github.io/thermopack/memo/PC-SAFT/pc_saft.pdf#page=3",
+   "sites": [
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     43
     ]
    ]
   },
@@ -16991,6 +17700,10 @@
     [
      "docs/delivery/BD-554/LIPID.md",
      860
+    ],
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     12
     ]
    ]
   },
@@ -17000,6 +17713,10 @@
     [
      "docs/delivery/BD-554/LIPID.md",
      868
+    ],
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     145
     ]
    ]
   },
@@ -17147,6 +17864,15 @@
    ]
   },
   {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.01.004.json",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     252
+    ]
+   ]
+  },
+  {
    "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.02.006.html",
    "sites": [
     [
@@ -17173,15 +17899,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     170
+     173
     ],
     [
      "docs/delivery/BD-554/README.md",
-     296
+     299
     ],
     [
      "docs/delivery/BD-554/README.md",
-     448
+     451
     ],
     [
      "docs/lab-notebook/pressure/RESULTS.md",
@@ -17337,6 +18063,14 @@
     [
      "docs/lab-notebook/thermal-memory/extension/LATTICES.md",
      36
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     16
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     135
     ]
    ]
   },
@@ -17381,6 +18115,15 @@
     [
      "docs/lab-notebook/thermal-memory/extension/CONTACT.md",
      19
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1016/j.fluid.2019.05.020.json",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     253
     ]
    ]
   },
@@ -17555,6 +18298,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      38
+    ],
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     136
     ]
    ]
   },
@@ -18016,15 +18763,15 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     169
+     172
     ],
     [
      "docs/delivery/BD-554/README.md",
-     295
+     298
     ],
     [
      "docs/delivery/BD-554/README.md",
-     447
+     450
     ],
     [
      "docs/lab-notebook/thermal-memory/RESULTS.md",
@@ -18093,7 +18840,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1038
+     1051
     ],
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/PANEL.md",
@@ -18110,6 +18857,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACTIVITY.md",
      93
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     81
     ]
    ]
   },
@@ -18118,7 +18869,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1045
+     1058
     ]
    ]
   },
@@ -18274,6 +19025,15 @@
     [
      "docs/delivery/BD-554/ALCOHOLS.md",
      638
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je034180e.html",
+   "sites": [
+    [
+     "docs/rigor/ACID_CONTRAST.md",
+     147
     ]
    ]
   },
@@ -18473,6 +19233,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      33
+    ],
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     27
     ]
    ]
   },
@@ -18509,6 +19273,14 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      83
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     165
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     255
     ]
    ]
   },
@@ -18531,6 +19303,10 @@
     [
      "docs/delivery/BD-554/BATH.md",
      1515
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     12
     ]
    ]
   },
@@ -18540,6 +19316,19 @@
     [
      "docs/delivery/BD-554/BATH.md",
      2272
+    ],
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     143
+    ]
+   ]
+  },
+  {
+   "url": "https://trc.nist.gov/ThermoML/10.1021/je301301j.xml",
+   "sites": [
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     144
     ]
    ]
   },
@@ -18642,6 +19431,10 @@
     [
      "docs/delivery/BD-554/LIPID.md",
      485
+    ],
+    [
+     "docs/rigor/NAPHTHALENE_TRANSFER.md",
+     37
     ]
    ]
   },
@@ -18716,7 +19509,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1267
+     1275
     ]
    ]
   },
@@ -18730,6 +19523,24 @@
    ]
   },
   {
+   "url": "https://usefulchem.blogspot.com/2011/02/alfa-aesar-melting-point-data-now.html",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     31
+    ]
+   ]
+  },
+  {
+   "url": "https://uvadoc.uva.es/handle/10324/39299",
+   "sites": [
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     13
+    ]
+   ]
+  },
+  {
    "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content",
    "sites": [
     [
@@ -18739,11 +19550,38 @@
    ]
   },
   {
+   "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=42",
+   "sites": [
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     18
+    ]
+   ]
+  },
+  {
+   "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=45",
+   "sites": [
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     23
+    ]
+   ]
+  },
+  {
    "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=92",
    "sites": [
     [
      "docs/delivery/BD-554/BATH.md",
      1514
+    ]
+   ]
+  },
+  {
+   "url": "https://uvadoc.uva.es/server/api/core/bitstreams/8d9e8f1b-7866-4d66-b7b1-cb5b1cc3fdae/content#page=97",
+   "sites": [
+    [
+     "docs/rigor/DENSITY_LINEAGE.md",
+     78
     ]
    ]
   },
@@ -18771,6 +19609,123 @@
     [
      "docs/delivery/BD-554/isomer/transfer/FOUR.md",
      6
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20080527015609id_/http://msds.chem.ox.ac.uk/BE/behenic_acid.html",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     25
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20100814075451id_/http://msds.chem.ox.ac.uk/",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     25
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20100814075451id_/http://msds.chem.ox.ac.uk/BE/behenic_acid.html",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     25
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20111103061157id_/http://lxsrv7.oru.edu/~alang/meltingpoints/download.php",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     16
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225808id_/http://lxsrv7.oru.edu/~alang/meltingpoints/OxfordMSDSOriginal.csv",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     25
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225814id_/http://lxsrv7.oru.edu/~alang/meltingpoints/AlfaAesarCurated.xlsx",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     24
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225917id_/http://lxsrv7.oru.edu/~alang/meltingpoints/AlfaAesar_AllSimpleMPSingleNumbers.xlsx",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     24
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225936id_/http://lxsrv7.oru.edu/~alang/meltingpoints/OxfordMSDSCurated.csv",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     25
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225947id_/http://lxsrv7.oru.edu/~alang/meltingpoints/PhysPropMPCurated.xlsx",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     26
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20120403225958id_/http://lxsrv7.oru.edu/~alang/meltingpoints/PhysPropMPOriginal.xlsx",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     26
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20121023192108id_/http://www.alfa.com/en/GP100W.pgm?DSSTK=A12850",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     34
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20170810100314id_/http://www.umsl.edu/~chickosj/JSCPUBS/JChemEngData%202013%20322.pdf",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     263
+    ]
+   ]
+  },
+  {
+   "url": "https://web.archive.org/web/20170810100314id_/http://www.umsl.edu/~chickosj/JSCPUBS/JChemEngData%202013%20322.pdf#page=2",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     158
     ]
    ]
   },
@@ -19065,7 +20020,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1024
+     1032
     ]
    ]
   },
@@ -19355,11 +20310,11 @@
    "sites": [
     [
      "docs/delivery/BD-554/origin/README.md",
-     1023
+     1031
     ],
     [
      "docs/delivery/BD-554/origin/README.md",
-     3463
+     4554
     ]
    ]
   },
@@ -19439,6 +20394,15 @@
     [
      "docs/delivery/BD-554/isotope/REPLAY.md",
      72
+    ]
+   ]
+  },
+  {
+   "url": "https://webbook.nist.gov/cgi/inchi?ID=C626517",
+   "sites": [
+    [
+     "docs/rigor/DIACID_IDENTITY.md",
+     23
     ]
    ]
   },
@@ -19591,6 +20555,24 @@
    ]
   },
   {
+   "url": "https://www.chemeo.com/mid/10-160-c/Ethanol_Naphthalene",
+   "sites": [
+    [
+     "docs/rigor/NAPHTHALENE_TRANSFER.md",
+     54
+    ]
+   ]
+  },
+  {
+   "url": "https://www.chemeo.com/mid/16-847-e/Heptane_Naphthalene",
+   "sites": [
+    [
+     "docs/rigor/NAPHTHALENE_TRANSFER.md",
+     56
+    ]
+   ]
+  },
+  {
    "url": "https://www.chemistry.utah.edu/wp-content/uploads/2025/09/Intermolecular-Forces-MDM-2019-09-21.pdf",
    "sites": [
     [
@@ -19699,6 +20681,15 @@
    ]
   },
   {
+   "url": "https://www.crystallography.net/cod/7050146.html",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     17
+    ]
+   ]
+  },
+  {
    "url": "https://www.daylight.com/dayhtml/doc/theory/theory.smarts.html",
    "sites": [
     [
@@ -19729,7 +20720,7 @@
     ],
     [
      "docs/delivery/BD-554/README.md",
-     1122
+     1135
     ],
     [
      "docs/lab-notebook/coexistence/work.md",
@@ -19738,6 +20729,10 @@
     [
      "docs/lab-notebook/ice/research.html",
      62
+    ],
+    [
+     "docs/rigor/INDICATOR.md",
+     59
     ]
    ]
   },
@@ -19766,7 +20761,7 @@
     ],
     [
      "docs/delivery/BD-554/README.md",
-     1090
+     1103
     ],
     [
      "docs/delivery/BD-554/TRIESTERS.md",
@@ -19819,6 +20814,14 @@
     [
      "docs/lab-notebook/thermal-memory/extension/TRANSFER.md",
      81
+    ],
+    [
+     "docs/rigor/INDICATOR.md",
+     58
+    ],
+    [
+     "docs/rigor/WAX_ACTIVITY.md",
+     86
     ]
    ]
   },
@@ -19828,6 +20831,15 @@
     [
      "planning/brenner/analyses/B4_representation_and_durability.md",
      175
+    ]
+   ]
+  },
+  {
+   "url": "https://www.dissercat.com/content/fazovye-ravnovesiya-v-sistemakh-iz-dvukhosnovnykh-karbonovykh-kislot-hooc-ch2n-cooh-n3-4-7",
+   "sites": [
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     16
     ]
    ]
   },
@@ -20090,7 +21102,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1343
+     1356
     ],
     [
      "docs/lab-notebook/coexistence/work.md",
@@ -20307,6 +21319,10 @@
     [
      "docs/lab-notebook/thermal-memory/extension/ACIDS.md",
      59
+    ],
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     18
     ]
    ]
   },
@@ -20329,6 +21345,15 @@
     [
      "planning/reviews/R3X_deep_review_external.md",
      1019
+    ]
+   ]
+  },
+  {
+   "url": "https://www.nature.com/articles/s41598-026-80735-3_reference.pdf",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     33
     ]
    ]
   },
@@ -20395,6 +21420,24 @@
     [
      "data/chemreg/source-register.toml",
      57
+    ]
+   ]
+  },
+  {
+   "url": "https://www.nottingham.ac.uk/ncmh/documents/papers/Paper329.pdf#page=38",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     44
+    ]
+   ]
+  },
+  {
+   "url": "https://www.nottingham.ac.uk/ncmh/documents/papers/Paper329.pdf#page=62",
+   "sites": [
+    [
+     "docs/rigor/ACID_LINEAGE.md",
+     45
     ]
    ]
   },
@@ -20466,6 +21509,10 @@
     [
      "docs/delivery/BD-554/isomer/transfer/mechanism/README.md",
      146
+    ],
+    [
+     "docs/rigor/DIACID_EVIDENCE.md",
+     132
     ]
    ]
   },
@@ -20496,7 +21543,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1029
+     1042
     ]
    ]
   },
@@ -20745,6 +21792,15 @@
     [
      "docs/delivery/BD-554/gas/README.md",
      5
+    ]
+   ]
+  },
+  {
+   "url": "https://www.virtualchemistry.org/molecule.php?filename=hexanoic-acid.sdf",
+   "sites": [
+    [
+     "docs/rigor/ACID_CRYSTAL.md",
+     30
     ]
    ]
   },
@@ -21211,7 +22267,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     2275
+     2288
     ],
     [
      "docs/lab-notebook/cooling-rate/COMPRESSION.md",
@@ -21616,6 +22672,15 @@
    ]
   },
   {
+   "ref": "Outcalt et al. 2010",
+   "sites": [
+    [
+     "probes/w7-md-pilot/w7-reference.toml",
+     32
+    ]
+   ]
+  },
+  {
    "ref": "Palle et al. 2023",
    "sites": [
     [
@@ -21685,6 +22750,10 @@
     [
      "data/chemreg/source-register.toml",
      783
+    ],
+    [
+     "crates/fchem-vv/tests/g_data_99_palle.rs",
+     4
     ]
    ]
   },
@@ -21693,7 +22762,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     1906
+     1919
     ],
     [
      "docs/delivery/BD-554/heat_meter.py",
@@ -21875,7 +22944,7 @@
    "sites": [
     [
      "docs/delivery/BD-554/README.md",
-     2268
+     2281
     ],
     [
      "web/src/notebook/cards/foam-precision.json",

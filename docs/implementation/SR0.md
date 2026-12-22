@@ -342,6 +342,12 @@ reference slots; a mass-fraction recipe uses a one-gram reference for any stoich
 do not establish a physical batch size. A recipe with no target index emits identity and basis information with
 `null` balances, rather than inventing a zero or a reaction model.
 
+For a supplier's active-H equivalent weight of 44–46 g/eq with a labelled value of 44.25 g/eq, write
+`eq_weight = [44, 46], eq_weight_nominal = 44.25` in the slot. The index calculation uses the labelled value to
+set a dose and both endpoints to bound the achieved index. The nominal must be a number inside the closed range.
+The reader never infers a midpoint. An exact declaration such as `eq_weight = "105.14/3"` already supplies its
+own value and rejects a second nominal. The short form `nominal` remains specific to OH, acid and NCO ranges.
+
 Every supplied card must match its slot's ingredient identity and include its role. Explicit molecular water must
 be neutral, unlabelled H2O under PU-CONV-1; an opaque water grade retains an explicit ordinary-water assumption in
 the receipts. One ingredient may supply disjoint OH and COOH sites, using separate `oh_number_nominal` and
@@ -449,10 +455,9 @@ cargo xtask journey run J-B-01 --out-root target/coating --json
   The full-transition upper budget is 3/10 × 200,000 J/kg of capsules, or 60,000 J/kg of composite.
   It remains an unscored `Estimated` prior. Neither composition closure nor a DSC integral licenses these
   two distinct quantities. The calculation cannot establish useful heat transfer or a cooler surface.
-- **J-A-01 real-anchor** refuses `FCHEM-DATA-RIGHTS-PURPOSE` and evaluates nothing. The specified FSRI memory-foam
-  matrix is absent from the sealed corpus, and its [rights record](../../data/chemreg/rights/fsri-materials.toml) grants
-  no permission to obtain it, compute with it or use it for validation. No other foam stands in for it. The owner
-  accepted this refusal for M0 only (BD-027.12); from M1 the profile must evaluate.
+- **J-A-01 real-anchor** fails at identity because the specified FSRI memory-foam matrix is absent from the
+  sealed corpus. Its [rights record](../../data/chemreg/rights/fsri-materials.toml) grants no permission
+  to obtain the missing material, compute with it or use it for validation. No other foam stands in for it.
 - **J-B-01** verifies identity and the exact stoichiometric calculation. The old recipe at `d4f35003` lacked
   both bindings. The updated [recipe](../../data/journeys/j-b-01-network/recipe.toml) selects the following
   two existing rows.

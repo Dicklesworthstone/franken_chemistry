@@ -15,10 +15,16 @@ const sources = (dir: string): string[] =>
     e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith(".rs") ? [join(dir, e.name)] : [],
   );
 const rust = crates.flatMap((c) => sources(join(root, "crates", c)));
-/** Lines of Rust in the crates, tests included. */
-export const lines = rust.reduce((n, f) => n + readFileSync(f, "utf8").split(/\n(?!$)/).length, 0);
-/** Count standalone test attributes in Rust source, irrespective of target or feature selection. */
-export const tests = rust.reduce((n, f) => n + (readFileSync(f, "utf8").match(/^\s*#\[test\]\s*(?:\/\/.*)?$/gm)?.length ?? 0), 0);
+/** Count physical Rust lines and standalone test attributes, irrespective of target or feature selection.
+ * Split on LF first. JavaScript's multiline anchors also start a line at U+2028 inside a Rust comment. */
+export function rustCounts(text: string) {
+  const rows = text ? text.split(/\n(?!$)/) : [];
+  return { lines: rows.length, tests: rows.filter(row => /^\s*#\[test\]\s*(?:\/\/|$)/.test(row)).length };
+}
+export const { lines, tests } = rust.reduce((sum, file) => {
+  const counts = rustCounts(readFileSync(file, "utf8"));
+  return { lines: sum.lines + counts.lines, tests: sum.tests + counts.tests };
+}, { lines: 0, tests: 0 });
 /** Refusal codes spelled in a match arm: the canonical `as_str` tables, not mentions in comments. */
 export const codes = new Set(
   rust

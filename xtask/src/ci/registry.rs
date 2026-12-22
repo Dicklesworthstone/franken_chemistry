@@ -1103,6 +1103,21 @@ pub const REGISTRY: &[Entry] = &[
                 "bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e",
                 Both,
             ),
+            x(
+                "g_port_102_schedule",
+                "bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup",
+                Both,
+            ),
+            x(
+                "g_port_102_schedule",
+                "bd_075_12_a_live_claim_needs_its_own_grant",
+                Both,
+            ),
+            x(
+                "g_port_102_schedule",
+                "bd_075_11_the_schedule_command_checks_a_grant_ledger",
+                Both,
+            ),
         ],
     ),
     xtask(

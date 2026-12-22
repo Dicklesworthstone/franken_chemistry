@@ -5,6 +5,10 @@
 //! numerical check (R = N_A k_B, which this test recomputes from the table by exact integer arithmetic rather than
 //! trusting the record). The planted record (PD-62) is the same table signed by its own transcriber.
 //!
+//! The CIAAW atomic-weight pack has its own record (BD-075.13). Its checker made a second transcription without seeing
+//! the pack; the test compares the two exactly and reruns the recorded numerical check. The planted record is signed by
+//! the transcriber, and planted misreadings of the second table must show up in the comparison.
+//!
 //! The record's sign-off is a recorded attribution, never an authenticated signature (§47.3): the role labels in the
 //! M0 fixture are attributions of a fixture, not agents.
 //!
@@ -13,9 +17,11 @@
 
 mod support;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use fchem_elements::table::AtomicWeightTable;
+use fchem_elements::{Rational, RationalInterval};
 use fchem_vv::gauntlet::oracle::transcription::{
     Authentication, RecordCheck, TranscriptionRecord, check_record, rule,
 };
@@ -151,6 +157,134 @@ fn cgo_03_honest_second_agent_record_with_an_independent_check_passes() {
             ),
     );
     log.finish();
+}
+
+const CIAAW: &str = "ciaaw-2024.record.toml";
+
+/// One element of the second transcription: its weight, and the abridged weight CIAAW publishes separately.
+struct Second {
+    weight: RationalInterval,
+    abridged: RationalInterval,
+}
+
+fn second_table() -> String {
+    read("../../../../../fchem-xcheck/data/ciaaw-2024-second.tsv")
+}
+
+fn second(tsv: &str) -> BTreeMap<String, Second> {
+    let mut rows = tsv.lines().filter(|l| !l.starts_with('#'));
+    let header: Vec<&str> = rows.next().expect("a header").split('\t').collect();
+    let around = |value: &str, pm: &str| {
+        let (v, u): (Rational, Rational) = (value.parse().unwrap(), pm.parse().unwrap());
+        RationalInterval::new(v.checked_sub(u).unwrap(), v.checked_add(u).unwrap()).unwrap()
+    };
+    rows.map(|row| {
+        let cells: Vec<&str> = row.split('\t').collect();
+        let get = |name: &str| cells[header.iter().position(|h| *h == name).expect("a column")];
+        let weight = match get("kind") {
+            "interval" => {
+                RationalInterval::new(get("low").parse().unwrap(), get("high").parse().unwrap())
+                    .unwrap()
+            }
+            "value" => around(get("value"), get("uncertainty")),
+            other => panic!("kind {other}"),
+        };
+        let abridged = around(get("abridged"), get("abridged_pm"));
+        (get("symbol").to_owned(), Second { weight, abridged })
+    })
+    .collect()
+}
+
+/// The elements whose weight differs between the pack and the second table, or that only one of them has.
+fn unequal(pack: &AtomicWeightTable, other: &BTreeMap<String, Second>) -> BTreeSet<String> {
+    let mut left: BTreeSet<String> = other.keys().cloned().collect();
+    let mut found = BTreeSet::new();
+    for w in pack.weights() {
+        let symbol = w.element.symbol();
+        left.remove(symbol);
+        if other.get(symbol).map(|s| s.weight) != Some(w.interval) {
+            found.insert(symbol.to_owned());
+        }
+    }
+    found.extend(left);
+    found
+}
+
+fn check_ciaaw(text: &str) -> RecordCheck {
+    let pack = std::fs::read(dir().join("../../../../../fchem-elements/data/ciaaw-2024.tsv"))
+        .expect("the committed pack");
+    check_record(CIAAW, text, Some(&pack))
+}
+
+#[test]
+fn cgo_03_honest_ciaaw_pack_matches_a_second_transcription() {
+    let mut log = Log::new("bd075_13_cgo03_ciaaw_honest.jsonl");
+    let c = check_ciaaw(&read(CIAAW));
+    assert!(c.is_ok(), "{:?}", c.findings);
+    let r = c.record.as_ref().expect("parsed");
+    let pack = AtomicWeightTable::pinned().expect("the pinned pack");
+    assert_eq!(r.fixture_digest, format!("b3:{}", pack.digest().to_hex()));
+    assert_eq!(Some(r.transcriber().name()), pack.meta("transcribed_by"));
+
+    let other = second(&second_table());
+    assert_eq!(unequal(pack, &other), BTreeSet::new());
+    let inside = pack
+        .weights()
+        .filter(|w| {
+            let a = other[w.element.symbol()].abridged;
+            a.lo() <= w.interval.lo() && w.interval.hi() <= a.hi()
+        })
+        .count();
+    let chk = r.independent_check.as_ref().expect("recorded");
+    let found = format!("{inside} of {}", pack.weights().count());
+    assert_eq!((&chk.expected, &chk.observed), (&found, &found));
+    let tol = ToleranceFile::committed().expect("committed tolerances");
+    assert_eq!(
+        verdict(GateId::G_VV_CGO_03, &c.findings, &tol),
+        AuditVerdict::Pass
+    );
+    log.push(line(&log, &c, "PASS").extra("inside_abridged", json_str(&found)));
+    log.finish();
+}
+
+#[test]
+fn cgo_03_planted_self_signed_ciaaw_record_or_misread_weight_fails() {
+    let mut log = Log::new("bd075_13_cgo03_ciaaw_planted.jsonl");
+    let honest = read(CIAAW);
+    let transcriber = check_ciaaw(&honest)
+        .record
+        .expect("parsed")
+        .transcriber()
+        .name()
+        .to_owned();
+    let c = check_ciaaw(&reseal(&set(&honest, "checker", &json_str(&transcriber))));
+    log.push(line(&log, &c, "FAIL"));
+    log.finish();
+    assert_eq!(
+        rules(&c),
+        BTreeSet::from([rule::SELF_CHECKED]),
+        "{:?}",
+        c.findings
+    );
+
+    let pack = AtomicWeightTable::pinned().expect("the pinned pack");
+    let table = second_table();
+    for (symbol, from, to) in [
+        ("Fe", "\t55.845\t", "\t55.846\t"),
+        ("C", "\t12.0096\t", "\t12.0069\t"),
+        ("Yb", "\t0.010\t", "\t0.10\t"),
+    ] {
+        let row = table
+            .lines()
+            .find(|l| l.starts_with(&format!("{symbol}\t")))
+            .expect("a row");
+        assert_eq!(row.matches(from).count(), 1, "{symbol}");
+        let misread = table.replace(row, &row.replace(from, to));
+        assert_eq!(
+            unequal(pack, &second(&misread)),
+            BTreeSet::from([symbol.to_owned()])
+        );
+    }
 }
 
 #[test]

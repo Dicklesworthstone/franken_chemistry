@@ -92,15 +92,21 @@
 //! ```
 
 mod compose;
+mod endpoint;
 mod grant;
+mod guarantee;
 mod implication;
 pub mod macaroon;
 mod policy;
+mod selection;
+pub mod selection_fixtures;
 pub(crate) mod stats;
 mod types;
 
 #[cfg(test)]
 mod e2e;
+#[cfg(test)]
+mod endpoint_tests;
 #[cfg(test)]
 pub(crate) mod fixture;
 #[cfg(test)]
@@ -110,11 +116,25 @@ mod properties;
 #[cfg(test)]
 mod test_log;
 
-pub use compose::{DeclaredMonotoneMap, GrantInput, GrantInputLink, GrantStep, compose_grants};
+pub use compose::{
+    DeclaredMonotoneMap, GrantInput, GrantInputLink, GrantStep, compose_grants,
+    compose_grants_with_endpoint,
+};
+pub use endpoint::{
+    EndpointAdmissionCapability, EndpointAdmissionHandle, EndpointId, EndpointInputState,
+    EndpointQueryContext, EndpointScopeMismatch, EndpointThresholdSpec, EndpointValidation,
+    FrozenPipelineSpec, LossSpec, PipelineComponent, PipelineComponentKind, PopulationScope,
+    RiskContractDigest, ScopeMismatchAxis, check_endpoint_scope, parse_policy_fingerprint_b3,
+};
 pub use grant::{
-    ClaimBoundAdmission, ContrastPair, ContrastRecord, EndpointRequirement, EndpointValidation,
-    FamilyRegistration, GrantRequest, KverAdmission, MeasuredAnchor, RankAgreementRecord,
-    ScoredPair, UseRequest, grant,
+    ClaimBoundAdmission, ContrastPair, ContrastRecord, EndpointRequirement, FamilyRegistration,
+    GrantRequest, KverAdmission, MeasuredAnchor, RankAgreementRecord, ScoredPair, UseRequest,
+    grant,
+};
+pub use guarantee::{
+    EXPLORATORY_SELECTION_LABEL, GuaranteeRegistry, GuaranteeScope, PredictiveGuarantee,
+    SelectedCandidateConfirmation, SelectionGrantOutcome, SelectionQuery, SupportDiagnostic,
+    grant_under_selection, is_empirical_grant,
 };
 pub use implication::{
     AdmittedPrediction, EditOrder, IntervalEvidence, PairOrder, Z_MARGINAL_95, Z_PAIR_JOINT_95,
@@ -124,6 +144,10 @@ pub use macaroon::{CaveatKind, GrantMacaroon, MAX_CAVEAT_DEPTH, MacaroonRequest,
 pub use policy::{
     CeilingRow, GrantContext, OutputPolicyRow, POLICY_PATH, POLICY_SCHEMA, PermissionPolicy,
     PolicyStatus, V1_FINGERPRINT,
+};
+pub use selection::{
+    EpisodeBatch, EpisodeDependenceDesign, ReplicationLevel, SelectedEstimand, SelectionEpisodeId,
+    SelectionPolicy, SelectionPolicyKind, effective_sample_size,
 };
 pub use types::{
     ArmContract, Authorization, ContrastContract, ContrastGrant, ContrastPurpose, GrantBasis,

@@ -62,7 +62,7 @@ const ROOT_KEYS: [&str; 9] = [
     "route",
     "totals",
 ];
-const SLOT_KEYS: [&str; 25] = [
+const SLOT_KEYS: [&str; 26] = [
     "name",
     "role",
     "package",
@@ -88,6 +88,7 @@ const SLOT_KEYS: [&str; 25] = [
     "oh_number_nominal",
     "nco_pct_nominal",
     "acid_number_nominal",
+    "eq_weight_nominal",
 ];
 const IDENTITY_KEYS: [&str; 5] = ["grade", "molecule", "smiles", "polymer", "subassembly"];
 const RANGE_KEYS: [&str; 3] = ["oh_number", "acid_number", "nco_pct"];
@@ -510,7 +511,11 @@ fn slot(
     if shared_nominal.is_some() && ranges.len() != 1 {
         return Err(refuse(
             where_,
-            "`nominal` applies only when the slot states exactly one datasheet range; use <key>_nominal",
+            if ranges.is_empty() && matches!(t.get("eq_weight"), Some(Value::Array(_))) {
+                "Use eq_weight_nominal for an equivalent weight range, without `nominal`."
+            } else {
+                "`nominal` applies only when the slot states exactly one datasheet range; use <key>_nominal"
+            },
         ));
     }
     let nominal_for = |key: &str| -> FormulationResult<Option<Rational>> {
@@ -533,9 +538,21 @@ fn slot(
             _ => SemanticValue::NcoContent(NcoContent::new(input)?),
         });
     }
+    // Keep the original meaning of the shared nominal. A quoted equivalent
+    // weight already states its exact value and cannot take an override.
+    let ew_nominal = t
+        .get("eq_weight_nominal")
+        .map(|v| number(v, where_))
+        .transpose()?;
+    if ew_nominal.is_some() && !matches!(t.get("eq_weight"), Some(Value::Array(_))) {
+        return Err(refuse(
+            where_,
+            "eq_weight_nominal requires eq_weight = [low, high]",
+        ));
+    }
     if let Some(v) = t.get("eq_weight") {
         let input = match v {
-            Value::Array(_) => ctx.input(range(v, where_)?, source("eq_weight"), None)?,
+            Value::Array(_) => ctx.input(range(v, where_)?, source("eq_weight"), ew_nominal)?,
             Value::Str(text) => {
                 let value = exact(text, where_)?;
                 ctx.input(

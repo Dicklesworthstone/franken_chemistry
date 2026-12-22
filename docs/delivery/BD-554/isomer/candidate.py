@@ -1,5 +1,6 @@
 """After the paper reveal, search two stocks and a pooled fill at equal mean carbon number."""
 import sys
+from fractions import Fraction
 from itertools import product
 from math import exp, fsum, log
 from pathlib import Path
@@ -18,12 +19,26 @@ def clear(cards, x):
 
 
 def commands(a, b, fraction):
-    # A contains C8 and C14. B contains C12 and C18. fraction is the fraction of A.
+    # fraction is the MOLE share of A. The output order is pool, B, A.
+    # On the matched search grid (only) the mole and mass shares coincide.
     return ((a*fraction, (1-a)*fraction, b*(1-fraction), (1-b)*(1-fraction)),
-            (0., 0., b, 1-b), (a, 1-a, 0., 0.))
+            (0, 0, b, 1-b), (a, 1-a, 0, 0))
+
+
+def weighed(a, b, f):
+    """Convert mass share f of A to molecules for the two actual stock compositions."""
+    chain.estimates.check(all(type(v) in (float, int, Fraction) and 0 <= v <= 1 for v in (a, b, f)),
+                          "invalid stock or mass fraction",
+                          "Measure mole fractions of C8 in A and C12 in B, and the mass share of A.")
+    # Nominal mg/mol for C_n H_2n O_2, using the same atom masses as thermal_estimates.
+    # Work exactly when supplied rational stock fractions.
+    ma = 14027*(14-6*a) + 31998
+    mb = 14027*(18-6*b) + 31998
+    return commands(a, b, (f*mb)/(f*mb+(1-f)*ma))
 
 
 def prediction(cards, a, b, f):
+    """For molar mixing or exactly matched stocks. Use weighed() for stock errors."""
     return [clear(cards, x) for x in commands(a, b, f)]
 
 
@@ -54,7 +69,8 @@ def screen(source):
             checked = liquidus.forecast([x[i] for i in nz], [cards[i].tm_K for i in nz],
                                         [cards[i].fusion_J_mol for i in nz], [200, 500])
             require(abs(checked["ideal_K"]-273.15-value) < 1e-8 and not checked["admitted"], "root mismatch")
-        stress = [prediction(cards, a+da, b+db, f+df) for da, db, df in product((-TOL, TOL), repeat=3)]
+        stress = [[clear(cards, x) for x in weighed(a+da, b+db, f+df)]
+                  for da, db, df in product((-TOL, TOL), repeat=3)]
         # A liquid at 35 C must be undersaturated with respect to every pure solid.
         # This test cannot exclude a mixed crystal or a second liquid phase.
         gamma = [exp(p.fusion_J_mol/R*(1/p.tm_K-1/308.15))/x for p, x in zip(cards, xs[0], strict=True)]
@@ -65,7 +81,8 @@ def screen(source):
             "ordered_by": ["pool", "B", "A"], "carbons": carbons, "mean_n": avg[0],
             "n_commands": len(options), "rank": [error, ia, jf], "x8_in_A": a, "x12_in_B": b,
             "A_in_pool": f, "mass_fractions": [[m/fsum(row) for m in row] for row in mass],
-            "tests": tests, "equal_pool_best": min(row for row in options if row[2] == 50)}
+            "tests": tests, "equal_pool_best": min(row for row in options if row[2] == 50),
+            "corner_basis": "independent stock mole fractions and A mass share"}
 
 
 if __name__ == "__main__":

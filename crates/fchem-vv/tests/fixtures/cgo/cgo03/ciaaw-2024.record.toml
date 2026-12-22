@@ -1,0 +1,27 @@
+# CGO-03 transcription record of the CIAAW pack (plan §48.11, §47.3), content-addressed by record_digest. The sign-off is
+# a recorded attribution, never an authenticated signature (OPEN-OWN-100). tests/cgo_03.rs reruns both comparisons.
+schema = "franken-chemistry-transcription-record-v1"
+id = "ciaaw-2024"
+fixture = "../../../../../fchem-elements/data/ciaaw-2024.tsv"
+fixture_digest = "b3:b5852eded9755af6466f137101421d1526134eada14a194f8402db9f45a39100"
+transcriber = "web-fetch subagent of the pane 2 Claude session, from the live source pages, 2026-11-30"
+checker = "clean-room transcriber for FW-58.01, a Claude session, 2026-12-15"
+rationale = "The checker transcribed the CIAAW page again without opening this pack (crates/fchem-xcheck/data/SOURCES.md). All 84 weights and all 34 elements without one agree exactly."
+note = "The two sources come from one commission, which defines these values, so they are not independent measurements. The 2021 report was compared by eye for the 14 interval elements; the 2024 revisions of Gd, Lu and Zr are only on the page."
+record_digest = "b3:112687c8aa01e79ace3dd54336ecfa43a198f853e816d37b9dfe68090cb4d1e6"
+
+[[source]]
+citation = "CIAAW, Standard Atomic Weights 2024, https://www.ciaaw.org/atomic-weights.htm"
+locator = "the table of standard atomic weights"
+
+[[source]]
+citation = "T. Prohaska et al., Standard atomic weights of the elements 2021 (IUPAC Technical Report), Pure Appl. Chem. 94, 573-600 (2022)"
+locator = "Table 1, pages 581-583"
+
+[independent_check]
+kind = "recomputed-known-value"
+quantity = "pack weights that lie inside CIAAW's separately published abridged weight and its uncertainty"
+method = "exact rational comparison with the abridged and abridged_pm columns of crates/fchem-xcheck/data/ciaaw-2024-second.tsv"
+expected = "84 of 84"
+observed = "84 of 84"
+result = "agree"

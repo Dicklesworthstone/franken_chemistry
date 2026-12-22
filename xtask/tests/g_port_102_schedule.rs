@@ -26,13 +26,17 @@ use xtask::plan::capacity::{
     OperationKind, OperationReceipt, PhaseDeadline, PreemptionRule, ResourceClass, ScenarioKind,
     build_scenario_inputs, classify_spec_edges, compare_lead_times, reconcile_runner_slots,
 };
+use xtask::plan::grants::{
+    CapturedGrant, GrantFault, GrantLedger, LiveOperation, reconcile_grants,
+};
 use xtask::plan::parse::load_spec_dir;
 use xtask::plan::render::render_canonical_spec;
 use xtask::plan::scheduler::{
-    EXACT_ENUMERATOR_CAP, SchedOp, SchedulePolicy, SolveOpts, SolverMode, generate_schedule_report,
-    solve_schedule, validate_graph_order_feasibility_claim, validate_incumbent_not_worsened,
-    validate_lab_delay_consequences, validate_linux_runner_loss, validate_owner_ruling_release,
-    validate_reviewer_queue_no_overlap, verify_schedule_feasible,
+    EXACT_ENUMERATOR_CAP, ScenarioScheduleReport, SchedOp, SchedulePolicy, SolveOpts, SolverMode,
+    generate_schedule_report, solve_schedule, validate_graph_order_feasibility_claim,
+    validate_incumbent_not_worsened, validate_lab_delay_consequences, validate_linux_runner_loss,
+    validate_owner_ruling_release, validate_reviewer_queue_no_overlap, validate_speedup_claim,
+    verify_schedule_feasible,
 };
 use xtask::plan::spec::{
     BeadEdge, BeadRecord, EdgeKind, GateRecord, HostClassRecord, HostEnforcement, OpenItemRecord,
@@ -1386,5 +1390,467 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
             .render()
             .unwrap();
         assert_valid_56_0_line(&line);
+    }
+}
+
+/// Fixture ids of one phase's row.
+fn phase_row<'a>(
+    r: &'a ScenarioScheduleReport,
+    phase: &str,
+) -> &'a xtask::plan::scheduler::PhaseExitSchedule {
+    r.phase_exits.iter().find(|p| p.phase == phase).unwrap()
+}
+
+fn log_case(bead: &str, stage: &str, started: Instant) {
+    let line = RunLine::check(bead, stage.to_owned(), started)
+        .outcome("PASS")
+        .render()
+        .unwrap();
+    assert_valid_56_0_line(&line);
+    println!("{line}");
+}
+
+/// BD-075.11, .12: a phase without work has no feasibility verdict, a lab delay that reaches no operation says so, and
+/// a schedule that is shorter because it does less work is not a speedup.
+#[test]
+fn bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup() {
+    let started = Instant::now();
+    let report = |spec: &PlanSpec, reg: &CapacityRegistry, lab: u32, no_linux: bool| {
+        generate_schedule_report(spec, reg, lab, no_linux, false, SchedulePolicy::Default).unwrap()
+    };
+    let (mut spec, reg) = fixture_spec_and_capacity();
+    spec.phase_tables.push(PhaseTableRecord {
+        id: "M3".into(),
+        months: "later".into(),
+        exit_gate: "G-LATER".into(),
+        tooling_exit: true,
+        acceptance_gates: vec![],
+        summary_obligations: vec![],
+        phase_obligations: vec![],
+    });
+    let base = report(&spec, &reg, 0, false);
+    let m0 = phase_row(&base.base, "M0");
+    assert_eq!(
+        (
+            m0.scheduled_operations,
+            m0.scheduled_hours,
+            m0.feasible_under_scenario
+        ),
+        (1, 40, Some(true))
+    );
+    // M3 has no beads. M1 has two, both held. Neither has a date, and only M1 names held work.
+    for (phase, held) in [("M3", 0), ("M1", 2)] {
+        let row = phase_row(&base.base, phase);
+        assert_eq!(row.held_beads.len(), held, "{phase}");
+        assert_eq!(
+            (
+                row.scheduled_operations,
+                row.earliest_exit_hours,
+                row.feasible_under_scenario
+            ),
+            (0, None, None),
+            "{phase}"
+        );
+    }
+    assert!(base.base_feasible, "M0 alone decides the base verdict");
+    let json = parse_json(&base.to_json()).expect("valid JSON");
+    let rows = json.as_object().unwrap()["scenarios"].as_object().unwrap()["base"]
+        .as_object()
+        .unwrap()["phase_exits"]
+        .as_array()
+        .unwrap();
+    let m3 = rows
+        .iter()
+        .map(|r| r.as_object().unwrap())
+        .find(|r| r["phase"].as_str() == Some("M3"))
+        .unwrap();
+    assert_eq!(m3["feasible"], JsonValue::Null);
+    // With every bead held, nothing is scheduled and the base schedule is not feasible.
+    let mut idle = reg.clone();
+    for rc in &mut idle.resource_classes {
+        (rc.base_slots, rc.stress_slots) = (0, 0);
+    }
+    assert!(!report(&spec, &idle, 0, false).base_feasible);
+    log_case("BD-075.12", "schedule/empty-phase", started);
+
+    // One lab slot (the optimistic scenario): the lab operation waits for its release, the runner's does not.
+    let delayed = report(&spec, &reg, 720, false);
+    assert_eq!(delayed.optimistic.lab_exposed_operations, 1);
+    validate_lab_delay_consequences(&base.optimistic, &delayed.optimistic, "BD-LAB/test", 720)
+        .unwrap();
+    for control in ["BD-CORE/impl", "BD-WK/run"] {
+        assert_eq!(
+            base.optimistic.solution.ops[control], delayed.optimistic.solution.ops[control],
+            "{control} does not need the lab"
+        );
+    }
+    log_case("BD-075.12", "schedule/lab-delay", started);
+
+    // Splitting one operation into two sequential halves keeps its hours, its order and the makespan.
+    let mut split = reg.clone();
+    let core = split
+        .bead_capacities
+        .iter_mut()
+        .find(|b| b.bead_id == "BD-CORE")
+        .unwrap();
+    let mut half = core.operations[0].clone();
+    (half.min_hours, half.base_hours, half.max_hours) = (5, 10, 20);
+    core.operations = vec![half.clone(), half];
+    core.operations[1].id = "BD-CORE/impl-2".into();
+    let halves = report(&spec, &split, 0, false);
+    for (a, b) in [
+        (&base.optimistic, &halves.optimistic),
+        (&base.base, &halves.base),
+    ] {
+        assert_eq!(a.solution.makespan, b.solution.makespan);
+        let (pa, pb) = (phase_row(a, "M0"), phase_row(b, "M0"));
+        assert_eq!(pa.scheduled_hours, pb.scheduled_hours);
+        assert_eq!((pa.scheduled_operations, pb.scheduled_operations), (1, 2));
+        assert!(b.solution.ops["BD-CORE/impl-2"].start >= b.solution.ops["BD-CORE/impl"].finish);
+    }
+    log_case("BD-075.11", "schedule/split", started);
+
+    // The live plan. No operation needs a lab, so a 720 h delay tests nothing. Losing the Linux runner shortens the
+    // optimistic schedule only by dropping work.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let live_spec = load_spec_dir(&root.join("plan/spec")).expect("live plan/spec loads");
+    let live_reg = CapacityRegistry::load(&repo_capacity_path()).expect("live capacity.toml loads");
+    let live = report(&live_spec, &live_reg, 0, false);
+    let live_delayed = report(&live_spec, &live_reg, 720, false);
+    assert_eq!(live_delayed.optimistic.lab_exposed_operations, 0);
+    assert_eq!(live.optimistic.solution, live_delayed.optimistic.solution);
+    let no_linux = report(&live_spec, &live_reg, 0, true);
+    let (full, less) = (&live.optimistic.solution, &no_linux.optimistic.solution);
+    assert!(less.makespan < full.makespan, "the shorter schedule");
+    assert!(less.ops.len() < full.ops.len(), "does less");
+    let refusal = validate_speedup_claim(full, less).unwrap_err();
+    assert!(
+        no_linux
+            .optimistic
+            .held_beads
+            .iter()
+            .any(|b| refusal.contains(&format!("`{b}/"))),
+        "the refusal names dropped work: {refusal}"
+    );
+    // The honest arm: the same work, one owner slot more, and a shorter schedule.
+    let ops: Vec<SchedOp> = (0..2)
+        .map(|i| SchedOp {
+            id: format!("r{i}"),
+            bead_id: format!("BD-R{i}"),
+            phase: "M0".into(),
+            kind: OperationKind::ActiveImplementation,
+            duration: 3,
+            release_time: 0,
+            demand: BTreeMap::from([("owner".into(), 1)]),
+            preemption: PreemptionRule::NonPreemptive,
+            info_value: 1,
+            preds: vec![],
+        })
+        .collect();
+    let with = |slots: u32, ops: &[SchedOp]| {
+        let slots = BTreeMap::from([("owner".to_owned(), slots)]);
+        solve_schedule(ops, &slots, &SolveOpts::default()).unwrap()
+    };
+    validate_speedup_claim(&with(1, &ops), &with(2, &ops)).unwrap();
+    validate_speedup_claim(&with(1, &ops), &with(1, &ops)).unwrap_err();
+    validate_speedup_claim(&with(1, &ops), &with(1, &ops[..1])).unwrap_err();
+    log_case("BD-075.12", "schedule/dropped-work", started);
+}
+
+const REV: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn live_op(operation: &str, attempt: u32, host: &str) -> LiveOperation {
+    LiveOperation {
+        operation: operation.into(),
+        attempt,
+        host: host.into(),
+    }
+}
+
+fn grant(
+    id: &str,
+    of: (&str, u32, &str),
+    resource: &str,
+    (start, finish): (u32, u32),
+) -> CapturedGrant {
+    CapturedGrant {
+        id: id.into(),
+        operation: of.0.into(),
+        attempt: of.1,
+        host: of.2.into(),
+        revision: REV.into(),
+        resource: resource.into(),
+        slots: 1,
+        start,
+        finish,
+    }
+}
+
+/// The verdict computed a second way: every hour is counted, and a claim stands only on grants that match it in full.
+fn second_ledger(
+    reg: &CapacityRegistry,
+    slots: &BTreeMap<String, u32>,
+    ledger: &GrantLedger,
+) -> bool {
+    let cap = |r: &str| slots.get(r).copied().unwrap_or(0);
+    let last = ledger.grants.iter().map(|g| g.finish).max().unwrap_or(0);
+    let within_slots = (0..last).all(|hour| {
+        slots.keys().all(|r| {
+            let held: u32 = ledger
+                .grants
+                .iter()
+                .filter(|g| &g.resource == r && (g.start..g.finish).contains(&hour))
+                .map(|g| g.slots)
+                .sum();
+            held <= cap(r)
+        })
+    });
+    let distinct = |mut keys: Vec<String>| {
+        let n = keys.len();
+        keys.sort();
+        keys.dedup();
+        keys.len() == n
+    };
+    let claims_stand = ledger.operations.iter().all(|c| {
+        let of_claim: Vec<_> = ledger
+            .grants
+            .iter()
+            .filter(|g| (&g.operation, g.attempt) == (&c.operation, c.attempt))
+            .collect();
+        reg.bead_capacities
+            .iter()
+            .flat_map(|b| &b.operations)
+            .find(|o| o.id == c.operation)
+            .is_some_and(|o| {
+                o.demand.iter().all(|(r, &need)| {
+                    let mut on_r = of_claim.iter().filter(|g| &g.resource == r).peekable();
+                    cap(r) > 0
+                        && on_r.peek().is_some()
+                        && on_r.all(|g| {
+                            g.host == c.host
+                                && g.revision == ledger.revision
+                                && g.slots >= need
+                                && g.finish > g.start
+                        })
+                })
+            })
+    });
+    within_slots
+        && claims_stand
+        && distinct(ledger.grants.iter().map(|g| g.id.clone()).collect())
+        && distinct(
+            ledger
+                .operations
+                .iter()
+                .map(|c| format!("{}#{}", c.operation, c.attempt))
+                .collect(),
+        )
+}
+
+/// BD-075.11, .12: a live claim stands only on a grant for its operation, attempt, host and revision within the slots.
+/// The host and the lab are synthetic. A second ledger, counted hour by hour, must agree on every seeded case.
+#[test]
+fn bd_075_12_a_live_claim_needs_its_own_grant() {
+    use GrantFault as F;
+    let started = Instant::now();
+    let (_, mut reg) = fixture_spec_and_capacity();
+    let mut review = reg.bead_capacities[0].operations[0].clone();
+    review.id = "BD-CORE/review".into();
+    review.demand = BTreeMap::from([("reviewer".into(), 1)]);
+    reg.bead_capacities[0].operations.push(review);
+    let mut slots = build_scenario_inputs(&reg, ScenarioKind::Base, 0, false).slots;
+    slots.insert("lab".into(), 1);
+    assert_eq!(
+        (slots["reviewer"], slots["qualified_linux_runner"]),
+        (1, 0),
+        "one reviewer and no qualified runner"
+    );
+    let (core, review, lab) = ("BD-CORE/impl", "BD-CORE/review", "BD-LAB/test");
+    let honest = GrantLedger {
+        revision: REV.into(),
+        operations: vec![
+            live_op(core, 1, "coop"),
+            live_op(review, 1, "coop"),
+            live_op(lab, 1, "synthetic-lab"),
+        ],
+        grants: vec![
+            grant("g1", (core, 1, "coop"), "owner", (0, 20)),
+            grant("g2", (review, 1, "coop"), "reviewer", (20, 24)),
+            grant("g3", (lab, 1, "synthetic-lab"), "lab", (30, 60)),
+        ],
+    };
+    let ok = reconcile_grants(&reg, &slots, &honest);
+    assert!(ok.ok() && ok.unmatched_grants.is_empty(), "{ok:?}");
+    assert!(second_ledger(&reg, &slots, &honest));
+
+    let retry = |id: &str, span| grant(id, (review, 2, "coop"), "reviewer", span);
+    let second_review = |l: &mut GrantLedger| l.operations.push(live_op(review, 2, "coop"));
+    // Adjacent half-open reservations share an hour boundary, not an hour.
+    let mut adjacent = honest.clone();
+    second_review(&mut adjacent);
+    adjacent.grants.push(retry("g4", (24, 28)));
+    assert!(reconcile_grants(&reg, &slots, &adjacent).ok());
+    assert!(second_ledger(&reg, &slots, &adjacent));
+
+    type Plant<'a> = (&'a str, F, &'a str, &'a dyn Fn(&mut GrantLedger));
+    let plants: [Plant<'_>; 11] = [
+        ("absent grant", F::Absent, lab, &|l| {
+            l.grants.pop();
+        }),
+        ("double reservation", F::OverSubscribed, review, &|l| {
+            second_review(l);
+            l.grants.push(retry("g4", (23, 27)));
+        }),
+        ("uncharged retry", F::UnchargedRetry, review, &|l| {
+            second_review(l);
+        }),
+        ("one grant, two attempts", F::Repeated, review, &|l| {
+            second_review(l);
+            l.grants.push(retry("g2", (24, 28)));
+        }),
+        ("one attempt claimed twice", F::Repeated, core, &|l| {
+            l.operations.push(live_op(core, 1, "coop"));
+        }),
+        ("another host", F::WrongHost, lab, &|l| {
+            l.grants[2].host = "coop".into();
+        }),
+        ("superseded revision", F::WrongRevision, core, &|l| {
+            l.grants[0].revision = "f".repeat(40);
+        }),
+        ("too few slots", F::TooFewSlots, core, &|l| {
+            l.grants[0].slots = 0;
+        }),
+        ("no time", F::EmptyInterval, core, &|l| {
+            l.grants[0].finish = 0;
+        }),
+        ("no such operation", F::Unsupported, "BD-999/x", &|l| {
+            l.operations.push(live_op("BD-999/x", 1, "coop"));
+        }),
+        ("no qualified runner", F::NoCapacity, "BD-WK/run", &|l| {
+            let of = ("BD-WK/run", 1, "runner");
+            l.operations.push(live_op(of.0, of.1, of.2));
+            l.grants
+                .push(grant("g5", of, "qualified_linux_runner", (0, 10)));
+        }),
+    ];
+    for (name, fault, operation, plant) in plants {
+        let mut l = honest.clone();
+        plant(&mut l);
+        let r = reconcile_grants(&reg, &slots, &l);
+        let found: Vec<_> = r
+            .offences
+            .iter()
+            .map(|o| (o.operation.as_str(), o.fault))
+            .collect();
+        assert_eq!(found, [(operation, fault)], "{name}");
+        assert!(
+            !second_ledger(&reg, &slots, &l),
+            "{name}: the second ledger"
+        );
+        log_case(
+            "BD-075.12",
+            &format!("grants/{}", name.replace([' ', ','], "-")),
+            started,
+        );
+    }
+
+    // Seeded ledgers: both computations agree, and the order of the rows changes nothing.
+    let mut rng = SplitMix64(0x0750_1200);
+    let mut verdicts = [0usize; 2];
+    for case in 0..2_000 {
+        let mut l = GrantLedger {
+            revision: REV.into(),
+            operations: vec![],
+            grants: vec![],
+        };
+        for (op, res) in [(core, "owner"), (review, "reviewer"), (lab, "lab")] {
+            for attempt in 1..=2 {
+                let r = rng.next_u64();
+                if r % 3 == 0 {
+                    continue;
+                }
+                l.operations.push(live_op(op, attempt, "h"));
+                let start = (r >> 8) as u32 % 24;
+                let mut g = grant(
+                    &format!("{op}#{attempt}"),
+                    (op, attempt, "h"),
+                    res,
+                    (start, start + 1 + (r >> 16) as u32 % 6),
+                );
+                match (r >> 24) % 40 {
+                    0 => continue,
+                    1 => g.host = "other".into(),
+                    2 => g.revision = "f".repeat(40),
+                    3 => g.finish = g.start,
+                    4 => g.slots = 0,
+                    5 => g.id = "shared".into(),
+                    6 => {
+                        l.operations.pop();
+                    }
+                    _ => {}
+                }
+                l.grants.push(g);
+            }
+        }
+        let report = reconcile_grants(&reg, &slots, &l);
+        assert_eq!(
+            report.ok(),
+            second_ledger(&reg, &slots, &l),
+            "case {case}: {report:?}\n{l:?}"
+        );
+        verdicts[usize::from(report.ok())] += 1;
+        let mut reversed = l;
+        reversed.operations.reverse();
+        reversed.grants.reverse();
+        assert_eq!(
+            report,
+            reconcile_grants(&reg, &slots, &reversed),
+            "case {case}: row order"
+        );
+    }
+    assert!(
+        verdicts.iter().all(|&n| n > 200),
+        "both verdicts occur often: {verdicts:?}"
+    );
+    log_case("BD-075.12", "grants/seeded", started);
+}
+
+/// BD-075.11: `xtask plan schedule --grants` on the live plan passes a granted claim and exits 1 on an ungranted one.
+#[test]
+fn bd_075_11_the_schedule_command_checks_a_grant_ledger() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let dir = ci_support::scratch("cli_grants");
+    let claim = format!(
+        "revision = \"{REV}\"\n[[live_operation]]\noperation = \"BD-001/ruling\"\nattempt = 1\nhost = \"coop\"\n"
+    );
+    let granted = format!(
+        "{claim}[[grant]]\nid = \"g1\"\noperation = \"BD-001/ruling\"\nattempt = 1\nhost = \"coop\"\n\
+         revision = \"{REV}\"\nresource = \"owner\"\nslots = 1\nstart = 0\nfinish = 1\n"
+    );
+    for (name, text, code, want) in [
+        ("granted", granted.as_str(), 0, "\"offences\":[]"),
+        (
+            "ungranted",
+            claim.as_str(),
+            1,
+            "\"operation\":\"BD-001/ruling\",\"attempt\":1,\"fault\":\"absent-grant\"",
+        ),
+        ("misspelt", "revison = \"x\"\n", 2, "unknown key `revison`"),
+    ] {
+        let file = dir.join(format!("{name}.toml"));
+        std::fs::write(&file, text).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(root)
+            .args(["plan", "schedule", "--json", "--grants"])
+            .arg(&file)
+            .output()
+            .expect("spawn xtask plan schedule");
+        let shown = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(out.status.code(), Some(code), "{name}: {shown}");
+        assert!(shown.contains(want), "{name}: {shown}");
     }
 }

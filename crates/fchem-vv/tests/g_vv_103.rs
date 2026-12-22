@@ -7,7 +7,8 @@
 //! | CG5-01 map | a crate-level single class | per-operation rows |
 //! | CG5-01 map | PD-483: the fs-ivl molar-mass row declared `ExactValue` | the same row declared `CertifiedEnclosure` |
 //!
-//! The subject is fchem-elements' real `CONTRACT.md`; each row is typed by fchem-elements' §45.5 reader
+//! The subject is fchem-elements' real `CONTRACT.md`, and for the CG5-01 map also fchem-formulation's and
+//! fchem-molgraph's, the other owners of exact claim rows (BD-075.13); each row is typed by fchem-elements' §45.5 reader
 //! (`OperationProperties::from_cells`, a dev-dependency here) through [`fchem_vv::gauntlet::det::map`], and the bound
 //! rule is fchem-elements' `require_sound_bound`. The honest G-VV-103 arm reruns BD-604.04's soundness property
 //! (1,000 seeded adversarial count vectors: counts at the 2^53 edge, absorption, binade edges, single atoms) against
@@ -282,18 +283,103 @@ fn g_vv_103_honest_an_fs_ivl_operation_encloses_the_reference_and_passes_the_bou
 
 // ------------------------------------------------------------------------------------------------ CG5-01 map
 
+/// `contract` in FrankenSim's crate-level form: one class for the crate, no per-operation table.
+fn one_class_for_the_crate(contract: &str) -> String {
+    let start = contract.find("## Determinism class\n").unwrap();
+    let end = start
+        + contract[start..]
+            .find("\n## Cancellation behavior")
+            .unwrap();
+    format!(
+        "{}## Determinism class\n\nClass: Deterministic\n{}",
+        &contract[..start],
+        &contract[end..]
+    )
+}
+
+/// The map over `krate`'s own contract: its real rows pass, and one class for the whole crate is rejected.
+fn check_contract_of(krate: &str, planted: bool, file: &'static str) {
+    let t = Instant::now();
+    let real = std::fs::read_to_string(format!(
+        "{}/../{krate}/CONTRACT.md",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("the crate's CONTRACT.md");
+    let text = if planted {
+        one_class_for_the_crate(&real)
+    } else {
+        real
+    };
+    let got = map(krate, &text, typer);
+    let (ok, detail) = match &got {
+        Ok(rows) => (
+            !planted && rows.len() >= 9,
+            format!("{} rows typed", rows.len()),
+        ),
+        Err(f) => (
+            planted && f.iter().all(|f| f.kind() == "crate-level-class"),
+            f.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+    };
+    let arm = if planted { "planted" } else { "honest" };
+    let mut log = Log::new(file);
+    log.push(
+        LogLine::check(
+            "BD-075.13",
+            format!("cg5-01/{krate}/crate-level-class/{arm}"),
+            t,
+        )
+        .input(&format!("crates/{krate}/CONTRACT.md"), b3(text.as_bytes()))
+        .outcome(if ok { "PASS" } else { "FAIL" })
+        .extra("detail", json_str(&detail)),
+    );
+    log.finish();
+    assert!(ok, "{krate}: {detail}");
+}
+
+#[test]
+fn cg5_01_map_honest_formulation_rows_pass() {
+    check_contract_of(
+        "fchem-formulation",
+        false,
+        "bd075_13_cg5_01_formulation_honest.jsonl",
+    );
+}
+
+#[test]
+fn cg5_01_map_planted_one_class_for_formulation_is_rejected() {
+    check_contract_of(
+        "fchem-formulation",
+        true,
+        "bd075_13_cg5_01_formulation_planted.jsonl",
+    );
+}
+
+#[test]
+fn cg5_01_map_honest_molgraph_rows_pass() {
+    check_contract_of(
+        "fchem-molgraph",
+        false,
+        "bd075_13_cg5_01_molgraph_honest.jsonl",
+    );
+}
+
+#[test]
+fn cg5_01_map_planted_one_class_for_molgraph_is_rejected() {
+    check_contract_of(
+        "fchem-molgraph",
+        true,
+        "bd075_13_cg5_01_molgraph_planted.jsonl",
+    );
+}
+
 #[test]
 fn cg5_01_map_planted_a_crate_level_single_class_is_rejected() {
     let t = Instant::now();
-    let real = subject();
-    // FrankenSim's crate-level form: one class for the crate, no per-operation table.
-    let start = real.find("## Determinism class\n").unwrap();
-    let end = start + real[start..].find("\n## Cancellation behavior").unwrap();
-    let text = format!(
-        "{}## Determinism class\n\nClass: Deterministic\n{}",
-        &real[..start],
-        &real[end..]
-    );
+    let text = one_class_for_the_crate(&subject());
     let got = mapped(&text);
     let kinds: Vec<&str> = got
         .as_ref()

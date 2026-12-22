@@ -1,0 +1,399 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.exterior-inputs.v1",
+  "numerical_only": true,
+  "post_reveal": true,
+  "writes_to_chemdb": false,
+  "registered_after_scoring": true,
+  "forecast_passed": false,
+  "sources": {
+    "H2.exterior-lock.json": "9b7906890b838e3c9d9438e342b6edfc343e75ffaaa8b1221d20b3a1fd2af84a",
+    "H2.exterior-score.json": "16c4f7aae3d8512f6a9773c1d6559eabe88b1d937cf6edcf431221c8420d5f0c",
+    "H2.excitation-score.json": "f1b73aeedd36bebe27e5e390d8fa481a2a92ca88c866ceaa5bd098f4b91c889d"
+  },
+  "scope": "Conditional input perturbations in K A^6. No change to the original forecast or verdict.",
+  "groups": [
+    {
+      "r_A": 5.1,
+      "nominal": -5.208756379345282,
+      "old_width": 10.658487422233186,
+      "new_width": 0.3519257560199998,
+      "low": -16.219169557598466,
+      "high": 5.801656798907905,
+      "inside_for_all": true,
+      "outside_for_all": false,
+      "common_positive_4.55": 3.6642006837953396,
+      "rows": [
+        {
+          "pose": 1,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00016287930386482685
+        },
+        {
+          "pose": 2,
+          "forecast_width_K": 0.000504251644635886,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0001823662621331934
+        },
+        {
+          "pose": 3,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0001609758609961709
+        },
+        {
+          "pose": 4,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00011204475132942093
+        },
+        {
+          "pose": 5,
+          "forecast_width_K": 0.000504251644635886,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0001230073398001963
+        },
+        {
+          "pose": 6,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00012307247769527407
+        },
+        {
+          "pose": 7,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "unresolved",
+          "direct_sign": "negative",
+          "disagrees": null,
+          "dz_recalculation_K": -0.00016381654631647535
+        },
+        {
+          "pose": 8,
+          "forecast_width_K": 0.000504251644635886,
+          "forecast_sign": "unresolved",
+          "direct_sign": "negative",
+          "disagrees": null,
+          "dz_recalculation_K": -0.00015892426272223759
+        },
+        {
+          "pose": 9,
+          "forecast_width_K": 0.000656459631282174,
+          "forecast_sign": "positive",
+          "direct_sign": "negative",
+          "disagrees": true,
+          "dz_recalculation_K": -0.0001604865204503092
+        }
+      ]
+    },
+    {
+      "r_A": 6.7,
+      "nominal": -38.130965772839176,
+      "old_width": 10.658487422233186,
+      "new_width": 1.8091676433800004,
+      "low": -50.59862083845236,
+      "high": -25.66331070722599,
+      "inside_for_all": false,
+      "outside_for_all": false,
+      "common_positive_4.55": -29.258008709698554,
+      "rows": [
+        {
+          "pose": 1,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -4.117528288682948e-05
+        },
+        {
+          "pose": 2,
+          "forecast_width_K": 9.808883212794596e-05,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -2.4507834865850064e-05
+        },
+        {
+          "pose": 3,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -4.4452511299697406e-05
+        },
+        {
+          "pose": 4,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -6.410017576730098e-07
+        },
+        {
+          "pose": 5,
+          "forecast_width_K": 9.808883212794596e-05,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -9.105422254407358e-06
+        },
+        {
+          "pose": 6,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": 7.135859864004779e-06
+        },
+        {
+          "pose": 7,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "unresolved",
+          "direct_sign": "positive",
+          "disagrees": null,
+          "dz_recalculation_K": -5.231729856158829e-05
+        },
+        {
+          "pose": 8,
+          "forecast_width_K": 9.808883212794596e-05,
+          "forecast_sign": "unresolved",
+          "direct_sign": "negative",
+          "disagrees": null,
+          "dz_recalculation_K": -1.0845915213053559e-05
+        },
+        {
+          "pose": 9,
+          "forecast_width_K": 0.0001276968736871581,
+          "forecast_sign": "positive",
+          "direct_sign": "negative",
+          "disagrees": true,
+          "dz_recalculation_K": -1.8426732105447652e-05
+        }
+      ]
+    },
+    {
+      "r_A": 2.4,
+      "nominal": -14.23120132881535,
+      "old_width": 2.172950848092565,
+      "new_width": 0.003822059519999999,
+      "low": -16.407974236427915,
+      "high": -12.054428421202786,
+      "inside_for_all": true,
+      "outside_for_all": false,
+      "common_positive_4.55": -14.23120132881535,
+      "rows": [
+        {
+          "pose": 1,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00033659302391697565
+        },
+        {
+          "pose": 2,
+          "forecast_width_K": 0.002027286529541017,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00033480674505881325
+        },
+        {
+          "pose": 3,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0003487836964950475
+        },
+        {
+          "pose": 4,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0003835171290802464
+        },
+        {
+          "pose": 5,
+          "forecast_width_K": 0.002027286529541017,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00038863827194290934
+        },
+        {
+          "pose": 6,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.000392150950233372
+        },
+        {
+          "pose": 7,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0003574099450815993
+        },
+        {
+          "pose": 8,
+          "forecast_width_K": 0.002027286529541017,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0004178331603270635
+        },
+        {
+          "pose": 9,
+          "forecast_width_K": 0.016042220230201167,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00039421881547241355
+        }
+      ]
+    },
+    {
+      "r_A": 4.55,
+      "nominal": 0.7567645336244496,
+      "old_width": 7.700835067852979,
+      "new_width": 0.1183060941752083,
+      "low": -7.0623766284037375,
+      "high": 8.575905695652636,
+      "inside_for_all": true,
+      "outside_for_all": false,
+      "common_positive_4.55": 6.672069242384865,
+      "rows": [
+        {
+          "pose": 1,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00021038614436719172
+        },
+        {
+          "pose": 3,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00020609847225205868
+        },
+        {
+          "pose": 4,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0002000473090824073
+        },
+        {
+          "pose": 6,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00021621272553495885
+        },
+        {
+          "pose": 7,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "unresolved",
+          "direct_sign": "positive",
+          "disagrees": null,
+          "dz_recalculation_K": -0.00022471220410480441
+        },
+        {
+          "pose": 9,
+          "forecast_width_K": 0.0013018492617038377,
+          "forecast_sign": "positive",
+          "direct_sign": "positive",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00021543394556289286
+        }
+      ]
+    },
+    {
+      "r_A": 2.7,
+      "nominal": 3.086853723845044,
+      "old_width": 2.0438106850925646,
+      "new_width": 0.005165606520000002,
+      "low": 1.0378774322324793,
+      "high": 5.135830015457609,
+      "inside_for_all": true,
+      "outside_for_all": false,
+      "common_positive_4.55": 3.086853723845044,
+      "rows": [
+        {
+          "pose": 1,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0002802716730343491
+        },
+        {
+          "pose": 3,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0002211385246368991
+        },
+        {
+          "pose": 4,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00032067224265119876
+        },
+        {
+          "pose": 6,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0003904119296862518
+        },
+        {
+          "pose": 7,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.00020306721125962213
+        },
+        {
+          "pose": 9,
+          "forecast_width_K": 0.00791314892909251,
+          "forecast_sign": "negative",
+          "direct_sign": "negative",
+          "disagrees": false,
+          "dz_recalculation_K": -0.0007146241960640509
+        }
+      ]
+    }
+  ],
+  "unresolved_forecasts": 5,
+  "opposite_resolved_signs": 2,
+  "max_dz_recalculation_K": 0.0007146241960640509
+}

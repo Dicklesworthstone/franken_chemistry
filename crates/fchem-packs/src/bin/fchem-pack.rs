@@ -59,7 +59,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record|audit-lineage|diff> [options]";
+const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record|audit-lineage|diff|tripwire-count|downgrade> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -92,6 +92,8 @@ fn spec(cmd: &str) -> Option<Spec> {
             "tracked" => (&[], &[], false),
             "parity" => (&["root"], &[], false),
             "import-upstream" => (&["lock", "xtask", "manifest", "cache"], &[], true),
+            "tripwire-count" => (&["root", "manifest"], &[], false),
+            "downgrade" => (&["strip", "to-schema", "out"], &[], true),
             _ => return None,
         };
     Some(Spec {
@@ -723,6 +725,78 @@ fn diff(args: &Args) -> std::result::Result<ExitCode, String> {
     Ok(ExitCode::from(u8::from(flagged)))
 }
 
+fn tripwire_count(args: &Args) -> Result<()> {
+    use fchem_packs::manifest::tripwire::{
+        TripwireManifest, UnmeasuredReason, count_tripwire, evaluate_tripwire,
+        validate_tripwire_evaluation,
+    };
+    let manifest = if let Some(path) = args.value("manifest") {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| Refusal::new(fchem_packs::Rule::Io, format!("{path}: {e}"), USAGE))?;
+        TripwireManifest::decode(&text)?
+    } else {
+        let root = args.root()?;
+        TripwireManifest::scan_workspace_chemdb(&root)?
+    };
+    let counts = count_tripwire(&manifest);
+    let eval = evaluate_tripwire(Some(counts.clone()), UnmeasuredReason::NoManifest);
+    validate_tripwire_evaluation(&eval)?;
+    println!("manifest\t{}", counts.manifest_name);
+    println!("manifest_digest\t{}", counts.manifest_digest_b3);
+    println!("admitted_pcm_benchmarks\t{}", counts.admitted_pcm_benchmarks);
+    println!("matched_formulation_pairs\t{}", counts.matched_formulation_pairs);
+    println!("g_data_18\t{}", eval.g_data_18.test_disposition.as_str());
+    println!("pm3_fired\t{}", eval.pm3_fired);
+    println!("pm6_fired\t{}", eval.pm6_fired);
+    println!("kill_data_03\t{}\t{}\t{}\t{}",
+        eval.kill_data_03.fire_kind.as_str(),
+        eval.kill_data_03.status.test_disposition.as_str(),
+        eval.kill_data_03.status.scientific_conclusion.as_str(),
+        eval.kill_data_03.status.portfolio_action.as_str(),
+    );
+    println!("kill_wedge_09\t{}\t{}\t{}\t{}",
+        eval.kill_wedge_09.fire_kind.as_str(),
+        eval.kill_wedge_09.status.test_disposition.as_str(),
+        eval.kill_wedge_09.status.scientific_conclusion.as_str(),
+        eval.kill_wedge_09.status.portfolio_action.as_str(),
+    );
+    println!("risk_06_proxy_warning\t{}", eval.risk_06_proxy_transfer_warning);
+    println!("estimated_ceiling\t{}", eval.estimated_ceiling);
+    Ok(())
+}
+
+fn downgrade_cmd(args: &Args, pack_dir: &str) -> Result<()> {
+    let strip: Vec<&str> = args
+        .value("strip")
+        .map(|s| s.split(',').map(str::trim).filter(|x| !x.is_empty()).collect())
+        .unwrap_or_default();
+    let view = fchem_packs::pack::composite::downgrade_pack_dir(
+        Path::new(pack_dir),
+        &strip,
+        args.value("to-schema"),
+    )?;
+    let encoded = view.encode();
+    if let Some(out_dir) = args.value("out") {
+        let out_path = Path::new(out_dir);
+        std::fs::create_dir_all(out_path).map_err(|e| {
+            Refusal::new(
+                fchem_packs::Rule::CorpusLayout,
+                format!("create downgrade output dir {}: {e}", out_path.display()),
+                "supply a writable --out directory",
+            )
+        })?;
+        std::fs::write(out_path.join("LOSS_REPORT"), encoded.as_bytes()).map_err(|e| {
+            Refusal::new(
+                fchem_packs::Rule::CorpusLayout,
+                format!("write LOSS_REPORT in {}: {e}", out_path.display()),
+                "ensure --out directory is writable",
+            )
+        })?;
+    }
+    print!("{encoded}");
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = argv.split_first() else {
@@ -820,6 +894,11 @@ fn main() -> ExitCode {
         "upstream-lock" => upstream_lock(&args),
         "census" => census_cmd(&args),
         "seal-record" => seal_record(&args),
+        "tripwire-count" => tripwire_count(&args),
+        "downgrade" => match one("pack directory") {
+            Ok(dir) => downgrade_cmd(&args, &dir),
+            Err(code) => return code,
+        },
         other => return usage(&format!("unknown command {other:?}")),
     };
     match outcome {

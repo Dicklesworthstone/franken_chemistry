@@ -1,13 +1,13 @@
 #![forbid(unsafe_code)]
-//! FW-71.03: Compute exact BLAKE3-256 source-closure digest across `web/wasm` and all 9 consumed
-//! M0 crates (8 direct + transitive `fchem-xcheck` per `web/wasm/Cargo.toml` / `Cargo.lock`) with
+//! FW-71.03: Compute the BLAKE3-256 source digest across `web/wasm` and its local dependencies
+//! (including transitive `fchem-registry` and `fchem-xcheck` in `web/wasm/Cargo.lock`) with
 //! zero `[build-dependencies]` (pure std reference BLAKE3-256).
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CONSUMED_CRATES: [&str; 9] = [
+const CONSUMED_CRATES: [&str; 10] = [
     "fchem-admit",
     "fchem-claim",
     "fchem-elements",
@@ -15,14 +15,39 @@ const CONSUMED_CRATES: [&str; 9] = [
     "fchem-formulation",
     "fchem-molgraph",
     "fchem-polymer",
+    "fchem-registry",
     "fchem-specimen",
     "fchem-xcheck",
 ];
 
-const INCLUDED_EXAMPLES: [&str; 3] = [
+// The examples' inputs outside src/**/*.rs and data/**, including their nested modules,
+// embedded tables, workspace settings and native bridge fixtures. The doctor reads this list too.
+const INCLUDED_EXAMPLES: [&str; 25] = [
+    ".cargo/config.toml",
+    "Cargo.toml",
+    "rust-toolchain.toml",
+    "web/wasm/stable-metadata.sh",
+    "crates/fchem-admit/build.rs",
+    "crates/fchem-admit/policy/P-FCHEM-ADMIT-1.md",
+    "crates/fchem-admit/tests/support/mod.rs",
+    "crates/fchem-elements/tests/data/edges.toml",
     "crates/fchem-formula/examples/formula.rs",
     "crates/fchem-formulation/examples/pu.rs",
     "crates/fchem-formulation/examples/recipe.rs",
+    "crates/fchem-formulation/examples/recipe/report.rs",
+    "crates/fchem-formulation/examples/recipe/weighed.rs",
+    "crates/fchem-formulation/examples/recipe/weighed/article.rs",
+    "crates/fchem-formulation/examples/recipe/weighed/command.rs",
+    "crates/fchem-formulation/examples/recipe/weighed/latent.rs",
+    "crates/fchem-formulation/examples/recipe/weighed/point.rs",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml",
+    "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml",
+    "crates/fchem-molgraph/examples/canonical_smiles.rs",
+    "crates/fchem-molgraph/src/valence_table.txt",
+    "data/chemreg/phase_vocabulary.toml",
+    "data/journeys/INDEX.toml",
+    "registries/permission_policy.toml",
 ];
 
 const IV: [u32; 8] = [
@@ -65,7 +90,13 @@ fn round(s: &mut [u32; 16], m: &[u32; 16]) {
     g(s, 3, 4, 9, 14, m[14], m[15]);
 }
 
-fn compress(cv: &[u32; 8], block: &[u32; 16], counter: u64, block_len: u32, flags: u32) -> [u32; 16] {
+fn compress(
+    cv: &[u32; 8],
+    block: &[u32; 16],
+    counter: u64,
+    block_len: u32,
+    flags: u32,
+) -> [u32; 16] {
     #[allow(clippy::cast_possible_truncation)]
     let (lo, hi) = (counter as u32, (counter >> 32) as u32);
     let mut s = [
@@ -113,7 +144,13 @@ struct Output {
 
 impl Output {
     fn chaining_value(&self) -> [u32; 8] {
-        first8(&compress(&self.cv, &self.block, self.counter, self.block_len, self.flags))
+        first8(&compress(
+            &self.cv,
+            &self.block,
+            self.counter,
+            self.block_len,
+            self.flags,
+        ))
     }
     fn root(&self) -> [u8; 32] {
         let s = compress(&self.cv, &self.block, 0, self.block_len, self.flags | ROOT);
@@ -159,7 +196,13 @@ fn subtree(input: &[u8], counter: u64) -> Output {
     let mut block = [0u32; 16];
     block[..8].copy_from_slice(&l);
     block[8..].copy_from_slice(&r);
-    Output { cv: IV, block, counter: 0, block_len: 64, flags: PARENT }
+    Output {
+        cv: IV,
+        block,
+        counter: 0,
+        block_len: 64,
+        flags: PARENT,
+    }
 }
 
 fn b3_hex(input: &[u8]) -> String {
@@ -172,14 +215,26 @@ fn b3_hex(input: &[u8]) -> String {
 }
 
 fn walk(root: &Path, dir: &Path, only_rs: bool, out: &mut BTreeMap<String, PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut items: Vec<_> = entries.filter_map(Result::ok).collect();
+    assert!(
+        !dir.is_symlink(),
+        "symlink in source tree: {}",
+        dir.display()
+    );
+    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("list {}: {e}", dir.display()));
+    // Files discovered by a previous invocation cannot tell Cargo about a newly added module.
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut items: Vec<_> = entries
+        .collect::<Result<_, _>>()
+        .expect("read source entries");
     items.sort_by_key(|e| e.file_name());
     for entry in items {
         let path = entry.path();
-        let Ok(ft) = entry.file_type() else { continue };
+        let ft = entry.file_type().expect("read source entry type");
+        assert!(
+            !ft.is_symlink(),
+            "symlink in source tree: {}",
+            path.display()
+        );
         if ft.is_dir() {
             walk(root, &path, only_rs, out);
         } else if ft.is_file() {
@@ -189,7 +244,8 @@ fn walk(root: &Path, dir: &Path, only_rs: bool, out: &mut BTreeMap<String, PathB
             let rel = path
                 .strip_prefix(root)
                 .expect("strip repo root")
-                .to_string_lossy()
+                .to_str()
+                .expect("UTF-8 source path")
                 .replace('\\', "/");
             out.insert(rel, path);
         }
@@ -198,9 +254,11 @@ fn walk(root: &Path, dir: &Path, only_rs: bool, out: &mut BTreeMap<String, PathB
 
 fn add_file(root: &Path, rel: &str, out: &mut BTreeMap<String, PathBuf>) {
     let p = root.join(rel);
-    if p.is_file() {
-        out.insert(rel.to_owned(), p);
-    }
+    assert!(
+        p.is_file() && !p.is_symlink(),
+        "missing or non-regular build input: {rel}"
+    );
+    out.insert(rel.to_owned(), p);
 }
 
 fn main() {
@@ -212,15 +270,50 @@ fn main() {
         .to_path_buf();
 
     let mut files: BTreeMap<String, PathBuf> = BTreeMap::new();
-    for rel in ["web/wasm/Cargo.toml", "web/wasm/Cargo.lock", "web/wasm/build.rs"] {
+    for rel in [
+        "web/wasm/Cargo.toml",
+        "web/wasm/Cargo.lock",
+        "web/wasm/build.rs",
+    ] {
         add_file(&repo_root, rel, &mut files);
     }
-    walk(&repo_root, &repo_root.join("web/wasm/src"), true, &mut files);
+    walk(
+        &repo_root,
+        &repo_root.join("web/wasm/src"),
+        true,
+        &mut files,
+    );
 
     for krate in CONSUMED_CRATES {
-        add_file(&repo_root, &format!("crates/{krate}/Cargo.toml"), &mut files);
-        walk(&repo_root, &repo_root.join(format!("crates/{krate}/src")), true, &mut files);
-        walk(&repo_root, &repo_root.join(format!("crates/{krate}/data")), false, &mut files);
+        add_file(
+            &repo_root,
+            &format!("crates/{krate}/Cargo.toml"),
+            &mut files,
+        );
+        // Cargo can run build.rs implicitly. Review its own inputs when it first appears.
+        let script = format!("crates/{krate}/build.rs");
+        let path = repo_root.join(&script);
+        if path.is_symlink() || path.try_exists().expect("inspect local build script") {
+            assert!(
+                INCLUDED_EXAMPLES.contains(&script.as_str()),
+                "unlisted build script: {script}"
+            );
+        }
+        walk(
+            &repo_root,
+            &repo_root.join(format!("crates/{krate}/src")),
+            true,
+            &mut files,
+        );
+        let data = repo_root.join(format!("crates/{krate}/data"));
+        assert!(
+            !data.is_symlink(),
+            "symlink in source tree: {}",
+            data.display()
+        );
+        if data.try_exists().expect("inspect crate data directory") {
+            walk(&repo_root, &data, false, &mut files);
+        }
     }
     for rel in INCLUDED_EXAMPLES {
         add_file(&repo_root, rel, &mut files);
@@ -239,4 +332,6 @@ fn main() {
     let closure_b3 = format!("b3:{}", b3_hex(&acc));
     println!("cargo:rustc-env=FCHEM_WASM_CLOSURE_B3={closure_b3}");
     println!("cargo:rustc-env=FCHEM_WASM_FILE_COUNT={}", files.len());
+    let crates = CONSUMED_CRATES.join("\",\"");
+    println!("cargo:rustc-env=FCHEM_WASM_CRATES={crates}");
 }

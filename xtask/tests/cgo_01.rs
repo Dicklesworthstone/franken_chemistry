@@ -708,3 +708,83 @@ fn fw60_null_oracle_graph() {
         },
     );
 }
+
+/// BD-027.19: test both dev-to-normal (reproducing the two stale `fchem-registry` `fs-evidence` /
+/// `fs-qty` notes when promoted to `[dependencies]`) and normal-to-dev transitions against the
+/// production oracle checker without adding spurious dev-dependencies.
+#[test]
+fn bd_027_19_normal_to_dev_and_dev_to_normal_transitions_and_stale_fchem_registry_notes() {
+    // 1. Dev-to-normal transition reproducing the two stale fchem-registry notes:
+    //    `fchem-registry` moved `fs-evidence` and `fs-qty` to normal `[dependencies]`, leaving
+    //    their old `[[dev_dependency]]` notes stale -> checker flags BOTH stale notes.
+    let reg_normal: Spec<'static> = &[
+        (
+            "fchem-registry",
+            &[("fs-evidence", None), ("fs-qty", None)],
+        ),
+    ];
+    let stale_inv = inventory(&format!(
+        "{}{}",
+        note("fchem-registry", "fs-evidence"),
+        note("fchem-registry", "fs-qty"),
+    ));
+    let v_stale = check(&graph(reg_normal), &stale_inv, &never);
+    assert!(!v_stale.is_ok(), "stale fchem-registry dev notes must fail");
+    let stale_hits: Vec<_> = v_stale
+        .findings
+        .iter()
+        .filter(|f| f.rule == rule::STALE_NOTE)
+        .collect();
+    assert_eq!(
+        stale_hits.len(),
+        2,
+        "expected exactly 2 stale notes (fs-evidence, fs-qty): {:?}",
+        v_stale.findings
+    );
+
+    // Retiring both notes (no spurious dev-dependencies added) makes the normal-only graph pass.
+    let retired_inv = inventory(
+        r#"
+[[dev_dependency]]
+crate = "fchem-registry"
+package = "fs-evidence"
+note = "promoted to normal dependency"
+retired = "promoted to normal dependency"
+
+[[dev_dependency]]
+crate = "fchem-registry"
+package = "fs-qty"
+note = "promoted to normal dependency"
+retired = "promoted to normal dependency"
+"#,
+    );
+    let v_retired = check(&graph(reg_normal), &retired_inv, &never);
+    assert!(
+        v_retired.is_ok(),
+        "retired dev notes on normal-only crate must pass: {:?}",
+        v_retired.findings
+    );
+
+    // 2. Normal-to-dev transition: moving `fsci-integrate` from normal to `[dev-dependencies]`
+    //    requires an explicit `[[dev_dependency]]` note; unnoted fails, noted passes.
+    let reg_dev: Spec<'static> = &[("fchem-registry", &[("fsci-integrate", Some("dev"))])];
+    let v_unnoted = check(&graph(reg_dev), &inventory(""), &never);
+    assert!(
+        v_unnoted
+            .findings
+            .iter()
+            .any(|f| f.rule == rule::NO_NOTE),
+        "unnoted dev-dep after normal->dev transition must fail: {:?}",
+        v_unnoted.findings
+    );
+    let v_noted = check(
+        &graph(reg_dev),
+        &inventory(&note("fchem-registry", "fsci-integrate")),
+        &never,
+    );
+    assert!(
+        v_noted.is_ok(),
+        "noted dev-dep after normal->dev transition must pass: {:?}",
+        v_noted.findings
+    );
+}

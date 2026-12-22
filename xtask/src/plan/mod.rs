@@ -8,6 +8,7 @@ pub mod capacity;
 pub mod check;
 pub mod consequences;
 pub mod evaluate;
+pub mod grants;
 pub mod parse;
 pub mod render;
 pub mod scheduler;
@@ -29,6 +30,7 @@ use crate::plan::consequences::{
     validate_status_map_policy,
 };
 use crate::plan::evaluate::{HostCoverageManifest, evaluate_phases};
+use crate::plan::grants::{GrantLedger, reconcile_grants};
 use crate::plan::parse::{load_spec_dir, load_spec_dir_with_mode};
 use crate::plan::render::{
     render_canonical_spec, render_m0_exit_record_form, render_registers, verify_rendered_dir,
@@ -76,6 +78,7 @@ Options (schedule):
   --no-linux-runner        Force qualified Linux runner unavailable (0 slots)
   --exact                  Require exact enumerator (refuses > 10 ops)
   --stable                 Enforce per-operation start-time monotonicity on +1 bottleneck re-solves
+  --grants PATH            Check the live operations in PATH against its captured allocator grants
   --json                   Emit JSON schedule report
   -h, --help               Show this help and exit 0
 ";
@@ -510,6 +513,7 @@ fn run_schedule(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Re
     let mut force_no_linux_runner = false;
     let mut require_exact = false;
     let mut policy = SchedulePolicy::Default;
+    let mut grants_path: Option<PathBuf> = None;
     let mut json_mode = false;
     let mut i = 0;
 
@@ -543,6 +547,11 @@ fn run_schedule(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Re
             "--capacity" => {
                 if let Some(p) = next_path(args, &mut i, "--capacity")? {
                     capacity_path = p;
+                }
+            }
+            "--grants" => {
+                if let Some(p) = next_path(args, &mut i, "--grants")? {
+                    grants_path = Some(p);
                 }
             }
             "--lab-delay-hours" => {
@@ -585,7 +594,7 @@ fn run_schedule(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Re
             missing.join(", ")
         ));
     }
-    let report = generate_schedule_report(
+    let mut report = generate_schedule_report(
         &spec,
         &reg,
         lab_delay_hours,
@@ -593,9 +602,13 @@ fn run_schedule(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Re
         require_exact,
         policy,
     )?;
-    let ok = report.base_feasible && report.runner_reconciliation.ok;
+    if let Some(path) = grants_path {
+        // The base scenario's slots: a class with none qualified grants nothing.
+        let ledger = GrantLedger::load(&path)?;
+        report.operation_grants = Some(reconcile_grants(&reg, &report.base.inputs.slots, &ledger));
+    }
     Ok(emit(
-        ok,
+        report.ok(),
         &report.to_string(),
         &report.to_json(),
         json_mode,

@@ -1,6 +1,6 @@
 """Binary symmetric regular solutions. Equilibrium only, referenced to separate pure crystals."""
 from dataclasses import dataclass
-from math import asinh, exp, fsum, isfinite, log, sqrt, tanh
+from math import asinh, exp, fsum, isfinite, log, log1p, sqrt, tanh
 from pathlib import Path
 import runpy
 
@@ -29,11 +29,8 @@ class Phase:
         # By symmetry the global minimum favors A iff tilt is positive. Solve
         # on the convex outer branch in absolute log odds, beyond the spinodal.
         bias = abs(tilt) / self.rt
-        if chi <= 2 and not bias:
-            minor = .5
-        elif not chi:
-            ratio = exp(-bias)
-            minor = ratio / (1 + ratio)
+        if not chi or (chi <= 2 and not bias):
+            odds = bias
         else:
             # acosh(sqrt(chi/2)) rounds to zero one float above the
             # critical point, admitting the unstable central stationary point.
@@ -50,10 +47,16 @@ class Phase:
                 return y - chi*tanh(z) - bias
 
             odds = root(residual, lo, bias + max(chi, 0.) + 1)
-            ratio = exp(-odds)
-            minor = ratio / (1 + ratio)
+        ratio = exp(-odds)
+        minor = ratio / (1 + ratio)
         major = 1 - minor
-        intercept = min(self.gb, self.ga - slope) + self.rt * log(major) + self.omega * minor**2
+        # For m = minor, the entropy term is log(1-m) - m*odds.
+        # Evaluate the objective at the computed contact. Substituting the
+        # stationarity equation here amplifies root error, and log(major)
+        # loses the entire mixing gain when 1-m rounds to one.
+        correction = minor * fsum((bias, -odds, chi, -chi*minor))
+        mixing = log1p(-minor) + correction
+        intercept = min(self.gb, self.ga - slope) + self.rt * mixing
         if not tilt and chi > 2:
             return intercept, minor, major
         x = major if tilt > 0 else minor

@@ -1,5 +1,6 @@
 """Can one parity-balanced experiment detect initial-state dependence? Design only."""
 
+import hashlib
 import json
 import math
 import sys
@@ -40,6 +41,35 @@ FIELDS = ("log_odds", "midpoint_J_mol", "width_J_mol")
 MARGINS = (0.30, 2.0, 0.10)
 ALPHA = 0.05 / 6
 
+# Seed-bearing inputs in 59ab783d32a315dcb17f308f17ebaf42d21eb7c3, excluding the design itself.
+# Bind names and file bytes as well as the count. Several files repeat exactly the same draws.
+ORIGINAL = frozenset(
+    (
+        "N2.bridge.json",
+        "N2.crossing.json",
+        "N2.dense.json",
+        "N2.drift.json",
+        "N2.grand-repeat.json",
+        "N2.grand.json",
+        "N2.isobar.windows.json",
+        "N2.neighbors.json",
+        "N2.pair.windows.json",
+        "N2.size.windows.json",
+        "N2.vapor.json",
+        "N2.windows.json",
+        "bridge-lock.json",
+        "bridge-score.json",
+        "crossing.json",
+        "dilute.json",
+        "drift-lock.json",
+        "drift-score.json",
+        "energy.json",
+        "pressure.json",
+        "vapor-lock.json",
+    )
+)
+ORIGINAL_SHA256 = "646f679b55521638a06962392685d80e3bc22fcfd0c6128176fe498d5b1e388a"
+
 
 def allocations(seeds):
     """All balanced assignments of three out of six in each parity stratum."""
@@ -58,6 +88,7 @@ def archived_seeds(name, blob):
         if isinstance(x, dict):
             for key, item in x.items():
                 if key == "seed":
+                    check(type(item) is int, "invalid archived seed")
                     yield item
                 else:
                     yield from visit(item)
@@ -68,13 +99,40 @@ def archived_seeds(name, blob):
     return set(visit(read_json(blob)))
 
 
+def exposure_sets(records):
+    """Reproduce the draw-time inventory and check later diagnostics for collisions too."""
+    original, current, manifest = set(), set(), {}
+    for name, blob in records:
+        if name == "allocation.json":
+            # Only this exact output may contain the twelve proposed seeds.
+            check(hashlib.sha256(blob).hexdigest() == score.DIAGNOSTICS[name], "changed allocation")
+            continue
+        values = archived_seeds(name, blob)
+        check(values.isdisjoint(SEEDS), "reused allocation seed", "Keep the original design unsampled.")
+        current.update(values)
+        if name in ORIGINAL:
+            check(name not in manifest, "duplicate historical source")
+            manifest[name] = hashlib.sha256(blob).hexdigest()
+            original.update(values)
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    check(
+        manifest.keys() == ORIGINAL
+        and hashlib.sha256(encoded).hexdigest() == ORIGINAL_SHA256
+        and len(original) == 4119,
+        "missing or changed allocation history",
+        "Restore the 21 seed-bearing records from the original nitrogen design.",
+    )
+    return original, current
+
+
+def scan_exposures():
+    folder = Path(__file__).resolve().parent / "diagnostics"
+    return exposure_sets((path.name, path.read_bytes()) for path in folder.glob("*.json"))
+
+
 def exposed():
-    """Inspect the archived seed fields, including simulations outside the two pilots."""
-    seeds = set()
-    for path in (Path(__file__).resolve().parent / "diagnostics").glob("*.json"):
-        if path.name != "allocation.json":
-            seeds.update(archived_seeds(path.name, path.read_bytes()))
-    return seeds
+    """All seed fields outside the pinned design, including later diagnostic records."""
+    return scan_exposures()[1]
 
 
 def measures(hist, split, temperature):
@@ -153,8 +211,7 @@ def power_bound(shift_sd):
 
 def design():
     header, _, lock = drift.protocol()
-    past = exposed()
-    check(len(past) >= 4119 and past.isdisjoint(SEEDS), "missing history or reused seeds")
+    past, _ = scan_exposures()
     labels = allocations(SEEDS)[DRAW]
     base = header["jobs"][0]
     jobs = [

@@ -23,6 +23,14 @@ LOCK = "H2.triple-lock.json"
 RAW = "H2.triple.json"
 SCORE = "H2.triple-score.json"
 
+# (basis, convergence profile). Tight repeats also exchange and rotate the molecules.
+MODES = {
+    "dz": ("dz", "main"),
+    "tz": ("tz", "main"),
+    "tight": ("tz", "tight"),
+    "dz_tight": ("dz", "tight"),
+}
+
 
 def design():
     old, results, _ = score.hydrogen_excitation()
@@ -133,8 +141,8 @@ def peak():
 def fragment(atoms, cfg, mode, deadline):
     from pyscf import ao2mo, cc, gto, scf
 
-    key = "dz" if mode == "dz" else "tz"
-    scf_tol, grad, energy, amplitude, tol = cfg["tolerances"]["tight" if mode == "tight" else "main"]
+    key, profile = MODES[mode]
+    scf_tol, grad, energy, amplitude, tol = cfg["tolerances"][profile]
     mol = gto.M(atom=atoms, basis=cfg["basis"][key], unit="Angstrom", verbose=0, max_memory=2800)
     n = mol.nao
     check(n == cfg["orbitals"][key] and mol.nelectron in (2, 4), "wrong orbital space")
@@ -189,7 +197,18 @@ def calculate(path, spent):
     return run_jobs(path, spent, protocol(), LOCK, "fchem.h2.triple.v1")
 
 
-def run_jobs(path, spent, cfg, lock, schema, before_job=None):
+def fragments(cfg, job):
+    """Actual Angstrom inputs in solver order, including both labelled counterpoise fragments."""
+    mode, i, r = job
+    pos = stretch.geometry(cfg["orientations"][i], r, cfg["bond_A"], cfg["bond_A"])
+    for a, b in (("H", "ghost-H"), ("ghost-H", "H"), ("H", "H")):
+        atoms = list(zip((a, a, b, b), pos, strict=True))
+        if MODES[mode][1] == "tight":
+            atoms = [(s, np.roll(x, 1)) for s, x in atoms[2:] + atoms[:2]]
+        yield atoms
+
+
+def run_jobs(path, spent, cfg, lock, schema, before_job=None, *, record_geometry=False):
     """Execute a pinned schedule. A forecast can be sealed between two jobs."""
     import pyscf
     from pyscf import lib
@@ -221,14 +240,14 @@ def run_jobs(path, spent, cfg, lock, schema, before_job=None):
             before_job(job, rows)
         tick = time.monotonic()
         check(tick < end - 100, "insufficient time for another geometry")
-        mode, i, r = job
-        pos = stretch.geometry(cfg["orientations"][i], r, cfg["bond_A"], cfg["bond_A"])
         states = []
-        for a, b in (("H", "ghost-H"), ("ghost-H", "H"), ("H", "H")):
-            atoms = list(zip((a, a, b, b), pos, strict=True))
-            if mode == "tight":
-                atoms = [(s, np.roll(x, 1)) for s, x in atoms[2:] + atoms[:2]]
-            states.append(fragment(atoms, cfg, mode, end))
+        for atoms in fragments(cfg, job):
+            if record_geometry:
+                positions = [[symbol, *xyz.tolist()] for symbol, xyz in atoms]
+            state = fragment(atoms, cfg, job[0], end)
+            if record_geometry:
+                state["atoms_A"] = positions
+            states.append(state)
             gc.collect()
             check(time.monotonic() < end and peak() < cfg["max_MiB"], "fragment budget")
         rows.append({"job": job, "hartree": states, "wall_s": time.monotonic() - tick, "peak_MiB": peak()})

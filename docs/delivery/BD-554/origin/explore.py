@@ -11,6 +11,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bond_check
+import exterior
+import exterior_angles
+import exterior_check
+import exterior_contrast
+import exterior_gas
+import exterior_grid
+import exterior_inputs
+import exterior_omit
+import exterior_paired
+import exterior_precision
+import exterior_rank
 import fluid
 import forecast
 import gas_support
@@ -22,6 +33,9 @@ import pressure
 import score
 import stretch_paths
 import stretch_relax
+import tail_design
+import tail_minimum
+import tail_resolution
 import tilt
 import tilt_check
 import triple
@@ -29,6 +43,13 @@ import triple_check
 import twist
 import virial
 import well_paths
+import window_anchor
+import window_blend
+import window_check
+import window_drivers
+import window_noise
+import window_orient
+import window_paths
 from study import check, read_json, refusal
 
 
@@ -812,6 +833,352 @@ def triple_series():
     }
 
 
+def precision_series(design, plan, study, inputs):
+    """Keep the conditional repeat exercise separate from the scored electronic run."""
+    expected = (exterior.LOCK, exterior.RAW, exterior.SCORE, exterior_gas.ARCHIVE, exterior_inputs.ARCHIVE)
+    check(
+        design["schema"] == "fchem.h2.exterior-precision.v1"
+        and design["dry_only"] is design["numerical_only"] is design["post_reveal"] is True
+        and design["executed"] is design["admitted"] is design["writes_to_chemdb"] is False
+        and design["colour"] == "Estimated"
+        and design["grants"] == []
+        and design["original_forecast_passed"] is study["passed"] is False
+        and design["sources"] == {k: score.DIAGNOSTICS[k] for k in expected}
+        and design["proposed"]["limits"] == plan["limits"],
+        "inconsistent conditional repeat design",
+    )
+    target = [x for x in inputs["groups"] if x["r_A"] == 6.70]
+    check(
+        len(target) == 1
+        and design["leverage"] == exterior_precision.leverage(plan, target[0], study["controls"]["noise_K"]),
+        "conditional ranges do not reproduce the original miss",
+    )
+    return design["leverage"]
+
+
+def exterior_series():
+    """Require matched energy, sign, radial and numerical control records before showing any band."""
+    plan = exterior.protocol()
+    study = exterior_check.archived()
+    gas = score.load_diagnostic(exterior_gas.ARCHIVE)
+    stress = score.load_diagnostic(exterior_grid.ARCHIVE)
+    omission = score.load_diagnostic(exterior_omit.ARCHIVE)
+    paired = score.load_diagnostic(exterior_paired.ARCHIVE)
+    rank = score.load_diagnostic(exterior_rank.ARCHIVE)
+    contrast = score.load_diagnostic(exterior_contrast.ARCHIVE)
+    angles = score.load_diagnostic(exterior_angles.ARCHIVE)
+    for data in (gas, stress, omission, paired, rank, contrast, angles):
+        check(
+            data["colour"] == "Estimated"
+            and data["admitted"] is data["writes_to_chemdb"] is False
+            and data["grants"] == []
+            and data["post_reveal"] is data["numerical_only"] is True
+            and data["unit"] == "cm3/mol"
+            and all(score.DIAGNOSTICS[k] == v for k, v in data["sources"].items())
+            and [row["T_K"] for row in data["rows"]] == plan["T_K"],
+            "inconsistent exterior studies",
+        )
+    check(
+        study["usable"] is True
+        and all(
+            x["sources"][gas_support.ARCHIVE] == score.DIAGNOSTICS[gas_support.ARCHIVE]
+            for x in (gas, stress, omission)
+        )
+        and paired["sources"][exterior_omit.ARCHIVE] == score.DIAGNOSTICS[exterior_omit.ARCHIVE]
+        and rank["sources"][exterior_paired.ARCHIVE] == score.DIAGNOSTICS[exterior_paired.ARCHIVE]
+        and rank["omitted_A"] == list(exterior.RADII[1:-1])
+        and paired["registered_after_scoring"] is rank["registered_after_scoring"] is True
+        and gas["sources"][exterior.SCORE] == score.DIAGNOSTICS[exterior.SCORE]
+        and stress["sources"][exterior.SCORE] == score.DIAGNOSTICS[exterior.SCORE]
+        and omission["sources"][exterior_grid.ARCHIVE] == score.DIAGNOSTICS[exterior_grid.ARCHIVE]
+        and gas["pose_forecast_passed"] is study["passed"]
+        and gas["radii_A"] == list(exterior.RADII)
+        and stress["sources"][exterior_gas.ARCHIVE] == score.DIAGNOSTICS[exterior_gas.ARCHIVE]
+        and gas["ranges_A"] == {key: list(v) for key, v in exterior_gas.BANDS.items()}
+        and study["controls"]["noise_K"] >= plan["limits"]["noise_floor_K"],
+        "unresolved exterior controls or integration boundaries",
+    )
+    check(
+        contrast["registered_after_scoring"] is True
+        and contrast["original_forecast_passed"] is study["passed"]
+        and contrast["sources"][exterior_gas.ARCHIVE] == score.DIAGNOSTICS[exterior_gas.ARCHIVE]
+        and contrast["coefficients"] == exterior_contrast.contrast(study, plan)
+        and all(
+            abs(row[name]["interpolated"] - before[name]["scaled"]["bands"]["far"]["signed"]) < 1e-10
+            for row, before in zip(contrast["rows"], gas["rows"], strict=True)
+            for name in gas_support.MODELS
+        ),
+        "incompatible outer-shell comparison",
+    )
+    check(
+        angles["registered_after_scoring"] is True
+        and angles["original_forecast_passed"] is study["passed"]
+        and angles["sources"][exterior_contrast.ARCHIVE] == score.DIAGNOSTICS[exterior_contrast.ARCHIVE]
+        and angles["weights"][0] == gas["weights"]
+        and len(angles["weights"]) == 16
+        and all(len(w) == 9 and min(w) >= 0 and abs(math.fsum(w) - 1) < 1e-12 for w in angles["weights"])
+        and all(
+            abs(
+                math.fsum(
+                    w * p[field]
+                    for w, p in zip(angles["weights"][j], contrast["coefficients"]["poses"], strict=True)
+                )
+                - value
+            )
+            < 1e-10
+            for field, value, j in zip(
+                ("difference", "difference", "low", "high"),
+                angles["direct"]["nominal"] + angles["direct"]["joint"],
+                angles["direct"]["witnesses"],
+                strict=True,
+            )
+        ),
+        "inconsistent angular extrema",
+    )
+    inputs = score.load_diagnostic(exterior_inputs.ARCHIVE)
+    check(
+        inputs["registered_after_scoring"] is True
+        and inputs["forecast_passed"] is study["passed"]
+        and inputs["sources"][exterior.SCORE] == score.DIAGNOSTICS[exterior.SCORE]
+        and [x["r_A"] for x in inputs["groups"]] == [x["r_A"] for x in study["radii"]],
+        "inconsistent post-reveal sensitivity",
+    )
+    design = precision_series(score.load_diagnostic(exterior_precision.ARCHIVE), plan, study, inputs)
+    return {
+        "study": study,
+        "inputs": inputs,
+        "precision": design,
+        "repeat_ranges": exterior_precision.angular_leverage(plan, design, angles),
+        "contrast": contrast,
+        "angles": angles,
+        "gas": gas,
+        "stress": stress,
+        "omission": omission,
+        "paired": paired,
+        "rank": rank,
+        "limits": plan["limits"],
+    }
+
+
+def reference_swaps(entry):
+    """Only the paired ordering, its step test and the five order-averaged effects reach the page."""
+
+    def point(stat):
+        return [stat["mean"], stat["SE"], stat["last"]["within"]]
+
+    key = "outer_minus_inner"
+    return {
+        "effects": [point(v["contribution"][key]) for v in entry["terms"].values()],
+        "change": point(entry["change"][key]),
+        "cases": [point(v) for v in entry["orderings"]],
+    }
+
+
+def tail_series(design, precision):
+    """Display only the two conditional designs, with their original decisions and common inputs."""
+    for row, module in ((design, tail_design), (precision, tail_resolution)):
+        check(
+            hashlib.sha256(tilt.encode(row)).hexdigest() == score.DIAGNOSTICS[module.ARCHIVE]
+            and row["post_reveal"] is row["numerical_only"] is row["dry_only"] is True
+            and not any(
+                row[k]
+                for k in ("executed", "original_forecast_passed", "writes_to_chemdb", "admitted", "grants")
+            )
+            and row["sources"] == {k: score.DIAGNOSTICS[k] for k in module.SOURCES},
+            "unverified tail design",
+        )
+    chosen, history = design["chosen"], design["history"]
+    check(
+        design["passed"]
+        and not design["last_gap_prediction_passed"]
+        and chosen["r_A"] == 5.74
+        and len(history) == 6
+        and all(not row["compatible"] for row in history)
+        and design["limits"]["common_K"] == precision["endpoint_K"] == 20e-6
+        and design["limits"]["hypothetical_K"] == precision["target_K"] == 5e-6
+        and design["limits"]["pad_K"] == precision["pad_K"] == 1e-12
+        and precision["all_historical_columns_rejected"]
+        and not precision["passed"]
+        and len(precision["tests"]) == 9
+        and [k for k, v in precision["tests"].items() if not v] == ["inset_separate"]
+        and precision["constant_poses"] == [8]
+        and precision["pose"] == 4,
+        "missing tail comparisons or changed registered outcomes",
+    )
+    pose = precision["poses"][precision["pose"] - 1]
+    mean = precision["least_favorable"]
+    contacts = [
+        [group["r_A"], group["angular"]["contact_K"], group["column"]["contact_K"]]
+        for group in precision["triplets"]
+    ]
+    check(
+        len(contacts) == 2
+        and all(
+            group[key]["separated"]
+            == (2 * (group[key]["contact_K"] - precision["target_K"]) > precision["pad_K"])
+            for group in precision["triplets"]
+            for key in ("angular", "column")
+        )
+        and [group["angular"]["separated"] for group in precision["triplets"]] == [True, False],
+        "inconsistent three-distance resolution",
+    )
+    return {
+        "ranges": {k: chosen["models"][k]["reported_range_K"] for k in tail_design.MODELS},
+        "historical": [
+            [row["r_A"], *(len(row["models"][k]["rejected_poses"]) for k in tail_design.MODELS)]
+            for row in history
+        ],
+        "pad": precision["pad_K"],
+        "equal": [mean["equal"]["contact_K"], pose["equal"]["contact_K"]],
+        "contacts": [
+            [
+                [precision["single"]["r_A"]],
+                precision["single"]["angular_contact_K"],
+                precision["single"]["column_contact_K"],
+            ],
+            *contacts,
+            [[], mean["fixed"]["contact_K"], pose["fixed"]["contact_K"]],
+        ],
+    }
+
+
+def minimum_series(record):
+    """Keep information about the preset pair distinct from the grid optima."""
+    check(
+        hashlib.sha256(tilt.encode(record)).hexdigest() == score.DIAGNOSTICS[tail_minimum.ARCHIVE]
+        and record["sources"] == {k: score.DIAGNOSTICS[k] for k in tail_minimum.SOURCES}
+        and record["dry_only"] is record["numerical_only"] is record["post_reveal"] is True
+        and record["all_historical_columns_rejected"]
+        and not any(
+            record[k]
+            for k in (
+                "executed",
+                "admitted",
+                "grants",
+                "writes_to_chemdb",
+                "inset_prediction_passed",
+                "original_forecast_passed",
+            )
+        )
+        and record["minimum_distances"] == {"column": 2, "angular": 3}
+        and record["planned"]["column"]["r_A"] == record["planned"]["angular"]["r_A"] == [5.74, 6.69]
+        and record["pose"] == 4
+        and record["continuous"]["angular_upper_K"] < record["target_K"]
+        and record["planned"]["column"]["separated"]
+        and not record["planned"]["angular"]["separated"],
+        "unverified minimum-distance comparison",
+    )
+    planned, grid = record["planned"], record["grid"]
+    return {
+        "pair": [planned["column"]["r_A"], planned["angular"]["contact_K"], planned["column"]["contact_K"]],
+        "poses": record["sufficient_poses"],
+        "counts": record["minimum_distances"],
+        "pairs": record["pairs_tested"],
+        "above": grid["column"]["above"],
+        "best": grid["column"]["best"]["r_A"],
+        "threshold": grid["column"]["best"]["contact_K"],
+    }
+
+
+def quantum_range():
+    """Keep the perturbation separate from the earlier full-range DZ gas calculation."""
+    primary = window_check.archived()
+    blends = window_blend.archived()
+    replacements = window_drivers.archived()
+    sensitivity = window_noise.archived()
+    origins = score.load_diagnostic(window_anchor.ARCHIVE)
+    angular = window_orient.verify(
+        score.load_diagnostic(window_orient.ARCHIVE), score.load_diagnostic(window_paths.RAW)
+    )
+    check(
+        primary["pose_forecast_passed"] is False
+        and primary["control_values"] == 288
+        and blends["passed"] is False
+        and blends["tests"]
+        == {
+            "uniform": {"tested": 9, "passed": 9},
+            "last_gap": {"tested": 1, "passed": 0},
+            "dominates": {"tested": 72, "passed": 72},
+        }
+        and origins["tests"] == window_anchor.tests(origins["rows"])
+        and origins["sources"]
+        == {
+            k: score.DIAGNOSTICS[k]
+            for k in (window_paths.LOCK, window_paths.RAW, window_noise.ARCHIVE, exterior_gas.ARCHIVE)
+        }
+        and origins["admitted"] is origins["writes_to_chemdb"] is False
+        and origins["grants"] == []
+        and origins["colour"] == "Estimated"
+        and origins["post_reveal"] is origins["numerical_only"] is True
+        and origins["unit"] == sensitivity["unit"] == primary["unit"] == blends["unit"] == "cm3/mol",
+        "incompatible finite-range quantum comparisons",
+    )
+    rows = []
+    for p, s, a, angle, swap, blend in zip(
+        primary["rows"],
+        sensitivity["rows"],
+        origins["rows"],
+        angular["rows"],
+        replacements["rows"],
+        blends["rows"],
+        strict=True,
+    ):
+        check(
+            p["T_K"] == s["T_K"] == a["T_K"] == angle["T_K"] == swap["T_K"] == blend["T_K"],
+            "different path temperatures",
+        )
+        row = {
+            "T_K": p["T_K"],
+            "swaps": {k: reference_swaps(swap[k]) for k in exterior_gas.METHODS},
+            "knots": blends["knots_A"],
+            "limits": blends["limits"],
+        }
+        for model in window_paths.MODELS:
+            envelope = blend[model]["envelope"]
+            row[model] = {
+                "blend": {
+                    key: envelope[key]
+                    for key in ("mean", "SE", "step", "node_cost", "node_step_cost", "joint")
+                }
+            }
+            for method in exterior_gas.METHODS:
+                case = p[model][method]["scenarios"]["signed"]
+                stats = s[model][method]
+                raw = a[model][method]
+                angular_case = angle[model][method]
+                variants = angular_case["variants"]
+                for key, ref in (
+                    ("controlled", case["quantum"]["outer_minus_inner"]),
+                    ("direct", raw["direct"]),
+                    ("anchor", raw["first"]),
+                    ("controlled", variants["CC"]["estimate"]["outer_minus_inner"]),
+                    ("controlled", swap[method]["orderings"][0 if model == "native" else 31]),
+                ):
+                    check(
+                        all(abs(stats[key][k] - ref[k]) < 1e-12 for k in ("mean", "SE")),
+                        "unpaired origin or sensitivity statistic",
+                    )
+                row[model][method] = {
+                    "classical": case["classical"],
+                    "angles": {
+                        key: {
+                            qty: [v[qty]["outer_minus_inner"][k] for k in ("mean", "SE")]
+                            for qty in ("estimate", "shift")
+                        }
+                        for key, v in variants.items()
+                    },
+                    "interaction": angular_case["interaction"]["outer_minus_inner"]["mean"],
+                    "quantum": {k: [v["mean"], v["SE"]] for k, v in case["quantum"].items()},
+                    "lower": stats["controlled"]["lower_margin"],
+                    "order": stats["controlled"]["status"],
+                    "raw": {k: [raw[k]["mean"], raw[k]["SE"]] for k in ("direct", "first", "cyclic")},
+                    "flows": {k: v["mean"] for k, v in raw["flows"].items()},
+                    "corner": (raw["substitution"]["target"] if "substitution" in raw else None),
+                }
+        rows.append(row)
+    return rows
+
+
 def sixth_series():
     lock, result, gas = score.hydrogen_six()
     rows = []
@@ -1036,6 +1403,12 @@ if __name__ == "__main__":
         data["triple"] = triple_series()
         data["tilt"] = {**tilt_check.archived(), "limits": tilt.protocol()["limits"]}
         data["support"] = score.load_diagnostic(gas_support.ARCHIVE)
+        data["exterior"] = exterior_series()
+        data["quantum_range"] = quantum_range()
+        data["tail_design"] = tail_series(
+            score.load_diagnostic(tail_design.ARCHIVE), score.load_diagnostic(tail_resolution.ARCHIVE)
+        )
+        data["tail_minimum"] = minimum_series(score.load_diagnostic(tail_minimum.ARCHIVE))
         check(
             data["support"]["forecast_sha256"] == score.FROZEN
             and all(score.DIAGNOSTICS[k] == v for k, v in data["support"]["sources"].items()),

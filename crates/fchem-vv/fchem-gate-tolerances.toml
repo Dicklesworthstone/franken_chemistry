@@ -364,6 +364,14 @@ history = [
   { change = "initial", phase = "M0", bead = "BD-019.06", evidence = "xtask/tests/g_sub_liveness.rs" },
 ]
 
+[gate."G-DATA-15"]                      # exact recipe compilation, §31.5 and §31.6 (§50.1; BD-041.09)
+semantics = "exact"
+quantity  = "planted_recipes_compiled_or_worked_example_values_not_reproduced_exactly"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-075.13", evidence = "crates/fchem-formulation/tests/g_data_15.rs" },
+]
+
 [gate."G-ID-92"]                        # isotope-conditional molar mass, three arms (§13.5, §50.1; BD-551.05)
 semantics = "exact"
 quantity  = "enriched_lots_priced_shared_isotope_claims_or_kver_batch_value_renderings_accepted"

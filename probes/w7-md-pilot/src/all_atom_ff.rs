@@ -31,6 +31,11 @@ pub const SAGE_COULOMB_14_SOURCE: &str = "0.8333333333";
 /// Expected authoritative OpenFF Sage 2.1.0 1-4 LJ scale string (`§17.1`).
 pub const SAGE_LJ_14_SOURCE: &str = "0.5";
 
+/// Recorded BLAKE3 digest of `openff-2.1.0.offxml` in `openforcefield/openff-forcefields`
+/// (`fc-bd-001-q9yo9`, `FW-67.03`).
+pub const SAGE_210_OFFXML_BLAKE3: &str =
+    "b3:c2cb071a6be154ebdbae16d2ff8a0856f41fe188460e327c9108af1473d83874";
+
 /// Boltzmann constant in `kcal / (mol * K)` matching the all-atom unit convention.
 pub const KB_KCAL_PER_MOL_K: f64 = 0.001_987_204_258_640_83;
 
@@ -101,11 +106,17 @@ pub struct FourierTorsionParams {
     pub phase_deg: f64,
 }
 
-/// Parsed dev-only OpenFF Sage all-atom force-field fixture (`BD-188.03`).
+/// Parsed dev-only OpenFF Sage all-atom force-field fixture (`BD-188.03`, `fc-bd-001-q9yo9`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AllAtomForceField {
     pub ff_ref: AllAtomForceFieldRef,
     pub scale_14: ScaleFactors14,
+    pub source_file: Option<String>,
+    pub source_offxml_blake3: Option<String>,
+    pub parameter_ids: BTreeMap<String, String>,
+    pub rmin_half_angstrom: BTreeMap<String, f64>,
+    pub fourier_source_k_idivf: BTreeMap<String, (f64, f64)>,
+    pub test_value_labels: BTreeMap<String, String>,
     pub atom_types: BTreeMap<String, AtomType>,
     pub bonds: BTreeMap<String, HarmonicBondParams>,
     pub angles: BTreeMap<String, HarmonicAngleParams>,
@@ -239,6 +250,8 @@ impl AllAtomForceField {
         let units = req_str(meta, "units")?;
         let coulomb_14_str = req_str(meta, "coulomb_14")?;
         let lj_14_str = req_str(meta, "lj_14")?;
+        let source_file = opt_str(meta, "source_file")?;
+        let source_offxml_blake3 = opt_str(meta, "source_blake3")?;
 
         let licence = match provenance.as_str() {
             "DevFixture" => LicenceReceipt::DevOnlyFixture {
@@ -260,6 +273,10 @@ impl AllAtomForceField {
         let coulomb_14 = SourceScaleFactor::from_source_string("coulomb_14", coulomb_14_str)
             .map_err(|e| ParamError::Parse(e.to_string()))?;
 
+        let mut parameter_ids = BTreeMap::new();
+        let mut rmin_half_angstrom = BTreeMap::new();
+        let mut fourier_source_k_idivf = BTreeMap::new();
+        let mut test_value_labels = BTreeMap::new();
         let mut atom_types = BTreeMap::new();
         let mut bonds = BTreeMap::new();
         let mut angles = BTreeMap::new();
@@ -267,7 +284,16 @@ impl AllAtomForceField {
         let mut rb_torsions = BTreeMap::new();
 
         for (sec_name, kv) in &sections {
+            if let Some(pid) = opt_str(kv, "parameter_id")? {
+                parameter_ids.insert(sec_name.clone(), pid);
+            }
             if let Some(name) = sec_name.strip_prefix("atom_type.") {
+                if let Some(rmin) = opt_f64(kv, "rmin_half_angstrom")? {
+                    rmin_half_angstrom.insert(name.to_owned(), rmin);
+                }
+                if let Some(lbl) = opt_str(kv, "charge_source")? {
+                    test_value_labels.insert(format!("{sec_name}.charge_e"), lbl);
+                }
                 atom_types.insert(
                     name.to_owned(),
                     AtomType {
@@ -302,6 +328,11 @@ impl AllAtomForceField {
                 let periodicity = per_raw.parse::<u32>().map_err(|e| {
                     ParamError::Parse(format!("invalid periodicity `{per_raw}`: {e}"))
                 })?;
+                if let (Some(k_src), Some(idivf)) =
+                    (opt_f64(kv, "k_source_kcal_mol")?, opt_f64(kv, "idivf")?)
+                {
+                    fourier_source_k_idivf.insert(name.to_owned(), (k_src, idivf));
+                }
                 fourier_torsions.insert(
                     name.to_owned(),
                     FourierTorsionParams {
@@ -311,6 +342,9 @@ impl AllAtomForceField {
                     },
                 );
             } else if let Some(name) = sec_name.strip_prefix("rb_torsion.") {
+                if let Some(lbl) = opt_str(kv, "source")? {
+                    test_value_labels.insert(sec_name.clone(), lbl);
+                }
                 rb_torsions.insert(
                     name.to_owned(),
                     RyckaertBellemansParams {
@@ -341,6 +375,12 @@ impl AllAtomForceField {
         Ok(Self {
             ff_ref,
             scale_14: ScaleFactors14 { lj_14, coulomb_14 },
+            source_file,
+            source_offxml_blake3,
+            parameter_ids,
+            rmin_half_angstrom,
+            fourier_source_k_idivf,
+            test_value_labels,
             atom_types,
             bonds,
             angles,
@@ -398,6 +438,7 @@ impl AllAtomForceField {
 
         let ft_hcch = self.get_fourier("H-C-C-H")?;
         let ft_hcco = self.get_fourier("H-C-C-O")?;
+        let ft_hcco1 = self.fourier_torsions.get("H-C-C-O_1").copied();
         let ft_ccoh1 = self.get_fourier("C-C-O-H_1")?;
         let ft_ccoh3 = self.get_fourier("C-C-O-H_3")?;
         let ft_hcoh = self.get_fourier("H-C-O-H")?;
@@ -497,6 +538,9 @@ impl AllAtomForceField {
                     push_ft(h_c1, 0, 1, h_c2, ft_hcch);
                 }
                 push_ft(h_c1, 0, 1, 2, ft_hcco);
+                if let Some(p1) = ft_hcco1 {
+                    push_ft(h_c1, 0, 1, 2, p1);
+                }
             }
             push_ft(0, 1, 2, 8, ft_ccoh1);
             push_ft(0, 1, 2, 8, ft_ccoh3);
@@ -611,6 +655,30 @@ fn req_str(kv: &BTreeMap<String, String>, key: &str) -> Result<String, ParamErro
         .ok_or_else(|| ParamError::Parse(format!("missing required key `{key}`")))?;
     unquote_toml_string(raw)
         .map_err(|msg| ParamError::Parse(format!("key `{key}`: {msg}")))
+}
+
+fn opt_str(kv: &BTreeMap<String, String>, key: &str) -> Result<Option<String>, ParamError> {
+    match kv.get(key) {
+        Some(raw) => unquote_toml_string(raw)
+            .map(Some)
+            .map_err(|msg| ParamError::Parse(format!("key `{key}`: {msg}"))),
+        None => Ok(None),
+    }
+}
+
+fn opt_f64(kv: &BTreeMap<String, String>, key: &str) -> Result<Option<f64>, ParamError> {
+    match kv.get(key) {
+        Some(raw) => {
+            let val = raw
+                .parse::<f64>()
+                .map_err(|e| ParamError::Parse(format!("key `{key}` invalid f64 `{raw}`: {e}")))?;
+            if !val.is_finite() {
+                return Err(ParamError::Parse(format!("key `{key}` must be finite")));
+            }
+            Ok(Some(val))
+        }
+        None => Ok(None),
+    }
 }
 
 fn req_bool(kv: &BTreeMap<String, String>, key: &str) -> Result<bool, ParamError> {

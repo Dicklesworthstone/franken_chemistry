@@ -204,3 +204,52 @@ fn property_1000_seeded_histories_chen_identity_associativity_and_time_reversal(
         }
     }
 }
+
+/// FW-68.04: exercise `ExposureSignature::levy_l1_distance` with exact order-reversal symmetry,
+/// zero self-distance, and planted-wrong-output / channel-mismatch refusals.
+#[test]
+fn fw_68_04_levy_l1_distance_honest_and_planted_mismatch() {
+    let damp = seg(r(3600), 333, 85, 100, "water");
+    let bake = seg(r(1800), 373, 10, 100, "air");
+    let h_ab = ExposureHistory::new(vec![damp.clone(), bake.clone()]);
+    let h_ba = ExposureHistory::new(vec![bake, damp]);
+
+    let ch = ExposureSignature::shared_channels(&[&h_ab, &h_ba]);
+    let s_ab = ExposureSignature::from_history_on_channels(&h_ab, &ch).unwrap();
+    let s_ba = ExposureSignature::from_history_on_channels(&h_ba, &ch).unwrap();
+
+    // Honest self-distance is exact zero; order-reversed distance is strictly positive and symmetric.
+    let d_self = s_ab.levy_l1_distance(&s_ab).unwrap();
+    assert_eq!(d_self, Rational::integer(0));
+    let d_ab_ba = s_ab.levy_l1_distance(&s_ba).unwrap();
+    let d_ba_ab = s_ba.levy_l1_distance(&s_ab).unwrap();
+    assert_eq!(d_ab_ba, d_ba_ab);
+    assert!(d_ab_ba > Rational::integer(0), "order reversal must yield positive Levy L1 distance");
+
+    // Cross-check against exact upper-triangular Levy areas: since A(ba) = -A(ab), sum |A(ab)-A(ba)| == 2 * sum |A(ab)|.
+    let mut expected = Rational::integer(0);
+    for i in 0..ch.len() {
+        for j in (i + 1)..ch.len() {
+            let a = s_ab.levy_area(i, j).unwrap();
+            let abs_a = if a < Rational::integer(0) { a.checked_neg().unwrap() } else { a };
+            let two_a = abs_a.checked_add(abs_a).unwrap();
+            expected = expected.checked_add(two_a).unwrap();
+        }
+    }
+    assert_eq!(d_ab_ba, expected);
+
+    // Planted wrong outputs must fail:
+    // (a) Planted zero distance for non-commuting damp/bake reversal is rejected.
+    assert_ne!(d_ab_ba, Rational::integer(0));
+    // (b) Comparing signatures on different channel bases fails closed with HistoryMismatch.
+    let other_hist = ExposureHistory::new(vec![seg(r(600), 298, 50, 100, "ethanol")]);
+    let ch_other = ExposureSignature::shared_channels(&[&other_hist]);
+    let s_other = ExposureSignature::from_history_on_channels(&other_hist, &ch_other).unwrap();
+    let err = s_ab.levy_l1_distance(&s_other).unwrap_err();
+    match err {
+        Error::Refused(refusal) => {
+            assert_eq!(refusal.code, RefusalCode::HistoryMismatch);
+        }
+        other => panic!("expected HistoryMismatch refusal, got {other:?}"),
+    }
+}

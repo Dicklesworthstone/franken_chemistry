@@ -16,8 +16,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use w7_md_pilot::all_atom_ff::{
-    AllAtomForceField, EthanolBuildSpec, LicenceReceipt, SAGE_COULOMB_14_SOURCE, SAGE_LJ_14_SOURCE,
-    admit_all_atom_ff,
+    AllAtomForceField, EthanolBuildSpec, LicenceReceipt, SAGE_210_OFFXML_BLAKE3,
+    SAGE_COULOMB_14_SOURCE, SAGE_LJ_14_SOURCE, admit_all_atom_ff,
 };
 use w7_md_pilot::b3;
 use w7_md_pilot::bonded::{
@@ -959,4 +959,217 @@ fn all_atom_neighbour_list_parity_c1_invariance_and_hardened_edge_cases() {
             "overlapping excluded and pairs_14 must be rejected"
         );
     }
+}
+
+/// Compare every ethanol term in `ff` against the exact values and SMIRNOFF parameter IDs recorded
+/// from `openff-2.1.0.offxml` (`openforcefield/openff-forcefields`, BLAKE3
+/// `c2cb071a6be154ebdbae16d2ff8a0856f41fe188460e327c9108af1473d83874`; `fc-bd-001-q9yo9`).
+fn check_openff_sage_210_ethanol_terms(ff: &AllAtomForceField) -> Result<(), String> {
+    if ff.source_file.as_deref() != Some("openff-2.1.0.offxml") {
+        return Err(format!("unexpected source_file: {:?}", ff.source_file));
+    }
+    if ff.source_offxml_blake3.as_deref() != Some(SAGE_210_OFFXML_BLAKE3) {
+        return Err(format!(
+            "source_offxml_blake3 {:?} != expected {SAGE_210_OFFXML_BLAKE3}",
+            ff.source_offxml_blake3
+        ));
+    }
+    if ff.ff_ref.combining_rule != "Lorentz-Berthelot" {
+        return Err(format!("unexpected combining_rule: {}", ff.ff_ref.combining_rule));
+    }
+    if ff.scale_14.coulomb_14.source_decimal != SAGE_COULOMB_14_SOURCE {
+        return Err(format!("unexpected coulomb_14: {}", ff.scale_14.coulomb_14.source_decimal));
+    }
+    if ff.scale_14.lj_14.source_decimal != SAGE_LJ_14_SOURCE {
+        return Err(format!("unexpected lj_14: {}", ff.scale_14.lj_14.source_decimal));
+    }
+
+    let rmin_to_sigma = 2.0 / 2.0_f64.powf(1.0 / 6.0);
+    let check_close = |label: &str, got: f64, want: f64, tol: f64| -> Result<(), String> {
+        if (got - want).abs() <= tol {
+            Ok(())
+        } else {
+            Err(format!("{label}: got {got:.16e}, want {want:.16e} (tol {tol:.1e})"))
+        }
+    };
+    let check_pid = |sec: &str, want: &str| -> Result<(), String> {
+        match ff.parameter_ids.get(sec).map(String::as_str) {
+            Some(got) if got == want => Ok(()),
+            other => Err(format!("{sec}: parameter_id {other:?} != expected Some({want:?})")),
+        }
+    };
+
+    // 1. vdW atom types (rmin_half, derived sigma, epsilon, parameter_id, and explicit test-value charge label).
+    let expected_atoms: [(&str, &str, f64, f64); 6] = [
+        ("c_sp3_me", "n16", 1.896698071741, 0.1088406109251),
+        ("c_sp3_ch2o", "n16", 1.896698071741, 0.1088406109251),
+        ("o_oh", "n19", 1.682099169199, 0.2094735324129),
+        ("h_c", "n2", 1.48419980825, 0.01577948280971),
+        ("h_c_oh", "n3", 1.449786411317, 0.01640924602775),
+        ("h_o", "n12", 0.2999999999997, 1.232599966667e-05),
+    ];
+    for (name, pid, rmin_half, eps) in expected_atoms {
+        let sec = format!("atom_type.{name}");
+        check_pid(&sec, pid)?;
+        let got_rmin = *ff
+            .rmin_half_angstrom
+            .get(name)
+            .ok_or_else(|| format!("{sec}: missing rmin_half_angstrom"))?;
+        check_close(&format!("{sec}.rmin_half"), got_rmin, rmin_half, 1e-12)?;
+        let atom = ff
+            .atom_types
+            .get(name)
+            .ok_or_else(|| format!("{sec}: missing atom_type"))?;
+        let want_sigma = rmin_half * rmin_to_sigma;
+        check_close(&format!("{sec}.sigma_angstrom"), atom.sigma_angstrom, want_sigma, 1e-12)?;
+        check_close(&format!("{sec}.epsilon_kcal_mol"), atom.epsilon, eps, 1e-12)?;
+        let charge_lbl = ff
+            .test_value_labels
+            .get(&format!("{sec}.charge_e"))
+            .map(String::as_str);
+        if charge_lbl != Some("test-value") {
+            return Err(format!("{sec}.charge_source {charge_lbl:?} != Some(\"test-value\")"));
+        }
+    }
+
+    // 2. Harmonic bonds.
+    let expected_bonds: [(&str, &str, f64, f64); 4] = [
+        ("C-C", "b1", 1.527940216866, 419.9869268191),
+        ("C-O", "b14", 1.423822414975, 545.2782783431),
+        ("C-H", "b84", 1.090139506109, 719.6424928981),
+        ("O-H", "b88", 0.981124525388, 1069.809209734),
+    ];
+    for (name, pid, r0, k) in expected_bonds {
+        let sec = format!("bond.{name}");
+        check_pid(&sec, pid)?;
+        let bond = ff.bonds.get(name).ok_or_else(|| format!("{sec}: missing bond"))?;
+        check_close(&format!("{sec}.r0"), bond.r0_angstrom, r0, 1e-12)?;
+        check_close(&format!("{sec}.k"), bond.k_b_k_per_a2, k, 1e-9)?;
+    }
+
+    // 3. Harmonic angles.
+    let expected_angles: [(&str, &str, f64, f64); 5] = [
+        ("C-C-H", "a1", 110.0631999136, 121.1883270155),
+        ("H-C-H", "a2", 108.5839257083, 75.08254435747),
+        ("C-C-O", "a1", 110.0631999136, 121.1883270155),
+        ("H-C-O", "a1", 110.0631999136, 121.1883270155),
+        ("C-O-H", "a28", 111.9874516071, 237.851218935),
+    ];
+    for (name, pid, theta0, k) in expected_angles {
+        let sec = format!("angle.{name}");
+        check_pid(&sec, pid)?;
+        let ang = ff.angles.get(name).ok_or_else(|| format!("{sec}: missing angle"))?;
+        check_close(&format!("{sec}.theta0"), ang.theta0_deg, theta0, 1e-10)?;
+        check_close(&format!("{sec}.k"), ang.k_theta_k_per_rad2, k, 1e-9)?;
+    }
+
+    // 4. Proper Fourier torsions (checking k_source / idivf == k_kcal_mol, periodicity, phase).
+    let expected_torsions: [(&str, &str, f64, f64, u32, f64); 6] = [
+        ("H-C-C-H", "t3", 0.2516073078789, 1.0, 3, 0.0),
+        ("H-C-C-O", "t9", 0.1006464828354, 1.0, 3, 0.0),
+        ("H-C-C-O_1", "t9", 0.482791305955, 1.0, 1, 0.0),
+        ("C-C-O-H_1", "t94", 0.1222812484103, 1.0, 1, 0.0),
+        ("C-C-O-H_3", "t94", 0.4475764336372, 1.0, 3, 0.0),
+        ("H-C-O-H", "t93", 1.015112840557, 3.0, 3, 0.0),
+    ];
+    for (name, pid, k_src, idivf, per, phase) in expected_torsions {
+        let sec = format!("fourier_torsion.{name}");
+        check_pid(&sec, pid)?;
+        let (got_k_src, got_idivf) = *ff
+            .fourier_source_k_idivf
+            .get(name)
+            .ok_or_else(|| format!("{sec}: missing k_source_kcal_mol/idivf"))?;
+        check_close(&format!("{sec}.k_source"), got_k_src, k_src, 1e-12)?;
+        check_close(&format!("{sec}.idivf"), got_idivf, idivf, 1e-12)?;
+        let ft = ff
+            .fourier_torsions
+            .get(name)
+            .ok_or_else(|| format!("{sec}: missing fourier_torsion"))?;
+        check_close(&format!("{sec}.k_kcal_mol"), ft.k_kcal_mol, k_src / idivf, 1e-12)?;
+        if ft.periodicity != per {
+            return Err(format!("{sec}.periodicity {} != {per}", ft.periodicity));
+        }
+        check_close(&format!("{sec}.phase_deg"), ft.phase_deg, phase, 1e-12)?;
+    }
+
+    // 5. Backbone RB torsion is explicitly labelled as a dev test value (absent from openff-2.1.0.offxml).
+    if ff.test_value_labels.get("rb_torsion.C-C-C-C").map(String::as_str) != Some("test-value") {
+        return Err("rb_torsion.C-C-C-C must carry source = \"test-value\"".to_owned());
+    }
+    Ok(())
+}
+
+/// `fc-bd-001-q9yo9`: Verify every ethanol parameter in `fixtures/ff/openff_sage_dev.toml` matches
+/// `openff-2.1.0.offxml` (BLAKE3 `c2cb071a...83874`), non-OFFXML charges/RB torsions are explicitly
+/// labelled as test values, and planted wrong values (including legacy AMBER values) fail the check.
+#[test]
+fn fc_bd_001_q9yo9_openff_sage_210_ethanol_terms_and_planted_drift_fail() {
+    let ff = AllAtomForceField::load_from_file(&sage_fixture_path())
+        .expect("load OpenFF Sage 2.1.0 ethanol dev fixture");
+    check_openff_sage_210_ethanol_terms(&ff)
+        .expect("committed OpenFF Sage 2.1.0 fixture must match openff-2.1.0.offxml");
+
+    // Verify build_ethanol_system includes both t9 terms (n=3 and n=1) => 16 Fourier torsions/molecule.
+    let (sys, _) = ff
+        .build_ethanol_system(EthanolBuildSpec {
+            n_molecules: 1,
+            boundary: BoundaryCondition::Isolated,
+            lj_cutoff: 9.0,
+            tail_convention: TailConvention::TruncatedShifted,
+            electrostatics: Some(ElectrostaticsScheme::DirectIsolated {
+                coulomb_constant: COULOMB_KCAL_A_PER_E2,
+            }),
+            temp_k: 0.0,
+            seed: 99,
+        })
+        .expect("build 1-ethanol molecule");
+    assert_eq!(sys.topology.fourier_torsions.len(), 16);
+
+    // Planted wrong values must fail verification:
+    // (a) Planted legacy AMBER C-C bond (1.526 A, 620 kcal/mol/A^2 instead of Sage b1).
+    let mut planted_bond = ff.clone();
+    planted_bond.bonds.get_mut("C-C").unwrap().r0_angstrom = 1.526;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_bond).is_err());
+
+    let mut planted_bond_k = ff.clone();
+    planted_bond_k.bonds.get_mut("C-C").unwrap().k_b_k_per_a2 = 620.0;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_bond_k).is_err());
+
+    // (b) Planted legacy AMBER sp3 C vdW (sigma 3.39967 / eps 0.1094 instead of Sage n16).
+    let mut planted_vdw = ff.clone();
+    planted_vdw.atom_types.get_mut("c_sp3_me").unwrap().sigma_angstrom = 3.39967;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_vdw).is_err());
+
+    let mut planted_eps = ff.clone();
+    planted_eps.atom_types.get_mut("o_oh").unwrap().epsilon = 0.2104;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_eps).is_err());
+
+    // (c) Planted wrong angle C-O-H (108.50 deg instead of Sage a28 111.987 deg).
+    let mut planted_angle = ff.clone();
+    planted_angle.angles.get_mut("C-O-H").unwrap().theta0_deg = 108.50;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_angle).is_err());
+
+    // (d) Planted wrong torsion idivf-omitted k on H-C-O-H (t93 raw 1.0151 instead of k/3).
+    let mut planted_torsion = ff.clone();
+    planted_torsion.fourier_torsions.get_mut("H-C-O-H").unwrap().k_kcal_mol = 1.015112840557;
+    assert!(check_openff_sage_210_ethanol_terms(&planted_torsion).is_err());
+
+    // (e) Planted wrong parameter_id, wrong OFFXML BLAKE3, and missing test-value label.
+    let mut planted_pid = ff.clone();
+    planted_pid.parameter_ids.insert("bond.C-C".to_owned(), "b2".to_owned());
+    assert!(check_openff_sage_210_ethanol_terms(&planted_pid).is_err());
+
+    let mut planted_hash = ff.clone();
+    planted_hash.source_offxml_blake3 = Some("b3:0000000000000000000000000000000000000000000000000000000000000000".to_owned());
+    assert!(check_openff_sage_210_ethanol_terms(&planted_hash).is_err());
+
+    let mut planted_label = ff.clone();
+    planted_label.test_value_labels.remove("rb_torsion.C-C-C-C");
+    assert!(check_openff_sage_210_ethanol_terms(&planted_label).is_err());
+
+    let mut planted_charge_label = ff.clone();
+    planted_charge_label
+        .test_value_labels
+        .remove("atom_type.o_oh.charge_e");
+    assert!(check_openff_sage_210_ethanol_terms(&planted_charge_label).is_err());
 }

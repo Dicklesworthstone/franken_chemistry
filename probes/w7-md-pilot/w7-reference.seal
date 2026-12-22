@@ -1,0 +1,15 @@
+# Pre-run digest seal for probes/w7-md-pilot/w7-reference.toml (BD-120.01; §17.3; §50.0; D1P-025).
+# Recorded strictly before any G-RUNG-07 production density run; ledger entry ingested into
+# fchem-ledger at BD-142. Any post-seal edit or band widening is refused.
+
+[seal]
+schema = "fchem.w7-reference-seal.v1"
+bead = "BD-120.01"
+reference_file = "w7-reference.toml"
+reference_blake3 = "b3:f8b9a4e26a90c9a3516a2016dee400ee8103d74a4c29575c03c9ac947f1e83a3"
+density_kg_m3 = 769.87
+band_half_width_kg_m3 = 0.31
+band_lower_kg_m3 = 769.56
+band_upper_kg_m3 = 770.18
+sealed_before_run = true
+ledger_ingestion = "BD-142"

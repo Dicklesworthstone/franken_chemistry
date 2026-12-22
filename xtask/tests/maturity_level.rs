@@ -88,8 +88,8 @@ fn bd024_01_schema_names_fields_and_levels_verbatim() {
     }
     assert!(rf.is_empty() && df.is_empty());
     assert_eq!(
-        entries, 0,
-        "committed with no entries: each capability's bead populates it"
+        entries, 6,
+        "only the six exact kernels have entries (BD-075.13; m0_exit_claims.rs names them)"
     );
     for name in VERBATIM {
         assert!(

@@ -1,6 +1,7 @@
 """Conditional melting estimates for straight chains, with parity-matched references."""
 import re
 from dataclasses import dataclass
+from itertools import combinations
 from math import exp, fsum, hypot, isfinite, log, sqrt
 
 from liquidus import Groups, dot, liquidus
@@ -598,6 +599,19 @@ def groups(smiles, *, exploratory=False):
             "(=O)O": {"CH3": 1, "CH2": n-2, "COOH": 1}}[suffix]
 
 
+def reference_geometry(n, counts):
+    """Same distance limits for one explicit anchor, an explicit pair and the library selector."""
+    distances = [abs(n - i) for i in counts]
+    return min(distances) <= 6 and max(distances) <= 8 and max(counts) - min(counts) <= 4
+
+
+def nearest_pair(n, available):
+    """Among admissible pairs minimize the farther distance, then the nearer. Prefer shorter chains."""
+    ordered = sorted(set(available) - {n}, key=lambda i: (abs(n - i), i))
+    pairs = (pair for pair in combinations(ordered, 2) if reference_geometry(n, pair))
+    return min(pairs, default=None, key=lambda pair: (abs(n - pair[1]), abs(n - pair[0]), *pair))
+
+
 def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5):
     """Use one fixed offset or interpolate the reciprocal temperature gap with two anchors."""
     n, family = chain(smiles, exploratory=exploratory)
@@ -612,9 +626,7 @@ def melting(smiles, references_K, *, exploratory=False, reference_error_K=0.5):
               "reference family, parity or temperature mismatch", fix)
         values[count] = t
     counts = sorted(values)
-    distances = [abs(n - i) for i in counts]
-    check(min(distances) <= 6 and max(distances) <= 8 and counts[-1] - counts[0] <= 4,
-          "references too remote", fix)
+    check(reference_geometry(n, counts), "references too remote", fix)
     if len(counts) == 1:
         scale = (counts[0] + OFFSET) / (n + OFFSET)
 

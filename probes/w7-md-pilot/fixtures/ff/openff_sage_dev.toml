@@ -1,6 +1,12 @@
-# Dev-only OpenFF Sage 2.1.0 all-atom force-field subset fixture (BD-188.03; INV-RUNG-15; OPEN-OWN-13(a)).
+# Dev-only OpenFF Sage 2.1.0 all-atom force-field subset fixture (BD-188.03; INV-RUNG-15; OPEN-OWN-13(a); fc-bd-001-q9yo9).
 # NEVER shipped, NEVER packed into fchem-packs; produces "verification only" receipts exclusively.
 # 1-4 scaling factors are stored verbatim as OpenFF Sage's own decimal strings and MUST NEVER be retyped (§17.1; PD-169).
+# Ethanol vdW, bond, angle, and proper-torsion terms are transcribed verbatim from `openff-2.1.0.offxml`
+# in `openforcefield/openff-forcefields` (BLAKE3 `c2cb071a6be154ebdbae16d2ff8a0856f41fe188460e327c9108af1473d83874`),
+# with `sigma_angstrom = 2 * rmin_half_angstrom / 2^(1/6)` and `k_kcal_mol = k_source_kcal_mol / idivf`.
+# Partial charges (`charge_e`) and the Ryckaert-Bellemans backbone torsion (`[rb_torsion.C-C-C-C]`) are NOT given as
+# fixed table values in `openff-2.1.0.offxml` (which uses `ToolkitAM1BCC` charges and Fourier proper torsions `t2`)
+# and are explicitly labelled `test-value`.
 
 [meta]
 id = "openff-2.1.0-sage-dev-subset"
@@ -11,120 +17,176 @@ shippable = false
 receipt_label = "verification only"
 licence_posture = "CC-BY-4.0 (OpenFF Sage 2.1.0 per B7; dev-only probe fixture, INV-RUNG-15, OPEN-OWN-13(a), never shipped or packed)"
 citation = "Boothroyd, S. et al., Development and Benchmarking of Open Force Field 2.0.0: The Sage Small Molecule Force Field, J. Chem. Theory Comput. 19, 3251-3275 (2023), DOI: 10.1021/acs.jctc.3c00039"
+source_repo = "openforcefield/openff-forcefields"
+source_file = "openff-2.1.0.offxml"
+source_blake3 = "b3:c2cb071a6be154ebdbae16d2ff8a0856f41fe188460e327c9108af1473d83874"
 combining_rule = "Lorentz-Berthelot"
 units = "length=A,energy=kcal/mol,mass=amu,charge=e,time=AKMA(48.88821291fs)"
 coulomb_14 = "0.8333333333"
 lj_14 = "0.5"
 
-# Nonbonded Lennard-Jones 12-6 + partial-charge atom types (length in A, epsilon in kcal/mol, mass in amu, charge in e).
+# Nonbonded Lennard-Jones 12-6 atom types from `openff-2.1.0.offxml` (`vdW`, `sigma = 2 * rmin_half / 2^(1/6)`).
+# Partial charges (`charge_e`) are neutral-ethanol test values (`charge_source = "test-value"`), not OFFXML table entries.
 [atom_type.c_sp3_me]
+parameter_id = "n16"
 element = "C"
 mass_amu = 12.011
-sigma_angstrom = 3.39967
-epsilon_kcal_mol = 0.1094
+rmin_half_angstrom = 1.896698071741
+sigma_angstrom = 3.3795317616266205
+epsilon_kcal_mol = 0.1088406109251
 charge_e = -0.1800
+charge_source = "test-value"
 
 [atom_type.c_sp3_ch2o]
+parameter_id = "n16"
 element = "C"
 mass_amu = 12.011
-sigma_angstrom = 3.39967
-epsilon_kcal_mol = 0.1094
+rmin_half_angstrom = 1.896698071741
+sigma_angstrom = 3.3795317616266205
+epsilon_kcal_mol = 0.1088406109251
 charge_e = 0.1450
+charge_source = "test-value"
 
 [atom_type.o_oh]
+parameter_id = "n19"
 element = "O"
 mass_amu = 15.999
-sigma_angstrom = 3.06647
-epsilon_kcal_mol = 0.2104
+rmin_half_angstrom = 1.682099169199
+sigma_angstrom = 2.9971599872486374
+epsilon_kcal_mol = 0.2094735324129
 charge_e = -0.6830
+charge_source = "test-value"
 
 [atom_type.h_c]
+parameter_id = "n2"
 element = "H"
 mass_amu = 1.008
-sigma_angstrom = 2.64953
-epsilon_kcal_mol = 0.0157
+rmin_half_angstrom = 1.48419980825
+sigma_angstrom = 2.6445434132681247
+epsilon_kcal_mol = 0.01577948280971
 charge_e = 0.0600
+charge_source = "test-value"
 
 [atom_type.h_c_oh]
+parameter_id = "n3"
 element = "H"
 mass_amu = 1.008
-sigma_angstrom = 2.47135
-epsilon_kcal_mol = 0.0157
+rmin_half_angstrom = 1.449786411317
+sigma_angstrom = 2.5832257108391961
+epsilon_kcal_mol = 0.01640924602775
 charge_e = 0.0600
+charge_source = "test-value"
 
 [atom_type.h_o]
+parameter_id = "n12"
 element = "H"
 mass_amu = 1.008
-sigma_angstrom = 0.50000
-epsilon_kcal_mol = 0.0001
+rmin_half_angstrom = 0.2999999999997
+sigma_angstrom = 0.53453923088366906
+epsilon_kcal_mol = 1.232599966667e-05
 charge_e = 0.4180
+charge_source = "test-value"
 
-# Harmonic bonds: U_bond(r) = 0.5 * k * (r - r0)^2, r0 in A, k in kcal/(mol*A^2).
+# Harmonic bonds from `openff-2.1.0.offxml`: U_bond(r) = 0.5 * k * (r - r0)^2, r0 in A, k in kcal/(mol*A^2).
 [bond.C-C]
-r0_angstrom = 1.526
-k_kcal_per_mol_a2 = 620.0
+parameter_id = "b1"
+r0_angstrom = 1.527940216866
+k_kcal_per_mol_a2 = 419.9869268191
 
 [bond.C-O]
-r0_angstrom = 1.426
-k_kcal_per_mol_a2 = 640.0
+parameter_id = "b14"
+r0_angstrom = 1.423822414975
+k_kcal_per_mol_a2 = 545.2782783431
 
 [bond.C-H]
-r0_angstrom = 1.092
-k_kcal_per_mol_a2 = 680.0
+parameter_id = "b84"
+r0_angstrom = 1.090139506109
+k_kcal_per_mol_a2 = 719.6424928981
 
 [bond.O-H]
-r0_angstrom = 0.960
-k_kcal_per_mol_a2 = 1106.0
+parameter_id = "b88"
+r0_angstrom = 0.981124525388
+k_kcal_per_mol_a2 = 1069.809209734
 
-# Harmonic bend angles: U_angle(theta) = 0.5 * k * (theta - theta0)^2, theta0 in deg, k in kcal/(mol*rad^2).
+# Harmonic bend angles from `openff-2.1.0.offxml`: U_angle(theta) = 0.5 * k * (theta - theta0)^2, theta0 in deg, k in kcal/(mol*rad^2).
 [angle.C-C-H]
-theta0_deg = 110.05
-k_kcal_per_mol_rad2 = 100.0
+parameter_id = "a1"
+theta0_deg = 110.0631999136
+k_kcal_per_mol_rad2 = 121.1883270155
 
 [angle.H-C-H]
-theta0_deg = 108.35
-k_kcal_per_mol_rad2 = 70.0
+parameter_id = "a2"
+theta0_deg = 108.5839257083
+k_kcal_per_mol_rad2 = 75.08254435747
 
 [angle.C-C-O]
-theta0_deg = 109.50
-k_kcal_per_mol_rad2 = 100.0
+parameter_id = "a1"
+theta0_deg = 110.0631999136
+k_kcal_per_mol_rad2 = 121.1883270155
 
 [angle.H-C-O]
-theta0_deg = 109.50
-k_kcal_per_mol_rad2 = 100.0
+parameter_id = "a1"
+theta0_deg = 110.0631999136
+k_kcal_per_mol_rad2 = 121.1883270155
 
 [angle.C-O-H]
-theta0_deg = 108.50
-k_kcal_per_mol_rad2 = 110.0
+parameter_id = "a28"
+theta0_deg = 111.9874516071
+k_kcal_per_mol_rad2 = 237.851218935
 
-# Fourier proper torsions: U_fourier(phi) = k * (1 + cos(periodicity * phi - phase_deg)), k in kcal/mol.
+# Fourier proper torsions from `openff-2.1.0.offxml`: U_fourier(phi) = (k_source / idivf) * (1 + cos(periodicity * phi - phase_deg)).
 [fourier_torsion.H-C-C-H]
-k_kcal_mol = 0.1555
+parameter_id = "t3"
+k_source_kcal_mol = 0.2516073078789
+idivf = 1.0
+k_kcal_mol = 0.2516073078789
 periodicity = 3
 phase_deg = 0.0
 
 [fourier_torsion.H-C-C-O]
-k_kcal_mol = 0.2500
+parameter_id = "t9"
+k_source_kcal_mol = 0.1006464828354
+idivf = 1.0
+k_kcal_mol = 0.1006464828354
 periodicity = 3
 phase_deg = 0.0
 
+[fourier_torsion.H-C-C-O_1]
+parameter_id = "t9"
+k_source_kcal_mol = 0.482791305955
+idivf = 1.0
+k_kcal_mol = 0.482791305955
+periodicity = 1
+phase_deg = 0.0
+
 [fourier_torsion.C-C-O-H_1]
-k_kcal_mol = 0.1600
+parameter_id = "t94"
+k_source_kcal_mol = 0.1222812484103
+idivf = 1.0
+k_kcal_mol = 0.1222812484103
 periodicity = 1
 phase_deg = 0.0
 
 [fourier_torsion.C-C-O-H_3]
-k_kcal_mol = 0.2100
+parameter_id = "t94"
+k_source_kcal_mol = 0.4475764336372
+idivf = 1.0
+k_kcal_mol = 0.4475764336372
 periodicity = 3
 phase_deg = 0.0
 
 [fourier_torsion.H-C-O-H]
-k_kcal_mol = 0.1667
+parameter_id = "t93"
+k_source_kcal_mol = 1.015112840557
+idivf = 3.0
+k_kcal_mol = 0.3383709468523333
 periodicity = 3
 phase_deg = 0.0
 
-# Ryckaert-Bellemans backbone torsion: U_RB(psi) = sum_{n=0..5} c_n * (cos psi)^n, kcal/mol.
+# Ryckaert-Bellemans backbone torsion test values (`source = "test-value"`): NOT from `openff-2.1.0.offxml`
+# (Sage 2.1.0 uses Fourier proper torsion `t2`, not Ryckaert-Bellemans). Retained solely for RB evaluator unit/FD checks.
 [rb_torsion.C-C-C-C]
+source = "test-value"
 c0_kcal_mol = 2.0069
 c1_kcal_mol = 4.0120
 c2_kcal_mol = 0.2710

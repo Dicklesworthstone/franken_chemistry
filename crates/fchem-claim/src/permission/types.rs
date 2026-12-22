@@ -6,7 +6,7 @@
 //! moves nothing: a `GrantSet` is bound to the claim it was computed for, and has no public insert.
 
 use super::UsePermission;
-use crate::claim::{ClaimId, ClaimKey};
+use crate::claim::{ClaimId, ClaimKey, EvidenceRung};
 use crate::form::EditClassId;
 use crate::refs::{
     AnchorRef, ConventionRef, FamilyRef, MonotoneMapRef, PredictiveGuaranteeRef, TargetFrameRef,
@@ -265,6 +265,7 @@ pub struct GrantSet {
     policy: String,
     entries: Vec<GrantEntry>,
     withheld: Vec<Withheld>,
+    endpoint_rung: Option<EvidenceRung>,
 }
 
 /// Which side of a threshold a decision puts the admitted interval.
@@ -525,6 +526,18 @@ impl GrantEntry {
         }
     }
 
+    pub(crate) fn with_guarantee(
+        grant: OperationGrant,
+        basis: GrantBasis,
+        guarantee: PredictiveGuaranteeRef,
+    ) -> Self {
+        Self {
+            grant,
+            basis,
+            guarantee: Some(guarantee),
+        }
+    }
+
     pub fn grant(&self) -> &OperationGrant {
         &self.grant
     }
@@ -533,7 +546,7 @@ impl GrantEntry {
         self.basis
     }
 
-    /// The `PredictiveGuaranteeRef` slot: `None` at M0 (OPEN-CLM-70; BD-451 binds it).
+    /// The `PredictiveGuaranteeRef` slot (BD-451 / INV-CLM-72 binds it on every empirical grant).
     pub fn guarantee(&self) -> Option<PredictiveGuaranteeRef> {
         self.guarantee
     }
@@ -565,6 +578,7 @@ impl GrantSet {
             policy,
             entries: Vec::new(),
             withheld: Vec::new(),
+            endpoint_rung: None,
         };
         for entry in entries {
             set.entries.push(entry);
@@ -576,6 +590,17 @@ impl GrantSet {
             }
         }
         set
+    }
+
+    pub(crate) fn with_endpoint_rung(mut self, rung: EvidenceRung) -> Self {
+        self.endpoint_rung = Some(rung);
+        self
+    }
+
+    /// The bound endpoint's [`EvidenceRung`] when a GR-8 [`super::EndpointValidation`] matched;
+    /// `None` otherwise (never written to any component node; NL-70, BD-459.02).
+    pub fn endpoint_rung(&self) -> Option<&EvidenceRung> {
+        self.endpoint_rung.as_ref()
     }
 
     /// The claim this set was computed for.

@@ -1,0 +1,107 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "bead": "BD-124.05",
+  "parent_bead": "BD-124",
+  "crate": "fchem-packs",
+  "gate": "G-DATA-18",
+  "commit": "2901282c2f01b6b798b73376ea6c473232b7a7e0",
+  "date": "2026-12-20",
+  "rch_job": "j-30162036042236320-rch-worker",
+  "execution_input_files": [
+    "crates/fchem-packs/src/manifest/tripwire.rs",
+    "crates/fchem-packs/src/bin/fchem-pack.rs",
+    "crates/fchem-packs/CONTRACT.md",
+    "crates/fchem-packs/tests/bd_124_tripwire.rs",
+    "crates/fchem-packs/tests/g_data_18.rs",
+    "crates/fchem-packs/tests/month4_count.rs",
+    "data/chemdb/SEAL",
+    "docs/delivery/G-DATA-17.toml",
+    "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md",
+    "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md"
+  ],
+  "execution_input_digest": "b3:d0f8c8e34cd396442f9618d99117634e693447f8fa53732d4c2737abee2d8985",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (\u00a750.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "estimated_ceiling": "Estimated ceiling in force: no model output claims Validated authority without independent anchored measurements (\u00a76.0, \u00a752.2 RISK-07).",
+  "month4_counts": {
+    "admitted_pcm_benchmarks": 0,
+    "pcm_threshold": 5,
+    "raw_sealed_pcm_packs_present": 2,
+    "matched_formulation_pairs": 0,
+    "matched_pair_threshold": 1,
+    "note": "Month-4 threshold of 5 is the tripwire, not MVC-0 item 3's month-6 target of >=10 coupon benchmarks (\u00a734.3). Four sealed packs exist in data/chemdb/ without committed month-2 audit or two-key resolution files, failing closed per \u00a734.1/\u00a734.7; even raw PCM count is 2 < 5."
+  },
+  "g_data_18_rule7_status": {
+    "test_disposition": "CriterionNotMet",
+    "scientific_conclusion": "Inconclusive",
+    "portfolio_action": "Shelve"
+  },
+  "pm3_fired": true,
+  "pm6_fired": true,
+  "kill_data_03": {
+    "kill_id": "KILL-DATA-03",
+    "fire_kind": "MEASURED-MISS",
+    "rule7_status": {
+      "test_disposition": "CriterionNotMet",
+      "scientific_conclusion": "Inconclusive",
+      "portfolio_action": "Shelve"
+    },
+    "fallback": "J-A public journey runs on synthetic oracles only; lab ask sent to owner under OPEN-OWN-06 (default: accept Estimated ceiling, wet-lab spend zero). Re-entry: >=5 admitted rights-cleared PCM-composite benchmarks."
+  },
+  "kill_wedge_09": {
+    "kill_id": "KILL-WEDGE-09",
+    "fire_kind": "MEASURED-MISS",
+    "rule7_status": {
+      "test_disposition": "CriterionNotMet",
+      "scientific_conclusion": "Inconclusive",
+      "portfolio_action": "Shelve"
+    },
+    "fallback": "F-E2 unscored; G-WEDGE-01 thermal half stated as synthetic oracles and seed-v1 anchors; J-A-01 capped at tooling correctness (scoped to J-A-01; other rows untouched; G-WEDGE-01 relabelled 'tooling and PCM thermal handoff proven', DR-X2-03)."
+  },
+  "open_data_12_default": "F-E2 unscored; the thermal half rests on synthetic oracles and seed-v1 anchors (\u00a734.1).",
+  "risk_03_status": "TRIGGERED (PM-3 fired at month 4: 0 admitted / 2 raw PCM benchmarks < 5; BD-073 month-2 PCM search found 1 CC-BY meeting all vs target 6; F-E2 unscored).",
+  "risk_06_status": "TRIGGERED (PM-6 fired at month 4: 0 admitted matched formulation-level pairs; proxy-transfer warning active on every J-A and J-B passport; proxy-transfer enforcement FCHEM-CLM-PROXY-TRANSFER / FCHEM-CLM-GATE-AS-EVIDENCE owned by fchem-claim BD-068).",
+  "risk_07_status": "ACTIVE (cites BD-073 month-2 reports BD-014_CROSSLINKED_PU_SERIES.md b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0 and BD-015_PCM_COMPOSITE_DOIS.md b3:2ee05fe8f6a5ddcb00363fefb74dd28f889013e7dcdc9e6a12786ca0a39e2e7e, plus closed BD-123 month-3 branch ADR-128 commit 1821fc75d2700348879df12e3b599f0e16bd0aa6; Estimated ceiling stated in every BD-124 output; cross-bead every-output proof at BD-142.13).",
+  "bd_073_citations": {
+    "g_data_17_toml": "b3:175e031517282783b9b56e37ad829ad33a3ce621ac71b477be1a1d98faa070c1",
+    "bd_014_pu_series": "b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0",
+    "bd_015_pcm_dois": "b3:2ee05fe8f6a5ddcb00363fefb74dd28f889013e7dcdc9e6a12786ca0a39e2e7e"
+  },
+  "bd_123_month3_branch": "CLOSED (ADR-128 commit 1821fc75d2700348879df12e3b599f0e16bd0aa6, \u00a734.2 state 3; reconciled at BD-142 per D1P-029)",
+  "gates": [
+    {
+      "gate_id": "G-DATA-18",
+      "arm": "pd548-reprint-count",
+      "child_bead": "BD-124.03",
+      "planted_defect": "PD-548(a): duplicate reprint of one physical measurement event counted twice to clear the >=5 month-4 tripwire",
+      "planted_test": "crates/fchem-packs/tests/g_data_18.rs::g_data_18_pd548_planted_reprint_counted_twice_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_18.rs::g_data_18_honest_manifest_count_passes",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_18.rs",
+      "test_file_blake3": "b3:256f8e5b29f25ff771756091c93d5f19beb6cb5a4b17eb0a9f0101c4363810c0",
+      "log_artefact": "docs/delivery/BD-124/bd_124_03_log.jsonl",
+      "log_artefact_blake3": "b3:62c8821a45bace8c94b3ec6c56f2580479ac753602b107b71380a964d48e6958",
+      "commit": "2901282c2f01b6b798b73376ea6c473232b7a7e0",
+      "date": "2026-12-20",
+      "value": "PD-548(a) reprint inflation 4->5 caught by CGR-06 arm; honest count_tripwire deduplicates by measurement_event_id (4 PCM, 1 matched pair)"
+    },
+    {
+      "gate_id": "G-DATA-18",
+      "arm": "pd548-quarantined-unadmitted",
+      "child_bead": "BD-124.03",
+      "planted_defect": "PD-548(b): quarantined or unadmitted benchmark items counted toward the month-4 tripwire",
+      "planted_test": "crates/fchem-packs/tests/g_data_18.rs::g_data_18_pd548_planted_quarantined_or_unadmitted_counted_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_18.rs::g_data_18_honest_manifest_count_passes",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_18.rs",
+      "test_file_blake3": "b3:256f8e5b29f25ff771756091c93d5f19beb6cb5a4b17eb0a9f0101c4363810c0",
+      "log_artefact": "docs/delivery/BD-124/bd_124_03_log.jsonl",
+      "log_artefact_blake3": "b3:62c8821a45bace8c94b3ec6c56f2580479ac753602b107b71380a964d48e6958",
+      "commit": "2901282c2f01b6b798b73376ea6c473232b7a7e0",
+      "date": "2026-12-20",
+      "value": "PD-548(b) quarantined/unadmitted inflation (4,1)->(6,3) caught by CGR-06 arm; honest count_tripwire excludes quarantined, unadmitted, unaudited, and synthetic items"
+    }
+  ]
+}

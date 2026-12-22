@@ -1,0 +1,33 @@
+# MVC-0 item 5 absence record (BD-125.05; plan §34.3 item 5, OPEN-DATA-11).
+# Derived strictly from BD-073's G-DATA-17 gate_evidence record and packaged month-3 branch input
+# record; BD-123's branch record is never read here.
+schema = "fchem.mvc0-item5-record.v1"
+bead = "BD-125.05"
+mvc_item = 5
+present = false
+status = "absent"
+open_data_11_default = "no network value claim"
+bd_123_branch_record_read = false
+manifest_file = "data/mvc0-manifest/item5.manifest.tsv"
+manifest_rows_counted = 0
+
+[g_data_17_source]
+path = "docs/delivery/G-DATA-17.toml"
+blake3 = "b3:175e031517282783b9b56e37ad829ad33a3ce621ac71b477be1a1d98faa070c1"
+pu_hits = 7
+pu_series_meeting_target = 0
+best_series_members = 5
+best_series_doi = "10.3390/polym11050825"
+
+[branch_input_source]
+path = "docs/delivery/G-DATA-17_BRANCH_INPUT.toml"
+blake3 = "b3:c6de805fe51ec17113daa5dd581eb0fb6a206673bf062ed85a810abee0b30262"
+pu_series_meeting_target = 0
+pu_candidates = 7
+pu_target = "at least 8 members, each with DSC Tg and a DMA rubbery plateau"
+pu_licences_cc_by_4_0 = 6
+pu_licences_none = 1
+
+[pu_search_report]
+path = "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md"
+blake3 = "b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0"

@@ -18,7 +18,10 @@
 //! BD-048); the wiring is exercised at BD-136.
 
 use super::UsePermission;
-use super::grant::EndpointValidation;
+use super::endpoint::{
+    EndpointQueryContext, EndpointValidation, check_endpoint_inputs_gr0, check_endpoint_scope,
+    endpoint_scope_refusal, parse_policy_fingerprint_b3,
+};
 use super::types::{
     GrantBasis, GrantEntry, GrantSet, OperationGrant, PriorUse, Withheld, exceeded, no_implication,
 };
@@ -126,15 +129,35 @@ fn monotone_refusal(crosses: bool, why: String) -> Refusal {
 /// NL-07 composition of grants (module docs). `Err` when a load-bearing input is refused (it absorbs), when no input
 /// is load-bearing, or when the inputs were granted under different permission policies.
 pub fn compose_grants(inputs: &[GrantInputLink<'_>], step: &GrantStep<'_>) -> Result<GrantSet> {
-    if let Some(validation) = step.endpoint_validation {
-        match *validation {}
-    }
+    compose_grants_inner(inputs, step, None)
+}
+
+/// NL-07 composition of grants with an explicit GR-8 [`EndpointQueryContext`] when
+/// `step.endpoint_validation` is `Some(...)` (BD-459.02). Refused load-bearing inputs absorb first
+/// (GR-0 preservation); a matching `EndpointValidation` attaches ONLY to `step.composite` and
+/// mutates no input component `GrantSet`.
+pub fn compose_grants_with_endpoint(
+    inputs: &[GrantInputLink<'_>],
+    step: &GrantStep<'_>,
+    query: &EndpointQueryContext<'_>,
+) -> Result<GrantSet> {
+    compose_grants_inner(inputs, step, Some(query))
+}
+
+fn compose_grants_inner(
+    inputs: &[GrantInputLink<'_>],
+    step: &GrantStep<'_>,
+    endpoint_query: Option<&EndpointQueryContext<'_>>,
+) -> Result<GrantSet> {
     let mut sets = Vec::new();
     for link in inputs.iter().filter(|l| l.load_bearing) {
         match link.input {
             GrantInput::Refused(refusal) => return Err(refusal.clone()),
             GrantInput::Granted(set) => sets.push(set),
         }
+    }
+    if let Some(eq) = endpoint_query {
+        check_endpoint_inputs_gr0(eq.input_states)?;
     }
     let first = *sets.first().ok_or_else(|| {
         no_implication(
@@ -270,12 +293,30 @@ pub fn compose_grants(inputs: &[GrantInputLink<'_>], step: &GrantStep<'_>) -> Re
             ),
         ));
     }
-    Ok(GrantSet::assemble(
-        step.composite,
-        policy,
-        entries,
-        withheld,
-    ))
+    let mut endpoint_rung_out = None;
+    if let Some(validation) = step.endpoint_validation {
+        let query = endpoint_query.ok_or_else(|| {
+            endpoint_scope_refusal(
+                "EndpointValidation offered to compose_grants without EndpointQueryContext (use compose_grants_with_endpoint)"
+                    .into(),
+                "Call compose_grants_with_endpoint with an EndpointQueryContext naming all six bound axes.",
+            )
+        })?;
+        let active_fp = parse_policy_fingerprint_b3(&policy)?;
+        check_endpoint_scope(validation, step.composite, active_fp, query)
+            .map_err(|mismatch| mismatch.refusal)?;
+        entries.push(GrantEntry::with_guarantee(
+            OperationGrant::ThresholdGrant(validation.to_threshold_grant()),
+            GrantBasis::Gr8,
+            validation.guarantee().id(),
+        ));
+        endpoint_rung_out = Some(validation.endpoint_rung().clone());
+    }
+    let mut assembled = GrantSet::assemble(step.composite, policy, entries, withheld);
+    if let Some(er_rung) = endpoint_rung_out {
+        assembled = assembled.with_endpoint_rung(er_rung);
+    }
+    Ok(assembled)
 }
 
 #[cfg(test)]

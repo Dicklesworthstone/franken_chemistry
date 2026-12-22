@@ -1,5 +1,5 @@
 /** Exercise the exact module that would be installed, without modifying the package. */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Engine, wrap } from "./figures/engine";
 import { massChecks } from "./figures/receipt";
@@ -7,7 +7,7 @@ import { checkRingDirections } from "./identity-closure";
 import { ADMIT_SUBMIT, admitText, weighingStrip } from "./figures/shared";
 
 const repo = resolve(import.meta.dir, "../..");
-const decoder = new TextDecoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
 
 export interface WasmManifest {
   schema: string;
@@ -15,6 +15,50 @@ export interface WasmManifest {
   crates: string[];
   file_count: number;
   wasm_sha256?: string;
+}
+
+export function validManifest(value: unknown): value is WasmManifest {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const m = value as WasmManifest;
+  return m.schema === "fchem.wasm-manifest.v1" &&
+    Object.keys(m).every(key => ["schema", "closure_b3", "crates", "file_count", "wasm_sha256"].includes(key)) &&
+    (!Object.hasOwn(m, "wasm_sha256") || (typeof m.wasm_sha256 === "string" && /^[0-9a-f]{64}$/.test(m.wasm_sha256))) &&
+    typeof m.closure_b3 === "string" && /^b3:[0-9a-f]{64}$/.test(m.closure_b3) &&
+    Number.isSafeInteger(m.file_count) && m.file_count > 0 &&
+    Array.isArray(m.crates) && m.crates[0] === "fchem-web" &&
+    m.crates.every(c => typeof c === "string" && /^fchem-[a-z0-9-]+$/.test(c)) &&
+    new Set(m.crates).size === m.crates.length;
+}
+
+/** Both records are flat objects. JSON.parse alone silently keeps the last spelling of a repeated key. */
+function parseRecord(bytes: Uint8Array, path: string): Record<string, unknown> {
+  let value: unknown;
+  let text: string;
+  try {
+    text = decoder.decode(bytes);
+    value = JSON.parse(text);
+  }
+  catch (cause) { throw Error(`Invalid JSON in ${path}`, { cause }); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(`Expected a JSON object in ${path}`);
+  // Consume entire JSON strings, including escaped quotes. Count only strings followed by a colon.
+  // JSON.parse has already checked the grammar and decoded key aliases such as "\u0061" and "a".
+  let fields = 0;
+  for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?/g)) if (token[1]) fields++;
+  if (fields !== Object.keys(value).length) throw Error(`Duplicate or nested field in ${path}`);
+  return value as Record<string, unknown>;
+}
+
+export function readReviewRecord(path: string) {
+  return parseRecord(readFileSync(path), path);
+}
+
+export function readPinnedManifest(root: string) {
+  const path = join(root, "web/src/wasm-manifest.json");
+  const record = readReviewRecord(path);
+  if (typeof record.wasm_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(record.wasm_sha256))
+    throw Error(`Conflicting or missing engine digest in ${path}`);
+  if (!validManifest(record)) throw Error(`Invalid manifest in ${path}`);
+  return record;
 }
 
 /** Read the raw zero-import `fc_build_manifest()` export from an instantiated WASM module. */
@@ -28,21 +72,17 @@ export function readBuildManifest(instance: WebAssembly.Instance): WasmManifest 
   ) {
     return null;
   }
-  const status = (ex.fc_build_manifest as () => number)();
-  if (status !== 0) return null;
-  const ptr = (ex.fc_output_ptr as () => number)();
-  const len = (ex.fc_output_len as () => number)();
-  const text = decoder.decode(new Uint8Array(ex.memory.buffer, ptr, len));
-  const parsed = JSON.parse(text) as WasmManifest;
-  if (
-    parsed.schema !== "fchem.wasm-manifest.v1" ||
-    typeof parsed.closure_b3 !== "string" ||
-    !parsed.closure_b3.startsWith("b3:") ||
-    !Array.isArray(parsed.crates)
-  ) {
+  try {
+    if (ex.fc_build_manifest() !== 0) return null;
+    const ptr = ex.fc_output_ptr(), len = ex.fc_output_len();
+    if (!Number.isSafeInteger(ptr) || ptr < 0 || !Number.isSafeInteger(len) || len <= 0 ||
+        ptr > ex.memory.buffer.byteLength - len) return null;
+    const parsed = parseRecord(new Uint8Array(ex.memory.buffer, ptr, len), "fc_build_manifest()");
+    // The enclosing file has a digest only after the module has been built.
+    return validManifest(parsed) && !Object.hasOwn(parsed, "wasm_sha256") ? parsed : null;
+  } catch {
     return null;
   }
-  return parsed;
 }
 
 /** Validate `fc_build_manifest()` against an expected `wasm-manifest.json` record. */
@@ -50,20 +90,22 @@ export function manifestProblem(
   got: WasmManifest | null,
   expected: WasmManifest,
 ): string | null {
-  if (!got) {
-    return [
-      `wasm-manifest mismatch: engine.wasm does not export fc_build_manifest() (expected closure ${expected.closure_b3.slice(0, 15)}).`,
-      "  Rebuild the WebAssembly bridge: cd web && bun run wasm",
-    ].join("\n");
-  }
-  if (got.closure_b3 !== expected.closure_b3) {
-    return [
-      `wasm-manifest mismatch: engine.wasm closure ${got.closure_b3.slice(0, 15)} != expected ${expected.closure_b3.slice(0, 15)}.`,
-      "  Rebuild the WebAssembly bridge: cd web && bun run wasm",
-    ].join("\n");
-  }
-  return null;
+  if (!validManifest(expected)) return "wasm-manifest mismatch: invalid web/src/wasm-manifest.json";
+  let reason: string;
+  if (!validManifest(got)) reason = "engine.wasm does not export a valid fc_build_manifest()";
+  else if (got.closure_b3 !== expected.closure_b3) reason = `closure ${got.closure_b3} != expected ${expected.closure_b3}`;
+  else if (got.file_count !== expected.file_count) reason = `file count ${got.file_count} != expected ${expected.file_count}`;
+  else if (got.crates.join() !== expected.crates.join()) reason = `crates ${got.crates} != expected ${expected.crates}`;
+  else return null;
+  return `wasm-manifest mismatch: ${reason}.\n${recovery}`;
 }
+
+export const recovery = [
+  "  Find a reviewed local copy: cd web && bun run wasm:restore",
+  "  Or supply a file: cd web && bun run wasm:restore /path/to/reviewed.wasm",
+  "  To build from the current Rust: cd web && bun run wasm",
+  "  A new digest requires a separate review of the claims that use it.",
+].join("\n");
 const fixture = (dir: string) =>
   Bun.file(join(repo, "crates/fchem-formulation/tests/data", dir, "illustrative-2k-pu-a.toml")).text();
 
@@ -108,12 +150,7 @@ export async function checkCandidate(
   if (!builtManifest) {
     throw Error("wasm-manifest mismatch: candidate does not export valid fc_build_manifest()");
   }
-  const manifestPath = join(repo, "web/src/wasm-manifest.json");
-  const wantManifest =
-    expectedManifest ??
-    (expected !== undefined && existsSync(manifestPath)
-      ? (JSON.parse(readFileSync(manifestPath, "utf8")) as WasmManifest)
-      : undefined);
+  const wantManifest = expectedManifest ?? (expected !== undefined ? readPinnedManifest(repo) : undefined);
   if (wantManifest) {
     const problem = manifestProblem(builtManifest, wantManifest);
     if (problem) throw Error(problem);

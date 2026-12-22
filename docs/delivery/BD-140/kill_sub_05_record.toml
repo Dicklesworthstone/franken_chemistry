@@ -1,0 +1,150 @@
+# KILL-SUB-05 checkpoint record (BD-140.05; plan §32.6, §51.1, §54.0 rules 3 & 7, OPEN-DATA-10, OPEN-DATA-91).
+schema = "fchem.kill-sub-05-record.v1"
+bead = "BD-140.05"
+kill_id = "KILL-SUB-05"
+recorded_on = "2026-12-20"
+source_ledger = "docs/delivery/UPSTREAM_ASKS.toml"
+source_ledger_blake3 = "b3:616c6b1dbfd8bff9024fb23d4a534acd5dc5faea5e9381f63c5f7320656e880a"
+checkpoints_file = "docs/delivery/BD-140/kill_sub_05_checkpoints.toml"
+checkpoints_blake3 = "b3:7274b62fbb0601d3605c513b1bc97c7d97a85bbd5409b109d07bdc5b8eef7328"
+# All six filed pack-family asks currently have checkpoint_date = 2027-05-30 > 2026-12-20,
+# so each is honestly recorded Pending (2027-05-30) — neither accepted nor killed at M1.
+# Fired KILL-SUB-05 fallback entries array stays empty while zero asks have reached not_accepted.
+fired_fallback_entries = []
+
+[bd_127_emitter_receipts]
+g_data_16_path = "docs/delivery/BD-127/g_data_16_evidence.json"
+g_data_16_blake3 = "b3:96e0332b959a21792e72e2787f41034e45b79302336053db2f7dbb5dfaeb8d3b"
+g_data_16_status = "PASS"
+g_data_16_summary = "BD-127 destination-free emit(&EmitRequest) verified identical per-file BLAKE3 across all §32.7 destinations for material-tsv-v1, interface-tsv-v1, and constitutive-v1 (RCH j-30162036042236320, 35/35 pass)"
+g_data_05_path = "docs/delivery/BD-127/g_data_05_evidence.json"
+g_data_05_blake3 = "b3:9a1761c2068de850e034b1a475d95f2a16a58de050eadb890955e9ff6f909c2f"
+g_data_05_status = "RED (OPEN-DATA-10 parity-unverified)"
+open_data_10_flag = "parity-unverified"
+open_data_10_note = "Pinned FrankenSim xtask binary is unavailable at M1 (OPEN-DATA-10 default); emitted fallback packs carry parity-unverified until BD-181 provides the pinned binary"
+open_data_91_posture = "Packs requiring semantic extensions (UA-11, UA-26) hold export waiting under OPEN-DATA-91; local use, sealing and journeys proceed unblocked"
+
+[fallback_policy]
+pack_id_prefix = "fchem-"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+no_fork_fs_matdb = true
+
+# §54.0 rule 7 three-field disposition table (none relabelled as another).
+[rule7_matrix.accepted]
+test_disposition = "CriterionMet"
+conclusion = "Inconclusive"
+action = "Continue"
+
+[rule7_matrix.not_accepted]
+test_disposition = "CriterionNotMet"
+conclusion = "Inconclusive"
+action = "Stop"
+
+[rule7_matrix.pending]
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+
+[rule7_matrix.unmeasured_killed]
+test_disposition = "OperationallyBlocked"
+conclusion = "Inconclusive"
+action = "Stop"
+
+[[ask_record]]
+ua = "UA-01"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "NL-01/05/08 local method-class enforcement; material-tsv-v1 + fchem.sidecar.v1 under fchem-* ids"
+fallback_pack_id = "fchem-pcm-ma11101896"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+
+[[ask_record]]
+ua = "UA-05"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "material-tsv-v1 scalars and curves + fchem.sidecar.v1 under fchem-* ids"
+fallback_pack_id = "fchem-species-n-hexadecane"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+
+[[ask_record]]
+ua = "UA-06"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "constitutive-v1 cards with law id fchem-kinetics-<form>, evaluated only via fchem-thermo-bridge -> fs-thermochem (ADR-010)"
+fallback_pack_id = "fchem-kinetics-arrhenius-pu"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+
+[[ask_record]]
+ua = "UA-09"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "data/chemreg record + constitutive-v1 parameters + fchem.sidecar.v1 under fchem-* ids"
+fallback_pack_id = "fchem-formulation-ja-pcm-foam"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+
+[[ask_record]]
+ua = "UA-10"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "data/chemreg record + fchem-polymer-descriptor cards under fchem-* ids"
+fallback_pack_id = "fchem-polymer-descriptor-pu-soft"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+
+[[ask_record]]
+ua = "UA-11"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+status = "Pending (2027-05-30)"
+test_disposition = "Pending"
+conclusion = "Inconclusive"
+action = "Continue"
+kill_fired = false
+interim_fallback = "sidecar uncertainty_ext mandatory composite extension (§32.11); export waits under OPEN-DATA-91 while local use continues"
+fallback_pack_id = "fchem-prony-coating-dma"
+manifest_compatible = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+parity_flag = "parity-unverified"
+open_data_91_export_waits = true

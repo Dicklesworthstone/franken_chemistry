@@ -47,6 +47,12 @@ const GATES: &[&str] = &[
     "G-RUNG-53 GF-56 volume basis",
     "G-RUNG-53 GF-70 tangent",
     "G-RUNG-53 diffusion kind",
+    // BD-451: G-CLM-71's five M1 arms in both directions (§48.2, CGR-06; ADR-072).
+    "G-CLM-71 island",
+    "G-CLM-71 winner's curse deterministic",
+    "G-CLM-71 winner's curse envelope",
+    "G-CLM-71 selection episodes",
+    "G-CLM-71 pool growth",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

@@ -327,11 +327,29 @@ fn cgo_01_to_04_pairs_are_registered_both_ways() {
         _ => None,
     };
     let mut log = Log::new("bd061_06_cgo_arms.jsonl");
-    for (gate, pd) in [
-        (GateId::G_VV_CGO_01, P::PD_60),
-        (GateId::G_VV_CGO_02, P::PD_61),
-        (GateId::G_VV_CGO_03, P::PD_62),
-        (GateId::G_VV_CGO_04, P::PD_63),
+    // Every registered arm, in the registry's order. `both` holds each gate's committed fixtures; cgo_03.rs runs the
+    // CIAAW pack's arm.
+    for (gate, pd, arms) in [
+        (
+            GateId::G_VV_CGO_01,
+            P::PD_60,
+            &["pd60-oracle-on-its-runtime-path"][..],
+        ),
+        (
+            GateId::G_VV_CGO_02,
+            P::PD_61,
+            &["pd61-no-convention-vector"][..],
+        ),
+        (
+            GateId::G_VV_CGO_03,
+            P::PD_62,
+            &["ciaaw-pack", "pd62-self-signed"][..],
+        ),
+        (
+            GateId::G_VV_CGO_04,
+            P::PD_63,
+            &["pd63-closed-by-loosening"][..],
+        ),
     ] {
         assert_eq!(
             gate.declared_kind(),
@@ -346,48 +364,50 @@ fn cgo_01_to_04_pairs_are_registered_both_ways() {
             "{gate}"
         );
         let pairs: Vec<_> = registry.pairs().iter().filter(|p| p.gate == gate).collect();
-        assert_eq!(pairs.len(), 1, "{gate}");
-        let p = pairs[0];
-        let PlantedArm::Defect { id, test: planted } = p.planted else {
-            panic!("{gate}: not a planted defect arm")
-        };
-        assert_eq!(id, pd, "{gate}");
-        for t in [planted, p.honest] {
-            assert_eq!(
-                observer.source_state(&t),
-                Some(SourceState::Present),
-                "{gate}: {t}"
-            );
-        }
-        let line = LogLine::check(
-            "BD-061.06",
-            format!("cgo-arms/{gate}/{}", p.arm),
-            log.started,
-        )
-        .input("tolerances", b3(tol.render().as_bytes()))
-        .extra("planted_defect", json_str(pd.as_str()))
-        .extra("planted_test", json_str(&planted.to_string()))
-        .extra("honest_test", json_str(&p.honest.to_string()));
-        match both(gate) {
-            Some((planted_f, honest_f)) => {
-                let pv = verdict(gate, &planted_f, &tol);
-                let hv = verdict(gate, &honest_f, &tol);
-                let state = ArmPair {
-                    planted: ArmEvidence::Verdict(pv),
-                    honest: ArmEvidence::Verdict(hv),
-                }
-                .state();
+        let names: Vec<_> = pairs.iter().map(|p| p.arm).collect();
+        assert_eq!(names, arms, "{gate}");
+        for p in pairs {
+            let PlantedArm::Defect { id, test: planted } = p.planted else {
+                panic!("{gate}: not a planted defect arm")
+            };
+            assert_eq!(id, pd, "{gate}");
+            for t in [planted, p.honest] {
                 assert_eq!(
-                    state,
-                    PairState::Live,
-                    "{gate}: planted {pv:?}, honest {hv:?}"
+                    observer.source_state(&t),
+                    Some(SourceState::Present),
+                    "{gate}: {t}"
                 );
-                log.push(line.extra("arm_state", json_str("live")));
             }
-            None => log.push(
-                line.outcome("PENDING")
-                    .extra("arm_state", json_str("run by xtask/tests/cgo_01.rs")),
-            ),
+            let line = LogLine::check(
+                "BD-061.06",
+                format!("cgo-arms/{gate}/{}", p.arm),
+                log.started,
+            )
+            .input("tolerances", b3(tol.render().as_bytes()))
+            .extra("planted_defect", json_str(pd.as_str()))
+            .extra("planted_test", json_str(&planted.to_string()))
+            .extra("honest_test", json_str(&p.honest.to_string()));
+            match both(gate).filter(|_| p.arm != "ciaaw-pack") {
+                Some((planted_f, honest_f)) => {
+                    let pv = verdict(gate, &planted_f, &tol);
+                    let hv = verdict(gate, &honest_f, &tol);
+                    let state = ArmPair {
+                        planted: ArmEvidence::Verdict(pv),
+                        honest: ArmEvidence::Verdict(hv),
+                    }
+                    .state();
+                    assert_eq!(
+                        state,
+                        PairState::Live,
+                        "{gate}: planted {pv:?}, honest {hv:?}"
+                    );
+                    log.push(line.extra("arm_state", json_str("live")));
+                }
+                None => log.push(
+                    line.outcome("PENDING")
+                        .extra("arm_state", json_str(&format!("run by {planted}"))),
+                ),
+            }
         }
     }
     log.finish();

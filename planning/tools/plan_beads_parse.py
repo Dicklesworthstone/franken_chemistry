@@ -13,7 +13,8 @@ def table_cells(line, width):
 
 
 def load(path):
-    lines = open(path).read().splitlines()
+    with open(path, encoding="utf-8") as source:
+        lines = source.read().splitlines()
     start = next(i for i, l in enumerate(lines) if l.startswith('## 56. The first beads'))
     end = next(i for i, l in enumerate(lines) if l.startswith('# APPENDICES'))
     rows, section, bad = [], None, []
