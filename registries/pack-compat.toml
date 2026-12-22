@@ -1,0 +1,90 @@
+# Pack and semantic-extension schema compatibility matrix (BD-556.04; plan §32.11; INV-DATA-92; G-DATA-92).
+# Every supported schema migration pair is declared here with its exact directionality and lossiness.
+# Unlisted pairs refuse at migration time (fail-closed). Lossless pairs round-trip byte-identically both ways;
+# lossy pairs run one way only and emit a LossReport naming every dropped field and withdrawn permission.
+schema = "fchem.pack-compat.v1"
+bead = "BD-556.04"
+
+# --- Lossless bidirectional pairs (v1 <-> v2) for all four §32.11 semantic extensions ---
+
+[[migration]]
+extension = "uncertainty_ext"
+from_schema = "fchem.uncertainty-ext.v1"
+to_schema = "fchem.uncertainty-ext.v2"
+mode = "lossless"
+bidirectional = true
+dropped_fields = []
+withdrawn_permissions = []
+retained_summary = "all covariance and marginal uncertainty blocks preserved byte-identically on round-trip"
+
+[[migration]]
+extension = "protocol_ext"
+from_schema = "fchem.protocol-ext.v1"
+to_schema = "fchem.protocol-ext.v2"
+mode = "lossless"
+bidirectional = true
+dropped_fields = []
+withdrawn_permissions = []
+retained_summary = "protocol identity, extraction convention and instrument axes preserved byte-identically on round-trip"
+
+[[migration]]
+extension = "provenance_ext"
+from_schema = "fchem.provenance-ext.v1"
+to_schema = "fchem.provenance-ext.v2"
+mode = "lossless"
+bidirectional = true
+dropped_fields = []
+withdrawn_permissions = []
+retained_summary = "chain root, transformation roles and dependence group preserved byte-identically on round-trip"
+
+[[migration]]
+extension = "rights_ext"
+from_schema = "fchem.rights-ext.v1"
+to_schema = "fchem.rights-ext.v2"
+mode = "lossless"
+bidirectional = true
+dropped_fields = []
+withdrawn_permissions = []
+retained_summary = "tier, verbatim licence, map digest and resolution preserved byte-identically on round-trip"
+
+# --- Lossy one-way downgrades to oldest supported legacy schemas (G-DATA-92 old-schema round trip) ---
+
+[[migration]]
+extension = "uncertainty_ext"
+from_schema = "fchem.uncertainty-ext.v1"
+to_schema = "fchem.uncertainty-ext.v0-marginal"
+mode = "lossy"
+bidirectional = false
+dropped_fields = ["covariance_matrix", "off_diagonal_covariance", "joint_correlation_blocks"]
+withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer"]
+retained_summary = "marginal half-widths retained; ContrastGrant and every joint-uncertainty consumer withdrawn"
+
+[[migration]]
+extension = "uncertainty_ext"
+from_schema = "fchem.uncertainty-ext.v2"
+to_schema = "fchem.uncertainty-ext.v0-marginal"
+mode = "lossy"
+bidirectional = false
+dropped_fields = ["covariance_matrix", "off_diagonal_covariance", "joint_correlation_blocks"]
+withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer"]
+retained_summary = "marginal half-widths retained; ContrastGrant and every joint-uncertainty consumer withdrawn"
+
+[[migration]]
+extension = "protocol_ext"
+from_schema = "fchem.protocol-ext.v1"
+to_schema = "fchem.protocol-ext.v0-untyped"
+mode = "lossy"
+bidirectional = false
+dropped_fields = ["protocol_id", "extraction_convention", "instrument_axes"]
+withdrawn_permissions = ["AnchoredDelta", "ProtocolBoundThresholdGrant"]
+retained_summary = "untyped observable labels only; protocol-bound threshold and anchored-delta grants withdrawn"
+
+[[migration]]
+extension = "composite_manifest"
+from_schema = "fchem.composite-manifest.v1"
+to_schema = "fchem.composite-manifest.v0-legacy"
+mode = "lossy"
+bidirectional = false
+dropped_fields = ["uncertainty_ext", "protocol_ext", "provenance_ext", "rights_ext"]
+withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer", "AnchoredDelta", "ProtocolBoundThresholdGrant", "LineageAudit", "ER-E1", "RedistributeDerived"]
+retained_summary = "compiled pack bytes only; all semantic extensions dropped and every extension-backed permission withdrawn"

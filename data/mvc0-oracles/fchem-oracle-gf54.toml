@@ -1,0 +1,75 @@
+# MVC-0 item 4 planted-truth synthetic analytical physics oracle (GF-54).
+# Bead: BD-125.04 (plan §34.3 item 4; §48.5 CG2-02; NL-01; NL-05).
+# STRICTLY SYNTHETIC — NEVER enters data/chemdb/ measured corpus. G-VV-CG2-02 runs in BD-136.
+role = "oracle"
+tool = "fchem-analytic-oracle"
+version = "1.0.0"
+input_hash = "b3:5431059d7869c67c8f9c410bf2b3ef226cb6536fc9b88607bc9c57bd224d8f45"
+
+[meta]
+schema = "fchem.mvc0-oracle.v1"
+bead = "BD-125.04"
+mvc_tier = "MVC-0"
+mvc_item = "item-4-synthetic-oracles"
+pack_id = "fchem-oracle-gf54"
+fixture_id = "GF-54"
+title = "Two-phase subcooled Stefan slab (8 K below T_m) and four energy ledgers at t = 300 s"
+plan_ref = "§34.3(4), §38.1, §48.5 CG2-02, App. E.12, PD-154, PD-222"
+synthetic = true
+measured_corpus_eligible = false
+origin = "Synthetic"
+cg2_02_executed = false
+cg2_02_owner_bead = "BD-136"
+closed_form_reference_blake3 = "b3:1f1f0638d447ebc4a19acae8db976adc8b8cbb8a2a26d71f8b78ede251312644"
+
+[convention_vector]
+units = "SI"
+phase_model = "two-phase-subcooled-stefan"
+initial_field = "uniform-T_m-minus-8K"
+contact_resistance = "zero"
+accounting_plane_m = "0.010"
+rear_boundary = "similarity-solution-at-100mm"
+precision = "ieee754-f64"
+
+[inputs]
+k_liquid_w_m_k = "0.035"
+k_solid_w_m_k = "0.035"
+rho_kg_m3 = "50.0"
+cp_j_kg_k = "1500.0"
+w_pcm = "0.30"
+latent_heat_pcm_j_kg = "200000.0"
+latent_heat_composite_j_kg = "60000.0"
+t_melt_k = "301.15"
+t_hot_k = "305.15"
+t_init_k = "293.15"
+delta_t_hot_k = "4.0"
+delta_t_subcool_k = "8.0"
+stefan_number_hot = "0.10"
+stefan_number_subcool = "0.20"
+t_eval_s = "300.0"
+accounting_plane_m = "0.010"
+similarity_rear_mesh_m = "0.100"
+
+[closed_form_reference]
+lambda = "0.164309394446976"
+alpha_m2_s = "4.666666666666667e-07"
+surface_flux_coeff_w_m2_s_half = "629.254760213752434"
+front_liquid_flux_coeff_w_m2_s_half = "612.493678643729709"
+front_solid_flux_coeff_w_m2_s_half = "275.759623587168903"
+latent_front_flux_coeff_w_m2_s_half = "336.734055056560521"
+front_position_300s_m = "3.888269946644390e-03"
+q_surface_300s_j_m2 = "21798.024311895806022"
+q_sensible_total_300s_j_m2 = "10133.214471962626703"
+q_sensible_liquid_300s_j_m2 = "2913.582865368347939"
+q_sensible_solid_semi_infinite_300s_j_m2 = "7219.631606594278310"
+q_sensible_solid_10mm_slab_300s_j_m2 = "3054.153813770144552"
+q_latent_300s_j_m2 = "11664.809839933170224"
+q_rear_plane_10mm_300s_j_m2 = "4165.477792824133758"
+q_tail_beyond_100mm_300s_j_m2 = "4.470038723762463e-06"
+
+[cg2_02_criteria]
+closed_form_rel_tol = "1e-9"
+discretised_gate = "CG1-order-gate"
+compare_unrounded_ledgers = true
+swapped_extraction_point_must_fail = true
+planted_defects_for_bd136 = ["PD-154", "PD-222", "swapped-extraction-point", "PD-26"]

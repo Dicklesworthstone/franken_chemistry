@@ -73,7 +73,11 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   `QuarantineReceipt` (locator, BLAKE3 of the composite and of each file, derived receipt ids); `check_destination`,
   `check_tracked` (over a `git ls-files` listing the caller supplies), `missing_ignores`.
 - `pack`: `PackId` (NL-02), `check_lineage` (append-only, `-r<n>` with a `supersedes` link), `PackKind`, `PackRole`,
-  `CompositeManifest` (`COMPOSITE`, canonical TSV), `RightsExt`, `sidecar_text` (`fchem.sidecar.v1`).
+  `CompositeManifest` (`COMPOSITE`, canonical TSV), `RightsExt`, `sidecar_text` (`fchem.sidecar.v1`),
+  `pack::composite` (`ExtensionKind`, `PackUse`, `FullCompositeView`, `DroppedExtension`, `LossReport`,
+  `DowngradedView`, `verify_composite_for_use`, `downgrade_pack_dir`; BD-556.01–.03, INV-DATA-92, INV-CLM-03),
+  `pack::compat` (`CompatMatrix`, `MigrationMode`, `MigrationEntry`, `MigrationOutcome`, `PACK_COMPAT_FILE` reading
+  `registries/pack-compat.toml`; BD-556.04), and `fchem-pack downgrade [--strip <ext,…>] [--to-schema <schema>] [--out <dir>] <pack-dir>`.
 - `pack::units`: runtime unit parsing with exact rational scales (`kcal` = 4184 J, `Å` = 1e-10 m), `to_si`,
   `from_si`, `si_unit`, `parse_number`.
 - `emit`: `EmitRequest` → `emit` → `EmittedPack` (TSV, compiled `NormalizedPack`, sidecar, rights and further
@@ -371,6 +375,13 @@ Live rows (BD-052):
 | G-DATA-97: relabelled prediction (BD-557.08) | Prediction step relabelled `ObservableExtraction` on the raw-DMA trace | `tests/g_data_97.rs::g_data_97_planted_relabelled_prediction_step_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
 | G-DATA-97: nu_e as independent measurement (BD-557.08) | `nu_e` inference counted as an independent `Measured` observation or anchor | `tests/g_data_97.rs::g_data_97_planted_nu_e_counted_as_independent_measurement_fails` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
 | G-DATA-97: nu_e to Chemdb (BD-557.08) | Role-bound `nu_e` `LatentStateInference` record offered to `Chemdb` | `tests/g_data_97.rs::g_data_97_planted_nu_e_offered_to_chemdb_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
+| G-DATA-18 Month-4 tripwire (BD-124.03) | `PD-548`: a duplicate reprint or quarantined/unadmitted benchmark or pair member counted toward the `>= 5` or matched-pair totals | `tests/g_data_18.rs::g_data_18_pd548_planted_reprint_counted_twice_fails`, `tests/g_data_18.rs::g_data_18_pd548_planted_quarantined_or_unadmitted_counted_fails` | `tests/g_data_18.rs::g_data_18_honest_manifest_count_passes` |
+| G-DATA-16 (BD-127.08) | Destination-dependent header field written per destination (`Chemdb` vs `LedgerComputed`) | `tests/g_data_16_05.rs::g_data_16_planted_destination_header_field_fails` | `tests/g_data_16_05.rs::g_data_16_honest_identical_blake3_across_destinations_passes` |
+| G-DATA-05 re-ordered claims (BD-127.08) | Re-ordered claims in compiled output violating canonical order (OPEN-DATA-10 default red disposition recorded alongside) | `tests/g_data_16_05.rs::g_data_05_planted_reordered_claims_fails` | `tests/g_data_16_05.rs::g_data_05_honest_parity_and_open_data_10_red_disposition` |
+| G-DATA-05 dropped normalization receipt (BD-127.08) | Dropped normalization receipt in compiled `FSMODPK` model pack (OPEN-DATA-10 default red disposition recorded alongside) | `tests/g_data_16_05.rs::g_data_05_planted_dropped_normalization_receipt_fails` | `tests/g_data_16_05.rs::g_data_05_honest_parity_and_open_data_10_red_disposition` |
+| G-DATA-92 strip extension (BD-556.06) | A permission-keeping consumer that drops `uncertainty_ext`, `protocol_ext`, or `rights_ext` (L22) and retains the claim's permission | `tests/g_data_92.rs::g_data_92_arm1_strip_extension_planted_permission_keeping_fails` | `tests/g_data_92.rs::g_data_92_arm1_strip_extension_honest_refuses_and_downgrades` |
+| G-DATA-92 covariance-only change (BD-556.06) | A seal computed over compiled bytes (`pack.bin`) only, ignoring covariance edits | `tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails` | `tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_honest_moves_composite_and_seal` |
+| G-DATA-92 old-schema round trip (BD-556.06) | None (honest-only arm per §32.10 / BD-556.06: oldest supported legacy schema emits full `LossReport`) | `tests/g_data_92.rs::g_data_92_arm3_old_schema_round_trip_honest_full_loss_report` | `tests/g_data_92.rs::g_data_92_arm3_old_schema_round_trip_honest_full_loss_report` |
 
 Each of the first four G-DATA-14 tests runs three matched controls and three planted pairs through the
 binary twice. The fifth checks three additional clean pairs only. The data lead owns this gate.

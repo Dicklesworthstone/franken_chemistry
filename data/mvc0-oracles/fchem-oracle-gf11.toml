@@ -1,0 +1,71 @@
+# MVC-0 item 4 planted-truth synthetic analytical physics oracle (GF-11).
+# Bead: BD-125.04 (plan §34.3 item 4; §48.5 CG2-02; NL-01; NL-05).
+# STRICTLY SYNTHETIC — NEVER enters data/chemdb/ measured corpus. G-VV-CG2-02 runs in BD-136.
+role = "oracle"
+tool = "fchem-analytic-oracle"
+version = "1.0.0"
+input_hash = "b3:6d85360f9e10f7bbeeb74eab4bea6d1577ca2e2fb288ad188d215956449d0a5a"
+
+[meta]
+schema = "fchem.mvc0-oracle.v1"
+bead = "BD-125.04"
+mvc_tier = "MVC-0"
+mvc_item = "item-4-synthetic-oracles"
+pack_id = "fchem-oracle-gf11"
+fixture_id = "GF-11"
+title = "One-phase Neumann Stefan slab (foam initially at T_m; Ste = 0.10)"
+plan_ref = "§34.3(4), §38.1, §48.5 CG2-02, App. E.12"
+synthetic = true
+measured_corpus_eligible = false
+origin = "Synthetic"
+cg2_02_executed = false
+cg2_02_owner_bead = "BD-136"
+closed_form_reference_blake3 = "b3:26a45712e0224d3840e814fab0f608f0a50850dd312d336e43b807a977a27d93"
+
+[convention_vector]
+units = "SI"
+phase_model = "one-phase-neumann-stefan"
+initial_field = "uniform-T_m"
+contact_resistance = "zero"
+rear_boundary = "semi-infinite"
+precision = "ieee754-f64"
+
+[inputs]
+k_w_m_k = "0.035"
+rho_kg_m3 = "50.0"
+cp_j_kg_k = "1500.0"
+w_pcm = "0.30"
+latent_heat_pcm_j_kg = "200000.0"
+latent_heat_composite_j_kg = "60000.0"
+t_melt_k = "301.15"
+t_hot_k = "305.15"
+t_init_k = "301.15"
+delta_t_hot_k = "4.0"
+delta_t_subcool_k = "0.0"
+stefan_number_hot = "0.10"
+t_eval_s = "300.0"
+
+[closed_form_reference]
+lambda = "0.220016272742938"
+alpha_m2_s = "4.666666666666667e-07"
+surface_flux_coeff_w_m2_s_half = "473.262845815466108"
+front_liquid_flux_coeff_w_m2_s_half = "450.899182901364725"
+front_solid_flux_coeff_w_m2_s_half = "0.000000000000000"
+latent_front_flux_coeff_w_m2_s_half = "450.899182901364554"
+front_position_300s_m = "5.206535292509703e-03"
+q_surface_300s_j_m2 = "16394.305885740464873"
+q_sensible_total_300s_j_m2 = "774.700008211349314"
+q_sensible_liquid_300s_j_m2 = "774.700008211349314"
+q_sensible_solid_semi_infinite_300s_j_m2 = "0.000000000000000"
+q_sensible_solid_10mm_slab_300s_j_m2 = "0.000000000000000"
+q_latent_300s_j_m2 = "15619.605877529109421"
+q_rear_plane_10mm_300s_j_m2 = "0.000000000000000"
+q_tail_beyond_100mm_300s_j_m2 = "0.000000000000000e+00"
+
+[cg2_02_criteria]
+closed_form_rel_tol = "1e-9"
+discretised_gate = "CG1-order-gate"
+requires_separate_surface_and_front_flux = true
+swapped_extraction_point_must_fail = true
+scenario_not_product_envelope = true
+planted_defects_for_bd136 = ["swapped-extraction-point", "PD-26"]

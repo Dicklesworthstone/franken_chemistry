@@ -1,0 +1,55 @@
+# MVC-0 item 4 planted-truth synthetic analytical physics oracle (GF-02b).
+# Bead: BD-125.04 (plan §34.3 item 4; §48.5 CG2-02; NL-01; NL-05).
+# STRICTLY SYNTHETIC — NEVER enters data/chemdb/ measured corpus. G-VV-CG2-02 runs in BD-136.
+role = "oracle"
+tool = "fchem-analytic-oracle"
+version = "1.0.0"
+input_hash = "b3:c553349ecc4f194219a50c8fae2a02630f2f39604bccd78cb8bb72fa098bb119"
+
+[meta]
+schema = "fchem.mvc0-oracle.v1"
+bead = "BD-125.04"
+mvc_tier = "MVC-0"
+mvc_item = "item-4-synthetic-oracles"
+pack_id = "fchem-oracle-contact-gf02b"
+fixture_id = "GF-02b"
+title = "Semi-infinite ideal thermal contact step T_c = (e_s T_s + e_m T_m) / (e_s + e_m)"
+plan_ref = "§34.3(4), §38.1, §48.5 CG2-01/CG2-02, App. E.11"
+synthetic = true
+measured_corpus_eligible = false
+origin = "Synthetic"
+cg2_02_executed = false
+cg2_02_owner_bead = "BD-136"
+closed_form_reference_blake3 = "b3:73e7e1f1556967545b18bfa0c38d5567da0e8d0050fe50b5ff34423b4eda3c1d"
+
+[convention_vector]
+units = "SI"
+contact_model = "semi-infinite-ideal-contact"
+contact_resistance = "zero"
+temperature_scale = "kelvin-absolute"
+precision = "ieee754-f64"
+
+[inputs]
+e_skin_w_s_half_m2_k = "1000.0"
+t_skin_k = "307.15"
+e_material_w_s_half_m2_k = "3000.0"
+t_material_k = "297.15"
+delta_t_drive_k = "10.0"
+t_eval_s = "1.0"
+t_integral_s = "10.0"
+app_e11_e_foam_w_s_half_m2_k = "400.0"
+
+[closed_form_reference]
+t_contact_k = "299.649999999999977"
+t_contact_c = "26.500000000000000"
+contact_flux_coeff_w_m2_s_half = "4231.421876608172170"
+q_contact_1s_w_m2 = "4231.421876608172170"
+heat_integral_10s_j_m2 = "26761.861742291566770"
+app_e11_q_1s_e400_w_m2 = "1611.970238707875296"
+
+[cg2_02_criteria]
+closed_form_rel_tol = "1e-9"
+finite_slab_early_time_abs_tol_k = "0.1"
+discretised_gate = "CG1-order-gate"
+swapping_e_and_k_must_fail = true
+planted_defects_for_bd136 = ["swap-effusivity-conductivity", "PD-26"]

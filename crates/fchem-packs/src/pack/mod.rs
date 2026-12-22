@@ -6,6 +6,8 @@
 //! whether it is mandatory, and its BLAKE3 digest. The composite digest is computed over the header and the digests of
 //! the part bytes as they are on disk, so any byte change in any part, the tier in `rights_ext` included, changes it.
 
+pub mod compat;
+pub mod composite;
 pub mod computed;
 pub mod units;
 
@@ -362,7 +364,25 @@ impl CompositeManifest {
         if names.len() != parts.len() {
             return Err(bad("duplicate part"));
         }
-        for required in REQUIRED_PARTS {
+        let required_parts: &[&str] = match kind {
+            PackKind::MaterialTsvV1 => &REQUIRED_PARTS,
+            PackKind::InterfaceTsvV1 => &[
+                "compiled",
+                "interface",
+                "manifest",
+                "rights_ext",
+                "sidecar",
+                "source",
+            ],
+            PackKind::ConstitutiveV1 => &[
+                "compiled",
+                "manifest",
+                "models",
+                "rights_ext",
+                "sidecar",
+            ],
+        };
+        for required in required_parts {
             if !names.contains(required) {
                 return Err(bad(&format!("missing part {required}")));
             }

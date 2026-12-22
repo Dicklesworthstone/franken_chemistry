@@ -351,6 +351,13 @@ rows = ["gate:id"]
 producer = "xtask/src/check_chem_claims/receipts.rs"
 
 [[registry]]
+# BD-556.04: the schema compatibility matrix of packs and semantic extensions. Every declared migration pair stays.
+path = "registries/pack-compat.toml"
+extractor = "toml-rows"
+rows = ["migration:extension+from_schema+to_schema"]
+producer = "crates/fchem-packs/src/pack/compat.rs"
+
+[[registry]]
 # BD-126.02 / G-DATA-13: the property-key mandatory-axis registry. Every key, state axis and forbidden prefix stays.
 path = "registries/property_keys.toml"
 extractor = "toml-rows"

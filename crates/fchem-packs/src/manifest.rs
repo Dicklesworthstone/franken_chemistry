@@ -9,6 +9,8 @@ use crate::licence::{LicenseTier, parse_tier};
 use crate::pack::{PackId, hex, parse_hex32};
 use crate::refusal::{Refusal, Result, Rule};
 
+pub mod tripwire;
+
 const SCHEMA: &str = "fchem.mvc-manifest.v1";
 const HEADER: &str = "pack_id\tclaim_id\ttier\troot\troot_a\troot_b\tuncertainty\tevent_id\ttarget\ttarget_a\ttarget_b\tseal";
 

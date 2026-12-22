@@ -1,0 +1,62 @@
+# MVC-0 item 4 planted-truth synthetic analytical physics oracle (GF-02a+PcmComposite).
+# Bead: BD-125.04 (plan §34.3 item 4; §48.5 CG2-02; NL-01; NL-05).
+# STRICTLY SYNTHETIC — NEVER enters data/chemdb/ measured corpus. G-VV-CG2-02 runs in BD-136.
+role = "oracle"
+tool = "fchem-analytic-oracle"
+version = "1.0.0"
+input_hash = "b3:173314363729ed43908f207dfac55931cd55bd01fdca494e351c85a48d70df10"
+
+[meta]
+schema = "fchem.mvc0-oracle.v1"
+bead = "BD-125.04"
+mvc_tier = "MVC-0"
+mvc_item = "item-4-synthetic-oracles"
+pack_id = "fchem-oracle-pcm-composite-gf02a"
+fixture_id = "GF-02a+PcmComposite"
+title = "PcmComposite equilibrium enthalpy and Clausius entropy closure"
+plan_ref = "§34.3(4), §38.1, §48.5 CG2-01/CG2-02, App. E.12"
+synthetic = true
+measured_corpus_eligible = false
+origin = "Synthetic"
+cg2_02_executed = false
+cg2_02_owner_bead = "BD-136"
+closed_form_reference_blake3 = "b3:6b84862a16576e640ac27db12373cc0c0238fdbe88b90c6f4477d0915ae259ff"
+
+[convention_vector]
+units = "SI"
+caloric_model = "equilibrium-linear-melt-fraction"
+local_thermal_equilibrium = true
+fixed_mass_additive_enthalpy = true
+supercooling = "none-equilibrium-only"
+precision = "ieee754-f64"
+
+[inputs]
+w_pcm = "0.30"
+w_matrix = "0.70"
+cp_matrix_j_kg_k = "1500.0"
+cp_pcm_solid_j_kg_k = "2000.0"
+cp_pcm_liquid_j_kg_k = "2000.0"
+latent_heat_pcm_j_kg = "200000.0"
+t_datum_k = "293.15"
+t_solidus_k = "299.15"
+t_liquidus_k = "303.15"
+t_upper_k = "313.15"
+t_midpoint_k = "301.15"
+
+[closed_form_reference]
+delta_h_matrix_j_kg = "30000.000000000000000"
+delta_h_pcm_j_kg = "240000.000000000000000"
+delta_h_composite_j_kg = "93000.000000000000000"
+h_composite_midpoint_j_kg = "43200.000000000000000"
+delta_s_sensible_j_kg_k = "108.896511175976300"
+delta_s_latent_j_kg_k = "199.239190225482560"
+delta_s_composite_j_kg_k = "308.135701401458846"
+closed_cycle_dh_j_kg = "0.000000000000000"
+closed_cycle_ds_j_kg_k = "0.000000000000000"
+
+[cg2_02_criteria]
+closed_form_rel_tol = "1e-9"
+discretised_gate = "CG1-order-gate"
+require_h_monotonic_invertible = true
+require_closed_cycle_zero_dh_ds = true
+planted_defects_for_bd136 = ["PD-32", "PD-26"]

@@ -1,0 +1,60 @@
+# MVC-0 item 4 planted-truth synthetic analytical physics oracle (GF-01+WLF).
+# Bead: BD-125.04 (plan §34.3 item 4; §48.5 CG2-02; NL-01; NL-05).
+# STRICTLY SYNTHETIC — NEVER enters data/chemdb/ measured corpus. G-VV-CG2-02 runs in BD-136.
+role = "oracle"
+tool = "fchem-analytic-oracle"
+version = "1.0.0"
+input_hash = "b3:2cf299ac6f1f4307c167c4549dccee3484a8a66d5882b993cbb8bdb19847f390"
+
+[meta]
+schema = "fchem.mvc0-oracle.v1"
+bead = "BD-125.04"
+mvc_tier = "MVC-0"
+mvc_item = "item-4-synthetic-oracles"
+pack_id = "fchem-oracle-maxwell-wlf-gf01"
+fixture_id = "GF-01+WLF"
+title = "Generalized Maxwell harmonic DMA response with WLF time-temperature superposition"
+plan_ref = "§34.3(4), §48.5 CG2-01/CG2-02, §48.6 CG3-05, App. E.7-E.8"
+synthetic = true
+measured_corpus_eligible = false
+origin = "Synthetic"
+cg2_02_executed = false
+cg2_02_owner_bead = "BD-136"
+closed_form_reference_blake3 = "b3:be86bd2a867211f544dc4358937aba2cb8dcb4f0e5103510990658568fb52db5"
+
+[convention_vector]
+units = "SI"
+viscoelastic_model = "generalized-maxwell-prony-1mode"
+shift_law = "wlf-base10"
+thermorheologically_simple = true
+precision = "ieee754-f64"
+
+[inputs]
+e_inf_pa = "1000000.0"
+e_1_pa = "9000000.0"
+tau_1_s = "1.0"
+omega_rad_s = "1.0"
+wlf_c1 = "17.44"
+wlf_c2_k = "51.6"
+wlf_t_ref_k = "298.15"
+wlf_t_eval_k = "308.15"
+wlf_t_reref_k = "303.15"
+
+[closed_form_reference]
+e_storage_ref_pa = "5500000.000000000000000"
+e_loss_ref_pa = "4500000.000000000000000"
+tan_delta_ref = "0.818181818181818"
+wlf_log10_at = "-2.831168831168831"
+wlf_at = "1.475132966610551e-03"
+wlf_reref_c1 = "15.899363957597174"
+wlf_reref_c2_k = "56.600000000000001"
+wlf_pole_k = "246.549999999999983"
+e_storage_shifted_pa = "1000019.584112807293423"
+e_loss_shifted_pa = "13276.167810324537641"
+
+[cg2_02_criteria]
+closed_form_rel_tol = "1e-9"
+tan_delta_unrounded_rel_tol = "1e-12"
+wlf_reref_log10_abs_tol = "1e-13"
+discretised_gate = "CG1-order-gate"
+planted_defects_for_bd136 = ["PD-07", "PD-26"]
