@@ -11366,8 +11366,10 @@ installed hook. The evidence:
      must be able to follow before any ref moves: refuse a dirty tree, a held index lock, a `master` that differs from
      `main`, and a candidate that tracks a path where the checkout holds an ignored local file, because Git overwrites
      such files silently. Run no hook, since a tracked hook directory would make the candidate's code run here.
-     A checkout holding other people's uncommitted work is dirty and refuses. Promote in a clean clone instead, publish
-     by a fast-forward push to `main` and `master`, and record a rejected push as a divergence, never forcing it.
+     A checkout holding uncommitted work is dirty and refuses, and no second clone or worktree may stand in for it
+     (owner ruling, 2026-12-22), so promote during a freeze, once everyone's work is committed. A tip that is already
+     on `main` is qualified there; the commit that files its receipt keeps its input digest and is what gets promoted.
+     Publish by a fast-forward push to `main` and `master`, and record a rejected push as a divergence, never forcing it.
    - *A moved base.* A concurrent change to the base fails the swap, and the command retries safely: it requalifies on
      the new base unless the candidate already fast-forwards it with an unchanged input digest.
    - *Receipt-only commits* are handled by the existing input-digest rule.

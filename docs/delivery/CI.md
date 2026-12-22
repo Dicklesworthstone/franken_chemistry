@@ -299,12 +299,12 @@ Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Ru
 ## Merge definition, interim operator CAS & hooks rule (`BD-003.02`, `ADR-103`)
 
 - **Merge definition:** A merge is an advance of `main` only after the one CI command (`cargo xtask ci --lane merge`, or the week-1 checks prior to `BD-017`) passes on the exact candidate revision (or its scoped verified gates under explicit Rule-0 direction), with each run's command and log BLAKE3 digest recorded in the merge log table below.
-- **`xtask integrate` (`BD-603.11`; plan §47.6 rule 3):** the target is a clean checkout of `main` whose `master` matches it. The shared checkout normally holds other agents' uncommitted files, so use a clean clone:
-  1. `cargo xtask integrate <new> --repo <clone> --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
-  2. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.
-  3. Bring another checkout forward with `git merge --ff-only --no-overwrite-ignore origin/main`. Without that option Git silently replaces ignored local files.
+- **`xtask integrate` (`BD-603.11`; plan §47.6 rule 3):** the target is a clean checkout of `main` whose `master` matches it. No clone or worktree may stand in for the shared checkout (`AGENTS.md`, owner ruling of 2026-12-22), and it normally holds other agents' uncommitted files. So this runs during a freeze, when `git status --porcelain=v1 --untracked-files=all` prints nothing:
+  1. Qualify the tip `<old>` where it is, on `main`. File its receipts in a commit `<new>` on top of it that touches only `docs/delivery/dsr/`, built with a separate index (`GIT_INDEX_FILE`, `git write-tree`, `git commit-tree`) so that `main` does not move yet. A commit that changes anything else has another input digest and is refused as `dsr/stale-receipt`.
+  2. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
+  3. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.
   - `reads_observed: false` in its output means the qualification saw no read trace, so it is not hermetic (§47.6 rule 2).
-  - `dsr/checkout-left-behind` is the one failure after the refs have moved. Run the `git read-tree` command it prints before committing anything in that clone.
+  - `dsr/checkout-left-behind` is the one failure after the refs have moved. Run the `git read-tree` command it prints before committing anything.
 - **Interim operator compare-and-swap (CAS) procedure (until the first real `xtask integrate`, `BD-603.09`):**
   1. Verify independent controls and required checks on the exact candidate commit `<new>`.
   2. Advance the ref exclusively with an expected-old-value compare-and-swap:
