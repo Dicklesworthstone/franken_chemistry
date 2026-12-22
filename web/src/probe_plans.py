@@ -4,13 +4,16 @@ import runpy
 import sys
 from pathlib import Path
 
-replay = runpy.run_path(str(Path(__file__).resolve().parents[2] / "docs/delivery/BD-554/probe_replay.py"))
-study = replay["study"]
-check = study["check"]
+REPLAY = Path(__file__).resolve().parents[2] / "docs/delivery/BD-554/probe_replay.py"
 PROBE = (1, "probe_center", 60)
 REST = (1, "rest_face", 300)
 THREE = [PROBE, REST, (2, "probe_center", 300)]
 FIVE = sorted([*THREE, (1, "probe_center", 10), (2, "probe_center", 60)])
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
 def plans(base, fine):
@@ -37,6 +40,9 @@ def plans(base, fine):
             check(len(case["contacts"]) == len(control["contacts"]) == len(case["gain_J_m2"]) == 3
                   and case["gain_J_m2"][2] == case["contacts"][2]["front_J_m2"] - control["contacts"][2]["front_J_m2"],
                   "inconsistent third-contact gain")
+    # Reject malformed records before importing the numerical solver.
+    replay = runpy.run_path(str(REPLAY))
+    study = replay["study"]
     test = base["base_test"]
     finer, protocol = study["cycles"]["resolution_grids"](test, test["protocol"], 2)[1]
     check(fine["base_test"] == dict(finer, protocol=protocol), "grid refinement changed the physical test")
@@ -63,15 +69,22 @@ def plans(base, fine):
     # schedules below are alternatives chosen before starting the experiment.
     early = [compare([PROBE]), compare([PROBE, REST])]
 
+    # For this one pair of grids the remaining schedule depends only on
+    # the last sample and the surviving histories on each grid separately.
+    schedules_by_history = {}
+
     def stage(samples, key):
         # Match each history on one grid throughout. For every surviving case,
         # retain both heat predictions even if only one grid matched the readings.
         matches = [study["compatible"](g, c, error, samples)["case_indices"] for g, c in grids]
-        plan = study["minimum_samples"](grids, error, matches=matches, after=key)
+        history = key, tuple(tuple(indices) for indices in matches)
+        if history not in schedules_by_history:
+            schedules_by_history[history] = study["minimum_samples"](grids, error, matches=matches, after=key)
+        plan = schedules_by_history[history]
         keep = sorted(set().union(*matches))
         outcome = study["range_summary"](keep, [g[i] for i in keep for g, _ in grids])
-        return dict(**outcome, samples=plan["samples"], opposite_pairs=plan["opposite_pairs"],
-                    indistinguishable_pairs=plan["indistinguishable_pairs"], sign_changes=plan["sign_changes"])
+        return dict(**outcome, samples=[s.copy() for s in plan["samples"]], opposite_pairs=plan["opposite_pairs"],
+                    indistinguishable_pairs=plan["indistinguishable_pairs"], sign_changes=plan["sign_changes"].copy())
 
     rows = []
     for i in range(len(fine["cases"])):

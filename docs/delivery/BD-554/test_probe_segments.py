@@ -86,6 +86,23 @@ class SegmentTests(unittest.TestCase):
         split = model.opposing_point([spans[0]], "positive")
         self.assertEqual([split["fit_grid"], split["gain_grid"]], [0, 1])
 
+    def test_clip_keeps_closed_ends_and_exact_interior_boundaries(self):
+        # Independent oracle. A clipped endpoint is either an old endpoint
+        # or a crossing of one of the two signed bounds, in either direction.
+        zero, half, one = Fraction(0), Fraction(1, 2), Fraction(1)
+        intervals = [(zero, one), (zero, half), (half, one), (half, half),
+                     (Fraction(1, 3), Fraction(3, 4))]
+        big = 10**35
+        for a, b in product((-big, -3, -1, 0, 1, 3, big+1), repeat=2):
+            for bound in (0, 1, 2, big):
+                for lo, hi in intervals:
+                    candidates = [lo, hi]
+                    if a != b:
+                        candidates.extend(Fraction(c-a, b-a) for c in (-bound, bound))
+                    allowed = [t for t in candidates if lo <= t <= hi and abs((1-t)*a+t*b) <= bound]
+                    expected = (min(allowed), max(allowed)) if allowed else None
+                    self.assertEqual(module["clip"]((lo, hi), a, b, bound), expected, (lo, hi, a, b, bound))
+
     def test_intersection_matches_direct_polygon_projection(self):
         keys = [FIRST, SECOND]
         observed = dict.fromkeys(keys, (0, 0))

@@ -7,6 +7,7 @@ from pathlib import Path
 
 offsets = runpy.run_path(str(Path(__file__).with_name("probe_offsets.py")))
 check, NoFit = offsets["_require"], offsets["NoFit"]
+UNIT_INTERVAL = Fraction(0), Fraction(1)
 
 
 def identity(run, case):
@@ -19,13 +20,19 @@ def identity(run, case):
 
 def clip(interval, a, b, bound):
     """Intersect with |(1-t)*a + t*b| <= bound. Inputs are integer temperature differences."""
-    if min(a, b) > bound or max(a, b) < -bound:
+    # Negation preserves the absolute value and makes the slope nonnegative.
+    # On [0, 1] only an endpoint outside the band can impose a new cut.
+    if a > b:
+        a, b = -a, -b
+    if a > bound or b < -bound:
         return None
-    if max(abs(a), abs(b)) <= bound:
+    if a >= -bound and b <= bound:
         return interval
-    left = Fraction(-bound - a, b - a)
-    right = Fraction(bound - a, b - a)
-    lo, hi = max(interval[0], min(left, right)), min(interval[1], max(left, right))
+    lo, hi = interval
+    if a < -bound:
+        lo = max(lo, Fraction(-bound - a, b - a))
+    if b > bound:
+        hi = min(hi, Fraction(bound - a, b - a))
     return (lo, hi) if lo <= hi else None
 
 
@@ -33,7 +40,7 @@ def feasible(columns, i, j, readings, units, error, noise):
     # A sensor needs one offset in [-B, B] and in every [reading-model ± noise].
     # Intervals on the line have a common point iff they intersect pairwise.
     # The first comparison uses B+noise, the others use twice the noise.
-    interval = Fraction(0), Fraction(1)
+    interval = UNIT_INTERVAL
     previous = {}
     for k, pair in readings.items():
         for side, reading in enumerate(pair):
@@ -42,6 +49,10 @@ def feasible(columns, i, j, readings, units, error, noise):
             interval = clip(interval, a, b, error)
             if interval is None:
                 return None
+            # With zero offset, the individual bands already imply every
+            # pairwise bound by the triangle inequality.
+            if noise == error:
+                continue
             earlier = previous.setdefault((k[1], side), [])
             for x, y in earlier:
                 interval = clip(interval, a-x, b-y, 2*noise)
@@ -52,6 +63,10 @@ def feasible(columns, i, j, readings, units, error, noise):
 
 
 def lerp(a, b, t):
+    if not t:
+        return a
+    if t == 1:
+        return b
     return a + t*(b-a)
 
 
