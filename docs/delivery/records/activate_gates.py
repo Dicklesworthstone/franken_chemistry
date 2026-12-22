@@ -2,14 +2,17 @@
 """Run the M0 gates at one revision and write the receipts `check-gates` reuses (BD-063.11; plan §49.3 rule 2).
 
     activate_gates.py run --out DIR [--gate ID]...     on a Linux worker, with FCHEM_GIT_REV set
-    activate_gates.py record DIR/activation.json...    in a clean checkout of that revision; add --apply to write
+    activate_gates.py record DIR/activation.json...    in a checkout that contains that revision; add --apply to write
     activate_gates.py --test
 
 `run` takes each gate's planted and honest tests from the registry `fchem-liveness` prints, runs exactly those tests
 under strace, and lets `fchem-liveness` judge the captures. Split the gates over several runs to stay under an hour.
+It also stores the SHA-256 of every file a gate declares, because the tree it is given can hold uncommitted edits.
 `record` writes `docs/delivery/BD-063/receipts/<gate>.json` and the gate's `gate_evidence` row, but only for a gate
 whose every arm is live, whose traces are complete, and which read nothing outside its entry in
-`registries/gate_inputs.toml`. Every other gate is listed with the reason and keeps its old row.
+`registries/gate_inputs.toml`. The declared files must have been the revision's own, byte for byte. Digests come from
+an export of the revision, so other edits in the checkout do not matter. Every other gate is listed with the reason and
+keeps its old row.
 
 A claim row needs receipts issued under its own key, so `record` also writes `receipts/<qoi>/<gate>.json` for each
 implemented row and stores it `green`, but only when its whole battery earned receipts here and the two tests the row
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import pathlib
@@ -236,6 +240,24 @@ def trace_one(argv: list[str]) -> None:
     os.execvpe("strace", ["strace", "-f", "-y", "-o", str(out), "-e", CALLS, "--", *argv], test_env(dict(os.environ)))
 
 
+def declared(text: str) -> set[str]:
+    """The paths in the text of `registries/gate_inputs.toml`. A worker's Python may be too old to have `tomllib`."""
+    return set(re.findall(r'^\s*"[a-z]+:([^"]+)",?\s*$', text, re.M))
+
+
+def declared_files(root: pathlib.Path) -> dict[str, str]:
+    """The SHA-256 of every file that some gate declares, by path."""
+    files: set[pathlib.Path] = set()
+    for rel in declared((root / "registries/gate_inputs.toml").read_text(encoding="utf-8")):
+        files.update((root / rel).rglob("*") if rel.endswith("/") else [root / rel])
+    return {f.relative_to(root).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest() for f in files if f.is_file()}
+
+
+def other_bytes(seen: dict[str, str], own: dict[str, str], covers) -> list[str]:
+    """The declared files that a run saw with other bytes than the revision's own, or that only one of them has."""
+    return sorted(p for p in seen.keys() | own.keys() if covers(p) and seen.get(p) != own.get(p))
+
+
 def run(out: pathlib.Path, only: list[str]) -> int:
     rev = os.environ.get("FCHEM_GIT_REV", "")
     if not re.fullmatch(r"[0-9a-f]{40}", rev) or sys.platform != "linux":
@@ -257,7 +279,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     empty_home.mkdir(parents=True, exist_ok=True)
     if any(empty_home.iterdir()):
         sys.exit(f"{empty_home} is not empty")
-    gates, captures = {}, []
+    gates, captures, before = {}, [], declared_files(ROOT)
     for gate in sorted(wanted):
         by_crate: dict[str, tuple[set[str], set[str]]] = {}
         for t in {t for a in arms[gate] for t in a["tests"]}:
@@ -308,7 +330,10 @@ def run(out: pathlib.Path, only: list[str]) -> int:
         if kind == "liveness" and rest.startswith("gate/") and rest[5:] in gates:
             gates[rest[5:]]["state"] = r["state"]
     env = {"isa": os.uname().machine, "host_class": "rch-linux"}
-    doc = {"schema": "fchem-gate-activation-v1", "revision": rev, "date": datetime.date.today().isoformat(), "env": env, "gates": gates}
+    after = declared_files(ROOT)
+    files = {p: before[p] if before.get(p) == after.get(p) else "changed during the run" for p in before.keys() | after.keys()}
+    doc = {"schema": "fchem-gate-activation-v1", "revision": rev, "date": datetime.date.today().isoformat(), "env": env,
+           "files": files, "gates": gates}
     (out / "activation.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     live = sum(g.get("state") == "live" for g in gates.values())
     print(f"{live} of {len(gates)} gates live at {rev}")
@@ -339,7 +364,7 @@ def merge(docs: list[dict]) -> dict:
     gates = [g for d in docs for g in d["gates"]]
     if len(gates) != len(set(gates)):
         sys.exit(f"in more than one activation: {sorted({g for g in gates if gates.count(g) > 1})}")
-    return {**docs[0], "gates": {g: {**v, "date": d["date"]} for d in docs for g, v in d["gates"].items()}}
+    return {**docs[0], "gates": {g: {**v, "date": d["date"], "files": d["files"]} for d in docs for g, v in d["gates"].items()}}
 
 
 def tested_subject(locator: str) -> str | None:
@@ -392,11 +417,23 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
 
     doc = merge([json.loads(p.read_text(encoding="utf-8")) for p in paths])
     rev = doc["revision"]
-    git = lambda *a: subprocess.check_output(["git", *a], cwd=ROOT, text=True).strip()
-    if git("rev-parse", "HEAD") != rev or git("status", "--porcelain", "--untracked-files=no"):
-        sys.exit(f"record needs a clean checkout of {rev}")
-    decls, cache = vi.parse_gate_inputs(ROOT / vi.GATE_INPUTS_PATH), {}
+    if subprocess.run(["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=ROOT).returncode:
+        sys.exit(f"{rev} is not in the history of this checkout")
+    show = lambda p: subprocess.check_output(["git", "show", f"{rev}:{p}"], cwd=ROOT, text=True)
+    members = vi.tomllib.loads(show("Cargo.toml"))["workspace"]["members"]
+    needed = {"Cargo.toml", CLAIMS, vi.GATE_INPUTS_PATH, *members, *declared(show(vi.GATE_INPUTS_PATH))}
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = subprocess.check_output(["git", "archive", rev, "--", *sorted(needed)], cwd=ROOT)
+        subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
+        return record_from(pathlib.Path(tmp), doc, rev, vi, apply)
+
+
+def record_from(tree: pathlib.Path, doc: dict, rev: str, vi, apply: bool) -> int:
+    """Record against `tree`, the files of `rev`. Only the claims file and the receipts of this checkout are written."""
+    decls, cache, own = vi.parse_gate_inputs(tree / vi.GATE_INPUTS_PATH), {}, declared_files(tree)
     text = (ROOT / CLAIMS).read_text(encoding="utf-8")
+    if vi.project_bytes(CLAIMS, text.encode()) != vi.project_bytes(CLAIMS, (tree / CLAIMS).read_bytes()):
+        sys.exit(f"{CLAIMS}: a field that every gate reads has changed since {rev}")
     claims = json.loads(text)
     tail = text.rsplit('\n  "gate_evidence": ', 1)[1]
     one_line = lambda m: "[" + " ".join(m[1].split()) + "]"  # the file keeps a list of strings on one line
@@ -407,7 +444,9 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
     for gate, g in sorted(doc["gates"].items()):
         decl = decls.get(gate)
         why = why_not(g, lambda r: vi._covers(decl, r)) if decl else "declares no inputs"
-        if not why and (missing := vi.undeclared_build_inputs(ROOT, decl)):
+        if not why and (other := other_bytes(g["files"], own, lambda r: vi._covers(decl, r))):
+            why = f"{len(other)} inputs were not this revision's: " + ", ".join(other[:5])
+        if not why and (missing := vi.undeclared_build_inputs(tree, decl)):
             why = "compiles undeclared inputs: " + ", ".join(sorted(missing)[:5])
         if not why and any(doc["env"].get(k) != v for k, v in decl["env"].items()):
             why = f"ran on {doc['env']}, declared {decl['env']}"
@@ -416,7 +455,7 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
             continue
         body = json.dumps({
             "schema": vi.RECEIPT_SCHEMA, "gate": gate, "row": gate, "revision": rev, "digest_version": vi.DIGEST_VERSION,
-            "digests": vi.compute_exec_digests(ROOT, decl, cache), "observed_reads": g["reads"], "env": doc["env"],
+            "digests": vi.compute_exec_digests(tree, decl, cache), "observed_reads": g["reads"], "env": doc["env"],
             "outcomes": {"planted": "FAIL", "honest": "PASS"}, "tested_subject": None, "target_subject": None,
             "oc_envelope": None,
         }, indent=1) + "\n"
@@ -519,14 +558,32 @@ def self_test() -> int:
         failures.append(f"an empty dependency file: got {compiled_from('', '/w')!r}")
     except TraceError:
         pass
-    part = lambda gate, **kw: {"schema": "s", "revision": "r", "env": {}, "date": "d", "gates": {gate: {"state": "live"}}, **kw}
-    check("two parts", sorted(merge([part("A"), part("B", date="e")])["gates"].items()),
-          [("A", {"state": "live", "date": "d"}), ("B", {"state": "live", "date": "e"})])
+    part = lambda gate, **kw: {"schema": "s", "revision": "r", "env": {}, "date": "d", "files": {}, "gates": {gate: {"state": "live"}}, **kw}
+    check("two parts", sorted(merge([part("A"), part("B", date="e", files={"x": "1"})])["gates"].items()),
+          [("A", {"state": "live", "date": "d", "files": {}}), ("B", {"state": "live", "date": "e", "files": {"x": "1"}})])
     for name, second in [("the same gate twice", part("A")), ("two revisions", part("B", revision="q")), ("two hosts", part("B", env={"isa": "x"}))]:
         try:
             failures.append(f"{name}: merged into {merge([part('A'), second])!r}")
         except SystemExit:
             pass
+
+    # The shared checkout holds other people's edits, and hooks write into its crate directories.
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp)
+        for rel, body in [("registries/gate_inputs.toml", 'inputs = [\n  "source:crates/a/",\n  "scope:x.toml",\n]\n'),
+                          ("crates/a/src/l.rs", "a"), ("crates/b/l.rs", "b"), ("x.toml", "x"), ("README.md", "r")]:
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            (d / rel).write_text(body, encoding="utf-8")
+        own = declared_files(d)
+        check("declared files", sorted(own), ["crates/a/src/l.rs", "x.toml"])
+        both = lambda r: r.startswith("crates/a/") or r == "x.toml"
+        for name, rel, want in [("an edit elsewhere", "README.md", []), ("an edited input", "crates/a/src/l.rs", ["crates/a/src/l.rs"]),
+                                ("a file a hook left", "crates/a/.ee/s.json", ["crates/a/.ee/s.json", "crates/a/src/l.rs"])]:
+            (d / rel).parent.mkdir(exist_ok=True)
+            (d / rel).write_text("edited", encoding="utf-8")
+            check(name, other_bytes(declared_files(d), own, both), want)
+        check("an input the run lacked", other_bytes({"x.toml": own["x.toml"]}, own, both), ["crates/a/src/l.rs"])
+        check("another gate's input", other_bytes(declared_files(d), own, lambda r: r == "x.toml"), [])
 
     # A worker's `cargo` can be a wrapper that needs the real home; a test must reach the toolchain's own `cargo`.
     with tempfile.TemporaryDirectory() as tmp:
