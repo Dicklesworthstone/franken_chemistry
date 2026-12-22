@@ -851,6 +851,50 @@ fn one_stage_run(
 }
 
 #[test]
+fn bd064_06_direct_host_construction_cannot_assert_a_hard_boundary() {
+    let mut log = Log::new("bd064_06_direct_host.jsonl");
+    for name in ["", "macos-dev", "unlisted-host"] {
+        let host = HostClass::Qualified(name.to_owned());
+        let parsed = HostClass::parse(&format!("qualified:{name}"));
+        assert_eq!(host.label(), parsed.label());
+        assert!(host.label().starts_with("unqualified:"));
+        for execution in [
+            Execution::Worker,
+            Execution::ChildProcess,
+            Execution::InProcess,
+        ] {
+            let t = Instant::now();
+            let receipt = one_stage_run(
+                Box::new(Fixed(execution, evaluated("x", "fchem-claim"))),
+                &[AllowedOutcome::Evaluated],
+                &config(host.clone()),
+                Duration::from_secs(5),
+            );
+            assert_eq!(receipt.host, parsed.label());
+            assert!(receipt.execution.contains("in-process stages only"));
+            let stage = &receipt.stages[0];
+            if execution == Execution::InProcess {
+                assert_eq!(stage.attempts, 1);
+                assert_eq!(stage.outcome, StageOutcome::Evaluated);
+            } else {
+                assert_eq!(stage.attempts, 0);
+                assert!(stage.produced.is_empty());
+                assert_eq!(stage.outcome.refusal(), Some(HOST_UNQUALIFIED));
+            }
+            log.push(
+                LogLine::check("BD-064.06", "s", t)
+                    .journey("J-Z-99", "fchem-claim")
+                    .outcome(stage.outcome.label())
+                    .refusal(stage.outcome.refusal())
+                    .input("host", b3(receipt.host.as_bytes()))
+                    .input("execution", b3(stage.execution.as_bytes())),
+            );
+        }
+    }
+    log.finish();
+}
+
+#[test]
 fn bd064_06_runner_rules_host_budget_cancel_and_claims_rows() {
     let mut log = Log::new("bd064_06_runner.jsonl");
     let ok = [AllowedOutcome::Evaluated];

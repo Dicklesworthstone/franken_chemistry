@@ -59,7 +59,7 @@ pub enum HostClass {
     MacosDev,
     /// A host class not on the qualified list.
     Unqualified(String),
-    /// A qualified host class.
+    /// A request for a qualified class. Direct construction cannot bypass the allowlist.
     Qualified(String),
 }
 
@@ -79,20 +79,25 @@ impl HostClass {
         }
     }
 
+    fn is_qualified(&self) -> bool {
+        matches!(self, Self::Qualified(class) if QUALIFIED_HOST_CLASSES.contains(&class.as_str()))
+    }
+
     /// The receipt label.
     #[must_use]
     pub fn label(&self) -> String {
         match self {
             HostClass::MacosDev => "macos-dev".into(),
             HostClass::Unqualified(name) => format!("unqualified:{name}"),
-            HostClass::Qualified(class) => format!("qualified:{class}"),
+            HostClass::Qualified(class) if self.is_qualified() => format!("qualified:{class}"),
+            HostClass::Qualified(class) => format!("unqualified:qualified:{class}"),
         }
     }
 
     /// Whether a stage of `execution` may run here.
     #[must_use]
     pub fn admits(&self, execution: Execution) -> bool {
-        execution == Execution::InProcess || matches!(self, HostClass::Qualified(_))
+        execution == Execution::InProcess || self.is_qualified()
     }
 }
 
@@ -682,9 +687,10 @@ pub fn run(
             admission_policy: report.policy,
         });
     }
-    let host_note = match cfg.host {
-        HostClass::Qualified(_) => "every stage under the host's hard boundary",
-        _ => "in-process stages only, cooperative RULE 1.1 envelope (no qualified host boundary)",
+    let host_note = if cfg.host.is_qualified() {
+        "every stage under the host's hard boundary"
+    } else {
+        "in-process stages only, cooperative RULE 1.1 envelope (no qualified host boundary)"
     };
     let receipt = JourneyReceipt {
         journey: spec.id.clone(),
