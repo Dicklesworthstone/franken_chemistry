@@ -15,6 +15,7 @@
 
 mod support;
 
+use fchem_elements::Result;
 use fchem_formulation::basis::FEED;
 use fchem_formulation::equivalents::{
     Conversion, achieved_index, eq_from_ew, eq_oh, ew_nco, ew_oh, isocyanate_index, mass_to_parts,
@@ -22,8 +23,7 @@ use fchem_formulation::equivalents::{
 };
 use fchem_formulation::units::{EquivalentWeight, NcoContent, OhNumber, QuantityInput, Unit};
 use fchem_formulation::{
-    BasisDecl, FormulationResult, FormulationSpec, IngredientRef, Rational as R,
-    RationalInterval as I, Role, Slot,
+    BasisDecl, FormulationSpec, IngredientRef, Rational as R, RationalInterval as I, Role, Slot,
 };
 use fchem_molgraph::read_smiles;
 use std::collections::{BTreeMap, BTreeSet};
@@ -107,7 +107,7 @@ fn case(rng: &mut Rng, pool: &[IngredientRef]) -> Case {
 }
 
 /// The value of a conversion whose inputs are all points.
-fn point(conversion: FormulationResult<Conversion>) -> R {
+fn point(conversion: Result<Conversion>) -> R {
     let value = conversion.unwrap().value;
     assert_eq!(value.lo(), value.hi(), "point inputs give a point");
     value.lo()
