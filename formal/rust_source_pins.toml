@@ -71,7 +71,7 @@ comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"
 
 [[pin]]
 rust_path = "crates/fchem-claim/src/permission/mod.rs"
-blake3 = "b3:32a4015dad918aa8902c31c7f91ca04f26cf6cf7943a78a5f10bafa8751bca0b"
+blake3 = "b3:aea8fcaf362d1f53a55bc752dcc13c80c1977d89f58fbe5da1209d1e5a551101"
 lean_module = "formal/FChem/Lattice.lean"
 review_doc = "docs/rigor/STATEMENTS.md"
 comparison_command = "cargo test --locked -p fchem-claim --test lattice_parity"

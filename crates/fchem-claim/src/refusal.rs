@@ -96,6 +96,11 @@ pub enum RefusalCode {
     /// `FCHEM-RUNG-OUT-OF-DOMAIN` (alias `FCHEM-REF-301`): input outside the rung or conversion's validity
     /// domain (INV-RUNG-03, §12.7, §29.6; BD-350).
     OutOfDomain,
+    /// `FCHEM-CLM-ENDPOINT-SCOPE`: an `EndpointValidation` receipt tampered with, transferred to another
+    /// claim, reused on a pipeline component (`PD-172`, `NL-70`), or mismatched on any of the six bound axes
+    /// (pipeline digest, endpoint, loss, population, selection policy, protocol, risk contract, or policy
+    /// fingerprint) (GR-8, NL-70, INV-CLM-04, ADR-071; BD-459).
+    EndpointScope,
     /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
     Codec(fchem_elements::RefusalCode),
 }
@@ -128,6 +133,7 @@ impl RefusalCode {
             Self::TransitionUndeclared => "FCHEM-DUR-TRANSITION-UNDECLARED",
             Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
             Self::OutOfDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
+            Self::EndpointScope => "FCHEM-CLM-ENDPOINT-SCOPE",
             Self::Codec(code) => code.as_str(),
         }
     }
@@ -137,7 +143,7 @@ impl RefusalCode {
     /// `FCHEM-RUNG-OUT-OF-DOMAIN`. [`Self::as_str`] always writes the canonical spelling, so an alias never reaches
     /// a response or a log.
     pub fn parse(text: &str) -> Option<Self> {
-        const CODES: [RefusalCode; 22] = [
+        const CODES: [RefusalCode; 26] = [
             RefusalCode::RawColor,
             RefusalCode::FlipUncalibrated,
             RefusalCode::UnstatedUncertainty,
@@ -151,6 +157,9 @@ impl RefusalCode {
             RefusalCode::NoMonotoneMap,
             RefusalCode::NoUsefulBound,
             RefusalCode::OutOfRegime,
+            RefusalCode::InsufficientClusters,
+            RefusalCode::Pseudoreplication,
+            RefusalCode::SelectionNotCovered,
             RefusalCode::SourceDoubleCount,
             RefusalCode::UnitSensitivity,
             RefusalCode::MissingAxis,
@@ -159,6 +168,7 @@ impl RefusalCode {
             RefusalCode::TransitionUndeclared,
             RefusalCode::SpinodalUnregularized,
             RefusalCode::OutOfDomain,
+            RefusalCode::EndpointScope,
             RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
         ];
         if text == "FCHEM-RUNG-STATE-REQUIRED" {
