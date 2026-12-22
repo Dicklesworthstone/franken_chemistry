@@ -19,7 +19,7 @@ admission verifier currently denies validation.
 
 </div>
 
-> **M0 is partially implemented.** The twelve M0 crates cover exact arithmetic and atomic weights, formulas and
+> **M0 is partially implemented.** The thirteen M0 crates cover exact arithmetic and atomic weights, formulas and
 > reaction conservation, molecular graphs, polymers, water-aware formulations, ingredient and route identities,
 > content-addressed records, specimens and exposure histories. They also supply typed claims and refusals,
 > admission, pack licensing, the verification harness and resource controls. The sealed corpus contains
@@ -115,7 +115,7 @@ admission verifier currently denies validation.
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, unit and integration suites for the crates and `xtask`, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29 historical single-ISA gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
+| A Rust workspace with all thirteen M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime, xcheck), JSON examples, unit and integration suites for the crates and `xtask`, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29 historical single-ISA gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -1202,7 +1202,7 @@ No release binary or installer exists yet: the three user-facing binaries — `f
 and `fchem-mcp` (separate workspace `adapters/mcp/`, M2) — are not yet built (§44.2), and the plan does not yet specify
 an installer or release channel.
 
-To build and check the partial M0 workspace (`12` M0 crates + `xtask`, plus the off-graph `probes/`
+To build and check the partial M0 workspace (`13` M0 crates + `xtask`, plus the off-graph `probes/`
 workspaces and `annex/` prototypes):
 
 - Rust `nightly-2026-08-31`, pinned in `rust-toolchain.toml` (ADR-013).
@@ -1257,8 +1257,8 @@ Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (12 fchem-* cr
 .cargo/config.toml                              [build] jobs = 8; [env] RAYON_NUM_THREADS = "8" (RULE 1.1)
 franken-stack.lock  upstream.lock               foundation pins (§41.5) and upstream pack/xtask lock
 fchem-claims.json                               18 claim rows, all ungated
-crates/fchem-*                                  the 12 M0 crates (elements, formula, molgraph, polymer, formulation,
-                                                registry, specimen, claim, admit, packs, runtime, vv)
+crates/fchem-*                                  the 13 M0 crates (elements, formula, molgraph, polymer, formulation,
+                                                registry, specimen, claim, admit, packs, runtime, vv, xcheck)
 xtask/                                          std-only CI checks, plan compiler/scheduler, journey runner (§47.5)
 registries/                                     schedule, capacity, LOC budgets, licences, non-deletion, maturity, etc.
 plan/{spec,rendered}/                           structured plan registers (BD-600/601/610) and rendered tables
