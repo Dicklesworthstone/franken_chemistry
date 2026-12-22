@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import pathlib
 import random
+import re
 import sys
 import tempfile
 import threading
@@ -257,6 +258,39 @@ class Store(unittest.TestCase):
             R.publish(REV, store, make_tree(self.d / f"tree-k{k}"), record=fake_record)
             stores.append({p.name: p.read_bytes() for p in store.iterdir() if p.is_file()})
         self.assertEqual(stores[0], stores[1])
+
+    def test_a_grouped_activation_from_another_job_publishes_every_gate_it_holds(self):
+        src = self.d / "chem-1.json"
+        src.write_text(json.dumps({"schema": "fchem-gate-activation-v2", "revision": REV, "gates": {
+            "G-A": {"state": "live", "gate_wall_s": 900.0, "problems": []},
+            "G-B": {"state": "live", "gate_wall_s": 3700.0, "problems": []}}}, sort_keys=True))
+        timing = self.d / "timing.jsonl"
+        timing.write_text('{"stage": "FW-75.01/timing/G-A"}\n')
+        dest = R.import_activation(self.store, REV, "chem-1", src, timing)
+        self.assertEqual(R.import_activation(self.store, REV, "chem-1", src, timing), dest)  # same bytes: no change
+        write_activation(self.run_dir, "G-C")
+        doc = R.publish(REV, self.store, make_tree(self.d / "t"), record=fake_record)
+        self.assertEqual([r["gate"] for r in doc["receipts"]], ["G-A", "G-B", "G-C"])
+        self.assertEqual(doc["overruns"], ["G-B"])
+        self.assertEqual((dest.parent / "timing.jsonl").read_bytes(), timing.read_bytes())
+        self.assertEqual(R.verify(self.store, REV), [])
+
+    def test_an_activation_import_is_refused_when_it_does_not_fit(self):
+        def act(name, rev=REV, gates=("G-A",), schema="fchem-gate-activation-v2"):
+            f = self.d / name
+            f.write_text(json.dumps({"schema": schema, "revision": rev,
+                                     "gates": {g: {"state": "live"} for g in gates}}))
+            return f
+        R.import_activation(self.store, REV, "one", act("a.json"))
+        cases = [("two", act("b.json", gates=("G-B", "G-A")), "already filed for aaaaaaaaaaaa under another label: G-A (one)"),
+                 ("one", act("c.json", gates=("G-Z",)), "already holds other bytes"),
+                 ("three", act("d.json", rev=OTHER), f"ran at {OTHER}, not {REV}"),
+                 ("four", act("e.json", schema="x"), "not an activation"),
+                 ("../x", act("f.json", gates=("G-Q",)), "must be letters")]
+        for label, f, why in cases:
+            with self.assertRaisesRegex(R.Refused, re.escape(why)):
+                R.import_activation(self.store, REV, label, f)
+        self.assertEqual(sorted(p.parent.name for p in self.run_dir.glob("*/gate-out/*/activation.json")), ["one"])
 
     # ---- planted defects (FW-75.05 table) ----
 

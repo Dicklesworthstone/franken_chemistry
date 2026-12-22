@@ -411,6 +411,46 @@ def publish(rev: str, store: pathlib.Path, tree: pathlib.Path, gates: dict[str, 
     return doc
 
 
+ACTIVATION_SCHEMAS = {"fchem-gate-activation-v1", "fchem-gate-activation-v2"}
+
+
+def import_activation(store: pathlib.Path, rev: str, label: str, activation: pathlib.Path,
+                      timing: pathlib.Path | None = None) -> pathlib.Path:
+    """File an activation produced outside `run` (one job holding several gates) where `publish` reads it.
+
+    Refuses one of another revision or schema, a gate already filed under another label for this revision, and a
+    label that already holds other bytes; filing the same bytes again changes nothing."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
+        raise Refused(f"label {label!r} must be letters, digits, dot, dash or underscore")
+    data = activation.read_bytes()
+    doc = json.loads(data)
+    if doc.get("schema") not in ACTIVATION_SCHEMAS:
+        raise Refused(f"{activation.name} has schema {doc.get('schema')!r}, not an activation")
+    if doc.get("revision") != rev:
+        raise Refused(f"{activation.name} ran at {doc.get('revision')}, not {rev}")
+    run_dir = store / "runs" / rev
+    dest = activation_of(run_dir, label)
+    filed = {g: a.parent.name for a in run_dir.glob("*/gate-out/*/activation.json") if a != dest
+             for g in json.loads(a.read_text(encoding="utf-8"))["gates"]}
+    twice = sorted(g for g in doc["gates"] if g in filed)
+    if twice:
+        raise Refused(f"already filed for {rev[:12]} under another label: " +
+                      ", ".join(f"{g} ({filed[g]})" for g in twice))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for src, target in ((activation, dest), (timing, dest.with_name("timing.jsonl"))):
+        if src is None:
+            continue
+        raw = src.read_bytes()
+        if target.exists():
+            if target.read_bytes() != raw:
+                raise Refused(f"{target.relative_to(store)} already holds other bytes")
+            continue
+        tmp = target.with_name(f".{target.name}.tmp")
+        tmp.write_bytes(raw)
+        tmp.rename(target)
+    return dest
+
+
 def record_tree(rev: str) -> pathlib.Path:
     """A new, minimal export of `rev` for `record` to write into; never reused, so runs cannot mix."""
     EXPORT_BASE.mkdir(parents=True, exist_ok=True)
@@ -494,7 +534,7 @@ def main() -> int:
         return 0 if r.wasSuccessful() else 1
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("order", "run", "publish", "prove", "verify"):
+    for name in ("order", "run", "import", "publish", "prove", "verify"):
         s = sub.add_parser(name)
         s.add_argument("--rev", required=True)
         s.add_argument("--store", type=pathlib.Path, default=DEFAULT_STORE)
@@ -507,6 +547,10 @@ def main() -> int:
             s.add_argument("--k", type=int, default=4)
         if name == "prove":
             s.add_argument("gate")
+        if name == "import":
+            s.add_argument("--label", required=True, help="a name for the job, such as chem-1")
+            s.add_argument("--timing", type=pathlib.Path)
+            s.add_argument("activation", type=pathlib.Path)
     a = ap.parse_args()
     try:
         rev = resolve_rev(a.rev)
@@ -518,6 +562,10 @@ def main() -> int:
             return 0
         if a.cmd == "run":
             return run(rev, a.k, a.store, a.gate, a.times, a.export)
+        if a.cmd == "import":
+            dest = import_activation(a.store, rev, a.label, a.activation, a.timing)
+            print(f"filed {len(json.loads(dest.read_text())['gates'])} gates as {dest.relative_to(a.store)}")
+            return 0
         if a.cmd == "publish":
             doc = publish(rev, a.store, record_tree(rev))
             print(json.dumps({k: doc[k] for k in ("merkle", "overruns", "record_exit")}))

@@ -1,0 +1,833 @@
+{
+ "all_fresh_share_7d": 0.0,
+ "all_green_share_7d": 0.0,
+ "fresh_at_head": 0,
+ "fresh_frontier": null,
+ "gates": {
+  "G-DATA-15": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-ID-92": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-RUNG-01": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "data/journeys/j-a-01-touch/journey.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 13,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG0-01": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 6,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG0-03": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 12,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG0-04": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 38,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG0-09": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs",
+    "crates/fchem-claim/tests/g_clm_71_episodes.rs",
+    "crates/fchem-claim/tests/g_clm_71_island.rs"
+   ],
+   "changed_paths_total": 61,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG0-12": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 6,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG1-02": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 96,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG3-01": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 12,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG3-02": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "data/journeys/j-a-01-touch/journey.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 13,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG3-04": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs",
+    "crates/fchem-claim/tests/g_clm_71_episodes.rs",
+    "crates/fchem-claim/tests/g_clm_71_island.rs"
+   ],
+   "changed_paths_total": 61,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG3-07": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs",
+    "crates/fchem-claim/tests/g_clm_71_episodes.rs",
+    "crates/fchem-claim/tests/g_clm_71_island.rs"
+   ],
+   "changed_paths_total": 36,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG3-11": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 12,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG4-01": {
+   "changed_groups": [
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG4-05": {
+   "changed_groups": [
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CG5-01": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-VV-CG5-02": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 96,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since 58a2266ead3d"
+  },
+  "G-VV-CG5-03": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-vv/CONTRACT.md",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json",
+    "xtask/CONTRACT.md",
+    "xtask/src/ci/doctor/mod.rs",
+    "xtask/src/ci/doctor/wasm.rs",
+    "xtask/src/ci/journeys.rs",
+    "xtask/src/ci/registry.rs",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/src/dsr/mod.rs",
+    "xtask/src/journey/run.rs",
+    "xtask/src/journey/schema.rs",
+    "xtask/src/plan/capacity.rs",
+    "xtask/src/plan/grants.rs",
+    "xtask/src/plan/mod.rs",
+    "xtask/src/plan/scheduler.rs",
+    "xtask/tests/bd_131_01_jb02_contract.rs"
+   ],
+   "changed_paths_total": 32,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGO-01": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 122,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGO-02": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 96,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CGO-03": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 96,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CGO-04": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 96,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  },
+  "G-VV-CGR-01": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 126,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGR-02": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 126,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGR-03": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-VV-CGR-04": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-VV-CGR-05": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-admit/src/admit/checks.rs",
+    "crates/fchem-admit/tests/mutation_kills.rs",
+    "crates/fchem-claim/CONTRACT.md",
+    "crates/fchem-claim/src/permission/compose.rs",
+    "crates/fchem-claim/src/permission/endpoint.rs",
+    "crates/fchem-claim/src/permission/endpoint_tests.rs",
+    "crates/fchem-claim/src/permission/grant.rs",
+    "crates/fchem-claim/src/permission/guarantee.rs",
+    "crates/fchem-claim/src/permission/mod.rs",
+    "crates/fchem-claim/src/permission/selection.rs",
+    "crates/fchem-claim/src/permission/selection_fixtures.rs",
+    "crates/fchem-claim/src/permission/types.rs",
+    "crates/fchem-claim/src/refusal.rs",
+    "crates/fchem-claim/tests/bd_451_a12_grant.rs",
+    "crates/fchem-claim/tests/bd_451_fixtures.rs",
+    "crates/fchem-claim/tests/bd_451_guarantee.rs",
+    "crates/fchem-claim/tests/bd_451_selection_policy.rs",
+    "crates/fchem-claim/tests/contract_readback.rs",
+    "crates/fchem-claim/tests/e2e_j0_network_selection.rs",
+    "crates/fchem-claim/tests/g_clm_71_envelope.rs"
+   ],
+   "changed_paths_total": 122,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGR-06": {
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "no receipt"
+  },
+  "G-VV-CGR-07": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-vv/CONTRACT.md",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json",
+    "registries/non_deletion.toml",
+    "xtask/CONTRACT.md",
+    "xtask/src/ci/doctor/mod.rs",
+    "xtask/src/ci/doctor/wasm.rs",
+    "xtask/src/ci/journeys.rs",
+    "xtask/src/ci/registry.rs",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/src/dsr/mod.rs",
+    "xtask/src/journey/run.rs",
+    "xtask/src/journey/schema.rs",
+    "xtask/src/plan/capacity.rs",
+    "xtask/src/plan/grants.rs",
+    "xtask/src/plan/mod.rs",
+    "xtask/src/plan/scheduler.rs",
+    "xtask/tests/bd_131_01_jb02_contract.rs",
+    "xtask/tests/bd_140_kill_sub_05.rs",
+    "xtask/tests/cgo_01.rs"
+   ],
+   "changed_paths_total": 30,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGR-08": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-vv/CONTRACT.md",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "fchem-claims.json",
+    "xtask/CONTRACT.md",
+    "xtask/src/ci/doctor/mod.rs",
+    "xtask/src/ci/doctor/wasm.rs",
+    "xtask/src/ci/journeys.rs",
+    "xtask/src/ci/registry.rs",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/src/dsr/mod.rs",
+    "xtask/src/journey/run.rs",
+    "xtask/src/journey/schema.rs",
+    "xtask/src/plan/capacity.rs",
+    "xtask/src/plan/grants.rs",
+    "xtask/src/plan/mod.rs",
+    "xtask/src/plan/scheduler.rs",
+    "xtask/tests/bd_131_01_jb02_contract.rs",
+    "xtask/tests/bd_140_kill_sub_05.rs",
+    "xtask/tests/cgo_01.rs",
+    "xtask/tests/chem_claims.rs"
+   ],
+   "changed_paths_total": 29,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d3f56baad6b1"
+  },
+  "G-VV-CGX-04": {
+   "changed_groups": [
+    "dependency",
+    "fixture",
+    "policy"
+   ],
+   "changed_paths": [
+    "crates/fchem-elements/src/codec/mod.rs",
+    "crates/fchem-elements/tests/codec.rs",
+    "crates/fchem-elements/tests/mutation_kills.rs",
+    "crates/fchem-formula/tests/mutation_kills.rs",
+    "crates/fchem-formulation/CONTRACT.md",
+    "crates/fchem-formulation/examples/recipe/weighed/sample.rs",
+    "crates/fchem-formulation/src/recipe/file.rs",
+    "crates/fchem-formulation/src/recipe/mod.rs",
+    "crates/fchem-formulation/tests/cg3_11_paths.rs",
+    "crates/fchem-formulation/tests/recipe.rs",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "data/journeys/j-a-01-touch/journey.toml",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 13,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since d4485410811d"
+  }
+ },
+ "gates_total": 32,
+ "green_at_head": 0,
+ "green_frontier": null,
+ "head": "dd2e172abf3b2b4bde1100cab8e08d229601060a",
+ "head_time": 1797953137,
+ "history_from": "73d91ee4c8914fbd9dd0b635843aad6fac7ca581",
+ "launch": {
+  "allowed": false,
+  "why": "shadow mode: FW-79.13 allows counting digest matches only after BD-063.11 passes"
+ },
+ "receipts_known": 26,
+ "refusals": [],
+ "revisions": 400,
+ "rows_appended": 26,
+ "schema": "fchem-green-frontier-v1",
+ "week_coverage": 1.0
+}
