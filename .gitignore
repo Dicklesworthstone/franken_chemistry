@@ -125,3 +125,5 @@ SESSION_*.md
 /BD-111.05
 /BD-119.02
 /web/media/share/
+# FW-75.05 receipt store: out of tree until the exit bundle (FW-74.04) commits what it needs
+/docs/delivery/FW-75/store/
