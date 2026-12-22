@@ -30,4 +30,4 @@ Verified by `python3 docs/delivery/records/verify_index.py --commit <SHA40>` (5/
 | `G-VV-103` | `docs/delivery/records/G-VV-103.md` | `b3:a26ff4c708245321e8bc4f3db150a509baad3055d91e1ef7241c881695d2ce3d` | `6d029021c4901d9a26ac8a67d93860405972db92` | `PASS` |
 | `BD-063-M0-29-GATES` | `docs/delivery/records/BD-063-M0-29-GATES.md` | `b3:d4ff52b9c75d26985fa9c75c69f902d83d3a9186ddb4774abf6e778a2ad52584` | `6d029021c4901d9a26ac8a67d93860405972db92` | `PASS` |
 | `BD-069-BUILD-TIME` | `docs/delivery/records/BD-069-BUILD-TIME.md` | `b3:a95547a5a4632b5657eee367a51280d1a58aef00ff49c10f04a6251abf0b7c37` | `6d029021c4901d9a26ac8a67d93860405972db92` | `PASS` |
-| `BD-192-WEEK2-DRAG` | `docs/delivery/records/BD-192-WEEK2-DRAG.md` | `b3:aacd796aa517312b3c44a1cacd8c5c9e12a0676e9fb5d4124b6280e541e69bc5` | `6d029021c4901d9a26ac8a67d93860405972db92` | `PASS` |
+| `BD-192-WEEK2-DRAG` | `docs/delivery/records/BD-192-WEEK2-DRAG.md` | `b3:9faa367231341d3c564d08cf2cca1d2b97c10f50c169062d7258f859d8f7af93` | `6d029021c4901d9a26ac8a67d93860405972db92` | `Historical(Week-2)` |
