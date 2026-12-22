@@ -386,6 +386,18 @@ share of samples in which it lies on the longest path). The beads with the highe
 (open count = arrival rate × time in system) checks the result against the observed flow: if the simulated finish
 needs a closure rate far above the measured 3 a day, the estimates are wrong, not the law.
 
+**Result, 22 December** (`docs/delivery/FW-80/FORECAST_2026-12-22.md`, `planning/tools/m0_finish.py`, seed 8003). The
+calibration has 49 closed beads: median ratio 0.75, conformal factor 2.83 at α = 0.2, Kaplan–Meier 80th percentile
+4.15 with open beads censored. Owner rulings are left out, because their time is the owner's reply. The blind check put
+7 of 10 inside the 80% bound, but only two of the five beads that carried their own work. The graph of 95 rows (the
+outstanding code, a retry row for failed candidate attempts at pass probability 0.5, the pin, seven shared runs, the
+beads) finishes by 2027-01-28 in every run, with a median of 27 December, and an owner action (BD-561.05, FW-79.10) on
+the critical sequence in about six runs in ten. Little's law disagrees: 45 arrivals and 48 closures in 14 days drain
+the 71 open beads in 331 days at the net rate. Here the estimates are not what is wrong; the graph leaves out arrivals,
+failures beyond the retry row, and runs that cannot start. On 22 December the rch queue put a new test job about 14
+hours from its start, and `sbh check` still failed at 5.98% free against 8.06%. So the date depends on one candidate
+passing, on arrivals stopping (FW-80.04) and on the two owner actions, more than on agent hours.
+
 ### 10.5 Coverage for the neighbour melting screen
 
 The rule's `compare` mode withholds the target before choosing references, so its recorded errors are held-out
@@ -738,3 +750,5 @@ drafted, nothing committed. The keeper runs in shadow (compute and report, launc
   gain is supermodular, 5 + 8 apart, 35 together); dominators, sheaves, bandits and adaptive sequencing. Wrong property
   tests caught in FW-80.03: list schedules are not monotone in the agent count (Graham's anomalies), so the test now
   checks Graham's bound instead. The v5 and v6 entries now appear in order.
+- **v8 (first results, 22 December):** FW-80.02 and FW-80.03 done; section 10.4 records the calibration, the blind check
+  and the forecast, and why the graph and Little's law disagree.
