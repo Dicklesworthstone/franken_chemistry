@@ -22,7 +22,8 @@ use fchem_packs::identity::{ChainRoot, DependenceGroupId, MeasurementModelRef, R
 use fchem_packs::import::{FRANKENSIM_REV, Parity};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{
-    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt, RootKind,
+    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt,
+    ProvenanceStep, RootKind, StepKind,
 };
 use fchem_packs::pack::{PackId, PackKind, PackRole, RightsExt};
 use fchem_packs::rights::types::{
@@ -32,7 +33,7 @@ use fchem_packs::rights::types::{
 use fs_blake3::hash_bytes;
 use fs_evidence::ValidityDomain;
 use fs_matdb::{
-    ClaimSet, InterpolationPolicy, NormalizedPack, ObservationDataset, PropertyClaim, PropertyKey,
+    ClaimSet, InitialStatePolicy, InterpolationPolicy, NormalizedPack, ObservationDataset, PropertyClaim, PropertyKey,
     PropertyValue, Provenance, UncertaintyModel,
 };
 use fs_qty::{Dims, QuantitySpec};
@@ -213,6 +214,9 @@ fn multi_claim_material(pid: &str, claims_in_order: &[(&str, f64)]) -> MaterialP
     }
 }
 
+/// The record every fixture step names.
+const STEP: [u8; 32] = [0x2b; 32];
+
 fn lab_provenance() -> Extension {
     let ext = ProvenanceExt {
         chains: vec![Nl05Chain {
@@ -222,7 +226,11 @@ fn lab_provenance() -> Extension {
                 record: [0x1a; 32],
             }),
             root_label: "fixture root".to_owned(),
-            steps: Vec::new(),
+            steps: vec![ProvenanceStep {
+                kind: StepKind::Acquisition,
+                record: STEP,
+                label: "fixture step".to_owned(),
+            }],
         }],
     };
     Extension {
@@ -250,8 +258,8 @@ fn emit_sample(pid: &str, claims: &[(&str, f64)]) -> fchem_packs::emit::agnostic
         origin: measured_origin(pid),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(pid.as_bytes()).0,
-        provenance: Vec::new(),
+        rights_id: open_rights("r-g16-h").id,
+        provenance: vec![STEP],
         supersedes: None,
         extensions: vec![lab_provenance()],
         required_axes: Vec::new(),
@@ -361,9 +369,11 @@ fn g_data_05_planted_dropped_normalization_receipt_fails() {
             redistribution_terms: "CC-BY-4.0".to_owned(),
         },
         models: vec![ModelCardSpec {
+            id: "fit-prony-parity".to_owned(),
             law_id: "prony-parity".to_owned(),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters: vec![
                 ModelParamSpec {
                     name: "g1".to_owned(),
@@ -387,7 +397,6 @@ fn g_data_05_planted_dropped_normalization_receipt_fails() {
                 unit: "K".to_owned(),
                 dims: Dims([0, 0, 0, 1, 0, 0]),
             }],
-            source_label: "fit-prony-parity".to_owned(),
             licence: "CC-BY-4.0".to_owned(),
         }],
     };
@@ -404,10 +413,10 @@ fn g_data_05_planted_dropped_normalization_receipt_fails() {
         origin: calibrated_origin(b"c-g05"),
         role: PackRole::CalibratedModel,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"r-g05").0,
-        provenance: Vec::new(),
+        rights_id: open_rights("r-g05").id,
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance()],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: None,
@@ -458,27 +467,29 @@ fn bd_127_08_property_input_order_metamorphic_256_cases() {
     let pid_m = PackId::parse("fchem-model-perm").unwrap();
     let base_models = vec![
         ModelCardSpec {
+            id: "fit-a".to_owned(),
             law_id: "prony-a".to_owned(),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters: vec![
                 ModelParamSpec { name: "g1".into(), value: 1.0e5, unit: "Pa".into(), dims: Dims([-1, 1, -2, 0, 0, 0]), scale: ParameterScale::Linear },
                 ModelParamSpec { name: "g2".into(), value: 2.0e5, unit: "Pa".into(), dims: Dims([-1, 1, -2, 0, 0, 0]), scale: ParameterScale::Linear },
             ],
             axes: vec![ModelAxisSpec { axis: "temperature".into(), lo: 260.0, hi: 360.0, unit: "K".into(), dims: Dims([0, 0, 0, 1, 0, 0]) }],
-            source_label: "fit-a".into(),
             licence: "CC-BY-4.0".into(),
         },
         ModelCardSpec {
+            id: "fit-b".to_owned(),
             law_id: "wlf-b".to_owned(),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters: vec![
                 ModelParamSpec { name: "c1".into(), value: 17.4, unit: "1".into(), dims: Dims::NONE, scale: ParameterScale::Linear },
                 ModelParamSpec { name: "c2".into(), value: 51.6, unit: "K".into(), dims: Dims([0, 0, 0, 1, 0, 0]), scale: ParameterScale::Linear },
             ],
             axes: vec![ModelAxisSpec { axis: "temperature".into(), lo: 250.0, hi: 350.0, unit: "K".into(), dims: Dims([0, 0, 0, 1, 0, 0]) }],
-            source_label: "fit-b".into(),
             licence: "CC-BY-4.0".into(),
         },
     ];
@@ -504,10 +515,10 @@ fn bd_127_08_property_input_order_metamorphic_256_cases() {
             origin: calibrated_origin(b"cp"),
             role: PackRole::CalibratedModel,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(b"rp").0,
-            provenance: Vec::new(),
+            rights_id: open_rights("rp").id,
+            provenance: vec![STEP],
             supersedes: None,
-            extensions: Vec::new(),
+            extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
             present_axes: Vec::new(),
             input_selection: None,

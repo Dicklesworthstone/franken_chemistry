@@ -27,6 +27,7 @@ pub const READER_COMPILER_ID: &str = "fchem-packs-material-tsv-v1-reader/1";
 const ENVELOPE_DOMAIN: &str = "org.franken-chemistry.packs.tsv-envelope.v1";
 pub const MANIFEST_FILE: &str = "manifest.tsv";
 pub const SOURCE_FILE: &str = "properties.tsv";
+const PROFILE: &str = "material-tsv-v1";
 
 /// The manifest fields that are not in the compiled pack.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +67,7 @@ fn grammar(where_: &str, why: impl Into<String>) -> Refusal {
     Refusal::new(
         Rule::EmitGrammar,
         format!("{where_}: {}", why.into()),
-        "correct the named field or row to FrankenSim's material-tsv-v1 grammar",
+        "correct the named field or row to FrankenSim's TSV grammar for the pack family",
     )
 }
 
@@ -78,11 +79,11 @@ fn family(where_: &str, why: impl Into<String>) -> Refusal {
     )
 }
 
-fn text<'a>(bytes: &'a [u8], name: &str) -> Result<&'a str> {
+pub(crate) fn text<'a>(bytes: &'a [u8], name: &str) -> Result<&'a str> {
     std::str::from_utf8(bytes).map_err(|_| grammar(name, "not UTF-8"))
 }
 
-fn identifier(raw: &str, where_: &str) -> Result<String> {
+pub(crate) fn identifier(raw: &str, where_: &str) -> Result<String> {
     if raw.is_empty()
         || raw.len() > 128
         || !raw
@@ -119,14 +120,26 @@ pub fn read_dir(dir: &Path) -> Result<TsvFiles> {
     Ok(TsvFiles { files })
 }
 
-struct Manifest {
-    pack_id: String,
-    terms: String,
-    citation: String,
-    licence: String,
-    source: String,
-    properties: BTreeMap<String, String>,
-    axes: BTreeMap<String, String>,
+/// A parsed manifest with its one source.
+pub(crate) struct Manifest {
+    pub(crate) pack_id: String,
+    pub(crate) terms: String,
+    pub(crate) citation: String,
+    pub(crate) licence: String,
+    pub(crate) source: String,
+    pub(crate) properties: BTreeMap<String, String>,
+    pub(crate) axes: BTreeMap<String, String>,
+}
+
+impl Manifest {
+    pub(crate) fn header(&self) -> PackHeader {
+        PackHeader {
+            pack_id: self.pack_id.clone(),
+            citation: self.citation.clone(),
+            licence: self.licence.clone(),
+            redistribution_terms: self.terms.clone(),
+        }
+    }
 }
 
 fn set_once(slot: &mut Option<String>, value: String, what: &str) -> Result<()> {
@@ -136,7 +149,8 @@ fn set_once(slot: &mut Option<String>, value: String, what: &str) -> Result<()> 
     Ok(())
 }
 
-fn parse_manifest(bytes: &[u8]) -> Result<Manifest> {
+/// Parse a manifest whose one source has the profile `profile`.
+pub(crate) fn parse_manifest(bytes: &[u8], profile: &str) -> Result<Manifest> {
     let mut lines = text(bytes, MANIFEST_FILE)?.lines();
     let version = match lines.next() {
         Some("frankensim.matdb-manifest.v1") => 1,
@@ -189,7 +203,7 @@ fn parse_manifest(bytes: &[u8]) -> Result<Manifest> {
             }
             "source" => {
                 want(4)?;
-                if f[3] != "material-tsv-v1" {
+                if f[3] != profile {
                     return Err(family(MANIFEST_FILE, format!("source profile {:?}", f[3])));
                 }
                 if source.is_some() {
@@ -268,7 +282,7 @@ pub fn read(files: &TsvFiles) -> Result<MaterialPack> {
         .files
         .get(MANIFEST_FILE)
         .ok_or_else(|| grammar(MANIFEST_FILE, "missing"))?;
-    let m = parse_manifest(manifest_bytes)?;
+    let m = parse_manifest(manifest_bytes, PROFILE)?;
     if files.files.len() != 2 {
         return Err(grammar(
             "pack",
@@ -501,7 +515,7 @@ fn read_uncertainty(f: &[String], dims: Dims, at: &str) -> Result<UncertaintyMod
 }
 
 /// Shortest round-trip decimal for an f64 (`{:?}` is exact under `str::parse`).
-fn number(value: f64) -> String {
+pub(crate) fn number(value: f64) -> String {
     format!("{value:?}")
 }
 
@@ -509,23 +523,28 @@ fn clean(raw: &str, where_: &str) -> Result<String> {
     field_text(raw, where_)
 }
 
+/// A v1 manifest with one source of the profile `profile`: the lowest version, for any family.
+pub(crate) fn manifest_text(h: &PackHeader, source: &str, profile: &str) -> Result<String> {
+    Ok(format!(
+        "frankensim.matdb-manifest.v1\npack_id\t{}\nredistribution\tpermitted\t{}\ncitation\t{}\nlicense\t{}\n\
+         source\tprimary\t{source}\t{profile}\n",
+        clean(&h.pack_id, "pack_id")?,
+        clean(&h.redistribution_terms, "terms")?,
+        clean(&h.citation, "citation")?,
+        clean(&h.licence, "licence")?,
+    ))
+}
+
 /// Write a pack as `material-tsv-v1` TSV (manifest v1, one source, coherent SI).
 pub fn write(pack: &MaterialPack) -> Result<TsvFiles> {
-    let h = &pack.header;
     if !pack.pack.joint_statistics().is_empty() || !pack.pack.normalizations().is_empty() {
         return Err(family(
             MANIFEST_FILE,
             "joint statistics or normalization receipts are not carried at M0",
         ));
     }
-    let manifest = format!(
-        "frankensim.matdb-manifest.v1\npack_id\t{}\nredistribution\tpermitted\t{}\ncitation\t{}\nlicense\t{}\n\
-         source\tprimary\t{SOURCE_FILE}\tmaterial-tsv-v1\n",
-        clean(&h.pack_id, "pack_id")?,
-        clean(&h.redistribution_terms, "terms")?,
-        clean(&h.citation, "citation")?,
-        clean(&h.licence, "licence")?,
-    );
+    let h = &pack.header;
+    let manifest = manifest_text(h, SOURCE_FILE, PROFILE)?;
     let set = pack.pack.claims();
     // Observations in content order; ids obs-1.. in that order.
     let mut obs: Vec<(ObservationId, &ObservationDataset)> = set

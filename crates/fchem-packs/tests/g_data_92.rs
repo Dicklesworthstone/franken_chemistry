@@ -9,12 +9,10 @@ mod support;
 use fchem_packs::emit::{EmittedPack, Extension, emit as emit_pack, place};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::pack::compat::{CompatMatrix, PACK_COMPAT_FILE};
-use fchem_packs::pack::composite::{
-    ExtensionKind, downgrade_pack_dir, verify_composite_for_use,
-};
+use fchem_packs::pack::composite::{ExtensionKind, downgrade_pack_dir, verify_composite_for_use};
 use fchem_packs::pack::{COMPOSITE_FILE, CompositeManifest};
 use fchem_packs::refusal::Rule;
-use fchem_packs::seal::{Partition, SealedCorpus};
+use fchem_packs::seal::{Partition, SealEntry, SealedCorpus, seal_digest};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Instant;
@@ -155,24 +153,66 @@ fn g_data_92_arm1_strip_extension_honest_refuses_and_downgrades() {
     emit("bd556_06_arm1_honest.jsonl", &[line]);
 }
 
+/// The seal of a scanned partition, honest or planted.
+type Seal = fn(&SealedCorpus) -> [u8; 32];
+
+/// G-DATA-92 arm 2: place and scan two packs that differ only in `uncertainty_ext`, and judge `seal` on them.
+/// `Ok` carries the two seals; `Err` says what the covariance change failed to move.
+fn evaluate_g_data_92_covariance_change(
+    tag: &str,
+    seal: Seal,
+) -> Result<([u8; 32], [u8; 32]), String> {
+    let scan = |cov: u64| {
+        let pack = prony_composite_pack(&format!("fchem-gdata92-cov-{tag}"), cov);
+        let dir = scratch(&format!("gdata92-arm2-{tag}-{cov}")).join("data/chemdb");
+        place(&pack, &dir).expect("place");
+        let corpus = SealedCorpus::scan(&dir, Partition::Root).expect("scan");
+        let entry = corpus.packs[&pack.pack_id].entry.clone();
+        (pack, corpus, entry)
+    };
+    let (pack_a, corpus_a, entry_a) = scan(100);
+    let (pack_b, corpus_b, entry_b) = scan(999);
+    assert_eq!(pack_a.files["pack.bin"], pack_b.files["pack.bin"]);
+    assert_eq!(entry_a.content_hash, entry_b.content_hash);
+    if entry_a.composite_digest == entry_b.composite_digest {
+        return Err("the composite digest did not move".to_owned());
+    }
+    let (before, after) = (seal(&corpus_a), seal(&corpus_b));
+    if before == after {
+        return Err("the corpus seal did not move".to_owned());
+    }
+    Ok((before, after))
+}
+
+/// The planted defect: the corpus seal function over entries that say nothing of the composite.
+fn compiled_bytes_only_seal(corpus: &SealedCorpus) -> [u8; 32] {
+    let entries: Vec<SealEntry> = corpus
+        .packs
+        .values()
+        .map(|p| SealEntry {
+            composite_digest: [0; 32],
+            ..p.entry.clone()
+        })
+        .collect();
+    seal_digest(&entries)
+}
+
 #[test]
 fn g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails() {
     let started = Instant::now();
-    let before = prony_composite_pack("fchem-gdata92-cov-planted", 100);
-    let after = prony_composite_pack("fchem-gdata92-cov-planted", 999);
-
-    // Planted seal: hashes only compiled `pack.bin` bytes, ignoring `uncertainty_ext`.
-    let planted_seal_before = *fs_blake3::hash_bytes(&before.files["pack.bin"]).as_bytes();
-    let planted_seal_after = *fs_blake3::hash_bytes(&after.files["pack.bin"]).as_bytes();
-    let gate_pass = planted_seal_before != planted_seal_after;
-    assert!(
-        !gate_pass,
-        "planted defect not detected (CGR-06): compiled-bytes-only seal changed despite identical pack.bin"
+    let verdict = evaluate_g_data_92_covariance_change("planted", compiled_bytes_only_seal);
+    let composite =
+        |cov| b3(&prony_composite_pack("fchem-gdata92-cov-planted", cov).files[COMPOSITE_FILE]);
+    assert_eq!(
+        verdict,
+        Err("the corpus seal did not move".to_owned()),
+        "planted defect not detected (CGR-06): a compiled-bytes-only seal passed"
     );
 
     let line = Line::check("BD-556.06", "g-data-92/cov-only-planted", started)
-        .input("before", b3(&before.files[COMPOSITE_FILE]))
-        .input("after", b3(&after.files[COMPOSITE_FILE]))
+        .input("before", composite(100))
+        .input("after", composite(999))
+        .extra("verdict", support::json_str("the corpus seal did not move"))
         .render();
     emit("bd556_06_arm2_planted.jsonl", &[line]);
 }
@@ -180,30 +220,12 @@ fn g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails() {
 #[test]
 fn g_data_92_arm2_covariance_only_change_honest_moves_composite_and_seal() {
     let started = Instant::now();
-    let before = prony_composite_pack("fchem-gdata92-cov-honest", 100);
-    let after = prony_composite_pack("fchem-gdata92-cov-honest", 999);
-    assert_eq!(before.files["pack.bin"], after.files["pack.bin"]);
-
-    let dir_a = scratch("gdata92-arm2-a").join("data/chemdb");
-    let dir_b = scratch("gdata92-arm2-b").join("data/chemdb");
-    place(&before, &dir_a).expect("place a");
-    place(&after, &dir_b).expect("place b");
-
-    let sa = SealedCorpus::scan(&dir_a, Partition::Root).expect("scan a");
-    let sb = SealedCorpus::scan(&dir_b, Partition::Root).expect("scan b");
-    assert_eq!(
-        sa.packs[&before.pack_id].entry.content_hash,
-        sb.packs[&after.pack_id].entry.content_hash
-    );
-    assert_ne!(
-        sa.packs[&before.pack_id].entry.composite_digest,
-        sb.packs[&after.pack_id].entry.composite_digest
-    );
-    assert_ne!(sa.digest, sb.digest);
+    let (before, after) = evaluate_g_data_92_covariance_change("honest", |c| c.digest)
+        .expect("a covariance-only change moves the composite digest and the seal");
 
     let line = Line::check("BD-556.06", "g-data-92/cov-only-honest", started)
-        .input("seal_before", b3_of(&sa.digest))
-        .input("seal_after", b3_of(&sb.digest))
+        .input("seal_before", b3_of(&before))
+        .input("seal_after", b3_of(&after))
         .render();
     emit("bd556_06_arm2_honest.jsonl", &[line]);
 }

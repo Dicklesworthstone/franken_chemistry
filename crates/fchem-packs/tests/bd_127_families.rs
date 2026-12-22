@@ -13,27 +13,31 @@ use fchem_packs::emit::agnostic::{
     AgnosticEmitRequest, FamilyPayload, MAX_MATERIAL_PACK_BYTES, emit_agnostic,
 };
 use fchem_packs::emit::constitutive::{
-    ConstitutivePackSpec, MAX_CONSTITUTIVE_AXES, MAX_CONSTITUTIVE_MODELS,
-    MAX_CONSTITUTIVE_PARAMETERS, ModelAxisSpec, ModelCardSpec, ModelParamSpec, ParameterScale,
+    self, ConstitutivePackSpec, MAX_CONSTITUTIVE_AXES, MAX_CONSTITUTIVE_MODELS,
+    MAX_CONSTITUTIVE_PARAMETERS, MODELS_FILE, ModelAxisSpec, ModelCardSpec, ModelParamSpec,
+    ParameterScale,
 };
 use fchem_packs::emit::interface_tsv::{self, INTERFACE_FILE, InterfacePackSpec};
-use fchem_packs::emit::material_tsv::{MaterialPack, PackHeader};
+use fchem_packs::emit::material_tsv::{MANIFEST_FILE, MaterialPack, PackHeader, TsvFiles};
 use fchem_packs::emit::{EmitRequest, Extension, emit};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{
-    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt, RootKind,
+    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt,
+    ProvenanceStep, RootKind, StepKind,
 };
 use fchem_packs::pack::{PackId, PackKind, PackRole, RightsExt};
 use fchem_packs::refusal::Rule;
+use fchem_packs::rights::types::RightsRecordId;
 use fchem_registry::{Chemistry, FormulationId, MaterialState, PhaseTag, ProcessRouteId};
 use fs_blake3::hash_bytes;
 use fs_evidence::ValidityDomain;
 use fs_matdb::{
-    ClaimSet, InterpolationPolicy, MaterialStateId, NormalizedPack, ObservationDataset,
-    PropertyClaim, PropertyKey, PropertyValue, Provenance, SurfaceSpec, SystemContext,
-    UncertaintyModel,
+    ClaimSet, InitialStatePolicy, InterpolationPolicy, MaterialStateId, NormalizedModelPack,
+    NormalizedPack, ObservationDataset, PropertyClaim, PropertyKey, PropertyValue, Provenance,
+    SurfaceSpec, SystemContext, UncertaintyModel,
 };
 use fs_qty::{Dims, QuantitySpec};
+use std::collections::BTreeMap;
 
 const SEED_BD_127_01: u64 = 0xBD12_7001_2026_1220;
 const SEED_BD_127_02: u64 = 0xBD12_7002_2026_1220;
@@ -125,16 +129,32 @@ fn make_material_pack(pack_id: &str, prop_name: &str, value: f64, dims: Dims) ->
     }
 }
 
+/// The record every fixture step names.
+const STEP: [u8; 32] = [0x2b; 32];
+
+fn rights_id(tag: &[u8]) -> RightsRecordId {
+    RightsRecordId::parse(format!("b3:{}", hash_bytes(tag).to_hex())).unwrap()
+}
+
 fn lab_provenance() -> Extension {
+    provenance_from(RootKind::LabAcquisition)
+}
+
+/// One chain for every claim, from a root of `kind` through one acquisition step.
+fn provenance_from(kind: RootKind) -> Extension {
     let ext = ProvenanceExt {
         chains: vec![Nl05Chain {
             claims: ClaimSelector::Every,
             root: Some(Nl05Root {
-                kind: RootKind::LabAcquisition,
+                kind,
                 record: [0x1a; 32],
             }),
             root_label: "fixture root".to_owned(),
-            steps: Vec::new(),
+            steps: vec![ProvenanceStep {
+                kind: StepKind::Acquisition,
+                record: STEP,
+                label: "fixture step".to_owned(),
+            }],
         }],
     };
     Extension {
@@ -198,12 +218,13 @@ fn prony_spec(pack_id: &str, n_models: usize, n_params_each: usize, n_axes_each:
             });
         }
         models.push(ModelCardSpec {
+            id: format!("m{m}"),
             law_id: format!("prony-viscoelastic-m{m}"),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters,
             axes,
-            source_label: format!("prony-fit-{pack_id}-m{m}"),
             licence: "CC-BY-4.0".to_owned(),
         });
     }
@@ -240,8 +261,8 @@ fn bd_127_01_unit_lints_destination_free_and_deterministic() {
         origin: measured_origin("bd127-01"),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"rights-1").0,
-        provenance: vec![hash_bytes(b"prov-1").0],
+        rights_id: rights_id(b"rights-1"),
+        provenance: vec![STEP],
         supersedes: None,
         extensions: vec![lab_provenance()],
         required_axes: vec!["temperature".to_owned(), "heating_rate".to_owned()],
@@ -333,14 +354,10 @@ fn bd_127_01_property_three_families_emit_and_verify_256_cases() {
             origin,
             role,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(&case.to_le_bytes()).0,
-            provenance: vec![hash_bytes(&case.to_be_bytes()).0],
+            rights_id: rights_id(&case.to_le_bytes()),
+            provenance: vec![STEP],
             supersedes: None,
-            extensions: if family == PackKind::MaterialTsvV1 {
-                vec![lab_provenance()]
-            } else {
-                Vec::new()
-            },
+            extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
             present_axes: Vec::new(),
             input_selection: None,
@@ -375,10 +392,10 @@ fn bd_127_02_unit_interface_pack_ordered_pair_and_duplicate_surface_a_refusal() 
         origin: measured_origin("iface-ab"),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"r-iface").0,
-        provenance: vec![hash_bytes(b"p-iface").0],
+        rights_id: rights_id(b"r-iface"),
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance()],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: None,
@@ -445,10 +462,10 @@ fn bd_127_02_property_interface_round_trip_256_cases() {
             origin: measured_origin(&format!("ip-{case}")),
             role: PackRole::Observation,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(&case.to_le_bytes()).0,
-            provenance: vec![hash_bytes(&case.to_be_bytes()).0],
+            rights_id: rights_id(&case.to_le_bytes()),
+            provenance: vec![STEP],
             supersedes: None,
-            extensions: Vec::new(),
+            extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
             present_axes: Vec::new(),
             input_selection: None,
@@ -476,10 +493,10 @@ fn bd_127_03_unit_constitutive_prony_limits_and_log_unit_refusal() {
         origin: cal_origin.clone(),
         role: PackRole::CalibratedModel,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"r-mod").0,
-        provenance: vec![hash_bytes(b"p-mod").0],
+        rights_id: rights_id(b"r-mod"),
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance()],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: None,
@@ -569,10 +586,10 @@ fn bd_127_03_property_constitutive_round_trip_256_cases() {
             origin: calibrated_origin(&case.to_le_bytes()),
             role: PackRole::CalibratedModel,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(&case.to_le_bytes()).0,
-            provenance: vec![hash_bytes(&case.to_be_bytes()).0],
+            rights_id: rights_id(&case.to_le_bytes()),
+            provenance: vec![STEP],
             supersedes: None,
-            extensions: Vec::new(),
+            extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
             present_axes: Vec::new(),
             input_selection: None,
@@ -628,8 +645,8 @@ fn bd_127_04_unit_material_wrapped_state_256mib_refusal_and_m0_byte_identity() {
             origin: measured_origin("m0-04"),
             role: PackRole::Observation,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(b"r-04").0,
-            provenance: vec![hash_bytes(b"p-04").0],
+            rights_id: rights_id(b"r-04"),
+            provenance: vec![STEP],
             supersedes: None,
             extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
@@ -662,10 +679,10 @@ fn bd_127_04_unit_material_wrapped_state_256mib_refusal_and_m0_byte_identity() {
         origin: measured_origin("m0-04-big"),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"r-04").0,
-        provenance: Vec::new(),
+        rights_id: rights_id(b"r-04"),
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance()],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: None,
@@ -713,8 +730,8 @@ fn bd_127_04_property_m0_byte_identity_256_cases() {
             origin: measured_origin(&format!("eq-{case}")),
             role: PackRole::Observation,
             consumer: "fchem-protocol".to_owned(),
-            rights_id: hash_bytes(&case.to_le_bytes()).0,
-            provenance: Vec::new(),
+            rights_id: rights_id(&case.to_le_bytes()),
+            provenance: vec![STEP],
             supersedes: None,
             extensions: vec![lab_provenance()],
             required_axes: Vec::new(),
@@ -729,4 +746,329 @@ fn bd_127_04_property_m0_byte_identity_256_cases() {
         );
         m1.verify_compiled().unwrap();
     }
+}
+
+/// One request per family, each of which emits.
+fn family_requests() -> Vec<AgnosticEmitRequest> {
+    let request = |pid: &str, payload: FamilyPayload, origin, role| AgnosticEmitRequest {
+        pack_id: PackId::parse(pid).unwrap(),
+        family: payload.family(),
+        payload,
+        licence: open_rights_ext(),
+        origin,
+        role,
+        consumer: "fchem-protocol".to_owned(),
+        rights_id: rights_id(b"r-family"),
+        provenance: vec![STEP],
+        supersedes: None,
+        extensions: vec![lab_provenance()],
+        required_axes: Vec::new(),
+        present_axes: Vec::new(),
+        input_selection: None,
+        mandatory_extensions_upstream_homed: true,
+    };
+    let pressure = Dims([-1, 1, -2, 0, 0, 0]);
+    let requests = vec![
+        request(
+            "fchem-pcm-family",
+            FamilyPayload::Material {
+                pack: make_material_pack("fchem-pcm-family", "bulk_modulus", 2.0e9, pressure),
+                card_state: None,
+                declared_size_bytes: None,
+            },
+            measured_origin("family-m"),
+            PackRole::Observation,
+        ),
+        request(
+            "fchem-iface-family",
+            FamilyPayload::Interface(InterfacePackSpec {
+                material: make_material_pack("fchem-iface-family", "peak_tack", 1.0e4, pressure),
+                surface_a: sample_surface("aluminum-probe", "frame-a", 1),
+                surface_b: sample_surface("pu-foam-pad", "frame-b", 1),
+                context: sample_context("virgin"),
+            }),
+            measured_origin("family-i"),
+            PackRole::Observation,
+        ),
+        request(
+            "fchem-model-family",
+            FamilyPayload::Constitutive(prony_spec("fchem-model-family", 2, 2, 1)),
+            calibrated_origin(b"family-c"),
+            PackRole::CalibratedModel,
+        ),
+    ];
+    for req in &requests {
+        emit_agnostic(req).unwrap_or_else(|e| panic!("{}: {e}", req.pack_id));
+    }
+    requests
+}
+
+#[test]
+fn bd_127_01_the_no_laundering_lint_runs_for_every_family() {
+    for req in family_requests() {
+        let family = req.family.as_str();
+
+        // NL-05: a pack with no provenance, and one whose values came out of a run.
+        let mut rootless = req.clone();
+        rootless.extensions.clear();
+        rootless.provenance.clear();
+        let err = emit_agnostic(&rootless).unwrap_err();
+        assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{family}: {err}");
+        let mut computed = req.clone();
+        computed.extensions = vec![provenance_from(RootKind::RunReceipt)];
+        let err = emit_agnostic(&computed).unwrap_err();
+        assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{family}: {err}");
+
+        // NL-04: a non-commercial licence sealed as open.
+        let mut closed = req.clone();
+        let nc = "CC-BY-NC-4.0".to_owned();
+        closed.licence.licence.clone_from(&nc);
+        match &mut closed.payload {
+            FamilyPayload::Material { pack, .. } => relicense(pack, &nc),
+            FamilyPayload::Interface(spec) => relicense(&mut spec.material, &nc),
+            FamilyPayload::Constitutive(spec) => {
+                spec.header.licence.clone_from(&nc);
+                for model in &mut spec.models {
+                    model.licence.clone_from(&nc);
+                }
+            }
+        }
+        let err = emit_agnostic(&closed).unwrap_err();
+        assert_eq!(err.rule, Rule::LicenceAllowList, "{family}: {err}");
+    }
+}
+
+/// Put a material pack, header and claims, under `licence`.
+fn relicense(material: &mut MaterialPack, licence: &str) {
+    let mut claims = ClaimSet::new();
+    let old = material.pack.claims();
+    let mut renamed = BTreeMap::new();
+    for id in old.observation_ids() {
+        let mut observation = old.observation(id).unwrap().clone();
+        observation.provenance.license = licence.to_owned();
+        renamed.insert(id, claims.register_observation(observation).unwrap());
+    }
+    for (_, claim) in old.claims_ordered() {
+        let mut claim = claim.clone();
+        claim.provenance.license = licence.to_owned();
+        claim.observations = claim.observations.iter().map(|id| renamed[id]).collect();
+        claims.insert_claim(claim).unwrap();
+    }
+    material.pack = NormalizedPack::new(
+        material.header.pack_id.clone(),
+        "fchem-packs-material-tsv-v1-reader/1",
+        hash_bytes(b"relicensed"),
+        material.header.redistribution_terms.clone(),
+        claims,
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    material.header.licence = licence.to_owned();
+}
+
+#[test]
+fn bd_127_01_the_request_and_the_extension_name_the_same_provenance_steps() {
+    for req in family_requests() {
+        for provenance in [Vec::new(), vec![[0x3c; 32]], vec![STEP, [0x3c; 32]]] {
+            let mut other = req.clone();
+            other.provenance = provenance;
+            let err = emit_agnostic(&other).unwrap_err();
+            assert_eq!(err.rule, Rule::EmitGrammar, "{err}");
+            assert!(err.reason.contains("name different steps"), "{err}");
+        }
+    }
+}
+
+#[test]
+fn bd_127_01_a_latent_state_pack_may_state_its_inference_and_an_observation_may_not() {
+    let mut req = family_requests().remove(0);
+    let mut latent = provenance_from(RootKind::LabAcquisition);
+    latent.bytes = String::from_utf8(latent.bytes)
+        .unwrap()
+        .replace("step\tacquisition\t", "step\tlatent-state-inference\t")
+        .into_bytes();
+    req.extensions = vec![latent];
+    let err = emit_agnostic(&req).unwrap_err();
+    assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{err}");
+    req.role = PackRole::LatentState;
+    emit_agnostic(&req).expect("a latent-state pack states the inference it came from");
+
+    // Its root and its forward predictions are judged as any other pack's.
+    let run_rooted = provenance_from(RootKind::RunReceipt);
+    let mut predicted = provenance_from(RootKind::LabAcquisition);
+    predicted.bytes = String::from_utf8(predicted.bytes)
+        .unwrap()
+        .replace("step\tacquisition\t", "step\tforward-prediction\t")
+        .into_bytes();
+    for ext in [run_rooted, predicted] {
+        req.extensions = vec![ext];
+        let err = emit_agnostic(&req).unwrap_err();
+        assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{err}");
+    }
+}
+
+#[test]
+fn bd_127_02_a_third_body_that_would_read_back_as_absent_is_refused() {
+    let mut req = family_requests().remove(1);
+    let mut third_body = |name: &str| {
+        let FamilyPayload::Interface(spec) = &mut req.payload else {
+            panic!("the second request is the interface pack");
+        };
+        spec.context.third_body = Some(name.to_owned());
+        emit_agnostic(&req)
+    };
+    let err = third_body("-").unwrap_err();
+    assert_eq!(err.rule, Rule::EmitGrammar, "{err}");
+    let kept = third_body("rosin").expect("a named third body emits");
+    let (_, _, context) = interface_tsv::parse_interface_tsv(&kept.tsv[INTERFACE_FILE]).unwrap();
+    assert_eq!(context.third_body.as_deref(), Some("rosin"));
+}
+
+#[test]
+fn bd_127_03_a_unit_is_converted_or_refused_never_read_as_si() {
+    let base = family_requests().remove(2);
+    let emit_with = |edit: &dyn Fn(&mut ModelCardSpec)| {
+        let mut req = base.clone();
+        let FamilyPayload::Constitutive(spec) = &mut req.payload else {
+            panic!("the third request is the constitutive pack");
+        };
+        edit(&mut spec.models[0]);
+        emit_agnostic(&req)
+    };
+    let kelvin = Dims([0, 0, 0, 1, 0, 0]);
+    let parameter = |value: f64, unit: &str, dims: Dims| {
+        let unit = unit.to_owned();
+        emit_with(&move |m: &mut ModelCardSpec| {
+            m.parameters[0].value = value;
+            m.parameters[0].unit.clone_from(&unit);
+            m.parameters[0].dims = dims;
+        })
+    };
+    let pressure = Dims([-1, 1, -2, 0, 0, 0]);
+    // 25 degC must not become 25 K, nor 1 bar 1 Pa; and a pressure is not a temperature.
+    for (value, unit, dims) in [
+        (25.0, "degC", kelvin),
+        (1.0, "bar", pressure),
+        (1.0, "kPa", kelvin),
+    ] {
+        let err = parameter(value, unit, dims).unwrap_err();
+        assert_eq!(err.rule, Rule::EmitGrammar, "{value} {unit}: {err}");
+    }
+    let err = emit_with(&|m: &mut ModelCardSpec| m.axes[0].unit = "degC".to_owned()).unwrap_err();
+    assert_eq!(err.rule, Rule::EmitGrammar, "{err}");
+
+    let kilo = parameter(100.0, "kPa", pressure).expect("kPa converts");
+    let pack = NormalizedModelPack::from_bytes(&kilo.compiled).unwrap();
+    let card = pack.models().iter().find(|m| m.law.0 == "prony-viscoelastic-m0");
+    let value = &card.expect("the edited card").parameters["g_0"];
+    assert_eq!((value.value, value.dims), (100_000.0, pressure));
+}
+
+#[test]
+fn bd_127_03_model_cards_are_calibrated_and_share_the_pack_licence() {
+    let mut req = family_requests().remove(2);
+    let FamilyPayload::Constitutive(spec) = &mut req.payload else {
+        panic!("the third request is the constitutive pack");
+    };
+    spec.models[1].licence = "CC-BY-NC-4.0".to_owned();
+    let err = emit_agnostic(&req).unwrap_err();
+    assert_eq!(err.rule, Rule::EmitGrammar, "{err}");
+
+    let mut observed = family_requests().remove(2);
+    observed.role = PackRole::Observation;
+    observed.origin = measured_origin("model-as-observation");
+    let err = emit_agnostic(&observed).unwrap_err();
+    assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{err}");
+}
+
+/// The source text of the pinned FrankenSim compiler's own test (`xtask/src/matdb_pack/constitutive.rs`, `OGDEN`).
+const OGDEN: &str = concat!(
+    "frankensim.constitutive-source.v1\n",
+    "model\tsoft\togden-decoupled\t1\t1\tzero\tbounded\n",
+    "parameter\tsoft\tstretch_limit\t3\t1\n",
+    "parameter\tsoft\tvolumetric_kind\t0\t1\n",
+    "parameter\tsoft\tkappa\t5000\tkPa\n",
+    "parameter\tsoft\tterm_count\t1\t1\n",
+    "parameter\tsoft\tmu_0\t200\tkPa\n",
+    "parameter\tsoft\talpha_0\t2\t1\n",
+    "validity\tsoft\tstretch\t0.3333333333333333\t3\t1\n",
+);
+
+/// The files of a constitutive pack whose manifest is the pinned compiler's test fixture.
+fn pinned_files(source: &str) -> TsvFiles {
+    let manifest = "frankensim.matdb-manifest.v1\npack_id\tfixture-alloy-x\nredistribution\tpermitted\tCC-BY-4.0 \
+                    redistribution with attribution\ncitation\tfixture handbook table 7\nlicense\tCC-BY-4.0\n\
+                    source\tprimary\tsource.tsv\tconstitutive-v1\n";
+    TsvFiles {
+        files: BTreeMap::from([
+            (MANIFEST_FILE.to_owned(), manifest.as_bytes().to_vec()),
+            ("source.tsv".to_owned(), source.as_bytes().to_vec()),
+        ]),
+    }
+}
+
+/// `constitutive-v1` is FrankenSim's grammar: its compiler's own fixtures read here, and the rows its tests refuse are
+/// refused here.
+#[test]
+fn bd_127_03_the_source_grammar_is_the_pinned_compilers() {
+    let read = |source: &str| constitutive::read_and_compile(&pinned_files(source));
+    let compiled = read(OGDEN).expect("the pinned fixture reads");
+    let [card] = compiled.pack.models() else {
+        panic!("one model");
+    };
+    assert_eq!(card.law.0, "ogden-decoupled");
+    assert_eq!((card.law_version, card.state_schema_version), (1, 1));
+    assert_eq!(card.parameters["mu_0"].value, 200_000.0);
+    assert_eq!(card.parameters["kappa"].value, 5_000_000.0);
+    assert_eq!(card.provenance.source, "fixture handbook table 7 [model:soft]");
+    assert_eq!(card.validity.bounds()["stretch"], (0.3333333333333333, 3.0));
+
+    let header = "frankensim.constitutive-source.v1";
+    for source in [
+        format!("{header}\n"),
+        format!("{header}\nmodel\n"),
+        OGDEN.replace("zero\tbounded", "virgin\tbounded"),
+        OGDEN.replace("zero\tbounded", "zero\tunconstrained"),
+        OGDEN.replace("mu_0\t200\tkPa", "mu_0\t200\tdegC"),
+        OGDEN.replace("parameter\tsoft\tmu_0", "parameter\tunknown\tmu_0"),
+        format!("{OGDEN}parameter\tsoft\tmu_0\t200\tkPa\n"),
+        OGDEN.replace("validity\tsoft\tstretch\t0.3333333333333333\t3\t1\n", ""),
+        OGDEN.replace("mu_0\t200", "mu_0\tNaN"),
+        format!("{OGDEN}\n"),
+    ] {
+        assert!(read(&source).is_err(), "{source}");
+    }
+}
+
+/// What the emitter writes, byte for byte: models by id, rows by name, coherent SI.
+#[test]
+fn bd_127_03_the_emitted_source_is_exact_and_reads_back() {
+    let mut spec = prony_spec("fchem-model-exact", 2, 2, 1);
+    spec.models.reverse();
+    spec.models[0].parameters.reverse();
+    spec.models[1].parameters[0].unit = "kPa".to_owned();
+    spec.models[1].axes.clear();
+    spec.models[1].initial_state = InitialStatePolicy::RequiresDeclaredState;
+    let compiled = constitutive::write_and_compile(&spec).expect("emits");
+    let text = |name: &str| std::str::from_utf8(&compiled.tsv.files[name]).unwrap();
+    assert_eq!(
+        text(MANIFEST_FILE),
+        "frankensim.matdb-manifest.v1\npack_id\tfchem-model-exact\nredistribution\tpermitted\tCC-BY-4.0\n\
+         citation\tProny fixture fchem-model-exact\nlicense\tCC-BY-4.0\n\
+         source\tprimary\tmodels.tsv\tconstitutive-v1\n"
+    );
+    assert_eq!(
+        text(MODELS_FILE),
+        "frankensim.constitutive-source.v1\n\
+         model\tm0\tprony-viscoelastic-m0\t1\t0\tdeclared\tunconstrained\n\
+         parameter\tm0\tg_0\t100000000.0\tm^-1*kg*s^-2\n\
+         parameter\tm0\tg_1\t200000.0\tm^-1*kg*s^-2\n\
+         model\tm1\tprony-viscoelastic-m1\t1\t0\tzero\tbounded\n\
+         parameter\tm1\tg_0\t100001.0\tm^-1*kg*s^-2\n\
+         parameter\tm1\tg_1\t200001.0\tm^-1*kg*s^-2\n\
+         validity\tm1\taxis_0\t250.0\t350.0\tK\n"
+    );
+    let read = constitutive::read_and_compile(&compiled.tsv).unwrap();
+    assert_eq!(read, compiled);
 }

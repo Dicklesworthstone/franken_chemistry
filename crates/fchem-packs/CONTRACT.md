@@ -78,6 +78,11 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   `DowngradedView`, `verify_composite_for_use`, `downgrade_pack_dir`; BD-556.01–.03, INV-DATA-92, INV-CLM-03),
   `pack::compat` (`CompatMatrix`, `MigrationMode`, `MigrationEntry`, `MigrationOutcome`, `PACK_COMPAT_FILE` reading
   `registries/pack-compat.toml`; BD-556.04), and `fchem-pack downgrade [--strip <ext,…>] [--to-schema <schema>] [--out <dir>] <pack-dir>`.
+  A use refuses unless every extension it needs is present and verified, whether the manifest lists the extension or
+  not. `--to-schema` takes only a target the registry lists for the pack's manifest or parts, and drops and reports all
+  that the migration loses. A lossy registry entry names the rows it keeps and drops, a payload with any other row
+  refuses, and an entry that loses an extension must withdraw each permission it supports. `--out` refuses a directory
+  inside any pack or sealed partition.
 - `pack::units`: runtime unit parsing with exact rational scales (`kcal` = 4184 J, `Å` = 1e-10 m), `to_si`,
   `from_si`, `si_unit`, `parse_number`.
 - `emit`: `EmitRequest` → `emit` → `EmittedPack` (TSV, compiled `NormalizedPack`, sidecar, rights and further
@@ -88,9 +93,19 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   for anchors), `fitted_card_tier`, and `propagate_chain_uncertainty` via `fchem-claim::budget::compile_derived`.
 - `emit::material_tsv`: the `material-tsv-v1` reader (manifest v1–v3, `observation`/`scalar`/`uncertainty`/`validity`)
   and writer (manifest v1, coherent SI, content-ordered ids).
+- `emit::interface_tsv` (BD-127.02): a material pack with `interface.tsv` (two surfaces, one context), compiled to
+  `FSINTPK`. A context without a third body is written `-`, so a third body of that name is refused.
+- `emit::constitutive` (BD-127.03): `write`, `read_and_compile`, `write_and_compile` for `constitutive-v1` in
+  FrankenSim's own source grammar at the pinned rev (`frankensim.constitutive-source.v1`: `model`, `parameter` and
+  `validity` rows), compiled to `FSMODPK`. Models are written by id, rows by name, values in coherent SI.
+- `emit::agnostic` (BD-127.01, .04–.07): `AgnosticEmitRequest` → `emit_agnostic` → `AgnosticEmittedPack` for all three
+  families, with no destination in the request; `AgnosticEmittedPack::bound` (what the files bind);
+  `check_destination_placement` and `place_to_destination` over the five `StorageDestination`s;
+  `evaluate_family_parity` and `compare_compiled_parity`.
 - `lint`: `check_role` (G-DATA-01: observation/reference packs take `Measured` origins only, calibrated cards
   `Calibrated` only; takes a `ClaimOrigin`, so `Measured` needs fchem-claim's ingest capability), `check_consumer`
-  (INV-DATA-07), `check_not_frankensim` (NL-03), `check_not_chemdb` (INV-DATA-05).
+  (INV-DATA-07), `check_not_frankensim` (NL-03), `check_not_chemdb` (INV-DATA-05), `check_family_role` (a
+  `constitutive-v1` pack is a `calibrated-model` pack).
 - `lint` harness (BD-053.01): `RuleId` (`NL-01`, `NL-02`, `NL-03`, `NL-04`, `NL-05`, `NL-08`; any other id refuses),
   `Check` (one per rule), `standard_checks`, `Registry::{standard, with_licence_map, from_checks, register, select,
   run}` (one check per rule; findings sorted, so check order never changes the set), `Subject` (a pack as built,
@@ -98,12 +113,15 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   `claims_unread` and `claims_unread_refusal` when a corrupt or absent `pack.bin` or a non-UTF-8 `claims.tsv` leaves
   the claims unread),
   `Finding` (rule, pack, `Defect`, typed refusal), `LintReport::{blocked, into_result, for_rule}`, `check_role_class`.
-  `emit`, `place`/`check_place`, `place_computed`/`check_place_computed`, `SealedCorpus::{lint, write_seal_file}` and
-  `fchem-pack seal` run the standard registry; any finding blocks the pack.
+  `emit`, `emit_agnostic` (every family), `place`/`check_place`, `check_destination_placement` (the four local
+  destinations), `place_computed`/`check_place_computed`, `SealedCorpus::{lint, write_seal_file}` and
+  `fchem-pack seal` run the standard registry; any finding blocks the pack. `pack.bin` is decoded by the family the
+  `COMPOSITE` names, for the lint and the seal alike.
 - `lint::{nl01, nl02, nl03, nl04, nl05, nl08}`: the six checks. `nl04::{restricted, Restricted}` (NC, ND, NIST SRD
   terms in a licence string), `nl04::{names_srd_or_srm, downgrade, JURISDICTION_DOWNGRADE, SRD_SRM_DOWNGRADE,
   NIST_PUBLIC_INFORMATION}` (§33.3's per-pack T-FACTS downgrades and their reasons); `nl05::{RootKind, StepKind, ChainRoot, ProvenanceStep, ClaimSelector, ProvenanceChain,
-  ProvenanceExt, walk}` (M0 chain types, `provenance_ext` schema `fchem.provenance-ext.v1`; BD-557 replaces them);
+  ProvenanceExt, walk, walk_inferred}` (M0 chain types, `provenance_ext` schema `fchem.provenance-ext.v1`; BD-557
+  replaces them);
   `nl08::WorkerTrace`.
 - `lint::card` (G-VV-CG0-09 lint arm, BD-053.05): `SpeciesCard` (`fchem.species-thermo-card.v1`, NASA-9 ranges with
   c_p, h, s, g as separate sets; `ThermoRange::from_nasa9`), `lint_species`; `KineticsCard`
@@ -129,11 +147,19 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   or cannot be stat'ed refuses with exit 1, never read as absent (an empty corpus, or NL-04 without the map); a
   `--root` that is not a directory (nothing there, a typo) refuses with exit 1 before any output. Pack ids
   and reasons print with control characters escaped, so a finding is one line of six tab-separated fields.
-- `seal`: `Partition` (`data/chemdb`, `data/chemdb/models`, `data/chemdb/sharealike`), `SealedCorpus::scan` (a
-  partition absent only on `NotFound`), `open_pack`, `seal_digest`, SEAL file text, `check_seal_file`,
+- `seal`: `Partition` (`data/chemdb`, `data/chemdb/models`, `data/chemdb/sharealike`, `data/inferred`),
+  `SealedCorpus::scan` (a partition absent only on `NotFound`), `open_pack`, `check_pack_in` (the rules one pack must
+  meet to sit in a partition, shared by the scan and by placement), `seal_digest`, SEAL file text, `check_seal_file`,
   `write_seal_file`, `resolve`.
 - `manifest`: `MvcManifest` of `MvcRow` (§34.5 minimal fields: pack_id, claim_id, tier, typed_root, uncertainty
   status, event_id, target_class, seal_digest); `counted` and `incomplete`.
+- `manifest::tripwire`: `TripwireManifest`, `count_tripwire`, `evaluate_tripwire` (G-DATA-18).
+  `TripwireManifest::scan_workspace_chemdb` reads the sealed `data/chemdb/` and the records in `RECORDS_DIR`
+  (`data/mvc0-manifest/`): `*.manifest.tsv` rows and `*.extractions.tsv`, each two `fchem.extraction.v1` rows a pair.
+  A claim is admitted and audited only when its MVC row, written against the same seal, cites an occurrence of a pair
+  whose curators agree on every field (`Pair::agreed_occurrences`). A benchmark rests on its pack's admitted claims:
+  DSC by property key or method, contact or effusivity by `CONTACT_KEYS`. Formulation labels that share an event are
+  one formulation. An admitting row whose claim id the pack does not have refuses.
 - `import`: provisional `UpstreamLock` (`fchem.upstream-lock.v1`; BD-181 owns the real one), `verify_binary`,
   `verify_compiled`, `compile_upstream`, `locate_frankensim`, `read_seed_pack` (OPEN-DATA-10 default over
   `SEED_TG_PACKS`), `Parity`, `g_data_05_green`.
@@ -176,6 +202,11 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 - NL-08 / §32.7: every pack carries `fchem.sidecar.v1` (origin, role, wire version, consumer).
 - INV-DATA-05: upstream packs compile into `cache/upstream/<rev>/`, never into `data/chemdb`.
 - INV-DATA-06: emitted bytes depend only on the request, never on the destination.
+- §32.7 (BD-127.05): `check_destination_placement` decides on what a pack's files bind, never on the fields beside them; a
+  pack whose files or fields disagree refuses. A pack is placed under the rights record it was emitted with, at a tier
+  no wider than that record and its inputs allow (NL-10), and only where the partition's own seal will read it back.
+- §32.1 (BD-127.03): every number of a `constitutive-v1` pack has a unit that parses to the dimensions its card
+  declares, and is converted to coherent SI or refused. The pack has one citation and one licence.
 - INV-DATA-07: every emitted pack names a consumer.
 - §32.8: packs are append-only; a correction is a new id or a `-r<n>` revision with a `supersedes` link.
 - §32.8 seal: `CorpusSeal` = BLAKE3 (domain `org.franken-chemistry.packs.corpus-seal.v1`) over tuples `(pack_id,
@@ -205,7 +236,9 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 - NL-05 (BD-053.04; INV-DATA-160, INV-DATA-94): every chemdb-bound claim has a `provenance_ext` chain to a
   lab-acquisition root (M0); run-, virtual-specimen- and Shadow-rooted chains, forward-prediction and latent-state
   steps, and rootless claims refuse `FCHEM-DATA-ROLE-DESTINATION`; a run or fit receipt on a lab-rooted chain never
-  refuses by itself; the walk reads typed kinds, never labels. Claims that cannot be read (a corrupt or absent
+  refuses by itself; the walk reads typed kinds, never labels. A latent-state pack bound for `data/inferred/` may
+  carry latent-state steps; its root and any forward prediction are judged as in any other pack. `emit_agnostic`
+  requires the request's `provenance` to name the same steps as the extension. Claims that cannot be read (a corrupt or absent
   `pack.bin`) are a `claims-unreadable` finding (`Rule::CorpusLayout`) under NL-05, and under NL-01 for a `Computed`
   pack, never an empty claim list.
 - NL-08 (BD-053.02): a computed transient pack carries a sidecar with origin `Computed`, role `computed-transient` and
@@ -231,12 +264,12 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 | Canonical code | Raised when | Repair |
 |---|---|---|
 | `FCHEM-DATA-ROLE-DESTINATION` | A `Computed`/`Calibrated` value emitted as an observation or reference scalar; a non-`Calibrated` calibrated card; a role in the wrong partition | Keep the value as an `Estimated` claim, or emit a calibrated card to `data/chemdb/models/` |
-| `FCHEM-DATA-EXTENSION-MISSING` | A §32.11 extension absent, unnamed, or not matching its recorded digest | Re-emit the pack with its extensions |
+| `FCHEM-DATA-EXTENSION-MISSING` | A §32.11 extension absent, unnamed, or not matching its recorded digest; a use that needs an extension the pack does not have; a schema target or pair `registries/pack-compat.toml` does not list | Re-emit the pack with its extensions, or name a listed target |
 | `FCHEM-DATA-EMIT-FAMILY-LIMIT` | A family, manifest version, record or quantity kind outside the M0 subset | Use a family that carries it (BD-127) or drop the record |
-| `FCHEM-DATA-EMIT-GRAMMAR` | A field violating `material-tsv-v1` grammar (identifier, unit, number, record shape) | Correct the named field |
+| `FCHEM-DATA-EMIT-GRAMMAR` | A field violating its family's TSV grammar (identifier, unit, number, record shape), a unit whose dimensions are not the declared ones, a model card under another licence than its pack, or a request whose `provenance` is not its extension's | Correct the named field |
 | `FCHEM-NUM-NONFINITE` | A number not finite in f64 | Write a finite value |
 | `FCHEM-NUM-OVERFLOW` | A unit scale or converted value beyond its representation | Use a unit nearer the magnitude |
-| `FCHEM-DATA-RIGHTS-PURPOSE` | A use whose purpose no active grant or unexpired `ProvisionalGrant` covers, a frozen source (`KILL-DATA-90`), a PD-446 `Unknown` grant, or a malformed/unsigned `RightsRecord` (`BD-550`) | Obtain a verified basis, counsel re-sign, or unexpired `ProvisionalGrant` covering the purpose |
+| `FCHEM-DATA-RIGHTS-PURPOSE` | A use whose purpose no active grant or unexpired `ProvisionalGrant` covers, a frozen source (`KILL-DATA-90`), a PD-446 `Unknown` grant, a malformed/unsigned `RightsRecord` (`BD-550`), or a placement under another record than the pack was emitted with (`BD-127`) | Obtain a verified basis, counsel re-sign, or unexpired `ProvisionalGrant` covering the purpose |
 | `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | An ER-E1 draw lacks a timely, pinned audit that replays against the nominated seal (BD-122) | Run the registered G-DATA-03 audit and cite its record |
 | `FCHEM-DATA-AXES-MISSING` | A durability card missing one of the seven §8.3 axes (G-ID-03), an endpoint card missing a §30.5 mandatory axis from `registries/property_keys.toml` (G-DATA-13), or an ER-V reference card missing declared §8.4 uncertainty-component fields or carrying only undecomposed `sigma_R` (G-ID-04 lint arm; BD-126) | Declare every mandatory axis or §8.4 component explicitly on the card (or `*_known [0,0]` where allowed) |
 | `FCHEM-CLM-UNSTATED-UNCERTAINTY` | ER-V admissibility use of a reference card refused by the G-ID-04 pack-level lint (A6; BD-126.03/.06) | Supply the missing §8.4 component fields or downgrade to ER-E1 with a declared bracket |
@@ -376,11 +409,19 @@ Live rows (BD-052):
 | G-DATA-97: nu_e as independent measurement (BD-557.08) | `nu_e` inference counted as an independent `Measured` observation or anchor | `tests/g_data_97.rs::g_data_97_planted_nu_e_counted_as_independent_measurement_fails` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
 | G-DATA-97: nu_e to Chemdb (BD-557.08) | Role-bound `nu_e` `LatentStateInference` record offered to `Chemdb` | `tests/g_data_97.rs::g_data_97_planted_nu_e_offered_to_chemdb_refuses` | `tests/g_data_97.rs::g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget` |
 | G-DATA-18 Month-4 tripwire (BD-124.03) | `PD-548`: a duplicate reprint or quarantined/unadmitted benchmark or pair member counted toward the `>= 5` or matched-pair totals | `tests/g_data_18.rs::g_data_18_pd548_planted_reprint_counted_twice_fails`, `tests/g_data_18.rs::g_data_18_pd548_planted_quarantined_or_unadmitted_counted_fails` | `tests/g_data_18.rs::g_data_18_honest_manifest_count_passes` |
+| Month-4 admission and pairs (BD-124.01, .04) | A sealed pack with no committed two-key pair, a disputed pair, rows without their pairs, a row for a claim the pack does not have, a marker file in the pack directory; two labels on one event in any row order; an instrument name read as contact data | `tests/bd_124_tripwire.rs::bd_124_04_only_committed_two_key_records_admit_a_sealed_pack`, `tests/bd_124_tripwire.rs::bd_124_01_matched_pairs_do_not_depend_on_row_order`, `tests/bd_124_tripwire.rs::bd_124_04_contact_keys_are_the_registrys_contact_family` | `tests/bd_124_tripwire.rs::bd_124_04_only_committed_two_key_records_admit_a_sealed_pack` |
+| Every family is linted (BD-127.01; NL-04, NL-05) | An interface or constitutive pack with no provenance, or rooted in a run receipt; a non-commercial licence sealed T-OPEN; a request whose provenance is not its extension's; an observation with a latent-state step | `tests/bd_127_families.rs::bd_127_01_the_no_laundering_lint_runs_for_every_family`, `tests/bd_127_families.rs::bd_127_01_the_request_and_the_extension_name_the_same_provenance_steps`, `tests/bd_127_families.rs::bd_127_01_a_latent_state_pack_may_state_its_inference_and_an_observation_may_not` | `tests/bd_127_families.rs::bd_127_01_a_latent_state_pack_may_state_its_inference_and_an_observation_may_not` |
+| `constitutive-v1` units and grammar (BD-127.03; §32.1) | `degC` and `bar` read as SI; kPa declared as a temperature; one card under another licence; model cards as an observation pack; the rows the pinned compiler's own tests refuse | `tests/bd_127_families.rs::bd_127_03_a_unit_is_converted_or_refused_never_read_as_si`, `tests/bd_127_families.rs::bd_127_03_model_cards_are_calibrated_and_share_the_pack_licence`, `tests/bd_127_families.rs::bd_127_03_the_source_grammar_is_the_pinned_compilers` | `tests/bd_127_families.rs::bd_127_03_the_source_grammar_is_the_pinned_compilers`, `tests/bd_127_families.rs::bd_127_03_the_emitted_source_is_exact_and_reads_back` |
+| `interface-tsv-v1` third body (BD-127.02) | A third body named `-`, which reads back as none | `tests/bd_127_families.rs::bd_127_02_a_third_body_that_would_read_back_as_absent_is_refused` | `tests/bd_127_families.rs::bd_127_02_a_third_body_that_would_read_back_as_absent_is_refused` |
+| Placement decides on the files (BD-127.05; NL-10) | Origin, role, tier, sidecar, compiled bytes, a part or an extra file changed after emission; a model, latent-state or share-alike pack offered to `data/chemdb`; another rights record; a T-OPEN pack under a record that permits facts only; an open card fitted on a facts-only input | `tests/bd_127_destinations.rs::bd_127_05_placement_reads_the_files_not_the_fields`, `tests/bd_127_destinations.rs::bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91` | `tests/bd_127_destinations.rs::bd_127_05_placed_packs_read_back_through_the_seal`, `tests/bd_127_destinations.rs::bd_127_05_placement_reads_the_files_not_the_fields` |
 | G-DATA-16 (BD-127.08) | Destination-dependent header field written per destination (`Chemdb` vs `LedgerComputed`) | `tests/g_data_16_05.rs::g_data_16_planted_destination_header_field_fails` | `tests/g_data_16_05.rs::g_data_16_honest_identical_blake3_across_destinations_passes` |
 | G-DATA-05 re-ordered claims (BD-127.08) | Re-ordered claims in compiled output violating canonical order (OPEN-DATA-10 default red disposition recorded alongside) | `tests/g_data_16_05.rs::g_data_05_planted_reordered_claims_fails` | `tests/g_data_16_05.rs::g_data_05_honest_parity_and_open_data_10_red_disposition` |
 | G-DATA-05 dropped normalization receipt (BD-127.08) | Dropped normalization receipt in compiled `FSMODPK` model pack (OPEN-DATA-10 default red disposition recorded alongside) | `tests/g_data_16_05.rs::g_data_05_planted_dropped_normalization_receipt_fails` | `tests/g_data_16_05.rs::g_data_05_honest_parity_and_open_data_10_red_disposition` |
 | G-DATA-92 strip extension (BD-556.06) | A permission-keeping consumer that drops `uncertainty_ext`, `protocol_ext`, or `rights_ext` (L22) and retains the claim's permission | `tests/g_data_92.rs::g_data_92_arm1_strip_extension_planted_permission_keeping_fails` | `tests/g_data_92.rs::g_data_92_arm1_strip_extension_honest_refuses_and_downgrades` |
 | G-DATA-92 covariance-only change (BD-556.06) | A seal computed over compiled bytes (`pack.bin`) only, ignoring covariance edits | `tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails` | `tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_honest_moves_composite_and_seal` |
+| Uses without their extension (BD-556.02) | A joint-uncertainty use of a pack whose manifest lists no `uncertainty_ext`; a protocol-bound use of one whose optional `protocol_ext` is absent | `tests/bd_556_composite.rs::bd_556_02_a_use_needs_its_extension_even_when_the_manifest_does_not_list_it` | `tests/bd_556_composite.rs::bd_556_02_mandatory_extension_detection_per_ext_and_1000_seeded_property` |
+| Downgrade target and report (BD-556.03) | An unlisted `--to-schema`; the legacy manifest without `--strip` reporting "no extensions dropped"; `--out` in the pack, in its partition, or through a link to them | `tests/bd_556_composite.rs::bd_556_03_to_schema_is_checked_against_the_matrix_and_reports_every_loss`, `tests/bd_556_composite.rs::bd_556_03_the_loss_report_is_never_written_into_a_pack_or_partition` | `tests/bd_556_composite.rs::bd_556_03_downgrade_loss_report_and_1000_seeded_grants_never_wider_property` |
+| Lossy migrations (BD-556.04) | A row the entry neither keeps nor drops; a registry entry that names no dropped row, or loses `rights_ext` and keeps `ChemdbPlacement` | `tests/bd_556_composite.rs::bd_556_04_a_lossy_migration_drops_only_the_rows_it_names_and_refuses_others` | `tests/bd_556_composite.rs::bd_556_04_pack_compat_matrix_and_1000_seeded_lossless_roundtrip_property` |
 | G-DATA-92 old-schema round trip (BD-556.06) | None (honest-only arm per §32.10 / BD-556.06: oldest supported legacy schema emits full `LossReport`) | `tests/g_data_92.rs::g_data_92_arm3_old_schema_round_trip_honest_full_loss_report` | `tests/g_data_92.rs::g_data_92_arm3_old_schema_round_trip_honest_full_loss_report` |
 
 Each of the first four G-DATA-14 tests runs three matched controls and three planted pairs through the
@@ -412,7 +453,16 @@ Owned gates (BD-051.02 list; owners, planted defects, live beads):
 - A licence-map attribution is a recorded attribution, never an authenticated signature (§47.7 rule 4).
 - The seal is an integrity digest, not a signature: it detects change, not who changed it.
 - The OPEN-DATA-10 reader is not FrankenSim's compiler: packs it reads are `parity-unverified` and G-DATA-05 stays red
-  until BD-181's pinned compile matches the lock.
+  until BD-181's pinned compile matches the lock. The `constitutive-v1` reader follows the pinned grammar but writes
+  its own compiler id and hash domains, so its content hashes are not xtask's.
+- `emit_agnostic` checks `required_axes` against the `present_axes` the caller states, not against the bytes. The
+  rights record id of a pack is a field beside its files: `fchem.rights-ext.v1` has no place for it, so a pack read
+  back from disk names no record.
+- The month-4 count reads records, not sources: it does not re-read a publication, compare a pair's value with the
+  pack's claim, or check that the pair and the claim name the same property. A pair that a third reader resolved has no
+  committed form and stays out. `fs_qty::Dims` holds whole powers, so no pack can state an effusivity (its time power
+  is a half) until upstream can; contact temperature and heat flux can be stated.
+- A downgraded view is a report beside the original pack. No reduced pack is written.
 - Never commit restricted or quarantined bytes (AGENTS.md; quarantine tier); the licence allow-list holds (NL-04).
 - A re-key relabels an upstream row; it is not a measurement, an anchor or a FrankenSim edit (§8.5; ADR-019). The five
   rows stay `parity-unverified` under OPEN-DATA-10, and the "corpus seal" they resolve under is the `data/chemreg`

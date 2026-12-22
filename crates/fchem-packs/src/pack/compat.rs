@@ -1,13 +1,16 @@
 //! Schema compatibility matrix loader and lossless/lossy payload migrations (`BD-556.04`;
 //! plan §32.11; `registries/pack-compat.toml`; `G-DATA-92`).
 
-use crate::pack::composite::{DroppedExtension, LossReport};
+use crate::pack::composite::{DroppedExtension, ExtensionKind, LossReport};
 use crate::pack::{PackId, b3};
 use crate::refusal::{Refusal, Result, Rule};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 /// Relative path of the committed compatibility matrix registry.
 pub const PACK_COMPAT_FILE: &str = "registries/pack-compat.toml";
+/// The registry this build was made from. A downgrade reads packs that may sit outside any workspace.
+const COMMITTED: &str = include_str!("../../../../registries/pack-compat.toml");
 
 /// Whether a registered migration pair is lossless (bidirectional round-trip) or lossy (one-way).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,9 +27,63 @@ pub struct MigrationEntry {
     pub to_schema: String,
     pub mode: MigrationMode,
     pub bidirectional: bool,
+    /// The rows a lossy migration keeps, each by its leading cells joined with `/`. Empty for a lossless one.
+    pub kept_rows: Vec<String>,
+    /// The rows a lossy migration drops, named the same way.
+    pub dropped_rows: Vec<String>,
     pub dropped_fields: Vec<String>,
     pub withdrawn_permissions: Vec<String>,
     pub retained_summary: String,
+}
+
+impl MigrationEntry {
+    /// The semantic extensions a lossy migration loses: the one it migrates, in part, and each one it drops whole.
+    pub fn lost_extensions(&self) -> BTreeSet<ExtensionKind> {
+        if self.mode == MigrationMode::Lossless {
+            return BTreeSet::new();
+        }
+        std::iter::once(&self.extension)
+            .chain(&self.dropped_fields)
+            .filter_map(|name| ExtensionKind::parse(name))
+            .collect()
+    }
+
+    /// A lossy entry says which rows it drops, and withdraws every permission the lost extensions support.
+    fn check_losses(&self) -> Result<()> {
+        if self.mode == MigrationMode::Lossless {
+            return Ok(());
+        }
+        let bad = |why: String| {
+            Refusal::new(
+                Rule::EmitGrammar,
+                format!(
+                    "pack-compat.toml: `{}` -> `{}` {why}",
+                    self.from_schema, self.to_schema
+                ),
+                "name every dropped row and every permission the lost extensions support",
+            )
+        };
+        if self.dropped_rows.is_empty() {
+            return Err(bad("is lossy but names no dropped row".to_owned()));
+        }
+        for lost in self.lost_extensions() {
+            for permission in lost.withdrawn_permissions() {
+                if !self.withdrawn_permissions.iter().any(|p| p == permission) {
+                    return Err(bad(format!(
+                        "loses {} but does not withdraw {permission}",
+                        lost.part_name()
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether `row` starts with the cells `key` names.
+fn names_row(key: &str, row: &str) -> bool {
+    let mut cells = row.split('\t');
+    key.split('/').all(|cell| cells.next() == Some(cell))
 }
 
 /// Outcome of migrating one extension payload between two schemas.
@@ -113,6 +170,11 @@ fn parse_str_array(raw: &str) -> Result<Vec<String>> {
 }
 
 impl CompatMatrix {
+    /// The matrix committed with this build.
+    pub fn committed() -> Result<Self> {
+        Self::parse(COMMITTED)
+    }
+
     /// Load and parse `registries/pack-compat.toml` from `path`.
     pub fn load(path: &Path) -> Result<Self> {
         let bytes = std::fs::read(path).map_err(|e| Refusal::io("read pack-compat.toml", &e))?;
@@ -214,16 +276,26 @@ impl CompatMatrix {
                     "lossy migrations run one way only",
                 ));
             }
-            entries.push(MigrationEntry {
+            let rows = |name: &str| -> Result<Vec<String>> {
+                match mode {
+                    MigrationMode::Lossless => Ok(Vec::new()),
+                    MigrationMode::Lossy => parse_str_array(get(name)?),
+                }
+            };
+            let entry = MigrationEntry {
                 extension: parse_quoted(get("extension")?)?,
                 from_schema: parse_quoted(get("from_schema")?)?,
                 to_schema: parse_quoted(get("to_schema")?)?,
                 mode,
                 bidirectional,
+                kept_rows: rows("kept_rows")?,
+                dropped_rows: rows("dropped_rows")?,
                 dropped_fields: parse_str_array(get("dropped_fields")?)?,
                 withdrawn_permissions: parse_str_array(get("withdrawn_permissions")?)?,
                 retained_summary: parse_quoted(get("retained_summary")?)?,
-            });
+            };
+            entry.check_losses()?;
+            entries.push(entry);
         }
         Ok(Self {
             schema,
@@ -244,8 +316,9 @@ impl CompatMatrix {
     ///
     /// - Unlisted pair -> refuses `FCHEM-DATA-EXTENSION-MISSING`.
     /// - Lossless pair -> rewrites schema header line preserving every body line verbatim (exact byte round-trip).
-    /// - Lossy pair -> strips lossy rows (e.g., `covariance\t` rows on uncertainty downgrade; extension part lines
-    ///   on composite legacy downgrade) and returns [`MigrationOutcome::Lossy`] with a full [`LossReport`].
+    /// - Lossy pair -> drops the entry's `dropped_rows`, keeps its `kept_rows` and returns
+    ///   [`MigrationOutcome::Lossy`] with a full [`LossReport`]. A row it names nowhere refuses
+    ///   `FCHEM-DATA-EMIT-GRAMMAR`: neither keeping nor dropping it could be reported.
     pub fn migrate(
         &self,
         pack_id: &PackId,
@@ -301,26 +374,25 @@ impl CompatMatrix {
                 })
             }
             MigrationMode::Lossy => {
-                let mut kept = vec![to_schema.to_owned()];
-                for rest in lines {
-                    let drop_line = match to_schema {
-                        "fchem.uncertainty-ext.v0-marginal" => rest.starts_with("covariance\t"),
-                        "fchem.protocol-ext.v0-untyped" => {
-                            rest.starts_with("protocol_id\t")
-                                || rest.starts_with("extraction_convention\t")
-                                || rest.starts_with("instrument_axis\t")
-                        }
-                        "fchem.composite-manifest.v0-legacy" => {
-                            rest.starts_with("part\tuncertainty_ext\t")
-                                || rest.starts_with("part\tprotocol_ext\t")
-                                || rest.starts_with("part\tprovenance_ext\t")
-                                || rest.starts_with("part\trights_ext\t")
-                        }
-                        _ => false,
-                    };
-                    if !drop_line {
-                        kept.push(rest.to_owned());
+                let mut kept = vec![to_schema];
+                let rows: Vec<&str> = lines.collect();
+                for (n, row) in rows.iter().enumerate() {
+                    let named = |keys: &[String]| keys.iter().any(|key| names_row(key, row));
+                    if named(&entry.dropped_rows) {
+                        continue;
                     }
+                    // The final newline ends the last row; `split` sees an empty one after it.
+                    let end = row.is_empty() && n + 1 == rows.len();
+                    if !end && !named(&entry.kept_rows) {
+                        return Err(Refusal::new(
+                            Rule::EmitGrammar,
+                            format!(
+                                "{pack_id}: the migration `{from_schema}` -> `{to_schema}` neither keeps nor drops the row {row:?}"
+                            ),
+                            "name the row in kept_rows or dropped_rows of its registries/pack-compat.toml entry",
+                        ));
+                    }
+                    kept.push(row);
                 }
                 let out_bytes = kept.join("\n").into_bytes();
                 let loss_report = LossReport {

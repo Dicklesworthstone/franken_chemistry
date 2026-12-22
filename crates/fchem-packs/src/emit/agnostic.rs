@@ -16,11 +16,16 @@ use crate::emit::{
 use crate::import::{self, Parity, UpstreamLock};
 use crate::licence::{self, LicenseTier};
 use crate::lint;
+use crate::lint::nl05::ProvenanceExt;
 use crate::pack::{
     self, COMPOSITE_FILE, CompositeManifest, PackId, PackKind, PackRole, Part, RightsExt, b3, hex,
 };
 use crate::refusal::{Refusal, Result, Rule};
-use crate::rights::{Date, FreezeLatch, Purpose, RightsRecord, UseContext, evaluate_use, tier_of};
+use crate::rights::types::RightsRecordId;
+use crate::rights::{
+    Date, FreezeLatch, Purpose, RightsRecord, UseContext, evaluate_use, narrower_tier, tier_of,
+};
+use crate::seal::{Partition, check_pack_in};
 use fchem_claim::origin::{ClaimOrigin, OriginClass};
 use fs_blake3::ContentHash;
 use fs_matdb::{
@@ -73,7 +78,9 @@ pub struct AgnosticEmitRequest {
     pub origin: ClaimOrigin,
     pub role: PackRole,
     pub consumer: String,
-    pub rights_id: [u8; 32],
+    /// The governing `RightsRecord`. Placement refuses any other record.
+    pub rights_id: RightsRecordId,
+    /// The records of the pack's provenance steps: exactly the steps its `provenance_ext` lists, in any order.
     pub provenance: Vec<[u8; 32]>,
     pub supersedes: Option<PackId>,
     pub extensions: Vec<Extension>,
@@ -102,11 +109,61 @@ pub struct AgnosticEmittedPack {
     pub sidecar: Vec<u8>,
     pub manifest: CompositeManifest,
     pub files: BTreeMap<String, Vec<u8>>,
+    /// [`AgnosticEmitRequest::rights_id`]. No file carries it: `fchem.rights-ext.v1` has no field for a record id.
+    pub rights_id: RightsRecordId,
     pub parity: Parity,
     pub mandatory_extensions_upstream_homed: bool,
 }
 
 impl AgnosticEmittedPack {
+    /// What the pack's files bind: its `COMPOSITE` and licence tier. Placement decides on these, because they are what
+    /// it writes and what the seal later reads. Refuses a pack whose files disagree with each other, or with the
+    /// fields beside them.
+    pub fn bound(&self) -> Result<(CompositeManifest, LicenseTier)> {
+        let bad = |why: String| {
+            Refusal::new(
+                Rule::CorpusLayout,
+                format!("{}: {why}", self.pack_id),
+                "place the pack as emit_agnostic returned it; to change anything, emit it again",
+            )
+        };
+        let text = |name: &str| {
+            self.files
+                .get(name)
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .ok_or_else(|| bad(format!("{name} is absent or not UTF-8")))
+        };
+        let composite = CompositeManifest::parse(text(COMPOSITE_FILE)?)?;
+        let tier = RightsExt::parse(text(RIGHTS_FILE)?)?.tier;
+        for part in &composite.parts {
+            if self.files.get(&part.file).map(|bytes| b3(bytes)) != Some(part.digest) {
+                return Err(bad(format!(
+                    "part {} is absent or does not match its recorded digest",
+                    part.name
+                )));
+            }
+        }
+        if self.files.len() != composite.parts.len() + 1 {
+            return Err(bad("a file is not listed in COMPOSITE".to_owned()));
+        }
+        let fields_agree = composite == self.manifest
+            && composite.pack_id == self.pack_id
+            && composite.kind == self.family
+            && composite.origin == self.origin_class
+            && composite.role == self.role
+            && composite.compiled_hash == *self.compiled_hash.as_bytes()
+            && tier == self.tier
+            && self.files.get(COMPILED_FILE) == Some(&self.compiled)
+            && self.files.get(SIDECAR_FILE) == Some(&self.sidecar);
+        if !fields_agree {
+            return Err(bad(
+                "its id, family, origin, role, tier, sidecar or compiled bytes are not what its files bind"
+                    .to_owned(),
+            ));
+        }
+        Ok((composite, tier))
+    }
+
     /// Per-file BLAKE3 over every emitted file (`G-DATA-16`).
     pub fn per_file_blake3(&self) -> BTreeMap<String, [u8; 32]> {
         self.files.iter().map(|(k, v)| (k.clone(), b3(v))).collect()
@@ -173,6 +230,15 @@ impl AgnosticEmittedPack {
     }
 }
 
+/// One family's TSV files, compiled bytes, their hash, the compiled schema, and the compiled card if there is one.
+type CompiledFamily = (
+    BTreeMap<String, Vec<u8>>,
+    Vec<u8>,
+    ContentHash,
+    &'static str,
+    Option<Vec<u8>>,
+);
+
 fn grammar(why: impl Into<String>) -> Refusal {
     Refusal::new(
         Rule::EmitGrammar,
@@ -222,6 +288,7 @@ pub fn emit_agnostic(req: &AgnosticEmitRequest) -> Result<AgnosticEmittedPack> {
         }
     }
     lint::check_role(req.role, &req.origin)?;
+    lint::check_family_role(req.family, req.role)?;
     licence::check_source(&header.citation)?;
     licence::check_source(&header.licence)?;
     if req.licence.licence != header.licence {
@@ -252,13 +319,7 @@ pub fn emit_agnostic(req: &AgnosticEmitRequest) -> Result<AgnosticEmittedPack> {
     }
 
     // §32.7 item 2: write TSV at lowest carrying version and compile via fs-matdb public constructor.
-    let (tsv_files, compiled_bytes, compiled_hash, compiled_schema, card_bytes): (
-        BTreeMap<String, Vec<u8>>,
-        Vec<u8>,
-        ContentHash,
-        &'static str,
-        Option<Vec<u8>>,
-    ) = match &req.payload {
+    let (tsv_files, compiled_bytes, compiled_hash, compiled_schema, card_bytes): CompiledFamily = match &req.payload {
         FamilyPayload::Material {
             pack,
             card_state,
@@ -434,11 +495,11 @@ pub fn emit_agnostic(req: &AgnosticEmitRequest) -> Result<AgnosticEmittedPack> {
     };
     files.insert(COMPOSITE_FILE.to_owned(), manifest.encode().into_bytes());
 
-    if req.family == PackKind::MaterialTsvV1 {
-        let subject =
-            lint::Subject::from_files(&files, None).with_run_record(lint::run_record(&req.origin));
-        lint::Registry::standard().run(&subject).into_result()?;
-    }
+    // The no-laundering lint over the built pack (BD-053.01), whatever its family.
+    let subject =
+        lint::Subject::from_files(&files, None).with_run_record(lint::run_record(&req.origin));
+    lint::Registry::standard().run(&subject).into_result()?;
+    check_provenance_records(req)?;
 
     Ok(AgnosticEmittedPack {
         pack_id: req.pack_id.clone(),
@@ -453,9 +514,45 @@ pub fn emit_agnostic(req: &AgnosticEmitRequest) -> Result<AgnosticEmittedPack> {
         sidecar: sidecar_bytes,
         manifest,
         files,
+        rights_id: req.rights_id.clone(),
         parity: Parity::Unverified,
         mandatory_extensions_upstream_homed: req.mandatory_extensions_upstream_homed,
     })
+}
+
+/// The request's `provenance` and the pack's `provenance_ext` name the same steps, so the request cannot state one
+/// lineage and the bytes another.
+fn check_provenance_records(req: &AgnosticEmitRequest) -> Result<()> {
+    let mut stated = BTreeSet::new();
+    for ext in req.extensions.iter().filter(|e| e.name == "provenance_ext") {
+        let text =
+            std::str::from_utf8(&ext.bytes).map_err(|_| grammar("provenance_ext is not UTF-8"))?;
+        for chain in ProvenanceExt::parse(text)?.chains {
+            stated.extend(chain.steps.iter().map(|step| step.record));
+        }
+    }
+    let requested: BTreeSet<[u8; 32]> = req.provenance.iter().copied().collect();
+    if stated == requested {
+        return Ok(());
+    }
+    let list = |records: Vec<&[u8; 32]>| -> String {
+        let ids: Vec<String> = records
+            .into_iter()
+            .map(|r| format!("b3:{}", hex(r)))
+            .collect();
+        if ids.is_empty() {
+            "none".to_owned()
+        } else {
+            ids.join(", ")
+        }
+    };
+    Err(grammar(format!(
+        "{}: the request's provenance and its provenance_ext name different steps (only in the request: {}; only in \
+         the extension: {})",
+        req.pack_id,
+        list(requested.difference(&stated).collect()),
+        list(stated.difference(&requested).collect())
+    )))
 }
 
 /// All five §32.7 storage destinations (BD-127.05, BD-127.06).
@@ -562,11 +659,26 @@ pub fn check_destination_placement(
         ));
     }
 
+    // Everything below is decided on what the files bind, never on the fields beside them.
+    let (composite, tier) = pack.bound()?;
+    if ctx.rights.id != pack.rights_id {
+        return Err(Refusal::new(
+            Rule::RightsPurpose,
+            format!(
+                "{} was emitted under rights record {} but {} was offered",
+                pack.pack_id,
+                pack.rights_id.as_str(),
+                ctx.rights.id.as_str()
+            ),
+            "place the pack with the rights record it was emitted under, or emit it again under the other one",
+        ));
+    }
+
     let sidecar_str = std::str::from_utf8(&pack.sidecar).ok();
     let cand = PlacementCandidate {
         chain: ctx.chain,
-        origin: pack.origin_class,
-        pack_role: pack.role,
+        origin: composite.origin,
+        pack_role: composite.role,
         sidecar: sidecar_str,
         rights: ctx.rights,
         input_rights: ctx.input_rights,
@@ -576,31 +688,42 @@ pub fn check_destination_placement(
         freeze: ctx.freeze,
     };
 
-    match dest {
-        StorageDestination::Chemdb => {
-            check_place_eligibility(&cand, LocalDestination::Chemdb)?;
-            let dir = workspace_root.join(dest.relative_partition_dir()?);
-            lint::check_not_frankensim(&dir)?;
-            Ok(dir)
+    // The sealed tier may be narrower than the one the rights record and the inputs allow, never wider (NL-10).
+    let check_tier = |allowed: LicenseTier| -> Result<()> {
+        if narrower_tier(tier, allowed) == tier {
+            return Ok(());
         }
+        Err(Refusal::new(
+            Rule::LicenceAllowList,
+            format!(
+                "{} is sealed as {tier}, but its rights allow {allowed} at most",
+                pack.pack_id
+            ),
+            "emit the pack at the tier its rights record and inputs allow (§33.2, NL-10)",
+        ))
+    };
+    // A local destination: its eligibility rule, the tier its rights allow, the rules of the partition the seal will
+    // read the pack back from, and the no-laundering lint at that target.
+    let local = |rule: LocalDestination, partition: Option<Partition>| -> Result<PathBuf> {
+        check_tier(check_place_eligibility(&cand, rule)?.effective_tier)?;
+        if let Some(partition) = partition {
+            check_pack_in(partition, &composite, tier)?;
+        }
+        let dir = workspace_root.join(dest.relative_partition_dir()?);
+        let subject = lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str()))
+            .with_target(dir.clone());
+        lint::Registry::standard().run(&subject).into_result()?;
+        Ok(dir)
+    };
+    match dest {
+        StorageDestination::Chemdb => local(LocalDestination::Chemdb, Some(Partition::Root)),
         StorageDestination::ChemdbModels => {
-            check_place_eligibility(&cand, LocalDestination::ChemdbModels)?;
-            let dir = workspace_root.join(dest.relative_partition_dir()?);
-            lint::check_not_frankensim(&dir)?;
-            Ok(dir)
+            local(LocalDestination::ChemdbModels, Some(Partition::Models))
         }
         StorageDestination::Inferred => {
-            check_place_eligibility(&cand, LocalDestination::Inferred)?;
-            let dir = workspace_root.join(dest.relative_partition_dir()?);
-            lint::check_not_frankensim(&dir)?;
-            Ok(dir)
+            local(LocalDestination::Inferred, Some(Partition::Inferred))
         }
-        StorageDestination::LedgerComputed { .. } => {
-            check_place_eligibility(&cand, LocalDestination::LedgerComputed)?;
-            let dir = workspace_root.join(dest.relative_partition_dir()?);
-            lint::check_not_frankensim(&dir)?;
-            Ok(dir)
-        }
+        StorageDestination::LedgerComputed { .. } => local(LocalDestination::LedgerComputed, None),
         StorageDestination::UpstreamStaging { .. } => {
             // BD-127.06 rules:
             // 1. Parity must have passed (OPEN-DATA-10 default: parity-unverified is NEVER staged).
@@ -626,16 +749,17 @@ pub fn check_destination_placement(
                     "keep Inferred records in data/inferred/ locally",
                 ));
             }
-            let role_ok = match pack.role {
+            let eligible = match composite.role {
                 PackRole::Observation | PackRole::Reference => {
-                    check_place_eligibility(&cand, LocalDestination::Chemdb).is_ok()
+                    check_place_eligibility(&cand, LocalDestination::Chemdb).ok()
                 }
                 PackRole::CalibratedModel => {
-                    check_place_eligibility(&cand, LocalDestination::ChemdbModels).is_ok()
+                    check_place_eligibility(&cand, LocalDestination::ChemdbModels).ok()
                 }
-                PackRole::LatentState => false,
-            };
-            if !role_ok || pack.origin_class == OriginClass::Computed {
+                PackRole::LatentState => None,
+            }
+            .filter(|_| composite.origin != OriginClass::Computed);
+            let Some(eligible) = eligible else {
                 return Err(Refusal::new(
                     Rule::RoleDestination,
                     format!(
@@ -646,7 +770,7 @@ pub fn check_destination_placement(
                     ),
                     "stage only measured/reference T-OPEN/T-FACTS packs or ChemdbModels cards",
                 ));
-            }
+            };
             // 3. Tier restriction (§32.7 item 4): T-OPEN or T-FACTS only (T-SHAREALIKE / T-QUARANTINE refused).
             let effective_tier = tier_of(ctx.rights, ctx.as_of);
             if !matches!(
@@ -674,6 +798,7 @@ pub fn check_destination_placement(
                 as_of: ctx.as_of,
             };
             evaluate_use(ctx.rights, &use_ctx, ctx.freeze)?;
+            check_tier(eligible.effective_tier)?;
             // 5. OPEN-DATA-91: every mandatory extension must have an upstream home.
             if !pack.mandatory_extensions_upstream_homed {
                 return Err(Refusal::new(

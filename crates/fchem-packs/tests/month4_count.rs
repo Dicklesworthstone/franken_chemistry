@@ -43,8 +43,16 @@ fn run_month4_once() -> (String, usize, usize, String) {
     let eval = evaluate_tripwire(Some(counts.clone()), UnmeasuredReason::NoManifest);
     validate_tripwire_evaluation(&eval).expect("valid month-4 rule-7 evaluation");
 
-    // Fail-closed month-4 status: the 4 sealed packs in data/chemdb/ carry neither committed
-    // two-key resolution records nor committed month-2 audit records (and only 2 raw PCM packs exist < 5),
+    // Both packs name a KD2 Pro or Hot Disk instrument; neither reports a contact or effusivity property.
+    assert!(
+        manifest
+            .pcm_benchmarks
+            .iter()
+            .all(|p| p.has_dsc && !p.has_contact_or_effusivity)
+    );
+
+    // Fail-closed month-4 status: no two-key pair is committed for any claim of the 4 sealed packs in
+    // data/chemdb/ (and only 2 raw PCM packs exist < 5),
     // so PM-3 fires KILL-DATA-03 & KILL-WEDGE-09 (MEASURED-MISS, CriterionNotMet, Inconclusive, Shelve)
     // and PM-6 sets RISK-06 proxy-transfer warning.
     assert_eq!(counts.admitted_pcm_benchmarks, 0);

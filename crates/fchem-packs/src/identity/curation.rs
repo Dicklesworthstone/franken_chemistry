@@ -1,8 +1,8 @@
 //! Blind source transcriptions (§34.4). A pair records what two people or
 //! tools read. It authenticates neither their identities nor a right to use it.
 use super::{
-    Disagreement, Extraction, PhysicalMeasurementEvent, Result, SourceWorkId, Transcription, audit,
-    codec, invalid, valid,
+    Disagreement, Extraction, ExtractionOccurrenceId, PhysicalMeasurementEvent, Result,
+    SourceWorkId, Transcription, audit, codec, invalid, valid,
 };
 use crate::{
     licence::{LicenseTier, parse_tier},
@@ -248,6 +248,21 @@ impl<'a> Pair<'a> {
             rows,
             digest: b3(bytes.as_bytes()),
         })
+    }
+
+    /// Names both readings, whichever was given first.
+    pub fn digest(&self) -> [u8; 32] {
+        self.digest
+    }
+
+    /// The occurrences the two readings form when they agree on every field. A flagged pair has none: a resolution
+    /// has no committed form, so nothing here says which reading was kept. The source bytes are not read.
+    pub fn agreed_occurrences(&self) -> Result<Option<[ExtractionOccurrenceId; 2]>> {
+        if !self.diff()?.flags.is_empty() {
+            return Ok(None);
+        }
+        let [a, b] = self.readings()?;
+        Ok(Some([a.occurrence()?, b.occurrence()?]))
     }
 
     /// Two agents of the same family cannot be reported as different families.

@@ -2,6 +2,9 @@
 # Every supported schema migration pair is declared here with its exact directionality and lossiness.
 # Unlisted pairs refuse at migration time (fail-closed). Lossless pairs round-trip byte-identically both ways;
 # lossy pairs run one way only and emit a LossReport naming every dropped field and withdrawn permission.
+# A lossy pair names the rows it keeps and the rows it drops, each by its leading cells joined with "/"
+# ("part/rights_ext" is a part row for rights_ext). A payload with any other row refuses, so no loss goes unreported.
+# It withdraws at least every permission that each extension it loses supports (`ExtensionKind::withdrawn_permissions`).
 schema = "fchem.pack-compat.v1"
 bead = "BD-556.04"
 
@@ -55,6 +58,8 @@ from_schema = "fchem.uncertainty-ext.v1"
 to_schema = "fchem.uncertainty-ext.v0-marginal"
 mode = "lossy"
 bidirectional = false
+kept_rows = ["marginal"]
+dropped_rows = ["covariance"]
 dropped_fields = ["covariance_matrix", "off_diagonal_covariance", "joint_correlation_blocks"]
 withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer"]
 retained_summary = "marginal half-widths retained; ContrastGrant and every joint-uncertainty consumer withdrawn"
@@ -65,6 +70,8 @@ from_schema = "fchem.uncertainty-ext.v2"
 to_schema = "fchem.uncertainty-ext.v0-marginal"
 mode = "lossy"
 bidirectional = false
+kept_rows = ["marginal"]
+dropped_rows = ["covariance"]
 dropped_fields = ["covariance_matrix", "off_diagonal_covariance", "joint_correlation_blocks"]
 withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer"]
 retained_summary = "marginal half-widths retained; ContrastGrant and every joint-uncertainty consumer withdrawn"
@@ -75,6 +82,8 @@ from_schema = "fchem.protocol-ext.v1"
 to_schema = "fchem.protocol-ext.v0-untyped"
 mode = "lossy"
 bidirectional = false
+kept_rows = ["value"]
+dropped_rows = ["protocol_id", "extraction_convention", "instrument_axis"]
 dropped_fields = ["protocol_id", "extraction_convention", "instrument_axes"]
 withdrawn_permissions = ["AnchoredDelta", "ProtocolBoundThresholdGrant"]
 retained_summary = "untyped observable labels only; protocol-bound threshold and anchored-delta grants withdrawn"
@@ -85,6 +94,8 @@ from_schema = "fchem.composite-manifest.v1"
 to_schema = "fchem.composite-manifest.v0-legacy"
 mode = "lossy"
 bidirectional = false
+kept_rows = ["pack_id", "kind", "origin", "role", "wire_version", "compiled_hash", "supersedes", "consumer", "part/compiled", "part/manifest", "part/source", "part/interface", "part/models", "part/sidecar", "part/card"]
+dropped_rows = ["part/uncertainty_ext", "part/protocol_ext", "part/provenance_ext", "part/rights_ext"]
 dropped_fields = ["uncertainty_ext", "protocol_ext", "provenance_ext", "rights_ext"]
-withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer", "AnchoredDelta", "ProtocolBoundThresholdGrant", "LineageAudit", "ER-E1", "RedistributeDerived"]
+withdrawn_permissions = ["ContrastGrant", "JointUncertaintyConsumer", "AnchoredDelta", "ProtocolBoundThresholdGrant", "LineageAudit", "ER-E1", "ChemdbPlacement", "RedistributeDerived", "RightsBackedUse"]
 retained_summary = "compiled pack bytes only; all semantic extensions dropped and every extension-backed permission withdrawn"

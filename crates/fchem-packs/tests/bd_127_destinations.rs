@@ -13,12 +13,13 @@ use fchem_claim::refs::{
 use fchem_packs::emit::Extension;
 use fchem_packs::emit::agnostic::{
     AgnosticEmitRequest, AgnosticEmittedPack, DestinationPlacementContext, FamilyParityOutcome,
-    FamilyPayload, StorageDestination, compare_compiled_parity, emit_agnostic,
-    evaluate_family_parity, place_to_destination,
+    FamilyPayload, StorageDestination, check_destination_placement, compare_compiled_parity,
+    emit_agnostic, evaluate_family_parity, place_to_destination,
 };
 use fchem_packs::emit::constitutive::{
     ConstitutivePackSpec, ModelAxisSpec, ModelCardSpec, ModelParamSpec, ParameterScale,
 };
+use fchem_packs::emit::interface_tsv::InterfacePackSpec;
 use fchem_packs::emit::material_tsv::{MaterialPack, PackHeader};
 use fchem_packs::emit::place::{
     ChainStep, LatentInferenceSpec, OfferedChainRoot, ProvenanceChain, StepReceiptKind,
@@ -28,7 +29,8 @@ use fchem_packs::identity::{ChainRoot, DependenceGroupId, MeasurementModelRef, R
 use fchem_packs::import::{FRANKENSIM_REV, Parity};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{
-    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt, RootKind,
+    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt,
+    ProvenanceStep, RootKind, StepKind,
 };
 use fchem_packs::pack::{PackId, PackKind, PackRole, RightsExt};
 use fchem_packs::refusal::Rule;
@@ -36,11 +38,13 @@ use fchem_packs::rights::types::{
     Condition, CuratorId, Date, Grant, Purpose, PurposeScope, RightsBasis, RightsRecord,
     RightsRecordDraft, RightsSubject,
 };
+use fchem_packs::seal::{Partition, SealedCorpus};
 use fs_blake3::hash_bytes;
 use fs_evidence::ValidityDomain;
 use fs_matdb::{
-    ClaimSet, InterpolationPolicy, NormalizedPack, ObservationDataset, PropertyClaim, PropertyKey,
-    PropertyValue, Provenance, UncertaintyModel,
+    ClaimSet, InitialStatePolicy, InterpolationPolicy, MaterialStateId, NormalizedPack,
+    ObservationDataset, PropertyClaim, PropertyKey, PropertyValue, Provenance, SurfaceSpec,
+    SystemContext, UncertaintyModel,
 };
 use fs_qty::{Dims, QuantitySpec};
 use std::collections::BTreeMap;
@@ -261,7 +265,11 @@ fn make_mat_pack(pid: &str, value: f64) -> MaterialPack {
     }
 }
 
-fn lab_provenance() -> Extension {
+/// The record every fixture step names.
+const STEP: [u8; 32] = [0x2b; 32];
+
+/// A lab-rooted chain for every claim, with one step of `kind`.
+fn lab_provenance(kind: StepKind) -> Extension {
     let ext = ProvenanceExt {
         chains: vec![Nl05Chain {
             claims: ClaimSelector::Every,
@@ -270,7 +278,11 @@ fn lab_provenance() -> Extension {
                 record: [0x1a; 32],
             }),
             root_label: "fixture root".to_owned(),
-            steps: Vec::new(),
+            steps: vec![ProvenanceStep {
+                kind,
+                record: STEP,
+                label: "fixture step".to_owned(),
+            }],
         }],
     };
     Extension {
@@ -280,10 +292,15 @@ fn lab_provenance() -> Extension {
     }
 }
 
-fn emit_obs_pack(pid: &str, value: f64, tier: LicenseTier, homed: bool) -> AgnosticEmittedPack {
-    let id = PackId::parse(pid).unwrap();
-    emit_agnostic(&AgnosticEmitRequest {
-        pack_id: id.clone(),
+fn material_request(
+    pid: &str,
+    value: f64,
+    tier: LicenseTier,
+    homed: bool,
+    rights: &RightsRecord,
+) -> AgnosticEmitRequest {
+    AgnosticEmitRequest {
+        pack_id: PackId::parse(pid).unwrap(),
         family: PackKind::MaterialTsvV1,
         payload: FamilyPayload::Material {
             pack: make_mat_pack(pid, value),
@@ -299,19 +316,67 @@ fn emit_obs_pack(pid: &str, value: f64, tier: LicenseTier, homed: bool) -> Agnos
         origin: measured_origin(pid),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(pid.as_bytes()).0,
-        provenance: Vec::new(),
+        rights_id: rights.id.clone(),
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: vec![lab_provenance()],
+        extensions: vec![lab_provenance(StepKind::Acquisition)],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: Some("sel-obs-1".to_owned()),
         mandatory_extensions_upstream_homed: homed,
-    })
-    .unwrap()
+    }
 }
 
-fn emit_model_pack(pid: &str, tier: LicenseTier, homed: bool) -> AgnosticEmittedPack {
+fn emit_obs_pack(
+    pid: &str,
+    value: f64,
+    tier: LicenseTier,
+    homed: bool,
+    rights: &RightsRecord,
+) -> AgnosticEmittedPack {
+    emit_agnostic(&material_request(pid, value, tier, homed, rights)).unwrap()
+}
+
+/// A latent-state record: its bytes say so, in the role and in the chain.
+fn emit_latent_pack(pid: &str, value: f64, rights: &RightsRecord) -> AgnosticEmittedPack {
+    let mut req = material_request(pid, value, LicenseTier::OpenRedistributable, true, rights);
+    req.role = PackRole::LatentState;
+    req.extensions = vec![lab_provenance(StepKind::LatentStateInference)];
+    emit_agnostic(&req).unwrap()
+}
+
+fn emit_interface_pack(pid: &str, value: f64, rights: &RightsRecord) -> AgnosticEmittedPack {
+    let mut req = material_request(pid, value, LicenseTier::OpenRedistributable, true, rights);
+    let surface = |chemistry: &str| SurfaceSpec {
+        material: MaterialStateId {
+            chemistry: chemistry.to_owned(),
+            phase: "solid".to_owned(),
+            process: "molded".to_owned(),
+            revision: 1,
+        },
+        texture_frame: "smooth".to_owned(),
+    };
+    req.family = PackKind::InterfaceTsvV1;
+    req.payload = FamilyPayload::Interface(InterfacePackSpec {
+        material: make_mat_pack(pid, value),
+        surface_a: surface("aluminum-probe"),
+        surface_b: surface("pu-foam-pad"),
+        context: SystemContext {
+            medium: "dry-air".to_owned(),
+            third_body: None,
+            environment: "298K-50pctRH".to_owned(),
+            history: "virgin".to_owned(),
+        },
+    });
+    emit_agnostic(&req).unwrap()
+}
+
+fn emit_model_pack(
+    pid: &str,
+    tier: LicenseTier,
+    homed: bool,
+    rights: &RightsRecord,
+) -> AgnosticEmittedPack {
     let id = PackId::parse(pid).unwrap();
     let spec = ConstitutivePackSpec {
         header: PackHeader {
@@ -321,9 +386,11 @@ fn emit_model_pack(pid: &str, tier: LicenseTier, homed: bool) -> AgnosticEmitted
             redistribution_terms: "CC-BY-4.0".to_owned(),
         },
         models: vec![ModelCardSpec {
+            id: format!("fit-{pid}"),
             law_id: "prony-1".to_owned(),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters: vec![ModelParamSpec {
                 name: "g0".to_owned(),
                 value: 1.5e6,
@@ -338,7 +405,6 @@ fn emit_model_pack(pid: &str, tier: LicenseTier, homed: bool) -> AgnosticEmitted
                 unit: "K".to_owned(),
                 dims: Dims([0, 0, 0, 1, 0, 0]),
             }],
-            source_label: format!("fit-{pid}"),
             licence: "CC-BY-4.0".to_owned(),
         }],
     };
@@ -355,10 +421,10 @@ fn emit_model_pack(pid: &str, tier: LicenseTier, homed: bool) -> AgnosticEmitted
         origin: calibrated_origin(pid),
         role: PackRole::CalibratedModel,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(pid.as_bytes()).0,
-        provenance: Vec::new(),
+        rights_id: rights.id.clone(),
+        provenance: vec![STEP],
         supersedes: None,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance(StepKind::FitReceipt)],
         required_axes: Vec::new(),
         present_axes: Vec::new(),
         input_selection: Some("sel-model-1".to_owned()),
@@ -379,7 +445,7 @@ fn bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar() {
 
     // 1. Measured observation pack: admitted to Chemdb, LedgerComputed, and (when parity=Pinned) UpstreamStaging;
     // refused by ChemdbModels and Inferred with FCHEM-DATA-ROLE-DESTINATION.
-    let mut obs_pack = emit_obs_pack("fchem-pcm-dest-obs", 301.5, LicenseTier::OpenRedistributable, true);
+    let mut obs_pack = emit_obs_pack("fchem-pcm-dest-obs", 301.5, LicenseTier::OpenRedistributable, true, &rights_all);
     obs_pack.parity = Parity::Pinned;
     let emitted_hashes = obs_pack.per_file_blake3();
     let obs_chain = lab_chain(TransformRole::Acquisition);
@@ -421,7 +487,7 @@ fn bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar() {
     }
 
     // 2. Calibrated constitutive card -> ChemdbModels & LedgerComputed & UpstreamStaging byte-identical.
-    let mut mod_pack = emit_model_pack("fchem-model-dest-cal", LicenseTier::OpenRedistributable, true);
+    let mut mod_pack = emit_model_pack("fchem-model-dest-cal", LicenseTier::OpenRedistributable, true, &rights_all);
     mod_pack.parity = Parity::Pinned;
     let mod_chain = lab_chain(TransformRole::ConstitutiveFit);
     let mod_ctx = DestinationPlacementContext {
@@ -438,7 +504,7 @@ fn bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar() {
     assert_eq!(r_mod.file_digests, mod_pack.per_file_blake3());
 
     // 3. Latent-state inference -> Inferred & LedgerComputed byte-identical; refused by Chemdb.
-    let inf_pack = emit_obs_pack("fchem-pcm-dest-inf", 295.0, LicenseTier::OpenRedistributable, true);
+    let inf_pack = emit_latent_pack("fchem-pcm-dest-inf", 295.0, &rights_all);
     let inf_chain = lab_chain(TransformRole::LatentStateInference);
     let inf_ctx = DestinationPlacementContext {
         chain: &inf_chain,
@@ -459,12 +525,10 @@ fn bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar() {
         Some("FCHEM-DATA-ROLE-DESTINATION")
     );
 
-    // 4. Computed pack without valid fchem.sidecar.v1 is refused; with sidecar placed ONLY to LedgerComputed.
-    let mut comp_pack = emit_obs_pack("fchem-pcm-dest-comp", 300.0, LicenseTier::OpenRedistributable, true);
-    comp_pack.origin_class = fchem_claim::origin::OriginClass::Computed;
-    comp_pack.sidecar = Vec::new();
+    // 4. A forward-predicted chain goes to LedgerComputed only, and only with a sidecar that names its input selection
+    // (NL-08).
     let fwd_chain = lab_chain(TransformRole::ForwardPrediction);
-    let comp_ctx = DestinationPlacementContext {
+    let fwd_ctx = DestinationPlacementContext {
         chain: &fwd_chain,
         rights: &rights_all,
         input_rights: &[],
@@ -474,40 +538,203 @@ fn bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar() {
         freeze: None,
         is_inferred_record: false,
     };
+    let open = LicenseTier::OpenRedistributable;
+    let mut unselected = material_request("fchem-pcm-dest-nosel", 300.0, open, true, &rights_all);
+    unselected.input_selection = None;
+    let unselected = emit_agnostic(&unselected).unwrap();
+    let ledger = |run: &str| StorageDestination::LedgerComputed { run: run.to_owned() };
     assert_eq!(
-        place_to_destination(
-            &comp_pack,
-            &comp_ctx,
-            &ws,
-            &StorageDestination::LedgerComputed { run: "r-nosidecar".to_owned() }
-        )
-        .unwrap_err()
-        .code(),
-        Some("FCHEM-DATA-ROLE-DESTINATION")
-    );
-    comp_pack.sidecar = fchem_packs::pack::Sidecar {
-        origin: fchem_claim::origin::OriginClass::Computed,
-        role: fchem_packs::pack::SidecarRole::ComputedTransient,
-        wire_version: 1,
-        consumer: "fchem-protocol".to_owned(),
-        input_selection: "run-receipt-01".to_owned(),
-    }
-    .encode()
-    .into_bytes();
-    let r_comp = place_to_destination(
-        &comp_pack,
-        &comp_ctx,
-        &ws,
-        &StorageDestination::LedgerComputed { run: "r-with-sidecar".to_owned() },
-    )
-    .expect("computed with sidecar placed to LedgerComputed");
-    assert_eq!(r_comp.file_digests, comp_pack.per_file_blake3());
-    assert_eq!(
-        place_to_destination(&comp_pack, &comp_ctx, &ws, &StorageDestination::Chemdb)
+        place_to_destination(&unselected, &fwd_ctx, &ws, &ledger("r-nosel"))
             .unwrap_err()
             .code(),
         Some("FCHEM-DATA-ROLE-DESTINATION")
     );
+    let selected = emit_obs_pack("fchem-pcm-dest-sel", 300.0, open, true, &rights_all);
+    let placed = place_to_destination(&selected, &fwd_ctx, &ws, &ledger("r-sel"))
+        .expect("a sidecar with an input selection admits it to LedgerComputed");
+    assert_eq!(placed.file_digests, selected.per_file_blake3());
+    assert_eq!(
+        place_to_destination(&selected, &fwd_ctx, &ws, &StorageDestination::Chemdb)
+            .unwrap_err()
+            .code(),
+        Some("FCHEM-DATA-ROLE-DESTINATION")
+    );
+}
+
+/// What placement writes, the seal reads back: one pack of each kind in every partition that takes it.
+#[test]
+fn bd_127_05_placed_packs_read_back_through_the_seal() {
+    let ws = scratch_dir("seal05");
+    let rights = make_rights(
+        "r-seal",
+        &[Purpose::Retain, Purpose::Compute, Purpose::RedistributeRaw, Purpose::RedistributeDerived],
+        "CC-BY-4.0",
+        false,
+    );
+    let open = LicenseTier::OpenRedistributable;
+    let packs = [
+        (
+            emit_obs_pack("fchem-pcm-seal-obs", 301.0, open, true, &rights),
+            TransformRole::Acquisition,
+            StorageDestination::Chemdb,
+        ),
+        (
+            emit_interface_pack("fchem-iface-seal", 302.0, &rights),
+            TransformRole::Acquisition,
+            StorageDestination::Chemdb,
+        ),
+        (
+            emit_model_pack("fchem-model-seal", open, true, &rights),
+            TransformRole::ConstitutiveFit,
+            StorageDestination::ChemdbModels,
+        ),
+        (
+            emit_latent_pack("fchem-pcm-seal-latent", 303.0, &rights),
+            TransformRole::LatentStateInference,
+            StorageDestination::Inferred,
+        ),
+    ];
+    for (pack, role, dest) in &packs {
+        let chain = lab_chain(*role);
+        let ctx = DestinationPlacementContext {
+            chain: &chain,
+            rights: &rights,
+            input_rights: &[&rights],
+            as_of: d2026(),
+            commercial: true,
+            internal: true,
+            freeze: None,
+            is_inferred_record: *role == TransformRole::LatentStateInference,
+        };
+        place_to_destination(pack, &ctx, &ws, dest)
+            .unwrap_or_else(|e| panic!("{} into {}: {e}", pack.pack_id, dest.as_str()));
+    }
+    let scan = |partition: Partition| {
+        let corpus = SealedCorpus::scan(&ws.join(partition.relative_dir()), partition)
+            .unwrap_or_else(|e| panic!("{} does not scan: {e}", partition.relative_dir()));
+        corpus
+            .write_seal_file()
+            .unwrap_or_else(|e| panic!("{} does not seal: {e}", partition.relative_dir()));
+        corpus
+    };
+    let root = scan(Partition::Root);
+    assert_eq!(root.packs.len(), 2);
+    let interface = &root.packs[&PackId::parse("fchem-iface-seal").unwrap()];
+    assert_eq!(interface.entry.kind, "interface-tsv-v1");
+    assert_eq!(interface.claims.len(), 1);
+    assert_eq!(interface.claims[0].property, "melting_temperature");
+    let models = scan(Partition::Models);
+    let card = &models.packs[&PackId::parse("fchem-model-seal").unwrap()];
+    assert!(card.claims.is_empty());
+    assert_eq!(
+        card.claims_per_source,
+        BTreeMap::from([("Model fchem-model-seal".to_owned(), 1)])
+    );
+    assert_eq!(scan(Partition::Inferred).packs.len(), 1);
+}
+
+/// One way to change an emitted pack after the fact.
+type Edit = fn(&mut AgnosticEmittedPack);
+
+fn plain_ctx<'a>(
+    chain: &'a ProvenanceChain,
+    rights: &'a RightsRecord,
+) -> DestinationPlacementContext<'a> {
+    DestinationPlacementContext {
+        chain,
+        rights,
+        input_rights: &[],
+        as_of: d2026(),
+        commercial: true,
+        internal: true,
+        freeze: None,
+        is_inferred_record: false,
+    }
+}
+
+/// Placement decides on the files, because the files are what it writes.
+#[test]
+fn bd_127_05_placement_reads_the_files_not_the_fields() {
+    let ws = scratch_dir("bound05");
+    let rights = make_rights(
+        "r-bound",
+        &[Purpose::Retain, Purpose::Compute, Purpose::RedistributeRaw, Purpose::RedistributeDerived],
+        "CC-BY-4.0",
+        false,
+    );
+    let facts_only = make_rights("r-facts", &[Purpose::Retain, Purpose::Compute], "CC-BY-4.0", false);
+    let open = LicenseTier::OpenRedistributable;
+    let obs = lab_chain(TransformRole::Acquisition);
+    let refused = |pack: &AgnosticEmittedPack, rights: &RightsRecord, dest: &StorageDestination| {
+        let err = check_destination_placement(pack, &plain_ctx(&obs, rights), &ws, dest).unwrap_err();
+        assert!(place_to_destination(pack, &plain_ctx(&obs, rights), &ws, dest).is_err());
+        let dir = ws.join(dest.relative_partition_dir().unwrap());
+        assert!(!dir.join(pack.pack_id.as_str()).exists(), "{}", pack.pack_id);
+        err.rule
+    };
+    let honest = emit_obs_pack("fchem-pcm-bound", 300.0, open, true, &rights);
+    check_destination_placement(&honest, &plain_ctx(&obs, &rights), &ws, &StorageDestination::Chemdb)
+        .expect("the honest pack is admitted");
+
+    // A field changed beside unchanged files, or a file changed beside unchanged fields.
+    let edits: [(&str, Edit); 7] = [
+        ("origin", |p| p.origin_class = fchem_claim::origin::OriginClass::Computed),
+        ("role", |p| p.role = PackRole::Reference),
+        ("tier", |p| p.tier = LicenseTier::AttributedFactsBounded),
+        ("sidecar", |p| p.sidecar = Vec::new()),
+        ("compiled bytes", |p| p.compiled = vec![0]),
+        ("a part's bytes", |p| {
+            p.files.insert("rights_ext.tsv".to_owned(), b"edited".to_vec());
+        }),
+        ("an unlisted file", |p| {
+            p.files.insert("stray.tsv".to_owned(), Vec::new());
+        }),
+    ];
+    for (what, edit) in edits {
+        let mut pack = honest.clone();
+        edit(&mut pack);
+        for dest in [
+            StorageDestination::Chemdb,
+            StorageDestination::LedgerComputed { run: "r-bound".to_owned() },
+        ] {
+            let checked = check_destination_placement(&pack, &plain_ctx(&obs, &rights), &ws, &dest);
+            assert!(checked.is_err(), "{what} into {}", dest.as_str());
+        }
+    }
+
+    // Packs that the partition's seal would refuse.
+    let chemdb = StorageDestination::Chemdb;
+    let model = emit_model_pack("fchem-model-bound", open, true, &rights);
+    assert_eq!(refused(&model, &rights, &chemdb), Rule::RoleDestination);
+    let latent = emit_latent_pack("fchem-pcm-bound-latent", 300.0, &rights);
+    assert_eq!(refused(&latent, &rights, &chemdb), Rule::RoleDestination);
+    let share_alike = LicenseTier::ShareAlikeIsolated;
+    let share_alike = emit_obs_pack("fchem-pcm-bound-sa", 300.0, share_alike, true, &rights);
+    assert_eq!(refused(&share_alike, &rights, &chemdb), Rule::CoPack);
+
+    // An observation is no latent-state record, whatever chain is offered with it.
+    let latent_chain = lab_chain(TransformRole::LatentStateInference);
+    let latent_ctx = DestinationPlacementContext {
+        chain: &latent_chain,
+        is_inferred_record: true,
+        ..plain_ctx(&obs, &rights)
+    };
+    let inferred = StorageDestination::Inferred;
+    assert_eq!(
+        check_destination_placement(&honest, &latent_ctx, &ws, &inferred)
+            .unwrap_err()
+            .rule,
+        Rule::RoleDestination
+    );
+
+    // The rights record is the one the pack was emitted under, and bounds its tier.
+    assert_eq!(refused(&honest, &facts_only, &chemdb), Rule::RightsPurpose);
+    let too_open = emit_obs_pack("fchem-pcm-bound-tier", 300.0, open, true, &facts_only);
+    assert_eq!(refused(&too_open, &facts_only, &chemdb), Rule::LicenceAllowList);
+    let facts = LicenseTier::AttributedFactsBounded;
+    let facts = emit_obs_pack("fchem-pcm-bound-facts", 300.0, facts, true, &facts_only);
+    check_destination_placement(&facts, &plain_ctx(&obs, &facts_only), &ws, &chemdb)
+        .expect("a pack at the tier its rights allow is admitted");
 }
 
 #[test]
@@ -525,36 +752,28 @@ fn bd_127_05_property_g_data_16_per_file_blake3_256_cases() {
     for case in 0..256u64 {
         let mode = case % 4;
         let val = 280.0 + (rng.next_u64() % 1000) as f64 * 0.05;
+        let open = LicenseTier::OpenRedistributable;
         let (mut pack, chain, is_inf) = match mode {
             0 => (
-                emit_obs_pack(&format!("fchem-pcm-p05-{case}"), val, LicenseTier::OpenRedistributable, true),
+                emit_obs_pack(&format!("fchem-pcm-p05-{case}"), val, open, true, &rights),
                 lab_chain(TransformRole::Acquisition),
                 false,
             ),
             1 => (
-                emit_model_pack(&format!("fchem-model-p05-{case}"), LicenseTier::OpenRedistributable, true),
+                emit_model_pack(&format!("fchem-model-p05-{case}"), open, true, &rights),
                 lab_chain(TransformRole::ConstitutiveFit),
                 false,
             ),
             2 => (
-                emit_obs_pack(&format!("fchem-pcm-inf05-{case}"), val, LicenseTier::OpenRedistributable, true),
+                emit_latent_pack(&format!("fchem-pcm-inf05-{case}"), val, &rights),
                 lab_chain(TransformRole::LatentStateInference),
                 true,
             ),
-            _ => {
-                let mut p = emit_obs_pack(&format!("fchem-pcm-cmp05-{case}"), val, LicenseTier::OpenRedistributable, true);
-                p.origin_class = fchem_claim::origin::OriginClass::Computed;
-                p.sidecar = fchem_packs::pack::Sidecar {
-                    origin: fchem_claim::origin::OriginClass::Computed,
-                    role: fchem_packs::pack::SidecarRole::ComputedTransient,
-                    wire_version: 1,
-                    consumer: "fchem-protocol".to_owned(),
-                    input_selection: format!("run-{case}"),
-                }
-                .encode()
-                .into_bytes();
-                (p, lab_chain(TransformRole::ForwardPrediction), false)
-            }
+            _ => (
+                emit_obs_pack(&format!("fchem-pcm-cmp05-{case}"), val, open, true, &rights),
+                lab_chain(TransformRole::ForwardPrediction),
+                false,
+            ),
         };
         if case % 8 == 0 {
             pack.parity = Parity::Pinned;
@@ -615,7 +834,7 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
     let obs_chain = lab_chain(TransformRole::Acquisition);
 
     // 1. parity-unverified refused.
-    let unv = emit_obs_pack("fchem-pcm-st-unv", 300.0, LicenseTier::OpenRedistributable, true);
+    let unv = emit_obs_pack("fchem-pcm-st-unv", 300.0, LicenseTier::OpenRedistributable, true, &rights_redist);
     let ctx_ok = DestinationPlacementContext {
         chain: &obs_chain,
         rights: &rights_redist,
@@ -632,7 +851,8 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
     );
 
     // 2. Missing RedistributeDerived refuses FCHEM-DATA-RIGHTS-PURPOSE; local placement still succeeds.
-    let mut pinned = emit_obs_pack("fchem-pcm-st-noredist", 300.0, LicenseTier::OpenRedistributable, true);
+    let facts = LicenseTier::AttributedFactsBounded;
+    let mut pinned = emit_obs_pack("fchem-pcm-st-noredist", 300.0, facts, true, &rights_no_redist);
     pinned.parity = Parity::Pinned;
     let ctx_noredist = DestinationPlacementContext {
         chain: &obs_chain,
@@ -651,7 +871,7 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
     assert!(place_to_destination(&pinned, &ctx_noredist, &ws, &StorageDestination::Chemdb).is_ok());
 
     // 3. OPEN-DATA-91: mandatory extension lacking upstream home refused for staging; local succeeds.
-    let mut unhomed = emit_obs_pack("fchem-pcm-st-unhomed", 300.0, LicenseTier::OpenRedistributable, false);
+    let mut unhomed = emit_obs_pack("fchem-pcm-st-unhomed", 300.0, LicenseTier::OpenRedistributable, false, &rights_redist);
     unhomed.parity = Parity::Pinned;
     assert_eq!(
         place_to_destination(&unhomed, &ctx_ok, &ws, &staging).unwrap_err().rule,
@@ -660,7 +880,7 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
     assert!(place_to_destination(&unhomed, &ctx_ok, &ws, &StorageDestination::Chemdb).is_ok());
 
     // 4. T-SHAREALIKE, Inferred, Computed, and T-QUARANTINE each refused for UpstreamStaging.
-    let mut sa_pack = emit_obs_pack("fchem-pcm-st-sa", 300.0, LicenseTier::ShareAlikeIsolated, true);
+    let mut sa_pack = emit_obs_pack("fchem-pcm-st-sa", 300.0, LicenseTier::ShareAlikeIsolated, true, &rights_sa);
     sa_pack.parity = Parity::Pinned;
     let ctx_sa = DestinationPlacementContext {
         chain: &obs_chain,
@@ -688,19 +908,21 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
         freeze: None,
         is_inferred_record: true,
     };
+    let mut latent = emit_latent_pack("fchem-pcm-st-latent", 300.0, &rights_redist);
+    latent.parity = Parity::Pinned;
     assert_eq!(
-        place_to_destination(&pinned, &ctx_inf, &ws, &staging).unwrap_err().code(),
+        place_to_destination(&latent, &ctx_inf, &ws, &staging).unwrap_err().code(),
         Some("FCHEM-DATA-ROLE-DESTINATION")
     );
 
     // 5. Parity-passed measured T-OPEN and ChemdbModels card staged strictly under staging/upstream/.
-    let mut ok_obs = emit_obs_pack("fchem-pcm-st-ok", 302.0, LicenseTier::OpenRedistributable, true);
+    let mut ok_obs = emit_obs_pack("fchem-pcm-st-ok", 302.0, LicenseTier::OpenRedistributable, true, &rights_redist);
     ok_obs.parity = Parity::Pinned;
     let rec = place_to_destination(&ok_obs, &ctx_ok, &ws, &staging).expect("stage T-OPEN obs");
     assert!(rec.written_dir.starts_with(ws.join("staging/upstream")));
     assert!(rec.written_dir.to_string_lossy().contains("data/matdb/fchem-v1/fchem-pcm-st-ok"));
 
-    let mut ok_mod = emit_model_pack("fchem-model-st-ok", LicenseTier::OpenRedistributable, true);
+    let mut ok_mod = emit_model_pack("fchem-model-st-ok", LicenseTier::OpenRedistributable, true, &rights_redist);
     ok_mod.parity = Parity::Pinned;
     let mod_chain = lab_chain(TransformRole::ConstitutiveFit);
     let ctx_mod = DestinationPlacementContext {
@@ -715,6 +937,21 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
     };
     let rec_m = place_to_destination(&ok_mod, &ctx_mod, &ws, &staging).expect("stage ChemdbModels");
     assert!(rec_m.written_dir.starts_with(ws.join("staging/upstream")));
+
+    // An open card fitted on an input that permits facts only is wider than its inputs allow (NL-10).
+    let mixed_inputs = [&rights_redist, &rights_no_redist];
+    let ctx_mixed = DestinationPlacementContext {
+        input_rights: &mixed_inputs,
+        ..plain_ctx(&mod_chain, &rights_redist)
+    };
+    for dest in [&staging, &StorageDestination::ChemdbModels] {
+        assert_eq!(
+            place_to_destination(&ok_mod, &ctx_mixed, &ws, dest).unwrap_err().rule,
+            Rule::LicenceAllowList,
+            "{}",
+            dest.as_str()
+        );
+    }
 
     // 6. NL-03: path under frankensim refused.
     let fsim_ws = ws.join("frankensim");
@@ -742,27 +979,35 @@ fn bd_127_06_property_upstream_staging_invariants_256_cases() {
         let has_grant = (bits & 2) != 0;
         let homed = (bits & 4) != 0;
         let kind = (bits >> 3) % 4; // 0=obs, 1=model, 2=inferred, 3=sharealike
+        let open = LicenseTier::OpenRedistributable;
+        let granted = if has_grant { &r_redist } else { &r_nored };
         let (mut pack, chain, rights, is_inf) = match kind {
             0 => (
-                emit_obs_pack(&format!("fchem-pcm-s06-{case}"), 300.0, LicenseTier::OpenRedistributable, homed),
+                emit_obs_pack(&format!("fchem-pcm-s06-{case}"), 300.0, open, homed, granted),
                 lab_chain(TransformRole::Acquisition),
-                if has_grant { &r_redist } else { &r_nored },
+                granted,
                 false,
             ),
             1 => (
-                emit_model_pack(&format!("fchem-model-s06-{case}"), LicenseTier::OpenRedistributable, homed),
+                emit_model_pack(&format!("fchem-model-s06-{case}"), open, homed, granted),
                 lab_chain(TransformRole::ConstitutiveFit),
-                if has_grant { &r_redist } else { &r_nored },
+                granted,
                 false,
             ),
             2 => (
-                emit_obs_pack(&format!("fchem-pcm-i06-{case}"), 300.0, LicenseTier::OpenRedistributable, homed),
+                emit_obs_pack(&format!("fchem-pcm-i06-{case}"), 300.0, open, homed, &r_redist),
                 lab_chain(TransformRole::LatentStateInference),
                 &r_redist,
                 true,
             ),
             _ => (
-                emit_obs_pack(&format!("fchem-pcm-sa06-{case}"), 300.0, LicenseTier::ShareAlikeIsolated, homed),
+                emit_obs_pack(
+                    &format!("fchem-pcm-sa06-{case}"),
+                    300.0,
+                    LicenseTier::ShareAlikeIsolated,
+                    homed,
+                    &r_sa,
+                ),
                 lab_chain(TransformRole::Acquisition),
                 &r_sa,
                 false,
@@ -793,8 +1038,9 @@ fn bd_127_06_property_upstream_staging_invariants_256_cases() {
 
 #[test]
 fn bd_127_07_unit_g_data_05_parity_matched_and_open_data_10_default() {
-    let obs = emit_obs_pack("fchem-pcm-par07", 303.0, LicenseTier::OpenRedistributable, true);
-    let modp = emit_model_pack("fchem-model-par07", LicenseTier::OpenRedistributable, true);
+    let rights = make_rights("r-par07", &[Purpose::Retain], "CC-BY-4.0", false);
+    let obs = emit_obs_pack("fchem-pcm-par07", 303.0, LicenseTier::OpenRedistributable, true, &rights);
+    let modp = emit_model_pack("fchem-model-par07", LicenseTier::OpenRedistributable, true, &rights);
 
     // 1. OPEN-DATA-10 default (pinned = None): stays parity-unverified, NEVER green (PASS).
     for pack in [&obs, &modp] {

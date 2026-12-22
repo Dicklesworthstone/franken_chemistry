@@ -127,6 +127,7 @@ inputs = [
   "fixture:data/journeys/j-b-02-coating-refusal/fixtures/requirement_subject.toml",
   "fixture:data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req",
   "fixture:docs/examples/recipe_foam_balance.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -165,6 +166,7 @@ inputs = [
   "fixture:data/journeys/j-b-02-coating-refusal/fixtures/requirement_subject.toml",
   "fixture:data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req",
   "fixture:docs/examples/recipe_foam_balance.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -240,6 +242,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -292,6 +295,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -383,6 +387,7 @@ inputs = [
   "fixture:data/journeys/j-b-02-coating-refusal/fixtures/requirement_subject.toml",
   "fixture:data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req",
   "fixture:docs/examples/recipe_foam_balance.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -535,6 +540,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "fixture:registries/schedule.toml",
   "scope:plan/spec/gates.toml",
@@ -590,6 +596,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -677,6 +684,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "fixture:registries/schedule.toml",
   "scope:plan/spec/gates.toml",
@@ -733,6 +741,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -786,6 +795,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "corpus:data/vv-corpus/",
   "scope:plan/spec/gates.toml",
@@ -842,6 +852,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]
@@ -1130,6 +1141,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "fixture:registries/schedule.toml",
 ]
@@ -1192,6 +1204,7 @@ inputs = [
   "fixture:registries/oc/g_vv_cg3_60.toml",
   "fixture:registries/oc/g_vv_cg5_05.toml",
   "fixture:registries/oc/g_vv_cgr_80.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "fixture:registries/schedule.toml",
   "scope:plan/spec/gates.toml",
@@ -1315,6 +1328,7 @@ inputs = [
   "fixture:data/journeys/j-b-02-coating-refusal/fixtures/requirement_subject.toml",
   "fixture:data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req",
   "fixture:docs/examples/recipe_foam_balance.toml",
+  "fixture:registries/pack-compat.toml",
   "fixture:registries/permission_policy.toml",
   "scope:plan/spec/gates.toml",
 ]

@@ -17,7 +17,8 @@ pub mod record;
 use crate::emit::COMPILED_FILE;
 use crate::licence::{FactsCap, LicenseTier, check_co_pack};
 use crate::lint::nl05::{ProvenanceChain, ProvenanceExt};
-use crate::lint::{LintReport, Registry, Subject};
+use crate::lint::{LintReport, Registry, Subject, check_family_role};
+use crate::pack::compiled::{CompiledPack, cited_document};
 use crate::pack::{
     COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackRole, RightsExt, b3, frame, hex,
 };
@@ -86,9 +87,10 @@ pub struct SealedPack {
     pub composite: CompositeManifest,
     pub rights: RightsExt,
     pub entry: SealEntry,
-    /// Claims per source document (the compiled pack's provenance source), for the T-FACTS cap.
+    /// Claims per source document (the compiled pack's provenance source), for the T-FACTS cap. A model card counts
+    /// each of its parameters against the document it cites.
     pub claims_per_source: BTreeMap<String, usize>,
-    /// Every compiled claim, in fs-matdb's claim order.
+    /// Every compiled claim, in fs-matdb's claim order. A constitutive pack holds model cards and no claims.
     pub claims: Vec<SealedClaim>,
     /// The chains of the pack's `provenance_ext`; none when it has no readable one, so no document is shown.
     pub provenance: Vec<ProvenanceChain>,
@@ -218,21 +220,33 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
     }
     let compiled = compiled.ok_or_else(|| layout(format!("{name}: no {COMPILED_FILE}")))?;
     let rights = rights.ok_or_else(|| layout(format!("{name}: no rights_ext")))?;
-    let pack = fs_matdb::NormalizedPack::from_bytes_verified(
+    let pack = CompiledPack::from_bytes_verified(
+        composite.kind,
         fs_blake3::ContentHash(composite.compiled_hash),
         &compiled,
     )
     .map_err(|e| layout(format!("{name}: compiled pack does not verify: {e}")))?;
     let mut claims_per_source = BTreeMap::new();
     let mut claims = Vec::new();
-    for (_, claim) in pack.claims().claims_ordered() {
-        claims.push(SealedClaim {
-            property: claim.key.name().to_owned(),
-            stated: claim.uncertainty != fs_matdb::UncertaintyModel::Unstated,
-        });
-        *claims_per_source
-            .entry(claim.provenance.source.clone())
-            .or_insert(0) += 1;
+    match &pack {
+        CompiledPack::Claims(pack) => {
+            for (_, claim) in pack.claims().claims_ordered() {
+                claims.push(SealedClaim {
+                    property: claim.key.name().to_owned(),
+                    stated: claim.uncertainty != fs_matdb::UncertaintyModel::Unstated,
+                });
+                *claims_per_source
+                    .entry(claim.provenance.source.clone())
+                    .or_insert(0) += 1;
+            }
+        }
+        CompiledPack::Models(cards) => {
+            for card in cards {
+                *claims_per_source
+                    .entry(cited_document(&card.provenance.source).to_owned())
+                    .or_insert(0) += card.parameters.len();
+            }
+        }
     }
     let entry = SealEntry {
         pack_id: composite.pack_id.clone(),
@@ -270,6 +284,68 @@ pub fn seal_digest<'a>(entries: impl IntoIterator<Item = &'a SealEntry>) -> [u8;
         frame(&mut payload, &e.wire_version.to_le_bytes());
     }
     *fs_blake3::hash_domain(SEAL_DOMAIN, &payload).as_bytes()
+}
+
+/// The rules one pack must meet to sit in `partition`. [`SealedCorpus::scan`] refuses a whole partition over one pack
+/// that breaks any of them, so a placement checks the same rules before it writes. The co-pack and T-FACTS rules need
+/// the partition's other packs and stay with the scan.
+pub fn check_pack_in(
+    partition: Partition,
+    composite: &CompositeManifest,
+    tier: LicenseTier,
+) -> Result<()> {
+    let id = &composite.pack_id;
+    let role = composite.role;
+    if tier == LicenseTier::QuarantinedNoRedistribute {
+        return Err(Refusal::new(
+            Rule::QuarantinePlacement,
+            format!("{id} is T-QUARANTINE inside {}", partition.relative_dir()),
+            "move it to quarantine/ through the quarantine store; quarantined bytes never enter git",
+        ));
+    }
+    if (tier == LicenseTier::ShareAlikeIsolated) != (partition == Partition::ShareAlike) {
+        return Err(Refusal::new(
+            Rule::CoPack,
+            format!("{id} ({tier}) is in {}", partition.relative_dir()),
+            "T-SHAREALIKE packs live only under data/chemdb/sharealike/ with their own seal",
+        ));
+    }
+    check_family_role(composite.kind, role)?;
+    if (role == PackRole::CalibratedModel) != (partition == Partition::Models) {
+        return Err(Refusal::new(
+            Rule::RoleDestination,
+            format!(
+                "{id} ({}) is in {}",
+                role.as_str(),
+                partition.relative_dir()
+            ),
+            "calibrated cards live only under data/chemdb/models/; observations never do",
+        ));
+    }
+    if partition == Partition::Models
+        && composite.origin != fchem_claim::origin::OriginClass::Calibrated
+    {
+        return Err(Refusal::new(
+            Rule::RoleDestination,
+            format!(
+                "{id} in data/chemdb/models/ has origin {}, expected calibrated",
+                composite.origin.as_str()
+            ),
+            "data/chemdb/models/ binds origin = Calibrated and role = calibrated-model in its seal",
+        ));
+    }
+    if (role == PackRole::LatentState) != (partition == Partition::Inferred) {
+        return Err(Refusal::new(
+            Rule::RoleDestination,
+            format!(
+                "{id} ({}) is in {}",
+                role.as_str(),
+                partition.relative_dir()
+            ),
+            "role-bound latent-state records live only under data/inferred/; observations never do",
+        ));
+    }
+    Ok(())
 }
 
 impl SealedCorpus {
@@ -328,65 +404,9 @@ impl SealedCorpus {
     fn check_rules(&self) -> Result<()> {
         check_co_pack(self.packs.values().map(|p| p.rights.tier))?;
         let mut cap = FactsCap::new();
-        for (id, pack) in &self.packs {
+        for pack in self.packs.values() {
             let tier = pack.rights.tier;
-            if tier == LicenseTier::QuarantinedNoRedistribute {
-                return Err(Refusal::new(
-                    Rule::QuarantinePlacement,
-                    format!(
-                        "{id} is T-QUARANTINE inside {}",
-                        self.partition.relative_dir()
-                    ),
-                    "move it to quarantine/ through the quarantine store; quarantined bytes never enter git",
-                ));
-            }
-            let share_ok = (tier == LicenseTier::ShareAlikeIsolated)
-                == (self.partition == Partition::ShareAlike);
-            if !share_ok {
-                return Err(Refusal::new(
-                    Rule::CoPack,
-                    format!("{id} ({tier}) is in {}", self.partition.relative_dir()),
-                    "T-SHAREALIKE packs live only under data/chemdb/sharealike/ with their own seal",
-                ));
-            }
-            let model_ok = (pack.composite.role == PackRole::CalibratedModel)
-                == (self.partition == Partition::Models);
-            if !model_ok {
-                return Err(Refusal::new(
-                    Rule::RoleDestination,
-                    format!(
-                        "{id} ({}) is in {}",
-                        pack.composite.role.as_str(),
-                        self.partition.relative_dir()
-                    ),
-                    "calibrated cards live only under data/chemdb/models/; observations never do",
-                ));
-            }
-            if self.partition == Partition::Models
-                && pack.composite.origin != fchem_claim::origin::OriginClass::Calibrated
-            {
-                return Err(Refusal::new(
-                    Rule::RoleDestination,
-                    format!(
-                        "{id} in data/chemdb/models/ has origin {}, expected calibrated",
-                        pack.composite.origin.as_str()
-                    ),
-                    "data/chemdb/models/ binds origin = Calibrated and role = calibrated-model in its seal",
-                ));
-            }
-            let inferred_ok = (pack.composite.role == PackRole::LatentState)
-                == (self.partition == Partition::Inferred);
-            if !inferred_ok {
-                return Err(Refusal::new(
-                    Rule::RoleDestination,
-                    format!(
-                        "{id} ({}) is in {}",
-                        pack.composite.role.as_str(),
-                        self.partition.relative_dir()
-                    ),
-                    "role-bound latent-state records live only under data/inferred/; observations never do",
-                ));
-            }
+            check_pack_in(self.partition, &pack.composite, tier)?;
             if tier == LicenseTier::AttributedFactsBounded {
                 for (source, n) in &pack.claims_per_source {
                     cap.admit(source, *n)?;

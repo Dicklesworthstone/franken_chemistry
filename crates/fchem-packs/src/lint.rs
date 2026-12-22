@@ -28,8 +28,9 @@ pub mod reference_budget;
 use crate::emit::material_tsv::MANIFEST_FILE;
 use crate::emit::{COMPILED_FILE, RIGHTS_FILE, SIDECAR_FILE};
 use crate::licence::map::LicenceMap;
+use crate::pack::compiled::CompiledPack;
 use crate::pack::computed::CLAIMS_FILE;
-use crate::pack::{COMPOSITE_FILE, PackRole, RightsExt, Sidecar, parse_origin};
+use crate::pack::{COMPOSITE_FILE, PackKind, PackRole, RightsExt, Sidecar, parse_origin};
 use crate::refusal::{Refusal, Result, Rule};
 use fchem_claim::origin::{ClaimOrigin, OriginClass};
 use nl05::ProvenanceExt;
@@ -71,6 +72,19 @@ pub fn check_role_class(role: PackRole, class: OriginClass) -> Result<()> {
                  data/chemdb/models/"
             }
         },
+    ))
+}
+
+/// NL-05 (§7.4): a `constitutive-v1` pack holds model cards, which are never observations, references or latent-state
+/// records, so its one role is `calibrated-model`.
+pub fn check_family_role(kind: PackKind, role: PackRole) -> Result<()> {
+    if kind != PackKind::ConstitutiveV1 || role == PackRole::CalibratedModel {
+        return Ok(());
+    }
+    Err(Refusal::new(
+        Rule::RoleDestination,
+        format!("a constitutive-v1 pack cannot be a {} pack", role.as_str()),
+        "emit model cards as calibrated-model packs (data/chemdb/models/), and measured values as claims",
     ))
 }
 
@@ -465,16 +479,33 @@ impl Subject {
                 None,
             ),
         };
+        // The family decides how pack.bin reads. A pack that names none is read as a material pack, or not at all.
+        let kind = composite
+            .as_deref()
+            .and_then(|c| raw_field(c, "kind"))
+            .and_then(|k| PackKind::parse(&k))
+            .unwrap_or(PackKind::MaterialTsvV1);
         let (claims, claims_unread) = match form {
             Form::CorpusPack => match files.get(COMPILED_FILE) {
                 None => (Vec::new(), Some(format!("no {COMPILED_FILE}"))),
-                Some(bytes) => match fs_matdb::NormalizedPack::from_bytes(bytes) {
-                    Ok(p) => (
+                Some(bytes) => match CompiledPack::from_bytes(kind, bytes) {
+                    Ok(CompiledPack::Claims(p)) => (
                         p.claims()
                             .claims_ordered()
                             .map(|(id, c)| ClaimLine {
                                 id: id.0.to_hex(),
                                 observations: c.observations.len(),
+                            })
+                            .collect(),
+                        None,
+                    ),
+                    // A model card cites no observation dataset; its content hash is its claim id.
+                    Ok(CompiledPack::Models(cards)) => (
+                        cards
+                            .iter()
+                            .map(|card| ClaimLine {
+                                id: card.content_hash().to_hex(),
+                                observations: 0,
                             })
                             .collect(),
                         None,
@@ -581,6 +612,12 @@ impl Subject {
     /// role), or any target inside `data/chemdb`.
     pub fn chemdb_bound(&self) -> bool {
         self.form == Form::CorpusPack || self.target.as_deref().is_some_and(is_chemdb)
+    }
+
+    /// `true` for a latent-state pack that is not offered at a `data/chemdb` target: it is bound for `data/inferred/`
+    /// (§32.7 item 4; BD-557.04).
+    pub fn inferred_bound(&self) -> bool {
+        self.role == Some(PackRole::LatentState) && !self.target.as_deref().is_some_and(is_chemdb)
     }
 
     /// `true` when the subject is computed material: a computed transient, a worker trace, or a `Computed` origin.

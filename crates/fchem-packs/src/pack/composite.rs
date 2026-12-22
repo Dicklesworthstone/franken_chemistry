@@ -2,7 +2,10 @@
 //! downgraded views with `LossReport` (BD-556.01–.03, .05; plan §32.10, §32.11, INV-DATA-92,
 //! INV-CLM-03, OPEN-DATA-91).
 
-use crate::pack::{COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, b3, hex};
+use crate::pack::compat::{CompatMatrix, MigrationMode};
+use crate::pack::{
+    COMPOSITE_FILE, COMPOSITE_SCHEMA, CompositeManifest, EXTENSIONS, PackId, b3, hex,
+};
 use crate::refusal::{Refusal, Result, Rule};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -162,7 +165,9 @@ pub struct DowngradedView {
     pub marker: &'static str,
     pub pack_id: PackId,
     pub original_composite_digest: [u8; 32],
+    /// The parts the view still has whole.
     pub retained_parts: Vec<String>,
+    /// The extensions it has lost, whole or in part.
     pub stripped_extensions: Vec<String>,
     pub loss_report: LossReport,
     pub withdrawn_permissions: Vec<String>,
@@ -185,19 +190,15 @@ impl DowngradedView {
             .collect()
     }
 
-    /// Attempting any use whose required extension was stripped refuses `FCHEM-DATA-EXTENSION-MISSING`.
+    /// Any use whose required extension the view does not have whole refuses `FCHEM-DATA-EXTENSION-MISSING`,
+    /// whether the downgrade lost it or the pack never had it.
     pub fn check_use(&self, requested_use: PackUse) -> Result<()> {
-        let stripped: BTreeSet<&str> = self
-            .stripped_extensions
-            .iter()
-            .map(String::as_str)
-            .collect();
         for ext in requested_use.required_extensions() {
-            if stripped.contains(ext.part_name()) {
+            if !self.retained_parts.iter().any(|p| p == ext.part_name()) {
                 return Err(Refusal::new(
                     Rule::ExtensionMissing,
                     format!(
-                        "{}: Downgraded view stripped mandatory extension {} required by use {}",
+                        "{}: the Downgraded view has no whole extension {} required by use {}",
                         self.pack_id,
                         ext.part_name(),
                         requested_use.as_str()
@@ -247,8 +248,9 @@ impl DowngradedView {
 
 /// Read `COMPOSITE` from `dir` and verify every listed part's bytes and digest (BD-556.01/.02).
 ///
-/// Optional (`mandatory == false`) extensions that are absent on disk do not refuse; any mandatory
-/// extension that is absent or digest-mismatched refuses `FCHEM-DATA-EXTENSION-MISSING`.
+/// A mandatory extension that is absent or digest-mismatched refuses `FCHEM-DATA-EXTENSION-MISSING` for every use.
+/// An optional one may be absent, and a pack need not list one at all, but then no use that needs it is served: a view
+/// lacking an extension is never the original claim (INV-DATA-92).
 pub fn verify_composite_for_use(dir: &Path, requested_use: PackUse) -> Result<FullCompositeView> {
     let composite_bytes = std::fs::read(dir.join(COMPOSITE_FILE)).map_err(|_| {
         Refusal::new(
@@ -317,7 +319,7 @@ pub fn verify_composite_for_use(dir: &Path, requested_use: PackUse) -> Result<Fu
                 }
             }
             Err(_) if is_ext && !part.mandatory => {
-                // Optional extension absent: permitted without refusal (BD-556.02).
+                // An optional extension may be absent; the uses that need it refuse below (BD-556.02).
                 digests.push(part.digest);
             }
             Err(_) if is_ext => {
@@ -342,21 +344,24 @@ pub fn verify_composite_for_use(dir: &Path, requested_use: PackUse) -> Result<Fu
         }
     }
 
-    // Ensure every extension required by `requested_use` is actually present and verified.
+    // Every extension the use needs is present and verified, whether or not the manifest lists it.
     for ext in requested_use.required_extensions() {
         let name = ext.part_name();
-        if let Some(part) = manifest.part(name) {
-            if part.mandatory && !present_extensions.contains(name) {
-                return Err(Refusal::new(
-                    Rule::ExtensionMissing,
-                    format!(
-                        "{}: mandatory extension {name} absent for use {}",
-                        manifest.pack_id,
-                        requested_use.as_str()
-                    ),
-                    "provide the full sealed composite or request an explicit downgraded view",
-                ));
-            }
+        if !present_extensions.contains(name) {
+            let how = if manifest.part(name).is_some() {
+                "is listed as optional and absent"
+            } else {
+                "is not a part of the pack"
+            };
+            return Err(Refusal::new(
+                Rule::ExtensionMissing,
+                format!(
+                    "{}: use {} needs {name}, which {how}",
+                    manifest.pack_id,
+                    requested_use.as_str()
+                ),
+                "emit the pack with the extension, or ask only for uses its extensions support",
+            ));
         }
     }
 
@@ -368,78 +373,96 @@ pub fn verify_composite_for_use(dir: &Path, requested_use: PackUse) -> Result<Fu
     })
 }
 
-/// Produce an explicit [`DowngradedView`] + [`LossReport`] by stripping `strip_extensions` and/or
-/// targeting an older schema (BD-556.03). Never mutates the source pack directory and never mints grants.
+/// Produce an explicit [`DowngradedView`] and [`LossReport`]: without `strip_extensions`, at the older `target_schema`, or
+/// both (BD-556.03). The target is a schema that `registries/pack-compat.toml` migrates the composite manifest or one of
+/// the pack's parts to; any other refuses, and everything that migration loses is dropped here and reported. Never mutates
+/// the source pack directory and never mints grants.
 pub fn downgrade_pack_dir(
     dir: &Path,
     strip_extensions: &[&str],
     target_schema: Option<&str>,
 ) -> Result<DowngradedView> {
     let full = verify_composite_for_use(dir, PackUse::MarginalSummary)?;
-    let mut strip_set = BTreeSet::new();
+    let mut stripped = BTreeSet::new();
     for &ext in strip_extensions {
-        if ExtensionKind::parse(ext).is_none() {
+        let Some(kind) = ExtensionKind::parse(ext) else {
             return Err(Refusal::new(
                 Rule::ExtensionMissing,
                 format!("unknown semantic extension {ext:?} in downgrade request"),
                 "name one or more of uncertainty_ext, protocol_ext, provenance_ext, rights_ext",
             ));
-        }
-        strip_set.insert(ext);
+        };
+        stripped.insert(kind);
     }
 
-    let mut dropped = Vec::new();
-    let mut retained_parts = Vec::new();
-    let mut stripped_actual = Vec::new();
-
-    for part in &full.manifest.parts {
-        if strip_set.contains(part.name.as_str()) {
-            let kind = ExtensionKind::parse(&part.name).expect("validated extension");
-            dropped.push(DroppedExtension {
-                extension: part.name.clone(),
-                original_schema: part.schema.clone(),
-                dropped_fields: kind
-                    .dropped_fields()
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                withdrawn_permissions: kind
-                    .withdrawn_permissions()
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                retained_summary: kind.retained_summary().to_owned(),
-            });
-            stripped_actual.push(part.name.clone());
-        } else {
-            retained_parts.push(part.name.clone());
+    // Parts the target schema carries only in part, with what each loses.
+    let mut reduced = BTreeMap::new();
+    if let Some(target) = target_schema {
+        let matrix = CompatMatrix::committed()?;
+        let manifest_entry = matrix.find(COMPOSITE_SCHEMA, target);
+        if let Some(entry) = manifest_entry {
+            stripped.extend(entry.lost_extensions());
+        }
+        let mut found = manifest_entry.is_some();
+        for part in &full.manifest.parts {
+            let Some(entry) = matrix.find(&part.schema, target) else {
+                continue;
+            };
+            found = true;
+            if entry.mode == MigrationMode::Lossy {
+                reduced.insert(
+                    part.name.clone(),
+                    DroppedExtension {
+                        extension: part.name.clone(),
+                        original_schema: part.schema.clone(),
+                        dropped_fields: entry.dropped_fields.clone(),
+                        withdrawn_permissions: entry.withdrawn_permissions.clone(),
+                        retained_summary: entry.retained_summary.clone(),
+                    },
+                );
+            }
+        }
+        if !found {
+            return Err(Refusal::new(
+                Rule::ExtensionMissing,
+                format!(
+                    "{}: no schema of the pack has a registered migration to {target:?}",
+                    full.manifest.pack_id
+                ),
+                "name a target schema that registries/pack-compat.toml lists for the composite manifest or a part",
+            ));
         }
     }
 
-    // Even if a caller asks to strip an extension that wasn't listed on the pack, record its loss
-    // if requested alongside a legacy target_schema downgrade.
-    for &ext in &strip_set {
-        if !stripped_actual.iter().any(|s| s == ext) {
-            let kind = ExtensionKind::parse(ext).expect("validated extension");
-            dropped.push(DroppedExtension {
-                extension: ext.to_owned(),
-                original_schema: "absent".to_owned(),
-                dropped_fields: kind
-                    .dropped_fields()
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                withdrawn_permissions: kind
-                    .withdrawn_permissions()
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                retained_summary: kind.retained_summary().to_owned(),
-            });
-            stripped_actual.push(ext.to_owned());
-        }
+    // A stripped extension the pack never had is reported too, as "absent": its permissions are withdrawn all the same.
+    let owned = |names: &[&str]| names.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    let mut dropped: Vec<DroppedExtension> = Vec::new();
+    for kind in stripped {
+        let name = kind.part_name();
+        reduced.remove(name);
+        let part = full
+            .manifest
+            .part(name)
+            .filter(|_| full.part_digests.contains_key(name));
+        dropped.push(DroppedExtension {
+            extension: name.to_owned(),
+            original_schema: part.map_or("absent", |p| p.schema.as_str()).to_owned(),
+            dropped_fields: owned(kind.dropped_fields()),
+            withdrawn_permissions: owned(kind.withdrawn_permissions()),
+            retained_summary: kind.retained_summary().to_owned(),
+        });
     }
-    stripped_actual.sort();
+    dropped.extend(reduced.into_values());
+
+    let mut stripped_extensions: Vec<String> =
+        dropped.iter().map(|d| d.extension.clone()).collect();
+    stripped_extensions.sort();
+    let retained_parts = full
+        .part_digests
+        .keys()
+        .filter(|name| !stripped_extensions.contains(name))
+        .cloned()
+        .collect();
 
     let summary = if dropped.is_empty() {
         format!(
@@ -469,7 +492,7 @@ pub fn downgrade_pack_dir(
         pack_id: full.manifest.pack_id,
         original_composite_digest: full.composite_digest,
         retained_parts,
-        stripped_extensions: stripped_actual,
+        stripped_extensions,
         loss_report,
         withdrawn_permissions,
     })

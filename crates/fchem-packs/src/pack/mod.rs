@@ -7,6 +7,7 @@
 //! the part bytes as they are on disk, so any byte change in any part, the tier in `rights_ext` included, changes it.
 
 pub mod compat;
+pub(crate) mod compiled;
 pub mod composite;
 pub mod computed;
 pub mod units;

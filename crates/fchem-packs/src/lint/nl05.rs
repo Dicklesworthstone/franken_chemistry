@@ -10,6 +10,9 @@
 //!   latent-state step; a claim with no chain to a typed root (`SecondaryCompilation`, INV-DATA-160).
 //! - Refused as `claims-unreadable` (`Rule::CorpusLayout`, uncatalogued): claims that cannot be read (a corrupt or
 //!   absent `pack.bin`), since coverage cannot be shown over an empty list.
+//! - A latent-state pack bound for `data/inferred/` ([`Subject::inferred_bound`]) may carry latent-state steps: that
+//!   partition holds "role-bound `LatentStateInference` records whose chains reach an authenticated root" (§32.7
+//!   item 4). Its root and forward-prediction steps are judged as above, and at a `data/chemdb` target so is the rest.
 //! - Admitted: a lab-acquisition root whose chain holds acquisition, correction or extraction steps and any run or fit
 //!   receipt: "a run, fit or extraction receipt on the chain is not itself a refusal" (§32.8; INV-DATA-94).
 //!
@@ -24,7 +27,8 @@
 //!
 //! ```text
 //! fchem.provenance-ext.v1
-//! chain   *                                    (every claim of the pack) or claim:<hex64> (one fs-matdb claim id)
+//! chain   *                                    (every claim of the pack) or claim:<hex64> (one fs-matdb claim id,
+//!                                              or a constitutive pack's model-card content hash)
 //! root    lab-acquisition  b3:<hex64>  <label> (or: root none - <label> for a rootless value)
 //! step    fit-receipt      b3:<hex64>  <label>
 //! ```
@@ -163,6 +167,19 @@ fn role_destination(why: String) -> Refusal {
 /// Walk one chain. `Ok` admits it to `data/chemdb`; `Err` names the defect class and the
 /// `FCHEM-DATA-ROLE-DESTINATION` refusal. The root is checked before the steps; labels are never read.
 pub fn walk(chain: &ProvenanceChain) -> std::result::Result<(), (Defect, Refusal)> {
+    walk_with(chain, StepKind::bars_chemdb)
+}
+
+/// Walk one chain of a latent-state pack bound for `data/inferred/`: as [`walk`], but latent-state steps are what the
+/// partition holds.
+pub fn walk_inferred(chain: &ProvenanceChain) -> std::result::Result<(), (Defect, Refusal)> {
+    walk_with(chain, |kind| kind == StepKind::ForwardPrediction)
+}
+
+fn walk_with(
+    chain: &ProvenanceChain,
+    bars: impl Fn(StepKind) -> bool,
+) -> std::result::Result<(), (Defect, Refusal)> {
     let defect = match chain.root.map(|r| r.kind) {
         None => Some(Defect::Rootless),
         Some(RootKind::LabAcquisition) => None,
@@ -179,12 +196,7 @@ pub fn walk(chain: &ProvenanceChain) -> std::result::Result<(), (Defect, Refusal
             )),
         ));
     }
-    if let Some((i, step)) = chain
-        .steps
-        .iter()
-        .enumerate()
-        .find(|(_, s)| s.kind.bars_chemdb())
-    {
+    if let Some((i, step)) = chain.steps.iter().enumerate().find(|(_, s)| bars(s.kind)) {
         let defect = match step.kind {
             StepKind::ForwardPrediction => Defect::ForwardPredictionStep,
             _ => Defect::LatentStateStep,
@@ -363,6 +375,11 @@ impl Check for Nl05 {
                 ));
                 return out;
             }
+        };
+        let walk = if s.inferred_bound() {
+            walk_inferred
+        } else {
+            walk
         };
         for chain in &ext.chains {
             if let Err((defect, mut refusal)) = walk(chain) {

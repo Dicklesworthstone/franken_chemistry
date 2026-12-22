@@ -52,7 +52,7 @@ use std::path::Path;
 use std::time::Instant;
 use support::{
     Line, Rng, b3, b3_of, case_seed, emit, fchem_pack, json_str, master_seed, material, measured,
-    request, scratch, workspace,
+    plant_dir, request, scratch, simple_pack, tree, workspace,
 };
 
 const CASES_1000: u64 = 1_000;
@@ -241,7 +241,7 @@ fn bd_556_02_mandatory_extension_detection_per_ext_and_1000_seeded_property() {
         assert_eq!(err_mis.code(), Some("FCHEM-DATA-EXTENSION-MISSING"));
     }
 
-    // 2. Optional extension absent without refusal.
+    // 2. An absent optional extension refuses the uses it supports and no others.
     let opt_dir = scratch("bd556-02-optional");
     let raw_comp = std::str::from_utf8(&base_pack.files[COMPOSITE_FILE]).unwrap();
     let opt_comp = raw_comp.replace(
@@ -258,8 +258,15 @@ fn bd_556_02_mandatory_extension_detection_per_ext_and_1000_seeded_property() {
             std::fs::write(opt_dir.join(name), bytes).expect("write");
         }
     }
-    verify_composite_for_use(&opt_dir, PackUse::ProtocolConstrainedRead)
-        .expect("optional extension absent must not refuse");
+    for u in PackUse::ALL {
+        let got = verify_composite_for_use(&opt_dir, u);
+        if u == PackUse::ProtocolConstrainedRead {
+            let err = got.expect_err("a use of the absent optional extension must refuse");
+            assert_eq!(err.code(), Some("FCHEM-DATA-EXTENSION-MISSING"));
+        } else {
+            got.unwrap_or_else(|e| panic!("{} does not need protocol_ext: {e}", u.as_str()));
+        }
+    }
 
     // 3. 1,000-case seeded property: removing or 1-byte tampering a random mandatory extension
     //    refuses FCHEM-DATA-EXTENSION-MISSING for EVERY use that extension supports.
@@ -320,6 +327,173 @@ fn bd_556_02_mandatory_extension_detection_per_ext_and_1000_seeded_property() {
         .extra("remove_cases", mode_hits[1].to_string())
         .render();
     emit("bd556_02.jsonl", &[line]);
+}
+
+#[test]
+fn bd_556_02_a_use_needs_its_extension_even_when_the_manifest_does_not_list_it() {
+    // Only provenance_ext and rights_ext: COMPOSITE has no row for the other two.
+    let pack = simple_pack(
+        "fchem-comp-bd556-unlisted",
+        "1120",
+        LicenseTier::OpenRedistributable,
+    );
+    let dir = plant_dir(&scratch("bd556-02-unlisted"), &pack.files);
+    let view = downgrade_pack_dir(&dir, &[], None).expect("a view of the pack as it is");
+    for u in PackUse::ALL {
+        let needs_unlisted = matches!(
+            u,
+            PackUse::JointUncertaintyContrast | PackUse::ProtocolConstrainedRead
+        );
+        let full = verify_composite_for_use(&dir, u).map(|_| ());
+        for (reader, got) in [("full", full), ("downgraded", view.check_use(u))] {
+            match got {
+                Ok(()) => assert!(!needs_unlisted, "{reader} view served {}", u.as_str()),
+                Err(e) => {
+                    assert!(needs_unlisted, "{reader} view refused {}: {e}", u.as_str());
+                    assert_eq!(e.code(), Some("FCHEM-DATA-EXTENSION-MISSING"));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bd_556_03_to_schema_is_checked_against_the_matrix_and_reports_every_loss() {
+    let pack = full_four_ext_pack("fchem-comp-bd556-to", 5);
+    let dir = plant_dir(&scratch("bd556-03-to"), &pack.files);
+    let to = |target: &str| downgrade_pack_dir(&dir, &[], Some(target));
+
+    // The legacy manifest has no extension rows, so it loses all four without any --strip.
+    let legacy = to("fchem.composite-manifest.v0-legacy").expect("a registered target");
+    assert_eq!(
+        legacy.stripped_extensions,
+        [
+            "protocol_ext",
+            "provenance_ext",
+            "rights_ext",
+            "uncertainty_ext"
+        ]
+    );
+    assert_eq!(legacy.loss_report.dropped.len(), 4);
+    assert!(!legacy.loss_report.summary.contains("no extensions dropped"));
+    for ext in ExtensionKind::ALL {
+        assert!(!legacy.retained_parts.iter().any(|p| p == ext.part_name()));
+        for &permission in ext.withdrawn_permissions() {
+            assert_eq!(
+                legacy.restrict_permissions(&[permission]),
+                Vec::<String>::new()
+            );
+        }
+    }
+    for u in PackUse::ALL {
+        assert!(
+            legacy.check_use(u).is_err(),
+            "legacy view served {}",
+            u.as_str()
+        );
+    }
+
+    // One extension at an older schema: it is no longer whole, and the others are.
+    let marginal = to("fchem.uncertainty-ext.v0-marginal").expect("a registered target");
+    assert_eq!(marginal.stripped_extensions, ["uncertainty_ext"]);
+    assert_eq!(
+        marginal.restrict_permissions(&["ContrastGrant", "AnchoredDelta"]),
+        ["AnchoredDelta"]
+    );
+    assert!(
+        marginal
+            .check_use(PackUse::JointUncertaintyContrast)
+            .is_err()
+    );
+    assert!(marginal.check_use(PackUse::ProtocolConstrainedRead).is_ok());
+
+    // A lossless target loses nothing.
+    let same = to("fchem.uncertainty-ext.v2").expect("a registered target");
+    assert!(same.loss_report.dropped.is_empty());
+    assert!(same.check_use(PackUse::JointUncertaintyContrast).is_ok());
+
+    // A target the matrix does not list, or lists only for a part this pack has not.
+    for unknown in [
+        "fchem.composite-manifest.v0",
+        "fchem.uncertainty-ext.v99-unknown",
+        "",
+    ] {
+        let err = to(unknown).expect_err("an unregistered target must refuse");
+        assert_eq!(
+            err.code(),
+            Some("FCHEM-DATA-EXTENSION-MISSING"),
+            "{unknown}"
+        );
+    }
+    let plain = simple_pack(
+        "fchem-comp-bd556-to-plain",
+        "1120",
+        LicenseTier::OpenRedistributable,
+    );
+    let plain_dir = plant_dir(&scratch("bd556-03-to-plain"), &plain.files);
+    let err = downgrade_pack_dir(&plain_dir, &[], Some("fchem.uncertainty-ext.v0-marginal"))
+        .expect_err("the pack has no uncertainty_ext to migrate");
+    assert_eq!(err.code(), Some("FCHEM-DATA-EXTENSION-MISSING"));
+
+    let dir_arg = dir.to_str().expect("UTF-8 path");
+    let (code, stdout, stderr) = fchem_pack(&[
+        "downgrade",
+        "--to-schema",
+        "fchem.uncertainty-ext.v99-unknown",
+        dir_arg,
+    ]);
+    assert_eq!((code, stdout.as_str()), (Some(1), ""), "{stderr}");
+    let (code, stdout, stderr) = fchem_pack(&[
+        "downgrade",
+        "--to-schema",
+        "fchem.composite-manifest.v0-legacy",
+        dir_arg,
+    ]);
+    assert_eq!(code, Some(0), "{stderr}");
+    assert_eq!(stdout, legacy.encode());
+}
+
+#[test]
+fn bd_556_03_the_loss_report_is_never_written_into_a_pack_or_partition() {
+    let pack = full_four_ext_pack("fchem-comp-bd556-out", 6);
+    let base = scratch("bd556-03-out");
+    let root = base.join("data/chemdb");
+    place(&pack, &root).expect("place");
+    SealedCorpus::scan(&root, Partition::Root)
+        .and_then(|c| c.write_seal_file())
+        .expect("seal");
+    let pack_dir = root.join(pack.pack_id.as_str());
+    let link = base.join("link-to-the-pack");
+    std::os::unix::fs::symlink(&pack_dir, &link).expect("symlink");
+    let before = tree(&root);
+
+    for out in [
+        pack_dir.clone(),
+        pack_dir.join("reports"),
+        root.clone(),
+        root.join("reports/today"),
+        link,
+    ] {
+        let (code, stdout, stderr) = fchem_pack(&[
+            "downgrade",
+            "--strip",
+            "uncertainty_ext",
+            "--out",
+            out.to_str().expect("UTF-8 path"),
+            pack_dir.to_str().expect("UTF-8 path"),
+        ]);
+        assert_eq!(
+            (code, stdout.as_str()),
+            (Some(1), ""),
+            "{}: {stderr}",
+            out.display()
+        );
+    }
+    assert_eq!(tree(&root), before);
+    assert!(!pack_dir.join("reports").exists() && !root.join("reports").exists());
+    SealedCorpus::scan(&root, Partition::Root)
+        .and_then(|c| c.check_seal_file())
+        .expect("the partition still scans and matches its SEAL");
 }
 
 #[test]
@@ -608,6 +782,95 @@ fn bd_556_04_pack_compat_matrix_and_1000_seeded_lossless_roundtrip_property() {
     emit("bd556_04.jsonl", &[line]);
 }
 
+#[test]
+fn bd_556_04_a_lossy_migration_drops_only_the_rows_it_names_and_refuses_others() {
+    let matrix =
+        CompatMatrix::load(&workspace().join(PACK_COMPAT_FILE)).expect("load the registry");
+    assert_eq!(
+        CompatMatrix::committed().expect("the built-in copy"),
+        matrix
+    );
+    let pack = full_four_ext_pack("fchem-comp-bd556-rows", 7);
+    let run = |from: &str, to: &str, payload: &[u8]| {
+        matrix.migrate(&pack.pack_id, [0x44; 32], from, to, payload)
+    };
+
+    // Real parts: exactly the named rows go.
+    let marginal = run(
+        "fchem.uncertainty-ext.v1",
+        "fchem.uncertainty-ext.v0-marginal",
+        &pack.files["uncertainty_ext.bin"],
+    )
+    .expect("migrates");
+    assert_eq!(
+        marginal.bytes(),
+        b"fchem.uncertainty-ext.v0-marginal\nmarginal\tg0\t5.0\n"
+    );
+    let composite = std::str::from_utf8(&pack.files[COMPOSITE_FILE]).expect("UTF-8");
+    let want: String = composite
+        .replace(
+            "fchem.composite-manifest.v1",
+            "fchem.composite-manifest.v0-legacy",
+        )
+        .lines()
+        .filter(|l| {
+            ExtensionKind::ALL
+                .iter()
+                .all(|e| !l.starts_with(&format!("part\t{}\t", e.part_name())))
+        })
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let legacy = run(
+        "fchem.composite-manifest.v1",
+        "fchem.composite-manifest.v0-legacy",
+        composite.as_bytes(),
+    )
+    .expect("migrates");
+    assert_eq!(String::from_utf8_lossy(legacy.bytes()), want);
+
+    // A row the entry names nowhere is a loss, or a leftover, that the report could not mention.
+    for (from, to, row) in [
+        (
+            "fchem.uncertainty-ext.v1",
+            "fchem.uncertainty-ext.v0-marginal",
+            "correlation\ta\tb\t0.9",
+        ),
+        (
+            "fchem.protocol-ext.v1",
+            "fchem.protocol-ext.v0-untyped",
+            "value_unit\tPa",
+        ),
+        (
+            "fchem.composite-manifest.v1",
+            "fchem.composite-manifest.v0-legacy",
+            "part\tcalibration_ext\tcalibration_ext.bin\tfchem.calibration-ext.v1\tmandatory\t00",
+        ),
+        (
+            "fchem.uncertainty-ext.v1",
+            "fchem.uncertainty-ext.v0-marginal",
+            "\nmarginal\ta\t1.0",
+        ),
+    ] {
+        let err = run(from, to, format!("{from}\n{row}\n").as_bytes())
+            .expect_err("an unnamed row must refuse");
+        assert_eq!(err.rule, Rule::EmitGrammar, "{row:?}: {err}");
+    }
+
+    // The registry cannot declare a loss without its rows, or lose an extension and keep its permission.
+    let text = std::fs::read_to_string(workspace().join(PACK_COMPAT_FILE)).expect("read");
+    for hidden in [
+        r#", "ChemdbPlacement""#,
+        r#", "RightsBackedUse""#,
+        r#", "ER-E1""#,
+        r#""protocol_id", "extraction_convention", "instrument_axis""#,
+    ] {
+        let edited = text.replacen(hidden, "", 1);
+        assert_ne!(edited, text, "{hidden} is not in the registry");
+        let err = CompatMatrix::parse(&edited).expect_err("a hidden loss must refuse");
+        assert_eq!(err.rule, Rule::EmitGrammar, "{hidden}: {err}");
+    }
+}
+
 fn b3_hex_tag(tag: &str) -> String {
     let h = hash_bytes(tag.as_bytes());
     b3_of(&h.0)
@@ -753,6 +1016,7 @@ fn bd_556_05_open_data_91_export_waits_while_local_use_proceeds() {
     let origin = IngestCapability::issue_for_admission_fixtures()
         .measured(ObservationRef::from_full_bytes(hash_bytes(pid.as_bytes()).0));
 
+    let rights = bd556_05_rights(pid);
     let mut unhomed = emit_agnostic(&AgnosticEmitRequest {
         pack_id: PackId::parse(pid).unwrap(),
         family: PackKind::MaterialTsvV1,
@@ -770,7 +1034,7 @@ fn bd_556_05_open_data_91_export_waits_while_local_use_proceeds() {
         origin,
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(pid.as_bytes()).0,
+        rights_id: rights.id.clone(),
         provenance: Vec::new(),
         supersedes: None,
         extensions: vec![nl05_ext, unc_ext, prot_ext],
@@ -783,7 +1047,6 @@ fn bd_556_05_open_data_91_export_waits_while_local_use_proceeds() {
     // Pin parity so OPEN-DATA-91 is the sole gate tested on UpstreamStaging.
     unhomed.parity = Parity::Pinned;
 
-    let rights = bd556_05_rights(pid);
     let chain = bd556_05_chain();
     let ctx = DestinationPlacementContext {
         chain: &chain,
@@ -834,7 +1097,8 @@ fn bd_556_05_open_data_91_export_waits_while_local_use_proceeds() {
     )
     .expect("legacy consumer gets declared Downgraded view");
     assert_eq!(legacy.marker, "Downgraded");
-    assert_eq!(legacy.loss_report.dropped.len(), 2);
+    // The two asked for, and the two more that the legacy manifest cannot carry.
+    assert_eq!(legacy.loss_report.dropped.len(), 4);
     assert!(legacy
         .check_use(PackUse::JointUncertaintyContrast)
         .is_err());

@@ -6,12 +6,18 @@
 //! Nothing here computes a property value or mints an epistemic colour: every output carries the
 //! `Estimated` ceiling statement (§52.1 F3; RISK-07).
 
+use crate::emit::material_tsv::SOURCE_FILE;
+use crate::identity::curation::{Pair, TwoKeyExtraction};
 use crate::licence::{LicenseTier, parse_tier};
-use crate::manifest::{TargetClass, UncertaintyStatus, parse_target, target_cells};
-use crate::pack::{PackId, b3};
+use crate::manifest::{
+    MvcManifest, TargetClass, TypedRoot, UncertaintyStatus, parse_target, target_cells,
+};
+use crate::pack::{PackId, PackKind, b3, hex};
 use crate::refusal::{Refusal, Result, Rule};
+use crate::seal::{Partition, SealedCorpus};
+use fchem_claim::origin::OriginClass;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Month-4 PM-3 threshold: minimum admitted rights-cleared PCM coupon benchmarks (DSC + contact or effusivity).
 pub const PCM_BENCHMARK_THRESHOLD: usize = 5;
@@ -20,6 +26,12 @@ pub const MATCHED_PAIR_THRESHOLD: usize = 1;
 /// Verbatim Estimated-ceiling statement carried on every BD-124 output (RISK-07; §52.1 F3).
 pub const ESTIMATED_CEILING_STATEMENT: &str =
     "Estimated ceiling in force: no model output claims Validated authority without independent anchored measurements (§6.0, §52.2 RISK-07).";
+
+/// The property keys of contact or effusivity data: the `contact` family of `registries/property_keys.toml`.
+pub const CONTACT_KEYS: [&str; 3] = ["effusivity", "contact_temperature", "contact_heat_flux"];
+/// Where a workspace keeps the records that admit a claim to MVC-0, outside the sealed packs: `*.manifest.tsv`
+/// ([`MvcManifest`]) and `*.extractions.tsv` ([`TwoKeyExtraction`] rows, each two in a row being one two-key pair).
+pub const RECORDS_DIR: &str = "data/mvc0-manifest";
 
 const MANIFEST_SCHEMA: &str = "fchem.tripwire-manifest.v1";
 
@@ -111,6 +123,14 @@ fn bad_manifest(why: String) -> Refusal {
         Rule::EmitGrammar,
         format!("tripwire manifest: {why}"),
         "supply a canonical fchem.tripwire-manifest.v1 file with non-blank tab-free fields",
+    )
+}
+
+fn bad_record(why: String) -> Refusal {
+    Refusal::new(
+        Rule::EmitGrammar,
+        format!("{RECORDS_DIR}: {why}"),
+        "rewrite the MVC rows against the current SEAL, and give each two-key pair its two readings in a row",
     )
 }
 
@@ -307,10 +327,10 @@ impl TripwireManifest {
         format!("b3:{}", b3_hex(&b3(self.encode().as_bytes())))
     }
 
-    /// Scan the live workspace `data/chemdb/` partition into a fail-closed month-4 `TripwireManifest`
-    /// (`BD-124.04`). Every pack without a committed month-2 audit record (`audit_m2.tsv`) or
-    /// two-key resolution record (`two_key.tsv`) is recorded fail-closed (`Unaudited` / `Unadmitted`)
-    /// per §34.1 and §34.7.
+    /// The month-4 manifest of a workspace's sealed `data/chemdb/` and the records in [`RECORDS_DIR`] (`BD-124.04`).
+    /// A claim that those records do not admit is listed as `Unadmitted` and `Unaudited`, and never counts (§34.1,
+    /// §34.7). Nothing in a pack directory can admit its own claims. A record that admits a claim its pack does not
+    /// have refuses, so no evidence is lost to a misspelt claim id.
     pub fn scan_workspace_chemdb(workspace_root: &Path) -> Result<Self> {
         let chemdb = workspace_root.join("data/chemdb");
         if !chemdb.is_dir() {
@@ -320,118 +340,116 @@ impl TripwireManifest {
                 "point --root at a workspace containing data/chemdb/",
             ));
         }
-        let mut pack_dirs: Vec<_> = std::fs::read_dir(&chemdb)
-            .map_err(|e| Refusal::io("read data/chemdb", &e))?
-            .filter_map(|e| e.ok().map(|x| x.path()))
-            .filter(|p| p.is_dir() && p.join("properties.tsv").is_file() && p.join("manifest.tsv").is_file())
-            .collect();
-        pack_dirs.sort();
+        let corpus = SealedCorpus::scan(&chemdb, Partition::Root)?;
+        corpus.check_seal_file()?;
+        let mut records = admitted_claims(workspace_root, &corpus)?;
 
         let mut manifest = Self::new("month4-mvc0-data-chemdb");
-        for dir in pack_dirs {
-            let dirname = dir
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("unknown");
-            let pack_id = PackId::parse(dirname)?;
-            let props = std::fs::read_to_string(dir.join("properties.tsv"))
-                .map_err(|e| Refusal::io("read properties.tsv", &e))?;
-            let rights_txt = std::fs::read_to_string(dir.join("rights_ext.tsv"))
-                .unwrap_or_default();
-            let sidecar_txt = std::fs::read_to_string(dir.join("sidecar.tsv"))
-                .unwrap_or_default();
-
-            let tier = rights_txt
-                .lines()
-                .find_map(|l| l.strip_prefix("tier\t"))
-                .and_then(parse_tier)
-                .unwrap_or(LicenseTier::QuarantinedNoRedistribute);
-            let origin = if sidecar_txt.lines().any(|l| l == "origin\tMeasured") {
-                ItemOrigin::Measured
-            } else {
-                ItemOrigin::Computed
-            };
-            // Fail-closed: unless a committed two-key curation & month-2 audit file sit inside the pack,
-            // items stay Unadmitted / Unaudited (§34.1, §34.7, BD-124.01).
-            let curation = if dir.join("two_key.tsv").is_file() {
-                CurationStatus::AdmittedTwoKey {
-                    resolution_id: format!("two-key:{dirname}"),
-                }
-            } else {
-                CurationStatus::Unadmitted
-            };
-            let audit = if dir.join("audit_m2.tsv").is_file() {
-                AuditStatus::Audited {
-                    target_class: TargetClass::IndependentEndpoint,
-                    dependence_group: format!("grp:{dirname}"),
-                }
-            } else {
-                AuditStatus::Unaudited
-            };
-
-            if pack_id.family() == "pcm" {
-                let has_dsc = props.contains("DSC") || props.contains("_dsc");
-                let has_contact_or_eff = props.contains("effusivity")
-                    || props.contains("contact_cooling")
-                    || props.contains("HotDisk")
-                    || props.contains("KD2_Pro");
-                manifest.pcm_benchmarks.push(PcmBenchmarkItem {
-                    item_id: format!("pcm:{dirname}"),
-                    pack_id: pack_id.clone(),
-                    measurement_event_id: format!("event:{dirname}"),
-                    tier,
-                    origin,
-                    curation: curation.clone(),
-                    audit: audit.clone(),
-                    has_dsc,
-                    has_contact_or_effusivity: has_contact_or_eff,
-                });
+        // The benchmark that first reported each event. A later pack with the same event is a reprint of it.
+        let mut reported: BTreeMap<String, String> = BTreeMap::new();
+        for (pack_id, pack) in &corpus.packs {
+            if pack.composite.kind != PackKind::MaterialTsvV1 {
+                continue;
             }
+            let props = std::fs::read_to_string(pack.dir.join(SOURCE_FILE))
+                .map_err(|e| Refusal::io("read properties.tsv", &e))?;
+            let origin = match pack.composite.origin {
+                OriginClass::Measured => ItemOrigin::Measured,
+                _ => ItemOrigin::Computed,
+            };
 
-            // Parse observation -> (formulation, protocol) and scalar/uncertainty rows for formulation items.
-            let mut obs_map: BTreeMap<String, (String, String)> = BTreeMap::new();
-            let mut claim_obs: BTreeMap<String, (String, String)> = BTreeMap::new();
-            let mut claim_unc: BTreeMap<String, UncertaintyStatus> = BTreeMap::new();
+            let mut observations = BTreeMap::new();
+            let mut scalars = Vec::new();
+            let mut stated = BTreeSet::new();
             for line in props.lines() {
-                let c: Vec<&str> = line.split('\t').collect();
-                match c.first().copied() {
-                    Some("observation") if c.len() >= 4 => {
-                        obs_map.insert(c[1].to_owned(), (c[2].to_owned(), c[3].to_owned()));
+                match line.split('\t').collect::<Vec<_>>()[..] {
+                    ["observation", id, specimen, method, ..] => {
+                        observations.insert(id, (specimen, method));
                     }
-                    Some("scalar") if c.len() >= 4 => {
-                        claim_obs.insert(c[1].to_owned(), (c[2].to_owned(), c[3].to_owned()));
+                    ["scalar", claim, observation, property, ..] => {
+                        scalars.push((claim, observation, property));
                     }
-                    Some("uncertainty") if c.len() >= 3 => {
-                        let st = if c[2] == "unstated" {
-                            UncertaintyStatus::Unstated
-                        } else {
-                            UncertaintyStatus::Stated
-                        };
-                        claim_unc.insert(c[1].to_owned(), st);
+                    ["uncertainty", claim, kind, ..] if kind != "unstated" => {
+                        stated.insert(claim);
                     }
                     _ => {}
                 }
             }
-            for (claim_id, (obs_id, prop_key)) in claim_obs {
-                if let Some((formulation_id, proto)) = obs_map.get(&obs_id) {
-                    let unc = claim_unc
-                        .get(&claim_id)
-                        .copied()
-                        .unwrap_or(UncertaintyStatus::Unstated);
-                    manifest.formulations.push(FormulationItem {
-                        item_id: format!("{dirname}:{claim_id}"),
-                        formulation_id: formulation_id.clone(),
-                        pack_id: pack_id.clone(),
-                        measurement_event_id: format!("event:{dirname}:{obs_id}:{prop_key}"),
-                        polymer_family: pack_id.family().to_owned(),
-                        protocol_key: format!("{proto}::{prop_key}"),
-                        tier,
-                        origin,
-                        curation: curation.clone(),
-                        audit: audit.clone(),
-                        uncertainty: unc,
+
+            let mut claims = Vec::new();
+            for (claim, observation, property) in scalars {
+                let Some(&(specimen, method)) = observations.get(observation) else {
+                    continue;
+                };
+                let record = records
+                    .remove(&(pack_id.clone(), claim.to_owned()))
+                    .unwrap_or_else(|| {
+                        ClaimRecord::missing(format!("event:{pack_id}:{observation}:{property}"))
                     });
+                let contact = CONTACT_KEYS.contains(&property);
+                claims.push((is_dsc(method, property), contact, record.clone()));
+                manifest.formulations.push(FormulationItem {
+                    item_id: format!("{pack_id}:{claim}"),
+                    formulation_id: specimen.to_owned(),
+                    pack_id: pack_id.clone(),
+                    measurement_event_id: record.event,
+                    polymer_family: pack_id.family().to_owned(),
+                    protocol_key: format!("{method}::{property}"),
+                    tier: pack.rights.tier,
+                    origin,
+                    curation: record.curation,
+                    audit: record.audit,
+                    uncertainty: if stated.contains(claim) {
+                        UncertaintyStatus::Stated
+                    } else {
+                        UncertaintyStatus::Unstated
+                    },
+                });
+            }
+
+            if let Some((_, claim)) = records.keys().find(|(p, _)| p == pack_id) {
+                return Err(bad_record(format!(
+                    "the MVC row {pack_id} {claim} names a claim the pack does not have"
+                )));
+            }
+
+            if pack_id.family() == "pcm" {
+                // A benchmark rests on the pack's admitted claims alone. A pack that has none is listed with all of
+                // its claims, unadmitted.
+                let admits = |(_, _, r): &(bool, bool, ClaimRecord)| is_audited_primary(&r.audit);
+                let admitted = claims.iter().any(admits);
+                if admitted {
+                    claims.retain(admits);
                 }
+                let events: BTreeSet<&String> = claims.iter().map(|(_, _, r)| &r.event).collect();
+                let benchmark = events
+                    .iter()
+                    .find_map(|e| reported.get(*e))
+                    .or_else(|| events.first().copied())
+                    .cloned()
+                    .unwrap_or_else(|| format!("event:{pack_id}"));
+                if admitted {
+                    for event in events {
+                        reported
+                            .entry(event.clone())
+                            .or_insert_with(|| benchmark.clone());
+                    }
+                }
+                let first = claims.first().map_or_else(
+                    || ClaimRecord::missing(benchmark.clone()),
+                    |(_, _, r)| r.clone(),
+                );
+                manifest.pcm_benchmarks.push(PcmBenchmarkItem {
+                    item_id: format!("pcm:{pack_id}"),
+                    pack_id: pack_id.clone(),
+                    measurement_event_id: benchmark,
+                    tier: pack.rights.tier,
+                    origin,
+                    curation: first.curation,
+                    audit: first.audit,
+                    has_dsc: claims.iter().any(|(dsc, _, _)| *dsc),
+                    has_contact_or_effusivity: claims.iter().any(|(_, contact, _)| *contact),
+                });
             }
         }
         Ok(manifest)
@@ -462,6 +480,116 @@ pub struct TripwireCounts {
     pub excluded: Vec<ExcludedItem>,
 }
 
+/// What the committed records say of one claim: its physical event, its two-key pair and its audited target class.
+#[derive(Clone)]
+struct ClaimRecord {
+    event: String,
+    curation: CurationStatus,
+    audit: AuditStatus,
+}
+
+impl ClaimRecord {
+    /// A claim without records, under a name of its own for the event.
+    fn missing(event: String) -> Self {
+        Self {
+            event,
+            curation: CurationStatus::Unadmitted,
+            audit: AuditStatus::Unaudited,
+        }
+    }
+}
+
+/// The claims the records in [`RECORDS_DIR`] admit. An MVC row admits its claim only if its reported occurrence is a
+/// reading of a committed two-key pair on which both curators agree, with the same event and target class. The
+/// occurrence id hashes the pair, so neither can be swapped for another. A missing directory admits nothing.
+fn admitted_claims(
+    workspace_root: &Path,
+    corpus: &SealedCorpus,
+) -> Result<BTreeMap<(PackId, String), ClaimRecord>> {
+    let list = |e: std::io::Error| Refusal::io(&format!("list {RECORDS_DIR}"), &e);
+    let mut files: Vec<PathBuf> = match std::fs::read_dir(workspace_root.join(RECORDS_DIR)) {
+        Ok(entries) => entries
+            .map(|e| e.map(|e| e.path()))
+            .collect::<std::io::Result<_>>()
+            .map_err(list)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(list(e)),
+    };
+    files.sort();
+
+    let mut manifest = MvcManifest::new();
+    let mut agreed = BTreeMap::new();
+    for path in &files {
+        let name = path.to_string_lossy();
+        let read =
+            || std::fs::read_to_string(path).map_err(|e| Refusal::io(&format!("read {name}"), &e));
+        if name.ends_with(".manifest.tsv") {
+            for row in MvcManifest::decode(&read()?)?.rows() {
+                manifest.push(row.clone())?;
+            }
+        } else if name.ends_with(".extractions.tsv") {
+            let readings = read()?
+                .split_inclusive('\n')
+                .map(TwoKeyExtraction::parse)
+                .collect::<Result<Vec<_>>>()?;
+            for two in readings.chunks(2) {
+                let [a, b] = two else {
+                    return Err(bad_record(format!(
+                        "{name}: the last reading has no second reading"
+                    )));
+                };
+                let pair = Pair::new(a, b)?;
+                for occurrence in pair.agreed_occurrences()?.into_iter().flatten() {
+                    agreed.insert(occurrence.display(), (pair.digest(), a.clone()));
+                }
+            }
+        }
+    }
+
+    let mut admitted = BTreeMap::new();
+    for row in manifest.rows() {
+        let pack = corpus.resolve(row.pack_id.as_str())?;
+        if row.seal_digest != corpus.digest || row.tier != pack.rights.tier {
+            return Err(bad_record(format!(
+                "the MVC row {} {} was written against another seal or licence tier",
+                row.pack_id, row.claim_id
+            )));
+        }
+        let Some(TypedRoot::ReportedEvent { event, occurrence }) = &row.typed_root else {
+            continue;
+        };
+        let Some((digest, reading)) = agreed
+            .get(occurrence)
+            .filter(|(_, r)| r.event.id().display() == *event && r.target == row.target)
+        else {
+            continue;
+        };
+        admitted.insert(
+            (row.pack_id.clone(), row.claim_id.clone()),
+            ClaimRecord {
+                event: event.clone(),
+                curation: CurationStatus::AdmittedTwoKey {
+                    resolution_id: format!("b3:{}", hex(digest)),
+                },
+                audit: AuditStatus::Audited {
+                    target_class: row.target.clone(),
+                    // Every measurement one work first reported depends on that work.
+                    dependence_group: reading.event.lineage().display(),
+                },
+            },
+        );
+    }
+    Ok(admitted)
+}
+
+/// Whether a claim is a DSC measurement, by its property key or its observation's method.
+fn is_dsc(method: &str, property: &str) -> bool {
+    method
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .chain(property.split('_'))
+        .any(|word| word.eq_ignore_ascii_case("dsc"))
+}
+
 fn is_rights_cleared(tier: LicenseTier) -> bool {
     !matches!(tier, LicenseTier::QuarantinedNoRedistribute)
 }
@@ -477,6 +605,38 @@ fn is_audited_primary(audit: &AuditStatus) -> bool {
     )
 }
 
+/// Number the formulations of `items`. One event is one measurement of one specimen, so labels that report the same
+/// event name the same formulation, whatever the row order.
+fn distinct_formulations<'a>(items: &[&'a FormulationItem]) -> BTreeMap<(&'a str, &'a str), usize> {
+    fn root(parent: &[usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            i = parent[i];
+        }
+        i
+    }
+    let mut parent = Vec::new();
+    let mut labels = BTreeMap::new();
+    let mut events = BTreeMap::new();
+    for item in items {
+        let new = parent.len();
+        let label = *labels
+            .entry((item.polymer_family.as_str(), item.formulation_id.as_str()))
+            .or_insert(new);
+        if label == new {
+            parent.push(new);
+        }
+        let first = *events
+            .entry(item.measurement_event_id.as_str())
+            .or_insert(label);
+        let (a, b) = (root(&parent, label), root(&parent, first));
+        parent[a.max(b)] = a.min(b);
+    }
+    labels
+        .into_iter()
+        .map(|(key, i)| (key, root(&parent, i)))
+        .collect()
+}
+
 /// Count admitted PCM coupon benchmarks (a) and matched formulation-level pairs (b) fail-closed
 /// (`BD-124.01`; §33, §34.1, §34.7, §50.1 G-DATA-18, R1P-095, NL-01, NL-05).
 #[must_use]
@@ -485,7 +645,9 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
     let mut excluded = Vec::new();
 
     // (a) Admitted PCM coupon benchmarks.
-    for item in &manifest.pcm_benchmarks {
+    let mut benchmarks: Vec<_> = manifest.pcm_benchmarks.iter().collect();
+    benchmarks.sort_by(|a, b| a.item_id.cmp(&b.item_id));
+    for item in benchmarks {
         if item.origin != ItemOrigin::Measured {
             excluded.push(ExcludedItem {
                 item_id: item.item_id.clone(),
@@ -543,12 +705,13 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
 
     // (b) Matched formulation-level evidence items (R1P-095):
     // two admitted measured formulations in one polymer family measured under one protocol key with
-    // stated measurement uncertainty (deduplicated by formulation_id & measurement_event_id).
-    // Map (polymer_family, protocol_key) -> set of (formulation_id, measurement_event_id).
-    let mut groups: BTreeMap<(String, String), BTreeMap<String, String>> = BTreeMap::new();
-    let mut seen_events: BTreeSet<(String, String, String)> = BTreeSet::new();
+    // stated measurement uncertainty.
+    let mut admitted = Vec::new();
+    let mut seen_events = BTreeSet::new();
 
-    for item in &manifest.formulations {
+    let mut formulations: Vec<_> = manifest.formulations.iter().collect();
+    formulations.sort_by(|a, b| a.item_id.cmp(&b.item_id));
+    for item in formulations {
         if item.origin != ItemOrigin::Measured {
             excluded.push(ExcludedItem {
                 item_id: item.item_id.clone(),
@@ -589,12 +752,12 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
             });
             continue;
         }
-        let ev_key = (
-            item.polymer_family.clone(),
-            item.protocol_key.clone(),
-            item.measurement_event_id.clone(),
-        );
-        if !seen_events.insert(ev_key) {
+        admitted.push(item);
+        if !seen_events.insert((
+            &item.polymer_family,
+            &item.protocol_key,
+            &item.measurement_event_id,
+        )) {
             excluded.push(ExcludedItem {
                 item_id: item.item_id.clone(),
                 kind: "formulation",
@@ -603,15 +766,17 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
                     item.measurement_event_id, item.polymer_family, item.protocol_key
                 ),
             });
-            continue;
         }
-        groups
-            .entry((item.polymer_family.clone(), item.protocol_key.clone()))
-            .or_default()
-            .entry(item.formulation_id.clone())
-            .or_insert_with(|| item.measurement_event_id.clone());
     }
 
+    let distinct = distinct_formulations(&admitted);
+    let mut groups: BTreeMap<(&str, &str), BTreeSet<usize>> = BTreeMap::new();
+    for item in &admitted {
+        groups
+            .entry((item.polymer_family.as_str(), item.protocol_key.as_str()))
+            .or_default()
+            .insert(distinct[&(item.polymer_family.as_str(), item.formulation_id.as_str())]);
+    }
     let mut matched_pairs = 0usize;
     for forms in groups.values() {
         let k = forms.len();

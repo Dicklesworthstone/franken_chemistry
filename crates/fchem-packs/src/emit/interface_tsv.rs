@@ -12,6 +12,9 @@ use std::collections::BTreeMap;
 /// Interface TSV source file written beside `manifest.tsv` and `properties.tsv`.
 pub const INTERFACE_FILE: &str = "interface.tsv";
 
+/// How `interface.tsv` writes a context without a third body.
+const NO_THIRD_BODY: &str = "-";
+
 /// Uncompiled interface-system pack specification.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfacePackSpec {
@@ -59,6 +62,12 @@ fn validate_context(c: &SystemContext) -> Result<()> {
     clean_field(&c.medium, "context.medium")?;
     if let Some(tb) = &c.third_body {
         clean_field(tb, "context.third_body")?;
+        if tb == NO_THIRD_BODY {
+            return Err(grammar(
+                "context.third_body",
+                "a third body named \"-\" would read back as no third body",
+            ));
+        }
     }
     clean_field(&c.environment, "context.environment")?;
     clean_field(&c.history, "context.history")?;
@@ -87,7 +96,7 @@ pub fn write(spec: &InterfacePackSpec) -> Result<TsvFiles> {
     iface.push_str(&format!(
         "context\t{}\t{}\t{}\t{}\n",
         spec.context.medium,
-        spec.context.third_body.as_deref().unwrap_or("-"),
+        spec.context.third_body.as_deref().unwrap_or(NO_THIRD_BODY),
         spec.context.environment,
         spec.context.history,
     ));
@@ -149,7 +158,7 @@ pub fn parse_interface_tsv(bytes: &[u8]) -> Result<(SurfaceSpec, SurfaceSpec, Sy
                         format!("line {lineno}: context expects 5 tab-separated columns, got {}", cols.len()),
                     ));
                 }
-                let third_body = if cols[2] == "-" {
+                let third_body = if cols[2] == NO_THIRD_BODY {
                     None
                 } else {
                     Some(clean_field(cols[2], "context.third_body")?)

@@ -765,7 +765,43 @@ fn tripwire_count(args: &Args) -> Result<()> {
     Ok(())
 }
 
+/// `--out` may not lie in a pack or in a sealed partition, this pack's or another's. `LOSS_REPORT` there is a file that
+/// its COMPOSITE or SEAL does not list, and the next scan refuses the whole partition.
+fn refuse_inside_a_pack(out: &Path) -> Result<()> {
+    let existing = out
+        .ancestors()
+        .find(|p| p.exists())
+        .unwrap_or(Path::new("."));
+    let real = existing.canonicalize().map_err(|e| {
+        Refusal::new(
+            fchem_packs::Rule::Io,
+            format!("resolve --out {}: {e}", out.display()),
+            "supply a readable --out directory",
+        )
+    })?;
+    let inside = real.ancestors().find(|dir| {
+        dir.join(fchem_packs::pack::COMPOSITE_FILE).exists()
+            || dir.join(fchem_packs::seal::SEAL_FILE).exists()
+    });
+    let Some(dir) = inside else {
+        return Ok(());
+    };
+    Err(Refusal::new(
+        fchem_packs::Rule::CorpusLayout,
+        format!(
+            "--out {} is inside the pack or partition {}",
+            out.display(),
+            dir.display()
+        ),
+        "write LOSS_REPORT to a directory outside every pack and partition",
+    ))
+}
+
 fn downgrade_cmd(args: &Args, pack_dir: &str) -> Result<()> {
+    let out = args.value("out").map(Path::new);
+    if let Some(out) = out {
+        refuse_inside_a_pack(out)?;
+    }
     let strip: Vec<&str> = args
         .value("strip")
         .map(|s| s.split(',').map(str::trim).filter(|x| !x.is_empty()).collect())
@@ -776,8 +812,7 @@ fn downgrade_cmd(args: &Args, pack_dir: &str) -> Result<()> {
         args.value("to-schema"),
     )?;
     let encoded = view.encode();
-    if let Some(out_dir) = args.value("out") {
-        let out_path = Path::new(out_dir);
+    if let Some(out_path) = out {
         std::fs::create_dir_all(out_path).map_err(|e| {
             Refusal::new(
                 fchem_packs::Rule::CorpusLayout,
@@ -785,6 +820,8 @@ fn downgrade_cmd(args: &Args, pack_dir: &str) -> Result<()> {
                 "supply a writable --out directory",
             )
         })?;
+        // Again, now that the directory exists and its real path is known.
+        refuse_inside_a_pack(out_path)?;
         std::fs::write(out_path.join("LOSS_REPORT"), encoded.as_bytes()).map_err(|e| {
             Refusal::new(
                 fchem_packs::Rule::CorpusLayout,

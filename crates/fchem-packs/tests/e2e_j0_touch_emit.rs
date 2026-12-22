@@ -18,7 +18,8 @@ use fchem_packs::identity::{ChainRoot, DependenceGroupId, MeasurementModelRef, R
 use fchem_packs::import::FRANKENSIM_REV;
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{
-    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt, RootKind,
+    ChainRoot as Nl05Root, ClaimSelector, ProvenanceChain as Nl05Chain, ProvenanceExt,
+    ProvenanceStep, RootKind, StepKind,
 };
 use fchem_packs::pack::{PackId, PackKind, PackRole, RightsExt};
 use fchem_packs::rights::types::{
@@ -188,7 +189,8 @@ fn build_card_material(pack_id: &str, specimen: &str, prop: &str, value: f64, di
     }
 }
 
-fn lab_provenance() -> Extension {
+/// A lab-rooted chain for every claim, acquired as `record` states.
+fn lab_provenance(record: [u8; 32]) -> Extension {
     let ext = ProvenanceExt {
         chains: vec![Nl05Chain {
             claims: ClaimSelector::Every,
@@ -197,7 +199,11 @@ fn lab_provenance() -> Extension {
                 record: [0x1a; 32],
             }),
             root_label: "fixture root".to_owned(),
-            steps: Vec::new(),
+            steps: vec![ProvenanceStep {
+                kind: StepKind::Acquisition,
+                record,
+                label: "journey ingredients".to_owned(),
+            }],
         }],
     };
     Extension {
@@ -223,8 +229,11 @@ fn run_once(ws_tag: &str) -> Vec<String> {
     let pcm_id = PackId::parse("fchem-pcm-j0-touch-gf02a").unwrap();
     let mat_id = PackId::parse("fchem-matrix-j0-touch-pad").unwrap();
 
+    // The record permits facts only, so the packs are sealed as T-FACTS.
+    let rights = make_rights("r-j0-touch", &[Purpose::Retain, Purpose::Compute]);
+
     // Emit each card ONCE (destination-free!).
-    let pcm_pack = emit_agnostic(&AgnosticEmitRequest {
+    let pcm_req = AgnosticEmitRequest {
         pack_id: pcm_id.clone(),
         family: PackKind::MaterialTsvV1,
         payload: FamilyPayload::Material {
@@ -239,7 +248,7 @@ fn run_once(ws_tag: &str) -> Vec<String> {
             declared_size_bytes: None,
         },
         licence: RightsExt {
-            tier: LicenseTier::OpenRedistributable,
+            tier: LicenseTier::AttributedFactsBounded,
             licence: "CC-BY-4.0".to_owned(),
             licence_map: None,
             resolution: "applied".to_owned(),
@@ -247,16 +256,16 @@ fn run_once(ws_tag: &str) -> Vec<String> {
         origin: measured_origin("j0-pcm"),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: b3(&pcm_card_bytes),
+        rights_id: rights.id.clone(),
         provenance: vec![b3(&ingredients_bytes)],
         supersedes: None,
-        extensions: vec![lab_provenance()],
+        extensions: vec![lab_provenance(b3(&ingredients_bytes))],
         required_axes: vec!["temperature".to_owned()],
         present_axes: vec!["temperature".to_owned()],
         input_selection: Some("j-a-01:known-answer:pcm".to_owned()),
         mandatory_extensions_upstream_homed: true,
-    })
-    .expect("emit J0-touch PCM card once");
+    };
+    let pcm_pack = emit_agnostic(&pcm_req).expect("emit J0-touch PCM card once");
 
     let matrix_pack = emit_agnostic(&AgnosticEmitRequest {
         pack_id: mat_id.clone(),
@@ -273,7 +282,7 @@ fn run_once(ws_tag: &str) -> Vec<String> {
             declared_size_bytes: None,
         },
         licence: RightsExt {
-            tier: LicenseTier::OpenRedistributable,
+            tier: LicenseTier::AttributedFactsBounded,
             licence: "CC-BY-4.0".to_owned(),
             licence_map: None,
             resolution: "applied".to_owned(),
@@ -281,10 +290,10 @@ fn run_once(ws_tag: &str) -> Vec<String> {
         origin: measured_origin("j0-matrix"),
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: b3(&matrix_card_bytes),
+        rights_id: rights.id.clone(),
         provenance: vec![b3(&ingredients_bytes)],
         supersedes: None,
-        extensions: vec![lab_provenance()],
+        extensions: vec![lab_provenance(b3(&ingredients_bytes))],
         required_axes: vec!["temperature".to_owned()],
         present_axes: vec!["temperature".to_owned()],
         input_selection: Some("j-a-01:known-answer:matrix".to_owned()),
@@ -293,7 +302,6 @@ fn run_once(ws_tag: &str) -> Vec<String> {
     .expect("emit J0-touch matrix card once");
 
     let ws = scratch_dir(ws_tag);
-    let rights = make_rights("r-j0-touch", &[Purpose::Retain, Purpose::Compute]);
     let dests = [
         StorageDestination::Chemdb,
         StorageDestination::ChemdbModels,
@@ -389,7 +397,13 @@ fn run_once(ws_tag: &str) -> Vec<String> {
     );
 
     // (b) Wrong-purpose rights record (Compute only, no Retain) refuses Chemdb with FCHEM-DATA-RIGHTS-PURPOSE.
+    // The pack is emitted under that same record, so the refusal is the purpose's and not the record's.
     let compute_only = make_rights("r-compute-only", &[Purpose::Compute]);
+    let compute_only_pack = emit_agnostic(&AgnosticEmitRequest {
+        rights_id: compute_only.id.clone(),
+        ..pcm_req.clone()
+    })
+    .expect("the card emits under any rights record");
     let ok_chain = obs_chain("wrong-purpose", true);
     let wp_ctx = DestinationPlacementContext {
         chain: &ok_chain,
@@ -402,7 +416,7 @@ fn run_once(ws_tag: &str) -> Vec<String> {
         is_inferred_record: false,
     };
     assert_eq!(
-        place_to_destination(&pcm_pack, &wp_ctx, &ws, &StorageDestination::Chemdb)
+        place_to_destination(&compute_only_pack, &wp_ctx, &ws, &StorageDestination::Chemdb)
             .unwrap_err()
             .code(),
         Some("FCHEM-DATA-RIGHTS-PURPOSE")
@@ -435,7 +449,7 @@ fn run_once(ws_tag: &str) -> Vec<String> {
         },
         role: PackRole::Observation,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: [1u8; 32],
+        rights_id: rights.id.clone(),
         provenance: Vec::new(),
         supersedes: None,
         extensions: Vec::new(),

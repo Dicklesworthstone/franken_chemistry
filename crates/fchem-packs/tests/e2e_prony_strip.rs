@@ -13,10 +13,15 @@ use fchem_packs::emit::constitutive::{
 };
 use fchem_packs::emit::material_tsv::PackHeader;
 use fchem_packs::licence::LicenseTier;
+use fchem_packs::lint::nl05::{
+    ChainRoot, ClaimSelector, ProvenanceChain, ProvenanceExt, ProvenanceStep, RootKind, StepKind,
+};
 use fchem_packs::pack::composite::{PackUse, downgrade_pack_dir, verify_composite_for_use};
 use fchem_packs::pack::{COMPOSITE_FILE, PackId, PackKind, PackRole, RightsExt};
 use fchem_packs::refusal::Rule;
+use fchem_packs::rights::types::RightsRecordId;
 use fs_blake3::hash_bytes;
+use fs_matdb::InitialStatePolicy;
 use fs_qty::Dims;
 use std::time::Instant;
 use support::{Line, b3, b3_of, emit, fchem_pack, json_str, scratch};
@@ -31,9 +36,11 @@ fn emit_prony_with_covariance(pack_id: &str) -> fchem_packs::emit::agnostic::Agn
             redistribution_terms: "CC-BY-4.0".to_owned(),
         },
         models: vec![ModelCardSpec {
+            id: "prony-dma-coating-fixture".to_owned(),
             law_id: "prony-viscoelastic-gf01".to_owned(),
             law_version: 1,
             state_schema_version: 0,
+            initial_state: InitialStatePolicy::ZeroInternalState,
             parameters: vec![
                 ModelParamSpec {
                     name: "e_inf".to_owned(),
@@ -57,7 +64,6 @@ fn emit_prony_with_covariance(pack_id: &str) -> fchem_packs::emit::agnostic::Agn
                 unit: "K".to_owned(),
                 dims: Dims([0, 0, 0, 1, 0, 0]),
             }],
-            source_label: "prony-dma-coating-fixture".to_owned(),
             licence: "CC-BY-4.0".to_owned(),
         }],
     };
@@ -66,6 +72,22 @@ fn emit_prony_with_covariance(pack_id: &str) -> fchem_packs::emit::agnostic::Agn
         by: ModelSource::Rung(RungId::from_full_bytes(h)),
         run: RunReceiptRef::from_full_bytes(hash_bytes(&h).0),
         calibration_set: CalibrationSplitRef::from_full_bytes(hash_bytes(&[h[0]; 32]).0),
+    };
+    let fit = hash_bytes(b"bd556-07-prov").0;
+    let provenance = ProvenanceExt {
+        chains: vec![ProvenanceChain {
+            claims: ClaimSelector::Every,
+            root: Some(ChainRoot {
+                kind: RootKind::LabAcquisition,
+                record: hash_bytes(b"bd556-07-raw").0,
+            }),
+            root_label: "fixture DMA trace".to_owned(),
+            steps: vec![ProvenanceStep {
+                kind: StepKind::FitReceipt,
+                record: fit,
+                label: "fixture Prony fit".to_owned(),
+            }],
+        }],
     };
     let req = AgnosticEmitRequest {
         pack_id: pid,
@@ -80,10 +102,15 @@ fn emit_prony_with_covariance(pack_id: &str) -> fchem_packs::emit::agnostic::Agn
         origin,
         role: PackRole::CalibratedModel,
         consumer: "fchem-protocol".to_owned(),
-        rights_id: hash_bytes(b"bd556-07-rights").0,
-        provenance: vec![hash_bytes(b"bd556-07-prov").0],
+        rights_id: RightsRecordId::parse(b3(b"bd556-07-rights")).unwrap(),
+        provenance: vec![fit],
         supersedes: None,
         extensions: vec![
+            Extension {
+                name: "provenance_ext".to_owned(),
+                schema: ProvenanceExt::SCHEMA.to_owned(),
+                bytes: provenance.encode().into_bytes(),
+            },
             Extension {
                 name: "uncertainty_ext".to_owned(),
                 schema: "fchem.uncertainty-ext.v1".to_owned(),
