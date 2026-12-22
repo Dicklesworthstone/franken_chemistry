@@ -198,4 +198,47 @@ mod tests {
             assert_eq!(effective_passes(&checks), 1);
         }
     }
+
+    /// Kills `CheckFingerprint::encode -> ()` (46), `disjoint`'s `name == n || hash == h -> &&` (64),
+    /// and `effective_passes::search`'s `&rest[i + 1..] -> &rest[i * 1..]` (80).
+    #[test]
+    fn encode_disjoint_half_matches_and_empty_dependency_search_are_pinned() {
+        let def = Definition::MolarMass {
+            formula: "H2O".into(),
+            unit: GramPerMole,
+        };
+        let checks = record(&def, &water());
+        let (kver, second) = (checks[0], checks[1]);
+
+        let mut e1 = Encoder::new();
+        kver.encode(&mut e1);
+        let b1 = e1.finish();
+        let mut e2 = Encoder::new();
+        second.encode(&mut e2);
+        let b2 = e2.finish();
+        assert!(!b1.is_empty());
+        assert_ne!(b1, b2);
+
+        // Same crate name with different hash, and different crate name with same hash, must both conflict (64).
+        let same_name_diff_hash = CheckFingerprint {
+            code: &[("fchem-elements", "0000000000000000")],
+            ..second
+        };
+        let diff_name_same_hash = CheckFingerprint {
+            code: &[("renamed-elements", ELEMENTS.1)],
+            ..second
+        };
+        assert_eq!(effective_passes(&[kver, same_name_diff_hash]), 1);
+        assert_eq!(effective_passes(&[kver, diff_name_same_hash]), 1);
+
+        // Empty-dependency check in a 1-element slice must terminate and count as 1 pass (80: i+1 -> i*1 recurses infinitely).
+        let empty = CheckFingerprint {
+            checker: "empty-dep",
+            code: &[],
+            tables: &[],
+            toolchain: "t",
+            outcome: CheckOutcome::Passed,
+        };
+        assert_eq!(effective_passes(&[empty]), 1);
+    }
 }

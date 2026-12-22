@@ -297,3 +297,42 @@ fn a_factor_near_zero_is_rounded_down() {
     }
     assert!(naive_inflated > 100, "the unrounded factor must exceed the exact one somewhere: {naive_inflated}");
 }
+
+/// FW-68.04: exercise `EProcess::e_value` and `EProcess::max_e_value` with honest bounds and
+/// planted-wrong-output detection (supremum must stay conservative and monotone across losses).
+#[test]
+fn fw_68_04_e_value_and_max_e_value_track_conservative_supremum_and_refuse_planted_drop() {
+    let mut ep = EProcess::new(6804, AlternativeSide::Upper { p0: 0.25 }).unwrap();
+    let e0 = ep.e_value();
+    let m0 = ep.max_e_value();
+    assert!(e0 > 0.0 && e0 <= 1.0, "initial conservative e_value={e0}");
+    assert_eq!(e0.to_bits(), m0.to_bits());
+
+    // Step 1: winning observation (X = 1.0) raises both current and supremum E-value.
+    let tok1 = ep.commit_bet(group(101), 2.0).unwrap();
+    ep.observe(tok1, 1.0).unwrap();
+    let e1 = ep.e_value();
+    let m1 = ep.max_e_value();
+    let exact_e1 = ep.log_wealth().exp();
+    assert!(e1 > 2.4 && e1 <= exact_e1, "conservative e1={e1} vs exact={exact_e1}");
+    assert_eq!(e1.to_bits(), m1.to_bits());
+
+    // Step 2: losing observation (X = 0.0) lowers current E-value while max_e_value keeps peak.
+    let tok2 = ep.commit_bet(group(102), 2.0).unwrap();
+    ep.observe(tok2, 0.0).unwrap();
+    let e2 = ep.e_value();
+    let m2 = ep.max_e_value();
+    assert!(e2 < e1, "losing step must lower e_value: e2={e2} vs e1={e1}");
+    assert_eq!(m2.to_bits(), m1.to_bits(), "max_e_value must retain historical supremum");
+    assert!(m2 > e2, "supremum must strictly exceed post-loss e_value");
+
+    // Planted wrong outputs must fail the invariant check:
+    let check_monotone_conservative = |e: f64, m: f64, exact_cur: f64| -> bool {
+        e.is_finite() && m.is_finite() && e <= exact_cur && m >= e && m >= m1
+    };
+    assert!(check_monotone_conservative(e2, m2, ep.log_wealth().exp()));
+    // Planted wrong (a): forgetting supremum after loss (reporting m = e2 < m1).
+    assert!(!check_monotone_conservative(e2, e2, ep.log_wealth().exp()));
+    // Planted wrong (b): inflating e_value above exact exp(log_wealth).
+    assert!(!check_monotone_conservative(ep.log_wealth().exp() * 1.001, m2, ep.log_wealth().exp()));
+}

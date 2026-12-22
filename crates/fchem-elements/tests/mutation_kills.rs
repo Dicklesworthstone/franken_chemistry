@@ -8,9 +8,27 @@
 //! Green does NOT prove: that every remaining mutant is killed (the audit's rerun on these files is the evidence), or
 //! anything about a physical sample.
 
+use fchem_elements::codec::bound::DomainId;
+use fchem_elements::codec::properties::{
+    EstimandDeclaration, NumericalSemantics, OperationProperties, Portability, ReplayScope,
+    StochasticEstimand, portability_from_cell,
+};
+use fchem_elements::codec::{
+    Canonical, Decoder, Encoder, Field, Id, IdKind, SourceF64, decode, encode, is_valid_kind,
+};
+use fchem_elements::enclosure::phase_tpd::{Composition, FloryHuggins};
+use fchem_elements::isotope::{
+    AtomKey, BasisKind, IsotopicDeclaration, LabelledCounts, MassBasis, check_predicate,
+    molar_mass_claim,
+};
 use fchem_elements::molar_mass::{MassEnclosure, MolarMassUnit, f64_at_or_above, f64_at_or_below};
-use fchem_elements::table::{AtomicWeightTable, PACK_TEXT};
-use fchem_elements::{Rational, RationalInterval};
+use fchem_elements::nuclide::{self, NUCLIDE_PACK_TEXT, NuclideMassTable};
+use fchem_elements::table::{AtomicWeightTable, IsotopeLabel, PACK_TEXT};
+use fchem_elements::{Element, Rational, RationalInterval, Refusal, RefusalCode};
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 
 fn q(numerator: i128, denominator: i128) -> Rational {
     Rational::new(numerator, denominator).unwrap()
@@ -241,4 +259,460 @@ fn comparisons_of_large_fractions_whose_high_bits_cancel_under_xor() {
     let big_over_small = q(big(1), 7);
     assert!(small_over_big < big_over_small);
     assert!(big_over_small > small_over_big);
+}
+
+/// Kills `Display` mutants on `RefusalCode` and `Refusal` (refusal.rs:91, 118) and `DomainId::as_str` (codec/bound.rs:43).
+#[test]
+fn refusal_display_and_domain_id_as_str_are_pinned() {
+    assert_eq!(RefusalCode::Overflow.to_string(), "FCHEM-NUM-OVERFLOW");
+    assert_eq!(
+        RefusalCode::FormulaSyntax.to_string(),
+        "FCHEM-ID-FORMULA-SYNTAX"
+    );
+    let refusal = Refusal::new(RefusalCode::Overflow, "count overflow", "shrink input");
+    assert_eq!(refusal.to_string(), "FCHEM-NUM-OVERFLOW: count overflow");
+
+    assert_eq!(
+        DomainId::new("  ethanol-298k  ").as_str(),
+        "ethanol-298k"
+    );
+    assert_eq!(DomainId::new("").as_str(), "");
+}
+
+struct AuditProbeKind;
+impl IdKind for AuditProbeKind {
+    const KIND: &'static str = "audit-probe";
+}
+
+/// Kills the `is_valid_kind` max-length boundary (`> 57 -> >= 57`, codec/id.rs:45) and `Id<K>`'s `kind`,
+/// `PartialOrd::partial_cmp`, `Hash`, and `Debug` mutants (codec/id.rs:127, 164, 176, 188).
+#[test]
+fn id_kind_length_boundary_and_id_trait_impls_are_pinned() {
+    assert!(is_valid_kind(&"a".repeat(57)));
+    assert!(!is_valid_kind(&"a".repeat(58)));
+
+    let a: Id<AuditProbeKind> = Id::from_full_bytes([1u8; 32]);
+    let b: Id<AuditProbeKind> = Id::from_full_bytes([2u8; 32]);
+    assert_eq!(a.kind(), "audit-probe");
+    assert_eq!(a.partial_cmp(&b), Some(Ordering::Less));
+    assert_eq!(a.partial_cmp(&a), Some(Ordering::Equal));
+    assert_eq!(b.partial_cmp(&a), Some(Ordering::Greater));
+    assert_eq!(format!("{a:?}"), a.display());
+
+    let hash_of = |id: Id<AuditProbeKind>| {
+        let mut hasher = DefaultHasher::new();
+        id.hash(&mut hasher);
+        hasher.finish()
+    };
+    assert_eq!(hash_of(a), hash_of(Id::from_full_bytes([1u8; 32])));
+    assert_ne!(hash_of(a), hash_of(b));
+}
+
+/// Kills all 15 survivors in `enclosure/phase_tpd.rs`: `Composition::fractions` (50), `FloryHuggins::segments` (82),
+/// all 11 upper-triangular pair-index mutants in `FloryHuggins::chi` (89) via a 4-component mixture with distinct pair
+/// interactions, and both `|| -> &&` validation mutants in `FloryHuggins::tangent_plane_distance` (100).
+#[test]
+fn phase_tpd_four_component_chi_indexing_accessors_and_validation_guards() {
+    let comp4 = Composition::new(vec![q(1, 4), q(1, 4), q(1, 4), q(1, 4)]).unwrap();
+    assert_eq!(comp4.fractions(), &[q(1, 4), q(1, 4), q(1, 4), q(1, 4)]);
+    let comp3 = Composition::new(vec![q(1, 3), q(1, 3), q(1, 3)]).unwrap();
+    let zero_feed = Composition::new(vec![q(0, 1), q(1, 2), q(1, 4), q(1, 4)]).unwrap();
+
+    let segs = [
+        interval(q(1, 1), q(1, 1)),
+        interval(q(2, 1), q(2, 1)),
+        interval(q(3, 1), q(3, 1)),
+        interval(q(4, 1), q(4, 1)),
+    ];
+    let chis = [
+        interval(q(1, 1), q(1, 1)), // (0, 1)
+        interval(q(2, 1), q(2, 1)), // (0, 2)
+        interval(q(3, 1), q(3, 1)), // (0, 3)
+        interval(q(4, 1), q(4, 1)), // (1, 2)
+        interval(q(5, 1), q(5, 1)), // (1, 3)
+        interval(q(6, 1), q(6, 1)), // (2, 3)
+    ];
+    let fh = FloryHuggins::new(&segs, &chis).unwrap();
+    assert_eq!(fh.segments().len(), 4);
+    for (idx, seg) in fh.segments().iter().enumerate() {
+        let want = (idx + 1) as f64;
+        assert!(seg.lo() <= want && seg.hi() >= want);
+    }
+
+    let expected_pairs = [
+        (0, 1, 1.0),
+        (0, 2, 2.0),
+        (0, 3, 3.0),
+        (1, 2, 4.0),
+        (1, 3, 5.0),
+        (2, 3, 6.0),
+    ];
+    for (i, j, want) in expected_pairs {
+        let forward = fh.chi(i, j);
+        let reverse = fh.chi(j, i);
+        assert!(
+            forward.lo() <= want && forward.hi() >= want && (forward.hi() - forward.lo()) < 1e-12,
+            "chi({i},{j}) = [{}, {}] != {want}",
+            forward.lo(),
+            forward.hi()
+        );
+        assert_eq!(forward.lo().to_bits(), reverse.lo().to_bits());
+        assert_eq!(forward.hi().to_bits(), reverse.hi().to_bits());
+    }
+
+    // Honest 4-component control succeeds.
+    assert!(fh.tangent_plane_distance(&comp4, &comp4).is_ok());
+    // Each of the three guard clauses triggers independently when the other two are false.
+    assert_eq!(
+        fh.tangent_plane_distance(&comp3, &comp4).unwrap_err().code,
+        RefusalCode::NetworkDomain
+    );
+    assert_eq!(
+        fh.tangent_plane_distance(&comp4, &comp3).unwrap_err().code,
+        RefusalCode::NetworkDomain
+    );
+    assert_eq!(
+        fh.tangent_plane_distance(&zero_feed, &comp4)
+            .unwrap_err()
+            .code,
+        RefusalCode::NetworkDomain
+    );
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct LeafRecord(u32);
+struct LeafKind;
+impl IdKind for LeafKind {
+    const KIND: &'static str = "audit-leaf";
+}
+impl Canonical for LeafRecord {
+    type Kind = LeafKind;
+    const VERSION: u32 = 1;
+    fn encode_fields(&self, encoder: &mut Encoder) {
+        encoder.field(&self.0);
+    }
+    fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+        Ok(Self(decoder.field()?))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct NestRecord {
+    single: LeafRecord,
+    seq: Vec<LeafRecord>,
+    map: BTreeMap<u32, LeafRecord>,
+    flag: bool,
+}
+struct NestKind;
+impl IdKind for NestKind {
+    const KIND: &'static str = "audit-nest";
+}
+impl Canonical for NestRecord {
+    type Kind = NestKind;
+    const VERSION: u32 = 1;
+    fn encode_fields(&self, encoder: &mut Encoder) {
+        encoder.canonical(&self.single);
+        encoder.canonical_seq(&self.seq);
+        encoder.canonical_map(&self.map);
+        encoder.field(&self.flag);
+    }
+    fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+        Ok(Self {
+            single: decoder.canonical()?,
+            seq: decoder.canonical_seq()?,
+            map: decoder.canonical_map()?,
+            flag: decoder.field()?,
+        })
+    }
+}
+
+/// Kills all 17 survivors in `codec/mod.rs`: `SourceF64::get` (138), `Encoder`/`Decoder` nested
+/// `canonical`/`canonical_seq`/`canonical_map` and map key-order check (180, 185, 195, 248, 261, 267),
+/// `Decoder::count` bounds math (301, 302), `Field for bool` (339, 342, 343, 344), and `Field for Rational`
+/// zero-denominator and unreduced-zero checks (386, 389).
+#[test]
+fn codec_nested_canonical_bool_count_and_rational_boundaries_are_pinned() {
+    // SourceF64::get (138)
+    assert_eq!(SourceF64::new(2.5).unwrap().get(), 2.5);
+    assert_eq!(SourceF64::new(-3.25).unwrap().get(), -3.25);
+
+    // Nested canonical / canonical_seq / canonical_map + bool true & false (180,185,195,248,261,339,342,343,344)
+    let mut map = BTreeMap::new();
+    map.insert(1, LeafRecord(10));
+    map.insert(2, LeafRecord(20));
+    for flag in [false, true] {
+        let rec = NestRecord {
+            single: LeafRecord(7),
+            seq: vec![LeafRecord(1), LeafRecord(2)],
+            map: map.clone(),
+            flag,
+        };
+        let bytes = encode(&rec);
+        assert_eq!(decode::<NestRecord>(&bytes).unwrap(), rec);
+    }
+    // Pin bool raw payload bytes (0 / 1) and reject invalid byte 2.
+    let mut enc_t = Encoder::new();
+    enc_t.field(&true);
+    let mut enc_f = Encoder::new();
+    enc_f.field(&false);
+    assert_eq!(enc_t.finish(), [1u64.to_le_bytes().as_slice(), &[1u8]].concat());
+    assert_eq!(enc_f.finish(), [1u64.to_le_bytes().as_slice(), &[0u8]].concat());
+    let bad_bool_bytes = [1u64.to_le_bytes().as_slice(), &[2u8]].concat();
+    let mut bad_bool = Decoder::new(&bad_bool_bytes);
+    assert!(bad_bool.field::<bool>().is_err());
+
+    // Planted descending keys in canonical_map kills >= -> < at codec/mod.rs:267.
+    let mut inner = Encoder::new();
+    inner.raw(&2u64.to_le_bytes());
+    inner.field(&2u32);
+    inner.canonical(&LeafRecord(20));
+    inner.field(&1u32);
+    inner.canonical(&LeafRecord(10));
+    let mut framed = Encoder::new();
+    let payload = inner.finish();
+    framed.raw(&(payload.len() as u64).to_le_bytes());
+    framed.raw(&payload);
+    let framed_bytes = framed.finish();
+    let mut dec = Decoder::new(&framed_bytes);
+    assert!(dec.canonical_map::<u32, LeafRecord>().is_err());
+
+    // Decoder::count bounds: after reading 8-byte count, 8 bytes remain; min_bytes=8 allows 1, refuses 2.
+    // Kills remaining = len - pos -> len + pos (301) and remaining / min_bytes -> remaining * min_bytes (302).
+    let mut buf_ok = Vec::new();
+    buf_ok.extend_from_slice(&1u64.to_le_bytes());
+    buf_ok.extend_from_slice(&[0u8; 8]);
+    let mut dec_ok = Decoder::new(&buf_ok);
+    assert_eq!(dec_ok.count(8).unwrap(), 1);
+
+    let mut buf_over = Vec::new();
+    buf_over.extend_from_slice(&2u64.to_le_bytes());
+    buf_over.extend_from_slice(&[0u8; 8]);
+    let mut dec_over = Decoder::new(&buf_over);
+    assert!(dec_over.count(8).is_err());
+
+    // Field for Rational zero denominator (386): must fail with malformed's specific reason/code, not Rational::new.
+    let mut zero_den_payload = Vec::new();
+    zero_den_payload.extend_from_slice(&1i128.to_le_bytes());
+    zero_den_payload.extend_from_slice(&0u128.to_le_bytes());
+    let mut zero_den_dec = Decoder::new(&zero_den_payload);
+    let err = Rational::decode_payload(&mut zero_den_dec).unwrap_err();
+    assert_eq!(err.code, RefusalCode::CompositionUnclosed);
+    assert!(
+        err.reason.contains("denominator is zero or out of range"),
+        "{}",
+        err.reason
+    );
+
+    // Field for Rational unreduced 0/2 (389): value.numerator()==0==numerator while denominator 1!=2.
+    // Kills || -> && in lowest-terms check.
+    let mut unreduced_zero = Vec::new();
+    unreduced_zero.extend_from_slice(&0i128.to_le_bytes());
+    unreduced_zero.extend_from_slice(&2u128.to_le_bytes());
+    let mut unred_dec = Decoder::new(&unreduced_zero);
+    let err = Rational::decode_payload(&mut unred_dec).unwrap_err();
+    assert!(err.reason.contains("lowest terms"), "{}", err.reason);
+}
+
+/// Kills all 7 survivors in `isotope.rs`: `AtomKey::fmt` (59), `IsotopicDeclaration::label` (92),
+/// zero-count labelled atom guards in `check_predicate` (173) and `molar_mass_claim` (277), and `names` (325).
+#[test]
+fn isotope_display_labels_zero_counts_and_refusal_names_are_pinned() {
+    let h = Element::parse("H").unwrap();
+    let c = Element::parse("C").unwrap();
+    let o = Element::parse("O").unwrap();
+    assert_eq!(AtomKey::unlabelled(h).to_string(), "H");
+    assert_eq!(AtomKey::labelled(h, 2).to_string(), "[2]H");
+
+    assert_eq!(IsotopicDeclaration::Undeclared.label(), "Undeclared");
+    assert_eq!(
+        IsotopicDeclaration::NormalTerrestrial.label(),
+        "NormalTerrestrial"
+    );
+    assert_eq!(
+        IsotopicDeclaration::modified([c, h]).label(),
+        "Modified{H,C}"
+    );
+
+    // Zero-count labelled atom under NormalTerrestrial must be ignored (Standard, not refused; kills 173 > -> >=).
+    let mut zero_labelled = LabelledCounts::new();
+    zero_labelled.insert(AtomKey::unlabelled(h), 2);
+    zero_labelled.insert(AtomKey::labelled(h, 2), 0);
+    zero_labelled.insert(AtomKey::unlabelled(o), 1);
+    assert_eq!(
+        check_predicate(&zero_labelled, &IsotopicDeclaration::NormalTerrestrial).unwrap(),
+        BasisKind::Standard
+    );
+
+    // Refusal under NormalTerrestrial with positive [2]H must name "[2]H" (kills 325 names -> ""/"xyzzy").
+    let mut pos_labelled = LabelledCounts::new();
+    pos_labelled.insert(AtomKey::labelled(h, 2), 2);
+    pos_labelled.insert(AtomKey::unlabelled(o), 1);
+    let err = check_predicate(&pos_labelled, &IsotopicDeclaration::NormalTerrestrial).unwrap_err();
+    assert_eq!(err.code, RefusalCode::IsotopeConvention);
+    assert!(err.reason.contains("[2]H"), "{}", err.reason);
+
+    // Zero-count secondary label must not enter MassBasis::IsotopeSpecific::labels (kills 277 > -> >=).
+    let table = AtomicWeightTable::pinned().unwrap();
+    let nuclides = NuclideMassTable::pinned().unwrap();
+    let mut mixed = LabelledCounts::new();
+    mixed.insert(AtomKey::labelled(h, 2), 2);
+    mixed.insert(AtomKey::labelled(c, 13), 0);
+    mixed.insert(AtomKey::unlabelled(o), 1);
+    let claim = molar_mass_claim(
+        table,
+        nuclides,
+        &mixed,
+        &IsotopicDeclaration::Undeclared,
+        MolarMassUnit::GramPerMole,
+    )
+    .unwrap();
+    match claim.basis {
+        MassBasis::IsotopeSpecific { labels, .. } => {
+            assert_eq!(labels.len(), 1);
+            assert_eq!(
+                labels.get(&IsotopeLabel {
+                    element: h,
+                    mass_number: 2
+                }),
+                Some(&2)
+            );
+            assert!(!labels.contains_key(&IsotopeLabel {
+                element: c,
+                mass_number: 13
+            }));
+        }
+        other => panic!("expected IsotopeSpecific, got {other:?}"),
+    }
+}
+
+/// Kills all 10 survivors in `nuclide.rs`: line numbering (104), field count & emptiness check (110),
+/// non-positive `coverage_k` (236), `edition` (349), `display` (373), and `decimal` sign/zero guards (413, 414, 419).
+#[test]
+fn nuclide_pack_display_edition_line_numbers_and_planted_defects_are_pinned() {
+    let table = NuclideMassTable::pinned().unwrap();
+    assert_eq!(table.edition(), "AME2020 atomic mass evaluation (mass_1.mas20)");
+    assert_eq!(
+        nuclide::display(IsotopeLabel {
+            element: Element::parse("H").unwrap(),
+            mass_number: 2
+        }),
+        "[2]H"
+    );
+
+    let scope_line = NUCLIDE_PACK_TEXT
+        .lines()
+        .find(|l| l.starts_with("meta\tscope\t"))
+        .unwrap();
+    let h1_line_num = NUCLIDE_PACK_TEXT
+        .lines()
+        .position(|l| l.starts_with("nuclide\t1\tH\t1\t"))
+        .unwrap()
+        + 1;
+    let bad_mass_num = NUCLIDE_PACK_TEXT.replace("nuclide\t1\tH\t1\t", "nuclide\t1\tH\t0\t");
+    let err = NuclideMassTable::parse(&bad_mass_num).unwrap_err();
+    assert!(
+        err.reason.contains(&format!("line {h1_line_num}:")),
+        "{}",
+        err.reason
+    );
+
+    let plants = [
+        ("empty meta field", NUCLIDE_PACK_TEXT.replace(scope_line, "meta\tscope\t")),
+        (
+            "extra non-empty meta field",
+            NUCLIDE_PACK_TEXT.replace(scope_line, "meta\tscope\tok\textra"),
+        ),
+        (
+            "zero coverage_k",
+            NUCLIDE_PACK_TEXT.replace("meta\tcoverage_k\t6\n", "meta\tcoverage_k\t0\n"),
+        ),
+        (
+            "negative coverage_k",
+            NUCLIDE_PACK_TEXT.replace("meta\tcoverage_k\t6\n", "meta\tcoverage_k\t-1\n"),
+        ),
+        (
+            "signed nuclide decimal",
+            NUCLIDE_PACK_TEXT.replace(
+                "nuclide\t1\tH\t1\t1007825.031898\t",
+                "nuclide\t1\tH\t1\t+1007825.031898\t",
+            ),
+        ),
+        (
+            "zero nuclide mass with matching check",
+            NUCLIDE_PACK_TEXT
+                .replace(
+                    "nuclide\t6\tC\t12\t12000000.0\t0.0",
+                    "nuclide\t6\tC\t12\t0.0\t0.0",
+                )
+                .replace(
+                    "check\tC\t12\t12.0000000\t0.0000000",
+                    "check\tC\t12\t0.0\t0.0",
+                ),
+        ),
+    ];
+    for (name, text) in &plants {
+        assert_ne!(text, NUCLIDE_PACK_TEXT, "{name}: plant must change text");
+        assert!(
+            NuclideMassTable::parse(text).is_err(),
+            "{name}: planted nuclide table unexpectedly parsed"
+        );
+    }
+    assert!(NuclideMassTable::parse(NUCLIDE_PACK_TEXT).is_ok());
+}
+
+/// Kills all 18 survivors in `codec/properties.rs`: `EstimandDeclaration` accessors (253, 257, 261),
+/// `portability_from_cell` `aarch64`/`arm64` (716), `mentions` identifier-boundary guards (784, 789),
+/// `json_string` control-character/space escaping (794, 799), and `StochasticEstimand` whitespace decode guards (871, 872).
+#[test]
+fn properties_estimand_portability_mentions_json_and_decode_whitespace_are_pinned() {
+    let decl = EstimandDeclaration::new("mean\tenergy val", "ess>=400", "se<=0.01").unwrap();
+    assert_eq!(decl.estimand(), "mean\tenergy val");
+    assert_eq!(decl.convergence(), "ess>=400");
+    assert_eq!(decl.uncertainty(), "se<=0.01");
+
+    // to_json exercises json_string on control char '\t' (< 0x20), literal space ' ' (== 0x20), and letters (> 0x20).
+    let props = OperationProperties::new(
+        NumericalSemantics::EmpiricalEstimate,
+        None,
+        ReplayScope::None,
+        StochasticEstimand::Declared(decl),
+        Portability::new(&["aarch64"], &["rch"]).unwrap(),
+    )
+    .unwrap();
+    let json = props.to_json();
+    assert!(
+        json.contains("\"estimand\":\"mean\\u0009energy val\""),
+        "unexpected JSON escaping: {json}"
+    );
+    assert!(json.contains("\"convergence\":\"ess>=400\""), "{json}");
+    assert!(json.contains("\"uncertainty\":\"se<=0.01\""), "{json}");
+
+    // portability_from_cell aarch64/arm64 (716) and mentions word boundaries (784, 789).
+    let p_aarch = portability_from_cell("aarch64").unwrap();
+    assert_eq!(p_aarch.isas().collect::<Vec<_>>(), vec!["aarch64"]);
+    let p_arm = portability_from_cell("arm64").unwrap();
+    assert_eq!(p_arm.isas().collect::<Vec<_>>(), vec!["aarch64"]);
+    assert!(portability_from_cell("foo_rch").unwrap().host_classes().next().is_none());
+    assert!(portability_from_cell("rch_bar").unwrap().host_classes().next().is_none());
+    assert!(portability_from_cell("arch").unwrap().host_classes().next().is_none());
+    assert!(portability_from_cell("rcha").unwrap().host_classes().next().is_none());
+
+    // StochasticEstimand decode rejects surrounding whitespace in each of the three fields independently (871, 872).
+    for (est, conv, unc) in [
+        (" mean", "ess>=400", "se<=0.01"),
+        ("mean", " ess>=400", "se<=0.01"),
+        ("mean", "ess>=400", " se<=0.01"),
+    ] {
+        let mut enc = Encoder::new();
+        enc.raw(&[1]);
+        enc.str_field(est);
+        enc.str_field(conv);
+        enc.str_field(unc);
+        let bytes = enc.finish();
+        let mut dec = Decoder::new(&bytes);
+        assert!(
+            StochasticEstimand::decode_payload(&mut dec).is_err(),
+            "accepted untrimmed estimand ({est:?}, {conv:?}, {unc:?})"
+        );
+    }
 }
