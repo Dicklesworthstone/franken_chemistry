@@ -33,12 +33,13 @@ CLAIMS = "fchem-claims.json"
 BUNDLE = "G-RUNG-01"
 FEATURES = {"fchem-vv": ["--features", "gauntlet"]}
 RUNNER = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"
-# The calls `xtask dsr-qualify` traces (TRACED_CALLS in xtask/src/dsr/qualify.rs), and the exits that show an end.
-CALLS = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx"
+# The calls `xtask dsr-qualify` traces (TRACED_CALLS in xtask/src/dsr/qualify.rs), and those that start a process.
+CALLS = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx,?clone,?clone3,?fork,?vfork"
 SYSTEM = ("/usr/", "/lib/", "/lib64/", "/etc/", "/proc/", "/dev/", "/sys/", "/bin/", "/sbin/", "/run/", "/var/", "/tmp/")
 
 LINE = re.compile(r"^(\d+)\s+(.*)$")
 CALL = re.compile(r"^(\w+)\((.*)\)\s+=\s+(-?\d+)(?:<(.*?)>)?(?:\s+([A-Z]+)\b.*)?$")
+STARTS = re.compile(r"^(\d+)\s+(?:<\.\.\. )?(?:clone3?|v?fork)\b.*\s=\s(\d+)$")
 PATH_ARG = re.compile(r'^(?:(AT_FDCWD|\d+)(?:<(.*?)>)?,\s*)?"((?:[^"\\]|\\.)*)"')
 
 
@@ -56,6 +57,7 @@ def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
     begun: dict[str, str] = {}
     where: dict[str, str] = {}
     pids, ended, started = set(), set(), False
+    parent = {m[2]: m[1] for m in map(STARTS.match, text.splitlines()) if m}
     for raw in text.splitlines():
         m = LINE.match(raw)
         if not m:
@@ -63,6 +65,8 @@ def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
         pid, rest = m.groups()
         if not pids:
             where[pid] = cwd
+        elif pid not in pids and where.get(parent.get(pid)):
+            where[pid] = where[parent[pid]]  # a new process starts in its parent's directory
         pids.add(pid)
         if rest.startswith("+++ "):
             ended.add(pid)
@@ -92,11 +96,13 @@ def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
         if not a:
             continue  # a call on an open descriptor or a null path names nothing new
         base, base_path, path = a.groups()
+        if base == "AT_FDCWD" and base_path:
+            where[pid] = base_path  # strace names the process's directory; a later `readlink("x")` does not
         path = re.sub(r"\\([0-7]{1,3})", lambda o: chr(int(o[1], 8)), path).replace('\\"', '"').replace("\\\\", "\\")
         if path == "" and base_path:
             continue  # AT_EMPTY_PATH: the descriptor itself, already recorded when it was opened
         if not path.startswith("/"):
-            start = base_path or where.get(pid) if base in (None, "AT_FDCWD") else base_path
+            start = where.get(pid) if base in (None, "AT_FDCWD") else base_path
             if not start:
                 raise TraceError(f"a relative path with no known directory: {raw[:160]}")
             path = f"{start}/{path}"
@@ -382,6 +388,7 @@ def self_test() -> int:
         '10 readlink("/w/link", 0x7ffd, 4095) = -1 EINVAL (Invalid argument)\n'
         '11 <... openat resumed>) = 3</w/a b>\n'
         '11 +++ exited with 0 +++\n') + end
+    gone = "-1 ENOENT (No such file or directory)"
     see = lambda t: classify(parse_trace(t, exe, cwd), "/w", "/w/target", ["/h/.cargo"])
     failures = []
 
@@ -403,6 +410,16 @@ def self_test() -> int:
     refuses("cut short", honest[: -len(end)], "no recorded end")
     refuses("child still running", honest.replace("11 +++ exited with 0 +++\n", ""), "no recorded end")
     refuses("unknown directory", honest.replace("AT_FDCWD</w>", "AT_FDCWD"), "no known directory")
+    child = lambda *calls: honest.replace("11 +++", "".join(calls) + "11 +++")
+    check("a child's directory", set(see(child('11 openat(AT_FDCWD</w/sub>, "/etc/ld.so.cache", O_RDONLY) = 3</etc/ld.so.cache>\n',
+                                               '11 readlink("c", 0x7ffd, 256) = -1 ENOENT (No such file or directory)\n'))["reads"])
+          - set(see(honest)["reads"]), {"sub/c"})
+    started = lambda how: honest.replace("11 openat", f'11 readlink("c", 0x7ffd, 256) = {gone}\n{how}11 openat')
+    for how in ("10 vfork() = 11\n", "10 clone3({flags=CLONE_VM|CLONE_FS}, 88) = 11\n", "10 <... clone resumed>, child_tidptr=0x7f) = 11\n"):
+        begun = started(how).replace("11 readlink", "10 clone(child_stack=NULL <unfinished ...>\n11 readlink") if "resumed" in how else started(how)
+        check(f"a child that starts by {how.split()[1]}", set(see(begun)["reads"]) - set(see(honest)["reads"]), {"crates/a/c"})
+    refuses("a child in an unknown directory", honest.replace(end, '12 readlink("c", 0x7ffd, 256) = -1 ENOENT (No such file or directory)\n12 +++ exited with 0 +++\n' + end),
+            "no known directory")
     refuses("garbled", honest.replace("= 3</w/data/x.toml>", ""), "unreadable call")
     check("outside", see(honest.replace("/usr/lib/libc.so.6", "/w2/secret"))["outside"], ["/w2/secret"])
 
@@ -411,7 +428,6 @@ def self_test() -> int:
     check("a socket", see(opened("socket:[77]"))["outside"], ["socket:[77]"])
     check("a descriptor of a file", see(opened("/w2/secret"))["outside"], ["/w2/secret"])
     look = lambda name, ret: f'10 openat(AT_FDCWD</w>, "/w/{name}", O_RDONLY) = {ret}\n'
-    gone = "-1 ENOENT (No such file or directory)"
     added = lambda *calls: sorted(set(see(honest.replace(end, "".join(calls) + end))["reads"]) - set(see(honest)["reads"]))
     check("no repository around", added(look(".git", gone), look("HEAD", gone)), [])
     check("HEAD alone", added(look("HEAD", gone)), ["HEAD"])
