@@ -28,6 +28,7 @@ import json
 import random
 import re
 import subprocess
+import tempfile
 import time
 import tomllib
 import unittest
@@ -519,9 +520,13 @@ class TestFW7802Forecasts(unittest.TestCase):
         )
 
     def test_emit_56_0_log_one_line_per_body(self) -> None:
-        count = emit_56_0_log(self.bodies, INVENTORY_PATH, LOG_PATH)
-        self.assertEqual(count, len(self.bodies))
-        lines = LOG_PATH.read_text(encoding="utf-8").splitlines()
+        # Emit into a scratch file. LOG_PATH records the sealed generation run (FW-78.03), and
+        # rewriting it here would replace that run's revision and time with this test's.
+        with tempfile.TemporaryDirectory() as scratch:
+            out = Path(scratch) / "forecasts_log.jsonl"
+            count = emit_56_0_log(self.bodies, INVENTORY_PATH, out)
+            self.assertEqual(count, len(self.bodies))
+            lines = out.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), len(self.bodies))
         for line in lines:
             obj = json.loads(line)
@@ -531,6 +536,17 @@ class TestFW7802Forecasts(unittest.TestCase):
             self.assertEqual(obj["stage"], "FW-78.02/forecast")
             self.assertEqual(obj["outcome"], "PASS")
             self.assertTrue(B3_RE.match(obj["inputs"]["forecast_body"]))
+
+    def test_recorded_log_names_each_sealed_body_once(self) -> None:
+        # Check the recorded run instead of regenerating it: one line per sealed body, with its digest.
+        recorded = {}
+        for line in LOG_PATH.read_text(encoding="utf-8").splitlines():
+            obj = json.loads(line)
+            self.assertNotIn(obj["file"], recorded, f"{obj['file']} logged twice")
+            recorded[obj["file"]] = obj["inputs"]["forecast_body"]
+        expected = {f"docs/delivery/FW-78/forecasts/{name}": b3_bytes(raw)
+                    for name, (_body, raw) in self.bodies.items()}
+        self.assertEqual(recorded, expected)
 
 
 if __name__ == "__main__":
