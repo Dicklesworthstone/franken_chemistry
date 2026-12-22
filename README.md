@@ -19,10 +19,36 @@ admission verifier currently denies validation.
 
 </div>
 
+## Try it
+
+Build the command once from the repository root, then ask it something:
+
+```bash
+cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
+alias fchem=annex/target/release/fchem
+
+fchem formula balance C3H8 O2 --to CO2 H2O
+fchem formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+fchem compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
+fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
+```
+
+The first balances propane combustion. The second compiles an illustrative polyurethane coating recipe and gives the
+isocyanate index its datasheet ranges allow. The third asks whether two recipes really differ within those ranges, and
+which assay would tell. The last is refused, because no calculation can promise a service life, and it lists the
+measurements that would help.
+
+Every result says what kind of claim it is. This early build prints `NoClaim` for bookkeeping, `Estimated` for models
+and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](annex/README.md#try-it).
+
+## Status
+
 > **M0 is partially implemented.** The thirteen M0 crates cover exact arithmetic and atomic weights, formulas and
 > reaction conservation, molecular graphs, polymers, water-aware formulations, ingredient and route identities,
 > content-addressed records, specimens and exposure histories. They also supply typed claims and refusals,
-> admission, pack licensing, the verification harness and resource controls. The sealed corpus contains
+> admission, pack licensing, the verification harness and resource controls. One of them, `fchem-xcheck`, rechecks
+> molar-mass bounds without sharing the others' code. The sealed corpus contains
 > [four CC-BY-4.0 literature packs](docs/delivery/BD-056/seal_record.toml).
 > [Inspect the rows by specimen and method](#inspect-the-literature-packs).
 >
@@ -51,55 +77,14 @@ admission verifier currently denies validation.
 > `fchem-claims.json` describe `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. The full merge
 > lane, current gate evidence, author requests and protected integration still need qualification. K-VER admits
 > model-free enclosures only. No measured or validated chemistry claim is admitted.
-> See the [review and verification results](docs/delivery/REALITY_CHECK_2026-12-11.md) for scope and revisions.
+> See the [latest reality check](docs/delivery/REALITY_CHECK_2026-12-21.md) for what works, what does not and why.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
-> The historical planning summary below describes the 2026-11-28 baseline.
-> This repository holds the comprehensive plan,
-> [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.9; 17,114
-> lines at the R7 snapshot), and the artifacts that produced it.
->
-> Planning has completed seven review rounds and two external deep reviews (§0.6.1):
->
-> - R1–R3;
-> - R3X, an owner-commissioned external deep review of 99 entries that seven integrators applied;
-> - R4. Its two fresh-eyes reviews called the plan NOT STEADY, and a seven-auditor second-pass audit
->   (`planning/reviews/R3X_AUDIT_*.md`) checked, entry by entry, that the R3X review was fully reflected. Ten
->   integrators applied all 156 findings (21 High), and two consolidators followed.
-> - R5, with one fresh reviewer per model family. Claude called the plan STEADY, while Gemini and Codex found 6 High
->   defects, mostly in R4's own additions. Four integrators applied all 32 findings, none taking its own family's
->   findings, and a consolidator followed.
-> - R6, again one reviewer per family. Claude called the plan STEADY; Gemini and Codex found 6 High defects, mostly in
->   R5's additions. Four integrators applied all 24 findings, each with the smallest sufficient fix and a computed
->   decidability statement for every test it touched, and a consolidator followed.
->
-> - R6X, a second owner-commissioned external deep review: 71 revision items, 8 extensions and an integration
->   order, written against PLAN_R5.
->   - Six integrators applied all 80 entries, 74 as proposed and 6 with a correction.
->   - Every partition was re-verified by content, and a consolidator followed.
->
-> - R7, the last plan round: a fresh review plus an entry-by-entry audit of the R6X integration, by three Claude and
->   two Gemini reviewers.
->   - Five integrators applied all 55 findings (12 High), each re-verifying its edits by content.
->   - A Gemini consolidator followed, and a Claude verifier checked every Gemini-written hunk and found no High.
->
-> The plan is frozen as `planning/reviews/snapshots/PLAN_R7.md`. At the owner's request it is now being converted
-> into `br` beads (`planning/beads/BEADS_BRIEF.md`). Plan defects found from here on reach the plan as bead-polishing
-> proposals, applied to the plan and to `br` together.
->
-> The original planning baseline had no implementation. The current kernels are partial under the plan's §0.2
-> definition; they do not close a milestone or admit a physical claim. The plan's 258 beads (§56) are now `br` issues (`.beads/issues.jsonl`), imported
-> once by `docs/delivery/import_beads.py` (§56.7):
->   - Round 1 gave every bead a full body. Its 154 plan-defect proposals were applied to the plan and to `br`, then
->     checked by a second model family (`planning/beads/R1_PROPOSALS.md`).
->   - Round 2 polished the bodies, and its 21 accepted proposals are applied too. The plan DAG has 694 edges (up from 689 after subsequent bead-table updates; checked by `planning/tools/check_beads_dag.py`).
->   - The beads are now being decomposed into a granular hierarchy (`planning/beads/DECOMPOSE_BRIEF.md`):
->     - work-package epics;
->     - the 258 plan beads as features;
->     - child tasks under each plan bead, each self-contained with its own tests and logging;
->     - forward epics for M3 and later.
->
->     Each decomposed plan bead becomes a thin container whose children are the work.
->   - Polishing rounds on the granular set follow.
+> The design is [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
+> (version 0.9; 17,114 lines at the R7 snapshot, `planning/reviews/snapshots/PLAN_R7.md`). It went through seven
+> review rounds and two external deep reviews before any code was written.
+> [How the plan was produced](#how-the-plan-was-produced) records each round and its findings. The work is tracked as
+> `br` issues in `.beads/issues.jsonl`. The kernels are partial under the plan's §0.2 definition. They do not close a
+> milestone or admit a physical claim.
 
 > **A note on tense.** The linked SR0 implementation status describes working code. Everything from `## TL;DR`
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under
@@ -115,7 +100,7 @@ admission verifier currently denies validation.
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all thirteen M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime, xcheck), JSON examples, unit and integration suites for the crates and `xtask`, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29 historical single-ISA gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
+| A Rust workspace with thirteen crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime, and the independent checker xcheck), a staged `fchem` command in `annex/`, JSON examples, unit and integration suites for the crates and `xtask`, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29 historical single-ISA gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -1198,9 +1183,9 @@ Agents editing the plan follow `AGENTS.md`: targeted edits only, never renumber 
 
 ## Installation
 
-No release binary or installer exists yet: the three user-facing binaries — `fchem` and `fchemd` (from `fchem-cli`, M1)
-and `fchem-mcp` (separate workspace `adapters/mcp/`, M2) — are not yet built (§44.2), and the plan does not yet specify
-an installer or release channel.
+There is no installer or release yet. [Try it](#try-it) shows how to build the staged `fchem` command from source. The
+planned M1 `fchem` and `fchemd` and the M2 `fchem-mcp` do not exist yet (§44.2), and the plan does not specify a release
+channel.
 
 To build and check the partial M0 workspace (`13` M0 crates + `xtask`, plus the off-graph `probes/`
 workspaces and `annex/` prototypes):
@@ -1253,7 +1238,7 @@ AGENTS.md                                       operating rules for agents; CLAU
 CHANGELOG.md                                    agent-facing history of the plan, reconstructed from the planning record
 LICENSE                                         MIT with the OpenAI/Anthropic rider
 .gitignore                                      keeps restricted, quarantined, build and tool-state files out of git
-Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (12 fchem-* crates + xtask); nightly-2026-08-31
+Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (13 fchem-* crates + xtask); nightly-2026-08-31
 .cargo/config.toml                              [build] jobs = 8; [env] RAYON_NUM_THREADS = "8" (RULE 1.1)
 franken-stack.lock  upstream.lock               foundation pins (§41.5) and upstream pack/xtask lock
 fchem-claims.json                               18 claim rows, all ungated
@@ -1267,7 +1252,8 @@ ledger/                                         journey receipts and CI run logs
 probes/                                         w7-md-pilot, r002-tierb, r003-thermochem, r004-abinitio,
                                                 r005-mlip-scout (off-graph probes, ADR-016.8, ADR-122, ADR-125)
 tests/admission-smoke/                          off-graph admission harness (BD-005/006/007/010; + a-star-check/ ADR-121)
-annex/                                          staged network, meso and durability kernels outside the main workspace
+annex/                                          staged network, meso and durability kernels outside the main workspace,
+                                                and the staged fchem command
 docs/{adr,delivery,implementation,templates}/   ADRs, import_beads.py, owner packet, upstream asks, CI/SR0 docs, CONTRACT template
 MOR_CASE.md  MOR_CLAIMS.jsonl  MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md  .mor/
 planning/                                       PLAN_SPINE.md, brenner/, idea_wizard/, reviews/, beads/, tools/, changelog/
