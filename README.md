@@ -21,26 +21,32 @@ admission verifier currently denies validation.
 
 ## Try it
 
-Build the command once from the repository root, then ask it something:
+Build the staged command from the repository root.
 
 ```bash
 cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
-alias fchem=annex/target/release/fchem
+```
 
-fchem formula balance C3H8 O2 --to CO2 H2O
-fchem formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
-fchem compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+After the build succeeds, run these four examples in the same shell. The first line locates the binary in Cargo’s
+output directory, including when you set `CARGO_TARGET_DIR`.
+
+```bash
+fchem_bin="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+
+"$fchem_bin" formula balance C3H8 O2 --to CO2 H2O
+"$fchem_bin" formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+"$fchem_bin" compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
   annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
-fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
+"$fchem_bin" durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
 ```
 
 The first balances propane combustion. The second compiles an illustrative polyurethane coating recipe and gives the
 isocyanate index its datasheet ranges allow. The third asks whether two recipes really differ within those ranges, and
-which assay would tell. The last is refused, because no calculation can promise a service life, and it lists the
-measurements that would help.
+which assay would tell. The last command refuses to predict coating service life and lists the measurements that would
+help answer the question. Exit code 2 is expected for that refusal.
 
 Every result says what kind of claim it is. This early build prints `NoClaim` for bookkeeping, `Estimated` for models
-and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](annex/README.md#try-it).
+and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `annex/`](annex/README.md#try-it).
 
 ## Status
 

@@ -14,10 +14,30 @@ use std::time::{Duration, Instant};
 
 use fchem_cli::json::{self, Value};
 use fchem_cli::verbs::{NOT_STAGED, VERBS, Verb};
+use fchem_vv::harness::log::b3;
+use fchem_vv::journey::receipt::{JourneyReceipt, Json};
 
 const FIRST_SESSION: &str = include_str!("first_session.jsonl");
 const FOAM_RECIPE: &str =
     "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+
+#[test]
+fn section_56_names_a_base_commit_only_for_a_complete_build_revision() {
+    let base = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(common::log_revision(base), base);
+    assert_eq!(common::log_revision(&format!("{base}-dirty")), base);
+    for bad in [
+        "unrecorded".to_owned(),
+        String::new(),
+        base[..39].to_owned(),
+        base.to_uppercase(),
+        format!("{base}-dirty-dirty"),
+        format!("{base}0-dirty"),
+        format!("{base}\n"),
+    ] {
+        assert_eq!(common::log_revision(&bad), "unrecorded", "{bad:?}");
+    }
+}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -204,60 +224,230 @@ fn numbers(text: &str, joiners: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The fields that differ between two runs of the same command, because they record the run and not the answer.
+/// Only host observations and digests that include them vary for the same inputs.
+/// Paths start at the payload. An array visits each record without consuming a key.
 fn run_fields(verb: &Verb) -> &'static [&'static str] {
     match verb.path[0] {
-        // Migrant records carry the time they were written.
-        "migrate" => &["ts", "elapsed_ms"],
-        // A journey also names its process and what each stage and attempt took. The last two are digests over those.
+        "migrate" => &["ts", "elapsed_ms", "records.ts", "records.elapsed_ms"],
         "journey" => &[
-            "ts",
-            "elapsed_ms",
-            "run",
-            "wall_ms",
-            "charged_ms",
-            "elapsed_wall.value",
-            "cpu_seconds.value",
-            "cpu_seconds.estimated",
-            "attempts.interval",
-            "attempts.cpu_ticks",
-            "attempts.overrun_ticks",
-            "attempts.rss_peak_diag",
-            "stage_record",
-            "inputs.receipt",
+            "log.ts",
+            "log.elapsed_ms",
+            "log.run",
+            "log.inputs.stage_record",
+            "log.inputs.receipt",
+            "receipt.budget_used.wall_ms",
+            "receipt.stages.charged_ms",
+            "receipt.resources.attempts.interval",
+            "receipt.resources.attempts.cpu_ticks",
+            "receipt.resources.attempts.rss_peak_diag",
+            "receipt.resources.charges.elapsed_wall.value",
+            "receipt.resources.charges.cpu_seconds.value",
+            "receipt.resources.charges.cpu_seconds.estimated",
         ],
         _ => &[],
     }
 }
 
-/// The value with `fields` blank, so two runs can be compared. A field is a key, or a key with the one above it.
-fn without(fields: &[&str], value: &Value) -> Value {
-    without_under("", fields, value)
+fn blank(value: &mut Value, path: &str) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                blank(item, path);
+            }
+        }
+        Value::Object(entries) => {
+            let (key, rest) = path.split_once('.').unwrap_or((path, ""));
+            if let Some((_, field)) = entries.iter_mut().find(|(k, _)| k.as_str() == key) {
+                if !rest.is_empty() {
+                    blank(field, rest);
+                } else if matches!(field, Value::Number(_)) {
+                    // Keep null distinct from an observed zero, including optional RSS.
+                    *field = Value::Number("0".into());
+                } else if !matches!(field, Value::Null) {
+                    *field = Value::Text(String::new());
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
-fn without_under(above: &str, fields: &[&str], value: &Value) -> Value {
+fn without(fields: &[&str], value: &Value) -> Value {
+    let mut answer = value.clone();
+    for path in fields {
+        blank(&mut answer, path);
+    }
+    answer
+}
+
+/// Convert the receipt alone. The CLI reader preserves number text and refuses duplicate keys.
+fn receipt_json(value: &Value) -> Json {
     match value {
-        Value::Array(items) => Value::Array(
-            items
-                .iter()
-                .map(|item| without_under(above, fields, item))
-                .collect(),
-        ),
-        Value::Object(entries) => Value::Object(
+        Value::Null => Json::Null,
+        Value::Bool(b) => Json::Bool(*b),
+        Value::Number(s) => Json::Int(s.parse().expect("unsigned receipt integer")),
+        Value::Text(s) => Json::Str(s.clone()),
+        Value::Array(items) => Json::Arr(items.iter().map(receipt_json).collect()),
+        Value::Object(entries) => Json::Obj(
             entries
                 .iter()
-                .map(|(key, value)| {
-                    let path = format!("{above}.{key}");
-                    let value = if fields.iter().any(|field| *field == key || *field == path) {
-                        Value::Null
-                    } else {
-                        without_under(key, fields, value)
-                    };
-                    (key.clone(), value)
-                })
+                .map(|(k, v)| (k.clone(), receipt_json(v)))
                 .collect(),
         ),
-        other => other.clone(),
+    }
+}
+
+fn check_journey(payload: &Value) {
+    let raw = receipt_json(payload.get("receipt").unwrap()).render();
+    let receipt = JourneyReceipt::parse(&raw).unwrap();
+    receipt.check_resources().unwrap();
+    // The receipt reader reconciles the elapsed union. CPU, in contrast,
+    // is additive even for attempts sharing an outward-rounded clock tick.
+    let resources = payload.at("receipt.resources").unwrap();
+    let attempts = resources.get("attempts").and_then(Value::as_array).unwrap();
+    let count = |record: &Value, key: &str| {
+        let Value::Number(value) = record.at(key).unwrap() else {
+            panic!("missing integer {key}")
+        };
+        value.parse::<u64>().unwrap()
+    };
+    let mut total = 0_u64;
+    let mut estimated = 0_u64;
+    for attempt in attempts {
+        assert_eq!(attempt.get("overrun_ticks"), Some(&Value::Null));
+        let ticks = count(attempt, "cpu_ticks");
+        total = total.checked_add(ticks).unwrap();
+        let Value::Bool(is_estimate) = attempt.get("cpu_estimated").unwrap() else {
+            panic!("missing CPU basis")
+        };
+        let duration = count(attempt, "interval.1")
+            .checked_sub(count(attempt, "interval.0"))
+            .unwrap();
+        if *is_estimate {
+            assert_eq!(
+                ticks,
+                duration.checked_mul(count(attempt, "cores")).unwrap()
+            );
+            estimated = estimated.checked_add(ticks).unwrap();
+        }
+    }
+    assert_eq!(count(resources, "charges.cpu_seconds.value"), total);
+    assert_eq!(count(resources, "charges.cpu_seconds.estimated"), estimated);
+    assert_eq!(
+        count(resources, "charges.campaign_budget.value"),
+        u64::try_from(attempts.len()).unwrap()
+    );
+    let Value::Array(lines) = payload.get("log").unwrap() else {
+        panic!("missing journey log")
+    };
+    let digest = b3(raw.as_bytes());
+    let spec = format!("b3:{}", receipt.spec_hash);
+    let stages: Vec<_> = receipt
+        .stages
+        .iter()
+        .map(|record| (record.name.as_str(), b3(format!("{record:?}").as_bytes())))
+        .collect();
+    assert!(
+        log_matches(lines, &spec, &stages, &digest),
+        "journey log disagrees with receipt"
+    );
+}
+
+// Check the location of every digest before excluding it from repeat comparison.
+// Otherwise an omitted line or a digest moved to an unrelated line can go unnoticed.
+fn log_matches(lines: &[Value], spec: &str, stages: &[(&str, String)], receipt: &str) -> bool {
+    let [start, middle @ .., end] = lines else {
+        return false;
+    };
+    let matches = |line: &Value,
+                   name: &str,
+                   spec_hash: Option<&str>,
+                   record: Option<&str>,
+                   final_hash: Option<&str>| {
+        let input = |path: &str, expected: Option<&str>| match expected {
+            Some(s) => line.at(path).and_then(Value::as_str) == Some(s),
+            None => line.at(path).is_none(),
+        };
+        line.get("stage").and_then(Value::as_str) == Some(name)
+            && input("inputs.spec_hash", spec_hash)
+            && input("inputs.stage_record", record)
+            && input("inputs.receipt", final_hash)
+    };
+    matches(start, "spec-hash", Some(spec), None, None)
+        && matches(end, "receipt", Some(spec), None, Some(receipt))
+        && middle.len() == 3 * stages.len()
+        && middle
+            .chunks_exact(3)
+            .zip(stages)
+            .all(|(lines, (name, hash))| {
+                matches(&lines[0], name, Some(spec), Some(hash), None)
+                    && matches(&lines[1], &format!("reach/{name}"), None, Some(hash), None)
+                    && matches(
+                        &lines[2],
+                        &format!("no-stub/{name}"),
+                        None,
+                        Some(hash),
+                        None,
+                    )
+            })
+}
+
+#[test]
+fn every_journey_log_digest_is_bound_to_its_stage() {
+    let raw = [
+        r#"{"stage":"spec-hash","inputs":{"spec_hash":"s"}}"#,
+        r#"{"stage":"mix","inputs":{"spec_hash":"s","stage_record":"r"}}"#,
+        r#"{"stage":"reach/mix","inputs":{"stage_record":"r"}}"#,
+        r#"{"stage":"no-stub/mix","inputs":{"stage_record":"r"}}"#,
+        r#"{"stage":"receipt","inputs":{"spec_hash":"s","receipt":"d"}}"#,
+    ];
+    let valid = |lines: &[Value]| log_matches(lines, "s", &[("mix", "r".to_owned())], "d");
+    let mut lines = raw.map(|text| Value::parse(text).unwrap());
+    assert!(valid(&lines));
+    assert!(!valid(&lines[1..]));
+    for (index, key) in [
+        (0, "s"),
+        (1, "s"),
+        (1, "r"),
+        (2, "r"),
+        (3, "r"),
+        (4, "s"),
+        (4, "d"),
+    ] {
+        let mut changed = lines.clone();
+        let bad = raw[index].replace(&format!(r#""{key}""#), r#""wrong""#);
+        changed[index] = Value::parse(&bad).unwrap();
+        assert!(!valid(&changed), "line {index} accepted a changed digest");
+    }
+    lines.swap(2, 3);
+    assert!(!valid(&lines));
+}
+
+#[test]
+fn only_checked_observations_vary_in_journey_repeats() {
+    let verb = VERBS.iter().find(|v| v.path == ["journey", "run"]).unwrap();
+    let fields = run_fields(verb);
+    let original = r#"{"value":55,"wall_ms":12,"receipt":{"resources":{"charges":{"elapsed_wall":{"value":6,"cap":120}},"attempts":[{"cpu_ticks":3,"rss_peak_diag":18,"interval":[0,6],"cores":2}]}}}"#;
+    let compare = |s: &str| without(fields, &Value::parse(s).unwrap());
+    let first = compare(original);
+    assert_eq!(
+        first,
+        compare(
+            &original
+                .replace(":6,", ":8,")
+                .replace("[0,6]", "[1,9]")
+                .replace(":18,", ":29,")
+                .replace(":3,", ":2,")
+        )
+    );
+    for (old, new) in [
+        (":55", ":54"),
+        (":12,", ":13,"),
+        (":120", ":140"),
+        (":18,", ":null,"),
+        (":2}", ":1}"),
+    ] {
+        assert_ne!(first, compare(&original.replace(old, new)), "{old}");
     }
 }
 
@@ -292,9 +482,18 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
 
         // The same command twice is the same inputs and the same answer.
         let again = fchem(&args).envelope();
+        if verb.path == ["journey", "run"] {
+            for response in [&envelope, &again] {
+                check_journey(response.get("payload").unwrap());
+            }
+        }
         for key in ["inputs_blake3", "payload", "refusal", "run_id"] {
             let (first, second) = (envelope.get(key).unwrap(), again.get(key).unwrap());
-            let fields = run_fields(verb);
+            let fields = if key == "payload" {
+                run_fields(verb)
+            } else {
+                &[]
+            };
             assert_eq!(
                 without(fields, first),
                 without(fields, second),
@@ -404,9 +603,20 @@ fn the_first_session_matches_its_transcript() {
         .map(|line| Value::parse(line).unwrap())
         .collect();
     assert_eq!(steps.len(), 6);
+    // Check the simple, unquoted guide commands against what these tests actually run.
+    let guide = include_str!("../../README.md")
+        .replace("\r\n", "\n")
+        .replace("\\\n", " ");
+    let (_, example) = guide.split_once("### First session\n\n```bash\n").unwrap();
+    let (example, _) = example.split_once("\n```").unwrap();
+    let commands = example.lines().collect::<Vec<_>>();
+    assert_eq!(commands.len(), steps.len());
     let mut envelopes = Vec::new();
-    for step in &steps {
+    for (step, line) in steps.iter().zip(commands) {
         let ran = replay(step).unwrap_or_else(|e| panic!("{e}"));
+        let mut words = line.split_whitespace();
+        assert_eq!(words.next(), Some("fchem"));
+        assert!(words.eq(ran.args.iter().map(String::as_str)), "{line}");
         if ran.stdout.starts_with('{') {
             envelopes.push(ran);
         }

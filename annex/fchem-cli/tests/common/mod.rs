@@ -17,6 +17,22 @@ pub struct Line<'a> {
     pub elapsed_ms: u128,
 }
 
+/// The §56.0 revision names the base commit. Keep the build's complete identifier in
+/// `detail.binary_rev`, including the marker for any uncommitted changes. Never turn a
+/// malformed or missing revision into a reportable one.
+pub fn log_revision(rev: &str) -> &str {
+    let base = rev.strip_suffix("-dirty").unwrap_or(rev);
+    if base.len() == 40
+        && base
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        base
+    } else {
+        "unrecorded"
+    }
+}
+
 impl Line<'_> {
     pub fn print(&self) {
         let now = std::time::SystemTime::now()
@@ -37,15 +53,19 @@ impl Line<'_> {
         let year = yoe + era * 400 + u64::from(month <= 2);
         let (h, m, s) = (now % 86_400 / 3600, now % 3600 / 60, now % 60);
         // A table has no envelope to read the revision from. The tests and the binary come from one build.
-        let revision = self.git_rev.or(option_env!("FCHEM_GIT_REV"));
+        let revision = self
+            .git_rev
+            .or(option_env!("FCHEM_GIT_REV"))
+            .unwrap_or("unrecorded");
         // `FW-51.09` starts runs named `fw51-09-...`.
         let run = self.bead.replace("FW-", "fw").replace('.', "-");
         println!(
-            "{{\"bead\":\"BD-107\",\"budget\":{{\"cores\":1,\"rss_mib\":16384,\"wall_s\":3600}},\"colour\":null,\"crate\":\"fchem-cli\",\"detail\":{{\"fw_bead\":{},{}}},\"elapsed_ms\":{},\"git_rev\":{},\"grants\":[],\"inputs\":{},\"journey\":null,\"outcome\":{},\"policy\":null,\"refusal\":{},\"run\":\"{run}-{now}\",\"stage\":{},\"ts\":\"{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}+00:00\"}}",
+            "{{\"bead\":\"BD-107\",\"budget\":{{\"cores\":1,\"rss_mib\":16384,\"wall_s\":3600}},\"colour\":null,\"crate\":\"fchem-cli\",\"detail\":{{\"fw_bead\":{},\"binary_rev\":{},{}}},\"elapsed_ms\":{},\"git_rev\":{},\"grants\":[],\"inputs\":{},\"journey\":null,\"outcome\":{},\"policy\":null,\"refusal\":{},\"run\":\"{run}-{now}\",\"stage\":{},\"ts\":\"{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}+00:00\"}}",
             json::string(self.bead),
+            json::string(revision),
             self.detail,
             self.elapsed_ms,
-            json::optional(revision),
+            json::string(log_revision(revision)),
             self.inputs,
             json::string(self.outcome),
             json::optional(self.refusal),

@@ -13,28 +13,87 @@ Note: M0 accretive capabilities from `origin/main` (`fchem-formula` exact ration
 
 ## Try it
 
-Build the command once, from the repository root:
+Run these commands from the repository root. The first builds the program. The second makes the release
+binary available to the current shell.
 
 ```bash
 cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
-alias fchem=annex/target/release/fchem
+export PATH="${CARGO_TARGET_DIR:-$PWD/annex/target}/release:$PATH"
 ```
 
-Then try a first session:
+### First session
 
 ```bash
 fchem --help
 fchem formula balance C3H8 O2 --to CO2 H2O
 fchem formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+fchem formulate weighed crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml \
+  docs/examples/recipe_foam_balance.toml --check-co2 --balance-point 1 0 foam \
+  --feed-reading polyol_a 70 --feed-reading polyol_b 30 --feed-reading water 1.8 \
+  --feed-reading deoa 0.5 --feed-reading surfactant 1 --feed-reading catalysts 0.3 \
+  --feed-reading mpcm 15 --feed-reading pmdi 46.4 --article-reading 163
 fchem network --illustrative
-fchem compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
-  annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
-fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
 fchem explain FCHEM-DUR-SERVICE-LIFE
 ```
 
-The balance gives `C3H8 + 5 O2 → 3 CO2 + 4 H2O`. The durability question is refused, with the measurements that would
-answer it. That is a normal result, and the exit code is 2.
+The balance gives `C3H8 + 5 O2 → 3 CO2 + 4 H2O`. The coating recipe targets index 105. The next command
+switches to an illustrative foam. Its feed totals 165 g. At a final reading of 163 g the loss is 2 g.
+
+Suppose the limiting reagent is consumed and no material enters after dispensing. Across the assay ranges the
+model gives 3.387–4.397 g of generated CO₂. At the low end the other reactants consume isocyanate first.
+At the high end water does. At least 1.387 g would have to stay in the foam.
+If only CO₂ escaped, 40.96–54.52% would have stayed.
+The readings alone cannot tell which gas escaped or how far the reaction went.
+
+The network model reports `Estimated`. The last command explains why the coating screen cannot predict
+service life. The [six-step transcript](fchem-cli/tests/first_session.jsonl) lists the expected fields.
+
+### What can two neighbouring molecules tell us?
+
+Estimate the melting point of a straight-chain acid with 14 carbons, counting the acid carbon. The
+temperatures for the 12- and 16-carbon acids below are illustrative. For real inputs, use comparable
+solid forms at ambient pressure and give each melting point in kelvin.
+
+```bash
+fchem screen melting acid:14 --reference acid:12=317 --reference acid:16=336
+```
+
+The estimate is **327.53 K**. Moving each input by up to 0.50 K gives 327.02 to 328.03 K, rounded to
+hundredths. That range describes sensitivity to the two inputs. The rule itself can miss by more. In an
+[earlier comparison](../docs/delivery/FW-73/NEIGHBOUR.md) of 20 acids and alcohols with even carbon counts,
+18 estimates were within 3 K and the largest error was 5.03 K. The comparison included this acid.
+Neither number bounds the error for a new sample.
+
+### Which foam takes up more heat?
+
+The first two commands compare a rival foam with the reference over 30 minutes. Give the rival's melting
+point in °C and fusion heat in J/g. The two errors are absolute half-widths in K and J/g.
+
+```bash
+fchem decide touch contact 26.19 113.4 --errors 0.20 2
+fchem decide touch contact 23.5 88 --errors 0.1 1
+fchem decide touch recharge 27.10 100 --supercooling 4 --supercooling-error 0.10
+```
+
+Both rivals lead at the center values. For the first, the difference in heat uptake spans
+−0.136805 to +1.060156 kJ/m², so either foam could lead. For the second, the entire range favors the rival
+(+0.225298 to +0.918899 kJ/m²). The last command asks whether a foam gives back 90% of its fusion heat in
+eight hours. A supercooling of 4 ±0.10 K leaves the answer open, from 86.997% to 95.158%.
+
+These are `Estimated` comparisons for [one assumed slab model](../docs/delivery/FW-73/ACCURACY.md).
+The ranges include the largest interpolation discrepancies observed in model checks. The model's error
+against a real foam is unknown. Explore the same examples in the [offline chart](../docs/delivery/FW-73/decision.html).
+
+### Compare recipes and check a service-life request
+
+```bash
+fchem compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
+fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
+```
+
+The durability question is refused. Exit code 2 is expected here. The result lists the measurements
+that would help answer it.
 
 `compare` asks whether the datasheets can tell two recipes apart. These two aim for index 105 and 108. From separate
 lots the datasheet ranges leave the order open, and the result names the assay that would settle most of its range. If
@@ -49,6 +108,35 @@ line with every input, digest and derivation. `fchem VERB --help` shows a verb's
 
 Every result says `NoClaim`, `Estimated` or `Refused`, and `not admitted`. Nothing here is validated against a
 measurement. The [crate contract](fchem-cli/CONTRACT.md) lists what the staged build leaves out.
+
+## Check the examples
+
+From the repository root, inspect the first six steps or list every staged example without compiling anything.
+
+```bash
+bash .fchem_session.sh --check --transcript
+python3 -IB planning/tools/fchem_e2e.py --check
+```
+
+With a local executable, replay the six steps and check the numbers. The longer check also exercises every
+documented verb, the examples in both README files and the expected refusals in an empty working directory
+with a private home directory.
+
+```bash
+fchem_bin="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+bash .fchem_session.sh --transcript --bin "$fchem_bin"
+python3 -IB planning/tools/fchem_e2e.py --bin "$fchem_bin"
+```
+
+The longer check saves the raw output of each step and `timing.jsonl` in a fresh directory under `BIG_SCRATCH`
+or `TMPDIR`. If neither is set, pass `--out` with a new path. The scripts reject a named binary revision that
+differs from the checkout. A build with no embedded revision reports `unrecorded`. Its executable digest
+identifies the exact bytes tested.
+
+The check validates every result against the shared envelope contract and reports how many commands
+have their own schema. When the checkout publishes per-command schemas, the binary must return those
+same definitions. The bundled Python validator checks them offline. If you install `jsonschema` and
+`referencing`, the check also runs a Draft 2020-12 validator with local references only.
 
 ## Run the staged kernels
 

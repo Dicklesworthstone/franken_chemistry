@@ -8,50 +8,46 @@ The second form builds both programs, runs all four M0 runs with each, and compa
 the working directory, and FCHEM_GIT_REV because both programs record it.
 
 ENVELOPES.jsonl holds one `fchem journey run ... --format json` result per line. Each RECEIPT.json is a file that
-`xtask` wrote. The two lists must hold the same runs. Everything in a receipt counts except how long the run took.
+`xtask` wrote. The two lists must hold the same runs. Check each full, current receipt before
+comparing the results. Only elapsed time, per-attempt CPU, diagnostic RSS and their derived timing totals may vary.
+The command does not certify archival baselines predating the BD-075.07 contract.
 """
 import copy
 import hashlib
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
-# What a second run of the same journey does not repeat: times, and the memory peak of the process.
-TIMES = [
-    ("budget_used", "wall_ms"),
-    ("stages", "charged_ms"),
-    ("resources", "charges", "elapsed_wall", "value"),
-    ("resources", "charges", "cpu_seconds", "value"),
-    ("resources", "charges", "cpu_seconds", "estimated"),
-    ("resources", "attempts", "interval"),
-    ("resources", "attempts", "cpu_ticks"),
-    ("resources", "attempts", "overrun_ticks"),
-    ("resources", "attempts", "rss_peak_diag"),
-]
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2] / "planning/tools"))
+from journey_receipt import check_resources, mask_observations
+
+parse_json = runpy.run_path(str(HERE.parent / "fixture_schema.py"))["parse_json"]
 
 
 RUNS = [("J-A-01", "known-answer"), ("J-A-01", "real-anchor"), ("J-B-01", None), ("J-B-02", None)]
-FCHEM = ["cargo", "run", "-q", "-j", "2", "--locked", "--manifest-path", "annex/Cargo.toml", "-p", "fchem-cli", "--"]
-XTASK = ["cargo", "run", "-q", "-j", "2", "--locked", "-p", "xtask", "--"]
+FCHEM = ["cargo", "run", "-q", "-j", "1", "--locked", "--manifest-path", "annex/Cargo.toml", "-p", "fchem-cli", "--"]
+XTASK = ["cargo", "run", "-q", "-j", "1", "--locked", "-p", "xtask", "--"]
 
 
 def science(receipt):
-    """The receipt without its times."""
-    receipt = copy.deepcopy(receipt)
-    for *where, field in TIMES:
-        part = receipt
-        for step in where:
-            part = part[step]
-        for entry in part if isinstance(part, list) else [part]:
-            del entry[field]
-    return receipt
+    """Retain all deterministic fields, including which observations were actually available."""
+    check_resources(receipt)
+    result = copy.deepcopy(receipt)
+    mask_observations(result, 0)
+    return result
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
 def digest(receipt):
-    text = json.dumps(science(receipt), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    text = canonical(science(receipt))
     return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -70,10 +66,13 @@ def differences(ours, theirs):
             continue
         try:
             a, b = science(ours[run]), science(theirs[run])
-        except (KeyError, TypeError) as e:
-            found.append(f"{run}: a receipt has no {e}")
+        except (KeyError, TypeError, AttributeError, ValueError) as e:
+            found.append(f"{run}: invalid receipt: {e}")
             continue
-        found += [f"{run}: {key} differs" for key in sorted(set(a) | set(b)) if a.get(key) != b.get(key)]
+        # A missing key differs from a null field, and a boolean differs from its integer conversion.
+        for key in sorted(set(a) | set(b)):
+            if key not in a or key not in b or canonical(a[key]) != canonical(b[key]):
+                found.append(f"{run}: {key} differs")
     return found
 
 
@@ -90,6 +89,9 @@ def planted(receipts):
 
     def other_revision(r):
         r["git_rev"] = "0" * 40
+
+    if not receipts or not receipts[0]["resources"]["attempts"]:
+        return "no attempt for the timing control"
 
     def without_resources(r):
         del r["resources"]
@@ -108,11 +110,33 @@ def planted(receipts):
             return f"{defect.__name__} was not found"
     if not differences(receipts[1:], receipts):
         return "a missing run was not found"
+    changed = copy.deepcopy(receipts)
+    changed[0]["budget_used"]["wall_ms"] += 1
+    if not differences(changed, changed):
+        return "two copies of an incorrect charge were accepted"
+
+    # Move the last end tick out by one. A real slowdown changes the stage,
+    # the run total and, for an estimated attempt, the CPU charge as well.
     longer = copy.deepcopy(receipts)
-    longer[0]["budget_used"]["wall_ms"] += 1
-    longer[0]["resources"]["charges"]["elapsed_wall"]["value"] += 1
-    longer[0]["resources"]["attempts"][0]["interval"][1] += 1
-    return "a longer run counted as a difference" if differences(longer, receipts) else None
+    first = longer[0]
+    charges = first["resources"]["charges"]
+    attempts = first["resources"]["attempts"]
+    last = attempts[-1]
+    if charges["elapsed_wall"]["value"] == charges["elapsed_wall"]["cap"]:
+        # Keep the full-budget control within its declared limit.
+        for item in attempts:
+            item["interval"] = [tick + 1 for tick in item["interval"]]
+    else:
+        last["interval"][1] += 1
+        if last["cpu_estimated"]:
+            last["cpu_ticks"] += last["cores"]
+            charges["cpu_seconds"]["value"] += last["cores"]
+            charges["cpu_seconds"]["estimated"] += last["cores"]
+        charges["elapsed_wall"]["value"] += 1
+        first["budget_used"]["wall_ms"] += 1
+        stage = next(s for s in first["stages"] if s["name"] == last["stage"])
+        stage["charged_ms"] += 1
+    return "a timing change counted as a difference" if differences(longer, receipts) else None
 
 
 def run_both(folder):
@@ -138,19 +162,19 @@ def run_both(folder):
 
 def main(envelopes, *files):
     with open(envelopes, encoding="utf-8") as lines:
-        ours = [json.loads(line)["payload"]["receipt"] for line in lines if line.strip()]
+        ours = [parse_json(line, str(envelopes))["payload"]["receipt"] for line in lines if line.strip()]
     theirs = []
     for name in files:
         with open(name, encoding="utf-8") as file:
-            theirs.append(json.load(file))
+            theirs.append(parse_json(file.read(), str(name)))
     if not theirs:
         return "no xtask receipt was given"
-    problem = planted(theirs)
-    if problem:
-        return f"the comparison itself is broken: {problem}"
     found = differences(ours, theirs)
     if found:
         return "\n".join(found)
+    problem = planted(theirs)
+    if problem:
+        return f"the comparison itself is broken: {problem}"
     for receipt in ours:
         print(f"MATCH {receipt['journey']} {receipt['profile']} {receipt['verdict']['colour']} "
               f"{receipt['git_rev']} {digest(receipt)}")
