@@ -5,10 +5,11 @@
     lane_job.py run --base REV [CI ARGUMENT]...  in DIR on a Linux worker: fetch the pinned clones, then run the lane
     lane_job.py --test
 
-The lane needs four things a source export lacks. `export` adds the history, in a read-only Git directory that nothing can
+The lane needs things a source export lacks. `export` adds the history, in a read-only Git directory that nothing can
 commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetches each `.deps/` clone at the revision
-`upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there, and compiles beside the
-tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
+`upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
+the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. It
+compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
 
 A run with `--only` is PARTIAL and is never a CI verdict.
 """
@@ -25,7 +26,8 @@ import sys
 import tempfile
 
 REMOTE = "https://github.com/Dicklesworthstone/"
-HISTORY, OUT = "git-input", "lane-out"
+# The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
+HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
 REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
@@ -50,7 +52,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     git(repo, "pack-objects", "-q", str(history / "objects/pack/pack"), input=objects, stdout=subprocess.DEVNULL)
     (history / "HEAD").write_text(rev + "\n")
     (history / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
-    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{OUT}/\n/.rch/\n")
+    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{OUT}/\n/.rch/\n")
     git(dest, "read-tree", rev, env=clean_env(GIT_DIR=str(history)))
     for folder, _, files in os.walk(history, topdown=False):
         for name in files:
@@ -59,7 +61,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     (dest / ".rch").mkdir()
     (dest / ".rch/config.toml").write_text("[compilation]\ndisk_headroom_gib = 16\n")
     if site:
-        shutil.copytree(site, dest / OUT / "web/out")
+        shutil.copytree(site, dest / SITE)
     return rev
 
 
@@ -85,11 +87,29 @@ def fetch(root: pathlib.Path, name: str, rev: str, remote: str = REMOTE) -> None
     git(clone, "checkout", "-q", "--detach", rev)
 
 
+def web_inputs(root: pathlib.Path) -> None:
+    """Put the site where `web-gates` looks, with the engine it was built with and the packages the gate runs with."""
+    site = root / OUT / "web/out"
+    if not site.exists():
+        shutil.copytree(root / SITE, site)
+    engines = list(site.glob("assets/engine-*.wasm"))
+    if len(engines) != 1:
+        raise SystemExit(f"the site holds {len(engines)} engine modules, and a built site has one")
+    (root / "web/wasm/pkg").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(engines[0], root / "web/wasm/pkg/engine.wasm")
+    if not (root / "web/bun.lock").is_file():  # bun accepts a missing lockfile, even with --frozen-lockfile
+        raise SystemExit("web/bun.lock is missing, so nothing pins the site's packages")
+    install = ["bun", "install", "--frozen-lockfile", "--production", "--ignore-scripts"]
+    subprocess.run(install, cwd=root / "web", check=True, timeout=300)
+
+
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
     rev = (root / HISTORY / "HEAD").read_text().strip()
     missing = {n: r for n, r in pins((root / "upstream.lock").read_text()).items() if not (root / ".deps" / n).exists()}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda item: fetch(root, *item), missing.items()))
+    if (root / SITE).exists():
+        web_inputs(root)
     env = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0", FCHEM_GIT_REV=rev, FCHEM_MERGE_BASE=base)
     lane = ["cargo", "run", "-j", "2", "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", "2"]
     return subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env).returncode
@@ -135,7 +155,14 @@ def self_test() -> int:
         check("the earlier commit is there to compare with", ask("show", f"{revs[0]}:a.txt").stdout == "one\n")
         check("nothing can commit there", ask(*who, "commit", "--allow-empty", "-m", "no").returncode != 0)
         check("nothing can move its HEAD", ask("update-ref", "HEAD", revs[0]).returncode != 0)
-        check("the site is where web-gates looks", (dest / OUT / "web/out/index.html").is_file())
+        refuses("a site without its engine is refused", lambda: web_inputs(dest), SystemExit)
+        site, module = dest / OUT / "web/out", dest / "web/wasm/pkg/engine.wasm"
+        check("the site is where web-gates looks", (site / "index.html").is_file())
+        for folder in (site / "assets", dest / "web"):
+            folder.mkdir()
+        (site / "assets/engine-1.wasm").write_text("engine")
+        refuses("packages without a lockfile are refused", lambda: web_inputs(dest), SystemExit)
+        check("the engine is the site's", module.read_text() == "engine")
         refuses("an existing directory is left alone", lambda: export(repo, dest, "HEAD", None), FileExistsError)
         refuses("an unknown revision is refused", lambda: export(repo, top / "none", "f" * 40, None), subprocess.CalledProcessError)
 

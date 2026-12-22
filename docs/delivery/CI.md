@@ -82,7 +82,9 @@ candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. N
 - **Time.** The lane has 3,600 s. On 2026-12-19 `journeys` and the five chemistry checks together were stopped at that
   limit, and nothing came back. At 1b94d7b, builds included, the 32 static checks took 505 s, check-color,
   check-substrate and check-ratchet 453 s, the five chemistry checks 76 s and the journeys 555 s.
-- **The site.** `web-gates` needs the rendered site described below, built from the candidate.
+- **The site.** `web-gates` needs the rendered site described below, built from the candidate. `run` installs the
+  packages `web/bun.lock` pins and takes the engine from that site. Build the site where `web/media/share/` holds every
+  page's card. Those 212 images are not in Git (FW-79.03), and a site built without them fails the wording review.
 
 What a run does, in order (`xtask/src/ci/`):
 

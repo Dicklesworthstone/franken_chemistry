@@ -2,6 +2,7 @@
 import argparse
 from functools import cache
 import json
+import os
 from pathlib import Path
 import re
 from subprocess import CalledProcessError, DEVNULL, TimeoutExpired, check_output
@@ -299,6 +300,11 @@ def git(*args):
     return check_output(["git", *args], cwd=ROOT, stderr=DEVNULL, timeout=20).decode("utf-8")
 
 
+def has_history():
+    """A checkout has `.git`. An export of the merge lane has none, and `GIT_DIR` names its history instead."""
+    return (ROOT / ".git").exists() or "GIT_DIR" in os.environ
+
+
 def at(rev):
     def read(name):
         try:
@@ -455,7 +461,7 @@ def main():
             stats["composite_claims"] = len(composites)
             for rung in RUNGS:
                 stats[f"composite_{rung}"] = sum(c["rung"] == rung for c in composites.values())
-        if (ROOT / ".git").exists():
+        if has_history():
             moves = rises_have_evidence(classes, read, earlier_classes())
             stats["class_moves"] = len(moves)
             print(*moves, sep="\n", end="\n" if moves else "", file=sys.stderr)

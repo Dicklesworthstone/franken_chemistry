@@ -2,10 +2,13 @@
 from copy import deepcopy
 from functools import cache
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import tomllib
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_statements as check
@@ -229,6 +232,14 @@ class Statements(unittest.TestCase):
         earlier = list(check.earlier_classes())
         self.assertGreaterEqual(len(earlier), 4)
         check.rises_have_evidence(now, read, earlier)
+
+    def test_an_export_still_has_its_history(self):
+        # The merge lane runs in an export without `.git`, and the class check used to skip itself there.
+        with TemporaryDirectory() as tmp, mock.patch.object(check, "ROOT", Path(tmp)), mock.patch.dict(os.environ):
+            os.environ.pop("GIT_DIR", None)
+            self.assertFalse(check.has_history())
+            os.environ["GIT_DIR"] = "git-input"
+            self.assertTrue(check.has_history())
 
     def test_a_hand_written_class_is_refused(self):
         for field in ("class", "evidence_class", "strength"):
