@@ -32,13 +32,14 @@ both gases. Pair energies, simulation checks and post-reveal controls cannot res
 
 Use the [fixed scenario, decision table and reversals](ACCURACY.md) and [joint error calculator](decision.html).
 The reference melts at 25.69 °C and stores 103.4 J/g on fusion. A ranking requires the entire range for **both**
-candidates to stay on one side of the tie. Each example below holds the other quantities fixed.
+candidates to stay on one side of the tie after the numerical allowance. Each example below holds the
+other quantities fixed. The refined FW-77.02 table resolves a bend the original 1 K spacing missed.
 
 | Decision | What matters in this layer |
 |---|---|
-| First minute | At +1 K the rival needs about +22 J/g to tie. At +10 J/g the warmer tie is about +0.5 K. |
-| 30 minutes | At 26.19 °C and 113.4 J/g the single-axis margins are about 0.29 K or 3.86 J/g. Even ±0.20 K together with ±2 J/g crosses the tie. |
-| 8 hours | Equal fusion heats tie on the rounded grid from 24 to 32 °C. Outside it, check the full temperature dependence. |
+| First minute | At +1 K the rival needs about +21 J/g to tie. At +10 J/g the warmer tie is about +0.5 K. |
+| 30 minutes | At 26.19 °C and 113.4 J/g the nominal tie is about 0.32 K or 4.14 J/g away. Even ±0.20 K together with ±2 J/g crosses the tie. At 103.4 J/g the peak lies only about 0.24 K above the nominal 90% recharge limit without supercooling. |
+| 8 hours | Equal fusion heats tie on the rounded grid from 24 to 32 °C. The ranking remains unresolved. Outside that interval check the full temperature dependence. |
 | Overnight recharge | At 103.4 J/g, 90% recharge needs freezing about 1.1 K above room temperature. Include supercooling. At 23.10 °C with none, raising fusion heat from 100 to 150 J/g reverses the decision. |
 
 The study resolves 0.1 K and 3 J/g. A narrower calculated margin calls for measurement or refinement. The recharge

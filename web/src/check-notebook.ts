@@ -2,6 +2,30 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import surface from "../../docs/lab-notebook/surface/design.json";
 
+/** Follow the measurements link into the separate J-A model and back to the original probe study. */
+export async function checkFoam(page: Page) {
+  await page.getByRole("link", { name: "Compare cooling foams" }).click();
+  await page.waitForURL("**/research/measurements/foam/");
+  const headline = page.locator("#headline");
+  assert.equal(await headline.innerText(), "Either foam could win");
+  await page.getByRole("button", { name: "Near the melting peak" }).click();
+  assert.equal(await headline.innerText(), "The rival wins");
+  assert.match(await page.locator("#numbers").innerText(), /\+0\.225 to \+0\.919 kJ\/m²/);
+  await page.getByRole("button", { name: "Uncertain freezing" }).click();
+  assert.equal(await headline.innerText(), "Recharge is uncertain");
+  assert.match(await page.locator("#numbers").innerText(), /86\.99% to 95\.16%/);
+  const cooling = page.locator("#s");
+  await cooling.fill("8");
+  await cooling.press("Enter");
+  assert.equal(await headline.innerText(), "Decision withheld");
+  await page.getByRole("button", { name: "Both errors" }).click();
+  assert.equal(await headline.innerText(), "Either foam could win");
+  await page.getByRole("link", { name: "Measurements" }).click();
+  await page.waitForURL("**/research/measurements/#foam");
+  await page.locator("#probe-case").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#probe-case option").count(), 132);
+}
+
 /** The same checks run against the local build and any preview passed to the site smoke test. */
 export async function checkNotebook(page: Page) {
   await page.goto("/notebook/");
@@ -74,6 +98,7 @@ export async function checkNotebook(page: Page) {
   assert.equal(await picker.inputValue(), "0");
   assert.match(await probe.innerText(), /24\s+[/] 132/);
   assert.equal(await rest.locator("meter").getAttribute("value"), "4");
+  await checkFoam(page);
   const coating = page.locator("#coating .rn-view:visible");
   assert.match(await coating.innerText(), /^0\s+[/] 144[\s\S]*16\.0%/);
   await page.getByText("Warm recovery", { exact: true }).click();

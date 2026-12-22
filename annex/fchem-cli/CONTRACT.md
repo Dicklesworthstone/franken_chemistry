@@ -120,7 +120,8 @@ structure from one or two shorter or longer members of its family.
   FW-73.01. **No Rust kernel melts a layer during contact**, and the first limitation of each answer says so.
 - The table repeats every value of the FW-73.01 grid and adds rows at most 0.1 K apart, with one at each of the four kinks
   that do not move with the fusion heat. The coarser grid is up to 6.1 kJ/m² off between its rows. Until 2026-12-22 this
-  command used it, and could settle a question the wrong way. `docs/delivery/FW-73/decision.py` still reads it.
+  command used it and could settle a question the wrong way. The offline chart and the FW-73 calculator now use the
+  same refined table as this command.
 - `difference.allowance` widens the range by the error of the table, for contact once for each foam. That error is the
   largest one found at some 4,000 points per table against the solver at half its cell size and time step. It is a
   measurement and not a bound. The error of the slab model itself is unknown and not included.
@@ -302,7 +303,7 @@ These print with `"proposed": true`:
   two kinds of capsule. Another 200 mixtures test when no gel point can be reported. The search rejects separate
   lots counted as one, duplicate readings and witnesses outside the declared ranges, even if their ratio is correct.
 - `tests/screen.rs` and `tests/decide.rs` compare both verbs with the original Python programs, on 59 structures and
-  215 questions, and plant the defects listed in FW-77.
+  227 questions, and plant the defects listed in FW-77.
 - `tests/passport.rs` checks the passport of every documented example, and that `provenance` follows the inputs and
   not the output. The published validator must reject a passport that shows admission, calls a model output
   `Verified` or names a step that the plan does not define.

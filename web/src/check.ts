@@ -5,6 +5,8 @@ import { host, origin } from "./layout";
 import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
 import { checkLanguage } from "./claim-language";
 import { checkContactChart } from "./contact";
+import { FOAM_PATH, foamDecision } from "./foam-decision";
+import { researchShare } from "./site-assets";
 import { wasmBytes } from "./facts";
 import { cards as studies, checkForecastScopes, checkPublishedChoices } from "./notebook";
 import { rustAtBuild } from "./facts";
@@ -111,6 +113,9 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   pages.set(url, { links, ids });
 }
 
+assert(pages.get("/research/measurements/")?.links.has(FOAM_PATH), "Missing link to the cooling comparison");
+assert(readFileSync(join(out, FOAM_PATH, "index.html"), "utf8") === foamDecision(researchShare()),
+  "The published cooling comparison differs from the reviewed chart");
 for (const study of studies) assert(pages.has(`/notebook/${study.slug}/`), `Missing notebook study ${study.slug}`);
 let checked = 0;
 for (const [sourcePath, { links }] of pages) {

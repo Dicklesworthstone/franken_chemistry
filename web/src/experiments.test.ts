@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { experimentData, experiments } from "./experiments";
+import { FOAM_PATH } from "./foam-decision";
 
 const docs = join(import.meta.dir, "../../docs");
 const notebook = (path: string) => readFileSync(join(docs, "lab-notebook", path));
@@ -56,6 +57,7 @@ test("both grids retain every possible sign and one intact history per article p
   const plans = data.foam.plans;
   expect(plans).toMatchObject({ colour: "Estimated", admitted: false, grants: [] });
   expect(plans.cases).toHaveLength(132);
+  expect(html.split('href="' + FOAM_PATH + '"')).toHaveLength(2);
   for (const row of plans.cases) {
     const observed = grids[1]![row.index]!;
     for (const last of [1, 3]) {

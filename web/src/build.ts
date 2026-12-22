@@ -8,6 +8,8 @@ import { fieldNotes, researchData } from "./field-notes";
 import { phaseData } from "./phase-comparison";
 import { hydrogenData } from "./hydrogen";
 import { experimentData, experiments } from "./experiments";
+import { FOAM_PATH, foamDecision } from "./foam-decision";
+import { hash, media, researchShare, share } from "./site-assets";
 import { keep } from "./html";
 import { host, origin, shell, type Shell } from "./layout";
 import { cards, gallery, readNotebookRecord, reports, study, untracked, VERDICTS } from "./notebook";
@@ -16,7 +18,6 @@ import { library, missing, reader, readerDock, search } from "./reader";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
-const media = process.env.MEDIA_DIR ? resolve(process.env.MEDIA_DIR) : join(root, "media");
 // Pagefind needs a fresh directory. Only the conventional web/out is disposable.
 if (process.env.OUT_DIR !== undefined) {
   if (!process.env.OUT_DIR || (existsSync(out) && readdirSync(out).length))
@@ -41,6 +42,7 @@ for (const gate of [checkEvidence, checkClaims, checkUses]) {
 // Verify the solver environment and paired archive before writing any output.
 const measurements = experimentData(readNotebookRecord);
 const measurementPage = keep(experiments(measurements));
+const foamPage = foamDecision(researchShare());
 if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
@@ -48,7 +50,6 @@ function emit(path: string, data: string | Uint8Array) {
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, data);
 }
-const hash = (data: string | Uint8Array) => Bun.hash(data).toString(16).padStart(16, "0").slice(0, 10);
 /** Files the build writes in place of their copy in static/. */
 const built = new Map<string, string | Uint8Array>();
 // The home page's stylesheet, followed by each figure's own (static/fig/*.css), as one file.
@@ -109,23 +110,6 @@ if (!client || !notebookClient || !probeClient || !consoleClient) throw Error("M
 if (!phaseClient) throw Error("Missing the phase comparison bundle");
 
 /* ---------- Pages ---------- */
-/** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
-function share(id: string, alt: string): Shell["share"] {
-  const file = (name: string) => {
-    const path = `/media/share/${name}.jpg`;
-    const disk = join(media, "share", `${name}.jpg`);
-    return existsSync(disk) ? `${path}?v=${hash(readFileSync(disk))}` : undefined;
-  };
-  const home = {
-    src: file("home") ?? "/media/share/home.jpg",
-    wide: file("home-wide"),
-    alt: "A beaker of rising foam beside the headline: Every number in the lab, with its receipts. Receipts from the Rust engine sit beside it: a balanced equation, a MoleculeId, a molar-mass range and a weighing verdict.",
-  };
-  if (id === "home") return home;
-  const src = file(id);
-  // X shows a 1200×600 card; every page has its own beside the 1200×630 one.
-  return src ? { src, alt, wide: file(`${id}-wide`) } : home;
-}
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
 const js = `<script>document.documentElement.classList.add("js")</script>`;
@@ -154,7 +138,7 @@ page({
   path: "/research/",
   title: "Research notes · From isotope labels to melting crystals",
   description: "Move a carbon-13 label, inspect six gas studies and compare melting forecasts for a heat indicator. See which measurements would decide each proposal.",
-  share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
+  share: researchShare(),
   body: keep(fieldNotes()),
   head: `${researchHead}<script type="module" src="${phaseClient}"></script>`,
   solid: true,
@@ -166,12 +150,13 @@ page({
   path: "/research/measurements/",
   title: "What should we measure next? · Research notes",
   description: "Choose when to read a foam thermometer, inspect a coating’s surviving bonds and see how measurement precision changes solvent and pressure tests.",
-  share: share("notebook", "The lab notebook’s study verdicts and three featured studies."),
+  share: researchShare(),
   body: measurementPage,
   head: `${researchHead}<script type="module" src="${probeClient}"></script>`,
   solid: true,
 });
 emit("research/measurements/results.json", JSON.stringify(measurements) + "\n");
+emit(`${FOAM_PATH}index.html`, foamPage);
 const notebookHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><script type="module" src="${notebookClient}"></script>`;
 page({
   path: "/notebook/",
@@ -260,6 +245,7 @@ emit(
     "/notebook/",
     "/research/",
     "/research/measurements/",
+    FOAM_PATH,
     ...cards.map((c) => `/notebook/${c.slug}/`),
     "/plan/",
     "/search/",

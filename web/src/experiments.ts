@@ -1,5 +1,6 @@
 /** What changes if we take different measurements? Only public, checksummed simulations enter here. */
 import { blob } from "./layout";
+import { FOAM_PATH } from "./foam-decision";
 import { icon, title } from "./parts";
 import { escape } from "./html";
 import { outward } from "./figures/shared";
@@ -488,6 +489,11 @@ export function experiments(data: Data) {
           <p>All temperatures and outcomes are estimates from the same model. The counts depend on the grid. A physical test would need direct third-contact heat measurements on both foams.</p>
         </details>
         <p class="rn-links"><a href="/notebook/cooling-probes/">Probe study${icon("right")}</a><a href="${blob("docs/lab-notebook/cooling-rate/PROBES.md")}">Case comparison${icon("out")}</a></p>
+        <aside class="rn-result" aria-labelledby="compare-foam">
+          <h3 id="compare-foam">Which filling absorbs more heat?</h3>
+          <p>In a separate model, try two phase-change materials in the same 25 mm layer. Find the error in melting point that changes the winner, then check whether the foam can recharge overnight.</p>
+          <p><a class="btn" href="${FOAM_PATH}">Compare cooling foams${icon("right")}</a></p>
+        </aside>
       </div>
       ${probeChart(data.foam)}
     </section>

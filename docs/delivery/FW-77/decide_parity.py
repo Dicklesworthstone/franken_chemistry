@@ -1,15 +1,13 @@
 """FW-77.02. Write or check the questions that `fchem decide touch` must answer as docs/delivery/FW-73/decision.py does.
 
-The answers come from the unmodified decision.py, which interpolates in exact arithmetic. Here it reads touch_grid.json
-instead of the coarser FW-73.01 grid, and each range of heat or recharge is widened by the allowance of that table. The
-two ends of the difference are taken before it rounds them, so the Rust program must agree exactly. Agreement says that
-two programs read one table the same way. It says nothing about the model behind the table.
+Use the unrounded difference and both ends of the range from decision.compare_exact. The comparison applies its own
+numerical allowances. Agreement checks whether two programs read one table the same way. It says nothing about the
+model behind the table.
 
     python3 -IB docs/delivery/FW-77/decide_parity.py          # compare with the committed file
     python3 -IB docs/delivery/FW-77/decide_parity.py --write  # replace it
 """
 import argparse
-import json
 import sys
 from fractions import Fraction as F
 from pathlib import Path
@@ -23,9 +21,6 @@ sys.path.insert(0, str(FW73))
 import decision
 from fw73_offline import b3
 
-frozen = decision.checked
-decision.checked = lambda path, digest: GRID.read_text(encoding="utf-8") if path.name == "result.json" else frozen(path, digest)
-DOC = json.loads(GRID.read_text(encoding="utf-8"), parse_float=F)
 # Where decision.py keeps the error of each input: an argument, and a place in it if it holds two.
 ERRORS = {"melting_K": ("errors", 0), "fusion_J_g": ("errors", 1), "supercooling_K": ("supercooling_error", None),
           "reference_melting_K": ("reference_errors", 0), "reference_fusion_J_g": ("reference_errors", 1)}
@@ -93,35 +88,16 @@ def questions():
                 ask += f" --supercooling-error {tick(0, 0.6, 2)}"
         yield ask
 
+    # At a 0.01 K error the widened lower limit touches the target or clears it by
+    # 0.00000000038. Check both cases again in the 0.02 K precision search.
+    yield "recharge 23.07352 62 --errors 0.01 0"
+    yield "recharge 23.28 156.828 --threshold 0.95 --errors 0.01 0"
+    yield "recharge 23.073520001 62 --errors 0.02 0"
+    yield "recharge 23.07352 62 --errors 0.02 0"
+
 
 def shown(value):
     return "none" if value is None else format(F(str(value)).limit_denominator(1000), "")
-
-
-def ends(args, spare):
-    """What decision.py says, and both ends of its difference before rounding, with every range widened by `spare`."""
-    seen = []
-    bounds = decision.Grid.bounds
-
-    def widened(self, *box):
-        low, high = bounds(self, *box)
-        seen.append((low - spare, high + spare))
-        return seen[-1]
-
-    decision.Grid.bounds = widened
-    try:
-        got = decision.compare(args)
-    finally:
-        decision.Grid.bounds = bounds
-    # The first assessment is the whole box. For contact it reads the reference foam first.
-    if args.mode == "recharge":
-        (low, high), target = seen[0], F(args.threshold)
-        lo, hi = low - target, high - target
-    else:
-        (lower, upper), (low, high) = seen[:2]
-        lo, hi = low - upper, high - lower
-    assert got["box_difference"] == [(lo * 10**6 // 1) / 10**6, -(-hi * 10**6 // 1) / 10**6]
-    return got, lo, hi
 
 
 def without(args, names):
@@ -138,18 +114,16 @@ def without(args, names):
 def answer(ask):
     try:
         args = decision.parse([*ask.split(), "--precision"])
-        table = DOC["recharge"] if args.mode == "recharge" else DOC["contact"][args.seconds]
-        spare = F(table["allowance"])
-        got, lo, hi = ends(args, spare)
+        got, center, lo, hi = decision.compare_exact(args)
     except ValueError:
         return ["refused", "", "", "", "", "", ""]
-    names = [n for n in ERRORS if hasattr(args, ERRORS[n][0])]
-    _, center, same = ends(without(args, names), F(0))
-    assert center == same
+    verdict = "Satisfied" if lo > 0 else "Violated" if hi < 0 else "Indeterminate"
+    if got["verdict"] != verdict:
+        raise ValueError(f"{ask}: verdict disagrees with the exact range")
     limits = " ".join(f"{axis}:{side}={shown(end['distance'])}@{end['at']}"
                       for axis, sides in sorted(got["one_axis_limits"].items()) for side, end in sides.items())
     single = " ".join(f"{axis}:{row['at_zero']},{shown(row['last_resolving'])},{shown(row['first_unresolved'])},"
-                      f"{'matters' if ends(without(args, [axis]), spare)[1:] != (lo, hi) else 'idle'}"
+                      f"{'matters' if decision.compare_exact(without(args, [axis]))[2:] != (lo, hi) else 'idle'}"
                       for axis, row in sorted(got["single_error_limits"].items()))
     return [got["nominal"], got["box"], str(center), str(lo), str(hi), limits, single]
 

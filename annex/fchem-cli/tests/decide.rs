@@ -1,7 +1,6 @@
 //! FW-77.02: `fchem decide touch` through the binary, against `docs/delivery/FW-73/decision.py`.
 //!
-//! `docs/delivery/FW-77/decide_parity.py` wrote the answers from the unmodified Python program, which it lets read the
-//! table of `touch_grid.py`.
+//! Compare the exact margins before display rounding. Both implementations use the refined slab table.
 
 mod common;
 mod run;
@@ -60,17 +59,16 @@ fn number(value: Option<&Value>) -> Result<Rational, String> {
 
 /// The Python program's label for a range of the difference.
 fn label(question: &str, low: Rational, high: Rational) -> &'static str {
-    let one = |v: Rational| match (question.starts_with("contact"), v.cmp(&Rational::ZERO)) {
-        (true, std::cmp::Ordering::Greater) => "rival",
-        (true, std::cmp::Ordering::Equal) => "tie",
-        (true, std::cmp::Ordering::Less) => "reference",
-        (false, std::cmp::Ordering::Less) => "below",
-        (false, _) => "meets",
-    };
-    if one(low) == one(high) {
-        one(low)
-    } else {
-        "unresolved"
+    match (
+        question.starts_with("contact"),
+        low > Rational::ZERO,
+        high < Rational::ZERO,
+    ) {
+        (true, true, _) => "rival",
+        (true, _, true) => "reference",
+        (false, true, _) => "meets",
+        (false, _, true) => "below",
+        _ => "unresolved",
     }
 }
 
@@ -147,7 +145,7 @@ fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
     rounded(payload, "lo", lo, false)?;
     rounded(payload, "hi", hi, true)?;
     same("label", &label(row.question, lo, hi), &whole)?;
-    // Plan §22.3 is stricter than the Python label: a range that touches zero is open.
+    // Check the typed verdict separately. Any range touching zero stays open (§22.3).
     let verdict = if lo > Rational::ZERO {
         "Satisfied"
     } else if hi < Rational::ZERO {
@@ -240,7 +238,7 @@ fn every_question_agrees_with_the_python_program() {
         lines.push(ran.line);
     }
     assert!(failures.is_empty(), "{failures:#?}");
-    assert_eq!((rows.len(), refused), (223, 9));
+    assert_eq!((rows.len(), refused), (227, 9));
     assert!(open >= 36, "{open} open questions");
     assert_valid(&lines);
 }

@@ -18,6 +18,13 @@ try {
     page.on("request", req => { if (req.url() !== url) errors.push(req.url()); });
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(url);
+    // Exact contact with either edge of the target stays open, even for recharge.
+    assert.deepEqual(await page.evaluate(() =>
+      [true, false].map(night => [[-2,-1],[-1,0],[0,0],[0,1],[1,2]]
+        .map(([low,high]) => rangeDecision(low,high,night)))), [
+      ["below", "unresolved", "unresolved", "unresolved", "meets"],
+      ["reference", "unresolved", "unresolved", "unresolved", "rival"],
+    ]);
     const text = id => page.locator("#" + id).innerText();
     const click = selector => touch ? page.locator(selector).tap() : page.locator(selector).click();
     const sample = name => click('.lesson [data-example="' + name + '"]');
@@ -74,17 +81,17 @@ try {
       document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chart g path") !== null));
     await fits();
     assert.equal(await text("headline"), "Either foam could win");
-    assert.match(await text("numbers"), /−0\.083 to \+0\.917 kJ\/m²/);
-    assert.match(await text("margins"), /0\.289 K/);
-    assert.match(await text("margins"), /3\.864 J\/g/);
+    assert.match(await text("numbers"), /−0\.137 to \+1\.061 kJ\/m².*±0\.096 kJ\/m²/);
+    assert.match(await text("margins"), /0\.323 K/);
+    assert.match(await text("margins"), /4\.138 J\/g/);
     if (touch) await click("#whatIf summary");
     assert.ok(await page.locator("#effects").isVisible());
     assert.deepEqual(await effects(), { dt: "The rival wins", dh: "The rival wins" });
-    assert.deepEqual(await precision(), { dt: "±0.14 K or less", dh: "±1.2 J/g or less" });
+    assert.deepEqual(await precision(), { dt: "±0.10 K or less", dh: "±0.7 J/g or less" });
     assert.match(await text("whatIf"), /0\.1 K and 3 J\/g/);
     assert.equal(await page.locator("#effects dt span").count(), 1);
-    await tryLimit("dt", "0.20", "0.14", "The rival wins");
-    await tryLimit("dh", "2.0", "1.2", "The rival wins");
+    await tryLimit("dt", "0.20", "0.10", "The rival wins");
+    await tryLimit("dh", "2.0", "0.7", "The rival wins");
     // Clicking the action must also work straight from typing. Blur must not replace its target.
     await page.locator("#dt").fill(".19");
     await click('#effects [data-error="dt"] button');
@@ -92,7 +99,7 @@ try {
     await click("#restoreError");
     assert.equal(await page.locator("#dt").inputValue(), "0.19");
     await sample("both");
-    for (const [input, last, next] of [["dt", "0.14", "0.15"], ["dh", "1.2", "1.3"]]) {
+    for (const [input, last, next] of [["dt", "0.10", "0.11"], ["dh", "0.7", "0.8"]]) {
       await enter(input, last);
       assert.equal(await text("headline"), "The rival wins");
       assert.deepEqual(await precision(), {});
@@ -104,20 +111,28 @@ try {
       await sample(which);
       assert.equal(await text("headline"), "The rival wins");
     }
+    await sample("peak");
+    assert.equal(await text("headline"), "The rival wins");
+    assert.match(await text("numbers"), /\+0\.225 to \+0\.919 kJ\/m²/);
+    assert.deepEqual(await regions([[23.5, 88], [23.5, 84.2], [23.5, 82]]), ["win", "uncertain", "lose"]);
     await sample("same");
-    assert.equal(await text("headline"), "The foams tie");
+    assert.equal(await text("headline"), "Tied at the center");
+    assert.match(await text("numbers"), /−0\.096 to \+0\.096/);
+    assert.ok(await page.locator("#whatIf").isHidden());
     await enter("t", "25.41");
     await enter("h", "100.2");
-    assert.equal(await text("headline"), "The reference wins");
-    assert.match(await text("numbers"), /−0\.0002 kJ\/m²/);
+    assert.equal(await text("headline"), "Either foam could win");
+    assert.match(await text("numbers"), /−0\.018 kJ\/m².*−0\.114 to \+0\.079/);
+    assert.match(await text("constraint"), /allowance alone/);
+    assert.ok(await page.locator("#whatIf").isHidden());
     await sample("night");
     assert.equal(await text("headline"), "Recharge is uncertain");
     await fits();
     await enter("dh", "0");
     await enter("t", "23.07");
     await enter("h", "95.4");
-    assert.equal(await text("headline"), "Recharge falls short");
-    assert.match(await text("numbers"), /89\.999%/);
+    assert.equal(await text("headline"), "Recharge is uncertain");
+    assert.match(await text("numbers"), /90\.04%.*89\.74% to 90\.35%/);
     await page.locator("#limit").selectOption("800");
     assert.equal(await text("headline"), "Recharge meets the target");
     await enter("s", "8");
@@ -141,7 +156,7 @@ try {
     await enter("t", "31.88");
     await enter("h", "103.4");
     await enter("s", "8");
-    // The upward edge is nearer even though both distances round down to 0.805 K.
+    // The upward edge is nearer than the downward 0.806 K crossing.
     const nearest = await page.locator("#margins div").first().innerText();
     await enter("s", "9");
     assert.equal(await text("headline"), "Check the highlighted input");
@@ -188,11 +203,15 @@ try {
       ["drT", "drH", "ds"].filter(id => !document.getElementById(id))), []);
     await sample("reference");
     assert.equal(await text("headline"), "Either foam could win");
-    assert.match(await text("numbers"), /\+0\.414 kJ\/m².*−0\.542 to \+1\.376 kJ\/m²/);
+    assert.match(await text("numbers"), /\+0\.462 kJ\/m².*−0\.620 to \+1\.529 kJ\/m²/);
+    assert.deepEqual(await effects(), { drT: "Either foam could win", drH: "Either foam could win" });
+    assert.deepEqual(await precision(), { drT: "Even zero is insufficient", drH: "Even zero is insufficient" });
+    assert.equal(await page.locator("#effects button").count(), 0);
+    await enter("drT", ".25");
     assert.deepEqual(await effects(), { drT: "Either foam could win", drH: "The rival wins" });
-    assert.deepEqual(await precision(), { drT: "Even zero is insufficient", drH: "±0.2 J/g or less" });
+    assert.deepEqual(await precision(), { drT: "Even zero is insufficient", drH: "±0.3 J/g or less" });
     assert.equal(await page.locator('#effects [data-error="drT"] button').count(), 0);
-    await tryLimit("drH", "5.0", "0.2", "The rival wins");
+    await tryLimit("drH", "5.0", "0.3", "The rival wins");
     assert.ok(await page.locator("#reference[open] #drH").isVisible());
     assert.ok(await page.locator("#bandKey").isVisible());
     assert.equal(await page.locator("#chart [data-band]").count(), 1);
@@ -202,7 +221,8 @@ try {
     await enter("drT", "0");
     await enter("drH", "0");
     assert.equal(await text("headline"), "The rival wins");
-    assert.ok(await page.locator("#bandKey").isHidden());
+    assert.ok(await page.locator("#bandKey").isVisible());
+    assert.deepEqual(await regions([[25.69, 103.4]]), ["uncertain"]);
     assert.ok(await page.locator("#whatIf").isHidden());
     assert.deepEqual(await effects(), {});
     await enter("drH", "5");
@@ -221,7 +241,7 @@ try {
     assert.equal(await page.locator("#chart path").count(), 0);
     await sample("freezing");
     assert.equal(await text("headline"), "Recharge is uncertain");
-    assert.match(await text("numbers"), /91\.06%.*87\.30% to 94\.82%/);
+    assert.match(await text("numbers"), /91\.08%.*86\.99% to 95\.16%.*±0\.30 percentage points/);
     assert.ok(await page.locator("#chart [data-band]").isVisible());
     assert.deepEqual(await effects(), { ds: "Recharge meets the target" });
     assert.deepEqual(await precision(), { ds: "±0.02 K or less" });
@@ -284,6 +304,7 @@ try {
     await enter("ds", "4");
     assert.equal(await text("headline"), "Recharge is uncertain");
     assert.match(await text("numbers"), /0\.00% to 100\.00%/);
+    assert.match(await text("numbers"), /limited to 0–100%/);
     assert.match(await text("guidance"), /only at 28/);
     await enter("t", "28.01");
     assert.equal(await text("headline"), "Decision withheld");

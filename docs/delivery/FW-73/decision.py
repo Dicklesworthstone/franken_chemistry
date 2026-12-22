@@ -1,7 +1,8 @@
-"""FW-73.01. Which errors could change this choice on the published Estimated grid?
+"""FW-73.01. Which errors could change this choice on the refined Estimated grid?
 
 Use 'contact 26.19 113.4 --errors 0.2 2' or 'recharge 27.10 100 --supercooling 4'.
-An axis limit holds every other input at its nominal value. The box varies all errors.
+Axis limits locate the nominal crossing. Only the box includes input errors and the
+observed discrepancy against a finer slab calculation. This is not a physical bound.
 """
 import argparse
 import hashlib
@@ -9,15 +10,18 @@ import json
 import re
 import sys
 import tomllib
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from fractions import Fraction as F
+from functools import lru_cache
 from itertools import product
 from math import ceil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESULT = "aa95a41435d674a4cbbe511e6db6ec5a6e6552d75c96e49a2fc9b37166765bf5"
+TABLE = HERE.parent / "FW-77" / "touch_grid.json"
+TABLE_SHA256 = "2c35cc5d9e62a0f7f32b4d3b05b98ad94dee7f999a618d1cfc87e64af0a40d82"
 SCENARIO = "9fb6c9dcd7bb0b6fb85e4ce5240dc553e94295210b94e028ad512ac1394a7c1d"
 
 
@@ -32,37 +36,48 @@ def split(axis, low, high):
     """Every knot matters. The best melting point can lie strictly inside the interval."""
     if not axis[0] <= low <= high <= axis[-1]:
         raise ValueError(f"interval [{float(low)}, {float(high)}] outside [{float(axis[0])}, {float(axis[-1])}]")
-    return [low, *(x for x in axis if low < x < high), high]
+    if low == high:
+        return [low]
+    return [low, *axis[bisect_right(axis, low):bisect_left(axis, high)], high]
 
 
 def weights(axis, x):
-    right = max(1, bisect_left(axis, x))
+    right = bisect_left(axis, x)
+    if axis[right] == x:
+        return ((right, 1),)
     fraction = (x - axis[right - 1]) / (axis[right] - axis[right - 1])
     return ((right - 1, 1 - fraction), (right, fraction))
 
 
 class Grid:
-    def __init__(self, t, h, table):
+    def __init__(self, t, h, table, allowance=0):
         self.t, self.h, self.table = t, h, table
+        self.allowance = allowance
+        self._rows = {x: i for i, x in enumerate(t)}
+        self._columns = {y: j for j, y in enumerate(h)}
 
     def at(self, t, h):
+        # Most points of a wide box are stored knots. Only its boundary needs interpolation.
+        i, j = self._rows.get(t), self._columns.get(h)
+        if i is not None and j is not None:
+            return self._cell(i, j)
         if not (self.t[0] <= t <= self.t[-1] and self.h[0] <= h <= self.h[-1]):
             raise ValueError("point outside the published grid")
-        total = F(0)
-        for (i, a), (j, b) in product(weights(self.t, t), weights(self.h, h)):
-            if a and b:
-                cell = self.table[i][j]
-                if cell is None:
-                    raise ValueError("interpolation needs a refused grid point")
-                total += cell * a * b
-        return total
+        return sum(self._cell(i, j) * a * b for (i, a), (j, b) in product(weights(self.t, t), weights(self.h, h)))
+
+    def _cell(self, i, j):
+        cell = self.table[i][j]
+        if cell is None:
+            raise ValueError("interpolation needs a refused grid point")
+        return cell
 
     def bounds(self, t, h, dt, dh):
         # On each subrectangle the bilinear value is a convex combination of its corners.
         ts = split(self.t, t - dt, t + dt)
         hs = split(self.h, h - dh, h + dh)
         values = [self.at(x, y) for x, y in product(ts, hs)]
-        return min(values), max(values)
+        # Apply once per surface. A contact comparison uses two heats, recharge one fraction.
+        return min(values) - self.allowance, max(values) + self.allowance
 
 
 def decision(delta, recharge):
@@ -113,8 +128,24 @@ def single_error_limit(width, ticks_per_unit, evaluate):
     }
 
 
+@lru_cache(maxsize=2)
+def _table(text):
+    # Recheck the bytes on every call, but parse the same exact decimals only once per batch.
+    return json.loads(text, parse_float=F)
+
+
 def compare(args):
-    doc = json.loads(checked(HERE / "result.json", RESULT), parse_float=F)
+    return compare_exact(args)[0]
+
+
+def compare_exact(args):
+    """Return the report and exact (center, lower, upper) differences for cross-language replay."""
+    return _compare(args, _table(checked(TABLE, TABLE_SHA256)), TABLE_SHA256)
+
+
+def _compare(args, doc, digest):
+    # result.json is retained for the historical study's regression tests only.
+    historical = digest == RESULT
     scenario = tomllib.loads(checked(HERE / "scenario.toml", SCENARIO), parse_float=F)
     t, h = args.melting_C, args.fusion_J_g
     dt, dh = args.errors
@@ -131,7 +162,9 @@ def compare(args):
         if not (ds >= 0 and 0 <= sc - ds <= sc + ds <= sc_max and t + dt <= warm):
             raise ValueError("require 0–8 K supercooling and a fully liquid start at 34 °C throughout the box")
         # On monotone cooling from that start, the freeze chart depends on Tm - supercooling.
-        grid = Grid(axes["recharge_melting_point_C"], axes["fusion_heat_J_g"], doc["recharge"]["fraction"])
+        part = doc["recharge"]
+        grid = Grid(axes["recharge_melting_point_C"], axes["fusion_heat_J_g"], part["fraction"],
+                    0 if historical else part["allowance"])
         widths["supercooling_K"] = ds
         target = F(args.threshold)
         t -= sc
@@ -142,8 +175,9 @@ def compare(args):
         if min(args.reference_errors) < 0:
             raise ValueError("absolute reference errors must be nonnegative")
         ts = axes["melting_point_C"]
-        rows = doc["contact"][args.seconds]["heat_kJ_m2_by_melting_point_and_fusion_heat"]
-        grid = Grid(ts, axes["fusion_heat_J_g"], rows)
+        part = doc["contact"][args.seconds]
+        grid = Grid(ts, axes["fusion_heat_J_g"], part["heat_kJ_m2_by_melting_point_and_fusion_heat"],
+                    0 if historical else part["allowance"])
         target = grid.at(rt, rh)
         widths["reference_melting_K"], widths["reference_fusion_J_g"] = args.reference_errors
         units = "rival minus reference, kJ/m²"
@@ -157,6 +191,10 @@ def compare(args):
         radius = errors["melting_K"] + errors.get("supercooling_K", 0)
         low, high = grid.bounds(t, h, radius, errors["fusion_J_g"])
         lo, hi = low - upper, high - lower
+        # A center value can meet a target exactly. Settling a requirement over the
+        # widened range needs strictly positive or strictly negative clearance (§22.3).
+        if not historical and lo <= 0 <= hi:
+            return "unresolved", lo, hi
         left, right = decision(lo, recharge), decision(hi, recharge)
         return (left if left == right else "unresolved"), lo, hi
 
@@ -168,15 +206,29 @@ def compare(args):
         details["supercooling_K"] = limits(shifts, sc, lambda s: grid.at(tm - s, h) - target, True)
     details["melting_K"] = limits(ts, t, lambda x: grid.at(x, h) - target, recharge)
     details["fusion_J_g"] = limits(grid.h, h, lambda x: grid.at(t, x) - target, recharge)
+    center = grid.at(t, h) - target
     result = {
         "colour": "Estimated", "admitted": False, "grants": [],
-        "basis": "FW-73.01 published grid", "grid_sha256": RESULT, "inputs": deepcopy(vars(args)),
-        "nominal": decision(grid.at(t, h) - target, recharge),
+        "basis": "FW-73.01 historical replay" if historical else "FW-77.02 refined FW-73.01 slab grid",
+        "grid_sha256": digest, "inputs": deepcopy(vars(args)),
+        "nominal": decision(center, recharge),
+        "numerical_allowance": float(grid.allowance * (1 if recharge else 2)),
+        "checks_per_surface": 0 if historical else part["checked"],
         "box": box, "difference_units": units,
         "box_difference": [(lo * 10**6 // 1) / 10**6, -(-hi * 10**6 // 1) / 10**6],
         "one_axis_limits": details,
-        "scope": "Use strictly smaller errors on one axis only. Edge means the grid or model ends.",
+        "scope": (
+            "Nominal and one-axis crossings describe interpolation only. Edge means the grid or model ends. "
+            "Use box for the decision. It includes input ranges and the observed numerical allowance, "
+            "which is not a guaranteed bound or a measure of model error."
+        ),
     }
+    if not historical:
+        result["verdict"] = "Satisfied" if lo > 0 else "Violated" if hi < 0 else "Indeterminate"
+        result["exact_difference"] = {"center": str(center), "lo": str(lo), "hi": str(hi)}
+        result["scope"] += (
+            " A range touching zero is Indeterminate. The verdict uses the exact difference before rounding."
+        )
     if getattr(args, "precision", False):
         rows = {}
         if box == "unresolved":
@@ -190,7 +242,7 @@ def compare(args):
             "Zero means no positive chart step suffices. The first unresolved step stops at the supplied error. "
             "The study resolves about 0.1 K and 3 J/g. Finer settings describe interpolation only."
         )
-    return result
+    return result, center, lo, hi
 
 
 def number(token):

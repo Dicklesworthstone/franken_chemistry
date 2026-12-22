@@ -43,6 +43,14 @@ class Limits(unittest.TestCase):
 
 
 class Decisions(unittest.TestCase):
+    def test_peak_where_the_room_reaches_the_lower_end_of_melting(self):
+        # The old spacing sampled 23 and 24 °C, missing both sides of this bend.
+        peak = S["recharge.room_C"] + S["foam.melting_width_K"] / 2
+        for factor in (1, 2):
+            values = heat([peak-.015, peak, peak+.015, 24.0], [83.0, REF[1]], 100 * factor, factor)
+            self.assertTrue(np.all(values[1] > values[[0, 2, 3]]))
+            self.assertGreater(values[1, 0] - values[3, 0], .6)
+
     def test_identical_candidates_never_give_a_preference(self):
         fusions = [50.0, 100.0, 150.0]
         tms = [REF[0] - 1, REF[0], REF[0] + 1, REF[0] + 2, REF[0] + 3, REF[0] + 5]

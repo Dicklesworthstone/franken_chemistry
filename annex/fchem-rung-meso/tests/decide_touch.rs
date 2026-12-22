@@ -1,5 +1,5 @@
 //! FW-77.02: the two J-A questions on the table of `docs/delivery/FW-77/touch_grid.py`. The comparison with `decision.py`
-//! on 223 questions runs through the binary, in `annex/fchem-cli/tests/decide.rs`.
+//! on 227 questions runs through the binary, in `annex/fchem-cli/tests/decide.rs`.
 
 use fchem_elements::{Rational, RefusalCode, Result};
 use fchem_rung_meso::decide_touch::{
