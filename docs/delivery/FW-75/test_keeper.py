@@ -138,6 +138,37 @@ class Digests(Base):
         self.assertEqual(len(bad), 1)
         self.assertIn("G-B: git objects planted", bad[0])
 
+    def test_rust_parity_accepts_an_equal_dump_and_names_each_planted_difference(self):
+        # The dump has the shape `xtask check-gates --dump-exec-inputs` prints; its digests come from verify_index over
+        # the checkout (r5), not from the keeper, so the honest case is not the keeper compared with itself.
+        decls = vi.parse_gate_inputs(self.h.root / vi.GATE_INPUTS_PATH)
+        honest = {"digest_version": vi.DIGEST_VERSION, "registry": vi.GATE_INPUTS_PATH,
+                  "gates": {g: {"digests": vi.compute_exec_digests(self.h.root, d, {}), "env": {}}
+                            for g, d in decls.items()}}
+        self.assertEqual(K.rust_parity(self.h.repo, self.r["r5"], json.loads(json.dumps(honest))), (2, []))
+
+        def planted(change) -> list[str]:
+            dump = json.loads(json.dumps(honest))
+            change(dump)
+            return K.rust_parity(self.h.repo, self.r["r5"], dump)[1]
+
+        group = vi.GROUPS[0]
+        bad = planted(lambda d: d["gates"]["G-B"]["digests"].__setitem__(group, "b3:" + "0" * 64))
+        self.assertEqual(len(bad), 1)
+        self.assertIn(f"G-B {group}: git objects", bad[0])
+        bad = planted(lambda d: d["gates"].pop("G-A"))
+        self.assertEqual(len(bad), 1)
+        self.assertIn("G-A: declared at", bad[0])
+        bad = planted(lambda d: d["gates"].__setitem__("G-Z", honest["gates"]["G-A"]))
+        self.assertEqual(len(bad), 1)
+        self.assertIn("G-Z: in the dump but not declared", bad[0])
+        bad = planted(lambda d: d.__setitem__("digest_version", "fchem-exec-input-v0"))
+        self.assertEqual(len(bad), 1)
+        self.assertIn("digest_version", bad[0])
+        # Against r4, whose G-A input differs by one byte (r5 reverts it), the same dump differs in G-A only.
+        bad = K.rust_parity(self.h.repo, self.r["r4"], json.loads(json.dumps(honest)))[1]
+        self.assertTrue(bad and all(" G-A " in b for b in bad), bad)
+
     def test_receipt_only_and_unrelated_commits_keep_every_digest(self):
         d1, d2, d3 = (K.all_digests(self.h.repo, self.r[k]) for k in ("r1", "r2", "r3"))
         self.assertEqual(d1, d2)

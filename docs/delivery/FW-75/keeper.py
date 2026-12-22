@@ -242,6 +242,32 @@ def parity(repo: Repo, rev: str, into: pathlib.Path) -> tuple[int, list[str]]:
     return len(decls), bad
 
 
+def rust_parity(repo: Repo, rev: str, dump: dict) -> tuple[int, list[str]]:
+    """Compare `cargo xtask check-gates --dump-exec-inputs` output (`dump`, run on a tree of rev) with the digests this
+    script computes from rev's git objects: the same digest version, the same gates, and per gate the same five
+    groups. Returns (gates compared, mismatches)."""
+    bad = []
+    if dump.get("digest_version") != vi.DIGEST_VERSION:
+        bad.append(f"digest_version {dump.get('digest_version')!r} != {vi.DIGEST_VERSION!r}")
+    theirs = dump.get("gates")
+    if not isinstance(theirs, dict):
+        return 0, bad + ["the dump has no `gates` object"]
+    mine = all_digests(repo, rev)
+    for g in sorted(set(mine) - set(theirs)):
+        bad.append(f"{rev[:12]} {g}: declared at {rev[:12]} but not in the dump")
+    for g in sorted(set(theirs) - set(mine)):
+        bad.append(f"{rev[:12]} {g}: in the dump but not declared at {rev[:12]}")
+    for g in sorted(set(mine) & set(theirs)):
+        if isinstance(mine[g], str):
+            bad.append(f"{rev[:12]} {g}: git objects give no digests ({mine[g]}); the dump gives {theirs[g]}")
+            continue
+        got = (theirs[g] or {}).get("digests") or {}
+        for k in vi.GROUPS:
+            if got.get(k) != mine[g].get(k):
+                bad.append(f"{rev[:12]} {g} {k}: git objects {mine[g].get(k)} != dump {got.get(k)}")
+    return len(set(mine) & set(theirs)), bad
+
+
 def touched(repo: Repo, rev: str) -> list[str]:
     parents = repo.text("rev-list", "--parents", "-n", "1", rev).split()[1:]
     if not parents:
@@ -624,6 +650,9 @@ def main() -> int:
     q = sub.add_parser("parity")
     q.add_argument("--into", type=pathlib.Path, required=True, help="a directory for the exports (they are kept)")
     q.add_argument("rev", nargs="+")
+    rp = sub.add_parser("rust-parity", help="compare `cargo xtask check-gates --dump-exec-inputs` output with rev")
+    rp.add_argument("dump", type=pathlib.Path)
+    rp.add_argument("rev")
     a = ap.parse_args()
     repo = Repo(ROOT, STATE / "blob_b3.json")
     try:
@@ -671,6 +700,11 @@ def main() -> int:
                 failed += len(bad)
                 print("\n".join(bad) or f"{full}: {n} gates, every digest equal ({time.time() - t0:.0f} s)")
             return 1 if failed else 0
+        if a.cmd == "rust-parity":
+            full = repo.text("rev-parse", a.rev).strip()
+            n, bad = rust_parity(repo, full, json.loads(a.dump.read_text(encoding="utf-8")))
+            print("\n".join(bad) or f"{full}: {n} gates, every digest equal to the Rust dump")
+            return 1 if bad or n == 0 else 0
         full = repo.text("rev-parse", a.rev).strip()
         print(json.dumps(all_digests(repo, full, a.gate), indent=1, sort_keys=True))
         return 0
