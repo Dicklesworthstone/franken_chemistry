@@ -1,0 +1,115 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/screen-melting.schema.json",
+ "title": "fchem screen melting",
+ "type": "object",
+ "properties": {"command": {"const": ["screen", "melting"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG", "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-SOURCE-UNRESOLVED",
+       "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "target", "tm_K", "tm_K_exact", "if_references_are_off", "method", "exploratory",
+       "references", "references_not_used", "worst_past_error_K", "past_errors", "exposure", "rule",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.screen-melting.v1"},
+       "target": {
+        "type": "object",
+        "required": ["structure", "smiles"],
+        "properties": {"structure": {"type": "string"}, "smiles": {"type": "string"}}
+       },
+       "tm_K": {"type": "number"},
+       "tm_K_exact": {"type": "string"},
+       "if_references_are_off": {
+        "type": "object",
+        "required": ["by_K", "lo_K", "hi_K", "exact_lo", "exact_hi"],
+        "properties": {
+         "by_K": {"type": "number"},
+         "lo_K": {"type": "number"},
+         "hi_K": {"type": "number"},
+         "exact_lo": {"type": "string"},
+         "exact_hi": {"type": "string"}
+        }
+       },
+       "method": {"type": "string"},
+       "exploratory": {"type": "boolean"},
+       "references": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["structure", "smiles", "tm_K"],
+         "properties": {"structure": {"type": "string"}, "smiles": {"type": "string"}, "tm_K": {"type": "string"}}
+        }
+       },
+       "references_not_used": {"type": "array", "items": {"type": "string"}},
+       "worst_past_error_K": {"type": "number"},
+       "past_errors": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "panel", "setup", "compared_with", "placed_like_these", "mean_abs_error_K", "worst_K",
+          "within_K", "hits", "of", "scored_this_structure", "missed_this_structure"
+         ],
+         "properties": {
+          "panel": {"type": "string"},
+          "setup": {"type": "string"},
+          "compared_with": {"type": "string"},
+          "placed_like_these": {"type": "boolean"},
+          "mean_abs_error_K": {"type": "number"},
+          "worst_K": {"type": "number"},
+          "within_K": {"type": "number"},
+          "hits": {"type": "number"},
+          "of": {"type": "number"},
+          "scored_this_structure": {"type": "boolean"},
+          "missed_this_structure": {"type": ["boolean", "null"]}
+         }
+        }
+       },
+       "exposure": {
+        "type": ["object", "null"],
+        "required": ["molecule_id", "role"],
+        "properties": {"molecule_id": {"type": "string"}, "role": {"type": "string"}}
+       },
+       "rule": {
+        "type": "object",
+        "required": ["file", "blake3"],
+        "properties": {"file": {"type": "string"}, "blake3": {"type": "string"}}
+       },
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

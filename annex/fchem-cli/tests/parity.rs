@@ -1,7 +1,7 @@
 //! FW-51.09: a payload is the wrapped command's own record, byte for byte.
 //!
-//! These tests compile the original example files a second time and compare. They show that the binary passes arguments
-//! through and frames records without changing them. They do not test the calculations, which have their own tests.
+//! These tests call the commands' own functions and compare. They show that the binary passes arguments through and
+//! frames records without changing them. They do not test the calculations, which have their own tests.
 #![forbid(unsafe_code)]
 
 use std::io::Cursor;
@@ -9,45 +9,26 @@ use std::path::Path;
 
 use fchem_cli::verbs::VERBS;
 
-#[allow(dead_code)]
-#[path = "../../fchem-rung-network/examples/cure_tg.rs"]
-mod cure_tg;
+use fchem_durability::cli::migrant_film;
+use fchem_durability::cli::migrant_ledger;
+use fchem_rung_meso::cli::j0_foam_recharge;
+use fchem_rung_meso::cli::j0_thermal;
+use fchem_rung_meso::cli::phase_stability;
+use fchem_rung_meso::cli::recharge;
+use fchem_rung_meso::cli::recharge_history;
+use fchem_rung_meso::cli::thermal;
+use fchem_rung_network::cli::cure_tg;
+use fchem_rung_network::cli::j0_network;
+
 #[allow(dead_code)]
 #[path = "../../../crates/fchem-formula/examples/formula.rs"]
 mod formula;
 #[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/j0_foam_recharge.rs"]
-mod j0_foam_recharge;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-network/examples/j0_network.rs"]
-mod j0_network;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/j0_thermal.rs"]
-mod j0_thermal;
-#[allow(dead_code)]
-#[path = "../../fchem-durability/examples/migrant_film.rs"]
-mod migrant_film;
-#[allow(dead_code)]
-#[path = "../../fchem-durability/examples/migrant_ledger.rs"]
-mod migrant_ledger;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/phase_stability.rs"]
-mod phase_stability;
-#[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/pu.rs"]
 mod pu;
 #[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/recharge.rs"]
-mod recharge;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/recharge_history.rs"]
-mod recharge_history;
-#[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/recipe.rs"]
 mod recipe;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/thermal.rs"]
-mod thermal;
 
 fn words(items: &[&str]) -> Vec<String> {
     items.iter().map(|&w| w.to_owned()).collect()
@@ -93,7 +74,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         // These call library functions directly. There is no older command with the same record.
         // `tests/journey.rs` compares journeys with what `xtask` recorded.
         ["pack" | "journey", _]
-        | ["explain"]
+        | ["explain" | "score"]
         | [_, "screen" | "melting"]
         | ["compare", _]
         | ["decide", ..] => {

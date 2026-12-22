@@ -4,22 +4,16 @@
 //! film share one source of masses. No inventory is copied through JSON or
 //! reconstructed from the transport flags.
 
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-pub(crate) mod bound_pu;
+pub(crate) use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
 #[path = "film_migration.rs"]
 pub(crate) mod film;
-#[allow(dead_code)]
-#[path = "../../support/migration.rs"]
-mod migration_input;
-#[allow(dead_code)]
-#[path = "../../support/network.rs"]
-mod network_input;
+use fchem_rung_network::cli::network_input;
 #[allow(dead_code)]
 #[path = "../../support/network_migration.rs"]
 pub(crate) mod workflow;
 
+use film::migration_input;
 use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, strings};

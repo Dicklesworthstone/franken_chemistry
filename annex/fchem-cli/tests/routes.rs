@@ -53,6 +53,16 @@ fn modules(file: &Path, source: &str) -> Vec<PathBuf> {
     found
 }
 
+/// The `#[path]` lines that compile an annex example into the command. Its logic belongs in the crate's library.
+fn annex_examples(source: &str) -> Vec<&str> {
+    source
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("#[path") && line.contains("/examples/"))
+        .filter(|line| !line.contains("/crates/"))
+        .collect()
+}
+
 /// Every source file that is compiled into the command, starting from its two roots.
 fn compiled() -> Vec<String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -160,8 +170,24 @@ fn every_import_has_a_route() {
         .print();
     }
     assert!(problems.is_empty(), "{problems:#?}");
-    // The scan must follow modules of modules: only a file that an example shares with others uses the polymer crate.
-    assert!(found.contains_key("fchem_polymer"), "{found:?}");
+    // The scan must follow modules of modules: `recipe.rs` declares the file with this function.
+    assert!(
+        compiled()
+            .iter()
+            .any(|source| source.contains("fn process_route(")),
+        "the files of the recipe example are not scanned"
+    );
+}
+
+#[test]
+fn no_annex_example_is_compiled_into_the_command() {
+    for source in compiled() {
+        assert_eq!(annex_examples(&source), [""; 0]);
+    }
+    // Planted defect: the include that the command had before its logic moved into a library.
+    let old = "#[path = \"../../fchem-rung-meso/examples/recharge.rs\"]";
+    let source = format!("use std::fmt;\n    {old}\nmod recharge;\n");
+    assert_eq!(annex_examples(&source), [old]);
 }
 
 #[test]

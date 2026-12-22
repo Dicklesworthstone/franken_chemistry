@@ -23,8 +23,12 @@ fn declared(value: &str) -> QuantityInput {
     .unwrap()
 }
 fn coefficient(value: &str) -> SelectedCoefficient {
-    SelectedCoefficient::new(declared(value), q(value), "explicit selected coefficient".into())
-        .unwrap()
+    SelectedCoefficient::new(
+        declared(value),
+        q(value),
+        "explicit selected coefficient".into(),
+    )
+    .unwrap()
 }
 fn sealed() -> MolarBoundary {
     MolarBoundary::Sealed {
@@ -50,9 +54,7 @@ fn species(
 ) -> MolarSpeciesInput {
     MolarSpeciesInput {
         id: id.into(),
-        profile: MolarProfile::Uniform {
-            total_mol: q(film),
-        },
+        profile: MolarProfile::Uniform { total_mol: q(film) },
         diffusion: MolarDiffusion::new(
             DiffusionSpec::new(
                 DiffusionKind::FickMutual,
@@ -115,7 +117,10 @@ fn row<'a>(history: &'a MolarFilmHistory, id: &str) -> &'a MolarHistorySpecies {
     history.species().iter().find(|row| row.id() == id).unwrap()
 }
 fn close(actual: f64, expected: f64, tolerance: f64) {
-    assert!((actual - expected).abs() <= tolerance, "{actual} != {expected}");
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual} != {expected}"
+    );
 }
 fn audit(history: &MolarFilmHistory) {
     for row in history.species() {
@@ -188,9 +193,7 @@ fn partial_water_refill_keeps_the_surviving_mixture_and_adds_total_incoming_mole
 
 #[test]
 fn refilling_the_evolved_bath_changes_later_uptake_without_resetting_the_film() {
-    let problem = model(vec![species(
-        "water", "0", bath("1", "1", "1"), "1", "100",
-    )]);
+    let problem = model(vec![species("water", "0", bath("1", "1", "1"), "1", "100")]);
     let wet = MolarFilmHistory::new(&problem)
         .unwrap()
         .advance(q("0.2"), &control())
@@ -226,7 +229,11 @@ fn refilling_the_evolved_bath_changes_later_uptake_without_resetting_the_film() 
         row(&final_refill, "water").bulk_amount_mol()
             > row(&final_clean, "water").bulk_amount_mol()
     );
-    close(row(&final_refill, "water").accounted_amount_mol(), 1.25, 2e-12);
+    close(
+        row(&final_refill, "water").accounted_amount_mol(),
+        1.25,
+        2e-12,
+    );
     assert_eq!(final_refill.elapsed_s(), q("0.4"));
     audit(&final_refill);
     audit(&final_clean);
@@ -261,9 +268,7 @@ fn isotope_named_species_keep_distinct_removal_and_incoming_amounts() {
 #[test]
 fn the_combined_mixture_and_partition_factor_determine_concentration_applicability() {
     // V*K*c_max = 2*3*4 = 24 mol. A tenth withdrawal leaves 18 mol.
-    let problem = model(vec![species(
-        "water", "0", bath("2", "20", "3"), "1", "4",
-    )]);
+    let problem = model(vec![species("water", "0", bath("2", "20", "3"), "1", "4")]);
     let before = MolarFilmHistory::new(&problem).unwrap();
     let saved = before.clone();
     let error = before
@@ -298,7 +303,11 @@ fn the_combined_mixture_and_partition_factor_determine_concentration_applicabili
 #[test]
 fn a_nonbinary_domain_edge_remains_usable_by_exchange_and_continuation() {
     let problem = model(vec![species(
-        "water", "0", bath("1/3", "1/3", "1"), "1", "1",
+        "water",
+        "0",
+        bath("1/3", "1/3", "1"),
+        "1",
+        "1",
     )]);
     let initial = MolarFilmHistory::new(&problem).unwrap();
     let mixed = initial
@@ -317,9 +326,7 @@ fn a_nonbinary_domain_edge_remains_usable_by_exchange_and_continuation() {
 
 #[test]
 fn complete_exchange_books_removal_without_retiring_or_reintroducing_survivors() {
-    let problem = model(vec![species(
-        "water", "1", bath("1", "2", "1"), "0", "100",
-    )]);
+    let problem = model(vec![species("water", "1", bath("1", "2", "1"), "0", "100")]);
     let before = MolarFilmHistory::new(&problem).unwrap();
     let after = before
         .exchange_receiver(
@@ -340,9 +347,7 @@ fn complete_exchange_books_removal_without_retiring_or_reintroducing_survivors()
 
 #[test]
 fn zero_incoming_exchange_matches_clean_replacement_without_changing_its_receipt() {
-    let problem = model(vec![species(
-        "water", "1", bath("1", "2", "1"), "1", "100",
-    )]);
+    let problem = model(vec![species("water", "1", bath("1", "2", "1"), "1", "100")]);
     let before = MolarFilmHistory::new(&problem)
         .unwrap()
         .advance(q("0.1"), &control())
@@ -502,10 +507,9 @@ fn collector_or_vapour_boundaries_are_not_finite_refillable_carriers() {
         },
         vapour,
     ] {
-        let history = MolarFilmHistory::new(&model(vec![species(
-            "water", "0", boundary, "0", "100",
-        )]))
-        .unwrap();
+        let history =
+            MolarFilmHistory::new(&model(vec![species("water", "0", boundary, "0", "100")]))
+                .unwrap();
         assert!(
             history
                 .exchange_receiver(
@@ -554,7 +558,11 @@ fn mirrored_faces_receive_identical_refills_in_the_correct_removal_ledger() {
     assert_eq!(b.wiped_by_face_mol()[1], 0.0);
     assert_eq!(a.introduced_by_face_mol(), [0.0, 0.75]);
     assert_eq!(b.introduced_by_face_mol(), [0.75, 0.0]);
-    for (a, b) in a.cell_amounts_mol().iter().zip(b.cell_amounts_mol().iter().rev()) {
+    for (a, b) in a
+        .cell_amounts_mol()
+        .iter()
+        .zip(b.cell_amounts_mol().iter().rev())
+    {
         close(*a, *b, 1e-12);
     }
     audit(&top);
@@ -563,9 +571,7 @@ fn mirrored_faces_receive_identical_refills_in_the_correct_removal_ledger() {
 
 #[test]
 fn exchange_preserves_the_spent_attempt_budget_and_uses_an_event_slot() {
-    let problem = model(vec![species(
-        "water", "1", bath("1", "0", "1"), "1", "100",
-    )]);
+    let problem = model(vec![species("water", "1", bath("1", "0", "1"), "1", "100")]);
     let tiny = MolarTimeControl::new(0.001, 0.001, 1e-12, 1.0, 1.0, 1e-12, 1).unwrap();
     let spent = MolarFilmHistory::new(&problem)
         .unwrap()
@@ -615,9 +621,7 @@ fn exchange_preserves_the_spent_attempt_budget_and_uses_an_event_slot() {
 
 #[test]
 fn repeated_refills_match_the_closed_form_mixing_limit_and_cumulative_inventory() {
-    let problem = model(vec![species(
-        "water", "0", bath("1", "1", "1"), "0", "100",
-    )]);
+    let problem = model(vec![species("water", "0", bath("1", "1", "1"), "0", "100")]);
     let mut history = MolarFilmHistory::new(&problem).unwrap();
     // n_(j+1) = 3*n_j/4 + 1/2, n_0 = 1, so n_j = 2 - (3/4)^j.
     for step in 1..=64 {
@@ -632,7 +636,11 @@ fn repeated_refills_match_the_closed_form_mixing_limit_and_cumulative_inventory(
         let state = row(&history, "water");
         close(state.top_amount_mol(), 2.0 - 0.75_f64.powi(step), 2e-15);
         assert_eq!(state.introduced_amount_mol(), f64::from(step) * 0.5);
-        close(state.accounted_amount_mol(), 1.0 + f64::from(step) * 0.5, 5e-13);
+        close(
+            state.accounted_amount_mol(),
+            1.0 + f64::from(step) * 0.5,
+            5e-13,
+        );
         assert_eq!(state.retired_amount_mol(), 0.0);
         audit(&history);
     }

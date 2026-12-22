@@ -1,0 +1,2 @@
+{"args":["screen","melting","--no-such-flag"],"claim_class":"Refused","blake3":"a80efb4ff9bf7fe786ade3b3a088c95b2186a60e2fec1505fc3bc006133a79c4"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem screen melting STRUCTURE --reference STRUCTURE=KELVIN [--reference STRUCTURE=KELVIN ...] [--exploratory]","proposed":true,"what":"unknown option --no-such-flag"}}

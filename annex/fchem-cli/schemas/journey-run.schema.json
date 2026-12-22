@@ -1,0 +1,814 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/journey-run.schema.json",
+ "title": "fchem journey run",
+ "type": "object",
+ "properties": {"command": {"const": ["journey", "run"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-CLM-ENDPOINT-SCOPE", "FCHEM-CLM-FLIP-UNCALIBRATED",
+       "FCHEM-CLM-GATE-AS-EVIDENCE", "FCHEM-CLM-INSUFFICIENT-CLUSTERS", "FCHEM-CLM-MISSING-ANCHOR",
+       "FCHEM-CLM-NO-ACQUISITION-COMMITMENT", "FCHEM-CLM-NO-ADMISSION", "FCHEM-CLM-NO-IMPLICATION",
+       "FCHEM-CLM-NO-MONOTONE-MAP", "FCHEM-CLM-NO-USEFUL-BOUND", "FCHEM-CLM-NONCE-PRESEAL",
+       "FCHEM-CLM-OUT-OF-REGIME", "FCHEM-CLM-PERMISSION-EXCEEDED", "FCHEM-CLM-POLICY-MISMATCH",
+       "FCHEM-CLM-PROXY-TRANSFER", "FCHEM-CLM-RAW-COLOR", "FCHEM-CLM-RUN-DERIVED-ANCHOR",
+       "FCHEM-CLM-SEAL-AFTER-ACQUISITION", "FCHEM-CLM-SELECTION-NOT-COVERED",
+       "FCHEM-CLM-SOURCE-DOUBLE-COUNT", "FCHEM-CLM-SYNTHETIC-PROVENANCE", "FCHEM-CLM-UNIT-SENSITIVITY",
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-CLM-VERIFIER-DENY", "FCHEM-CLM-VVREG-CAP",
+       "FCHEM-DATA-AXES-MISSING", "FCHEM-DATA-CIRCULAR-TARGET", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-EMIT-FAMILY-LIMIT", "FCHEM-DATA-EMIT-GRAMMAR", "FCHEM-DATA-EXTENSION-MISSING",
+       "FCHEM-DATA-LINEAGE-AUDIT-MISSING", "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-DATA-PACK-RULE",
+       "FCHEM-DATA-POOLING-UNREGISTERED", "FCHEM-DATA-RIGHTS-PURPOSE", "FCHEM-DATA-ROLE-DESTINATION",
+       "FCHEM-DATA-SPLIT-CUTS-GROUP", "FCHEM-DATA-SPREAD-AS-UNCERTAINTY", "FCHEM-DUR-BELOW-TESTED-T",
+       "FCHEM-DUR-OUT-OF-HORIZON", "FCHEM-DUR-PATH-LAW-UNDECLARED", "FCHEM-DUR-SERVICE-LIFE",
+       "FCHEM-DUR-TRANSITION-UNDECLARED", "FCHEM-GYM-EXCEEDS-MACHINE-LAW", "FCHEM-GYM-JOURNEY-RED",
+       "FCHEM-GYM-NULL-MISSING", "FCHEM-GYM-PRESEAL-INGEST", "FCHEM-GYM-PSEUDOREPLICATION",
+       "FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-SCORING-TARGET", "FCHEM-GYM-WITNESS-SCOPE",
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-EQUIVALENCE-TRANSPORT", "FCHEM-ID-ESTIMAND-MISMATCH",
+       "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-HISTORY-MISMATCH", "FCHEM-ID-ISOTOPE-CONVENTION",
+       "FCHEM-ID-JOINT-SUPPORT", "FCHEM-ID-MISSING-AXIS", "FCHEM-ID-POOLED-METHOD",
+       "FCHEM-ID-REFERENCE-SCOPE", "FCHEM-ID-SOURCE-AMBIGUOUS", "FCHEM-ID-STATE-REQUIRED",
+       "FCHEM-ID-UNKNOWN-COMPOSITION", "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-BIGSMILES-DESC",
+       "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-MWD-INVALID", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMARTS-UNSUPPORTED", "FCHEM-IO-SMILES-STEREO-AMBIG", "FCHEM-IO-SMILES-SYNTAX",
+       "FCHEM-IO-SMILES-VALENCE", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-CAPSULE-INTEGRITY", "FCHEM-PROT-EXTRACT-UNDEFINED", "FCHEM-PROT-NO-CONDITIONING",
+       "FCHEM-PROT-SCALE-SEPARATION", "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-RUNG-DIFFUSION-KIND",
+       "FCHEM-RUNG-ENDPOINT", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-PLATEAU-PREMISE",
+       "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED", "FCHEM-RUNG-SLOT-SEMANTICS",
+       "FCHEM-RUNG-SOURCE-UNRESOLVED", "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
+       "FCHEM-RUNG-TRANSPORT-KINEMATICS", "FCHEM-SUB-CAMPAIGN-UNAPPROVED",
+       "FCHEM-SUB-CHECKPOINT-MISMATCH", "FCHEM-SUB-HOST-UNQUALIFIED", "FCHEM-SUB-INTERNAL",
+       "FCHEM-SUB-RUNTIME-PROFILE", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "journey", "profile", "verdict", "reasons", "summary", "stages", "receipt", "ratchet",
+       "log", "rights_as_of", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.journey-run.v1"},
+       "journey": {"type": "string"},
+       "profile": {"type": ["string", "null"]},
+       "verdict": {"type": "string"},
+       "reasons": {"type": "array"},
+       "summary": {"type": "array", "items": {"type": "string"}},
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "owner": {"type": ["string", "null"]},
+          "outcome": {"type": ["string", "null"]},
+          "refusal": {"type": ["string", "null"]},
+          "verdict": {"type": ["string", "null"]},
+          "passport": {
+           "type": ["object", "null"],
+           "properties": {
+            "authority": {
+             "type": ["object", "null"],
+             "properties": {
+              "admitted": {
+               "description": "null in every recorded answer",
+               "type": ["object", "array", "string", "number", "boolean", "null"]
+              },
+              "declared": {"type": ["string", "null"]}
+             }
+            },
+            "blockers": {"type": ["array", "null"], "items": {"type": "string"}},
+            "domain": {"type": ["string", "null"]},
+            "form": {"type": ["string", "null"]},
+            "grants": {"type": ["array", "null"]},
+            "guarantee": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            },
+            "policy": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            },
+            "promote": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "cost": {
+                "description": "null in every recorded answer",
+                "type": ["object", "array", "string", "number", "boolean", "null"]
+               },
+               "step": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "properties": {
+             "type": ["object", "null"],
+             "properties": {
+              "numerical": {"type": ["string", "null"]},
+              "replay": {"type": ["string", "null"]}
+             }
+            },
+            "provenance": {"type": ["string", "null"]},
+            "schema": {"type": ["string", "null"]},
+            "selection": {"type": ["string", "null"]},
+            "value": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            }
+           }
+          }
+         }
+        }
+       },
+       "receipt": {
+        "type": "object",
+        "properties": {
+         "budget_used": {
+          "type": ["object", "null"],
+          "properties": {
+           "attempts": {"type": ["number", "null"]},
+           "retries_charged": {"type": ["boolean", "null"]},
+           "total_wall_s": {"type": ["number", "null"]},
+           "wall_ms": {"type": ["number", "null"]}
+          }
+         },
+         "contexts": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {"context": {"type": ["string", "null"]}, "stage": {"type": ["string", "null"]}}
+          }
+         },
+         "coverage": {
+          "type": ["object", "null"],
+          "properties": {
+           "absent": {"type": ["array", "null"], "items": {"type": "string"}},
+           "evaluated": {"type": ["number", "null"]},
+           "scheduled": {"type": ["number", "null"]},
+           "status": {"type": ["string", "null"]}
+          }
+         },
+         "crates_exercised": {"type": ["array", "null"], "items": {"type": "string"}},
+         "crates_linked": {"type": ["array", "null"], "items": {"type": "string"}},
+         "execution": {"type": ["string", "null"]},
+         "git_rev": {"type": ["string", "null"]},
+         "host": {"type": ["string", "null"]},
+         "integrity": {
+          "type": ["object", "null"],
+          "properties": {"reasons": {"type": ["array", "null"]}, "status": {"type": ["string", "null"]}}
+         },
+         "invalidations": {"type": ["array", "null"]},
+         "journey": {"type": ["string", "null"]},
+         "null_margins": {"type": ["array", "null"]},
+         "passport": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "phase": {"type": ["string", "null"]},
+         "profile": {"type": ["string", "null"]},
+         "properties": {
+          "type": ["object", "null"],
+          "properties": {
+           "claim_passport_fragment": {"type": ["string", "null"]},
+           "formulation_id": {"type": ["string", "null"]},
+           "ingredient_licence_status": {"type": ["string", "null"]},
+           "kver_receipt": {"type": ["string", "null"]},
+           "latent_heat_budget_j_kg": {"type": ["string", "null"]},
+           "mass_basis": {"type": ["string", "null"]},
+           "w_pcm": {"type": ["string", "null"]},
+           "balance_range_receipt": {"type": ["string", "null"]},
+           "balance_receipt": {"type": ["string", "null"]},
+           "exact_equivalents_balance": {"type": ["string", "null"]},
+           "index_range_receipt": {"type": ["string", "null"]},
+           "nco_oh_index": {"type": ["string", "null"]},
+           "stoichiometry_admission": {"type": ["string", "null"]},
+           "admission_denial": {"type": ["string", "null"]},
+           "cited_protocols": {"type": ["string", "null"]},
+           "denial_policy": {"type": ["string", "null"]},
+           "evidence_action_plan_digest": {"type": ["string", "null"]},
+           "parsed_requirement": {"type": ["string", "null"]},
+           "plan_residual": {"type": ["string", "null"]},
+           "refusal_fix_digest": {"type": ["string", "null"]},
+           "refusal_value_digest": {"type": ["string", "null"]},
+           "requirement_horizon": {"type": ["string", "null"]}
+          }
+         },
+         "replay": {
+          "type": ["object", "null"],
+          "properties": {"entries": {"type": ["array", "null"]}, "reason": {"type": ["string", "null"]}}
+         },
+         "resources": {
+          "description": "What the run charged to its lineage. Absent only when the charges could not be settled; `integrity` then says why.",
+          "type": "object",
+          "required": ["contract", "charges", "attempts", "unmetered"],
+          "properties": {
+           "contract": {
+            "type": "object",
+            "properties": {
+             "lineage": {"description": "The journey's spec_hash.", "type": "string", "pattern": "^b3:[0-9a-f]{64}$"},
+             "tick_nanos": {"type": "integer"},
+             "caps": {
+              "type": "object",
+              "properties": {"wall_ticks": {"type": "integer"}, "cores": {"type": "integer"}, "mem_bytes": {"type": "integer"}}
+             }
+            }
+           },
+           "charges": {
+            "description": "One charge per currency. A currency named in `unmetered` reads 0 because nothing measures it.",
+            "type": "object",
+            "required": ["elapsed_wall", "cpu_seconds", "cpu_entitlement", "cpu_bandwidth", "threads", "logical_partitions",
+                         "processes", "kernel_tasks", "charged_memory", "storage_bytes", "campaign_budget"],
+            "additionalProperties": {
+             "type": "object",
+             "required": ["value", "unit"],
+             "properties": {
+              "value": {"type": "integer"},
+              "unit": {"type": "string"},
+              "estimated": {"description": "The part of `value` that was not observed.", "type": "integer"},
+              "cap": {"type": ["integer", "null"]},
+              "breach": {"description": "How far `value` is above `cap`.", "type": ["integer", "null"]},
+              "period_ticks": {"type": ["integer", "null"]},
+              "source": {"type": "string"},
+              "diagnostic": {"type": "boolean"},
+              "enforcement": {"type": "string"}
+             }
+            }
+           },
+           "attempts": {"type": "array", "items": {
+            "type": "object",
+            "required": ["stage", "kind", "outcome", "interval"],
+            "properties": {
+             "stage": {"type": "string"},
+             "id": {"type": "integer"},
+             "kind": {"enum": ["first", "retry", "resume"]},
+             "outcome": {"enum": ["completed", "failed", "cancelled", "refused"]},
+             "interval": {"description": "First and last tick.", "type": "array", "items": {"type": "integer"}},
+             "basis": {"type": "string"},
+             "overrun_ticks": {"type": ["integer", "null"]},
+             "cpu_ticks": {"type": "integer"},
+             "cpu_estimated": {"type": "boolean"},
+             "cores": {"type": "integer"},
+             "charged_memory": {"type": "integer"},
+             "memory_estimated": {"type": "boolean"},
+             "rss_peak_diag": {"type": ["integer", "null"]},
+             "processes": {"type": "integer"},
+             "mechanism": {"type": "string"}
+            }
+           }},
+           "unmetered": {"type": "array", "items": {"type": "string"}}
+          }
+         },
+         "run_outcome": {
+          "type": ["object", "null"],
+          "properties": {
+           "reason": {
+            "description": "null in every recorded answer",
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+           },
+           "status": {"type": ["string", "null"]}
+          }
+         },
+         "schema": {"type": ["string", "null"]},
+         "spec_hash": {"type": ["string", "null"]},
+         "stages": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "admission_policy": {"type": ["string", "null"]},
+            "attempts": {"type": ["number", "null"]},
+            "charged_ms": {"type": ["number", "null"]},
+            "claim_colour": {"type": ["string", "null"]},
+            "consumed": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "crate": {"type": ["string", "null"]},
+               "into": {"type": ["string", "null"]},
+               "operation": {"type": ["string", "null"]},
+               "target": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "execution": {"type": ["string", "null"]},
+            "name": {"type": ["string", "null"]},
+            "outcome": {
+             "type": ["object", "null"],
+             "properties": {
+              "kind": {"type": ["string", "null"]},
+              "crate_name": {"type": ["string", "null"]},
+              "code": {"type": ["string", "null"]},
+              "decides": {"type": ["string", "null"]}
+             }
+            },
+            "owner_crate": {"type": ["string", "null"]},
+            "produced": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "claims_row": {"type": ["string", "null"]},
+               "key": {"type": ["string", "null"]},
+               "kind": {"type": ["string", "null"]},
+               "value": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "spans": {"type": ["array", "null"]},
+            "verdict": {
+             "type": ["object", "null"],
+             "properties": {
+              "colour": {"type": ["string", "null"]},
+              "reason": {
+               "description": "null in every recorded answer",
+               "type": ["object", "array", "string", "number", "boolean", "null"]
+              }
+             }
+            }
+           }
+          }
+         },
+         "toolchain": {"type": ["string", "null"]},
+         "verdict": {
+          "type": ["object", "null"],
+          "properties": {"colour": {"type": ["string", "null"]}, "reasons": {"type": ["array", "null"]}}
+         },
+         "verdicts": {"type": ["array", "null"]}
+        }
+       },
+       "ratchet": {
+        "type": "object",
+        "properties": {
+         "events": {"type": ["array", "null"]},
+         "rejected": {"type": ["array", "null"]},
+         "baseline": {
+          "type": ["object", "null"],
+          "properties": {"spec_hash": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}}
+         },
+         "derived": {"type": ["array", "null"]},
+         "dropped": {"type": ["array", "null"]},
+         "regressions": {"type": ["array", "null"]},
+         "integrity": {"type": ["array", "null"]},
+         "withdrawn": {"type": ["array", "null"]},
+         "lost": {"type": ["array", "null"]},
+         "coverage_before": {
+          "type": ["object", "null"],
+          "properties": {"scheduled": {"type": ["number", "null"]}, "evaluated": {"type": ["number", "null"]}}
+         },
+         "coverage_after": {
+          "type": ["object", "null"],
+          "properties": {"scheduled": {"type": ["number", "null"]}, "evaluated": {"type": ["number", "null"]}}
+         }
+        }
+       },
+       "log": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "ts": {"type": ["string", "null"]},
+          "run": {"type": ["string", "null"]},
+          "bead": {"type": ["string", "null"]},
+          "journey": {"type": ["string", "null"]},
+          "stage": {"type": ["string", "null"]},
+          "crate": {"type": ["string", "null"]},
+          "git_rev": {"type": ["string", "null"]},
+          "inputs": {
+           "type": ["object", "null"],
+           "properties": {
+            "spec_hash": {"type": ["string", "null"]},
+            "stage_record": {"type": ["string", "null"]},
+            "receipt": {"type": ["string", "null"]}
+           }
+          },
+          "outcome": {"type": ["string", "null"]},
+          "refusal": {"type": ["string", "null"]},
+          "colour": {"type": ["string", "null"]},
+          "grants": {"type": ["array", "null"]},
+          "policy": {"type": ["string", "null"]},
+          "budget": {
+           "type": ["object", "null"],
+           "properties": {
+            "wall_s": {"type": ["number", "null"]},
+            "rss_mib": {"type": ["number", "null"]},
+            "cores": {"type": ["number", "null"]}
+           }
+          },
+          "elapsed_ms": {"type": ["number", "null"]},
+          "profile": {"type": ["string", "null"]},
+          "verdict": {"type": ["string", "null"]},
+          "attempts": {"type": ["number", "null"]},
+          "journey_id": {"type": ["string", "null"]},
+          "consumed": {"type": ["number", "null"]},
+          "counted": {"type": ["number", "null"]}
+         }
+        }
+       },
+       "rights_as_of": {"type": "string"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "journey", "profile", "verdict", "reasons", "summary", "stages", "receipt", "ratchet",
+       "log", "rights_as_of", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.journey-run.v1"},
+       "journey": {"type": "string"},
+       "profile": {"type": ["string", "null"]},
+       "verdict": {"type": "string"},
+       "reasons": {"type": "array"},
+       "summary": {"type": "array", "items": {"type": "string"}},
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "owner": {"type": ["string", "null"]},
+          "outcome": {"type": ["string", "null"]},
+          "refusal": {"type": ["string", "null"]},
+          "verdict": {"type": ["string", "null"]},
+          "passport": {
+           "type": ["object", "null"],
+           "properties": {
+            "authority": {
+             "type": ["object", "null"],
+             "properties": {
+              "admitted": {
+               "description": "null in every recorded answer",
+               "type": ["object", "array", "string", "number", "boolean", "null"]
+              },
+              "declared": {"type": ["string", "null"]}
+             }
+            },
+            "blockers": {"type": ["array", "null"], "items": {"type": "string"}},
+            "domain": {"type": ["string", "null"]},
+            "form": {"type": ["string", "null"]},
+            "grants": {"type": ["array", "null"]},
+            "guarantee": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            },
+            "policy": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            },
+            "promote": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "cost": {
+                "description": "null in every recorded answer",
+                "type": ["object", "array", "string", "number", "boolean", "null"]
+               },
+               "step": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "properties": {
+             "type": ["object", "null"],
+             "properties": {
+              "numerical": {"type": ["string", "null"]},
+              "replay": {"type": ["string", "null"]}
+             }
+            },
+            "provenance": {"type": ["string", "null"]},
+            "schema": {"type": ["string", "null"]},
+            "selection": {"type": ["string", "null"]},
+            "value": {
+             "description": "null in every recorded answer",
+             "type": ["object", "array", "string", "number", "boolean", "null"]
+            }
+           }
+          }
+         }
+        }
+       },
+       "receipt": {
+        "type": "object",
+        "properties": {
+         "budget_used": {
+          "type": ["object", "null"],
+          "properties": {
+           "attempts": {"type": ["number", "null"]},
+           "retries_charged": {"type": ["boolean", "null"]},
+           "total_wall_s": {"type": ["number", "null"]},
+           "wall_ms": {"type": ["number", "null"]}
+          }
+         },
+         "contexts": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {"context": {"type": ["string", "null"]}, "stage": {"type": ["string", "null"]}}
+          }
+         },
+         "coverage": {
+          "type": ["object", "null"],
+          "properties": {
+           "absent": {"type": ["array", "null"], "items": {"type": "string"}},
+           "evaluated": {"type": ["number", "null"]},
+           "scheduled": {"type": ["number", "null"]},
+           "status": {"type": ["string", "null"]}
+          }
+         },
+         "crates_exercised": {"type": ["array", "null"], "items": {"type": "string"}},
+         "crates_linked": {"type": ["array", "null"], "items": {"type": "string"}},
+         "execution": {"type": ["string", "null"]},
+         "git_rev": {"type": ["string", "null"]},
+         "host": {"type": ["string", "null"]},
+         "integrity": {
+          "type": ["object", "null"],
+          "properties": {"reasons": {"type": ["array", "null"]}, "status": {"type": ["string", "null"]}}
+         },
+         "invalidations": {"type": ["array", "null"]},
+         "journey": {"type": ["string", "null"]},
+         "null_margins": {"type": ["array", "null"]},
+         "passport": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "phase": {"type": ["string", "null"]},
+         "profile": {"type": ["string", "null"]},
+         "properties": {
+          "type": ["object", "null"],
+          "properties": {
+           "claim_passport_fragment": {"type": ["string", "null"]},
+           "formulation_id": {"type": ["string", "null"]},
+           "ingredient_licence_status": {"type": ["string", "null"]},
+           "kver_receipt": {"type": ["string", "null"]},
+           "latent_heat_budget_j_kg": {"type": ["string", "null"]},
+           "mass_basis": {"type": ["string", "null"]},
+           "w_pcm": {"type": ["string", "null"]},
+           "balance_range_receipt": {"type": ["string", "null"]},
+           "balance_receipt": {"type": ["string", "null"]},
+           "exact_equivalents_balance": {"type": ["string", "null"]},
+           "index_range_receipt": {"type": ["string", "null"]},
+           "nco_oh_index": {"type": ["string", "null"]},
+           "stoichiometry_admission": {"type": ["string", "null"]},
+           "admission_denial": {"type": ["string", "null"]},
+           "cited_protocols": {"type": ["string", "null"]},
+           "denial_policy": {"type": ["string", "null"]},
+           "evidence_action_plan_digest": {"type": ["string", "null"]},
+           "parsed_requirement": {"type": ["string", "null"]},
+           "plan_residual": {"type": ["string", "null"]},
+           "refusal_fix_digest": {"type": ["string", "null"]},
+           "refusal_value_digest": {"type": ["string", "null"]},
+           "requirement_horizon": {"type": ["string", "null"]}
+          }
+         },
+         "replay": {
+          "type": ["object", "null"],
+          "properties": {"entries": {"type": ["array", "null"]}, "reason": {"type": ["string", "null"]}}
+         },
+         "resources": {
+          "description": "What the run charged to its lineage. Absent only when the charges could not be settled; `integrity` then says why.",
+          "type": "object",
+          "required": ["contract", "charges", "attempts", "unmetered"],
+          "properties": {
+           "contract": {
+            "type": "object",
+            "properties": {
+             "lineage": {"description": "The journey's spec_hash.", "type": "string", "pattern": "^b3:[0-9a-f]{64}$"},
+             "tick_nanos": {"type": "integer"},
+             "caps": {
+              "type": "object",
+              "properties": {"wall_ticks": {"type": "integer"}, "cores": {"type": "integer"}, "mem_bytes": {"type": "integer"}}
+             }
+            }
+           },
+           "charges": {
+            "description": "One charge per currency. A currency named in `unmetered` reads 0 because nothing measures it.",
+            "type": "object",
+            "required": ["elapsed_wall", "cpu_seconds", "cpu_entitlement", "cpu_bandwidth", "threads", "logical_partitions",
+                         "processes", "kernel_tasks", "charged_memory", "storage_bytes", "campaign_budget"],
+            "additionalProperties": {
+             "type": "object",
+             "required": ["value", "unit"],
+             "properties": {
+              "value": {"type": "integer"},
+              "unit": {"type": "string"},
+              "estimated": {"description": "The part of `value` that was not observed.", "type": "integer"},
+              "cap": {"type": ["integer", "null"]},
+              "breach": {"description": "How far `value` is above `cap`.", "type": ["integer", "null"]},
+              "period_ticks": {"type": ["integer", "null"]},
+              "source": {"type": "string"},
+              "diagnostic": {"type": "boolean"},
+              "enforcement": {"type": "string"}
+             }
+            }
+           },
+           "attempts": {"type": "array", "items": {
+            "type": "object",
+            "required": ["stage", "kind", "outcome", "interval"],
+            "properties": {
+             "stage": {"type": "string"},
+             "id": {"type": "integer"},
+             "kind": {"enum": ["first", "retry", "resume"]},
+             "outcome": {"enum": ["completed", "failed", "cancelled", "refused"]},
+             "interval": {"description": "First and last tick.", "type": "array", "items": {"type": "integer"}},
+             "basis": {"type": "string"},
+             "overrun_ticks": {"type": ["integer", "null"]},
+             "cpu_ticks": {"type": "integer"},
+             "cpu_estimated": {"type": "boolean"},
+             "cores": {"type": "integer"},
+             "charged_memory": {"type": "integer"},
+             "memory_estimated": {"type": "boolean"},
+             "rss_peak_diag": {"type": ["integer", "null"]},
+             "processes": {"type": "integer"},
+             "mechanism": {"type": "string"}
+            }
+           }},
+           "unmetered": {"type": "array", "items": {"type": "string"}}
+          }
+         },
+         "run_outcome": {
+          "type": ["object", "null"],
+          "properties": {
+           "reason": {
+            "description": "null in every recorded answer",
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+           },
+           "status": {"type": ["string", "null"]}
+          }
+         },
+         "schema": {"type": ["string", "null"]},
+         "spec_hash": {"type": ["string", "null"]},
+         "stages": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "admission_policy": {"type": ["string", "null"]},
+            "attempts": {"type": ["number", "null"]},
+            "charged_ms": {"type": ["number", "null"]},
+            "claim_colour": {"type": ["string", "null"]},
+            "consumed": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "crate": {"type": ["string", "null"]},
+               "into": {"type": ["string", "null"]},
+               "operation": {"type": ["string", "null"]},
+               "target": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "execution": {"type": ["string", "null"]},
+            "name": {"type": ["string", "null"]},
+            "outcome": {
+             "type": ["object", "null"],
+             "properties": {
+              "kind": {"type": ["string", "null"]},
+              "crate_name": {"type": ["string", "null"]},
+              "code": {"type": ["string", "null"]},
+              "decides": {"type": ["string", "null"]}
+             }
+            },
+            "owner_crate": {"type": ["string", "null"]},
+            "produced": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "claims_row": {"type": ["string", "null"]},
+               "key": {"type": ["string", "null"]},
+               "kind": {"type": ["string", "null"]},
+               "value": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "spans": {"type": ["array", "null"]},
+            "verdict": {
+             "type": ["object", "null"],
+             "properties": {
+              "colour": {"type": ["string", "null"]},
+              "reason": {
+               "description": "null in every recorded answer",
+               "type": ["object", "array", "string", "number", "boolean", "null"]
+              }
+             }
+            }
+           }
+          }
+         },
+         "toolchain": {"type": ["string", "null"]},
+         "verdict": {
+          "type": ["object", "null"],
+          "properties": {"colour": {"type": ["string", "null"]}, "reasons": {"type": ["array", "null"]}}
+         },
+         "verdicts": {"type": ["array", "null"]}
+        }
+       },
+       "ratchet": {
+        "type": "object",
+        "properties": {
+         "events": {"type": ["array", "null"]},
+         "rejected": {"type": ["array", "null"]},
+         "baseline": {
+          "type": ["object", "null"],
+          "properties": {"spec_hash": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}}
+         },
+         "derived": {"type": ["array", "null"]},
+         "dropped": {"type": ["array", "null"]},
+         "regressions": {"type": ["array", "null"]},
+         "integrity": {"type": ["array", "null"]},
+         "withdrawn": {"type": ["array", "null"]},
+         "lost": {"type": ["array", "null"]},
+         "coverage_before": {
+          "type": ["object", "null"],
+          "properties": {"scheduled": {"type": ["number", "null"]}, "evaluated": {"type": ["number", "null"]}}
+         },
+         "coverage_after": {
+          "type": ["object", "null"],
+          "properties": {"scheduled": {"type": ["number", "null"]}, "evaluated": {"type": ["number", "null"]}}
+         }
+        }
+       },
+       "log": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "ts": {"type": ["string", "null"]},
+          "run": {"type": ["string", "null"]},
+          "bead": {"type": ["string", "null"]},
+          "journey": {"type": ["string", "null"]},
+          "stage": {"type": ["string", "null"]},
+          "crate": {"type": ["string", "null"]},
+          "git_rev": {"type": ["string", "null"]},
+          "inputs": {
+           "type": ["object", "null"],
+           "properties": {
+            "spec_hash": {"type": ["string", "null"]},
+            "stage_record": {"type": ["string", "null"]},
+            "receipt": {"type": ["string", "null"]}
+           }
+          },
+          "outcome": {"type": ["string", "null"]},
+          "refusal": {"type": ["string", "null"]},
+          "colour": {"type": ["string", "null"]},
+          "grants": {"type": ["array", "null"]},
+          "policy": {"type": ["string", "null"]},
+          "budget": {
+           "type": ["object", "null"],
+           "properties": {
+            "wall_s": {"type": ["number", "null"]},
+            "rss_mib": {"type": ["number", "null"]},
+            "cores": {"type": ["number", "null"]}
+           }
+          },
+          "elapsed_ms": {"type": ["number", "null"]},
+          "profile": {"type": ["string", "null"]},
+          "verdict": {"type": ["string", "null"]},
+          "attempts": {"type": ["number", "null"]},
+          "journey_id": {"type": ["string", "null"]},
+          "consumed": {"type": ["number", "null"]},
+          "counted": {"type": ["number", "null"]}
+         }
+        }
+       },
+       "rights_as_of": {"type": "string"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

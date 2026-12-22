@@ -243,7 +243,10 @@ fn water_state(bulk: Rational, medium: Rational) -> MigrantState {
 }
 
 fn close(actual: f64, expected: f64) {
-    assert!((actual - expected).abs() <= 1e-12, "{actual:e} != {expected:e}");
+    assert!(
+        (actual - expected).abs() <= 1e-12,
+        "{actual:e} != {expected:e}"
+    );
 }
 
 #[test]
@@ -275,7 +278,10 @@ fn partial_water_refill_preserves_the_checkpoint_and_changes_the_next_transport_
         assert_eq!(new.cell_amounts_mol(), old.cell_amounts_mol());
         assert_eq!(new.face_net_transfers_mol(), old.face_net_transfers_mol());
     }
-    assert_eq!(after.transport().elapsed_s(), before.transport().elapsed_s());
+    assert_eq!(
+        after.transport().elapsed_s(),
+        before.transport().elapsed_s()
+    );
     assert_eq!(
         after.transport().attempted_steps(),
         before.transport().attempted_steps()
@@ -482,8 +488,14 @@ fn exchange_keeps_detached_original_liquid_and_later_retired_liquid_separate() {
         )
         .unwrap();
     close(exchanged.transport().species()[0].top_amount_mol(), 0.5);
-    close(exchanged.amount_mol("water", &Location::Medium).unwrap(), 2.5);
-    close(exchanged.amount_mol("water", &Location::Wipe).unwrap(), 0.25);
+    close(
+        exchanged.amount_mol("water", &Location::Medium).unwrap(),
+        2.5,
+    );
+    close(
+        exchanged.amount_mol("water", &Location::Wipe).unwrap(),
+        0.25,
+    );
     let dry = exchanged
         .change_boundary(
             Face::Top,
@@ -675,7 +687,10 @@ fn combined_receiver_concentration_checks_partition_support_before_publishing_th
             "mixed bath remains inside support",
         )
         .unwrap();
-    close(accepted.transport().species()[0].top_amount_mol(), 77.0 / 160.0);
+    close(
+        accepted.transport().species()[0].top_amount_mol(),
+        77.0 / 160.0,
+    );
     assert_eq!(accepted.introduced()[0].amount_mol, q("1/5"));
     assert_eq!(accepted.audit().species[0].expected_mol, q("23/40"));
 }
@@ -683,13 +698,8 @@ fn combined_receiver_concentration_checks_partition_support_before_publishing_th
 #[test]
 fn exchange_does_not_refresh_solver_work_and_still_consumes_the_event_budget() {
     let exact = water_state(Rational::ONE, Rational::ZERO);
-    let bound = bind(
-        &exact,
-        vec![mobile(&exact, "water", q("10"))],
-        vec![],
-    );
-    let one_step =
-        MolarTimeControl::new(1e-4, 1e-4, 1e-12, 1e-4, 1e-10, 1e-12, 1).unwrap();
+    let bound = bind(&exact, vec![mobile(&exact, "water", q("10"))], vec![]);
+    let one_step = MolarTimeControl::new(1e-4, 1e-4, 1e-12, 1e-4, 1e-10, 1e-12, 1).unwrap();
     let spent = bound
         .history(&one_step)
         .unwrap()
@@ -753,13 +763,9 @@ fn exact_total_overflow_refuses_even_when_the_new_live_receiver_is_small_and_num
         None,
     )
     .unwrap();
-    let history = bind(
-        &exact,
-        vec![mobile(&exact, "probe", maximum)],
-        vec![],
-    )
-    .history(&control())
-    .unwrap();
+    let history = bind(&exact, vec![mobile(&exact, "probe", maximum)], vec![])
+        .history(&control())
+        .unwrap();
     let before = history.clone();
     let refusal = history
         .exchange_receiver(

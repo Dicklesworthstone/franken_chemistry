@@ -1,8 +1,6 @@
 //! The native command dispatcher runs the connected recipe/recharge path.
 
-#[allow(dead_code)]
-#[path = "../examples/j0_foam_recharge.rs"]
-mod journey;
+use fchem_rung_meso::cli::j0_foam_recharge as journey;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()

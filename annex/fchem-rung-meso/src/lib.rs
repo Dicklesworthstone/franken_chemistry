@@ -5,7 +5,11 @@
 
 #![forbid(unsafe_code)]
 
+// The command modules and the files they share in `annex/support/` name this crate from outside.
+extern crate self as fchem_rung_meso;
+
 pub mod cellular;
+pub mod cli;
 pub mod conductivity;
 pub mod contact;
 pub mod decide_touch;

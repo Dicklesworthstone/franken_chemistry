@@ -1,0 +1,2 @@
+{"args":["score","--no-such-flag"],"claim_class":"Refused","blake3":"1c2d5b596a157ccc7b8d968f4b9435755b0301f1f1eb4a2f17d4edf92f48a1b6"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem score FORECAST.json OBSERVATIONS.toml SEAL.toml","proposed":true,"what":"score takes a forecast, its observations and the seal"}}

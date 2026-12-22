@@ -2,15 +2,11 @@
 
 //! Strict user recipes through physical PU/network binding to sourced mobile-bin transport.
 
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-pub(crate) mod bound_pu;
+pub(crate) use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
 #[path = "../../support/migration.rs"]
 mod migration_input;
-#[allow(dead_code)]
-#[path = "../../support/network.rs"]
-mod network_input;
+use fchem_rung_network::cli::network_input;
 #[allow(dead_code)]
 #[path = "../../support/network_migration.rs"]
 mod workflow;

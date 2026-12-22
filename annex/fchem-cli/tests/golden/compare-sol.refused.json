@@ -1,0 +1,2 @@
+{"args":["compare","sol","--no-such-flag"],"claim_class":"Refused","blake3":"45ba6a5140389b3ddd15731af8d264be71cfb87b1d0263759896889337789e46"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem compare sol A.toml B.toml --functionality [A:|B:]SLOT=F ... --conversion [A:|B:]LO,HI ... [--same-conversion] [--water-network bifunctional-linker] [--shared SLOT | --shared SLOT_A=SLOT_B]...","proposed":true,"what":"compare takes two recipe files"}}

@@ -1,6 +1,4 @@
-#[allow(dead_code)]
-#[path = "../examples/j0_network.rs"]
-mod cli;
+use fchem_rung_network::cli::j0_network as cli;
 
 use fchem_elements::Rational;
 use fchem_formulation::pu::bound::compile_bound_pu;
@@ -19,8 +17,9 @@ fn native_fixture_uses_typed_recipe_identity_and_exact_water_aware_dose() {
         .unwrap()
         + 1;
     let (mass, binding, design_arguments) =
-        cli::network::bound_pu::parse_binding(&prepared.network_arguments[start..]).unwrap();
-    let (recipe, _) = cli::network::bound_pu::design::parse(design_arguments).unwrap();
+        fchem_rung_network::cli::bound_pu::parse_binding(&prepared.network_arguments[start..])
+            .unwrap();
+    let (recipe, _) = fchem_rung_network::cli::bound_pu::design::parse(design_arguments).unwrap();
     assert_eq!(recipe.id(), prepared.formulation_id);
     let bound = compile_bound_pu(&recipe, mass, &binding).unwrap();
     assert_eq!(bound.formulation().id(), prepared.formulation_id);

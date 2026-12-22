@@ -2,9 +2,7 @@
 
 //! Full CLI controls on the synthetic §31.6 recipe and its separate DSC budget.
 
-#[allow(dead_code)]
-#[path = "../examples/foam_thermal.rs"]
-mod cli;
+use fchem_rung_meso::cli::foam_thermal as cli;
 
 use base_foam::bound_pu::design;
 use cli::foam as base_foam;

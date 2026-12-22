@@ -32,7 +32,10 @@ fn trace(points: &[(&str, &str)]) -> ProbeTackTrace {
         residue: "unknown".into(),
         samples: points
             .iter()
-            .map(|(x, y)| WithdrawalSample { separation_m: q(x), tensile_force_n: q(y) })
+            .map(|(x, y)| WithdrawalSample {
+                separation_m: q(x),
+                tensile_force_n: q(y),
+            })
             .collect(),
     }
 }
@@ -52,8 +55,12 @@ fn integrates_only_tension_between_interpolated_crossings() {
 fn refinement_translation_and_multiple_lobes_preserve_area() {
     let a = trace(&[("0", "0"), ("1", "3"), ("2", "0"), ("3", "2"), ("4", "0")]);
     let b = trace(&[
-        ("10", "0"), ("10.5", "1.5"), ("11", "3"), ("12", "0"),
-        ("13", "2"), ("14", "0"),
+        ("10", "0"),
+        ("10.5", "1.5"),
+        ("11", "3"),
+        ("12", "0"),
+        ("13", "2"),
+        ("14", "0"),
     ]);
     assert_eq!(a.reduce().unwrap().work_j_m2, q("50000"));
     assert_eq!(a.reduce().unwrap().work_j_m2, b.reduce().unwrap().work_j_m2);
@@ -68,14 +75,20 @@ fn refinement_translation_and_multiple_lobes_preserve_area() {
 fn compression_has_zero_sampled_tack_and_truncation_refuses() {
     let baseline = trace(&[("0", "-100"), ("1", "-1"), ("2", "0")]);
     let out = baseline.reduce().unwrap();
-    assert_eq!((out.max_stress_pa, out.work_j_m2), (Rational::ZERO, Rational::ZERO));
+    assert_eq!(
+        (out.max_stress_pa, out.work_j_m2),
+        (Rational::ZERO, Rational::ZERO)
+    );
     for points in [
         [("0", "1"), ("1", "0")],
         [("0", "0"), ("1", "1")],
         [("0", "0"), ("0", "0")],
         [("1", "0"), ("0", "0")],
     ] {
-        assert_eq!(trace(&points).reduce().unwrap_err().code, RefusalCode::ExtractUndefined);
+        assert_eq!(
+            trace(&points).reduce().unwrap_err().code,
+            RefusalCode::ExtractUndefined
+        );
     }
 }
 
@@ -86,7 +99,10 @@ fn invalid_method_area_and_missing_context_refuse() {
     assert_eq!(input.reduce().unwrap_err().code, RefusalCode::MissingAxis);
     input.method.relative_humidity = Rational::ONE;
     input.original_area_m2 = Rational::ZERO;
-    assert_eq!(input.reduce().unwrap_err().code, RefusalCode::ExtractUndefined);
+    assert_eq!(
+        input.reduce().unwrap_err().code,
+        RefusalCode::ExtractUndefined
+    );
     input.original_area_m2 = Rational::ONE;
     input.checkpoint.clear();
     assert_eq!(input.reduce().unwrap_err().code, RefusalCode::MissingAxis);
@@ -112,7 +128,10 @@ fn shared_calibration_moves_both_zero_crossings_before_gain_and_area_scaling() {
     assert_eq!(result.work_j_m2, interval("243/22", "275/4"));
     assert!(result.work_j_m2.contains(result.nominal.work_j_m2));
     cal.baseline_offset_n = interval("-2", "0");
-    assert_eq!(input.reduce_with_calibration(&cal).unwrap_err().code, RefusalCode::ExtractUndefined);
+    assert_eq!(
+        input.reduce_with_calibration(&cal).unwrap_err().code,
+        RefusalCode::ExtractUndefined
+    );
     cal.baseline_offset_n = interval("0", "0");
     cal.force_gain = interval("0", "1");
     assert!(input.reduce_with_calibration(&cal).is_err());
@@ -122,7 +141,9 @@ mod inspected_panel {
     use super::*;
     use fchem_durability::TackCalibration;
     use fchem_durability::crossing::FailureEvent;
-    use fchem_durability::tack_panel::{Checkpoint, SpecimenVisits, TackEndpoint, TackPanel, TackVisit};
+    use fchem_durability::tack_panel::{
+        Checkpoint, SpecimenVisits, TackEndpoint, TackPanel, TackVisit,
+    };
     use fchem_elements::RationalInterval;
 
     fn withdrawal(specimen: &str, checkpoint: &str, peak: &str) -> ProbeTackTrace {
@@ -143,8 +164,16 @@ mod inspected_panel {
         }
     }
 
-    fn visit<'a>(site: &'a str, trace: &'a ProbeTackTrace, cal: &'a TackCalibration) -> TackVisit<'a> {
-        TackVisit::Withdrawal { site, trace, calibration: cal }
+    fn visit<'a>(
+        site: &'a str,
+        trace: &'a ProbeTackTrace,
+        cal: &'a TackCalibration,
+    ) -> TackVisit<'a> {
+        TackVisit::Withdrawal {
+            site,
+            trace,
+            calibration: cal,
+        }
     }
 
     fn panel<'a>(specimens: Vec<SpecimenVisits<'a>>) -> TackPanel<'a> {
@@ -155,25 +184,51 @@ mod inspected_panel {
             origin: TackTraceOrigin::SyntheticControl,
             threshold: q("20"),
             endpoint: TackEndpoint::WorkPerArea,
-            checkpoints: vec![Checkpoint { label: "wet", time_s: q("10") }, Checkpoint { label: "dry", time_s: q("20") }],
+            checkpoints: vec![
+                Checkpoint {
+                    label: "wet",
+                    time_s: q("10"),
+                },
+                Checkpoint {
+                    label: "dry",
+                    time_s: q("20"),
+                },
+            ],
             specimens,
         }
     }
 
     #[test]
     fn calibrated_crossing_uses_inspection_history_and_every_rostered_specimen() {
-        let a = withdrawal("A", "wet", "3");   // 30–60 J/m², definitely over 20
-        let b = withdrawal("A", "dry", "1");   // 10–20; equality is allowed
-        let c = withdrawal("B", "wet", "2");   // 20–40, unresolved
+        let a = withdrawal("A", "wet", "3"); // 30–60 J/m², definitely over 20
+        let b = withdrawal("A", "dry", "1"); // 10–20; equality is allowed
+        let c = withdrawal("B", "wet", "2"); // 20–40, unresolved
         let cal = calibration();
         let mut p = panel(vec![
-            SpecimenVisits { specimen: "A", visits: vec![visit("left", &a, &cal), visit("right", &b, &cal)] },
-            SpecimenVisits { specimen: "B", visits: vec![visit("left", &c, &cal), TackVisit::Missing { reason: "withdrawal unavailable" }] },
+            SpecimenVisits {
+                specimen: "A",
+                visits: vec![visit("left", &a, &cal), visit("right", &b, &cal)],
+            },
+            SpecimenVisits {
+                specimen: "B",
+                visits: vec![
+                    visit("left", &c, &cal),
+                    TackVisit::Missing {
+                        reason: "withdrawal unavailable",
+                    },
+                ],
+            },
         ]);
         let first = p.evaluate(FailureEvent::First, q("20")).unwrap();
         assert_eq!((first.certain_count, first.possible_count), (1, 2));
-        assert_eq!(first.fraction, RationalInterval::new(q("1/2"), q("1")).unwrap());
-        for event in [FailureEvent::Terminal, FailureEvent::Persistent { dwell_s: q("10") }] {
+        assert_eq!(
+            first.fraction,
+            RationalInterval::new(q("1/2"), q("1")).unwrap()
+        );
+        for event in [
+            FailureEvent::Terminal,
+            FailureEvent::Persistent { dwell_s: q("10") },
+        ] {
             let result = p.evaluate(event, q("20")).unwrap();
             assert_eq!((result.certain_count, result.possible_count), (0, 1));
             assert!(!result.specimens[0].possible);
@@ -192,7 +247,8 @@ mod inspected_panel {
         let cal = calibration();
         let check = |other: &ProbeTackTrace, site: &str| {
             let p = panel(vec![SpecimenVisits {
-                specimen: "A", visits: vec![visit("left", &a, &cal), visit(site, other, &cal)],
+                specimen: "A",
+                visits: vec![visit("left", &a, &cal), visit(site, other, &cal)],
             }]);
             p.evaluate(FailureEvent::First, q("20")).is_err()
         };
@@ -209,7 +265,10 @@ mod inspected_panel {
         other = b.clone();
         other.specimen = "replacement coupon".into();
         assert!(check(&other, "right"));
-        let incomplete = panel(vec![SpecimenVisits { specimen: "A", visits: vec![visit("left", &a, &cal)] }]);
+        let incomplete = panel(vec![SpecimenVisits {
+            specimen: "A",
+            visits: vec![visit("left", &a, &cal)],
+        }]);
         assert!(incomplete.evaluate(FailureEvent::First, q("20")).is_err());
     }
 }

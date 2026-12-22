@@ -1,8 +1,6 @@
 //! Actual network command entrypoint with synthetic ingredient/property records.
 
-#[allow(dead_code)]
-#[path = "../examples/network.rs"]
-mod cli;
+use fchem_rung_network::cli::network as cli;
 
 use cli::bound_pu::design;
 
@@ -538,9 +536,18 @@ fn incomplete_selective_duplicate_or_invalid_scission_declarations_refuse() {
 #[test]
 fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
     let mut flags = [
-        "--equilibrium-young", "affine", "isotropic-dry", "100000", "200000",
-        "illustrative", "synthetic relaxed bulk", "synthetic uniform network",
-        "295", "305", "0", "1",
+        "--equilibrium-young",
+        "affine",
+        "isotropic-dry",
+        "100000",
+        "200000",
+        "illustrative",
+        "synthetic relaxed bulk",
+        "synthetic uniform network",
+        "295",
+        "305",
+        "0",
+        "1",
     ];
     for member in ["affine", "phantom", "trapped"] {
         flags[1] = member;
@@ -561,7 +568,12 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
     assert!(bad.contains(r#""trapped_entanglement":{"status":"estimated""#));
 
     flags[1] = "affine";
-    for (index, invalid) in [(2, "cellular"), (7, "different phase"), (8, "301"), (11, "0.5")] {
+    for (index, invalid) in [
+        (2, "cellular"),
+        (7, "different phase"),
+        (8, "301"),
+        (11, "0.5"),
+    ] {
         let mut invalid_flags = flags;
         invalid_flags[index] = invalid;
         let record = success(&add_options(entanglement_command("1"), &invalid_flags));
@@ -574,22 +586,46 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
 #[test]
 fn deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network() {
     let mut flags = [
-        "--deformed-shear", "phantom", "synthetic uniform network", "lab XYZ",
-        "conditioned film", "measured dimensions", "1", "0", "0", "0", "1", "0", "0", "0", "3",
+        "--deformed-shear",
+        "phantom",
+        "synthetic uniform network",
+        "lab XYZ",
+        "conditioned film",
+        "measured dimensions",
+        "1",
+        "0",
+        "0",
+        "0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "3",
     ];
     let output = success(&add_options(entanglement_command("1"), &flags));
     assert!(output.contains(r#""deformed_shear":{"status":"estimated""#));
-    assert!(output.contains(r#""dry_to_current_F":[["1","0","0"],["0","1","0"],["0","0","3"]],"J":"3""#));
+    assert!(
+        output
+            .contains(r#""dry_to_current_F":[["1","0","0"],["0","1","0"],["0","0","3"]],"J":"3""#)
+    );
     assert!(output.contains(r#""frame":"lab XYZ","checkpoint":"conditioned film""#));
     assert_eq!(output.matches(r#""displacement_axis":"#).count(), 6);
     let pregel = success(&add_options(entanglement_command("0.5"), &flags));
-    assert_eq!(pregel.matches(r#""tangent":{"lo":0,"hi":0,"unit":"Pa"}"#).count(), 6);
+    assert_eq!(
+        pregel
+            .matches(r#""tangent":{"lo":0,"hi":0,"unit":"Pa"}"#)
+            .count(),
+        6
+    );
 
     for (index, invalid) in [(1, "trapped"), (2, "another phase"), (3, ""), (14, "-1")] {
         let saved = flags[index];
         flags[index] = invalid;
         let record = success(&add_options(entanglement_command("1"), &flags));
-        assert!(record.contains(r#""deformed_shear":{"status":"refused""#), "{record}");
+        assert!(
+            record.contains(r#""deformed_shear":{"status":"refused""#),
+            "{record}"
+        );
         assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
         flags[index] = saved;
     }
@@ -598,12 +634,34 @@ fn deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network() {
 #[test]
 fn service_face_load_emits_labelled_nominal_and_current_stresses() {
     let gradient = [
-        "--deformed-shear", "phantom", "synthetic uniform network", "lab XYZ",
-        "conditioned film", "synthetic thickness", "1","0","0","0","1","0","0","0","3",
+        "--deformed-shear",
+        "phantom",
+        "synthetic uniform network",
+        "lab XYZ",
+        "conditioned film",
+        "synthetic thickness",
+        "1",
+        "0",
+        "0",
+        "0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "3",
     ];
     let base = add_options(entanglement_command("1"), &gradient);
     let boundary = [
-        "--face-normal-stress", "0","0","1", "-20","-10","illustrative","service pressure","lab XYZ","conditioned film",
+        "--face-normal-stress",
+        "0",
+        "0",
+        "1",
+        "-20",
+        "-10",
+        "illustrative",
+        "service pressure",
+        "lab XYZ",
+        "conditioned film",
     ];
     let record = success(&add_options(base.clone(), &boundary));
     assert!(record.contains(r#""loaded_stress":{"status":"estimated""#));

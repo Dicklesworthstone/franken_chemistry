@@ -1,0 +1,2 @@
+{"args":["formulate","pu","--no-such-flag"],"claim_class":"Refused","blake3":"df259b16895d21d9fdaaeb99159635f4bae40bfb01a5b0e72a34bd84eb0bb237"}
+{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Use --help for the exact argument schema; correct the declared recipe.","proposed":false,"what":"unknown option \"--no-such-flag\""}}

@@ -1,15 +1,15 @@
 #![forbid(unsafe_code)]
-#[path = "support/weighed_record.rs"]
-mod weighed_record;
-#[path = "support/counted_recharge.rs"]
-mod counted_recharge;
-#[path = "support/foam_selection.rs"]
-mod foam_selection;
 #[allow(dead_code)]
 #[path = "../examples/recipe_coupled_recharge.rs"]
 mod cli;
+#[path = "support/counted_recharge.rs"]
+mod counted_recharge;
 #[path = "recipe_coupled_fixture.rs"]
 mod fixture;
+#[path = "support/foam_selection.rs"]
+mod foam_selection;
+#[path = "support/weighed_record.rs"]
+mod weighed_record;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::InputKind;
 fn r(value: &str) -> Rational {
@@ -180,12 +180,23 @@ fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
     args[control + 4] = "0.0001".into();
     let baseline = cli::prepare(&args).unwrap();
     let i = at(&args, "--foam");
-    args.splice(i..i, [
-        "--growth-clock", "large",
-        "290", "290", "illustrative", "SYNTHETIC growth reference temperature",
-        "5", "5", "illustrative", "SYNTHETIC independent growth scale",
-        "SYNTHETIC large-class growth slows as the specimen warms",
-    ].map(str::to_owned));
+    args.splice(
+        i..i,
+        [
+            "--growth-clock",
+            "large",
+            "290",
+            "290",
+            "illustrative",
+            "SYNTHETIC growth reference temperature",
+            "5",
+            "5",
+            "illustrative",
+            "SYNTHETIC independent growth scale",
+            "SYNTHETIC large-class growth slows as the specimen warms",
+        ]
+        .map(str::to_owned),
+    );
     let scaled = cli::prepare(&args).unwrap();
     let original = &baseline.result.recharge().traces()[0];
     let changed = &scaled.result.recharge().traces()[0];
@@ -195,8 +206,10 @@ fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
     assert!(changed_time > 0.0 && changed_time < baseline_time);
     assert!(changed.temperature_k < original.temperature_k);
     assert!(changed.released_crystallization_energy_j < original.released_crystallization_energy_j);
-    assert!(scaled.result.capacities()[0].available_total_j.lo()
-        < baseline.result.capacities()[0].available_total_j.lo());
+    assert!(
+        scaled.result.capacities()[0].available_total_j.lo()
+            < baseline.result.capacities()[0].available_total_j.lo()
+    );
     assert!(changed.energy_residual_j.abs() < 1e-5);
     let output = cli::report(&scaled).unwrap();
     assert!(output.contains("SYNTHETIC independent growth scale"));
@@ -212,14 +225,36 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     let record = weighed_record::record(&recipe_text);
     args.truncate(at(&args, "--foam"));
     let i = at(&args, "--physical-point");
-    args.splice(i..i+6, ["--balance-point","1.5","0","50","0.85","100","10","synthetic joint weighing selection"].map(str::to_owned));
-    for name in ["polyol_a","polyol_b","water","deoa","surfactant","catalysts","mpcm","pmdi"] {
-        args.extend(["--feed-reading",name,"10"].map(str::to_owned));
+    args.splice(
+        i..i + 6,
+        [
+            "--balance-point",
+            "1.5",
+            "0",
+            "50",
+            "0.85",
+            "100",
+            "10",
+            "synthetic joint weighing selection",
+        ]
+        .map(str::to_owned),
+    );
+    for name in [
+        "polyol_a",
+        "polyol_b",
+        "water",
+        "deoa",
+        "surfactant",
+        "catalysts",
+        "mpcm",
+        "pmdi",
+    ] {
+        args.extend(["--feed-reading", name, "10"].map(str::to_owned));
     }
-    args.extend(["--weighed-article".into(),recipe,"-".into()]);
-    let run = |args: &[String]| cli::execute_with_input(args,&mut record.as_bytes());
+    args.extend(["--weighed-article".into(), recipe, "-".into()]);
+    let run = |args: &[String]| cli::execute_with_input(args, &mut record.as_bytes());
     let out = run(&args);
-    assert_eq!(out.exit_code,0,"{}",out.output);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
     weighed_record::check_command(&args, &recipe_text, &record, &out.output);
     assert!(!out.output.contains("\"rest_repeat\":"));
     assert!(!out.output.contains("\"pu\":"));
@@ -236,32 +271,49 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     assert_eq!(refused.exit_code, 2, "{}", refused.output);
     assert!(!refused.output.contains("next_melt_capacity"));
     for value in [
-        "fchem.weighed-article-coupled-recharge.v1",r#""article_mass_g":"75","core_mass_g":"51/4""#,
+        "fchem.weighed-article-coupled-recharge.v1",
+        r#""article_mass_g":"75","core_mass_g":"51/4""#,
         r#""full_melting":{"lo":"2295","hi":"2550","unit":"J"}"#,
         r#""full_melting":{"lo":"1440","hi":"3600","unit":"J"}"#,
         r#""full_melting_per_finished_mass":{"lo":"144/5","hi":"36","unit":"J/g-final-article"}"#,
         r#""full_melting_per_finished_mass":{"lo":"153/5","hi":"34","unit":"J/g-final-article"}"#,
-        r#""lo":"1275","hi":"1275","unit":"J""#, r#""lo":"750","hi":"750","unit":"J/K""#,
-        "released_crystallization_energy", "stage_capacities", "final_next_melt_capacity",
+        r#""lo":"1275","hi":"1275","unit":"J""#,
+        r#""lo":"750","hi":"750","unit":"J/K""#,
+        "released_crystallization_energy",
+        "stage_capacities",
+        "final_next_melt_capacity",
         r#""uncertainty_propagated_through_thermal_history":false"#,
     ] {
-        assert!(out.output.contains(value),"missing {value}: {}",out.output);
+        assert!(
+            out.output.contains(value),
+            "missing {value}: {}",
+            out.output
+        );
     }
     // Both class shares remain fixed. Changing the selected sensible heat changes
     // the observed self-heating in the first insulated hold, even on the same weighing.
     let mut lower_capacity = args.clone();
-    let i = at(&lower_capacity,"--balance-point");
-    lower_capacity[i+6] = "8".into();
+    let i = at(&lower_capacity, "--balance-point");
+    lower_capacity[i + 6] = "8".into();
     let hotter = run(&lower_capacity);
-    assert_eq!(hotter.exit_code,0,"{}",hotter.output);
+    assert_eq!(hotter.exit_code, 0, "{}", hotter.output);
     let stage_numbers = |report: &str, field: &str| -> Vec<f64> {
         let marker = format!(r#""{field}":"#);
-        let coupled = report.split_once(r#""coupled":"#).unwrap().1
-            .split_once(r#","stage_capacities":"#).unwrap().0;
-        coupled.split(r#""elapsed_s":"#).skip(1).map(|stage| {
-            let value = stage.split_once(marker.as_str()).unwrap().1;
-            value.split(',').next().unwrap().parse().unwrap()
-        }).collect()
+        let coupled = report
+            .split_once(r#""coupled":"#)
+            .unwrap()
+            .1
+            .split_once(r#","stage_capacities":"#)
+            .unwrap()
+            .0;
+        coupled
+            .split(r#""elapsed_s":"#)
+            .skip(1)
+            .map(|stage| {
+                let value = stage.split_once(marker.as_str()).unwrap().1;
+                value.split(',').next().unwrap().parse().unwrap()
+            })
+            .collect()
     };
     // Constant growth permits a separate delay-equation reference:
     // dS/dt = -lambda(T) S, dF/dt = [S(max(0,t-tau))-S(t)]/tau.
@@ -269,8 +321,16 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     // - H(T-T_bath). RK4 with 0.025 s steps resolves both stages, including
     // the first cohorts reaching maturity partway through the cooled hold.
     for (report, kelvin, released_j) in [
-        (&out.output, [295.20513430, 295.14935223], [153.85072, 423.16627]),
-        (&hotter.output, [295.25490996, 295.17520575], [152.94597, 418.66740]),
+        (
+            &out.output,
+            [295.20513430, 295.14935223],
+            [153.85072, 423.16627],
+        ),
+        (
+            &hotter.output,
+            [295.25490996, 295.17520575],
+            [152.94597, 418.66740],
+        ),
     ] {
         let temperatures = stage_numbers(report, "temperature_k");
         let heat = stage_numbers(report, "released_crystallization_energy_j");
@@ -280,17 +340,26 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
             assert!((heat[stage] - released_j[stage]).abs() < 0.05);
         }
     }
-    for (flag,offset,value) in [
-        ("--balance-point",1,"0.9"),("--balance-point",2,"1"),("--balance-point",3,"51"),
-        ("--balance-point",4,"0.99"),("--balance-point",5,"120"),("--balance-point",6,"20"),
-        ("--feed-reading",2,"11"),("--crystallization-dsc",8,"melting"),
+    for (flag, offset, value) in [
+        ("--balance-point", 1, "0.9"),
+        ("--balance-point", 2, "1"),
+        ("--balance-point", 3, "51"),
+        ("--balance-point", 4, "0.99"),
+        ("--balance-point", 5, "120"),
+        ("--balance-point", 6, "20"),
+        ("--feed-reading", 2, "11"),
+        ("--crystallization-dsc", 8, "melting"),
     ] {
         let mut bad = args.clone();
-        let at = at(&bad,flag) + offset;
+        let at = at(&bad, flag) + offset;
         bad[at] = value.into();
-        assert_eq!(run(&bad).exit_code,2,"accepted invalid selection {flag} {offset} {value}");
+        assert_eq!(
+            run(&bad).exit_code,
+            2,
+            "accepted invalid selection {flag} {offset} {value}"
+        );
     }
-    let i = at(&args,"--feed-reading");
-    args.drain(i..i+3);
-    assert_eq!(run(&args).exit_code,2);
+    let i = at(&args, "--feed-reading");
+    args.drain(i..i + 3);
+    assert_eq!(run(&args).exit_code, 2);
 }

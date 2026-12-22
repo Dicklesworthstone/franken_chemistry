@@ -1,8 +1,6 @@
 //! Standalone thermal command checks against independent closed-form controls.
 
-#[allow(dead_code)]
-#[path = "../examples/thermal.rs"]
-mod cli;
+use fchem_rung_meso::cli::thermal as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()

@@ -6,7 +6,8 @@
 #[allow(dead_code)]
 #[path = "film_history.rs"]
 pub(crate) mod history_cli;
-#[allow(dead_code)]
+// Both programs load the film command, which is a program too.
+#[allow(dead_code, clippy::duplicate_mod)]
 #[path = "recipe_film_migration.rs"]
 pub(crate) mod recipe;
 

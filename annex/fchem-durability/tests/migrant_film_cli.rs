@@ -1,8 +1,6 @@
 //! User-input and refusal controls for the terminal molar transport command.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_film.rs"]
-mod command;
+use fchem_durability::cli::migrant_film as command;
 
 const LEDGER: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const TRANSPORT: &str = include_str!("../examples/inputs/hydrolysis-film.transport");

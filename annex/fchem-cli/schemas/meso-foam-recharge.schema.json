@@ -1,0 +1,536 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-foam-recharge.schema.json",
+ "title": "fchem meso foam-recharge",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "foam-recharge"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-GYM-WITNESS-SCOPE", "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS", "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-CAPSULE-INTEGRITY", "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "title": "fchem.foam-recharge.v1",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "model_status", "authority", "grants", "evidence_origin", "measured_data", "scope",
+       "formulation_id", "capsule_id", "capsule_slot", "specimen_state", "transfer_assumption",
+       "recharge_cycle_index", "recipe", "pu_inputs", "inventory", "melting_reference", "thermal_reduction",
+       "temperature", "hold", "classes", "recovered_latent_fraction", "uncrystallized_latent_fraction",
+       "never_nucleated_latent_fraction", "available_melting_total", "available_melting_per_final_g",
+       "unrecharged_melting_total", "unrecharged_melting_per_final_g", "capacity_balance_residual",
+       "integrity_identified_set", "retained_core_reservoirs", "crystallization_heat",
+       "physical_recharge_claim"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.foam-recharge.v1"},
+       "ok": {"type": "boolean"},
+       "model_status": {"type": "string"},
+       "authority": {"type": "string"},
+       "grants": {"type": "array"},
+       "evidence_origin": {"type": "string"},
+       "measured_data": {"type": "boolean"},
+       "scope": {"type": "string"},
+       "formulation_id": {"type": "string"},
+       "capsule_id": {"type": "string"},
+       "capsule_slot": {"type": "string"},
+       "specimen_state": {"type": "string"},
+       "transfer_assumption": {"type": "string"},
+       "recharge_cycle_index": {"type": "number"},
+       "recipe": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "slot": {"type": ["string", "null"]},
+          "ingredient_id": {"type": ["string", "null"]},
+          "role": {"type": ["string", "null"]},
+          "mass_g": {"type": ["string", "null"]}
+         }
+        }
+       },
+       "pu_inputs": {
+        "type": "object",
+        "properties": {
+         "hydroxyl": {"type": ["array", "null"]},
+         "NCO_content": {"type": ["object", "null"]},
+         "target_index": {"type": ["string", "null"]},
+         "supplied_index": {"type": ["object", "null"]},
+         "commanded_water_mass_g": {"type": ["string", "null"]},
+         "residual_water_g": {"type": ["object", "null"]},
+         "inactive_capsule": {"type": ["string", "null"]}
+        }
+       },
+       "inventory": {
+        "type": "object",
+        "properties": {
+         "batch_mass_g": {"type": ["string", "null"]},
+         "capsule_mass_g": {"type": ["string", "null"]},
+         "within_capsule_core_share": {"type": ["object", "null"]},
+         "retained_co2_fraction": {"type": ["object", "null"]},
+         "escaped_co2": {"type": ["object", "null"]},
+         "full_melting_total": {"type": ["object", "null"]},
+         "full_melting_per_final_g": {"type": ["object", "null"]}
+        }
+       },
+       "melting_reference": {
+        "type": "object",
+        "properties": {
+         "acquired": {"type": ["boolean", "null"]},
+         "record_hash": {"type": ["string", "null"]},
+         "record_revision": {"type": ["string", "null"]},
+         "core_id": {"type": ["string", "null"]},
+         "branch": {"type": ["string", "null"]},
+         "mass_basis": {"type": ["string", "null"]},
+         "enthalpy": {"type": ["object", "null"]},
+         "scan_rate_k_min": {"type": ["string", "null"]},
+         "cycle_index": {"type": ["number", "null"]},
+         "thermal_history": {"type": ["string", "null"]}
+        }
+       },
+       "thermal_reduction": {
+        "type": "object",
+        "properties": {
+         "driving_temperature": {"type": ["string", "null"]},
+         "temperature_domain": {"type": ["object", "null"]},
+         "hold_domain": {"type": ["object", "null"]},
+         "feedback_ratio": {"type": ["object", "null"]},
+         "relaxation_ratio": {"type": ["object", "null"]},
+         "max_feedback_ratio": {"type": ["string", "null"]},
+         "max_relaxation_ratio": {"type": ["string", "null"]},
+         "declaration": {"type": ["string", "null"]}
+        }
+       },
+       "temperature": {
+        "type": "object",
+        "properties": {
+         "quantity": {"type": ["object", "null"]},
+         "input_kind": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]}
+        }
+       },
+       "hold": {
+        "type": "object",
+        "properties": {
+         "quantity": {"type": ["object", "null"]},
+         "input_kind": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]}
+        }
+       },
+       "classes": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "latent_capacity_share": {"type": ["string", "null"]},
+          "radius": {"type": ["object", "null"]},
+          "state": {"type": ["string", "null"]},
+          "hazard_card": {"type": ["object", "null"]},
+          "growth": {"type": ["object", "null"]},
+          "hazard": {"type": ["object", "null"]},
+          "survival": {"type": ["object", "null"]},
+          "crystallized_fraction": {"type": ["object", "null"]}
+         }
+        }
+       },
+       "recovered_latent_fraction": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "uncrystallized_latent_fraction": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "never_nucleated_latent_fraction": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "available_melting_total": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "available_melting_per_final_g": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "unrecharged_melting_total": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "unrecharged_melting_per_final_g": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "capacity_balance_residual": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["number", "null"]},
+         "hi": {"type": ["number", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "integrity_identified_set": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["string", "null"]},
+         "hi": {"type": ["string", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "retained_core_reservoirs": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "crystallization_heat": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "physical_recharge_claim": {"type": "string"}
+      }
+     },
+     {
+      "title": "fchem.recipe-foam-recharge.v1",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "admitted", "model_status", "grants", "scope",
+       "physical_recharge_claim", "source_documents_verified", "foam", "population_binding", "inventory",
+       "model", "population", "stages", "final", "heterogeneity", "capsule_state", "scope_limits"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recipe-foam-recharge.v1"},
+       "ok": {"type": "boolean"},
+       "authority": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "physical_recharge_claim": {"type": "string"},
+       "source_documents_verified": {"type": "boolean"},
+       "foam": {
+        "type": "object",
+        "properties": {
+         "schema": {"type": ["string", "null"]},
+         "ok": {"type": ["boolean", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "scope": {"type": ["string", "null"]},
+         "modeled_step": {"type": ["object", "null"]},
+         "bound_pu": {"type": ["object", "null"]},
+         "gas": {"type": ["object", "null"]},
+         "composition": {"type": ["object", "null"]},
+         "latent_budget": {"type": ["object", "null"]},
+         "point": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         }
+        }
+       },
+       "population_binding": {
+        "type": "object",
+        "properties": {
+         "formulation_id": {"type": ["string", "null"]},
+         "capsule_slot": {"type": ["string", "null"]},
+         "capsule_id": {"type": ["string", "null"]},
+         "reference_dsc_document": {"type": ["string", "null"]},
+         "reference_dsc_revision": {"type": ["string", "null"]},
+         "reference_scan_cycle": {"type": ["number", "null"]},
+         "recharge_cycle": {"type": ["number", "null"]},
+         "specimen_state": {"type": ["string", "null"]},
+         "transfer_assumption": {"type": ["string", "null"]}
+        }
+       },
+       "inventory": {
+        "type": "object",
+        "properties": {
+         "basis": {"type": ["string", "null"]},
+         "feed_mass": {"type": ["object", "null"]},
+         "capsule_mass": {"type": ["object", "null"]},
+         "capsule_core_share": {"type": ["object", "null"]},
+         "final_article_mass": {"type": ["object", "null"]},
+         "full_melting_capacity": {"type": ["object", "null"]},
+         "full_melting_capacity_per_final_mass": {"type": ["object", "null"]}
+        }
+       },
+       "model": {
+        "type": "object",
+        "properties": {
+         "assumptions": {"type": ["array", "null"]},
+         "numerical_method": {"type": ["string", "null"]},
+         "thermal_reduction": {"type": ["object", "null"]}
+        }
+       },
+       "population": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "latent_capacity_share": {"type": ["string", "null"]},
+          "full_melting_capacity": {"type": ["object", "null"]},
+          "radius": {"type": ["object", "null"]},
+          "state": {"type": ["string", "null"]},
+          "initial_hazard_card": {"type": ["object", "null"]},
+          "growth": {"type": ["object", "null"]}
+         }
+        }
+       },
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "label": {"type": ["string", "null"]},
+          "duration": {"type": ["object", "null"]},
+          "temperature": {"type": ["object", "null"]},
+          "class_cards": {"type": ["array", "null"]},
+          "trace": {"type": ["object", "null"]}
+         }
+        }
+       },
+       "final": {
+        "type": "object",
+        "properties": {
+         "elapsed_s": {"type": ["string", "null"]},
+         "recovered_latent_fraction": {"type": ["object", "null"]},
+         "uncrystallized_latent_fraction": {"type": ["object", "null"]},
+         "never_nucleated_latent_fraction": {"type": ["object", "null"]},
+         "next_melt_capacity": {"type": ["object", "null"]}
+        }
+       },
+       "heterogeneity": {
+        "type": "object",
+        "properties": {
+         "quenched_single_cycle_mean": {"type": ["object", "null"]},
+         "annealed_single_cycle_mean": {"type": ["object", "null"]},
+         "cycle_correlation": {"type": ["string", "null"]}
+        }
+       },
+       "capsule_state": {
+        "type": "object",
+        "properties": {
+         "intact_shell_number_fraction": {"type": ["object", "null"]},
+         "intact_shell_core_mass_fraction": {"type": ["object", "null"]},
+         "retained_core_reservoirs": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "integrity_status": {"type": ["string", "null"]},
+         "conserved_core_is_a_model_assumption": {"type": ["boolean", "null"]}
+        }
+       },
+       "scope_limits": {
+        "type": "object",
+        "properties": {
+         "measured_hold_validation": {"type": ["boolean", "null"]},
+         "heat_flow_prediction": {"type": ["boolean", "null"]},
+         "cooling_duration_forecast": {"type": ["boolean", "null"]},
+         "cycling_durability_prediction": {"type": ["boolean", "null"]},
+         "scalar_reduction_admitted": {"type": ["boolean", "null"]},
+         "product_prediction": {"type": ["boolean", "null"]}
+        }
+       }
+      }
+     },
+     {
+      "title": "fchem.weighed-article-recharge.v1",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "model_status", "authority", "admitted", "grants", "physical_recharge_claim",
+       "origin", "recipe_blake3", "weighing_record_blake3", "formulation_id", "composition", "weighing",
+       "inventory", "melting_dsc", "population_binding", "thermal_reduction", "population", "stages",
+       "final", "capsule_integrity", "retention_is_a_sourced_assumption", "source_documents_verified"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.weighed-article-recharge.v1"},
+       "ok": {"type": "boolean"},
+       "model_status": {"type": "string"},
+       "authority": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "grants": {"type": "array"},
+       "physical_recharge_claim": {"type": "string"},
+       "origin": {"type": "string"},
+       "recipe_blake3": {"type": "string"},
+       "weighing_record_blake3": {"type": "string"},
+       "formulation_id": {"type": "string"},
+       "composition": {
+        "type": "object",
+        "properties": {
+         "programmed_g": {"type": ["object", "null"]},
+         "corrected_feed_mass": {"type": ["object", "null"]},
+         "net_loss": {"type": ["object", "null"]},
+         "remainder_fraction": {"type": ["object", "null"]},
+         "bounds_are_projections": {"type": ["boolean", "null"]},
+         "command_match": {"type": ["object", "null"]},
+         "pu": {"type": ["object", "null"]},
+         "rest_repeat": {"type": ["object", "null"]},
+         "co2_check": {"type": ["object", "null"]}
+        }
+       },
+       "weighing": {
+        "type": "object",
+        "properties": {
+         "feed_source": {"type": ["string", "null"]},
+         "programmed_total": {"type": ["object", "null"]},
+         "indicated_slots": {"type": ["object", "null"]},
+         "calibration_source": {"type": ["string", "null"]},
+         "scale": {"type": ["object", "null"]},
+         "offset": {"type": ["object", "null"]},
+         "article_checkpoint": {"type": ["string", "null"]},
+         "article_indicated": {"type": ["object", "null"]},
+         "corrected_article_mass": {"type": ["object", "null"]},
+         "retained_slots": {"type": ["object", "null"]}
+        }
+       },
+       "inventory": {
+        "type": "object",
+        "properties": {
+         "basis": {"type": ["string", "null"]},
+         "capsule_slot": {"type": ["string", "null"]},
+         "capsule_id": {"type": ["string", "null"]},
+         "core_id": {"type": ["string", "null"]},
+         "core_retention_source": {"type": ["string", "null"]},
+         "enthalpy_transfer_source": {"type": ["string", "null"]},
+         "retained_core_mass": {"type": ["object", "null"]},
+         "core_fraction_in_article": {"type": ["object", "null"]},
+         "full_melting_capacity": {"type": ["object", "null"]},
+         "full_melting_capacity_per_final_mass": {"type": ["object", "null"]}
+        }
+       },
+       "melting_dsc": {
+        "type": "object",
+        "properties": {
+         "enthalpy": {"type": ["object", "null"]},
+         "document_blake3": {"type": ["string", "null"]},
+         "revision": {"type": ["string", "null"]},
+         "tier": {"type": ["string", "null"]},
+         "scan_rate_k_per_min": {"type": ["string", "null"]},
+         "cycle_index": {"type": ["number", "null"]},
+         "thermal_history": {"type": ["string", "null"]}
+        }
+       },
+       "population_binding": {
+        "type": "object",
+        "properties": {
+         "recharge_cycle": {"type": ["number", "null"]},
+         "specimen_state": {"type": ["string", "null"]},
+         "transfer_assumption": {"type": ["string", "null"]}
+        }
+       },
+       "thermal_reduction": {
+        "type": "object",
+        "properties": {
+         "driving_temperature": {"type": ["string", "null"]},
+         "temperature_domain": {"type": ["object", "null"]},
+         "cumulative_hold_domain": {"type": ["object", "null"]},
+         "feedback_ratio": {"type": ["object", "null"]},
+         "relaxation_ratio": {"type": ["object", "null"]},
+         "max_feedback_ratio": {"type": ["string", "null"]},
+         "max_relaxation_ratio": {"type": ["string", "null"]},
+         "declaration": {"type": ["string", "null"]}
+        }
+       },
+       "population": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "latent_capacity_share": {"type": ["string", "null"]},
+          "full_melting_capacity": {"type": ["object", "null"]},
+          "radius": {"type": ["object", "null"]},
+          "state": {"type": ["string", "null"]},
+          "initial_hazard_card": {"type": ["object", "null"]},
+          "growth": {"type": ["object", "null"]}
+         }
+        }
+       },
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "label": {"type": ["string", "null"]},
+          "duration": {"type": ["object", "null"]},
+          "temperature": {"type": ["object", "null"]},
+          "class_cards": {"type": ["array", "null"]},
+          "trace": {"type": ["object", "null"]}
+         }
+        }
+       },
+       "final": {
+        "type": "object",
+        "properties": {
+         "elapsed_s": {"type": ["string", "null"]},
+         "recovered_latent_fraction": {"type": ["object", "null"]},
+         "uncrystallized_latent_fraction": {"type": ["object", "null"]},
+         "never_nucleated_latent_fraction": {"type": ["object", "null"]},
+         "next_melt_capacity": {"type": ["object", "null"]}
+        }
+       },
+       "capsule_integrity": {"type": "string"},
+       "retention_is_a_sourced_assumption": {"type": "boolean"},
+       "source_documents_verified": {"type": "boolean"}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

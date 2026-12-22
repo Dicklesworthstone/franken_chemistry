@@ -1,7 +1,5 @@
 //! Authored before/after plateau queries preserve the chemical history.
-#[allow(dead_code)]
-#[path = "../examples/migrant_ledger.rs"]
-mod command;
+use fchem_durability::cli::migrant_ledger as command;
 
 const INPUT: &str = include_str!("../examples/inputs/network-plateau.ledger");
 const BASELINE: &str = include_str!("../examples/inputs/network-scission.ledger");

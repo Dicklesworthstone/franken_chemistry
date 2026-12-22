@@ -242,9 +242,7 @@ fn plateau_premise_needs_the_matching_measured_method_and_explicit_temperature_m
 fn invalid_reference_volume_and_frequency_refuse() {
     let solution = solve(&fixture("1", "1")).unwrap();
     for volume in ["0", "-1"] {
-        assert!(
-            NetworkDensity::from_solution(&solution, reference_volume(q(volume))).is_err()
-        );
+        assert!(NetworkDensity::from_solution(&solution, reference_volume(q(volume))).is_err());
     }
     assert!(
         PlateauQuery::new(
@@ -276,8 +274,7 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
     let compressible = bulk(scope, temps, conversions, "2000", "4000").unwrap();
     let response = |lo, hi| {
         let solution = solve(&fixture(lo, hi)).unwrap();
-        let density =
-            NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
+        let density = NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
         PlateauResponse::from_density(density, query()).unwrap()
     };
     let full = response("1", "1");
@@ -295,10 +292,14 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
         assert!(band.hi() < 3.0 * shear);
     }
     let no_gel = response("0", "0.4");
-    let zero = compressible.young_pa(PermanentMember::Affine(&no_gel)).unwrap();
+    let zero = compressible
+        .young_pa(PermanentMember::Affine(&no_gel))
+        .unwrap();
     assert_eq!((zero.lo(), zero.hi()), (0.0, 0.0));
     let crossing = response("0.4", "1");
-    let mixed = compressible.young_pa(PermanentMember::Affine(&crossing)).unwrap();
+    let mixed = compressible
+        .young_pa(PermanentMember::Affine(&crossing))
+        .unwrap();
     assert_eq!(mixed.lo(), 0.0);
     assert!(mixed.hi() > 0.0);
     for unsupported in [
@@ -306,11 +307,17 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
         bulk(scope, range("301", "305"), conversions, "2", "4"),
         bulk(scope, temps, range("0", "0.9"), "2", "4"),
     ] {
-        let refusal = unsupported.unwrap().young_pa(PermanentMember::Affine(&full)).unwrap_err();
+        let refusal = unsupported
+            .unwrap()
+            .young_pa(PermanentMember::Affine(&full))
+            .unwrap_err();
         assert_eq!(refusal.code, RefusalCode::RungSlotSemantics);
     }
     assert!(bulk(scope, temps, conversions, "0", "100").is_err());
-    assert!(EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2"))).is_err());
+    assert!(
+        EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2")))
+            .is_err()
+    );
 }
 
 #[test]
@@ -328,14 +335,14 @@ fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
         gradient: rows.map(|row| row.map(q)),
     };
     let rt = 8.314_462_618_153_24 * 300.0;
-    let iso = state([["2","0","0"],["0","2","0"],["0","0","2"]]);
+    let iso = state([["2", "0", "0"], ["0", "2", "0"], ["0", "0", "2"]]);
     let iso = iso.apply(&response, GaussianMember::Phantom).unwrap();
     assert_eq!(iso.jacobian(), q("8"));
     let g12 = iso.simple_shear(0, 1).unwrap().tangent_pa;
     assert!(g12.contains(0.5 * rt));
     assert!(!g12.contains(rt / 8.0));
 
-    let film = state([["1","0","0"],["0","1","0"],["0","0","3"]]);
+    let film = state([["1", "0", "0"], ["0", "1", "0"], ["0", "0", "3"]]);
     let g0 = 3.0 * rt;
     let film = film.apply(&response, GaussianMember::Affine).unwrap();
     let xz = film.simple_shear(0, 2).unwrap();
@@ -348,7 +355,7 @@ fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
 
     // Rotate the same film about y with cos=4/5, sin=3/5. Its volume is
     // invariant, but its xz response in the laboratory frame changes.
-    let rotated = state([["4/5","0","9/5"],["0","1","0"],["-3/5","0","12/5"]]);
+    let rotated = state([["4/5", "0", "9/5"], ["0", "1", "0"], ["-3/5", "0", "12/5"]]);
     let rotated = rotated.apply(&response, GaussianMember::Affine).unwrap();
     assert_eq!(rotated.jacobian(), q("3"));
     let xz = rotated.simple_shear(0, 2).unwrap();
@@ -358,11 +365,19 @@ fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
     assert!(rotated.simple_shear(3, 1).is_err());
 
     for bad in [
-        state([["0","0","0"],["0","1","0"],["0","0","1"]]),
-        state([["-1","0","0"],["0","1","0"],["0","0","1"]]),
-        NetworkPrestate { scope: "other phase".into(), ..rotated.prestate().clone() },
+        state([["0", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]]),
+        state([["-1", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]]),
+        NetworkPrestate {
+            scope: "other phase".into(),
+            ..rotated.prestate().clone()
+        },
     ] {
-        assert_eq!(bad.apply(&response, GaussianMember::Affine).unwrap_err().code, RefusalCode::RungSlotSemantics);
+        assert_eq!(
+            bad.apply(&response, GaussianMember::Affine)
+                .unwrap_err()
+                .code,
+            RefusalCode::RungSlotSemantics
+        );
     }
 }
 
@@ -380,13 +395,14 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
         source: "synthetic geometry".into(),
         gradient: rows.map(|row| row.map(q)),
     };
-    let film = state([["1","0","0"], ["0","1","0"], ["0","0","3"]]);
+    let film = state([["1", "0", "0"], ["0", "1", "0"], ["0", "0", "3"]]);
     let model = film.apply(&response, GaussianMember::Phantom).unwrap();
     let mut load = FaceNormalLoad {
         frame: "lab xyz".into(),
         checkpoint: "conditioned film".into(),
         outward: [q("0"), q("0"), q("2")],
-        normal_stress_pa: QuantityInput::specified(range("-120", "-80"), "external pressure").unwrap(),
+        normal_stress_pa: QuantityInput::specified(range("-120", "-80"), "external pressure")
+            .unwrap(),
     };
     let g = 8.314_462_618_153_24 * 300.0;
     let stress = model.under_normal_load(&load).unwrap();
@@ -401,7 +417,7 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
 
     // A sheared state and oblique face have nonzero tangential traction. Only
     // the normal component is prescribed. P·Fᵀ = Jσ in every component.
-    let sheared = state([["1","1","0"], ["0","1","0"], ["0","0","2"]]);
+    let sheared = state([["1", "1", "0"], ["0", "1", "0"], ["0", "0", "2"]]);
     let model = sheared.apply(&response, GaussianMember::Phantom).unwrap();
     load.outward = [q("3"), q("4"), q("0")];
     load.normal_stress_pa = QuantityInput::measured(range("17", "17"), "normal load cell").unwrap();
@@ -409,10 +425,12 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
     let t = oblique.face_traction_pa;
     assert!((0.6 * t[0].midpoint() + 0.8 * t[1].midpoint() - 17.0).abs() < 1e-8);
     assert!((0.8 * t[0].midpoint() - 0.6 * t[1].midpoint()).abs() > 1.0);
-    let f = [[1.0,1.0,0.0], [0.0,1.0,0.0], [0.0,0.0,2.0]];
+    let f = [[1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 2.0]];
     for i in 0..3 {
         for j in 0..3 {
-            let pullback: f64 = (0..3).map(|k| oblique.first_piola_pa[i][k].midpoint() * f[j][k]).sum();
+            let pullback: f64 = (0..3)
+                .map(|k| oblique.first_piola_pa[i][k].midpoint() * f[j][k])
+                .sum();
             assert!((pullback - 2.0 * oblique.cauchy_pa[i][j].midpoint()).abs() < 1e-8);
         }
     }
@@ -426,7 +444,6 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
     load.checkpoint = "different checkpoint".into();
     assert!(model.under_normal_load(&load).is_err());
 }
-
 
 #[test]
 fn commands_cannot_establish_reference_volume_or_retained_mass_even_without_a_network() {
@@ -472,17 +489,33 @@ fn sourced_reference_supports_preserve_their_kind_and_provenance() {
         QuantityInput::specified(range("1", "2"), "synthetic volume specification").unwrap(),
         QuantityInput::measured(range("1", "2"), "synthetic volume measurement fixture").unwrap(),
         QuantityInput::illustrative(range("1", "2"), "synthetic volume model support").unwrap(),
-        QuantityInput::derived(range("1", "2"), "synthetic independent geometry calculation").unwrap(),
+        QuantityInput::derived(
+            range("1", "2"),
+            "synthetic independent geometry calculation",
+        )
+        .unwrap(),
     ];
     let masses = [
-        QuantityInput::specified(range("1500", "1600"), "synthetic retained-mass specification")
-            .unwrap(),
-        QuantityInput::measured(range("1500", "1600"), "synthetic dry-mass measurement fixture")
-            .unwrap(),
-        QuantityInput::illustrative(range("1500", "1600"), "synthetic retained-mass model support")
-            .unwrap(),
-        QuantityInput::derived(range("1500", "1600"), "synthetic independent retained-mass balance")
-            .unwrap(),
+        QuantityInput::specified(
+            range("1500", "1600"),
+            "synthetic retained-mass specification",
+        )
+        .unwrap(),
+        QuantityInput::measured(
+            range("1500", "1600"),
+            "synthetic dry-mass measurement fixture",
+        )
+        .unwrap(),
+        QuantityInput::illustrative(
+            range("1500", "1600"),
+            "synthetic retained-mass model support",
+        )
+        .unwrap(),
+        QuantityInput::derived(
+            range("1500", "1600"),
+            "synthetic independent retained-mass balance",
+        )
+        .unwrap(),
     ];
     for volume in &volumes {
         let without_mass = NetworkDensity::from_solution(&solution, volume.clone()).unwrap();
@@ -507,7 +540,11 @@ fn sourced_reference_supports_preserve_their_kind_and_provenance() {
             };
             assert!(molar_mass.contains(0.5));
             assert!(molar_mass.contains(1.6 / 3.0));
-            assert!(!PlateauResponse::from_density(density, query()).unwrap().admitted());
+            assert!(
+                !PlateauResponse::from_density(density, query())
+                    .unwrap()
+                    .admitted()
+            );
         }
     }
 }

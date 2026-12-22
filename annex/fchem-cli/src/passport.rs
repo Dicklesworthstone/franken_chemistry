@@ -175,6 +175,11 @@ pub const COMPARE_GEL: Stamp = Stamp {
     ..NETWORK
 };
 
+pub const COMPARE_SOL: Stamp = Stamp {
+    promote: &[Step::Lab("PROT-SOL-01")],
+    ..COMPARE_GEL
+};
+
 pub const COMPARE_LATENT: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{capsule-survival}"],
     promote: &[Step::Lab("PROT-DSC-02")],
@@ -281,6 +286,13 @@ pub const TOUCH_RECHARGE: Stamp = Stamp {
         ("--threshold", 1),
     ],
     ..TOUCH_CONTACT
+};
+
+/// The score of a sealed forecast. The order of seal and data has no witness (UA-16).
+pub const SCORE: Stamp = Stamp {
+    blockers: &["NoSealWitness{ua-16}"],
+    promote: &[],
+    ..NETWORK
 };
 
 impl Form {

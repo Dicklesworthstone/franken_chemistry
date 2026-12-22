@@ -2,9 +2,7 @@
 
 //! The original strict recipe reaches the existing foam, PCM and thermal paths.
 
-#[allow(dead_code)]
-#[path = "../examples/foam_thermal.rs"]
-mod foam_thermal;
+use fchem_rung_meso::cli::foam_thermal;
 
 use fchem_formulation::{Rational, RecipeDecl};
 use foam_thermal::foam;

@@ -1,0 +1,2 @@
+{"args":["network","--no-such-flag"],"claim_class":"Refused","blake3":"c03a1f4ab0ee85f4b900ba16a99ccd77368b3f7e8de3ea9af9405629d7ae082e"}
+{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown network option \"--no-such-flag\""}}

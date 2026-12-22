@@ -1,0 +1,70 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/pack-inspect.schema.json",
+ "title": "fchem pack inspect",
+ "type": "object",
+ "properties": {"command": {"const": ["pack", "inspect"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-MISSING-ANCHOR", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-AXES-MISSING",
+       "FCHEM-DATA-EMIT-FAMILY-LIMIT", "FCHEM-DATA-EMIT-GRAMMAR", "FCHEM-DATA-EXTENSION-MISSING",
+       "FCHEM-DATA-LINEAGE-AUDIT-MISSING", "FCHEM-DATA-PACK-RULE", "FCHEM-DATA-RIGHTS-PURPOSE",
+       "FCHEM-DATA-ROLE-DESTINATION", "FCHEM-DATA-SPLIT-CUTS-GROUP", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "pack_id", "partition", "kind", "origin", "role", "licence_tier", "licence", "consumer",
+       "content_hash", "composite_digest", "parts", "sources"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.pack-inspect.v1"},
+       "pack_id": {"type": "string"},
+       "partition": {"type": "string"},
+       "kind": {"type": "string"},
+       "origin": {"type": "string"},
+       "role": {"type": "string"},
+       "licence_tier": {"type": "string"},
+       "licence": {"type": "string"},
+       "consumer": {"type": "string"},
+       "content_hash": {"type": "string"},
+       "composite_digest": {"type": "string"},
+       "parts": {"type": "array", "items": {"type": "string"}},
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["source", "claims"],
+         "properties": {"source": {"type": "string"}, "claims": {"type": "number"}}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

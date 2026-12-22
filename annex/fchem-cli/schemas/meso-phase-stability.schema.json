@@ -1,0 +1,60 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-phase-stability.schema.json",
+ "title": "fchem meso phase-stability",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "phase-stability"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SPINODAL-UNREGULARIZED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "model", "parameter_source", "colour", "admitted", "verdict", "local_curvature",
+       "transient_refusal", "boxes_checked"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.phase-stability.v1"},
+       "model": {"type": "string"},
+       "parameter_source": {"type": "string"},
+       "colour": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "verdict": {"type": "string"},
+       "lower_phase": {"type": "array", "items": {"type": "string"}},
+       "tangent_plane_distance": {"type": "array", "items": {"type": "number"}},
+       "local_curvature": {"type": "string"},
+       "transient_refusal": {"type": ["string", "null"]},
+       "boxes_checked": {"type": "number"}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

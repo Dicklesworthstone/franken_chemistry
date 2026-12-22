@@ -6,9 +6,7 @@
 //! the population and emits its source-preserving result. This fixture is not a
 //! measured material card, scientific admission or product prediction.
 
-#[allow(dead_code)]
-#[path = "recharge.rs"]
-mod recharge;
+use fchem_rung_meso::cli::recharge;
 
 use std::process::ExitCode;
 

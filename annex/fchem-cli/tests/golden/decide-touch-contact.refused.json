@@ -1,0 +1,2 @@
+{"args":["decide","touch","contact","--no-such-flag"],"claim_class":"Refused","blake3":"abb438f2b2bf537b51dc2041c63e15f701b597fb43f36e46fb35d57ade13b5c1"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem decide touch contact MELTING_C FUSION_J_G [--errors K J_G] [--reference-errors K J_G] [--seconds 60|1800|28800]","proposed":true,"what":"unknown option --no-such-flag"}}

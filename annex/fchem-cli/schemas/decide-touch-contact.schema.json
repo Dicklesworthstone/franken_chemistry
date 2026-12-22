@@ -1,0 +1,150 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/decide-touch-contact.schema.json",
+ "title": "fchem decide touch contact",
+ "type": "object",
+ "properties": {"command": {"const": ["decide", "touch", "contact"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SOURCE-UNRESOLVED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "question", "requirement", "verdict", "at_center", "difference", "flipping",
+       "distance_to_change", "inputs", "source", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.decide-touch.v1"},
+       "question": {"type": "string"},
+       "requirement": {"type": "string"},
+       "verdict": {"type": "string"},
+       "at_center": {"type": "string"},
+       "difference": {
+        "type": "object",
+        "required": ["units", "center", "allowance", "lo", "hi", "exact_center", "exact_lo", "exact_hi"],
+        "properties": {
+         "units": {"type": "string"},
+         "center": {"type": "number"},
+         "allowance": {"type": "number"},
+         "lo": {"type": "number"},
+         "hi": {"type": "number"},
+         "exact_center": {"type": "string"},
+         "exact_lo": {"type": "string"},
+         "exact_hi": {"type": "string"}
+        }
+       },
+       "flipping": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["input", "error", "matters", "settles_at", "open_at"],
+         "properties": {
+          "input": {"type": "string"},
+          "error": {"type": "number"},
+          "matters": {"type": "boolean"},
+          "settles_at": {"type": ["number", "null"]},
+          "open_at": {"type": "number"}
+         }
+        }
+       },
+       "distance_to_change": {
+        "type": "object",
+        "required": ["melting_K", "fusion_J_g"],
+        "properties": {
+         "melting_K": {
+          "type": "object",
+          "required": ["down", "up"],
+          "properties": {
+           "down": {
+            "type": "object",
+            "required": ["distance", "at"],
+            "properties": {"distance": {"type": "number"}, "at": {"type": "string"}}
+           },
+           "up": {
+            "type": "object",
+            "required": ["distance", "at"],
+            "properties": {"distance": {"type": "number"}, "at": {"type": "string"}}
+           }
+          }
+         },
+         "fusion_J_g": {
+          "type": "object",
+          "required": ["down", "up"],
+          "properties": {
+           "down": {
+            "type": "object",
+            "required": ["distance", "at"],
+            "properties": {"distance": {"type": "number"}, "at": {"type": "string"}}
+           },
+           "up": {
+            "type": "object",
+            "required": ["distance", "at"],
+            "properties": {"distance": {"type": "number"}, "at": {"type": "string"}}
+           }
+          }
+         }
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "required": [
+         "melting_C", "fusion_J_g", "melting_error_K", "fusion_error_J_g", "seconds",
+         "reference_melting_C", "reference_fusion_J_g", "reference_melting_error_K",
+         "reference_fusion_error_J_g"
+        ],
+        "properties": {
+         "melting_C": {"type": "string"},
+         "fusion_J_g": {"type": "string"},
+         "melting_error_K": {"type": "string"},
+         "fusion_error_J_g": {"type": "string"},
+         "seconds": {"type": "number"},
+         "reference_melting_C": {"type": "string"},
+         "reference_fusion_J_g": {"type": "string"},
+         "reference_melting_error_K": {"type": "string"},
+         "reference_fusion_error_J_g": {"type": "string"}
+        }
+       },
+       "source": {
+        "type": "object",
+        "required": ["grid", "grid_blake3", "scenario", "scenario_blake3", "computed_by", "model"],
+        "properties": {
+         "grid": {"type": "string"},
+         "grid_blake3": {"type": "string"},
+         "scenario": {"type": "string"},
+         "scenario_blake3": {"type": "string"},
+         "computed_by": {"type": "string"},
+         "model": {"type": "string"}
+        }
+       },
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

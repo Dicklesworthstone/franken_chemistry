@@ -15,6 +15,8 @@ mod journey;
 pub mod json;
 mod pack;
 pub mod passport;
+pub mod robot;
+pub mod score;
 mod screen;
 pub mod verbs;
 
@@ -28,6 +30,8 @@ use fchem_runtime::{
     Envelope as Limits, LineageId, RULE_1_1, RuntimeConfig, RuntimeProfile, ensure_thread_env,
     enter, run_bounded,
 };
+
+pub use explain::is_catalogued;
 
 use envelope::{ClaimClass, Envelope, Outcome, PROVENANCE, Refused, Residual};
 use json::Value;
@@ -77,8 +81,14 @@ const GLOBAL_FLAGS: [(&str, &str); 8] = [
     ),
     ("--quiet", "accepted; staged verbs print no progress"),
     ("--help-json", "this help, for programs"),
-    ("--schema", "the JSON schema of a result"),
-    ("--", "pass everything after this to the verb unchanged"),
+    (
+        "--schema",
+        "the JSON schema of a result; with a verb, of that verb's results",
+    ),
+    (
+        "--",
+        "pass everything after this to the verb, not to fchem; a last --help still prints the verb's help",
+    ),
 ];
 
 fn globals(args: &[String]) -> Result<Globals, Refused> {
@@ -217,7 +227,7 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
     let plain = |stdout: String| Reply { stdout, exit: 0 };
     let rest = &globals.rest;
     let asks_help = |arg: &String| matches!(arg.as_str(), "--help" | "-h" | "help");
-    if globals.schema {
+    if globals.schema && rest.is_empty() {
         return plain(SCHEMA.to_owned());
     }
     if globals.help_json || matches!(&rest[..], [a, b] if a == "--help" && b == "--json") {
@@ -225,6 +235,23 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
     }
     if matches!(&rest[..], [only] if asks_help(only)) {
         return plain(help(VERBS));
+    }
+    if let [first, named @ ..] = &rest[..]
+        && first == "robot-docs"
+    {
+        return match (named, find(named)) {
+            ([], _) => plain(robot::PAGE.to_owned()),
+            (_, Ok((verb, []))) => plain(robot::section_of(verb)),
+            (_, Ok((_, [extra, ..]))) => refuse(
+                args,
+                terminal,
+                Refused::usage(
+                    format!("robot-docs takes one verb, not also {extra:?}"),
+                    "Run fchem robot-docs, or fchem robot-docs VERB.",
+                ),
+            ),
+            (_, Err(group)) => refuse(args, terminal, not_a_verb(named, &group)),
+        };
     }
     let (verb, verb_args) = match find(rest) {
         Ok(found) => found,
@@ -237,12 +264,16 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
             return refuse(args, terminal, not_a_verb(rest, &group));
         }
     };
+    if globals.schema {
+        return plain(robot::schema(verb));
+    }
     let format = globals.format.unwrap_or(if terminal {
         Format::Table
     } else {
         Format::Json
     });
-    let help_only = matches!(verb_args, [only] if matches!(only.as_str(), "--help" | "-h"));
+    // A last `--help` asks for the help of the verb, whatever stands before it, `--` included. No verb takes such a value.
+    let help_only = matches!(verb_args, [.., last] if matches!(last.as_str(), "--help" | "-h"));
     let [mut inputs, mut canonical] = [String::new(), String::new()];
     let outcome = if help_only {
         inputs = digest(verb.path, verb_args, &[], &[]);
@@ -700,7 +731,7 @@ fn help(verbs: &[Verb]) -> String {
         out += &format!("  {flag:<20}  {meaning}\n");
     }
     out += "\nExit codes: 0 result, 1 usage or file error, 2 refused with a reason, 3 over a resource limit\n\n";
-    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n";
+    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n  fchem robot-docs VERB\n";
     out
 }
 
@@ -713,13 +744,14 @@ fn help_for(group: &[&Verb]) -> String {
 
 fn verb_json(verb: &Verb) -> String {
     format!(
-        "\"command\":{},\"usage\":{},\"summary\":{},\"example\":{},\"claim_class\":{},\"reads_stdin\":{}",
+        "\"command\":{},\"usage\":{},\"summary\":{},\"example\":{},\"claim_class\":{},\"reads_stdin\":{},\"refusal_codes\":{}",
         json::strings(verb.path),
         json::string(verb.usage),
         json::string(verb.summary),
         json::strings(&[&["fchem"], verb.path, verb.example].concat()),
         json::string(verb.class.as_str()),
-        verb.stdin
+        verb.stdin,
+        json::strings(&robot::codes(verb))
     )
 }
 

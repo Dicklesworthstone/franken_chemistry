@@ -1,0 +1,67 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/pack-rights.schema.json",
+ "title": "fchem pack rights",
+ "type": "object",
+ "properties": {"command": {"const": ["pack", "rights"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-MISSING-ANCHOR", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-AXES-MISSING",
+       "FCHEM-DATA-EMIT-FAMILY-LIMIT", "FCHEM-DATA-EMIT-GRAMMAR", "FCHEM-DATA-EXTENSION-MISSING",
+       "FCHEM-DATA-LINEAGE-AUDIT-MISSING", "FCHEM-DATA-PACK-RULE", "FCHEM-DATA-RIGHTS-PURPOSE",
+       "FCHEM-DATA-ROLE-DESTINATION", "FCHEM-DATA-SPLIT-CUTS-GROUP", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": ["schema", "artefact", "record_id", "basis", "licence_tier", "as_of", "purposes"],
+      "properties": {
+       "schema": {"const": "fchem.pack-rights.v1"},
+       "artefact": {"type": "string"},
+       "record_id": {"type": "string"},
+       "basis": {"type": "string"},
+       "licence_tier": {"type": "string"},
+       "as_of": {"type": "string"},
+       "purposes": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["purpose", "allowed", "scope", "conditions", "provisional_expiry"],
+         "properties": {
+          "purpose": {"type": "string"},
+          "allowed": {"type": "boolean"},
+          "scope": {"type": "string"},
+          "conditions": {"type": "array", "items": {"type": "string"}},
+          "provisional_expiry": {"type": ["string", "null"]}
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

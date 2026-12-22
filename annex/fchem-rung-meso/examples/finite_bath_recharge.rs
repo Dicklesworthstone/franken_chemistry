@@ -1,11 +1,9 @@
 #![forbid(unsafe_code)]
 //! Population recharge against one explicitly charged finite thermal receiver.
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-pub(crate) mod bound_pu;
+pub(crate) use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
 #[path = "coupled_recharge/command.rs"]
-mod coupled;
+pub(crate) mod coupled;
 
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
 use bound_pu::{set_once, sourced};

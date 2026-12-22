@@ -64,12 +64,16 @@ pub fn validate(lines: &[String]) -> Result<(), String> {
         .stderr(Stdio::piped())
         .spawn()
         .expect("these tests need python3");
+    // The validator stops at the first bad line, so the end of a long input may find no reader.
     let mut input = child.stdin.take().unwrap();
-    input.write_all(lines.concat().as_bytes()).unwrap();
+    let sent = input.write_all(lines.concat().as_bytes());
     drop(input);
     let out = child.wait_with_output().unwrap();
     let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
-    if out.status.success() && said.contains(&format!("PASS {} envelopes", lines.len())) {
+    if sent.is_ok()
+        && out.status.success()
+        && said.contains(&format!("PASS {} envelopes", lines.len()))
+    {
         Ok(())
     } else {
         Err(said)

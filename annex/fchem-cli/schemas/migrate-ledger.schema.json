@@ -1,0 +1,756 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/migrate-ledger.schema.json",
+ "title": "fchem migrate ledger",
+ "type": "object",
+ "properties": {"command": {"const": ["migrate", "ledger"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DUR-TRANSITION-UNDECLARED",
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-PLATEAU-PREMISE", "FCHEM-RUNG-SLOT-SEMANTICS",
+       "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": ["records"],
+      "properties": {
+       "records": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "schema": {"type": ["string", "null"]},
+          "ts": {"type": ["number", "null"]},
+          "run": {"type": ["string", "null"]},
+          "bead": {"type": ["string", "null"]},
+          "journey": {
+           "description": "null in every recorded answer",
+           "type": ["object", "array", "string", "number", "boolean", "null"]
+          },
+          "stage": {"type": ["string", "null"]},
+          "crate": {"type": ["string", "null"]},
+          "git_rev": {"type": ["string", "null"]},
+          "inputs": {
+           "type": ["object", "null"],
+           "properties": {
+            "run": {"type": ["string", "null"]},
+            "record_stage": {"type": ["string", "null"]},
+            "document_field": {"type": ["string", "null"]}
+           }
+          },
+          "outcome": {"type": ["string", "null"]},
+          "refusal": {
+           "description": "null in every recorded answer",
+           "type": ["object", "array", "string", "number", "boolean", "null"]
+          },
+          "colour": {"type": ["string", "null"]},
+          "authority": {"type": ["string", "null"]},
+          "grants": {"type": ["array", "null"]},
+          "policy": {"type": ["string", "null"]},
+          "budget": {
+           "type": ["object", "null"],
+           "properties": {
+            "max_input_bytes": {"type": ["number", "null"]},
+            "max_steps": {"type": ["number", "null"]}
+           }
+          },
+          "elapsed_ms": {"type": ["number", "null"]},
+          "payload": {
+           "type": ["object", "null"],
+           "properties": {
+            "document": {"type": ["string", "null"]},
+            "state": {
+             "type": ["object", "null"],
+             "properties": {
+              "species": {
+               "type": ["array", "null"],
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {"type": ["string", "null"]},
+                 "basis": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "kind": {"type": ["string", "null"]},
+                   "formula": {"type": ["string", "null"]},
+                   "network": {"type": ["string", "null"]},
+                   "description": {"type": ["string", "null"]}
+                  }
+                 },
+                 "source": {"type": ["string", "null"]},
+                 "total": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "value": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 }
+                }
+               }
+              },
+              "inventory": {
+               "type": ["array", "null"],
+               "items": {
+                "type": "object",
+                "properties": {
+                 "species": {"type": ["string", "null"]},
+                 "location": {"type": ["string", "null"]},
+                 "amount": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "value": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 }
+                }
+               }
+              },
+              "water": {
+               "type": ["object", "null"],
+               "properties": {
+                "source": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]},
+                "total": {"type": ["string", "null"]},
+                "reservoirs": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "bulk": {"type": ["string", "null"]},
+                  "surface": {"type": ["string", "null"]},
+                  "wipe": {"type": ["string", "null"]},
+                  "counterface": {"type": ["string", "null"]},
+                  "medium": {"type": ["string", "null"]},
+                  "vapour": {"type": ["string", "null"]}
+                 }
+                }
+               }
+              },
+              "residue": {
+               "type": ["array", "null"],
+               "items": {
+                "type": "object",
+                "properties": {
+                 "kind": {"type": ["string", "null"]},
+                 "description": {"type": ["string", "null"]},
+                 "source": {"type": ["string", "null"]}
+                }
+               }
+              },
+              "network_topology": {
+               "type": ["object", "null"],
+               "properties": {
+                "model": {"type": ["string", "null"]},
+                "scope": {"type": ["string", "null"]},
+                "network": {"type": ["string", "null"]},
+                "population": {"type": ["string", "null"]},
+                "intact_group": {"type": ["string", "null"]},
+                "mapping_source": {"type": ["string", "null"]},
+                "topology_premise": {"type": ["string", "null"]},
+                "initial_conversion_a": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "value": {"type": ["string", "null"]},
+                  "kind": {"type": ["string", "null"]},
+                  "source": {"type": ["string", "null"]}
+                 }
+                },
+                "initial_conversion_b": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "initial_precursor_mass_g": {"type": ["string", "null"]},
+                "initial_precursors": {
+                 "type": ["object", "null"],
+                 "properties": {"a": {"type": ["array", "null"]}, "b": {"type": ["array", "null"]}}
+                },
+                "initial_bond_mol": {"type": ["string", "null"]},
+                "lost_bond_mol": {"type": ["string", "null"]},
+                "remaining_bond_mol": {"type": ["string", "null"]},
+                "lost_fraction": {"type": ["string", "null"]},
+                "occupied_bond_probability_a": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "occupied_bond_probability_b": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "gel_regime": {"type": ["string", "null"]},
+                "sol_fraction_initial_precursor_mass_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "strand_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "junction_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "phantom_strand_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "reverse_gel": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "kind": {"type": ["string", "null"]},
+                  "lost_fraction": {"type": ["object", "null"]},
+                  "exact_lost_fraction": {"type": ["string", "null"]},
+                  "includes_initial_no_network": {"type": ["boolean", "null"]}
+                 }
+                },
+                "cleavage_contributions": {
+                 "type": ["array", "null"],
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "step": {"type": ["number", "null"]},
+                   "transition_id": {"type": ["string", "null"]},
+                   "mechanism_id": {"type": ["string", "null"]},
+                   "mechanism_source": {"type": ["string", "null"]},
+                   "direction": {"type": ["string", "null"]},
+                   "signed_extent_mol": {"type": ["string", "null"]},
+                   "lost_bond_mol": {"type": ["string", "null"]},
+                   "selected_law": {"type": ["object", "null"]}
+                  }
+                 }
+                }
+               }
+              },
+              "composition": {
+               "type": ["object", "null"],
+               "properties": {
+                "atom_moles": {
+                 "type": ["array", "null"],
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "atom": {"type": ["string", "null"]},
+                   "moles": {"type": ["string", "null"]}
+                  }
+                 }
+                },
+                "charge_moles": {"type": ["string", "null"]},
+                "nonreacting_mass_bins": {
+                 "type": ["array", "null"],
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "species": {"type": ["string", "null"]},
+                   "kg": {"type": ["string", "null"]}
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "receipt": {
+             "type": ["object", "null"],
+             "properties": {
+              "step": {"type": ["number", "null"]},
+              "id": {"type": ["string", "null"]},
+              "kind": {"type": ["string", "null"]},
+              "direction": {"type": ["string", "null"]},
+              "laws": {
+               "type": ["object", "null"],
+               "properties": {
+                "forward": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "source": {"type": ["string", "null"]},
+                  "semantics": {"type": ["string", "null"]}
+                 }
+                },
+                "reverse": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "irreversible": {"type": ["boolean", "null"]},
+                  "reason": {"type": ["string", "null"]},
+                  "source": {"type": ["string", "null"]},
+                  "semantics": {"type": ["string", "null"]}
+                 }
+                }
+               }
+              },
+              "declaration": {
+               "type": ["object", "null"],
+               "properties": {
+                "mechanism": {"type": ["string", "null"]},
+                "source": {"type": ["string", "null"]},
+                "terms": {
+                 "type": ["array", "null"],
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "species": {"type": ["string", "null"]},
+                   "location": {"type": ["string", "null"]},
+                   "coefficient": {"type": ["string", "null"]}
+                  }
+                 }
+                },
+                "declared_extent_mol": {"type": ["string", "null"]},
+                "species": {"type": ["string", "null"]},
+                "from": {"type": ["string", "null"]},
+                "to": {"type": ["string", "null"]},
+                "amount": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "value": {"type": ["string", "null"]},
+                  "unit": {"type": ["string", "null"]}
+                 }
+                },
+                "boundary": {"type": ["string", "null"]},
+                "transfer": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "species": {"type": ["string", "null"]},
+                  "from": {"type": ["string", "null"]},
+                  "to": {"type": ["string", "null"]},
+                  "amount": {"type": ["object", "null"]},
+                  "boundary": {"type": ["string", "null"]}
+                 }
+                },
+                "volatility_source": {"type": ["string", "null"]},
+                "face_mass_transfer_source": {"type": ["string", "null"]},
+                "kind": {"type": ["string", "null"]},
+                "description": {"type": ["string", "null"]}
+               }
+              },
+              "extent": {
+               "type": ["object", "null"],
+               "properties": {
+                "kind": {"type": ["string", "null"]},
+                "amount": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "value": {"type": ["string", "null"]},
+                  "unit": {"type": ["string", "null"]}
+                 }
+                }
+               }
+              },
+              "deltas": {
+               "type": ["array", "null"],
+               "items": {
+                "type": "object",
+                "properties": {
+                 "species": {"type": ["string", "null"]},
+                 "location": {"type": ["string", "null"]},
+                 "amount": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "value": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 }
+                }
+               }
+              },
+              "element_and_charge_closed": {"type": ["boolean", "null"]}
+             }
+            },
+            "steps": {"type": ["number", "null"]},
+            "actions": {"type": ["number", "null"]},
+            "species_balance_closed": {"type": ["boolean", "null"]},
+            "element_and_charge_closed": {"type": ["boolean", "null"]},
+            "reaction_structure": {
+             "type": ["object", "null"],
+             "properties": {
+              "scope": {"type": ["string", "null"]},
+              "conserved_totals": {
+               "type": ["array", "null"],
+               "items": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
+              },
+              "complexes": {"type": ["number", "null"]},
+              "linkage_classes": {"type": ["number", "null"]},
+              "rank": {"type": ["number", "null"]},
+              "deficiency": {"type": ["number", "null"]},
+              "weakly_reversible": {"type": ["boolean", "null"]},
+              "verdict": {"type": ["string", "null"]},
+              "kinetics_premise": {"type": ["string", "null"]},
+              "refusal": {"type": ["string", "null"]},
+              "reason": {"type": ["string", "null"]}
+             }
+            },
+            "balances": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "species": {"type": ["string", "null"]},
+               "location": {"type": ["string", "null"]},
+               "initial": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "current": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "transfer_delta": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "binding_delta": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "reaction_delta": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "residual": {
+                "type": ["object", "null"],
+                "properties": {
+                 "value": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               }
+              }
+             }
+            },
+            "query": {"type": ["string", "null"]},
+            "action_index": {"type": ["number", "null"]},
+            "after_steps": {"type": ["number", "null"]},
+            "mechanism": {"type": ["string", "null"]},
+            "mechanism_source": {"type": ["string", "null"]},
+            "coefficient_basis": {"type": ["string", "null"]},
+            "direction": {"type": ["string", "null"]},
+            "maximum_mol": {"type": ["string", "null"]},
+            "limiting": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "species": {"type": ["string", "null"]},
+               "location": {"type": ["string", "null"]}
+              }
+             }
+            },
+            "applied": {"type": ["boolean", "null"]},
+            "card": {"type": ["string", "null"]},
+            "report": {
+             "type": ["object", "null"],
+             "properties": {
+              "model": {"type": ["string", "null"]},
+              "reference": {
+               "type": ["object", "null"],
+               "properties": {
+                "network": {"type": ["string", "null"]},
+                "after_steps": {"type": ["number", "null"]},
+                "state_scope": {"type": ["string", "null"]},
+                "source": {"type": ["string", "null"]},
+                "premise": {"type": ["string", "null"]},
+                "dry_volume_m3": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "bounds": {"type": ["object", "null"]},
+                  "unit": {"type": ["string", "null"]},
+                  "kind": {"type": ["string", "null"]},
+                  "source": {"type": ["string", "null"]},
+                  "nominal": {
+                   "description": "null in every recorded answer",
+                   "type": ["object", "array", "string", "number", "boolean", "null"]
+                  }
+                 }
+                },
+                "retained_dry_mass": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "mass_g": {"type": ["object", "null"]},
+                  "mapping": {"type": ["string", "null"]}
+                 }
+                },
+                "valid_temperature_k": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "valid_frequency_hz": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "domain_source": {"type": ["string", "null"]}
+               }
+              },
+              "query": {
+               "type": ["object", "null"],
+               "properties": {
+                "scope": {"type": ["string", "null"]},
+                "temperature_k": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "bounds": {"type": ["object", "null"]},
+                  "unit": {"type": ["string", "null"]},
+                  "kind": {"type": ["string", "null"]},
+                  "source": {"type": ["string", "null"]},
+                  "nominal": {
+                   "description": "null in every recorded answer",
+                   "type": ["object", "array", "string", "number", "boolean", "null"]
+                  }
+                 }
+                },
+                "frequency_hz": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "margin_k": {"type": ["string", "null"]},
+                "measured_tg": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "scope": {"type": ["string", "null"]},
+                  "method": {"type": ["string", "null"]},
+                  "temperature_k": {"type": ["object", "null"]}
+                 }
+                }
+               }
+              },
+              "density": {
+               "type": ["object", "null"],
+               "properties": {
+                "strand_mol_m3": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "junction_mol_m3": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "phantom_strand_mol_m3": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "mass_kg_m3": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "strand_molar_mass": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "status": {"type": ["string", "null"]},
+                  "kg_per_mol": {"type": ["object", "null"]}
+                 }
+                }
+               }
+              },
+              "permanent_shear_pa": {
+               "type": ["object", "null"],
+               "properties": {
+                "affine": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "phantom": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                }
+               }
+              },
+              "network_topology": {
+               "type": ["object", "null"],
+               "properties": {
+                "model": {"type": ["string", "null"]},
+                "scope": {"type": ["string", "null"]},
+                "network": {"type": ["string", "null"]},
+                "population": {"type": ["string", "null"]},
+                "intact_group": {"type": ["string", "null"]},
+                "mapping_source": {"type": ["string", "null"]},
+                "topology_premise": {"type": ["string", "null"]},
+                "initial_conversion_a": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "value": {"type": ["string", "null"]},
+                  "kind": {"type": ["string", "null"]},
+                  "source": {"type": ["string", "null"]}
+                 }
+                },
+                "initial_conversion_b": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "initial_precursor_mass_g": {"type": ["string", "null"]},
+                "initial_precursors": {
+                 "type": ["object", "null"],
+                 "properties": {"a": {"type": ["array", "null"]}, "b": {"type": ["array", "null"]}}
+                },
+                "initial_bond_mol": {"type": ["string", "null"]},
+                "lost_bond_mol": {"type": ["string", "null"]},
+                "remaining_bond_mol": {"type": ["string", "null"]},
+                "lost_fraction": {"type": ["string", "null"]},
+                "occupied_bond_probability_a": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "occupied_bond_probability_b": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["string", "null"]},
+                  "hi": {"type": ["string", "null"]}
+                 }
+                },
+                "gel_regime": {"type": ["string", "null"]},
+                "sol_fraction_initial_precursor_mass_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "strand_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "junction_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "phantom_strand_mol_initial_precursor_basis": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "lo": {"type": ["number", "null"]},
+                  "hi": {"type": ["number", "null"]}
+                 }
+                },
+                "reverse_gel": {
+                 "type": ["object", "null"],
+                 "properties": {
+                  "kind": {"type": ["string", "null"]},
+                  "lost_fraction": {"type": ["object", "null"]},
+                  "exact_lost_fraction": {"type": ["string", "null"]},
+                  "includes_initial_no_network": {"type": ["boolean", "null"]}
+                 }
+                },
+                "cleavage_contributions": {
+                 "type": ["array", "null"],
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "step": {"type": ["number", "null"]},
+                   "transition_id": {"type": ["string", "null"]},
+                   "mechanism_id": {"type": ["string", "null"]},
+                   "mechanism_source": {"type": ["string", "null"]},
+                   "direction": {"type": ["string", "null"]},
+                   "signed_extent_mol": {"type": ["string", "null"]},
+                   "lost_bond_mol": {"type": ["string", "null"]},
+                   "selected_law": {"type": ["object", "null"]}
+                  }
+                 }
+                }
+               }
+              },
+              "scope": {"type": ["string", "null"]}
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

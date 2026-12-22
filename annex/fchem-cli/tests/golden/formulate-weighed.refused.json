@@ -1,0 +1,2 @@
+{"args":["formulate","weighed","--no-such-flag"],"claim_class":"Refused","blake3":"411a8ff1594622ef5a5a925801c548c864c0491925507ce410375f96fd59dc63"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Run `fchem formulate weighed RECIPE RECORD [options]`.","proposed":true,"what":"weighed takes a recipe file and a weighing record"}}

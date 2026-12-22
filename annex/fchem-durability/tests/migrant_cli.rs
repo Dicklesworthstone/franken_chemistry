@@ -1,9 +1,7 @@
 //! The native command's parser, execution and JSON-lines reporting use one path.
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_ledger.rs"]
-mod command;
+use fchem_durability::cli::migrant_ledger as command;
 
 const HYDROLYSIS: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const CLEANER: &str = include_str!("../examples/inputs/cleaner-extraction.ledger");

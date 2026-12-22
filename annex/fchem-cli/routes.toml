@@ -26,7 +26,7 @@ why = "Row 25 names it."
 [fchem_vv]
 route = "gym"
 from = "M1"
-why = "BD-096 moves the journey harness into gym with the same receipt. The index and TOML readers move with it."
+why = "BD-096 moves the journey harness into gym with the same receipt. The index and TOML readers and the interval score move with it."
 
 [fchem_rung_meso]
 route = "gym"
@@ -62,11 +62,6 @@ why = "Row 27 names it (FW-51.12). The `formulate`, `compare` and `network` verb
 route = "molgraph"
 from = "M1"
 why = "Row 27 names it (FW-51.12). `screen melting` reads SMILES with it."
-
-[fchem_polymer]
-route = "polymer"
-from = "M1"
-why = "Row 27 names it (FW-51.12). A formulation example names polymer specifications with it."
 
 [fchem_registry]
 route = "gym"

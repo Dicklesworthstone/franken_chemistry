@@ -1,0 +1,2 @@
+{"args":["formula","parse","--no-such-flag"],"claim_class":"Refused","blake3":"4271238d3cd46b9985306f53b19e85e68aac799af5c8bfa5f3f511ca0db1848a"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Quote it as one argument: fchem formula parse 'CuSO4·5H2O'","proposed":true,"what":"parse takes one formula"}}

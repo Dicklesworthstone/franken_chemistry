@@ -1,8 +1,6 @@
 //! Authored partial-refill documents preserve retained bath material and exact new charges.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_film.rs"]
-mod command;
+use fchem_durability::cli::migrant_film as command;
 
 const LEDGER: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const TRANSPORT: &str = include_str!("../examples/inputs/hydrolysis-film.transport");
@@ -68,12 +66,18 @@ fn array(record: &str, field: &str) -> Vec<f64> {
     if values.is_empty() {
         vec![]
     } else {
-        values.split(',').map(|value| value.parse().unwrap()).collect()
+        values
+            .split(',')
+            .map(|value| value.parse().unwrap())
+            .collect()
     }
 }
 
 fn close(actual: f64, expected: f64) {
-    assert!((actual - expected).abs() <= 1e-15, "{actual:e} != {expected:e}");
+    assert!(
+        (actual - expected).abs() <= 1e-15,
+        "{actual:e} != {expected:e}"
+    );
 }
 
 fn assert_refused(text: &str, reason: &str, initial_solved: bool) -> command::CliOutcome {
@@ -84,20 +88,30 @@ fn assert_refused(text: &str, reason: &str, initial_solved: bool) -> command::Cl
     assert!(refusal.contains("\"code\":\"FCHEM-"), "{refusal}");
     assert!(refusal.contains(reason), "{refusal}");
     assert!(
-        !outcome.output.contains("\"schema\":\"fchem.migrant-film-history.v1\""),
+        !outcome
+            .output
+            .contains("\"schema\":\"fchem.migrant-film-history.v1\""),
         "a failed action must not publish a completed-history record"
     );
-    let initial_records = outcome.output.lines().filter(|line| {
-        line.contains("\"schema\":\"fchem.migrant-film.v1\"")
-            && line.contains("\"outcome\":\"accepted\"")
-    }).count();
+    let initial_records = outcome
+        .output
+        .lines()
+        .filter(|line| {
+            line.contains("\"schema\":\"fchem.migrant-film.v1\"")
+                && line.contains("\"outcome\":\"accepted\"")
+        })
+        .count();
     assert_eq!(initial_records, if initial_solved { 1 } else { 0 });
     outcome
 }
 
 #[test]
 fn partial_refill_retains_the_actual_evolved_bath_and_books_only_the_new_incoming_charge() {
-    let actions = exchange("1/2", "1/100000", "explicit half-volume water-bearing refill");
+    let actions = exchange(
+        "1/2",
+        "1/100000",
+        "explicit half-volume water-bearing refill",
+    );
     let outcome = command::execute_documents(LEDGER, &document("1", &actions));
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
     let initial = record(&outcome.output, "fchem.migrant-film.v1");
@@ -110,14 +124,23 @@ fn partial_refill_retains_the_actual_evolved_bath_and_books_only_the_new_incomin
         let old = row(initial, id);
         let new = row(final_record, id);
         let previous_bath = number(old, "top_mol");
-        assert!(previous_bath > 0.0, "initial wet segment must populate the {id} bath");
+        assert!(
+            previous_bath > 0.0,
+            "initial wet segment must populate the {id} bath"
+        );
         let incoming = if id == "water" { 0.00001 } else { 0.0 };
         close(number(new, "top_mol"), previous_bath / 2.0 + incoming);
         close(number(event, id), previous_bath / 2.0);
         close(array(new, "wiped_by_face_mol")[1], previous_bath / 2.0);
         close(array(new, "introduced_by_face_mol")[1], incoming);
-        assert_eq!(array(new, "cell_amounts_mol"), array(old, "final_cell_amounts_mol"));
-        assert_eq!(array(new, "face_net_transfers_mol"), array(old, "face_net_transfers_mol"));
+        assert_eq!(
+            array(new, "cell_amounts_mol"),
+            array(old, "final_cell_amounts_mol")
+        );
+        assert_eq!(
+            array(new, "face_net_transfers_mol"),
+            array(old, "face_net_transfers_mol")
+        );
     }
     assert!(final_record.contains("\"introduced\":[{\"species\":\"water\",\"face\":\"top\",\"location\":\"medium\",\"amount_mol\":\"1/100000\",\"source\":\"explicit half-volume water-bearing refill\",\"event_index\":1}]"));
     assert!(final_record.contains("\"retired\":[]"));
@@ -139,13 +162,27 @@ fn repeated_refills_accumulate_exact_water_and_element_totals_without_rescaling_
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
     let final_record = last(&outcome.output);
     close(number(row(final_record, "water"), "top_mol"), 1.0 / 80000.0);
-    close(array(row(final_record, "water"), "wiped_by_face_mol")[1], 1.0 / 400000.0);
+    close(
+        array(row(final_record, "water"), "wiped_by_face_mol")[1],
+        1.0 / 400000.0,
+    );
     assert!(final_record.contains("\"species\":\"water\",\"initial_mol\":\"3/10000\",\"introduced_mol\":\"3/200000\",\"expected_mol\":\"63/200000\""));
     assert!(final_record.contains("\"atom\":\"H\",\"initial_mol\":\"9/1000\",\"introduced_mol\":\"3/100000\",\"expected_mol\":\"903/100000\""));
     assert!(final_record.contains("\"atom\":\"O\",\"initial_mol\":\"1/400\",\"introduced_mol\":\"3/200000\",\"expected_mol\":\"503/200000\""));
-    assert!(final_record.contains("\"amount_mol\":\"1/100000\",\"source\":\"first refill\",\"event_index\":1"));
-    assert!(final_record.contains("\"amount_mol\":\"1/200000\",\"source\":\"second refill\",\"event_index\":2"));
-    assert_eq!(final_record.matches("\"kind\":\"receiver-exchange\"").count(), 2);
+    assert!(
+        final_record
+            .contains("\"amount_mol\":\"1/100000\",\"source\":\"first refill\",\"event_index\":1")
+    );
+    assert!(
+        final_record
+            .contains("\"amount_mol\":\"1/200000\",\"source\":\"second refill\",\"event_index\":2")
+    );
+    assert_eq!(
+        final_record
+            .matches("\"kind\":\"receiver-exchange\"")
+            .count(),
+        2
+    );
     assert!(final_record.contains("\"elapsed_s\":\"0\""));
 }
 
@@ -168,11 +205,15 @@ fn complete_supplied_refill_and_drying_fixture_preserves_its_order_and_original_
     ];
     let mut remaining = events;
     for marker in expected {
-        let start = remaining.find(marker).expect("ordered physical event receipt");
+        let start = remaining
+            .find(marker)
+            .expect("ordered physical event receipt");
         remaining = &remaining[start + marker.len()..];
     }
     for id in SPECIES {
-        assert!(final_record.contains(&format!("\"species\":\"{id}\",\"face\":\"top\",\"location\":\"medium\",\"amount_mol\":")));
+        assert!(final_record.contains(&format!(
+            "\"species\":\"{id}\",\"face\":\"top\",\"location\":\"medium\",\"amount_mol\":"
+        )));
     }
     assert!(number(row(final_record, "water"), "top_mol") > 0.0);
     assert!(number(row(final_record, "alcohol"), "top_mol") > 0.0);
@@ -227,10 +268,8 @@ fn complete_composition_fraction_and_mixed_domain_are_checked_transactionally() 
         "exactly one incoming amount for every existing species",
         true,
     );
-    let unknown = exchange("1/2", "0", "unknown species").replace(
-        "end-exchange",
-        "incoming | nonexistent | 0\nend-exchange",
-    );
+    let unknown = exchange("1/2", "0", "unknown species")
+        .replace("end-exchange", "incoming | nonexistent | 0\nend-exchange");
     assert_refused(
         &document("0", &unknown),
         "exactly one incoming amount for every existing species",
@@ -268,13 +307,14 @@ fn complete_composition_fraction_and_mixed_domain_are_checked_transactionally() 
 #[test]
 fn exchange_provenance_round_trips_quotes_and_unicode_but_refuses_control_characters() {
     let source = "refill \"batch\" \\ tank Ω";
-    let outcome = command::execute_documents(
-        LEDGER,
-        &document("0", &exchange("1/2", "1/100000", source)),
-    );
+    let outcome =
+        command::execute_documents(LEDGER, &document("0", &exchange("1/2", "1/100000", source)));
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
     assert!(last(&outcome.output).contains("\"source\":\"refill \\\"batch\\\" \\\\ tank Ω\""));
-    for (source, escaped) in [("tab\tinside", "tab\\tinside"), ("bell\u{7}inside", "bell\\u0007inside")] {
+    for (source, escaped) in [
+        ("tab\tinside", "tab\\tinside"),
+        ("bell\u{7}inside", "bell\\u0007inside"),
+    ] {
         let outcome = assert_refused(
             &document("0", &exchange("1/2", "1/100000", source)),
             "non-control source or identity text",
@@ -290,7 +330,10 @@ fn exchange_provenance_round_trips_quotes_and_unicode_but_refuses_control_charac
 fn exchange_cannot_reset_solver_attempts_and_atomic_blocks_each_consume_one_event() {
     let text = document(
         "1/100000000",
-        &format!("{}\nadvance | 1/100000000", exchange("1/2", "1/100000", "refill after work spent")),
+        &format!(
+            "{}\nadvance | 1/100000000",
+            exchange("1/2", "1/100000", "refill after work spent")
+        ),
     )
     .replace("1e-12 | 100000", "1e-12 | 4");
     let outcome = assert_refused(&text, "budget", true);
@@ -300,8 +343,14 @@ fn exchange_cannot_reset_solver_attempts_and_atomic_blocks_each_consume_one_even
     let accepted = command::execute_documents(LEDGER, &document("0", &block.repeat(127)));
     assert_eq!(accepted.exit_code, 0, "{}", accepted.output);
     assert_eq!(
-        last(&accepted.output).matches("\"kind\":\"receiver-exchange\"").count(),
+        last(&accepted.output)
+            .matches("\"kind\":\"receiver-exchange\"")
+            .count(),
         127
     );
-    assert_refused(&document("0", &block.repeat(128)), "at most 128 actions", false);
+    assert_refused(
+        &document("0", &block.repeat(128)),
+        "at most 128 actions",
+        false,
+    );
 }

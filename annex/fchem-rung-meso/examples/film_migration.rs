@@ -2,12 +2,10 @@
 
 //! Selected, sourced finite-film diffusion with explicit boundaries on both faces.
 
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-mod bound_pu;
+use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
 #[path = "../../support/migration.rs"]
-mod migration_input;
+pub(crate) mod migration_input;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;

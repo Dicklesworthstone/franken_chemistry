@@ -1,8 +1,6 @@
 //! The exact reaction checkpoint survives continuing numerical exposure histories.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_ledger.rs"]
-mod ledger_command;
+use fchem_durability::cli::migrant_ledger as ledger_command;
 
 use std::collections::BTreeMap;
 
@@ -629,58 +627,121 @@ fn zero_duration_actions_still_consume_the_bounded_event_budget() {
 fn retained_conditions(
     history: &fchem_durability::CheckpointTransportHistory,
 ) -> BTreeMap<String, [RetainedBoundaryConditions; 2]> {
-    history.transport().active_problem().species().iter().map(|species| {
-        (species.id.clone(), [
-            RetainedBoundaryConditions::Sealed { source: "same physical backing".into() },
-            RetainedBoundaryConditions::Partition {
-                partition: coefficient("1"),
-                transfer_m_s: coefficient("10"),
-                source: "same finite receiver during imposed temperature change".into(),
-            },
-        ])
-    }).collect()
+    history
+        .transport()
+        .active_problem()
+        .species()
+        .iter()
+        .map(|species| {
+            (
+                species.id.clone(),
+                [
+                    RetainedBoundaryConditions::Sealed {
+                        source: "same physical backing".into(),
+                    },
+                    RetainedBoundaryConditions::Partition {
+                        partition: coefficient("1"),
+                        transfer_m_s: coefficient("10"),
+                        source: "same finite receiver during imposed temperature change".into(),
+                    },
+                ],
+            )
+        })
+        .collect()
 }
 
 fn replacement_transport(
     history: &fchem_durability::CheckpointTransportHistory,
     d: &str,
 ) -> BTreeMap<String, MolarTransportPhase> {
-    history.transport().active_problem().species().iter().map(|species| {
-        let diffusion = MolarDiffusion::new(
-            species.diffusion.spec().clone(),
-            input(d),
-            RationalInterval::new(q("320"), q("340")).unwrap(),
-            RationalInterval::new(q("0"), q("10")).unwrap(),
-            "fixed".into(),
-            "independently supplied hot-phase constant mutual diffusion".into(),
-        ).unwrap();
-        (species.id.clone(), MolarTransportPhase::new(
-            diffusion, q(d), input("1"), "selected sourced hot-phase coefficient".into(),
-        ).unwrap())
-    }).collect()
+    history
+        .transport()
+        .active_problem()
+        .species()
+        .iter()
+        .map(|species| {
+            let diffusion = MolarDiffusion::new(
+                species.diffusion.spec().clone(),
+                input(d),
+                RationalInterval::new(q("320"), q("340")).unwrap(),
+                RationalInterval::new(q("0"), q("10")).unwrap(),
+                "fixed".into(),
+                "independently supplied hot-phase constant mutual diffusion".into(),
+            )
+            .unwrap();
+            (
+                species.id.clone(),
+                MolarTransportPhase::new(
+                    diffusion,
+                    q(d),
+                    input("1"),
+                    "selected sourced hot-phase coefficient".into(),
+                )
+                .unwrap(),
+            )
+        })
+        .collect()
 }
 
 #[test]
 fn molecular_phase_changes_preserve_reaction_water_damage_and_full_material_ledger() {
     let binding = hydrolysis_binding();
-    let wet = binding.history(&control()).unwrap().advance(q("1")).unwrap();
-    let incoming = wet.transport().active_problem().species().iter().map(|species| {
-        (species.id.clone(), if species.id == "water" { q("1/10000") } else { Rational::ZERO })
-    }).collect();
-    let refilled = wet.exchange_receiver(Face::Top, q("1/2"), incoming, "explicit tracked-water refill").unwrap();
-    let hot = refilled.change_transport(
-        q("330"), replacement_transport(&refilled, "2"), retained_conditions(&refilled),
-        "imposed hot phase", "identical physical mesh, volume and state",
-    ).unwrap();
+    let wet = binding
+        .history(&control())
+        .unwrap()
+        .advance(q("1"))
+        .unwrap();
+    let incoming = wet
+        .transport()
+        .active_problem()
+        .species()
+        .iter()
+        .map(|species| {
+            (
+                species.id.clone(),
+                if species.id == "water" {
+                    q("1/10000")
+                } else {
+                    Rational::ZERO
+                },
+            )
+        })
+        .collect();
+    let refilled = wet
+        .exchange_receiver(
+            Face::Top,
+            q("1/2"),
+            incoming,
+            "explicit tracked-water refill",
+        )
+        .unwrap();
+    let hot = refilled
+        .change_transport(
+            q("330"),
+            replacement_transport(&refilled, "2"),
+            retained_conditions(&refilled),
+            "imposed hot phase",
+            "identical physical mesh, volume and state",
+        )
+        .unwrap();
     assert_eq!(hot.binding(), &binding);
     assert_eq!(hot.transport().problem(), binding.problem());
     assert_eq!(hot.transport().species(), refilled.transport().species());
-    assert_eq!(hot.transport().elapsed_s(), refilled.transport().elapsed_s());
-    assert_eq!(hot.transport().attempted_steps(), refilled.transport().attempted_steps());
+    assert_eq!(
+        hot.transport().elapsed_s(),
+        refilled.transport().elapsed_s()
+    );
+    assert_eq!(
+        hot.transport().attempted_steps(),
+        refilled.transport().attempted_steps()
+    );
     assert_eq!(hot.retired(), refilled.retired());
     assert_eq!(hot.introduced(), refilled.introduced());
     assert_eq!(hot.audit(), refilled.audit());
-    assert_eq!(hot.binding().checkpoint().residue(), binding.checkpoint().residue());
+    assert_eq!(
+        hot.binding().checkpoint().residue(),
+        binding.checkpoint().residue()
+    );
     assert!(!hot.admitted());
     for at in [Location::Bulk, Location::Medium, Location::Wipe] {
         assert_eq!(hot.water_amount_mol(&at), refilled.water_amount_mol(&at));
@@ -689,39 +750,113 @@ fn molecular_phase_changes_preserve_reaction_water_damage_and_full_material_ledg
     let continued = hot.advance(q("1")).unwrap();
     assert_ne!(continued.transport().species(), hot.transport().species());
     assert_eq!(continued.binding().checkpoint(), binding.checkpoint());
-    for row in &continued.audit().species { assert!(row.relative_error <= 1e-12); }
-    for row in &continued.audit().elements { assert!(row.relative_error <= 1e-12); }
-    assert_eq!(continued.audit().unchanged_nonreacting_mass_kg, hot.audit().unchanged_nonreacting_mass_kg);
-    assert_eq!(continued.audit().unchanged_charge_moles, hot.audit().unchanged_charge_moles);
+    for row in &continued.audit().species {
+        assert!(row.relative_error <= 1e-12);
+    }
+    for row in &continued.audit().elements {
+        assert!(row.relative_error <= 1e-12);
+    }
+    assert_eq!(
+        continued.audit().unchanged_nonreacting_mass_kg,
+        hot.audit().unchanged_nonreacting_mass_kg
+    );
+    assert_eq!(
+        continued.audit().unchanged_charge_moles,
+        hot.audit().unchanged_charge_moles
+    );
 }
 
 #[test]
 fn conditions_use_active_transport_cards_and_refused_changes_are_atomic() {
     let original = hydrolysis_binding().history(&control()).unwrap();
     let snapshot = original.clone();
-    assert!(original.change_conditions(q("330"), retained_conditions(&original), "unsupported temperature", "fixed geometry").is_err());
+    assert!(
+        original
+            .change_conditions(
+                q("330"),
+                retained_conditions(&original),
+                "unsupported temperature",
+                "fixed geometry"
+            )
+            .is_err()
+    );
     assert_eq!(original, snapshot);
-    let hot = original.change_transport(q("330"), replacement_transport(&original, "2"), retained_conditions(&original), "new sourced phase", "fixed geometry").unwrap();
-    let cooler = hot.change_conditions(q("325"), retained_conditions(&hot), "inside active card", "fixed geometry").unwrap();
-    assert_eq!(cooler.transport().active_problem().geometry().temperature_k(), q("325"));
+    let hot = original
+        .change_transport(
+            q("330"),
+            replacement_transport(&original, "2"),
+            retained_conditions(&original),
+            "new sourced phase",
+            "fixed geometry",
+        )
+        .unwrap();
+    let cooler = hot
+        .change_conditions(
+            q("325"),
+            retained_conditions(&hot),
+            "inside active card",
+            "fixed geometry",
+        )
+        .unwrap();
+    assert_eq!(
+        cooler
+            .transport()
+            .active_problem()
+            .geometry()
+            .temperature_k(),
+        q("325")
+    );
     assert_eq!(cooler.transport().species(), original.transport().species());
     assert_eq!(cooler.binding(), original.binding());
     let snapshot = cooler.clone();
-    assert!(cooler.change_conditions(q("300"), retained_conditions(&cooler), "stale original card", "fixed geometry").is_err());
+    assert!(
+        cooler
+            .change_conditions(
+                q("300"),
+                retained_conditions(&cooler),
+                "stale original card",
+                "fixed geometry"
+            )
+            .is_err()
+    );
     let mut missing = retained_conditions(&cooler);
     missing.remove("water");
-    assert!(cooler.change_conditions(q("325"), missing, "missing water declaration", "fixed geometry").is_err());
+    assert!(
+        cooler
+            .change_conditions(
+                q("325"),
+                missing,
+                "missing water declaration",
+                "fixed geometry"
+            )
+            .is_err()
+    );
     assert_eq!(cooler, snapshot);
 }
 
 #[test]
 fn phase_changes_never_refresh_the_checkpoint_history_attempt_budget() {
     let control = MolarTimeControl::new(1e-4, 1e-4, 1e-12, 1e-4, 1e-10, 1e-12, 1).unwrap();
-    let initial = water_binding().history(&control).unwrap().advance(q("1/10000")).unwrap();
+    let initial = water_binding()
+        .history(&control)
+        .unwrap()
+        .advance(q("1/10000"))
+        .unwrap();
     assert_eq!(initial.transport().attempted_steps(), 1);
-    let hot = initial.change_transport(q("330"), replacement_transport(&initial, "2"), retained_conditions(&initial), "new phase after spent budget", "fixed geometry").unwrap();
+    let hot = initial
+        .change_transport(
+            q("330"),
+            replacement_transport(&initial, "2"),
+            retained_conditions(&initial),
+            "new phase after spent budget",
+            "fixed geometry",
+        )
+        .unwrap();
     assert_eq!(hot.control(), &control);
     assert_eq!(hot.transport().attempted_steps(), 1);
     assert!(hot.advance(q("1/10000")).is_err());
-    assert_eq!(hot.advance(Rational::ZERO).unwrap().transport().species(), hot.transport().species());
+    assert_eq!(
+        hot.advance(Rational::ZERO).unwrap().transport().species(),
+        hot.transport().species()
+    );
 }

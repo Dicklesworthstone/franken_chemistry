@@ -19,8 +19,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-# (path, field): what a second run of the same journey does not repeat.
-TIMES = [("budget_used", "wall_ms"), ("stages", "charged_ms")]
+# What a second run of the same journey does not repeat: times, and the memory peak of the process.
+TIMES = [
+    ("budget_used", "wall_ms"),
+    ("stages", "charged_ms"),
+    ("resources", "charges", "elapsed_wall", "value"),
+    ("resources", "charges", "cpu_seconds", "value"),
+    ("resources", "charges", "cpu_seconds", "estimated"),
+    ("resources", "attempts", "interval"),
+    ("resources", "attempts", "cpu_ticks"),
+    ("resources", "attempts", "overrun_ticks"),
+    ("resources", "attempts", "rss_peak_diag"),
+]
 
 
 RUNS = [("J-A-01", "known-answer"), ("J-A-01", "real-anchor"), ("J-B-01", None), ("J-B-02", None)]
@@ -31,8 +41,10 @@ XTASK = ["cargo", "run", "-q", "-j", "2", "--locked", "-p", "xtask", "--"]
 def science(receipt):
     """The receipt without its times."""
     receipt = copy.deepcopy(receipt)
-    for where, field in TIMES:
-        part = receipt[where]
+    for *where, field in TIMES:
+        part = receipt
+        for step in where:
+            part = part[step]
         for entry in part if isinstance(part, list) else [part]:
             del entry[field]
     return receipt
@@ -79,7 +91,17 @@ def planted(receipts):
     def other_revision(r):
         r["git_rev"] = "0" * 40
 
-    for defect in (without_stages, fewer_stages, other_colour, other_revision):
+    def without_resources(r):
+        del r["resources"]
+
+    def other_memory(r):
+        r["resources"]["charges"]["charged_memory"]["value"] += 1
+
+    def more_attempts(r):
+        r["resources"]["attempts"].append(r["resources"]["attempts"][0])
+
+    for defect in (without_stages, fewer_stages, other_colour, other_revision, without_resources, other_memory,
+                   more_attempts):
         changed = copy.deepcopy(receipts)
         defect(changed[0])
         if not differences(changed, receipts):
@@ -88,6 +110,8 @@ def planted(receipts):
         return "a missing run was not found"
     longer = copy.deepcopy(receipts)
     longer[0]["budget_used"]["wall_ms"] += 1
+    longer[0]["resources"]["charges"]["elapsed_wall"]["value"] += 1
+    longer[0]["resources"]["attempts"][0]["interval"][1] += 1
     return "a longer run counted as a difference" if differences(longer, receipts) else None
 
 

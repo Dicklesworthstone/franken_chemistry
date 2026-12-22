@@ -103,7 +103,10 @@ fn gel_bifurcation_boundary_refuses_singular_krawczyk_and_falls_back_soundly() {
     // 1. Exactly at p_c = 1/2: ungelled ExactBoundary (q = 1).
     let at_gel = solve_at(&net, p_c).expect("exact gel point solves");
     assert!(!at_gel.gelled());
-    assert_eq!(at_gel.receipt().certification, RootCertification::ExactBoundary);
+    assert_eq!(
+        at_gel.receipt().certification,
+        RootCertification::ExactBoundary
+    );
 
     // 2. Direct Krawczyk at the singular bifurcation (p_c = 1/2, det J(1, 1) = 0) MUST refuse!
     let sys_at_gel = MacoskoMillerSystem::new(net.side_a(), net.side_b(), p_c, p_c).unwrap();
@@ -141,12 +144,18 @@ fn the_root_stays_tight_at_every_distance_above_gel() {
             let p = q("1/2").checked_add(excess).unwrap();
             let point = solve_at(&net, p).unwrap();
             let receipt = point.receipt();
-            assert!(receipt.survival_root_width <= 1.01e-11, "{m}e-{exponent}: {receipt:?}");
+            assert!(
+                receipt.survival_root_width <= 1.01e-11,
+                "{m}e-{exponent}: {receipt:?}"
+            );
             // A(q) = q^4 and B(q) = q, so q_B = 1 - p(1 - q_A^4) and q_A = 1 - p(1 - q_B).
             let p = 0.5 + f64::from(m) / 10_f64.powi(exponent.into());
             let survival = 1.0 - point.finite_a().midpoint();
             let defect = p * p * (4.0 - survival * (6.0 - survival * (4.0 - survival))) - 1.0;
-            assert!(defect.abs() < 1e-9, "{m}e-{exponent}: survival {survival}, defect {defect}");
+            assert!(
+                defect.abs() < 1e-9,
+                "{m}e-{exponent}: survival {survival}, defect {defect}"
+            );
             match receipt.certification {
                 RootCertification::KrawczykUnique { .. } => unique += 1,
                 RootCertification::SignBracketFallback => bracket += 1,
@@ -154,7 +163,10 @@ fn the_root_stays_tight_at_every_distance_above_gel() {
             }
         }
     }
-    assert!(unique > 0 && bracket > 0, "both methods are exercised: {unique} and {bracket}");
+    assert!(
+        unique > 0 && bracket > 0,
+        "both methods are exercised: {unique} and {bracket}"
+    );
 }
 
 /// Planted non-enclosing root box, trivial-(1,1) box, and oversized non-contracting box MUST ALL
@@ -203,7 +215,8 @@ fn proof_carrying_exact_q_rewrite_witness_accepts_honest_and_rejects_planted() {
     // S(q) = (1 - A(q)) / (1 - q) = 9/10 + (7/10)q + (2/10)q^2
     let a = [q("1/10"), q("2/10"), q("5/10"), q("2/10")];
     let s = [q("9/10"), q("7/10"), q("2/10")];
-    let witness = verify_survival_identity_q(&a, &s).expect("honest identity verifies over exact Q");
+    let witness =
+        verify_survival_identity_q(&a, &s).expect("honest identity verifies over exact Q");
     assert_eq!(witness.degree, 4);
     assert_eq!(witness.verified_terms, 4);
 

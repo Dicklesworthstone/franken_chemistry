@@ -1,0 +1,2 @@
+{"args":["formula","balance","--no-such-flag"],"claim_class":"Refused","blake3":"f74e9f3430c8ae0741a1509a46bc933340a0cddd2f1349631eeed9883b291ac8"}
+{"payload":null,"refusal":{"code":"FCHEM-ID-FORMULA-SYNTAX","deciding_experiment":null,"fix":"Use --help; quote each formula as one argument. Supply signed coefficient/formula pairs for --reaction, or reactant formulas --to product formulas for --balance.","proposed":false,"what":"--balance requires reactant formulas followed by --to and product formulas"}}

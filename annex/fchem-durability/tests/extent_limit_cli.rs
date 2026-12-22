@@ -1,9 +1,7 @@
 //! User-visible chronological availability queries use the existing ledger runner.
 //! A query reports algebraic inventory capacity and never books a reaction.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_ledger.rs"]
-mod command;
+use fchem_durability::cli::migrant_ledger as command;
 
 const HYDROLYSIS: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const NETWORK_SCISSION: &str = include_str!("../examples/inputs/network-scission.ledger");

@@ -1,0 +1,186 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/network-cure-tg.schema.json",
+ "title": "fchem network cure-tg",
+ "type": "object",
+ "properties": {"command": {"const": ["network", "cure-tg"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SLOT-SEMANTICS", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "model_status", "grants", "model", "parameters", "validity",
+       "conversion", "normalized_shift", "predicted_tg", "numerics", "uncertainty", "cure_time",
+       "vitrification_event", "plateau_premise"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.cure-tg.v1"},
+       "ok": {"type": "boolean"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "model": {"type": "string"},
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "uncured_tg": {
+          "type": ["object", "null"],
+          "properties": {
+           "scope": {"type": ["string", "null"]},
+           "method": {"type": ["string", "null"]},
+           "temperature": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           }
+          }
+         },
+         "fully_cured_tg": {
+          "type": ["object", "null"],
+          "properties": {
+           "scope": {"type": ["string", "null"]},
+           "method": {"type": ["string", "null"]},
+           "temperature": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           }
+          }
+         },
+         "lambda": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "validity": {
+        "type": "object",
+        "properties": {
+         "material": {"type": ["string", "null"]},
+         "process": {"type": ["string", "null"]},
+         "conversion_domain": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "source": {"type": ["string", "null"]},
+         "status": {"type": ["string", "null"]}
+        }
+       },
+       "conversion": {
+        "type": "object",
+        "properties": {
+         "quantity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "origin": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]}
+        }
+       },
+       "normalized_shift": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["string", "null"]},
+         "hi": {"type": ["string", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "predicted_tg": {
+        "type": "object",
+        "properties": {
+         "quantity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "origin": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]}
+        }
+       },
+       "numerics": {"type": "string"},
+       "uncertainty": {"type": "string"},
+       "cure_time": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "vitrification_event": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "plateau_premise": {"type": "string"}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

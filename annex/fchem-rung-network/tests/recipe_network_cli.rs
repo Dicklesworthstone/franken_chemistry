@@ -2,9 +2,7 @@
 //! physical slot accounts, candidate identity, or process route. All fixtures
 //! and model premises remain illustrative and unadmitted.
 
-#[allow(dead_code)]
-#[path = "../examples/network.rs"]
-mod cli;
+use fchem_rung_network::cli::network as cli;
 
 use std::path::Path;
 

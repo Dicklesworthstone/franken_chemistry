@@ -209,13 +209,20 @@ fn run_fields(verb: &Verb) -> &'static [&'static str] {
     match verb.path[0] {
         // Migrant records carry the time they were written.
         "migrate" => &["ts", "elapsed_ms"],
-        // A journey also names its process and what each stage took. The last two are digests over those times.
+        // A journey also names its process and what each stage and attempt took. The last two are digests over those.
         "journey" => &[
             "ts",
             "elapsed_ms",
             "run",
             "wall_ms",
             "charged_ms",
+            "elapsed_wall.value",
+            "cpu_seconds.value",
+            "cpu_seconds.estimated",
+            "attempts.interval",
+            "attempts.cpu_ticks",
+            "attempts.overrun_ticks",
+            "attempts.rss_peak_diag",
             "stage_record",
             "inputs.receipt",
         ],
@@ -557,6 +564,10 @@ fn every_verb_refuses_an_unknown_flag_with_its_own_code() {
         assert!(matches!(ran.exit, 1 | 2), "{}", ran.context());
         assert_ne!(ran.code(), "FCHEM-SUB-INTERNAL", "{}", ran.context());
         runs.push(ran);
+        // A word that belongs to nothing is refused too, even when the rest is a complete command.
+        let ran = fchem(&[verb.path, &["stray"], verb.example].concat());
+        assert!(matches!(ran.exit, 1 | 2), "{}", ran.context());
+        runs.push(ran);
     }
     // The film command prints its records first and refuses last.
     let transport = VERBS
@@ -669,7 +680,13 @@ fn a_receipt_is_saved_once_and_can_be_explained() {
     let explained = fchem(&["explain", name]);
     assert_eq!(explained.exit, 0, "{}", explained.context());
     assert!(explained.stdout.contains("FCHEM-DUR-SERVICE-LIFE"));
-    assert_valid(&[explained]);
+    let answered = fchem(&["explain", table.to_str().unwrap()]);
+    assert!(
+        answered.stdout.contains("\"refused\":false"),
+        "{}",
+        answered.context()
+    );
+    assert_valid(&[explained, answered]);
 }
 
 #[test]
@@ -715,10 +732,16 @@ fn the_contract_lists_every_code_the_catalogue_lacks() {
             }
         }
     }
+    // Codes that this crate writes itself, and codes that a verb publishes because a library it calls has them.
+    let published: Vec<String> = VERBS.iter().flat_map(fchem_cli::robot::codes).collect();
     let coined: BTreeSet<&str> = source
         .split('"')
         .filter(|text| text.starts_with("FCHEM-") && !text.contains(' ') && !text.ends_with('-'))
-        .filter(|code| fchem(&["explain", code]).exit != 0)
+        .chain(published.iter().map(String::as_str))
+        .collect();
+    let coined: BTreeSet<&str> = coined
+        .into_iter()
+        .filter(|code| !fchem_cli::is_catalogued(code))
         .collect();
     for code in &coined {
         assert!(AREAS.contains(&code.split('-').nth(1).unwrap()), "{code}");

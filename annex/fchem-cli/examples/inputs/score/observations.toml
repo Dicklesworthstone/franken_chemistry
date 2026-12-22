@@ -1,0 +1,27 @@
+# Synthetic. These densities were not measured.
+schema = "fchem.forecast-observations.v1"
+entry_id = "synthetic-example/bulk-density"
+method_key = "bulk_density_gravimetric"
+unit = "kg/m^3"
+ingested_at = "2026-01-02T00:00:00Z"
+source = "synthetic example"
+
+[[observation]]
+id = "foam-1a"
+group = "foam-1"
+value = "82"
+
+[[observation]]
+id = "foam-1b"
+group = "foam-1"
+value = "104"
+
+[[observation]]
+id = "foam-2"
+group = "foam-2"
+value = "105"
+
+[[observation]]
+id = "foam-3"
+group = "foam-3"
+value = "64.5"

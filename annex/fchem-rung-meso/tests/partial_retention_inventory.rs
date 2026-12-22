@@ -1,8 +1,6 @@
 //! Conditional retention survives the measured-article recharge bridge.
 
-#[allow(dead_code)]
-#[path = "../examples/foam_recharge/fixture.rs"]
-mod fixture;
+use fchem_rung_meso::cli::pcm_fixture as fixture;
 
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::DscBranch;

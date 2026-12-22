@@ -1,6 +1,4 @@
-#[allow(dead_code)]
-#[path = "../examples/recharge_history.rs"]
-mod cli;
+use fchem_rung_meso::cli::recharge_history as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|v| (*v).to_owned()).collect()
@@ -162,7 +160,14 @@ fn invalid_history_refuses_before_emitting_any_success_record() {
         vec!["--instantaneous", "--growth-seconds", "30", "30", "source"],
         vec!["--stage-growth", "unknown", "30", "30", "source"],
         vec!["--stage-growth", "warm", "0", "0", "source"],
-        vec!["--instantaneous", "--stage-growth", "cool", "30", "30", "source"],
+        vec![
+            "--instantaneous",
+            "--stage-growth",
+            "cool",
+            "30",
+            "30",
+            "source",
+        ],
         vec!["--surface", "--surface"],
         vec!["--stage", "truncated"],
         vec!["--unknown"],
@@ -216,7 +221,13 @@ fn stage_growth_option_changes_recharge_but_preserves_nucleation_and_chronology(
     let faster = success(&["--stage-growth", "cool", "10", "10", "cold-stage control"]);
     assert!(faster.contains("cold-stage control"));
     let recovered = "recovered_latent_fraction";
-    assert!(interval(final_record(&faster), recovered).0 > interval(final_record(&baseline), recovered).1);
+    assert!(
+        interval(final_record(&faster), recovered).0
+            > interval(final_record(&baseline), recovered).1
+    );
     let survival = "never_nucleated_latent_fraction";
-    assert_eq!(interval(final_record(&faster), survival), interval(final_record(&baseline), survival));
+    assert_eq!(
+        interval(final_record(&faster), survival),
+        interval(final_record(&baseline), survival)
+    );
 }

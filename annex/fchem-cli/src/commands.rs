@@ -1,6 +1,8 @@
-//! The working commands, compiled in from their own example files. Nothing here calculates.
+//! The working commands, called where they live. Nothing here calculates.
 //!
-//! Each file still builds as an example of its crate, so `cargo run --example` and `fchem` run the same code.
+//! The commands of the annex crates are the `cli` modules of their libraries. Three more are example files under
+//! `crates/`, compiled in by path. Every command also builds as an example of its crate, so `cargo run --example` and
+//! `fchem` run the same code.
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -11,48 +13,29 @@ use fchem_formula::{Atom, Formula};
 use crate::envelope::{Outcome, Refused};
 use crate::json::Value;
 
-#[allow(dead_code)]
-#[path = "../../fchem-rung-network/examples/cure_tg.rs"]
-mod cure_tg;
+use fchem_durability::cli::migrant_film;
+use fchem_durability::cli::migrant_ledger;
+use fchem_rung_meso::cli::foam_thermal;
+use fchem_rung_meso::cli::j0_foam_recharge;
+use fchem_rung_meso::cli::j0_thermal;
+use fchem_rung_meso::cli::phase_stability;
+use fchem_rung_meso::cli::recharge;
+use fchem_rung_meso::cli::recharge_history;
+use fchem_rung_meso::cli::recipe_foam_recharge;
+use fchem_rung_meso::cli::thermal;
+use fchem_rung_network::cli::cure_tg;
+use fchem_rung_network::cli::j0_network;
+use fchem_rung_network::cli::network;
+
 #[allow(dead_code)]
 #[path = "../../../crates/fchem-formula/examples/formula.rs"]
 mod formula;
 #[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/j0_foam_recharge.rs"]
-mod j0_foam_recharge;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-network/examples/j0_network.rs"]
-mod j0_network;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/j0_thermal.rs"]
-mod j0_thermal;
-#[allow(dead_code)]
-#[path = "../../fchem-durability/examples/migrant_film.rs"]
-mod migrant_film;
-#[allow(dead_code)]
-#[path = "../../fchem-durability/examples/migrant_ledger.rs"]
-mod migrant_ledger;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/phase_stability.rs"]
-mod phase_stability;
-#[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/pu.rs"]
 mod pu;
 #[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/recharge.rs"]
-mod recharge;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/recharge_history.rs"]
-mod recharge_history;
-#[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/recipe.rs"]
 mod recipe;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/recipe_foam_recharge.rs"]
-mod recipe_foam_recharge;
-#[allow(dead_code)]
-#[path = "../../fchem-rung-meso/examples/thermal.rs"]
-mod thermal;
 
 /// Call a command's `execute` and read its record.
 macro_rules! run {
@@ -188,7 +171,7 @@ pub(crate) fn formulate_weighed(args: &[String], stdin: Option<&str>) -> Outcome
 pub(crate) fn network(args: &[String], _stdin: Option<&str>) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_network::execute(&rest)),
-        None => run!(j0_network::network::execute(args)),
+        None => run!(network::execute(args)),
     }
 }
 
@@ -203,7 +186,7 @@ pub(crate) fn meso_thermal(args: &[String], _stdin: Option<&str>) -> Outcome {
 pub(crate) fn meso_foam_thermal(args: &[String], _stdin: Option<&str>) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_thermal::execute(&rest)),
-        None => run!(j0_thermal::thermal_cli::execute(args)),
+        None => run!(foam_thermal::execute(args)),
     }
 }
 

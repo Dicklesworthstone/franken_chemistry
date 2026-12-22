@@ -1,0 +1,2 @@
+{"args":["network","cure-tg","--no-such-flag"],"claim_class":"Refused","blake3":"77f03024aceae7898070d6e7674ef42d9d87e05f2757a37704ccedfc0ecb364f"}
+{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown cure-Tg option \"--no-such-flag\""}}

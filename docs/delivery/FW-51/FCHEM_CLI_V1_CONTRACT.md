@@ -44,6 +44,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 | `cure` | `[--kinetics nth\|kamal-sourour\|bz\|titrate] ...` | `fchem-process` (`r003-lab` pre-M2) | `Estimated` |
 | `design-experiment` | `--hypotheses <file.json> --budget <q>` | `fchem-gym` (`fchem-oed-probe` pre-M2) | `Estimated` |
 | `abinitio` | `energy`, `opt`, `freq`, `aimd`, `neb`, `thermo`, `reactor` | `r004-abinitio` (off-graph probe per `ADR-125`) | `Estimated` |
+| `robot-docs` | *staged:* `[<verb>]`; prints a reference page in Markdown, not an envelope | `fchem-cli` | none |
 | `explain` | `<FCHEM-CODE \| receipt.json>` | `fchem-claim` / catalogue | `NoClaim` |
 | `replay` | `<receipt.json>` | `fchem-cli` | Matches replayed verb |
 | `catalog` | `query [--pack <id>] [--property <key>]` | `fchem-packs` / `fchem-registry` | `NoClaim` |
@@ -58,7 +59,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 |---|---|---|---|
 | `--format` | `json \| table` | `json` when stdout is non-TTY; `table` when stdout is an interactive TTY (always overridable explicitly) | `json` emits **exactly one** canonical single-line JSON object (`fchem.cli-envelope.v1`) per result on stdout (NDJSON for streaming batches); `table` prints a human-readable Claim Passport header + aligned table |
 | `--help-json` | flag | `false` | Emits machine-readable command/flag/schema discovery JSON and exits `0` (also accepted as `--help --json`) |
-| `--schema` | flag | `false` | Prints `fchem_envelope_v1.schema.json` verbatim and exits `0` |
+| `--schema` | flag | `false` | Prints `fchem_envelope_v1.schema.json` verbatim and exits `0`. *Staged:* after a verb, prints that verb's schema, which adds its payload and refusal codes |
 | `--seed` | `<u64>` | verb-pinned deterministic default | Explicit deterministic PRNG seed recorded in `replay_handle` |
 | `--budget-wall-s` | `<u64>` | `<= 3600` (verb-specific tighter default) | Per-run wall cap; values `> 3600` refuse with `FCHEM-GYM-EXCEEDS-MACHINE-LAW` (exit `3`) |
 | `--out-receipt` | `<path>` | omitted | Also writes the canonical JSON envelope atomically to `<path>` (independent of `--format table` on stdout) |

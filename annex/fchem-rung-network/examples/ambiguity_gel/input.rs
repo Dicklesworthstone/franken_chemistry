@@ -38,7 +38,9 @@ impl Canonical for AuthoredDocument {
     fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
         let document: String = decoder.field()?;
         if document.len() > MAX_INPUT_BYTES {
-            return Err(codec::malformed("authored ambiguity document exceeds 64 KiB"));
+            return Err(codec::malformed(
+                "authored ambiguity document exceeds 64 KiB",
+            ));
         }
         Ok(Self(document))
     }
@@ -198,7 +200,9 @@ fn q(value: &str) -> Result<Rational> {
 }
 fn whole(value: &str) -> Result<u32> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(invalid("functionality and star arms require unsigned integers"));
+        return Err(invalid(
+            "functionality and star arms require unsigned integers",
+        ));
     }
     value
         .parse()
@@ -248,8 +252,13 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
         }
         let row: Vec<_> = line.split('|').map(str::trim).collect();
         let result = (|| -> Result<()> {
-            if row.iter().any(|field| field.is_empty() || field.len() > MAX_FIELD_BYTES) {
-                return Err(invalid("every field must contain 1..=512 bytes and be nonblank"));
+            if row
+                .iter()
+                .any(|field| field.is_empty() || field.len() > MAX_FIELD_BYTES)
+            {
+                return Err(invalid(
+                    "every field must contain 1..=512 bytes and be nonblank",
+                ));
             }
             match row[0] {
                 "schema" => {
@@ -311,18 +320,27 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
                     fields(&row, 6)?;
                     let family = &mut families[side(row[1])?];
                     if family.populations.len() >= MAX_AMBIGUITY_POPULATIONS {
-                        return Err(invalid("each family permits at most eight authored populations"));
+                        return Err(invalid(
+                            "each family permits at most eight authored populations",
+                        ));
                     }
                     let mass = q(row[3])?;
                     let functionality = whole(row[4])?;
                     let point = PopulationPoint::new(mass, functionality)?;
                     if !family.coordinates.insert((mass, functionality)) {
-                        return Err(invalid("duplicate joint molar-mass/functionality population"));
+                        return Err(invalid(
+                            "duplicate joint molar-mass/functionality population",
+                        ));
                     }
                     insert(
                         &mut family.populations,
                         row[2],
-                        PopulationRow { mass, functionality, point, source: row[5].into() },
+                        PopulationRow {
+                            mass,
+                            functionality,
+                            point,
+                            source: row[5].into(),
+                        },
                         "population",
                     )?;
                 }
@@ -330,7 +348,9 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
                     fields(&row, 8)?;
                     let family = &mut families[side(row[1])?];
                     if family.moments.len() >= MAX_MOMENTS {
-                        return Err(invalid("each family permits at most twelve moment declarations"));
+                        return Err(invalid(
+                            "each family permits at most twelve moment declarations",
+                        ));
                     }
                     insert(
                         &mut family.moments,
@@ -349,7 +369,12 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
                     if family.exclusions.len() >= MAX_AMBIGUITY_POPULATIONS {
                         return Err(invalid("each family permits at most eight exclusions"));
                     }
-                    insert(&mut family.exclusions, row[2], row[3].to_owned(), "exclusion")?;
+                    insert(
+                        &mut family.exclusions,
+                        row[2],
+                        row[3].to_owned(),
+                        "exclusion",
+                    )?;
                 }
                 "group-ratio" => {
                     fields(&row, 4)?;
@@ -362,9 +387,15 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
                 "family-product" => {
                     fields(&row, 4)?;
                     if row[1] != "independent-cartesian" {
-                        return Err(invalid("family-product must explicitly be independent-cartesian"));
+                        return Err(invalid(
+                            "family-product must explicitly be independent-cartesian",
+                        ));
                     }
-                    once(&mut product, (row[2].to_owned(), row[3].to_owned()), "Cartesian-family premise")?;
+                    once(
+                        &mut product,
+                        (row[2].to_owned(), row[3].to_owned()),
+                        "Cartesian-family premise",
+                    )?;
                 }
                 "conversion" => {
                     fields(&row, 4)?;
@@ -387,7 +418,9 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
     // Check the complete row schema before either polytope is solved.
     for (index, family) in families.iter().enumerate() {
         let label = if index == 0 { "a" } else { "b" };
-        if family.declaration.is_none() || family.architecture.is_none() || family.support.is_none()
+        if family.declaration.is_none()
+            || family.architecture.is_none()
+            || family.support.is_none()
             || family.populations.is_empty()
         {
             return Err(invalid(format!(
@@ -401,7 +434,9 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
         }
         for id in family.exclusions.keys() {
             if !family.populations.contains_key(id) {
-                return Err(invalid(format!("exclusion names unknown population {id:?} in family {label}")));
+                return Err(invalid(format!(
+                    "exclusion names unknown population {id:?} in family {label}"
+                )));
             }
         }
     }
@@ -409,9 +444,17 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
     let document_id = document_id(document).expect("document byte bound checked before parsing");
     let metadata = format!(
         "{{\"schema\":\"fchem.ambiguity-gel.input.v1\",\"run\":{},\"document_id\":{},\"document_identity_scope\":\"all-original-utf8-bytes\",\"family_set_identity_scope\":\"canonical-core-declarations\",\"document\":{},\"families\":[{},{}],\"group_ratio\":{},\"family_product\":{{\"kind\":\"independent-cartesian\",\"source\":{},\"premise\":{}}},\"conversion\":{}}}",
-        string(&run), string(&document_id), string(document), family_json("a", &a_rows), family_json("b", &b_rows),
-        sourced_json(&group_ratio), string(&product_source), string(&cartesian_premise),
-        conversion.as_ref().map_or_else(|| "null".into(), sourced_json),
+        string(&run),
+        string(&document_id),
+        string(document),
+        family_json("a", &a_rows),
+        family_json("b", &b_rows),
+        sourced_json(&group_ratio),
+        string(&product_source),
+        string(&cartesian_premise),
+        conversion
+            .as_ref()
+            .map_or_else(|| "null".into(), sourced_json),
     );
     Ok(AuthoredInput {
         run,
@@ -433,35 +476,90 @@ fn compile_family(rows: FamilyRows) -> Result<MwdAmbiguitySet> {
         source,
         premise,
     )?;
-    let constraints = rows.moments.values().map(|row| {
-        MomentConstraint::new(row.moment, row.value.bounds(), row.value.source().to_owned())
-    }).collect::<std::result::Result<Vec<_>, _>>()?;
-    let exclusions = rows.exclusions.into_iter().map(|(id, source)| {
-        PopulationExclusion::new(rows.populations[&id].point, source)
-    }).collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(MwdAmbiguitySet::from_declarations(support, constraints, exclusions)?)
+    let constraints = rows
+        .moments
+        .values()
+        .map(|row| {
+            MomentConstraint::new(
+                row.moment,
+                row.value.bounds(),
+                row.value.source().to_owned(),
+            )
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let exclusions = rows
+        .exclusions
+        .into_iter()
+        .map(|(id, source)| PopulationExclusion::new(rows.populations[&id].point, source))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(MwdAmbiguitySet::from_declarations(
+        support,
+        constraints,
+        exclusions,
+    )?)
 }
 
 fn family_json(side: &str, rows: &FamilyRows) -> String {
     let (name, source) = rows.declaration.as_ref().expect("required family checked");
-    let architecture = rows.architecture.as_ref().expect("required architecture checked");
+    let architecture = rows
+        .architecture
+        .as_ref()
+        .expect("required architecture checked");
     let (support_source, premise) = rows.support.as_ref().expect("required support checked");
-    let populations = rows.populations.iter().map(|(id, row)| format!(
-        "{{\"id\":{},\"molar_mass_g_mol\":{},\"functionality\":{},\"source\":{}}}",
-        string(id), string(&row.mass.to_string()), row.functionality, string(&row.source),
-    )).collect::<Vec<_>>().join(",");
-    let moments = rows.moments.iter().map(|(id, row)| format!(
-        "{{\"id\":{},\"moment\":{},\"value\":{}}}",
-        string(id), string(&row.kind), sourced_json(&row.value),
-    )).collect::<Vec<_>>().join(",");
-    let exclusions = rows.exclusions.iter().map(|(id, source)| format!(
-        "{{\"population_id\":{},\"source\":{}}}", string(id), string(source),
-    )).collect::<Vec<_>>().join(",");
+    let populations = rows
+        .populations
+        .iter()
+        .map(|(id, row)| {
+            format!(
+                "{{\"id\":{},\"molar_mass_g_mol\":{},\"functionality\":{},\"source\":{}}}",
+                string(id),
+                string(&row.mass.to_string()),
+                row.functionality,
+                string(&row.source),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let moments = rows
+        .moments
+        .iter()
+        .map(|(id, row)| {
+            format!(
+                "{{\"id\":{},\"moment\":{},\"value\":{}}}",
+                string(id),
+                string(&row.kind),
+                sourced_json(&row.value),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let exclusions = rows
+        .exclusions
+        .iter()
+        .map(|(id, source)| {
+            format!(
+                "{{\"population_id\":{},\"source\":{}}}",
+                string(id),
+                string(source),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     format!(
         "{{\"side\":{},\"name\":{},\"source\":{},\"architecture\":{{\"kind\":{},\"arms\":{},\"source\":{}}},\"finite_joint_support\":{{\"source\":{},\"premise\":{},\"populations\":[{}]}},\"moments\":[{}],\"exclusions\":[{}]}}",
-        string(side), string(name), string(source), string(&architecture.kind),
-        architecture.arms.map_or_else(|| "null".into(), |value| value.to_string()),
-        string(&architecture.source), string(support_source), string(premise), populations, moments, exclusions,
+        string(side),
+        string(name),
+        string(source),
+        string(&architecture.kind),
+        architecture
+            .arms
+            .map_or_else(|| "null".into(), |value| value.to_string()),
+        string(&architecture.source),
+        string(support_source),
+        string(premise),
+        populations,
+        moments,
+        exclusions,
     )
 }
 
@@ -475,8 +573,10 @@ fn sourced_json(value: &QuantityInput) -> String {
     };
     format!(
         "{{\"lo\":{},\"hi\":{},\"kind\":{},\"source\":{}}}",
-        string(&value.bounds().lo().to_string()), string(&value.bounds().hi().to_string()),
-        string(kind), string(value.source()),
+        string(&value.bounds().lo().to_string()),
+        string(&value.bounds().hi().to_string()),
+        string(kind),
+        string(value.source()),
     )
 }
 

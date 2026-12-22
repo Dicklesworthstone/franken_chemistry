@@ -1,0 +1,750 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/network.schema.json",
+ "title": "fchem network",
+ "type": "object",
+ "properties": {"command": {"const": ["network"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-GYM-WITNESS-SCOPE", "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS", "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-PLATEAU-PREMISE",
+       "FCHEM-RUNG-SLOT-SEMANTICS", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "model_status", "grants", "model", "bound_pu", "binding", "gel_point",
+       "network", "densities", "plateau", "point", "scission"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.network.v1"},
+       "ok": {"type": "boolean"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "name": {"type": ["string", "null"]},
+         "conversion": {"type": ["string", "null"]},
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}}
+        }
+       },
+       "bound_pu": {
+        "type": "object",
+        "properties": {
+         "schema": {"type": ["string", "null"]},
+         "ok": {"type": ["boolean", "null"]},
+         "scope": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "design": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "scope": {"type": ["string", "null"]},
+           "colour": {
+            "description": "null in every recorded answer",
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+           },
+           "grants": {"type": ["array", "null"]},
+           "arguments": {"type": ["array", "null"]},
+           "recipe": {"type": ["object", "null"]},
+           "route": {"type": ["object", "null"]},
+           "candidate": {"type": ["object", "null"]},
+           "input_mode": {"type": ["string", "null"]},
+           "physical_batch": {"type": ["object", "null"]},
+           "recipe_document": {"type": ["object", "null"]}
+          }
+         },
+         "expected_formulation": {"type": ["string", "null"]},
+         "batch_mass_g": {"type": ["string", "null"]},
+         "slot_masses_g": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+         "isocyanate_slot": {"type": ["string", "null"]},
+         "target_index": {"type": ["string", "null"]},
+         "acid_convention": {"type": ["string", "null"]},
+         "exclusions": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+         "commanded_water_mass_g": {"type": ["string", "null"]},
+         "water_receipt": {
+          "type": ["object", "null"],
+          "properties": {
+           "operation": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "convention": {"type": ["object", "null"]},
+           "inputs": {"type": ["array", "null"]},
+           "output": {"type": ["object", "null"]}
+          }
+         },
+         "supplied_isocyanate_mass_g": {"type": ["string", "null"]},
+         "required_isocyanate_mass": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "supplied_index": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "supplied_index_receipt": {
+          "type": ["object", "null"],
+          "properties": {
+           "operation": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "convention": {"type": ["object", "null"]},
+           "inputs": {"type": ["array", "null"]},
+           "output": {"type": ["object", "null"]}
+          }
+         },
+         "kernel_receipts": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "operation": {"type": ["string", "null"]},
+            "authority": {"type": ["string", "null"]},
+            "convention": {"type": ["object", "null"]},
+            "inputs": {"type": ["array", "null"]},
+            "output": {"type": ["object", "null"]}
+           }
+          }
+         }
+        }
+       },
+       "binding": {
+        "type": "object",
+        "properties": {
+         "mass_basis": {"type": ["string", "null"]},
+         "a_family": {"type": ["string", "null"]},
+         "b_family": {"type": ["string", "null"]},
+         "precursor_mass_g": {"type": ["string", "null"]},
+         "excluded_feed_mass_g": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+         "participating_water_mass_g": {"type": ["string", "null"]},
+         "water_model": {"type": ["string", "null"]},
+         "attributed_residual_water_g": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+         "selected_equivalents": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}},
+         "functionality_profiles": {"type": ["object", "null"], "additionalProperties": {"type": ["object", "null"]}},
+         "populations": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {"type": ["string", "null"]},
+            "slot": {"type": ["string", "null"]},
+            "side": {"type": ["string", "null"]},
+            "functionality": {"type": ["number", "null"]},
+            "amount_mol": {"type": ["string", "null"]},
+            "mass_g": {"type": ["string", "null"]}
+           }
+          }
+         },
+         "conversion_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "equivalent_selection": {"type": ["string", "null"]}
+        }
+       },
+       "gel_point": {
+        "type": "object",
+        "properties": {
+         "squared_conversion": {"type": ["string", "null"]},
+         "conversion": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "exact_conversion": {"type": ["string", "null"]},
+         "maximum_feasible_conversion_a": {"type": ["string", "null"]},
+         "threshold_reachable": {"type": ["boolean", "null"]}
+        }
+       },
+       "network": {
+        "type": "object",
+        "properties": {
+         "regime": {"type": ["string", "null"]},
+         "r": {"type": ["string", "null"]},
+         "family_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "group_mol": {"type": ["string", "null"]},
+           "number_average": {"type": ["string", "null"]},
+           "group_average": {"type": ["string", "null"]},
+           "group_fractions": {"type": ["array", "null"]}
+          }
+         },
+         "family_b": {
+          "type": ["object", "null"],
+          "properties": {
+           "group_mol": {"type": ["string", "null"]},
+           "number_average": {"type": ["string", "null"]},
+           "group_average": {"type": ["string", "null"]},
+           "group_fractions": {"type": ["array", "null"]}
+          }
+         },
+         "conversion_b": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "finite_path_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "finite_path_b": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "sol_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "species_sol": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {"type": ["string", "null"]},
+            "side": {"type": ["string", "null"]},
+            "initial_mass_fraction": {"type": ["string", "null"]},
+            "sol_share": {"type": ["object", "null"]}
+           }
+          }
+         },
+         "dangling_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "dangling_enclosure_status": {"type": ["string", "null"]},
+         "effective_junction_mol": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "effective_strand_mol": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "phantom_effective_strand_mol": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "endpoint_solutions": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "conversion_a": {"type": ["string", "null"]},
+            "conversion_b": {"type": ["string", "null"]},
+            "gelled": {"type": ["boolean", "null"]},
+            "finite_path_a": {"type": ["object", "null"]},
+            "finite_path_b": {"type": ["object", "null"]},
+            "sol_fraction": {"type": ["object", "null"]},
+            "dangling_fraction": {"type": ["object", "null"]},
+            "effective_junction_mol": {"type": ["object", "null"]},
+            "effective_strand_mol": {"type": ["object", "null"]},
+            "numerical_receipt": {"type": ["object", "null"]}
+           }
+          }
+         }
+        }
+       },
+       "densities": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "reason": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "volume_basis": {"type": ["string", "null"]},
+         "mass_basis": {"type": ["string", "null"]},
+         "reference_volume": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "reference_mass": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "conversion_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "crosslink_density_effective": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "junction_density": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "phantom_effective_density": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "mass_density": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "strand_molar_mass": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "quantity": {"type": ["object", "null"]}
+          }
+         },
+         "refusal": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "code": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "next_actions": {"type": ["array", "null"]}
+          }
+         }
+        }
+       },
+       "plateau": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "reason": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "modulus": {"type": ["string", "null"]},
+         "volume_basis": {"type": ["string", "null"]},
+         "family_or_phase": {"type": ["string", "null"]},
+         "reference_volume": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "use_temperature": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "frequency_band": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "measured_tg": {
+          "type": ["object", "null"],
+          "properties": {
+           "temperature": {"type": ["object", "null"]},
+           "method": {"type": ["string", "null"]},
+           "family_or_phase": {"type": ["string", "null"]}
+          }
+         },
+         "margin_k": {"type": ["string", "null"]},
+         "gas_constant_j_per_mol_k": {"type": ["string", "null"]},
+         "affine_permanent_shear": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "phantom_permanent_shear": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "temporary_entanglement": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "shear_amplitude": {"type": ["object", "null"]},
+           "interpretation": {"type": ["string", "null"]},
+           "refusal": {"type": ["object", "null"]},
+           "reason": {"type": ["string", "null"]}
+          }
+         },
+         "trapped_entanglement": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "model": {"type": ["string", "null"]},
+           "precursor_plateau": {"type": ["object", "null"]},
+           "h": {"type": ["object", "null"]},
+           "topology_source": {"type": ["string", "null"]},
+           "linear_slot_contour_fractions": {"type": ["object", "null"]},
+           "reference": {"type": ["object", "null"]},
+           "active_contour_fraction": {"type": ["object", "null"]},
+           "trapping_factor": {"type": ["object", "null"]},
+           "chemical_permanent_shear": {"type": ["object", "null"]},
+           "trapped_permanent_shear": {"type": ["object", "null"]},
+           "permanent_shear": {"type": ["object", "null"]},
+           "finite_frequency_shear": {"type": ["object", "null"]},
+           "interpretation": {"type": ["string", "null"]},
+           "refusal": {"type": ["object", "null"]},
+           "reason": {"type": ["string", "null"]}
+          }
+         },
+         "deformed_shear": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "grants": {"type": ["array", "null"]},
+           "model": {"type": ["string", "null"]},
+           "protocol": {"type": ["string", "null"]},
+           "volume_basis": {"type": ["string", "null"]},
+           "member": {"type": ["string", "null"]},
+           "family_or_phase": {"type": ["string", "null"]},
+           "frame": {"type": ["string", "null"]},
+           "checkpoint": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]},
+           "dry_to_current_F": {"type": ["array", "null"]},
+           "J": {"type": ["string", "null"]},
+           "planes": {"type": ["array", "null"]},
+           "refusal": {"type": ["object", "null"]},
+           "loaded_stress": {"type": ["object", "null"]}
+          }
+         },
+         "interpretation": {"type": ["string", "null"]},
+         "equilibrium_young": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "grants": {"type": ["array", "null"]},
+           "member": {"type": ["string", "null"]},
+           "symmetry": {"type": ["string", "null"]},
+           "volume_basis": {"type": ["string", "null"]},
+           "limit": {"type": ["string", "null"]},
+           "contribution": {"type": ["string", "null"]},
+           "mode": {"type": ["string", "null"]},
+           "family_or_phase": {"type": ["string", "null"]},
+           "bulk_temperature_band": {"type": ["object", "null"]},
+           "bulk_conversion_a_band": {"type": ["object", "null"]},
+           "relaxed_bulk_modulus": {"type": ["object", "null"]},
+           "young_modulus": {"type": ["object", "null"]},
+           "refusal": {"type": ["object", "null"]}
+          }
+         },
+         "refusal": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "code": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "next_actions": {"type": ["array", "null"]}
+          }
+         }
+        }
+       },
+       "point": {
+        "type": ["object", "null"],
+        "properties": {
+         "conversion_a": {"type": ["string", "null"]},
+         "conversion_b": {"type": ["string", "null"]},
+         "gelled": {"type": ["boolean", "null"]},
+         "finite_path_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "finite_path_b": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "sol_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "dangling_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "effective_junction_mol": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "effective_strand_mol": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "numerical_receipt": {
+          "type": ["object", "null"],
+          "properties": {
+           "iterations": {"type": ["number", "null"]},
+           "root_width": {"type": ["number", "null"]},
+           "residual_upper": {"type": ["number", "null"]}
+          }
+         }
+        }
+       },
+       "scission": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "reason": {"type": ["string", "null"]},
+         "model_status": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "grants": {"type": ["array", "null"]},
+         "model": {"type": ["string", "null"]},
+         "bond_population": {"type": ["string", "null"]},
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "initial_conversion_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "fraction_cleaved": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "occupied_bond_probability_a": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "occupied_bond_probability_b": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "uncertainty": {"type": ["string", "null"]},
+         "reverse_gel": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "scission_fraction": {"type": ["object", "null"]},
+           "exact_fraction": {"type": ["string", "null"]},
+           "includes_initial_no_network": {"type": ["boolean", "null"]},
+           "meaning": {"type": ["string", "null"]}
+          }
+         },
+         "surviving_network": {
+          "type": ["object", "null"],
+          "properties": {
+           "regime": {"type": ["string", "null"]},
+           "mass_basis": {"type": ["string", "null"]},
+           "precursor_mass_g": {"type": ["string", "null"]},
+           "finite_path_a": {"type": ["object", "null"]},
+           "finite_path_b": {"type": ["object", "null"]},
+           "sol_fraction": {"type": ["object", "null"]},
+           "species_sol": {"type": ["array", "null"]},
+           "dangling_fraction": {"type": ["object", "null"]},
+           "dangling_enclosure_status": {"type": ["string", "null"]},
+           "effective_junction_mol": {"type": ["object", "null"]},
+           "effective_strand_mol": {"type": ["object", "null"]},
+           "phantom_effective_strand_mol": {"type": ["object", "null"]}
+          }
+         },
+         "service_time": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "mechanics": {
+          "type": ["object", "null"],
+          "properties": {"status": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}}
+         }
+        }
+       },
+       "gel_assay_range": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "support": {"type": ["string", "null"]},
+         "lower": {
+          "type": ["object", "null"],
+          "properties": {
+           "squared_conversion": {"type": ["string", "null"]},
+           "conversion": {"type": ["object", "null"]},
+           "exact_conversion": {
+            "description": "null in every recorded answer",
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+           },
+           "maximum_feasible_conversion_a": {"type": ["string", "null"]},
+           "threshold_reachable": {"type": ["boolean", "null"]}
+          }
+         },
+         "upper": {
+          "type": ["object", "null"],
+          "properties": {
+           "squared_conversion": {"type": ["string", "null"]},
+           "conversion": {"type": ["object", "null"]},
+           "exact_conversion": {
+            "description": "null in every recorded answer",
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+           },
+           "maximum_feasible_conversion_a": {"type": ["string", "null"]},
+           "threshold_reachable": {"type": ["boolean", "null"]}
+          }
+         },
+         "refusal": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "code": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "next_actions": {"type": ["array", "null"]}
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

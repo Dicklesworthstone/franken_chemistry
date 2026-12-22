@@ -5,8 +5,12 @@
 //! These are conditional model estimates with no admission grants. Group counts
 //! determine the branching statistics. Gram masses determine species sol shares.
 
+// The command modules and the files they share in `annex/support/` name this crate from outside.
+extern crate self as fchem_rung_network;
+
 pub mod ambiguity;
 pub mod bound;
+pub mod cli;
 pub mod deformation;
 pub mod entanglement;
 pub mod equilibrium;
@@ -14,13 +18,12 @@ pub mod gel;
 pub mod input;
 pub mod krawczyk;
 pub mod plateau;
+pub mod range;
 pub mod recursion;
 pub mod scission;
 pub mod tg;
 
-pub use ambiguity::{
-    AmbiguityGelPoint, GelSetVerdict, GelThresholdRange, gel_point_over_sets,
-};
+pub use ambiguity::{AmbiguityGelPoint, GelSetVerdict, GelThresholdRange, gel_point_over_sets};
 pub use entanglement::{
     EntangledPlateauResponse, EntanglementModel, EntanglementReference, LangleyLinearPrecursors,
 };

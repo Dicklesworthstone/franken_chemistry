@@ -321,7 +321,64 @@
       },
       "payload": {
         "schema": "fchem.screen-melting.v1",
-        "tm_K": 327.53
+        "target": {
+          "structure": "acid C14",
+          "smiles": "CCCCCCCCCCCCCC(=O)O"
+        },
+        "tm_K": 327.53,
+        "tm_K_exact": "575139/1756",
+        "if_references_are_off": {
+          "by_K": 0.5,
+          "lo_K": 327.02,
+          "hi_K": 328.03,
+          "exact_lo": "577521/1766",
+          "exact_hi": "572747/1746"
+        },
+        "method": "two neighbours, target between them",
+        "exploratory": false,
+        "references": [
+          {
+            "structure": "acid C12",
+            "smiles": "CCCCCCCCCCCC(=O)O",
+            "tm_K": "317"
+          },
+          {
+            "structure": "acid C16",
+            "smiles": "CCCCCCCCCCCCCCCC(=O)O",
+            "tm_K": "336"
+          }
+        ],
+        "references_not_used": [],
+        "worst_past_error_K": 5.03,
+        "past_errors": [
+          {
+            "panel": "even_two",
+            "setup": "acids and alcohols together, two references, the nearest of C10, C12, C14, C16, C18",
+            "compared_with": "Bradley",
+            "placed_like_these": true,
+            "mean_abs_error_K": 1.45,
+            "worst_K": 5.03,
+            "within_K": 3.0,
+            "hits": 18,
+            "of": 20,
+            "scored_this_structure": true,
+            "missed_this_structure": false
+          }
+        ],
+        "exposure": {
+          "molecule_id": "fchem:molecule:853533290bb10610d96ce51c366ae3f5129f244738178ca59a90924fcf0448b2",
+          "role": "CRYSTAL:even"
+        },
+        "rule": {
+          "file": "docs/delivery/FW-73/neighbour_rule.toml",
+          "blake3": "b3:fc5802a3b679c1ca0a7fb42f52cd1853ed91d0cede479eb1bc3a327f188bcff5"
+        },
+        "limitations": [
+          "This is a model estimate, not a measurement. The past errors come from structures whose melting temperatures were already known when the rule was chosen. They do not bound the error here.",
+          "Each past error is the score of a set of chains that includes this family and carbon parity, estimated from as many references. Where placed_like_these is false, the set has no chain of this family and parity whose references lay on this side with the nearer one at this distance. The scores are copied from the study, and records that share structures are not separate evidence.",
+          "The reference temperatures must belong to comparable solids at ambient pressure. This program cannot check that.",
+          "It says nothing about fusion heat, polymorphs, supercooling or a commercial lot."
+        ]
       },
       "refusal": null,
       "passport": {

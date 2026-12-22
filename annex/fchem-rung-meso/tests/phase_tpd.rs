@@ -8,9 +8,7 @@ use fchem_rung_meso::migration::phase_tpd::{
     LocalCurvature, MAX_BOXES, PhaseStability, PhaseStabilityVerdict, phase_stability,
 };
 
-#[allow(dead_code)]
-#[path = "../examples/phase_stability.rs"]
-mod cli;
+use fchem_rung_meso::cli::phase_stability as cli;
 
 fn exact(text: &str) -> Rational {
     text.parse().expect("a rational literal")

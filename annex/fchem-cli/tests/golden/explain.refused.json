@@ -1,0 +1,2 @@
+{"args":["explain","--no-such-flag"],"claim_class":"Refused","blake3":"1d2f781a39f8a1dd0d2215a6153e5103f853d9a3667446e606dbf19093948655"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Codes look like FCHEM-DUR-SERVICE-LIFE. plan/rendered/sec29_6_refusal_catalogue.md lists them all.","proposed":true,"what":"\"--no-such-flag\" is not one of the 254 catalogued refusal codes"}}

@@ -1,0 +1,2 @@
+{"args":["explain","FCHEM-DUR-SERVICE-LIFE"],"claim_class":"NoClaim","blake3":"30ba6747ec0eaf21b93d6a27e414758dd187c51d5e008bceb93b1efa246b0083"}
+{"payload":{"schema":"fchem.explain.v1","code":"FCHEM-DUR-SERVICE-LIFE","area":"DUR","aliases":["FCHEM-REF-402"],"summary":"Virtual record offered as Validated; \"years\" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag","deciding_measurement":"predict.seal; \"after exposure X\"; one regime","note":null},"refusal":null}

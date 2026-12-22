@@ -1,24 +1,16 @@
 #![forbid(unsafe_code)]
 //! Authored recipe → conserved thermal inventory → coupled recharge → next melt.
-#[allow(dead_code)]
-#[path = "../../support/formulation/foam.rs"]
-pub(crate) mod foam;
+pub(crate) use fchem_rung_meso::cli::foam;
 pub(crate) use foam::bound_pu;
-#[path = "thermal/weighed.rs"]
+#[path = "../src/cli/composition.rs"]
 mod composition;
-#[allow(dead_code)]
-#[path = "coupled_recharge/command.rs"]
-mod coupled;
-#[path = "thermal/documents.rs"]
-mod documents;
+use fchem_rung_meso::cli::documents;
 #[path = "recipe_coupled_recharge/empirical.rs"]
 mod empirical;
 #[allow(dead_code)]
 #[path = "finite_bath_recharge.rs"]
 mod finite_bath;
-#[allow(dead_code)]
-#[path = "thermal/json.rs"]
-mod json;
+use fchem_rung_meso::cli::json;
 #[path = "recipe_coupled_recharge/weighed.rs"]
 mod weighed;
 
@@ -27,6 +19,7 @@ use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_rung_meso::pcm_coupled_inventory::weighed::{
     WeighedThermalInventory, WeighedThermalPoint,
 };
+use finite_bath::coupled;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::process::ExitCode;

@@ -1,6 +1,4 @@
-#[allow(dead_code)]
-#[path = "../examples/cure_tg.rs"]
-mod cli;
+use fchem_rung_network::cli::cure_tg as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()

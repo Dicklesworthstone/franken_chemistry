@@ -1,9 +1,11 @@
 # The staged `fchem` command line
 
-One binary over commands that already work (FW-51.08). Each verb runs an existing example file or library function and
-puts its record in one `fchem.cli-envelope.v1` result. `compare` (FW-51.10) is the exception: its logic lives here, in
-`src/compare.rs` and `src/compare/exact.rs`, on equivalents computed by `fchem-formulation`. FW-51.02 moves this crate to
-`crates/fchem-cli` when the root workspace may hold it.
+One binary over commands that already work (FW-51.08). Each verb calls a library function, or an example file of
+`crates/`, and puts its record in one `fchem.cli-envelope.v1` result. The logic of two verbs lives here. `compare`
+(FW-51.10) is `src/compare.rs` with `src/compare/exact.rs` and `src/compare/sol.rs`, on equivalents computed by
+`fchem-formulation`. `score` (FW-78.04) is `src/score.rs`, on the interval score of `fchem-vv`. Its weighted interval
+score belongs in `fchem-vv`, beside the other scores. FW-51.02 moves this crate to `crates/fchem-cli` when the root
+workspace may hold it.
 
 The interface is the [v1 CLI contract](../../docs/delivery/FW-51/FCHEM_CLI_V1_CONTRACT.md). This file covers what the
 staged build adds or does differently.
@@ -24,8 +26,8 @@ staged build adds or does differently.
 
 ## Comparing two recipes
 
-`compare index`, `compare gel` and `compare latent` decide whether recipe A is higher than recipe B for **every** value in
-the stated ranges.
+`compare index`, `compare gel`, `compare latent` and `compare sol` decide whether recipe A is higher than recipe B for
+**every** value in the stated ranges. The first three are exact. `compare sol` has its own rules, below.
 
 - Each quantity is a ratio of two sums of products, and an input enters at most one product in each. So the ratio A/B is
   monotone in each input taken alone, and its extremes lie at corners of the ranges. The verdict is exact rational
@@ -49,11 +51,35 @@ the stated ranges.
 - For `eq_weight = [44, 46]` in g/eq, an index target needs a labelled value such as `eq_weight_nominal = 44.25`.
   The compiler fixes the dose at that value. The comparison retains the whole interval. A quoted exact value such as
   `eq_weight = "177/4"` needs no label. An unlabelled range cannot supply the dose.
-- Not covered: weighing error, the error of a real assay, and sol fraction. `fchem-rung-network` bounds the sol fraction
-  at one composition, not over a range of compositions, so a verdict on it would not be proved.
+- Not covered: weighing error and the error of a real assay.
 
 At run time each recipe's index range must equal the one `fchem-formulation` reports, and each gel threshold must equal
 `fchem-rung-network`'s. A mismatch is an internal error and prints no comparison.
+
+**`compare sol`** compares the sol fraction: the share of the reactive ingredients that no bond ties to the network. It is
+what a solvent can extract and what can migrate to a surface.
+
+- The sol fraction is the root of an equation, so its extremes need not lie at corners. `fchem_rung_network::range` bounds
+  it over whole boxes of values with outward-rounded intervals, and cuts the boxes until the order is proved. Its module
+  text gives the argument. Single points are tried only to find the two that `not_separated` needs.
+- `--conversion LO,HI` is required, because a recipe file does not say how far the cure went. It is the conversion of the
+  groups that run out first, so 1 means that the reaction could go no further, at any index. Each batch has its own
+  conversion unless `--same-conversion` is given.
+- The verdict can be `undecided`. Then the search used up its budget because the recipes come very close somewhere in the
+  ranges. `not_separated` still needs two printed points. `equal` means that neither recipe gels at any stated value, or
+  that both are one recipe with the same lots and the same conversion, in batches of any size.
+- For each measurement the result gives the parts of its range that were proved to settle the question. `higher` is `A`,
+  `B`, or `neither` where both sol fractions are the same. What was proved to settle nothing and what stayed open are kept
+  apart: `open_share_of_range` is the open part. Pairs of measurements are not examined.
+- `ranges_overlap` is `null` when the bounds are too loose to tell.
+- `ranges` and `difference` are outer bounds. `attained` says whether some stated values come within 0.0002 of both ends.
+- Ingredients without reactive groups are left out of the mass and listed in `not_in_the_network`. Water keeps its whole
+  mass; the carbon dioxide that leaves is not subtracted.
+- It is an ideal network without loops or side reactions. `PROT-SOL-01`, extraction, measures the real sol fraction.
+
+Every printed point, and both ends of all ranges together, is solved again by `fchem_rung_network::solve_at`, which shares
+no code with the search. Its inputs are rounded to about 8 digits, because exact fractions can outgrow 128 bits. If the two
+differ by more than 0.000001, or a value that was reached contradicts the verdict, the result is an internal error.
 
 ## Melting temperatures and touch decisions
 
@@ -136,10 +162,43 @@ the claims registry, the sealed packs, the rights records, the registered invali
 - `fchem-vv` keeps its public API behind the `gauntlet` feature, which no release build may enable. This staged binary
   enables it. FW-51.02 has to settle that before the crate moves to the root workspace.
 
+## Scoring a sealed forecast
+
+`score FORECAST.json OBSERVATIONS.toml SEAL.toml` scores one forecast of a seal (`fchem.fw78-forecast-seal.v1`, FW-78.02)
+against observations that arrived after the seal. The interval score is `fchem-vv`'s. The weighted interval score of plan
+§10.2 is built from it.
+
+- It scores every forecast of the entry: the one named and its companions, which must lie beside it. An entry needs both
+  `NULL-0` and `NULL-1` (`FCHEM-GYM-NULL-MISSING`). It reads all sealed files of the lead, because the root digest does not
+  cover which entry and arm a row names. A changed, exchanged or missing file is an error, and so is a control character
+  in a text of the seal, which could make two rows look like one.
+- Each forecast gets the score under the rule it registered. Those rules can differ: the FW-78 models register an interval
+  score at level 0.90 and their `NULL-0` a weighted interval score. **The two have different scales and must not be
+  compared.** `interval_90` therefore gives the interval score at level 0.90 for each forecast that contains this level, and
+  `null` for the others. No forecast registered that comparison, so it describes the observations and tests nothing.
+- Observations with the same `group` are averaged first, then the groups. Their order in the file means nothing.
+- It refuses a file whose digest is not in the seal, a seal whose rows do not give its root digest, a forecast marked
+  post-access or excluded, a forecast whose `threat` does not say that it was made without the data, and observations dated
+  at or before the seal (`FCHEM-GYM-PRESEAL-INGEST`).
+- It refuses another entry, method or unit, and a target other than the next observation of an endpoint, such as a fitted
+  parameter (`FCHEM-GYM-SCORING-TARGET`).
+- It refuses a rule that is not proper for the prediction, such as CRPS on a few quantiles, and quantiles that cross
+  (`FCHEM-GYM-SCORE-REPRESENTATION`). It does not apply the `repair` that a forecast registers for crossing quantiles.
+- Every score is labelled `Estimated, sealed-scored (unwitnessed)`. The dates in the two files are taken at their word. The
+  root digest does not cover `sealed_at`, `witness_status` or `excluded_from_sealed_scoring`.
+- **A consistent seal is not proof of its age.** Anyone can seal other forecasts. Compare `seal.root_blake3` in the result
+  with the root that was published before the data arrived. The program cannot do that.
+- **Only the arrival of the data is later than the seal.** The files do not say when anything was measured or whether it was
+  public. `exposure` repeats what the forecast says about that. `horizon` is printed and not checked, and neither are the
+  registered conditions for leaving out observations (`missingness`).
+- The files under `examples/inputs/score/` are synthetic. They describe no real material, and `observations.toml` there
+  shows the format of an observations file.
+
 ## The Claim Passport
 
 Every result carries `passport`, a `fchem.passport.v1` record (plan §29.4). It is `null` for a refusal, which returns no
-value, and for a verb's help. A table prints a short form.
+value, and for a verb's help. `--help` or `-h` as the last argument gives that help, also after `--`. Only `--schema` and
+`--help-json` go before it. A table prints a short form.
 
 - `authority.admitted` is always `null`. Its type has no values in this crate, so code that prints anything else does not
   compile. `grants` is empty, `policy` and `guarantee` are `null`, and `selection` says that no guarantee covers the
@@ -161,6 +220,25 @@ value, and for a verb's help. A table prints a short form.
   A model output with no known step says `NoKnownIdentifyingAction`.
 
 Each verb's entries are constants in `src/passport.rs`. They describe the method, not the quality of one answer.
+
+## For programs
+
+- `fchem --schema VERB` prints the JSON Schema of that verb's results. It joins the envelope schema with
+  `schemas/<verb>.schema.json`, which gives the payload's fields and the refusal codes. `fchem --schema` still prints the
+  envelope schema alone. The codes are those of all the code that the verb calls, so some may never occur.
+- A field that a schema lists under `required` is in every answer of that kind. A verb may add fields without notice, so
+  a program should ignore the ones it does not know.
+- In the records of `formula`, `formulate`, `network`, `meso`, `migrate` and `journey run` that holds only for the top
+  level. A field further inside can be missing or `null`, depending on the question.
+- `fchem robot-docs` prints `ROBOT_DOCS.md`: usage, limits, fields, refusal codes and a worked example for every verb.
+  `fchem robot-docs VERB` prints one section. `src/robot.rs` generates the page.
+- The schemas were drafted from 451 recorded results: every example, and the records that the kernels' own tests print.
+  Then the `null`s, the shorter forms and the refusal codes were compared with the source by hand. The published
+  validator checks each result of `annex:fchem` against them. A code or a form that both steps missed would be reported
+  as invalid. In those six groups a field that was `null` in every recorded answer may hold any type.
+- Five verbs return very deep records: `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger` and
+  `migrate film`. Their schemas stop at a depth that keeps them readable, and give only the type of what lies deeper.
+- An object keyed by names from your files, such as slots or species, has `additionalProperties` instead of a field list.
 
 ## Inputs
 
@@ -195,14 +273,28 @@ These print with `"proposed": true`:
 | Output | Class and basis |
 |---|---|
 | Envelope other than `budget_used` and `payload` | C0 for the same binary, arguments and files: fixed key order, no clock |
-| Payload | the class of the wrapped command, stated in its own crate's contract. The `migrate` records also carry the time they were written (`ts`, `elapsed_ms`). A journey records times, its process (`ts`, `elapsed_ms`, `wall_ms`, `charged_ms`, `run`) and two digests over them: `stage_record`, and `inputs.receipt` in the last log line. |
+| Payload | the class of the wrapped command, stated in its own crate's contract. The `migrate` records also carry the time they were written (`ts`, `elapsed_ms`). A journey records times, its process (`ts`, `elapsed_ms`, `wall_ms`, `charged_ms`, `run`), what each attempt took (`resources`: the elapsed wall and CPU charges, and `interval`, `cpu_ticks`, `overrun_ticks` and `rss_peak_diag` of each attempt) and two digests over all that: `stage_record`, and `inputs.receipt` in the last log line. |
 
 ## Verification
 
 - `tests/staged_cli.rs` starts the built binary. It runs every documented example twice and as a table, validates every
   envelope with the published validator, replays the first session in `tests/first_session.jsonl`, and plants the
   defects listed in FW-51.09.
-- `tests/parity.rs` compares payloads with the original example files, including 1,000 seeded formulas.
+- `tests/parity.rs` compares payloads with the records of the commands' own functions, including 1,000 seeded formulas.
+- `tests/score.rs` checks `score` against values computed by hand, the weighted interval score against the mean quantile
+  loss, that the true quantile of a skewed and of a discrete law scores best, 26 planted defects, and that no row of a seal
+  can hide another.
+- `tests/golden.rs` compares each verb's documented example, and its refusal of an unknown option, with the text in
+  `tests/golden/`. Those answers were recorded before FW-76.01 moved the commands from example files into libraries.
+  Three were recorded again, after corrections that changed them: both `decide touch` verbs and `screen melting`. Those
+  of `score`, a newer verb, were recorded from its first tested build. The move changed one answer that no golden file
+  covers: `meso phase-stability` now refuses a stray word before its first option, which it used to ignore.
+  `journey run` is left out because its receipt holds times. A number changed in its last digit, a renamed refusal code
+  and a digest of another answer must each fail and name the verb.
+- `tests/routes.rs` checks that every imported crate has a row in `routes.toml`, and that no annex example file is
+  compiled into the command.
+- `tests/compare.rs` checks `compare sol` on random pairs against the same Python file, which solves the textbook
+  recursion and samples the ranges. That can refute a bound but not prove one.
 - `tests/compare.rs` checks `compare` against hand arithmetic and against `docs/delivery/FW-51/compare_oracle.py`, a
   brute-force search that shares no code with fchem. 2,000 seeded recipe pairs go through both. The same pairs must give
   the reverse answer when swapped, a narrower answer when a lot is shared or a range shrinks, and `equal` for a recipe
@@ -218,6 +310,10 @@ These print with `"proposed": true`:
   that a run changes no file, that each stage passport follows the stage's own record, that a journey edited to go red is
   refused with the right code, and that a baseline of another run is refused. The published validator checks the stage
   passports, and must reject one that shows admission or belongs to a stage that did not run.
+- `tests/robot_docs.rs` runs every example again, compares `ROBOT_DOCS.md` with a new page and checks each result against
+  its verb's schema. It does the same for five answers that no example shows. It plants a missing section, an old
+  example, a renamed field, a field of the wrong type and a refusal code of another verb. `tests/compare.rs` checks the
+  schemas on 6,000 comparisons.
 
 The first two show that the wrapper passes inputs and records through faithfully. They say nothing about whether a model
 describes a real material.

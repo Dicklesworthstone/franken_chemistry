@@ -1,0 +1,95 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/durability-screen.schema.json",
+ "title": "fchem durability screen",
+ "type": "object",
+ "properties": {"command": {"const": ["durability", "screen"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-DUR-BELOW-TESTED-T", "FCHEM-DUR-SERVICE-LIFE", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {
+      "type": "object",
+      "required": [
+       "schema", "task", "question", "horizon", "screen", "plan_source", "steps", "contingencies",
+       "still_open"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.durability-screen.v1"},
+       "task": {"type": "string"},
+       "question": {"type": "string"},
+       "horizon": {"type": "string"},
+       "screen": {"const": "refused"},
+       "plan_source": {"type": "string"},
+       "steps": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["measure", "protocols", "cost", "cost_basis"],
+         "properties": {
+          "measure": {"type": "string"},
+          "protocols": {"type": "array", "items": {"type": "string"}},
+          "cost": {
+           "type": ["object", "null"],
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+          },
+          "cost_basis": {"type": "string"}
+         }
+        }
+       },
+       "contingencies": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["after", "if_observed", "then"],
+         "properties": {"after": {"type": "string"}, "if_observed": {"type": "string"}, "then": {"type": "string"}}
+        }
+       },
+       "still_open": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": ["schema", "task", "question", "horizon", "screen", "limitations"],
+      "properties": {
+       "schema": {"const": "fchem.durability-screen.v1"},
+       "task": {"type": "string"},
+       "question": {"type": "string"},
+       "horizon": {"type": "string"},
+       "screen": {"const": "clear"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

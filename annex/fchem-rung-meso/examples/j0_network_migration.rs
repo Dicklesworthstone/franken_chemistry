@@ -4,16 +4,16 @@
 //! The conversion support and ideal film geometry are explicit synthetic
 //! premises; the recipe's recorded processing route is retained, not simulated.
 
+use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-mod bound_pu;
+#[path = "../../../crates/fchem-formulation/examples/recipe/report.rs"]
+mod recipe_report;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, formulation_error, string, strings, take};
 use bound_pu::pu::{origin, quantity};
-use bound_pu::recipe_file::report as recipe_report;
 use bound_pu::set_once;
 use fchem_claim::slot::{
     AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame, SlotSemantics,

@@ -1,7 +1,5 @@
 //! A bound checkpoint retains its original next-melt inventory through continuation.
-#[allow(dead_code)]
-#[path = "../examples/foam_recharge/fixture.rs"]
-mod fixture;
+use fchem_rung_meso::cli::pcm_fixture as fixture;
 
 use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval};

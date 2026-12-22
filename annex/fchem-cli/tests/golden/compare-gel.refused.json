@@ -1,0 +1,2 @@
+{"args":["compare","gel","--no-such-flag"],"claim_class":"Refused","blake3":"c58c652b36beace7fc7a05b1b5eb09ae54c08d6789503e7b25143a4c3f859cb7"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem compare gel A.toml B.toml --functionality [A:|B:]SLOT=F ... [--water-network bifunctional-linker] [--shared SLOT | --shared SLOT_A=SLOT_B]...","proposed":true,"what":"compare takes two recipe files"}}

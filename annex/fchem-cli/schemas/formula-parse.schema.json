@@ -1,0 +1,74 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/formula-parse.schema.json",
+ "title": "fchem formula parse",
+ "type": "object",
+ "properties": {"command": {"const": ["formula", "parse"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "canonical", "atoms", "charge", "scope", "authority", "colour", "grants",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.formula.v1"},
+       "ok": {"type": "boolean"},
+       "canonical": {"type": "string"},
+       "atoms": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "symbol": {"type": ["string", "null"]},
+          "isotope": {
+           "description": "null in every recorded answer",
+           "type": ["object", "array", "string", "number", "boolean", "null"]
+          },
+          "count": {"type": ["string", "null"]}
+         }
+        }
+       },
+       "charge": {"type": "string"},
+       "scope": {"type": "string"},
+       "authority": {"type": "string"},
+       "colour": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "grants": {"type": "array"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -45,7 +45,10 @@ fn refused(document: &str, reason: &str) -> String {
 
 fn identity<'a>(record: &'a str, prefix: &str) -> &'a str {
     let remainder = record.split_once(prefix).expect("identity field present").1;
-    remainder.split_once('"').expect("complete ASCII identity").0
+    remainder
+        .split_once('"')
+        .expect("complete ASCII identity")
+        .0
 }
 
 #[test]
@@ -97,7 +100,10 @@ fn an_additional_measurement_or_exclusion_changes_the_bound_and_verdict() {
     assert!(record.contains("\"squared\":[\"1/2\",\"1/2\"]"));
     assert!(record.contains("\"positive_gel\":\"NoMember\""));
     assert!(record.contains("\"population_id\":\"tetrol\",\"source\":\"sourced tetrol absence\""));
-    assert!(record.contains("synthetic tetrol state"), "the original support is retained");
+    assert!(
+        record.contains("synthetic tetrol state"),
+        "the original support is retained"
+    );
 }
 
 #[test]
@@ -114,7 +120,10 @@ fn contradictory_moments_refuse_without_widening_or_partial_output() {
 #[test]
 fn zero_group_denominators_refuse_but_jointly_declared_exclusions_can_resolve_them() {
     let document = DOCUMENT
-        .replace("population | a | diol | 2000 | 2", "population | a | diol | 2000 | 0")
+        .replace(
+            "population | a | diol | 2000 | 2",
+            "population | a | diol | 2000 | 0",
+        )
         .lines()
         .filter(|line| !line.starts_with("moment | a | number-functionality |"))
         .collect::<Vec<_>>()
@@ -147,7 +156,10 @@ fn document_identity_tracks_authored_provenance_outside_core_model_identity() {
     let document_id = identity(&baseline, "\"document_id\":\"");
     assert!(document_id.starts_with("fchem:ambiguity-gel-document:"));
     for changed in [
-        DOCUMENT.replace("synthetic diol state", "independently documented diol state"),
+        DOCUMENT.replace(
+            "synthetic diol state",
+            "independently documented diol state",
+        ),
         DOCUMENT.replace(
             "| illustrative | exact synthetic number-average molar mass",
             "| measurement | exact synthetic number-average molar mass",
@@ -166,13 +178,26 @@ fn document_identity_tracks_authored_provenance_outside_core_model_identity() {
 #[test]
 fn missing_or_duplicate_required_declarations_and_unknown_rows_refuse() {
     for prefix in [
-        "schema |", "run |", "family | a |", "architecture | a |", "support | a |",
-        "group-ratio |", "family-product |", "conversion |",
+        "schema |",
+        "run |",
+        "family | a |",
+        "architecture | a |",
+        "support | a |",
+        "group-ratio |",
+        "family-product |",
+        "conversion |",
     ] {
-        let row = DOCUMENT.lines().find(|line| line.starts_with(prefix)).unwrap();
+        let row = DOCUMENT
+            .lines()
+            .find(|line| line.starts_with(prefix))
+            .unwrap();
         refused(&format!("{DOCUMENT}\n{row}\n"), "duplicate");
         if prefix != "conversion |" {
-            let missing = DOCUMENT.lines().filter(|line| *line != row).collect::<Vec<_>>().join("\n");
+            let missing = DOCUMENT
+                .lines()
+                .filter(|line| *line != row)
+                .collect::<Vec<_>>()
+                .join("\n");
             let expected = match prefix {
                 "family | a |" | "architecture | a |" | "support | a |" => "family a needs",
                 "schema |" => "missing schema declaration",
@@ -181,18 +206,47 @@ fn missing_or_duplicate_required_declarations_and_unknown_rows_refuse() {
             refused(&missing, expected);
         }
     }
-    refused(&format!("{DOCUMENT}\nfitted-distribution | lognormal\n"), "unknown authored ambiguity row");
-    refused(&DOCUMENT.replace("family-product | independent-cartesian", "family-product | inferred"), "independent-cartesian");
-    refused(&format!("{DOCUMENT}\nexclude | a | not-a-population | unknown state\n"), "unknown population");
-    refused(&format!("{DOCUMENT}\nfamily | c | third family | unsupported family\n"), "family must be a or b");
+    refused(
+        &format!("{DOCUMENT}\nfitted-distribution | lognormal\n"),
+        "unknown authored ambiguity row",
+    );
+    refused(
+        &DOCUMENT.replace(
+            "family-product | independent-cartesian",
+            "family-product | inferred",
+        ),
+        "independent-cartesian",
+    );
+    refused(
+        &format!("{DOCUMENT}\nexclude | a | not-a-population | unknown state\n"),
+        "unknown population",
+    );
+    refused(
+        &format!("{DOCUMENT}\nfamily | c | third family | unsupported family\n"),
+        "family must be a or b",
+    );
 }
 
 #[test]
 fn duplicate_population_coordinates_ids_and_constraint_ids_refuse() {
-    refused(&format!("{DOCUMENT}\npopulation | a | another-triol | 2000 | 3 | duplicate coordinate\n"), "duplicate joint");
-    refused(&format!("{DOCUMENT}\npopulation | a | triol | 2500 | 3 | duplicate identifier\n"), "duplicate population identifier");
-    refused(&format!("{DOCUMENT}\nmoment | a | number-mass | mn | 2000 | 2000 | measurement | repeated identifier\n"), "duplicate moment identifier");
-    refused(&format!("{DOCUMENT}\nexclude | a | tetrol | first\nexclude | a | tetrol | second\n"), "duplicate exclusion identifier");
+    refused(
+        &format!("{DOCUMENT}\npopulation | a | another-triol | 2000 | 3 | duplicate coordinate\n"),
+        "duplicate joint",
+    );
+    refused(
+        &format!("{DOCUMENT}\npopulation | a | triol | 2500 | 3 | duplicate identifier\n"),
+        "duplicate population identifier",
+    );
+    refused(
+        &format!(
+            "{DOCUMENT}\nmoment | a | number-mass | mn | 2000 | 2000 | measurement | repeated identifier\n"
+        ),
+        "duplicate moment identifier",
+    );
+    refused(
+        &format!("{DOCUMENT}\nexclude | a | tetrol | first\nexclude | a | tetrol | second\n"),
+        "duplicate exclusion identifier",
+    );
 }
 
 #[test]
@@ -201,14 +255,44 @@ fn numeric_and_schema_errors_never_select_defaults() {
         let document = DOCUMENT.replace("group-ratio | 1 |", &format!("group-ratio | {token} |"));
         refused(&document, "FCHEM-");
     }
-    refused(&DOCUMENT.replace("group-ratio | 1 |", "group-ratio | 0 |"), "must be positive");
-    refused(&DOCUMENT.replace("group-ratio | 1 |", "group-ratio | 2 |"), "stoichiometric interval");
-    refused(&DOCUMENT.replace("conversion | 7/10 |", "conversion | 11/10 |"), "must lie in [0,1]");
-    refused(&DOCUMENT.replace("group-ratio | 1 | illustrative", "group-ratio | 1 | command"), "quantity kind");
-    refused(&DOCUMENT.replace("fchem.ambiguity-gel.input.v1", "fchem.ambiguity-gel.input.v2"), "unsupported authored ambiguity schema");
+    refused(
+        &DOCUMENT.replace("group-ratio | 1 |", "group-ratio | 0 |"),
+        "must be positive",
+    );
+    refused(
+        &DOCUMENT.replace("group-ratio | 1 |", "group-ratio | 2 |"),
+        "stoichiometric interval",
+    );
+    refused(
+        &DOCUMENT.replace("conversion | 7/10 |", "conversion | 11/10 |"),
+        "must lie in [0,1]",
+    );
+    refused(
+        &DOCUMENT.replace(
+            "group-ratio | 1 | illustrative",
+            "group-ratio | 1 | command",
+        ),
+        "quantity kind",
+    );
+    refused(
+        &DOCUMENT.replace(
+            "fchem.ambiguity-gel.input.v1",
+            "fchem.ambiguity-gel.input.v2",
+        ),
+        "unsupported authored ambiguity schema",
+    );
     // A support interval is not an exact conversion or fixed group ratio.
-    refused(&DOCUMENT.replace("conversion | 7/10 |", "conversion | 1/2 | 3/4 |"), "requires 4 nonempty fields");
-    for row in ["population", "moment | a", "architecture", "support | a", "group-ratio"] {
+    refused(
+        &DOCUMENT.replace("conversion | 7/10 |", "conversion | 1/2 | 3/4 |"),
+        "requires 4 nonempty fields",
+    );
+    for row in [
+        "population",
+        "moment | a",
+        "architecture",
+        "support | a",
+        "group-ratio",
+    ] {
         refused(&format!("{DOCUMENT}\n{row}\n"), "FCHEM-");
     }
 }
@@ -217,22 +301,36 @@ fn numeric_and_schema_errors_never_select_defaults() {
 fn bounded_intake_refuses_excess_work_and_text_before_solving() {
     let mut too_many = DOCUMENT.to_owned();
     for index in 0..6 {
-        too_many.push_str(&format!("population | a | extra-{index} | {} | 3 | additional authored state\n", 3000 + index));
+        too_many.push_str(&format!(
+            "population | a | extra-{index} | {} | 3 | additional authored state\n",
+            3000 + index
+        ));
     }
     refused(&too_many, "at most eight authored populations");
     let too_many_lines = format!("{}\n{DOCUMENT}", "# comment\n".repeat(513));
     refused(&too_many_lines, "512 lines");
-    refused(&format!("{DOCUMENT}\n#{}", "x".repeat(2049)), "2048 bytes per line");
-    refused(&DOCUMENT.replace("authored A-family control", &"x".repeat(513)), "1..=512 bytes");
+    refused(
+        &format!("{DOCUMENT}\n#{}", "x".repeat(2049)),
+        "2048 bytes per line",
+    );
+    refused(
+        &DOCUMENT.replace("authored A-family control", &"x".repeat(513)),
+        "1..=512 bytes",
+    );
     refused(&"x".repeat(65_537), "64 KiB");
 
     // Eight moments plus five distinct exclusions exceeds the combined record
     // cap even though each individual table is inside its own bound.
     let mut combined = DOCUMENT.to_owned();
     for index in 0..5 {
-        combined.push_str(&format!("population | a | extra-{index} | {} | 3 | extra finite state\n", 3000 + index));
+        combined.push_str(&format!(
+            "population | a | extra-{index} | {} | 3 | extra finite state\n",
+            3000 + index
+        ));
         combined.push_str(&format!("moment | a | extra-moment-{index} | mn | 2000 | 5000 | measurement | independent loose mass bound\n"));
-        combined.push_str(&format!("exclude | a | extra-{index} | independently excluded state\n"));
+        combined.push_str(&format!(
+            "exclude | a | extra-{index} | independently excluded state\n"
+        ));
     }
     refused(&combined, "twelve combined moment and exclusion records");
 }
@@ -246,10 +344,7 @@ fn file_and_reader_paths_share_the_authored_solver_and_bounded_utf8_reads() {
     let reader = command::execute_reader(Cursor::new(DOCUMENT.as_bytes()));
     assert_eq!(reader.output, document.output);
 
-    for (bytes, reason) in [
-        (vec![b'x'; 65_537], "64 KiB"),
-        (vec![0xff], "UTF-8"),
-    ] {
+    for (bytes, reason) in [(vec![b'x'; 65_537], "64 KiB"), (vec![0xff], "UTF-8")] {
         let result = command::execute_reader(Cursor::new(bytes));
         assert_eq!(result.exit_code, 2, "{}", result.output);
         assert_eq!(result.output.lines().count(), 1);
@@ -268,7 +363,11 @@ fn file_and_reader_paths_share_the_authored_solver_and_bounded_utf8_reads() {
 
 #[test]
 fn optional_query_and_help_preserve_the_existing_synthetic_entrypoint() {
-    let no_query = DOCUMENT.lines().filter(|line| !line.starts_with("conversion |")).collect::<Vec<_>>().join("\n");
+    let no_query = DOCUMENT
+        .lines()
+        .filter(|line| !line.starts_with("conversion |"))
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(success(&no_query).contains("\"query\":null"));
     let synthetic = command::execute(&words(&["--conversion", "7/10"]));
     assert_eq!(synthetic.exit_code, 0, "{}", synthetic.output);

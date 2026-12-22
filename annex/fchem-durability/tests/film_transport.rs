@@ -1,8 +1,6 @@
 //! Exact chemistry precedes a separately reported passive molar transient.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_ledger.rs"]
-mod ledger_command;
+use fchem_durability::cli::migrant_ledger as ledger_command;
 
 use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
 use fchem_durability::{

@@ -4,6 +4,12 @@
 //! `docs/delivery/FW-51/compare_oracle.py` shares no code with fchem. The tests need `python3`.
 #![forbid(unsafe_code)]
 
+#[allow(
+    dead_code,
+    reason = "these tests call the library and need only the validator"
+)]
+#[path = "run/mod.rs"]
+mod binary;
 mod common;
 
 use std::collections::BTreeMap;
@@ -13,8 +19,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
+use binary::assert_valid;
 use fchem_cli::json::{self, Value};
 use fchem_elements::Rational;
+use fchem_elements::codec::document_hash;
 
 /// One ingredient's stated range, e.g. `["108", "116"]`.
 type Span = [String; 2];
@@ -103,9 +111,12 @@ fn parsed(line: &str) -> Value {
     Value::parse(line.trim_end()).unwrap_or_else(|e| panic!("{e}: {line}"))
 }
 
+/// The exit code and the envelope, which must fit the verb's schema.
 fn fchem(args: &[&str]) -> (u8, Value) {
     let reply = run(args);
-    (reply.exit, parsed(&reply.stdout))
+    let envelope = parsed(&reply.stdout);
+    assert_valid(&[reply.stdout]);
+    (reply.exit, envelope)
 }
 
 fn text<'a>(envelope: &'a Value, path: &str) -> &'a str {
@@ -784,6 +795,7 @@ fn random_pairs(seed: u64) {
     let mut revision = None;
     for _ in 0..PAIRS / AT_ONCE {
         let mut cases = String::new();
+        let mut lines = Vec::new();
         let mut miscounted = [None, None];
         for place in 0..AT_ONCE {
             // The stated ranges belong to the ingredient, so both recipes quote the same ones.
@@ -851,6 +863,7 @@ fn random_pairs(seed: u64) {
 
             *seen.entry(partly.verdict().to_owned()).or_default() += 1;
             cases.push_str(&partly.case(&a, &b, &some));
+            lines.extend([&apart, &partly, &one_lot].map(|c| format!("{}\n", c.line)));
             if one_lot.separated() && !apart.separated() {
                 // Planted: separate lots counted as one, and one lot counted as separate.
                 miscounted = [
@@ -866,6 +879,7 @@ fn random_pairs(seed: u64) {
                     .map(str::to_owned);
             }
         }
+        assert_valid(&lines);
         // The search tries corners, inside points and every settling claim, and rejects a verdict it can contradict.
         let (ok, said) = oracle(&cases);
         assert!(ok, "seed {seed:#x}: {said}");
@@ -1034,6 +1048,13 @@ fn polyester_exact_ranges(draw: &mut Draw) -> Vec<Span> {
 }
 
 fn polyester_recipe(draw: &mut Draw, ranges: &[Span]) -> String {
+    let (polyester, extender) = (92 + draw.below(6), tenths(45 + draw.below(6)));
+    let (water, iso) = (tenths(draw.below(3)), tenths(570 + draw.below(60)));
+    polyester_text(ranges, [&polyester.to_string(), &extender, &water, &iso])
+}
+
+/// The same with stated masses.
+fn polyester_text(ranges: &[Span], [polyester, extender, water, iso]: [&str; 4]) -> String {
     let [
         [oh, oh_hi],
         [acid, acid_hi],
@@ -1048,8 +1069,6 @@ fn polyester_recipe(draw: &mut Draw, ranges: &[Span]) -> String {
     } else {
         format!("[{weight}, {weight_hi}], eq_weight_nominal = {weight}")
     };
-    let (polyester, extender) = (92 + draw.below(6), tenths(45 + draw.below(6)));
-    let (water, iso) = (tenths(draw.below(3)), tenths(570 + draw.below(60)));
     let grades = ["polyester", "extender", "iso"].map(grade);
     format!(
         r#"schema = "fchem.recipe.v1"
@@ -1380,6 +1399,51 @@ fn the_separate_search_rejects_planted_errors() {
     }
 }
 
+/// The line that FW-51.10 asks for: which recipes, which lots they share, the difference and the verdict.
+fn log_comparison(envelope: &Value, files: [&str; 2], elapsed_ms: u128) {
+    let [a, b] = files.map(|file| {
+        let digest = document_hash(std::fs::read(file).unwrap());
+        format!("\"b3:{}\"", digest.to_hex())
+    });
+    // Gel points are square roots, so they have no exact difference. A sol fraction has decimal bounds.
+    let end = |exact: &str, decimal: &str| {
+        let bound = |name| envelope.at(&format!("payload.difference.bounds.{name}"));
+        bound(exact)
+            .or_else(|| bound(decimal))
+            .and_then(Value::as_str)
+    };
+    let difference = match (end("exact_lo", "lo"), end("exact_hi", "hi")) {
+        (Some(lo), Some(hi)) => json::strings(&[lo, hi]),
+        _ => "null".to_owned(),
+    };
+    let pairs = envelope.at("payload.shared_lots").and_then(Value::as_array);
+    let pairs: Vec<String> = pairs
+        .unwrap()
+        .iter()
+        .map(|pair| format!("{}={}", text(pair, "A"), text(pair, "B")))
+        .collect();
+    let pairs: Vec<&str> = pairs.iter().map(String::as_str).collect();
+    common::Line {
+        bead: "FW-51.10",
+        stage: "compare",
+        detail: format!(
+            "\"quantity\":{},\"verdict\":{},\"difference\":{difference},\"shared\":{}",
+            json::string(text(envelope, "payload.quantity")),
+            json::string(text(envelope, "payload.verdict")),
+            json::strings(&pairs)
+        ),
+        inputs: format!(
+            "{{\"a\":{a},\"arguments\":{},\"b\":{b}}}",
+            json::string(text(envelope, "inputs_blake3"))
+        ),
+        outcome: "PASS",
+        refusal: None,
+        git_rev: envelope.at("git_rev").and_then(Value::as_str),
+        elapsed_ms,
+    }
+    .print();
+}
+
 /// The program itself, on the worked case and on the two coating recipes from the documentation.
 #[test]
 fn the_program_prints_the_same_answers() {
@@ -1390,16 +1454,26 @@ fn the_program_prints_the_same_answers() {
     let b = save(&dir, "b.toml", &worked("41"));
     let coating = file("crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml");
     let other = file("annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml");
-    let runs = [
-        (&a, &b, None, "not_separated"),
-        (&a, &b, Some("iso"), "A_higher"),
-        (&coating, &other, None, "not_separated"),
+    let network = [
+        "--functionality",
+        "polyester_diol=2",
+        "--functionality",
+        "triol=3",
+        "--functionality",
+        "hdi_trimer=3",
+        "--water-network",
+        "bifunctional-linker",
     ];
-    for (a, b, shared, verdict) in runs {
-        let mut args = vec!["compare", "index", a, b];
-        if let Some(slot) = shared {
-            args.extend(["--shared", slot]);
-        }
+    let cured = [&network[..], &["--conversion", "0.95,0.99"]].concat();
+    let runs: [(&str, &str, &str, &[&str], &str); 5] = [
+        ("index", &a, &b, &[], "not_separated"),
+        ("index", &a, &b, &["--shared", "iso"], "A_higher"),
+        ("index", &coating, &other, &[], "not_separated"),
+        ("gel", &coating, &other, &network, "not_separated"),
+        ("sol", &coating, &other, &cured, "not_separated"),
+    ];
+    for (quantity, a, b, options, verdict) in runs {
+        let args = [&["compare", quantity, a, b][..], options].concat();
         let started = Instant::now();
         let out = Command::new(env!("CARGO_BIN_EXE_fchem"))
             .args(&args)
@@ -1412,24 +1486,455 @@ fn the_program_prints_the_same_answers() {
         assert_eq!(text(&envelope, "payload.verdict"), verdict, "{args:?}");
         let in_process = parsed(&run(&args).stdout);
         assert_eq!(envelope.at("payload"), in_process.at("payload"), "{args:?}");
-        let bound = |end: &str| text(&envelope, &format!("payload.difference.bounds.{end}"));
-        common::Line {
-            bead: "FW-51.11",
-            stage: "compare-e2e",
-            detail: format!(
-                "\"verdict\":{},\"difference\":{}",
-                json::string(verdict),
-                json::strings(&[bound("exact_lo"), bound("exact_hi")])
+        log_comparison(&envelope, [a, b], elapsed_ms);
+    }
+}
+
+/// Functionality of the slots that [`Masses`] writes, and water as a linker.
+const COATING: [&str; 8] = [
+    "--functionality",
+    "diol=2",
+    "--functionality",
+    "triol=3",
+    "--functionality",
+    "iso=3",
+    "--water-network",
+    "bifunctional-linker",
+];
+
+/// A sol comparison of two files, and the case the Python search needs to judge it.
+fn sol(a: &str, b: &str, shared: &[&str], conversion: &str, same: bool) -> (Value, String) {
+    let groups = ["diol=2", "triol=3", "iso=3"];
+    sol_of(groups, a, b, shared, conversion, same)
+}
+
+/// The same for any three reactive slots.
+fn sol_of(
+    groups: [&str; 3],
+    a: &str,
+    b: &str,
+    shared: &[&str],
+    conversion: &str,
+    same: bool,
+) -> (Value, String) {
+    let mut options = vec!["--water-network", "bifunctional-linker"];
+    for group in groups {
+        options.extend(["--functionality", group]);
+    }
+    options.extend(["--conversion", conversion]);
+    if same {
+        options.push("--same-conversion");
+    }
+    for slot in shared {
+        options.extend(["--shared", slot]);
+    }
+    let started = Instant::now();
+    let line = json_of(&["compare", "sol", a, b], &options);
+    log_comparison(&parsed(&line), [a, b], started.elapsed().as_millis());
+    let told = format!(
+        "\"groups\":{},\"conversion\":[{}],\"same_conversion\":{same}",
+        json::strings(&groups),
+        json::string(conversion)
+    );
+    let case = case_line(a, b, shared, &told, &line);
+    (parsed(&line), case)
+}
+
+/// A coating with `iso_tenths` of isocyanate, in a batch of `times` the usual size.
+fn coating(dir: &Path, iso_tenths: u64, times: u64) -> String {
+    let masses = Masses {
+        diol: 72 * times,
+        triol: 10 * times,
+        water_tenths: times,
+        iso_tenths: iso_tenths * times,
+    };
+    let name = format!("iso-{iso_tenths}-times-{times}.toml");
+    masses.save(dir, &name, [[1100, 1130], [3250, 3350], [215, 221]])
+}
+
+/// Two coatings on either side of index 1: 40 g of isocyanate against 43 g.
+fn two_indices(dir: &Path) -> [String; 2] {
+    [400, 430].map(|iso_tenths| coating(dir, iso_tenths, 1))
+}
+
+/// Two coatings that lack isocyanate at every stated assay, so the one with more of it leaves less sol.
+fn two_lean(dir: &Path) -> [String; 2] {
+    [370, 380].map(|iso_tenths| coating(dir, iso_tenths, 1))
+}
+
+#[test]
+fn sol_order_depends_on_what_the_batches_share() {
+    let dir = scratch("sol-shared");
+    let [lean, rich] = two_lean(&dir);
+    let cure = "0.94,0.97";
+    let (together, honest) = sol(&lean, &rich, &LOTS, cure, true);
+    let said = text(&together, "payload.verdict");
+    assert_eq!(said, "A_higher", "{together:?}");
+    assert_eq!(
+        together.at("payload.ranges_overlap"),
+        Some(&Value::Bool(true))
+    );
+    assert!(text(&together, "payload.answer").contains("never happens in one pair"));
+    let (swapped, back) = sol(&rich, &lean, &LOTS, cure, true);
+    assert_ne!(text(&swapped, "payload.verdict"), said);
+    let (apart, open) = sol(&lean, &rich, &[], cure, false);
+    assert_eq!(text(&apart, "payload.verdict"), "not_separated");
+    assert_eq!(
+        text(&apart, "payload.if_one_lot_each.options"),
+        "--shared diol --shared iso --shared triol"
+    );
+    let (ok, judged) = oracle(&[honest.as_str(), &back, &open].concat());
+    assert!(ok, "{judged}");
+
+    // The search must notice an answer that is wrong.
+    let flipped = honest.replacen("\"verdict\":\"A_higher\"", "\"verdict\":\"B_higher\"", 1);
+    let settled = open.replacen(
+        "\"verdict\":\"not_separated\"",
+        "\"verdict\":\"A_higher\"",
+        1,
+    );
+    let hi = text(&apart, "payload.ranges.A.hi");
+    let narrowed = open.replacen(&format!("\"hi\":\"{hi}\""), "\"hi\":\"0.0001\"", 1);
+    for planted in [flipped, settled, narrowed] {
+        assert!(planted != honest && planted != open);
+        let (ok, judged) = oracle(&planted);
+        assert!(!ok, "a planted error passed: {judged}");
+    }
+}
+
+/// The sol fraction is least at index 1. With a coating on either side of it, the order depends on the isocyanate's
+/// assay even if both batches share every lot.
+#[test]
+fn sharing_every_lot_does_not_settle_the_order_across_index_one() {
+    let dir = scratch("sol-across");
+    let [lean, rich] = two_indices(&dir);
+    let (open, case) = sol(&lean, &rich, &LOTS, "0.94,0.97", true);
+    assert_eq!(text(&open, "payload.verdict"), "not_separated");
+    let advice = text(&open, "payload.advice");
+    assert!(
+        advice.starts_with("Measure A+B:iso NCO content: recipe A is higher if it is 21.6"),
+        "{advice}"
+    );
+    let (ok, judged) = oracle(&case);
+    assert!(ok, "{judged}");
+
+    // Planted error: the part where A is higher ends at 21.78 % NCO, where B can be higher by 0.0012.
+    let part = "payload.assays.0.settles_when.0";
+    assert_eq!(text(&open, &format!("{part}.higher")), "A");
+    let limit = text(&open, &format!("{part}.range.exact_hi"));
+    let planted = case.replacen(
+        &format!("\"exact_hi\":\"{limit}\""),
+        "\"exact_hi\":\"1089/50\"",
+        1,
+    );
+    assert_ne!(planted, case);
+    let (ok, judged) = oracle(&planted);
+    assert!(
+        !ok && judged.contains("does not settle it for A"),
+        "a planted error passed: {judged}"
+    );
+}
+
+/// Below the gel point both sol fractions are 1, and an exact conversion there answers the question.
+#[test]
+fn a_conversion_that_leaves_both_ungelled_settles_a_tie() {
+    let dir = scratch("sol-tie");
+    let [a, b] = [400, 402].map(|iso_tenths| coating(&dir, iso_tenths, 1));
+    let (open, case) = sol(&a, &b, &[], "0.5,0.9", true);
+    assert_eq!(text(&open, "payload.verdict"), "not_separated");
+    let (ok, judged) = oracle(&case);
+    assert!(ok, "{judged}");
+    let advice = text(&open, "payload.advice");
+    assert!(
+        advice.starts_with("Measure A+B:conversion: both are the same if it is 0."),
+        "{advice}"
+    );
+    let first = "payload.assays.0";
+    assert_eq!(text(&open, &format!("{first}.assay")), "A+B:conversion");
+    let part = format!("{first}.settles_when.0");
+    assert_eq!(text(&open, &format!("{part}.higher")), "neither");
+    let limit = text(&open, &format!("{part}.range.exact_hi"));
+    let (measured, _) = sol(&a, &b, &[], &format!("{limit},{limit}"), true);
+    assert_eq!(text(&measured, "payload.verdict"), "equal");
+
+    // The search must notice a tie that is hidden, and one that is claimed for the whole range.
+    let hidden = case
+        .replacen("\"could_settle\":true", "\"could_settle\":false", 1)
+        .replacen(
+            &format!(
+                "\"open_share_of_range\":\"{}\"",
+                text(&open, &format!("{first}.open_share_of_range"))
             ),
-            inputs: format!(
-                "{{\"arguments\":{}}}",
-                json::string(text(&envelope, "inputs_blake3"))
-            ),
-            outcome: "PASS",
-            refusal: None,
-            git_rev: envelope.at("git_rev").and_then(Value::as_str),
-            elapsed_ms,
+            "\"open_share_of_range\":\"0.0000\"",
+            1,
+        );
+    let claimed = case.replacen(
+        &format!("\"exact_hi\":\"{limit}\""),
+        "\"exact_hi\":\"9/10\"",
+        1,
+    );
+    for planted in [hidden, claimed] {
+        assert_ne!(planted, case);
+        let (ok, judged) = oracle(&planted);
+        assert!(
+            !ok && judged.contains("settle it"),
+            "a planted error passed: {judged}"
+        );
+    }
+}
+
+#[test]
+fn one_recipe_in_two_batch_sizes_is_equal() {
+    let dir = scratch("sol-batch");
+    let [small, large] = [1, 2].map(|times| coating(&dir, 400, times));
+    let mut cases = String::new();
+    for cure in ["0.95,0.95", "0.94,0.97"] {
+        let (same, case) = sol(&small, &large, &LOTS, cure, true);
+        assert_eq!(text(&same, "payload.verdict"), "equal", "{same:?}");
+        assert_eq!(text(&same, "payload.difference.bounds.lo"), "0.0000");
+        assert_eq!(text(&same, "payload.difference.bounds.hi"), "0.0000");
+        cases.push_str(&case);
+        // Planted error: the batch size counts, so the question stays open.
+        let planted = case.replacen("\"verdict\":\"equal\"", "\"verdict\":\"undecided\"", 1);
+        assert_ne!(planted, case);
+        let (ok, judged) = oracle(&planted);
+        assert!(
+            !ok && judged.contains("both files hold one recipe"),
+            "a planted error passed: {judged}"
+        );
+    }
+    let (ok, judged) = oracle(&cases);
+    assert!(ok, "{judged}");
+}
+
+#[test]
+fn a_measurement_in_the_stated_part_settles_the_sol_question() {
+    let dir = scratch("sol-advice");
+    let [lean, rich] = two_lean(&dir);
+    // One lot of everything, but each batch was cured on its own.
+    let (open, _) = sol(&lean, &rich, &LOTS, "0.94,0.97", false);
+    assert_eq!(text(&open, "payload.verdict"), "not_separated");
+    let assays = open.at("payload.assays").and_then(Value::as_array).unwrap();
+    let mut followed = 0;
+    for assay in assays {
+        let name = text(assay, "assay");
+        let Some(side) = name.strip_suffix(":conversion") else {
+            continue;
+        };
+        for part in assay.at("settles_when").and_then(Value::as_array).unwrap() {
+            for end in ["range.exact_lo", "range.exact_hi"] {
+                let value = text(part, end);
+                let measured = format!("{side}:{value},{value}");
+                let other = if side == "A" { "B" } else { "A" };
+                let rest = format!("{other}:0.94,0.97");
+                let mut args = vec!["compare", "sol", &lean, &rich];
+                args.extend(COATING);
+                args.extend(["--conversion", &measured, "--conversion", &rest]);
+                for slot in LOTS {
+                    args.extend(["--shared", slot]);
+                }
+                let after = answer(&args);
+                let expected = format!("{}_higher", text(part, "higher"));
+                assert_eq!(text(&after, "payload.verdict"), expected, "{measured}");
+                followed += 1;
+            }
         }
-        .print();
+    }
+    assert!(followed > 0, "no conversion could settle it: {open:?}");
+}
+
+#[test]
+fn sol_agrees_with_the_separate_search_on_random_pairs() {
+    let dir = scratch("sol-random");
+    let mut draw = Draw(89_146_880_592_289);
+    let mut cases = String::new();
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for index in 0..24 {
+        let ranges = [[1080, 60], [3200, 200], [212, 10]].map(|[base, wide]| {
+            let lo = base + draw.below(wide);
+            [lo, lo + draw.below(wide)]
+        });
+        let [a, b] = ["a", "b"].map(|side| {
+            Masses::random(&mut draw).save(&dir, &format!("{index}-{side}.toml"), ranges)
+        });
+        let shared: Vec<&str> = LOTS.into_iter().filter(|_| draw.below(3) > 0).collect();
+        let lo = 900 + draw.below(90);
+        let cure = format!("0.{lo},0.{}", lo + draw.below(1000 - lo));
+        let (envelope, case) = sol(&a, &b, &shared, &cure, draw.below(3) > 0);
+        *seen
+            .entry(text(&envelope, "payload.verdict").to_owned())
+            .or_default() += 1;
+        cases.push_str(&case);
+    }
+    println!("sol verdicts: {seen:?}");
+    let (ok, judged) = oracle(&cases);
+    assert!(ok, "{judged}");
+    assert!(
+        seen.contains_key("not_separated") && seen.len() > 1,
+        "{seen:?}"
+    );
+    assert!(seen.get("undecided").copied().unwrap_or(0) <= 2, "{seen:?}");
+}
+
+#[test]
+fn sol_comparisons_that_lack_a_fact_are_refused() {
+    let dir = scratch("sol-refused");
+    let [a, b] = two_indices(&dir);
+    let refused = |more: &[&str]| -> (String, String) {
+        let (exit, said) = fchem(&[&["compare", "sol", &a, &b][..], more].concat());
+        assert_ne!(exit, 0, "{more:?}");
+        (
+            text(&said, "refusal.code").to_owned(),
+            text(&said, "refusal.what").to_owned(),
+        )
+    };
+    let with = |more: &[&'static str]| [&COATING[..], more].concat();
+    let (code, what) = refused(&with(&[]));
+    assert_eq!(code, "FCHEM-ID-MISSING-AXIS");
+    assert!(what.contains("no conversion"), "{what}");
+    let (code, _) = refused(&with(&["--conversion", "A:0.9,1"]));
+    assert_eq!(code, "FCHEM-ID-MISSING-AXIS");
+    let (code, _) = refused(&with(&["--conversion", "0.95"]));
+    assert_eq!(code, "FCHEM-CLM-UNSTATED-UNCERTAINTY");
+    for impossible in ["0.95,1.01", "0,0.5"] {
+        let (_, what) = refused(&with(&["--conversion", impossible]));
+        assert!(what.contains("above 0 and not above 1"), "{what}");
+    }
+    let (_, what) = refused(&with(&["--conversion", "0.9,1", "--conversion", "B:0.8,1"]));
+    assert!(what.contains("a second range"), "{what}");
+    let two = ["--conversion", "A:0.9,1", "--conversion", "B:0.8,1"];
+    let (_, what) = refused(&with(&[&two[..], &["--same-conversion"]].concat()));
+    assert!(what.contains("one range for both"), "{what}");
+    let (_, what) = refused(&[&COATING[..6], &["--conversion", "0.9,1"]].concat());
+    assert!(what.contains("water takes part"), "{what}");
+    let (_, what) = refused(&[&COATING[2..], &["--conversion", "0.9,1"]].concat());
+    assert!(what.contains("how many groups"), "{what}");
+}
+
+#[test]
+fn ungelled_coatings_have_equal_sol_and_full_cure_leaves_the_excess() {
+    let dir = scratch("sol-ends");
+    let [lean, rich] = two_indices(&dir);
+    let (early, first) = sol(&lean, &rich, &LOTS, "0.2,0.4", true);
+    assert_eq!(text(&early, "payload.verdict"), "equal");
+    for side in ["A", "B"] {
+        for end in ["lo", "hi"] {
+            assert_eq!(
+                text(&early, &format!("payload.ranges.{side}.{end}")),
+                "1.0000"
+            );
+        }
+    }
+    let (full, second) = sol(&lean, &rich, &LOTS, "1,1", true);
+    let stated = full.at("payload.stated_as_one_value").unwrap();
+    assert!(format!("{stated:?}").contains("A+B:conversion"));
+    let (ok, judged) = oracle(&[first, second].concat());
+    assert!(ok, "{judged}");
+}
+
+/// One slot with two assays, and one whose assay is the inverse of what the search divides.
+#[test]
+fn sol_with_acids_and_an_equivalent_weight() {
+    let dir = scratch("sol-polyester");
+    let mut draw = Draw(0x5118_2026_1222);
+    let mut cases = String::new();
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for index in 0..16 {
+        let ranges = polyester_ranges(&mut draw);
+        let [a, b] = ["a", "b"].map(|side| {
+            let path = dir.join(format!("{index}-{side}.toml"));
+            std::fs::write(&path, polyester_recipe(&mut draw, &ranges)).unwrap();
+            path.to_str().unwrap().to_owned()
+        });
+        // Mostly one lot of everything, and at times a conversion known to a tenth of a percent.
+        let lots = ["polyester", "extender", "iso"];
+        let shared: Vec<&str> = lots.into_iter().filter(|_| draw.below(4) > 0).collect();
+        let lo = 900 + draw.below(80);
+        let cure = format!("0.{lo},0.{}", lo + [1, 5, 15][draw.below(3) as usize]);
+        let groups = ["polyester=2", "extender=3", "iso=3"];
+        let (envelope, case) = sol_of(groups, &a, &b, &shared, &cure, draw.below(4) > 0);
+        *seen
+            .entry(text(&envelope, "payload.verdict").to_owned())
+            .or_default() += 1;
+        cases.push_str(&case);
+    }
+    println!("sol verdicts with acids: {seen:?}");
+    let (ok, judged) = oracle(&cases);
+    assert!(ok, "{judged}");
+    assert!(
+        seen.contains_key("not_separated") && seen.len() > 1,
+        "{seen:?}"
+    );
+}
+
+/// The search divides the inverse of an equivalent weight, so the printed limits come from a conversion that can go wrong.
+/// The recipes above never depend on it. These two differ by 0.4 g of isocyanate and have a lot of extender each.
+#[test]
+fn an_exact_equivalent_weight_can_settle_the_sol_order() {
+    let dir = scratch("sol-weight");
+    let ranges = [["110", "111"], ["1", "2"], ["44", "46"], ["21.6", "21.8"]]
+        .map(|ends| ends.map(str::to_owned));
+    let [a, b] = [("a", "55"), ("b", "55.4")].map(|(name, iso)| {
+        let path = dir.join(format!("{name}.toml"));
+        std::fs::write(&path, polyester_text(&ranges, ["94", "4.8", "0.1", iso])).unwrap();
+        path.to_str().unwrap().to_owned()
+    });
+    let groups = ["polyester=2", "extender=3", "iso=3"];
+    let lots = ["polyester", "iso"];
+    let (open, case) = sol_of(groups, &a, &b, &lots, "0.95,0.95", true);
+    assert_eq!(text(&open, "payload.verdict"), "not_separated");
+    // More groups per gram of extender leave more of them without isocyanate: a low weight for A, a high one for B.
+    let assays = open.at("payload.assays").and_then(Value::as_array).unwrap();
+    for (name, end) in [("A:", "range.exact_lo"), ("B:", "range.exact_hi")] {
+        let assay = assays
+            .iter()
+            .find(|x| text(x, "assay") == format!("{name}extender equivalent weight"))
+            .unwrap_or_else(|| panic!("{open:?}"));
+        let parts = assay.at("settles_when").and_then(Value::as_array).unwrap();
+        assert_eq!(parts.len(), 1, "{assay:?}");
+        assert_eq!(text(&parts[0], "higher"), "A", "{assay:?}");
+        let limit = if end.ends_with("lo") { "44" } else { "46" };
+        assert_eq!(text(&parts[0], end), limit, "{assay:?}");
+    }
+    let (ok, judged) = oracle(&case);
+    assert!(ok, "{judged}");
+}
+
+#[test]
+fn one_recipe_against_itself_is_equal_only_if_nothing_can_differ() {
+    let dir = scratch("sol-itself");
+    let [lean, _] = two_indices(&dir);
+    let (same, first) = sol(&lean, &lean, &LOTS, "0.95,0.95", false);
+    assert_eq!(text(&same, "payload.verdict"), "equal");
+    let (lots, second) = sol(&lean, &lean, &["diol", "triol"], "0.95,0.95", false);
+    assert_eq!(text(&lots, "payload.verdict"), "not_separated");
+    let (cures, third) = sol(&lean, &lean, &LOTS, "0.95,0.96", false);
+    assert_eq!(text(&cures, "payload.verdict"), "not_separated");
+    let (ok, judged) = oracle(&[first, second, third].concat());
+    assert!(ok, "{judged}");
+}
+
+#[test]
+fn ranges_that_share_nothing_are_never_said_to_overlap_once_the_order_is_settled() {
+    let dir = scratch("sol-overlap");
+    let [lean, rich] = two_indices(&dir);
+    // Far apart, then closer together than the printed bounds are tight.
+    for conversion in [
+        ["A:0.8,0.81", "B:0.98,0.99"],
+        ["A:0.95,0.95", "B:0.95,0.95"],
+    ] {
+        let mut args = vec!["compare", "sol", &lean, &rich];
+        args.extend(COATING);
+        for range in conversion {
+            args.extend(["--conversion", range]);
+        }
+        let apart = answer(&args);
+        let separated = text(&apart, "payload.verdict").ends_with("_higher");
+        let overlap = apart.at("payload.ranges_overlap").unwrap();
+        assert_eq!(*overlap, Value::Bool(!separated), "{apart:?}");
+        assert!(
+            !text(&apart, "payload.answer").contains("separate ranges overlap"),
+            "{apart:?}"
+        );
     }
 }

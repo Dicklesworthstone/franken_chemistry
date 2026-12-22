@@ -4,7 +4,7 @@ use crate::commands as c;
 use crate::envelope::{ClaimClass, Explicits, Outcome};
 use crate::json::Value;
 use crate::passport::{self as p, Stamp};
-use crate::{compare, decide, durability, explain, journey, pack, screen};
+use crate::{compare, decide, durability, explain, journey, pack, score, screen};
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
 #[derive(Clone, Copy, Debug)]
@@ -34,6 +34,8 @@ pub struct Verb {
     pub explicits: Explicits,
     /// What the passport of a result says.
     pub stamp: Stamp,
+    /// The JSON Schema of what this verb puts into an envelope: its payload and its refusal codes.
+    pub schema: &'static str,
     pub files: &'static [FileArg],
     /// Whether a file argument may be `-`.
     pub stdin: bool,
@@ -83,6 +85,12 @@ const COMPARE_GEL: Explicits = Explicits {
     ..COMPARE
 };
 
+const COMPARE_SOL: Explicits = Explicits {
+    protocol: "the commanded masses and assays in the files, and the conversions on the command line",
+    regime: "equal reactivity, random A-B bonds, no loops; lots and conversions are separate unless declared shared",
+    ..COMPARE_GEL
+};
+
 const COMPARE_LATENT: Explicits = Explicits {
     protocol: "the commanded masses and core fractions in the files, and the DSC heats on the command line",
     regime: "every capsule survives and every core melts fully; lots are separate unless declared shared",
@@ -112,6 +120,14 @@ const CORPUS: Explicits = Explicits {
     regime: "file integrity and recorded rights",
     uncertainty: "none: digests and records either agree or do not",
     stopping_policy: "one pass over the named partitions",
+};
+
+const SCORE: Explicits = Explicits {
+    population: "the observations in the file, with one vote for each group of related ones",
+    protocol: "the method key that the forecast registered",
+    regime: "the entry that the forecast registered; the observations file states no conditions, so none are compared",
+    uncertainty: "none given: a mean over few groups can differ much from the expected score",
+    stopping_policy: "none: a sequential test of the forecasts is FW-78.07",
 };
 
 const JOURNEY: Explicits = Explicits {
@@ -199,6 +215,15 @@ const GEL_SHOWS: &[&str] = &[
     "assays",
     "witnesses",
 ];
+/// The sol fraction is compared by its difference. There is no exact ratio.
+const SOL_SHOWS: &[&str] = &[
+    "answer",
+    "advice",
+    "ranges",
+    "difference.bounds",
+    "assays",
+    "witnesses",
+];
 const LEDGER_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis.ledger";
 const TRANSPORT_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis-film.transport";
 const REQUIREMENT_FILE: &str = "data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req";
@@ -216,6 +241,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
         stamp: p::RECORD,
+        schema: include_str!("../schemas/formula-parse.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -230,6 +256,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
         stamp: p::RECORD,
+        schema: include_str!("../schemas/formula-reaction.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -244,6 +271,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
         stamp: p::RECORD,
+        schema: include_str!("../schemas/formula-balance.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -261,6 +289,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
         stamp: p::RECIPE,
+        schema: include_str!("../schemas/formulate-pu.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -275,6 +304,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
         stamp: p::RECIPE,
+        schema: include_str!("../schemas/formulate-recipe.schema.json"),
         files: &[FileArg::At(0)],
         stdin: true,
         shows: &[
@@ -295,6 +325,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
         stamp: p::RECIPE,
+        schema: include_str!("../schemas/formulate-weighed.schema.json"),
         files: &[
             FileArg::At(0),
             FileArg::At(1),
@@ -314,6 +345,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: COMPARE,
         stamp: p::COMPARE_INDEX,
+        schema: include_str!("../schemas/compare-index.schema.json"),
         files: TWO_FILES,
         stdin: false,
         shows: COMPARE_SHOWS,
@@ -331,10 +363,30 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: COMPARE_GEL,
         stamp: p::COMPARE_GEL,
+        schema: include_str!("../schemas/compare-gel.schema.json"),
         files: TWO_FILES,
         stdin: false,
         shows: GEL_SHOWS,
         run: compare::gel,
+        residuals: None,
+    },
+    Verb {
+        path: &["compare", "sol"],
+        usage: compare::SOL_USAGE,
+        summary: "Whether one recipe always leaves more uncured material, or which measurement could tell",
+        example: &[
+            RECIPE_FILE, OTHER_RECIPE_FILE, "--functionality", "polyester_diol=2", "--functionality", "triol=3",
+            "--functionality", "hdi_trimer=3", "--conversion", "0.95,0.99", "--same-conversion",
+            "--water-network", "bifunctional-linker",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: COMPARE_SOL,
+        stamp: p::COMPARE_SOL,
+        schema: include_str!("../schemas/compare-sol.schema.json"),
+        files: TWO_FILES,
+        stdin: false,
+        shows: SOL_SHOWS,
+        run: compare::sol,
         residuals: None,
     },
     Verb {
@@ -345,6 +397,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: COMPARE_LATENT,
         stamp: p::COMPARE_LATENT,
+        schema: include_str!("../schemas/compare-latent.schema.json"),
         files: TWO_FILES,
         stdin: false,
         shows: COMPARE_SHOWS,
@@ -359,6 +412,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: NETWORK,
         stamp: p::NETWORK,
+        schema: include_str!("../schemas/network.schema.json"),
         files: RECIPE_FLAG,
         stdin: false,
         shows: &[
@@ -394,6 +448,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: NETWORK,
         stamp: p::CURE_TG,
+        schema: include_str!("../schemas/network-cure-tg.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -413,6 +468,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::THERMAL,
+        schema: include_str!("../schemas/meso-thermal.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -427,6 +483,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::THERMAL,
+        schema: include_str!("../schemas/meso-foam-thermal.schema.json"),
         files: RECIPE_FLAG,
         stdin: false,
         shows: &[
@@ -467,6 +524,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::RECHARGE,
+        schema: include_str!("../schemas/meso-recharge.schema.json"),
         files: &[],
         stdin: false,
         shows: &[
@@ -489,6 +547,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::RECHARGE,
+        schema: include_str!("../schemas/meso-recharge-history.schema.json"),
         files: &[],
         stdin: false,
         shows: &[
@@ -508,6 +567,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::RECHARGE,
+        schema: include_str!("../schemas/meso-foam-recharge.schema.json"),
         files: &[
             FileArg::After("--recipe", 1),
             FileArg::After("--weighed-article", 1),
@@ -539,6 +599,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MESO,
         stamp: p::PHASE,
+        schema: include_str!("../schemas/meso-phase-stability.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -553,6 +614,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MIGRATE,
         stamp: p::MIGRATE_LEDGER,
+        schema: include_str!("../schemas/migrate-ledger.schema.json"),
         files: &[FileArg::After("--input", 1)],
         stdin: true,
         shows: &[
@@ -571,6 +633,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MIGRATE,
         stamp: p::MIGRATE,
+        schema: include_str!("../schemas/migrate-film.schema.json"),
         files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
         stdin: false,
         shows: &[
@@ -591,6 +654,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: MELTING,
         stamp: p::MELTING,
+        schema: include_str!("../schemas/screen-melting.schema.json"),
         files: &[],
         stdin: false,
         shows: &[
@@ -613,6 +677,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: TOUCH,
         stamp: p::TOUCH_CONTACT,
+        schema: include_str!("../schemas/decide-touch-contact.schema.json"),
         files: &[],
         stdin: false,
         shows: TOUCH_SHOWS,
@@ -627,6 +692,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::Estimated,
         explicits: TOUCH,
         stamp: p::TOUCH_RECHARGE,
+        schema: include_str!("../schemas/decide-touch-recharge.schema.json"),
         files: &[],
         stdin: false,
         shows: TOUCH_SHOWS,
@@ -641,6 +707,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: SCREEN,
         stamp: p::RECORD,
+        schema: include_str!("../schemas/durability-screen.schema.json"),
         files: &[FileArg::At(0), FileArg::After("--plan", 1)],
         stdin: true,
         shows: &[],
@@ -655,6 +722,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
         stamp: p::PACK,
+        schema: include_str!("../schemas/pack-inspect.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -669,6 +737,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
         stamp: p::PACK,
+        schema: include_str!("../schemas/pack-verify.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
@@ -683,10 +752,40 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
         stamp: p::PACK,
+        schema: include_str!("../schemas/pack-rights.schema.json"),
         files: &[],
         stdin: false,
         shows: &[],
         run: pack::rights,
+        residuals: None,
+    },
+    Verb {
+        path: &["score"],
+        usage: score::USAGE,
+        summary: "How well a sealed forecast and its null forecasts fit observations that arrived later",
+        example: &[
+            "annex/fchem-cli/examples/inputs/score/forecasts/synthetic__bulk-density__model.json",
+            "annex/fchem-cli/examples/inputs/score/observations.toml",
+            "annex/fchem-cli/examples/inputs/score/SEAL.toml",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: SCORE,
+        stamp: p::SCORE,
+        schema: include_str!("../schemas/score.schema.json"),
+        files: &[FileArg::At(0), FileArg::At(1), FileArg::At(2)],
+        stdin: false,
+        shows: &[
+            "label",
+            "entry_id",
+            "scores",
+            "lowest_interval_90",
+            "unit",
+            "observations",
+            "exposure",
+            "horizon",
+            "seal",
+        ],
+        run: score::score,
         residuals: None,
     },
     Verb {
@@ -697,6 +796,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: JOURNEY,
         stamp: p::JOURNEY,
+        schema: include_str!("../schemas/journey-run.schema.json"),
         files: &[],
         stdin: false,
         shows: &["journey", "profile", "verdict", "summary", "receipt.properties"],
@@ -711,6 +811,7 @@ pub const VERBS: &[Verb] = &[
         class: ClaimClass::NoClaim,
         explicits: CATALOGUE,
         stamp: p::RECORD,
+        schema: include_str!("../schemas/explain.schema.json"),
         files: &[FileArg::Receipt(0)],
         stdin: false,
         shows: &[],

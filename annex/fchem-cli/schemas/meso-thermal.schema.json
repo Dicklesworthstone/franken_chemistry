@@ -1,0 +1,733 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-thermal.schema.json",
+ "title": "fchem meso thermal",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "thermal"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-SCALE-SEPARATION", "FCHEM-RUNG-ENDPOINT", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "title": "conductivity",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "operation", "authority", "model_status", "grants", "scope", "model", "inputs",
+       "conductivity"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.thermal.v1"},
+       "ok": {"type": "boolean"},
+       "operation": {"type": "string"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "enclosure_arithmetic": {"type": ["string", "null"]},
+         "enclosure_support": {"type": ["string", "null"]}
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "properties": {
+         "phase1_k": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "phase2_k": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "phase2_volume_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "conductivity": {
+        "type": "object",
+        "properties": {
+         "wiener_series": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "hashin_shtrikman_lower": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "maxwell_phase1_continuous": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "maxwell_phase2_continuous": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "hashin_shtrikman_upper": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "wiener_parallel": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "hashin_shtrikman_enclosure": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "title": "cellular",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "operation", "authority", "model_status", "grants", "admitted", "permitted_use",
+       "scope", "model", "inputs", "relative_modulus_factor", "scaled_young"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.thermal.v1"},
+       "ok": {"type": "boolean"},
+       "operation": {"type": "string"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "admitted": {"type": "boolean"},
+       "permitted_use": {"type": "string"},
+       "scope": {"type": "string"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "topology": {"type": ["string", "null"]},
+         "factor_formula": {"type": ["string", "null"]},
+         "relative_density_domain": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "correspondence_assumption": {"type": ["string", "null"]},
+         "pneumatic_contribution": {"type": ["boolean", "null"]},
+         "enclosure_arithmetic": {"type": ["string", "null"]}
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "properties": {
+         "c1": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "c_face": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "edge_solid_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "relative_density": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "matrix_young": {
+          "type": ["object", "null"],
+          "properties": {
+           "storage": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "loss": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           }
+          }
+         }
+        }
+       },
+       "relative_modulus_factor": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["string", "null"]},
+         "hi": {"type": ["string", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "scaled_young": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "reason": {"type": ["string", "null"]},
+         "mode": {"type": ["string", "null"]},
+         "storage": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "loss": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "title": "contact",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "operation", "authority", "model_status", "grants", "scope", "admitted", "model",
+       "inputs", "properties", "contact"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.thermal.v1"},
+       "ok": {"type": "boolean"},
+       "operation": {"type": "string"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "product_prediction": {"type": ["boolean", "null"]},
+         "latent_heat_model": {"type": ["boolean", "null"]},
+         "duration_forecast": {"type": ["boolean", "null"]},
+         "heat_sign": {"type": ["string", "null"]},
+         "diffusion_length_convention": {"type": ["string", "null"]}
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "properties": {
+         "body1": {
+          "type": ["object", "null"],
+          "properties": {
+           "conductivity": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "density": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "sensible_specific_heat": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "declared_temperature_domain": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           }
+          }
+         },
+         "body2": {
+          "type": ["object", "null"],
+          "properties": {
+           "conductivity": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "density": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "sensible_specific_heat": {
+            "type": ["object", "null"],
+            "properties": {
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           },
+           "declared_temperature_domain": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           }
+          }
+         },
+         "temperature1": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "temperature2": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "time": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "properties": {
+        "type": "object",
+        "properties": {
+         "body1_effusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "body2_effusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "body1_diffusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "body2_diffusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "contact": {
+        "type": "object",
+        "properties": {
+         "contact_temperature": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "heat_flux_into_body2": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "cumulative_heat_into_body2": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "diffusion_length_body1": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "diffusion_length_body2": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "title": "properties",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "operation", "authority", "model_status", "grants", "scope", "admitted", "model",
+       "inputs", "properties"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.thermal.v1"},
+       "ok": {"type": "boolean"},
+       "operation": {"type": "string"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "independent_input_box": {"type": ["boolean", "null"]},
+         "product_prediction": {"type": ["boolean", "null"]},
+         "latent_heat_model": {"type": ["boolean", "null"]},
+         "duration_forecast": {"type": ["boolean", "null"]}
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "properties": {
+         "conductivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "density": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "sensible_specific_heat": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "declared_temperature_domain": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "properties": {
+        "type": "object",
+        "properties": {
+         "effusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "diffusivity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

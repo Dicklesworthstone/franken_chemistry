@@ -1,11 +1,16 @@
 //! One synthetic whole-article balance record shared by both recharge command paths.
 pub fn record(recipe: &str) -> String {
     use fchem_formulation::{IngredientRef, RecipeDecl};
-    let spec = RecipeDecl::from_toml(recipe).unwrap().compile().unwrap().spec;
+    let spec = RecipeDecl::from_toml(recipe)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .spec;
     let IngredientRef::PcmSubassembly { core, .. } = spec.slots()["mpcm"].ingredient() else {
         panic!("expected a capsule in the foam control");
     };
-    format!(r#"schema = "fchem.weighing.v1"
+    format!(
+        r#"schema = "fchem.weighing.v1"
 origin = "illustrative"
 formulation_id = "{}"
 programmed_total_g = "80"
@@ -46,7 +51,11 @@ branch = "melting"
 scan_rate_k_per_min = "5"
 cycle_index = "2"
 thermal_history = "second heating after full crystallization"
-"#, spec.id().display(), core.id().display(), "aa".repeat(32))
+"#,
+        spec.id().display(),
+        core.id().display(),
+        "aa".repeat(32)
+    )
 }
 
 /// Two heating scans share the same uncertain correction gain. The ratio must

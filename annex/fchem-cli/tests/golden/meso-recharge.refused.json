@@ -1,0 +1,2 @@
+{"args":["meso","recharge","--no-such-flag"],"claim_class":"Refused","blake3":"28464410fbf36c7b6851274ac64d6dfd70844801b12a46b50f78437728158b87"}
+{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown recharge option \"--no-such-flag\""}}

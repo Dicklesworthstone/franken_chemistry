@@ -1,6 +1,4 @@
-#[allow(dead_code)]
-#[path = "../examples/recharge.rs"]
-mod cli;
+use fchem_rung_meso::cli::recharge as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|v| (*v).to_owned()).collect()

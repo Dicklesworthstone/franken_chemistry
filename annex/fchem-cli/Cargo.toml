@@ -6,8 +6,8 @@ license-file.workspace = true
 repository.workspace = true
 description = "Staged fchem binary: one command line and one result envelope over the working kernels"
 
-# The commands are the kernels' own example files, compiled in by path. Their unit tests already run with their
-# crates, so neither target repeats them here. This crate's tests are all in tests/.
+# Three commands are example files of `crates/`, compiled in by path. Their unit tests run with their crates, so
+# neither target repeats them here. This crate's tests are all in tests/.
 [lib]
 test = false
 doctest = false
@@ -24,7 +24,6 @@ fchem-formula.workspace = true
 fchem-formulation.workspace = true
 fchem-molgraph.workspace = true
 fchem-packs.workspace = true
-fchem-polymer.workspace = true
 fchem-registry.workspace = true
 fchem-runtime.workspace = true
 # The journey runner. It lives behind the feature that no release build may enable, and this binary is not a release.

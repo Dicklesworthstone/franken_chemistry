@@ -1,0 +1,360 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-foam-thermal.schema.json",
+ "title": "fchem meso foam-thermal",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "foam-thermal"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-GYM-WITNESS-SCOPE", "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS", "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-SCALE-SEPARATION", "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-RUNG-ENDPOINT",
+       "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "model_status", "grants", "scope", "binding_scope", "foam",
+       "thermal_card", "selected_article", "implied_bulk_volume", "contact_inputs", "ideal_contact",
+       "observed_contact"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.foam-thermal.v1"},
+       "ok": {"type": "boolean"},
+       "authority": {"type": "string"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "binding_scope": {"type": "string"},
+       "foam": {
+        "type": "object",
+        "properties": {
+         "schema": {"type": ["string", "null"]},
+         "ok": {"type": ["boolean", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "scope": {"type": ["string", "null"]},
+         "modeled_step": {
+          "type": ["object", "null"],
+          "properties": {
+           "operation_index_zero_based": {"type": ["number", "null"]},
+           "stream": {"type": ["string", "null"]},
+           "mass_basis": {"type": ["string", "null"]},
+           "whole_batch_binding": {"type": ["object", "null"]}
+          }
+         },
+         "bound_pu": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "scope": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "design": {"type": ["object", "null"]},
+           "expected_formulation": {"type": ["string", "null"]},
+           "batch_mass_g": {"type": ["string", "null"]},
+           "slot_masses_g": {"type": ["object", "null"]},
+           "isocyanate_slot": {"type": ["string", "null"]},
+           "target_index": {"type": ["string", "null"]},
+           "acid_convention": {"type": ["string", "null"]},
+           "exclusions": {"type": ["object", "null"]},
+           "commanded_water_mass_g": {"type": ["string", "null"]},
+           "water_receipt": {"type": ["object", "null"]},
+           "supplied_isocyanate_mass_g": {"type": ["string", "null"]},
+           "required_isocyanate_mass": {"type": ["object", "null"]},
+           "supplied_index": {"type": ["object", "null"]},
+           "supplied_index_receipt": {"type": ["object", "null"]},
+           "kernel_receipts": {"type": ["array", "null"]}
+          }
+         },
+         "gas": {
+          "type": ["object", "null"],
+          "properties": {
+           "water_reaction": {"type": ["string", "null"]},
+           "loss_model": {"type": ["string", "null"]},
+           "retained_co2_fraction": {"type": ["object", "null"]},
+           "supplied_nco": {"type": ["object", "null"]},
+           "nonwater_demand": {"type": ["object", "null"]},
+           "water_extent": {"type": ["object", "null"]},
+           "generated_co2": {"type": ["object", "null"]},
+           "retained_co2": {"type": ["object", "null"]},
+           "escaped_co2": {"type": ["object", "null"]},
+           "generation_receipt": {"type": ["object", "null"]}
+          }
+         },
+         "composition": {
+          "type": ["object", "null"],
+          "properties": {
+           "basis": {"type": ["string", "null"]},
+           "capsule_slot": {"type": ["string", "null"]},
+           "feed_mass_g": {"type": ["string", "null"]},
+           "capsule_mass_g": {"type": ["string", "null"]},
+           "joint_support": {"type": ["object", "null"]},
+           "enclosure": {"type": ["object", "null"]},
+           "marginals": {"type": ["object", "null"]}
+          }
+         },
+         "latent_budget": {
+          "type": ["object", "null"],
+          "properties": {
+           "observable": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "assumptions": {"type": ["array", "null"]},
+           "core": {"type": ["object", "null"]},
+           "card": {"type": ["object", "null"]},
+           "total_batch": {"type": ["object", "null"]},
+           "per_final_mass": {"type": ["object", "null"]},
+           "point": {"type": ["object", "null"]},
+           "joint_segment": {"type": ["object", "null"]}
+          }
+         },
+         "point": {
+          "type": ["object", "null"],
+          "properties": {
+           "escaped_co2_g": {"type": ["string", "null"]},
+           "capsule_core_share": {"type": ["string", "null"]},
+           "final_mass_g": {"type": ["string", "null"]},
+           "core_mass_g": {"type": ["string", "null"]},
+           "shell_mass_g": {"type": ["string", "null"]},
+           "matrix_mass_g": {"type": ["string", "null"]},
+           "capsule_fraction": {"type": ["string", "null"]},
+           "core_fraction": {"type": ["string", "null"]},
+           "shell_fraction": {"type": ["string", "null"]},
+           "matrix_fraction": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "thermal_card": {
+        "type": "object",
+        "properties": {
+         "expected_formulation": {"type": ["string", "null"]},
+         "specimen": {"type": ["string", "null"]},
+         "property_basis": {"type": ["string", "null"]},
+         "sensible_heat_capacity": {"type": ["string", "null"]},
+         "article_point": {
+          "type": ["object", "null"],
+          "properties": {
+           "escaped_co2_g": {"type": ["string", "null"]},
+           "core_share": {"type": ["string", "null"]}
+          }
+         },
+         "body": {
+          "type": ["object", "null"],
+          "properties": {
+           "conductivity": {"type": ["object", "null"]},
+           "density": {"type": ["object", "null"]},
+           "sensible_specific_heat": {"type": ["object", "null"]},
+           "declared_temperature_domain": {"type": ["object", "null"]}
+          }
+         },
+         "derived": {
+          "type": ["object", "null"],
+          "properties": {"effusivity": {"type": ["object", "null"]}, "diffusivity": {"type": ["object", "null"]}}
+         }
+        }
+       },
+       "selected_article": {
+        "type": "object",
+        "properties": {
+         "basis": {"type": ["string", "null"]},
+         "selection_status": {"type": ["string", "null"]},
+         "escaped_co2_g": {"type": ["string", "null"]},
+         "capsule_core_share": {"type": ["string", "null"]},
+         "final_mass_g": {"type": ["string", "null"]},
+         "core_mass_g": {"type": ["string", "null"]},
+         "shell_mass_g": {"type": ["string", "null"]},
+         "matrix_mass_g": {"type": ["string", "null"]},
+         "capsule_fraction": {"type": ["string", "null"]},
+         "core_fraction": {"type": ["string", "null"]},
+         "shell_fraction": {"type": ["string", "null"]},
+         "matrix_fraction": {"type": ["string", "null"]}
+        }
+       },
+       "implied_bulk_volume": {
+        "type": "object",
+        "properties": {
+         "quantity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "expression": {"type": ["string", "null"]},
+         "mass_source": {"type": ["string", "null"]},
+         "density": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "contact_inputs": {
+        "type": ["object", "null"],
+        "properties": {
+         "counterface": {"type": ["string", "null"]},
+         "counterface_body": {
+          "type": ["object", "null"],
+          "properties": {
+           "conductivity": {"type": ["object", "null"]},
+           "density": {"type": ["object", "null"]},
+           "sensible_specific_heat": {"type": ["object", "null"]},
+           "declared_temperature_domain": {"type": ["object", "null"]}
+          }
+         },
+         "foam_temperature": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "counterface_temperature": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "time": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {"type": ["object", "null"]},
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "observed_declaration": {
+          "type": ["object", "null"],
+          "properties": {
+           "time": {"type": ["object", "null"]},
+           "foam_temperature_domain": {"type": ["object", "null"]},
+           "counterface_temperature_domain": {"type": ["object", "null"]}
+          }
+         }
+        }
+       },
+       "ideal_contact": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "admitted": {"type": ["boolean", "null"]},
+         "counterface": {"type": ["string", "null"]},
+         "foam_specimen": {"type": ["string", "null"]},
+         "body_mapping": {
+          "type": ["object", "null"],
+          "properties": {"body1": {"type": ["string", "null"]}, "body2": {"type": ["string", "null"]}}
+         },
+         "observed_domain_checked": {"type": ["boolean", "null"]},
+         "observed_window": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "diagnostic": {
+          "type": ["object", "null"],
+          "properties": {
+           "schema": {"type": ["string", "null"]},
+           "ok": {"type": ["boolean", "null"]},
+           "operation": {"type": ["string", "null"]},
+           "authority": {"type": ["string", "null"]},
+           "model_status": {"type": ["string", "null"]},
+           "grants": {"type": ["array", "null"]},
+           "scope": {"type": ["string", "null"]},
+           "admitted": {"type": ["boolean", "null"]},
+           "model": {"type": ["object", "null"]},
+           "inputs": {"type": ["object", "null"]},
+           "properties": {"type": ["object", "null"]},
+           "contact": {"type": ["object", "null"]}
+          }
+         },
+         "reason": {"type": ["string", "null"]},
+         "code": {"type": ["string", "null"]},
+         "next_actions": {"type": ["array", "null"], "items": {"type": "string"}}
+        }
+       },
+       "observed_contact": {
+        "type": "object",
+        "properties": {
+         "status": {"type": ["string", "null"]},
+         "code": {"type": ["string", "null"]},
+         "reason": {"type": ["string", "null"]},
+         "next_actions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "admitted": {"type": ["boolean", "null"]},
+         "counterface": {"type": ["string", "null"]},
+         "foam_specimen": {"type": ["string", "null"]},
+         "body_mapping": {
+          "type": ["object", "null"],
+          "properties": {"body1": {"type": ["string", "null"]}, "body2": {"type": ["string", "null"]}}
+         },
+         "observed_domain_checked": {"type": ["boolean", "null"]},
+         "observed_window": {
+          "type": ["object", "null"],
+          "properties": {
+           "scope": {"type": ["string", "null"]},
+           "foam_card": {"type": ["object", "null"]},
+           "selected_article": {"type": ["object", "null"]},
+           "counterface": {"type": ["string", "null"]},
+           "counterface_body": {"type": ["object", "null"]},
+           "time": {"type": ["object", "null"]},
+           "foam_temperature_domain": {"type": ["object", "null"]},
+           "counterface_temperature_domain": {"type": ["object", "null"]}
+          }
+         },
+         "instantaneous": {
+          "type": ["object", "null"],
+          "properties": {
+           "scope": {"type": ["string", "null"]},
+           "contact_temperature": {"type": ["object", "null"]},
+           "heat_flux_into_foam": {"type": ["object", "null"]},
+           "time": {"type": ["object", "null"]}
+          }
+         },
+         "cumulative_heat_into_foam": {
+          "type": ["object", "null"],
+          "properties": {
+           "status": {"type": ["string", "null"]},
+           "reason": {"type": ["string", "null"]},
+           "quantity": {"type": ["object", "null"]},
+           "history": {"type": ["string", "null"]}
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

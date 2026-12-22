@@ -2,9 +2,7 @@
 
 //! Explicit mobile-bin inventories and selected perfect-sink transport models.
 
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-mod bound_pu;
+use fchem_rung_network::cli::bound_pu;
 #[allow(dead_code)]
 #[path = "../../support/migration.rs"]
 mod migration_input;

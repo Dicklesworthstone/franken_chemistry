@@ -1,0 +1,183 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/formulate-pu.schema.json",
+ "title": "fchem formulate pu",
+ "type": "object",
+ "properties": {"command": {"const": ["formulate", "pu"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "scope", "authority", "origin", "basis", "acid_convention", "water_accounting",
+       "convention", "quantities", "receipts"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.pu.balance.v1"},
+       "ok": {"type": "boolean"},
+       "scope": {"type": "string"},
+       "authority": {"type": "string"},
+       "origin": {"type": "string"},
+       "basis": {"type": "string"},
+       "acid_convention": {"type": "string"},
+       "water_accounting": {"type": "string"},
+       "convention": {
+        "type": "object",
+        "properties": {
+         "id": {"type": ["string", "null"]},
+         "blake3": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]},
+         "applicability": {"type": ["string", "null"]},
+         "status": {"type": ["string", "null"]}
+        }
+       },
+       "quantities": {
+        "type": "object",
+        "properties": {
+         "hydroxyl_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "water_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "additional_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "acid_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "total_active_h_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "required_nco_equivalents": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "nco_equivalent_weight": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "required_isocyanate_mass": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "receipts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "operation": {"type": ["string", "null"]},
+          "authority": {"type": ["string", "null"]},
+          "convention": {
+           "type": ["object", "null"],
+           "properties": {
+            "id": {"type": ["string", "null"]},
+            "blake3": {"type": ["string", "null"]},
+            "source": {"type": ["string", "null"]},
+            "applicability": {"type": ["string", "null"]},
+            "status": {"type": ["string", "null"]}
+           }
+          },
+          "inputs": {
+           "type": ["array", "null"],
+           "items": {
+            "type": "object",
+            "properties": {
+             "name": {"type": ["string", "null"]},
+             "quantity": {
+              "type": ["object", "null"],
+              "properties": {
+               "lo": {"type": ["string", "null"]},
+               "hi": {"type": ["string", "null"]},
+               "unit": {"type": ["string", "null"]}
+              }
+             },
+             "origin": {"type": ["string", "null"]},
+             "source": {"type": ["string", "null"]}
+            }
+           }
+          },
+          "output": {
+           "type": ["object", "null"],
+           "properties": {
+            "lo": {"type": ["string", "null"]},
+            "hi": {"type": ["string", "null"]},
+            "unit": {"type": ["string", "null"]}
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

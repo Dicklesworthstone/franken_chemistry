@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../examples/j0_thermal.rs"]
-mod cli;
+use fchem_rung_meso::cli::j0_thermal as cli;
 
 use cli::fixture::{FoamSettings, words};
 
@@ -131,7 +129,10 @@ fn query_refusals_preserve_foam_record_and_zero_time_never_becomes_a_prediction(
         .unwrap()
         .thermal_arguments(&cli::fixture::build().unwrap())
         .unwrap();
-    assert_eq!(cli::thermal_cli::execute(&args).output, success(&[]));
+    assert_eq!(
+        fchem_rung_meso::cli::foam_thermal::execute(&args).output,
+        success(&[])
+    );
 }
 
 #[test]

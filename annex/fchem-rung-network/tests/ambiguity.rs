@@ -3,12 +3,12 @@
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::QuantityInput;
 use fchem_polymer::{
-    AmbiguityArchitecture, FiniteMwdSupport, MomentConstraint, MwdAmbiguitySet,
-    MwdMoment, PopulationPoint,
+    AmbiguityArchitecture, FiniteMwdSupport, MomentConstraint, MwdAmbiguitySet, MwdMoment,
+    PopulationPoint,
 };
 use fchem_rung_network::{
-    AmbiguityGelPoint, GelSetVerdict, GelThresholdRange, NetworkInput, NetworkSpecies,
-    gel_point, gel_point_over_sets,
+    AmbiguityGelPoint, GelSetVerdict, GelThresholdRange, NetworkInput, NetworkSpecies, gel_point,
+    gel_point_over_sets,
 };
 
 fn q(value: &str) -> Rational {
@@ -32,12 +32,14 @@ fn set(functionalities: &[u32], mean: Option<&str>) -> MwdAmbiguitySet {
     .unwrap();
     let constraints = mean
         .map(|value| {
-            vec![MomentConstraint::new(
-                MwdMoment::NumberFunctionality,
-                RationalInterval::point(q(value)),
-                "synthetic number-average functionality",
-            )
-            .unwrap()]
+            vec![
+                MomentConstraint::new(
+                    MwdMoment::NumberFunctionality,
+                    RationalInterval::point(q(value)),
+                    "synthetic number-average functionality",
+                )
+                .unwrap(),
+            ]
         })
         .unwrap_or_default();
     MwdAmbiguitySet::new(support, constraints).unwrap()
@@ -79,9 +81,18 @@ fn plan_triol_and_diol_tetrol_are_inside_one_exact_gel_range() {
         assert!(root.contains((3.0f64 / 7.0).sqrt()));
         assert!(root.contains(1.0 / 2.0f64.sqrt()));
     }
-    assert_eq!(result.positive_gel_at(q("3/5")).unwrap(), GelSetVerdict::NoMember);
-    assert_eq!(result.positive_gel_at(q("7/10")).unwrap(), GelSetVerdict::SomeMembers);
-    assert_eq!(result.positive_gel_at(q("3/4")).unwrap(), GelSetVerdict::EveryMember);
+    assert_eq!(
+        result.positive_gel_at(q("3/5")).unwrap(),
+        GelSetVerdict::NoMember
+    );
+    assert_eq!(
+        result.positive_gel_at(q("7/10")).unwrap(),
+        GelSetVerdict::SomeMembers
+    );
+    assert_eq!(
+        result.positive_gel_at(q("3/4")).unwrap(),
+        GelSetVerdict::EveryMember
+    );
     assert_eq!(result.side_a.set_id, a.id());
     assert_eq!(result.side_b.set_id, b.id());
     assert_eq!(result.group_ratio.source(), "synthetic fixed group ratio");
@@ -93,7 +104,10 @@ fn plan_triol_and_diol_tetrol_are_inside_one_exact_gel_range() {
         .unwrap();
     let refined = calculate(&triol, &b, "1");
     assert_eq!(finite(&refined), bounds("1/2", "1/2"));
-    assert_eq!(refined.positive_gel_at(q("7/10")).unwrap(), GelSetVerdict::NoMember);
+    assert_eq!(
+        refined.positive_gel_at(q("7/10")).unwrap(),
+        GelSetVerdict::NoMember
+    );
     assert_ne!(refined.side_a.set_id, result.side_a.set_id);
     assert_eq!(refined.side_b.set_id, result.side_b.set_id);
 }
@@ -161,7 +175,9 @@ fn stoichiometric_limits_and_unsupported_query_domains_refuse() {
     let uncertain = QuantityInput::illustrative(bounds("1/2", "1"), "varying ratio").unwrap();
     assert!(gel_point_over_sets(&a, &b, uncertain, "explicit product").is_err());
     assert!(gel_point_over_sets(&a, &b, ratio("0"), "explicit product").is_err());
-    assert!(gel_point_over_sets(&a, &b, QuantityInput::command(q("1")), "explicit product").is_err());
+    assert!(
+        gel_point_over_sets(&a, &b, QuantityInput::command(q("1")), "explicit product").is_err()
+    );
     assert!(gel_point_over_sets(&a, &b, ratio("1"), " ").is_err());
     let possible_inert = set(&[0, 3], None);
     assert!(gel_point_over_sets(&possible_inert, &b, ratio("1"), "explicit product").is_err());

@@ -1,8 +1,8 @@
 //! Reduce one authored PROT-TACK-01 withdrawal. See examples/README.md.
 
-use fchem_durability::{Result, TackTraceOrigin};
 #[cfg(test)]
 use fchem_durability::RefusalCode;
+use fchem_durability::{Result, TackTraceOrigin};
 #[path = "support/tack_input.rs"]
 mod tack_input;
 use tack_input::{invalid, parse};
@@ -20,9 +20,13 @@ fn report(document: &str) -> Result<String> {
         return Err(invalid("trace document exceeds 1 MiB"));
     }
     let (trace, calibration, location) = parse(document)?;
-    let location = location.map_or_else(String::new, |location| format!(
-        r#""probe_site":{},"exposure_protocol":{},"#, quoted(&location.probe_site), quoted(&location.exposure_protocol),
-    ));
+    let location = location.map_or_else(String::new, |location| {
+        format!(
+            r#""probe_site":{},"exposure_protocol":{},"#,
+            quoted(&location.probe_site),
+            quoted(&location.exposure_protocol),
+        )
+    });
     let (result, support) = if let Some(input) = &calibration {
         let bounded = trace.reduce_with_calibration(input)?;
         let support = format!(
@@ -30,8 +34,11 @@ fn report(document: &str) -> Result<String> {
                 "{{\"source\":{},\"max_stress_pa\":[\"{}\",\"{}\"],",
                 "\"work_j_m2\":[\"{}\",\"{}\"]}}"
             ),
-            quoted(&input.source), bounded.max_stress_pa.lo(), bounded.max_stress_pa.hi(),
-            bounded.work_j_m2.lo(), bounded.work_j_m2.hi(),
+            quoted(&input.source),
+            bounded.max_stress_pa.lo(),
+            bounded.max_stress_pa.hi(),
+            bounded.work_j_m2.lo(),
+            bounded.work_j_m2.hi(),
         );
         (bounded.nominal, support)
     } else {
@@ -48,8 +55,14 @@ fn report(document: &str) -> Result<String> {
             "{}\"extraction\":\"piecewise-linear positive tension per original area\",",
             "\"calibration_support\":{},\"admitted\":false,\"grants\":[],\"trace_document\":{}}}"
         ),
-        quoted(origin), quoted(&trace.specimen), quoted(&trace.checkpoint),
-        result.max_stress_pa, result.work_j_m2, location, support, quoted(document),
+        quoted(origin),
+        quoted(&trace.specimen),
+        quoted(&trace.checkpoint),
+        result.max_stress_pa,
+        result.work_j_m2,
+        location,
+        support,
+        quoted(document),
     ))
 }
 
@@ -60,7 +73,9 @@ fn run(path: &str) -> Result<String> {
         Box::new(File::open(path).map_err(|e| invalid(format!("cannot open trace: {e}")))?)
     };
     let mut document = String::new();
-    input.take(MAX_INPUT_BYTES + 1).read_to_string(&mut document)
+    input
+        .take(MAX_INPUT_BYTES + 1)
+        .read_to_string(&mut document)
         .map_err(|e| invalid(format!("cannot read UTF-8 trace: {e}")))?;
     report(&document)
 }
@@ -72,7 +87,9 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     if path == "--help" || path == "-h" {
-        println!("usage: probe_tack FILE|-\nReduce a baseline-corrected PROT-TACK-01 withdrawal to peak stress and work per original area.");
+        println!(
+            "usage: probe_tack FILE|-\nReduce a baseline-corrected PROT-TACK-01 withdrawal to peak stress and work per original area."
+        );
         return ExitCode::SUCCESS;
     }
     match run(path) {
@@ -83,7 +100,9 @@ fn main() -> ExitCode {
         Err(error) => {
             println!(
                 "{{\"refusal\":{},\"reason\":{},\"repair\":{}}}",
-                quoted(error.code.as_str()), quoted(&error.reason), quoted(&error.next_actions.join(" ")),
+                quoted(error.code.as_str()),
+                quoted(&error.reason),
+                quoted(&error.next_actions.join(" ")),
             );
             ExitCode::from(1)
         }
@@ -107,7 +126,9 @@ mod tests {
 
     #[test]
     fn optional_calibration_is_complete_or_refused() {
-        let input = format!("{INPUT}\ncalibration_source=synthetic bounds\nbaseline_offset_n=-1/2,1/2\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n");
+        let input = format!(
+            "{INPUT}\ncalibration_source=synthetic bounds\nbaseline_offset_n=-1/2,1/2\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n"
+        );
         let record = report(&input).unwrap();
         assert!(record.contains("\"work_j_m2\":[\"135/8\",\"375/8\"]"));
         assert!(report(&input.replace("force_gain=1,1", "")).is_err());
@@ -116,7 +137,9 @@ mod tests {
     #[test]
     fn incomplete_axes_duplicates_and_unfinished_traces_refuse() {
         assert_eq!(
-            report(&INPUT.replace("substrate=glass", "# omitted")).unwrap_err().code,
+            report(&INPUT.replace("substrate=glass", "# omitted"))
+                .unwrap_err()
+                .code,
             RefusalCode::MissingAxis,
         );
         assert!(report(&format!("{INPUT}\nprobe_material=steel")).is_err());

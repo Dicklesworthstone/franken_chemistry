@@ -1,0 +1,339 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/formulate-weighed.schema.json",
+ "title": "fchem formulate weighed",
+ "type": "object",
+ "properties": {"command": {"const": ["formulate", "weighed"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-GYM-WITNESS-SCOPE", "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS", "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG", "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {
+      "title": "the command's own refusal",
+      "type": "object",
+      "properties": {
+       "schema": {"type": ["string", "null"]},
+       "ok": {"type": ["boolean", "null"]},
+       "code": {"type": ["string", "null"]},
+       "reason": {"type": ["string", "null"]},
+       "next_actions": {"type": ["array", "null"], "items": {"type": "string"}},
+       "needed": {"type": ["array", "null"]}
+      }
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "title": "one weighing",
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "admitted", "basis", "origin", "source", "formulation_id", "recipe_blake3",
+       "weighing_record_blake3", "calibration", "support", "method", "residual_gap", "corrected_total",
+       "normalization", "slots"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.weighed-feed.v1"},
+       "ok": {"type": "boolean"},
+       "admitted": {"type": "boolean"},
+       "basis": {"type": "string"},
+       "origin": {"type": "string"},
+       "source": {"type": "string"},
+       "formulation_id": {"type": "string"},
+       "recipe_blake3": {"type": "string"},
+       "weighing_record_blake3": {"type": "string"},
+       "calibration": {
+        "type": "object",
+        "properties": {
+         "source": {"type": ["string", "null"]},
+         "scale": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "offset": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "support": {"type": "string"},
+       "method": {"type": "string"},
+       "residual_gap": {"type": "string"},
+       "corrected_total": {
+        "type": "object",
+        "properties": {
+         "lo": {"type": ["string", "null"]},
+         "hi": {"type": ["string", "null"]},
+         "unit": {"type": ["string", "null"]}
+        }
+       },
+       "normalization": {
+        "type": "object",
+        "properties": {
+         "class": {"type": ["string", "null"]},
+         "offset_over_scale": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "total_over_scale_min_g": {"type": ["string", "null"]},
+         "groups": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "group": {"type": ["string", "null"]},
+            "members": {"type": ["array", "null"], "items": {"type": "string"}},
+            "feed_fraction": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "residual_gap": {"type": ["string", "null"]}
+           }
+          }
+         }
+        }
+       },
+       "slots": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "slot": {"type": ["string", "null"]},
+          "programmed_g": {"type": ["string", "null"]},
+          "indicated": {
+           "type": ["object", "null"],
+           "properties": {
+            "lo": {"type": ["string", "null"]},
+            "hi": {"type": ["string", "null"]},
+            "unit": {"type": ["string", "null"]}
+           }
+          },
+          "fraction_projection": {
+           "type": ["object", "null"],
+           "properties": {
+            "lo": {"type": ["string", "null"]},
+            "hi": {"type": ["string", "null"]},
+            "unit": {"type": ["string", "null"]}
+           }
+          }
+         }
+        }
+       },
+       "pu": {
+        "type": "object",
+        "properties": {
+         "method": {"type": ["string", "null"]},
+         "convention": {"type": ["string", "null"]},
+         "programmed_mass_index": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "achieved_index": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "active_h_lower_bound_eq": {"type": ["string", "null"]},
+         "residual_gap": {"type": ["string", "null"]}
+        }
+       },
+       "article": {
+        "type": "object",
+        "properties": {
+         "basis": {"type": ["string", "null"]},
+         "admitted": {"type": ["boolean", "null"]},
+         "method": {"type": ["string", "null"]},
+         "residual_gap": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]},
+         "feed_source": {"type": ["string", "null"]},
+         "calibration_source": {"type": ["string", "null"]},
+         "indicated": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "corrected_mass": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "unassigned_net_loss": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "retained": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "slot": {"type": ["string", "null"]},
+            "retention_source": {"type": ["string", "null"]},
+            "fraction_projection": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            }
+           }
+          }
+         },
+         "remainder_fraction_projection": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "co2_check": {
+        "type": "object",
+        "properties": {
+         "model_status": {"type": ["string", "null"]},
+         "admitted": {"type": ["boolean", "null"]},
+         "used_in_prediction": {"type": ["boolean", "null"]},
+         "assumption": {"type": ["string", "null"]},
+         "status": {"type": ["string", "null"]},
+         "excess_loss_lower_g": {"type": ["string", "null"]},
+         "net_loss_g": {"type": ["string", "null"]},
+         "co2_ceiling_g": {"type": ["string", "null"]},
+         "max_water_extent_mol": {"type": ["string", "null"]},
+         "scale": {"type": ["string", "null"]},
+         "offset_g": {"type": ["string", "null"]},
+         "water_g": {"type": ["string", "null"]},
+         "residual_water_upper_g": {"type": ["string", "null"]},
+         "isocyanate_g": {"type": ["string", "null"]}
+        }
+       },
+       "command_match": {
+        "type": "object",
+        "properties": {
+         "scope": {"type": ["string", "null"]},
+         "all_slots_individually_compatible": {"type": ["boolean", "null"]},
+         "projections": {
+          "type": ["array", "null"],
+          "items": {
+           "type": "object",
+           "properties": {
+            "slot": {"type": ["string", "null"]},
+            "corrected": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "contains_programmed": {"type": ["boolean", "null"]}
+           }
+          }
+         },
+         "status": {"type": ["string", "null"]},
+         "feasible_scale": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "witness": {
+          "type": ["object", "null"],
+          "properties": {
+           "scale": {"type": ["string", "null"]},
+           "offset_g": {"type": ["string", "null"]},
+           "indicated_g": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "null"]}}
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "title": "a counted sample",
+      "type": "object",
+      "required": ["source", "counts", "sample"],
+      "properties": {
+       "source": {"type": "string"},
+       "counts": {"type": "object"},
+       "sample": {
+        "type": "object",
+        "properties": {
+         "source": {"type": "string"},
+         "origin": {"type": "string"},
+         "weighing_record_blake3": {"type": "string"},
+         "reports": {"type": "array"}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

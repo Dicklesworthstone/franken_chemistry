@@ -1,0 +1,206 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/compare-index.schema.json",
+ "title": "fchem compare index",
+ "type": "object",
+ "properties": {"command": {"const": ["compare", "index"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION", "FCHEM-GYM-WITNESS-SCOPE", "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-ESTIMAND-MISMATCH", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-SOURCE-AMBIGUOUS", "FCHEM-ID-UNKNOWN-COMPOSITION", "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-IO-SMILES-STEREO-AMBIG",
+       "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-SMILES-VALENCE", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "quantity", "answer", "verdict", "advice", "ranges", "ranges_overlap", "ratio",
+       "ratio_means", "difference", "witnesses", "assays", "next_measurements", "shared_lots",
+       "if_one_lot_each", "stated_as_one_value", "formulation_ids", "assumptions"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.compare.v1"},
+       "quantity": {"type": "string"},
+       "answer": {"type": "string"},
+       "verdict": {"type": "string"},
+       "advice": {"type": "string"},
+       "ranges": {
+        "type": "object",
+        "required": ["A", "B", "unit"],
+        "properties": {
+         "A": {
+          "type": "object",
+          "required": ["lo", "hi", "exact_lo", "exact_hi"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "exact_lo": {"type": "string"},
+           "exact_hi": {"type": "string"}
+          }
+         },
+         "B": {
+          "type": "object",
+          "required": ["lo", "hi", "exact_lo", "exact_hi"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "exact_lo": {"type": "string"},
+           "exact_hi": {"type": "string"}
+          }
+         },
+         "unit": {"type": "string"}
+        }
+       },
+       "ranges_overlap": {"type": "boolean"},
+       "ratio": {
+        "type": "object",
+        "required": ["lo", "hi", "exact_lo", "exact_hi"],
+        "properties": {
+         "lo": {"type": "string"},
+         "hi": {"type": "string"},
+         "exact_lo": {"type": "string"},
+         "exact_hi": {"type": "string"}
+        }
+       },
+       "ratio_means": {"type": "string"},
+       "difference": {
+        "type": "object",
+        "required": ["bounds", "unit", "attained"],
+        "properties": {
+         "bounds": {
+          "type": "object",
+          "required": ["lo", "hi", "exact_lo", "exact_hi"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "exact_lo": {"type": "string"},
+           "exact_hi": {"type": "string"}
+          }
+         },
+         "unit": {"type": "string"},
+         "attained": {"type": "boolean"}
+        }
+       },
+       "witnesses": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["A", "B", "exact_ratio", "at"],
+         "properties": {
+          "A": {"type": "string"},
+          "B": {"type": "string"},
+          "exact_ratio": {"type": "string"},
+          "at": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": ["assay", "value", "unit"],
+            "properties": {
+             "assay": {"type": "string"},
+             "value": {"type": "string"},
+             "unit": {"type": "string"}
+            }
+           }
+          }
+         }
+        }
+       },
+       "assays": {
+        "type": "array",
+        "items": {
+         "description": "An open comparison also says what each assay would settle.",
+         "type": "object",
+         "required": ["assay", "unit", "lo", "hi"],
+         "properties": {
+          "assay": {"type": "string"},
+          "unit": {"type": "string"},
+          "lo": {"type": "string"},
+          "hi": {"type": "string"},
+          "could_settle": {"type": "boolean"},
+          "settling_share_of_range": {"type": "string"},
+          "settles_when": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": ["higher", "result", "range", "excluded_ends"],
+            "properties": {
+             "higher": {"type": "string"},
+             "result": {"type": "string"},
+             "range": {
+              "type": "object",
+              "required": ["lo", "hi", "exact_lo", "exact_hi"],
+              "properties": {
+               "lo": {"type": "string"},
+               "hi": {"type": "string"},
+               "exact_lo": {"type": "string"},
+               "exact_hi": {"type": "string"}
+              }
+             },
+             "excluded_ends": {"type": "array", "items": {"type": "string"}}
+            }
+           }
+          }
+         }
+        }
+       },
+       "next_measurements": {"type": "array"},
+       "shared_lots": {"type": "array"},
+       "if_one_lot_each": {
+        "description": "null when no ingredient occurs in both batches without --shared",
+        "type": ["object", "null"],
+        "required": ["options"],
+        "properties": {
+         "options": {"type": "string"},
+         "verdict": {"type": "string"},
+         "ratio": {
+          "type": "object",
+          "required": ["lo", "hi", "exact_lo", "exact_hi"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "exact_lo": {"type": "string"},
+           "exact_hi": {"type": "string"}
+          }
+         },
+         "refused": {"type": "string"}
+        }
+       },
+       "stated_as_one_value": {"type": "array"},
+       "formulation_ids": {
+        "type": "object",
+        "required": ["A", "B"],
+        "properties": {"A": {"type": "string"}, "B": {"type": "string"}}
+       },
+       "assumptions": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -16,6 +16,7 @@ GOLDEN_PATH = Path(__file__).resolve().parent / "golden_envelopes.json"
 CONTRACT_PATH = Path(__file__).resolve().parent / "FCHEM_CLI_V1_CONTRACT.md"
 CATALOGUE_PATH = ROOT / "plan" / "rendered" / "sec29_6_refusal_catalogue.md"
 PLAN_PATH = ROOT / "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
+VERB_SCHEMAS = ROOT / "annex" / "fchem-cli" / "schemas"
 
 # The CLI remains runnable under python -I, without editing sys.path.
 fields = runpy.run_path(str(SCHEMA_PATH.parents[1] / "fixture_schema.py"))
@@ -33,6 +34,36 @@ def load_registered_codes() -> set[str]:
 def plan_ids() -> frozenset[str]:
     """Every lab protocol and open owner question that the plan names."""
     return frozenset(re.findall(r"\b(?:PROT-[A-Z]+|OPEN-OWN)-[0-9]{2}\b", PLAN_PATH.read_text(encoding="utf-8")))
+
+
+@functools.cache
+def verb_schemas() -> dict[tuple[str, ...], dict]:
+    """What each staged verb may put into its envelope, by command."""
+    schemas = [load_json(path) for path in sorted(VERB_SCHEMAS.glob("*.schema.json"))]
+    return {tuple(schema["properties"]["command"]["const"]): schema for schema in schemas}
+
+
+def verb_errors(env: dict) -> list[str]:
+    """The payload has the shape that the verb publishes, and a refusal has one of its codes."""
+    command, payload, refusal = env.get("command"), env.get("payload"), env.get("refusal")
+    if env.get("provenance") != "annex:fchem" or command == ["fchem"]:  # `fchem` alone: no verb ran.
+        return []
+    if not isinstance(command, list) or not all(isinstance(word, str) for word in command):
+        return []  # The envelope schema reports this.
+    schema = verb_schemas().get(tuple(command))
+    if schema is None:
+        return [f"VERB-SCHEMA: {' '.join(command)!r} has no schema in annex/fchem-cli/schemas"]
+    if env.get("claim_class") == "Refused":
+        rules = schema["then"]["properties"]
+        code = refusal.get("code") if isinstance(refusal, dict) else None
+        codes = rules["refusal"]["properties"]["code"]["enum"]
+        errs = [] if code in codes else [f"REFUSAL-CODE: {' '.join(command)!r} does not publish {code!r}"]
+        kinds = rules["payload"]["anyOf"]
+    else:
+        errs, kinds = [], schema["else"]["properties"]["payload"]["anyOf"]
+    tried = [list(fields["field_errors"](kind, payload, "payload")) for kind in kinds]
+    # One kind has to fit. The nearest one says what is wrong.
+    return errs + [f"PAYLOAD-SHAPE: {error}" for error in min(tried, key=len)]
 
 
 def record_errors(passport: dict, admitted: object) -> list[str]:
@@ -161,7 +192,7 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
         if not isinstance(payload, dict):
             errs.append(f"claim_class={cc!r} requires non-null payload object")
 
-    return errs + passport_errors(env) + stage_errors(env)
+    return errs + passport_errors(env) + stage_errors(env) + verb_errors(env)
 
 
 def check_contract_codes(registered_codes: set[str]) -> list[str]:
@@ -217,6 +248,8 @@ def main() -> int:
     else:
         jsonschema.Draft202012Validator.check_schema(schema)
         js_validator = jsonschema.Draft202012Validator(schema)
+        for verb_schema in verb_schemas().values():
+            jsonschema.Draft202012Validator.check_schema(verb_schema)
 
     bundle = load_json(GOLDEN_PATH)
     goldens = bundle["golden"]

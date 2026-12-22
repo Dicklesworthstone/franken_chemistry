@@ -1,0 +1,2 @@
+{"args":["compare","latent","--no-such-flag"],"claim_class":"Refused","blake3":"8d281abf5f90b11c2ecc8d5acc5270f0eaaa8a37a7fd79fdfc485022c4739751"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem compare latent A.toml B.toml --capsule-heat|--core-heat [A:|B:]SLOT=LO,HI ... [--shared SLOT | --shared SLOT_A=SLOT_B]...","proposed":true,"what":"compare takes two recipe files"}}

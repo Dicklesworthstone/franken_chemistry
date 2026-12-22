@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 //! Explicit sourced-input population recalescence and finite-bath diagnostic.
-#[allow(dead_code)]
-#[path = "../../support/formulation/bound_pu.rs"]
-pub(crate) mod bound_pu;
+pub(crate) use fchem_rung_network::cli::bound_pu;
 
 #[path = "coupled_recharge/command.rs"]
 mod command;

@@ -1,0 +1,59 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/formula-reaction.schema.json",
+ "title": "fchem formula reaction",
+ "type": "object",
+ "properties": {"command": {"const": ["formula", "reaction"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": ["schema", "ok", "certificate", "scope", "authority", "colour", "grants", "limitations"],
+      "properties": {
+       "schema": {"const": "fchem.conservation.v1"},
+       "ok": {"type": "boolean"},
+       "certificate": {
+        "type": "object",
+        "properties": {"algorithm": {"type": ["string", "null"]}, "hash": {"type": ["string", "null"]}}
+       },
+       "scope": {"type": "string"},
+       "authority": {"type": "string"},
+       "colour": {
+        "description": "null in every recorded answer",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+       },
+       "grants": {"type": "array"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

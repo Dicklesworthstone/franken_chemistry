@@ -1,0 +1,81 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/explain.schema.json",
+ "title": "fchem explain",
+ "type": "object",
+ "properties": {"command": {"const": ["explain"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {"code": {"enum": ["FCHEM-IO-SCHEMA-INVALID", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"]}}
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "title": "a code",
+      "type": "object",
+      "required": ["schema", "code", "area", "aliases", "summary", "deciding_measurement", "note"],
+      "properties": {
+       "schema": {"const": "fchem.explain.v1"},
+       "code": {"type": "string"},
+       "area": {"type": "string"},
+       "aliases": {"type": "array", "items": {"type": "string"}},
+       "summary": {"type": "string"},
+       "deciding_measurement": {"type": "string"},
+       "note": {"type": ["string", "null"]}
+      }
+     },
+     {
+      "title": "a saved answer",
+      "type": "object",
+      "required": ["schema", "claim_class", "refused"],
+      "properties": {
+       "schema": {"const": "fchem.explain.v1"},
+       "claim_class": {"type": "string"},
+       "refused": {"const": false}
+      }
+     },
+     {
+      "title": "a saved refusal",
+      "type": "object",
+      "required": ["schema", "claim_class", "refused", "code", "what", "fix", "catalogue"],
+      "properties": {
+       "schema": {"const": "fchem.explain.v1"},
+       "claim_class": {"type": "string"},
+       "refused": {"const": true},
+       "code": {"type": "string"},
+       "what": {"type": ["string", "null"]},
+       "fix": {"type": ["string", "null"]},
+       "catalogue": {
+        "description": "null when the code is not in the catalogue",
+        "type": ["object", "null"],
+        "required": ["code", "area", "aliases", "summary", "deciding_measurement", "note"],
+        "properties": {
+         "code": {"type": "string"},
+         "area": {"type": "string"},
+         "aliases": {"type": "array", "items": {"type": "string"}},
+         "summary": {"type": "string"},
+         "deciding_measurement": {"type": "string"},
+         "note": {"type": ["string", "null"]}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

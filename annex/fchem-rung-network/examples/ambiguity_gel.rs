@@ -10,8 +10,8 @@ use std::process::ExitCode;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_polymer::{
-    AmbiguityArchitecture, FiniteMwdSupport, MomentConstraint, MwdAmbiguitySet,
-    MwdMoment, PopulationPoint,
+    AmbiguityArchitecture, FiniteMwdSupport, MomentConstraint, MwdAmbiguitySet, MwdMoment,
+    PopulationPoint,
 };
 use fchem_rung_network::{AmbiguityGelPoint, GelThresholdRange, gel_point_over_sets};
 
@@ -233,7 +233,11 @@ fn report(
 
 fn run(args: &[String]) -> Result<String, Error> {
     if args == ["--help"] {
-        return Ok(format!("{{\"schema\":{},\"help\":{}}}", string(SCHEMA), string(HELP)));
+        return Ok(format!(
+            "{{\"schema\":{},\"help\":{}}}",
+            string(SCHEMA),
+            string(HELP)
+        ));
     }
     if args.len() > 16 || args.iter().any(|arg| arg.len() > 1024) {
         return Err(invalid("arguments exceed the bounded example input size"));
@@ -262,7 +266,9 @@ fn run(args: &[String]) -> Result<String, Error> {
         if destination.is_some() {
             return Err(invalid(format!("{option} is repeated")));
         }
-        let value = args.get(index + 1).ok_or_else(|| invalid(format!("{option} needs a rational")))?;
+        let value = args
+            .get(index + 1)
+            .ok_or_else(|| invalid(format!("{option} needs a rational")))?;
         *destination = Some(value.parse::<Rational>()?);
         index += 2;
     }
@@ -329,17 +335,27 @@ fn refused(error: Error, document: Option<&str>) -> CliOutcome {
         Error::Input(error) => (error.code.as_str(), error.reason, error.next_actions),
         Error::Polymer(error) => (error.code.as_str(), error.reason, error.next_actions),
     };
-    let actions = actions.iter().map(|action| string(action)).collect::<Vec<_>>().join(",");
+    let actions = actions
+        .iter()
+        .map(|action| string(action))
+        .collect::<Vec<_>>()
+        .join(",");
     // An arbitrarily large direct API string must not create an unbounded
     // refusal payload. Bounded successfully read documents remain unchanged.
     let document = document.filter(|text| text.len() <= input::MAX_INPUT_BYTES);
-    let document_id = document.and_then(input::document_id)
+    let document_id = document
+        .and_then(input::document_id)
         .map_or_else(|| "null".to_owned(), |id| string(&id));
     let document = document.map_or_else(|| "null".to_owned(), string);
     CliOutcome {
         output: format!(
             "{{\"schema\":{},\"colour\":\"Estimated\",\"admitted\":false,\"grants\":[],\"input_document_id\":{},\"input_document\":{},\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{}]}}}}",
-            string(SCHEMA), document_id, document, string(code), string(&reason), actions,
+            string(SCHEMA),
+            document_id,
+            document,
+            string(code),
+            string(&reason),
+            actions,
         ),
         exit_code: 2,
     }
@@ -354,13 +370,19 @@ pub fn execute_document(document: &str) -> CliOutcome {
             &prepared.b,
             prepared.group_ratio.clone(),
             &prepared.cartesian_premise,
-            prepared.conversion.as_ref().map(|value| value.bounds().lo()),
+            prepared
+                .conversion
+                .as_ref()
+                .map(|value| value.bounds().lo()),
             false,
             Some(&prepared),
         )
     })();
     match result {
-        Ok(output) => CliOutcome { output, exit_code: 0 },
+        Ok(output) => CliOutcome {
+            output,
+            exit_code: 0,
+        },
         Err(error) => refused(error, Some(document)),
     }
 }
@@ -375,20 +397,30 @@ pub fn execute_reader(reader: impl Read) -> CliOutcome {
 
 pub fn execute(args: &[String]) -> CliOutcome {
     if args.len() > 16 {
-        return refused(invalid("arguments exceed the bounded example input size"), None);
+        return refused(
+            invalid("arguments exceed the bounded example input size"),
+            None,
+        );
     }
     if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
         return CliOutcome {
             output: format!(
                 "{{\"schema\":{},\"help\":{},\"input_format\":{}}}",
-                string(SCHEMA), string(HELP), string(input::HELP),
+                string(SCHEMA),
+                string(HELP),
+                string(input::HELP),
             ),
             exit_code: 0,
         };
     }
     if args.iter().any(|argument| argument == "--input") {
         if args.len() != 2 || args[0] != "--input" {
-            return refused(invalid("expected --input PATH|- alone; authored input cannot be combined with synthetic controls"), None);
+            return refused(
+                invalid(
+                    "expected --input PATH|- alone; authored input cannot be combined with synthetic controls",
+                ),
+                None,
+            );
         }
         return match input::read(&args[1]) {
             Ok(document) => execute_document(&document),
@@ -396,15 +428,24 @@ pub fn execute(args: &[String]) -> CliOutcome {
         };
     }
     match run(args) {
-        Ok(output) => CliOutcome { output, exit_code: 0 },
+        Ok(output) => CliOutcome {
+            output,
+            exit_code: 0,
+        },
         Err(error) => refused(error, None),
     }
 }
 
 fn main() -> ExitCode {
-    let args = std::env::args_os().skip(1).take(18).map(|argument| {
-        argument.into_string().map_err(|_| invalid("arguments must be UTF-8"))
-    }).collect::<Result<Vec<_>, _>>();
+    let args = std::env::args_os()
+        .skip(1)
+        .take(18)
+        .map(|argument| {
+            argument
+                .into_string()
+                .map_err(|_| invalid("arguments must be UTF-8"))
+        })
+        .collect::<Result<Vec<_>, _>>();
     let result = match args {
         Ok(args) => execute(&args),
         Err(error) => refused(error, None),

@@ -50,6 +50,20 @@ pub fn specific_measurement(code: &str) -> Option<String> {
         .map(|row| row.deciding.to_owned())
 }
 
+/// What the catalogue says about `code`: its summary, then what would decide the question. `None` for a code that is not
+/// listed, and empty for a row that names only the owner and the plan sections.
+#[must_use]
+pub fn meaning(code: &str) -> Option<String> {
+    let row = find(code)?;
+    let says = [(row.summary, OWNER_ONLY), (row.deciding, SECTIONS_ONLY)];
+    let specific: Vec<&str> = says
+        .iter()
+        .filter(|(text, generic)| !text.is_empty() && !text.starts_with(generic))
+        .map(|(text, _)| *text)
+        .collect();
+    Some(specific.join(". Decided by: "))
+}
+
 /// How many codes the catalogue lists.
 #[must_use]
 pub fn catalogue_size() -> usize {

@@ -1,0 +1,2 @@
+{"args":["pack","rights","--no-such-flag"],"claim_class":"Refused","blake3":"dca35e18b6d289a4867c55951973912e35011398ca3afd96b3c99f1e84a617cb"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Run the verb with --help.","proposed":true,"what":"unknown option \"--no-such-flag\""}}

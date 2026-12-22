@@ -1,8 +1,6 @@
 //! Actual thermal command dispatch for sourced cellular-model diagnostics.
 
-#[allow(dead_code)]
-#[path = "../examples/thermal.rs"]
-mod cli;
+use fchem_rung_meso::cli::thermal as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()

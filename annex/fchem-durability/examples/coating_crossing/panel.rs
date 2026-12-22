@@ -22,12 +22,18 @@ struct Withdrawal {
 fn withdrawal(document: String) -> Result<Withdrawal> {
     let (trace, cal, location) = tack_input::parse(&document)?;
     let calibration = cal.ok_or_else(|| path_refusal("a panel withdrawal must declare its calibration support; nominal values alone cannot identify a threshold crossing"))?;
-    Ok(Withdrawal { document, trace, calibration, location })
+    Ok(Withdrawal {
+        document,
+        trace,
+        calibration,
+        location,
+    })
 }
 
 fn columns<const N: usize>(value: &str) -> Result<[&str; N]> {
     let row: Vec<_> = value.split('|').take(N + 1).map(str::trim).collect();
-    row.try_into().map_err(|_| path_refusal(format!("expected {N} pipe-separated columns")))
+    row.try_into()
+        .map_err(|_| path_refusal(format!("expected {N} pipe-separated columns")))
 }
 
 enum Binding<'a> {
@@ -42,13 +48,20 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
     let mut bindings = BTreeMap::new();
     for (index, line) in manifest.lines().enumerate() {
         let line = line.trim();
-        if line.is_empty() || line.starts_with('#') { continue; }
-        let (key, value) = line.split_once('=').ok_or_else(|| path_refusal(format!("expected key=value on panel line {}", index + 1)))?;
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once('=').ok_or_else(|| {
+            path_refusal(format!("expected key=value on panel line {}", index + 1))
+        })?;
         let (key, value) = (key.trim(), value.trim());
         match key {
             "checkpoint" => {
                 let [seconds, label] = columns(value)?;
-                checkpoints.push(Checkpoint { label, time_s: number(seconds, "checkpoint time")? });
+                checkpoints.push(Checkpoint {
+                    label,
+                    time_s: number(seconds, "checkpoint time")?,
+                });
             }
             "specimen" => roster.push(value),
             "visit" | "missing" => {
@@ -63,11 +76,18 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
                     return Err(path_refusal("duplicate specimen/checkpoint visit"));
                 }
             }
-            _ if fields.insert(key, value).is_some() => return Err(path_refusal(format!("duplicate panel field {key}"))),
+            _ if fields.insert(key, value).is_some() => {
+                return Err(path_refusal(format!("duplicate panel field {key}")));
+            }
             _ => {}
         }
-        if checkpoints.len() > MAX_CHECKPOINTS || roster.len() > MAX_PANEL_VISITS || bindings.len() > MAX_PANEL_VISITS {
-            return Err(path_refusal("inspection roster exceeds the panel size limit"));
+        if checkpoints.len() > MAX_CHECKPOINTS
+            || roster.len() > MAX_PANEL_VISITS
+            || bindings.len() > MAX_PANEL_VISITS
+        {
+            return Err(path_refusal(
+                "inspection roster exceeds the panel size limit",
+            ));
         }
     }
     if checkpoints.is_empty() || roster.len() > MAX_PANEL_VISITS / checkpoints.len() {
@@ -77,18 +97,30 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
     let (endpoint, unit) = match endpoint_name {
         "probe_tack_work" => (TackEndpoint::WorkPerArea, "J/m2"),
         "probe_tack_max_stress" => (TackEndpoint::PeakStressPa, "Pa"),
-        _ => return Err(path_refusal("instrumental tack needs probe_tack_work or probe_tack_max_stress")),
+        _ => {
+            return Err(path_refusal(
+                "instrumental tack needs probe_tack_work or probe_tack_max_stress",
+            ));
+        }
     };
     let threshold = number(take(&mut fields, "threshold")?, "threshold")?;
     if take(&mut fields, "unit")? != unit {
-        return Err(path_refusal(format!("threshold for {endpoint_name} requires {unit}")));
+        return Err(path_refusal(format!(
+            "threshold for {endpoint_name} requires {unit}"
+        )));
     }
     let event_name = take(&mut fields, "event")?;
     let event = match event_name {
         "first" => FailureEvent::First,
         "terminal" => FailureEvent::Terminal,
-        "persistent" => FailureEvent::Persistent { dwell_s: number(take(&mut fields, "dwell_s")?, "dwell_s")? },
-        _ => return Err(path_refusal("panel event must be first, terminal or persistent")),
+        "persistent" => FailureEvent::Persistent {
+            dwell_s: number(take(&mut fields, "dwell_s")?, "dwell_s")?,
+        },
+        _ => {
+            return Err(path_refusal(
+                "panel event must be first, terminal or persistent",
+            ));
+        }
     };
     let horizon_s = number(take(&mut fields, "horizon_s")?, "horizon_s")?;
     let origin_name = take(&mut fields, "origin")?;
@@ -97,21 +129,28 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
         "synthetic-control" => TackTraceOrigin::SyntheticControl,
         _ => return Err(path_refusal("invalid panel withdrawal origin")),
     };
-    let mut remaining: BTreeMap<_, _> = withdrawals.iter().map(|doc| (doc.trace.trace_source.as_str(), doc)).collect();
+    let mut remaining: BTreeMap<_, _> = withdrawals
+        .iter()
+        .map(|doc| (doc.trace.trace_source.as_str(), doc))
+        .collect();
     if remaining.len() != withdrawals.len() {
-        return Err(path_refusal("withdrawal files must have unique acquisition references"));
+        return Err(path_refusal(
+            "withdrawal files must have unique acquisition references",
+        ));
     }
     let mut specimens = Vec::new();
     for specimen in roster {
         let mut visits = Vec::new();
         for cp in &checkpoints {
-            let binding = bindings.remove(&(specimen, cp.label))
-                .ok_or_else(|| path_refusal("missing planned visit; supply the withdrawal or declare its absence"))?;
+            let binding = bindings.remove(&(specimen, cp.label)).ok_or_else(|| {
+                path_refusal("missing planned visit; supply the withdrawal or declare its absence")
+            })?;
             visits.push(match binding {
                 Binding::Missing(reason) => TackVisit::Missing { reason },
                 Binding::Trace { site, source } => {
-                    let doc = remaining.remove(source)
-                        .ok_or_else(|| path_refusal(format!("missing or reused withdrawal {source:?}")))?;
+                    let doc = remaining.remove(source).ok_or_else(|| {
+                        path_refusal(format!("missing or reused withdrawal {source:?}"))
+                    })?;
                     match &doc.location {
                         Some(location) => TackVisit::RecordedWithdrawal {
                             planned_site: site,
@@ -120,7 +159,11 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
                             trace: &doc.trace,
                             calibration: &doc.calibration,
                         },
-                        None => TackVisit::Withdrawal { site, trace: &doc.trace, calibration: &doc.calibration },
+                        None => TackVisit::Withdrawal {
+                            site,
+                            trace: &doc.trace,
+                            calibration: &doc.calibration,
+                        },
                     }
                 }
             });
@@ -128,27 +171,61 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
         specimens.push(SpecimenVisits { specimen, visits });
     }
     if !remaining.is_empty() || !bindings.is_empty() {
-        return Err(path_refusal("unassigned withdrawal file or off-roster inspection"));
+        return Err(path_refusal(
+            "unassigned withdrawal file or off-roster inspection",
+        ));
     }
     let panel = TackPanel {
         exposure_protocol: take(&mut fields, "exposure_protocol")?,
         site_sampling_premise: take(&mut fields, "site_sampling_premise")?,
         threshold_source: take(&mut fields, "threshold_source")?,
-        origin, endpoint, threshold, checkpoints, specimens,
+        origin,
+        endpoint,
+        threshold,
+        checkpoints,
+        specimens,
     };
-    if let Some(key) = fields.keys().next() { return Err(path_refusal(format!("unknown panel field {key}"))); }
+    if let Some(key) = fields.keys().next() {
+        return Err(path_refusal(format!("unknown panel field {key}")));
+    }
     let result = panel.evaluate(event, horizon_s)?;
-    let rows = result.specimens.iter().map(|row| {
-        let visits = row.supports.iter().zip(&panel.checkpoints).map(|(support, cp)| {
-            let bounds = support.map_or_else(|| String::from("null"), |s| {
-                format!(r#"{{"lo":"{}","hi":"{}"}}"#, s.lo(), s.hi())
-            });
-            format!(r#"{{"checkpoint":{},"time_s":"{}","support":{}}}"#, quoted(cp.label), cp.time_s, bounds)
-        }).collect::<Vec<_>>().join(",");
-        format!(r#"{{"specimen":{},"certain":{},"possible":{},"inspections":[{}]}}"#,
-            quoted(&row.specimen), row.certain, row.possible, visits)
-    }).collect::<Vec<_>>().join(",");
-    let documents = withdrawals.iter().map(|w| quoted(&w.document)).collect::<Vec<_>>().join(",");
+    let rows = result
+        .specimens
+        .iter()
+        .map(|row| {
+            let visits = row
+                .supports
+                .iter()
+                .zip(&panel.checkpoints)
+                .map(|(support, cp)| {
+                    let bounds = support.map_or_else(
+                        || String::from("null"),
+                        |s| format!(r#"{{"lo":"{}","hi":"{}"}}"#, s.lo(), s.hi()),
+                    );
+                    format!(
+                        r#"{{"checkpoint":{},"time_s":"{}","support":{}}}"#,
+                        quoted(cp.label),
+                        cp.time_s,
+                        bounds
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                r#"{{"specimen":{},"certain":{},"possible":{},"inspections":[{}]}}"#,
+                quoted(&row.specimen),
+                row.certain,
+                row.possible,
+                visits
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let documents = withdrawals
+        .iter()
+        .map(|w| quoted(&w.document))
+        .collect::<Vec<_>>()
+        .join(",");
     Ok(format!(
         concat!(
             r#"{{"protocol":"PROT-TACK-01","estimand":"instrumental tack in inspected panel","origin":{},"#,
@@ -156,27 +233,52 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
             r#""specimen_count":{},"certain_count":{},"possible_count":{},"panel_fraction":{{"lo":"{}","hi":"{}"}},"#,
             r#""specimens":[{}],"admitted":false,"grants":[],"panel_document":{},"withdrawal_documents":[{}]}}"#
         ),
-        quoted(origin_name), quoted(endpoint_name), threshold, quoted(unit), quoted(event_name), horizon_s,
-        result.specimens.len(), result.certain_count, result.possible_count, result.fraction.lo(), result.fraction.hi(),
-        rows, quoted(manifest), documents,
+        quoted(origin_name),
+        quoted(endpoint_name),
+        threshold,
+        quoted(unit),
+        quoted(event_name),
+        horizon_s,
+        result.specimens.len(),
+        result.certain_count,
+        result.possible_count,
+        result.fraction.lo(),
+        result.fraction.hi(),
+        rows,
+        quoted(manifest),
+        documents,
     ))
 }
 
 fn read(path: &str, remaining: usize) -> Result<String> {
-    let reader: Box<dyn Read> = if path == "-" { Box::new(io::stdin()) } else {
-        Box::new(File::open(path).map_err(|e| path_refusal(format!("cannot open panel input: {e}")))?)
+    let reader: Box<dyn Read> = if path == "-" {
+        Box::new(io::stdin())
+    } else {
+        Box::new(
+            File::open(path).map_err(|e| path_refusal(format!("cannot open panel input: {e}")))?,
+        )
     };
     let limit = remaining.min(MAX_DOCUMENT_BYTES);
     let mut document = String::new();
-    reader.take(limit as u64 + 1).read_to_string(&mut document)
+    reader
+        .take(limit as u64 + 1)
+        .read_to_string(&mut document)
         .map_err(|e| path_refusal(format!("cannot read panel input: {e}")))?;
-    if document.len() > limit { return Err(path_refusal("panel exceeds per-document or total input byte limit")); }
+    if document.len() > limit {
+        return Err(path_refusal(
+            "panel exceeds per-document or total input byte limit",
+        ));
+    }
     Ok(document)
 }
 
 pub(super) fn run(paths: &[String]) -> Result<String> {
-    if !(2..=MAX_PANEL_VISITS + 1).contains(&paths.len()) || paths.iter().filter(|p| p.as_str() == "-").count() > 1 {
-        return Err(path_refusal("supply a panel file followed by its withdrawal files; at most one may use stdin"));
+    if !(2..=MAX_PANEL_VISITS + 1).contains(&paths.len())
+        || paths.iter().filter(|p| p.as_str() == "-").count() > 1
+    {
+        return Err(path_refusal(
+            "supply a panel file followed by its withdrawal files; at most one may use stdin",
+        ));
     }
     let manifest = read(&paths[0], MAX_TOTAL_BYTES)?;
     let mut remaining = MAX_TOTAL_BYTES - manifest.len();
@@ -198,7 +300,10 @@ mod tests {
     const B_WET: &str = include_str!("../inputs/tack-panel/b-wet.tack");
 
     fn inputs() -> Vec<Withdrawal> {
-        [A_WET, A_DRY, B_WET].into_iter().map(|s| withdrawal(s.to_owned()).unwrap()).collect()
+        [A_WET, A_DRY, B_WET]
+            .into_iter()
+            .map(|s| withdrawal(s.to_owned()).unwrap())
+            .collect()
     }
 
     #[test]
@@ -218,16 +323,26 @@ mod tests {
     #[test]
     fn measured_acquisitions_must_independently_match_the_planned_site_and_exposure() {
         let manifest = MANIFEST.replace("origin=synthetic-control", "origin=declared-measurement");
-        let declared = |text: &str| withdrawal(text.replace("origin=synthetic-control", "origin=declared-measurement")).unwrap();
+        let declared = |text: &str| {
+            withdrawal(text.replace("origin=synthetic-control", "origin=declared-measurement"))
+                .unwrap()
+        };
         let mut docs = vec![declared(A_WET), declared(A_DRY), declared(B_WET)];
         assert!(inspect(&manifest, &docs).is_ok());
 
         // Renaming the second site in the schedule cannot repair a reused physical site.
         docs[1] = declared(&A_DRY.replace("probe_site=right", "probe_site=left"));
         assert!(inspect(&manifest, &docs).is_err());
-        docs[1] = declared(&A_DRY.replace("exposure_protocol=synthetic wet exposure followed by drying", "exposure_protocol=another humidity program"));
+        docs[1] = declared(&A_DRY.replace(
+            "exposure_protocol=synthetic wet exposure followed by drying",
+            "exposure_protocol=another humidity program",
+        ));
         assert!(inspect(&manifest, &docs).is_err());
-        let unlabeled = A_DRY.lines().filter(|l| !l.starts_with("probe_site=") && !l.starts_with("exposure_protocol=")).collect::<Vec<_>>().join("\n");
+        let unlabeled = A_DRY
+            .lines()
+            .filter(|l| !l.starts_with("probe_site=") && !l.starts_with("exposure_protocol="))
+            .collect::<Vec<_>>()
+            .join("\n");
         docs[1] = declared(&unlabeled);
         assert!(inspect(&manifest, &docs).is_err());
         assert!(withdrawal(A_DRY.replace("probe_site=right\n", "")).is_err());

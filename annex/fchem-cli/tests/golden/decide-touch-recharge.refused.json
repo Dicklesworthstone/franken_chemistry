@@ -1,0 +1,2 @@
+{"args":["decide","touch","recharge","--no-such-flag"],"claim_class":"Refused","blake3":"aede6fa85cd2cdf90a2f946664814d6383019b548c839acb515b9c997e126e14"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem decide touch recharge MELTING_C FUSION_J_G [--errors K J_G] [--supercooling K] [--supercooling-error K] [--threshold 0.8|0.9|0.95]","proposed":true,"what":"unknown option --no-such-flag"}}

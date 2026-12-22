@@ -2,9 +2,7 @@
 #[path = "support/weighed_record.rs"]
 mod weighed_record;
 
-#[allow(dead_code)]
-#[path = "../examples/recipe_foam_recharge.rs"]
-mod cli;
+use fchem_rung_meso::cli::recipe_foam_recharge as cli;
 
 use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval};
@@ -615,7 +613,7 @@ fn synthetic_invocation_is_complete_and_replayable() {
     assert_eq!(result.exit_code, 0, "{}", result.output);
     println!(
         "SYNTHETIC_RECHARGE_ARGUMENTS={}",
-        cli::bound_pu::design::strings(args.iter().map(String::as_str))
+        fchem_rung_meso::cli::bound_pu::design::strings(args.iter().map(String::as_str))
     );
 }
 
@@ -624,8 +622,15 @@ fn class_specific_stage_growth_changes_only_the_selected_class_and_its_latent_in
     let mut args = command();
     let baseline = cli::prepare(&args).unwrap();
     let override_card = words(&[
-        "--stage-growth-linear", "cool", "large", "10", "10", "illustrative",
-        "SYNTHETIC cold-stage large-class growth", "293", "295",
+        "--stage-growth-linear",
+        "cool",
+        "large",
+        "10",
+        "10",
+        "illustrative",
+        "SYNTHETIC cold-stage large-class growth",
+        "293",
+        "295",
     ]);
     insert_before(&mut args, "--foam", override_card.clone());
     let with_growth = cli::prepare(&args).unwrap();
@@ -633,25 +638,51 @@ fn class_specific_stage_growth_changes_only_the_selected_class_and_its_latent_in
     let after = with_growth.result.recharge().final_trace();
     assert_eq!(before.classes[1].name, "small");
     assert_eq!(before.classes[1], after.classes[1]);
-    assert!(after.classes[0].crystallized_fraction.lo() > before.classes[0].crystallized_fraction.hi());
-    assert_eq!(before.never_nucleated_fraction, after.never_nucleated_fraction);
-    assert!(with_growth.result.final_capacity().available_total_j.lo()
-        > baseline.result.final_capacity().available_total_j.lo());
+    assert!(
+        after.classes[0].crystallized_fraction.lo() > before.classes[0].crystallized_fraction.hi()
+    );
+    assert_eq!(
+        before.never_nucleated_fraction,
+        after.never_nucleated_fraction
+    );
+    assert!(
+        with_growth.result.final_capacity().available_total_j.lo()
+            > baseline.result.final_capacity().available_total_j.lo()
+    );
     let report = cli::execute(&args);
     assert_eq!(report.exit_code, 0, "{}", report.output);
-    assert!(report.output.contains(r#""declaration":"SYNTHETIC cold-stage large-class growth""#));
+    assert!(
+        report
+            .output
+            .contains(r#""declaration":"SYNTHETIC cold-stage large-class growth""#)
+    );
     insert_before(&mut args, "--foam", override_card);
     assert!(refusal(&args).contains("duplicate stage/class growth duration"));
 }
 
 #[test]
 fn stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature() {
-    for (stage, class, t_hi) in [("other", "large", "295"), ("cool", "other", "295"), ("cool", "large", "293")] {
+    for (stage, class, t_hi) in [
+        ("other", "large", "295"),
+        ("cool", "other", "295"),
+        ("cool", "large", "293"),
+    ] {
         let mut args = command();
-        insert_before(&mut args, "--foam", words(&[
-            "--stage-growth-linear", stage, class, "1", "3", "illustrative",
-            "SYNTHETIC declared local rate", "290", t_hi,
-        ]));
+        insert_before(
+            &mut args,
+            "--foam",
+            words(&[
+                "--stage-growth-linear",
+                stage,
+                class,
+                "1",
+                "3",
+                "illustrative",
+                "SYNTHETIC declared local rate",
+                "290",
+                t_hi,
+            ]),
+        );
         refusal(&args);
     }
 }
@@ -703,14 +734,21 @@ fn weighed_article_inputs_reach_the_chronological_recharge_command() {
     }
     assert_eq!(out.output.lines().count(), 1);
     for field in [
-        "fchem.weighed-article-recharge.v1", "whole pad after conditioning",
+        "fchem.weighed-article-recharge.v1",
+        "whole pad after conditioning",
         r#""full_melting_capacity":{"lo":"1440","hi":"3600","unit":"J"}"#,
         r#""full_melting_capacity_per_final_mass":{"lo":"144/5","hi":"36","unit":"J/g-final-article"}"#,
-        r#""elapsed_s":"120""#, r#""capsule_integrity":"unidentified""#,
+        r#""elapsed_s":"120""#,
+        r#""capsule_integrity":"unidentified""#,
     ] {
-        assert!(out.output.contains(field), "missing {field}: {}", out.output);
+        assert!(
+            out.output.contains(field),
+            "missing {field}: {}",
+            out.output
+        );
     }
-    let acquisition = record.replace("enthalpy = [\"180\", \"200\"]", "") + r#"
+    let acquisition = record.replace("enthalpy = [\"180\", \"200\"]", "")
+        + r#"
 [article.latent.dsc.trace]
 sign_convention = "endotherm-positive"
 sample_mass_mg = "1"
@@ -721,8 +759,13 @@ samples = [["0","0","0"], ["10","14","0"], ["20","4","0"]]
 "#;
     let missing_tail = cli::execute_with_input(&args, &mut acquisition.as_bytes());
     assert_eq!(missing_tail.exit_code, 2, "{}", missing_tail.output);
-    assert!(missing_tail.output.contains(r#""code":"FCHEM-PROT-TAIL-UNBOUNDED""#));
-    let complete = acquisition + r#"
+    assert!(
+        missing_tail
+            .output
+            .contains(r#""code":"FCHEM-PROT-TAIL-UNBOUNDED""#)
+    );
+    let complete = acquisition
+        + r#"
 [article.latent.dsc.trace.tail]
 method = "first-order-return"
 tau_s = ["5","10"]
@@ -730,10 +773,16 @@ source = "isolated, equilibrated synthetic response"
 "#;
     let derived = cli::execute_with_input(&args, &mut complete.as_bytes());
     assert_eq!(derived.exit_code, 0, "{}", derived.output);
-    assert!(derived.output.contains(r#""full_melting_capacity":{"lo":"1440","hi":"3600","unit":"J"}"#));
+    assert!(
+        derived
+            .output
+            .contains(r#""full_melting_capacity":{"lo":"1440","hi":"3600","unit":"J"}"#)
+    );
     assert!(derived.output.contains(r#""elapsed_s":"120""#));
-    for bad in [record.replace("branch = \"melting\"", "branch = \"crystallization\""),
-                record.replace("J/g-core", "J/g-capsule")] {
+    for bad in [
+        record.replace("branch = \"melting\"", "branch = \"crystallization\""),
+        record.replace("J/g-core", "J/g-capsule"),
+    ] {
         let refusal = cli::execute_with_input(&args, &mut bad.as_bytes());
         assert_eq!(refusal.exit_code, 2, "{}", refusal.output);
         assert!(!refusal.output.contains("next_melt_capacity"));

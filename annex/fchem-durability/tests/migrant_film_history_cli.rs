@@ -3,9 +3,7 @@
 //! The companion migrant_film_history_process.py exercises the built native
 //! command, stdin and every emitted JSON record without nesting Cargo in tests.
 
-#[allow(dead_code)]
-#[path = "../examples/migrant_film.rs"]
-mod command;
+use fchem_durability::cli::migrant_film as command;
 
 const LEDGER: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const TRANSPORT: &str = include_str!("../examples/inputs/hydrolysis-film.transport");
@@ -54,7 +52,10 @@ fn stable_record(record: &str) -> String {
             .iter()
             .take_while(|byte| byte.is_ascii_digit())
             .count();
-        assert!(length > 0, "runtime telemetry must be a nonnegative integer");
+        assert!(
+            length > 0,
+            "runtime telemetry must be a nonnegative integer"
+        );
         assert!(matches!(stable.as_bytes().get(start + length), Some(b',')));
         stable.replace_range(start..start + length, "0");
     }
@@ -102,8 +103,20 @@ fn wet_rinse_dry_history_keeps_the_exact_checkpoint_and_orders_its_receipts() {
         count_schema(&result.output, "fchem.migrant-film-history.v1"),
         1
     );
-    let original_records: Vec<_> = baseline.output.lines().rev().skip(1).map(stable_record).collect();
-    let continued_records: Vec<_> = result.output.lines().rev().skip(2).map(stable_record).collect();
+    let original_records: Vec<_> = baseline
+        .output
+        .lines()
+        .rev()
+        .skip(1)
+        .map(stable_record)
+        .collect();
+    let continued_records: Vec<_> = result
+        .output
+        .lines()
+        .rev()
+        .skip(2)
+        .map(stable_record)
+        .collect();
     assert_eq!(continued_records, original_records);
 
     let record = last(&result.output);

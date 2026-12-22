@@ -1,0 +1,643 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-recharge-history.schema.json",
+ "title": "fchem meso recharge-history",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "recharge-history"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-CAPSULE-INTEGRITY", "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "admitted", "model_status", "grants", "scope",
+       "physical_recharge_claim", "model", "population", "population_thermal_reduction",
+       "initial_latent_capacity", "stages", "final", "heterogeneity", "capsule_state"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recharge-history.v1"},
+       "ok": {"type": "boolean"},
+       "authority": {"type": "string"},
+       "admitted": {"type": "boolean"},
+       "model_status": {"type": "string"},
+       "grants": {"type": "array"},
+       "scope": {"type": "string"},
+       "physical_recharge_claim": {"type": "string"},
+       "model": {
+        "type": "object",
+        "properties": {
+         "assumptions": {"type": ["array", "null"], "items": {"type": "string"}},
+         "numerical_method": {"type": ["string", "null"]}
+        }
+       },
+       "population": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {"type": ["string", "null"]},
+          "latent_capacity_share": {"type": ["string", "null"]},
+          "radius": {
+           "type": ["object", "null"],
+           "properties": {
+            "quantity": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "origin": {"type": ["string", "null"]},
+            "source": {"type": ["string", "null"]}
+           }
+          },
+          "state": {"type": ["string", "null"]},
+          "initial_hazard_card": {
+           "type": ["object", "null"],
+           "properties": {
+            "reference_radius_m": {"type": ["string", "null"]},
+            "volume_rate": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "surface_rate": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "nucleant_rate": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "temperature_domain": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "radius_domain": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            }
+           }
+          },
+          "growth": {
+           "type": ["object", "null"],
+           "properties": {
+            "kind": {"type": ["string", "null"]},
+            "duration": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "temperature_domain": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "population_thermal_reduction": {
+        "type": "object",
+        "properties": {
+         "driving_temperature": {"type": ["string", "null"]},
+         "temperature_domain": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "cumulative_hold_domain": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "feedback_ratio": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "relaxation_ratio": {
+          "type": ["object", "null"],
+          "properties": {
+           "quantity": {
+            "type": ["object", "null"],
+            "properties": {
+             "lo": {"type": ["string", "null"]},
+             "hi": {"type": ["string", "null"]},
+             "unit": {"type": ["string", "null"]}
+            }
+           },
+           "origin": {"type": ["string", "null"]},
+           "source": {"type": ["string", "null"]}
+          }
+         },
+         "max_feedback_ratio": {"type": ["string", "null"]},
+         "max_relaxation_ratio": {"type": ["string", "null"]},
+         "declaration": {"type": ["string", "null"]}
+        }
+       },
+       "initial_latent_capacity": {
+        "type": "object",
+        "properties": {
+         "quantity": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "origin": {"type": ["string", "null"]},
+         "source": {"type": ["string", "null"]}
+        }
+       },
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "label": {"type": ["string", "null"]},
+          "duration": {
+           "type": ["object", "null"],
+           "properties": {
+            "quantity": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "origin": {"type": ["string", "null"]},
+            "source": {"type": ["string", "null"]}
+           }
+          },
+          "temperature": {
+           "type": ["object", "null"],
+           "properties": {
+            "quantity": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "origin": {"type": ["string", "null"]},
+            "source": {"type": ["string", "null"]}
+           }
+          },
+          "thermal_reduction": {
+           "type": ["object", "null"],
+           "properties": {
+            "driving_temperature": {"type": ["string", "null"]},
+            "temperature_domain": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "cumulative_hold_domain": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["string", "null"]},
+              "hi": {"type": ["string", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "feedback_ratio": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "relaxation_ratio": {
+             "type": ["object", "null"],
+             "properties": {
+              "quantity": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["string", "null"]},
+                "hi": {"type": ["string", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "origin": {"type": ["string", "null"]},
+              "source": {"type": ["string", "null"]}
+             }
+            },
+            "max_feedback_ratio": {"type": ["string", "null"]},
+            "max_relaxation_ratio": {"type": ["string", "null"]},
+            "declaration": {"type": ["string", "null"]}
+           }
+          },
+          "class_cards": {
+           "type": ["array", "null"],
+           "items": {
+            "type": "object",
+            "properties": {
+             "name": {"type": ["string", "null"]},
+             "hazard_card": {
+              "type": ["object", "null"],
+              "properties": {
+               "reference_radius_m": {"type": ["string", "null"]},
+               "volume_rate": {
+                "type": ["object", "null"],
+                "properties": {
+                 "quantity": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "lo": {"type": ["string", "null"]},
+                   "hi": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 },
+                 "origin": {"type": ["string", "null"]},
+                 "source": {"type": ["string", "null"]}
+                }
+               },
+               "surface_rate": {
+                "type": ["object", "null"],
+                "properties": {
+                 "quantity": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "lo": {"type": ["string", "null"]},
+                   "hi": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 },
+                 "origin": {"type": ["string", "null"]},
+                 "source": {"type": ["string", "null"]}
+                }
+               },
+               "nucleant_rate": {
+                "type": ["object", "null"],
+                "properties": {
+                 "quantity": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "lo": {"type": ["string", "null"]},
+                   "hi": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 },
+                 "origin": {"type": ["string", "null"]},
+                 "source": {"type": ["string", "null"]}
+                }
+               },
+               "temperature_domain": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["string", "null"]},
+                 "hi": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "radius_domain": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["string", "null"]},
+                 "hi": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               }
+              }
+             },
+             "growth": {
+              "type": ["object", "null"],
+              "properties": {
+               "kind": {"type": ["string", "null"]},
+               "duration": {
+                "type": ["object", "null"],
+                "properties": {
+                 "quantity": {
+                  "type": ["object", "null"],
+                  "properties": {
+                   "lo": {"type": ["string", "null"]},
+                   "hi": {"type": ["string", "null"]},
+                   "unit": {"type": ["string", "null"]}
+                  }
+                 },
+                 "origin": {"type": ["string", "null"]},
+                 "source": {"type": ["string", "null"]}
+                }
+               },
+               "temperature_domain": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["string", "null"]},
+                 "hi": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "trace": {
+           "type": ["object", "null"],
+           "properties": {
+            "elapsed_s": {"type": ["string", "null"]},
+            "classes": {
+             "type": ["array", "null"],
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {"type": ["string", "null"]},
+               "hazard": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["string", "null"]},
+                 "hi": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "cumulative_hazard": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["string", "null"]},
+                 "hi": {"type": ["string", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "survival": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["number", "null"]},
+                 "hi": {"type": ["number", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "crystallized_fraction": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["number", "null"]},
+                 "hi": {"type": ["number", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               },
+               "uncrystallized_fraction": {
+                "type": ["object", "null"],
+                "properties": {
+                 "lo": {"type": ["number", "null"]},
+                 "hi": {"type": ["number", "null"]},
+                 "unit": {"type": ["string", "null"]}
+                }
+               }
+              }
+             }
+            },
+            "recovered_latent_fraction": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["number", "null"]},
+              "hi": {"type": ["number", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "uncrystallized_latent_fraction": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["number", "null"]},
+              "hi": {"type": ["number", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "never_nucleated_latent_fraction": {
+             "type": ["object", "null"],
+             "properties": {
+              "lo": {"type": ["number", "null"]},
+              "hi": {"type": ["number", "null"]},
+              "unit": {"type": ["string", "null"]}
+             }
+            },
+            "latent_ledger": {
+             "type": ["object", "null"],
+             "properties": {
+              "released": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["number", "null"]},
+                "hi": {"type": ["number", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "unrecovered": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["number", "null"]},
+                "hi": {"type": ["number", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              },
+              "closure_residual": {
+               "type": ["object", "null"],
+               "properties": {
+                "lo": {"type": ["number", "null"]},
+                "hi": {"type": ["number", "null"]},
+                "unit": {"type": ["string", "null"]}
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "final": {
+        "type": "object",
+        "properties": {
+         "elapsed_s": {"type": ["string", "null"]},
+         "recovered_latent_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "uncrystallized_latent_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "never_nucleated_latent_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         }
+        }
+       },
+       "heterogeneity": {
+        "type": "object",
+        "properties": {
+         "quenched_mean": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "annealed_mean": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["number", "null"]},
+           "hi": {"type": ["number", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "cycle_correlation": {"type": ["string", "null"]}
+        }
+       },
+       "capsule_state": {
+        "type": "object",
+        "properties": {
+         "intact_shell_number_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "intact_shell_core_mass_fraction": {
+          "type": ["object", "null"],
+          "properties": {
+           "lo": {"type": ["string", "null"]},
+           "hi": {"type": ["string", "null"]},
+           "unit": {"type": ["string", "null"]}
+          }
+         },
+         "retained_core_reservoirs": {
+          "description": "null in every recorded answer",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+         },
+         "integrity_status": {"type": ["string", "null"]}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

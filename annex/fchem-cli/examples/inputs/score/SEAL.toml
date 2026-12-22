@@ -1,0 +1,36 @@
+# Synthetic. It seals no real forecast and shows only how `fchem score` reads a seal.
+schema = "fchem.fw78-forecast-seal.v1"
+sealed_at = "2026-01-01T00:00:00Z"
+witness_status = "unwitnessed"
+body_count = 3
+root_digest = "b3:adb6a2e3550aa2f2853224f1b2bc90ff64587f9b7361faf2e673e24def06807f"
+
+[[row]]
+file = "synthetic__bulk-density__model.json"
+blake3 = "b3:8c9ad4a510483da60e24a35891820dbcdb73ea961e03fe0145d2e0d6dcd0c420"
+family = "model|synthetic|bulk_density_gravimetric"
+lead_id = "synthetic-example"
+entry_id = "synthetic-example/bulk-density"
+arm = "model"
+status = "pre-access"
+excluded_from_sealed_scoring = false
+
+[[row]]
+file = "synthetic__bulk-density__null0.json"
+blake3 = "b3:13aa1860b4eab0394212c62aacb5e10ed4c150dbd302019854ba32929b313db8"
+family = "NULL-0|synthetic|bulk_density_gravimetric"
+lead_id = "synthetic-example"
+entry_id = "synthetic-example/bulk-density"
+arm = "NULL-0"
+status = "pre-access"
+excluded_from_sealed_scoring = false
+
+[[row]]
+file = "synthetic__bulk-density__null1.json"
+blake3 = "b3:3f94a4dafbb88f448294369c185b4bde40ceb1a47470572baf0f2f089f743071"
+family = "NULL-1|synthetic|bulk_density_gravimetric"
+lead_id = "synthetic-example"
+entry_id = "synthetic-example/bulk-density"
+arm = "NULL-1"
+status = "pre-access"
+excluded_from_sealed_scoring = false

@@ -7,6 +7,10 @@
 
 #![forbid(unsafe_code)]
 
+// The command modules and the files they share in `annex/support/` name this crate from outside.
+extern crate self as fchem_durability;
+
+pub mod cli;
 pub mod crossing;
 mod film_transport;
 mod inventory;

@@ -11,10 +11,8 @@ fchem-claim.workspace = true
 fchem-elements.workspace = true
 fchem-formulation.workspace = true
 fchem-molgraph.workspace = true
-fchem-rung-network = { path = "../fchem-rung-network" }
-
-[dev-dependencies]
 fchem-polymer.workspace = true
+fchem-rung-network = { path = "../fchem-rung-network" }
 
 [lints]
 workspace = true

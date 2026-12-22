@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent check of `fchem compare index`, `fchem compare gel` and `fchem compare latent`.
+"""Independent check of `fchem compare index`, `gel`, `latent` and `sol`.
 
 It shares no code with fchem. It reads two recipe files with the standard TOML parser, computes the index, the squared
 Flory-Stockmayer gel conversion or the heat the capsules store per gram from its definition, and searches the declared
@@ -8,7 +8,8 @@ ranges by brute force: every corner, and points inside. It then checks the corne
     python3 docs/delivery/FW-51/compare_oracle.py A.toml B.toml [--shared SLOT]... < envelope.json
 
 A `--capsule-heat` or `--core-heat` option, written as for fchem, selects latent heat, and `--functionality` selects gel
-conversion, with water as a two-group linker. `--expect` prints this script's own answer and reads no envelope.
+conversion, with water as a two-group linker. With `--conversion` as well, the question is the sol fraction, and the
+search is a sample: it can refute fchem's bounds, not prove them. `--expect` prints this script's own answer and reads no envelope.
 `--self-test` runs the worked cases by hand figures. `--batch` reads one
 `{"a", "b", "shared", "heats", "groups", "envelope"}` object per line instead.
 """
@@ -123,6 +124,31 @@ def latent(r, value):
     return heat / r["total"]
 
 
+def sol(r, value):
+    """The share of the reactive mass that belongs to finite molecules, by the Miller-Macosko recursion.
+
+    x is the chance that a path looking out of an active hydrogen is finite, y the same for an isocyanate group. Both
+    start at zero and rise to the smallest solution.
+    """
+    supply, hydrogens = balance(r, value)
+    a = [(float(n), r["groups"][s], float(r["active"][s][0])) for s, n in hydrogens.items()]
+    if r["water"]:
+        a.append((float(r["water"]), 2, float(r["water"] * EW_WATER)))
+    b = [(float(supply), r["groups"][r["nco"][0]], float(r["nco"][1]))]
+    na, nb = (sum(n for n, *_ in side) for side in (a, b))
+    c = float(value["conversion"])
+    pa, pb = c * min(1, nb / na), c * min(1, na / nb)
+    x = y = 0.0
+    for _ in range(100_000):
+        old = x, y
+        x = 1 - pa + pa * sum(n * y ** (f - 1) for n, f, _ in b) / nb
+        y = 1 - pb + pb * sum(n * x ** (f - 1) for n, f, _ in a) / na
+        # Both must have settled. At full conversion x is still 0 after the first step, when y has moved.
+        if x - old[0] < 1e-15 and y - old[1] < 1e-15:
+            break
+    return (sum(m * x**f for _, f, m in a) + sum(m * y**f for _, f, m in b)) / sum(m for *_, m in a + b)
+
+
 def assays(r):
     own = {f"{s} {kind}": span for s, (_, spans) in r["active"].items() for kind, span in spans.items()}
     return {**own, f"{r['nco'][0]} NCO content": r["nco"][2]}
@@ -139,6 +165,15 @@ def functionalities(side, groups):
     return out
 
 
+def conversions(side, texts):
+    """`texts` holds "[A:|B:]LO,HI"."""
+    for text in texts:
+        only, ends = text.split(":") if ":" in text else (side, text)
+        if only == side:
+            return {"conversion": [F(v) for v in ends.split(",")]}
+    raise ValueError(f"no conversion for {side}")
+
+
 def capsule_inputs(r, side, heats):
     """`heats` holds [kind, "[A:|B:]SLOT=LO,HI"] pairs."""
     out = {}
@@ -153,11 +188,14 @@ def capsule_inputs(r, side, heats):
 
 
 class Pair:
-    def __init__(self, a, b, shared, heats=(), groups=()):
+    def __init__(self, a, b, shared, heats=(), groups=(), conversion=(), same=False):
         self.r, self.spans, self.score = [a, b], {}, latent if heats else gel if groups else index
         if groups:
             self.r = [{**r, "groups": functionalities(side, groups)} for side, r in zip("AB", self.r)]
         sides = [capsule_inputs(r, side, heats) if heats else assays(r) for side, r in zip("AB", self.r)]
+        if conversion:
+            self.score, shared = sol, set(shared) | ({"conversion"} if same else set())
+            sides = [{**own, **conversions(side, conversion)} for side, own in zip("AB", sides)]
         self.keys = [{i: ("A+B:" if i.rsplit(" ", 2)[0] in shared else side + ":") + i for i in own}
                      for side, own in zip("AB", sides)]
         for keys, own in zip(self.keys, sides):
@@ -167,6 +205,14 @@ class Pair:
 
     def at(self, point, score=None):
         return [(score or self.score)(r, {i: point[k] for i, k in keys.items()}) for r, keys in zip(self.r, self.keys)]
+
+    def one_recipe(self):
+        """Whether both are the same recipe with the same lots and conversion, in batches of any size."""
+        a, b = self.r
+        size = a["nco"][1] / b["nco"][1]
+        grams = [{s: g for s, (g, _) in r["active"].items()} for r in self.r]
+        return (self.keys[0] == self.keys[1] and a["groups"] == b["groups"] and a["water"] == size * b["water"]
+                and grams[0] == {s: size * g for s, g in grams[1].items()})
 
     def corners(self, fixed=None):
         free = [k for k in self.spans if k not in (fixed or {})]
@@ -226,8 +272,97 @@ def witness_ratio(pair, witness):
     return ratio
 
 
+def check_words(entry, part):
+    """The words for a settled part must name limits inside it, the lower one first."""
+    lo, hi = (F(part["range"][k]) for k in ("exact_lo", "exact_hi"))
+    said = re.fullmatch(r"(?:from|between) (\S+) (?:to|and) (\S+)|above (\S+)|(\S+) or more|below (\S+)|(\S+) or less"
+                        r"|anywhere in its range", part["result"])
+    if not said:
+        return [f"{entry['assay']}: unknown words {part['result']!r}"]
+    lower = next((F(v) for v in said.group(1, 3, 4) if v), lo)
+    upper = next((F(v) for v in said.group(2, 5, 6) if v), hi)
+    return [] if lo <= lower < upper <= hi else [f"{entry['assay']}: {part['result']!r} is not inside {lo} to {hi}"]
+
+
+def check_sol(pair, payload, trials=60):
+    """Every sampled value that fchem's bounds, verdict, witnesses or advice on the sol fraction exclude."""
+    wrong, rng, slack = [], random.Random(5110), 1e-9
+    corners = list(pair.corners())
+    points = rng.sample(corners, min(trials, len(corners))) + [pair.random(rng) for _ in range(trials)]
+    seen = [pair.at(p) for p in points]
+    gaps = [a - b for a, b in seen]
+
+    def outside(found, bounds):
+        return min(found) < float(bounds["lo"]) - slack or max(found) > float(bounds["hi"]) + slack
+
+    for side, name in enumerate("AB"):
+        if outside([s[side] for s in seen], payload["ranges"][name]):
+            wrong.append(f"a sampled sol fraction leaves the range of {name}")
+    if outside(gaps, payload["difference"]["bounds"]):
+        wrong.append("a sampled difference leaves its bounds")
+    said = payload["verdict"]
+    if said == "A_higher" and min(gaps) < -slack or said == "B_higher" and max(gaps) > slack:
+        wrong.append(f"{said}, but a sampled difference is {min(gaps)} to {max(gaps)}")
+    if said != "equal" and pair.one_recipe():
+        wrong.append(f"{said}, but both files hold one recipe with the same lots")
+    if said == "equal" and max(map(abs, gaps)) > slack:
+        wrong.append("equal, but a sampled difference is not zero")
+    overlap, own = payload["ranges_overlap"], [[f(s[side] for s in seen) for f in (min, max)] for side in (0, 1)]
+    if overlap is False and min(own[0][1], own[1][1]) - max(own[0][0], own[1][0]) > slack:
+        wrong.append("sampled values of both recipes overlap, but the ranges are said not to")
+    if overlap is True and said.endswith("_higher") and not set(pair.keys[0].values()) & set(pair.keys[1].values()):
+        wrong.append("the order is settled without a shared input, so the ranges cannot overlap")
+    if sorted(x["assay"] for x in payload["assays"]) != sorted(k for k, (lo, hi) in pair.spans.items() if lo != hi):
+        wrong.append("the inputs listed are not those with a range")
+    shown = []
+    for w in payload["witnesses"]:
+        point = {k: lo for k, (lo, hi) in pair.spans.items() if lo == hi}
+        point |= {row["assay"]: exact_reading(row["value"]) for row in w["at"]}
+        if point.keys() != pair.spans.keys() or any(not lo <= point[k] <= hi for k, (lo, hi) in pair.spans.items()):
+            wrong.append("a witness lies outside the stated ranges")
+            continue
+        own = pair.at(point)
+        if any(outside([v], w[name]) for v, name in zip(own, "AB")):
+            wrong.append(f"a witness gives {own}, not what is printed")
+        shown.append(own[0] - own[1])
+    if said != "not_separated":
+        return wrong + (["a settled question has witnesses"] if shown else [])
+    if len(shown) != 2 or shown[0] > slack or shown[1] < -slack:
+        wrong.append(f"the witnesses do not show both outcomes: {shown}")
+    shares = [F(entry["settling_share_of_range"]) for entry in payload["assays"]]
+    if shares != sorted(shares, reverse=True):
+        wrong.append("the most useful measurement is not listed first")
+    for entry in payload["assays"]:
+        key, (lo, hi) = entry["assay"], pair.spans[entry["assay"]]
+        settled = sum(F(w["range"]["exact_hi"]) - F(w["range"]["exact_lo"]) for w in entry["settles_when"]) / (hi - lo)
+        if abs(settled - F(entry["settling_share_of_range"])) > F(1, 10_000):
+            wrong.append(f"{key}: the settled parts are {float(settled)} of the range")
+        if settled + F(entry["open_share_of_range"]) > F(10_001, 10_000):
+            wrong.append(f"{key}: the shares add up to more than the range")
+        for w in entry["settles_when"]:
+            wrong += check_words(entry, w)
+            ends = [F(w["range"][k]) for k in ("exact_lo", "exact_hi")]
+            sign = {"A": 1, "B": -1, "neither": 0}[w["higher"]]
+            for value in (*ends, sum(ends) / 2):
+                others = [*pair.corners({key: value}), *({**p, key: value} for p in points[::12])]
+                here = [a - b for a, b in map(pair.at, others)]
+                worst = min(sign * d for d in here) if sign else -max(map(abs, here))
+                if not lo <= value <= hi or worst < -slack:
+                    wrong.append(f"{key} = {value} does not settle it for {w['higher']}")
+        # A measurement said to settle nothing must leave both orders possible, whatever it shows.
+        if not entry["could_settle"] and F(entry["open_share_of_range"]) == 0:
+            for value in (lo, (lo + hi) / 2, hi):
+                others = [*pair.corners({key: value}), *({**p, key: value} for p in points[::12])]
+                here = [a - b for a, b in map(pair.at, others)]
+                if min(here) > slack or max(here) < -slack or max(map(abs, here)) <= slack:
+                    wrong.append(f"{key} = {value} does settle it")
+    return wrong
+
+
 def check(pair, payload, trials=300):
     """Every disagreement between fchem's payload and the brute-force search."""
+    if pair.score is sol:
+        return check_sol(pair, payload)
     wrong = []
     if pair.score is gel:
         # fchem compares gel points only for recipes that gel at every stated value, and otherwise prints no payload.
@@ -292,6 +427,7 @@ def check_assays(pair, listed):
         span = pair.spans[key]
         regions = []
         for w in entry["settles_when"]:
+            wrong += check_words(entry, w)
             regions.append((w["higher"], *(F(w["range"][k]) for k in ("exact_lo", "exact_hi")), w["excluded_ends"]))
         edges = [v for _, lo, hi, _ in regions for v in (lo, hi)]
         for value in {span[0] + (span[1] - span[0]) * F(step, 20) for step in range(21)} | set(edges):
@@ -355,7 +491,14 @@ def self_test():
         alike = Pair(triol, triol, {"polyol", "iso"}, groups=["polyol=3", "iso=2"])
         assert check(alike, None) == (["refused, but it always gels"] if gels else [])
         assert gels or check(alike, {}) == ["answered, but it does not always gel"]
-    print("ok: separate lots 903.0/906.1 to 928.2/881.5, one lot 42/41, capsules 60 J/g against 57 to 63, gel 1/2")
+    # At balance and conversion p, a triol with a diisocyanate has the finite chance (1 - p^2)/p^2 looking out of the triol.
+    even = {"active": {"triol": (F(50), {"OH number": [F(112), F(112)]})}, "water": F(0),
+            "nco": ("iso", F(50), [F(112) * M_NCO / M_KOH] * 2)}
+    cured = Pair(even, even, set(), groups=["triol=3", "iso=2"], conversion=["A:0.9,0.9", "B:0.6,0.6"])
+    (partly, never), = map(cured.at, cured.corners())
+    x = (1 - 0.81) / 0.81
+    assert abs(partly - (x**3 + (0.1 + 0.9 * x * x) ** 2) / 2) < 1e-12 and abs(never - 1) < 1e-9
+    print("ok: separate lots 903.0/906.1 to 928.2/881.5, one lot 42/41, capsules 60 J/g against 57 to 63, gel 1/2, sol", round(partly, 6))
 
 
 def batch(lines):
@@ -363,7 +506,8 @@ def batch(lines):
     for line in lines:
         case = json.loads(line)
         files = recipe(case["a"]), recipe(case["b"])
-        pair = Pair(*files, set(case["shared"]), case.get("heats", ()), case.get("groups", ()))
+        pair = Pair(*files, set(case["shared"]), case.get("heats", ()), case.get("groups", ()),
+                    case.get("conversion", ()), case.get("same_conversion", False))
         count += 1
         for problem in check(pair, case["envelope"]["payload"]):
             failed = 1
@@ -380,6 +524,8 @@ def main():
     parser.add_argument("--capsule-heat", action="append", default=[])
     parser.add_argument("--core-heat", action="append", default=[])
     parser.add_argument("--functionality", action="append", default=[])
+    parser.add_argument("--conversion", action="append", default=[])
+    parser.add_argument("--same-conversion", action="store_true")
     parser.add_argument("--expect", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--batch", action="store_true")
@@ -391,7 +537,8 @@ def main():
     if len(options.files) != 2:
         parser.error("two recipe files are needed")
     heats = [["capsule", h] for h in options.capsule_heat] + [["core", h] for h in options.core_heat]
-    pair = Pair(*(recipe(f) for f in options.files), set(options.shared), heats, options.functionality)
+    pair = Pair(*(recipe(f) for f in options.files), set(options.shared), heats, options.functionality,
+                options.conversion, options.same_conversion)
     if options.expect:
         lo, hi = pair.ratios()
         ends = [[f(i[s] for i in map(pair.at, pair.corners())) for f in (min, max)] for s in (0, 1)]
