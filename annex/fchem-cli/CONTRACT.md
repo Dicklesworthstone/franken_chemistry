@@ -75,15 +75,23 @@ structure from one or two shorter or longer members of its family.
 **`decide touch contact`** asks whether one foam takes up more heat than the reference foam during contact.
 **`decide touch recharge`** asks whether a foam gives back more than a target share of its heat overnight.
 
-- Heat values are interpolated between points of a published grid, `docs/delivery/FW-73/result.json`. The Python program
-  `docs/delivery/BD-554/slab.py` computed that grid. **No Rust kernel melts a layer during contact**, and each answer
-  says so in `source.computed_by`.
+- Heat values are interpolated between points of a table, `docs/delivery/FW-77/touch_grid.json`. The Python program
+  `docs/delivery/FW-77/touch_grid.py` computed it with the slab model `docs/delivery/BD-554/slab.py` and the scenario of
+  FW-73.01. **No Rust kernel melts a layer during contact**, and the first limitation of each answer says so.
+- The table repeats every value of the FW-73.01 grid and adds rows at most 0.1 K apart, with one at each of the four kinks
+  that do not move with the fusion heat. The coarser grid is up to 6.1 kJ/m² off between its rows. Until 2026-12-22 this
+  command used it, and could settle a question the wrong way. `docs/delivery/FW-73/decision.py` still reads it.
+- `difference.allowance` widens the range by the error of the table, for contact once for each foam. That error is the
+  largest one found at some 4,000 points per table against the solver at half its cell size and time step. It is a
+  measurement and not a bound. The error of the slab model itself is unknown and not included.
 - The verdict follows plan §22.3. It is `Satisfied` or `Violated` only if the whole range of the difference is strictly on
-  one side of zero, and otherwise `Indeterminate`. The arithmetic between grid points is exact.
-- `flipping` lists each stated error that alone leaves the question open, and how small it would have to be.
+  one side of zero, and otherwise `Indeterminate`. The arithmetic between table points is exact.
+- `flipping` lists every stated error of an open question. `matters` says whether the error changes the range at all.
+  `settles_at` says how small it would have to be if the center values and the other errors stay as given, or `null` if
+  even an exact value settles nothing.
   `distance_to_change` says how far each input can move before the answer at the centre changes, or that the grid ends
   first.
-- Questions outside the grid are refused. The recharge target is the caller's choice, because no owner threshold is set
+- Questions outside the table are refused. The recharge target is the caller's choice, because no owner threshold is set
   (OPEN-OWN-11).
 - Heat taken up is not a comfort or coolness rating.
 

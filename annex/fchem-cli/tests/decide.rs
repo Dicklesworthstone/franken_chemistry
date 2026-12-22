@@ -1,6 +1,7 @@
 //! FW-77.02: `fchem decide touch` through the binary, against `docs/delivery/FW-73/decision.py`.
 //!
-//! `docs/delivery/FW-77/decide_parity.py` wrote the answers from the unmodified Python program.
+//! `docs/delivery/FW-77/decide_parity.py` wrote the answers from the unmodified Python program, which it lets read the
+//! table of `touch_grid.py`.
 
 mod common;
 mod run;
@@ -28,7 +29,7 @@ fn ask(question: &str) -> Ran {
 /// One row of the table. The Python program refused the question when `answer` is empty.
 struct Row {
     question: &'static str,
-    answer: Option<[&'static str; 6]>,
+    answer: Option<[&'static str; 7]>,
 }
 
 fn rows() -> Vec<Row> {
@@ -38,13 +39,11 @@ fn rows() -> Vec<Row> {
         .skip(1)
         .map(|line| {
             let fields: Vec<&str> = line.split('\t').collect();
-            let &[question, nominal, whole, low, high, limits, single] = fields.as_slice() else {
-                panic!("{line:?}");
-            };
+            let (question, answer) = fields.split_first().unwrap();
+            let answer: [&str; 7] = answer.try_into().unwrap_or_else(|_| panic!("{line:?}"));
             Row {
                 question,
-                answer: (nominal != "refused")
-                    .then_some([nominal, whole, low, high, limits, single]),
+                answer: (answer[0] != "refused").then_some(answer),
             }
         })
         .collect()
@@ -92,9 +91,27 @@ fn distances(payload: &Value) -> Result<BTreeMap<String, (Rational, String)>, St
     Ok(found)
 }
 
+/// Whether a printed number is `exact` in steps of a millionth, rounded down or up.
+fn rounded(payload: &Value, key: &str, exact: Rational, up: bool) -> Result<(), String> {
+    let printed = number(payload.at(&format!("difference.{key}")))?;
+    let step = Rational::new(1, 1_000_000).unwrap();
+    let whole = printed.checked_div(step).unwrap().denominator() == 1;
+    let (small, large) = if up {
+        (exact, printed)
+    } else {
+        (printed, exact)
+    };
+    let gap = large.checked_sub(small).unwrap();
+    if whole && !gap.is_negative() && gap < step {
+        Ok(())
+    } else {
+        Err(format!("{key} is {printed}, exactly {exact}"))
+    }
+}
+
 /// The first way in which an answer differs from the Python program's.
 fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
-    let Some([nominal, whole, low, high, limits, single]) = row.answer else {
+    let Some([nominal, whole, center, low, high, limits, single]) = row.answer else {
         return if ran.exit == 2 && ran.code() == OUTSIDE {
             Ok(())
         } else {
@@ -118,17 +135,17 @@ fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
         &payload.get("at_center").and_then(Value::as_str),
         &Some(nominal),
     )?;
-    let ends = ["exact_lo", "exact_hi"].map(|key| number(payload.at(&format!("difference.{key}"))));
-    let [lo, hi] = ends;
-    let (lo, hi) = (lo?, hi?);
-    same(
-        "range",
-        &(lo, hi),
-        &(
-            low.parse::<Rational>().unwrap(),
-            high.parse::<Rational>().unwrap(),
-        ),
-    )?;
+    let exact = |key: &str| number(payload.at(&format!("difference.{key}")));
+    let (middle, lo, hi) = (
+        exact("exact_center")?,
+        exact("exact_lo")?,
+        exact("exact_hi")?,
+    );
+    let expected = [center, low, high].map(|text| text.parse::<Rational>().unwrap());
+    same("center and range", &[middle, lo, hi], &expected)?;
+    rounded(payload, "center", middle, false)?;
+    rounded(payload, "lo", lo, false)?;
+    rounded(payload, "hi", hi, true)?;
     same("label", &label(row.question, lo, hi), &whole)?;
     // Plan §22.3 is stricter than the Python label: a range that touches zero is open.
     let verdict = if lo > Rational::ZERO {
@@ -157,7 +174,7 @@ fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
     if whole != "unresolved" {
         return Ok(());
     }
-    let mut got: Vec<(String, Option<Rational>, Rational)> = Vec::new();
+    let mut got: Vec<(String, Option<Rational>, Rational, bool)> = Vec::new();
     for entry in flipping {
         let name = entry
             .get("input")
@@ -167,11 +184,14 @@ fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
             Some(Value::Null) => None,
             value => Some(number(value)?),
         };
-        got.push((name.to_owned(), settles, number(entry.get("open_at"))?));
+        let matters = entry.get("matters") == Some(&Value::Bool(true));
+        let open_at = number(entry.get("open_at"))?;
+        got.push((name.to_owned(), settles, open_at, matters));
     }
     got.sort();
-    let mut expected: Vec<(String, Option<Rational>, Rational)> = single
-        .split(' ')
+    // Without any stated error the allowance alone can leave a question open. Then there is nothing to list.
+    let mut expected: Vec<(String, Option<Rational>, Rational, bool)> = single
+        .split_whitespace()
         .map(|entry| {
             let (axis, rest) = entry.split_once(':').unwrap();
             let parts: Vec<&str> = rest.split(',').collect();
@@ -179,6 +199,7 @@ fn difference(row: &Row, ran: &Ran) -> Result<(), String> {
                 axis.to_owned(),
                 parts[1].parse().ok(),
                 parts[2].parse().unwrap(),
+                parts[3] == "matters",
             )
         })
         .collect();
@@ -219,8 +240,8 @@ fn every_question_agrees_with_the_python_program() {
         lines.push(ran.line);
     }
     assert!(failures.is_empty(), "{failures:#?}");
-    assert_eq!((rows.len(), refused), (215, 10));
-    assert!(open >= 16, "{open} open questions");
+    assert_eq!((rows.len(), refused), (223, 9));
+    assert!(open >= 36, "{open} open questions");
     assert_valid(&lines);
 }
 
@@ -274,12 +295,14 @@ fn the_readme_questions_say_what_would_settle_them() {
     assert_eq!(contact.envelope.get("admitted"), Some(&Value::Bool(false)));
     for expected in [
         "\"verdict\":\"Indeterminate\",\"at_center\":\"rival\"",
-        "\"lo\":-0.082907,\"hi\":0.916284",
-        "{\"input\":\"melting_K\",\"error\":0.200000,\"matters\":true,\"settles_at\":0.140000,\"open_at\":0.150000}",
-        "{\"input\":\"fusion_J_g\",\"error\":2.000000,\"matters\":true,\"settles_at\":1.200000,\"open_at\":1.300000}",
-        "\"up\":{\"distance\":0.289,\"at\":\"boundary\"}",
+        "\"allowance\":0.096000,\"lo\":-0.136805,\"hi\":1.060156",
+        "{\"input\":\"melting_K\",\"error\":0.200000,\"matters\":true,\"settles_at\":0.100000,\"open_at\":0.110000}",
+        "{\"input\":\"fusion_J_g\",\"error\":2.000000,\"matters\":true,\"settles_at\":0.700000,\"open_at\":0.800000}",
+        "\"up\":{\"distance\":0.323,\"at\":\"boundary\"}",
         "no Rust kernel did",
-        "The error of that model is unknown",
+        "is not a bound",
+        "The error of the model itself is unknown",
+        "\"computed_by\":\"docs/delivery/FW-77/touch_grid.py\",\"model\":\"docs/delivery/BD-554/slab.py\"",
     ] {
         assert!(
             contact.line.contains(expected),
@@ -290,7 +313,7 @@ fn the_readme_questions_say_what_would_settle_them() {
     let recharge = ask(RECHARGE);
     for expected in [
         "\"verdict\":\"Indeterminate\",\"at_center\":\"meets\"",
-        "\"lo\":-0.027000,\"hi\":0.048200",
+        "\"allowance\":0.003000,\"lo\":-0.030030,\"hi\":0.051580",
         "OPEN-OWN-11",
     ] {
         assert!(

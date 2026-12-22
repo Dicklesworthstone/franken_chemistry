@@ -1,9 +1,14 @@
 //! Does a rival foam take up more heat on touch than the reference, and does a foam recharge overnight (FW-77.02)?
 //!
-//! These are the two questions of `docs/delivery/FW-73/decision.py`, answered from the grid that FW-73.01 published.
-//! The Python slab model `docs/delivery/BD-554/slab.py` computed that grid for one assumed scenario. No Rust kernel here
-//! melts a layer during contact, so this module simulates nothing. Between grid points a value is bilinear, and the
-//! arithmetic is exact.
+//! These are the two questions of `docs/delivery/FW-73/decision.py`, answered from the table of
+//! `docs/delivery/FW-77/touch_grid.py`. That program ran the Python slab model `docs/delivery/BD-554/slab.py` for the one
+//! assumed scenario of FW-73.01. No Rust kernel here melts a layer during contact, so this module simulates nothing.
+//! Between table points a value is bilinear, and the arithmetic is exact.
+//!
+//! The FW-73.01 grid has one row per kelvin and is up to 6.1 kJ/m² off between two rows, enough to settle a question the
+//! wrong way. The table has a row at each kink that does not move with the fusion heat, and each range here is widened by
+//! the largest error that was found when the table was checked against the solver at half its cell size and time step.
+//! That allowance is measured, not proved.
 //!
 //! The verdict follows plan §22.3: only a strictly positive margin over the whole error range satisfies a requirement,
 //! and an exact touch is `Indeterminate`. The error of the slab model is not known and not included.
@@ -15,19 +20,21 @@ use fchem_elements::{Rational, RationalInterval, Refusal, Result};
 use crate::domain;
 use crate::frozen::Frozen;
 
-/// The published grid.
+/// The table and its measured errors.
 pub const GRID: Frozen = Frozen {
-    path: "docs/delivery/FW-73/result.json",
-    blake3: "62bc8f1e2bd8194369f4b5470a2db9faa52939f169f2a4868074a84864620173",
+    path: "docs/delivery/FW-77/touch_grid.json",
+    blake3: "7c72c746a616f0195f593a28522cc2af037e31d853907ead1a83af09b80e135d",
 };
-const GRID_TEXT: &str = include_str!("../../../docs/delivery/FW-73/result.json");
+const GRID_TEXT: &str = include_str!("../../../docs/delivery/FW-77/touch_grid.json");
 /// The assumed conditions behind the grid.
 pub const SCENARIO: Frozen = Frozen {
     path: "docs/delivery/FW-73/scenario.toml",
     blake3: "e42d861f436ed9c579efc79512bcb620bbd10cb1165ff080dc3a3fcc76d04fa8",
 };
 const SCENARIO_TEXT: &str = include_str!("../../../docs/delivery/FW-73/scenario.toml");
-/// The program that computed the grid.
+/// The program that wrote the table.
+pub const WRITER: &str = "docs/delivery/FW-77/touch_grid.py";
+/// The slab model it ran.
 pub const SOLVER: &str = "docs/delivery/BD-554/slab.py";
 
 const RANGE: &str =
@@ -220,8 +227,8 @@ pub struct Unknown {
     pub error: Rational,
     /// Whether removing this error changes the range of the difference at all.
     pub matters: bool,
-    /// The largest searched error that settles the verdict while the other errors stay. `None`: not even an exact
-    /// value does.
+    /// The largest searched error that settles the verdict while the center values and the other errors stay. `None`:
+    /// not even an exact value does.
     pub settles_at: Option<Rational>,
     /// The next searched error, which leaves it open.
     pub open_at: Rational,
@@ -234,6 +241,8 @@ pub struct Decision {
     pub standing: Standing,
     /// Heat of the rival minus heat of the reference in kJ/m², or recharged fraction minus target.
     pub difference: Rational,
+    /// How far the error of the table alone may move the difference. `range` includes it.
+    pub allowance: Rational,
     /// The difference over all errors together.
     pub range: RationalInterval,
     pub verdict: Verdict,
@@ -249,6 +258,8 @@ struct Table {
     fusion: Vec<Rational>,
     /// One row per melting point.
     cells: Vec<Rational>,
+    /// The largest error found when the table was checked against a finer run of the solver.
+    allowance: Rational,
 }
 
 /// The two neighbours of `x` on an increasing axis that contains it, with their weights.
@@ -289,7 +300,7 @@ impl Table {
         Ok(total)
     }
 
-    /// The least and greatest value in a box. A bilinear cell takes both at its corners.
+    /// The least and greatest value in a box, with the allowance. A bilinear cell takes both at its corners.
     fn over(
         &self,
         (melting, melting_error): (Rational, Rational),
@@ -309,7 +320,10 @@ impl Table {
         }
         // Both lists hold at least their two ends.
         let (lo, hi) = found.unwrap_or((Rational::ZERO, Rational::ZERO));
-        RationalInterval::new(lo, hi)
+        RationalInterval::new(
+            lo.checked_sub(self.allowance)?,
+            hi.checked_add(self.allowance)?,
+        )
     }
 }
 
@@ -400,6 +414,7 @@ fn unknown(
 fn decide(
     standing: Standing,
     difference: Rational,
+    allowance: Rational,
     errors: &Errors,
     range: impl Fn(&Errors) -> Result<RationalInterval>,
     limits: Vec<Limit>,
@@ -414,6 +429,7 @@ fn decide(
     Ok(Decision {
         standing,
         difference,
+        allowance,
         range: whole,
         verdict,
         limits,
@@ -453,8 +469,21 @@ fn numbers(json: &str, keys: &[&str]) -> Result<Vec<Rational>> {
     found().ok_or_else(|| GRID.missing(&keys.join(".")))
 }
 
+/// The one number under a chain of keys, in the same file.
+fn single(json: &str, keys: &[&str]) -> Result<Rational> {
+    keys.iter()
+        .try_fold(json, |rest, key| {
+            Some(rest.split_once(&format!("\"{key}\":"))?.1)
+        })
+        .and_then(|rest| rest.split([',', '}']).next()?.trim().parse().ok())
+        .filter(|value: &Rational| !value.is_negative())
+        .ok_or_else(|| GRID.missing(&keys.join(".")))
+}
+
+/// The table named by the last of `keys`, with the allowance beside it.
 fn table(json: &str, axes: [&[Rational]; 2], keys: &[&str]) -> Result<Table> {
     let cells = numbers(json, keys)?;
+    let allowance = single(json, &[&keys[..keys.len() - 1], &["allowance"]].concat())?;
     let [melting, fusion] = axes.map(<[Rational]>::to_vec);
     let increasing = |axis: &[Rational]| axis.len() > 1 && axis.is_sorted_by(|a, b| a < b);
     if !increasing(&melting) || !increasing(&fusion) || cells.len() != melting.len() * fusion.len()
@@ -465,6 +494,7 @@ fn table(json: &str, axes: [&[Rational]; 2], keys: &[&str]) -> Result<Table> {
         melting,
         fusion,
         cells,
+        allowance,
     })
 }
 
@@ -569,7 +599,16 @@ impl Study {
                 standing,
             )?,
         ];
-        decide(standing(difference), difference, &errors, range, limits)
+        // Each of the two heats may be off by the allowance.
+        let allowance = heat.allowance.checked_add(heat.allowance)?;
+        decide(
+            standing(difference),
+            difference,
+            allowance,
+            &errors,
+            range,
+            limits,
+        )
     }
 
     /// Does the foam give back more than `target` of its fusion heat in eight hours? It starts fully liquid at skin
@@ -662,7 +701,14 @@ impl Study {
                 standing,
             )?,
         ];
-        decide(standing(difference), difference, &errors, range, limits)
+        decide(
+            standing(difference),
+            difference,
+            grid.allowance,
+            &errors,
+            range,
+            limits,
+        )
     }
 }
 

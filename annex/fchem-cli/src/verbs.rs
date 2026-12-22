@@ -149,7 +149,7 @@ const MELTING: Explicits = Explicits {
 
 const TOUCH: Explicits = Explicits {
     population: "foams of the one construction in the study, by the melting point and fusion heat of their PCM",
-    protocol: "a published grid of one assumed scenario, computed by a Python slab model",
+    protocol: "a table for one assumed scenario, computed by a Python slab model",
     regime: "the study's grid: 18 to 38 °C and 50 to 250 J/g for contact, freezing at 20 to 28 °C for recharge",
     uncertainty: "the error ranges on the command line; the error of the slab model is not included",
     stopping_policy: ONCE,

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use fchem_elements::Rational;
 use fchem_rung_meso::decide_touch::{
-    Decision, Dwell, Foam, GRID, Limit, Reach, SCENARIO, SOLVER, Study, Unknown,
+    Decision, Dwell, Foam, GRID, Limit, Reach, SCENARIO, SOLVER, Study, Unknown, WRITER,
 };
 
 use crate::envelope::{Outcome, Refused};
@@ -198,20 +198,22 @@ fn record(question: &Question<'_>, foam: &Foam, decision: &Decision) -> Outcome 
         .map(unknown)
         .collect::<Result<Vec<_>, _>>()?;
     let limitations = [
-        "The heat and recharge values are a published grid. A Python slab model computed it for one assumed scenario; no Rust kernel did. The assumptions are in the scenario file.",
-        "The error of that model is unknown and not included. The verdict holds for this grid and these error ranges only.",
-        "The study resolves about 0.1 K and 3 J/g. Finer settings describe interpolation only.",
-        "Each distance_to_change moves one input with every other at its center value. Errors that act together can change the answer sooner.",
+        "The heat and recharge values are a table. A Python slab model computed it for one assumed scenario; no Rust kernel did. The assumptions are in the scenario file.",
+        "The range includes difference.allowance, the largest error found when the table was checked against the same model on a finer grid. It was measured at those points and is not a bound.",
+        "The error of the model itself is unknown and not included. The verdict holds for this model and these error ranges only.",
+        "Each settles_at assumes that the center values stay as given. A new measurement with another center value is a new question.",
+        "Each distance_to_change moves one input with every other at its center value, without the allowance. Errors that act together can change the answer sooner.",
         question.limitation,
     ];
     Ok(format!(
-        "{{\"schema\":\"fchem.decide-touch.v1\",\"question\":{},\"requirement\":{},\"verdict\":{},\"at_center\":{},\"difference\":{{\"units\":{},\"center\":{},\"lo\":{},\"hi\":{},\"exact_center\":{},\"exact_lo\":{},\"exact_hi\":{}}},\"flipping\":[{}],\"distance_to_change\":{{{}}},\"inputs\":{{{}}},\"source\":{{\"grid\":{},\"grid_blake3\":{},\"scenario\":{},\"scenario_blake3\":{},\"computed_by\":{}}},\"limitations\":{}}}",
+        "{{\"schema\":\"fchem.decide-touch.v1\",\"question\":{},\"requirement\":{},\"verdict\":{},\"at_center\":{},\"difference\":{{\"units\":{},\"center\":{},\"allowance\":{},\"lo\":{},\"hi\":{},\"exact_center\":{},\"exact_lo\":{},\"exact_hi\":{}}},\"flipping\":[{}],\"distance_to_change\":{{{}}},\"inputs\":{{{}}},\"source\":{{\"grid\":{},\"grid_blake3\":{},\"scenario\":{},\"scenario_blake3\":{},\"computed_by\":{},\"model\":{}}},\"limitations\":{}}}",
         json::string(question.name),
         json::string(&question.requirement),
         json::string(decision.verdict.as_str()),
         json::string(decision.standing.as_str()),
         json::string(question.units),
         down(decision.difference)?,
+        up(decision.allowance)?,
         down(decision.range.lo())?,
         up(decision.range.hi())?,
         exact(decision.difference),
@@ -224,6 +226,7 @@ fn record(question: &Question<'_>, foam: &Foam, decision: &Decision) -> Outcome 
         json::string(&format!("b3:{}", GRID.blake3)),
         json::string(SCENARIO.path),
         json::string(&format!("b3:{}", SCENARIO.blake3)),
+        json::string(WRITER),
         json::string(SOLVER),
         json::strings(&limitations),
     ))
