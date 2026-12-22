@@ -61,7 +61,10 @@ no chains (fail-closed default ratified; unapproved chained campaigns refuse `FC
    time in the session notes. Without that record, the operation did not happen.
 5. **Canonical Branch & No Worktrees (Owner Override):** Always work directly on `main` (never on feature branches),
    keep local `main` and `origin/main` synchronized, and mirror `main` to both local `master` and `origin/master`.
-   **NEVER create or use git worktrees for any reason.**
+   **NEVER create or use git worktrees for any reason.** That includes `git worktree add`, a harness's worktree or
+   isolation mode, and any second clone or copy of this repository that can commit (`~/projects/fchem_*` and the
+   like). All work happens in the one shared checkout, `/Users/jemanuel/projects/franken_chemistry`, on `main`. On
+   2026-12-22 the owner had every such clone landed onto `main` and retired; do not recreate one.
 6. **Commit only when asked** (or when following an explicit owner directive to commit and push to `main`/`master`). End
    commit messages with the attribution line the harness supplies.
 
