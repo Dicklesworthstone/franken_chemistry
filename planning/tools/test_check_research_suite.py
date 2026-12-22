@@ -39,6 +39,13 @@ class PhaseDiscovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing foam tests"):
             suite.foam_files(suite.PHASE)
 
+    def test_phase_suite_runs_only_the_offline_lead_calculation_in_fw78(self):
+        paths = suite.phase_suite()
+        self.assertEqual(paths, [*suite.phase_files(suite.PHASE), *suite.foam_files(suite.FOAM), suite.VOI])
+        self.assertEqual([p.name for p in paths if p.parent == suite.VOI.parent], ["test_voi.py"])
+        with self.assertRaisesRegex(ValueError, "missing value-of-information"):
+            suite.phase_suite(voi=suite.VOI.parent / "absent.py")
+
 
 class LocalReplays(unittest.TestCase):
     def setUp(self):

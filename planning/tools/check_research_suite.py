@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
 PHASE = ROOT / "docs/delivery/BD-554/origin"
 FOAM = ROOT / "docs/delivery/FW-73"
+VOI = ROOT / "docs/delivery/FW-78/test_voi.py"
 BOOK = ROOT / "docs/lab-notebook"
 THERMAL = BOOK / "thermal-memory/extension"
 MIXTURES = ("acoustic", "liquid-response", "ternary-response")
@@ -521,12 +522,21 @@ def foam_files(folder):
     return tests
 
 
+def phase_suite(phase=PHASE, foam=FOAM, voi=VOI):
+    # Only the offline information calculation belongs here. Forecast release and
+    # blind scoring in the same directory have separate authorization requirements.
+    if not voi.is_file():
+        raise ValueError(f"missing value-of-information tests in {voi}")
+    return [*phase_files(phase), *foam_files(foam), voi]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", type=int, default=4, choices=range(1, 5), help="parallel test files (default 4)")
     parser.add_argument("--junit", type=Path, help="write one XML report per file to a new directory")
     parser.add_argument("--with-phase", action="store_true",
-                        help="include molecular phase, frozen forecasts and foam decisions (NumPy, SciPy and Node)")
+                        help="include phase, frozen forecasts, foam decisions and value of information "
+                             "(NumPy, SciPy, Node and b3sum)")
     parser.add_argument("--replay", action="append", default=[], metavar="STUDY=DIR",
                         help="also replay local sources (surface uses DIR/inputs and DIR/src, others DIR/quarantine), "
                              "repeat for " + ", ".join(REPLAYS))
@@ -557,8 +567,7 @@ def main():
         files.extend(group)
     if args.with_phase:
         try:
-            files.extend(phase_files(PHASE))
-            files.extend(foam_files(FOAM))
+            files.extend(phase_suite())
         except ValueError as error:
             parser.error(str(error))
     if args.junit:
