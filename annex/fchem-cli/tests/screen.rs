@@ -37,6 +37,7 @@ fn gap(payload: &Value) -> Option<String> {
         "method",
         "exploratory",
         "references",
+        "worst_past_error_K",
         "past_errors",
         "exposure",
         "rule.blake3",
@@ -50,11 +51,23 @@ fn gap(payload: &Value) -> Option<String> {
     };
     past.iter()
         .find(|panel| {
-            ["panel", "mean_abs_error_K", "within_K", "hits", "of"]
-                .iter()
-                .any(|key| panel.get(key).is_none())
+            [
+                "panel",
+                "setup",
+                "compared_with",
+                "mean_abs_error_K",
+                "worst_K",
+                "within_K",
+                "placed_like_these",
+                "hits",
+                "of",
+                "missed_this_structure",
+            ]
+            .iter()
+            .any(|key| panel.get(key).is_none())
         })
         .map(|panel| format!("an incomplete past error: {panel:?}"))
+        .or_else(|| past.is_empty().then(|| "past_errors is empty".to_owned()))
 }
 
 /// The 59 structures of the FW-73 record, each with the same synthetic library, against the Python comparator.
@@ -150,8 +163,10 @@ fn an_answer_says_how_wrong_it_may_be() {
     for expected in [
         "\"tm_K\":327.53,",
         "\"lo_K\":327.02,\"hi_K\":328.03",
-        "\"panel\":\"even_bradley\",\"mean_abs_error_K\":1.45,\"within_K\":3.00,\"hits\":18,\"of\":20",
-        "\"scored_this_structure\":true,\"missed_this_structure\":false",
+        "\"worst_past_error_K\":5.03,\"past_errors\":[{\"panel\":\"even_two\",",
+        "\"placed_like_these\":true,\"mean_abs_error_K\":1.45,\"worst_K\":5.03,\"within_K\":3.00,\"hits\":18,\"of\":20",
+        "\"of\":20,\"scored_this_structure\":true,\"missed_this_structure\":false}]",
+        "They do not bound the error here.",
         "\"role\":\"CRYSTAL:even\"",
         "not a measurement",
     ] {
@@ -159,7 +174,7 @@ fn an_answer_says_how_wrong_it_may_be() {
     }
 
     // The planted defect: an answer without its error band.
-    for dropped in ["past_errors", "if_references_are_off"] {
+    for dropped in ["past_errors", "worst_past_error_K", "if_references_are_off"] {
         let Value::Object(mut fields) = payload.clone() else {
             panic!("{payload:?}");
         };
@@ -181,7 +196,79 @@ fn an_answer_says_how_wrong_it_may_be() {
         "{}",
         missed.line
     );
-    // No panel scored odd alcohols, and the C21 alcohol is not in the exposure list.
+    // One reference has a worse record than two, and the study did not name its misses.
+    let single = melting(&EXAMPLE[..3]);
+    for expected in [
+        "\"method\":\"one neighbour, fixed offset\"",
+        "\"worst_past_error_K\":5.95,\"past_errors\":[{\"panel\":\"even_ends_one_bradley\",",
+        "\"mean_abs_error_K\":1.89,\"worst_K\":4.95,\"within_K\":3.00,\"hits\":17,\"of\":20",
+        "\"scored_this_structure\":true,\"missed_this_structure\":null},",
+    ] {
+        assert!(
+            single.line.contains(expected),
+            "{expected}: {}",
+            single.line
+        );
+    }
+    assert!(!single.line.contains("may be too low"), "{}", single.line);
+    // Two references on one side, 4 and 6 carbons away. The study's record for that distance is the worst one.
+    let far = melting(&[
+        "alcohol:10",
+        "--reference",
+        "alcohol:14=311",
+        "--reference",
+        "alcohol:16=322",
+    ]);
+    for expected in [
+        "\"tm_K\":282.50,",
+        "\"worst_past_error_K\":5.57",
+        "\"panel\":\"even_4_away\",\"setup\":\"acids and alcohols together, two references, 4 and 6 carbons longer\",\"compared_with\":\"WebBook\",\"placed_like_these\":true,\"mean_abs_error_K\":3.16",
+    ] {
+        assert!(far.line.contains(expected), "{expected}: {}", far.line);
+    }
+    // That record missed this very structure. The pooled one did not.
+    for (flag, count) in [
+        ("\"missed_this_structure\":true", 1),
+        ("\"missed_this_structure\":false", 5),
+        ("\"placed_like_these\":true", 4),
+        ("\"placed_like_these\":false", 2),
+    ] {
+        assert_eq!(
+            far.line.matches(flag).count(),
+            count,
+            "{flag}: {}",
+            far.line
+        );
+    }
+    // 6 and 8 carbons away is further than the study went, and the answer says so.
+    let farther = melting(&[
+        "acid:6",
+        "--reference",
+        "acid:12=317",
+        "--reference",
+        "acid:14=327",
+    ]);
+    for expected in [
+        "\"tm_K\":264.23,",
+        "\"worst_past_error_K\":5.57",
+        "may be too low",
+    ] {
+        assert!(
+            farther.line.contains(expected),
+            "{expected}: {}",
+            farther.line
+        );
+    }
+    assert!(
+        !farther.line.contains("\"placed_like_these\":true"),
+        "{}",
+        farther.line
+    );
+    // The study did use an alkane 4 carbons shorter, but only for C24. The answer must not deny that.
+    let other_parity = melting(&["alkane:21", "--exploratory", "--reference", "alkane:17=295"]);
+    let honest = "None of the listed comparisons scored a chain of this family and parity from references on this side";
+    assert!(other_parity.line.contains(honest), "{}", other_parity.line);
+    // The C21 alcohol is not in the exposure list. Odd alcohols were scored on C7, C11, C15 and C19.
     let odd = [
         "alcohol:21",
         "--exploratory",
@@ -190,10 +277,10 @@ fn an_answer_says_how_wrong_it_may_be() {
     ];
     let unscored = melting(&odd);
     for expected in [
-        "\"past_errors\":[]",
+        "\"panel\":\"odd_alcohol_one_bradley\"",
+        "\"scored_this_structure\":false,\"missed_this_structure\":false",
         "\"exposure\":null",
         "\"exploratory\":true",
-        "No recorded comparison covers",
         "does not show that its melting temperature was unknown",
     ] {
         assert!(
@@ -202,7 +289,14 @@ fn an_answer_says_how_wrong_it_may_be() {
             unscored.line
         );
     }
-    assert_valid(&[ran.line, missed.line, unscored.line]);
+    assert_valid(&[
+        ran.line,
+        missed.line,
+        single.line,
+        far.line,
+        farther.line,
+        unscored.line,
+    ]);
 }
 
 #[test]

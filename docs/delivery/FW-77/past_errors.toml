@@ -1,0 +1,310 @@
+# Written by past_errors.py from the score files of the study. Do not edit.
+# references: one, two (either side), between (the target lies between them) or beyond (both on one side).
+# placed: for each target, the side of its references and the distance of the nearer one in carbons.
+# No `misses` means that the study did not name the structures that missed by more than 3 K.
+schema = "fchem.neighbour-past-errors.v1"
+colour = "Estimated"
+admitted = false
+
+[sources]
+crystal_scores = "docs/lab-notebook/thermal-memory/extension/crystal-scores.json b3:3f1a32946bfb05cfdfd57b0056e62313692491e2edcac2e66072e2dcc12451c0"
+transfer_checks = "docs/lab-notebook/thermal-memory/extension/transfer-checks.json b3:253e155d9140ccdf4e2936a6cb413adf5cfbab1d721eb0841b5a4bc7a0e9172d"
+
+[records.even_one_bradley]
+targets = ["acid:6", "acid:8", "acid:10", "acid:12", "acid:14", "acid:16", "acid:18", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:8", "alcohol:10", "alcohol:12", "alcohol:14", "alcohol:16", "alcohol:18", "alcohol:20", "alcohol:22", "alcohol:24"]
+references = "one"
+placed = ["longer 4", "longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4", "shorter 6", "longer 4", "longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4", "shorter 6"]
+setup = "acids and alcohols together, one reference, the nearest of C10, C12, C14, C16, C18"
+compared_with = "Bradley"
+mae_K = 1.89
+worst_K = 4.95
+within = 17
+count = 20
+
+[records.even_one_webbook]
+targets = ["acid:6", "acid:8", "acid:10", "acid:12", "acid:14", "acid:16", "acid:18", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:8", "alcohol:10", "alcohol:12", "alcohol:14", "alcohol:16", "alcohol:18", "alcohol:20", "alcohol:22"]
+references = "one"
+placed = ["longer 4", "longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4", "shorter 6", "longer 4", "longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4"]
+setup = "acids and alcohols together without the C24 alcohol, one reference, the nearest of C10, C12, C14, C16, C18"
+compared_with = "WebBook"
+mae_K = 1.66
+worst_K = 5.95
+within = 17
+count = 19
+
+[records.even_ends_one_bradley]
+targets = ["acid:6", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:20", "alcohol:22", "alcohol:24"]
+references = "one"
+placed = ["longer 4", "shorter 2", "shorter 4", "shorter 6", "longer 4", "shorter 2", "shorter 4", "shorter 6"]
+setup = "acids and alcohols together, one reference, the part of even_one_bradley for C6, C20, C22 and C24"
+compared_with = "Bradley"
+mae_K = 2.30
+worst_K = 4.95
+within = 5
+count = 8
+
+[records.even_ends_one_webbook]
+targets = ["acid:6", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:20", "alcohol:22"]
+references = "one"
+placed = ["longer 4", "shorter 2", "shorter 4", "shorter 6", "longer 4", "shorter 2", "shorter 4"]
+setup = "acids and alcohols together without the C24 alcohol, one reference, the part of even_one_webbook for C6, C20, C22 and C24"
+compared_with = "WebBook"
+mae_K = 1.81
+worst_K = 5.95
+within = 5
+count = 7
+
+[records.even_two]
+targets = ["acid:6", "acid:8", "acid:10", "acid:12", "acid:14", "acid:16", "acid:18", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:8", "alcohol:10", "alcohol:12", "alcohol:14", "alcohol:16", "alcohol:18", "alcohol:20", "alcohol:22", "alcohol:24"]
+references = "two"
+placed = ["longer 4", "longer 2", "longer 2", "both 2", "both 2", "both 2", "shorter 2", "shorter 2", "shorter 4", "shorter 6", "longer 4", "longer 2", "longer 2", "both 2", "both 2", "both 2", "shorter 2", "shorter 2", "shorter 4", "shorter 6"]
+setup = "acids and alcohols together, two references, the nearest of C10, C12, C14, C16, C18"
+compared_with = "Bradley"
+mae_K = 1.45
+worst_K = 5.03
+within = 18
+count = 20
+misses = ["acid:6", "acid:22"]
+
+[records.even_ends]
+targets = ["acid:6", "acid:20", "acid:22", "acid:24", "alcohol:6", "alcohol:20", "alcohol:22", "alcohol:24"]
+references = "beyond"
+placed = ["longer 4", "shorter 2", "shorter 4", "shorter 6", "longer 4", "shorter 2", "shorter 4", "shorter 6"]
+setup = "acids and alcohols together, two references, the part of even_two for C6, C20, C22 and C24"
+compared_with = "Bradley"
+mae_K = 2.03
+worst_K = 5.03
+within = 6
+count = 8
+misses = ["acid:6", "acid:22"]
+
+[records.even_2_away]
+targets = ["acid:6", "acid:8", "acid:10", "acid:12", "acid:14", "alcohol:6", "alcohol:8", "alcohol:10", "alcohol:12", "alcohol:14"]
+references = "beyond"
+placed = ["longer 2", "longer 2", "longer 2", "longer 2", "longer 2", "longer 2", "longer 2", "longer 2", "longer 2", "longer 2"]
+setup = "acids and alcohols together, two references, 2 and 4 carbons longer"
+compared_with = "WebBook"
+mae_K = 1.61
+worst_K = 3.45
+within = 8
+count = 10
+misses = ["alcohol:6", "alcohol:12"]
+
+[records.even_4_away]
+targets = ["acid:6", "acid:8", "acid:10", "acid:12", "acid:14", "alcohol:6", "alcohol:8", "alcohol:10", "alcohol:12", "alcohol:14"]
+references = "beyond"
+placed = ["longer 4", "longer 4", "longer 4", "longer 4", "longer 4", "longer 4", "longer 4", "longer 4", "longer 4", "longer 4"]
+setup = "acids and alcohols together, two references, 4 and 6 carbons longer"
+compared_with = "WebBook"
+mae_K = 3.16
+worst_K = 5.57
+within = 5
+count = 10
+misses = ["acid:6", "acid:8", "alcohol:6", "alcohol:10", "alcohol:14"]
+
+[records.alkane_one_bradley]
+targets = ["alkane:6", "alkane:7", "alkane:10", "alkane:11", "alkane:14", "alkane:15", "alkane:18", "alkane:19", "alkane:22", "alkane:23", "alkane:24"]
+references = "one"
+placed = ["longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4"]
+setup = "one reference, the nearest of C8, C9, C12, C13, C16, C17, C20, C21 of the same parity"
+compared_with = "Bradley"
+mae_K = 1.44
+worst_K = 5.35
+within = 10
+count = 11
+
+[records.alkane_between_bradley]
+targets = ["alkane:10", "alkane:11", "alkane:14", "alkane:15", "alkane:18", "alkane:19"]
+references = "between"
+placed = ["both 2", "both 2", "both 2", "both 2", "both 2", "both 2"]
+setup = "two references around the target, from C8, C9, C12, C13, C16, C17, C20, C21"
+compared_with = "Bradley"
+mae_K = 0.24
+worst_K = 0.52
+within = 6
+count = 6
+misses = []
+
+[records.alkane_beyond_bradley]
+targets = ["alkane:6", "alkane:7", "alkane:22", "alkane:23", "alkane:24"]
+references = "beyond"
+placed = ["longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 4"]
+setup = "two references on one side, from C8, C9, C12, C13, C16, C17, C20, C21"
+compared_with = "Bradley"
+mae_K = 1.42
+worst_K = 2.33
+within = 5
+count = 5
+misses = []
+
+[records.alkane_one_webbook]
+targets = ["alkane:6", "alkane:7", "alkane:10", "alkane:11", "alkane:14", "alkane:15", "alkane:18", "alkane:19", "alkane:22", "alkane:23", "alkane:24"]
+references = "one"
+placed = ["longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 2", "shorter 4"]
+setup = "one reference, the nearest of C8, C9, C12, C13, C16, C17, C20, C21 of the same parity"
+compared_with = "WebBook"
+mae_K = 1.42
+worst_K = 4.90
+within = 9
+count = 11
+
+[records.alkane_between_webbook]
+targets = ["alkane:10", "alkane:11", "alkane:14", "alkane:15", "alkane:18", "alkane:19"]
+references = "between"
+placed = ["both 2", "both 2", "both 2", "both 2", "both 2", "both 2"]
+setup = "two references around the target, from C8, C9, C12, C13, C16, C17, C20, C21"
+compared_with = "WebBook"
+mae_K = 0.29
+worst_K = 1.18
+within = 6
+count = 6
+misses = []
+
+[records.alkane_beyond_webbook]
+targets = ["alkane:6", "alkane:7", "alkane:22", "alkane:23", "alkane:24"]
+references = "beyond"
+placed = ["longer 2", "longer 2", "shorter 2", "shorter 2", "shorter 4"]
+setup = "two references on one side, from C8, C9, C12, C13, C16, C17, C20, C21"
+compared_with = "WebBook"
+mae_K = 1.04
+worst_K = 1.90
+within = 5
+count = 5
+misses = []
+
+[records.odd_alcohol_one_bradley]
+targets = ["alcohol:7", "alcohol:11", "alcohol:15", "alcohol:19"]
+references = "one"
+placed = ["longer 2", "shorter 2", "shorter 2", "shorter 2"]
+setup = "one reference, the nearest of C9, C13, C17 of the same parity"
+compared_with = "Bradley"
+mae_K = 2.25
+worst_K = 4.64
+within = 3
+count = 4
+
+[records.odd_alcohol_between_bradley]
+targets = ["alcohol:11", "alcohol:15"]
+references = "between"
+placed = ["both 2", "both 2"]
+setup = "two references around the target, from C9, C13, C17"
+compared_with = "Bradley"
+mae_K = 1.18
+worst_K = 2.00
+within = 2
+count = 2
+misses = []
+
+[records.odd_alcohol_beyond_bradley]
+targets = ["alcohol:7", "alcohol:19"]
+references = "beyond"
+placed = ["longer 2", "shorter 2"]
+setup = "two references on one side, from C9, C13, C17"
+compared_with = "Bradley"
+mae_K = 0.65
+worst_K = 1.08
+within = 2
+count = 2
+misses = []
+
+[records.odd_alcohol_one_webbook]
+targets = ["alcohol:7", "alcohol:11", "alcohol:15", "alcohol:19"]
+references = "one"
+placed = ["longer 2", "shorter 2", "shorter 2", "shorter 2"]
+setup = "one reference, the nearest of C9, C13, C17 of the same parity"
+compared_with = "WebBook"
+mae_K = 2.35
+worst_K = 5.19
+within = 3
+count = 4
+
+[records.odd_alcohol_between_webbook]
+targets = ["alcohol:11", "alcohol:15"]
+references = "between"
+placed = ["both 2", "both 2"]
+setup = "two references around the target, from C9, C13, C17"
+compared_with = "WebBook"
+mae_K = 1.57
+worst_K = 2.04
+within = 2
+count = 2
+misses = []
+
+[records.odd_alcohol_beyond_webbook]
+targets = ["alcohol:7", "alcohol:19"]
+references = "beyond"
+placed = ["longer 2", "shorter 2"]
+setup = "two references on one side, from C9, C13, C17"
+compared_with = "WebBook"
+mae_K = 1.60
+worst_K = 1.63
+within = 2
+count = 2
+misses = []
+
+[records.alcohol_gap_one_bradley]
+targets = ["alcohol:8", "alcohol:10", "alcohol:12"]
+references = "one"
+placed = ["longer 6", "longer 4", "longer 2"]
+setup = "one longer reference, C14"
+compared_with = "Bradley"
+mae_K = 3.20
+worst_K = 5.25
+within = 2
+count = 3
+
+[records.alcohol_gap_one_ketone]
+targets = ["alcohol:8", "alcohol:10", "alcohol:12"]
+references = "one"
+placed = ["longer 6", "longer 4", "longer 2"]
+setup = "one longer reference, C14"
+compared_with = "doi:10.1021/je100725a"
+mae_K = 3.27
+worst_K = 4.30
+within = 1
+count = 3
+
+[records.alcohol_gap_two]
+targets = ["alcohol:8", "alcohol:10", "alcohol:12"]
+references = "beyond"
+placed = ["longer 6", "longer 4", "longer 2"]
+setup = "two longer references, C14 and C16, the case that the damping was designed for"
+compared_with = "Bradley"
+mae_K = 0.84
+worst_K = 1.79
+within = 3
+count = 3
+misses = []
+
+[records.short_one]
+targets = ["acid:8", "acid:10", "alcohol:8", "alcohol:10"]
+references = "one"
+placed = ["longer 4", "longer 2", "longer 4", "longer 2"]
+setup = "acids and alcohols together, one longer reference, C12"
+compared_with = "doi:10.1016/j.jct.2014.06.011"
+mae_K = 1.57
+worst_K = 3.23
+within = 3
+count = 4
+
+[records.mixture_one]
+targets = ["alkane:20", "alkane:24", "alcohol:18", "alcohol:20"]
+references = "one"
+placed = ["shorter 2", "shorter 6", "shorter 2", "shorter 4"]
+setup = "alkanes and alcohols together, one shorter reference, C18 or C16"
+compared_with = "doi:10.1016/j.fluid.2017.03.012"
+mae_K = 1.84
+worst_K = 3.35
+within = 3
+count = 4
+
+[records.mixture_two]
+targets = ["alkane:20", "alkane:24", "alcohol:18", "alcohol:20"]
+references = "beyond"
+placed = ["shorter 2", "shorter 6", "shorter 2", "shorter 4"]
+setup = "alkanes and alcohols together, two shorter references, C16 and C18 or C14 and C16"
+compared_with = "doi:10.1016/j.fluid.2017.03.012"
+mae_K = 1.81
+worst_K = 3.17
+within = 3
+count = 4

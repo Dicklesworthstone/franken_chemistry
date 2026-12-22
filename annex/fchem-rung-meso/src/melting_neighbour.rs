@@ -1,8 +1,9 @@
 //! Melting temperature of a straight chain, estimated from one or two measured neighbours (FW-77.01).
 //!
-//! This applies the comparator that FW-73.02 froze in `docs/delivery/FW-73/neighbour_rule.toml`. Its constants, limits
-//! and historical scores are read from that file, and a file that does not match its recorded digest is refused. The
-//! arithmetic is exact rational arithmetic.
+//! This applies the comparator that FW-73.02 froze in `docs/delivery/FW-73/neighbour_rule.toml`. Its constants and limits
+//! are read from that file. The study's scores come from `docs/delivery/FW-77/past_errors.toml`, one record per version of
+//! the rule, because one reference, two around the target and two on one side have different errors. A file that does not
+//! match its recorded digest is refused. The arithmetic is exact rational arithmetic.
 //!
 //! Every result is Estimated and unadmitted. The caller supplies the reference temperatures and vouches that they
 //! belong to comparable solids at ambient pressure. No measured temperature is stored here, because the panels' sources
@@ -32,6 +33,13 @@ pub const EXPOSED: Frozen = Frozen {
     blake3: "0d6badb64250cf33b851c19c491ce7b7a8bbf9596c1179f013db0276af0020a7",
 };
 const EXPOSED_TEXT: &str = include_str!("../../../docs/delivery/FW-73/exposed_structures.tsv");
+
+/// The recorded errors of each version of the rule, copied from the study's score files.
+pub const PAST: Frozen = Frozen {
+    path: "docs/delivery/FW-77/past_errors.toml",
+    blake3: "c0980a19318e4954a6186049ba9629cc6667b2ffe729e8cae84cf0438e0afd2a",
+};
+const PAST_TEXT: &str = include_str!("../../../docs/delivery/FW-77/past_errors.toml");
 
 const REFERENCES: &str = "Supply one or two nearby members of the same family and carbon parity, with comparable measured melting temperatures in kelvin.";
 
@@ -181,34 +189,104 @@ pub struct Estimate {
     pub method: Method,
 }
 
-/// A historical comparison of the rule with measurements. The structures were already known when the rule was chosen.
+impl Estimate {
+    /// Where the references lay: `shorter 2` when they have fewer carbons and the nearer one is 2 away. The words are
+    /// those of the `placed` lists in the file of past errors.
+    #[must_use]
+    pub fn placement(&self) -> String {
+        let n = self.target.carbon;
+        let carbons = || self.references.iter().map(|(chain, _)| chain.carbon);
+        let side = if carbons().all(|i| i < n) {
+            "shorter"
+        } else if carbons().all(|i| i > n) {
+            "longer"
+        } else {
+            "both"
+        };
+        let near = carbons().map(|i| i.abs_diff(n)).min().unwrap_or(0);
+        format!("{side} {near}")
+    }
+}
+
+/// Which references a recorded comparison used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Setup {
+    /// One reference.
+    One,
+    /// Two, wherever they lay.
+    Two,
+    /// Two, with the target between them.
+    Between,
+    /// Two on one side of the target.
+    Beyond,
+}
+
+/// A recorded comparison of one version of the rule with measurements. The structures were already known when the rule
+/// was chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Panel {
+pub struct Record {
     pub name: String,
-    families: Vec<Family>,
-    targets: Vec<u8>,
-    pub misses: Vec<Chain>,
+    /// The structures that were scored. Each comes with the place of its references, in the words of
+    /// `Estimate::placement`.
+    targets: Vec<(Chain, String)>,
+    references: Setup,
+    /// What was done, in words.
+    pub setup: String,
+    pub compared_with: String,
     pub mean_abs_error_k: Rational,
+    pub worst_k: Rational,
     /// How many of `count` targets were within the rule's `within_K`.
     pub within: u8,
     pub count: u8,
+    /// The targets that were not. `None` if the study did not record which they were.
+    pub misses: Option<Vec<Chain>>,
 }
 
-impl Panel {
-    /// Whether the panel scored chains of this family and carbon parity.
+impl Record {
+    /// Whether this record scored the way the estimate was made, on chains of the same family and carbon parity.
     #[must_use]
-    pub fn covers(&self, chain: Chain) -> bool {
-        self.families.contains(&chain.family)
-            && self
-                .targets
-                .iter()
-                .any(|n| n.is_multiple_of(2) == chain.even())
+    pub fn covers(&self, estimate: &Estimate) -> bool {
+        let target = estimate.target;
+        let made = match estimate.method {
+            Method::FixedOffset => self.references == Setup::One,
+            Method::LocalGap => matches!(self.references, Setup::Two | Setup::Between),
+            Method::DampedGap { .. } => matches!(self.references, Setup::Two | Setup::Beyond),
+        };
+        made && self.alike(target).next().is_some()
     }
 
-    /// Whether the panel scored this very structure.
+    /// Whether the study scored a chain of this family and parity from references on the same side, the nearer one as
+    /// far away as that of the estimate.
+    #[must_use]
+    pub fn placed_like(&self, estimate: &Estimate) -> bool {
+        let place = estimate.placement();
+        self.alike(estimate.target).any(|placed| *placed == place)
+    }
+
+    /// Where the references of the scored chains of this family and parity lay.
+    fn alike(&self, target: Chain) -> impl Iterator<Item = &String> {
+        self.targets
+            .iter()
+            .filter(move |(chain, _)| {
+                chain.family == target.family && chain.even() == target.even()
+            })
+            .map(|(_, placed)| placed)
+    }
+
+    /// Whether the study scored this very structure in this way, from its own references.
     #[must_use]
     pub fn scored(&self, chain: Chain) -> bool {
-        self.families.contains(&chain.family) && self.targets.contains(&chain.carbon)
+        self.targets.iter().any(|(scored, _)| *scored == chain)
+    }
+
+    /// Whether it missed this very structure by more than `within_K`. `None` if the study did not record that.
+    #[must_use]
+    pub fn missed(&self, chain: Chain) -> Option<bool> {
+        match &self.misses {
+            Some(misses) => Some(misses.contains(&chain)),
+            None if self.scored(chain) => None,
+            None => Some(false),
+        }
     }
 }
 
@@ -231,52 +309,53 @@ pub struct Rule {
     far: u8,
     span: u8,
     pub within_k: Rational,
-    panels: Vec<Panel>,
+    past: Vec<Record>,
     exposed: BTreeMap<Chain, Exposure>,
 }
 
-fn panel(name: &str, panels: &Table) -> Result<Panel> {
-    let own = RULE.table(panels, name)?;
-    // A panel that names a design shares its structures and has its own scores.
-    let design = match own.get("design") {
-        Some(_) => RULE.table(panels, RULE.text(own, "design")?)?,
-        None => own,
-    };
-    let families = RULE
-        .list(design, "families")?
-        .iter()
-        .map(|v| match v {
-            Value::Str(name) => Family::named(name).ok_or_else(|| RULE.missing("families")),
-            _ => Err(RULE.missing("families")),
-        })
-        .collect::<Result<_>>()?;
-    let targets = RULE
-        .list(design, "targets")?
-        .iter()
-        .map(|v| RULE.count(Some(v), "targets"))
-        .collect::<Result<_>>()?;
-    let misses = match own.get("misses") {
-        None => Vec::new(),
-        Some(_) => RULE
-            .list(own, "misses")?
+fn record(name: &str, records: &Table) -> Result<Record> {
+    let own = PAST.table(records, name)?;
+    let chains = |key: &str| {
+        PAST.list(own, key)?
             .iter()
             .map(|v| match v {
-                Value::Str(name) => name
-                    .replace(" C", ":")
-                    .parse()
-                    .map_err(|_| RULE.missing("misses")),
-                _ => Err(RULE.missing("misses")),
+                Value::Str(name) => name.parse().map_err(|_| PAST.missing(key)),
+                _ => Err(PAST.missing(key)),
             })
-            .collect::<Result<_>>()?,
+            .collect::<Result<Vec<Chain>>>()
     };
-    Ok(Panel {
+    let targets = chains("targets")?;
+    let placed = PAST
+        .list(own, "placed")?
+        .iter()
+        .map(|v| match v {
+            Value::Str(place) => Ok(place.clone()),
+            _ => Err(PAST.missing("placed")),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    if placed.len() != targets.len() {
+        return Err(PAST.missing("placed"));
+    }
+    Ok(Record {
         name: name.to_owned(),
-        families,
-        targets,
-        misses,
-        mean_abs_error_k: RULE.number(own.get("mae_K"), "mae_K")?,
-        within: RULE.count(own.get("within"), "within")?,
-        count: RULE.count(own.get("count"), "count")?,
+        targets: targets.into_iter().zip(placed).collect(),
+        references: match PAST.text(own, "references")? {
+            "one" => Setup::One,
+            "two" => Setup::Two,
+            "between" => Setup::Between,
+            "beyond" => Setup::Beyond,
+            _ => return Err(PAST.missing("references")),
+        },
+        setup: PAST.text(own, "setup")?.to_owned(),
+        compared_with: PAST.text(own, "compared_with")?.to_owned(),
+        mean_abs_error_k: PAST.number(own.get("mae_K"), "mae_K")?,
+        worst_k: PAST.number(own.get("worst_K"), "worst_K")?,
+        within: PAST.count(own.get("within"), "within")?,
+        count: PAST.count(own.get("count"), "count")?,
+        misses: match own.get("misses") {
+            None => None,
+            Some(_) => Some(chains("misses")?),
+        },
     })
 }
 
@@ -314,15 +393,16 @@ impl Rule {
     /// The rule compiled into this library.
     pub fn frozen() -> Result<&'static Self> {
         static READ: OnceLock<Result<Rule>> = OnceLock::new();
-        READ.get_or_init(|| Self::read(RULE_TEXT, EXPOSED_TEXT))
+        READ.get_or_init(|| Self::read(RULE_TEXT, EXPOSED_TEXT, PAST_TEXT))
             .as_ref()
             .map_err(Clone::clone)
     }
 
-    /// Read the rule and the exposure list. Both must match the recorded digests, byte for byte.
-    pub fn read(rule: &str, exposed: &str) -> Result<Self> {
+    /// Read the rule, the exposure list and the past errors. All must match the recorded digests, byte for byte.
+    pub fn read(rule: &str, exposed: &str, past: &str) -> Result<Self> {
         RULE.check(rule)?;
         EXPOSED.check(exposed)?;
+        PAST.check(past)?;
         let root = RULE.toml(rule)?;
         let (limits, model) = (RULE.table(&root, "domain")?, RULE.table(&root, "model")?);
         if RULE.text(model, "domain_code")? != RefusalCode::NetworkDomain.as_str() {
@@ -334,7 +414,8 @@ impl Rule {
         };
         let carbon = pair("carbon")?;
         let temperature = pair("reference_K")?;
-        let panels = RULE.table(&root, "panels")?;
+        let past = PAST.toml(past)?;
+        let records = PAST.table(&past, "records")?;
         Ok(Self {
             limit: RULE.number(model.get("limit_K"), "limit_K")?,
             offset: RULE.number(model.get("offset"), "offset")?,
@@ -351,17 +432,17 @@ impl Rule {
             far: RULE.count(limits.get("far_distance_max"), "far_distance_max")?,
             span: RULE.count(limits.get("pair_span_max"), "pair_span_max")?,
             within_k: RULE.number(RULE.table(&root, "scoring")?.get("within_K"), "within_K")?,
-            panels: panels
+            past: records
                 .keys()
-                .map(|name| panel(name, panels))
+                .map(|name| record(name, records))
                 .collect::<Result<_>>()?,
             exposed: exposures(exposed)?,
         })
     }
 
-    /// The historical comparisons that covered chains like this one.
-    pub fn history(&self, chain: Chain) -> impl Iterator<Item = &Panel> {
-        self.panels.iter().filter(move |panel| panel.covers(chain))
+    /// The recorded errors of the version of the rule that made this estimate, on chains of the same family and parity.
+    pub fn history(&self, estimate: &Estimate) -> impl Iterator<Item = &Record> {
+        self.past.iter().filter(move |past| past.covers(estimate))
     }
 
     /// How earlier studies used this structure. `None` does not show that nobody has seen its melting temperature.

@@ -599,6 +599,7 @@ pub const VERBS: &[Verb] = &[
             "method",
             "exploratory",
             "references",
+            "worst_past_error_K",
             "past_errors",
         ],
         run: screen::melting,

@@ -4,7 +4,7 @@
 
 use fchem_elements::{Rational, Refusal};
 use fchem_molgraph::read_smiles;
-use fchem_rung_meso::melting_neighbour::{Chain, Estimate, Family, Panel, RULE, Rule};
+use fchem_rung_meso::melting_neighbour::{Chain, Estimate, Family, RULE, Record, Rule};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
@@ -24,16 +24,23 @@ fn exact(value: Rational) -> String {
     json::string(&value.to_string())
 }
 
-fn past(panel: &Panel, target: Chain, within: Rational) -> Result<String, Refusal> {
+fn past(record: &Record, estimate: &Estimate, within: Rational) -> Result<String, Refusal> {
+    let target = estimate.target;
+    let missed = record
+        .missed(target)
+        .map_or_else(|| "null".to_owned(), |missed| missed.to_string());
     Ok(format!(
-        "{{\"panel\":{},\"mean_abs_error_K\":{},\"within_K\":{},\"hits\":{},\"of\":{},\"scored_this_structure\":{},\"missed_this_structure\":{}}}",
-        json::string(&panel.name),
-        hundredths(panel.mean_abs_error_k)?,
+        "{{\"panel\":{},\"setup\":{},\"compared_with\":{},\"placed_like_these\":{},\"mean_abs_error_K\":{},\"worst_K\":{},\"within_K\":{},\"hits\":{},\"of\":{},\"scored_this_structure\":{},\"missed_this_structure\":{missed}}}",
+        json::string(&record.name),
+        json::string(&record.setup),
+        json::string(&record.compared_with),
+        record.placed_like(estimate),
+        hundredths(record.mean_abs_error_k)?,
+        hundredths(record.worst_k)?,
         hundredths(within)?,
-        panel.within,
-        panel.count,
-        panel.scored(target),
-        panel.misses.contains(&target),
+        record.within,
+        record.count,
+        record.scored(target),
     ))
 }
 
@@ -56,9 +63,16 @@ fn record(rule: &Rule, estimate: &Estimate, given: &[(Chain, Rational)]) -> Outc
         .filter(|g| !estimate.references.contains(g))
         .map(|(chain, _)| chain.to_string())
         .collect();
-    let past = rule
-        .history(target)
-        .map(|panel| past(panel, target, rule.within_k))
+    let history: Vec<&Record> = rule.history(estimate).collect();
+    // The rule has a record for every kind of estimate that it makes. An answer without one would hide that.
+    let worst = history
+        .iter()
+        .map(|record| record.worst_k)
+        .max()
+        .ok_or_else(|| Refused::internal(format!("no recorded error covers {target}")))?;
+    let past = history
+        .iter()
+        .map(|record| past(record, estimate, rule.within_k))
         .collect::<Result<Vec<_>, _>>()?;
     let exposure = rule.exposure(target).map_or_else(
         || "null".to_owned(),
@@ -72,18 +86,19 @@ fn record(rule: &Rule, estimate: &Estimate, given: &[(Chain, Rational)]) -> Outc
     );
     let mut limitations = vec![
         "This is a model estimate, not a measurement. The past errors come from structures whose melting temperatures were already known when the rule was chosen. They do not bound the error here.",
+        "Each past error is the score of a set of chains that includes this family and carbon parity, estimated from as many references. Where placed_like_these is false, the set has no chain of this family and parity whose references lay on this side with the nearer one at this distance. The scores are copied from the study, and records that share structures are not separate evidence.",
         "The reference temperatures must belong to comparable solids at ambient pressure. This program cannot check that.",
         "It says nothing about fusion heat, polymorphs, supercooling or a commercial lot.",
     ];
-    if past.is_empty() {
-        limitations.push("No recorded comparison covers this family and carbon parity.");
+    if !history.iter().any(|record| record.placed_like(estimate)) {
+        limitations.push("None of the listed comparisons scored a chain of this family and parity from references on this side with the nearer one at this distance. The past errors may be too low for this estimate.");
     }
     if rule.exposure(target).is_none() {
         limitations.push("The structure is not in the list of structures used by earlier studies. That does not show that its melting temperature was unknown to them.");
     }
     let stress = estimate.reference_stress_k;
     Ok(format!(
-        "{{\"schema\":\"fchem.screen-melting.v1\",\"target\":{{\"structure\":{},\"smiles\":{}}},\"tm_K\":{},\"tm_K_exact\":{},\"if_references_are_off\":{{\"by_K\":{},\"lo_K\":{},\"hi_K\":{},\"exact_lo\":{},\"exact_hi\":{}}},\"method\":{},\"exploratory\":{},\"references\":[{}],\"references_not_used\":{},\"past_errors\":[{}],\"exposure\":{exposure},\"rule\":{{\"file\":{},\"blake3\":{}}},\"limitations\":{}}}",
+        "{{\"schema\":\"fchem.screen-melting.v1\",\"target\":{{\"structure\":{},\"smiles\":{}}},\"tm_K\":{},\"tm_K_exact\":{},\"if_references_are_off\":{{\"by_K\":{},\"lo_K\":{},\"hi_K\":{},\"exact_lo\":{},\"exact_hi\":{}}},\"method\":{},\"exploratory\":{},\"references\":[{}],\"references_not_used\":{},\"worst_past_error_K\":{},\"past_errors\":[{}],\"exposure\":{exposure},\"rule\":{{\"file\":{},\"blake3\":{}}},\"limitations\":{}}}",
         json::string(&target.to_string()),
         json::string(&target.smiles()),
         hundredths(estimate.tm_k)?,
@@ -97,6 +112,7 @@ fn record(rule: &Rule, estimate: &Estimate, given: &[(Chain, Rational)]) -> Outc
         Rule::exploratory(target),
         references.join(","),
         json::strings(&unused),
+        hundredths(worst)?,
         past.join(","),
         json::string(RULE.path),
         json::string(&format!("b3:{}", RULE.blake3)),

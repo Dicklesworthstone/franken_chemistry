@@ -8,6 +8,7 @@ use fchem_rung_meso::melting_neighbour::{Chain, Estimate, Family, Method, Rule};
 
 const RULE: &str = include_str!("../../../docs/delivery/FW-73/neighbour_rule.toml");
 const EXPOSED: &str = include_str!("../../../docs/delivery/FW-73/exposed_structures.tsv");
+const PAST: &str = include_str!("../../../docs/delivery/FW-77/past_errors.toml");
 const PARITY: &str = include_str!("data/melting_neighbour_parity.tsv");
 const FAMILIES: [Family; 3] = [Family::Acid, Family::Alcohol, Family::Alkane];
 
@@ -335,14 +336,18 @@ fn an_edited_record_is_refused() {
             Some(EXPOSED.replacen("alkane", "alkone", 1)),
         ),
     ];
+    let better = PAST.replacen("mae_K = 3.16", "mae_K = 1.16", 1);
+    assert_ne!(better, PAST);
+    let refusal = Rule::read(RULE, EXPOSED, &better).unwrap_err();
+    assert!(refusal.reason.contains("digest"), "{}", refusal.reason);
     for (rule, exposed) in edits {
         let exposed = exposed.unwrap_or_else(|| EXPOSED.to_owned());
         assert!(rule != RULE || exposed != EXPOSED);
-        let refusal = Rule::read(&rule, &exposed).unwrap_err();
+        let refusal = Rule::read(&rule, &exposed, PAST).unwrap_err();
         assert_eq!(refusal.code, RefusalCode::SourceUnresolved);
         assert!(refusal.reason.contains("digest"), "{}", refusal.reason);
     }
-    assert!(Rule::read(RULE, EXPOSED).is_ok());
+    assert!(Rule::read(RULE, EXPOSED, PAST).is_ok());
 }
 
 #[test]
@@ -413,24 +418,163 @@ fn estimates_rise_with_chain_length() {
     assert!(steps > 100, "{steps}");
 }
 
+/// Each version of the rule has its own record. The figures are those of CRYSTAL.md and TRANSFER.md.
 #[test]
-fn the_recorded_errors_go_with_the_chains_they_scored() {
-    let names = |text: &str| -> Vec<&str> {
+fn the_recorded_errors_go_with_the_version_of_the_rule() {
+    let estimate = |target: &str, pairs: &[(&str, &str)]| {
         rule()
-            .history(chain(text))
-            .map(|p| p.name.as_str())
+            .predict(chain(target), &references(pairs), true)
+            .unwrap()
+    };
+    // The records of an estimate, each with its mean error, its worst error, the hits and the count. A star marks those
+    // whose references lay on the same side and as near.
+    let records = |estimate: &Estimate| -> Vec<String> {
+        rule()
+            .history(estimate)
+            .map(|r| {
+                let (mean, worst) = (float(r.mean_abs_error_k), float(r.worst_k));
+                let star = if r.placed_like(estimate) { " *" } else { "" };
+                format!(
+                    "{} {mean:.2} {worst:.2} {}/{}{star}",
+                    r.name, r.within, r.count
+                )
+            })
             .collect()
     };
-    assert_eq!(names("acid:14"), ["even_bradley"]);
-    assert_eq!(names("alkane:15"), ["alkane_bradley", "alkane_webbook"]);
-    assert!(names("alcohol:15").is_empty());
+    let one = estimate("acid:14", &[("acid:12", "317")]);
+    assert_eq!(
+        records(&one),
+        [
+            "even_ends_one_bradley 2.30 4.95 5/8 *",
+            "even_ends_one_webbook 1.81 5.95 5/7 *",
+            "even_one_bradley 1.89 4.95 17/20 *",
+            "even_one_webbook 1.66 5.95 17/19 *",
+            "short_one 1.57 3.23 3/4"
+        ]
+    );
+    let between = estimate("acid:14", &[("acid:12", "317"), ("acid:16", "336")]);
+    assert_eq!(records(&between), ["even_two 1.45 5.03 18/20 *"]);
+    // Both on one side: longer or shorter chains, the nearer one 2, 4 or 6 carbons away.
+    let (two, four) = ("even_2_away 1.61 3.45 8/10", "even_4_away 3.16 5.57 5/10");
+    let (ends, both) = ("even_ends 2.03 5.03 6/8", "even_two 1.45 5.03 18/20");
+    let same = |record: &str| format!("{record} *");
+    for (target, near, far, expected) in [
+        (
+            "acid:10",
+            ("acid:12", "317"),
+            ("acid:14", "327"),
+            [same(two), four.to_owned(), ends.to_owned(), same(both)],
+        ),
+        (
+            "acid:8",
+            ("acid:12", "317"),
+            ("acid:14", "327"),
+            [two.to_owned(), same(four), same(ends), same(both)],
+        ),
+        (
+            "acid:6",
+            ("acid:12", "317"),
+            ("acid:14", "327"),
+            [two, four, ends, both].map(str::to_owned),
+        ),
+        (
+            "acid:20",
+            ("acid:18", "343"),
+            ("acid:16", "336"),
+            [two.to_owned(), four.to_owned(), same(ends), same(both)],
+        ),
+    ] {
+        let beyond = estimate(target, &[near, far]);
+        assert!(matches!(beyond.method, Method::DampedGap { .. }));
+        assert_eq!(records(&beyond), expected, "{target}");
+    }
+    let alkane = [("alkane:13", "268"), ("alkane:17", "295")];
+    assert_eq!(
+        records(&estimate("alkane:15", &alkane)),
+        [
+            "alkane_between_bradley 0.24 0.52 6/6 *",
+            "alkane_between_webbook 0.29 1.18 6/6 *"
+        ]
+    );
+    assert_eq!(
+        records(&estimate("alkane:15", &alkane[..1])),
+        [
+            "alkane_one_bradley 1.44 5.35 10/11 *",
+            "alkane_one_webbook 1.42 4.90 9/11 *"
+        ]
+    );
+    // The only alkane whose reference was 4 shorter is C24, and it is even. That does not speak for C21.
+    let far = estimate("alkane:21", &[("alkane:17", "295")]);
+    assert_eq!(
+        records(&far),
+        [
+            "alkane_one_bradley 1.44 5.35 10/11",
+            "alkane_one_webbook 1.42 4.90 9/11"
+        ]
+    );
+    assert_eq!(
+        records(&estimate("alkane:19", &alkane)),
+        [
+            "alkane_beyond_bradley 1.42 2.33 5/5 *",
+            "alkane_beyond_webbook 1.04 1.90 5/5 *"
+        ]
+    );
+    // C8 from C14 is 6 carbons away. Only the sets of alcohols with a gap went that far, and they did worse.
+    let gap = [("alcohol:14", "311"), ("alcohol:16", "322")];
+    assert_eq!(
+        records(&estimate("alcohol:8", &gap[..1])),
+        [
+            "alcohol_gap_one_bradley 3.20 5.25 2/3 *",
+            "alcohol_gap_one_ketone 3.27 4.30 1/3 *",
+            "even_ends_one_bradley 2.30 4.95 5/8",
+            "even_ends_one_webbook 1.81 5.95 5/7",
+            "even_one_bradley 1.89 4.95 17/20",
+            "even_one_webbook 1.66 5.95 17/19",
+            "mixture_one 1.84 3.35 3/4",
+            "short_one 1.57 3.23 3/4"
+        ]
+    );
+    let pair = estimate("alcohol:8", &gap);
+    assert_eq!(
+        rule()
+            .history(&pair)
+            .filter(|r| r.placed_like(&pair))
+            .count(),
+        1
+    );
+    // One of the four chains in this set missed, and the study did not say which.
+    let longest = estimate("alkane:24", &[("alkane:18", "301"), ("alkane:16", "291")]);
+    assert_eq!(
+        records(&longest),
+        [
+            "alkane_beyond_bradley 1.42 2.33 5/5",
+            "alkane_beyond_webbook 1.04 1.90 5/5",
+            "mixture_two 1.81 3.17 3/4 *"
+        ]
+    );
+    let mixture = rule().history(&longest).last().unwrap();
+    assert_eq!(mixture.missed(chain("alkane:24")), None);
+    assert_eq!(mixture.missed(chain("alkane:22")), Some(false));
+    let odd = estimate("alcohol:15", &[("alcohol:13", "304")]);
+    assert_eq!(
+        records(&odd),
+        [
+            "odd_alcohol_one_bradley 2.25 4.64 3/4 *",
+            "odd_alcohol_one_webbook 2.35 5.19 3/4 *"
+        ]
+    );
 
-    let polar = rule().history(chain("acid:6")).next().unwrap();
-    assert_eq!(polar.mean_abs_error_k, k("1.45"));
-    assert_eq!((polar.within, polar.count), (18, 20));
-    assert_eq!(polar.misses, [chain("acid:6"), chain("acid:22")]);
-    let alkane = rule().history(chain("alkane:15")).next().unwrap();
-    assert!(alkane.scored(chain("alkane:15")) && !alkane.scored(chain("alkane:16")));
+    // The study named the structures that two references missed. For one reference it only counted them.
+    let two = rule().history(&between).next().unwrap();
+    assert_eq!(two.misses, Some(vec![chain("acid:6"), chain("acid:22")]));
+    assert_eq!(two.missed(chain("acid:6")), Some(true));
+    assert_eq!(two.missed(chain("acid:14")), Some(false));
+    // The C24 alcohol has no value in the second source, so nothing was scored there.
+    let single: Vec<_> = rule().history(&one).collect();
+    assert!(single[0].scored(chain("alcohol:24")) && !single[1].scored(chain("alcohol:24")));
+    let single = single[0];
+    assert!(single.scored(chain("acid:6")));
+    assert_eq!(single.missed(chain("acid:6")), None);
     assert_eq!(rule().within_k, k("3"));
     assert_eq!(
         rule().exposure(chain("alkane:15")).unwrap().role,
@@ -441,4 +585,72 @@ fn the_recorded_errors_go_with_the_chains_they_scored() {
         "TRANSFER:target"
     );
     assert!(rule().exposure(chain("alcohol:21")).is_none());
+}
+
+/// Every kind of estimate has a record. Without this a new kind would show no past errors.
+#[test]
+fn every_estimate_has_a_record() {
+    let mut kinds = std::collections::BTreeSet::new();
+    for family in FAMILIES {
+        for target in 6..=24 {
+            let series = |carbon| Chain { family, carbon };
+            for i in 6..=24 {
+                for j in [i, i + 2, i + 4] {
+                    let t = |carbon: u8| {
+                        k("220")
+                            .checked_add(Rational::integer(6 * i128::from(carbon)))
+                            .unwrap()
+                    };
+                    let mut pair = vec![(series(i), t(i)), (series(j), t(j))];
+                    pair.dedup();
+                    let Ok(estimate) = rule().predict(series(target), &pair, true) else {
+                        continue;
+                    };
+                    assert!(rule().history(&estimate).next().is_some(), "{estimate:?}");
+                    kinds.insert((family, target % 2, estimate.method.as_str()));
+                }
+            }
+        }
+    }
+    // Three methods for each of the five series: even acids, and alcohols and alkanes of both parities.
+    assert_eq!(kinds.len(), 15, "{kinds:?}");
+}
+
+#[test]
+fn equally_near_pairs_go_to_the_shorter_chains() {
+    let library = ["acid:6", "acid:8", "acid:16", "acid:18"].map(chain);
+    let picked = rule().select(chain("acid:12"), &library, false).unwrap();
+    assert_eq!(picked.map(|c| c.carbon), [8, 6]);
+}
+
+/// The limits themselves, and the first value on the wrong side of each.
+#[test]
+fn limits_are_where_the_rule_puts_them() {
+    let ask = |target: &str, pairs: &[(&str, &str)]| {
+        rule().predict(chain(target), &references(pairs), false)
+    };
+    // A pair must be more than 1 K apart.
+    let pair = |high| [("acid:12", "317"), ("acid:16", high)];
+    assert!(refused(ask("acid:14", &pair("318"))).contains("apart in the expected order"));
+    assert!(ask("acid:14", &pair("318.01")).is_ok());
+    // References from 150 to 400 K, both included.
+    for (target, reference, inside, outside) in [
+        ("alcohol:14", "alcohol:12", "150", "149.99"),
+        ("alcohol:14", "alcohol:16", "400", "400.01"),
+    ] {
+        assert!(ask(target, &[(reference, inside)]).is_ok(), "{inside}");
+        let reason = refused(ask(target, &[(reference, outside)]));
+        assert!(reason.contains("is not between"), "{reason}");
+    }
+    // The estimate must stay inside when the reference is half a kelvin off, not only at its nominal value.
+    // C18 from C16: 414.3 - (414.3 - 398.5) * 21 / 23 = 399.87, and 400.33 with the reference at 399.
+    // C6 from C8: 414.3 - (414.3 - 191) * 13 / 11 = 150.40, and 149.81 with the reference at 190.5.
+    for (target, reference, inside, outside) in [
+        ("alcohol:18", "alcohol:16", "398", "398.5"),
+        ("alcohol:6", "alcohol:8", "191.5", "191"),
+    ] {
+        assert!(ask(target, &[(reference, inside)]).is_ok(), "{inside}");
+        let reason = refused(ask(target, &[(reference, outside)]));
+        assert!(reason.contains("the estimate leaves"), "{reason}");
+    }
 }

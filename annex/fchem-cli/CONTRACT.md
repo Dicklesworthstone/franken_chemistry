@@ -65,8 +65,22 @@ structure from one or two shorter or longer members of its family.
 
 - With one or two references it uses exactly those. With more, the rule picks two by structure alone and
   `references_not_used` lists the others.
-- Every answer carries the rule's past errors on structures of the same family and parity, whether it missed this
-  structure before, and the range if each reference is wrong by 0.5 K. None of these bounds the error of this estimate.
+- Every answer lists the study's records for its version of the rule: one reference, two around the target, or two on one
+  side. A record is the score of a set that includes chains of the same family and carbon parity. Some sets pool two
+  families, and their `setup` says so. `worst_past_error_K` is the largest error in the list. Even chains between two
+  references have no record of their own, only a pooled one. Until 2026-12-22 the only scores shown were those for two
+  references.
+- `placed_like_these` is true if the set has a chain of the same family and parity whose references lay on the same side,
+  with the nearer one at the same distance. It does not compare the second reference. If it is false for the whole list, a
+  limitation says so.
+- `missed_this_structure` tells whether the study, with its own references, missed this structure by more than 3 K. It is
+  `null` where the study counted the misses without naming them.
+- The records are in `docs/delivery/FW-77/past_errors.toml`. `past_errors.py` copies them from the study's score files and
+  names the sets that it leaves out. It fails if a score of this rule is in neither group. Only the Bradley score of the
+  alkanes with two references has been replayed since.
+- There is no interval for the error of the rule. It waits for FW-77.04, which needs permission to use the measurements.
+- `if_references_are_off` is the range if each reference is wrong by 0.5 K. Neither it nor a past error bounds the error of
+  this estimate.
 - Alkanes and odd alcohols need `--exploratory`. The rule was not chosen on them.
 - It refuses a target among its own references, a pair that is too far apart or whose temperatures do not rise clearly
   with chain length, and an estimate that leaves 150 to 400 K.
