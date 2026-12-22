@@ -28,8 +28,16 @@ FIXTURES = [
 WORKSPACE = pathlib.Path(__file__).resolve().parents[2]
 
 
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
 def git(repo, *args, data=None):
-    return subprocess.run(["git", "-C", str(repo), *args], input=data, capture_output=True, text=True, timeout=60)
+    # A throwaway repository ignores git's redirect variables: with an absolute GIT_DIR in the environment, its
+    # init, update-index and add would write to that repository. The workspace keeps them (an export names
+    # its history through GIT_DIR).
+    env = None if pathlib.Path(repo) == WORKSPACE else {k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS}
+    return subprocess.run(["git", "-C", str(repo), *args], input=data, capture_output=True, text=True, timeout=60,
+                          env=env)
 
 
 def ignore_source(repo, path):

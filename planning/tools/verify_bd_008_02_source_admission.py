@@ -56,10 +56,19 @@ def opt(name: str) -> str | None:
     return sys.argv[idx + 1] if idx + 1 < len(sys.argv) else None
 
 
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
 def run(args: list[str], cwd: str | None = None, data: bytes | None = None) -> tuple[int, bytes, bytes]:
+    env = None
+    if cwd is not None and args[:1] == ["git"]:
+        # Every git call with a cwd here builds a throwaway origin. With an absolute GIT_DIR in the
+        # environment, its init, config, add and commit would write to that repository instead.
+        env = {k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS}
     p = subprocess.run(
         args,
         cwd=cwd,
+        env=env,
         input=data,
         capture_output=True,
         timeout=300,

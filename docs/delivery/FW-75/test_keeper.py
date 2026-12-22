@@ -35,6 +35,11 @@ inputs = [
 REC = "docs/delivery/BD-063/receipts/"
 
 
+# The fixture repositories ignore git's redirect variables. With an absolute GIT_DIR in the environment, as when
+# testing in an export, `git init`, `add` and `commit` here would write to that repository instead.
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
 class History:
     """A throwaway repository with deterministic commit times."""
 
@@ -45,7 +50,8 @@ class History:
         self.repo = K.Repo(root)
 
     def run(self, *args: str) -> str:
-        env = {**os.environ, "GIT_AUTHOR_DATE": f"{self.t} +0000", "GIT_COMMITTER_DATE": f"{self.t} +0000",
+        env = {**{k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS},
+               "GIT_AUTHOR_DATE": f"{self.t} +0000", "GIT_COMMITTER_DATE": f"{self.t} +0000",
                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
                               cwd=self.root, env=env, check=True, capture_output=True, text=True).stdout
@@ -91,6 +97,8 @@ def spans(rows) -> list[tuple]:
 
 class Base(unittest.TestCase):
     def setUp(self):
+        saved = {name: os.environ.pop(name) for name in GIT_REDIRECTS if name in os.environ}
+        self.addCleanup(os.environ.update, saved)
         self._d = tempfile.TemporaryDirectory()
         self.d = pathlib.Path(self._d.name)
         self.h, self.r = base_history(self.d / "repo")

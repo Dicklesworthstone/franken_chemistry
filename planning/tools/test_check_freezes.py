@@ -1,4 +1,5 @@
 """Exercise forecast history on isolated Git graphs and the real public notebook."""
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,19 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_freezes import BOOK, ROOT, History, validate, verify_lock
+
+# The fixture repositories ignore git's redirect variables. With an absolute GIT_DIR in the environment, as when
+# testing in an export, `git init --bare` would turn that repository bare and the fixture commits would land in it.
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
+@contextlib.contextmanager
+def without_git_redirects():
+    saved = {name: os.environ.pop(name) for name in GIT_REDIRECTS if name in os.environ}
+    try:
+        yield
+    finally:
+        os.environ.update(saved)
 
 
 class ForecastRecords(unittest.TestCase):
@@ -95,8 +109,13 @@ class Order(unittest.TestCase):
         self.git("init", "--bare", "-q", "--initial-branch=main")
 
     def git(self, *args, data=b""):
+        env = {k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS}
         return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                                        *args], cwd=self.repo, input=data, timeout=10).strip().decode()
+                                        *args], cwd=self.repo, input=data, timeout=10, env=env).strip().decode()
+
+    def order(self, *args, **kw):
+        with without_git_redirects():
+            return History(self.repo, "book").order(*args, **kw)
 
     def commit(self, files, *parents):
         tree = []
@@ -109,7 +128,7 @@ class Order(unittest.TestCase):
 
     def check_tip(self, tip):
         self.git("update-ref", "refs/heads/main", tip, "0"*len(tip))
-        return History(self.repo, "book").order("p", b"pred", "s", b"data")
+        return self.order("p", b"pred", "s", b"data")
 
     def test_correct(self):
         first = self.commit({"p": b"pred"})
@@ -120,7 +139,7 @@ class Order(unittest.TestCase):
         later = self.commit({"p": b"pred", "scope": b"A and B"}, early)
         history = self.check_tip(self.commit({"p": b"pred", "scope": b"A and B", "s": b"data"}, later))
         self.assertEqual(history, "ordered")
-        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+        self.assertEqual(self.order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
                          "scope absent at prediction")
 
     def test_scope_narrowed_and_restored_is_still_a_change(self):
@@ -128,13 +147,13 @@ class Order(unittest.TestCase):
         early = self.commit(full)
         narrow = self.commit(dict(full, scope=b"A"), early)
         self.check_tip(self.commit(dict(full, s=b"data"), narrow))
-        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+        self.assertEqual(self.order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
                          "scope changed")
 
     def test_protocol_present_with_first_forecast_and_unchanged(self):
         full = {"p": b"pred", "scope": b"A and B"}
         self.check_tip(self.commit(dict(full, s=b"data"), self.commit(full)))
-        self.assertEqual(History(self.repo, "book").order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
+        self.assertEqual(self.order("p", b"pred", "s", b"data", scope=("scope", b"A and B")),
                          "ordered")
 
     def test_reverse(self):
