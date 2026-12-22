@@ -2,17 +2,20 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG0-09",
  "row": "G-VV-CG0-09",
- "revision": "d4485410811d0fc6e23c526d6300b912687407d3",
+ "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:701f7f461660b73527c80e3f3c4e136707187a3453491531cbebf8c45d54888d",
-  "policy": "b3:9c251ec08f178e4f6d595c0a4d7d748cabbbd0303ddf53db4a011ab5e6e4da6e",
+  "dependency": "b3:f748f713774e421e07e319e483f50e4d7eaf397568d17f206737a140910410a5",
+  "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
-  "fixture": "b3:4ccfbec65a68b23f05a09a8bf160b33dda713cc9b23c0285273454efdddafb3c",
+  "fixture": "b3:88f1690ffab10f0f9ff36fe1fd4bffcb13d36611989e29f5580e49dac73da19f",
   "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
  },
  "observed_reads": [
   "crates/fchem-packs/src/bin/fchem-pack/stamp.rs",
+  "crates/fchem-packs/src/emit/agnostic.rs",
+  "crates/fchem-packs/src/emit/constitutive.rs",
+  "crates/fchem-packs/src/emit/interface_tsv.rs",
   "crates/fchem-packs/src/emit/material_tsv.rs",
   "crates/fchem-packs/src/emit/mod.rs",
   "crates/fchem-packs/src/emit/place.rs",
@@ -43,6 +46,10 @@
   "crates/fchem-packs/src/lint/nl08.rs",
   "crates/fchem-packs/src/lint/reference_budget.rs",
   "crates/fchem-packs/src/manifest.rs",
+  "crates/fchem-packs/src/manifest/tripwire.rs",
+  "crates/fchem-packs/src/pack/compat.rs",
+  "crates/fchem-packs/src/pack/compiled.rs",
+  "crates/fchem-packs/src/pack/composite.rs",
   "crates/fchem-packs/src/pack/computed.rs",
   "crates/fchem-packs/src/pack/mod.rs",
   "crates/fchem-packs/src/pack/units.rs",
@@ -65,7 +72,8 @@
   "crates/fchem-packs/tests/fixtures/cg0_09/pd18_n2_h_inconsistent.tsv",
   "crates/fchem-packs/tests/fixtures/cg0_09/pd412_mol_l.tsv",
   "crates/fchem-packs/tests/fixtures/cg0_09/pd412_mol_m3.tsv",
-  "crates/fchem-packs/tests/support/mod.rs"
+  "crates/fchem-packs/tests/support/mod.rs",
+  "registries/pack-compat.toml"
  ],
  "env": {
   "host_class": "rch-linux",

@@ -1,0 +1,44 @@
+{
+ "schema": "franken-chemistry-gate-receipt-v1",
+ "gate": "G-ID-92",
+ "row": "formulation/sr0-pu-conv-1/active-hydrogen-equivalents",
+ "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
+ "digest_version": "fchem-exec-input-v1",
+ "digests": {
+  "dependency": "b3:b957b8d3c087c90d8dfefa1a310817a471c26fb6b71f2b0c99f5ac926e635dc7",
+  "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
+  "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
+  "fixture": "b3:b1f2a7f0b05434f90c7df664e874018de1e4a4eeadcddb43899ca370d75461aa",
+  "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
+ },
+ "observed_reads": [
+  "crates/fchem-admit/policy/P-FCHEM-ADMIT-1.md",
+  "crates/fchem-admit/src/admit/checks.rs",
+  "crates/fchem-admit/src/admit/digest.rs",
+  "crates/fchem-admit/src/admit/mod.rs",
+  "crates/fchem-admit/src/admit/render.rs",
+  "crates/fchem-admit/src/enclosure.rs",
+  "crates/fchem-admit/src/enclosure/cech_conflict.rs",
+  "crates/fchem-admit/src/enclosure/farkas.rs",
+  "crates/fchem-admit/src/lib.rs",
+  "crates/fchem-admit/src/policy.rs",
+  "crates/fchem-admit/src/refusal.rs",
+  "crates/fchem-admit/src/verifier/evidence.rs",
+  "crates/fchem-admit/src/verifier/mod.rs",
+  "crates/fchem-admit/src/verifier/phase_tpd.rs",
+  "crates/fchem-admit/src/verifier/tests.rs",
+  "crates/fchem-admit/tests/g_id_92.rs",
+  "crates/fchem-admit/tests/support/mod.rs"
+ ],
+ "env": {
+  "host_class": "rch-linux",
+  "isa": "x86_64"
+ },
+ "outcomes": {
+  "planted": "failed",
+  "honest": "passed"
+ },
+ "tested_subject": "formulation",
+ "target_subject": "formulation",
+ "oc_envelope": null
+}

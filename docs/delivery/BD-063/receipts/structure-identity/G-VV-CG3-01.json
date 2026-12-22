@@ -1,0 +1,60 @@
+{
+ "schema": "franken-chemistry-gate-receipt-v1",
+ "gate": "G-VV-CG3-01",
+ "row": "molgraph/sr0-canonical-label/structure-identity",
+ "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
+ "digest_version": "fchem-exec-input-v1",
+ "digests": {
+  "dependency": "b3:92fcedfdfc3affe5dcef6414925d555f186a569842b2d19c04f7790aa9bb428e",
+  "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
+  "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
+  "fixture": "b3:83d88488e2db91ef2f50438f0899971657365e2c77cb86d0042134501bfe2e0d",
+  "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
+ },
+ "observed_reads": [
+  "crates/fchem-formula/src/conservation.rs",
+  "crates/fchem-formula/src/conservation/crnt.rs",
+  "crates/fchem-formula/src/lib.rs",
+  "crates/fchem-formula/src/matrix.rs",
+  "crates/fchem-formula/src/stoichiometry.rs",
+  "crates/fchem-formula/tests/cg3_01.rs",
+  "crates/fchem-formula/tests/support/mod.rs",
+  "crates/fchem-molgraph/src/aromaticity.rs",
+  "crates/fchem-molgraph/src/canon.rs",
+  "crates/fchem-molgraph/src/encoding.rs",
+  "crates/fchem-molgraph/src/graph.rs",
+  "crates/fchem-molgraph/src/id.rs",
+  "crates/fchem-molgraph/src/lib.rs",
+  "crates/fchem-molgraph/src/matching.rs",
+  "crates/fchem-molgraph/src/perceive.rs",
+  "crates/fchem-molgraph/src/refusal.rs",
+  "crates/fchem-molgraph/src/rings.rs",
+  "crates/fchem-molgraph/src/smarts/matcher.rs",
+  "crates/fchem-molgraph/src/smarts/mod.rs",
+  "crates/fchem-molgraph/src/smarts/parse.rs",
+  "crates/fchem-molgraph/src/smarts/print.rs",
+  "crates/fchem-molgraph/src/smiles/canonical.rs",
+  "crates/fchem-molgraph/src/smiles/mod.rs",
+  "crates/fchem-molgraph/src/smiles/read.rs",
+  "crates/fchem-molgraph/src/smiles/write.rs",
+  "crates/fchem-molgraph/src/stereo.rs",
+  "crates/fchem-molgraph/src/valence.rs",
+  "crates/fchem-molgraph/src/valence_table.txt",
+  "crates/fchem-molgraph/tests/cg3_01_permutation.rs",
+  "crates/fchem-molgraph/tests/support/generator.rs",
+  "crates/fchem-molgraph/tests/support/mod.rs",
+  "crates/fchem-molgraph/tests/support/oracle.rs",
+  "crates/fchem-molgraph/tests/support/planted.rs"
+ ],
+ "env": {
+  "host_class": "rch-linux",
+  "isa": "x86_64"
+ },
+ "outcomes": {
+  "planted": "failed",
+  "honest": "passed"
+ },
+ "tested_subject": "molgraph",
+ "target_subject": "molgraph",
+ "oc_envelope": null
+}

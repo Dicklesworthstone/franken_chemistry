@@ -1,0 +1,53 @@
+{
+ "schema": "franken-chemistry-gate-receipt-v1",
+ "gate": "G-VV-CG3-02",
+ "row": "molgraph/sr0-canonical-label/structure-identity",
+ "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
+ "digest_version": "fchem-exec-input-v1",
+ "digests": {
+  "dependency": "b3:2392efd92e5ea3005fdda5cf13fb950745d02faeb3f35741d0c223eb00a04fa7",
+  "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
+  "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
+  "fixture": "b3:e9813713ae805df971f1898b9ee30d4b955c725c2e9982e7991c146a81b36e9a",
+  "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
+ },
+ "observed_reads": [
+  "crates/fchem-molgraph/src/aromaticity.rs",
+  "crates/fchem-molgraph/src/canon.rs",
+  "crates/fchem-molgraph/src/encoding.rs",
+  "crates/fchem-molgraph/src/graph.rs",
+  "crates/fchem-molgraph/src/id.rs",
+  "crates/fchem-molgraph/src/lib.rs",
+  "crates/fchem-molgraph/src/matching.rs",
+  "crates/fchem-molgraph/src/perceive.rs",
+  "crates/fchem-molgraph/src/refusal.rs",
+  "crates/fchem-molgraph/src/rings.rs",
+  "crates/fchem-molgraph/src/smarts/matcher.rs",
+  "crates/fchem-molgraph/src/smarts/mod.rs",
+  "crates/fchem-molgraph/src/smarts/parse.rs",
+  "crates/fchem-molgraph/src/smarts/print.rs",
+  "crates/fchem-molgraph/src/smiles/canonical.rs",
+  "crates/fchem-molgraph/src/smiles/mod.rs",
+  "crates/fchem-molgraph/src/smiles/read.rs",
+  "crates/fchem-molgraph/src/smiles/write.rs",
+  "crates/fchem-molgraph/src/stereo.rs",
+  "crates/fchem-molgraph/src/valence.rs",
+  "crates/fchem-molgraph/src/valence_table.txt",
+  "crates/fchem-molgraph/tests/cg3_02_completeness.rs",
+  "crates/fchem-molgraph/tests/support/generator.rs",
+  "crates/fchem-molgraph/tests/support/mod.rs",
+  "crates/fchem-molgraph/tests/support/oracle.rs",
+  "crates/fchem-molgraph/tests/support/planted.rs"
+ ],
+ "env": {
+  "host_class": "rch-linux",
+  "isa": "x86_64"
+ },
+ "outcomes": {
+  "planted": "failed",
+  "honest": "passed"
+ },
+ "tested_subject": "molgraph",
+ "target_subject": "molgraph",
+ "oc_envelope": null
+}

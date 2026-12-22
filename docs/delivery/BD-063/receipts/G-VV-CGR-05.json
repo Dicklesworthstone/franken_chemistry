@@ -2,13 +2,13 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CGR-05",
  "row": "G-VV-CGR-05",
- "revision": "d3f56baad6b1d66b37acc481888ed0ad301a4c6a",
+ "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:ece3fc4a65162f5274808e5e9e10c181484967770b17fe9c483bde3e629758fe",
-  "policy": "b3:6e46c277048a08bcfdb4851e6534286106115ec94a692c534b7c8b8edcfa7e37",
+  "dependency": "b3:2c0597f6f553f3c22ea04a8798f7e92a5cf24e4f41ac7586c175bf7e0ca991f9",
+  "policy": "b3:b1e34ef572492d9f8861a5fcb8ffafae5829d0cd671db4e1b336bfdf68c39d4e",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
-  "fixture": "b3:82d43f5ab6fe66c895e7da578d84c4971846cd4bf1bb57e2a4b684af943d7869",
+  "fixture": "b3:73a560ee36a1745ab3a9c0f0bc74ab3f99a296c93fdb043803083c782beda4a5",
   "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
  },
  "observed_reads": [
@@ -109,6 +109,7 @@
   "xtask/src/ci/cargo_env.rs",
   "xtask/src/ci/cli.rs",
   "xtask/src/ci/doctor/mod.rs",
+  "xtask/src/ci/doctor/wasm.rs",
   "xtask/src/ci/infra_preflight.rs",
   "xtask/src/ci/journeys.rs",
   "xtask/src/ci/lanes.rs",
@@ -150,6 +151,7 @@
   "xtask/src/plan/check.rs",
   "xtask/src/plan/consequences.rs",
   "xtask/src/plan/evaluate.rs",
+  "xtask/src/plan/grants.rs",
   "xtask/src/plan/mod.rs",
   "xtask/src/plan/parse.rs",
   "xtask/src/plan/render.rs",

@@ -78,9 +78,9 @@ and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](
 > Adhesion, clean release and coating lifetime remain unmeasured.
 >
 > **M0 exit (BD-075) remains open.** The historical [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) run covered
-> `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. At `038db0a1` the [claims registry](fchem-claims.json)
-> contains 30 records from four revisions, covering 29 individual gates and the `G-RUNG-01` composite.
-> Check [the receipts](docs/delivery/BD-063/receipts/) against the candidate before counting passes.
+> `6d029021`. On 22 December all 29 M0 gates and the `G-RUNG-01` composite passed at one revision, `e9bd4cac`; the
+> [claims registry](fchem-claims.json) names a receipt for each. A receipt goes stale when a file its gate reads changes,
+> so check [the receipts](docs/delivery/BD-063/receipts/) against the candidate before counting passes.
 > The merge lane, author requests and protected integration remain open.
 > K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
 > See the [latest reality check](docs/delivery/REALITY_CHECK_2026-12-21.md) for what works, what does not and why,
@@ -537,7 +537,8 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*. All 18 claims-registry rows derive `ungated`. A green stage can demonstrate an exact
+Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a receipt at
+`e9bd4cac`. The other 12 are not implemented and stay `ungated`. A green stage can demonstrate an exact
 calculation or a correctly refused question while the broader capability remains partial. Apply the seven
 conditions above to each capability and check gate evidence at the candidate revision.
 
@@ -1264,7 +1265,7 @@ LICENSE                                         MIT with the OpenAI/Anthropic ri
 Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (13 fchem-* crates + xtask); nightly-2026-08-31
 .cargo/config.toml                              [build] jobs = 8; [env] RAYON_NUM_THREADS = "8" (RULE 1.1)
 franken-stack.lock  upstream.lock               foundation pins (§41.5) and upstream pack/xtask lock
-fchem-claims.json                               18 claim rows, all ungated
+fchem-claims.json                               18 claim rows, 6 green and 12 ungated
 crates/fchem-*                                  the 13 M0 crates (elements, formula, molgraph, polymer, formulation,
                                                 registry, specimen, claim, admit, packs, runtime, vv, xcheck)
 xtask/                                          std-only CI checks, plan compiler/scheduler, journey runner (§47.5)
