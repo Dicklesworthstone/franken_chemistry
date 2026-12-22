@@ -1,0 +1,72 @@
+bead	id	serves	left	runs	reason
+BD-027.07	fc-bd-027-gjk.7	row 1	run	D	the green and the deliberately failing CI logs; row 1 is counted on every CI run
+BD-027.08	fc-bd-027-gjk.8	row 1	write	-	close-out of BD-027
+BD-027.12	fc-bd-027-gjk.12	row 7	run	D	the real-foam profile refuses for lack of data rights (owner ruling 2026-12-22); needs the merge lane's J-A-01 runs
+BD-027.13	fc-bd-027-gjk.13	row 7	run	B D	false bindings and false evidence must stop both touch profiles; the tests are on main
+BD-027.14	fc-bd-027-gjk.14	row 7	run	D	merge results bound to the candidate; the code is on main
+BD-027.15	fc-bd-027-gjk.15	row 7	run	A D	all four journey runs replayed; missing, stale or mislabelled results fail; the tests are on main
+BD-062.02	fc-bd-062-05p.2	G-VV-CG5-02	run	A B	the single-ISA branch record is on main
+BD-062.03	fc-bd-062-05p.3	G-VV-CG5-02	run	B C	the golden registry is on main
+BD-062.04	fc-bd-062-05p.4	G-VV-CG5-03	run	A	the doctrine lints are on main
+BD-062.06	fc-bd-062-05p.6	G-VV-CG5-02	run	B C	both arms of CG5-02 are on main
+BD-062.07	fc-bd-062-05p.7	G-VV-CG5-03	run	A C	both arms of CG5-03 are on main
+BD-062.08	fc-bd-062-05p.8	G-VV-CG5-02	write	-	close-out of BD-062
+BD-063.03	fc-bd-063-msb.3	G-VV-100	run	C	five gate records and one deferred entry at the candidate
+BD-063.07	fc-bd-063-msb.7	G-VV-100	run	A C	the evaluator test is on main; check-chem-claims must be green at the candidate
+BD-063.08	fc-bd-063-msb.8	G-WEDGE-00	run	A	plan section 56 makes the wedge-1 manifest part of BD-063; it is frozen and tested
+BD-063.09	fc-bd-063-msb.9	G-WEDGE-00	write	-	close-out of BD-063
+BD-063.11	fc-bd-063-msb.11	G-VV-CGR-06	run	C	fresh receipts for every M0 gate at one revision
+BD-068.01	fc-bd-068-lyv.1	row 7	run	D	journeys run on every candidate; the code is on main
+BD-068.02	fc-bd-068-lyv.2	G-SUB-06	run	A	the 14-day freeze; the code is on main
+BD-068.03	fc-bd-068-lyv.3	G-SUB-06	run	A	three planted crates freeze; the test is on main
+BD-068.04	fc-bd-068-lyv.4	G-SUB-06	run	A	the property test is on main
+BD-068.05	fc-bd-068-lyv.5	row 8	run	A	the crate census and KILL-PORT-02; the tests are on main
+BD-068.07	fc-bd-068-lyv.7	G-WEDGE-00	run	B	the outcome ratchet, which plan section 56 makes part of BD-068; the code is on main
+BD-068.08	fc-bd-068-lyv.8	G-WEDGE-00	run	B	the revocation fixture; the test is on main
+BD-068.09	fc-bd-068-lyv.9	G-WEDGE-00	run	B	the PD-453 arms; the test is on main
+BD-068.10	fc-bd-068-lyv.10	row 7	run	D	fresh receipts from the three journeys and a broken fixture that blocks the merge
+BD-068.11	fc-bd-068-lyv.11	row 7	write	-	close-out of BD-068
+BD-068.12	fc-bd-068-lyv.12	G-SUB-06	run	B D	fchem-xcheck must be exercised or the freeze takes it; the code is on main
+BD-068.13	fc-bd-068-lyv.13	none	run	A	a 10-day warning before the 14-day freeze; no exit row asks for it, but BD-068.10 waits on it; the test is on main
+BD-069.01	fc-bd-069-aum.1	row 5	run	A	the record format and classifier; the code is on main
+BD-069.02	fc-bd-069-aum.2	row 5	run	A	the measurement script; the code is on main
+BD-069.03	fc-bd-069-aum.3	row 5	run	E	the M0 measurement itself
+BD-069.04	fc-bd-069-aum.4	row 5	write	-	close-out of BD-069
+BD-069.05	fc-bd-069-aum.5	none	run	E	repeats BD-069.03's measurement and adds one without xtask; no row asks for the second figure
+BD-069.06	fc-bd-069-aum.6	none	run	A	tests of the second figure; BD-069.04 waits on it; the tests are on main
+BD-074.01	fc-bd-074-sfc.1	G-WEDGE-00	write	-	delivery records rewritten at the candidate; plan section 56 makes BD-074 a blocker of BD-075
+BD-074.02	fc-bd-074-sfc.2	G-WEDGE-00	run	A	CHECKS.md is on main
+BD-074.03	fc-bd-074-sfc.3	G-WEDGE-00	run	A	the docs test is on main
+BD-074.04	fc-bd-074-sfc.4	G-WEDGE-00	run	-	docs/delivery/adr/ADR-015 to -019 are on main; compare them with Appendix J at the candidate
+BD-074.05	fc-bd-074-sfc.5	G-WEDGE-00	run	D	the README statements; check-maturity runs in the merge lane
+BD-074.06	fc-bd-074-sfc.6	G-WEDGE-00	write	-	close-out of BD-074
+BD-075.01	fc-bd-075-p0b.1	G-WEDGE-00	code	-	the exit record and its frame, freshness and blocker checks; not written
+BD-075.02	fc-bd-075-p0b.2	row 1	code	-	checks for rows 1 to 3; not written
+BD-075.03	fc-bd-075-p0b.3	row 5	code	-	checks for rows 4 and 5; not written
+BD-075.04	fc-bd-075-p0b.4	row 7	code	-	checks for rows 6 to 9 and the ceiling; not written
+BD-075.05	fc-bd-075-p0b.5	row 8	code	-	the crate count and the kill lines; not written
+BD-075.06	fc-bd-075-p0b.6	G-WEDGE-00	code	-	the M0 gates outside the wedge rows; not written
+BD-075.07	fc-bd-075-p0b.7	G-WEDGE-00	code	G	three live interop checks named in plan section 56's BD-075 row; the comparisons are not written
+BD-075.08	fc-bd-075-p0b.8	G-VV-100	code	-	branch dispositions and deferrals; not written
+BD-075.09	fc-bd-075-p0b.9	G-WEDGE-00	code	-	the phase review; not written
+BD-075.10	fc-bd-075-p0b.10	G-WEDGE-00	write	-	close-out of BD-075
+BD-075.11	fc-bd-075-p0b.11	G-PORT-102	run	A	the grant ledger check is on main
+BD-075.12	fc-bd-075-p0b.12	G-PORT-102	run	A	the planted capacity records are on main
+BD-075.13	fc-bd-075-p0b.13	none	run	A C	promotes six claim rows; the ceiling line of section 37.5 is not a condition, but BD-075.10 waits on it
+BD-075.14	fc-bd-075-p0b.14	none	run	A C	the end-to-end check of those six rows; BD-075.10 waits on it
+BD-561.05	fc-bd-561-pma.5	G-DATA-95	owner	-	the owner sends the three data requests from their own account
+BD-561.08	fc-bd-561-pma.8	G-DATA-95	write	-	close-out of BD-561
+BD-603.01	fc-bd-603-vnl.1	G-SUB-103	run	A	the code is on main
+BD-603.02	fc-bd-603-vnl.2	G-SUB-103	run	A	the code is on main
+BD-603.03	fc-bd-603-vnl.3	G-SUB-103	run	A	the code is on main
+BD-603.04	fc-bd-603-vnl.4	G-SUB-103	run	A F	the code is on main; the candidate CI must run once through the writer
+BD-603.05	fc-bd-603-vnl.5	G-SUB-103	run	A	the code is on main
+BD-603.06	fc-bd-603-vnl.6	G-SUB-103	run	A F	needs a DSR entry for this repository and one clean hosted run
+BD-603.07	fc-bd-603-vnl.7	G-SUB-103	run	A	the code is on main
+BD-603.08	fc-bd-603-vnl.8	G-SUB-103	run	A	all thirteen planted arms are on main
+BD-603.09	fc-bd-603-vnl.9	G-SUB-103	run	F	one real candidate, qualified and integrated
+BD-603.10	fc-bd-603-vnl.10	G-SUB-103	write	-	close-out of BD-603
+BD-603.11	fc-bd-603-vnl.11	G-SUB-103	run	A	the ADR-124 route is on main
+BD-603.12	fc-bd-603-vnl.12	G-SUB-103	run	A F	the rehearsal test is on main; the rehearsal needs a real exported candidate
+BD-603.13	fc-bd-603-vnl.13	G-SUB-103	run	A	the code is on main
+BD-603.14	fc-bd-603-vnl.14	G-SUB-103	run	A	the code is on main
