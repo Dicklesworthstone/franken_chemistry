@@ -70,6 +70,37 @@ def resource_rule(agents):
     return limits, binding
 
 
+def fchem_status(readme):
+    """BD-003.03 concerns the planned binaries. FW-51.08 also has a staged command."""
+    # Check the installation notice itself, not an unrelated "not yet built" elsewhere.
+    sections = re.split(r"^##[ \t]+", readme.replace("\r\n", "\n"), flags=re.MULTILINE)[1:]
+    notices = [s for s in sections if s.partition("\n")[0].strip() == "Installation"]
+    if len(notices) != 1:
+        return False
+    paragraph = re.split(r"\n[ \t]*\n", notices[0].partition("\n")[2].strip(), maxsplit=1)[0]
+    notice = " ".join(paragraph.split()).removesuffix(".")
+    quickstarts = [s for s in sections if s.partition("\n")[0].strip() == "Try it"]
+    # Two reviewed declarations. The following release-channel clause is optional in both.
+    if not quickstarts:
+        return notice.removesuffix(", and the plan does not yet specify an installer or release channel") == (
+            "No release binary or installer exists yet: the three user-facing binaries — "
+            "`fchem` and `fchemd` (from `fchem-cli`, M1) and `fchem-mcp` (separate workspace "
+            "`adapters/mcp/`, M2) — are not yet built (§44.2)"
+        )
+    if len(quickstarts) != 1:
+        return False
+    blocks = re.findall(r"^```bash[ \t]*\n(.*?)^```[ \t]*$", quickstarts[0], re.MULTILINE | re.DOTALL)
+    commands = (line.split() for block in blocks for line in block.splitlines())
+    builds = [cmd for cmd in commands if cmd[:2] == ["cargo", "build"]]
+    if builds != ["cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli".split()]:
+        return False
+    return notice.removesuffix(", and the plan does not specify a release channel") == (
+        "There is no installer or release yet. [Try it](#try-it) shows how to build the staged "
+        "`fchem` command from source. The planned M1 `fchem` and `fchemd` and the M2 `fchem-mcp` "
+        "do not exist yet (§44.2)"
+    )
+
+
 def main():
     out = opt("--out")
     if not out:
@@ -161,8 +192,8 @@ def main():
         (
             "readme-md/fchem-not-yet-built",
             "README.md",
-            "`fchem`" in readme and "not yet built" in readme.lower(),
-            "README.md states fchem binary is not yet built",
+            fchem_status(readme),
+            "README.md distinguishes the unbuilt release binaries from any staged annex command",
         ),
     ]
 
