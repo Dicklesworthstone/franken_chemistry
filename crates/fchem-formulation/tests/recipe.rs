@@ -129,6 +129,137 @@ fn the_foam_fixture_compiles_on_a_pphp_entry_basis() {
     );
 }
 
+// A dry, illustrative recipe. At 42.017% NCO the PU-CONV-1 equivalent weight of
+// the isocyanate is exactly 100 g/eq. The extender nominal is deliberately off centre.
+const EXTENDER: &str = r#"schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = { value = "100", count_water = true, count_amines = true }
+slot = [
+  { name = "extender", role = "extender", smiles = "OCCCCO", eq_weight = [44, 46], eq_weight_nominal = 44.25, amount = "44.25" },
+  { name = "water", role = "water", amount = "0" },
+  { name = "iso", role = "isocyanate", smiles = "O=C=NCCCCCCN=C=O", nco_pct = [42.017, 42.017], nominal = 42.017, amount = "from_index" },
+]
+"#;
+
+#[test]
+fn equivalent_weight_nominal_doses_once_and_keeps_both_index_endpoints() {
+    let started = Instant::now();
+    let compiled = compile(EXTENDER).unwrap();
+    // 44.25/44.25 = 1 equivalent. At that fixed dose the achieved index is
+    // 100 * EW / 44.25, increasing with EW, unlike the active-H demand.
+    assert_eq!(compiled.spec.amounts()["iso"], q("100"));
+    assert_eq!(
+        compiled.achieved_index_nominal.as_ref().unwrap().value,
+        RationalInterval::point(q("100"))
+    );
+    let index = compiled.achieved_index_range.as_ref().unwrap().value;
+    assert_eq!(index.lo(), R::new(17_600, 177).unwrap());
+    assert_eq!(index.hi(), R::new(18_400, 177).unwrap());
+    let input = compiled.pu_range.as_ref().unwrap().additional_active_h[0]
+        .equivalent_weight
+        .input();
+    assert_eq!(input.nominal(), Some(q("44.25")));
+    assert_eq!(
+        input.bounds(),
+        RationalInterval::new(q("44"), q("46")).unwrap()
+    );
+    assert!(!compiled.admitted());
+    for (nominal, denominator) in [("44", 44), ("46", 46)] {
+        let at_edge = compile(&mutate(
+            EXTENDER,
+            "nominal = 44.25",
+            &format!("nominal = {nominal}"),
+        ))
+        .unwrap();
+        assert_eq!(
+            at_edge.spec.amounts()["iso"],
+            R::new(4425, denominator).unwrap()
+        );
+    }
+    let mut log = Log::new("recipe_eq_weight.jsonl", "BD-041.01");
+    log.case(
+        "formulation/recipe/eq-weight",
+        EXTENDER,
+        true,
+        None,
+        &index.to_string(),
+        started,
+    );
+    log.emit();
+}
+
+#[test]
+fn equivalent_weight_requires_a_labelled_in_range_nominal_for_the_index() {
+    let unlabelled = mutate(EXTENDER, ", eq_weight_nominal = 44.25", "");
+    let missing = compile(&unlabelled).unwrap_err();
+    assert_eq!(missing.code.as_str(), "FCHEM-CLM-UNSTATED-UNCERTAINTY");
+    assert!(missing.next_actions[0].contains("eq_weight_nominal"));
+    let shorthand = mutate(EXTENDER, "eq_weight_nominal", "nominal");
+    let refused = RecipeDecl::from_toml(&shorthand).unwrap_err();
+    assert_eq!(refused.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert!(refused.reason.contains("eq_weight_nominal"));
+
+    // A file with no target index may still describe a range without a nominal.
+    let no_index = mutate(
+        &unlabelled,
+        "target_index = { value = \"100\", count_water = true, count_amines = true }\n",
+        "",
+    );
+    let batch = compile(&mutate(&no_index, "\"from_index\"", "\"100\"")).unwrap();
+    assert!(batch.achieved_index_nominal.is_none());
+    let input = batch.cards["extender"].equivalent_weight().unwrap().input();
+    assert_eq!(input.nominal(), None);
+    assert_eq!(
+        input.bounds(),
+        RationalInterval::new(q("44"), q("46")).unwrap()
+    );
+
+    for bad in [
+        "eq_weight_nominal = 44.25",
+        "eq_weight = \"44.25\", eq_weight_nominal = 44.25",
+        "eq_weight = [44, 46], eq_weight_nominal = 43.999",
+        "eq_weight = [44, 46], eq_weight_nominal = 46.001",
+        "eq_weight = [44, 46], eq_weight_nominal = \"44.25\"",
+        "eq_weight = [44, 46], eq_weight_nominal = 44.25, nominal = 44.25",
+    ] {
+        let text = mutate(
+            EXTENDER,
+            "eq_weight = [44, 46], eq_weight_nominal = 44.25",
+            bad,
+        );
+        let err = RecipeDecl::from_toml(&text).unwrap_err();
+        assert_eq!(
+            err.code.as_str(),
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            "{bad}: {err}"
+        );
+    }
+}
+
+#[test]
+fn existing_recipe_ids_still_match_their_weighings() {
+    // Independently recorded in tests/data/weighings/illustrative-2k-pu-a.toml
+    // and docs/examples/recipe_foam_balance.toml, respectively.
+    for (recipe, expected) in [
+        (
+            COATING,
+            "fchem:formulation:8b4c185efa68bbbb8975f39cd32438d4950eb8e15b9d28e358a9659f9d5e8eca",
+        ),
+        (
+            FOAM,
+            "fchem:formulation:6374108c27a0e5ca12311991a837a8b00aaf19a712ce106464a5b9ff5bbd3a40",
+        ),
+    ] {
+        assert_eq!(
+            compile(&fixture(recipe)).unwrap().spec.id().display(),
+            expected,
+            "{recipe}"
+        );
+    }
+}
+
 #[test]
 fn the_strict_reader_refuses_and_never_repairs() {
     let started = Instant::now();

@@ -456,7 +456,14 @@ fn nominal_inputs(range: &PuRecipe) -> FormulationResult<PuRecipe> {
         row.oh_number = OhNumber::new(row.oh_number.input().at_nominal()?)?;
     }
     for row in &mut nominal.additional_active_h {
-        row.equivalent_weight = EquivalentWeight::new(row.equivalent_weight.input().at_nominal()?)?;
+        let labelled = row.equivalent_weight.input().at_nominal().map_err(|mut err| {
+            err.next_actions.insert(
+                0,
+                "For eq_weight = [low, high], set eq_weight_nominal to the datasheet's labelled value in g/eq within that range.".to_owned(),
+            );
+            err
+        })?;
+        row.equivalent_weight = EquivalentWeight::new(labelled)?;
     }
     for row in &mut nominal.acids {
         row.acid_number = AcidNumber::new(row.acid_number.input().at_nominal()?)?;
