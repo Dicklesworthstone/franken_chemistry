@@ -25,6 +25,7 @@ pub mod metamorphic;
 pub mod neighbour;
 pub mod params;
 pub mod receipt;
+pub mod reference;
 pub mod stage;
 pub mod system;
 pub mod verlet;

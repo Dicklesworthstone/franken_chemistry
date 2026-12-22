@@ -1,0 +1,60 @@
+# Frozen pre-run reference liquid for W7 MD density & timing pilot (BD-120.01; G-RUNG-07; BET-09; §17.3; §50.2).
+# Sealed before any production run by `probes/w7-md-pilot/w7-reference.seal` (digest ingested into
+# `fchem-ledger` at BD-142, §50.0 / D1P-025). Never edit or widen the band after sealing.
+
+[meta]
+schema = "fchem.w7-reference.v1"
+bead = "BD-120.01"
+gate = "G-RUNG-07"
+bet = "BET-09"
+mvc_tier = "MVC-0"
+mvc_item = "item-1-pure-n-alkane"
+receipt_label = "verification only"
+ledger_ingestion = "BD-142"
+
+[substance]
+name = "n-hexadecane"
+formula = "C16H34"
+cas = "544-76-3"
+smiles = "CCCCCCCCCCCCCCCC"
+inchikey = "DCAYPVUWAIABOU-UHFFFAOYSA-N"
+carbon_number = 16
+ua_sites_per_chain = 16
+pilot_chains = 125
+pilot_total_sites = 2000
+melting_point_k = 291.3
+
+[state_point]
+temperature_k = 298.15
+temperature_uncertainty_k = 0.01
+pressure_pa = 101325.0
+phase = "liquid"
+pressure_note = "Ambient atmospheric pressure (0.101325 MPa); Outcalt et al. (2010) Boulder ambient (~0.083 MPa) shifts hexadecane density by ~0.012 kg/m^3, well inside the stated expanded uncertainty."
+
+[reference_density]
+density_kg_m3 = 769.87
+stated_uncertainty_kg_m3 = 0.31
+relative_uncertainty_pct = 0.04
+coverage_factor_k = 2.3
+uncertainty_kind = "expanded"
+source_citation = "Outcalt, S. L., Laesecke, A., & Fortin, T. J., Density and speed of sound measurements of hexadecane, J. Chem. Thermodyn. 42(6), 700-706 (2010)"
+source_doi = "10.1016/j.jct.2010.01.003"
+provenance_tier = "T-FACTS"
+
+[band]
+# Declared strictly before the run from the reference's stated uncertainty, capped at <= 10%
+# of the reference density (KILL-B5-03 / DR-X2-05; §17.3).
+rule = "stated_uncertainty_capped_at_10pct"
+max_relative_half_width = 0.10
+half_width_kg_m3 = 0.31
+lower_kg_m3 = 769.56
+upper_kg_m3 = 770.18
+
+[parameters]
+parameter_source = "tests/fixtures/trappe_ua.toml"
+parameter_set = "trappe-ua-n-alkanes-1998"
+dev_only = true
+shippable = false
+licence_posture = "Unresolved (D-012; OPEN-OWN-13(a)); dev-only test fixture, never shipped or packed"
+tail_convention = "analytic-tail"
+cutoff_angstrom = 14.0

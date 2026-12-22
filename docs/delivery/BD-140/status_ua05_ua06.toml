@@ -1,0 +1,37 @@
+# KILL-SUB-05 checkpoint status records for UA-05 and UA-06 (BD-140.03; plan §32.6, App. F, ADR-010).
+schema = "fchem.kill-sub-05-status.v1"
+bead = "BD-140.03"
+recorded_on = "2026-12-20"
+source_ledger = "docs/delivery/UPSTREAM_ASKS.toml"
+source_ledger_blake3 = "b3:616c6b1dbfd8bff9024fb23d4a534acd5dc5faea5e9381f63c5f7320656e880a"
+checkpoints_file = "docs/delivery/BD-140/kill_sub_05_checkpoints.toml"
+checkpoints_blake3 = "b3:7274b62fbb0601d3605c513b1bc97c7d97a85bbd5409b109d07bdc5b8eef7328"
+
+[[ask_status]]
+ua = "UA-05"
+target = "xtask, fs-matdb"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+evaluation_date = "2026-12-20"
+status = "Pending (2027-05-30)"
+evidence = "docs/delivery/UPSTREAM_ASKS.toml (UA-05, filed 2026-11-30; verified against frankensim rev dca8bbb841e4f1303660983800cd6b8f6343fa16 where no species-v2 pack kind exists; two-quarter checkpoint 2027-05-30 not yet reached)"
+upstream_merge_or_written_acceptance = ""
+local_fallback = "material-tsv-v1 scalars and curves emitted under fchem-* pack ids (manifest-compatible, never presented as a FrankenSim format)"
+fallback_pack_id_example = "fchem-species-n-hexadecane"
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+
+[[ask_status]]
+ua = "UA-06"
+target = "xtask, fs-matdb, fs-thermochem"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+evaluation_date = "2026-12-20"
+status = "Pending (2027-05-30)"
+evidence = "docs/delivery/UPSTREAM_ASKS.toml (UA-06, filed 2026-11-30; verified against frankensim rev dca8bbb841e4f1303660983800cd6b8f6343fa16 where no kinetics-v2 pack kind exists; two-quarter checkpoint 2027-05-30 not yet reached)"
+upstream_merge_or_written_acceptance = ""
+local_fallback = "constitutive-v1 cards with law id fchem-kinetics-<form>, evaluated only via fchem-thermo-bridge -> fs-thermochem (ADR-010; zero local kinetics algebra)"
+fallback_pack_id_example = "fchem-kinetics-arrhenius-pu"
+adr_010_evaluation_route = "fchem-thermo-bridge -> fs-thermochem"
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false

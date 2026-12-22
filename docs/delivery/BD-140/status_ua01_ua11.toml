@@ -1,0 +1,39 @@
+# KILL-SUB-05 checkpoint status records for UA-01 and UA-11 (BD-140.02; plan §32.6, §32.11, App. F, NL-01, NL-05, OPEN-DATA-91).
+schema = "fchem.kill-sub-05-status.v1"
+bead = "BD-140.02"
+recorded_on = "2026-12-20"
+source_ledger = "docs/delivery/UPSTREAM_ASKS.toml"
+source_ledger_blake3 = "b3:616c6b1dbfd8bff9024fb23d4a534acd5dc5faea5e9381f63c5f7320656e880a"
+checkpoints_file = "docs/delivery/BD-140/kill_sub_05_checkpoints.toml"
+checkpoints_blake3 = "b3:7274b62fbb0601d3605c513b1bc97c7d97a85bbd5409b109d07bdc5b8eef7328"
+
+[[ask_status]]
+ua = "UA-01"
+target = "fs-matdb"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+evaluation_date = "2026-12-20"
+status = "Pending (2027-05-30)"
+evidence = "docs/delivery/UPSTREAM_ASKS.toml (UA-01, filed 2026-11-30; verified against frankensim rev dca8bbb841e4f1303660983800cd6b8f6343fa16 where crates/fs-matdb/src/lib.rs:785 remains pub method: String; two-quarter checkpoint 2027-05-30 not yet reached)"
+upstream_merge_or_written_acceptance = ""
+local_fallback = "NL-01/05/08: computed values never enter the measured corpus (data/chemdb/); local method-class enforcement governs from filing until UA-01 lands"
+fallback_pack_id_example = "fchem-pcm-ma11101896"
+measured_corpus_clean_nl01_nl05 = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false
+
+[[ask_status]]
+ua = "UA-11"
+target = "fs-matdb"
+filed_date = "2026-11-30"
+checkpoint_date = "2027-05-30"
+evaluation_date = "2026-12-20"
+status = "Pending (2027-05-30)"
+evidence = "docs/delivery/UPSTREAM_ASKS.toml (UA-11, filed 2026-11-30; verified against frankensim rev dca8bbb841e4f1303660983800cd6b8f6343fa16 where crates/fs-matdb/src/cards.rs LawParameter lacks uncertainty/covariance; two-quarter checkpoint 2027-05-30 not yet reached)"
+upstream_merge_or_written_acceptance = ""
+local_fallback = "Sidecar uncertainty_ext block, a mandatory extension of the composite object (§32.11), sealed under fchem-* pack ids"
+fallback_pack_id_example = "fchem-prony-coating-dma"
+open_data_91_default = "OPEN-DATA-91 default holds: export of each affected pack waits until an authenticated upstream home exists for semantic extensions; local use, sealing and journeys continue unblocked"
+measured_corpus_clean_nl01_nl05 = true
+presented_as_frankensim_format = false
+ingested_into_frankensim_store = false

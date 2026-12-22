@@ -611,6 +611,32 @@ pub fn parse_and_validate_journey(
     let mut findings = Vec::new();
     let crate_rows = scheduled_crate_rows(schedule);
 
+    const ALLOWED_JOURNEY_KEYS: &[&str] = &[
+        "schema_version",
+        "id",
+        "aliases",
+        "flagship",
+        "first_phase",
+        "owning_gate",
+        "cadence",
+        "tasks",
+        "nulls",
+        "foils",
+        "profiles",
+        "budget",
+        "stages",
+    ];
+    for key in root.keys() {
+        if !ALLOWED_JOURNEY_KEYS.contains(&key.as_str()) {
+            findings.push(SchemaFinding::new(
+                file,
+                key.clone(),
+                "journey-schema/unknown-field",
+                format!("unknown top-level journey.toml key `{key}` (one shared schema; BD-131.01)"),
+            ));
+        }
+    }
+
     let schema_version = req_str(
         &root,
         "schema_version",

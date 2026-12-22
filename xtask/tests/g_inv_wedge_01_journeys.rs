@@ -501,6 +501,8 @@ fn bd_018_06_check_log_cli_validates_samples_and_rejects_planted_bad_lines() {
 #[test]
 fn bd_078_01_check_log_validates_gated_outcome_and_delivery_logs() {
     for rel in [
+        "docs/delivery/BD-027/bd_027_18_log.jsonl",
+        "docs/delivery/BD-027/bd_027_19_log.jsonl",
         "docs/delivery/BD-078/bd_078_01_log.jsonl",
         "docs/delivery/BD-128/bd_128_01_log.jsonl",
         "docs/delivery/BD-453/bd_453_01_log.jsonl",
@@ -510,6 +512,8 @@ fn bd_078_01_check_log_validates_gated_outcome_and_delivery_logs() {
         "docs/delivery/BD-453/bd_453_05_log.jsonl",
         "docs/delivery/BD-453/bd_453_06_log.jsonl",
         "docs/delivery/BD-557/bd_557_01_log.jsonl",
+        "docs/delivery/FW-68/log.jsonl",
+        "docs/delivery/FW-70/log.jsonl",
     ] {
         let p = repo_root().join(rel);
         let res = run_xtask(&["check-log", p.to_str().unwrap(), "--json"]);
@@ -519,5 +523,44 @@ fn bd_078_01_check_log_validates_gated_outcome_and_delivery_logs() {
             res.status.success(),
             "delivery log `{rel}` failed check-log: stdout={out} stderr={err}"
         );
+    }
+    for dir in [
+        "docs/delivery/BD-096",
+        "docs/delivery/BD-120",
+        "docs/delivery/BD-124",
+        "docs/delivery/BD-125",
+        "docs/delivery/BD-127",
+        "docs/delivery/BD-131",
+        "docs/delivery/BD-140",
+        "docs/delivery/BD-158",
+        "docs/delivery/BD-451",
+        "docs/delivery/BD-453",
+        "docs/delivery/BD-459",
+        "docs/delivery/BD-502",
+        "docs/delivery/BD-556",
+        "docs/delivery/BD-557",
+        "docs/delivery/BD-559",
+        "docs/delivery/BD-560",
+    ] {
+        let full = repo_root().join(dir);
+        let Ok(rd) = std::fs::read_dir(&full) else {
+            continue;
+        };
+        let mut logs: Vec<_> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("jsonl"))
+            .collect();
+        logs.sort();
+        for p in logs {
+            let res = run_xtask(&["check-log", p.to_str().unwrap(), "--json"]);
+            let out = String::from_utf8_lossy(&res.stdout);
+            let err = String::from_utf8_lossy(&res.stderr);
+            assert!(
+                res.status.success(),
+                "delivery log `{}` failed check-log: stdout={out} stderr={err}",
+                p.display()
+            );
+        }
     }
 }

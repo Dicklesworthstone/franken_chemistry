@@ -1332,3 +1332,243 @@ version = "0.7.0"
             && f.detail.contains("did not match the pin")
     }));
 }
+
+/// BD-027.19 property: permuting workspace discovery order keeps the failed workspace set and
+/// finding keys invariant, and a single shared dependency change invalidates every consumer lock
+/// missing that edge.
+#[test]
+fn bd_027_19_workspace_order_permutation_and_shared_edge_invalidation() {
+    use std::collections::BTreeSet;
+
+    let probe_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+"#;
+    let mut good_heads = BTreeMap::new();
+    good_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
+    good_heads.insert("asupersync".to_owned(), "bbbb2222".to_owned());
+    let mut bad_heads = good_heads.clone();
+    bad_heads.insert("frankensim".to_owned(), "deadbeef".to_owned());
+
+    let clean_meta = mk_meta(
+        &["p-elem"],
+        &[
+            mk_pkg("p-elem", "fchem-elements", None),
+            mk_pkg(
+                "p-qty",
+                "fs-qty",
+                Some("git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"),
+            ),
+        ],
+        &[
+            ("p-elem", vec![mk_edge("fs_qty", "p-qty", &[None])]),
+            ("p-qty", vec![]),
+        ],
+    );
+    let clean_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+"#;
+
+    let stale_err =
+        "cargo metadata --locked failed: the lock file Cargo.lock needs to be updated but --locked was passed";
+    let base_workspaces = vec![
+        WorkspaceLockInput {
+            name: "main".to_owned(),
+            meta: Ok(clean_meta.clone()),
+            lock_before: Some(clean_lock.to_vec()),
+            lock_after: Some(clean_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        },
+        WorkspaceLockInput {
+            name: "probe:r003-thermochem".to_owned(),
+            meta: Err(stale_err.to_owned()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        },
+        WorkspaceLockInput {
+            name: "probe:r004-abinitio".to_owned(),
+            meta: Err(stale_err.to_owned()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: bad_heads,
+        },
+        WorkspaceLockInput {
+            name: "annex".to_owned(),
+            meta: Err("missing resolve graph".to_owned()),
+            lock_before: Some(clean_lock.to_vec()),
+            lock_after: Some(clean_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        },
+    ];
+
+    let keys_of = |ws: Vec<WorkspaceLockInput>| -> BTreeSet<(String, String, String)> {
+        let v = evaluate(&StackLockInput {
+            stack_text: Ok(STACK_TOML.to_owned()),
+            base_stack_text: None,
+            bump_pr: false,
+            upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+            workspaces: ws,
+        });
+        assert!(!v.is_ok());
+        v.findings
+            .into_iter()
+            .map(|f| (format!("{:?}", f.rule), f.workspace, f.subject))
+            .collect()
+    };
+
+    let expected = keys_of(base_workspaces.clone());
+    // All 3 broken consumers must appear in the failed workspace set, and `main` must not.
+    let failed_ws: BTreeSet<&str> = expected.iter().map(|(_, w, _)| w.as_str()).collect();
+    assert!(failed_ws.contains("probe:r003-thermochem"));
+    assert!(failed_ws.contains("probe:r004-abinitio"));
+    assert!(failed_ws.contains("annex"));
+    assert!(!failed_ws.contains("main"));
+
+    // All 24 permutations of the 4 workspaces produce the exact same finding-key set.
+    let perms: [[usize; 4]; 24] = [
+        [0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 1, 3], [0, 2, 3, 1], [0, 3, 1, 2], [0, 3, 2, 1],
+        [1, 0, 2, 3], [1, 0, 3, 2], [1, 2, 0, 3], [1, 2, 3, 0], [1, 3, 0, 2], [1, 3, 2, 0],
+        [2, 0, 1, 3], [2, 0, 3, 1], [2, 1, 0, 3], [2, 1, 3, 0], [2, 3, 0, 1], [2, 3, 1, 0],
+        [3, 0, 1, 2], [3, 0, 2, 1], [3, 1, 0, 2], [3, 1, 2, 0], [3, 2, 0, 1], [3, 2, 1, 0],
+    ];
+    for p in perms {
+        let permuted = p.iter().map(|&i| base_workspaces[i].clone()).collect();
+        assert_eq!(
+            keys_of(permuted),
+            expected,
+            "workspace discovery order permutation {p:?} changed finding set"
+        );
+    }
+}
+
+/// BD-027.19 unit: verify probe config salt (`FRANKENSIM_DEPGRAPH_SALT`) and exact workspace-root
+/// selection across all five active probes, plus nonzero CLI exit with stale-lock root cause
+/// reported before cascading path findings on a scratch stale-lock fixture.
+#[test]
+fn bd_027_19_probe_config_salt_and_workspace_root_selection() {
+    use std::collections::BTreeSet;
+    use std::fs;
+    use xtask::check_stack_lock::shared_rev::discover_admission_and_active_probes;
+    use xtask::registry_toml::{TomlValue, parse_toml};
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let discovered = discover_admission_and_active_probes(&root);
+    let by_name: BTreeMap<String, PathBuf> = discovered.into_iter().collect();
+
+    let expected_salts = [
+        ("r002-tierb", "franken-chemistry-r002-probe-v1"),
+        ("r003-thermochem", "franken-chemistry-r003-thermochem-v1"),
+        ("r004-abinitio", "franken-chemistry-r004-abinitio-v1"),
+        ("r005-mlip-scout", "franken-chemistry-r005-mlip-scout-v1"),
+    ];
+    let mut seen_salts = BTreeSet::new();
+    for (probe, expected_salt) in expected_salts {
+        let key = format!("probe:{probe}");
+        let ws_root = by_name
+            .get(&key)
+            .unwrap_or_else(|| panic!("missing discovered probe `{key}`"));
+        assert_eq!(
+            ws_root,
+            &root.join("probes").join(probe),
+            "unexpected workspace root for `{key}`"
+        );
+        let cfg_text = fs::read_to_string(ws_root.join(".cargo/config.toml"))
+            .unwrap_or_else(|e| panic!("{probe}: missing .cargo/config.toml: {e}"));
+        let parsed = parse_toml(&cfg_text).expect("valid probe .cargo/config.toml");
+        let salt = parsed
+            .get("env")
+            .and_then(TomlValue::as_table)
+            .and_then(|t| t.get("FRANKENSIM_DEPGRAPH_SALT"))
+            .and_then(TomlValue::as_str)
+            .unwrap_or_else(|| panic!("{probe}: missing env.FRANKENSIM_DEPGRAPH_SALT"));
+        assert_eq!(salt, expected_salt, "{probe}: unexpected depgraph salt");
+        assert!(
+            seen_salts.insert(salt.to_owned()),
+            "duplicate FRANKENSIM_DEPGRAPH_SALT `{salt}`"
+        );
+    }
+
+    // Std-only W7 pilot is discovered at its own root and has no frankensim path dependency.
+    let w7_root = by_name
+        .get("probe:w7-md-pilot")
+        .expect("missing discovered probe:w7-md-pilot");
+    assert_eq!(w7_root, &root.join("probes/w7-md-pilot"));
+    let w7_manifest = fs::read_to_string(w7_root.join("Cargo.toml")).unwrap();
+    assert!(
+        !w7_manifest.contains(".deps/frankensim"),
+        "std-only w7-md-pilot must not depend on .deps/frankensim"
+    );
+    assert_eq!(
+        by_name.get("smoke:admission"),
+        Some(&root.join("tests/admission-smoke"))
+    );
+
+    // Scratch CLI run with an actually stale Cargo.lock must exit nonzero and print the
+    // root-cause `stack-lock/format` finding BEFORE any cascading `stack-lock/lock-rev-mismatch`.
+    let scratch = lock_fixture("bd027-19-stale-cli");
+    fs::write(scratch.join("franken-stack.lock"), STACK_TOML).unwrap();
+    fs::create_dir_all(scratch.join("src")).unwrap();
+    fs::write(scratch.join("src/lib.rs"), "").unwrap();
+    fs::create_dir_all(scratch.join("dep/src")).unwrap();
+    fs::write(scratch.join("dep/src/lib.rs"), "").unwrap();
+    fs::write(
+        scratch.join("dep/Cargo.toml"),
+        "[package]\nname = \"extra-dep\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        scratch.join("Cargo.toml"),
+        "[workspace]\n[package]\nname = \"stale-root\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[dependencies]\nextra-dep = { path = \"dep\" }\n",
+    )
+    .unwrap();
+    // Stale lock omits `extra-dep` and carries a path-only `fs-qty` entry that would otherwise cascade.
+    fs::write(
+        scratch.join("Cargo.lock"),
+        "version = 4\n[[package]]\nname = \"stale-root\"\nversion = \"0.1.0\"\n[[package]]\nname = \"fs-qty\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    let code = xtask::check_stack_lock::run_cli(
+        &[
+            "--json".into(),
+            "--repo-root".into(),
+            scratch.display().to_string(),
+        ],
+        &mut out,
+        &mut Vec::new(),
+    )
+    .expect("run_cli returns exit code on findings");
+    let json_out = String::from_utf8(out).unwrap();
+    assert_ne!(code, 0, "stale Cargo.lock CLI check must exit nonzero: {json_out}");
+    let fmt_pos = json_out
+        .find("stack-lock/format")
+        .unwrap_or_else(|| panic!("missing root-cause stack-lock/format: {json_out}"));
+    let rev_pos = json_out
+        .find("stack-lock/lock-rev-mismatch")
+        .unwrap_or_else(|| panic!("missing fail-closed cascading lock-rev-mismatch: {json_out}"));
+    assert!(
+        fmt_pos < rev_pos,
+        "stale-lock root cause must appear before cascading path finding: {json_out}"
+    );
+    assert!(
+        json_out.contains("stale Cargo.lock prevents locked metadata load"),
+        "expected stale Cargo.lock explanation in JSON output: {json_out}"
+    );
+}
