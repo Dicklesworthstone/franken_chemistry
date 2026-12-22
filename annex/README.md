@@ -115,7 +115,7 @@ From the repository root, inspect the first six steps or list every staged examp
 
 ```bash
 bash .fchem_session.sh --check --transcript
-python3 -IB planning/tools/fchem_e2e.py --check
+annex/fchem-cli/scripts/e2e.sh --check
 ```
 
 With a local executable, replay the six steps and check the numbers. The longer check also exercises every
@@ -125,13 +125,17 @@ with a private home directory.
 ```bash
 fchem_bin="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
 bash .fchem_session.sh --transcript --bin "$fchem_bin"
-python3 -IB planning/tools/fchem_e2e.py --bin "$fchem_bin"
+annex/fchem-cli/scripts/e2e.sh --bin "$fchem_bin"
 ```
 
 The longer check saves the raw output of each step and `timing.jsonl` in a fresh directory under `BIG_SCRATCH`
 or `TMPDIR`. If neither is set, pass `--out` with a new path. The scripts reject a named binary revision that
 differs from the checkout. A build with no embedded revision reports `unrecorded`. Its executable digest
 identifies the exact bytes tested.
+
+Run `annex/fchem-cli/scripts/e2e.sh --self-test` to exercise the driver without starting a build.
+The wrapper runs `planning/tools/fchem_e2e.py`. Relative paths for `--bin` and `--out` start in the
+directory where you invoked the script.
 
 The check validates every result against the shared envelope contract and reports how many commands
 have their own schema. When the checkout publishes per-command schemas, the binary must return those

@@ -40,6 +40,17 @@ class Driver(unittest.TestCase):
         with self.assertRaises(ValueError):
             e2e.executable(e2e.ROOT, deadline=time.monotonic() + 30)
 
+    def test_cli_entry_point_lists_all_commands_outside_the_repository(self):
+        script = e2e.ROOT / "annex/fchem-cli/scripts/e2e.sh"
+        check = subprocess.run([str(script), "--check"], cwd=e2e.ROOT.parent, capture_output=True,
+                               text=True, timeout=60)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertEqual(check.stdout.splitlines()[0], "Coverage " + str(e2e.coverage(self.cases, self.verbs, self.docs)))
+        for group in ("verb", "root", "annex", "transcript"):
+            examples = [line for line in check.stdout.splitlines() if line.startswith(group + " fchem ")]
+            self.assertEqual(len(examples), sum(c.group == group for c in self.cases), group)
+        self.assertTrue(check.stdout.endswith("No build or execution.\n"))
+
     def test_an_expired_session_never_starts_another_command(self):
         expired = time.monotonic() - 1
         with self.assertRaisesRegex(ValueError, "wall-time budget"):
