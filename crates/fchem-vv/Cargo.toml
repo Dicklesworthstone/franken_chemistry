@@ -270,5 +270,50 @@ required-features = ["gauntlet"]
 name = "bd_158_clusters"
 required-features = ["gauntlet"]
 
+# BD-560.01: TargetAudit directed dependency graph, four shared-node kinds and four target classes.
+[[test]]
+name = "bd_560_target_audit"
+required-features = ["gauntlet"]
+
+# BD-560.02: §34.7 shared-node and target classification + unrelated-node/renaming metamorphics.
+[[test]]
+name = "bd_560_classify"
+required-features = ["gauntlet"]
+
+# BD-560.03: Scorer circularity refusal (FCHEM-DATA-CIRCULAR-TARGET) and single-counted shared-T covariance.
+[[test]]
+name = "bd_560_scorer"
+required-features = ["gauntlet"]
+
+# BD-560.04: Shared DependenceGroupId for nu_e and E' and class-monotonicity property.
+[[test]]
+name = "bd_560_monotonicity"
+required-features = ["gauntlet"]
+
+# BD-560.05: M1 refusal of FittedParameter and LatentStateInference targets (FCHEM-GYM-SCORING-TARGET) and anchors.
+[[test]]
+name = "bd_560_latent_refusal"
+required-features = ["gauntlet"]
+
+# BD-560.06: G-DATA-99 Palle 2023 tautology and dependence-group arms + 24-permutation ratio metamorphic.
+[[test]]
+name = "g_data_99_palle"
+required-features = ["gauntlet"]
+
+# BD-560.07: G-DATA-99 shared-T (PD-441) and fitting-leakage arms + renaming/added-exogenous property.
+[[test]]
+name = "g_data_99_shared_t"
+required-features = ["gauntlet"]
+
+# BD-560.08: E2e J0-network (J-B-01) validation-target census in §56.0 JSON-lines.
+[[test]]
+name = "e2e_j0_network_census"
+required-features = ["gauntlet"]
+
+# BD-451.07 / BD-505.04: G-CLM-71 400-frame winner's-curse OC envelope judged by BD-505's OcEnvelopeDriver.
+[[test]]
+name = "g_clm_71_oc_driver"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

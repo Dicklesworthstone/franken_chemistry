@@ -20,6 +20,7 @@ pub mod pooling;
 pub mod register;
 pub mod scores;
 pub mod spread;
+pub mod target_audit;
 pub mod tolerances;
 pub mod toml;
 
