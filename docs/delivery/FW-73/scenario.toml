@@ -1,0 +1,52 @@
+# FW-73.01 scenario. Fixed on 2026-12-21, before the sweep in accuracy.py was run.
+# A timing trial of ten melting points used these same values first. No value was changed after it.
+# `source` names where a value comes from. `assumption` marks a value nobody has measured for this product.
+
+[foam]  # PUF-PCM10.0 of data/chemdb/fchem-pcm-ma11101896 (PMC6212961, CC BY 4.0) unless noted
+conductivity_W_mK = { value = 0.039, source = "PMC6212961 Table 3, PUF-PCM10.0 (0.039 +/- 0.001)" }
+density_kg_m3 = { value = 118.2, source = "PMC6212961 Table 3, PUF-PCM10.0 (118.2 +/- 7.9)" }
+specific_heat_J_kgK = { value = 1620.0, source = "PMC6212961 main text citing Table S1, PUF-PCM5.0. Assumed equal at 10 % PCM" }
+pcm_mass_fraction = { value = 0.10, source = "PMC6212961 Table 2, PUF-PCM10.0 (0.100 +/- 0.003)" }
+melting_width_K = { value = 2.63, source = "PMC6212961 Table 2, PUF-PCM10.0, end 299.89 K minus onset 297.26 K, heating at 5 K/min. An instrument at that rate can broaden the range" }
+thickness_m = { value = 0.025, assumption = "one 25 mm comfort layer" }
+
+[reference_candidate]  # the PCM of the same study, as the pure material
+melting_point_C = { value = 25.69, source = "PMC6212961 Table 2, PCM, midpoint of onset 297.02 K and end 300.66 K" }
+fusion_heat_J_g = { value = 103.4, source = "PMC6212961 Table 2, PCM (103389.1 J/kg)" }
+
+[contact]
+temperature_C = { value = 34.0, assumption = "skin held at one temperature, as if blood flow replaced all heat lost" }
+resistance_m2K_W = { value = 0.03, assumption = "one thin cover and imperfect contact" }
+dwells_s = { value = [60, 1800, 28800], assumption = "initial touch, sustained contact and one night, scored separately (OPEN-OWN-05)" }
+rear = { value = "insulated", assumption = "thick foam below" }
+
+[recharge]
+room_C = { value = 22.0, assumption = "bedroom temperature" }
+duration_s = { value = 28800, assumption = "eight hours" }
+surface_resistance_m2K_W = { value = 0.10, assumption = "still air above an uncovered horizontal surface, as in building practice" }
+thresholds = { value = [0.80, 0.90, 0.95], assumption = "no owner threshold is set (OPEN-OWN-11)" }
+
+[grid]
+melting_point_C = { start = 18.0, stop = 38.0, step = 1.0 }
+fusion_heat_J_g = [50.0, 100.0, 150.0, 200.0, 250.0]
+recharge_melting_point_C = { start = 20.0, stop = 28.0, step = 0.25 }
+supercooling_K = [0.0, 2.0, 4.0, 6.0, 8.0]
+cells = 100
+stated_resolution = { melting_point_K = 0.1, fusion_heat_J_g = 3.0 }
+
+# One value at a time, everything else as above.
+[sensitivity]
+"room 20 C" = { "recharge.room_C" = 20.0 }
+"room 24 C" = { "recharge.room_C" = 24.0 }
+"skin 32 C" = { "contact.temperature_C" = 32.0 }
+"skin 36 C" = { "contact.temperature_C" = 36.0 }
+"contact resistance 0.01" = { "contact.resistance_m2K_W" = 0.01 }
+"contact resistance 0.10" = { "contact.resistance_m2K_W" = 0.10 }
+"layer 15 mm" = { "foam.thickness_m" = 0.015 }
+"layer 50 mm" = { "foam.thickness_m" = 0.050 }
+"PCM fraction 0.30" = { "foam.pcm_mass_fraction" = 0.30 }
+"melting width 1 K" = { "foam.melting_width_K" = 1.0 }
+"melting width 5 K" = { "foam.melting_width_K" = 5.0 }
+"covered during recharge" = { "recharge.surface_resistance_m2K_W" = 0.25 }
+"recharge 4 h" = { "recharge.duration_s" = 14400 }
+"recharge 12 h" = { "recharge.duration_s" = 43200 }

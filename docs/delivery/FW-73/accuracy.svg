@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 440" font-family="Helvetica, Arial, sans-serif" font-size="12" role="img" aria-label="Heat absorbed in 30 minutes against PCM melting point, for three fusion heats">
+<rect width="700" height="440" fill="#ffffff"/>
+<text x="70" y="26" font-size="15" font-weight="600" fill="#191919">The best melting point sits just above the recharge limit</text>
+<text x="70" y="45" fill="#666666">Heat into the foam during 30 minutes of contact, kJ/m². Model result, room 22 °C.</text>
+<rect x="70.0" y="80" width="107.6" height="270" fill="#efefef"/>
+<path d="M70 350.0H630" stroke="#c2c2c2"/><text x="62" y="354.0" text-anchor="end" fill="#666666">40</text>
+<path d="M70 282.5H630" stroke="#e7e7e7"/><text x="62" y="286.5" text-anchor="end" fill="#666666">50</text>
+<path d="M70 215.0H630" stroke="#e7e7e7"/><text x="62" y="219.0" text-anchor="end" fill="#666666">60</text>
+<path d="M70 147.5H630" stroke="#e7e7e7"/><text x="62" y="151.5" text-anchor="end" fill="#666666">70</text>
+<path d="M70 80.0H630" stroke="#e7e7e7"/><text x="62" y="84.0" text-anchor="end" fill="#666666">80</text>
+<text x="70.0" y="368" text-anchor="middle" fill="#666666">20</text>
+<text x="140.0" y="368" text-anchor="middle" fill="#666666">22</text>
+<text x="210.0" y="368" text-anchor="middle" fill="#666666">24</text>
+<text x="280.0" y="368" text-anchor="middle" fill="#666666">26</text>
+<text x="350.0" y="368" text-anchor="middle" fill="#666666">28</text>
+<text x="420.0" y="368" text-anchor="middle" fill="#666666">30</text>
+<text x="490.0" y="368" text-anchor="middle" fill="#666666">32</text>
+<text x="560.0" y="368" text-anchor="middle" fill="#666666">34</text>
+<text x="630.0" y="368" text-anchor="middle" fill="#666666">36</text>
+<text x="350" y="388" text-anchor="middle" fill="#666666">PCM melting point, °C</text>
+<path d="M177.6 80V350" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/><text x="171.6" y="73" text-anchor="end" fill="#666666">recharge limit</text>
+<path d="M317.6 80V350" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/><text x="317.6" y="73" text-anchor="middle" fill="#666666">with 4 K supercooling</text>
+<path d="M457.6 80V350" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/><text x="457.6" y="73" text-anchor="middle" fill="#666666">with 8 K supercooling</text>
+<text x="78.0" y="100" fill="#666666">too low</text><text x="78.0" y="115" fill="#666666">to recharge</text><text x="78.0" y="130" fill="#666666">overnight</text>
+<path d="M70 320.0H630" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/><text x="626" y="336.0" text-anchor="end" fill="#666666">same foam without PCM</text>
+<path d="M70.0 320.0L105.0 311.1L140.0 284.5L175.0 260.3L210.0 255.6L245.0 259.6L280.0 264.3L315.0 269.6L350.0 275.2L385.0 281.0L420.0 287.3L455.0 294.2L490.0 302.3L525.0 311.1L560.0 317.5L595.0 320.0L630.0 320.0" fill="none" stroke="#84b9f3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M70 416h22" stroke="#84b9f3" stroke-width="2" stroke-linecap="round"/><text x="98" y="420" fill="#191919">50 J/g fusion heat</text>
+<path d="M70.0 320.0L105.0 302.4L140.0 251.6L175.0 210.0L210.0 204.6L245.0 212.9L280.0 221.4L315.0 230.3L350.0 239.6L385.0 249.6L420.0 260.5L455.0 272.8L490.0 287.3L525.0 303.3L560.0 315.1L595.0 320.0L630.0 320.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M220 416h22" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><text x="248" y="420" fill="#191919">100 J/g fusion heat</text>
+<path d="M70.0 320.0L105.0 285.5L140.0 195.4L175.0 133.3L210.0 125.5L245.0 138.5L280.0 152.0L315.0 166.1L350.0 181.3L385.0 197.8L420.0 216.2L455.0 237.2L490.0 262.2L525.0 289.9L560.0 310.9L595.0 320.0L630.0 320.0" fill="none" stroke="#0f4a96" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M370 416h22" stroke="#0f4a96" stroke-width="2" stroke-linecap="round"/><text x="398" y="420" fill="#191919">200 J/g fusion heat</text>
+</svg>
