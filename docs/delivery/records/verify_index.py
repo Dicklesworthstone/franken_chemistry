@@ -447,6 +447,7 @@ def _verify_reusable_receipt(
     receipt_ref: str,
     expected_commit: str,
     decls: dict[str, dict],
+    file_cache: dict[str, str] | None = None,
 ) -> bool:
     decl = decls.get(gate_id)
     if decl is None or not receipt_ref.startswith("receipt:"):
@@ -480,10 +481,10 @@ def _verify_reusable_receipt(
         )
         if res.returncode != 0:
             return False
-    if undeclared_build_inputs(repo_root, decl):
+    live = compute_exec_digests(repo_root, decl, file_cache)
+    if any(rc.get("digests", {}).get(g) != live[g] for g in GROUPS):
         return False
-    live = compute_exec_digests(repo_root, decl)
-    return all(rc.get("digests", {}).get(g) == live[g] for g in GROUPS)
+    return not undeclared_build_inputs(repo_root, decl)
 
 
 def parse_record_fields(md_text: str) -> dict:

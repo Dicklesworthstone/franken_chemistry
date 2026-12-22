@@ -17,6 +17,8 @@ run `draft REV > docs/delivery/G-WEDGE-00.md`.
 `draft` and `check` exit 0 when the exit holds, 3 when it is recorded as blocked, and 1 when the committed text is not
 what the evidence gives. No status is typed by hand: each one is worked out from a value read out of the candidate's
 tree or out of an evidence file bound to the candidate. Evidence bound to another revision leaves its line Pending.
+One exception, INV-WEDGE-04 and §49.3 rule 2: a gate receipt in the candidate's tree counts when its input digest,
+recomputed over that tree, is the one it recorded. A commit cannot hold a receipt that names the commit itself.
 
 What a pass does NOT prove: that the logs given to `tests` came from REV (the caller says so), or that a named test
 tests what its name says.
@@ -28,11 +30,13 @@ import datetime
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import tomllib
 
@@ -353,7 +357,9 @@ def gate_line(f: dict, gate: str) -> Line:
     if g["planted"] not in ("FAIL", "CAUGHT", "FAIL_AS_REQUIRED") or g["honest"] != "PASS":
         return Line(gate, f"planted {g['planted']}, honest {g['honest']}", MISS, "an arm gave the wrong result")
     if g["commit"] != f["candidate"] and gate not in WEEK1:
-        return Line(gate, "stale", PENDING, f"its record is bound to {g['commit'][:12]}")
+        if not g.get("carried"):
+            return Line(gate, "stale", PENDING, f"its record is bound to {g['commit'][:12]}")
+        return Line(gate, f"planted caught, honest passes ({g['date']}, run at {g['commit'][:12]} on the same inputs)", MET)
     return Line(gate, f"planted caught, honest passes ({g['date']})", MET)
 
 
@@ -642,6 +648,27 @@ def git(*args: str) -> bytes:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=True).stdout
 
 
+def carried(vi, rev: str, receipts: dict[str, str]) -> set[str]:
+    """The gates whose receipt from an earlier revision counts for `rev`. `receipts` maps a gate to its receipt's path."""
+    def is_older(path: str) -> bool:
+        ran = json.loads((ROOT / path).read_text(encoding="utf-8"))["revision"]
+        return ran != rev and subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", ran, rev],
+                                             capture_output=True).returncode == 0
+
+    older = {g: p for g, p in receipts.items() if is_older(p)}
+    if not older:
+        return set()
+    # The whole tree, so that a file which a gate compiles without declaring it is found too.
+    with tempfile.TemporaryDirectory(prefix="fchem-exit-", dir=os.environ.get("BIG_SCRATCH")) as d:
+        tree = pathlib.Path(d)
+        with tarfile.open(fileobj=io.BytesIO(git("archive", rev))) as tar:
+            tar.extractall(tree, filter="data")
+        decls = vi.parse_gate_inputs(tree / vi.GATE_INPUTS_PATH)
+        same = lambda p: (tree / p).is_file() and (tree / p).read_bytes() == (ROOT / p).read_bytes()
+        files: dict[str, str] = {}
+        return {g for g, p in older.items() if same(p) and vi._verify_reusable_receipt(tree, g, f"receipt:{p}", rev, decls, files)}
+
+
 def gather(rev: str) -> dict:
     vi = index()
     rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
@@ -746,10 +773,12 @@ def gather(rev: str) -> dict:
                 f["gates"][g["gate_id"]] = new
     registry = load("fchem-claims.json")
     f["claims"] = registry["rows"]
-    for g, e in registry["gate_evidence"].items():
-        ref = str(e.get("last_run") or "").removeprefix("receipt:")
-        if ref and exists(ref):
-            f["gates"][g] = source(ref, load(ref)["revision"], e["date"], planted=load(ref)["outcomes"]["planted"], honest=load(ref)["outcomes"]["honest"])
+    refs = {g: ref for g, e in registry["gate_evidence"].items() if (ref := str(e.get("last_run") or "").removeprefix("receipt:")) and exists(ref)}
+    reused = carried(vi, rev, refs)
+    for g, ref in refs.items():
+        got = load(ref)
+        f["gates"][g] = source(ref, got["revision"], registry["gate_evidence"][g]["date"], planted=got["outcomes"]["planted"],
+                               honest=got["outcomes"]["honest"], carried=g in reused)
     spec_gates = toml("plan/spec/gates.toml")["gate"]
     f["due"] = [g["id"] for g in spec_gates if re.match(r"M0\b|Commit 1\b|Week 1\b", g["phase"]) or re.search(r"from M0\b", g["phase"])]
     staging = toml("crates/fchem-vv/registers/g_vv_staging.toml")
@@ -913,6 +942,12 @@ def self_test() -> int:
         case(f"old {n} evidence", put(f"{n}/commit", old), "is bound to 000000000000")
         case(f"no {n} evidence", put(n, None), f"no {n} evidence")
     case("a gate record from another revision", put("gates/G-CLM-70/commit", old), "G-CLM-70: its record is bound to")
+    case("a receipt from before the candidate, on the same inputs", both(put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", True)),
+         line=lambda f: gate_line(f, "G-CLM-70"), want=(MET, "Continue", False))
+    case("a receipt from before the candidate, on other inputs", both(put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", False)),
+         "G-CLM-70: its record is bound to")
+    case("a reused receipt with a failed arm", both(put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", True), put("gates/G-CLM-70/honest", "FAIL")),
+         "G-CLM-70: an arm gave")
     case("a gate without a record", put("gates/G-SUB-103", ...), "G-SUB-103: no record")
     case("a lane gate whose planted test did not run", lambda f: f["merge"]["stages"].pop("ci/bundle-check/t/planted"), "G-DATA-94: no planted test ran")
     case("a lane gate that fails", lane_fails("bundle-check"), "G-DATA-94: failed")
