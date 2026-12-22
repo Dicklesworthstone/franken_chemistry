@@ -8848,6 +8848,11 @@ only synthetic cards with stated uncertainty (GF-02a, GF-02b and a synthetic mat
 values are not foam predictions. The **real-anchor profile** pairs the PCM card with the seed-v1 matrix pack below,
 and demonstrates that upstream `unstated` uncertainty propagates to `NoClaim`.
 
+**M0 disposition (owner ruling, 2026-12-21; BD-027.12).** No grant covers obtaining or computing with the matrix pack, so
+at M0 the real-anchor profile may end stages 2–4 in `Refused(FCHEM-DATA-RIGHTS-PURPOSE)`. It then evaluates nothing, and
+its evaluation coverage says so. The known-answer profile may not refuse this way. From M1 the real-anchor profile must
+evaluate, and no real-anchor value is reported before a licensed foam matrix is sealed.
+
 | # | Stage | Owner | What happens | Output and claim |
 |---|---|---|---|---|
 | 1 | Load | `fchem-gym` | Read `data/journeys/j-a-01-touch/`, hash to `spec_hash`, check the stage schedule against the phase | `Absent` rows for stages whose crates are not yet created |

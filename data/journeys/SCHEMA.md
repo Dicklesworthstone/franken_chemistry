@@ -63,6 +63,7 @@ TOML field spellings follow the plan §37.2 `JourneySpec` and `JourneyStage` fie
 | `tasks` | array of strings | yes | Non-empty list of unique non-empty `TaskRef` identifiers (e.g., `"TASK-J-A-01-01"`) |
 | `nulls` | array of strings | conditional | Null arm refs (e.g., `["NULL-0", "NULL-1", "NULL-2"]`). If absent or empty, INV-WEDGE-06 restricts every stage's `allowed` outcomes to `["Indeterminate"]` only |
 | `foils` | string | conditional | Non-empty foil-set reference (e.g., `"foils.toml"`). If absent or empty, INV-WEDGE-06 restricts every stage's `allowed` outcomes to `["Indeterminate"]` only |
+| `profiles` | array of strings | no | Unique kebab-case profile names (e.g., `["known-answer", "real-anchor"]`). Each profile is a separate run with its own receipt |
 | `[budget]` | table | yes | Resource envelope per RULE 1.1 and §37.2 (see below) |
 | `[[stages]]` | array of tables | yes | Non-empty ordered list of `JourneyStage` definitions |
 
@@ -90,6 +91,7 @@ All bounds are exact integers (no floats) so `xtask`'s std-only TOML parser read
 | `inputs` | array of strings | no | Optional list of stage input keys used to verify INV-WEDGE-02 non-identity |
 | `produces` | array of strings | yes | **INV-WEDGE-02 (no stubs):** non-empty list of unique non-empty observable keys, with at least one key absent from `inputs` |
 | `allowed` | inline table `{ <Phase> = [<AllowedOutcome>, ...] }` | yes | **INV-WEDGE-03:** explicit non-empty map from `Phase` (`M0`–`M6`, each `>= first_phase`, must include `first_phase`) to non-empty list of `AllowedOutcome` values |
+| `profile_refusals` | inline table `{ <profile> = { <Phase> = ["Refused(<CODE>)", ...] } }` | no | Refusals that one declared profile may also end in, per phase (`>= first_phase`). Refusals only: no profile gains `Evaluated` or `Indeterminate` here, and no other profile gains the refusal (§38.8; BD-027.12) |
 | `known_answer` | string | no | Optional known-answer fixture ID matching `GF-<digits>[a-z]?` (e.g., `GF-01`, `GF-02a`, `GF-05`, `GF-11`) |
 
 ## 4. `AllowedOutcome` Enum (`§37.2`)

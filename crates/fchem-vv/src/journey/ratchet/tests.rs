@@ -49,6 +49,7 @@ fn stage(name: &str, inputs: &[&str], produces: &[&str], first: Phase) -> Journe
             (Phase::M0, vec![AllowedOutcome::Evaluated]),
             (Phase::M1, vec![AllowedOutcome::Evaluated]),
         ]),
+        profile_refusals: BTreeMap::new(),
         known_answer: None,
     }
 }

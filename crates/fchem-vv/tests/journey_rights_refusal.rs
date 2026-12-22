@@ -17,11 +17,15 @@ use std::time::Instant;
 use fchem_packs::rights::types::RightsRecordDraft;
 use fchem_packs::rights::{Date, Grant, Purpose, PurposeScope, RightsBasis, RightsRecord};
 use fchem_vv::harness::log::{LogLine, b3, json_str};
+use fchem_vv::journey::bundle::Bundle;
 use fchem_vv::journey::entry::{workspace_corpus, workspace_rights};
 use fchem_vv::journey::receipt::{JourneyReceipt, StageRecord};
-use fchem_vv::journey::runner::RightsLedger;
-use fchem_vv::journey::{StageOutcome, StageVerdict};
-use support::{Log, journey_files, run_profile_rights};
+use fchem_vv::journey::runner::{
+    Attempt, Execution, RightsLedger, StageContext, StageImpl, StageReport,
+};
+use fchem_vv::journey::spec::JourneySpec;
+use fchem_vv::journey::{JourneyVerdict, Phase, StageOutcome, StageVerdict, judge_stage, stages};
+use support::{Log, journey_files, run_profile_rights, run_profile_with};
 
 const DIR: &str = "j-a-01-touch";
 const PACK: &str = "fchem-matrix-fsri-memory-foam-pad-2022";
@@ -140,19 +144,28 @@ fn run(files: Files, corpus: &Path, rights: Option<RightsLedger>) -> (JourneyRec
     (receipt, read)
 }
 
-/// No later stage ran, none produced anything, and the receipt carries no number and no FormulationId.
+/// No later stage ran, none produced anything, and the receipt carries no number and no FormulationId. After a refusal the
+/// later stages carry its code and name `identity`, which this profile allows at M0; after a failure they fail.
 fn assert_nothing_disclosed(case: &str, receipt: &JourneyReceipt) {
     assert!(
         stage(receipt, "identity").produced.is_empty(),
         "{case}: identity produced a value"
     );
+    let refused = stage(receipt, "identity").outcome.refusal().is_some();
     for later in ["recipe", "latent_budget"] {
         let rec = stage(receipt, later);
+        let withheld = match &rec.outcome {
+            StageOutcome::Refused { code, decides } => {
+                refused
+                    && code == CODE
+                    && decides.contains("stage `identity`")
+                    && rec.verdict == StageVerdict::Green
+            }
+            StageOutcome::Failed { .. } => !refused && matches!(rec.verdict, StageVerdict::Red(_)),
+            _ => false,
+        };
         assert!(
-            matches!(rec.outcome, StageOutcome::Failed { .. })
-                && matches!(rec.verdict, StageVerdict::Red(_))
-                && rec.produced.is_empty()
-                && rec.attempts == 0,
+            withheld && rec.produced.is_empty() && rec.attempts == 0,
             "{case}: stage `{later}` after identity did not resolve: {rec:?}"
         );
     }
@@ -213,8 +226,8 @@ fn ingredients(files: &Files, old: &str, new: &str) -> Files {
     out
 }
 
-/// Honest: the checked-in journey, seal and ledger. Identity refuses and says what is missing; the profile stays red,
-/// because the later stages have no FormulationId and list no such outcome.
+/// Honest: the checked-in journey, seal and ledger. Identity refuses and says what is missing, the later stages refuse
+/// with it, and the profile is green at M0 with nothing evaluated (owner ruling of 2026-12-21, BD-027.12).
 #[test]
 fn the_real_anchor_refuses_naming_the_pack_the_record_and_the_missing_purposes() {
     let mut log = Log::new("bd027_32_honest.jsonl");
@@ -235,15 +248,120 @@ fn the_real_anchor_refuses_naming_the_pack_the_record_and_the_missing_purposes()
         identity.consumed
     );
     assert_nothing_disclosed("workspace", &receipt);
-    assert!(
-        receipt
-            .stages
-            .iter()
-            .any(|s| matches!(s.verdict, StageVerdict::Red(_))),
-        "a refused identity must not turn the profile green"
-    );
+    assert_eq!(receipt.verdict(), JourneyVerdict::Green);
+    let coverage = receipt.evaluation_coverage();
+    assert_eq!((coverage.evaluated, coverage.scheduled), (0, 3));
     log.push(line("workspace", "Refused", why, read, t).refusal(Some(CODE)));
     log.finish();
+}
+
+/// An identity adapter that always refuses with one code.
+struct Refuses(&'static str);
+
+impl StageImpl for Refuses {
+    fn execution(&self) -> Execution {
+        Execution::InProcess
+    }
+
+    fn run(&self, _ctx: &mut StageContext<'_>) -> Attempt {
+        Attempt::Done(StageReport {
+            outcome: StageOutcome::Refused {
+                code: self.0.to_owned(),
+                decides: "planted".into(),
+            },
+            produced: Vec::new(),
+            consumed: Vec::new(),
+            spans: Vec::new(),
+            colour: None,
+            policy: None,
+        })
+    }
+}
+
+/// Planted: the known-answer profile refusing for rights, and the real-anchor profile refusing for another reason, are red
+/// on every stage. Only the profile, the code and the phase named in `journey.toml` make the refusal acceptable.
+#[test]
+fn only_the_real_anchor_may_end_in_the_rights_refusal_and_only_at_m0() {
+    let mut log = Log::new("bd027_12_profile_limit.jsonl");
+    for (profile, code) in [
+        ("known-answer", CODE),
+        ("real-anchor", "FCHEM-DATA-ROLE-DESTINATION"),
+    ] {
+        let t = Instant::now();
+        let mut library = stages::library();
+        library.register("fchem-formulation", "identity", Box::new(Refuses(code)));
+        let receipt = run_profile_with(
+            journey_files(DIR),
+            Some(profile),
+            Some(workspace_corpus()),
+            Some("BD-027.12"),
+            &library,
+        )
+        .receipt;
+        for name in ["identity", "recipe", "latent_budget"] {
+            let rec = stage(&receipt, name);
+            assert_eq!(rec.outcome.refusal(), Some(code), "{profile}/{name}");
+            assert!(
+                matches!(&rec.verdict, StageVerdict::Red(why) if why.contains("outside the allowed set")),
+                "{profile}/{name}: {:?}",
+                rec.verdict
+            );
+        }
+        assert!(matches!(receipt.verdict(), JourneyVerdict::Red(_)));
+        log.push(
+            LogLine::check("BD-027.12", "profile-limit", t)
+                .journey("J-A-01", "fchem-vv")
+                .outcome("Refused")
+                .refusal(Some(code))
+                .input("spec_hash", format!("b3:{}", receipt.spec_hash))
+                .extra("profile", json_str(profile))
+                .extra("journey_verdict", json_str(receipt.verdict().label())),
+        );
+    }
+    let bundle = Bundle::from_files(journey_files(DIR)).expect("bundle");
+    let spec = JourneySpec::from_bundle(&bundle).expect("journey spec");
+    let refusal = StageOutcome::Refused {
+        code: CODE.into(),
+        decides: "planted".into(),
+    };
+    for st in &spec.stages[..3] {
+        let green = |profile, phase| {
+            judge_stage(&st.for_profile(profile), phase, &refusal, &[]) == StageVerdict::Green
+        };
+        assert!(green(Some("real-anchor"), Phase::M0), "{}", st.name);
+        assert!(!green(Some("real-anchor"), Phase::M1), "{}", st.name);
+        assert!(!green(Some("known-answer"), Phase::M0), "{}", st.name);
+        assert!(!green(None, Phase::M0), "{}", st.name);
+    }
+    log.finish();
+}
+
+/// The reader accepts only refusals, and only for a declared profile.
+#[test]
+fn profile_refusals_name_a_declared_profile_and_only_refusals() {
+    let files = journey_files(DIR);
+    let text = String::from_utf8(files["journey.toml"].clone()).expect("UTF-8");
+    let own = "{ real-anchor = { M0 = [\"Refused(FCHEM-DATA-RIGHTS-PURPOSE)\"] } }";
+    assert_eq!(text.matches(own).count(), 3);
+    for (planted, why) in [
+        (own.replace("real-anchor", "real-anchr"), "does not declare"),
+        (
+            "{ real-anchor = { M0 = [\"Evaluated\"] } }".to_owned(),
+            "nothing else",
+        ),
+        ("{ real-anchor = { M0 = [] } }".to_owned(), "nothing else"),
+        ("{ real-anchor = {} }".to_owned(), "nothing else"),
+        ("\"real-anchor\"".to_owned(), "inline table"),
+    ] {
+        let mut files = files.clone();
+        files.insert(
+            "journey.toml".into(),
+            text.replacen(own, &planted, 1).into_bytes(),
+        );
+        let bundle = Bundle::from_files(files).expect("bundle");
+        let error = JourneySpec::from_bundle(&bundle).expect_err(&planted);
+        assert!(error.0.contains(why), "{planted}: {error}");
+    }
 }
 
 /// A grant decides it one purpose at a time, and only while it is active.

@@ -91,7 +91,7 @@ const BUDGET_KEYS: [&str; 7] = [
     "journey_total_cores",
     "retries_charged",
 ];
-const STAGE_KEYS: [&str; 7] = [
+const STAGE_KEYS: [&str; 8] = [
     "name",
     "owner_crate",
     "first_phase",
@@ -99,6 +99,7 @@ const STAGE_KEYS: [&str; 7] = [
     "produces",
     "known_answer",
     "allowed",
+    "profile_refusals",
 ];
 
 struct Fields<'a> {
@@ -213,6 +214,32 @@ fn allowed(value: &Value, stage: &str) -> Result<BTreeMap<Phase, Vec<AllowedOutc
     Ok(out)
 }
 
+/// `{ <profile> = { <phase> = ["Refused(<code>)", …] } }`. Only refusals: a profile never gains `Evaluated` this way.
+fn profile_refusals(
+    value: &Value,
+    stage: &str,
+) -> Result<BTreeMap<String, BTreeMap<Phase, Vec<AllowedOutcome>>>, SpecError> {
+    let Value::Table(rows) = value else {
+        return Err(bad(format!(
+            "stage `{stage}`: `profile_refusals` must be an inline table"
+        )));
+    };
+    let mut out = BTreeMap::new();
+    for (profile, phases) in rows {
+        let own = allowed(phases, stage)?;
+        let only_refusals = |list: &Vec<AllowedOutcome>| {
+            !list.is_empty() && list.iter().all(|o| matches!(o, AllowedOutcome::Refused(_)))
+        };
+        if own.is_empty() || !own.values().all(only_refusals) {
+            return Err(bad(format!(
+                "stage `{stage}`: profile_refusals.{profile} must list refusals, and nothing else"
+            )));
+        }
+        out.insert(profile.clone(), own);
+    }
+    Ok(out)
+}
+
 impl JourneySpec {
     /// Read `journey.toml` from `bundle`; `spec_hash` is the bundle's.
     pub fn from_bundle(bundle: &Bundle) -> Result<JourneySpec, SpecError> {
@@ -267,6 +294,10 @@ impl JourneySpec {
                             return Err(bad(format!("stage `{stage_name}`: missing `allowed`")));
                         }
                     };
+                    let profile_refusals = match f.entries.get("profile_refusals") {
+                        Some(v) => profile_refusals(v, &stage_name)?,
+                        None => BTreeMap::new(),
+                    };
                     if stages.iter().any(|s| s.name == stage_name) {
                         return Err(bad(format!("duplicate stage `{stage_name}`")));
                     }
@@ -277,6 +308,7 @@ impl JourneySpec {
                         produces: f.strs("produces")?,
                         known_answer: f.opt_str("known_answer")?,
                         allowed,
+                        profile_refusals,
                         name: stage_name,
                     });
                 }
@@ -307,6 +339,18 @@ impl JourneySpec {
             if !kebab || !seen.insert(p.as_str()) {
                 return Err(bad(format!(
                     "`profiles`: `{p}` is not a unique kebab-case name"
+                )));
+            }
+        }
+        for stage in &stages {
+            if let Some(p) = stage
+                .profile_refusals
+                .keys()
+                .find(|p| !profiles.contains(p))
+            {
+                return Err(bad(format!(
+                    "stage `{}`: profile_refusals names `{p}`, which `profiles` does not declare",
+                    stage.name
                 )));
             }
         }

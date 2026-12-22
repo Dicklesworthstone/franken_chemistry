@@ -131,7 +131,7 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         ("coating", "J-B-01", "BD-027.09", 0),
         ("withheld", "J-B-01", "BD-027.09", 1),
         ("foam", "J-A-01", "BD-027.11", 0),
-        ("real-anchor", "J-A-01", "BD-067.08", 1),
+        ("real-anchor", "J-A-01", "BD-067.08", 0),
         ("missing", "J-A-01", "BD-027.11", 1),
         ("unrelated", "J-A-01", "BD-027.11", 1),
     ] {
@@ -193,6 +193,19 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
                 "fsri-materials",
             ] {
                 assert!(decides.contains(part), "{decides}");
+            }
+            // The stages that need its output refuse with the same code, and nothing is evaluated (BD-027.12).
+            for later in &stages[1..3] {
+                let outcome = obj(later, "outcome");
+                assert_eq!(
+                    obj(outcome, "code").as_str(),
+                    Some("FCHEM-DATA-RIGHTS-PURPOSE")
+                );
+                assert!(
+                    obj(outcome, "decides")
+                        .as_str()
+                        .is_some_and(|d| d.contains("stage `identity`"))
+                );
             }
             assert!(properties.is_empty(), "{properties:?}");
         } else if foam {

@@ -123,9 +123,11 @@ fn assert_m0(profile: &str, r: &JourneyReceipt) {
         for later in ["recipe", "latent_budget"] {
             let rec = stage(r, later);
             assert!(
-                matches!(rec.verdict, StageVerdict::Red(_)) && rec.produced.is_empty(),
+                rec.outcome.refusal() == Some("FCHEM-DATA-RIGHTS-PURPOSE")
+                    && rec.verdict == StageVerdict::Green
+                    && rec.produced.is_empty(),
                 "{}",
-                fail(later, "red and nothing produced", &rec.outcome)
+                fail(later, "the same refusal and nothing produced", &rec.outcome)
             );
         }
         return;

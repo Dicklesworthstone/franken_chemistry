@@ -36,9 +36,11 @@ owner_crate = "fchem-formulation"
 first_phase = "M0"
 inputs = ["ingredients.toml", "recipe.toml", "recipes/known-answer.toml", "recipes/real-anchor.toml", "cards/synthetic-gf-02a-pcm.toml", "cards/synthetic-matrix-pad.toml"]
 produces = ["formulation_id", "ingredient_licence_status"]
-# real-anchor refuses while no grant covers obtaining or computing with its matrix pack (§33.7; BD-027.31). The later
-# stages list no such outcome: without a formulation_id they are red, and so is that profile.
-allowed = { M0 = ["Evaluated", "Refused(FCHEM-DATA-RIGHTS-PURPOSE)"], M1 = ["Evaluated"] }
+# No grant covers obtaining or computing with real-anchor's matrix pack (§33.7; BD-027.31), so at M0 that profile may end
+# in this refusal, here and in the two stages that need its output (owner ruling of 2026-12-21, BD-027.12). known-answer
+# may not, and from M1 real-anchor must evaluate.
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+profile_refusals = { real-anchor = { M0 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }
 
 [[stages]]
 name = "recipe"
@@ -47,6 +49,7 @@ first_phase = "M0"
 inputs = ["recipe.toml", "recipes/known-answer.toml", "recipes/real-anchor.toml", "formulation_id"]
 produces = ["w_pcm", "mass_basis", "kver_receipt"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+profile_refusals = { real-anchor = { M0 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }
 
 [[stages]]
 name = "latent_budget"
@@ -56,6 +59,7 @@ inputs = ["w_pcm", "formulation_id", "ingredients.toml", "cards/synthetic-gf-02a
 produces = ["latent_heat_budget_j_kg", "claim_passport_fragment"]
 known_answer = "GF-02a"
 allowed = { M0 = ["Evaluated", "Indeterminate"], M1 = ["Evaluated", "Indeterminate"] }
+profile_refusals = { real-anchor = { M0 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }
 
 [[stages]]
 name = "worker_request"

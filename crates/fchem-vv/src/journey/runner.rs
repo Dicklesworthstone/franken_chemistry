@@ -19,8 +19,11 @@
 //!   without an admission policy and an `fchem-admit` consumption, or any `Validated…` at M0 turns the stage red;
 //! - (BD-068.07) a stage sees the registered invalidation events ([`RunConfig::events`]); a stage whose input is
 //!   missing because its producer refused under an invalidation derived from a registered event refuses with the same
-//!   code, naming the event, the input and the producer (§7.3: a revocation withdraws every dependent grant). Without
-//!   such an event a missing input still fails the stage. The outcome ratchet itself is [`super::ratchet::apply`].
+//!   code, naming the event, the input and the producer (§7.3: a revocation withdraws every dependent grant). The
+//!   outcome ratchet itself is [`super::ratchet::apply`];
+//! - (BD-027.12) without such an event, a stage whose missing inputs were all withheld by producers that refused with
+//!   one code refuses with that code and names them. It is green only where the journey allows that refusal for this
+//!   profile. An input missing for any other reason fails the stage.
 //!
 //! The envelope is cooperative here: `run_bounded` stops a stage at a checkpoint after the deadline, and memory and
 //! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
@@ -488,6 +491,44 @@ fn withdrawn_with_producer(
     })
 }
 
+/// A stage whose missing inputs were all withheld by producers that refused with one code refuses with that code, naming
+/// each input and its producer, so the receipt shows the cause and not only the gap (§38.8; BD-027.12). `None` when an
+/// input is missing for any other reason, or the producers refused with different codes.
+fn refused_with_producer(
+    missing: &[&String],
+    producer_of: &BTreeMap<&str, &str>,
+    outcomes: &BTreeMap<String, StageOutcome>,
+) -> Option<StageReport> {
+    let mut code: Option<&str> = None;
+    let mut named = Vec::new();
+    for key in missing {
+        let producer = producer_of.get(key.as_str())?;
+        let StageOutcome::Refused { code: c, .. } = outcomes.get(*producer)? else {
+            return None;
+        };
+        if code.is_some_and(|prev| prev != c.as_str()) {
+            return None;
+        }
+        code = Some(c.as_str());
+        named.push(format!("input `{key}` from stage `{producer}`"));
+    }
+    let code = code?;
+    Some(StageReport {
+        outcome: StageOutcome::Refused {
+            code: code.to_owned(),
+            decides: format!(
+                "not run: {code} withheld {}; the first stage that refused names what decides it",
+                named.join(" and ")
+            ),
+        },
+        produced: Vec::new(),
+        consumed: Vec::new(),
+        spans: Vec::new(),
+        colour: None,
+        policy: None,
+    })
+}
+
 /// Run `spec` from `bundle` with `library` under `cfg`; returns the receipt and per-stage timing.
 #[must_use]
 pub fn run(
@@ -496,6 +537,14 @@ pub fn run(
     library: &Library,
     cfg: &RunConfig,
 ) -> (JourneyReceipt, Vec<StageTiming>) {
+    let spec = &JourneySpec {
+        stages: spec
+            .stages
+            .iter()
+            .map(|s| s.for_profile(cfg.profile.as_deref()))
+            .collect(),
+        ..spec.clone()
+    };
     let mut values: BTreeMap<String, Value> = BTreeMap::new();
     let mut charged = Duration::ZERO;
     let mut attempts_total = 0u64;
@@ -537,6 +586,7 @@ pub fn run(
                 .collect();
             if !missing.is_empty() {
                 withdrawn_with_producer(&missing, &producer_of, &outcomes, cfg)
+                    .or_else(|| refused_with_producer(&missing, &producer_of, &outcomes))
                     .unwrap_or_else(|| failed(&format!("inputs not available: {missing:?}")))
             } else if !cfg.host.admits(execution) {
                 StageReport {

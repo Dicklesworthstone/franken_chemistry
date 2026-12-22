@@ -85,7 +85,7 @@ rch exec --job --require-remote --result-dir merge-out -- \
 - **Expected failures.** `check-stack-lock` cannot resolve the probes on a worker, because `.deps/` is not in the
   clone. Run it in a checkout that has the pinned clones, with
   `cargo xtask check-stack-lock --base "$base" --git-rev "$candidate"`. `web-gates` needs the rendered site described
-  below. `journeys` is red while the rights record for the J-A-01 real-anchor pack grants nothing (BD-027.12).
+  below.
 
 What a run does, in order (`xtask/src/ci/`):
 

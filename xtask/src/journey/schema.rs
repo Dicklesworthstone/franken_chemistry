@@ -179,6 +179,8 @@ pub struct JourneyStage {
     pub inputs: Vec<String>,
     pub produces: Vec<String>,
     pub allowed: BTreeMap<Phase, Vec<AllowedOutcome>>,
+    /// Refusals one named profile may also end in, per phase (§38.8; BD-027.12). No other profile gains them.
+    pub profile_refusals: BTreeMap<String, BTreeMap<Phase, Vec<AllowedOutcome>>>,
     pub known_answer: Option<String>,
 }
 
@@ -762,7 +764,14 @@ pub fn parse_and_validate_journey(
     let has_nulls_and_foils = !nulls.is_empty() && foils.is_some();
 
     let budget = parse_budget(&root, file, &mut findings);
-    let stages = parse_stages(&root, file, &crate_rows, has_nulls_and_foils, &mut findings);
+    let stages = parse_stages(
+        &root,
+        file,
+        &crate_rows,
+        has_nulls_and_foils,
+        &profiles,
+        &mut findings,
+    );
 
     if findings.is_empty() {
         Ok(JourneySpec {
@@ -929,6 +938,7 @@ fn parse_stages(
     file: &str,
     crate_rows: &BTreeMap<String, RowId>,
     has_nulls_and_foils: bool,
+    profiles: &[String],
     findings: &mut Vec<SchemaFinding>,
 ) -> Vec<JourneyStage> {
     let Some(arr) = root.get("stages").and_then(TomlValue::as_array) else {
@@ -1085,6 +1095,16 @@ fn parse_stages(
             has_nulls_and_foils,
             findings,
         );
+        let profile_refusals =
+            parse_profile_refusals(tbl, file, &pfx, &name, first_phase, profiles, findings);
+        if !has_nulls_and_foils && !profile_refusals.is_empty() {
+            findings.push(SchemaFinding::new(
+                file,
+                format!("{pfx}.profile_refusals"),
+                "INV-WEDGE-06",
+                format!("stage `{name}` allows a refusal without declared nulls and foils"),
+            ));
+        }
         let known_answer = match tbl.get("known_answer") {
             None => None,
             Some(v) => match v.as_str() {
@@ -1107,10 +1127,75 @@ fn parse_stages(
             inputs,
             produces,
             allowed,
+            profile_refusals,
             known_answer,
         });
     }
     stages
+}
+
+/// `{ <profile> = { <phase> = ["Refused(<code>)", …] } }`: declared profiles only, no phase before the stage's first,
+/// and only refusals, so no profile gains `Evaluated` or `Indeterminate` this way (BD-027.12).
+fn parse_profile_refusals(
+    tbl: &BTreeMap<String, TomlValue>,
+    file: &str,
+    pfx: &str,
+    stage_name: &str,
+    first_phase: Phase,
+    profiles: &[String],
+    findings: &mut Vec<SchemaFinding>,
+) -> BTreeMap<String, BTreeMap<Phase, Vec<AllowedOutcome>>> {
+    let mut out = BTreeMap::new();
+    let Some(value) = tbl.get("profile_refusals") else {
+        return out;
+    };
+    let mut bad = |at: &str, why: &str| {
+        findings.push(SchemaFinding::new(
+            file,
+            format!("{pfx}.profile_refusals{at}"),
+            "INV-WEDGE-03",
+            format!("stage `{stage_name}`: {why}"),
+        ));
+    };
+    let Some(by_profile) = value.as_table().filter(|t| !t.is_empty()) else {
+        bad("", "`profile_refusals` must be a table of profiles");
+        return out;
+    };
+    for (profile, phases) in by_profile {
+        if !profiles.contains(profile) {
+            bad(&format!(".{profile}"), "not a declared profile");
+        }
+        let Some(phases) = phases.as_table().filter(|t| !t.is_empty()) else {
+            bad(&format!(".{profile}"), "expected a table of phases");
+            continue;
+        };
+        let mut own = BTreeMap::new();
+        for (key, list) in phases {
+            let at = format!(".{profile}.{key}");
+            let Some(phase) = Phase::parse(key).filter(|p| *p >= first_phase) else {
+                bad(&at, "not a phase at or after the stage's first_phase");
+                continue;
+            };
+            let refusals: Option<Vec<AllowedOutcome>> =
+                list.as_array().filter(|l| !l.is_empty()).and_then(|l| {
+                    l.iter()
+                        .map(|v| {
+                            v.as_str()
+                                .and_then(AllowedOutcome::parse)
+                                .filter(|o| matches!(o, AllowedOutcome::Refused(_)))
+                        })
+                        .collect()
+                });
+            match refusals {
+                Some(refusals) => {
+                    own.insert(phase, refusals);
+                }
+                None => bad(&at, "may list only Refused(FCHEM-<AREA>-<CODE>)"),
+            }
+        }
+        out.insert(profile.clone(), own);
+    }
+    out
 }
 
 fn parse_allowed_map(
@@ -1653,6 +1738,48 @@ produces = {produces}
             r#"allowed = { M0 = ["Indeterminate"] }"#,
         );
         assert!(parse_and_validate_journey("indet.toml", &no_nulls_indet, &sched).is_ok());
+    }
+
+    #[test]
+    fn profile_refusals_name_a_declared_profile_a_live_phase_and_only_refusals() {
+        let sched = schedule();
+        let parse = |own: &str, foils: &str| {
+            let text = base_journey(
+                "nulls = [\"NULL-0\"]\nprofiles = [\"synthetic\", \"real\"]",
+                foils,
+                r#"["exact_simplex"]"#,
+                &format!("allowed = {{ M0 = [\"Evaluated\"] }}\nprofile_refusals = {own}"),
+            );
+            parse_and_validate_journey("refusals.toml", &text, &sched)
+        };
+        let good = r#"{ real = { M0 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }"#;
+        let foils = r#"foils = "foils.toml""#;
+        let spec = parse(good, foils).expect("a declared profile's refusal");
+        assert_eq!(
+            spec.stages[0].profile_refusals["real"][&Phase::M0],
+            [AllowedOutcome::Refused("FCHEM-DATA-RIGHTS-PURPOSE".into())]
+        );
+        assert_eq!(
+            spec.stages[0].allowed[&Phase::M0],
+            [AllowedOutcome::Evaluated]
+        );
+        for own in [
+            r#"{ reel = { M0 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }"#,
+            r#"{ real = { M9 = ["Refused(FCHEM-DATA-RIGHTS-PURPOSE)"] } }"#,
+            r#"{ real = { M0 = ["Evaluated"] } }"#,
+            r#"{ real = { M0 = ["Indeterminate"] } }"#,
+            r#"{ real = { M0 = ["Refused(nonsense)"] } }"#,
+            r#"{ real = { M0 = [] } }"#,
+            r#"{ real = {} }"#,
+            r#"{}"#,
+            r#""real""#,
+        ] {
+            let errs = parse(own, foils).expect_err(own);
+            assert!(
+                errs.iter().any(|e| e.field.contains("profile_refusals")),
+                "{own}: {errs:?}"
+            );
+        }
     }
 
     #[test]

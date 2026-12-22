@@ -112,7 +112,7 @@ export function checkJourneys() {
   assert.equal(anchorId.refusal, "FCHEM-DATA-RIGHTS-PURPOSE");
   for (const name of ["recipe", "latent_budget"]) {
     const skipped: Stage = stage(refused, name);
-    assert.deepEqual([skipped.outcome, skipped.attempts, skipped.grants], ["Failed", 0, []]);
+    assert.deepEqual([skipped.outcome, skipped.refusal, skipped.attempts, skipped.grants], ["Refused", anchorId.refusal, 0, []]);
   }
   for (const name of ["initial_touch", "sustained_absorption"]) {
     for (const run of runs) assert.equal(stage(run, name).outcome, "Absent");

@@ -164,6 +164,8 @@ pub struct JourneyStage {
     pub produces: Vec<String>,
     /// Allowed outcomes per phase.
     pub allowed: BTreeMap<Phase, Vec<AllowedOutcome>>,
+    /// Refusals one named profile may also end in, per phase (§38.8; BD-027.12). No other profile gains them.
+    pub profile_refusals: BTreeMap<String, BTreeMap<Phase, Vec<AllowedOutcome>>>,
     /// A known-answer fixture id, if any.
     pub known_answer: Option<String>,
 }
@@ -173,6 +175,23 @@ impl JourneyStage {
     #[must_use]
     pub fn allowed_at(&self, phase: Phase) -> &[AllowedOutcome] {
         self.allowed.get(&phase).map_or(&[], Vec::as_slice)
+    }
+
+    /// The stage as `profile` runs it: `allowed` also holds that profile's own refusals. A stage nobody resolved is
+    /// judged without them, so forgetting this call is stricter, never looser.
+    #[must_use]
+    pub fn for_profile(&self, profile: Option<&str>) -> JourneyStage {
+        let mut stage = self.clone();
+        if let Some(own) = profile.and_then(|p| self.profile_refusals.get(p)) {
+            for (phase, refusals) in own {
+                stage
+                    .allowed
+                    .entry(*phase)
+                    .or_default()
+                    .extend(refusals.iter().cloned());
+            }
+        }
+        stage
     }
 
     /// `Some(Absent)` when `phase` precedes the stage's `first_phase`: the stage is not run.

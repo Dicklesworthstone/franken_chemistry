@@ -130,7 +130,13 @@ the receipt's `coverage` object and checked on read; `Invalidation::downgrade` r
 hands each stage the register (`RunConfig::events`, `StageContext::events`); `recipe::admit_under` revokes a K-VER
 receipt a registered revocation targets and re-resolves it, refusing `FCHEM-CLM-NO-ADMISSION` (fchem-admit's code)
 naming the event; a stage whose missing input was withheld by a producer refused under a registered event's
-invalidation refuses with the same code, naming the event, the input and the producer (§7.3).
+invalidation refuses with the same code, naming the event, the input and the producer (§7.3). Without an event, a stage
+whose missing inputs were all withheld by producers that refused with one code refuses with that code and names them; any
+other missing input fails the stage (BD-027.12).
+
+`JourneyStage::profile_refusals` (BD-027.12; §38.8): refusals one declared profile may end in at a phase. The reader
+accepts only `Refused(<code>)` there; `JourneyStage::for_profile` adds them to `allowed` for that profile alone, and the
+runner and the ratchet judge the resolved stages.
 
 `journey::ledger` (BD-068.01; §37.0, §37.2 INV-WEDGE-03): the ledger inputs `xtask journey run` sends a requested run.
 `inputs_from_env` reads `FCHEM_JOURNEY_EVENTS` (every `*.event` file of `<out-root>/ledger/invalidations/`, names and

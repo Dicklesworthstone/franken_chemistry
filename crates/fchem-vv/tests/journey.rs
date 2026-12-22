@@ -51,6 +51,7 @@ fn stage(
         inputs: inputs.iter().map(|s| (*s).to_owned()).collect(),
         produces: produces.iter().map(|s| (*s).to_owned()).collect(),
         allowed: BTreeMap::from([(Phase::M0, allowed.to_vec())]),
+        profile_refusals: BTreeMap::new(),
         known_answer: None,
     }
 }

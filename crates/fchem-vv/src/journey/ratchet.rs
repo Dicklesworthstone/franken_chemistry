@@ -490,6 +490,11 @@ pub fn apply(
     basis: &ContextBasis,
 ) -> RatchetReport {
     let phase = Phase::parse(&current.phase).unwrap_or(Phase::M0);
+    let stages: Vec<JourneyStage> = stages
+        .iter()
+        .map(|s| s.for_profile(current.profile.as_deref()))
+        .collect();
+    let stages = stages.as_slice();
     let source = baseline.map_or(current.stages.as_slice(), |b| b.stages.as_slice());
     let derived = derive(stages, bundle, source, register);
     current.contexts = contexts(

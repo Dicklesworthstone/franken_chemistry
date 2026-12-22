@@ -449,9 +449,10 @@ cargo xtask journey run J-B-01 --out-root target/coating --json
   The full-transition upper budget is 3/10 × 200,000 J/kg of capsules, or 60,000 J/kg of composite.
   It remains an unscored `Estimated` prior. Neither composition closure nor a DSC integral licenses these
   two distinct quantities. The calculation cannot establish useful heat transfer or a cooler surface.
-- **J-A-01 real-anchor** fails at identity because the specified FSRI memory-foam matrix is absent from the
-  sealed corpus. Its [rights record](../../data/chemreg/rights/fsri-materials.toml) grants no permission
-  to obtain the missing material, compute with it or use it for validation. No other foam stands in for it.
+- **J-A-01 real-anchor** refuses `FCHEM-DATA-RIGHTS-PURPOSE` and evaluates nothing. The specified FSRI memory-foam
+  matrix is absent from the sealed corpus, and its [rights record](../../data/chemreg/rights/fsri-materials.toml) grants
+  no permission to obtain it, compute with it or use it for validation. No other foam stands in for it. The owner
+  accepted this refusal for M0 only (BD-027.12); from M1 the profile must evaluate.
 - **J-B-01** verifies identity and the exact stoichiometric calculation. The old recipe at `d4f35003` lacked
   both bindings. The updated [recipe](../../data/journeys/j-b-01-network/recipe.toml) selects the following
   two existing rows.

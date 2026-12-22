@@ -49,6 +49,7 @@ fn stage(name: &str, first: Phase, inputs: &[&str], produces: &[&str]) -> Journe
             .into_iter()
             .map(|p| (p, vec![AllowedOutcome::Evaluated]))
             .collect(),
+        profile_refusals: BTreeMap::new(),
         known_answer: None,
     }
 }

@@ -43,6 +43,7 @@ fn stage(name: &str, first: Phase, allowed: Vec<AllowedOutcome>) -> JourneyStage
         inputs: Vec::new(),
         produces: Vec::new(),
         allowed: BTreeMap::from([(first, allowed)]),
+        profile_refusals: BTreeMap::new(),
         known_answer: None,
     }
 }
@@ -260,6 +261,42 @@ fn absent_and_allowed_refusals_are_not_red() {
         reds(&receipt("pass", "completed", "neither", &only_absent, "")),
         Vec::<String>::new()
     );
+}
+
+/// BD-027.12: a refusal allowed for one profile is red for another, for a receipt that names none, at another phase and
+/// with another code.
+#[test]
+fn a_profile_refusal_is_red_outside_its_profile_phase_and_code() {
+    let mut spec = spec();
+    spec.profiles = vec!["real".into(), "synthetic".into()];
+    spec.stages[0].profile_refusals = BTreeMap::from([(
+        "real".into(),
+        BTreeMap::from([(
+            Phase::M0,
+            vec![AllowedOutcome::Refused(NO_ADMISSION.into())],
+        )]),
+    )]);
+    let reds = |profile: &str, phase: &str, code: &str| {
+        let stages = [("recipe", refused(code), GREEN)];
+        let text = receipt("pass", "completed", "green", &stages, "")
+            .replace("\"profile\":null", &format!("\"profile\":{profile}"))
+            .replace("\"M0\"", &format!("\"{phase}\""));
+        classify(&parse_json(&text).expect("receipt JSON"), &spec)
+    };
+    assert_eq!(reds("\"real\"", "M0", NO_ADMISSION), Vec::<String>::new());
+    for (profile, phase, code) in [
+        ("\"synthetic\"", "M0", NO_ADMISSION),
+        ("null", "M0", NO_ADMISSION),
+        ("\"real\"", "M1", NO_ADMISSION),
+        ("\"real\"", "M0", OFF_PLATEAU),
+    ] {
+        let red = reds(profile, phase, code);
+        assert!(
+            red.iter()
+                .any(|r| r.contains("stage recipe: outcome Refused")),
+            "{profile} {phase} {code}: {red:?}"
+        );
+    }
 }
 
 #[test]

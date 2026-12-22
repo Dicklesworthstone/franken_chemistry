@@ -8,8 +8,9 @@
 //!
 //! A journey is red ([`classify`]) when its receipt shows integrity `fail`, a run `cancelled`, a stage `Failed`, a
 //! stage outcome outside the journey file's allowed set at the run's phase, or a stage or journey verdict `red`.
-//! "Allowed" also covers the refusal or downgrade a registered invalidation event derives: an outcome recorded in the
-//! receipt's `invalidations` for that stage, while integrity passes (§37.0). `Absent` is neither green nor red, and a
+//! "Allowed" also covers the refusals the file gives the receipt's own profile (`profile_refusals`, BD-027.12) and the
+//! refusal or downgrade a registered invalidation event derives: an outcome recorded in the receipt's `invalidations`
+//! for that stage, while integrity passes (§37.0). `Absent` is neither green nor red, and a
 //! required withdrawal is never red (INV-WEDGE-03). xtask judges the receipt independently of the target's own
 //! verdict; either one saying red makes the journey red, and a red journey fails `cargo xtask ci`, naming the journey
 //! and the stage, which blocks the merge. Retries and resumes are charged inside the run (the receipt's
@@ -212,10 +213,14 @@ pub fn classify(receipt: &JsonValue, spec: &JourneySpec) -> Vec<String> {
             }
             _ => {}
         }
-        let allowed: Vec<String> = phase
-            .and_then(|p| stage.allowed.get(&p))
-            .map(|a| a.iter().map(AllowedOutcome::to_string).collect())
-            .unwrap_or_default();
+        let own = text(receipt, &["profile"]).and_then(|p| stage.profile_refusals.get(p));
+        let allowed: Vec<String> = [Some(&stage.allowed), own]
+            .into_iter()
+            .flatten()
+            .filter_map(|by_phase| by_phase.get(&phase?))
+            .flatten()
+            .map(AllowedOutcome::to_string)
+            .collect();
         let derived = integrity_pass
             && AllowedOutcome::parse(&observed).is_some()
             && invalidations.iter().any(|(stage, event, derives)| {
