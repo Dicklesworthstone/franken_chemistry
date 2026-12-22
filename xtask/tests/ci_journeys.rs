@@ -374,6 +374,62 @@ fn every_merge_journeys_are_the_index_journeys_once_per_profile() {
     );
 }
 
+/// BD-027.15: the merge runs are a set of journeys, not a reading order. Every order of the index's blocks schedules the
+/// same runs with the same bundle digests; an index that drops a journey or lists one twice is refused by name, so no
+/// step runs three journeys or one of them twice.
+#[test]
+fn reordering_the_index_keeps_the_merge_runs_and_a_dropped_or_doubled_journey_is_refused() {
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("directory");
+        for entry in std::fs::read_dir(from).expect("journeys tree") {
+            let entry = entry.expect("entry");
+            let target = to.join(entry.file_name());
+            if entry.file_type().expect("file type").is_dir() {
+                copy(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), &target).expect("copy");
+            }
+        }
+    }
+    let root = repo_root();
+    let schedule = xtask::schedule::Schedule::parse(
+        &std::fs::read_to_string(root.join("registries/schedule.toml")).expect("schedule"),
+    )
+    .expect("schedule parses");
+    let dir = scratch("index-order").join("journeys");
+    copy(&root.join("data/journeys"), &dir);
+    let index = std::fs::read_to_string(dir.join("INDEX.toml")).expect("index");
+    let mut blocks = index.split("\n[[journey]]\n");
+    let head = blocks.next().expect("the index's head").to_owned();
+    let blocks: Vec<&str> = blocks.collect();
+    assert_eq!(blocks.len(), 3, "J-A-01, J-B-01 and J-B-02");
+    let runs = |order: &[usize]| {
+        let text = order.iter().fold(head.clone(), |text, &i| {
+            text + "\n[[journey]]\n" + blocks[i]
+        });
+        std::fs::write(dir.join("INDEX.toml"), text + "\n").expect("planted index");
+        let mut runs: Vec<(String, String)> = every_merge(&dir, &schedule)?
+            .iter()
+            .map(|run| (run.label(), run.spec_hash.clone()))
+            .collect();
+        runs.sort();
+        Ok::<_, String>(runs)
+    };
+    let honest = runs(&[0, 1, 2]).expect("the index as written");
+    assert_eq!(honest.len(), 4);
+    for order in [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+        assert_eq!(runs(&order).as_ref(), Ok(&honest), "{order:?}");
+    }
+    for (order, named) in [
+        (&[0, 1][..], "j-b-02-coating-refusal"),
+        (&[1, 2][..], "j-a-01-touch"),
+        (&[0, 1, 2, 1][..], "duplicate journey id `J-B-01`"),
+    ] {
+        let why = runs(order).expect_err("a dropped or doubled journey");
+        assert!(why.contains(named), "{order:?}: {why}");
+    }
+}
+
 fn journeys_entry() -> xtask::ci::registry::Entry {
     *REGISTRY
         .iter()

@@ -1438,6 +1438,15 @@ pub fn check_journeys_tree(
                             ),
                         ));
                     }
+                } else if index.is_some() {
+                    findings.push(SchemaFinding::new(
+                        "INDEX.toml",
+                        format!("journey.dir({dir_name})"),
+                        "journey-index/unlisted",
+                        format!(
+                            "`{dir_name}` holds a journey that INDEX.toml does not list, so no lane would run it"
+                        ),
+                    ));
                 }
                 for task_id in &spec.tasks {
                     let req_path = dir.join("tasks").join(format!("{task_id}.req"));
