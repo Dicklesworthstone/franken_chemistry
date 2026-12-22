@@ -95,6 +95,10 @@ ENVELOPE = [f"g_sub_08_in_process::g_sub_08_{t}" for t in (
     "planted_a_9_thread_pool_is_refused", "honest_an_8_thread_pool_runs",
     "planted_a_retry_storm_past_3600_s_is_stopped_and_charged", "honest_retries_inside_the_envelope_complete",
     "planted_a_resumed_chain_past_the_remaining_envelope_is_refused", "honest_a_resume_within_the_envelope_runs")]
+TEST_GATES = {  # judged by named tests in the `cargo test` logs
+    "G-GYM-09": ("a measurement added after sealing is refused", [A1]),
+    "G-SUB-08": ("a 9-thread pool, a retry storm and an overlong resume are refused; the honest runs pass", ENVELOPE),
+}
 REKEY = {"not invertible": "g_id_02::kill_id_01_planted_non_invertible_rekey_fires_and_blocks",
          "anchor from a method-unstated row":
              "g_id_02::kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor"}
@@ -351,10 +355,8 @@ def gate_line(f: dict, gate: str) -> Line:
             if x.disposition == MET and not any(s.startswith(f"ci/{c}/") and s.endswith(f"/{arm}") for c in LANE_GATES[gate] for s in stages):
                 return Line(gate, "one-sided", PENDING, f"no {arm} test ran")
         return x
-    if gate == "G-GYM-09":
-        return by_tests(f, gate, "a measurement added after sealing is refused", [A1])
-    if gate == "G-SUB-08":
-        return by_tests(f, gate, "a 9-thread pool, a retry storm and an overlong resume are refused; the honest runs pass", ENVELOPE)
+    if gate in TEST_GATES:
+        return by_tests(f, gate, *TEST_GATES[gate])
     if gate == "G-SUB-100" and f["build_arm"] == "Unavailable":  # OPEN-SUB-100: due by M1; ADR-120 until then
         return Line(gate, "no host class is qualified; deferred below", "Unavailable", blocks=False)
     g = f["gates"].get(gate)
@@ -591,7 +593,7 @@ def render(f: dict) -> str:
     out += ["## Live checks between M0 branches (BD-075.07)", ""]
     out += table("Check | Compares | Test disposition | Scientific conclusion | Portfolio action | Value",
                  [[x.key, INTEROP[x.key][0], *status(x), x.value] for x in interop(f)])
-    record = lambda g: f.get("merge") if g in LANE_GATES else f.get("tests") if g == "G-GYM-09" else f["gates"].get(g)
+    record = lambda g: f.get("merge") if g in LANE_GATES else f.get("tests") if g in TEST_GATES else f["gates"].get(g)
     cite = lambda e: f"`{e['path']}` `{e['digest']}`" if e else "—"
     gate = lambda g: [g + (f" ({QUALIFIER[g]})" if g in QUALIFIER else ""), *status(gate_line(f, g)), gate_line(f, g).value, cite(record(g))]
     head = "Gate | Test disposition | Scientific conclusion | Portfolio action | Value | Record"
@@ -1061,6 +1063,8 @@ def self_test() -> int:
     same("a blocked exit says so", "The exit is blocked. The last section gives 1 reason(s)." in render(f), True)
     lane_row = re.findall(r"^\| G-SUB-05 .*", render(f), re.M)[0]
     same("a lane gate cites the lane's log", f"`{f['merge']['path']}` `{f['merge']['digest']}`" in lane_row, True)
+    cited = [g for g in TEST_GATES if f"`{f['tests']['path']}` `{f['tests']['digest']}`" in re.findall(rf"^\| {g} .*", render(f), re.M)[0]]
+    same("a gate judged by tests cites their outcomes", cited, list(TEST_GATES))
     same("words", (words(text), words("L3-RANK at month M1, not month 2, L1–L2")), ([], ["L3-RANK", "month M1"]))
     # the journey hash, against a receipt of the merge lane (J-B-02 at 873b852a hashed an empty transcript)
     files = {"a": b"1", ".hidden/x": b"2", "transcript.jsonl": b"out"}
