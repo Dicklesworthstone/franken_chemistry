@@ -558,25 +558,54 @@ fn one_coating_receipt_cannot_stand_in_for_all_four_profiles() {
     assert_report_lines(&report);
 }
 
-#[test]
-fn journeys_whose_receipts_are_not_red_pass_the_step() {
+/// What the second scheduled run (J-A-01/real-anchor) gets wrong; the other three are honest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Plant {
+    Nothing,
+    /// A well-formed receipt and log for another version of the journey's files.
+    StaleInputs,
+    /// A well-formed receipt and log for the other profile.
+    OtherProfile,
+    /// The first run's receipt, reported again.
+    Duplicate,
+    /// A log without its closing receipt line.
+    NoTrailer,
+    /// rch refused, so nothing ran.
+    BuildPathRefused,
+}
+
+/// A stand-in for `xtask journey run` that writes consistent receipts and logs for the four scheduled runs, apart from
+/// `plant`. Returns it with the log paths.
+fn four_runs(
+    dir: &std::path::Path,
+    rev: &str,
+    plant: Plant,
+) -> (std::path::PathBuf, Vec<std::path::PathBuf>) {
     use xtask::journey::{
         b3::digest,
         run_log::{RunLine, git_rev},
     };
     use xtask::json::format_json_string as quote;
 
-    let dir = scratch("four-journeys");
     let root = repo_root();
     let schedule = xtask::schedule::Schedule::parse(
         &std::fs::read_to_string(root.join("registries/schedule.toml")).unwrap(),
     )
     .unwrap();
     let runs = every_merge(&root.join("data/journeys"), &schedule).unwrap();
-    let rev = "a".repeat(40);
     let mut script_body = String::from("for last do : ; done\ncase \"$3/$last\" in\n");
     let mut logs = Vec::new();
-    for run in &runs {
+    let mut summaries: Vec<String> = Vec::new();
+    for (index, run) in runs.iter().enumerate() {
+        let plant = if index == 1 { plant } else { Plant::Nothing };
+        let mut run = run.clone();
+        let scheduled = run.profile.clone();
+        match plant {
+            Plant::StaleInputs => run.spec_hash = "0".repeat(64),
+            Plant::OtherProfile => run.profile = runs[0].profile.clone(),
+            _ => {}
+        }
+        let run = &run;
         let profile = run.profile.as_deref().map_or_else(|| "null".into(), quote);
         let line = |name: &str| RunLine::check("BD-027.14", name, std::time::Instant::now());
         let mut records = vec![
@@ -658,7 +687,7 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
         std::fs::create_dir_all(&target).unwrap();
         let path = target.join(format!(
             "{}.json",
-            run.profile.as_deref().unwrap_or("fixture")
+            scheduled.as_deref().unwrap_or("fixture")
         ));
         let log_path = path.with_extension("jsonl");
         records.push(
@@ -670,9 +699,12 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
                 .extra("verdict", quote("green"))
                 .extra("profile", profile.clone()),
         );
+        if plant == Plant::NoTrailer {
+            records.pop();
+        }
         let log = records
             .into_iter()
-            .map(|r| r.render().unwrap().replace(&git_rev(), &rev))
+            .map(|r| r.render().unwrap().replace(&git_rev(), rev))
             .collect::<Vec<_>>()
             .join("\n")
             + "\n";
@@ -688,15 +720,76 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
             digest(receipt.as_bytes()),
             digest(log.as_bytes())
         );
+        summaries.push(summary);
+        let answer = match plant {
+            Plant::Duplicate => format!("printf '%s\\n' '{}'", summaries[0]),
+            Plant::BuildPathRefused => {
+                "echo '[RCH] remote required; refusing local fallback (planted)' >&2; exit 102"
+                    .into()
+            }
+            _ => format!("printf '%s\\n' '{}'", summaries[index]),
+        };
         script_body.push_str(&format!(
-            "{}/{}) printf '%s\\n' '{summary}' ;;\n",
+            "{}/{}) {answer} ;;\n",
             run.id,
-            run.profile.as_deref().unwrap_or("*")
+            scheduled.as_deref().unwrap_or("*")
         ));
         logs.push(log_path);
     }
     script_body.push_str("*) exit 2 ;;\nesac");
-    let xtask = script(&dir, "xtask", &script_body);
+    (script(dir, "xtask", &script_body), logs)
+}
+
+/// BD-027.15: one bad run turns the step red and is the only one named; the three honest runs beside it cannot cover
+/// for it.
+#[test]
+fn one_stale_mislabelled_duplicated_or_cut_off_run_fails_the_step_alone() {
+    let entry = journeys_entry();
+    for (plant, exit, says) in [
+        (Plant::StaleInputs, 1, "journey, profile or bundle differs"),
+        (Plant::OtherProfile, 1, "journey, profile or bundle differs"),
+        (Plant::Duplicate, 1, "journey, profile or bundle differs"),
+        (Plant::NoTrailer, 1, "missing receipt log line"),
+        (Plant::BuildPathRefused, 3, "could not run (exit Some(102))"),
+    ] {
+        let dir = scratch(&format!("plant-{plant:?}"));
+        let rev = "a".repeat(40);
+        let (xtask, _) = four_runs(&dir, &rev, plant);
+        let cargo = fake_cargo(&dir, "cargo", &ci_support::all_ok(&[entry]), 0);
+        let mut cfg = lane(
+            Lane::Merge,
+            &repo_root(),
+            &dir,
+            &[entry],
+            &xtask,
+            &cargo,
+            &dir.join("no-sbh"),
+        );
+        cfg.git_rev = Some(rev);
+        let report = run_lane(&cfg);
+        assert_eq!(report.exit, exit, "{plant:?}: {:?}", report.judged);
+        let red: Vec<String> = report
+            .journeys
+            .iter()
+            .filter(|j| !j.reasons.is_empty())
+            .map(|j| j.scheduled.label())
+            .collect();
+        assert_eq!(red, ["J-A-01/real-anchor"], "{plant:?}");
+        let reasons = &report.journeys[1].reasons;
+        assert!(
+            reasons.iter().any(|r| r.contains(says)),
+            "{plant:?}: {reasons:?}"
+        );
+        assert_report_lines(&report);
+    }
+}
+
+#[test]
+fn journeys_whose_receipts_are_not_red_pass_the_step() {
+    let dir = scratch("four-journeys");
+    let root = repo_root();
+    let rev = "a".repeat(40);
+    let (xtask, logs) = four_runs(&dir, &rev, Plant::Nothing);
     let entry = journeys_entry();
     let cargo = fake_cargo(&dir, "cargo", &ci_support::all_ok(&[entry]), 0);
     let mut cfg = lane(
