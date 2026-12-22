@@ -1,0 +1,10 @@
+# Synthetic gate durations for FW-75.08 initial policy simulation.
+# Every gate defaults to 20 minutes (1200 s), explicitly labelled synthetic.
+# FW-74.04 reruns docs/delivery/FW-75/simulate.py with FW-75.01's measured per-gate times
+# before finalizing the live refresh policy.
+
+schema = "fchem-gate-times-v1"
+source = "synthetic"
+note = "Synthetic uniform distribution: 20 minutes (1200 s) per gate (FW-75.08 default; replace with FW-75.01 measured times in FW-74.04)."
+default_seconds = 1200.0
+jitter_rel = 0.0

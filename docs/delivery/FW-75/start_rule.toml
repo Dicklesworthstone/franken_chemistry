@@ -1,0 +1,97 @@
+# A3 quiet-start guard table (FW-75.08; bridge plan §11.3).
+schema = "fchem-start-rule-v1"
+trace_digest = "b3:34cf429dadf6d2758a43caf90a7345d76f8fcd8445a22011cc4654eb81aa1a89"
+registry_digest = "b3:eebdaf1b6bfa06b95685a887af663a82e64702d007ed535c7566f9b9d5a00e92"
+theta = 0.6
+min_n = 20
+fallback_e_hours = 2.0
+
+[[row]]
+p_hours = 0.25
+e_star_hours = 0.25
+n = 93
+k_survive = 75
+survival_ratio = 0.806452
+wilson_90_lower = 0.730799
+status = "ok"
+fallback_used = false
+
+[[row]]
+p_hours = 0.5
+e_star_hours = 0.25
+n = 93
+k_survive = 58
+survival_ratio = 0.623656
+wilson_90_lower = 0.538629
+status = "ok"
+fallback_used = false
+
+[[row]]
+p_hours = 1.0
+e_star_hours = 0.75
+n = 58
+k_survive = 36
+survival_ratio = 0.620690
+wilson_90_lower = 0.512735
+status = "ok"
+fallback_used = false
+
+[[row]]
+p_hours = 1.5
+e_star_hours = 1.5
+n = 37
+k_survive = 25
+survival_ratio = 0.675676
+wilson_90_lower = 0.540923
+status = "ok"
+fallback_used = false
+
+[[row]]
+p_hours = 2.0
+e_star_hours = 1.5
+n = 37
+k_survive = 23
+survival_ratio = 0.621622
+wilson_90_lower = 0.486465
+status = "ok"
+fallback_used = false
+
+[[row]]
+p_hours = 3.0
+e_star_hours = 2.0
+n = 32
+k_survive = 13
+survival_ratio = 0.406250
+wilson_90_lower = 0.276236
+status = "insufficient"
+fallback_used = true
+
+[[row]]
+p_hours = 4.0
+e_star_hours = 2.0
+n = 32
+k_survive = 12
+survival_ratio = 0.375000
+wilson_90_lower = 0.249223
+status = "insufficient"
+fallback_used = true
+
+[[row]]
+p_hours = 6.0
+e_star_hours = 2.0
+n = 32
+k_survive = 10
+survival_ratio = 0.312500
+wilson_90_lower = 0.196878
+status = "insufficient"
+fallback_used = true
+
+[[row]]
+p_hours = 8.0
+e_star_hours = 2.0
+n = 32
+k_survive = 9
+survival_ratio = 0.281250
+wilson_90_lower = 0.171616
+status = "insufficient"
+fallback_used = true
