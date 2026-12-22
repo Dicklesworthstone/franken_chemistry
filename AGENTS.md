@@ -151,7 +151,11 @@ missing entries from the coverage check. `check_plan_ids.py` reports a small set
   adapter `fchem-mcp` lives in its own workspace, `adapters/mcp/`, because fastmcp_rust pins asupersync `=0.6.2`
   (ADR-008). Each workspace has exactly one approved runtime identity (R3X review, AR14).
 - FrankenSim Tier A crates are consumed by pinned git rev. Tier B runs out of process in `workers/fsim-worker/`.
-- Plain `cargo`, which goes through rch. `CARGO_TARGET_DIR` goes on `$BUILD_SSD`.
+- Plain `cargo`, which goes through rch. `CARGO_TARGET_DIR` goes on `$BUILD_SSD`. For ad-hoc remote builds/tests,
+  prefer `sh planning/tools/rch_cargo.sh <subcmd> ...` (or explicitly set `-j 1`, `RCH_BUILD_SLOTS=1`,
+  `CARGO_BUILD_JOBS=1`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`, and
+  `RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS=1800`) to avoid the multi-slot `RCH-I012`/`cpu_admission_refused`,
+  300 s queue-timeout, and `RCH-E330` disk-budget failures documented in `docs/delivery/FW-79/FLEET.md` (FW-79.04).
 - CI is one command run through DSR directly, never GitHub Actions (BD-003, BD-603).
 
 ---
@@ -197,6 +201,7 @@ br ready --json          # unblocked work
 br show <id>             # detail and dependencies
 br dep add <issue> <depends-on>
 bv --robot-insights      # graph diagnostics (never bare `bv`, it opens a TUI)
+python3 -I planning/tools/effort_split.py --ready  # warn (exit 1) when ready queue has no product or m0-exit bead (FW-79.06)
 ```
 
 - JSONL under `.beads/` is tracked truth; the SQLite DB is disposable and gitignored.

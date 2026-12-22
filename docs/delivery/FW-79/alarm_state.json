@@ -1,0 +1,15 @@
+{
+  "alarm_day": null,
+  "alarmed": false,
+  "alpha": 0.05,
+  "bet_fraction": 0.75,
+  "e_value": 1.078406,
+  "last_window": {
+    "days": 8,
+    "since": "2026-12-15",
+    "until": "2026-12-22"
+  },
+  "max_e_value": 1.84,
+  "reset_decision": null,
+  "scale": 25.0
+}
