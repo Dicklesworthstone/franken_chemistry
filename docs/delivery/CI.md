@@ -52,40 +52,37 @@ the format. Omitting the file leaves growth subject to the ordinary thresholds. 
 match the measured changes, including both paths of a move. CI cannot infer the scope of an owner
 approval from an earlier amendment for the same crate.
 
-#### Try the lane on a worker before committing (BD-027.14)
+#### Run the lane on a worker (BD-027.07, BD-027.14)
 
-A separate clone leaves the shared checkout alone. Keep it under the projects folder, where rch expects projects. Copy
-the changed files into it, commit them there, and never push that commit. Its result is a diagnosis. It is not evidence
-for a bead. A run at a commit that is on main is evidence for that commit's checks, and still PARTIAL.
+One worker job can run the whole lane. `lane_job.py export` writes a commit to a new directory with its history in a
+Git directory that is read-only, because no second clone may exist (`AGENTS.md`, owner ruling of 2026-12-22). On the
+worker, `lane_job.py run` fetches the clones `upstream.lock` pins and then starts the lane.
 
 ```sh
-git clone --no-hardlinks --single-branch --branch main "$repo" "$parent/candidate" && cd "$parent/candidate"
-# copy the changed files in, then:
-git add -A && git commit -m "Scratch candidate. Never push."
-git clone --bare --no-hardlinks . git-input
-git --git-dir=git-input config core.bare false
-git --git-dir=git-input --work-tree=. read-tree HEAD
-printf '%s\n' git-input/ .rch/ 'merge-out*/' >> git-input/info/exclude
-mkdir -p .rch && printf '[compilation]\ndisk_headroom_gib = 12\n' > .rch/config.toml
-
-GIT_DIR=git-input GIT_WORK_TREE=. FCHEM_GIT_REV="$(git rev-parse HEAD)" FCHEM_MERGE_BASE="$base" \
-RCH_ENV_ALLOWLIST=FCHEM_GIT_REV,FCHEM_MERGE_BASE,GIT_DIR,GIT_WORK_TREE \
-rch exec --job --require-remote --result-dir merge-out -- \
-  cargo run -j 2 --locked -p xtask -- ci --lane merge --jobs 2 --emit-log --out-root merge-out --only "$checks"
+candidate=$(git rev-parse HEAD)                    # base is the last merged commit before it
+job=docs/delivery/records/lane_job.py
+python3 -I $job export "$export" "$candidate" --site web/out && cd "$export"
+rch exec --job --require-remote --result-dir lane-out -- python3 -I $job run --base "$base" --emit-log
 ```
 
+To try uncommitted files, name a commit made with a separate index instead. `main` and the shared index do not move, and
+the commit is never pushed. The result is a diagnosis. Evidence for a bead needs a commit that is on main.
+
+```sh
+cp .git/index "$tmp/index" && export GIT_INDEX_FILE="$tmp/index" && git add -- $changed_files
+candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. Never push.") && unset GIT_INDEX_FILE
+```
+
+- **The whole lane has not run this way yet.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial
+  runs is a CI verdict.
 - **Disk.** A job starts with a 6 GiB allowance. On 2026-12-19 the whole lane passed 6.5 GB and was stopped before any
-  check reported. `.rch/config.toml` raises the allowance, and `--only` splits the lane into runs that fit. Each split
-  run says PARTIAL, and no set of partial runs is a CI verdict.
-- **Location.** A clone outside the projects folder also needs `RCH_CANONICAL_PROJECT_ROOT` and
-  `RCH_ALIAS_PROJECT_ROOT` set to `$parent`. Keep `--require-remote` either way.
-- **Time.** Run `journeys` on its own. Together with the five chemistry checks it was stopped at the 3,600 s limit on
-  2026-12-19, and nothing came back. At 1b94d7b, builds included, the 32 static checks took 505 s, check-color,
+  check reported. The export's `.rch/config.toml` asks for 16.
+- **Location.** Put the export under the projects folder, where rch expects projects. Elsewhere it also needs
+  `RCH_CANONICAL_PROJECT_ROOT` and `RCH_ALIAS_PROJECT_ROOT` set to its parent. Keep `--require-remote` either way.
+- **Time.** The lane has 3,600 s. On 2026-12-19 `journeys` and the five chemistry checks together were stopped at that
+  limit, and nothing came back. At 1b94d7b, builds included, the 32 static checks took 505 s, check-color,
   check-substrate and check-ratchet 453 s, the five chemistry checks 76 s and the journeys 555 s.
-- **Expected failures.** `check-stack-lock` cannot resolve the probes on a worker, because `.deps/` is not in the
-  clone. Run it in a checkout that has the pinned clones, with
-  `cargo xtask check-stack-lock --base "$base" --git-rev "$candidate"`. `web-gates` needs the rendered site described
-  below.
+- **The site.** `web-gates` needs the rendered site described below, built from the candidate.
 
 What a run does, in order (`xtask/src/ci/`):
 
