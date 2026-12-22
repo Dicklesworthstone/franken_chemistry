@@ -28,7 +28,8 @@ close in the tracker's order, each citing the same candidate.
 
 **The missing code is BD-075.01 to .09,** the checks on the M0 exit record. If they were written in `xtask` after the
 gate refresh, they would void receipts, because `xtask/` is a declared gate input. `docs/delivery/BD-075/` is not one, so
-the checks go there.
+the checks go there. BD-075.07 is the exception: its three live checks are tests in `crates/`, which has to be on `main`
+before the refresh.
 
 **Dropping beads would save nothing.** Five serve no exit row: BD-068.13, BD-069.05, BD-069.06, BD-075.13 and BD-075.14.
 Four of them are written and use runs A and C, which are needed anyway. BD-069.05 adds the builds without `xtask` to run
