@@ -10,8 +10,12 @@ use fchem_cli::json;
 use fchem_elements::codec::document_hash;
 use fchem_formulation::recipe::toml::{self, Value};
 
-/// The fchem dependencies that plan §44.2 row 27 allows.
-const ROW_27: [&str; 2] = ["gym", "runtime"];
+/// The fchem crates through which plan §44.2 row 27 lets the command reach others.
+const ROW_27_ROUTES: [&str; 2] = ["gym", "runtime"];
+
+/// The fchem crates that row 27 lets the command use directly, for exact bookkeeping verbs whose results stay
+/// `NoClaim` or `Estimated` (FW-51.12). A direct route names the crate itself.
+const ROW_27_DIRECT: [&str; 5] = ["elements", "formula", "formulation", "molgraph", "polymer"];
 
 /// The files of the modules that a source file declares with `mod name;`, without those that only its tests use.
 fn modules(file: &Path, source: &str) -> Vec<PathBuf> {
@@ -105,9 +109,13 @@ fn problems(rows: &str, imported: &BTreeSet<String>) -> Vec<String> {
             },
             _ => None,
         };
+        let direct = name
+            .strip_prefix("fchem_")
+            .filter(|short| ROW_27_DIRECT.contains(short));
         let decided = match text("route") {
             Some("none") => text("decision").is_some(),
-            Some(route) => ROW_27.contains(&route) && text("from").is_some(),
+            Some(route) if ROW_27_ROUTES.contains(&route) => text("from").is_some(),
+            Some(route) => direct == Some(route) && text("from").is_some(),
             None => false,
         };
         if !decided || text("why").is_none() {
@@ -177,11 +185,33 @@ fn planted_defects_are_found() {
     );
     imported.insert("fchem_vv".to_owned());
 
+    // A route row 27 does not give: a crate it does not name (claim, registry and packs are reached through gym), a
+    // direct edge under another crate's name, a route without a milestone, and "none" without a deciding bead.
     for (from, to) in [
         ("route = \"runtime\"", "route = \"packs\""),
         (
-            "decision = \"FW-51.12\"\nwhy = \"Neither row 25",
-            "why = \"",
+            "[fchem_claim]\nroute = \"gym\"",
+            "[fchem_claim]\nroute = \"claim\"",
+        ),
+        (
+            "[fchem_registry]\nroute = \"gym\"",
+            "[fchem_registry]\nroute = \"registry\"",
+        ),
+        (
+            "[fchem_packs]\nroute = \"gym\"",
+            "[fchem_packs]\nroute = \"packs\"",
+        ),
+        (
+            "[fchem_formula]\nroute = \"formula\"",
+            "[fchem_formula]\nroute = \"elements\"",
+        ),
+        (
+            "[fchem_molgraph]\nroute = \"molgraph\"\nfrom = \"M1\"\n",
+            "[fchem_molgraph]\nroute = \"molgraph\"\n",
+        ),
+        (
+            "[fchem_claim]\nroute = \"gym\"\nfrom = \"M1\"\n",
+            "[fchem_claim]\nroute = \"none\"\n",
         ),
     ] {
         assert_eq!(rows.matches(from).count(), 1, "{from}");

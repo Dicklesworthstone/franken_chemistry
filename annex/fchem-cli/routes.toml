@@ -1,7 +1,9 @@
 # How the staged `fchem` reaches each fchem crate it imports, once it moves to `crates/fchem-cli` (FW-76.08, FW-51.02).
-# Plan §44.2 row 27 allows `fchem-cli` two fchem dependencies: `gym` and `runtime`.
+# Plan §44.2 row 27 allows `fchem-cli` the fchem dependencies `gym` and `runtime`, and, for exact bookkeeping verbs whose
+# results stay `NoClaim` or `Estimated`, `elements`, `formula`, `formulation`, `molgraph` and `polymer` (FW-51.12).
 #
-# route:    "runtime", "gym", or "none" if the plan gives no way.
+# route:    "runtime" or "gym"; the crate's own short name if it is one of row 27's five direct edges; or "none" if
+#           the plan gives no way.
 # from:     the first milestone with that route.
 # decision: for "none", the bead that asks for one.
 # `tests/routes.rs` fails if a crate is imported without a table here, or a table is no longer needed.
@@ -37,36 +39,36 @@ from = "M2"
 why = "Rows 17 and 25: the crate and gym's edge to it start at M2. Its verbs stay in the annex until then."
 
 [fchem_claim]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row 25 nor row 27 names it. `durability screen` builds its refusal and plan from it."
+route = "gym"
+from = "M1"
+why = "Row 25 makes it a gym edge for the CLI's admission-facing verbs (FW-51.12). `durability screen` builds its refusal and plan from it."
 
 [fchem_elements]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. Every verb uses its exact numbers, digests and property types."
+route = "elements"
+from = "M1"
+why = "Row 27 names it (FW-51.12). Every verb uses its exact numbers, digests and property types."
 
 [fchem_formula]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. The `formula` verbs are a thin layer over it."
+route = "formula"
+from = "M1"
+why = "Row 27 names it (FW-51.12). The `formula` verbs are a thin layer over it."
 
 [fchem_formulation]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. The `formulate`, `compare` and `network` verbs read recipes with it."
+route = "formulation"
+from = "M1"
+why = "Row 27 names it (FW-51.12). The `formulate`, `compare` and `network` verbs read recipes with it."
 
 [fchem_molgraph]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. `screen melting` reads SMILES with it."
+route = "molgraph"
+from = "M1"
+why = "Row 27 names it (FW-51.12). `screen melting` reads SMILES with it."
 
 [fchem_polymer]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. A formulation example names polymer specifications with it."
+route = "polymer"
+from = "M1"
+why = "Row 27 names it (FW-51.12). A formulation example names polymer specifications with it."
 
 [fchem_registry]
-route = "none"
-decision = "FW-51.12"
-why = "Neither row names it. `pack verify` checks the chemical registry's seal with it."
+route = "gym"
+from = "M1"
+why = "Row 25 makes it a gym edge for the CLI's admission-facing verbs (FW-51.12). `pack verify` checks the chemical registry's seal with it."
