@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use crate::json::format_json_string as jstr;
 use crate::{emit, next_arg, next_path};
@@ -298,6 +299,20 @@ fn fast_forward_checkout(
     git_stdout(repo_root, &args).map(|_| ())
 }
 
+/// Bring the files along after the refs have moved. Any Git process may hold the index lock for a moment, `git status`
+/// included, and giving up then would leave the files behind, so wait for the lock up to ten seconds (BD-603.12).
+fn follow_moved_refs(repo_root: &Path, base: &str, candidate: &str) -> Result<(), DsrError> {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match fast_forward_checkout(repo_root, base, candidate, false) {
+            Err(e) if e.detail.contains("index.lock") && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Refuse, before any ref moves, a fast-forward the checkout could not follow (BD-603.11). Otherwise `main` would
 /// advance while the files stay behind, and the next commit made there would undo the promotion.
 fn ensure_checkout_can_follow(repo_root: &Path, base: &str, candidate: &str) -> Result<(), DsrError> {
@@ -439,6 +454,15 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
+    // One receipt earns one promotion. The command takes the current tip as its default base, so without this a
+    // repeated command would report a second one that moved nothing (BD-603.12).
+    if cfg.candidate_commit == current_head {
+        return Err(DsrError::new(
+            "dsr/already-integrated",
+            format!("`{branch_ref}` is already at candidate `{current_head}`; nothing to promote"),
+        ));
+    }
+
     let is_anc = git_cmd(&cfg.bare_repo)
         .args(["merge-base", "--is-ancestor", &cfg.expected_base, &cfg.candidate_commit])
         .status()
@@ -453,8 +477,7 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
-    let follows = cfg.target_mode == IntegrationTargetMode::DirectMainMirrorCas
-        && cfg.expected_base != cfg.candidate_commit;
+    let follows = cfg.target_mode == IntegrationTargetMode::DirectMainMirrorCas;
     if follows {
         ensure_checkout_can_follow(&cfg.bare_repo, &cfg.expected_base, &cfg.candidate_commit)?;
     }
@@ -538,7 +561,7 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
     // In `DirectMainMirrorCas`, bring the clean index and working tree along (never reset --hard). The refs have
     // moved, so a failure here, which needs a change since the check above, must not read as a refusal.
     if follows {
-        fast_forward_checkout(&cfg.bare_repo, &cfg.expected_base, &cfg.candidate_commit, false).map_err(|e| {
+        follow_moved_refs(&cfg.bare_repo, &cfg.expected_base, &cfg.candidate_commit).map_err(|e| {
             DsrError::new(
                 "dsr/checkout-left-behind",
                 format!(
