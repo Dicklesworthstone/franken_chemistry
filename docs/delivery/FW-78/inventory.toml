@@ -1,0 +1,862 @@
+# FW-78.01: Forecastable-quantity inventory for the three requested author datasets (BD-561 / §34.8).
+# Sealed before any author reply is logged in data/chemreg/leads/requests.toml (all 3 remain QUEUED).
+# Every method_key is snake_case, carries no fchem_ prefix, excludes specimen state (§8.1 INV-ID-02),
+# and embeds an explicit method axis so bare/unqualified property keys are rejected by test_inventory.py.
+# All model predictions remain Estimated, unadmitted, and never enter the measured corpus (NL-01, NL-05).
+
+schema = "fchem.fw78-quantity-inventory.v1"
+recorded_on = "2026-12-22"
+bead = "FW-78.01"
+plan_refs = ["§8", "§34.8", "GOAL-03", "BD-561"]
+
+[leads.palle-2023]
+doi = "10.3390/polym15051154"
+report_file = "data/chemreg/leads/palle-2023.v1.toml"
+report_seal = "b3:36ea66a94be1970145124601e935670d70da1e69c0203ee91ee985b7191a40ee"
+root_source_work_id = "doi:10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+flagship = "J-B"
+request_status = "QUEUED"
+formulations_reported = 4
+conditioning_inputs_requested = [
+  "full recipe by mass for NCO/OH = 0.5, 0.6, 0.7, 0.8",
+  "Acacia mangium liquefied-wood OH number and moisture content",
+  "isocyanate grade and catalyst mass",
+  "film-casting cure schedule, solvent removal, thickness, and T/RH conditioning history",
+]
+
+[leads.serrano-2021]
+doi = "10.3390/polym13142328"
+report_file = "data/chemreg/leads/serrano-2021.v1.toml"
+report_seal = "b3:f90e8a5eb2f7c27a196f8c2af8787663c284dc4d63832584be802e33bf98a045"
+root_source_work_id = "thesis:serrano-angel-doctoral-thesis"
+dependence_group_id = "dg-serrano-thesis-root"
+flagship = "J-A"
+request_status = "QUEUED"
+formulations_reported = 3
+conditioning_inputs_requested = [
+  "full foaming recipe by mass across atm, 800 mbar, and 700 mbar operating pressures",
+  "microencapsulated PCM loading and core/shell mass fractions",
+  "mixing shear, cream/gel/rise history, mold geometry, and cut anisotropy direction",
+  "full bibliographic citation of Angel Serrano's doctoral thesis for SourceWorkId deduplication",
+]
+
+[leads.vevere-2025]
+doi = "10.3390/polym17060729"
+report_file = "data/chemreg/leads/vevere-2025.v1.toml"
+report_seal = "b3:e0a5a10ecc64d4c4c58a1dd953c364ba5ac782f6b08daa00f44b764456c208d7"
+root_source_work_id = "doi:10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+flagship = "J-A"
+request_status = "QUEUED"
+formulations_reported = 2
+conditioning_inputs_requested = [
+  "full component A and component B recipe by mass and PCM chemistry/loading basis",
+  "poured vs sprayed manufacturing process parameters (spray pressure, nozzle/substrate T, ambient RH)",
+  "skin-vs-core sampling locations and thermal-shock conditioning protocol",
+]
+
+# ==============================================================================
+# LEAD 1: palle-2023 (doi:10.3390/polym15051154, J-B candidate)
+# ==============================================================================
+
+[[entry]]
+entry_id = "palle-2023/tg-dma-tan-delta"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "Glass transition temperature (DMA tan delta peak)"
+symbol = "Tg"
+target_class = "IndependentEndpoint"
+method_key = "tg_dma_tan_delta_peak"
+method_axis = "dma"
+registry_key = "tg_dma_tan_delta_peak"
+unit = "K"
+conditions = "DMA temperature ramp at 10 Hz and 10 K/min; deformation mode, strain amplitude, film thickness, and cure/RH conditioning pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "annex:fchem-rung-network::tg"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pu-polym13081255 (Talpha_DMA_1Hz, Tg_DSC_mid) and data/chemdb/fchem-pu-ijms23147904 (Tg_DSC_onset)"
+null_1_rule = "Fox additive Tg mixing rule across NCO/OH composition without WLF/frequency shift"
+model_limitations = "DiBenedetto single-phase conversion/index Tg model requires endpoint Tg0/Tg_inf and lambda priors until the recipe and OH/moisture assays arrive; 10 Hz DMA tan delta shifts upward relative to 1 Hz DMA or DSC midpoint (C122/C123)."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "crates/fchem-vv/tests/g_data_99_palle.rs (four NCO/OH ratios 0.5-0.8, DMA 10 Hz operator, synthetic 10 MPa / 400 K fixture)",
+  "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md (single subagent full-text scan noting Tg from tan delta and text-vs-Table-4 discrepancy; no raw sweeps)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+  "planning/reviews/R3X_deep_review_external.md:1506",
+  "docs/rigor/citations/metadata.json (Crossref bibliographic record only)",
+]
+pretraining_note = "Open-access CC BY 4.0 article published in Polymers (2023); published summary tables may lie within general LLM pretraining cutoffs, whereas raw author-held DMA sweeps and replicates have never been retrieved."
+
+[[entry]]
+entry_id = "palle-2023/storage-modulus-dma"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "DMA rubbery-plateau storage modulus"
+symbol = "E'"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+method_axis = "dma"
+registry_key = "storage_modulus"
+unit = "Pa"
+conditions = "DMA at 10 Hz, 10 K/min in rubbery plateau above Tg; exact plateau offset temperature, deformation mode, strain amplitude, and film thickness pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "annex:fchem-rung-network::plateau"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pu-polym13081255 (Eprime_DMA_Talpha_plus50)"
+null_1_rule = "Linear stoichiometric rule-of-mixtures modulus scaling across NCO/OH ratio"
+model_limitations = "Affine/phantom permanent-network plateau outputs shear modulus G_e and uses incompressible conversion E' = 3 G_e (nu = 0.5 assumption, C069); requires functionality/OH-number prior until full recipe arrives."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "crates/fchem-vv/tests/g_data_99_palle.rs (synthetic fixture E' = 10 MPa at 400 K, explicitly labelled synthetic)",
+  "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md (notes E' plateau reported with temperature unstated)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+  "planning/reviews/R3X_deep_review_external.md:1506",
+]
+pretraining_note = "Open-access CC BY 4.0 article published in 2023 (summary values potentially in general LLM pretraining); raw DMA E'(T) sweep files and replicate variance remain unretrieved."
+
+[[entry]]
+entry_id = "palle-2023/loss-modulus-dma"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "DMA loss modulus"
+symbol = "E''"
+target_class = "IndependentEndpoint"
+method_key = "loss_modulus_dma"
+method_axis = "dma"
+registry_key = "loss_modulus"
+unit = "Pa"
+conditions = "DMA temperature sweep at 10 Hz, 10 K/min; deformation mode, strain amplitude, and specimen support pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (no FW-50 pack tabulates DMA E'' curves)"
+null_1_rule = "none"
+model_limitations = "No dynamic viscoelastic dissipation E''(T) model from recipe stoichiometry exists in M0 or staged annex; fchem-rung-network::plateau computes equilibrium rubbery plateau only."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md (requests raw E'' DMA sweep)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+]
+pretraining_note = "No E'' values are recorded in the repository; raw DMA E''(T) curves are author-held and unretrieved."
+
+[[entry]]
+entry_id = "palle-2023/loss-tangent-dma"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "DMA loss tangent curve"
+symbol = "tan_delta"
+target_class = "IndependentEndpoint"
+method_key = "loss_tangent_dma"
+method_axis = "dma"
+registry_key = "loss_tangent"
+unit = "1"
+conditions = "DMA temperature sweep at 10 Hz, 10 K/min; peak height and full tan delta(T) trace pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (no FW-50 pack tabulates full tan delta(T) amplitude curves)"
+null_1_rule = "none"
+model_limitations = "No predictor of viscoelastic damping-peak height or tan delta(T) line shape exists in M0 or staged annex (distinct from peak temperature tg_dma_tan_delta_peak)."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md (requests raw tan delta sweep)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+]
+pretraining_note = "Raw DMA tan delta(T) sweeps are author-held and unretrieved; no tan delta heights are stored in the repository."
+
+[[entry]]
+entry_id = "palle-2023/sol-fraction"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "Solvent-extractable sol fraction"
+symbol = "w_sol"
+target_class = "IndependentEndpoint"
+method_key = "sol_fraction_solvent_extraction"
+method_axis = "solvent_extraction"
+registry_key = "sol_fraction"
+unit = "1"
+conditions = "Solvent extraction of cured PU films; solvent identity, extraction duration, temperature, and replicate count pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "annex:fchem-rung-network::recursion"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pu-polym13081255 (1 - GC_pct) and data/chemdb/fchem-pu-ijms23147904 (1 - gel_content_toluene_pct)"
+null_1_rule = "Stoichiometric linear excess fraction 1 - min(NCO/OH, 1) without branching recursion"
+model_limitations = "Miller-Macosko ideal tree-like step-growth recursion predicts chemical sol fraction under equal reactivity and zero loops; bio-based liquefied wood contains non-reactive or polydisperse wood fractions whose extractability differs from ideal sol."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "crates/fchem-vv/tests/g_data_99_palle.rs (models sol_fraction as IndependentEndpoint for NCO/OH 0.5-0.8; no numeric values from paper)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Open-access 2023 article summary may be within general LLM pretraining; individual sol-fraction replicates and extraction raw weights remain unretrieved."
+
+[[entry]]
+entry_id = "palle-2023/crosslink-density-dma"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "Effective crosslink density inferred from DMA rubbery plateau"
+symbol = "nu_e"
+target_class = "IndirectUnderModel"
+method_key = "crosslink_density_dma_affine"
+method_axis = "dma"
+registry_key = "crosslink_density_effective"
+unit = "mol/m^3"
+conditions = "Inferred from 10 Hz DMA rubbery-plateau modulus via affine rubber elasticity E' = 3 nu_e R T; shares dependence group with storage_modulus_dma and NEVER counts as an independent validation unit (§34.7, G-DATA-99)."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "annex:fchem-rung-network::recursion"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pu-polym13081255 (crosslink_density_dma_affine) and data/chemdb/fchem-pu-ijms23147904 (crosslink_density_dma_10Hz_affine)"
+null_1_rule = "Linear proportional scaling of effective strand density with NCO/OH ratio"
+model_limitations = "IndirectUnderModel target: valid ONLY as a conditional recipe-to-topology check (never scored against a provider that also assumes E' = 3 nu_e R T, FCHEM-DATA-CIRCULAR-TARGET) and shares 1 dependence unit with E'."
+
+[entry.exposure]
+class = "synthetic_fixture_and_article_metadata"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "crates/fchem-vv/tests/g_data_99_palle.rs (encodes E' = 3 nu_e R T audit fixture with synthetic 10 MPa / 400 K -> 1002.27 mol/m^3)",
+  "data/chemreg/leads/palle-2023.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.7, §34.8",
+]
+pretraining_note = "Paper's reported nu_e summary values may appear in general LLM pretraining; raw plateau reduction temperatures and replicate series remain unretrieved."
+
+[[entry]]
+entry_id = "palle-2023/ftir-spectrum"
+lead_id = "palle-2023"
+flagship = "J-B"
+name = "FTIR absorbance spectrum"
+symbol = "A_IR"
+target_class = "IndependentEndpoint"
+method_key = "ftir_absorbance_spectrum_ir"
+method_axis = "ftir"
+registry_key = "unregistered"
+unit = "1"
+conditions = "Mid-IR absorbance/transmittance vs wavenumber across NCO/OH = 0.5-0.8; ATR vs transmission geometry, resolution, and scan count pending author reply."
+specimen = "Acacia mangium liquefied-wood bio-based PU films at four NCO/OH ratios (0.5, 0.6, 0.7, 0.8); 1 dependence group (dg-palle-2023-polym15051154)."
+model = "none"
+model_kind = "none"
+null_0_source = "none"
+null_1_rule = "none"
+model_limitations = "No infrared vibrational spectroscopy model exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/palle-2023.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "No FTIR spectra or peak intensities are stored in the repository; raw spectra are author-held and unretrieved."
+
+# ==============================================================================
+# LEAD 2: serrano-2021 (doi:10.3390/polym13142328, J-A S01 candidate)
+# ==============================================================================
+
+[[entry]]
+entry_id = "serrano-2021/bulk-density"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "Apparent foam bulk density"
+symbol = "rho"
+target_class = "IndependentEndpoint"
+method_key = "bulk_density_gravimetric"
+method_axis = "gravimetric"
+registry_key = "unregistered"
+unit = "kg/m^3"
+conditions = "Rigid PU + microencapsulated PCM foams produced at atmospheric pressure, 800 mbar, and 700 mbar; specimen cut dimensions and conditioning pending author reply."
+specimen = "Three operating-pressure series (atm, 800 mbar, 700 mbar) from one doctoral-thesis campaign; 1 dependence group (dg-serrano-thesis-root)."
+model = "NULL-0 lookup"
+model_kind = "null_0_lookup"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (bulk_density of rigid PU and PU+PCM foams at atmospheric pressure: 84.8-118.2 kg/m^3)"
+null_1_rule = "Ideal-gas operating-pressure scaling rho(P) = rho_atm * (P / P_atm) across atm/800/700 mbar with additive PCM mass loading"
+model_limitations = "No S01 foaming-expansion process kernel is implemented in M0 or staged annex; NULL-0 covers atmospheric rigid PU+PCM foams only and cannot resolve 800/700 mbar expansion without NULL-1 pressure scaling."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+  "planning/reviews/R3X_deep_review_external.md:1507",
+  "docs/rigor/citations/metadata.json (Crossref bibliographic record only)",
+]
+pretraining_note = "Open-access CC BY 4.0 article published in Polymers (2021) extracted from Angel Serrano's doctoral thesis; published summary numbers may lie within LLM pretraining, while raw density replicates and full recipes remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/compressive-modulus-astm-d1621"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "Compressive elastic modulus (ASTM D1621)"
+symbol = "E_c"
+target_class = "IndependentEndpoint"
+method_key = "compressive_modulus_astm_d1621"
+method_axis = "astm_d1621"
+registry_key = "unregistered"
+unit = "Pa"
+conditions = "Uniaxial compression per ASTM D1621 across atm, 800 mbar, and 700 mbar foams; crosshead speed, rise-direction orientation, and replicate count pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams at atm, 800 mbar, and 700 mbar; 1 dependence group (dg-serrano-thesis-root)."
+model = "annex:fchem-rung-meso::cellular"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (compressive_young_modulus of rigid PU+PCM foams: 1.739-2.765 MPa)"
+null_1_rule = "Linear rule-of-mixtures modulus scaling E_c = E_solid * (rho_foam / rho_solid)"
+model_limitations = "Gibson-Ashby closed-cell scaling in fchem-rung-meso::cellular maps relative density and declared solid matrix modulus to elastic modulus (excluding pneumatic gas compression and anisotropy); requires solid-matrix modulus and edge-fraction priors."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); no numeric compression data appear in the repository and raw ASTM D1621 stress-strain curves remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/compressive-stress-astm-d1621"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "Compressive strength / 10% stress (ASTM D1621)"
+symbol = "sigma_c"
+target_class = "IndependentEndpoint"
+method_key = "compressive_stress_astm_d1621"
+method_axis = "astm_d1621"
+registry_key = "unregistered"
+unit = "Pa"
+conditions = "Uniaxial compression per ASTM D1621 across atm, 800 mbar, and 700 mbar foams; exact strain definition (yield vs 10%) and rise-direction axis pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams at atm, 800 mbar, and 700 mbar; 1 dependence group (dg-serrano-thesis-root)."
+model = "NULL-0 lookup"
+model_kind = "null_0_lookup"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (compressive_stress_10pct of rigid PU+PCM foams: 144-193 kPa)"
+null_1_rule = "Linear relative-density scaling of atmospheric compressive stress"
+model_limitations = "fchem-rung-meso::cellular models elastic modulus scaling only, not plastic collapse / crush stress; NULL-0 supplies the rigid PU+PCM class distribution only."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); zero numeric compression stress values are in the repo and raw ASTM D1621 files remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/cell-size-sem"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "Foam cell diameter from 2D SEM cross-sections"
+symbol = "d_cell"
+target_class = "IndirectUnderModel"
+method_key = "cell_size_sem_2d"
+method_axis = "sem"
+registry_key = "unregistered"
+unit = "m"
+conditions = "2D SEM micrographs across atm, 800 mbar, and 700 mbar foams; stereological conversion factor (2D chord/circle to 3D cell diameter) and segmentation operator pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams at atm, 800 mbar, and 700 mbar; 1 dependence group (dg-serrano-thesis-root)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (no FW-50 pack tabulates SEM cell sizes)"
+null_1_rule = "none"
+model_limitations = "No bubble-nucleation or cell-growth morphology kernel (S01 process model) exists in M0 or staged annex; additionally, 2D-to-3D cell diameter is IndirectUnderModel."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); no SEM cell sizes exist in the repo and raw micrographs/tables remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/dsc-enthalpy"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "DSC melting/crystallization enthalpy on foam mass basis"
+symbol = "dH_m"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+method_axis = "dsc"
+registry_key = "latent_heat_fusion"
+unit = "J/kg"
+conditions = "DSC heating/cooling scans on microencapsulated PCM-loaded rigid PU foam; scan rate, cycle index, baseline integration limits, and core/shell mass fraction pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams across formulation and pressure series; 1 dependence group (dg-serrano-thesis-root)."
+model = "annex:fchem-rung-meso::pcm_inventory"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (latent_heat_melting_dsc: 5.15-10.3 kJ/kg at 5-10 wt% PCM; pure PCM 103.4 kJ/kg) and data/chemdb/fchem-pcm-polym13121987 (paraffin_melting_enthalpy_dsc)"
+null_1_rule = "Linear mass-fraction rule dH_foam = w_pcm * w_core * dH_core without capsule leakage or cycling degradation"
+model_limitations = "BoundPcmRecharge / recipe latent capacity provides a conserved upper limit given PCM loading and core enthalpy; prior to recipe receipt, prediction relies on FW-50 PU+PCM loading priors."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); no DSC numbers from Serrano 2021 are in the repo and raw DSC curves remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/dsc-melting-onset"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "DSC PCM melting onset temperature"
+symbol = "T_m_onset"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+method_axis = "dsc"
+registry_key = "melting_onset_temperature"
+unit = "K"
+conditions = "DSC heating scan on microencapsulated PCM in rigid PU foam; scan rate, cycle index, and exact paraffin/PCM molecular identity pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams across formulation and pressure series; 1 dependence group (dg-serrano-thesis-root)."
+model = "docs:FW-73/neighbour.py"
+model_kind = "research_script"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (melting_onset_temperature_dsc: 297.02-297.44 K) and data/chemdb/fchem-pcm-polym13121987 (paraffin_melting_temperature_dsc: 313-316 K)"
+null_1_rule = "Unshifted pure-PCM melting onset invariant to foam encapsulation and operating pressure"
+model_limitations = "docs/delivery/FW-73/neighbour.py forecasts melting point from homologue structure once the exact n-alkane/fatty-ester identity is known; prior to species disclosure, forecast reduces to the thermoregulating building-PCM class distribution (NULL-0)."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); no Serrano 2021 melting temperatures exist in packs, lab-notebook, or exposed_structures.tsv, and raw DSC curves remain unretrieved."
+
+[[entry]]
+entry_id = "serrano-2021/effective-k"
+lead_id = "serrano-2021"
+flagship = "J-A"
+name = "Effective thermal conductivity reduced from heat-flux test"
+symbol = "k_eff"
+target_class = "IndirectUnderModel"
+method_key = "effective_thermal_conductivity_heat_flux"
+method_axis = "heat_flux"
+registry_key = "unregistered"
+unit = "W/(m*K)"
+conditions = "Reduced from heat-flux measurements across atm, 800 mbar, and 700 mbar foams; mean test temperature, temperature gradient, boundary protocol, and conduction reduction equation pending author reply."
+specimen = "Rigid PU + microencapsulated PCM foams at atm, 800 mbar, and 700 mbar; 1 dependence group (dg-serrano-thesis-root)."
+model = "annex:fchem-rung-meso::conductivity"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (thermal_conductivity_kd2pro: 0.036-0.044 W/(m*K)) and data/chemdb/fchem-pcm-polym13121987 (thermal_conductivity_tps: 0.054-0.066 W/(m*K))"
+null_1_rule = "Linear volume-fraction rule-of-mixtures (Wiener parallel/series midpoint) between unloaded foam and PCM phases"
+model_limitations = "Two-phase Hashin-Shtrikman and Maxwell-Eucken bounds in fchem-rung-meso::conductivity model steady isotropic conduction without radiation or blowing-gas aging; k_eff is IndirectUnderModel pending verification of the heat-flux reduction equation."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/serrano-2021.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Article is public CC BY 4.0 (2021); zero Serrano 2021 k_eff values appear in the repository and raw heat-flux logs remain unretrieved."
+
+# ==============================================================================
+# LEAD 3: vevere-2025 (doi:10.3390/polym17060729, J-A submodel stress test only)
+# ==============================================================================
+
+[[entry]]
+entry_id = "vevere-2025/foaming-start-time"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Foaming start (cream) time"
+symbol = "t_start"
+target_class = "IndependentEndpoint"
+method_key = "foaming_start_time_reactivity"
+method_axis = "reactivity"
+registry_key = "unregistered"
+unit = "s"
+conditions = "Cup/panel foaming reactivity test for poured and sprayed cryogenic rigid PU+PCM foams; ambient T/RH, component T, and catalyst loading pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (fchem-pu-polym13081255 gelation_time_rheology_avg is solid elastomer rheology, not blowing-foam start time)"
+null_1_rule = "none"
+model_limitations = "No foaming reaction-kinetics or cream-time predictor exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+  "planning/reviews/R3X_deep_review_external.md:1508",
+  "docs/rigor/citations/metadata.json (Crossref bibliographic record only)",
+]
+pretraining_note = "Open-access CC BY 4.0 article published in Polymers (March 2025); published summary numbers may appear in web-indexed or post-2025 training corpora, while raw foaming logs remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/foaming-rise-time"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Foaming rise time"
+symbol = "t_rise"
+target_class = "IndependentEndpoint"
+method_key = "foaming_rise_time_reactivity"
+method_axis = "reactivity"
+registry_key = "unregistered"
+unit = "s"
+conditions = "Cup/panel foaming reactivity test for poured and sprayed cryogenic rigid PU+PCM foams; ambient T/RH, mold geometry, and catalyst loading pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none"
+null_1_rule = "none"
+model_limitations = "No foaming rise-kinetics predictor exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); no rise-time values exist in the repo and raw reactivity logs remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/max-exotherm-temp"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Peak foaming exotherm temperature"
+symbol = "T_max"
+target_class = "IndependentEndpoint"
+method_key = "max_exotherm_temperature_thermocouple"
+method_axis = "thermocouple"
+registry_key = "unregistered"
+unit = "K"
+conditions = "Thermocouple foaming T(t) trace for poured and sprayed rigid cryogenic PU foams vs PCM loading; cup/panel geometry, probe placement, and ambient T pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (no FW-50 pack tabulates foaming exotherm temperatures)"
+null_1_rule = "none"
+model_limitations = "No coupled urethane-blowing reaction kinetics and transient heat-loss solver exists in M0 or staged annex; annex:fchem-rung-meso::pcm_coupled models PCM thermal feedback to an external bath, not exothermic polymerization."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); zero exotherm temperatures are in the repository and raw thermocouple T(t) traces remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/component-a-viscosity"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Component-A shear viscosity vs PCM loading"
+symbol = "eta_A"
+target_class = "IndependentEndpoint"
+method_key = "component_a_viscosity_rheometer"
+method_axis = "rheometer"
+registry_key = "unregistered"
+unit = "Pa*s"
+conditions = "Rotational rheometer shear sweep on component A vs shear rate and PCM filler loading; exact temperature, spindle geometry, and shear-rate table pending author reply."
+specimen = "Liquid component-A polyol blend loaded with PCM filler prior to pouring/spraying; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (no FW-50 pack tabulates component-A polyol-suspension viscosities)"
+null_1_rule = "none"
+model_limitations = "No suspension rheology (Krieger-Dougherty / shear-thinning) kernel exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); zero viscosity values appear in the repository and raw rheometer sweeps remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/dsc-enthalpy"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "PCM and foam DSC heat of fusion"
+symbol = "dH_m"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+method_axis = "dsc"
+registry_key = "latent_heat_fusion"
+unit = "J/kg"
+conditions = "DSC heating/cooling scans on PCM and poured/sprayed cryogenic rigid PU+PCM foams; scan rate, temperature range, cycle index, and PCM mass fraction pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "annex:fchem-rung-meso::pcm_inventory"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (latent_heat_melting_dsc) and data/chemdb/fchem-pcm-polym13121987 (paraffin_melting_enthalpy_dsc)"
+null_1_rule = "Linear mass-fraction rule dH_foam = w_pcm * dH_pcm across PCM loadings and poured/sprayed routes"
+model_limitations = "Recipe-bound latent capacity gives an upper limit on foam heat of fusion once PCM loading and pure-PCM DSC enthalpy are supplied; submodel stress test only, never J-A room-temperature cooling validation (§34.8)."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); no Vevere 2025 DSC values appear in packs or lab-notebook and raw DSC curves remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/dsc-melting-onset"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "PCM DSC melting onset temperature"
+symbol = "T_m_onset"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+method_axis = "dsc"
+registry_key = "melting_onset_temperature"
+unit = "K"
+conditions = "DSC heating scan on PCM and poured/sprayed cryogenic PU+PCM foams; scan rate, cryogenic temperature window, and exact PCM chemical identity pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "docs:FW-73/neighbour.py"
+model_kind = "research_script"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (melting_onset_temperature_dsc) and data/chemdb/fchem-pcm-polym13121987 (paraffin_melting_temperature_dsc)"
+null_1_rule = "Unshifted pure-PCM melting onset invariant to poured vs sprayed route and loading"
+model_limitations = "Homologue neighbour rule in docs/delivery/FW-73/neighbour.py applies once the PCM molecular structure is disclosed (cryogenic cryo-shock PCMs may be lower-melting alkanes/esters outside ambient comfort-foam ranges, making NULL-0 shifted until species arrives)."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); no Vevere 2025 melting temperatures appear in packs, lab-notebook, or exposed_structures.tsv, and raw DSC curves remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/dma-storage-modulus"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Cryogenic foam DMA storage modulus"
+symbol = "E'"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+method_axis = "dma"
+registry_key = "storage_modulus"
+unit = "Pa"
+conditions = "DMA temperature sweep across cryogenic-to-ambient window on poured and sprayed rigid PU+PCM foams; frequency, heating rate, deformation mode, and static precompression pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "annex:fchem-rung-meso::cellular"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pu-polym13081255 (Eprime_DMA_Talpha_minus50 / plus50 scaled by rigid foam relative density class prior)"
+null_1_rule = "Linear relative-density rule E'_foam = E'_matrix * (rho_foam / rho_matrix)"
+model_limitations = "Gibson-Ashby closed-cell cellular scaling maps declared matrix storage modulus and relative density to foam storage modulus under the real correspondence assumption (no pneumatic or cryogenic thermal-shock damage terms)."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); zero Vevere 2025 DMA measurements are in the repository and raw DMA curves remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/compressive-stress"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Cryogenic rigid foam compressive strength"
+symbol = "sigma_c"
+target_class = "IndependentEndpoint"
+method_key = "compressive_stress_uniaxial_foam"
+method_axis = "uniaxial_foam"
+registry_key = "unregistered"
+unit = "Pa"
+conditions = "Uniaxial compression at ambient and/or cryogenic temperature for poured and sprayed rigid PU+PCM foams; test standard, temperature, strain rate, and rise-direction orientation pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "NULL-0 lookup"
+model_kind = "null_0_lookup"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (compressive_stress_10pct of rigid PU+PCM foams: 144-193 kPa at ambient)"
+null_1_rule = "Linear relative-density scaling of ambient rigid PU+PCM compressive stress"
+model_limitations = "No foam plastic-collapse or cryogenic yield-strength kernel exists in M0 or staged annex; NULL-0 covers ambient rigid PU+PCM foams only."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); no mechanical stress data from Vevere 2025 are in the repository and raw curves remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/tensile-strength"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Cryogenic rigid foam tensile strength"
+symbol = "sigma_t"
+target_class = "IndependentEndpoint"
+method_key = "tensile_strength_uniaxial_foam"
+method_axis = "uniaxial_foam"
+registry_key = "unregistered"
+unit = "Pa"
+conditions = "Uniaxial tensile break test on poured and sprayed rigid cryogenic PU+PCM foams; test temperature, specimen geometry, and strain rate pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none (fchem-pu-ijms23147904 tensile_strength_break is solid elastomer film, not rigid cryogenic foam)"
+null_1_rule = "none"
+model_limitations = "No brittle-fracture / tensile-strength model for cellular rigid foams exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); zero tensile values from Vevere 2025 are in the repo and raw datasets remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/adhesion-strength"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Cryogenic foam-to-substrate adhesion strength"
+symbol = "sigma_adh"
+target_class = "IndependentEndpoint"
+method_key = "adhesion_strength_substrate_pull"
+method_axis = "substrate_pull"
+registry_key = "unregistered"
+unit = "Pa"
+conditions = "Foam-to-substrate pull/adhesion test for poured and sprayed cryogenic insulation; substrate alloy/preparation, test temperature, and failure mode pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams bonded to test substrate; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "none"
+model_kind = "none"
+null_0_source = "none"
+null_1_rule = "none"
+model_limitations = "No interfacial bond-strength or cryogenic cryo-shock debonding model exists in M0 or staged annex."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); no adhesion values are in the repo and raw adhesion datasets remain unretrieved."
+
+[[entry]]
+entry_id = "vevere-2025/k-iso-8301"
+lead_id = "vevere-2025"
+flagship = "J-A"
+name = "Steady-state thermal conductivity (ISO 8301)"
+symbol = "k"
+target_class = "IndependentEndpoint"
+method_key = "thermal_conductivity_iso8301"
+method_axis = "iso8301"
+registry_key = "unregistered"
+unit = "W/(m*K)"
+conditions = "ISO 8301 steady-state heat-flow-meter measurement on poured and sprayed rigid cryogenic PU+PCM foams; mean plate temperature, delta-T, specimen thickness, and conditioning age pending author reply."
+specimen = "Poured and sprayed rigid cryogenic PU insulation foams with PCM loadings; 1 dependence group (dg-vevere-2025-polym17060729)."
+model = "annex:fchem-rung-meso::conductivity"
+model_kind = "staged_kernel"
+null_0_source = "data/chemdb/fchem-pcm-ma11101896 (thermal_conductivity_kd2pro: 0.036-0.044 W/(m*K)) and data/chemdb/fchem-pcm-polym13121987 (thermal_conductivity_tps: 0.054-0.066 W/(m*K))"
+null_1_rule = "Linear volume-fraction rule-of-mixtures (Wiener series/parallel midpoint) between unloaded rigid foam and PCM filler"
+model_limitations = "Two-phase Hashin-Shtrikman / Maxwell-Eucken bounds in fchem-rung-meso::conductivity bound isotropic conduction contrast from PCM loading; blowing-gas conductivity, poured-vs-sprayed cell anisotropy, and cryogenic temperature shift require explicit phase-conductivity inputs. Submodel stress test only, never J-A room-temperature cooling validation (§34.8)."
+
+[entry.exposure]
+class = "article_metadata_only"
+in_fw50_pack = false
+in_lab_notebook = false
+in_calibration_set = false
+raw_data_retrieved = false
+repo_artifacts = [
+  "data/chemreg/leads/vevere-2025.v1.toml",
+  "docs/delivery/BD-561/REQUEST_DRAFTS.md",
+  "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8",
+]
+pretraining_note = "Article is public CC BY 4.0 (2025); zero ISO 8301 measurements from Vevere 2025 exist in the repository and raw heat-flow files remain unretrieved."

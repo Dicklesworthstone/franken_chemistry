@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://franken-chemistry.local/schemas/fchem.forecast-registration.v1.json",
+  "title": "FrankenChemistry Forecast Registration Body (§10.1 / §10.2 / FW-78.02)",
+  "description": "Canonical JSON shape for pre-data sealed forecasts matching fchem-gym §10.1 ForecastRegistration. All real-valued decimals are encoded as decimal strings; raw JSON floats are forbidden.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "arm",
+    "author",
+    "commitment",
+    "entry_id",
+    "family",
+    "guarantee",
+    "horizon",
+    "missingness",
+    "prediction",
+    "provenance",
+    "resolution",
+    "schema",
+    "scoring_rule",
+    "scoring_target",
+    "threat"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fchem.forecast-registration.v1"
+    },
+    "entry_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arm": {
+      "type": "string",
+      "enum": ["model", "NULL-0", "NULL-1"]
+    },
+    "family": {
+      "type": "string",
+      "minLength": 1
+    },
+    "guarantee": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["admitted", "authority", "grants", "scope", "selection_policy"],
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["RandomFromFrame", "FrozenPolicyPicks"]
+        },
+        "selection_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authority": {
+          "const": "Estimated"
+        },
+        "admitted": {
+          "const": false
+        },
+        "grants": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "prediction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "levels", "repair", "unit", "values"],
+          "properties": {
+            "kind": { "const": "QuantileGrid" },
+            "levels": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "type": "string", "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$" }
+            },
+            "values": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" }
+            },
+            "unit": { "type": "string", "minLength": 1 },
+            "repair": {
+              "type": "string",
+              "enum": ["monotone_isotonic_projection", "strict_refusal_on_crossing"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hi", "kind", "level", "lo", "unit"],
+          "properties": {
+            "kind": { "const": "Interval" },
+            "level": { "type": "string", "pattern": "^0\\.[0-9]+$" },
+            "lo": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" },
+            "hi": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" },
+            "unit": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cdf", "kind", "tails", "unit"],
+          "properties": {
+            "kind": { "const": "Distribution" },
+            "cdf": { "type": "object" },
+            "tails": { "type": "string", "minLength": 1 },
+            "unit": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event", "kind", "probability"],
+          "properties": {
+            "kind": { "const": "Probability" },
+            "event": { "type": "string", "minLength": 1 },
+            "probability": { "type": "string", "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "pairs"],
+          "properties": {
+            "kind": { "const": "PairProbabilities" },
+            "pairs": { "type": "array", "minItems": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "pairs"],
+          "properties": {
+            "kind": { "const": "Ordinal" },
+            "pairs": { "type": "array", "minItems": 1 }
+          }
+        }
+      ]
+    },
+    "scoring_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measurand",
+        "method_key",
+        "observation_law",
+        "scored_distribution",
+        "target_class"
+      ],
+      "properties": {
+        "measurand": {
+          "type": "string",
+          "enum": ["NextObservation", "LatentProperty"]
+        },
+        "method_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observation_law": {
+          "type": ["string", "null"]
+        },
+        "scored_distribution": {
+          "type": "string",
+          "enum": [
+            "ObservablePushforward",
+            "DirectLatentReference",
+            "ErrorCorrectedScore"
+          ]
+        },
+        "target_class": {
+          "type": "string",
+          "enum": ["IndependentEndpoint", "IndirectUnderModel"]
+        }
+      }
+    },
+    "scoring_rule": {
+      "type": "string",
+      "enum": [
+        "WeightedIntervalScore",
+        "WeightedPinballLoss",
+        "CRPS",
+        "IntervalWinklerScore",
+        "BrierScore",
+        "LogScore",
+        "NoneOrdinalDiagnosticOnly"
+      ]
+    },
+    "horizon": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "censoring_rule",
+        "dependence_group_id",
+        "doi",
+        "lead_id",
+        "method_key",
+        "protocol_id",
+        "report_seal",
+        "specimen_nonces",
+        "unit"
+      ],
+      "properties": {
+        "lead_id": { "type": "string", "minLength": 1 },
+        "doi": { "type": "string", "minLength": 1 },
+        "report_seal": { "type": "string", "pattern": "^b3:[0-9a-f]{64}$" },
+        "dependence_group_id": { "type": "string", "minLength": 1 },
+        "method_key": { "type": "string", "minLength": 1 },
+        "unit": { "type": "string", "minLength": 1 },
+        "protocol_id": { "type": "string", "minLength": 1 },
+        "specimen_nonces": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "censoring_rule": { "type": "string", "minLength": 1 }
+      }
+    },
+    "missingness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "excluded_if_author_omits",
+        "mode",
+        "no_population_calibration_promotion",
+        "target_population"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "RestrictedPopulation",
+            "UncappedIpcw",
+            "CappedIpcw",
+            "PartialIdBounds",
+            "ConditionalAscertainment"
+          ]
+        },
+        "target_population": { "type": "string", "minLength": 1 },
+        "excluded_if_author_omits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "no_population_calibration_promotion": { "const": true }
+      }
+    },
+    "threat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exposure_class",
+        "in_calibration_set",
+        "in_fw50_pack",
+        "in_lab_notebook",
+        "pretraining_note",
+        "raw_data_retrieved",
+        "repo_artifacts"
+      ],
+      "properties": {
+        "exposure_class": {
+          "type": "string",
+          "enum": [
+            "none",
+            "article_metadata_only",
+            "synthetic_fixture_and_article_metadata",
+            "corpus_or_pack"
+          ]
+        },
+        "in_fw50_pack": { "type": "boolean" },
+        "in_lab_notebook": { "type": "boolean" },
+        "in_calibration_set": { "type": "boolean" },
+        "raw_data_retrieved": { "type": "boolean" },
+        "repo_artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "pretraining_note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code_rev", "id", "kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["model", "agent", "person"] },
+        "id": { "type": "string", "minLength": 1 },
+        "code_rev": { "type": "string", "minLength": 7 }
+      }
+    },
+    "commitment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "mode",
+        "requests_status_at_forecast",
+        "witness_status"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["PreAccessRegistration", "ExternalTimeWitness", "BlindedHoldout"]
+        },
+        "witness_status": {
+          "type": "string",
+          "enum": ["unwitnessed", "external_timestamp"]
+        },
+        "label": {
+          "const": "Estimated, sealed-scored (unwitnessed)"
+        },
+        "requests_status_at_forecast": {
+          "type": "string",
+          "enum": ["QUEUED", "SENT"]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["execution_channel", "inputs", "inventory_digest"],
+      "properties": {
+        "inventory_digest": { "type": "string", "pattern": "^b3:[0-9a-f]{64}$" },
+        "execution_channel": {
+          "type": "string",
+          "enum": ["python-local", "rch-cargo-test"]
+        },
+        "inputs": { "type": "object" },
+        "rch_job_id": { "type": ["string", "null"] },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}
