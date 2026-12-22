@@ -36,6 +36,8 @@ def recipe(path):
     for slot in data["slot"]:
         name, role = slot["name"], slot["role"]
         grams = None if slot["amount"] == "from_index" else F(slot["amount"])
+        if "eq_weight_nominal" in slot and not isinstance(slot.get("eq_weight"), list):
+            sys.exit(f"{name}: eq_weight_nominal needs a range")
         if role == "water":
             out["water"] += grams / EW_WATER
         elif role == "isocyanate":
@@ -55,14 +57,19 @@ def recipe(path):
                 exact = F(*map(F, slot["eq_weight"].split("/")))
                 spans["equivalent weight"], nominal["equivalent weight"] = [exact, exact], exact
             elif "eq_weight" in slot:
-                spans["equivalent weight"] = [F(v) for v in slot["eq_weight"]]
+                lo, hi = spans["equivalent weight"] = [F(v) for v in slot["eq_weight"]]
+                if "eq_weight_nominal" in slot:
+                    value = slot["eq_weight_nominal"]
+                    if type(value) not in (int, F) or not lo <= value <= hi:
+                        sys.exit(f"{name}: expected a numeric eq_weight_nominal inside the range")
+                    nominal["equivalent weight"] = F(value)
+                elif "target_index" in data:
+                    sys.exit(f"{name}: the index needs a labelled eq_weight_nominal")
             if spans:
                 out["active"][name] = (grams, spans)
                 demand += sum(equivalents(kind, grams, v) for kind, v in nominal.items())
         out["total"] += grams or 0
     if out["nco"] and out["nco"][1] is None:
-        if any(lo != hi for _, s in out["active"].values() for lo, hi in [s.get("equivalent weight", (0, 0))]):
-            sys.exit("an amount from the index needs a nominal, and a ranged equivalent weight has none")
         out["nco"][1] = F(data["target_index"]["value"]) / 100 * (out["water"] + demand) * M_NCO / out["nco"][3]
         out["total"] += out["nco"][1]
     return out
@@ -204,6 +211,8 @@ def witness_ratio(pair, witness):
         lo, hi = pair.spans[key]
         if not lo <= v <= hi:
             raise ValueError(f"{key} = {v} outside [{lo}, {hi}]")
+        if key.endswith(" equivalent weight") and row.get("unit") != "g/eq":
+            raise ValueError(f"{key} needs g/eq")
         point[key] = v
     for key, (lo, hi) in pair.spans.items():
         if key not in point:
@@ -253,6 +262,9 @@ def check(pair, payload, trials=300):
         own = [s[side] for s in seen]
         if [min(own), max(own)] != ranges[side]:
             wrong.append(f"range {'AB'[side]} is not {[min(own), max(own)]}")
+    for x in payload["assays"]:
+        if x["assay"].endswith(" equivalent weight") and x.get("unit") != "g/eq":
+            wrong.append(f"{x['assay']} needs g/eq")
     shown = []
     for w in payload["witnesses"]:
         try:

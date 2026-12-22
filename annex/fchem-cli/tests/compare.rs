@@ -947,10 +947,19 @@ struct Wider {
 }
 
 impl Wider {
-    fn check(&self) {
+    fn check_polyester(self) {
+        self.check("ranged");
+        Self {
+            ranges: polyester_exact_ranges,
+            ..self
+        }
+        .check("exact");
+    }
+
+    fn check(&self, set: &str) {
         const PAIRS: usize = 24;
         let started = Instant::now();
-        let dir = scratch(&format!("wider-{}", self.verb));
+        let dir = scratch(&format!("wider-{}-{set}", self.verb));
         let mut draw = Draw(self.seed);
         let mut seen: BTreeMap<String, usize> = BTreeMap::new();
         let mut cases = String::new();
@@ -992,7 +1001,7 @@ impl Wider {
             bead: "FW-51.11",
             stage: "compare-wider",
             detail: format!(
-                "\"verb\":\"{}\",\"pairs\":{PAIRS},\"verdicts\":{}",
+                "\"verb\":\"{}\",\"set\":\"{set}\",\"pairs\":{PAIRS},\"verdicts\":{}",
                 self.verb,
                 json::string(&format!("{seen:?}"))
             ),
@@ -1006,20 +1015,38 @@ impl Wider {
     }
 }
 
-/// OH number and acid number of a polyester, the exact equivalent weight of an extender, NCO content.
+/// OH and acid numbers, extender equivalent weight, NCO content.
 fn polyester_ranges(draw: &mut Draw) -> Vec<Span> {
-    let weight = tenths(440 + draw.below(20));
+    let weight = 440 + draw.below(20);
     vec![
         some_range(draw, 1080, 60, 60),
         some_range(draw, 5, 10, 20),
-        [weight.clone(), weight],
+        [tenths(weight), tenths(weight + 1)],
         some_range(draw, 215, 5, 8),
     ]
 }
 
+/// Keep the original exact-weight controls with the same seed and draw sequence.
+fn polyester_exact_ranges(draw: &mut Draw) -> Vec<Span> {
+    let mut ranges = polyester_ranges(draw);
+    ranges[2][1] = ranges[2][0].clone();
+    ranges
+}
+
 fn polyester_recipe(draw: &mut Draw, ranges: &[Span]) -> String {
-    let [[oh, oh_hi], [acid, acid_hi], [weight, _], [nco, nco_hi]] = ranges else {
+    let [
+        [oh, oh_hi],
+        [acid, acid_hi],
+        [weight, weight_hi],
+        [nco, nco_hi],
+    ] = ranges
+    else {
         panic!("four ranges")
+    };
+    let ew = if weight == weight_hi {
+        format!("\"{weight}\"")
+    } else {
+        format!("[{weight}, {weight_hi}], eq_weight_nominal = {weight}")
     };
     let (polyester, extender) = (92 + draw.below(6), tenths(45 + draw.below(6)));
     let (water, iso) = (tenths(draw.below(3)), tenths(570 + draw.below(60)));
@@ -1032,7 +1059,7 @@ conversions = "PU-CONV-1"
 target_index = {{ value = "100", count_water = true, count_amines = true, count_acids = true }}
 slot = [
   {{ name = "polyester", role = "polyol", {}, oh_number = [{oh}, {oh_hi}], oh_number_nominal = {oh}, acid_number = [{acid}, {acid_hi}], acid_number_nominal = {acid}, amount = "{polyester}" }},
-  {{ name = "extender", role = "extender", {}, eq_weight = "{weight}", amount = "{extender}" }},
+  {{ name = "extender", role = "extender", {}, eq_weight = {ew}, amount = "{extender}" }},
   {{ name = "water", role = "water", amount = "{water}" }},
   {{ name = "iso", role = "isocyanate", {}, nco_pct = [{nco}, {nco_hi}], nominal = {nco}, amount = "{iso}" }},
 ]
@@ -1041,11 +1068,11 @@ slot = [
     )
 }
 
-/// `fchem-formulation` needs a nominal for a target index, and the file format has none for this range.
+/// A range by itself cannot supply the nominal needed by the index.
 #[test]
-fn a_ranged_equivalent_weight_is_refused() {
+fn an_unlabelled_equivalent_weight_range_is_refused() {
     let mut draw = Draw(1);
-    let ranges = polyester_ranges(&mut draw);
+    let ranges = polyester_exact_ranges(&mut draw);
     let exact = polyester_recipe(&mut draw, &ranges);
     let (from, to) = (format!("\"{}\", amount", ranges[2][0]), "[44, 46], amount");
     assert_eq!(exact.matches(&from).count(), 1, "{exact}");
@@ -1060,6 +1087,53 @@ fn a_ranged_equivalent_weight_is_refused() {
 }
 
 #[test]
+fn a_labelled_range_doses_at_the_nominal_and_compares_at_both_ends() {
+    const EXTENDER: &str = r#"schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = { value = "100", count_water = true, count_amines = true }
+slot = [
+  { name = "extender", role = "extender", smiles = "OCCCCO", eq_weight = [44, 46], eq_weight_nominal = 44.25, amount = "44.25" },
+  { name = "water", role = "water", amount = "0" },
+  { name = "iso", role = "isocyanate", smiles = "O=C=NCCCCCCN=C=O", nco_pct = [42.017, 42.017], nominal = 42.017, amount = "from_index" },
+]
+"#;
+    let path = scratch("weight-labelled").join("labelled.toml");
+    std::fs::write(&path, EXTENDER).unwrap();
+    let path = path.to_str().unwrap();
+    let mut cases = String::new();
+    for shared in [false, true] {
+        let mut args = vec!["compare", "index", path, path];
+        if shared {
+            args.extend(["--shared", "extender"]);
+        }
+        let out = Command::new(env!("CARGO_BIN_EXE_fchem"))
+            .args(&args)
+            .output()
+            .unwrap();
+        let line = String::from_utf8(out.stdout).unwrap();
+        assert!(out.status.success(), "{line}");
+        let e = parsed(&line);
+        // 44.25 g at the nominal needs exactly 100 g isocyanate. At that
+        // fixed dose the index is 100 * EW / 44.25 for either lot.
+        assert_eq!(text(&e, "payload.ranges.A.exact_lo"), "17600/177");
+        assert_eq!(text(&e, "payload.ranges.A.exact_hi"), "18400/177");
+        let lots: &[&str] = if shared {
+            assert_eq!(ratio(&e), ["1", "1"]);
+            &["extender"]
+        } else {
+            assert_eq!(ratio(&e), ["22/23", "23/22"]);
+            assert_eq!(text(&e, "payload.assays.0.unit"), "g/eq");
+            &[]
+        };
+        cases.push_str(&case_line(path, path, lots, "", line.trim_end()));
+    }
+    let (ok, said) = oracle(&cases);
+    assert!(ok && said.contains("ok: 2 comparisons"), "{said}");
+}
+
+#[test]
 fn index_with_acids_and_an_equivalent_weight() {
     Wider {
         verb: "index",
@@ -1070,7 +1144,7 @@ fn index_with_acids_and_an_equivalent_weight() {
         ranges: polyester_ranges,
         recipe: polyester_recipe,
     }
-    .check();
+    .check_polyester();
 }
 
 #[test]
@@ -1093,7 +1167,7 @@ fn gel_over_ranges_and_shared_lots() {
         ranges: polyester_ranges,
         recipe: polyester_recipe,
     }
-    .check();
+    .check_polyester();
 }
 
 /// Random mixtures near both edges of gelling. The search looks at every corner, so it checks refusals and answers alike.
@@ -1215,7 +1289,7 @@ core_mass_fraction_nominal = {lo}
             )
         },
     }
-    .check();
+    .check("capsules");
 }
 
 /// 42 g in both batches, and B's isocyanate is at the bottom of A's range. There the two tie.

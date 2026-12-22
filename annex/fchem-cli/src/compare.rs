@@ -101,7 +101,7 @@ impl Kind {
         match self {
             Self::Nco => "mass percent",
             Self::Oh | Self::Acid => "mg KOH/g",
-            Self::EqWeight => "g/mol",
+            Self::EqWeight => "g/eq",
             Self::CapsuleHeat => "J/g of capsules",
             Self::CoreHeat => "J/g of core",
             Self::CoreFraction => "g of core per g of capsules",

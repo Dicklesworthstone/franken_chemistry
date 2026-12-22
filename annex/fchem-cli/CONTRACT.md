@@ -46,7 +46,9 @@ the stated ranges.
 - Also refused: index and gel comparisons of files on different entry bases or that differ on counting acids; a shared
   slot that names two ingredients, states different quantities or has two functionalities; a missing functionality or heat
   of melting; and a heat given as one number without a range.
-- A range of equivalent weights is refused by `fchem-formulation`, which needs a nominal that the file format cannot give.
+- For `eq_weight = [44, 46]` in g/eq, an index target needs a labelled value such as `eq_weight_nominal = 44.25`.
+  The compiler fixes the dose at that value. The comparison retains the whole interval. A quoted exact value such as
+  `eq_weight = "177/4"` needs no label. An unlabelled range cannot supply the dose.
 - Not covered: weighing error, the error of a real assay, and sol fraction. `fchem-rung-network` bounds the sol fraction
   at one composition, not over a range of compositions, so a verdict on it would not be proved.
 
@@ -96,8 +98,9 @@ These print with `"proposed": true`:
 - `tests/compare.rs` checks `compare` against hand arithmetic and against `docs/delivery/FW-51/compare_oracle.py`, a
   brute-force search that shares no code with fchem. 2,000 seeded recipe pairs go through both. The same pairs must give
   the reverse answer when swapped, a narrower answer when a lot is shared or a range shrinks, and `equal` for a recipe
-  against itself. Another 72 pairs cover `gel`, acid numbers, exact equivalent weights and two kinds of capsule. The
-  search must reject planted errors, such as separate lots counted as one.
+  against itself. A further 120 pairs cover index and gel with acids and exact or ranged equivalent weights, plus
+  two kinds of capsule. Another 200 mixtures test when no gel point can be reported. The search rejects separate
+  lots counted as one, duplicate readings and witnesses outside the declared ranges, even if their ratio is correct.
 
 The first two show that the wrapper passes inputs and records through faithfully. They say nothing about whether a model
 describes a real material.
