@@ -8,6 +8,9 @@
 `run` takes each gate's planted and honest tests from the registry `fchem-liveness` prints, runs exactly those tests
 under strace, and lets `fchem-liveness` judge the captures. Split the gates over several runs to stay under an hour.
 It also stores the SHA-256 of every file a gate declares, because the tree it is given can hold uncommitted edits.
+It times every `cargo test` (FW-75.01): each finished command adds a line to `DIR/timing.jsonl` at once, so a run that is
+cut off still leaves its times. Set FCHEM_SUBMITTED_AT (RFC 3339, UTC) when submitting the job; a run on a worker cannot
+see how long it queued. `gate_wall_s` includes compiling, so the first gate of a crate carries most of the build.
 `record` writes `docs/delivery/BD-063/receipts/<gate>.json` and the gate's `gate_evidence` row, but only for a gate
 whose every arm is live, whose traces are complete, and which read nothing outside its entry in
 `registries/gate_inputs.toml`. The declared files must have been the revision's own, byte for byte. Digests come from
@@ -34,12 +37,15 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RECEIPTS = "docs/delivery/BD-063/receipts"
 CLAIMS = "fchem-claims.json"
 BUNDLE = "G-RUNG-01"
+SCHEMA = "fchem-gate-activation-v2"  # v2 adds times to v1; `record` reads both
+READABLE = {"fchem-gate-activation-v1", SCHEMA}
 # What a test in a crate that tests other crates exercises. A test elsewhere exercises its own crate.
 SHARED = {
     "fchem-admit/tests/g_id_92.rs::g_id_92_no_batch_value_planted_renderings_fail": "formulation",
@@ -258,7 +264,67 @@ def other_bytes(seen: dict[str, str], own: dict[str, str], covers) -> list[str]:
     return sorted(p for p in seen.keys() | own.keys() if covers(p) and seen.get(p) != own.get(p))
 
 
+def utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def timed(cmd: list[str], cwd: pathlib.Path = ROOT, env: dict | None = None) -> tuple[subprocess.CompletedProcess, dict]:
+    """Run a cargo command and time it. `build_s` is what cargo itself reports for compiling, or None."""
+    started, t0 = utc_now(), time.monotonic()
+    p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    wall = round(time.monotonic() - t0, 3)
+    built = re.search(r"^\s*Finished .* in (?:(\d+)m )?([\d.]+)s$", p.stdout, re.M)
+    return p, {"started_at": started, "ended_at": utc_now(), "wall_s": wall, "exit": p.returncode,
+               "build_s": round(int(built[1] or 0) * 60 + float(built[2]), 3) if built else None,
+               "argv_sha256": hashlib.sha256("\0".join(cmd).encode()).hexdigest()}
+
+
+def queue_wait(submitted: str | None, started: str) -> dict:
+    """Seconds from submitting the job to the start of the run on the worker, which includes copying the tree."""
+    if not submitted:
+        return {"queue_wait_s": None, "queue_wait_reason": "FCHEM_SUBMITTED_AT was not set"}
+    at = lambda s: datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    wait = round((at(started) - at(submitted)).total_seconds(), 3)
+    if wait < 0:
+        return {"queue_wait_s": None, "queue_wait_reason": f"the clocks disagree by at least {-wait} s"}
+    return {"queue_wait_s": wait, "queue_wait_reason": None}
+
+
+def refresh_time(gates: dict[str, dict]) -> dict:
+    """p, the time to run these gates: one after another, and at best with every gate on its own worker."""
+    walls = [g["gate_wall_s"] for g in gates.values()]
+    return {"p_serial_s": round(sum(walls), 3), "p_parallel_lower_s": max(walls, default=0.0)}
+
+
+def bad_times(gates: dict[str, dict], timing: dict, node: str) -> list[str]:
+    """What is wrong with the times. A worker's name must not appear in them."""
+    bad = []
+    for gate, g in gates.items():
+        for t in g["commands"]:
+            if not t["wall_s"] >= 0 or (t["build_s"] is not None and not t["build_s"] >= 0):
+                bad.append(f"{gate}: a negative time")
+        if g["gate_wall_s"] != round(sum(t["wall_s"] for t in g["commands"]), 3):
+            bad.append(f"{gate}: gate_wall_s is not the sum of its commands")
+    if timing["p_parallel_lower_s"] > timing["p_serial_s"]:
+        bad.append("p_parallel_lower_s exceeds p_serial_s")
+    text = json.dumps([timing, [g["commands"] for g in gates.values()]])
+    if re.search(r'"\w*(?:host|node|worker)\w*":', text) or (node and re.search(rf"\b{re.escape(node)}\b", text)):
+        bad.append("a worker is named")
+    return bad
+
+
+def timing_line(gate: str, crate: str, rev: str, run_id: str, t: dict) -> str:
+    """One log line of plan section 56.0 for one timed command."""
+    return json.dumps({
+        "ts": t["started_at"], "run": run_id, "bead": "BD-063.11", "journey": None, "stage": f"FW-75.01/timing/{gate}",
+        "crate": crate, "git_rev": rev, "inputs": [], "outcome": "FAIL" if t["exit"] else "PASS", "refusal": None,
+        "colour": None, "grants": [], "policy": None, "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 2},
+        "elapsed_ms": round(t["wall_s"] * 1000), "detail": {"fw_bead": "FW-75.01", **t},
+    }) + "\n"
+
+
 def run(out: pathlib.Path, only: list[str]) -> int:
+    began = utc_now()
     rev = os.environ.get("FCHEM_GIT_REV", "")
     if not re.fullmatch(r"[0-9a-f]{40}", rev) or sys.platform != "linux":
         sys.exit("run needs FCHEM_GIT_REV (40 lowercase hex) and a Linux host")
@@ -280,6 +346,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     if any(empty_home.iterdir()):
         sys.exit(f"{empty_home} is not empty")
     gates, captures, before = {}, [], declared_files(ROOT)
+    run_id = f"gate-refresh-{rev[:12]}-{began}"
     for gate in sorted(wanted):
         by_crate: dict[str, tuple[set[str], set[str]]] = {}
         for t in {t for a in arms[gate] for t in a["tests"]}:
@@ -287,7 +354,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             flags, names = by_crate.setdefault(crate, (set(), set()))
             flags.add(flag)
             names.add(name)
-        reads, outside, problems = set(), set(), []
+        reads, outside, problems, commands = set(), set(), [], []
         for crate, (flags, names) in sorted(by_crate.items()):
             traces = scratch / gate / crate
             traces.mkdir(parents=True, exist_ok=True)
@@ -299,7 +366,10 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             env = {**os.environ, "FCHEM_TEST_HOME": str(empty_home), "CARGO_HOME": homes[0], "RUSTUP_HOME": homes[1],
                    "FCHEM_TRACE_DIR": str(traces),
                    RUNNER: f"{sys.executable} -I {pathlib.Path(__file__).resolve()} trace-one"}
-            p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            p, times = timed(cmd, cwd=ROOT, env=env)
+            commands.append({"crate": crate, **times})
+            with open(out / "timing.jsonl", "a", encoding="utf-8") as f:
+                f.write(timing_line(gate, crate, rev, run_id, times))
             capture = out / f"{gate}.{crate}.txt"
             capture.write_text(p.stdout, encoding="utf-8")
             captures.append(capture)
@@ -321,8 +391,10 @@ def run(out: pathlib.Path, only: list[str]) -> int:
                     continue
                 reads.update(found["reads"])
                 outside.update(found["outside"])
-        gates[gate] = {"arms": arms[gate], "reads": sorted(reads), "outside": sorted(outside), "problems": problems}
-        print(f"{gate}: {len(reads)} repository paths read, {len(outside)} outside, {problems or 'no problems'}", flush=True)
+        gates[gate] = {"arms": arms[gate], "reads": sorted(reads), "outside": sorted(outside), "problems": problems,
+                       "commands": commands, "gate_wall_s": round(sum(t["wall_s"] for t in commands), 3)}
+        print(f"{gate}: {len(reads)} repository paths read, {len(outside)} outside, {problems or 'no problems'}, "
+              f"{gates[gate]['gate_wall_s']:.0f} s", flush=True)
     log = liveness(captures)
     (out / "liveness.jsonl").write_text("\n".join(log) + "\n", encoding="utf-8")
     for r in map(json.loads, log):
@@ -332,10 +404,16 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     env = {"isa": os.uname().machine, "host_class": "rch-linux"}
     after = declared_files(ROOT)
     files = {p: before[p] if before.get(p) == after.get(p) else "changed during the run" for p in before.keys() | after.keys()}
-    doc = {"schema": "fchem-gate-activation-v1", "revision": rev, "date": datetime.date.today().isoformat(), "env": env,
-           "files": files, "gates": gates}
+    timing = {**refresh_time(gates), **queue_wait(os.environ.get("FCHEM_SUBMITTED_AT"), began)}
+    if bad := bad_times(gates, timing, os.uname().nodename):  # the evidence stays valid without its times
+        timing = {"not_recorded": bad}
+        for g in gates.values():
+            del g["commands"], g["gate_wall_s"]
+    doc = {"schema": SCHEMA, "revision": rev, "date": datetime.date.today().isoformat(), "env": env, "files": files,
+           "gates": gates, "timing": timing}
     (out / "activation.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     live = sum(g.get("state") == "live" for g in gates.values())
+    print(f"times: {json.dumps(timing)}")
     print(f"{live} of {len(gates)} gates live at {rev}")
     return 0 if live == len(gates) else 1
 
@@ -358,6 +436,8 @@ def why_not(gate: dict, covers) -> str | None:
 
 def merge(docs: list[dict]) -> dict:
     """One activation from several `run --gate` parts: same revision and environment, no gate in two of them."""
+    if docs[0]["schema"] not in READABLE:
+        sys.exit(f"cannot read an activation of schema {docs[0]['schema']}")
     for d in docs[1:]:
         if any(d[k] != docs[0][k] for k in ("schema", "revision", "env")):
             sys.exit("the activations differ in schema, revision or environment")
@@ -558,14 +638,49 @@ def self_test() -> int:
         failures.append(f"an empty dependency file: got {compiled_from('', '/w')!r}")
     except TraceError:
         pass
-    part = lambda gate, **kw: {"schema": "s", "revision": "r", "env": {}, "date": "d", "files": {}, "gates": {gate: {"state": "live"}}, **kw}
+    part = lambda gate, **kw: {"schema": "fchem-gate-activation-v1", "revision": "r", "env": {}, "date": "d", "files": {}, "gates": {gate: {"state": "live"}}, **kw}
     check("two parts", sorted(merge([part("A"), part("B", date="e", files={"x": "1"})])["gates"].items()),
           [("A", {"state": "live", "date": "d", "files": {}}), ("B", {"state": "live", "date": "e", "files": {"x": "1"}})])
-    for name, second in [("the same gate twice", part("A")), ("two revisions", part("B", revision="q")), ("two hosts", part("B", env={"isa": "x"}))]:
+    for name, second in [("the same gate twice", part("A")), ("two revisions", part("B", revision="q")), ("two hosts", part("B", env={"isa": "x"})),
+                         ("two schemas", part("B", schema=SCHEMA))]:
         try:
             failures.append(f"{name}: merged into {merge([part('A'), second])!r}")
         except SystemExit:
             pass
+    check("a part with times", list(merge([part("A", schema=SCHEMA)])["gates"]), ["A"])
+    try:
+        failures.append(f"an unknown schema: read as {merge([part('A', schema='fchem-gate-activation-v3')])!r}")
+    except SystemExit:
+        pass
+
+    # Times: real commands first, then each planted defect.
+    ok, quick = timed(["sh", "-c", "echo '    Finished `test` profile [unoptimized] target(s) in 1m 02s'"])
+    _, slow = timed(["sh", "-c", "sleep 0.2; exit 3"])
+    check("a timed command", (ok.returncode, quick["exit"], quick["build_s"], slow["exit"], slow["build_s"]), (0, 0, 62.0, 3, None))
+    check("the slower command took longer", 0 <= quick["wall_s"] and 0.2 <= slow["wall_s"], True)
+    check("the clock runs forward", slow["started_at"] <= slow["ended_at"], True)
+    gate = lambda *ts: {"commands": [dict(t) for t in ts], "gate_wall_s": round(sum(t["wall_s"] for t in ts), 3)}
+    two = {"G-1": gate(quick, slow), "G-2": gate(slow)}
+    p = refresh_time(two)
+    check("honest times", bad_times(two, p, "w7"), [])
+    check("p is the sum, and at least the longest gate",
+          (p["p_serial_s"], p["p_parallel_lower_s"]), (round(quick["wall_s"] + 2 * slow["wall_s"], 3), two["G-1"]["gate_wall_s"]))
+    check("no gates", bad_times({}, refresh_time({}), "w7"), [])
+    for name, wrong, needle in [
+        ("a negative time", {"G-1": gate({**quick, "wall_s": -1.0})}, "negative"),
+        ("a time that is not a number", {"G-1": gate({**quick, "wall_s": float("nan")})}, "negative"),
+        ("a wrong sum", {"G-1": {**gate(quick), "gate_wall_s": 9.0}}, "not the sum"),
+        ("a hostname field", {"G-1": gate({**quick, "hostname": "x"})}, "a worker is named"),
+        ("a hostname in a value", {"G-1": gate({**quick, "crate": "ran on w7"})}, "a worker is named"),
+    ]:
+        if not any(needle in b for b in bad_times(wrong, refresh_time(wrong), "w7")):
+            failures.append(f"{name}: accepted")
+    check("longest above the sum", bad_times({}, {"p_serial_s": 1.0, "p_parallel_lower_s": 2.0}, ""), ["p_parallel_lower_s exceeds p_serial_s"])
+    check("a queue wait", queue_wait("2026-12-22T07:00:00Z", "2026-12-22T07:10:00.500Z"), {"queue_wait_s": 600.5, "queue_wait_reason": None})
+    check("no submit time", queue_wait(None, "2026-12-22T07:00:00Z")["queue_wait_s"], None)
+    check("clocks that disagree", queue_wait("2026-12-22T07:00:09Z", "2026-12-22T07:00:00Z")["queue_wait_s"], None)
+    line = json.loads(timing_line("G-1", "fchem-a", "0" * 40, "r", slow))
+    check("a log line", (line["outcome"], line["elapsed_ms"], line["stage"]), ("FAIL", round(slow["wall_s"] * 1000), "FW-75.01/timing/G-1"))
 
     # The shared checkout holds other people's edits, and hooks write into its crate directories.
     with tempfile.TemporaryDirectory() as tmp:
