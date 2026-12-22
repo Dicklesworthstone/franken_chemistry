@@ -73,6 +73,9 @@ pub const BUNDLE_DOMAIN_TAG: &str = "fchem-vv/journey-spec/fchem.journey.v1";
 pub const RECEIPT_PREFIX: &str = "fchem-journey-receipt ";
 /// The `[[test]]` target in [`JOURNEY_TARGET_CRATE`].
 pub const TARGET_TEST: &str = "journeys";
+/// The one test of [`TARGET_TEST`] a run executes. The target also replays the committed receipts, and that needs a
+/// receipt for the current journey files: a run must not wait for the receipt it is there to write.
+pub const TARGET_CASE: &str = "journey_target";
 /// The bundle travels as hex in one environment string; Linux caps one at 128 KiB (`MAX_ARG_STRLEN`).
 pub const MAX_BUNDLE_HEX: usize = 120 * 1024;
 /// The ledger directory of registered invalidation events, under the out root (`fchem_vv` `EventRegister::load_dir`).
@@ -970,6 +973,8 @@ fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, Stri
             "--test",
             TARGET_TEST,
             "--",
+            "--exact",
+            TARGET_CASE,
             "--nocapture",
             "--test-threads=1",
         ])
