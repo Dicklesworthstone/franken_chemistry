@@ -111,6 +111,11 @@ fn bd_560_04_unit_shared_dependence_group_counts_once_and_refuses_split_group() 
     verify_derived_shares_group(&nu_e, &e_prime).expect("same group passes");
     assert_eq!(count_evidence_units(&[&e_prime, &nu_e]), 1);
 
+    // A fitted parameter cannot be scored as an observation, so its own group adds no evidence unit.
+    let fitted = make_audit("prony-spectrum", TargetClass::FittedParameter, grp_other, vec![ev], None).unwrap();
+    assert_eq!(count_evidence_units(&[&fitted]), 0);
+    assert_eq!(count_evidence_units(&[&e_prime, &nu_e, &fitted]), 1);
+
     // Recording nu_e in a different DependenceGroupId from its observed E' refuses both at construction
     // (when derived_from_group is declared) and at verify_derived_shares_group.
     assert!(

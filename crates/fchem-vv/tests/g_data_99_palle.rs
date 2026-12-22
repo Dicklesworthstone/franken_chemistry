@@ -258,14 +258,36 @@ fn g_data_99_palle_honest_refuses_tautology_and_accepts_conditional_nu_e() {
 fn g_data_99_palle_planted_two_unit_count_fails() {
     let started = Instant::now();
     let (e_prime, _sol, nu_e) = palle_ratio_audits(1, false);
-    // Planted defect: counting nu_e and E' of the same specimens as two independent evidence units.
-    let honest_count = count_evidence_units(&[&e_prime, &nu_e]);
-    let planted_two_unit_count = 2usize;
-    assert_ne!(
-        honest_count, planted_two_unit_count,
+    // Planted defect: nu_e recorded in a group of its own, so it and E' of the same specimens count as two
+    // independent evidence units.
+    let own_group = DependenceGroupId::from_full_bytes(id32(11, 0xB0));
+    let planted = |derived_from| {
+        TargetAudit::new(
+            nu_e.target_id.clone(),
+            nu_e.target_class.clone(),
+            nu_e.root.clone(),
+            Some(own_group),
+            nu_e.events.clone(),
+            false,
+            nu_e.nodes.clone(),
+            nu_e.edges.clone(),
+            derived_from,
+        )
+    };
+    let split = planted(None).unwrap();
+    assert_eq!(count_evidence_units(&[&e_prime, &split]), 2, "the plant must really give two units");
+    // Both guards catch it: the check against the observed endpoint, and construction once the origin is declared.
+    assert!(
+        verify_derived_shares_group(&split, &e_prime).is_err(),
         "planted defect not detected (CGR-06): nu_e and E' counted as two evidence units"
     );
-    assert_eq!(honest_count, 1);
+    assert!(
+        planted(Some(e_prime.dependence_group)).is_err(),
+        "planted defect not detected (CGR-06): a derived target was recorded outside its endpoint's group"
+    );
+    // The honest record counts once.
+    verify_derived_shares_group(&nu_e, &e_prime).expect("nu_e and E' share one group");
+    assert_eq!(count_evidence_units(&[&e_prime, &nu_e]), 1);
 
     let mut line = LogLine::check("BD-560.06", "palle-2023", started);
     line.inputs

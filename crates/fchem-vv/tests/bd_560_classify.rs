@@ -265,6 +265,156 @@ fn bd_560_02_unit_per_class_and_five_graph_cases() {
     assert!(line.render().is_ok());
 }
 
+/// The disconnected fixture plus extra nodes and `from -> to` edges.
+fn wired(extra: &[(&str, AuditNodeRole)], links: &[(&str, &str, AuditEdgeKind)]) -> TargetAudit {
+    let base = make_graph_case(4);
+    let mut nodes = base.nodes.clone();
+    nodes.extend(extra.iter().map(|(id, role)| AuditNode {
+        id: (*id).to_owned(),
+        role: role.clone(),
+    }));
+    let edges = links
+        .iter()
+        .map(|&(from, to, kind)| AuditEdge {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            kind,
+        })
+        .collect();
+    TargetAudit::new(
+        base.target_id.clone(),
+        base.target_class.clone(),
+        base.root.clone(),
+        Some(base.dependence_group),
+        base.events.clone(),
+        false,
+        nodes,
+        edges,
+        None,
+    )
+    .expect("fixture builds")
+}
+
+fn raw() -> AuditNodeRole {
+    AuditNodeRole::RawChannel {
+        label: "dma-force-channel".to_owned(),
+    }
+}
+
+fn fit() -> AuditNodeRole {
+    AuditNodeRole::FittedOrAssumedInput {
+        label: "fitted-coefficient".to_owned(),
+    }
+}
+
+fn temperature() -> AuditNodeRole {
+    AuditNodeRole::ExogenousCondition {
+        label: "T=400K".to_owned(),
+        source: Some(UncertaintySourceId::new("thermometer:dma-400k").unwrap()),
+    }
+}
+
+#[test]
+fn bd_560_02_every_path_from_target_data_into_the_provider_refuses() {
+    use AuditEdgeKind::{ConditionsProvider, ConditionsTarget, ConsumedInProviderFit, DerivesTarget, Feeds};
+    let started = Instant::now();
+    let circular = [
+        (
+            "target reaches the provider through a fit over Feeds edges",
+            wired(&[("fit", fit())], &[("target", "fit", Feeds), ("fit", "provider", Feeds)]),
+            SharedNodeKind::TrainTestLeakage,
+        ),
+        (
+            "target feeds the provider directly",
+            wired(&[], &[("target", "provider", Feeds)]),
+            SharedNodeKind::TrainTestLeakage,
+        ),
+        (
+            "the target's raw channel is consumed in the provider's fit",
+            wired(
+                &[("raw", raw()), ("fit", fit())],
+                &[
+                    ("raw", "target", Feeds),
+                    ("raw", "fit", ConsumedInProviderFit),
+                    ("fit", "provider", Feeds),
+                ],
+            ),
+            SharedNodeKind::TrainTestLeakage,
+        ),
+        (
+            "the target's raw channel reaches a fitted input over Feeds edges",
+            wired(
+                &[("raw", raw()), ("fit", fit())],
+                &[("raw", "target", Feeds), ("raw", "fit", Feeds), ("fit", "provider", Feeds)],
+            ),
+            SharedNodeKind::TrainTestLeakage,
+        ),
+        (
+            "the target was derived with the provider itself",
+            wired(&[], &[("provider", "target", DerivesTarget)]),
+            SharedNodeKind::Tautology,
+        ),
+    ];
+    for (what, audit, kind) in &circular {
+        let report = classify_target(audit);
+        assert_eq!(
+            report.may_validate,
+            ValidationScope::RefusedCircular(vec![*kind]),
+            "{what}: {report:?}"
+        );
+    }
+
+    // Permitted: shared measurement without a fit, a shared condition the fit also used, and a channel that is not
+    // the target's (PD-441: an intersection of inputs alone never refuses).
+    let permitted = [
+        (
+            "both read one raw channel, no fit",
+            wired(
+                &[("raw", raw())],
+                &[("raw", "target", Feeds), ("raw", "provider", ConditionsProvider)],
+            ),
+            vec![SharedNodeKind::CommonMeasurementError],
+        ),
+        (
+            "the shared thermometer's channel also conditions the provider's fit",
+            wired(
+                &[("raw-t", raw()), ("exo-t", temperature()), ("fit", fit())],
+                &[
+                    ("raw-t", "exo-t", Feeds),
+                    ("exo-t", "target", ConditionsTarget),
+                    ("exo-t", "fit", ConsumedInProviderFit),
+                    ("fit", "provider", Feeds),
+                ],
+            ),
+            vec![SharedNodeKind::SharedExogenousCondition, SharedNodeKind::CommonMeasurementError],
+        ),
+        (
+            "the provider was fitted to another channel",
+            wired(
+                &[("raw", raw()), ("raw-other", raw()), ("fit", fit())],
+                &[
+                    ("raw", "target", Feeds),
+                    ("raw-other", "fit", ConsumedInProviderFit),
+                    ("fit", "provider", Feeds),
+                ],
+            ),
+            vec![],
+        ),
+    ];
+    for (what, audit, kinds) in &permitted {
+        let report = classify_target(audit);
+        assert_eq!(report.may_validate, ValidationScope::EndpointPrediction, "{what}: {report:?}");
+        let got: Vec<SharedNodeKind> = report.shared_nodes.iter().map(|s| s.kind).collect();
+        assert_eq!(&got, kinds, "{what}");
+    }
+
+    let mut line = LogLine::check("BD-560.02", "classify-target-data-paths", started);
+    for (i, (_, audit, _)) in circular.iter().enumerate() {
+        line.inputs.push((format!("circular_{i}"), b3(audit.encode().as_bytes())));
+    }
+    assert!(line.render().is_ok());
+}
+
 #[test]
 fn bd_560_02_metamorphics_unrelated_node_and_node_renaming_256_cases_each() {
     const CASES: usize = 256;

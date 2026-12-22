@@ -209,6 +209,53 @@ fn bd_560_01_unit_four_classes_four_shared_kinds_evaluated_ref_and_omissions_fai
 }
 
 #[test]
+fn bd_560_01_decode_refuses_a_missing_or_repeated_row() {
+    let started = Instant::now();
+    let latent = TargetAudit::new(
+        "nu-e-deconvolved",
+        TargetClass::IndirectUnderModel {
+            equation: "E_prime = 3 nu_e R T".to_owned(),
+            assumptions: vec!["affine-rubber".to_owned()],
+        },
+        reported_root(20),
+        Some(DependenceGroupId::from_full_bytes(id32(20, 9))),
+        vec![PhysicalMeasurementEventId::from_full_bytes(id32(20, 1))],
+        true,
+        base_nodes(),
+        vec![],
+        None,
+    )
+    .unwrap();
+    let text = latent.encode();
+    assert_eq!(TargetAudit::decode(&text).unwrap(), latent);
+
+    // Without its latent_step row the target would read as an ordinary observation.
+    let without: String = text.split_inclusive('\n').filter(|l| !l.starts_with("latent_step\t")).collect();
+    assert_eq!(without.lines().count() + 1, text.lines().count());
+    let err = TargetAudit::decode(&without).expect_err("a missing latent_step row must refuse");
+    assert!(err.reason.contains("latent_step"), "{err}");
+
+    // A second latent_step row must not override the first one, wherever it stands.
+    for changed in [
+        format!("{text}latent_step\t0\n"),
+        text.replace("latent_step\t1\n", "latent_step\t1\nlatent_step\t0\n"),
+        text.replace("latent_step\t1\n", "latent_step\t0\nlatent_step\t1\n"),
+    ] {
+        assert!(TargetAudit::decode(&changed).is_err(), "accepted:\n{changed}");
+    }
+    // The same holds for every other row, and for blank lines.
+    for row in text.split_inclusive('\n').skip(1) {
+        let repeated = format!("{text}{row}");
+        assert!(TargetAudit::decode(&repeated).is_err(), "accepted a repeated row `{row}`");
+    }
+    assert!(TargetAudit::decode(&format!("{text}\n")).is_err());
+
+    let mut line = LogLine::check("BD-560.01", "decode-refuses-changed-rows", started);
+    line.inputs.push(("fixture".into(), b3(text.as_bytes())));
+    assert!(line.render().is_ok());
+}
+
+#[test]
 fn bd_560_01_property_roundtrip_256_seeded_graphs() {
     const CASES: usize = 256;
     let started = Instant::now();

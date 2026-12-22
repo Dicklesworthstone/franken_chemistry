@@ -33,8 +33,11 @@ pub const CODE_CIRCULAR_TARGET: &str = "FCHEM-DATA-CIRCULAR-TARGET";
 /// Canonical §29.6 refusal code for M1 `FittedParameter` / `LatentStateInference` scoring attempts (ED-10).
 pub const CODE_SCORING_TARGET: &str = "FCHEM-GYM-SCORING-TARGET";
 
-/// Canonical §29.6 refusal code when an anchor chain carries a `LatentStateInference` step (INV-CLM-13).
+/// Canonical §29.6 refusal code when an anchor chain has no steps or carries a `LatentStateInference` step (INV-CLM-13).
 pub const CODE_MISSING_ANCHOR: &str = "FCHEM-CLM-MISSING-ANCHOR";
+
+/// Canonical §29.6 refusal code when an anchor chain carries a fit or forward-prediction step (A8, §7.2).
+pub const CODE_SYNTHETIC_PROVENANCE: &str = "FCHEM-CLM-SYNTHETIC-PROVENANCE";
 
 /// Exact 2019 SI molar gas constant `R = N_A * k_B` in `J / (mol * K)`.
 pub const GAS_CONSTANT_R_J_MOL_K: f64 = 8.314_462_618;
@@ -731,7 +734,7 @@ impl TargetAudit {
         let mut root = None;
         let mut dep_group = None;
         let mut derived_from = None;
-        let mut latent_step = false;
+        let mut latent_step = None;
         let mut events = Vec::new();
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
@@ -785,8 +788,8 @@ impl TargetAudit {
                 }
                 ["latent_step", flag] => {
                     latent_step = match *flag {
-                        "1" => true,
-                        "0" => false,
+                        "1" => Some(true),
+                        "0" => Some(false),
                         other => {
                             return Err(TargetAuditRefusal::structural(
                                 format!("invalid latent_step `{other}`"),
@@ -896,7 +899,13 @@ impl TargetAudit {
         let root = root.ok_or_else(|| {
             TargetAuditRefusal::structural("missing root", "supply TargetRoot")
         })?;
-        Self::new(
+        let latent_step = latent_step.ok_or_else(|| {
+            TargetAuditRefusal::structural(
+                "missing latent_step",
+                "state latent_step as 0 or 1; a latent target cannot be scored as an observation",
+            )
+        })?;
+        let audit = Self::new(
             target_id,
             target_class,
             root,
@@ -906,7 +915,15 @@ impl TargetAudit {
             nodes,
             edges,
             derived_from,
-        )
+        )?;
+        // A repeated row would otherwise let its last copy win.
+        if audit.encode() != raw {
+            return Err(TargetAuditRefusal::structural(
+                "TargetAudit text is not canonical: a row is repeated, out of order or malformed",
+                "supply the exact bytes TargetAudit::encode writes",
+            ));
+        }
+        Ok(audit)
     }
 }
 
@@ -983,18 +1000,15 @@ pub fn classify_target(audit: &TargetAudit) -> ClassificationReport {
         !matches!(k, AuditEdgeKind::DerivesTarget | AuditEdgeKind::ConditionsTarget)
     });
 
-    // Leakage detection: directed path from any TargetObservable (or node reachable from target via
-    // ConsumedInProviderFit) into any EvaluatedProvider that traverses at least one ConsumedInProviderFit edge.
-    let leakage_nodes = detect_leakage_nodes(&target_nodes, &provider_nodes, &fwd);
+    let leakage_nodes = detect_leakage_nodes(&target_nodes, &provider_nodes, &fwd, &rev, &node_map);
 
     let mut shared: BTreeSet<SharedNodeReport> = BTreeSet::new();
 
     for ln in &leakage_nodes {
-        let src = node_map.get(ln.as_str()).and_then(|n| n.role.uncertainty_source().cloned());
         shared.insert(SharedNodeReport {
-            node_id: ln.clone(),
+            node_id: (*ln).to_owned(),
             kind: SharedNodeKind::TrainTestLeakage,
-            source: src,
+            source: None,
         });
     }
 
@@ -1004,7 +1018,15 @@ pub fn classify_target(audit: &TargetAudit) -> ClassificationReport {
             continue;
         };
         match &node.role {
-            AuditNodeRole::TargetObservable { .. } | AuditNodeRole::EvaluatedProvider { .. } => {}
+            AuditNodeRole::TargetObservable { .. } => {}
+            AuditNodeRole::EvaluatedProvider { .. } => {
+                // The evaluated provider is upstream of the target: the target was derived with it.
+                shared.insert(SharedNodeReport {
+                    node_id: (*id).to_owned(),
+                    kind: SharedNodeKind::Tautology,
+                    source: None,
+                });
+            }
             AuditNodeRole::MeasurementEquation { .. } | AuditNodeRole::FittedOrAssumedInput { .. } => {
                 // Tautology when an assumed equation/input derives the target AND the provider assumes it.
                 let feeds_target_law = reaches_any_using_kind(
@@ -1042,10 +1064,9 @@ pub fn classify_target(audit: &TargetAudit) -> ClassificationReport {
                 });
             }
             AuditNodeRole::RawChannel { .. } => {
-                // Shared raw channel feeding provider fitting is caught above as TrainTestLeakage;
-                // a shared raw channel directly feeding both target and provider without fit consumption
-                // still represents common measurement error.
-                if !leakage_nodes.contains(*id) {
+                // A raw channel of the target that the provider was fitted to is leakage (above). One that both
+                // read without a fit is common measurement error.
+                if !leakage_nodes.contains(id) {
                     shared.insert(SharedNodeReport {
                         node_id: (*id).to_owned(),
                         kind: SharedNodeKind::CommonMeasurementError,
@@ -1122,73 +1143,69 @@ fn reverse_reachable<'a>(
     visited
 }
 
+/// The target data the provider consumed (`TrainTestLeakage`, §34.7):
+/// - every target observable with a directed path into a provider, whatever the edge kinds;
+/// - every raw channel that carries the target's signal and also reaches a provider through a fit.
+///
+/// A raw channel that acts only through a shared condition or calibration is not leakage: those are permitted with
+/// their covariance (ED-07; PD-441).
 fn detect_leakage_nodes<'a>(
     target_nodes: &[&'a str],
     provider_nodes: &[&'a str],
     fwd: &BTreeMap<&'a str, Vec<(&'a str, AuditEdgeKind)>>,
-) -> BTreeSet<String> {
-    let provider_set: BTreeSet<&str> = provider_nodes.iter().copied().collect();
-    // Reverse reachability into any provider node via all forward edges.
-    let mut rev_all: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (&u, outs) in fwd {
-        for &(v, _) in outs {
-            rev_all.entry(v).or_default().push(u);
-        }
-    }
-    let mut can_reach_provider: BTreeSet<&str> = BTreeSet::new();
-    let mut rq = VecDeque::new();
-    for &p in provider_nodes {
-        if can_reach_provider.insert(p) {
-            rq.push_back(p);
-        }
-    }
-    while let Some(cur) = rq.pop_front() {
-        if let Some(prevs) = rev_all.get(cur) {
-            for &prev in prevs {
-                if can_reach_provider.insert(prev) {
-                    rq.push_back(prev);
-                }
-            }
-        }
-    }
-
-    // BFS forward from targets tracking whether we traversed a ConsumedInProviderFit edge.
-    let mut out = BTreeSet::new();
-    let mut seen: BTreeSet<(&str, bool)> = BTreeSet::new();
-    let mut q: VecDeque<(&str, bool, Option<&str>)> = VecDeque::new();
-    for &t in target_nodes {
-        seen.insert((t, false));
-        q.push_back((t, false, None));
-    }
-    while let Some((cur, leaked, witness)) = q.pop_front() {
-        if leaked && provider_set.contains(cur) {
-            if let Some(w) = witness {
-                out.insert(w.to_owned());
-            }
-        }
-        if let Some(outs) = fwd.get(cur) {
-            for &(next, kind) in outs {
-                let is_fit_edge = matches!(kind, AuditEdgeKind::ConsumedInProviderFit);
-                let next_leaked = leaked || is_fit_edge;
-                let next_witness = if is_fit_edge {
-                    Some(cur)
-                } else {
-                    witness
-                };
-                if (next_leaked && can_reach_provider.contains(next)) || !next_leaked {
-                    if seen.insert((next, next_leaked)) {
-                        q.push_back((next, next_leaked, next_witness));
-                    }
-                    if next_leaked && provider_set.contains(next) {
-                        if let Some(w) = next_witness {
-                            out.insert(w.to_owned());
-                        }
-                    }
-                }
-            }
+    rev: &BTreeMap<&'a str, Vec<(&'a str, AuditEdgeKind)>>,
+    node_map: &BTreeMap<&'a str, &'a AuditNode>,
+) -> BTreeSet<&'a str> {
+    let upstream_of_provider = reverse_reachable(provider_nodes, rev, |_| true);
+    let mut out: BTreeSet<&str> = target_nodes
+        .iter()
+        .copied()
+        .filter(|t| upstream_of_provider.contains(t))
+        .collect();
+    for (&id, node) in node_map {
+        if matches!(node.role, AuditNodeRole::RawChannel { .. })
+            && signal_reaches(id, target_nodes, fwd, node_map, false)
+            && signal_reaches(id, provider_nodes, fwd, node_map, true)
+        {
+            out.insert(id);
         }
     }
     out
+}
+
+/// True when a directed path leads from `start` into one of `goals` without passing through an exogenous condition or
+/// a calibration. With `through_fit`, the path must also cross a `ConsumedInProviderFit` edge or a
+/// `FittedOrAssumedInput` node.
+fn signal_reaches<'a>(
+    start: &'a str,
+    goals: &[&'a str],
+    fwd: &BTreeMap<&'a str, Vec<(&'a str, AuditEdgeKind)>>,
+    node_map: &BTreeMap<&'a str, &'a AuditNode>,
+    through_fit: bool,
+) -> bool {
+    let mut seen: BTreeSet<(&str, bool)> = BTreeSet::from([(start, false)]);
+    let mut q: VecDeque<(&str, bool)> = VecDeque::from([(start, false)]);
+    while let Some((cur, fitted)) = q.pop_front() {
+        if goals.contains(&cur) && (fitted || !through_fit) {
+            return true;
+        }
+        for &(next, kind) in fwd.get(cur).into_iter().flatten() {
+            let role = node_map.get(next).map(|n| &n.role);
+            if matches!(
+                role,
+                Some(AuditNodeRole::ExogenousCondition { .. } | AuditNodeRole::CalibrationOrNuisance { .. })
+            ) {
+                continue;
+            }
+            let next_fitted = fitted
+                || kind == AuditEdgeKind::ConsumedInProviderFit
+                || matches!(role, Some(AuditNodeRole::FittedOrAssumedInput { .. }));
+            if seen.insert((next, next_fitted)) {
+                q.push_back((next, next_fitted));
+            }
+        }
+    }
+    false
 }
 
 fn reaches_any_using_kind<'a>(
@@ -1369,19 +1386,41 @@ pub fn score_target(
     })
 }
 
-/// Refuse any anchor chain carrying a `TransformRole::LatentStateInference` step regardless of origin
-/// (BD-560.05; INV-CLM-13; G-CLM-04).
+/// Admit an anchor chain only when it has at least one step and every step is an `Acquisition`,
+/// `InstrumentCorrection` or `ObservableExtraction` (A8; BD-560.05; INV-CLM-13; G-CLM-04). The codes match
+/// `fchem-admit`: a latent-state step is a missing anchor whatever its origin, a fit or a forward prediction is
+/// synthetic provenance.
 pub fn admit_anchor_chain(steps: &[ProvenanceStep]) -> Result<(), TargetAuditRefusal> {
+    const REPAIR: &str =
+        "anchor claims only on observed Acquisition / InstrumentCorrection / ObservableExtraction steps";
+    if steps.is_empty() {
+        return Err(TargetAuditRefusal::coded(
+            CODE_MISSING_ANCHOR,
+            "anchor chain has no steps, so it shows no measurement (INV-CLM-13)",
+            REPAIR,
+        ));
+    }
+    if let Some(step) = steps.iter().find(|s| s.role == TransformRole::LatentStateInference) {
+        return Err(TargetAuditRefusal::coded(
+            CODE_MISSING_ANCHOR,
+            format!("anchor chain carries LatentStateInference step `{:?}` (INV-CLM-13)", step.id),
+            REPAIR,
+        ));
+    }
     for step in steps {
-        if step.role == TransformRole::LatentStateInference {
-            return Err(TargetAuditRefusal::coded(
-                CODE_MISSING_ANCHOR,
-                format!(
-                    "anchor chain carries LatentStateInference step `{:?}` (INV-CLM-13)",
-                    step.id
-                ),
-                "anchor claims only on observed Acquisition / InstrumentCorrection / ObservableExtraction steps",
-            ));
+        match step.role {
+            TransformRole::Acquisition
+            | TransformRole::InstrumentCorrection
+            | TransformRole::ObservableExtraction => {}
+            TransformRole::ConstitutiveFit
+            | TransformRole::LatentStateInference
+            | TransformRole::ForwardPrediction => {
+                return Err(TargetAuditRefusal::coded(
+                    CODE_SYNTHETIC_PROVENANCE,
+                    format!("anchor chain carries {} step `{:?}` (A8)", step.role.as_str(), step.id),
+                    REPAIR,
+                ));
+            }
         }
     }
     Ok(())
@@ -1496,10 +1535,15 @@ pub fn naive_double_counted_shared_t_sd(
 }
 
 /// Count distinct evidence units across a slice of audited targets: one evidence unit per unique
-/// `DependenceGroupId` (BD-560.04; so `nu_e` and `E'` of the same specimens count once).
+/// `DependenceGroupId` (BD-560.04; so `nu_e` and `E'` of the same specimens count once). A target that
+/// [`score_target`] refuses is no evidence and adds nothing.
 #[must_use]
 pub fn count_evidence_units(audits: &[&TargetAudit]) -> usize {
-    let groups: BTreeSet<DependenceGroupId> = audits.iter().map(|a| a.dependence_group).collect();
+    let groups: BTreeSet<DependenceGroupId> = audits
+        .iter()
+        .filter(|a| score_target(a, None).is_ok())
+        .map(|a| a.dependence_group)
+        .collect();
     groups.len()
 }
 

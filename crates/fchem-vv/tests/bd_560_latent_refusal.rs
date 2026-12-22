@@ -11,8 +11,8 @@ use fchem_specimen::{
     AnalyticalRecordId, AssumptionId, ProvenanceStep, StepInput, StepReceipt, TransformRole,
 };
 use fchem_vv::gauntlet::target_audit::{
-    AuditNode, AuditNodeRole, CODE_MISSING_ANCHOR, CODE_SCORING_TARGET, TargetAudit, TargetClass,
-    TargetRoot, admit_anchor_chain, score_target,
+    AuditNode, AuditNodeRole, CODE_MISSING_ANCHOR, CODE_SCORING_TARGET, CODE_SYNTHETIC_PROVENANCE, TargetAudit,
+    TargetClass, TargetRoot, admit_anchor_chain, score_target,
 };
 use fchem_vv::harness::log::{LogLine, b3};
 use fs_blake3::hash_bytes;
@@ -147,9 +147,35 @@ fn bd_560_05_unit_fitted_parameter_latent_target_and_anchor_chain_refusals() {
     .expect("LatentStateInference step");
 
     assert!(admit_anchor_chain(&[acq.clone()]).is_ok());
-    let err_anchor = admit_anchor_chain(&[acq, latent_step])
+    let err_anchor = admit_anchor_chain(&[acq.clone(), latent_step])
         .expect_err("anchor chain with LatentStateInference step must refuse");
     assert_eq!(err_anchor.code, Some(CODE_MISSING_ANCHOR));
+
+    // 4. A8 allows only the three observational roles: no steps, a fit or a forward prediction refuses as well.
+    let err_empty = admit_anchor_chain(&[]).expect_err("an anchor chain without steps must refuse");
+    assert_eq!(err_empty.code, Some(CODE_MISSING_ANCHOR));
+    let step = |role, receipt| {
+        ProvenanceStep::new(
+            role,
+            vec![StepInput::EarlierStep(acq.id)],
+            None,
+            receipt,
+            vec![],
+            hash_bytes(b"bd560-step-out"),
+        )
+        .expect("step")
+    };
+    let receipt = hash_bytes(b"bd560-step-receipt");
+    let corrected = step(TransformRole::InstrumentCorrection, StepReceipt::ExtractionReceipt(receipt));
+    assert!(admit_anchor_chain(&[acq.clone(), corrected]).is_ok());
+    for (role, receipt) in [
+        (TransformRole::ConstitutiveFit, StepReceipt::FitReceipt(receipt)),
+        (TransformRole::ForwardPrediction, StepReceipt::RunReceipt(receipt)),
+    ] {
+        let err = admit_anchor_chain(&[acq.clone(), step(role, receipt)])
+            .expect_err("a fit or a forward prediction is no anchor step");
+        assert_eq!(err.code, Some(CODE_SYNTHETIC_PROVENANCE), "{role:?}");
+    }
 
     let mut line = LogLine::check("BD-560.05", "m1-latent-refusal-unit", started);
     line.inputs
