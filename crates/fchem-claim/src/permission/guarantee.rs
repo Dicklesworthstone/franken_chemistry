@@ -32,15 +32,13 @@ use super::grant::{GrantRequest, grant};
 use super::policy::GrantContext;
 use super::selection::{EpisodeDependenceDesign, SelectionPolicy, hex32};
 use super::stats::lower_bound_reaches;
-use super::types::{
-    ArmContract, GrantBasis, GrantEntry, GrantSet, OperationGrant, PriorUse, Withheld,
-};
+use super::types::{ArmContract, GrantBasis, GrantEntry, GrantSet, OperationGrant, Withheld};
 use super::UsePermission;
-use crate::claim::ChemClaim;
+use crate::claim::{ChemClaim, ClaimKey};
 use crate::evidence_bridge::ClaimValue;
 use crate::refs::{PredictiveGuaranteeRef, TargetFrameRef};
 use crate::refusal::{Refusal, RefusalCode, Result};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Verbatim fallback label under ADR-072 / NL-71 / OPEN-CLM-70 for an uncovered optimizer-selected query.
 pub const EXPLORATORY_SELECTION_LABEL: &str = "Estimated, exploratory: selection not covered";
@@ -101,9 +99,10 @@ impl PredictiveGuarantee {
         let sampling = sampling.into();
         let grouping = grouping.into();
         let event = event.into();
-        if sampling.trim().is_empty() || grouping.trim().is_empty() || event.trim().is_empty() {
+        // Each text is one line of the canonical bytes, so a tab or newline could give two guarantees one id.
+        if ![&sampling, &grouping, &event].into_iter().all(|s| is_one_line(s)) {
             return Err(Refusal::malformed(
-                "PredictiveGuarantee requires non-blank sampling, grouping, and event descriptions",
+                "PredictiveGuarantee requires non-blank single-line sampling, grouping, and event descriptions",
             ));
         }
         if !level.is_finite() || !(level > 0.0 && level < 1.0) {
@@ -114,21 +113,33 @@ impl PredictiveGuarantee {
         match &scope {
             GuaranteeScope::Marginal => {}
             GuaranteeScope::GroupConditional { groups } => {
-                if groups.is_empty() || groups.iter().any(|g| g.trim().is_empty()) {
+                let distinct: BTreeSet<&String> = groups.iter().collect();
+                if groups.is_empty()
+                    || distinct.len() != groups.len()
+                    || !groups.iter().all(|g| is_one_line(g))
+                {
                     return Err(Refusal::malformed(
-                        "GroupConditional scope requires at least one non-blank group",
+                        "GroupConditional scope requires distinct non-blank single-line groups",
                     ));
                 }
             }
             GuaranteeScope::PointwiseUnder { assumptions } => {
-                if assumptions.is_empty() || assumptions.iter().any(|a| a.trim().is_empty()) {
+                if assumptions.is_empty() || !assumptions.iter().all(|a| is_one_line(a)) {
                     return Err(Refusal::malformed(
-                        "PointwiseUnder scope requires at least one non-blank assumption",
+                        "PointwiseUnder scope requires non-blank single-line assumptions",
                     ));
                 }
             }
         }
         for d in &diagnostics {
+            let (SupportDiagnostic::LocalSupport { summary: text }
+            | SupportDiagnostic::ExtrapolationDistance { metric: text, .. }
+            | SupportDiagnostic::ErrorConcentration { summary: text, .. }) = d;
+            if !is_one_line(text) {
+                return Err(Refusal::malformed(
+                    "a support diagnostic requires non-blank single-line text",
+                ));
+            }
             match d {
                 SupportDiagnostic::ExtrapolationDistance { value, .. } if !value.is_finite() => {
                     return Err(Refusal::malformed("ExtrapolationDistance must be finite"));
@@ -152,6 +163,7 @@ impl PredictiveGuarantee {
             level,
             &scope,
             &selection,
+            &diagnostics,
         );
         let h = fs_blake3::hash_domain(GUARANTEE_DOMAIN, canonical.as_bytes());
         let id = PredictiveGuaranteeRef::from_full_bytes(*h.as_bytes());
@@ -265,6 +277,12 @@ impl PredictiveGuarantee {
     }
 }
 
+/// Non-blank text without a tab or a line break: one field of a canonical line.
+fn is_one_line(s: &str) -> bool {
+    !s.trim().is_empty() && !s.contains(['\t', '\n', '\r'])
+}
+
+#[allow(clippy::too_many_arguments)]
 fn canonical_guarantee_bytes(
     frame: TargetFrameRef,
     sampling: &str,
@@ -273,6 +291,7 @@ fn canonical_guarantee_bytes(
     level: f64,
     scope: &GuaranteeScope,
     selection: &[SelectionPolicy],
+    diagnostics: &[SupportDiagnostic],
 ) -> String {
     let mut out = String::from("fchem.predictive-guarantee.v1\n");
     out.push_str(&format!("frame\t{}\n", hex32(frame.id().as_bytes())));
@@ -283,11 +302,32 @@ fn canonical_guarantee_bytes(
     match scope {
         GuaranteeScope::Marginal => out.push_str("scope\tMarginal\n"),
         GuaranteeScope::GroupConditional { groups } => {
-            out.push_str(&format!("scope\tGroupConditional\t{}\n", groups.join(",")));
+            out.push_str("scope\tGroupConditional\n");
+            for g in groups {
+                out.push_str(&format!("group\t{g}\n"));
+            }
         }
         GuaranteeScope::PointwiseUnder { assumptions } => {
-            out.push_str(&format!("scope\tPointwiseUnder\t{}\n", assumptions.join(",")));
+            out.push_str("scope\tPointwiseUnder\n");
+            for a in assumptions {
+                out.push_str(&format!("assumption\t{a}\n"));
+            }
         }
+    }
+    for d in diagnostics {
+        out.push_str(&match d {
+            SupportDiagnostic::LocalSupport { summary } => {
+                format!("diagnostic\tLocalSupport\t{summary}\n")
+            }
+            SupportDiagnostic::ExtrapolationDistance { metric, value } => {
+                let bits = value.to_bits();
+                format!("diagnostic\tExtrapolationDistance\t{bits:016x}\t{metric}\n")
+            }
+            SupportDiagnostic::ErrorConcentration { summary, fraction } => {
+                let bits = fraction.to_bits();
+                format!("diagnostic\tErrorConcentration\t{bits:016x}\t{summary}\n")
+            }
+        });
     }
     let mut enc_policies: Vec<String> = selection.iter().map(SelectionPolicy::encode).collect();
     enc_policies.sort();
@@ -370,12 +410,23 @@ pub fn is_empirical_grant(entry: &GrantEntry) -> bool {
 
 /// Prospective selected-candidate confirmation record for route (a) of §6.4 / ADR-072.
 ///
+/// Bound to one quantity, target frame and frozen optimizer policy: it says nothing about another (§27.3).
 /// Judged under **OPEN-CLM-02** (FWER by Bonferroni over Clopper–Pearson exact one-sided tests)
 /// across distinct independent selection episodes ([`EpisodeDependenceDesign`]; A9; ED-20).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectedCandidateConfirmation {
+    /// The quantity whose predictions were scored.
+    pub qoi: ClaimKey,
+    /// The admitted frame the episodes drew their candidates from.
+    pub frame: TargetFrameRef,
+    /// The frozen policy that made the picks. Its episode id is not compared: a pass covers later episodes.
+    pub policy: SelectionPolicy,
+    /// What counted as a success, e.g. `|y - y_hat| <= 3`.
+    pub event: String,
     pub design: EpisodeDependenceDesign,
+    /// Episodes that met the policy's estimand.
     pub successes: u32,
+    /// Episodes scored. The unit is the independent episode, never the pick, so it equals the design's episode count.
     pub total_units: u32,
     pub contract: ArmContract,
     /// Number of simultaneously tested hypotheses under OPEN-CLM-02 Bonferroni correction (`>= 1`).
@@ -383,7 +434,13 @@ pub struct SelectedCandidateConfirmation {
 }
 
 impl SelectedCandidateConfirmation {
-    pub fn verify(&self) -> Result<()> {
+    /// Whether this record confirms `policy` for predictions of `qoi` inside `frame` (§27.3; A9; OPEN-CLM-02).
+    pub fn verify(
+        &self,
+        qoi: &ClaimKey,
+        frame: TargetFrameRef,
+        policy: &SelectionPolicy,
+    ) -> Result<()> {
         if self.bonferroni_m == 0 {
             return Err(Refusal::malformed("bonferroni_m must be >= 1 (OPEN-CLM-02)"));
         }
@@ -392,9 +449,40 @@ impl SelectedCandidateConfirmation {
                 "confirmation requires 0 < total_units and successes <= total_units",
             ));
         }
+        let differs = if &self.qoi != qoi {
+            Some("quantity")
+        } else if self.frame != frame {
+            Some("target frame")
+        } else if !self.policy.same_frozen_policy(policy) {
+            Some("frozen selection policy")
+        } else {
+            None
+        };
+        if let Some(what) = differs {
+            return Err(Refusal::new(
+                RefusalCode::SelectionNotCovered,
+                format!(
+                    "the selected-candidate confirmation was made for another {what}, so it says nothing about this \
+                     query (§27.3)"
+                ),
+                "Confirm the queried quantity, frame and frozen policy prospectively, or carry the exploratory label (PriorUse only).",
+            ));
+        }
         // A9 / ED-20: correlated picks inside one episode cannot supply independent episodes.
-        self.design
+        let episodes = self
+            .design
             .require_independent_episodes(self.contract.min_pairs() as usize)?;
+        if self.total_units as usize != episodes {
+            return Err(Refusal::new(
+                RefusalCode::InsufficientClusters,
+                format!(
+                    "the confirmation counts {} units, but its design holds {episodes} independent episodes: picks \
+                     inside one episode are not extra units (A9; ED-20)",
+                    self.total_units
+                ),
+                "Score each independent selection episode once, and count those episodes.",
+            ));
+        }
         // OPEN-CLM-02: Bonferroni-adjusted Clopper-Pearson exact test.
         let alpha_adj = self.contract.alpha() / f64::from(self.bonferroni_m);
         if !lower_bound_reaches(self.successes, self.total_units, self.contract.p0(), alpha_adj) {
@@ -411,6 +499,24 @@ impl SelectedCandidateConfirmation {
             ));
         }
         Ok(())
+    }
+
+    /// The guarantee a passed confirmation yields (§27.3): it lists `policy` and nothing else, and its level is the
+    /// contract's `p0`. The random holdout's guarantee stays beside it, never merged with it (G-CLM-71).
+    fn guarantee(&self, policy: &SelectionPolicy) -> Result<PredictiveGuarantee> {
+        PredictiveGuarantee::register(
+            self.frame,
+            format!(
+                "selected-candidate confirmation: {} of {} independent episodes, family of {} tests",
+                self.successes, self.total_units, self.bonferroni_m
+            ),
+            "selection episode",
+            self.event.clone(),
+            self.contract.p0(),
+            GuaranteeScope::Marginal,
+            vec![policy.clone()],
+            Vec::new(),
+        )
     }
 }
 
@@ -431,9 +537,16 @@ pub struct SelectionQuery {
 /// Outcome of A12's selection-scope check in [`grant_under_selection`] (ADR-072; INV-CLM-72).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SelectionGrantOutcome {
-    /// Guarantee covers the query's policy (or route (a) prospective confirmation passed).
+    /// The offered guarantee lists the query's policy.
     Covered {
         guarantee: PredictiveGuaranteeRef,
+        grants: GrantSet,
+    },
+    /// Route (a): the prospective confirmation passed. The grants bind the new guarantee, which lists the confirmed
+    /// policy; register it before resolving them. The marginal score is reported beside it (§27.3).
+    Confirmed {
+        guarantee: Box<PredictiveGuarantee>,
+        marginal_score: Option<f64>,
         grants: GrantSet,
     },
     /// Route (c) fallback: `"Estimated, exploratory: selection not covered"`, holding `PriorUse`
@@ -450,7 +563,9 @@ impl SelectionGrantOutcome {
     #[must_use]
     pub fn grants(&self) -> &GrantSet {
         match self {
-            Self::Covered { grants, .. } | Self::Exploratory { grants, .. } => grants,
+            Self::Covered { grants, .. }
+            | Self::Confirmed { grants, .. }
+            | Self::Exploratory { grants, .. } => grants,
         }
     }
 
@@ -458,13 +573,14 @@ impl SelectionGrantOutcome {
     pub fn guarantee(&self) -> PredictiveGuaranteeRef {
         match self {
             Self::Covered { guarantee, .. } | Self::Exploratory { guarantee, .. } => *guarantee,
+            Self::Confirmed { guarantee, .. } => guarantee.id(),
         }
     }
 
     #[must_use]
     pub fn exploratory_label(&self) -> Option<&'static str> {
         match self {
-            Self::Covered { .. } => None,
+            Self::Covered { .. } | Self::Confirmed { .. } => None,
             Self::Exploratory { label, .. } => Some(*label),
         }
     }
@@ -473,7 +589,8 @@ impl SelectionGrantOutcome {
 /// Run [`grant()`] with INV-CLM-72 guarantee binding and A12's selection-scope check (BD-451.01,
 /// BD-451.03; ADR-072; NL-71; OPEN-CLM-70).
 ///
-/// - Every empirical grant entry in the returned [`GrantSet`] carries `guarantee.id()` (INV-CLM-72).
+/// - Every empirical grant entry in the returned [`GrantSet`] carries a guarantee (INV-CLM-72): the one that covers
+///   the query, or, for a GR-8 endpoint grant, the one its receipt was admitted under.
 /// - A grant applies ONLY if `guarantee` lists `query.policy` with matching kind, episode scope,
 ///   frame law, pool size `M`, estimand, revealed info, and replication level; otherwise refuses
 ///   `FCHEM-CLM-SELECTION-NOT-COVERED` unless an optimizer-selected query passes route (a)
@@ -489,31 +606,44 @@ pub fn grant_under_selection<U: ClaimValue>(
 ) -> Result<SelectionGrantOutcome> {
     let base = grant(claim, request, context)?;
 
-    // Bind guarantee.id() onto every empirical grant entry (INV-CLM-72).
-    let bound_entries: Vec<GrantEntry> = base
-        .entries()
-        .iter()
-        .map(|e| {
-            if is_empirical_grant(e) {
-                GrantEntry::with_guarantee(e.grant().clone(), e.basis(), guarantee.id())
-            } else {
-                e.clone()
-            }
-        })
-        .collect();
-    let bound_set = GrantSet::assemble(
-        base.claim(),
-        base.policy_fingerprint().to_owned(),
-        bound_entries,
-        base.withheld().to_vec(),
-    );
+    // An endpoint receipt was checked for one selection policy, so its grant answers only that policy's query.
+    if let (Some(_), Some(scope)) = (request.endpoint_validation, request.endpoint_query)
+        && scope.selection_policy != &query.policy
+    {
+        return Err(selection_not_covered(&query.policy, guarantee));
+    }
+
+    // Bind a guarantee onto every empirical grant entry that has none (INV-CLM-72).
+    let bind = |id: PredictiveGuaranteeRef| {
+        let entries = base
+            .entries()
+            .iter()
+            .map(|e| {
+                if is_empirical_grant(e) && e.guarantee().is_none() {
+                    GrantEntry::with_guarantee(e.grant().clone(), e.basis(), id)
+                } else {
+                    e.clone()
+                }
+            })
+            .collect();
+        let set = GrantSet::assemble(
+            base.claim(),
+            base.policy_fingerprint().to_owned(),
+            entries,
+            base.withheld().to_vec(),
+        );
+        match base.endpoint_rung() {
+            Some(rung) => set.with_endpoint_rung(rung.clone()),
+            None => set,
+        }
+    };
 
     // Direct A12 coverage: guarantee explicitly lists the query's SelectionPolicy (exact match on
     // policy kind, episode scope, frame law, pool size M, estimand, revealed info, replication).
     if guarantee.covers_selection(&query.policy) {
         return Ok(SelectionGrantOutcome::Covered {
             guarantee: guarantee.id(),
-            grants: bound_set,
+            grants: bind(guarantee.id()),
         });
     }
 
@@ -537,16 +667,18 @@ pub fn grant_under_selection<U: ClaimValue>(
 
     // Route (a): prospective selected-candidate confirmation across independent episodes (§27.3).
     if let Some(conf) = &query.confirmation {
-        conf.verify()?;
-        return Ok(SelectionGrantOutcome::Covered {
-            guarantee: guarantee.id(),
-            grants: bound_set,
+        conf.verify(claim.key(), guarantee.frame(), &query.policy)?;
+        let confirmed = conf.guarantee(&query.policy)?;
+        return Ok(SelectionGrantOutcome::Confirmed {
+            grants: bind(confirmed.id()),
+            guarantee: Box::new(confirmed),
+            marginal_score: query.marginal_score,
         });
     }
 
     // Route (c): explicit exploratory label holding PriorUse ONLY and keeping the truthful marginal score.
     if query.allow_exploratory_label {
-        let mut withheld = bound_set.withheld().to_vec();
+        let mut withheld = base.withheld().to_vec();
         for kind in [
             UsePermission::Rank,
             UsePermission::AnchoredDelta,
@@ -557,15 +689,16 @@ pub fn grant_under_selection<U: ClaimValue>(
                 selection_not_covered(&query.policy, guarantee),
             ));
         }
-        // Only PriorUse survives under the exploratory label (never Rank, Contrast, or Threshold).
-        let prior_entries = vec![GrantEntry::with_guarantee(
-            OperationGrant::PriorUse(PriorUse::new()),
-            GrantBasis::Gr1,
-            guarantee.id(),
-        )];
+        // Only a PriorUse that `grant()` itself gave survives the label: the label never adds a permission.
+        let prior_entries = base
+            .entries()
+            .iter()
+            .filter(|e| matches!(e.grant(), OperationGrant::PriorUse(_)))
+            .cloned()
+            .collect();
         let exploratory_set = GrantSet::assemble(
-            bound_set.claim(),
-            bound_set.policy_fingerprint().to_owned(),
+            base.claim(),
+            base.policy_fingerprint().to_owned(),
             prior_entries,
             withheld,
         );

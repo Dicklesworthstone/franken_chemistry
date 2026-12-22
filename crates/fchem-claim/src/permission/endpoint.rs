@@ -414,7 +414,7 @@ impl EndpointAdmissionCapability {
         endpoint_rung: EvidenceRung,
         threshold_spec: EndpointThresholdSpec,
     ) -> EndpointValidation {
-        let _ = self.sealed;
+        let Self { sealed: () } = self;
         let claim_digest = compute_endpoint_claim_digest(
             pipeline_digest,
             endpoint_claim,
@@ -713,18 +713,9 @@ pub fn parse_policy_fingerprint_b3(fp: &str) -> Result<[u8; 32]> {
     let hex = fp
         .strip_prefix("b3:")
         .ok_or_else(|| Refusal::malformed("policy fingerprint must start with `b3:`"))?;
-    if hex.len() != 64 {
-        return Err(Refusal::malformed(
-            "policy fingerprint must have 64 lowercase hex characters",
-        ));
-    }
-    let mut out = [0u8; 32];
-    for (i, slot) in out.iter_mut().enumerate() {
-        let pair = &hex[i * 2..i * 2 + 2];
-        *slot = u8::from_str_radix(pair, 16)
-            .map_err(|_| Refusal::malformed("policy fingerprint contains non-hex byte"))?;
-    }
-    Ok(out)
+    super::selection::unhex32(hex).map_err(|_| {
+        Refusal::malformed("policy fingerprint must have 64 lowercase hex characters after `b3:`")
+    })
 }
 
 /// Check GR-0 over declared load-bearing pipeline inputs (fires before GR-8; BD-459.02).

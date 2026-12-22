@@ -201,6 +201,10 @@ fn g_clm_71_winners_curse_honest_refuses_until_confirmed() {
         &SelectionQuery {
             policy: run.policy.clone(),
             confirmation: Some(SelectedCandidateConfirmation {
+                qoi: claim.key().clone(),
+                frame: guarantee.frame(),
+                policy: run.policy.clone(),
+                event: "|e| <= 3".to_owned(),
                 design: indep,
                 successes: 35,
                 total_units: 37,
@@ -213,7 +217,7 @@ fn g_clm_71_winners_curse_honest_refuses_until_confirmed() {
         },
     )
     .expect("confirmed top-37 query passes");
-    assert!(matches!(ok, SelectionGrantOutcome::Covered { .. }));
+    assert!(matches!(ok, SelectionGrantOutcome::Confirmed { .. }));
     assert!(ok.grants().holds(UsePermission::Rank));
 
     let line = CheckLine {

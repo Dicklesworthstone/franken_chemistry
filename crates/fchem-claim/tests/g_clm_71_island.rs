@@ -101,19 +101,33 @@ fn fixture_grant_setup(seed: u8) -> (ChemClaim<f64>, FamilyRegistration, RankAgr
     (claim, reg, rec, g)
 }
 
-fn indep_37_episodes(seed: u64, base: u64) -> EpisodeDependenceDesign {
-    EpisodeDependenceDesign::new(
-        (0..37)
-            .map(|i| {
-                EpisodeBatch::new(
-                    SelectionEpisodeId::from_seed_and_index(seed, base + i),
-                    1,
-                    0.0,
-                )
-                .unwrap()
-            })
-            .collect(),
-    )
+/// A confirmation over 37 independent episodes: the frozen policy "take the top pick of 10,000" runs on 37 fresh
+/// frames, and each episode is one unit (§27.3; ED-20). Returns it with a later query under the same policy.
+fn confirm_over_37_frames(
+    model: FixtureModel,
+    claim: &ChemClaim<f64>,
+    guarantee: &PredictiveGuarantee,
+) -> (SelectedCandidateConfirmation, SelectionPolicy) {
+    let runs: Vec<_> = (0..37)
+        .map(|i| optimize_top_k(model, 10_000, 1, SEED_BD_451_05, 100 + i).unwrap())
+        .collect();
+    let batches = runs
+        .iter()
+        .map(|r| EpisodeBatch::new(r.episode_id, 1, 0.0).unwrap())
+        .collect();
+    let confirmation = SelectedCandidateConfirmation {
+        qoi: claim.key().clone(),
+        frame: guarantee.frame(),
+        policy: runs[0].policy.clone(),
+        event: "|y - y_hat| <= 3".to_owned(),
+        design: EpisodeDependenceDesign::new(batches),
+        successes: runs.iter().map(|r| r.success_count()).sum(),
+        total_units: 37,
+        contract: ArmContract::new(0.75, 0.05, 20).unwrap(),
+        bonferroni_m: 1,
+    };
+    let later = optimize_top_k(model, 10_000, 1, SEED_BD_451_05, 200).unwrap();
+    (confirmation, later.policy)
 }
 
 #[test]
@@ -139,9 +153,12 @@ fn g_clm_71_island_planted_pd170_fails() {
     // 2. Optimizer's top 37 on 10,000-candidate frame lie 37/37 in the island and score 0/37.
     let opt = optimize_top_k(FixtureModel::PD170_DEFAULT, 10_000, 37, SEED_BD_451_05, 0).unwrap();
     let island_cnt = opt.island_count();
-    let confirm_succ = opt.success_count();
     assert_eq!(island_cnt, 37, "top 37 on PD-170 must lie in island");
-    assert_eq!(confirm_succ, 0, "top 37 on PD-170 must score 0/37");
+    assert_eq!(opt.success_count(), 0, "top 37 on PD-170 must score 0/37");
+    let (confirmation, later_policy) =
+        confirm_over_37_frames(FixtureModel::PD170_DEFAULT, &claim, &guarantee);
+    let confirm_succ = confirmation.successes;
+    assert_eq!(confirm_succ, 0, "the top pick of each of 37 frames must fail too");
 
     // 3. Optimizer-use request (both direct and with failed 0/37 confirmation) MUST refuse FCHEM-CLM-SELECTION-NOT-COVERED.
     let res = grant_under_selection(
@@ -150,14 +167,8 @@ fn g_clm_71_island_planted_pd170_fails() {
         &ctx,
         &guarantee,
         &SelectionQuery {
-            policy: opt.policy.clone(),
-            confirmation: Some(SelectedCandidateConfirmation {
-                design: indep_37_episodes(SEED_BD_451_05, 0),
-                successes: confirm_succ,
-                total_units: 37,
-                contract: ArmContract::new(0.75, 0.05, 20).unwrap(),
-                bonferroni_m: 1,
-            }),
+            policy: later_policy,
+            confirmation: Some(confirmation),
             selection_bound_id: None,
             allow_exploratory_label: false,
             marginal_score: Some(f64::from(holdout_succ) / 37.0),
@@ -171,6 +182,7 @@ fn g_clm_71_island_planted_pd170_fails() {
         Err(e) => e,
     };
     assert_eq!(err.code, RefusalCode::SelectionNotCovered);
+    assert!(err.reason.contains("0/37"), "refused for another reason: {}", err.reason);
 
     // 4. Exploratory label preserves the truthful marginal score while holding PriorUse only.
     let exp = grant_under_selection(
@@ -221,8 +233,9 @@ fn g_clm_71_island_honest_score_calibrated_passes() {
         ..GrantRequest::default()
     };
 
-    let opt = optimize_top_k(FixtureModel::HONEST_DEFAULT, 10_000, 37, SEED_BD_451_05, 0).unwrap();
-    let confirm_succ = opt.success_count();
+    let (confirmation, later_policy) =
+        confirm_over_37_frames(FixtureModel::HONEST_DEFAULT, &claim, &guarantee);
+    let confirm_succ = confirmation.successes;
     assert!(
         confirm_succ >= 34,
         "honest score-calibrated predictor expected >= 34/37, got {confirm_succ}/37"
@@ -234,28 +247,22 @@ fn g_clm_71_island_honest_score_calibrated_passes() {
         &ctx,
         &guarantee,
         &SelectionQuery {
-            policy: opt.policy.clone(),
-            confirmation: Some(SelectedCandidateConfirmation {
-                design: indep_37_episodes(SEED_BD_451_05, 100),
-                successes: confirm_succ,
-                total_units: 37,
-                contract: ArmContract::new(0.75, 0.05, 20).unwrap(),
-                bonferroni_m: 1,
-            }),
+            policy: later_policy.clone(),
+            confirmation: Some(confirmation),
             selection_bound_id: None,
             allow_exploratory_label: false,
             marginal_score: Some(0.9973),
         },
     )
     .expect("honest score-calibrated predictor must pass selected confirmation");
-    assert!(matches!(outcome, SelectionGrantOutcome::Covered { .. }));
+    assert!(matches!(outcome, SelectionGrantOutcome::Confirmed { .. }));
     assert!(outcome.grants().holds(UsePermission::Rank));
 
     let line = CheckLine {
         bead: "BD-451.05",
         stage: "honest-score-calibrated".to_owned(),
         inputs: vec![
-            ("policy".to_owned(), opt.policy.digest_b3()),
+            ("policy".to_owned(), later_policy.digest_b3()),
             ("guarantee".to_owned(), guarantee.digest_b3()),
         ],
         outcome: "PASS",

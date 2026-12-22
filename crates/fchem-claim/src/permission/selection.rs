@@ -243,6 +243,26 @@ impl SelectionPolicy {
         })
     }
 
+    /// Whether `other` is the same frozen policy run in any episode: every field but the episode id is equal (§27.3).
+    #[must_use]
+    pub fn same_frozen_policy(&self, other: &Self) -> bool {
+        let Self {
+            kind,
+            episode_id: _,
+            frame_law,
+            pool_size_m,
+            estimand,
+            revealed_info,
+            replication_level,
+        } = self;
+        *kind == other.kind
+            && *frame_law == other.frame_law
+            && *pool_size_m == other.pool_size_m
+            && *estimand == other.estimand
+            && *revealed_info == other.revealed_info
+            && *replication_level == other.replication_level
+    }
+
     /// Canonical `fchem.selection-policy.v1` serialization (lossless round-trip; BD-451.02).
     #[must_use]
     pub fn encode(&self) -> String {
@@ -272,7 +292,8 @@ impl SelectionPolicy {
         out
     }
 
-    /// Decode canonical `fchem.selection-policy.v1` text back into a validated [`SelectionPolicy`].
+    /// Decode canonical `fchem.selection-policy.v1` text back into a validated [`SelectionPolicy`]. Any other text,
+    /// such as a repeated or reordered row, is refused.
     pub fn decode(raw: &str) -> Result<Self> {
         let mut lines = raw.lines();
         if lines.next() != Some("fchem.selection-policy.v1") {
@@ -332,7 +353,7 @@ impl SelectionPolicy {
             }
         }
 
-        Self::new(
+        let policy = Self::new(
             kind.ok_or_else(|| Refusal::malformed("missing kind"))?,
             episode_id.ok_or_else(|| Refusal::malformed("missing episode_id"))?,
             frame_law.ok_or_else(|| Refusal::malformed("missing frame_law"))?,
@@ -340,7 +361,13 @@ impl SelectionPolicy {
             estimand.ok_or_else(|| Refusal::malformed("missing estimand"))?,
             revealed_info.ok_or_else(|| Refusal::malformed("missing revealed_info"))?,
             replication_level.ok_or_else(|| Refusal::malformed("missing replication"))?,
-        )
+        )?;
+        if policy.encode() != raw {
+            return Err(Refusal::malformed(
+                "SelectionPolicy text is not canonical: a row is repeated, reordered or respelled",
+            ));
+        }
+        Ok(policy)
     }
 
     /// Canonical BLAKE3 digest `b3:<64-hex>` of this selection policy for §56.0 `inputs`.

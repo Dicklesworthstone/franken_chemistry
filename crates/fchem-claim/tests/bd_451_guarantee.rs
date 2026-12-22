@@ -344,3 +344,52 @@ fn bd_451_01_property_every_empirical_grant_resolves_to_one_guarantee_256_cases(
     .render();
     assert!(line.contains("\"bead\":\"BD-451.01\""));
 }
+
+/// fc-bd-451-gpa.12: two different guarantees never share an id. Before the fix, groups were joined with commas and the
+/// diagnostics were left out.
+#[test]
+fn bd_451_01_different_guarantees_have_different_ids() {
+    let register = |sampling: &str, scope: GuaranteeScope, diagnostics: Vec<SupportDiagnostic>| {
+        PredictiveGuarantee::register(
+            TargetFrameRef::from_full_bytes([0x52; 32]),
+            sampling,
+            "specimen-lot",
+            "|y - y_hat| <= 3",
+            0.95,
+            scope,
+            vec![random_policy(0, 500)],
+            diagnostics,
+        )
+    };
+    let groups = |g: &[&str]| GuaranteeScope::GroupConditional {
+        groups: g.iter().map(|s| (*s).to_owned()).collect(),
+    };
+    let assumptions = |a: &[&str]| GuaranteeScope::PointwiseUnder {
+        assumptions: a.iter().map(|s| (*s).to_owned()).collect(),
+    };
+    let distance = |value: f64| SupportDiagnostic::ExtrapolationDistance {
+        metric: "mahalanobis".to_owned(),
+        value,
+    };
+    let ids: std::collections::BTreeSet<_> = [
+        register("iid", GuaranteeScope::Marginal, vec![]),
+        register("iid", GuaranteeScope::Marginal, vec![distance(0.1)]),
+        register("iid", GuaranteeScope::Marginal, vec![distance(0.2)]),
+        register("iid", groups(&["a,b"]), vec![]),
+        register("iid", groups(&["a", "b"]), vec![]),
+        register("iid", assumptions(&["a,b"]), vec![]),
+        register("iid", assumptions(&["a", "b"]), vec![]),
+    ]
+    .into_iter()
+    .map(|g| g.expect("each is a valid guarantee").id())
+    .collect();
+    assert_eq!(ids.len(), 7, "two guarantees share an id");
+
+    for (what, refused) in [
+        ("a line break", register("iid\ngrouping\tforged", GuaranteeScope::Marginal, vec![])),
+        ("a tab in a group", register("iid", groups(&["a\tb"]), vec![])),
+        ("a repeated group", register("iid", groups(&["a", "a"]), vec![])),
+    ] {
+        assert_eq!(refused.expect_err(what).code, RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed), "{what}");
+    }
+}

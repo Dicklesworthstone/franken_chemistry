@@ -271,3 +271,29 @@ fn bd_451_02_property_field_wise_equality_256_seeded_cases() {
     .render();
     assert!(line.contains("\"bead\":\"BD-451.02\""));
 }
+
+/// fc-bd-451-gpa.12: only the canonical text decodes. Before the fix, the last of two repeated rows won.
+#[test]
+fn bd_451_02_only_canonical_policy_text_decodes() {
+    let policy = sample_policy(
+        SelectionPolicyKind::OptimizerSelected {
+            policy: "top-k-greedy".to_owned(),
+        },
+        1,
+        20,
+        SelectedEstimand::AllItemsInBatch,
+    );
+    let text = policy.encode();
+    assert_eq!(SelectionPolicy::decode(&text).unwrap(), policy);
+    let row = "pool_size_m\t20\n";
+    assert!(text.contains(row));
+    for (what, planted) in [
+        ("a repeated row", format!("{text}pool_size_m\t10000\n")),
+        ("a moved row", format!("{}{row}", text.replace(row, ""))),
+        ("a respelled number", text.replace(row, "pool_size_m\t+20\n")),
+        ("a blank line", text.replace(row, "\npool_size_m\t20\n")),
+    ] {
+        let err = SelectionPolicy::decode(&planted).expect_err(what);
+        assert_eq!(err.code, RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed), "{what}");
+    }
+}

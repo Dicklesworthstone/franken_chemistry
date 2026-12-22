@@ -15,7 +15,7 @@ use super::endpoint::{
 };
 use super::fixture::{ClaimSpec, NETWORK_SCOPE, key};
 use super::grant::{GrantRequest, grant};
-use super::guarantee::{GuaranteeScope, PredictiveGuarantee};
+use super::guarantee::{GuaranteeScope, PredictiveGuarantee, SelectionQuery, grant_under_selection};
 use super::policy::{GrantContext, V1_FINGERPRINT};
 use super::selection::{
     ReplicationLevel, SelectedEstimand, SelectionEpisodeId, SelectionPolicy, SelectionPolicyKind,
@@ -46,8 +46,8 @@ impl SplitMix64 {
     }
     fn bytes32(&mut self) -> [u8; 32] {
         let mut out = [0u8; 32];
-        for chunk in out.chunks_exact_mut(8) {
-            chunk.copy_from_slice(&self.next_u64().to_le_bytes());
+        for chunk in out.as_chunks_mut::<8>().0 {
+            *chunk = self.next_u64().to_le_bytes();
         }
         out
     }
@@ -669,7 +669,7 @@ fn bd_459_02_unit_gr0_fires_before_endpoint_validation_by_exact_code() {
     let unstated_measured = IngestCapability::issue_for_crate_tests().measured_claim(
         crate::claim::ClaimParts {
             key: key("contact_cooling_delta_t_30s"),
-            subject: b.endpoint_claim.subject().clone(),
+            subject: *b.endpoint_claim.subject(),
             evidence: b.endpoint_claim.evidence().clone(),
             form: ClaimForm::Absolute,
             quantity: crate::claim::QuantityKind::Empirical,
@@ -1099,6 +1099,96 @@ fn bd_459_02_property_scope_reuse_pd172_and_gr0_survival_256_cases() {
         assert_eq!(
             gr0_err.code, expected_gr0,
             "seed={SEED_BD_459_02} case={case}: GR-0 failed to survive matching receipt: {gr0_err}"
+        );
+    }
+}
+
+/// fc-bd-451-gpa.12: the selection check keeps an endpoint grant bound to the guarantee its receipt was admitted under,
+/// keeps the endpoint's evidence rung, and refuses a query for another selection policy.
+#[test]
+fn bd_459_02_selection_check_keeps_the_endpoint_guarantee_and_rung() {
+    let b = make_bundle(7);
+    let ctx = GrantContext::v1();
+    let scope = EndpointQueryContext {
+        pipeline_digest: b.pipeline.pipeline_digest(),
+        endpoint: &b.endpoint_id,
+        loss: &b.loss,
+        population: &b.population,
+        selection_policy: &b.selection_policy,
+        protocol: b.protocol,
+        risk_contract: b.risk_contract,
+        is_endpoint_node: true,
+        input_states: &[EndpointInputState::healthy()],
+    };
+    let request = GrantRequest {
+        scope: NETWORK_SCOPE,
+        endpoint_validation: Some(&b.validation),
+        endpoint_query: Some(&scope),
+        ..GrantRequest::default()
+    };
+    // Another guarantee that lists the bound policy and one more.
+    let other_policy = sample_selection(0x7e, 9_999);
+    let offered = PredictiveGuarantee::register(
+        b.population.frame(),
+        "another-holdout",
+        "by-lot",
+        "|y_hat - y| <= 9 K",
+        0.5,
+        GuaranteeScope::Marginal,
+        vec![b.selection_policy.clone(), other_policy.clone()],
+        Vec::new(),
+    )
+    .unwrap();
+    assert_ne!(offered.id(), b.validation.guarantee().id());
+    let ask = |policy: SelectionPolicy| {
+        grant_under_selection(
+            &b.endpoint_claim,
+            &request,
+            &ctx,
+            &offered,
+            &SelectionQuery {
+                policy,
+                confirmation: None,
+                selection_bound_id: None,
+                allow_exploratory_label: false,
+                marginal_score: None,
+            },
+        )
+    };
+    let held = ask(b.selection_policy.clone()).expect("the bound policy is covered");
+    let entry = held
+        .grants()
+        .of_kind(UsePermission::AbsoluteThreshold)
+        .next()
+        .expect("GR-8 threshold entry");
+    assert_eq!(entry.guarantee(), Some(b.validation.guarantee().id()));
+    assert_eq!(
+        held.grants().endpoint_rung(),
+        Some(b.validation.endpoint_rung())
+    );
+
+    let err = ask(other_policy).expect_err("the receipt was checked for another policy");
+    assert_eq!(err.code, RefusalCode::SelectionNotCovered);
+}
+
+/// fc-bd-451-gpa.12: text that is not 64 lowercase hex digits refuses. Before the fix, 64 bytes of non-ASCII text
+/// panicked, and signs and capitals were accepted.
+#[test]
+fn bd_459_02_policy_fingerprint_text_is_exact() {
+    assert!(parse_policy_fingerprint_b3(V1_FINGERPRINT).is_ok());
+    let zeros = "0".repeat(62);
+    for planted in [
+        format!("b3:a{}b", "\u{e9}".repeat(31)),
+        format!("b3:+f{zeros}"),
+        format!("b3:AB{zeros}"),
+        format!("b3:{zeros}"),
+        format!("{zeros}00"),
+    ] {
+        let err = parse_policy_fingerprint_b3(&planted).unwrap_err();
+        assert_eq!(
+            err.code,
+            RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
+            "{planted}"
         );
     }
 }

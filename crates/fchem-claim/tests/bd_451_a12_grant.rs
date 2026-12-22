@@ -16,10 +16,10 @@ use fchem_claim::origin::ModelSource;
 use fchem_claim::permission::{
     ArmContract, EXPLORATORY_SELECTION_LABEL, EndpointRequirement, EpisodeBatch,
     EpisodeDependenceDesign, FamilyRegistration, GrantContext, GrantMacaroon, GrantRequest,
-    GuaranteeScope, MacaroonRequest, PredictiveGuarantee, RankAgreementRecord, ReplicationLevel,
-    ScoredPair, SelectedCandidateConfirmation, SelectedEstimand, SelectionEpisodeId,
-    SelectionGrantOutcome, SelectionPolicy, SelectionPolicyKind, SelectionQuery, UsePermission,
-    UseRequest, grant_under_selection,
+    GuaranteeRegistry, GuaranteeScope, MacaroonRequest, PredictiveGuarantee, RankAgreementRecord,
+    ReplicationLevel, ScoredPair, SelectedCandidateConfirmation, SelectedEstimand,
+    SelectionEpisodeId, SelectionGrantOutcome, SelectionPolicy, SelectionPolicyKind,
+    SelectionQuery, UsePermission, UseRequest, grant, grant_under_selection,
 };
 use fchem_claim::refs::{
     CandidateDesignRef, FamilyRef, RunReceiptRef, RungId, TargetFrameRef,
@@ -34,6 +34,10 @@ const SEED_BD_451_03_MONO: u64 = 0xBD45_1003_A202_6122;
 const PROP_CASES: usize = 256;
 
 fn sample_claim(seed: u8) -> ChemClaim<f64> {
+    sample_claim_at(seed, MaturityLevel::L2)
+}
+
+fn sample_claim_at(seed: u8, provider_level: MaturityLevel) -> ChemClaim<f64> {
     let mut ev = Evidence::exact(360.0 + f64::from(seed), ProvenanceHash(u64::from(seed)));
     ev.numerical = NumericalCertificate::estimate(359.0, 361.0);
     ev.model.in_domain = true;
@@ -47,7 +51,7 @@ fn sample_claim(seed: u8) -> ChemClaim<f64> {
             evidence: ev,
             form: ClaimForm::Absolute,
             quantity: QuantityKind::Empirical,
-            provider_level: MaturityLevel::L2,
+            provider_level,
         },
         ModelSource::Rung(RungId::from_full_bytes([0x14; 32])),
         RunReceiptRef::from_full_bytes([seed.wrapping_add(19); 32]),
@@ -272,35 +276,111 @@ fn bd_451_03_unit_each_policy_exploratory_label_open_clm_70_and_no_implication()
     .expect_err("route (b) must refuse under OPEN-CLM-70 default");
     assert_eq!(err_bound.code, RefusalCode::SelectionNotCovered);
 
-    // 4. Route (a) prospective confirmation passes with 20 independent episodes & 36/37 successes (OPEN-CLM-02).
-    let indep_20 = EpisodeDependenceDesign::new(
-        (0..20)
-            .map(|i| EpisodeBatch::new(SelectionEpisodeId::from_seed_and_index(9, i), 1, 0.0).unwrap())
-            .collect(),
-    );
+    // 4. Route (a): 36 successes over 37 independent episodes of an earlier run of the same frozen policy pass
+    // (OPEN-CLM-02), and yield a new guarantee that lists the confirmed policy (§27.3).
+    let episodes = |n: u64, picks: u32| {
+        EpisodeDependenceDesign::new(
+            (0..n)
+                .map(|i| {
+                    let id = SelectionEpisodeId::from_seed_and_index(9, i);
+                    EpisodeBatch::new(id, picks, 0.0).unwrap()
+                })
+                .collect(),
+        )
+    };
+    let earlier_run = SelectionPolicy {
+        episode_id: SelectionEpisodeId::from_seed_and_index(303, 99),
+        ..p_opt.clone()
+    };
     let conf_ok = SelectedCandidateConfirmation {
-        design: indep_20,
+        qoi: claim.key().clone(),
+        frame: g_marginal_only.frame(),
+        policy: earlier_run,
+        event: "|y - y_hat| <= 3".to_owned(),
+        design: episodes(37, 1),
         successes: 36,
         total_units: 37,
         contract: ArmContract::new(0.75, 0.05, 20).unwrap(),
         bonferroni_m: 1,
     };
-    let confirmed = grant_under_selection(
-        &claim,
-        &req,
-        &ctx,
-        &g_marginal_only,
-        &SelectionQuery {
-            policy: p_opt.clone(),
-            confirmation: Some(conf_ok),
-            selection_bound_id: None,
-            allow_exploratory_label: false,
-            marginal_score: Some(0.9973),
-        },
-    )
-    .expect("valid route (a) confirmation passes");
-    assert!(matches!(confirmed, SelectionGrantOutcome::Covered { .. }));
-    assert!(confirmed.grants().holds(UsePermission::Rank));
+    let ask = |confirmation: SelectedCandidateConfirmation| {
+        grant_under_selection(
+            &claim,
+            &req,
+            &ctx,
+            &g_marginal_only,
+            &SelectionQuery {
+                policy: p_opt.clone(),
+                confirmation: Some(confirmation),
+                selection_bound_id: None,
+                allow_exploratory_label: false,
+                marginal_score: Some(0.9973),
+            },
+        )
+    };
+    let confirmed = ask(conf_ok.clone()).expect("valid route (a) confirmation passes");
+    let SelectionGrantOutcome::Confirmed {
+        guarantee: new_guarantee,
+        marginal_score,
+        grants,
+    } = &confirmed
+    else {
+        panic!("expected Confirmed, got {confirmed:?}");
+    };
+    assert!(grants.holds(UsePermission::Rank));
+    assert_eq!(*marginal_score, Some(0.9973), "the marginal score is reported beside it");
+    assert_eq!(new_guarantee.selection(), std::slice::from_ref(&p_opt));
+    assert_eq!(new_guarantee.level().to_bits(), 0.75_f64.to_bits(), "p0, not the marginal level");
+    assert_ne!(new_guarantee.id(), g_marginal_only.id());
+    let mut registry = GuaranteeRegistry::new();
+    registry.insert(g_marginal_only.clone());
+    assert!(
+        registry.resolve_empirical_grants(grants).is_err(),
+        "the grants must bind the confirmed guarantee, not the marginal one"
+    );
+    registry.insert((**new_guarantee).clone());
+    assert!(registry.resolve_empirical_grants(grants).is_ok());
+
+    // The same record refuses when its units are not its episodes, and for any other quantity, frame or frozen policy
+    // (fc-bd-451-gpa.12).
+    let few = SelectedCandidateConfirmation {
+        design: episodes(20, 1),
+        ..conf_ok.clone()
+    };
+    let many_picks = SelectedCandidateConfirmation {
+        design: episodes(20, 5),
+        successes: 100,
+        total_units: 100,
+        ..conf_ok.clone()
+    };
+    for (what, planted) in [("20 episodes offered as 37 units", few), ("100 picks from 20 episodes", many_picks)] {
+        let err = ask(planted).expect_err(what);
+        assert_eq!(err.code, RefusalCode::InsufficientClusters, "{what}");
+    }
+    type Plant = fn(&mut SelectedCandidateConfirmation);
+    let others: [(&str, Plant); 8] = [
+        ("quantity", |c| c.qoi = ClaimKey::new("density.sr1a-gc").unwrap()),
+        ("frame", |c| c.frame = TargetFrameRef::from_full_bytes([0x64; 32])),
+        ("optimizer", |c| {
+            c.policy.kind = SelectionPolicyKind::OptimizerSelected {
+                policy: "top-20-ucb".to_owned(),
+            }
+        }),
+        ("frame law", |c| c.policy.frame_law = "frame-v2".to_owned()),
+        ("pool size", |c| c.policy.pool_size_m = 10_000),
+        ("estimand", |c| c.policy.estimand = SelectedEstimand::TopRankedItem),
+        ("revealed information", |c| c.policy.revealed_info = "first batch".to_owned()),
+        ("replication level", |c| {
+            c.policy.replication_level = ReplicationLevel::within_episode(0.9).unwrap()
+        }),
+    ];
+    for (what, edit) in others {
+        let mut planted = conf_ok.clone();
+        edit(&mut planted);
+        let err = ask(planted).expect_err(what);
+        assert_eq!(err.code, RefusalCode::SelectionNotCovered, "{what}");
+        assert!(err.reason.contains("was made for another"), "{what}: {}", err.reason);
+    }
 
     // 5. Request for an unheld kind allowed by the policy row (`AnchoredDelta` under `sr2.cellular`,
     // without a contrast record) refuses FCHEM-CLM-NO-IMPLICATION (BD-450 rule, unchanged).
@@ -622,5 +702,48 @@ fn fw_68_04_mint_from_grant_set_and_exploratory_label_honest_and_planted() {
             .unwrap_err()
             .code,
         RefusalCode::PermissionExceeded
+    );
+}
+
+/// fc-bd-451-gpa.12: the exploratory label adds no permission. GR-1 withholds `PriorUse` from a provider below L2, and
+/// the label leaves it withheld for the same reason.
+#[test]
+fn bd_451_03_exploratory_label_never_adds_a_withheld_prior_use() {
+    let ctx = GrantContext::v1();
+    let claim = sample_claim_at(6, MaturityLevel::L1);
+    let req = GrantRequest {
+        scope: "sr1a.gc",
+        ..GrantRequest::default()
+    };
+    let bare = grant(&claim, &req, &ctx).expect("a provider below L2 holds an empty grant set");
+    assert!(bare.kinds().is_empty(), "{:?}", bare.kinds());
+
+    let query = policy_of(
+        SelectionPolicyKind::OptimizerSelected {
+            policy: "top-20-greedy".to_owned(),
+        },
+        3,
+        20,
+        SelectedEstimand::AllItemsInBatch,
+    );
+    let labelled = grant_under_selection(
+        &claim,
+        &req,
+        &ctx,
+        &make_guarantee(vec![]),
+        &SelectionQuery {
+            policy: query,
+            confirmation: None,
+            selection_bound_id: None,
+            allow_exploratory_label: true,
+            marginal_score: Some(0.9973),
+        },
+    )
+    .expect("the label itself is still printed");
+    assert_eq!(labelled.exploratory_label(), Some(EXPLORATORY_SELECTION_LABEL));
+    assert!(labelled.grants().kinds().is_empty(), "{:?}", labelled.grants().kinds());
+    assert!(
+        labelled.grants().withheld().iter().any(|w| w.kind() == UsePermission::SeedPrior),
+        "the reason PriorUse is withheld must survive the label"
     );
 }

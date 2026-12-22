@@ -141,6 +141,10 @@ fn g_clm_71_episodes_planted_icc09_single_episode_fails() {
         &SelectionQuery {
             policy: run.policy.clone(),
             confirmation: Some(SelectedCandidateConfirmation {
+                qoi: claim.key().clone(),
+                frame: g.frame(),
+                policy: run.policy.clone(),
+                event: "|e| <= 3".to_owned(),
                 design,
                 successes: 20,
                 total_units: 20,
@@ -230,6 +234,10 @@ fn g_clm_71_episodes_honest_20_independent_episodes_passes() {
         &SelectionQuery {
             policy: pol.clone(),
             confirmation: Some(SelectedCandidateConfirmation {
+                qoi: claim.key().clone(),
+                frame: g.frame(),
+                policy: pol.clone(),
+                event: "|e| <= 3".to_owned(),
                 design,
                 successes,
                 total_units: 20,
@@ -242,7 +250,7 @@ fn g_clm_71_episodes_honest_20_independent_episodes_passes() {
         },
     )
     .expect("20 independent episodes must qualify");
-    assert!(matches!(ok, SelectionGrantOutcome::Covered { .. }));
+    assert!(matches!(ok, SelectionGrantOutcome::Confirmed { .. }));
     assert!(ok.grants().holds(UsePermission::Rank));
 
     let line = CheckLine {
@@ -472,7 +480,7 @@ fn g_clm_71_episodes_property_rho_n_eff_bound_and_pool_m_sensitivity_256_cases()
         let rho = (rng.below(10_001) as f64) / 10_000.0;
         let n_eff = effective_sample_size(20, rho);
         assert!(
-            n_eff <= 20.0 + 1e-12 && n_eff >= 1.0 - 1e-12,
+            (1.0 - 1e-12..=20.0 + 1e-12).contains(&n_eff),
             "seed={SEED_BD_451_08:#x} case={case} rho={rho}: n_eff={n_eff} out of [1, 20]"
         );
         if rho > 0.0 {
