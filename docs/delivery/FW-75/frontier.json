@@ -1,18 +1,36 @@
 {
- "all_fresh_share_7d": 0.0287,
- "all_green_share_7d": 0.0287,
- "fresh_at_head": 32,
- "fresh_frontier": "ecf5f200c0c3df2e845f25c4014dcecf38f72a4c",
+ "all_fresh_share_7d": 0.0291,
+ "all_green_share_7d": 0.0291,
+ "fresh_at_head": 10,
+ "fresh_frontier": "1a0d9b42729080f01a83f7fcc79c0645180449af",
  "gates": {
   "G-DATA-15": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:151838c356bba4e67a50ebc0c22f40675630c243"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-ID-92": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:1430d5502f531974097415d6fb299770ad98dee1"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-RUNG-01": {
    "fresh": true,
@@ -30,14 +48,32 @@
    "receipt": "git:41949325b11712b44a2e57f2bb4e4b0916310f07"
   },
   "G-VV-CG0-04": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:44500d62a2772328e1cf397e3194ed3064ea25dc"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG0-09": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:76084ff614cf5840c5bb88e31435cdc07d1b4333"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG0-12": {
    "fresh": true,
@@ -45,9 +81,21 @@
    "receipt": "git:535ad0182976c0643e1a87ad473296b5d9bbdba0"
   },
   "G-VV-CG1-02": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:991ea261ed142e402372503541a85ac4cf1c841b"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG3-01": {
    "fresh": true,
@@ -60,14 +108,32 @@
    "receipt": "git:cda76c677e021bc6742fbc2e395f51766aa309ef"
   },
   "G-VV-CG3-04": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:2339bf8cb2347157f3827ff7777ff2c09c6851d1"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG3-07": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:be7e4a9f0d4b894931f989f5b33f6093ce485573"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json"
+   ],
+   "changed_paths_total": 2,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG3-11": {
    "fresh": true,
@@ -85,79 +151,256 @@
    "receipt": "git:a37e4bb058feb7fde6a181867c79afad01cf07f3"
   },
   "G-VV-CG5-01": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:1e6c519179c7af4be32c017995953790f52bee40"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG5-02": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:d1c1d5e0a6392f923feacff3e72f845c3af3c179"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CG5-03": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:b4824a618baec1020c8adf47d4972fec932f6f96"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 4,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGO-01": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:a1850626e5ceb058bdeb7cdc10c4c40a65f9efb4"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGO-02": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:696c1cb32e16f5c4270e432a41ddfd1bf8dc7e4b"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGO-03": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:629b8162dbcdfe2a359d3edc35b87bb4926488a2"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGO-04": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:8e234cb4a55883148a70f413d42fc0c7f2736121"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-01": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:0a9f74a10e90720ec783f3d23d0754dae024b736"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-02": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:92b7bcc011cac68a383d854b30a0b5f18f4b1080"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-03": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:e0f490eaa3f7d87e30a253912d7ac07e9bbeb001"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-04": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:45df1162a9130bd30e7dda153a22487c790e725c"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-05": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:69915ff8fb5982ba098cb70ccef0e0e626a0aede"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-06": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:8ecd4d1dfd290cf79741da276884dc508c543fe1"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "crates/fchem-specimen/tests/mutation_kills.rs",
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 5,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-07": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:67863def881d24639c5845f0840b3fe92bc8183c"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 4,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGR-08": {
-   "fresh": true,
-   "green": true,
-   "receipt": "git:0af7e70bbad67ff77a63b9509ac85a55c03c89b5"
+   "changed_groups": [
+    "dependency"
+   ],
+   "changed_paths": [
+    "fchem-claims.json",
+    "xtask/src/dsr/integrate.rs",
+    "xtask/tests/fixtures/contracts/layers_honest.json",
+    "xtask/tests/g_sub_103_dsr.rs"
+   ],
+   "changed_paths_total": 4,
+   "fresh": false,
+   "green": false,
+   "receipt": null,
+   "why": "inputs changed since e9bd4caca70f"
   },
   "G-VV-CGX-04": {
    "fresh": true,
@@ -166,10 +409,10 @@
   }
  },
  "gates_total": 32,
- "green_at_head": 32,
- "green_frontier": "ecf5f200c0c3df2e845f25c4014dcecf38f72a4c",
- "head": "ecf5f200c0c3df2e845f25c4014dcecf38f72a4c",
- "head_time": 1797980871,
+ "green_at_head": 10,
+ "green_frontier": "1a0d9b42729080f01a83f7fcc79c0645180449af",
+ "head": "47b68011765255567cf1298abd246cfd6827b6e1",
+ "head_time": 1797982365,
  "history_from": "73d91ee4c8914fbd9dd0b635843aad6fac7ca581",
  "launch": {
   "allowed": false,
@@ -177,8 +420,8 @@
  },
  "receipts_known": 134,
  "refusals": [],
- "revisions": 433,
- "rows_appended": 0,
+ "revisions": 441,
+ "rows_appended": 74,
  "schema": "fchem-green-frontier-v1",
  "week_coverage": 1.0
 }
