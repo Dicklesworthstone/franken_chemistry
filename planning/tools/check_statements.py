@@ -16,6 +16,7 @@ REGISTRY = ROOT / "registries/claim_statements.toml"
 TRUST = ROOT / "registries/trust_model.toml"
 GUIDE = ROOT / "docs/rigor/STATEMENTS.md"
 CLASSES = ROOT / "docs/rigor/classes.json"
+CLAIM_STATEMENTS = ROOT / "web/src/claim-statements.json"
 REVIEW = ROOT / "docs/rigor/formal/REVIEW.md"
 LOG = ROOT / "docs/delivery/FW-56/log.jsonl"
 CLASS_LOG = ROOT / "docs/delivery/FW-70/log.jsonl"
@@ -334,6 +335,26 @@ def classes_json(classes):
                            statements=classes), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+def composite_class(statement_ids, classes):
+    """Weakest-link evidence class for a claim resting on one or more statements (FW-70.02)."""
+    require(isinstance(statement_ids, list) and statement_ids
+            and all(isinstance(s, str) and s.strip() for s in statement_ids)
+            and len(statement_ids) == len(set(statement_ids)),
+            "composite claim requires a non-empty list of unique statement IDs")
+    for s in statement_ids:
+        require(s in classes, f"unknown statement ID in composite claim: {s}")
+    min_idx = min(RUNGS.index(classes[s]["rung"]) for s in statement_ids)
+    rung = RUNGS[min_idx]
+    weakest = sorted(s for s in statement_ids if classes[s]["rung"] == rung)
+    return {"rung": rung, "weakest": weakest, "statements": sorted(statement_ids)}
+
+
+def composite_classes(claim_map, classes):
+    """Compute weakest-link classes for every mapped public claim (FW-70.02)."""
+    require(isinstance(claim_map, dict) and claim_map, "empty public claim statement map")
+    return {claim_id: composite_class(stmt_ids, classes) for claim_id, stmt_ids in sorted(claim_map.items())}
+
+
 CLASS_LINES = {
     "consistency": "the engine's own tests refuse the weaker reading; the same code computes and checks",
     "certified": "exact rational endpoints, reported with a binary64 enclosure rounded outward; the outward rounding has its own tests",
@@ -410,6 +431,8 @@ def main():
     parser.add_argument("--render", action="store_true", help="write the checked guide to stdout for review")
     parser.add_argument("--write-classes", action="store_true",
                         help="write docs/rigor/classes.json and append an FW-70.01 row to its delivery log")
+    parser.add_argument("--check-composites", action="store_true",
+                        help="compute weakest-link composite classes and append an FW-70.02 row to its delivery log")
     parser.add_argument("--no-log", action="store_true", help="check only; append no row (the site build's gate)")
     args = parser.parse_args()
     start = monotonic()
@@ -427,6 +450,11 @@ def main():
         stats = validate(data, read)
         classes = evidence_classes(data, tomllib.loads(read(TRUST.relative_to(ROOT).as_posix())), read)
         stats.update({rung: sum(c["rung"] == rung for c in classes.values()) for rung in RUNGS})
+        if CLAIM_STATEMENTS.exists():
+            composites = composite_classes(json.loads(read(CLAIM_STATEMENTS.relative_to(ROOT).as_posix())), classes)
+            stats["composite_claims"] = len(composites)
+            for rung in RUNGS:
+                stats[f"composite_{rung}"] = sum(c["rung"] == rung for c in composites.values())
         if (ROOT / ".git").exists():
             moves = rises_have_evidence(classes, read, earlier_classes())
             stats["class_moves"] = len(moves)
@@ -446,6 +474,9 @@ def main():
         status = 1
     if args.write_classes:
         record_check(__file__, "FW-70.01", "evidence-classes", start, status, files, arguments=sys.argv[1:],
+                     default_log=CLASS_LOG, plan_bead="BD-001", **stats)
+    elif args.check_composites and not args.no_log:
+        record_check(__file__, "FW-70.02", "weakest-link-classes", start, status, files, arguments=sys.argv[1:],
                      default_log=CLASS_LOG, plan_bead="BD-001", **stats)
     elif not args.no_log:
         record_check(__file__, "FW-56.01", "claim-statements", start, status, files, arguments=sys.argv[1:],

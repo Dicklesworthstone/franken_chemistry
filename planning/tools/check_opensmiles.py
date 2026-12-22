@@ -1,13 +1,13 @@
 """Replay pinned OpenSMILES examples without redistributing the external source (FW-66.02)."""
 import argparse
-from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
-from hashlib import sha256
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass, replace
+from hashlib import sha256
+from pathlib import Path
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,8 +50,9 @@ def examples(source, aromatic):
                 tokens = re.findall(r"\+([^\s+]+)\+", lines[662])
             cases.append(Case(clause, location, tokens[int(field or 1) - 1], expected, group, specified, unspecified))
 
-    # Bracket atoms outside our closed valence table must refuse, including unbonded radicals.
-    add("atoms", VALENCE, "184 185 186 197.2 198 198.2 198.3")
+    # The MON row in fchem-molgraph permits neutral helium at valence zero only.
+    add("atoms", VALENCE, "184 185 197.2 198 198.2 198.3")
+    add("atoms", "He", "186", "helium", unspecified=0)
     add("atoms", None, "187", "site")
     add("atoms", "H4C", "208 317 679 680 681 704 705", "methane")
     add("atoms", "HCl", "209 210 319", "hydrogen-chloride")
@@ -352,7 +353,8 @@ def main():
             if caught.get("317") != "expected H3C, got H4C":
                 raise ValueError(f"{mode} failed the planted missing-hydrogen control")
             total = sum(counts.values(), Counter())
-            reports[mode] = dict(total=total, by_clause=counts, failures=failures, caught_missing_hydrogen=True)
+            reports[mode] = {"total": total, "by_clause": counts, "failures": failures,
+                             "caught_missing_hydrogen": True}
             print(mode, "passed / refused as declared / failed")
             for name, count in [*counts.items(), ("TOTAL", total)]:
                 print(f"{name:20} {count['passed']:3} {count['refused']:3} {count['failed']:3}")

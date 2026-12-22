@@ -237,6 +237,42 @@ class Statements(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "classes are computed"):
                 check.validate(data, read)
 
+    def test_composite_claim_takes_weakest_link_and_planted_weak_dep_lowers_class(self):
+        classes = self.classes()
+        claim_map = json.loads(check.CLAIM_STATEMENTS.read_text(encoding="utf-8"))
+        composites = check.composite_classes(claim_map, classes)
+        self.assertEqual(composites["wall"]["rung"], "independent")
+        self.assertEqual(composites["wall"]["weakest"], ["molar-mass-enclosure", "standard-atomic-weight-interval"])
+        self.assertEqual(composites["molecules"]["rung"], "certified")
+        self.assertEqual(composites["molecules"]["weakest"], ["kver-unit-conversion"])
+        self.assertEqual(composites["try"]["rung"], "certified")
+        self.assertEqual(composites["try"]["weakest"], ["kver-balance", "kver-molar-mass"])
+        self.assertEqual(composites["rigor"]["rung"], "consistency")
+        self.assertEqual(composites["rigor"]["weakest"], ["weighing-command-match"])
+        self.assertEqual(composites["compiler"]["rung"], "consistency")
+        self.assertEqual(
+            composites["compiler"]["weakest"],
+            ["active-hydrogen-equivalents", "commanded-isocyanate-index", "composition-closure", "pcm-capsule-feed-mass-fraction"],
+        )
+
+        # Planted weak dependency: adding a `consistency` statement to an `independent` claim lowers it.
+        planted = check.composite_class([*claim_map["wall"], "weighing-command-match"], classes)
+        self.assertEqual(planted["rung"], "consistency")
+        self.assertEqual(planted["weakest"], ["weighing-command-match"])
+
+        # Planted weakening of an existing dependency lowers every composite that rests on it.
+        lowered_classes = deepcopy(classes)
+        lowered_classes["kver-balance"]["rung"] = "consistency"
+        lowered = check.composite_classes(claim_map, lowered_classes)
+        self.assertEqual(lowered["balance"]["rung"], "consistency")
+        self.assertEqual(lowered["try"]["rung"], "consistency")
+        self.assertEqual(lowered["try"]["weakest"], ["kver-balance"])
+
+        # Empty, duplicate, or unknown statement lists fail closed.
+        for bad in ([], ["unknown-statement"], ["kver-balance", "kver-balance"]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check.composite_class(bad, classes)
+
 
 if __name__ == "__main__":
     unittest.main()

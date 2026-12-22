@@ -1,19 +1,23 @@
 /** Public claims are the actual sentences in the reviewed sections, never a second paraphrase.
  * Each section shares a link and evidence. A digest covers the complete ordered copy (including
- * numbers in tables), the proof description, and every cited input. No build writes approval. */
+ * numbers in tables), the proof description, and every cited input. Three source counts are
+ * checked against a fresh scan and pinned by their position and meaning. No build writes approval. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCalculators, checkJourneys, network, seal, touch } from "./claim-checks";
-import { jb02, recipePath, root, weighingPath } from "./facts";
+import { readPinnedManifest, readReviewRecord } from "./check-wasm";
+import { engineProblem } from "./engine-pin";
+import { jb02, recipePath, root, wasmBytes, weighingPath } from "./facts";
 import { audit, comparison, proofLine, reviewNotes } from "./formal";
-import { proofGuide, proofSteps } from "./rigor";
+import { claimEvidenceSummary, proofGuide, proofSteps } from "./rigor";
 import { escape, keep } from "./html";
 import { home } from "./home";
 import { usesPage } from "./uses";
 import { blob } from "./layout";
 import { entries, ref, words } from "./plan";
+import { bindSourceCounts, recountRust } from "./source-claims";
 
 const plan = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md";
 const wasm = "web/wasm/pkg/engine.wasm";
@@ -32,6 +36,7 @@ const contact = ["docs/lab-notebook/contact/precontact.md", "docs/lab-notebook/c
   "docs/delivery/BD-554/contact_replay.py", "docs/delivery/BD-554/sensor.py",
   "web/src/notebook/cards/contact.json", "web/src/contact.ts"];
 const source = "web/src/facts.ts";
+const counterInputs = [source, "web/src/source-claims.ts", "web/src/source-claims.test.ts"];
 const trials = ["docs/lab-notebook/TRIALS.toml", "web/src/notebook.ts"];
 type Test = [file: string, name: string];
 const lab: Test = ["claims", "the shipping module reproduces the chemistry and refusal examples"];
@@ -45,7 +50,7 @@ function proof(title: string, detail: string, inputs: string[], test?: Test, sec
 
 export const topics: Record<string, Evidence> = {
   "fig-hero": proof("The water term", "With water left blank the module refuses the dose. At 3.5 parts per hundred it includes 1400/3603 equivalents from water. The animation illustrates the recipe and cannot predict foam rise.", rust, lab),
-  stats: proof("What the counters count", "We scan crate sources for standalone test attributes and match-arm codes. Those counts say nothing about how many tests passed. The module size is a local gzip measurement.", [source, wasm, ...trials], lab),
+  stats: proof("What the counters count", "We scan crate sources for standalone test attributes and match-arm codes. A second scan checks the displayed line and test counts. Those counts say nothing about how many tests passed. The module size is a local gzip measurement.", [...counterInputs, wasm, ...trials], lab),
   try: proof("The engine console", "The console calls fc_smiles for structures and fc_formula plus fc_admit for formulas and molar mass. Reactions without coefficients go to the balancer. Supplied coefficients go to the conservation checker. The test exercises every example in the packaged module. The timer covers the calls that answer the input and excludes the display ledger.", [...rust, ...receipt, "web/src/figures/console-kind.ts", "web/src/figures/console-view.ts", "web/src/figures/console-section.ts"], ["figures/console", "every console example reaches its operation and returns what the page shows"]),
   glance: proof("What runs locally", "The module exports eight operations besides buffer handling. The figures also include examples and recorded results. The calculators and the engine console recompute a result from your inputs.", [...batch, mass, ...coating], lab),
   for: proof("Who can use the examples", "The recipe and coating examples demonstrate the calculations and their limits. The plan describes the larger workflows.", [...batch, ...coating], recorded, "31"),
@@ -72,7 +77,7 @@ export const topics: Record<string, Evidence> = {
   studies: proof("Scores and controls", "The notebook checks the population, endpoint and alternatives behind each displayed comparison. An open trial has no scored result.", trials, study),
   build: proof("Run limits", "The project specifies a budget per run. Only the host receipt can establish which resource limits were enforced.", [source], undefined, "46"),
   agent: proof("Local calls", "The examples send arguments to the browser module. They show the response schema and typed errors without launching a native process.", [...rust, "web/src/figures/agent.ts"], lab),
-  stack: proof("Workspace inventory", "The source scan reads crate manifests and checks each library root for the unsafe-code prohibition. This does not audit dependencies.", [source, "Cargo.toml"], recorded),
+  stack: proof("Workspace inventory", "The source scan reads crate manifests and checks each library root for the unsafe-code prohibition. A second scan checks the standalone test count. This does not audit dependencies.", [...counterInputs, "Cargo.toml"], recorded),
   rigor: proof("What the proofs cover", "K-VER checks the submitted enclosure against the pinned table. Lean treats finite binary64 values as exact rationals and proves the final rounding bounds. Each log digest below covers the linked line without its line ending.", [...policy, mass, ...receipt, ...rust, "docs/rigor/classes.json", reviewNotes, audit, comparison, "web/src/formal.ts"], lab, "7"),
   next: proof("Planned experiments", "The roadmap describes intended capabilities. See the cooling and coating transcripts for what actually ran.", journeys, recorded, "54"),
   library: proof("Counting the plan", "The reader counts the sections it renders, excluding the introduction, and rounds the whitespace-delimited word count to the nearest thousand.", ["web/src/plan.ts"], undefined, "1"),
@@ -185,7 +190,11 @@ export function usesClaims(html: string) {
 }
 
 function reviewed(): Record<string, string> {
-  return JSON.parse(read("web/src/claim-review.json").toString());
+  const record = readReviewRecord(join(root, "web/src/claim-review.json"));
+  for (const [name, hash] of Object.entries(record)) {
+    if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) throw Error("Invalid claim digest for " + name);
+  }
+  return record as Record<string, string>;
 }
 
 // The weighing figure embeds the certificate requirement in its JSON. Keep the
@@ -198,11 +207,17 @@ function matchesReview(id: string, hash: string, review: Record<string, string>,
   return hash === review[id];
 }
 
+function reviewHash(row: ReturnType<typeof claims>[number], counts: ReturnType<typeof recountRust>) {
+  const sentences = bindSourceCounts(row.id, row.sentences, counts);
+  return digest(JSON.stringify({ ...row, sentences }));
+}
+
 // Print the exact passages a reviewer needs, without modifying the approved digests.
 if (import.meta.main) {
   const review = reviewed();
+  const counts = recountRust(root);
   for (const row of [...claims(`<main>${landingPage()}</main>`), ...usesClaims(`<main>${usesLanding()}</main>`)]) {
-    const hash = digest(JSON.stringify(row));
+    const hash = reviewHash(row, counts);
     if (!matchesReview(row.id, hash, review, process.env.FCHEM_PUBLICATION === "1") || Bun.argv.slice(2).includes(row.id)) {
       console.log(row.page, hash, row.evidence);
       for (const sentence of row.sentences) console.log(sentence);
@@ -216,6 +231,9 @@ if (import.meta.main) {
 export function checkEvidence(load = read, review = reviewed()) {
   const users = new Map<string, string[]>();
   const errors: string[] = [];
+  // The site emits the bytes cached by facts.ts. Check those as well as the current file on disk.
+  const problem = engineProblem(wasmBytes, review[wasm] ?? "", readPinnedManifest(root));
+  if (problem) errors.push(problem);
   for (const id of Object.keys(usesTopics)) assert(!(id in topics), "A uses section shares an id with the home page: " + id);
   for (const [id, item] of Object.entries({ ...topics, ...usesTopics })) {
     const inputs = [...item.inputs, "web/src/claim-checks.ts"];
@@ -246,7 +264,8 @@ export function checkEvidence(load = read, review = reviewed()) {
 
 export function checkClaims(html: string, readme?: string, publication = process.env.FCHEM_PUBLICATION === "1") {
   const review = reviewed();
-  const changed = claims(html, readme).filter(row => !matchesReview(row.id, digest(JSON.stringify(row)), review, publication));
+  const counts = recountRust(root);
+  const changed = claims(html, readme).filter(row => !matchesReview(row.id, reviewHash(row, counts), review, publication));
   if (changed.length) throw Error("Review changed claims: " + changed.map(row => row.page).join(", "));
   const links: (string | null)[] = [];
   new HTMLRewriter().on("#rigor .rg-ladder li.today .proof-link", {
@@ -275,6 +294,7 @@ ${Object.entries({ ...topics, ...usesTopics }).map(([id, item]) => {
       return `<p><a href="${href}">${escape(label)}</a><br><code>${hashes[path]}</code></p>`;
     });
     return `<section id="${id}"><h2>${escape(item.title)}</h2><p>${escape(item.detail)}</p>
+${claimEvidenceSummary(id)}
 ${item.test ? `<p>Related test · <a href="${blob("web/src/" + item.test[0] + ".test.ts")}">${escape(item.test[1])}</a></p>` : ""}
 <details><summary>Sources and SHA-256</summary>${files.join("")}</details>
 <a class="proof-link" href="${id === "readme" ? blob("README.md") : (id in usesTopics ? "/uses/#" : "/#") + id}">Return to ${id === "readme" ? "README" : id in usesTopics ? "the uses page" : "the example"}</a></section>`;

@@ -1,0 +1,93 @@
+{
+  "admit": [
+    "kver-molar-mass",
+    "molar-mass-enclosure"
+  ],
+  "balance": [
+    "kver-balance"
+  ],
+  "catches": [
+    "active-hydrogen-equivalents",
+    "kver-balance",
+    "weighing-command-match"
+  ],
+  "chain": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "molar-mass-enclosure",
+    "standard-atomic-weight-interval",
+    "weighing-command-match"
+  ],
+  "chemistry": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "kver-balance",
+    "molar-mass-enclosure",
+    "weighing-command-match"
+  ],
+  "compiler": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "kver-exact-ratio",
+    "pcm-capsule-feed-mass-fraction"
+  ],
+  "fig-hero": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure"
+  ],
+  "for": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "weighing-command-match"
+  ],
+  "glance": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "kver-balance",
+    "kver-molar-mass",
+    "molar-mass-enclosure",
+    "standard-atomic-weight-interval",
+    "weighing-command-match"
+  ],
+  "molecules": [
+    "kver-unit-conversion",
+    "molar-mass-enclosure",
+    "standard-atomic-weight-interval"
+  ],
+  "reactions": [
+    "kver-balance"
+  ],
+  "readme": [
+    "active-hydrogen-equivalents",
+    "commanded-isocyanate-index",
+    "composition-closure",
+    "kver-balance",
+    "kver-molar-mass",
+    "molar-mass-enclosure",
+    "weighing-command-match"
+  ],
+  "rigor": [
+    "kver-molar-mass",
+    "molar-mass-enclosure",
+    "weighing-command-match"
+  ],
+  "try": [
+    "kver-balance",
+    "kver-molar-mass",
+    "molar-mass-enclosure",
+    "standard-atomic-weight-interval"
+  ],
+  "wall": [
+    "molar-mass-enclosure",
+    "standard-atomic-weight-interval"
+  ],
+  "weigh": [
+    "weighing-command-match"
+  ]
+}

@@ -29,8 +29,12 @@ const { component, uses } = Bun.TOML.parse(
 const classes = JSON.parse(readFileSync(join(import.meta.dir, "../../docs/rigor/classes.json"), "utf8")) as {
   statements: Record<string, { rung: Rung; evidence: Partial<Record<Rung | "lean", string[]>> }>;
 };
+export const CLAIM_STATEMENTS = JSON.parse(
+  readFileSync(join(import.meta.dir, "claim-statements.json"), "utf8"),
+) as Record<string, readonly string[]>;
+export const RUNGS: readonly Rung[] = ["consistency", "certified", "independent"];
 // "lean" is evidence beside the rungs: proofs over the rationals of a transcription of the Rust, never a rung.
-const RUNG_NAME: Record<Rung | "lean", string> = {
+export const RUNG_NAME: Record<Rung | "lean", string> = {
   consistency: "tested", certified: "certified", independent: "independently checked", lean: "proved in Lean",
 };
 const RUNG_LINE: Record<Rung, string> = {
@@ -42,6 +46,44 @@ function classOf(id: string) {
   const c = classes.statements[id];
   if (!c) throw Error(`No computed evidence class for ${id}; rerun check_statements.py --write-classes`);
   return c;
+}
+
+export type CompositeEvidence = { rung: Rung; weakest: string[]; statements: string[] };
+
+/** FW-70.02: compute a public claim's evidence class as the weakest link over the statements it uses. */
+export function compositeClass(
+  statementIds: readonly string[],
+  statementClasses: Record<string, { rung: Rung }> = classes.statements,
+): CompositeEvidence {
+  if (!statementIds.length) throw Error("Composite claim requires at least one statement ID");
+  const unique = [...new Set(statementIds)].sort();
+  if (unique.length !== statementIds.length) throw Error("Duplicate statement ID in composite claim");
+  let minIdx = RUNGS.length;
+  for (const id of unique) {
+    const entry = statementClasses[id];
+    if (!entry) throw Error(`Unknown statement ID in composite claim: ${id}`);
+    const idx = RUNGS.indexOf(entry.rung);
+    if (idx < 0) throw Error(`Invalid rung ${entry.rung} for ${id}`);
+    if (idx < minIdx) minIdx = idx;
+  }
+  const rung = RUNGS[minIdx]!;
+  const weakest = unique.filter(id => statementClasses[id]!.rung === rung);
+  return { rung, weakest, statements: unique };
+}
+
+/** FW-70.02: render the computed weakest-link class line for one How-we-know section. */
+export function claimEvidenceSummary(
+  claimId: string,
+  statementClasses: Record<string, { rung: Rung }> = classes.statements,
+  claimMap: Record<string, readonly string[]> = CLAIM_STATEMENTS,
+): string {
+  const used = claimMap[claimId];
+  if (!used?.length) return "";
+  const comp = compositeClass(used, statementClasses);
+  const label = (id: string) => `${statement[id]?.title ?? id} (${id})`;
+  const weakestList = comp.weakest.map(id => `<code>${escape(id)}</code>`).join(", ");
+  const usedList = comp.statements.map(id => `${escape(label(id))}: ${escape(RUNG_NAME[statementClasses[id]!.rung])}`).join("; ");
+  return `<p class="rg-composite" data-claim="${escape(claimId)}" data-rung="${comp.rung}" data-weakest="${escape(comp.weakest.join(","))}"><b>Computed evidence class: ${escape(RUNG_NAME[comp.rung])}</b> · weakest link: ${weakestList} <span class="rg-used">(${usedList})</span>.</p>`;
 }
 
 /** A previously built module can still run after the data behind the figures have changed. */

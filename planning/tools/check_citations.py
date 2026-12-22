@@ -168,6 +168,8 @@ def fetch(doi):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as e:
+            # HTTPError owns the response body even when only its status is useful.
+            e.close()
             if e.code not in (404, 410):
                 return None, f"{source} network error: HTTP {e.code}"  # an outage says nothing about the DOI
             reasons.append(f"{source} HTTP {e.code}")
@@ -311,42 +313,46 @@ def resolve(offline):
     from datetime import datetime, timezone
     # The cache holds every answer, a "not found" included, so an --offline run reproduces the classification.
     cached = {r["doi"]: r for r in json.loads(CACHE.read_text(encoding="utf-8"))} if CACHE.exists() else {}
-    records, unresolved, misses, errors = {}, {}, {}, []
-    for e in inv["dois"]:
-        doi = e["doi"]
+    records, unresolved, failures = {}, {}, {}
+    changed = False
+
+    def lookup(doi):
+        nonlocal changed
+        if doi in records or doi in unresolved or doi in failures:
+            return
         hit = cached.get(doi)
         if hit and "not_found" not in hit:
             records[doi] = hit
         elif hit:
-            unresolved[doi], misses[doi] = hit["not_found"], hit
+            unresolved[doi] = hit["not_found"]
         elif not offline:
             rec, why = fetch(doi)
             if rec:
-                records[doi] = rec
+                cached[doi] = records[doi] = rec
+                changed = True
             elif "network error" in why:
-                errors.append(f"{doi}: {why}")
+                failures[doi] = why
             else:
                 unresolved[doi] = why
-                misses[doi] = dict(doi=doi, not_found=why, retrieved=datetime.now(timezone.utc)
+                cached[doi] = dict(doi=doi, not_found=why, retrieved=datetime.now(timezone.utc)
                                    .isoformat(timespec="seconds").replace("+00:00", "Z"))
+                changed = True
             time.sleep(0.25)
-    # A supporting-information file (`.s001`) is not registered on its own; resolve its article.
-    for doi in [d for d in unresolved if re.search(r"\.s\d{3}$", d)]:
-        base = re.sub(r"\.s\d{3}$", "", doi)
-        if base in records:
-            continue
-        if base in cached and "not_found" not in cached[base]:
-            records[base] = cached[base]
-        elif not offline:
-            rec, _ = fetch(base)
-            if rec:
-                records[base] = rec
-    store = sorted([*records.values(), *misses.values()], key=lambda r: r["doi"])
-    CACHE.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    for e in inv["dois"]:
+        lookup(e["doi"])
+    # Resolve a parent article only for context. Its success cannot resolve the supplement.
+    for doi in list(unresolved):
+        if re.search(r"\.s\d{3}$", doi):
+            lookup(doi[:-5])
+    errors = [f"{doi}: {why}" for doi, why in failures.items()]
+    if changed:
+        store = sorted(cached.values(), key=lambda r: r["doi"])
+        CACHE.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     result = classify(inv["dois"], records)
     for r in result:
         if r["verdict"] == "unresolved":
-            r["reason"] = unresolved.get(r["doi"], "not fetched (offline)")
+            r["reason"] = unresolved.get(r["doi"], failures.get(r["doi"], "not fetched (offline)"))
     RESOLUTION.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     counts = {k: sum(r["verdict"] == k for r in result) for k in ("match", "mismatch", "unresolved", "nothing to compare")}
     planted, caught = calibrate(result, records)

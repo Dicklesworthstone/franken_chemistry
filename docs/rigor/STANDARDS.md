@@ -57,6 +57,10 @@ table, and 32 supplementary molecules. We apply strict syntax to the original te
 suggested. Grammar fragments, future proposals, illustrations without input strings and the atom-environment
 patterns in `dy_arom.smi` are outside this comparison.
 
+Line 186 requires a stable identity for a single neutral helium atom under the
+[zero-valence rule](../../crates/fchem-molgraph/CONTRACT.md). The [original FW-66 run](../delivery/FW-66/CLOSEOUT.md)
+predates this rule. Uranium and lead on lines 184 and 185 still require a valence refusal.
+
 Each successful reading must reproduce its identity on canonical replay. The checker compares composition,
 atom labels, connectivity, bracket hydrogen counts, bond orders outside resonance alternatives and specified
 stereo counts. It compares identity across equivalent spellings and checks that distinct groups stay distinct.
