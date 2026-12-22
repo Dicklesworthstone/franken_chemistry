@@ -16,6 +16,7 @@ pub mod record;
 
 use crate::emit::COMPILED_FILE;
 use crate::licence::{FactsCap, LicenseTier, check_co_pack};
+use crate::lint::nl05::{ProvenanceChain, ProvenanceExt};
 use crate::lint::{LintReport, Registry, Subject};
 use crate::pack::{
     COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackRole, RightsExt, b3, frame, hex,
@@ -87,6 +88,38 @@ pub struct SealedPack {
     pub entry: SealEntry,
     /// Claims per source document (the compiled pack's provenance source), for the T-FACTS cap.
     pub claims_per_source: BTreeMap<String, usize>,
+    /// Every compiled claim, in fs-matdb's claim order.
+    pub claims: Vec<SealedClaim>,
+    /// The chains of the pack's `provenance_ext`; none when it has no readable one, so no document is shown.
+    pub provenance: Vec<ProvenanceChain>,
+}
+
+/// One compiled claim: which property it is, and whether it states an uncertainty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SealedClaim {
+    pub property: String,
+    pub stated: bool,
+}
+
+impl SealedPack {
+    /// The BLAKE3 of every document that all the pack's provenance chains pass through, as root or step. A document
+    /// that only some chains name is left out: the other chains' values come from somewhere else.
+    pub fn documents(&self) -> Vec<[u8; 32]> {
+        let records = |chain: &ProvenanceChain| -> Vec<[u8; 32]> {
+            let root = chain.root.iter().map(|root| root.record);
+            root.chain(chain.steps.iter().map(|step| step.record))
+                .collect()
+        };
+        let Some((first, rest)) = self.provenance.split_first() else {
+            return Vec::new();
+        };
+        let mut shared = records(first);
+        for chain in rest {
+            let named = records(chain);
+            shared.retain(|record| named.contains(record));
+        }
+        shared
+    }
 }
 
 /// A scanned, verified partition and its seal.
@@ -136,6 +169,7 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
     let mut digests = Vec::new();
     let mut compiled = None;
     let mut rights = None;
+    let mut provenance = Vec::new();
     for part in &composite.parts {
         let bytes = std::fs::read(dir.join(&part.file));
         let is_ext = EXTENSIONS.contains(&part.name.as_str());
@@ -174,6 +208,12 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
             let text =
                 String::from_utf8(bytes).map_err(|_| layout("rights_ext is not UTF-8".into()))?;
             rights = Some(RightsExt::parse(&text)?);
+        } else if part.name == "provenance_ext" {
+            // The lint refuses a malformed extension; here it only means that no document is shown.
+            provenance = std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(|text| ProvenanceExt::parse(text).ok())
+                .map_or_else(Vec::new, |ext| ext.chains);
         }
     }
     let compiled = compiled.ok_or_else(|| layout(format!("{name}: no {COMPILED_FILE}")))?;
@@ -184,7 +224,12 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
     )
     .map_err(|e| layout(format!("{name}: compiled pack does not verify: {e}")))?;
     let mut claims_per_source = BTreeMap::new();
+    let mut claims = Vec::new();
     for (_, claim) in pack.claims().claims_ordered() {
+        claims.push(SealedClaim {
+            property: claim.key.name().to_owned(),
+            stated: claim.uncertainty != fs_matdb::UncertaintyModel::Unstated,
+        });
         *claims_per_source
             .entry(claim.provenance.source.clone())
             .or_insert(0) += 1;
@@ -204,6 +249,8 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
         rights,
         entry,
         claims_per_source,
+        claims,
+        provenance,
     })
 }
 

@@ -10,9 +10,8 @@
 //! data.
 //!
 //! Green does NOT prove: that a synthetic card's values describe any real material (they are kernel-test values,
-//! §38.8), or that a corpus pack's rows are what the card declares (reading a sealed pack's compiled rows is BD-056's;
-//! until then a corpus card's rows are the declared count of `unstated` rows, and a corpus card declared `stated` is
-//! refused).
+//! §38.8), or that a corpus pack's values are right: the pack must hold every property the card lists and exactly its
+//! number of `unstated` rows (BD-027.12), but the values are not read, and a corpus card declared `stated` is refused.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -20,7 +19,7 @@ use std::path::Path;
 use fchem_formulation::Rational;
 use fchem_packs::Rule;
 use fchem_packs::licence::{Placement, parse_tier, placement};
-use fchem_packs::seal::{Partition, SealedCorpus};
+use fchem_packs::seal::{Partition, SealedCorpus, SealedPack};
 
 use crate::gauntlet::toml::{self, Document, TableBlock, Value as T};
 
@@ -78,6 +77,8 @@ pub struct Card {
     pub window_c: Option<(Rational, Rational)>,
     /// Its rows.
     pub rows: Vec<Row>,
+    /// For a corpus card, the compiled properties its pack must hold.
+    pub compiled_keys: Vec<String>,
     /// For a corpus card, the source register id whose rights record governs obtaining its pack.
     pub rights_source: Option<String>,
 }
@@ -114,6 +115,9 @@ pub struct Resolved {
     pub digest: String,
     /// What it resolved under: `spec_hash` (a journey fixture) or `data/chemdb seal`.
     pub under: &'static str,
+    /// The BLAKE3 of each document all its values come from: the fixture file, or the documents every provenance
+    /// chain of the sealed pack passes through. The identity stage holds these to the document the recipe cites.
+    pub documents: Vec<[u8; 32]>,
 }
 
 /// The `[[profile]]` blocks of a file: profile name → its entries.
@@ -312,7 +316,7 @@ fn card<'a>(
             "`rights_source` governs a corpus pack; a fixture card has none",
         ));
     }
-    let (source, bytes, estimator, window_c, rows) = match (
+    let (source, bytes, estimator, window_c, rows, compiled_keys) = match (
         opt_string(e, "card", file)?,
         opt_string(e, "pack_id", file)?,
     ) {
@@ -373,6 +377,7 @@ fn card<'a>(
                 opt_string(&doc.root, "estimator", &path)?,
                 window_c,
                 rows,
+                Vec::new(),
             )
         }
         (None, Some(pack)) => {
@@ -385,7 +390,7 @@ fn card<'a>(
                 Some(T::Int(n)) if (1..=256).contains(n) => usize::try_from(*n).unwrap_or(0),
                 _ => return Err(at("`uncertainty_rows` must be an integer in 1..=256")),
             };
-            strings(e, "compiled_keys", file)?;
+            let keys = strings(e, "compiled_keys", file)?;
             let rows = (1..=n)
                 .map(|i| Row {
                     property: format!("uncertainty-row-{i}"),
@@ -394,7 +399,7 @@ fn card<'a>(
                     uncertainty: Uncertainty::Unstated,
                 })
                 .collect();
-            (Source::Corpus(pack), None, None, None, rows)
+            (Source::Corpus(pack), None, None, None, rows, keys)
         }
         _ => {
             return Err(at(
@@ -412,6 +417,7 @@ fn card<'a>(
         estimator,
         window_c,
         rows,
+        compiled_keys,
         rights_source,
         id,
     };
@@ -456,7 +462,7 @@ impl From<Unresolved> for String {
 ///
 /// # Errors
 /// The card does not resolve: no corpus partition named, the seal disagrees with the packs, the pack is outside the
-/// seal, or the sealed pack's tier differs from the listing. The message carries the fchem-packs rule.
+/// seal, or the sealed pack's tier or rows differ from the listing. The message carries the fchem-packs rule.
 pub fn resolve(
     card: &Card,
     bytes: Option<&[u8]>,
@@ -471,10 +477,12 @@ pub fn resolve(
                 )
                 .into());
             }
+            let hash = fs_blake3::hash_bytes(bytes);
             Ok(Resolved {
-                digest: format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex()),
+                digest: format!("b3:{}", hash.to_hex()),
                 card: card.clone(),
                 under: "spec_hash",
+                documents: vec![hash.0],
             })
         }
         (Source::Corpus(pack), _) => {
@@ -512,16 +520,49 @@ pub fn resolve(
                 )
                 .into());
             }
+            holds_the_listed_rows(card, pack, found)?;
             Ok(Resolved {
                 digest: format!("b3:{}", hex(&found.entry.content_hash)),
                 card: card.clone(),
                 under: "data/chemdb seal",
+                documents: found.documents(),
             })
         }
         (Source::Fixture(path), None) => {
             Err(format!("card `{}`: fixture `{path}` was not read", card.id).into())
         }
     }
+}
+
+/// The sealed pack holds every property the card lists, and as many claims as the card has rows, all of them unstated.
+fn holds_the_listed_rows(card: &Card, id: &str, pack: &SealedPack) -> Result<(), String> {
+    let differs = |what: String| {
+        format!(
+            "card `{}`: sealed pack `{id}` {what}, so it is not the material the card lists",
+            card.id
+        )
+    };
+    if let Some(key) = card
+        .compiled_keys
+        .iter()
+        .find(|key| !pack.claims.iter().any(|c| c.property == **key))
+    {
+        return Err(differs(format!("holds no `{key}` row")));
+    }
+    if let Some(claim) = pack.claims.iter().find(|c| c.stated) {
+        return Err(differs(format!(
+            "states an uncertainty for `{}`, which the card lists as unstated",
+            claim.property
+        )));
+    }
+    if pack.claims.len() != card.rows.len() {
+        return Err(differs(format!(
+            "holds {} rows where the card lists {}",
+            pack.claims.len(),
+            card.rows.len()
+        )));
+    }
+    Ok(())
 }
 
 fn hex(bytes: &[u8]) -> String {

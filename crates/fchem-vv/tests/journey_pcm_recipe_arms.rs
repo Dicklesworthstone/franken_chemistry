@@ -417,6 +417,7 @@ fn real_anchor_cards(files: &Files) -> (Resolved, Resolved) {
                 card: card.clone(),
                 digest: b3(format!("stand-in for unsealed pack {pack}").as_bytes()),
                 under: "data/chemdb seal",
+                documents: Vec::new(),
             },
         })
         .collect();

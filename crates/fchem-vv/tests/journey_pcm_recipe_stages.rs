@@ -13,7 +13,18 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use fchem_admit::enclosure::Definition;
+use fchem_claim::origin::OriginClass;
 use fchem_formulation::Rational;
+use fchem_packs::emit::material_tsv::{self, MANIFEST_FILE, SOURCE_FILE, TsvFiles};
+use fchem_packs::emit::{COMPILED_FILE, RIGHTS_FILE, SIDECAR_FILE, WIRE_VERSION};
+use fchem_packs::licence::LicenseTier;
+use fchem_packs::lint::nl05::{
+    ChainRoot, ClaimSelector, ProvenanceChain, ProvenanceExt, ProvenanceStep, RootKind, StepKind,
+};
+use fchem_packs::pack::{
+    COMPOSITE_FILE, CompositeManifest, PackId, PackKind, PackRole, Part, RightsExt, sidecar_text,
+};
+use fchem_packs::seal::{Partition, SEAL_FILE, SealedCorpus};
 use fchem_vv::harness::log::{LogLine, b3};
 use fchem_vv::journey::bundle::Bundle;
 use fchem_vv::journey::cards::{self, Resolved, Source};
@@ -614,6 +625,343 @@ fn the_identity_stage_is_green_inside_the_seal_and_red_outside_it() {
     log.finish();
 }
 
+/// The document the real-anchor recipe cites for its matrix (`recipes/real-anchor.toml`, `spec`).
+const FSRI_DOCUMENT: &str = "34ded06eaf26148a37030d725ff1f6a4e6fe83f00fe2d383635c54618f66737a";
+/// The five properties the listing names, then the three spreads the source tabulates as rows of their own.
+const FSRI_ROWS: [(&str, &str); 8] = [
+    ("thermal-conductivity", "W/m/K"),
+    ("apparent-thermal-conductivity", "W/m/K"),
+    ("specific-heat-capacity", "J/kg/K"),
+    ("volumetric-heat-capacity", "J/m3/K"),
+    ("reference-normalization-density", "kg/m3"),
+    ("stand-in-specific-heat-spread", "J/kg/K"),
+    ("stand-in-volumetric-heat-spread", "J/m3/K"),
+    ("stand-in-conductivity-spread", "W/m/K"),
+];
+
+/// A provenance chain from a lab acquisition through one extraction from `document`.
+fn chain_from(document: [u8; 32]) -> ProvenanceChain {
+    ProvenanceChain {
+        claims: ClaimSelector::Every,
+        root: Some(ChainRoot {
+            kind: RootKind::LabAcquisition,
+            record: [0x1a; 32],
+        }),
+        root_label: "stand-in acquisition".into(),
+        steps: vec![ProvenanceStep {
+            kind: StepKind::ObservableExtraction,
+            record: document,
+            label: "stand-in extraction".into(),
+        }],
+    }
+}
+
+/// A stand-in for the FSRI matrix pack: its id and tier, the given rows and chains, and the number 1 everywhere.
+struct StandIn {
+    rows: Vec<(&'static str, &'static str)>,
+    stated: Option<usize>,
+    chains: Vec<ProvenanceChain>,
+}
+
+impl StandIn {
+    fn of(document: [u8; 32]) -> Self {
+        Self {
+            rows: FSRI_ROWS.to_vec(),
+            stated: None,
+            chains: vec![chain_from(document)],
+        }
+    }
+
+    /// Write the pack under a scratch partition named for the case, and seal it.
+    fn seal(&self, case: &str) -> PathBuf {
+        let mut source =
+            String::from("frankensim.matdb-source.v1\nobservation\to0\tstand-in\tstand-in\tnone\n");
+        for (i, (property, unit)) in self.rows.iter().enumerate() {
+            source +=
+                &format!("scalar\tc{i}\to0\t{property}\t1\t{unit}\tconstant\nuncertainty\tc{i}\t");
+            source += &if self.stated == Some(i) {
+                format!("absolute\t1\t{unit}\t0.95\t1\n")
+            } else {
+                "unstated\t-\t-\t-\t-\n".to_owned()
+            };
+        }
+        let licence = "stand-in, no source value";
+        let manifest = format!(
+            "frankensim.matdb-manifest.v1\npack_id\t{FSRI_PACK}\nredistribution\tpermitted\tstand-in\n\
+             citation\tstand-in for a test\nlicense\t{licence}\nsource\tprimary\t{SOURCE_FILE}\tmaterial-tsv-v1\n"
+        );
+        let tsv = TsvFiles {
+            files: BTreeMap::from([
+                (MANIFEST_FILE.to_owned(), manifest.into_bytes()),
+                (SOURCE_FILE.to_owned(), source.into_bytes()),
+            ]),
+        };
+        let compiled = material_tsv::read(&tsv)
+            .unwrap_or_else(|e| panic!("{case}: {e}"))
+            .pack;
+        let consumer = "stand-in matrix card (J-A-01 stage 2)";
+        let rights = RightsExt {
+            tier: LicenseTier::AttributedFactsBounded,
+            licence: licence.into(),
+            licence_map: None,
+            resolution: "stand-in".into(),
+        };
+        let mut parts = vec![
+            (
+                "compiled",
+                COMPILED_FILE,
+                "fs-matdb.normalized-pack",
+                compiled.to_bytes(),
+            ),
+            (
+                "manifest",
+                MANIFEST_FILE,
+                "material-tsv-v1",
+                tsv.files[MANIFEST_FILE].clone(),
+            ),
+            (
+                "source",
+                SOURCE_FILE,
+                "material-tsv-v1",
+                tsv.files[SOURCE_FILE].clone(),
+            ),
+            (
+                "sidecar",
+                SIDECAR_FILE,
+                "fchem.sidecar.v1",
+                sidecar_text(
+                    OriginClass::Measured,
+                    PackRole::Observation,
+                    WIRE_VERSION,
+                    consumer,
+                )
+                .into_bytes(),
+            ),
+            (
+                "rights_ext",
+                RIGHTS_FILE,
+                RightsExt::SCHEMA,
+                rights.encode().into_bytes(),
+            ),
+        ];
+        if !self.chains.is_empty() {
+            let ext = ProvenanceExt {
+                chains: self.chains.clone(),
+            };
+            parts.push((
+                "provenance_ext",
+                "provenance_ext.bin",
+                ProvenanceExt::SCHEMA,
+                ext.encode().into_bytes(),
+            ));
+        }
+        parts.sort_by_key(|(name, ..)| *name);
+        let composite = CompositeManifest {
+            pack_id: PackId::parse(FSRI_PACK).expect("pack id"),
+            kind: PackKind::MaterialTsvV1,
+            origin: OriginClass::Measured,
+            role: PackRole::Observation,
+            wire_version: WIRE_VERSION,
+            compiled_hash: *compiled.content_hash().as_bytes(),
+            supersedes: None,
+            consumer: consumer.into(),
+            parts: parts
+                .iter()
+                .map(|(name, file, schema, bytes)| Part {
+                    name: (*name).into(),
+                    file: (*file).into(),
+                    schema: (*schema).into(),
+                    mandatory: true,
+                    digest: fs_blake3::hash_bytes(bytes).0,
+                })
+                .collect(),
+        };
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("bd027-12-{case}"));
+        let pack = root.join(FSRI_PACK);
+        std::fs::create_dir_all(&pack).expect("scratch pack directory");
+        for (_, file, _, bytes) in &parts {
+            std::fs::write(pack.join(file), bytes).expect("pack part");
+        }
+        std::fs::write(pack.join(COMPOSITE_FILE), composite.encode()).expect("composite");
+        let sealed =
+            SealedCorpus::scan(&root, Partition::Root).unwrap_or_else(|e| panic!("{case}: {e}"));
+        std::fs::write(root.join(SEAL_FILE), sealed.seal_text()).expect("seal");
+        root
+    }
+}
+
+/// BD-027.12: the FSRI pack's id under a valid seal is not enough. The anchor resolves only when the sealed pack holds
+/// the rows the card lists, all unstated, and every value comes from the document the recipe cites; a byte changed
+/// after sealing refuses again. Resolved, it stays a `NoClaim` budget: no number, no added grant, uncertainty still unstated.
+/// The stand-in's numbers are all 1, so this shows nothing about the real pack, which the repository may not hold.
+#[test]
+fn a_sealed_pack_is_the_anchor_only_if_it_is_the_specimen_the_recipe_cites() {
+    let files = journey_files(DIR);
+    let id = journey_id(&files);
+    let get = |p: &str| files.get(p).map(Vec::as_slice);
+    let cited = fs_blake3::ContentHash::from_hex(FSRI_DOCUMENT)
+        .expect("hex")
+        .0;
+    let other = fs_blake3::hash_bytes(b"another memory foam pad's data sheet").0;
+    let mut log = Log::new("bd027_12_specimen.jsonl");
+
+    let t = Instant::now();
+    let honest = StandIn::of(cited).seal("cited");
+    let found = identity::identify(&get, "real-anchor", Some(&honest))
+        .unwrap_or_else(|e| panic!("the cited specimen: {}", not_identified(&e)));
+    let matrix = role(&found.cards, "matrix");
+    assert_eq!(matrix.under, "data/chemdb seal");
+    assert_eq!(matrix.card.derived_status(), "unstated");
+    let run = run_profile(
+        files.clone(),
+        "real-anchor",
+        Some(honest.clone()),
+        Some("BD-027.12"),
+    );
+    for name in ["identity", "recipe", "latent_budget"] {
+        let rec = stage(&run.receipt, name);
+        assert_eq!(
+            rec.outcome,
+            StageOutcome::Evaluated,
+            "{name}: {:?}",
+            rec.verdict
+        );
+    }
+    // The pack adds no permission. Only the exact mass fraction is granted, by the policy that grants it with synthetic
+    // cards and no pack at all; identity and the budget hold no grant, and the budget stays an estimate.
+    let synthetic = run_profile(
+        files.clone(),
+        "known-answer",
+        Some(empty_corpus()),
+        Some("BD-027.12"),
+    );
+    for name in ["identity", "recipe", "latent_budget"] {
+        let (with, without) = (stage(&run.receipt, name), stage(&synthetic.receipt, name));
+        assert_eq!(
+            (&with.admission_policy, &with.claim_colour),
+            (&without.admission_policy, &without.claim_colour),
+            "{name}"
+        );
+        assert_eq!(with.admission_policy.is_some(), name == "recipe", "{name}");
+    }
+    let budget = stage(&run.receipt, "latent_budget");
+    assert_eq!(budget.claim_colour.as_deref(), Some("Estimated"));
+    assert!(
+        produced(budget, "latent_heat_budget_j_kg").is_none(),
+        "an unstated row shows no number"
+    );
+    let passport = produced(budget, "claim_passport_fragment")
+        .and_then(|p| p.value.clone())
+        .expect("passport");
+    assert!(
+        passport.starts_with("budget NoClaim (weakest wins);")
+            && passport.contains(&format!("pack {FSRI_PACK}"))
+            && passport.contains("8 of 8 composed uncertainty rows unstated"),
+        "{passport}"
+    );
+    log.push(
+        line(
+            "BD-027.12",
+            "identity/specimen/cited",
+            "fchem-vv",
+            &id,
+            "Evaluated",
+            t,
+        )
+        .input(&matrix.card.id, matrix.digest.clone()),
+    );
+
+    let mut arms: Vec<(&str, PathBuf, &str)> = Vec::new();
+    let mut plant = |case: &'static str, needle: &'static str, change: &dyn Fn(&mut StandIn)| {
+        let mut pack = StandIn::of(cited);
+        change(&mut pack);
+        arms.push((case, pack.seal(case), needle));
+    };
+    plant("other-specimen", FSRI_DOCUMENT, &|p| {
+        p.chains = vec![chain_from(other)]
+    });
+    plant("one-value-from-another", FSRI_DOCUMENT, &|p| {
+        p.chains.push(chain_from(other))
+    });
+    plant("no-provenance", FSRI_DOCUMENT, &|p| p.chains.clear());
+    plant(
+        "listed-row-missing",
+        "holds no `thermal-conductivity` row",
+        &|p| {
+            p.rows[0].0 = "stand-in-conductivity";
+        },
+    );
+    plant("row-added", "holds 9 rows where the card lists 8", &|p| {
+        p.rows.push(("stand-in-extra", "K"));
+    });
+    plant(
+        "uncertainty-stated",
+        "states an uncertainty for `specific-heat-capacity`",
+        &|p| {
+            p.stated = Some(2);
+        },
+    );
+    let sidecar = StandIn::of(cited).seal("sidecar-altered");
+    let path = sidecar.join(FSRI_PACK).join(SIDECAR_FILE);
+    let text = std::fs::read_to_string(&path).expect("sidecar");
+    std::fs::write(&path, text.replace("Measured", "Computed")).expect("sidecar");
+    assert_ne!(
+        std::fs::read_to_string(&path).expect("sidecar"),
+        text,
+        "the plant changes the sidecar"
+    );
+    arms.push((
+        "sidecar-altered",
+        sidecar,
+        "part sidecar does not match its recorded digest",
+    ));
+    let stale = StandIn::of(cited).seal("seal-stale");
+    std::fs::copy(arms[0].1.join(SEAL_FILE), stale.join(SEAL_FILE)).expect("another corpus's seal");
+    arms.push(("seal-stale", stale, "disagrees with the packs on disk"));
+
+    for (case, corpus, needle) in &arms {
+        let t = Instant::now();
+        let why = match identity::identify(&get, "real-anchor", Some(corpus)) {
+            Err(NotIdentified::Failed(why)) => why,
+            Err(refused) => panic!("{case}: {}", not_identified(&refused)),
+            Ok(_) => panic!("{case}: a pack that is not the cited specimen resolved"),
+        };
+        assert!(why.contains(needle), "{case}: {why}");
+        let run = run_profile(
+            files.clone(),
+            "real-anchor",
+            Some(corpus.clone()),
+            Some("BD-027.12"),
+        );
+        for name in ["identity", "recipe", "latent_budget"] {
+            let rec = stage(&run.receipt, name);
+            assert!(
+                matches!(rec.verdict, StageVerdict::Red(_)) && rec.produced.is_empty(),
+                "{case}: `{name}` after a refused pack: {:?}, {:?}",
+                rec.outcome,
+                rec.produced
+            );
+        }
+        log.push(
+            line(
+                "BD-027.12",
+                "identity/specimen/planted",
+                "fchem-vv",
+                &id,
+                "Failed",
+                t,
+            )
+            .input(
+                SEAL_FILE,
+                b3(&std::fs::read(corpus.join(SEAL_FILE)).expect("seal")),
+            )
+            .extra("case", fchem_vv::harness::log::json_str(case))
+            .extra("error", fchem_vv::harness::log::json_str(&why)),
+        );
+    }
+    log.finish();
+}
+
 fn reverse_card_lists(text: &str) -> String {
     text.lines()
         .map(|l| {
@@ -1079,6 +1427,7 @@ fn the_real_anchor_budget_is_no_claim_naming_the_fsri_pack() {
                 card: card.clone(),
                 digest: b3(format!("stand-in for unsealed pack {pack}").as_bytes()),
                 under: "data/chemdb seal",
+                documents: Vec::new(),
             },
         })
         .collect();
