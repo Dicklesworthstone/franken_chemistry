@@ -23,7 +23,7 @@ pub struct ExecInputReusePolicy {
     pub require_exact_commit: bool,
     /// Optional out-of-tree content-addressed store for `ledger:b3:<hex>` receipt references.
     pub receipt_store: Option<PathBuf>,
-    /// When true, also verify `git merge-base --is-ancestor <old> <target_rev>` if `.git` is present.
+    /// When true, also verify `git merge-base --is-ancestor <old> <target_rev>` where Git holds the history.
     pub verify_git_ancestor: bool,
 }
 
@@ -37,9 +37,9 @@ pub fn load_gate_inputs(root: &Path) -> Result<Option<BTreeMap<String, GateInput
     parse_gate_inputs(&text).map(Some)
 }
 
-/// Check whether `old_rev` is a Git ancestor of `target_rev` when `root/.git` exists.
+/// Check whether `old_rev` is a Git ancestor of `target_rev` where Git holds the history of `root`.
 fn is_git_ancestor(root: &Path, old_rev: &str, target_rev: &str) -> Result<bool, String> {
-    if !root.join(".git").exists() {
+    if !crate::dsr::has_history(root) {
         return Ok(true);
     }
     let out = Command::new("git")

@@ -104,6 +104,24 @@ pub(crate) fn isolated_git_cmd(dir: &Path) -> Command {
     cmd
 }
 
+/// Whether Git holds the history of `root`: it is a checkout, or the export whose history `GIT_DIR` names. A fixture
+/// directory inside a lane is neither, because the lane's work tree is another directory.
+pub(crate) fn has_history(root: &Path) -> bool {
+    if root.join(".git").exists() {
+        return true;
+    }
+    if std::env::var_os("GIT_DIR").is_none() {
+        return false;
+    }
+    let Ok(top) = git_stdout(root, &["rev-parse", "--show-toplevel"]) else {
+        return false;
+    };
+    match (std::fs::canonicalize(top), std::fs::canonicalize(root)) {
+        (Ok(top), Ok(root)) => top == root,
+        _ => false,
+    }
+}
+
 /// Execute `git -C <dir> <args...>` and return raw stdout on exit 0.
 pub(crate) fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, DsrError> {
     let out = git_cmd(dir)

@@ -114,59 +114,51 @@ impl DsrCleanSnapshot {
     }
 }
 
-/// Recompute the clean DSR snapshot triple directly from `commit`'s tree in `git_dir`
-/// (stage-0 tracked entries with raw bytes & modes, excluding `.deps/`, plus root `Cargo.lock`
-/// SHA-256). Any dirty worktree snapshot will disagree with this clean triple.
+/// Recompute, from the objects in `git_dir`, the snapshot DSR takes of a clean checkout of `commit`: the bytes that
+/// `_qg_source_snapshot` in its `src/quality_gates.sh` hashes. For each tracked file that is its index entry, then its
+/// kind and the SHA-256 of its contents, or a link's target. An edit or an untracked file gives a different triple.
 pub fn compute_dsr_clean_snapshot(
     git_dir: &Path,
     commit: &str,
 ) -> Result<DsrCleanSnapshot, DsrError> {
     validate_sha1("commit", commit)?;
     let ls = git_bytes(git_dir, &["ls-tree", "-r", "-z", commit])?;
-
-    let mut entries: Vec<(String, String, String)> = Vec::new();
+    let mut inventory = Vec::new();
+    let mut lock_sha = "no-lockfile".to_owned();
+    // `ls-tree -r` lists paths in the index's own order.
     for rec in ls.split(|&b| b == 0).filter(|s| !s.is_empty()) {
         let rec_str = std::str::from_utf8(rec)
             .map_err(|_| DsrError::new("dsr/snapshot-utf8", "non-UTF-8 ls-tree entry"))?;
-        let Some((meta, path)) = rec_str.split_once('\t') else {
-            return Err(DsrError::new(
+        let malformed = || {
+            DsrError::new(
                 "dsr/snapshot-parse",
                 format!("malformed ls-tree record `{rec_str}`"),
-            ));
+            )
         };
-        if path == ".deps" || path.starts_with(".deps/") {
-            continue;
-        }
+        let (meta, path) = rec_str.split_once('\t').ok_or_else(malformed)?;
         let cols: Vec<&str> = meta.split_whitespace().collect();
-        if cols.len() != 3 {
-            return Err(DsrError::new(
-                "dsr/snapshot-parse",
-                format!("unexpected ls-tree metadata `{meta}`"),
-            ));
+        let &[mode, "blob", id] = cols.as_slice() else {
+            return Err(malformed()); // a submodule: DSR hashes its checkout, which is not in this repository
+        };
+        let raw = git_bytes(git_dir, &["cat-file", "blob", id])?;
+        inventory.extend_from_slice(format!("index\0{mode} {id} 0\t{path}\0").as_bytes());
+        if mode == "120000" {
+            inventory.extend_from_slice(b"link\0");
+            inventory.extend_from_slice(&raw);
+        } else {
+            let sha = sha256_hex(&raw);
+            let kind = if mode == "100755" { "executable" } else { "file" };
+            inventory.extend_from_slice(format!("{kind}\0{sha}").as_bytes());
+            if path == "Cargo.lock" {
+                lock_sha = sha;
+            }
         }
-        entries.push((path.to_owned(), cols[0].to_owned(), cols[2].to_owned()));
+        inventory.extend_from_slice(b"\n\0");
     }
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let mut tree_buf = Vec::new();
-    let mut lock_bytes: Vec<u8> = Vec::new();
-    for (path, mode, obj_id) in &entries {
-        let raw = git_bytes(git_dir, &["cat-file", "blob", obj_id])?;
-        if path == "Cargo.lock" {
-            lock_bytes.clone_from(&raw);
-        }
-        tree_buf.extend_from_slice(mode.as_bytes());
-        tree_buf.push(b' ');
-        tree_buf.extend_from_slice(path.as_bytes());
-        tree_buf.push(0);
-        tree_buf.extend_from_slice(&(raw.len() as u64).to_be_bytes());
-        tree_buf.extend_from_slice(&raw);
-    }
-
     Ok(DsrCleanSnapshot {
         head: commit.to_owned(),
-        dirt_sha: sha256_hex(&tree_buf),
-        lock_sha: sha256_hex(&lock_bytes),
+        dirt_sha: sha256_hex(&inventory),
+        lock_sha,
     })
 }
 

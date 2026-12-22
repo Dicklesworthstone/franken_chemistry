@@ -15,12 +15,20 @@ pub fn ran_in_child() -> bool {
     if redirects.iter().all(|k| std::env::var_os(k).is_none()) {
         return false;
     }
+    rerun(|cmd| {
+        for key in redirects {
+            cmd.env_remove(key);
+        }
+    });
+    true
+}
+
+/// Run the calling test again in a process of its own, with the environment `change` gives it. Panics unless it passed.
+pub fn rerun(change: impl FnOnce(&mut std::process::Command)) {
     let thread = std::thread::current();
     let test = thread.name().expect("libtest thread name");
     let mut cmd = std::process::Command::new(std::env::current_exe().expect("test binary"));
-    for key in redirects {
-        cmd.env_remove(key);
-    }
+    change(&mut cmd);
     let out = cmd
         .args(["--exact", test, "--show-output", "--format", "pretty"])
         .output()
@@ -40,5 +48,4 @@ pub fn ran_in_child() -> bool {
         );
     }
     eprint!("{stderr}");
-    true
 }

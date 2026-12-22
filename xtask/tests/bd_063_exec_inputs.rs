@@ -11,13 +11,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use xtask::check_chem_claims::receipts::{
-    GATE_INPUTS_PATH, Receipt, compute_digests, parse_gate_inputs, render_receipt,
+    GATE_INPUTS_PATH, GateInputs, Receipt, compute_digests, parse_gate_inputs, render_receipt,
 };
 use xtask::check_gates::exec_inputs::{
-    ExecInputReusePolicy, dump_exec_inputs_json, load_gate_inputs, undeclared_build_inputs, verify_reusable_receipt,
+    ExecInputReusePolicy, dump_exec_inputs_json, load_gate_inputs, undeclared_build_inputs,
+    verify_reusable_receipt,
 };
 use xtask::json::{JsonValue, parse_json};
 
@@ -145,24 +147,37 @@ fn a_gate_that_omits_a_dependency_cannot_reuse_its_receipt() {
     assert_eq!(check(&declare("\"source:crates/alpha/\", \"source:crates/beta/\"")), Ok(true));
 }
 
-#[test]
-fn constructive_trace_reuse_invalidation_noncircularity_and_isa_mismatch() {
-    let ws = unique_tmp_dir("trace_reuse");
-    let old_rev = "1111111111111111111111111111111111111111";
-    let new_rev = "2222222222222222222222222222222222222222";
+const CLAIMS: &str = concat!(
+    "{\n  \"schema\": \"franken-chemistry-claims-v1\",\n  \"owner\": \"fchem-vv\",\n",
+    "  \"restrictions\": {\n    \"string-enum-flags\": \"yes/no\"\n  },\n",
+    "  \"rows\": [],\n",
+    "  \"gate_evidence\": {\n    \"G-VV-CG0-04\": {\"outcome\": \"PASS\"}\n  }\n}\n"
+);
 
-    write_f(&ws, "Cargo.lock", "version = 4\n");
-    write_f(&ws, "Cargo.toml", "[workspace]\nmembers = [\"crates/fchem-elements\"]\n");
-    write_f(&ws, "crates/fchem-elements/Cargo.toml", "[package]\nname = \"fchem-elements\"\n");
-    write_f(&ws, "crates/fchem-elements/src/lib.rs", "pub const X: u32 = 1;\n");
-    write_f(&ws, "crates/fchem-vv/fchem-gate-tolerances.toml", "tol = 1\n");
-    let claims_base = concat!(
-        "{\n  \"schema\": \"franken-chemistry-claims-v1\",\n  \"owner\": \"fchem-vv\",\n",
-        "  \"restrictions\": {\n    \"string-enum-flags\": \"yes/no\"\n  },\n",
-        "  \"rows\": [],\n",
-        "  \"gate_evidence\": {\n    \"G-VV-CG0-04\": {\"outcome\": \"PASS\"}\n  }\n}\n"
+/// A small workspace with one declared gate, and a reusable receipt for it recorded at `old_rev`.
+fn workspace_with_receipt(ws: &Path, old_rev: &str) -> (BTreeMap<String, GateInputs>, Receipt) {
+    write_f(ws, "Cargo.lock", "version = 4\n");
+    write_f(
+        ws,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/fchem-elements\"]\n",
     );
-    write_f(&ws, "fchem-claims.json", claims_base);
+    write_f(
+        ws,
+        "crates/fchem-elements/Cargo.toml",
+        "[package]\nname = \"fchem-elements\"\n",
+    );
+    write_f(
+        ws,
+        "crates/fchem-elements/src/lib.rs",
+        "pub const X: u32 = 1;\n",
+    );
+    write_f(
+        ws,
+        "crates/fchem-vv/fchem-gate-tolerances.toml",
+        "tol = 1\n",
+    );
+    write_f(ws, "fchem-claims.json", CLAIMS);
     let gi_toml = concat!(
         "schema = \"fchem-gate-inputs-v1\"\n\n",
         "[[gate]]\n",
@@ -175,10 +190,10 @@ fn constructive_trace_reuse_invalidation_noncircularity_and_isa_mismatch() {
         "]\n",
         "env = { isa = \"x86_64\", host_class = \"rch-linux\" }\n",
     );
-    write_f(&ws, GATE_INPUTS_PATH, gi_toml);
+    write_f(ws, GATE_INPUTS_PATH, gi_toml);
 
     let decls = parse_gate_inputs(gi_toml).expect("parse decls");
-    let digests = compute_digests(&ws, &decls["G-VV-CG0-01"]).expect("digests");
+    let digests = compute_digests(ws, &decls["G-VV-CG0-01"]).expect("digests");
 
     let mut env = BTreeMap::new();
     env.insert("isa".to_owned(), "x86_64".to_owned());
@@ -191,16 +206,115 @@ fn constructive_trace_reuse_invalidation_noncircularity_and_isa_mismatch() {
         gate: "G-VV-CG0-01".to_owned(),
         row: "formula/balance/stoich".to_owned(),
         revision: Some(old_rev.to_owned()),
-        digests: digests.clone(),
-        observed_reads: obs.clone(),
-        env: env.clone(),
+        digests,
+        observed_reads: obs,
+        env,
         planted: "FAIL".to_owned(),
         honest: "PASS".to_owned(),
         tested_subject: None,
         target_subject: None,
         oc_envelope: None,
     };
-    write_f(&ws, "docs/delivery/receipts/cg0_01.json", &render_receipt(&receipt));
+    write_f(
+        ws,
+        "docs/delivery/receipts/cg0_01.json",
+        &render_receipt(&receipt),
+    );
+    (decls, receipt)
+}
+
+/// BD-603.04: the merge lane runs in an export that has no `.git`, with its history named by `GIT_DIR`. There a receipt
+/// from a commit outside that history was reused without a look at it. The check reads the process environment, so it
+/// runs in a child of this test.
+#[test]
+fn an_export_refuses_a_receipt_from_outside_its_history() {
+    const WS: &str = "FCHEM_TEST_EXPORT";
+    const TARGET: &str = "FCHEM_TEST_TARGET";
+    const TEST: &str = "an_export_refuses_a_receipt_from_outside_its_history";
+    if let (Some(ws), Ok(target)) = (std::env::var_os(WS), std::env::var(TARGET)) {
+        let ws = PathBuf::from(ws);
+        let decls = load_gate_inputs(&ws)
+            .expect("gate inputs")
+            .expect("declared");
+        let policy = ExecInputReusePolicy {
+            verify_git_ancestor: true,
+            ..ExecInputReusePolicy::default()
+        };
+        for (receipt, reused) in [("ancestor", true), ("unrelated", false)] {
+            let path = format!("receipt:docs/delivery/receipts/{receipt}.json");
+            let verdict =
+                verify_reusable_receipt(&ws, "G-VV-CG0-01", &path, &target, &decls, &policy);
+            assert_eq!(verdict, Ok(reused), "{receipt}");
+        }
+        return;
+    }
+
+    let ws = unique_tmp_dir("export");
+    let history = unique_tmp_dir("export_history").join("git");
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args([
+                "-c",
+                "init.defaultBranch=main",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .current_dir(&ws)
+            .env("GIT_DIR", &history)
+            .env("GIT_WORK_TREE", &ws)
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout)
+            .expect("UTF-8")
+            .trim()
+            .to_owned()
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "recorded here"]);
+    let ancestor = git(&["rev-parse", "HEAD"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "the candidate"]);
+    let unrelated = git(&["commit-tree", "HEAD^{tree}", "-m", "another line of work"]);
+
+    let (_, receipt) = workspace_with_receipt(&ws, &ancestor);
+    for (name, revision) in [("ancestor", &ancestor), ("unrelated", &unrelated)] {
+        let mut receipt = receipt.clone();
+        receipt.revision = Some(revision.clone());
+        write_f(
+            &ws,
+            &format!("docs/delivery/receipts/{name}.json"),
+            &render_receipt(&receipt),
+        );
+    }
+    let child = Command::new(std::env::current_exe().expect("test binary"))
+        .args(["--exact", TEST, "--format", "pretty"])
+        .env(WS, &ws)
+        .env(TARGET, git(&["rev-parse", "HEAD"]))
+        .env("GIT_DIR", &history)
+        .env("GIT_WORK_TREE", &ws)
+        .output()
+        .expect("run the child");
+    let said = String::from_utf8_lossy(&child.stdout);
+    assert!(
+        child.status.success() && said.contains(&format!("test {TEST} ... ok")),
+        "{said}\n{}",
+        String::from_utf8_lossy(&child.stderr)
+    );
+}
+
+#[test]
+fn constructive_trace_reuse_invalidation_noncircularity_and_isa_mismatch() {
+    let ws = unique_tmp_dir("trace_reuse");
+    let old_rev = "1111111111111111111111111111111111111111";
+    let new_rev = "2222222222222222222222222222222222222222";
+    let (decls, receipt) = workspace_with_receipt(&ws, old_rev);
+    let digests = receipt.digests.clone();
 
     let policy = ExecInputReusePolicy::default();
 
@@ -213,7 +327,7 @@ fn constructive_trace_reuse_invalidation_noncircularity_and_isa_mismatch() {
     );
 
     // 2. Non-circularity: updating another gate's gate_evidence in fchem-claims.json keeps digests bit-identical
-    let claims_other_gate = claims_base.replace("\"G-VV-CG0-04\"", "\"G-VV-CG0-09\"");
+    let claims_other_gate = CLAIMS.replace("\"G-VV-CG0-04\"", "\"G-VV-CG0-09\"");
     write_f(&ws, "fchem-claims.json", &claims_other_gate);
     assert_eq!(
         compute_digests(&ws, &decls["G-VV-CG0-01"]).expect("digests after gate_evidence edit"),

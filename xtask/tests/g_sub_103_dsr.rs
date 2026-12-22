@@ -102,39 +102,29 @@ fn make_authority_and_work(root: &Path) -> (PathBuf, PathBuf, String) {
     (bare, work, base)
 }
 
+/// Lay out the run the real `dsr quality` left in the fixture, with its receipt naming `candidate`'s own snapshot.
+/// Only the snapshot changes, so every field and file name stays DSR's.
 fn write_dsr_run_artifacts(
     bare: &Path,
     run_dir: &Path,
     candidate: &str,
 ) -> (PathBuf, DsrAggregateReceipt) {
-    let cfg_bytes = b"tools:\n  franken_chemistry:\n    required_checks:\n      - \"xtask dsr-qualify\"\n";
-    let log_bytes = b"PASS xtask dsr-qualify\n";
-    std::fs::write(run_dir.join("repos.yaml"), cfg_bytes).unwrap();
-    std::fs::write(run_dir.join("check.log"), log_bytes).unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/dsr_hosted_run");
+    for (from, to) in [
+        ("checks-config.yaml", "checks-config.yaml"),
+        ("check-1.log.txt", "check-1.log"),
+    ] {
+        std::fs::copy(fixture.join(from), run_dir.join(to)).unwrap();
+    }
+    let real = std::fs::read_to_string(fixture.join("receipt.json")).unwrap();
+    let recorded = DsrAggregateReceipt::from_json(&real)
+        .unwrap()
+        .before_snapshot;
     let snap = compute_dsr_clean_snapshot(bare, candidate).unwrap().to_triple();
-    let cfg_sha = sha256_hex(cfg_bytes);
-    let log_sha = sha256_hex(log_bytes);
-    let dsr = DsrAggregateReceipt {
-        dsr_version: "0.2.3".to_owned(),
-        tool: "franken_chemistry".to_owned(),
-        exit_code: 0,
-        dry_run: false,
-        skipped: false,
-        passed: true,
-        static_check_exit_code: 0,
-        before_snapshot: snap.clone(),
-        after_snapshot: snap,
-        before_dirty: false,
-        after_dirty: false,
-        before_config_sha256: cfg_sha.clone(),
-        after_config_sha256: cfg_sha,
-        config_file: "repos.yaml".to_owned(),
-        check_log_file: "check.log".to_owned(),
-        check_log_sha256: log_sha,
-    };
+    let text = real.replace(&recorded, &snap);
     let p = run_dir.join("receipt.json");
-    std::fs::write(&p, format!("{}\n", dsr.to_json())).unwrap();
-    (p, dsr)
+    std::fs::write(&p, &text).unwrap();
+    (p, DsrAggregateReceipt::from_json(&text).unwrap())
 }
 
 fn ok_runner(_export: &Path, _out: &Path, _cmd: &str) -> Result<RunnerOutcome, xtask::dsr::DsrError> {
@@ -515,7 +505,7 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
     // Planted (6): DSR dry-run (exit 2) is NEVER a pass.
     let mut dry_dsr = honest_dsr.clone();
     dry_dsr.dry_run = true;
-    dry_dsr.exit_code = 2;
+    dry_dsr.status = "planned".to_owned();
     assert_eq!(
         verify_dsr_join(&bare, &honest_run_dir, &honest_q_path, &honest_dsr_path, &honest_rec, &dry_dsr)
             .unwrap_err()
@@ -581,6 +571,159 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
 
     let line = RunLine::check("BD-603.06", "qualify/aggregate/planted-and-honest", started)
         .input("qualification", b3::digest(honest_rec.to_json().as_bytes()))
+        .outcome("PASS")
+        .render()
+        .expect("valid §56.0 log");
+    assert!(line.contains("\"bead\":\"BD-603.06\""));
+}
+
+/// BD-603.06: `fixtures/dsr_hosted_run` is what the real `dsr quality` 0.2.3 wrote for the repository built here. Its
+/// receipt joins only if our field names and our recomputed snapshot are DSR's own. Each altered copy is refused.
+#[test]
+fn bd_603_06_the_receipt_the_real_dsr_wrote_joins_and_its_altered_copies_do_not() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let scratch = Scratch::new("real_dsr");
+    let repo = scratch.path().join("candidate");
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    git_in(&repo, &["init", "-q", "-b", "main"]);
+    for (name, text) in [
+        ("Cargo.lock", "# lock v1\nversion = 4\n"),
+        ("src/lib.rs", "pub fn answer() -> u32 { 42 }\n"),
+        ("src-notes and more.txt", "sorted before src/\n"),
+        ("qualify.sh", "#!/bin/sh\necho \"$@\"\n"),
+    ] {
+        std::fs::write(repo.join(name), text).unwrap();
+    }
+    std::os::unix::fs::symlink("src/lib.rs", repo.join("link")).unwrap();
+    let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(repo.join("qualify.sh"), executable).unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-q", "-m", "candidate"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+
+    let run_dir = scratch.path().join("run");
+    std::fs::create_dir(&run_dir).unwrap();
+    let real = include_str!("fixtures/dsr_hosted_run/receipt.json");
+    let snapshot = compute_dsr_clean_snapshot(&repo, &head)
+        .unwrap()
+        .to_triple();
+    assert!(
+        real.contains(&format!("\"source_before\":\"{snapshot}\"")),
+        "DSR recorded another snapshot than {snapshot}"
+    );
+    let (dsr_path, _) = write_dsr_run_artifacts(&repo, &run_dir, &head);
+    assert_eq!(
+        std::fs::read_to_string(&dsr_path).unwrap(),
+        real,
+        "the receipt under test is DSR's, unchanged"
+    );
+
+    let (qual, qual_path) = qualify_candidate_with(
+        &QualifyConfig {
+            repo_root: repo.clone(),
+            candidate_commit: head.clone(),
+            base_commit: head.clone(),
+            out_dir: run_dir.clone(),
+            policy: QualificationPolicy::default_cooperative("installed-authority-v1"),
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
+        },
+        ok_runner,
+    )
+    .unwrap();
+    let join = |text: &str| -> Result<(), xtask::dsr::DsrError> {
+        let dsr = DsrAggregateReceipt::from_json(text)?;
+        verify_dsr_join(&repo, &run_dir, &qual_path, &dsr_path, &qual, &dsr)
+    };
+    join(real).expect("the real receipt joins");
+
+    let other_log = format!("\"log_sha256\":\"{}", "0".repeat(64));
+    let config_after = format!(
+        "\"config_sha256_after\":\"{}",
+        &sha256_hex(include_bytes!("fixtures/dsr_hosted_run/checks-config.yaml"))[..8]
+    );
+    for (from, to, rule) in [
+        (
+            "\"tool\":\"franken_chemistry\"",
+            "\"tool\":\"frankensim\"",
+            "dsr/wrong-tool",
+        ),
+        (
+            "\"dry_run\":false",
+            "\"dry_run\":true",
+            "dsr/dry-run-not-pass",
+        ),
+        (
+            "\"skipped\":false",
+            "\"skipped\":true",
+            "dsr/aggregate-skipped",
+        ),
+        (
+            "\"source_after\":\"",
+            "\"source_after\":\"moved ",
+            "dsr/tree-moved-during-run",
+        ),
+        (
+            config_after.as_str(),
+            "\"config_sha256_after\":\"00000000",
+            "dsr/config-mutated-during-run",
+        ),
+        (
+            "\"status\":\"passed\",\"dry_run\"",
+            "\"status\":\"failed\",\"dry_run\"",
+            "dsr/aggregate-failed",
+        ),
+        (
+            "\"executed\":true",
+            "\"executed\":false",
+            "dsr/aggregate-failed",
+        ),
+        (
+            "\"exit_code\":0",
+            "\"exit_code\":null",
+            "dsr/aggregate-failed",
+        ),
+        (
+            "./qualify.sh dsr-qualify",
+            "true",
+            "dsr/static-check-missing",
+        ),
+        (
+            "\"log_path\":\"",
+            "\"log_path\":\"/elsewhere",
+            "dsr/run-dir-mismatch",
+        ),
+        (
+            "\"log_sha256\":\"",
+            other_log.as_str(),
+            "dsr/check-log-sha-mismatch",
+        ),
+        ("\"checks\":[{", "\"unread\":[{", "dsr/aggregate-parse"),
+    ] {
+        let altered = real.replacen(from, to, 1);
+        assert_ne!(altered, real, "`{from}` is not in the receipt");
+        assert_eq!(join(&altered).unwrap_err().rule, rule, "{from} -> {to}");
+    }
+    // Evidence altered after the run, with the receipt left alone.
+    for (name, rule) in [
+        ("check-1.log", "dsr/check-log-sha-mismatch"),
+        ("checks-config.yaml", "dsr/config-sha-mismatch"),
+    ] {
+        let path = run_dir.join(name);
+        let kept = std::fs::read(&path).unwrap();
+        std::fs::write(&path, [kept.as_slice(), b"# more\n"].concat()).unwrap();
+        assert_eq!(join(real).unwrap_err().rule, rule);
+        std::fs::write(&path, kept).unwrap();
+    }
+    join(real).expect("the restored run joins again");
+
+    let line = RunLine::check("BD-603.06", "qualify/aggregate/real-dsr-receipt", started)
+        .input("receipt", b3::digest(real.as_bytes()))
         .outcome("PASS")
         .render()
         .expect("valid §56.0 log");
@@ -979,6 +1122,35 @@ fn bd_603_14_strace_parser_symlinks_relative_openat_and_allowlist() {
             "symlink escape must resolve outside allowlist, got: {:?}",
             sym_ev.undeclared_paths()
         );
+    }
+
+    // Resolving an allowed path looks up each directory above it. That is no read, but listing one of them is, and so
+    // is looking up a file that no allowed path leads through.
+    let above = resolve_path(scratch.path());
+    let lookups = format!(
+        "5001 newfstatat(AT_FDCWD, \"{0}\", {{st_mode=S_IFDIR}}, AT_SYMLINK_NOFOLLOW) = 0\n\
+         5001 readlink(\"{0}\", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)\n",
+        above.display()
+    );
+    let verdict = |trace: &str| analyze_strace_reads(trace, &export_dir, &allowlist, "strace 6.8");
+    assert!(
+        verdict(&lookups).is_os_verified(),
+        "{:?}",
+        verdict(&lookups)
+    );
+    for (call, path) in [
+        (
+            "openat(AT_FDCWD, \"PATH\", O_RDONLY|O_DIRECTORY) = 3",
+            &above,
+        ),
+        (
+            "statx(AT_FDCWD, \"PATH\", 0, STATX_ALL, 0x7ffd) = 0",
+            &canon_sentinel,
+        ),
+    ] {
+        let path = path.to_string_lossy().into_owned();
+        let trace = format!("{lookups}5001 {}\n", call.replace("PATH", &path));
+        assert_eq!(verdict(&trace).undeclared_paths(), [path], "{trace}");
     }
 
     // 5. Receipt verification rejects mismatched bool/evidence and refuses CleanExportUnobserved
@@ -1799,6 +1971,262 @@ impl Direct {
         }
         assert_eq!(git_in(&self.target, &["status", "--porcelain"]), "", "{when}: files");
     }
+}
+
+/// The stand-in for `cargo xtask ci --lane merge` in the test below. It passes only with everything the real lane reads,
+/// and only while the export, the Git directory and the pinned clone refuse a write.
+const LANE_STAND_IN: &str = r#"
+use std::{env, fs, process::Command};
+
+fn git(args: &[&str]) -> Option<String> {
+    let out = Command::new("git").args(args).output().unwrap();
+    out.status.success().then(|| String::from_utf8(out.stdout).unwrap().trim().to_owned())
+}
+
+fn main() {
+    let var = |name: &str| env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+    let (rev, base, out) = (var("FCHEM_GIT_REV"), var("FCHEM_MERGE_BASE"), var("FCHEM_CI_OUT_ROOT"));
+    assert_eq!(git(&["rev-parse", "HEAD"]), Some(rev.clone()), "HEAD is not the candidate");
+    assert!(git(&["merge-base", "--is-ancestor", &base, &rev]).is_some(), "no history back to the base");
+    assert!(git(&["diff", "--quiet", "HEAD"]).is_some(), "the files are not the candidate's");
+    let identity = ["-c", "user.name=lane", "-c", "user.email=lane@example.invalid"];
+    let commit = [&identity[..], &["commit", "--allow-empty", "-m", "from the lane"]].concat();
+    assert_eq!(git(&commit), None, "the lane could commit");
+    let clone = fs::canonicalize(".deps/frankensim").expect("the pinned clone is absent");
+    assert!(clone.starts_with(env::current_dir().unwrap().canonicalize().unwrap()), "the clone is a link");
+    for path in ["new.txt", ".deps/frankensim/new.txt"] {
+        assert!(fs::write(path, "x").is_err(), "the lane could write {path}");
+    }
+    fs::create_dir_all(format!("{out}/ledger/ci")).unwrap();
+    fs::write(format!("{out}/ledger/ci/merge.jsonl"), "{}\n").expect("the lane cannot write its log");
+    fs::read(format!("{out}/web/out/index.html")).expect("the site is absent");
+    let top = git(&["-C", &out, "rev-parse", "--show-toplevel"]).expect("no work tree");
+    assert_eq!(fs::canonicalize(top).unwrap(), fs::canonicalize(".").unwrap(), "any directory is the work tree");
+    let temporary = env::temp_dir().join("lane-stand-in.txt");
+    fs::write(&temporary, "x").and_then(|()| fs::read(&temporary)).expect("no temporary directory");
+}
+"#;
+
+/// BD-603.04 and BD-603.11: the command that qualifies the tip of `main` where it is, with the real runner, and the
+/// promotion of the commit that files its receipt. Every other test here replaces the runner, so none noticed that the
+/// lane had no history, no pinned clones, no site and nowhere to write its log.
+#[test]
+fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_promoted() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    // Cargo merges the config of every parent directory, and the read trace reports each one. A worker's temporary
+    // directory is inside the checkout, which has such a config, so the test runs again in the system's.
+    let below_a_config = |dir: &Path| {
+        dir.ancestors()
+            .any(|d| d.join(".cargo/config.toml").is_file())
+    };
+    if below_a_config(&std::env::temp_dir()) {
+        assert!(
+            !below_a_config(Path::new("/tmp")),
+            "no temporary directory is free of Cargo configs"
+        );
+        scratch_git::rerun(|cmd| {
+            cmd.env("TMPDIR", "/tmp");
+        });
+        return;
+    }
+    let started = Instant::now();
+    let scratch = Scratch::new("real_runner");
+    let target = scratch.path().join("checkout");
+    let clone = target.join(".deps/frankensim");
+    std::fs::create_dir_all(&clone).unwrap();
+    git_in(&clone, &["init", "-q", "-b", "main"]);
+    std::fs::write(clone.join("Cargo.toml"), "[workspace]\n").unwrap();
+    git_in(&clone, &["add", "."]);
+    git_in(&clone, &["commit", "-q", "-m", "pinned"]);
+    let pinned = git_in(&clone, &["rev-parse", "HEAD"]);
+
+    git_in(&target, &["init", "-q", "-b", "main"]);
+    for (path, text) in [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"xtask\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n"
+                .to_owned(),
+        ),
+        (
+            "Cargo.lock",
+            "version = 4\n\n[[package]]\nname = \"xtask\"\nversion = \"0.0.0\"\n".to_owned(),
+        ),
+        (
+            ".cargo/config.toml",
+            "[alias]\nxtask = \"run --quiet --package xtask --locked --\"\n".to_owned(),
+        ),
+        (".gitignore", "/.deps/\n/target/\n".to_owned()),
+        ("upstream.lock", format!("frankensim_rev\t{pinned}\n")),
+        ("src/main.rs", LANE_STAND_IN.to_owned()),
+    ] {
+        let path = target.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    git_in(&target, &["add", "."]);
+    git_in(&target, &["commit", "-q", "-m", "merged earlier"]);
+    let base = git_in(&target, &["rev-parse", "HEAD"]);
+    std::fs::write(target.join("note.txt"), "the change to qualify\n").unwrap();
+    git_in(&target, &["add", "."]);
+    git_in(&target, &["commit", "-q", "-m", "tip"]);
+    git_in(&target, &["branch", "master"]);
+    let tip = git_in(&target, &["rev-parse", "HEAD"]);
+    let site = scratch.path().join("site");
+    std::fs::create_dir(&site).unwrap();
+    std::fs::write(site.join("index.html"), "<main></main>\n").unwrap();
+
+    let state =
+        || [&["for-each-ref"][..], &["status", "--porcelain"]].map(|args| git_in(&target, args));
+    let before = state();
+    let qualify = |run: &str, more: &[&str]| {
+        let dir = scratch.path().join(run);
+        let mut args = vec![
+            "dsr-qualify",
+            &tip,
+            "--repo",
+            target.to_str().unwrap(),
+            "--out-dir",
+            dir.to_str().unwrap(),
+        ];
+        args.extend(more);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = xtask::run_cli(args, &mut out, &mut err);
+        assert_eq!(state(), before, "{run} changed the checkout");
+        (
+            code,
+            dir,
+            String::from_utf8_lossy(&[out, err].concat()).into_owned(),
+        )
+    };
+    let read = |dir: &Path| {
+        let receipt = std::fs::read_to_string(dir.join("qualification.json")).unwrap();
+        let log = std::fs::read(dir.join("qualification-1.log")).unwrap();
+        (QualificationReceipt::from_json(&receipt).unwrap(), log)
+    };
+    let site_arg = site.to_str().unwrap();
+
+    let (code, honest, said) = qualify("honest", &["--base", &base, "--site", site_arg]);
+    let (receipt, log) = read(&honest);
+    let log = String::from_utf8_lossy(&log).into_owned();
+    assert_eq!(
+        code,
+        0,
+        "{said}\n{log}\nundeclared: {:?}",
+        receipt.containment_evidence.undeclared_paths()
+    );
+    assert_eq!(receipt.deps_closure.get("frankensim"), Some(&pinned));
+    assert!(receipt.deps_closure["web/out"].starts_with("b3:"));
+    let lane_log = std::fs::read_to_string(honest.join("ledger/ci/merge.jsonl"));
+    assert_eq!(lane_log.unwrap(), "{}\n", "the lane's log was not kept");
+
+    // Without the site the lane fails, and the log the receipt names says why.
+    let (code, dir, _) = qualify("no_site", &["--base", &base]);
+    let (receipt, log) = read(&dir);
+    assert!(code == 1 && !receipt.qualified);
+    assert_eq!(receipt.commands[0].log_sha256, sha256_hex(&log));
+    assert!(String::from_utf8_lossy(&log).contains("the site is absent"));
+
+    // The default base is `main`, which is the candidate here.
+    let (code, _, said) = qualify("no_base", &["--site", site_arg]);
+    assert!(
+        code == 2 && said.contains("pass `--base`"),
+        "{code}: {said}"
+    );
+
+    // The commit that files the receipt is promoted. One that also changes a source file is not.
+    let policy = QualificationPolicy::default_cooperative("fchem-installed-authority-v1");
+    let producer = scratch.path().join("producer");
+    git_in(
+        scratch.path(),
+        &[
+            "clone",
+            "-q",
+            target.to_str().unwrap(),
+            producer.to_str().unwrap(),
+        ],
+    );
+    std::fs::create_dir_all(producer.join("docs/delivery/dsr")).unwrap();
+    std::fs::copy(
+        honest.join("qualification.json"),
+        producer.join("docs/delivery/dsr/qualification.json"),
+    )
+    .unwrap();
+    for (name, note) in [
+        ("with_code", "changed again\n"),
+        ("receipt_only", "the change to qualify\n"),
+    ] {
+        std::fs::write(producer.join("note.txt"), note).unwrap();
+        git_in(&producer, &["add", "."]);
+        git_in(&producer, &["commit", "-q", "-m", name]);
+        let candidate = git_in(&producer, &["rev-parse", "HEAD"]);
+        git_in(
+            &target,
+            &[
+                "fetch",
+                "-q",
+                producer.to_str().unwrap(),
+                &format!("{candidate}:refs/candidates/{name}"),
+            ],
+        );
+        let promoted = integrate_candidate(&IntegrateConfig {
+            bare_repo: target.clone(),
+            target_mode: IntegrationTargetMode::DirectMainMirrorCas,
+            candidate_commit: candidate.clone(),
+            expected_base: tip.clone(),
+            branch: "main".to_owned(),
+            receipt_path: honest.join("qualification.json"),
+            dsr_receipt_path: None,
+            policy: policy.clone(),
+            check_only: false,
+            require_strong_principal: false,
+            strong_attestation: None,
+            fixtures: BTreeMap::new(),
+        });
+        let refs = ["main", "master", "refs/fchem/qualified/main"].map(|r| {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(&target)
+                .args(["rev-parse", "-q", "--verify", r])
+                .output()
+                .unwrap();
+            String::from_utf8(out.stdout).unwrap().trim().to_owned()
+        });
+        if name == "with_code" {
+            assert_eq!(promoted.unwrap_err().rule, "dsr/stale-receipt");
+            assert_eq!(refs, [tip.clone(), tip.clone(), String::new()]);
+        } else {
+            promoted.expect("the commit that files the receipt");
+            assert_eq!(refs, [candidate.clone(), candidate.clone(), candidate]);
+            assert_eq!(git_in(&target, &["status", "--porcelain"]), "");
+        }
+    }
+
+    // A clone that is not at its pin stops the run before anything is built.
+    git_in(&clone, &["commit", "-q", "--allow-empty", "-m", "moved"]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let dir = scratch.path().join("moved");
+    let args = [
+        "dsr-qualify",
+        &tip,
+        "--repo",
+        target.to_str().unwrap(),
+        "--base",
+        &base,
+        "--out-dir",
+        dir.to_str().unwrap(),
+    ];
+    assert_ne!(xtask::run_cli(args, &mut out, &mut err), 0);
+    let said = String::from_utf8_lossy(&[out, err].concat()).into_owned();
+    assert!(
+        said.contains("dsr/pinned-clone-moved") && !dir.exists(),
+        "{said}"
+    );
+    println!(
+        "BD-603.04 real runner: {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
 }
 
 /// BD-603.12: one receipt earns one promotion, whether it comes back later or from four callers at once.

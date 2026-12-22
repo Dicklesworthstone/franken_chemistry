@@ -1,0 +1,19 @@
+# dsr quality check
+# argv: test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)" && ./qualify.sh dsr-qualify "$(git rev-parse HEAD)" --out-dir "$DSR_QUALITY_RUN_DIR"
+# cwd: /private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/candidate
+# env: PATH=/opt/homebrew/bin:/usr/bin:/bin
+# env: DSR_QUALITY_RUN_DIR=/private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/logs/franken_chemistry/20261222T040018-0i3dt7os
+# env: DSR_QUALITY_TIMEOUT=3600
+# env: DSR_REPOS_FILE=/private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/config/repos.yaml
+# env: DSR_CURRENT_CMD=quality
+# env: DSR_CONFIG_DIR=/private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/config
+# env: DSR_CURRENT_HOST=
+# env: DSR_RUN_ID=run-1797930018-98885
+# env: DSR_CURRENT_TOOL=
+# env: DSR_QUALITY_LOG_DIR=/private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/logs
+# started_monotonic_ms: 144957751
+# timeout_seconds: 3600
+# ----
+dsr-qualify 65711a91923af3e23aa78b4c6e406824c4eb35a0 --out-dir /private/tmp/claude-501/s/655187134805/scratchpad/real_dsr/fixture/logs/franken_chemistry/20261222T040018-0i3dt7os
+
+# exit_code: 0

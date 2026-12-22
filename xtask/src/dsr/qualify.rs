@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
@@ -15,11 +16,14 @@ use super::digest::{collect_commit_execution_inputs, compute_execution_input_dig
 use super::policy::{QualificationPolicy, StrongPrincipalAttestation};
 use super::receipt::{CommandRecord, ContainmentEvidence, QualificationReceipt};
 use super::sha256::sha256_hex;
-use super::{DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, validate_sha1};
+use super::{
+    DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, isolated_git_cmd,
+    validate_sha1,
+};
 
 static QUALIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
-const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
+const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
 
 /// The system calls that name a file to read, inspect or execute. `?` lets strace skip one its kernel lacks.
 const TRACED_CALLS: &str = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx";
@@ -97,6 +101,13 @@ impl TraceAllowlist {
         self.roots
             .iter()
             .any(|root| resolved_path.starts_with(root))
+    }
+
+    /// True iff `resolved_path` is a directory on the way to a declared root.
+    fn leads_to_a_root(&self, resolved_path: &Path) -> bool {
+        self.roots
+            .iter()
+            .any(|root| root != resolved_path && root.starts_with(resolved_path))
     }
 
     /// Canonical `b3:<hex64>` digest over the sorted allowlist roots.
@@ -330,6 +341,15 @@ fn extract_returned_fd_path(body: &str) -> Option<PathBuf> {
 /// and `..` traversals). Benign `-1 ENOENT`/`ENOTDIR` negative probes are ignored.
 #[must_use]
 pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<PathBuf> {
+    traced_paths(trace_text, default_cwd)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// The paths of [`parse_strace_read_paths`], each with whether the call only looked the path up: it learned that the
+/// path exists, its metadata or its link target, and neither its contents nor a directory's entries.
+fn traced_paths(trace_text: &str, default_cwd: &Path) -> Vec<(PathBuf, bool)> {
     let base_cwd = resolve_path(default_cwd);
     let mut cwds: BTreeMap<u32, PathBuf> = BTreeMap::new();
     let mut paths = Vec::new();
@@ -343,6 +363,10 @@ pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<Path
             continue;
         };
         let pid_cwd = cwds.get(&pid).cloned().unwrap_or_else(|| base_cwd.clone());
+        let lookup = matches!(
+            syscall,
+            "stat" | "lstat" | "newfstatat" | "statx" | "readlink" | "readlinkat"
+        );
 
         match syscall {
             "chdir" => {
@@ -378,15 +402,15 @@ pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<Path
                         } else {
                             dir_base.join(p)
                         };
-                        paths.push(resolve_path(&combined));
+                        paths.push((resolve_path(&combined), lookup));
                     } else if dir_base.is_absolute() {
-                        paths.push(resolve_path(&dir_base));
+                        paths.push((resolve_path(&dir_base), lookup));
                     }
                 }
                 if matches!(syscall, "openat" | "openat2")
                     && let Some(fd_path) = extract_returned_fd_path(body)
                 {
-                    paths.push(resolve_path(&fd_path));
+                    paths.push((resolve_path(&fd_path), false));
                 }
             }
             "open" | "stat" | "lstat" | "readlink" | "execve" => {
@@ -399,12 +423,12 @@ pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<Path
                     } else {
                         pid_cwd.join(p)
                     };
-                    paths.push(resolve_path(&combined));
+                    paths.push((resolve_path(&combined), lookup));
                 }
                 if syscall == "open"
                     && let Some(fd_path) = extract_returned_fd_path(body)
                 {
-                    paths.push(resolve_path(&fd_path));
+                    paths.push((resolve_path(&fd_path), false));
                 }
             }
             _ => {}
@@ -414,6 +438,9 @@ pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<Path
 }
 
 /// Classify parsed `strace -f -y` reads against `allowlist` into `ContainmentEvidence::OsTracedLinux`.
+///
+/// Resolving an allowed path looks up every directory above it, so such a lookup is not an undeclared read. Opening or
+/// listing one of those directories is.
 #[must_use]
 pub fn analyze_strace_reads(
     trace_text: &str,
@@ -423,9 +450,9 @@ pub fn analyze_strace_reads(
 ) -> ContainmentEvidence {
     let mut observed: BTreeSet<String> = BTreeSet::new();
     let mut undeclared: BTreeSet<String> = BTreeSet::new();
-    for resolved in parse_strace_read_paths(trace_text, default_cwd) {
+    for (resolved, lookup) in traced_paths(trace_text, default_cwd) {
         let text = resolved.to_string_lossy().into_owned();
-        if allowlist.allows(&resolved) {
+        if allowlist.allows(&resolved) || (lookup && allowlist.leads_to_a_root(&resolved)) {
             observed.insert(text);
         } else {
             undeclared.insert(text);
@@ -605,9 +632,11 @@ pub fn ensure_clean_checkout(repo_root: &Path) -> Result<(), DsrError> {
     Ok(())
 }
 
-fn export_tree_snapshot_b3(export_dir: &Path) -> Result<String, DsrError> {
+/// The exported source files. `unbound` is what stands beside them and answers to a lockfile instead: the pinned clones,
+/// which `check-stack-lock` compares with `upstream.lock`, and the website's packages.
+fn export_tree_snapshot_b3(export_dir: &Path, unbound: &[PathBuf]) -> Result<String, DsrError> {
     let mut files = Vec::new();
-    collect_files_recursive(export_dir, export_dir, &mut files)?;
+    collect_files_recursive(export_dir, export_dir, unbound, &mut files)?;
     files.sort();
     let mut buf = Vec::new();
     for rel in files {
@@ -731,7 +760,7 @@ fn ensure_path_outside_repo(path: &Path, canon_repo: &Path) -> Result<(), DsrErr
         return Err(DsrError::new(
             "dsr/out-dir-inside-repo",
             format!(
-                "qualification out_dir `{}` must sit outside repo `{}` (§47.6 rule 2/6)",
+                "qualification directory `{}` must sit outside repo `{}` (§47.6 rule 2/6)",
                 resolved.display(),
                 canon_repo.display()
             ),
@@ -743,6 +772,7 @@ fn ensure_path_outside_repo(path: &Path, canon_repo: &Path) -> Result<(), DsrErr
 fn collect_files_recursive(
     base: &Path,
     dir: &Path,
+    skip: &[PathBuf],
     out: &mut Vec<String>,
 ) -> Result<(), DsrError> {
     let rd = std::fs::read_dir(dir).map_err(|e| {
@@ -754,8 +784,11 @@ fn collect_files_recursive(
         let meta = entry
             .metadata()
             .map_err(|e| DsrError::new("dsr/export-io", format!("metadata `{}`: {e}", p.display())))?;
+        if skip.contains(&p) {
+            continue;
+        }
         if meta.is_dir() {
-            collect_files_recursive(base, &p, out)?;
+            collect_files_recursive(base, &p, skip, out)?;
         } else if meta.is_file() {
             let rel = p
                 .strip_prefix(base)
@@ -766,6 +799,179 @@ fn collect_files_recursive(
         }
     }
     Ok(())
+}
+
+/// Copy a directory, keeping symlinks as links. On macOS the files share their blocks until one of them changes.
+fn copy_tree(from: &Path, to: &Path) -> Result<(), DsrError> {
+    let io = |path: &Path, e: std::io::Error| {
+        DsrError::new("dsr/export-io", format!("copy `{}`: {e}", path.display()))
+    };
+    std::fs::create_dir_all(to).map_err(|e| io(to, e))?;
+    for entry in std::fs::read_dir(from).map_err(|e| io(from, e))? {
+        let entry = entry.map_err(|e| io(from, e))?;
+        let (src, dst) = (entry.path(), to.join(entry.file_name()));
+        let kind = entry.file_type().map_err(|e| io(&src, e))?;
+        if kind.is_dir() {
+            copy_tree(&src, &dst)?;
+        } else if kind.is_symlink() {
+            #[cfg(unix)]
+            std::fs::read_link(&src)
+                .and_then(|target| std::os::unix::fs::symlink(target, &dst))
+                .map_err(|e| io(&src, e))?;
+        } else {
+            std::fs::copy(&src, &dst).map_err(|e| io(&src, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// BLAKE3 over a directory's file names and contents.
+fn tree_b3(dir: &Path) -> Result<String, DsrError> {
+    let mut files = Vec::new();
+    collect_files_recursive(dir, dir, &[], &mut files)?;
+    files.sort();
+    let mut listing = String::new();
+    for rel in files {
+        let path = dir.join(&rel);
+        let bytes = std::fs::read(&path).map_err(|e| {
+            DsrError::new("dsr/export-io", format!("read `{}`: {e}", path.display()))
+        })?;
+        listing.push_str(&format!("{}\t{rel}\n", b3::digest(&bytes)));
+    }
+    Ok(b3::digest(listing.as_bytes()))
+}
+
+/// The `.deps/` clones the candidate's `upstream.lock` pins, by name and revision, as far as the checkout has them. One
+/// that stands at another revision refuses. One that is absent is left for `check-stack-lock` to report.
+fn pinned_clones(repo_root: &Path, candidate: &str) -> Result<BTreeMap<String, String>, DsrError> {
+    let Ok(lock) = git_stdout(repo_root, &["show", &format!("{candidate}:upstream.lock")]) else {
+        return Ok(BTreeMap::new());
+    };
+    let mut clones = BTreeMap::new();
+    for line in lock.lines() {
+        let (name, rev) = match line.split('\t').collect::<Vec<_>>()[..] {
+            ["frankensim_rev", rev] => ("frankensim", rev),
+            ["clone", name, _, rev, ..] => (name, rev),
+            _ => continue,
+        };
+        validate_sha1("pinned clone", rev)?;
+        let dir = repo_root.join(".deps").join(name);
+        if !dir.join(".git").exists() {
+            continue;
+        }
+        let head = isolated_git_cmd(&dir)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .map_err(|e| DsrError::new("dsr/git-failed", format!("spawn git: {e}")))?;
+        let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+        if head != rev {
+            return Err(DsrError::new(
+                "dsr/pinned-clone-moved",
+                format!(
+                    "`.deps/{name}` is at `{head}`, and the candidate's upstream.lock pins `{rev}`"
+                ),
+            ));
+        }
+        clones.insert(name.to_owned(), rev.to_owned());
+    }
+    Ok(clones)
+}
+
+/// Give the exported website what `web-gates` runs with and Git does not track: the packages its lockfile pins, without
+/// running their scripts, and the engine from the built site, whose digest the gate compares with the reviewed one.
+/// Returns the packages' directory.
+fn install_web_inputs(web: &Path, site: &Path) -> Result<PathBuf, DsrError> {
+    let fail = |detail: String| DsrError::new("dsr/web-inputs", detail);
+    let assets = site.join("assets");
+    let mut engines = Vec::new();
+    let entries = std::fs::read_dir(&assets)
+        .map_err(|e| fail(format!("read `{}`: {e}", assets.display())))?;
+    for entry in entries {
+        let path = entry
+            .map_err(|e| fail(format!("read `{}`: {e}", assets.display())))?
+            .path();
+        let is_engine = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .is_some_and(|name| name.starts_with("engine-") && name.ends_with(".wasm"));
+        if is_engine {
+            engines.push(path);
+        }
+    }
+    let [engine] = &engines[..] else {
+        return Err(fail(format!(
+            "`{}` holds {} engine modules, and a built site has one",
+            assets.display(),
+            engines.len()
+        )));
+    };
+    let pkg = web.join("wasm/pkg");
+    std::fs::create_dir_all(&pkg)
+        .and_then(|()| std::fs::copy(engine, pkg.join("engine.wasm")))
+        .map_err(|e| fail(format!("copy `{}`: {e}", engine.display())))?;
+    let out = Command::new("bun")
+        .args([
+            "install",
+            "--frozen-lockfile",
+            "--production",
+            "--ignore-scripts",
+        ])
+        .current_dir(web)
+        .output()
+        .map_err(|e| fail(format!("spawn bun: {e}")))?;
+    if !out.status.success() {
+        return Err(fail(format!(
+            "bun install: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
+    }
+    Ok(web.join("node_modules"))
+}
+
+/// Make `dir` a Git directory that answers questions about the candidate and cannot change anything. HEAD is the
+/// candidate, the objects are the checkout's own, and every file and directory is read-only.
+fn read_only_git_dir(repo_root: &Path, candidate: &str, dir: &Path) -> Result<(), DsrError> {
+    let io = |e: std::io::Error| {
+        DsrError::new(
+            "dsr/export-io",
+            format!("git directory `{}`: {e}", dir.display()),
+        )
+    };
+    let query = [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "objects",
+    ];
+    let objects = git_stdout(repo_root, &query)?;
+    for sub in ["objects/info", "refs"] {
+        std::fs::create_dir_all(dir.join(sub)).map_err(io)?;
+    }
+    for (name, text) in [
+        ("HEAD", format!("{candidate}\n")),
+        (
+            "config",
+            "[core]\n\trepositoryformatversion = 0\n\tbare = false\n".to_owned(),
+        ),
+        ("objects/info/alternates", format!("{objects}\n")),
+    ] {
+        std::fs::write(dir.join(name), text).map_err(io)?;
+    }
+    let read = isolated_git_cmd(repo_root)
+        .env("GIT_DIR", dir)
+        .args(["read-tree", candidate])
+        .output()
+        .map_err(io)?;
+    if !read.status.success() {
+        return Err(DsrError::new(
+            "dsr/git-failed",
+            format!(
+                "git read-tree {candidate}: {}",
+                String::from_utf8_lossy(&read.stderr).trim()
+            ),
+        ));
+    }
+    set_tree_readonly(dir, true)
 }
 
 /// Export `commit` from `repo_root` into a clean directory outside `repo_root` via `git ls-tree` +
@@ -837,6 +1043,18 @@ pub fn export_clean_worktree(
 /// write `qualification.json` to `cfg.out_dir/qualification.json` outside the candidate tree.
 pub fn qualify_candidate_with<F>(
     cfg: &QualifyConfig,
+    runner: F,
+) -> Result<(QualificationReceipt, PathBuf), DsrError>
+where
+    F: FnMut(&Path, &Path, &str) -> Result<RunnerOutcome, DsrError>,
+{
+    qualify_with_site(cfg, None, runner)
+}
+
+/// [`qualify_candidate_with`], and the export can check the website built at `site`.
+fn qualify_with_site<F>(
+    cfg: &QualifyConfig,
+    site: Option<&Path>,
     mut runner: F,
 ) -> Result<(QualificationReceipt, PathBuf), DsrError>
 where
@@ -885,6 +1103,8 @@ where
         std::process::id(),
         seq
     ));
+    // Cargo merges `.cargo/config.toml` from every parent directory, so an export inside the checkout would read it.
+    ensure_path_outside_repo(&scratch_base, &canon_repo)?;
     let export_dir = scratch_base.join("export");
     let work_out_dir = cfg
         .work_out_dir_override
@@ -904,10 +1124,29 @@ where
         .is_none();
 
     export_clean_worktree(&cfg.repo_root, &cfg.candidate_commit, &export_dir)?;
+    // Real copies: `check-stack-lock` refuses a linked clone, because a path that leaves the checkout cannot vouch for
+    // the package it stands for.
+    let mut unbound = Vec::new();
+    for name in cfg
+        .deps_closure
+        .iter()
+        .filter(|(_, pin)| !pin.starts_with("b3:"))
+        .map(|(name, _)| name)
+    {
+        let clone = export_dir.join(".deps").join(name);
+        copy_tree(&cfg.repo_root.join(".deps").join(name), &clone)?;
+        unbound.push(clone);
+    }
+    let web = export_dir.join("web");
+    if let Some(site) = site
+        && web.join("bun.lock").is_file()
+    {
+        unbound.push(install_web_inputs(&web, site)?);
+    }
     // Lock exported files/dirs read-only before running to prevent mutate-then-restore,
     // and bind both bytes, readonly bit, and mtime in pre/post snapshots!
     set_tree_readonly(&export_dir, true)?;
-    let pre_export_b3 = export_tree_snapshot_b3(&export_dir)?;
+    let pre_export_b3 = export_tree_snapshot_b3(&export_dir, &unbound)?;
     let candidate_tree = git_stdout(
         &cfg.repo_root,
         &["rev-parse", &format!("{}^{{tree}}", cfg.candidate_commit)],
@@ -936,6 +1175,10 @@ where
             containment_evidences.push(outcome.containment_evidence);
             let mut combined = outcome.stdout.clone();
             combined.extend_from_slice(&outcome.stderr);
+            // The receipt records this file's SHA-256. Without the file, a failure could not be diagnosed.
+            let log = canon_out.join(format!("qualification-{}.log", cmd_records.len() + 1));
+            std::fs::write(&log, &combined)
+                .map_err(|e| DsrError::new("dsr/out-dir-io", format!("write `{}`: {e}", log.display())))?;
             cmd_records.push(CommandRecord {
                 command: cmd_str.clone(),
                 exit_code: outcome.exit_code,
@@ -952,11 +1195,18 @@ where
     let undeclared_reads = containment_evidence.undeclared_reads_detected();
 
     // Check post-run export tree invariance (bytes + readonly bit + mtime catches mutate-then-restore).
-    let post_export_b3 = export_tree_snapshot_b3(&export_dir)?;
+    let post_export_b3 = export_tree_snapshot_b3(&export_dir, &unbound)?;
     let source_mutated = post_export_b3 != pre_export_b3;
     let dirty_after = ensure_clean_checkout(&cfg.repo_root).is_err();
 
-    let _ = set_tree_readonly(&export_dir, false);
+    // The lane's log and journey receipts go beside the qualification receipt before the scratch directory goes away.
+    let ledger = work_out_dir.join("ledger");
+    if ledger.is_dir() {
+        copy_tree(&ledger, &canon_out.join("ledger"))?;
+    }
+    for dir in [export_dir, work_out_dir.join(LANE_GIT_DIR)] {
+        let _ = set_tree_readonly(&dir, false);
+    }
     let _ = std::fs::remove_dir_all(&scratch_base);
 
     let qualified =
@@ -1035,6 +1285,24 @@ pub fn run_command_with_containment(
     args: &[&str],
     extra_allowlist_roots: &[PathBuf],
 ) -> Result<RunnerOutcome, DsrError> {
+    run_contained(
+        export_dir,
+        fresh_out_dir,
+        program,
+        args,
+        extra_allowlist_roots,
+        &[],
+    )
+}
+
+fn run_contained(
+    export_dir: &Path,
+    fresh_out_dir: &Path,
+    program: &str,
+    args: &[&str],
+    extra_allowlist_roots: &[PathBuf],
+    env: &[(&str, &OsStr)],
+) -> Result<RunnerOutcome, DsrError> {
     let allowlist = TraceAllowlist::for_clean_export(export_dir, fresh_out_dir, extra_allowlist_roots);
     if let Some(strace_banner) = probe_linux_strace() {
         let trace_seq = QUALIFY_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -1048,6 +1316,27 @@ pub fn run_command_with_containment(
             std::process::id(),
             trace_seq
         ));
+
+        // Git reads its ignore file, and Cargo's Git library its settings, from the home directory whatever
+        // `GIT_CONFIG_GLOBAL` says. Those are not the candidate's, so the command gets a home that holds only links to
+        // Cargo's and rustup's directories: a worker's `cargo` can be a wrapper that runs `$HOME/.cargo/bin/cargo`.
+        let home = fresh_out_dir.join("home");
+        let home_io = |e: std::io::Error| {
+            DsrError::new("dsr/out-dir-io", format!("prepare `{}`: {e}", home.display()))
+        };
+        std::fs::create_dir_all(&home).map_err(home_io)?;
+        let mut tool_homes = Vec::new();
+        if let Some(user) = std::env::var_os("HOME") {
+            for (key, dir) in [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")] {
+                let own = Path::new(&user).join(dir);
+                let link = home.join(dir);
+                #[cfg(unix)]
+                if own.is_dir() && !link.exists() {
+                    std::os::unix::fs::symlink(&own, &link).map_err(home_io)?;
+                }
+                tool_homes.push((key, std::env::var_os(key).unwrap_or(own.into_os_string())));
+            }
+        }
 
         let out = Command::new("strace")
             .args([
@@ -1068,6 +1357,13 @@ pub fn run_command_with_containment(
             .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            // A shell or Git looks up the directory `PWD` names, and that is still the one this process was started in.
+            .env_remove("PWD")
+            .env_remove("OLDPWD")
+            .envs(tool_homes)
+            .envs(env.iter().copied())
             .output()
             .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn strace {program}: {e}")))?;
 
@@ -1093,6 +1389,9 @@ pub fn run_command_with_containment(
         .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env_remove("PWD")
+        .env_remove("OLDPWD")
+        .envs(env.iter().copied())
         .output()
         .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn {program}: {e}")))?;
 
@@ -1112,8 +1411,21 @@ pub fn run_command_with_containment(
     })
 }
 
+/// The merge lane's Git directory, under the fresh `OUT_DIR`.
+const LANE_GIT_DIR: &str = "git";
+
+/// What the merge lane needs and the exported files do not hold.
+struct LaneInputs {
+    repo_root: PathBuf,
+    candidate: String,
+    base: String,
+    /// The candidate's built website, which `web-gates` checks.
+    site: Option<PathBuf>,
+}
+
 /// Default production runner executing `cargo xtask ci --lane merge` inside the clean export.
 fn run_default_cargo_ci(
+    lane: &LaneInputs,
     export_dir: &Path,
     fresh_out_dir: &Path,
     cmd_str: &str,
@@ -1125,7 +1437,26 @@ fn run_default_cargo_ci(
             format!("default runner only executes `cargo ...` commands, got `{cmd_str}`"),
         ));
     }
-    let mut extra_roots = Vec::new();
+    let git_dir = fresh_out_dir.join(LANE_GIT_DIR);
+    if !git_dir.exists() {
+        read_only_git_dir(&lane.repo_root, &lane.candidate, &git_dir)?;
+    }
+    let objects = std::fs::read_to_string(git_dir.join("objects/info/alternates"))
+        .map_err(|e| DsrError::new("dsr/export-io", format!("read alternates: {e}")))?;
+    let site = fresh_out_dir.join("web/out");
+    if let Some(built) = &lane.site
+        && !site.exists()
+    {
+        copy_tree(built, &site)?;
+    }
+    let temporary = fresh_out_dir.join("tmp");
+    std::fs::create_dir_all(&temporary).map_err(|e| {
+        DsrError::new(
+            "dsr/out-dir-io",
+            format!("create `{}`: {e}", temporary.display()),
+        )
+    })?;
+    let mut extra_roots = vec![PathBuf::from(objects.trim_end())];
     for env_key in ["CARGO_HOME", "RUSTUP_HOME"] {
         if let Some(val) = std::env::var_os(env_key) {
             extra_roots.push(PathBuf::from(val));
@@ -1144,7 +1475,25 @@ fn run_default_cargo_ci(
             extra_roots.push(PathBuf::from(s));
         }
     }
-    run_command_with_containment(export_dir, fresh_out_dir, "cargo", &tokens[1..], &extra_roots)
+    run_contained(
+        export_dir,
+        fresh_out_dir,
+        "cargo",
+        &tokens[1..],
+        &extra_roots,
+        &[
+            ("GIT_DIR", git_dir.as_os_str()),
+            // Absolute, so that a fixture directory inside the lane is not taken for the candidate's work tree.
+            ("GIT_WORK_TREE", export_dir.as_os_str()),
+            ("GIT_OPTIONAL_LOCKS", OsStr::new("0")),
+            ("FCHEM_GIT_REV", OsStr::new(&lane.candidate)),
+            ("FCHEM_MERGE_BASE", OsStr::new(&lane.base)),
+            // The export is read-only, so the lane writes its log and journey receipts here.
+            (crate::ci::cli::OUT_ROOT_ENV, fresh_out_dir.as_os_str()),
+            // The read trace allows this directory and not the system's `/tmp`, which other processes write to.
+            ("TMPDIR", temporary.as_os_str()),
+        ],
+    )
 }
 
 /// CLI entrypoint for `cargo xtask dsr-qualify`.
@@ -1152,6 +1501,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let mut candidate: Option<String> = None;
     let mut repo_arg: Option<PathBuf> = None;
     let mut base_arg: Option<String> = None;
+    let mut site: Option<PathBuf> = None;
     let mut policy_arg: Option<PathBuf> = None;
     let mut out_dir_arg: Option<PathBuf> = None;
     let mut authority_arg: Option<String> = None;
@@ -1175,6 +1525,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
             "--repo" => repo_arg = next_path(args, &mut i, "--repo")?,
             "--base" => base_arg = Some(next_arg(args, &mut i, "--base")?.to_owned()),
+            "--site" => site = next_path(args, &mut i, "--site")?,
             "--policy" => policy_arg = next_path(args, &mut i, "--policy")?,
             "--out-dir" => out_dir_arg = next_path(args, &mut i, "--out-dir")?,
             "--authority-id" => {
@@ -1214,6 +1565,13 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
             .unwrap_or_else(|| candidate_commit.clone()),
     };
+
+    if base_commit == candidate_commit {
+        return Err(format!(
+            "the base is the candidate `{candidate_commit}` itself, so the merge lane has nothing to compare it with; \
+             pass `--base` with the last commit before it that was merged\n\n{DSR_QUALIFY_USE}"
+        ));
+    }
 
     if check_only {
         let res = validate_sha1("candidate_commit", &candidate_commit)
@@ -1256,18 +1614,36 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let out_dir = out_dir_arg.unwrap_or_else(|| {
         std::env::temp_dir().join(format!("fchem_dsr_run_{}", std::process::id()))
     });
+    // Everything the lane reads besides the candidate's own files is named in the receipt and bound by its digest.
+    let mut deps_closure =
+        pinned_clones(&repo_root, &candidate_commit).map_err(|e| e.to_string())?;
+    if let Some(dir) = &site {
+        deps_closure.insert(
+            "web/out".to_owned(),
+            tree_b3(dir).map_err(|e| e.to_string())?,
+        );
+    }
+    let lane = LaneInputs {
+        repo_root: repo_root.clone(),
+        candidate: candidate_commit.clone(),
+        base: base_commit.clone(),
+        site: site.clone(),
+    };
     let cfg = QualifyConfig {
         repo_root,
         candidate_commit,
         base_commit,
         out_dir,
         policy,
-        deps_closure: BTreeMap::new(),
+        deps_closure,
         fixtures: BTreeMap::new(),
         work_out_dir_override: None,
         strong_attestation: None,
     };
-    match qualify_candidate_with(&cfg, run_default_cargo_ci) {
+    let run = |export: &Path, out: &Path, command: &str| {
+        run_default_cargo_ci(&lane, export, out, command)
+    };
+    match qualify_with_site(&cfg, site.as_deref(), run) {
         Ok((receipt, path)) => {
             let text = format!(
                 "{} xtask dsr-qualify (G-SUB-103): candidate={}, digest={}, receipt={}\n",
@@ -1294,5 +1670,43 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             );
             Ok(emit(false, &text, &json, json_mode, out, err))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A site without exactly one engine cannot say which one its pages were built with. The case with one engine needs
+    /// `bun` and the package registry, so it runs only in a real lane.
+    #[test]
+    fn a_site_without_exactly_one_engine_is_refused() {
+        let root = std::env::temp_dir().join(format!("fchem_web_inputs_{}", std::process::id()));
+        let assets = root.join("site/assets");
+        std::fs::create_dir_all(&assets).unwrap();
+        for (engine, found) in [
+            ("engine.txt", 0),
+            ("engine-a.wasm", 1),
+            ("engine-b.wasm", 2),
+        ] {
+            std::fs::write(assets.join(engine), "x").unwrap();
+            if found == 1 {
+                continue;
+            }
+            let refused = install_web_inputs(&root.join("web"), &root.join("site")).unwrap_err();
+            assert_eq!(refused.rule, "dsr/web-inputs");
+            assert!(
+                refused
+                    .detail
+                    .contains(&format!("holds {found} engine modules")),
+                "{}",
+                refused.detail
+            );
+        }
+        assert!(
+            !root.join("web").exists(),
+            "a refused site left files behind"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

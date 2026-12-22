@@ -299,9 +299,21 @@ Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Ru
 
 - **Merge definition:** A merge is an advance of `main` only after the one CI command (`cargo xtask ci --lane merge`, or the week-1 checks prior to `BD-017`) passes on the exact candidate revision (or its scoped verified gates under explicit Rule-0 direction), with each run's command and log BLAKE3 digest recorded in the merge log table below.
 - **`xtask integrate` (`BD-603.11`; plan §47.6 rule 3):** the target is a clean checkout of `main` whose `master` matches it. No clone or worktree may stand in for the shared checkout (`AGENTS.md`, owner ruling of 2026-12-22), and it normally holds other agents' uncommitted files. So this runs during a freeze, when `git status --porcelain=v1 --untracked-files=all` prints nothing:
-  1. Qualify the tip `<old>` where it is, on `main`. File its receipts in a commit `<new>` on top of it that touches only `docs/delivery/dsr/`, built with a separate index (`GIT_INDEX_FILE`, `git write-tree`, `git commit-tree`) so that `main` does not move yet. A commit that changes anything else has another input digest and is refused as `dsr/stale-receipt`.
-  2. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
-  3. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.
+  1. Qualify the tip `<old>` where it is, on `main`: `TMPDIR=<a directory under the projects folder> cargo xtask dsr-qualify <old> --repo . --base <last merged commit> --site <web/out built from it> --out-dir <run>`. It runs the merge lane in an export with a read-only Git directory, copies of the clones `upstream.lock` pins, that site and the packages `web/bun.lock` pins. It writes `qualification.json` with the lane's output and `ledger/` beside it. rch refuses a project outside the projects folder, which is why `TMPDIR` matters.
+
+     For the run that DSR hosts (`BD-603.06`), put this entry in a file of its own, outside the repository. DSR keeps a copy of its whole config beside the receipt, so do not use a `repos.yaml` that lists other projects.
+
+     ```yaml
+     tools:
+       franken_chemistry:
+         required_checks:
+           - test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)" && cargo xtask dsr-qualify "$(git rev-parse HEAD)" --repo . --base "${FCHEM_MERGE_BASE:?}" --site "${FCHEM_SITE:?}" --out-dir "$DSR_QUALITY_RUN_DIR"
+     ```
+
+     With those two variables and `TMPDIR` set, `DSR_REPOS_FILE=<that file> DSR_QUALITY_LOG_DIR=<outside the repository> dsr quality --tool franken_chemistry --work-dir .` leaves `receipt.json` beside `qualification.json`. Step 3 then also takes `--dsr-receipt <run>/receipt.json`.
+  2. File both receipts, but not the logs or DSR's config copy, in a commit `<new>` on top of it that touches only `docs/delivery/dsr/`, built with a separate index (`GIT_INDEX_FILE`, `git write-tree`, `git commit-tree`) so that `main` does not move yet. A commit that changes anything else has another input digest and is refused as `dsr/stale-receipt`.
+  3. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
+  4. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.
   - `reads_observed: false` in its output means the qualification saw no read trace, so it is not hermetic (§47.6 rule 2).
   - `dsr/checkout-left-behind` is the one failure after the refs have moved. Run the `git read-tree` command it prints before committing anything.
 - **Interim operator compare-and-swap (CAS) procedure (until the first real `xtask integrate`, `BD-603.09`):**

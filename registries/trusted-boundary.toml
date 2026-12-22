@@ -24,6 +24,9 @@ allowed = [
     # toolchain root those reads may come from.
     "strace",
     "rustc",
+    # BD-603.04: `bun install --frozen-lockfile --ignore-scripts` gives the exported website the packages its lockfile
+    # pins, which `web-gates` runs with.
+    "bun",
 ]
 
 # Chemistry / oracle binaries forbidden outside `tests/oracles/` (G-SUB-11).

@@ -452,96 +452,102 @@ impl QualificationReceipt {
     }
 }
 
-/// DSR's aggregate quality receipt (`receipt.json`, §47.6 rule 2, BD-603.06).
+/// One check in DSR's receipt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DsrCheck {
+    pub command: String,
+    pub executed: bool,
+    pub passed: bool,
+    /// `None` when the check was only planned or never started.
+    pub exit_code: Option<i32>,
+    /// The log's path inside the run directory, and its SHA-256.
+    pub log: Option<(String, String)>,
+}
+
+/// DSR's aggregate quality receipt (`receipt.json`, §47.6 rule 2, BD-603.06), read by the names `dsr` itself writes
+/// (`src/quality_gates.sh`; the same at the pinned `e58169f330` and in 0.2.3). DSR writes absolute paths. They are kept
+/// relative to its run directory, so a receipt can still be checked after that directory has moved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DsrAggregateReceipt {
     pub dsr_version: String,
     pub tool: String,
-    pub exit_code: i32,
+    /// `passed`, `failed`, `planned` (a dry run), `interrupted`, `incomplete` or `invalidated-…`.
+    pub status: String,
     pub dry_run: bool,
     pub skipped: bool,
-    pub passed: bool,
-    pub static_check_exit_code: i32,
     pub before_snapshot: String,
     pub after_snapshot: String,
-    pub before_dirty: bool,
-    pub after_dirty: bool,
     pub before_config_sha256: String,
     pub after_config_sha256: String,
     pub config_file: String,
-    pub check_log_file: String,
-    pub check_log_sha256: String,
+    pub checks: Vec<DsrCheck>,
 }
 
 impl DsrAggregateReceipt {
-    #[must_use]
-    pub fn to_json(&self) -> String {
-        format!(
-            "{{\"dsr_version\":{},\"tool\":{},\"exit_code\":{},\"dry_run\":{},\"skipped\":{},\
-             \"passed\":{},\"static_check_exit_code\":{},\"before_snapshot\":{},\"after_snapshot\":{},\
-             \"before_dirty\":{},\"after_dirty\":{},\"before_config_sha256\":{},\"after_config_sha256\":{},\
-             \"config_file\":{},\"check_log_file\":{},\"check_log_sha256\":{}}}",
-            jstr(&self.dsr_version),
-            jstr(&self.tool),
-            self.exit_code,
-            self.dry_run,
-            self.skipped,
-            self.passed,
-            self.static_check_exit_code,
-            jstr(&self.before_snapshot),
-            jstr(&self.after_snapshot),
-            self.before_dirty,
-            self.after_dirty,
-            jstr(&self.before_config_sha256),
-            jstr(&self.after_config_sha256),
-            jstr(&self.config_file),
-            jstr(&self.check_log_file),
-            jstr(&self.check_log_sha256),
-        )
-    }
-
     pub fn from_json(raw: &str) -> Result<Self, DsrError> {
-        let root = parse_json_strict(raw).map_err(|e| {
-            DsrError::new("dsr/aggregate-parse", format!("parse receipt.json: {e}"))
-        })?;
-        let obj = root.as_object().ok_or_else(|| {
-            DsrError::new("dsr/aggregate-parse", "receipt.json must be a JSON object")
-        })?;
-        let req_str = |k: &str| -> Result<String, DsrError> {
+        let bad = |what: String| DsrError::new("dsr/aggregate-parse", what);
+        let root = parse_json_strict(raw).map_err(|e| bad(format!("parse receipt.json: {e}")))?;
+        let obj = root
+            .as_object()
+            .ok_or_else(|| bad("receipt.json must be a JSON object".to_owned()))?;
+        let text = |k: &str| -> Result<String, DsrError> {
             obj.get(k)
                 .and_then(JsonValue::as_str)
                 .map(str::to_owned)
+                .ok_or_else(|| bad(format!("missing string `{k}`")))
+        };
+        let flag = |k: &str| -> Result<bool, DsrError> {
+            obj.get(k)
+                .and_then(json_bool)
+                .ok_or_else(|| bad(format!("missing bool `{k}`")))
+        };
+        let run_dir = text("run_dir")?;
+        let inside = |path: &str| -> Result<String, DsrError> {
+            path.strip_prefix(run_dir.as_str())
+                .and_then(|rest| rest.strip_prefix('/'))
+                .map(str::to_owned)
                 .ok_or_else(|| {
-                    DsrError::new("dsr/aggregate-parse", format!("missing string `{k}`"))
+                    DsrError::new(
+                        "dsr/run-dir-mismatch",
+                        format!("`{path}` is not in DSR's run directory `{run_dir}`"),
+                    )
                 })
         };
-        let req_bool = |k: &str| -> Result<bool, DsrError> {
-            obj.get(k).and_then(json_bool).ok_or_else(|| {
-                DsrError::new("dsr/aggregate-parse", format!("missing bool `{k}`"))
-            })
-        };
-        let req_i32 = |k: &str| -> Result<i32, DsrError> {
-            obj.get(k).and_then(json_i32).ok_or_else(|| {
-                DsrError::new("dsr/aggregate-parse", format!("missing or invalid integer `{k}`"))
-            })
-        };
+        let listed = obj
+            .get("checks")
+            .and_then(JsonValue::as_array)
+            .ok_or_else(|| bad("missing array `checks`".to_owned()))?;
+        let mut checks = Vec::with_capacity(listed.len());
+        for (i, item) in listed.iter().enumerate() {
+            let missing = |k: &str| bad(format!("missing `checks[{i}].{k}`"));
+            let check = item.as_object().ok_or_else(|| missing("command"))?;
+            let text = |k: &str| check.get(k).and_then(JsonValue::as_str);
+            let flag = |k: &str| check.get(k).and_then(json_bool).ok_or_else(|| missing(k));
+            checks.push(DsrCheck {
+                command: text("command")
+                    .ok_or_else(|| missing("command"))?
+                    .to_owned(),
+                executed: flag("executed")?,
+                passed: flag("passed")?,
+                exit_code: check.get("exit_code").and_then(json_i32),
+                log: match (text("log_path"), text("log_sha256")) {
+                    (Some(path), Some(sha)) => Some((inside(path)?, sha.to_owned())),
+                    _ => None,
+                },
+            });
+        }
         Ok(Self {
-            dsr_version: req_str("dsr_version")?,
-            tool: req_str("tool")?,
-            exit_code: req_i32("exit_code")?,
-            dry_run: req_bool("dry_run")?,
-            skipped: req_bool("skipped")?,
-            passed: req_bool("passed")?,
-            static_check_exit_code: req_i32("static_check_exit_code")?,
-            before_snapshot: req_str("before_snapshot")?,
-            after_snapshot: req_str("after_snapshot")?,
-            before_dirty: req_bool("before_dirty")?,
-            after_dirty: req_bool("after_dirty")?,
-            before_config_sha256: req_str("before_config_sha256")?,
-            after_config_sha256: req_str("after_config_sha256")?,
-            config_file: req_str("config_file")?,
-            check_log_file: req_str("check_log_file")?,
-            check_log_sha256: req_str("check_log_sha256")?,
+            dsr_version: text("dsr_version")?,
+            tool: text("tool")?,
+            status: text("status")?,
+            dry_run: flag("dry_run")?,
+            skipped: flag("skipped")?,
+            before_snapshot: text("source_before")?,
+            after_snapshot: text("source_after")?,
+            before_config_sha256: text("config_sha256")?,
+            after_config_sha256: text("config_sha256_after")?,
+            config_file: inside(&text("config_snapshot_path")?)?,
+            checks,
         })
     }
 }
@@ -781,12 +787,21 @@ pub fn verify_dsr_join(
         ));
     }
 
-    if dsr.dry_run || dsr.exit_code == 2 {
+    if dsr.tool != "franken_chemistry" {
+        return Err(DsrError::new(
+            "dsr/wrong-tool",
+            format!(
+                "DSR ran the checks of `{}`, not `franken_chemistry`",
+                dsr.tool
+            ),
+        ));
+    }
+    if dsr.dry_run || dsr.status == "planned" {
         return Err(DsrError::new(
             "dsr/dry-run-not-pass",
             format!(
-                "DSR dry run (exit_code={}, dry_run={}) is never a pass (§47.6 rule 2)",
-                dsr.exit_code, dsr.dry_run
+                "DSR dry run (status={}, dry_run={}) is never a pass (§47.6 rule 2)",
+                dsr.status, dsr.dry_run
             ),
         ));
     }
@@ -796,21 +811,7 @@ pub fn verify_dsr_join(
             "DSR aggregate receipt marked skipped=true",
         ));
     }
-    if !dsr.passed || dsr.exit_code != 0 || dsr.static_check_exit_code != 0 {
-        return Err(DsrError::new(
-            "dsr/aggregate-failed",
-            format!(
-                "DSR aggregate failed (passed={}, exit_code={}, static_check_exit_code={})",
-                dsr.passed, dsr.exit_code, dsr.static_check_exit_code
-            ),
-        ));
-    }
-    if dsr.before_dirty || dsr.after_dirty {
-        return Err(DsrError::new(
-            "dsr/dirty-snapshot-refused",
-            "DSR aggregate receipt reports dirty before/after snapshot (R6 review)",
-        ));
-    }
+    // DSR also reports these two as a status; the snapshots and hashes say which one it was.
     if dsr.before_snapshot != dsr.after_snapshot {
         return Err(DsrError::new(
             "dsr/tree-moved-during-run",
@@ -823,9 +824,40 @@ pub fn verify_dsr_join(
     if dsr.before_config_sha256 != dsr.after_config_sha256 {
         return Err(DsrError::new(
             "dsr/config-mutated-during-run",
-            "DSR before_config_sha256 != after_config_sha256",
+            "DSR config_sha256 != config_sha256_after",
         ));
     }
+    // §47.6 rule 2: one static `required_checks:` entry, the one that qualifies the candidate.
+    let [check] = dsr.checks.as_slice() else {
+        return Err(DsrError::new(
+            "dsr/static-check-missing",
+            format!("DSR ran {} checks, not the one static entry", dsr.checks.len()),
+        ));
+    };
+    if !check.command.contains("dsr-qualify") {
+        return Err(DsrError::new(
+            "dsr/static-check-missing",
+            format!(
+                "DSR's check does not run `dsr-qualify`: `{}`",
+                check.command
+            ),
+        ));
+    }
+    if dsr.status != "passed" || !check.executed || !check.passed || check.exit_code != Some(0) {
+        return Err(DsrError::new(
+            "dsr/aggregate-failed",
+            format!(
+                "DSR aggregate failed (status={}, executed={}, passed={}, exit_code={:?})",
+                dsr.status, check.executed, check.passed, check.exit_code
+            ),
+        ));
+    }
+    let Some((check_log_file, check_log_sha256)) = &check.log else {
+        return Err(DsrError::new(
+            "dsr/missing-check-log",
+            "DSR's receipt names no log for the check",
+        ));
+    };
 
     // Recompute the clean snapshot directly from the qualification commit's tree in `git_dir`.
     // A receipt fixture with matching candidate HEADs and identical dirty snapshots fails here!
@@ -867,7 +899,7 @@ pub fn verify_dsr_join(
         Ok(())
     };
     reject_unsafe_rel(&dsr.config_file, "retained DSR config file")?;
-    reject_unsafe_rel(&dsr.check_log_file, "DSR check log file")?;
+    reject_unsafe_rel(check_log_file, "DSR check log file")?;
 
     let cfg_path = canon_run.join(&dsr.config_file);
     let canon_cfg = std::fs::canonicalize(&cfg_path).map_err(|e| {
@@ -895,7 +927,7 @@ pub fn verify_dsr_join(
         ));
     }
 
-    let log_path = canon_run.join(&dsr.check_log_file);
+    let log_path = canon_run.join(check_log_file);
     let canon_log = std::fs::canonicalize(&log_path).map_err(|e| {
         DsrError::new(
             "dsr/missing-check-log",
@@ -911,12 +943,11 @@ pub fn verify_dsr_join(
     let actual_log_sha = sha256_hex(&std::fs::read(&canon_log).map_err(|e| {
         DsrError::new("dsr/missing-check-log", format!("read check log: {e}"))
     })?);
-    if actual_log_sha != dsr.check_log_sha256 {
+    if actual_log_sha != *check_log_sha256 {
         return Err(DsrError::new(
             "dsr/check-log-sha-mismatch",
             format!(
-                "DSR check log SHA-256 mismatch: expected {}, actual {actual_log_sha}",
-                dsr.check_log_sha256
+                "DSR check log SHA-256 mismatch: expected {check_log_sha256}, actual {actual_log_sha}"
             ),
         ));
     }

@@ -30,7 +30,7 @@ Options:
   --jobs N               checks run at once, 1..=8 (default 1)
   --lane-timeout SECS    the lane's wall limit, 1..=3600 (default 3600; RULE 1.1: split a lane, never raise it)
   --workspace-root PATH  the candidate tree (default: the current directory)
-  --out-root PATH        where ledger/ is read and written (default: the workspace root)
+  --out-root PATH        where ledger/ is read and written (default: $FCHEM_CI_OUT_ROOT, else the workspace root)
   --log PATH             the JSON-lines log (default: <out-root>/ledger/ci/<lane>.<rev12>.jsonl)
   --emit-log             also return the saved JSON lines on stdout for remote replay
   --phase M0..M6         the phase journeys run at (default M0)
@@ -173,6 +173,9 @@ fn report_text(r: &LaneReport) -> (String, String) {
     (out, err)
 }
 
+/// Names the output root when the workspace cannot hold it. `dsr-qualify` runs the lane in a read-only export (BD-603.04).
+pub(crate) const OUT_ROOT_ENV: &str = "FCHEM_CI_OUT_ROOT";
+
 /// The CLI.
 ///
 /// # Errors
@@ -298,6 +301,11 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         Some(x) => x,
         None => std::env::current_exe().map_err(|e| format!("this binary's path: {e}"))?,
     };
+    let out_root = out_root.or_else(|| {
+        std::env::var_os(OUT_ROOT_ENV)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    });
     let out_root = std::path::absolute(out_root.unwrap_or_else(|| root.clone()))
         .map_err(|e| format!("output root: {e}"))?;
     if lane == Lane::Merge {
