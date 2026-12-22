@@ -888,7 +888,7 @@ pub fn compare_lead_times(receipts: &[OperationReceipt]) -> LeadTimeComparison {
     }
 }
 
-fn check_allowed_keys(
+pub(super) fn check_allowed_keys(
     tbl: &BTreeMap<String, TomlValue>,
     allowed: &[&str],
     context: &str,
@@ -901,7 +901,10 @@ fn check_allowed_keys(
     Ok(())
 }
 
-fn req_str<'a>(tbl: &'a BTreeMap<String, TomlValue>, key: &str) -> Result<&'a str, String> {
+pub(super) fn req_str<'a>(
+    tbl: &'a BTreeMap<String, TomlValue>,
+    key: &str,
+) -> Result<&'a str, String> {
     tbl.get(key)
         .and_then(TomlValue::as_str)
         .filter(|s| !s.trim().is_empty())
@@ -923,7 +926,7 @@ fn opt_bool(tbl: &BTreeMap<String, TomlValue>, key: &str, default: bool) -> Resu
     }
 }
 
-fn req_u32(tbl: &BTreeMap<String, TomlValue>, key: &str) -> Result<u32, String> {
+pub(super) fn req_u32(tbl: &BTreeMap<String, TomlValue>, key: &str) -> Result<u32, String> {
     let raw = tbl
         .get(key)
         .and_then(TomlValue::as_i64)
