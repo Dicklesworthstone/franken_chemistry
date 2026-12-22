@@ -131,8 +131,14 @@ pub fn ensure_protected_bare_target(bare_repo: &Path, branch: &str) -> Result<()
         ));
     }
 
-    let target_ref = format!("refs/heads/{branch}");
     let wt_list = git_stdout(bare_repo, &["worktree", "list", "--porcelain"])?;
+    check_bare_worktree_list(branch, &wt_list)
+}
+
+/// Check the protected branch against Git's porcelain listing. Dirty and clean checkouts
+/// have the same listing, and both forbid a ref update.
+pub fn check_bare_worktree_list(branch: &str, wt_list: &str) -> Result<(), DsrError> {
+    let target_ref = format!("refs/heads/{branch}");
     let mut current_wt = String::new();
     for line in wt_list.lines() {
         if let Some(p) = line.strip_prefix("worktree ") {
@@ -147,6 +153,24 @@ pub fn ensure_protected_bare_target(bare_repo: &Path, branch: &str) -> Result<()
                 ),
             ));
         }
+    }
+    Ok(())
+}
+
+/// A direct mirror must have exactly one checkout, including any detached or locked entries.
+pub fn check_direct_worktree_list(repo_root: &Path, wt_list: &str) -> Result<(), DsrError> {
+    let wt_count = wt_list
+        .lines()
+        .filter(|line| line.starts_with("worktree "))
+        .count();
+    if wt_count != 1 {
+        return Err(DsrError::new(
+            "dsr/worktrees-forbidden",
+            format!(
+                "direct-main-mirror target `{}` has {wt_count} worktrees (ADR-124 forbids linked worktrees)",
+                repo_root.display()
+            ),
+        ));
     }
     Ok(())
 }
@@ -197,19 +221,7 @@ pub fn ensure_direct_main_mirror_target(repo_root: &Path, branch: &str) -> Resul
         ));
     }
     let wt_list = git_stdout(repo_root, &["worktree", "list", "--porcelain"])?;
-    let wt_count = wt_list
-        .lines()
-        .filter(|line| line.starts_with("worktree "))
-        .count();
-    if wt_count != 1 {
-        return Err(DsrError::new(
-            "dsr/worktrees-forbidden",
-            format!(
-                "direct-main-mirror target `{}` has {wt_count} worktrees (ADR-124 forbids linked worktrees)",
-                repo_root.display()
-            ),
-        ));
-    }
+    check_direct_worktree_list(repo_root, &wt_list)?;
     ensure_clean_checkout(repo_root)?;
 
     let main_oid = git_stdout(repo_root, &["rev-parse", "--verify", "refs/heads/main"])

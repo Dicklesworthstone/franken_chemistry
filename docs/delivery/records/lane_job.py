@@ -36,8 +36,10 @@ def clean_env(**more: str) -> dict[str, str]:
     return {**{k: v for k, v in os.environ.items() if k not in REDIRECTS}, "GIT_TERMINAL_PROMPT": "0", **more}
 
 
-def git(where: pathlib.Path, *args: str, env: dict[str, str] | None = None, **more) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(where), *args], check=True, env=env or clean_env(), timeout=900, **more)
+def git(where: pathlib.Path, *args: str, env: dict[str, str] | None = None, input: bytes | None = None,
+        stdout=None, capture_output: bool = False, text: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(where), *args], check=True, env=env or clean_env(), timeout=900,
+                          input=input, stdout=stdout, capture_output=capture_output, text=text)
 
 
 def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path | None) -> str:
@@ -49,7 +51,12 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     for sub in ("objects/pack", "info", "refs"):
         (history / sub).mkdir(parents=True)
     objects = git(repo, "rev-list", "--objects", rev, capture_output=True).stdout
-    git(repo, "pack-objects", "-q", str(history / "objects/pack/pack"), input=objects, stdout=subprocess.DEVNULL)
+    # Git creates a named temporary pack beside the source objects. It cannot rename
+    # that file across volumes. Stream into the new export and index it where it lives.
+    pack = history / "objects/pack/snapshot.pack"
+    with pack.open("xb") as stream:
+        git(repo, "pack-objects", "-q", "--threads=1", "--stdout", input=objects, stdout=stream)
+    git(dest, "index-pack", "--threads=1", str(pack.resolve()), stdout=subprocess.DEVNULL)
     (history / "HEAD").write_text(rev + "\n")
     (history / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
     (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{OUT}/\n/.rch/\n")

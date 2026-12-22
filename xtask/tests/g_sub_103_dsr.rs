@@ -15,7 +15,8 @@ use std::time::Instant;
 
 use xtask::dsr::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
 use xtask::dsr::integrate::{
-    IntegrateConfig, IntegrationTargetMode, integrate_candidate, integrate_with_retry,
+    IntegrateConfig, IntegrationTargetMode, check_bare_worktree_list, check_direct_worktree_list,
+    integrate_candidate, integrate_with_retry,
 };
 use xtask::dsr::policy::{QualificationPolicy, SeparationMode, StrongPrincipalAttestation, verify_policy_upgrade};
 use xtask::dsr::qualify::{
@@ -857,21 +858,27 @@ fn g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms() {
         "dsr/invalid-branch"
     );
 
-    // Planted (6): Linked worktree of bare repo checking out `main` (both clean and dirty) refuses!
-    let linked_wt = scratch.path().join("linked_main_wt");
-    git_in(&bare, &["worktree", "add", "-q", linked_wt.to_str().unwrap(), "main"]);
-    assert_eq!(
-        integrate_candidate(&base_cfg).unwrap_err().rule,
-        "dsr/branch-checked-out"
+    // Planted (6): Git reports the same branch for clean and dirty checkouts. Exercise
+    // the production parser with a second record without checking out the branch.
+    let bare_list = git_in(&bare, &["worktree", "list", "--porcelain"]);
+    check_bare_worktree_list("main", &bare_list).unwrap();
+    let linked = format!(
+        "{bare_list}\n\nworktree /example/other path\nHEAD {base}\nbranch refs/heads/main\n"
     );
-    // Dirty the linked worktree too -> still refuses before touching refs or files!
-    std::fs::write(linked_wt.join("dirty.txt"), "keep me\n").unwrap();
-    assert_eq!(
-        integrate_candidate(&base_cfg).unwrap_err().rule,
-        "dsr/branch-checked-out"
-    );
-    assert_eq!(std::fs::read_to_string(linked_wt.join("dirty.txt")).unwrap(), "keep me\n");
-    git_in(&bare, &["worktree", "remove", "--force", linked_wt.to_str().unwrap()]);
+    check_bare_worktree_list("main-old", &linked).unwrap();
+    for suffix in [
+        "",
+        "locked maintenance\n",
+        "prunable gitdir file points to non-existent location\n",
+    ] {
+        assert_eq!(
+            check_bare_worktree_list("main", &format!("{linked}{suffix}"))
+                .unwrap_err()
+                .rule,
+            "dsr/branch-checked-out"
+        );
+    }
+    assert_eq!(git_in(&bare, &["rev-parse", "refs/heads/main"]), base);
 
     // Planted (7): Tracked `.github/workflows/ci.yml` in candidate refuses (AR04).
     std::fs::create_dir_all(work.join(".github/workflows")).unwrap();
@@ -1533,19 +1540,28 @@ fn bd_603_14_direct_main_mirror_cas_honest_and_planted_rejections() {
         std::fs::read_to_string(&dirty_path).unwrap(),
         "do not overwrite\n"
     );
-    std::fs::remove_file(&dirty_path).unwrap();
+    std::fs::rename(&dirty_path, scratch.path().join("preserved_dirty.txt")).unwrap();
 
-    // Planted (4): Linked worktree refuses cleanly (ADR-124 forbids worktrees).
-    let extra_wt = scratch.path().join("forbidden_wt");
-    git_in(
-        &target,
-        &["worktree", "add", "-q", "--detach", extra_wt.to_str().unwrap(), &base],
-    );
+    // Planted (4): Refuse even a detached second checkout. No linked checkout is created.
+    let single = git_in(&target, &["worktree", "list", "--porcelain"]);
+    check_direct_worktree_list(&target, &single).unwrap();
+    for kind in [
+        "detached",
+        "branch refs/heads/other",
+        "detached\nlocked maintenance",
+    ] {
+        let linked = format!("{single}\n\nworktree /example/linked\nHEAD {base}\n{kind}\n");
+        assert_eq!(
+            check_direct_worktree_list(&target, &linked)
+                .unwrap_err()
+                .rule,
+            "dsr/worktrees-forbidden"
+        );
+    }
     assert_eq!(
-        integrate_candidate(&base_cfg).unwrap_err().rule,
+        check_direct_worktree_list(&target, "").unwrap_err().rule,
         "dsr/worktrees-forbidden"
     );
-    git_in(&target, &["worktree", "remove", "--force", extra_wt.to_str().unwrap()]);
 
     // Planted (5): Stale expected_base (competing commit advanced main+master) refuses cleanly!
     let mut cfg_stale = base_cfg.clone();
