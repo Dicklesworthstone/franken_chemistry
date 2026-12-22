@@ -77,7 +77,7 @@ fn plan_network_sol_includes_water_and_preserves_species_inventory() {
     // Solved separately in 60-digit arithmetic. The bracket is a few ulps wide, so a reference good to 1e-13 is not enough.
     for (p, expected) in [
         ("1", 0.028_017_151_559_010_882),
-        ("0.95", 0.305_899_735_121_063_99),
+        ("0.95", 0.305_899_735_121_064),
     ] {
         let point = solve_at(&recipe, q(p)).unwrap();
         assert!(point.gelled());

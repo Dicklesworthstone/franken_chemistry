@@ -1,0 +1,593 @@
+//! The one `fchem.cli-envelope.v1` serializer, and its table form
+//! (`docs/delivery/FW-51/FCHEM_CLI_V1_CONTRACT.md`).
+
+use std::fmt::Write as _;
+
+use crate::explain;
+use crate::json::{self, Value};
+
+/// This binary's provenance. `workspace:fchem` is reserved for the M1 crate.
+pub const PROVENANCE: &str = "annex:fchem";
+const SCHEMA: &str = "fchem.cli-envelope.v1";
+const WORKSPACE: &str = include_str!("../../Cargo.toml");
+const TOOLCHAIN: &str = include_str!("../../../rust-toolchain.toml");
+
+/// What a successful result is. The staged binary has no admission path, so `Verified` and `Validated` do not exist
+/// here and cannot be written by mistake.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClaimClass {
+    /// Exact arithmetic or stored metadata. The payload says what is exact.
+    NoClaim,
+    /// The output of a model.
+    Estimated,
+}
+
+impl ClaimClass {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NoClaim => "NoClaim",
+            Self::Estimated => "Estimated",
+        }
+    }
+}
+
+/// The five statements every result carries (plan §29).
+#[derive(Clone, Copy, Debug)]
+pub struct Explicits {
+    pub population: &'static str,
+    pub protocol: &'static str,
+    pub regime: &'static str,
+    pub uncertainty: &'static str,
+    pub stopping_policy: &'static str,
+}
+
+/// A computed conservation residual.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Residual {
+    pub name: &'static str,
+    pub value: f64,
+    pub unit: &'static str,
+    pub tolerance: f64,
+}
+
+/// Why nothing was returned, and what would help.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    /// 1 usage or I/O, 2 a typed refusal, 3 the resource envelope.
+    pub exit: u8,
+    pub code: String,
+    pub what: String,
+    pub fix: String,
+    /// The measurement that would decide the question, when one is known.
+    pub deciding: Option<String>,
+    pub protocols: Vec<String>,
+    /// A JSON object with details, when the command gave any beyond the fields above.
+    pub payload: Option<String>,
+}
+
+impl Refused {
+    fn new(exit: u8, code: &str, what: impl Into<String>, fix: impl Into<String>) -> Self {
+        Self {
+            exit,
+            code: code.to_owned(),
+            what: what.into(),
+            fix: fix.into(),
+            deciding: explain::specific_measurement(code),
+            protocols: Vec::new(),
+            payload: None,
+        }
+    }
+
+    /// Exit 1: a usage or I/O error.
+    pub fn usage(what: impl Into<String>, fix: impl Into<String>) -> Self {
+        Self::new(1, "FCHEM-IO-SCHEMA-INVALID", what, fix)
+    }
+
+    /// Exit 1: a fault in this program.
+    pub fn internal(what: impl Into<String>) -> Self {
+        Self::new(
+            1,
+            "FCHEM-CLI-INTERNAL",
+            what,
+            "This is a bug in fchem. Report the command line that caused it.",
+        )
+    }
+
+    /// Exit 2: a typed refusal.
+    pub fn typed(code: &str, what: impl Into<String>, fix: impl Into<String>) -> Self {
+        Self::new(2, code, what, fix)
+    }
+
+    /// Exit 3: the run would pass, or passed, its resource limits.
+    pub fn resource(code: &str, what: impl Into<String>, fix: impl Into<String>) -> Self {
+        Self::new(3, code, what, fix)
+    }
+}
+
+/// A verb's result: a JSON object, or a refusal.
+pub type Outcome = Result<String, Refused>;
+
+/// One result, ready to print.
+pub struct Envelope<'a> {
+    pub argv: &'a [String],
+    pub command: &'a [&'a str],
+    pub seed: Option<u64>,
+    /// `b3:` and 64 hexadecimal digits.
+    pub inputs: &'a str,
+    pub class: ClaimClass,
+    pub explicits: Explicits,
+    pub residuals: &'a [Residual],
+    pub outcome: &'a Outcome,
+    pub wall_ms: u128,
+    pub limit_wall_s: u64,
+    /// The payload fields a table leads with. Empty means all of them.
+    pub shows: &'a [&'a str],
+}
+
+/// The text between the first `prefix` and the next quote.
+fn quoted_after<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    text.split_once(prefix)?.1.split('"').next()
+}
+
+/// The FrankenSim revision this workspace pins.
+#[must_use]
+pub fn frankensim_rev() -> Option<&'static str> {
+    quoted_after(WORKSPACE, "Dicklesworthstone/frankensim\", rev = \"")
+}
+
+/// The toolchain the repository pins.
+#[must_use]
+pub fn toolchain() -> &'static str {
+    quoted_after(TOOLCHAIN, "channel = \"").unwrap_or("unrecorded")
+}
+
+/// The `FCHEM_GIT_REV` of the build when it is a full commit id, with or without `-dirty`; otherwise `unrecorded`.
+/// It is fixed at compile time, so whoever runs the program cannot relabel its results.
+fn git_rev() -> &'static str {
+    option_env!("FCHEM_GIT_REV")
+        .filter(|rev| {
+            let id = rev.strip_suffix("-dirty").unwrap_or(rev);
+            id.len() == 40
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+        .unwrap_or("unrecorded")
+}
+
+/// Peak resident memory where the host reports it without an unsafe call (Linux). `None` means not measured.
+fn peak_rss_mib() -> Option<f64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?;
+    let kib: f64 = line.split_whitespace().next()?.parse().ok()?;
+    Some(kib / 1024.0)
+}
+
+impl Envelope<'_> {
+    /// The class printed for this result.
+    fn class(&self) -> &'static str {
+        if self.outcome.is_err() {
+            "Refused"
+        } else {
+            self.class.as_str()
+        }
+    }
+
+    /// The envelope as one line of JSON with sorted keys.
+    #[must_use]
+    pub fn json(&self) -> String {
+        let (payload, refusal) = match self.outcome {
+            Ok(payload) => (payload.clone(), "null".to_owned()),
+            Err(r) => (
+                r.payload.clone().unwrap_or_else(|| "null".to_owned()),
+                refusal_json(r),
+            ),
+        };
+        let residuals = if self.residuals.is_empty() {
+            "null".to_owned()
+        } else {
+            let items: Vec<String> = self
+                .residuals
+                .iter()
+                .map(|r| {
+                    format!(
+                        "{}:{{\"tolerance\":{},\"unit\":{},\"value\":{}}}",
+                        json::string(r.name),
+                        r.tolerance,
+                        json::string(r.unit),
+                        r.value
+                    )
+                })
+                .collect();
+            format!("{{{}}}", items.join(","))
+        };
+        let e = &self.explicits;
+        let short = self.inputs.get(3..15).unwrap_or("000000000000");
+        let mut out = String::with_capacity(payload.len() + 2048);
+        out.push_str("{\"admitted\":false");
+        let _ = write!(
+            out,
+            ",\"budget_used\":{{\"cores\":1,\"limit_cores\":8,\"limit_rss_mib\":16384,\"limit_wall_s\":{},\"peak_rss_mib\":{},\"wall_ms\":{}}}",
+            self.limit_wall_s,
+            peak_rss_mib().map_or_else(|| "null".to_owned(), |v| format!("{v:.1}")),
+            self.wall_ms
+        );
+        let _ = write!(out, ",\"claim_class\":{}", json::string(self.class()));
+        let _ = write!(out, ",\"command\":{}", json::strings(self.command));
+        let _ = write!(out, ",\"conservation_residuals\":{residuals}");
+        let _ = write!(
+            out,
+            ",\"fchem_version\":{}",
+            json::string(env!("CARGO_PKG_VERSION"))
+        );
+        let _ = write!(
+            out,
+            ",\"five_explicits\":{{\"population\":{},\"protocol\":{},\"regime\":{},\"stopping_policy\":{},\"uncertainty\":{}}}",
+            json::string(e.population),
+            json::string(e.protocol),
+            json::string(e.regime),
+            json::string(e.stopping_policy),
+            json::string(e.uncertainty)
+        );
+        let _ = write!(out, ",\"git_rev\":{}", json::string(git_rev()));
+        out.push_str(",\"grants\":[]");
+        let _ = write!(out, ",\"inputs_blake3\":{}", json::string(self.inputs));
+        let _ = write!(out, ",\"payload\":{payload}");
+        let _ = write!(out, ",\"provenance\":{}", json::string(PROVENANCE));
+        let _ = write!(out, ",\"refusal\":{refusal}");
+        let _ = write!(
+            out,
+            ",\"replay_handle\":{{\"argv\":{},\"frankensim_rev\":{},\"inputs_blake3\":{},\"seed\":{},\"toolchain\":{}}}",
+            json::strings(self.argv),
+            json::optional(frankensim_rev()),
+            json::string(self.inputs),
+            self.seed
+                .map_or_else(|| "null".to_owned(), |seed| seed.to_string()),
+            json::string(toolchain())
+        );
+        let _ = write!(
+            out,
+            ",\"run_id\":{}",
+            json::string(&format!("fchem-{}-{short}", self.command.join("-")))
+        );
+        let _ = write!(out, ",\"schema\":{}", json::string(SCHEMA));
+        out.push_str(",\"writes_to_chemdb\":false}");
+        out
+    }
+
+    /// The result for a person: what kind of claim it is, the values, then the limits.
+    #[must_use]
+    pub fn table(&self) -> String {
+        let mut out = format!(
+            "fchem {}\n{} | not admitted | {PROVENANCE}\n",
+            self.command.join(" "),
+            self.class()
+        );
+        let payload = match self.outcome {
+            Ok(payload) => Some(payload.as_str()),
+            Err(r) => {
+                let _ = write!(
+                    out,
+                    "\nRefused: {} (exit {})\nWhy: {}\nWhat would help: {}\n",
+                    r.code, r.exit, r.what, r.fix
+                );
+                if let Some(deciding) = &r.deciding {
+                    let _ = writeln!(out, "Deciding measurement: {deciding}");
+                }
+                if !r.protocols.is_empty() {
+                    let _ = writeln!(out, "Protocols: {}", r.protocols.join(", "));
+                }
+                r.payload.as_deref()
+            }
+        };
+        let _ = writeln!(out, "\nRegime: {}", self.explicits.regime);
+        let _ = writeln!(out, "Uncertainty: {}", self.explicits.uncertainty);
+        let Some(payload) = payload else {
+            return out;
+        };
+        match Value::parse(payload) {
+            Ok(value) => {
+                Rows::choose(&value, self.shows).print(&mut out);
+            }
+            Err(error) => {
+                let _ = writeln!(out, "\nThe payload is not valid JSON ({error}):\n{payload}");
+            }
+        }
+        out
+    }
+}
+
+fn refusal_json(r: &Refused) -> String {
+    let mut out = format!(
+        "{{\"code\":{},\"deciding_experiment\":{},\"fix\":{},\"proposed\":{}",
+        json::string(&r.code),
+        json::optional(r.deciding.as_deref()),
+        json::string(&r.fix),
+        !explain::is_catalogued(&r.code)
+    );
+    if !r.protocols.is_empty() {
+        let _ = write!(out, ",\"protocol_ids\":{}", json::strings(&r.protocols));
+    }
+    let _ = write!(out, ",\"what\":{}}}", json::string(&r.what));
+    out
+}
+
+/// Fields the header already shows, or that only identify a format.
+const SHOWN_ABOVE: [&str; 6] = ["schema", "ok", "colour", "color", "grants", "authority"];
+/// Records of how a number was derived. They stay in the JSON.
+fn is_derivation(key: &str) -> bool {
+    [
+        "receipt",
+        "receipts",
+        "certificate",
+        "convention",
+        "conventions",
+        "basis_steps",
+    ]
+    .contains(&key)
+        || key.ends_with("_receipts")
+}
+/// A longer list of plain values, such as a film profile, stays in the JSON.
+const LONG_LIST: usize = 8;
+/// Lists of sentences, printed last.
+const SENTENCES: [&str; 5] = ["limitations", "limits", "assumptions", "notes", "scope"];
+
+#[derive(Default)]
+struct Rows {
+    rows: Vec<(String, String)>,
+    /// Lists of records with the same fields. The first line holds the field names.
+    tables: Vec<(String, Vec<Vec<String>>)>,
+    sentences: Vec<(String, Vec<String>)>,
+    /// Whether something was left out of the table.
+    hidden: bool,
+}
+
+impl Rows {
+    /// The fields at `shows`, then the payload's own caveats. Everything, when none of `shows` is there.
+    fn choose(payload: &Value, shows: &[&str]) -> Self {
+        let mut rows = Self::default();
+        for path in shows {
+            if let Some(value) = payload.at(path).filter(|v| **v != Value::Null) {
+                rows.add(path, value);
+            }
+        }
+        if rows.rows.is_empty() && rows.tables.is_empty() {
+            rows = Self::default();
+            rows.add("", payload);
+        } else if let Value::Object(fields) = payload {
+            for (key, value) in fields {
+                if let (true, Some(lines)) = (SENTENCES.contains(&key.as_str()), sentences(value)) {
+                    rows.sentences.push((key.clone(), lines));
+                }
+            }
+            rows.hidden = true;
+        }
+        rows
+    }
+
+    fn add(&mut self, path: &str, value: &Value) {
+        match value {
+            Value::Object(fields) => {
+                if let Some(text) = range(fields).or_else(|| quantity(fields)) {
+                    self.rows.push((path.to_owned(), text));
+                    return;
+                }
+                for (key, value) in fields {
+                    if path.is_empty() && SHOWN_ABOVE.contains(&key.as_str()) {
+                        continue;
+                    }
+                    let derivation = is_derivation(key) && !matches!(value, Value::Text(_));
+                    let document = value.as_str().is_some_and(|text| text.contains('\n'));
+                    if derivation || document || *value == Value::Null || is_digest(value) {
+                        self.hidden = true;
+                        continue;
+                    }
+                    let child = if path.is_empty() {
+                        key.clone()
+                    } else {
+                        format!("{path}.{key}")
+                    };
+                    match sentences(value) {
+                        Some(lines) if SENTENCES.contains(&key.as_str()) => {
+                            self.sentences.push((child, lines));
+                        }
+                        _ => self.add(&child, value),
+                    }
+                }
+            }
+            Value::Array(items) if items.is_empty() => {
+                self.rows.push((path.to_owned(), "none".to_owned()));
+            }
+            Value::Array(items) => {
+                let scalars: Option<Vec<String>> = items.iter().map(scalar).collect();
+                if scalars.as_ref().is_some_and(|s| s.len() > LONG_LIST) {
+                    self.hidden = true;
+                } else if let Some(scalars) = scalars {
+                    self.rows.push((path.to_owned(), scalars.join(", ")));
+                } else if let Some(lines) = same_fields(items) {
+                    self.tables.push((path.to_owned(), lines));
+                } else {
+                    for (index, item) in items.iter().enumerate() {
+                        self.add(&format!("{path}[{index}]"), item);
+                    }
+                }
+            }
+            other => {
+                if let Some(text) = scalar(other) {
+                    self.rows.push((path.to_owned(), text));
+                }
+            }
+        }
+    }
+
+    fn print(&self, out: &mut String) {
+        let width = self
+            .rows
+            .iter()
+            .map(|(name, _)| name.chars().count())
+            .max()
+            .unwrap_or(0)
+            .min(56);
+        if !self.rows.is_empty() {
+            out.push('\n');
+        }
+        for (name, value) in &self.rows {
+            let _ = writeln!(out, "{name:<width$}  {value}");
+        }
+        for (name, lines) in &self.tables {
+            let _ = writeln!(out, "\n{name}");
+            let wide = |column: usize| lines.iter().map(|l| l[column].chars().count()).max();
+            let widths: Vec<usize> = (0..lines[0].len()).filter_map(wide).collect();
+            for line in lines {
+                let cells: Vec<String> = line
+                    .iter()
+                    .zip(&widths)
+                    .map(|(cell, width)| format!("{cell:<width$}"))
+                    .collect();
+                let _ = writeln!(out, "  {}", cells.join("  ").trim_end());
+            }
+        }
+        for (name, lines) in &self.sentences {
+            let _ = writeln!(out, "\n{name}");
+            for line in lines {
+                let _ = writeln!(out, "  - {line}");
+            }
+        }
+        if self.hidden {
+            out.push_str(
+                "\nInputs, digests and derivations are in the JSON output (--format json).\n",
+            );
+        }
+    }
+}
+
+/// A BLAKE3 digest, or an identifier that ends in one.
+fn is_digest(value: &Value) -> bool {
+    value
+        .as_str()
+        .and_then(|text| text.rsplit(':').next())
+        .is_some_and(|last| last.len() == 64 && last.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Records with the same fields, each a scalar or a range: the field names, then one line per record.
+fn same_fields(items: &[Value]) -> Option<Vec<Vec<String>>> {
+    let Value::Object(first) = items.first()? else {
+        return None;
+    };
+    let names: Vec<String> = first.iter().map(|(name, _)| name.clone()).collect();
+    let mut lines = vec![names];
+    for item in items {
+        let Value::Object(fields) = item else {
+            return None;
+        };
+        if !fields.iter().map(|(name, _)| name).eq(&lines[0]) {
+            return None;
+        }
+        let cells: Option<Vec<String>> = fields
+            .iter()
+            .map(|(_, value)| match value {
+                Value::Object(fields) => range(fields).or_else(|| quantity(fields)),
+                other => scalar(other),
+            })
+            .collect();
+        lines.push(cells?);
+    }
+    Some(lines)
+}
+
+fn sentences(value: &Value) -> Option<Vec<String>> {
+    match value {
+        Value::Text(text) => Some(vec![text.clone()]),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| item.as_str().map(str::to_owned))
+            .collect(),
+        _ => None,
+    }
+}
+
+/// `{lo, hi}` with an optional unit, on one line.
+fn range(fields: &[(String, Value)]) -> Option<String> {
+    let find = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+    let lo = scalar(find("lo")?)?;
+    let hi = scalar(find("hi")?)?;
+    if fields
+        .iter()
+        .any(|(k, _)| !matches!(k.as_str(), "lo" | "hi" | "unit"))
+    {
+        return None;
+    }
+    let mut out = if lo == hi {
+        lo
+    } else {
+        format!("{lo} to {hi}")
+    };
+    if let Some(unit) = find("unit").and_then(Value::as_str).filter(|u| *u != "1") {
+        let _ = write!(out, " {unit}");
+    }
+    Some(out)
+}
+
+/// A quantity with its origin, or a value with its unit, on one line. Its source stays in the JSON.
+fn quantity(fields: &[(String, Value)]) -> Option<String> {
+    if let [(value, amount), (unit, Value::Text(name))] = fields
+        && (value.as_str(), unit.as_str()) == ("value", "unit")
+    {
+        return Some(format!("{} {name}", scalar(amount)?));
+    }
+    let find = |keys: &[&str]| {
+        fields
+            .iter()
+            .find(|(k, _)| keys.contains(&k.as_str()))
+            .map(|(_, v)| v)
+    };
+    let known = ["quantity", "nominal", "origin", "input_kind", "source"];
+    if !fields.iter().all(|(k, _)| known.contains(&k.as_str())) {
+        return None;
+    }
+    let amount = match find(&["quantity"])? {
+        Value::Object(fields) => range(fields)?,
+        other => scalar(other)?,
+    };
+    Some(
+        match find(&["origin", "input_kind"]).and_then(Value::as_str) {
+            Some(origin) => format!("{amount} ({origin})"),
+            None => amount,
+        },
+    )
+}
+
+/// A scalar as text. An exact fraction becomes a decimal, marked `≈`.
+fn scalar(value: &Value) -> Option<String> {
+    Some(match value {
+        Value::Null => "not given".to_owned(),
+        Value::Bool(true) => "yes".to_owned(),
+        Value::Bool(false) => "no".to_owned(),
+        Value::Number(text) => text.clone(),
+        Value::Text(text) => decimal(text).unwrap_or_else(|| text.clone()),
+        Value::Array(_) | Value::Object(_) => return None,
+    })
+}
+
+fn decimal(text: &str) -> Option<String> {
+    let (top, bottom) = text.split_once('/')?;
+    let whole = |s: &str| {
+        let digits = s.strip_prefix('-').unwrap_or(s);
+        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| s.parse::<f64>().ok())
+            .flatten()
+    };
+    let value = whole(top)? / whole(bottom)?;
+    if !value.is_finite() {
+        return None;
+    }
+    // Six significant digits, from the exponent of the scientific form.
+    let exponent: i32 = format!("{value:e}").split_once('e')?.1.parse().ok()?;
+    let places = usize::try_from((5 - exponent).clamp(0, 12)).ok()?;
+    let mut shown = format!("{value:.places$}");
+    if shown.contains('.') {
+        shown.truncate(shown.trim_end_matches('0').trim_end_matches('.').len());
+    }
+    Some(format!("≈{shown}"))
+}

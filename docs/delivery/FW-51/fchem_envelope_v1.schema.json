@@ -30,8 +30,8 @@
     },
     "provenance": {
       "type": "string",
-      "pattern": "^(workspace:fchem|off-graph-probe:[a-z0-9][a-z0-9-]*)$",
-      "description": "Distinguishes main workspace fchem binary from standalone off-graph probes (ADR-125)."
+      "pattern": "^(workspace:fchem|annex:fchem|off-graph-probe:[a-z0-9][a-z0-9-]*)$",
+      "description": "Distinguishes the main workspace fchem binary from the staged annex build (FW-51.08) and standalone off-graph probes (ADR-125)."
     },
     "fchem_version": {
       "type": "string",
@@ -39,7 +39,8 @@
     },
     "git_rev": {
       "type": "string",
-      "pattern": "^[0-9a-f]{40}(-dirty)?$"
+      "pattern": "^([0-9a-f]{40}(-dirty)?|unrecorded)$",
+      "description": "unrecorded when the build was not told its revision. Not allowed for workspace:fchem."
     },
     "command": {
       "type": "array",
@@ -161,7 +162,7 @@
       ],
       "properties": {
         "wall_ms": { "type": "integer", "minimum": 0 },
-        "peak_rss_mib": { "type": "number", "minimum": 0 },
+        "peak_rss_mib": { "type": ["number", "null"], "minimum": 0, "description": "null when the platform gave no measurement. Not allowed for workspace:fchem." },
         "cores": { "type": "integer", "minimum": 1, "maximum": 8 },
         "limit_wall_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
         "limit_rss_mib": { "type": "integer", "minimum": 1, "maximum": 16384 },
@@ -244,7 +245,7 @@
       "if": {
         "required": ["provenance"],
         "properties": {
-          "provenance": { "pattern": "^off-graph-probe:" }
+          "provenance": { "pattern": "^(annex|off-graph-probe):" }
         }
       },
       "then": {
@@ -252,6 +253,18 @@
           "admitted": { "const": false },
           "grants": { "maxItems": 0 },
           "writes_to_chemdb": { "const": false }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["provenance"],
+        "properties": { "provenance": { "const": "workspace:fchem" } }
+      },
+      "then": {
+        "properties": {
+          "git_rev": { "pattern": "^[0-9a-f]{40}(-dirty)?$" },
+          "budget_used": { "properties": { "peak_rss_mib": { "type": "number" } } }
         }
       }
     }

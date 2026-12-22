@@ -148,15 +148,14 @@ impl CheckpointTransport {
             for (index, boundary) in [&input.substrate, &input.top].into_iter().enumerate() {
                 if let Some(role) = boundary.reservoir() {
                     let location = reservoir_location(role)?;
-                    if let MolarBoundary::Partition { volume_m3, .. } = boundary {
-                        if let Some(previous) =
+                    if let MolarBoundary::Partition { volume_m3, .. } = boundary
+                        && let Some(previous) =
                             receiver_volumes.insert(location.clone(), *volume_m3)
-                            && previous != *volume_m3
-                        {
-                            return Err(undeclared(
-                                "a shared named finite receiver must have one physical volume across all species",
-                            ));
-                        }
+                        && previous != *volume_m3
+                    {
+                        return Err(undeclared(
+                            "a shared named finite receiver must have one physical volume across all species",
+                        ));
                     }
                     if !assigned.insert((input.id.clone(), location.clone())) {
                         return Err(undeclared(format!(

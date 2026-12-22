@@ -1,0 +1,35 @@
+[package]
+name = "fchem-cli"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Staged fchem binary: one command line and one result envelope over the working kernels"
+
+# The commands are the kernels' own example files, compiled in by path. Their unit tests already run with their
+# crates, so neither target repeats them here. This crate's tests are all in tests/.
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "fchem"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+fchem-claim.workspace = true
+fchem-elements.workspace = true
+fchem-formula.workspace = true
+fchem-formulation.workspace = true
+fchem-molgraph.workspace = true
+fchem-packs.workspace = true
+fchem-polymer.workspace = true
+fchem-registry.workspace = true
+fchem-runtime.workspace = true
+fchem-rung-network = { path = "../fchem-rung-network" }
+fchem-rung-meso = { path = "../fchem-rung-meso" }
+fchem-durability = { path = "../fchem-durability" }
+
+[lints]
+workspace = true

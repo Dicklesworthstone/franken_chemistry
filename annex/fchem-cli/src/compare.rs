@@ -1,0 +1,1356 @@
+//! `fchem compare`: does one recipe come out higher for every value its datasheets allow, and if not, which assay
+//! could tell?
+//!
+//! The isocyanate index, the squared gel conversion of an ideal A–B network and the latent heat per gram each have the
+//! shape that [`exact`] can bound without error. This file turns recipe files and options into that shape, and the
+//! bounds into words.
+//!
+//! The library computes every equivalent. Its own index range and gel threshold are checked against this module's at
+//! run time.
+
+mod exact;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use fchem_elements::enclosure::rational_enclosure;
+use fchem_elements::{Rational, RationalInterval, Refusal};
+use fchem_formulation::equivalents::{eq_cooh, eq_from_ew, eq_oh, ew_nco};
+use fchem_formulation::{
+    AcidNumber, BasisDecl, CompiledRecipe, EquivalentWeight, FormulationRefusal, NcoContent,
+    OhNumber, QuantityInput, RecipeDecl, Role,
+};
+use fchem_rung_network::{NetworkInput, NetworkSpecies, gel_point};
+
+use crate::envelope::{Outcome, Refused};
+use crate::json;
+use exact::{Corner, Problem, Settled, Share};
+
+/// Shared inputs that can pull the ratio either way have their corners enumerated.
+const MAX_ENUMERATED: usize = 10;
+const PLACES: u32 = 4;
+const LABELS: [&str; 2] = ["A", "B"];
+
+pub(crate) const INDEX_USAGE: &str =
+    "fchem compare index A.toml B.toml [--shared SLOT | --shared SLOT_A=SLOT_B]...";
+pub(crate) const GEL_USAGE: &str = "fchem compare gel A.toml B.toml --functionality [A:|B:]SLOT=F ... [--water-network bifunctional-linker] [--shared SLOT | --shared SLOT_A=SLOT_B]...";
+pub(crate) const LATENT_USAGE: &str = "fchem compare latent A.toml B.toml --capsule-heat|--core-heat [A:|B:]SLOT=LO,HI ... [--shared SLOT | --shared SLOT_A=SLOT_B]...";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Quantity {
+    Index,
+    Gel,
+    Latent,
+}
+
+impl Quantity {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Index => "isocyanate index",
+            Self::Gel => "gel conversion",
+            Self::Latent => "latent heat per gram",
+        }
+    }
+    const fn unit(self) -> &'static str {
+        match self {
+            Self::Index => "index",
+            Self::Gel => "conversion of active hydrogens",
+            Self::Latent => "J/g of dosed batch",
+        }
+    }
+    const fn ratio_means(self) -> &'static str {
+        match self {
+            Self::Index => "index of A divided by index of B",
+            Self::Gel => "squared gel conversion of A divided by that of B",
+            Self::Latent => "latent heat per gram of A divided by that of B",
+        }
+    }
+    const fn usage(self) -> &'static str {
+        match self {
+            Self::Index => INDEX_USAGE,
+            Self::Gel => GEL_USAGE,
+            Self::Latent => LATENT_USAGE,
+        }
+    }
+}
+
+/// What an uncertain input is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Nco,
+    Oh,
+    Acid,
+    EqWeight,
+    CapsuleHeat,
+    CoreHeat,
+    CoreFraction,
+}
+
+impl Kind {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Nco => "NCO content",
+            Self::Oh => "OH number",
+            Self::Acid => "acid number",
+            Self::EqWeight => "equivalent weight",
+            Self::CapsuleHeat => "capsule heat",
+            Self::CoreHeat => "core heat",
+            Self::CoreFraction => "core fraction",
+        }
+    }
+    const fn unit(self) -> &'static str {
+        match self {
+            Self::Nco => "mass percent",
+            Self::Oh | Self::Acid => "mg KOH/g",
+            Self::EqWeight => "g/mol",
+            Self::CapsuleHeat => "J/g of capsules",
+            Self::CoreHeat => "J/g of core",
+            Self::CoreFraction => "g of core per g of capsules",
+        }
+    }
+
+    /// What `grams` of the slot contribute at one value: equivalents, or the value itself for a heat or a fraction.
+    fn amount(self, grams: Rational, value: Rational) -> Result<Rational, Refusal> {
+        let at =
+            QuantityInput::specified(RationalInterval::point(value), "one value in the range")?;
+        Ok(match self {
+            Self::Nco => grams.checked_div(ew_nco(&NcoContent::new(at)?)?.value.lo())?,
+            Self::Oh => eq_oh(grams, &OhNumber::new(at)?)?.value.lo(),
+            Self::Acid => eq_cooh(grams, &AcidNumber::new(at)?)?.value.lo(),
+            Self::EqWeight => eq_from_ew(grams, &EquivalentWeight::new(at)?)?.value.lo(),
+            Self::CapsuleHeat | Self::CoreHeat | Self::CoreFraction => value,
+        })
+    }
+
+    /// Isocyanate and heat raise a score. Active hydrogens lower it.
+    const fn upper(self) -> bool {
+        !matches!(self, Self::Oh | Self::Acid | Self::EqWeight)
+    }
+}
+
+fn core(refusal: &Refusal) -> Refused {
+    Refused::typed(
+        refusal.code.as_str(),
+        refusal.reason.clone(),
+        refusal.next_actions.join(" "),
+    )
+}
+
+fn of_recipe(label: &str, refusal: &FormulationRefusal) -> Refused {
+    Refused::typed(
+        refusal.code.as_str(),
+        format!("recipe {label}: {}", refusal.reason),
+        refusal.next_actions.join(" "),
+    )
+}
+
+impl From<Refusal> for Refused {
+    fn from(refusal: Refusal) -> Self {
+        core(&refusal)
+    }
+}
+
+/// One datasheet value of one slot.
+#[derive(Clone, Debug)]
+struct Stated {
+    slot: String,
+    kind: Kind,
+    grams: Rational,
+    range: RationalInterval,
+}
+
+/// One recipe file, compiled, with the stated values the comparison depends on.
+struct Recipe {
+    decl: RecipeDecl,
+    compiled: CompiledRecipe,
+    water_g: Rational,
+    water_eq: Rational,
+    stated: Vec<Stated>,
+}
+
+impl Recipe {
+    fn read(label: &str, path: &str) -> Result<Self, Refused> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), "Check the path."))?;
+        let decl = RecipeDecl::from_toml(&text).map_err(|r| of_recipe(label, &r))?;
+        let compiled = decl.compile().map_err(|r| of_recipe(label, &r))?;
+        Ok(Self {
+            decl,
+            compiled,
+            water_g: Rational::ZERO,
+            water_eq: Rational::ZERO,
+            stated: Vec::new(),
+        })
+    }
+
+    /// Collect the water and the reactive-group assays the index depends on.
+    fn reactive(mut self, label: &str) -> Result<Self, Refused> {
+        let (Some(target), Some(balance)) =
+            (&self.compiled.target_index, &self.compiled.balance_nominal)
+        else {
+            return Err(Refused::typed(
+                "FCHEM-ID-MISSING-AXIS",
+                format!(
+                    "recipe {label} declares no target index, so its counting conventions are unknown"
+                ),
+                "Declare target_index with its value, count_water and, where it applies, count_amines.",
+            ));
+        };
+        self.water_eq = balance.water_equivalents.lo();
+        for slot in &self.decl.slots {
+            let grams = self.compiled.spec.amounts()[&slot.name];
+            if slot.slot.role() == Role::Water {
+                self.water_g = self.water_g.checked_add(grams)?;
+                continue;
+            }
+            let Some(card) = &slot.card else { continue };
+            let assays = if slot.slot.role() == Role::Isocyanate {
+                vec![(Kind::Nco, card.nco_content().map(NcoContent::input))]
+            } else {
+                vec![
+                    (Kind::Oh, card.oh_number().map(OhNumber::input)),
+                    (
+                        Kind::EqWeight,
+                        card.equivalent_weight().map(EquivalentWeight::input),
+                    ),
+                    (
+                        Kind::Acid,
+                        card.acid_number()
+                            .filter(|_| target.count_acids)
+                            .map(AcidNumber::input),
+                    ),
+                ]
+            };
+            for (kind, input) in assays {
+                if let Some(input) = input.filter(|_| !grams.is_zero()) {
+                    self.stated.push(Stated {
+                        slot: slot.name.clone(),
+                        kind,
+                        grams,
+                        range: input.bounds(),
+                    });
+                }
+            }
+        }
+        if !self.stated.iter().any(|s| s.kind == Kind::Nco) {
+            return Err(Refused::typed(
+                "FCHEM-ID-MISSING-AXIS",
+                format!("recipe {label} contains no isocyanate"),
+                "Give the isocyanate slot a positive amount.",
+            ));
+        }
+        Ok(self)
+    }
+
+    /// Collect the heat each capsule slot stores.
+    fn capsules(mut self, side: usize, heats: &[Heat]) -> Result<Self, Refused> {
+        let label = LABELS[side];
+        for slot in &self.decl.slots {
+            let grams = self.compiled.spec.amounts()[&slot.name];
+            if slot.slot.role() != Role::PcmCapsule || grams.is_zero() {
+                continue;
+            }
+            let mut stated = heats
+                .iter()
+                .filter(|h| h.slot == slot.name && h.side.is_none_or(|s| s == side));
+            let (Some(heat), None) = (stated.next(), stated.next()) else {
+                return Err(Refused::typed(
+                    "FCHEM-ID-MISSING-AXIS",
+                    format!(
+                        "capsule slot {:?} of recipe {label} needs exactly one heat of melting",
+                        slot.name
+                    ),
+                    "Add --capsule-heat SLOT=LO,HI in J per gram of capsules, or --core-heat SLOT=LO,HI per gram of core, from a DSC scan. A recipe file has no field for it.",
+                ));
+            };
+            let mut inputs = vec![(heat.kind, heat.range)];
+            if heat.kind == Kind::CoreHeat {
+                let fraction = self.compiled.core_fractions.get(&slot.name).ok_or_else(|| {
+                    Refused::typed(
+                        "FCHEM-ID-MISSING-AXIS",
+                        format!(
+                            "capsule slot {:?} of recipe {label} states no core mass fraction",
+                            slot.name
+                        ),
+                        "State core_mass_fraction, or give the heat per gram of capsules with --capsule-heat.",
+                    )
+                })?;
+                inputs.push((Kind::CoreFraction, fraction.input().bounds()));
+            }
+            for (kind, range) in inputs {
+                if range.lo() <= Rational::ZERO {
+                    return Err(Refused::typed(
+                        "FCHEM-ID-MISSING-AXIS",
+                        format!(
+                            "the {} of slot {:?} in recipe {label} may be zero",
+                            kind.name(),
+                            slot.name
+                        ),
+                        "State a range that starts above zero.",
+                    ));
+                }
+                self.stated.push(Stated {
+                    slot: slot.name.clone(),
+                    kind,
+                    grams,
+                    range,
+                });
+            }
+        }
+        if self.stated.is_empty() {
+            return Err(Refused::typed(
+                "FCHEM-ID-MISSING-AXIS",
+                format!("recipe {label} contains no phase-change capsules"),
+                "Compare two recipes that each have a pcm_capsule slot.",
+            ));
+        }
+        Ok(self)
+    }
+
+    fn ingredient(&self, slot: &str) -> Option<&fchem_formulation::IngredientRef> {
+        self.decl
+            .slots
+            .iter()
+            .find(|s| s.name == slot)
+            .map(|s| s.slot.ingredient())
+    }
+
+    fn slots_with_assays(&self) -> BTreeSet<&str> {
+        self.stated.iter().map(|s| s.slot.as_str()).collect()
+    }
+}
+
+/// The two recipes as an exact problem.
+///
+/// `lower` is the part of each lower sum that no assay changes. `weight(side, slot)` weighs a slot's active hydrogens.
+fn problem(
+    recipes: &[Recipe; 2],
+    shared: &BTreeMap<String, String>,
+    scale: [Rational; 2],
+    lower: [Rational; 2],
+    weight: &dyn Fn(usize, &str) -> Rational,
+) -> Result<Problem, Refused> {
+    for (a, b) in shared {
+        let kinds = |side: usize, slot: &String| -> Vec<&str> {
+            let mine = recipes[side].stated.iter().filter(|s| s.slot == *slot);
+            mine.map(|s| s.kind.name()).collect()
+        };
+        let (left, right) = (kinds(0, a), kinds(1, b));
+        if left != right {
+            return Err(Refused::typed(
+                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                format!(
+                    "slot {a:?} is declared to be one lot, but recipe A states its {} and recipe B its {}",
+                    left.join(" and "),
+                    right.join(" and ")
+                ),
+                "State the same quantities for that lot in both recipes, or leave out --shared for this slot.",
+            ));
+        }
+    }
+    let mut problem = Problem::new(scale);
+    for (side, fixed) in lower.into_iter().enumerate() {
+        problem.term(side, false, fixed);
+    }
+    // One term per assay, except that a core's heat and its fraction multiply each other.
+    let mut terms: BTreeMap<(usize, &str, Kind), usize> = BTreeMap::new();
+    for (side, recipe) in recipes.iter().enumerate() {
+        for s in &recipe.stated {
+            let (kind, factor) = match s.kind {
+                Kind::CoreHeat | Kind::CoreFraction => (Kind::CoreHeat, s.grams),
+                Kind::CapsuleHeat => (s.kind, s.grams),
+                Kind::Nco => (s.kind, Rational::ONE),
+                Kind::Oh | Kind::Acid | Kind::EqWeight => (s.kind, weight(side, &s.slot)),
+            };
+            terms
+                .entry((side, s.slot.as_str(), kind))
+                .or_insert_with(|| problem.term(side, kind.upper(), factor));
+        }
+    }
+    let share = |side: usize, s: &Stated, range: RationalInterval| -> Result<Share, Refusal> {
+        let kind = if s.kind == Kind::CoreFraction {
+            Kind::CoreHeat
+        } else {
+            s.kind
+        };
+        Ok(Share {
+            term: terms[&(side, s.slot.as_str(), kind)],
+            ends: [
+                s.kind.amount(s.grams, range.lo())?,
+                s.kind.amount(s.grams, range.hi())?,
+            ],
+        })
+    };
+    let mut paired = BTreeSet::new();
+    for a in &recipes[0].stated {
+        let twin = shared.get(&a.slot).and_then(|slot| {
+            recipes[1]
+                .stated
+                .iter()
+                .find(|b| b.slot == *slot && b.kind == a.kind)
+        });
+        let Some(b) = twin else {
+            let shares = [Some(share(0, a, a.range)?), None];
+            problem.assay(format!("A:{}", a.slot), a.kind, a.range, shares)?;
+            continue;
+        };
+        let lo = a.range.lo().max(b.range.lo());
+        let hi = a.range.hi().min(b.range.hi());
+        if lo > hi {
+            return Err(Refused::typed(
+                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                format!(
+                    "slot {:?} is declared to be one lot, but recipe A states its {} as {} and recipe B as {}, which have no value in common",
+                    a.slot,
+                    a.kind.name(),
+                    a.range,
+                    b.range
+                ),
+                "Correct the range in one file, or leave out --shared for this slot.",
+            ));
+        }
+        let range = RationalInterval::new(lo, hi)?;
+        paired.insert((b.slot.as_str(), b.kind));
+        let name = if a.slot == b.slot {
+            format!("A+B:{}", a.slot)
+        } else {
+            format!("A:{}+B:{}", a.slot, b.slot)
+        };
+        let shares = [Some(share(0, a, range)?), Some(share(1, b, range)?)];
+        problem.assay(name, a.kind, range, shares)?;
+    }
+    for b in &recipes[1].stated {
+        if !paired.contains(&(b.slot.as_str(), b.kind)) {
+            let shares = [None, Some(share(1, b, b.range)?)];
+            problem.assay(format!("B:{}", b.slot), b.kind, b.range, shares)?;
+        }
+    }
+    let problem = problem.seal();
+    if problem.enumerated().len() > MAX_ENUMERATED {
+        return Err(Refused::resource(
+            "FCHEM-WK-BUDGET",
+            format!("more than {MAX_ENUMERATED} assays are shared"),
+            "Share fewer slots. Leaving one out only makes the answer more cautious.",
+        ));
+    }
+    Ok(problem)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    AHigher,
+    BHigher,
+    Equal,
+    NotSeparated,
+}
+
+impl Verdict {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::AHigher => "A_higher",
+            Self::BHigher => "B_higher",
+            Self::Equal => "equal",
+            Self::NotSeparated => "not_separated",
+        }
+    }
+    fn of(ratio: RationalInterval) -> Self {
+        if ratio.lo() > Rational::ONE {
+            Self::AHigher
+        } else if ratio.hi() < Rational::ONE {
+            Self::BHigher
+        } else if ratio.lo() == ratio.hi() {
+            Self::Equal
+        } else {
+            Self::NotSeparated
+        }
+    }
+    fn sentence(self, quantity: &str) -> String {
+        match self {
+            Self::AHigher | Self::BHigher => format!(
+                "Recipe {} has the higher {quantity} for every value the files allow.",
+                if self == Self::AHigher { "A" } else { "B" }
+            ),
+            Self::Equal => {
+                format!("The two recipes have the same {quantity} for every value the files allow.")
+            }
+            Self::NotSeparated => {
+                format!("The files do not settle which recipe has the higher {quantity}.")
+            }
+        }
+    }
+}
+
+/// A decimal rounded down, or up, to `PLACES`.
+fn decimal(value: Rational, up: bool) -> String {
+    let unit = 10_i128.pow(PLACES);
+    let Ok(scaled) = value.checked_mul(Rational::integer(unit)) else {
+        return value.to_string();
+    };
+    let (n, d) = (scaled.numerator(), scaled.denominator());
+    let whole = n.div_euclid(d) + i128::from(up && n.rem_euclid(d) != 0);
+    let digits = whole.unsigned_abs();
+    let unit = unit.unsigned_abs();
+    let sign = if whole < 0 { "-" } else { "" };
+    let text = format!(
+        "{sign}{}.{:0width$}",
+        digits / unit,
+        digits % unit,
+        width = PLACES as usize
+    );
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+fn quoted(value: Rational) -> String {
+    json::string(&value.to_string())
+}
+
+/// An interval, rounded outwards for reading, with its exact ends.
+fn interval(value: RationalInterval) -> String {
+    format!(
+        "{{\"lo\":{},\"hi\":{},\"exact_lo\":{},\"exact_hi\":{}}}",
+        json::string(&decimal(value.lo(), false)),
+        json::string(&decimal(value.hi(), true)),
+        quoted(value.lo()),
+        quoted(value.hi())
+    )
+}
+
+fn list(items: impl IntoIterator<Item = String>) -> String {
+    format!("[{}]", items.into_iter().collect::<Vec<_>>().join(","))
+}
+
+/// The positional files, the shared slots and the remaining options.
+struct Arguments {
+    files: [String; 2],
+    shared: Vec<(String, String)>,
+    functionality: Vec<(Option<usize>, String, u32)>,
+    water_linker: bool,
+    heats: Vec<Heat>,
+}
+
+/// A heat of melting from the command line. `side` is empty when it holds for both recipes.
+struct Heat {
+    side: Option<usize>,
+    slot: String,
+    kind: Kind,
+    range: RationalInterval,
+}
+
+/// Split `A:slot`, `B:slot` or `slot`.
+fn one_side(text: &str) -> (Option<usize>, &str) {
+    match text.split_once(':') {
+        Some(("A", slot)) => (Some(0), slot),
+        Some(("B", slot)) => (Some(1), slot),
+        _ => (None, text),
+    }
+}
+
+/// `LO,HI`. A single number has no stated uncertainty, and is not taken as exact.
+fn heat_range(flag: &str, text: &str) -> Result<RationalInterval, Refused> {
+    let Some((lo, hi)) = text.split_once(',') else {
+        return Err(Refused::typed(
+            "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            format!("{flag} {text} gives one number without a range"),
+            "Give the range the scan supports, as LO,HI. Write the same number twice only if it is exact by definition.",
+        ));
+    };
+    let number = |t: &str| t.trim().parse::<Rational>().map_err(Refused::from);
+    Ok(RationalInterval::new(number(lo)?, number(hi)?)?)
+}
+
+fn arguments(quantity: Quantity, args: &[String]) -> Result<Arguments, Refused> {
+    let wrong = |what: String| Refused::usage(what, format!("Usage: {}", quantity.usage()));
+    let [a, b, rest @ ..] = args else {
+        return Err(wrong("compare takes two recipe files".to_owned()));
+    };
+    if let Some(flag) = [a, b].into_iter().find(|f| f.starts_with("--")) {
+        return Err(wrong(format!("expected a recipe file, found {flag}")));
+    }
+    let mut parsed = Arguments {
+        files: [a.clone(), b.clone()],
+        shared: Vec::new(),
+        functionality: Vec::new(),
+        water_linker: false,
+        heats: Vec::new(),
+    };
+    let mut rest = rest.iter();
+    while let Some(flag) = rest.next() {
+        let mut value = || {
+            rest.next()
+                .ok_or_else(|| wrong(format!("{flag} needs a value")))
+        };
+        match (flag.as_str(), quantity) {
+            ("--shared", _) => {
+                let text = value()?;
+                let (a, b) = text.split_once('=').unwrap_or((text, text));
+                if parsed.shared.iter().any(|(x, y)| x == a || y == b) {
+                    return Err(wrong(format!("--shared {text} repeats a slot")));
+                }
+                parsed.shared.push((a.to_owned(), b.to_owned()));
+            }
+            ("--functionality", Quantity::Gel) => {
+                let text = value()?;
+                let bad = || {
+                    wrong(format!(
+                        "--functionality {text} is not [A:|B:]SLOT=F with F from 1 to 64"
+                    ))
+                };
+                let (slot, f) = text.split_once('=').ok_or_else(bad)?;
+                let f = f
+                    .parse()
+                    .ok()
+                    .filter(|f| (1..=64).contains(f))
+                    .ok_or_else(bad)?;
+                let (side, slot) = one_side(slot);
+                parsed.functionality.push((side, slot.to_owned(), f));
+            }
+            ("--water-network", Quantity::Gel) => {
+                if value()? != "bifunctional-linker" {
+                    return Err(wrong(
+                        "the only water model is bifunctional-linker".to_owned(),
+                    ));
+                }
+                parsed.water_linker = true;
+            }
+            ("--capsule-heat" | "--core-heat", Quantity::Latent) => {
+                let text = value()?;
+                let (slot, range) = text
+                    .split_once('=')
+                    .ok_or_else(|| wrong(format!("{flag} {text} is not [A:|B:]SLOT=LO,HI")))?;
+                let (side, slot) = one_side(slot);
+                parsed.heats.push(Heat {
+                    side,
+                    slot: slot.to_owned(),
+                    kind: if flag == "--core-heat" {
+                        Kind::CoreHeat
+                    } else {
+                        Kind::CapsuleHeat
+                    },
+                    range: heat_range(flag, range)?,
+                });
+            }
+            _ => return Err(wrong(format!("unknown option {flag}"))),
+        }
+    }
+    Ok(parsed)
+}
+
+fn basis(entry: &BasisDecl) -> String {
+    match entry {
+        BasisDecl::MassGrams => "grams".to_owned(),
+        BasisDecl::MassFraction => "mass fractions".to_owned(),
+        BasisDecl::Pphp { reference } => format!(
+            "parts per hundred of {}",
+            reference.iter().cloned().collect::<Vec<_>>().join(" + ")
+        ),
+    }
+}
+
+/// Check that both files count and weigh in the same way, so their numbers mean the same thing.
+fn comparable(recipes: &[Recipe; 2]) -> Result<(), Refused> {
+    let [a, b] = recipes;
+    if a.decl.entry_basis != b.decl.entry_basis {
+        return Err(Refused::typed(
+            "FCHEM-ID-ESTIMAND-MISMATCH",
+            format!(
+                "recipe A states its amounts as {} and recipe B as {}",
+                basis(&a.decl.entry_basis),
+                basis(&b.decl.entry_basis)
+            ),
+            "Write both recipes on one basis. Nothing is converted silently.",
+        ));
+    }
+    let acids = |r: &Recipe| r.compiled.target_index.is_some_and(|t| t.count_acids);
+    if acids(a) != acids(b) {
+        return Err(Refused::typed(
+            "FCHEM-ID-ESTIMAND-MISMATCH",
+            "only one of the recipes counts acid groups in its index",
+            "Set count_acids to the same value in both files.",
+        ));
+    }
+    Ok(())
+}
+
+/// The slots the caller says are one lot, checked against both files.
+fn shared_slots(
+    recipes: &[Recipe; 2],
+    asked: &[(String, String)],
+) -> Result<BTreeMap<String, String>, Refused> {
+    for (a, b) in asked {
+        for (side, slot) in [a, b].into_iter().enumerate() {
+            let known = recipes[side].slots_with_assays();
+            if !known.contains(slot.as_str()) {
+                return Err(Refused::usage(
+                    format!(
+                        "recipe {} has no slot {slot:?} that enters this comparison",
+                        LABELS[side]
+                    ),
+                    format!(
+                        "Its slots are {}.",
+                        known.into_iter().collect::<Vec<_>>().join(", ")
+                    ),
+                ));
+            }
+        }
+        if recipes[0].ingredient(a) != recipes[1].ingredient(b) {
+            return Err(Refused::typed(
+                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                format!(
+                    "--shared pairs A:{a} with B:{b}, but the files name different ingredients or specifications there"
+                ),
+                "Only one ingredient can come from one lot. Correct the grade or its spec hash, or leave out this pair.",
+            ));
+        }
+    }
+    Ok(asked.iter().cloned().collect())
+}
+
+/// Slots that name the same ingredient in both files and have not been declared one lot.
+fn unpaired_twins(
+    recipes: &[Recipe; 2],
+    shared: &BTreeMap<String, String>,
+) -> Vec<(String, String)> {
+    let free = |side: usize| -> Vec<&str> {
+        recipes[side]
+            .slots_with_assays()
+            .into_iter()
+            .filter(|slot| !shared.iter().any(|(a, b)| [a, b][side] == slot))
+            .collect()
+    };
+    let (left, right) = (free(0), free(1));
+    let same = |a: &str, b: &str| recipes[0].ingredient(a) == recipes[1].ingredient(b);
+    let mut twins = Vec::new();
+    for &a in &left {
+        let matches: Vec<&str> = right.iter().copied().filter(|b| same(a, b)).collect();
+        // An ingredient used in two slots of one recipe has no obvious partner.
+        if let [b] = matches[..]
+            && left.iter().filter(|other| same(other, b)).count() == 1
+        {
+            twins.push((a.to_owned(), b.to_owned()));
+        }
+    }
+    twins
+}
+
+/// What one more exact assay could do for an undecided comparison.
+struct Prospect {
+    index: usize,
+    a_higher: Option<Settled>,
+    b_higher: Option<Settled>,
+    /// The part of the declared range that would settle it.
+    share: Rational,
+}
+
+fn prospects(problem: &Problem) -> Result<Vec<Prospect>, Refusal> {
+    let mut found = Vec::new();
+    for (index, assay) in problem.assays.iter().enumerate() {
+        let a_higher = problem.settled(index, true)?;
+        let b_higher = problem.settled(index, false)?;
+        let mut settled = Rational::ZERO;
+        for part in [a_higher, b_higher].into_iter().flatten() {
+            settled = settled.checked_add(part.range.hi().checked_sub(part.range.lo())?)?;
+        }
+        found.push(Prospect {
+            index,
+            a_higher,
+            b_higher,
+            share: settled.checked_div(assay.range.hi().checked_sub(assay.range.lo())?)?,
+        });
+    }
+    // Stable, so equal shares keep the files' order.
+    found.sort_by_key(|x| std::cmp::Reverse(x.share));
+    Ok(found)
+}
+
+/// `above 21.5738` and so on: where in its range the assay would settle the comparison.
+fn region(part: Settled) -> String {
+    let (from, to) = (
+        decimal(part.range.lo(), true),
+        decimal(part.range.hi(), false),
+    );
+    // An end that is not excluded is an end of the stated range.
+    match part.excluded {
+        [true, false] => format!("above {from}"),
+        [false, true] => format!("below {to}"),
+        [true, true] => format!("between {from} and {to}"),
+        [false, false] => "anywhere in its range".to_owned(),
+    }
+}
+
+fn witness(
+    problem: &Problem,
+    quantity: Quantity,
+    ratio: Rational,
+    corner: &Corner,
+) -> Result<String, Refusal> {
+    let mut sides = Vec::new();
+    for (side, label) in LABELS.iter().enumerate() {
+        let score = problem.score(side, corner)?;
+        sides.push(format!(
+            "\"{label}\":{}",
+            json::string(&reading(quantity, score))
+        ));
+    }
+    let values = problem.assays.iter().zip(corner).map(|(assay, &high)| {
+        let value = if high {
+            assay.range.hi()
+        } else {
+            assay.range.lo()
+        };
+        format!(
+            "{{\"assay\":{},\"value\":{},\"unit\":{}}}",
+            json::string(&assay.label()),
+            quoted(value),
+            json::string(assay.kind.unit())
+        )
+    });
+    Ok(format!(
+        "{{{},\"exact_ratio\":{},\"at\":{}}}",
+        sides.join(","),
+        quoted(ratio),
+        list(values)
+    ))
+}
+
+/// A score as the number a formulator reads: the index itself, or the conversion whose square was compared.
+fn reading(quantity: Quantity, score: Rational) -> String {
+    match quantity {
+        Quantity::Index | Quantity::Latent => decimal(score, false),
+        Quantity::Gel => format!("{:.4}", rational_enclosure(score).sqrt().lo()),
+    }
+}
+
+fn range_json(quantity: Quantity, range: RationalInterval) -> String {
+    match quantity {
+        Quantity::Index | Quantity::Latent => interval(range),
+        Quantity::Gel => {
+            let root = |v| rational_enclosure(v).sqrt();
+            let unit = 10_f64.powi(PLACES.cast_signed());
+            // One step outwards first, so the scaling cannot round a bound inwards.
+            let lo = (root(range.lo()).lo() * unit).next_down().floor() / unit;
+            let hi = (root(range.hi()).hi() * unit).next_up().ceil() / unit;
+            format!(
+                "{{\"lo\":\"{lo:.4}\",\"hi\":\"{hi:.4}\",\"exact_lo_squared\":{},\"exact_hi_squared\":{}}}",
+                quoted(range.lo()),
+                quoted(range.hi())
+            )
+        }
+    }
+}
+
+/// Makes the problem for a choice of shared lots.
+type Build<'a> = dyn Fn(&BTreeMap<String, String>) -> Result<Problem, Refused> + 'a;
+
+/// The comparison itself, as a payload.
+fn report(
+    quantity: Quantity,
+    recipes: &[Recipe; 2],
+    shared: &BTreeMap<String, String>,
+    build: &Build<'_>,
+    extra: &str,
+) -> Outcome {
+    let problem = build(shared)?;
+    let (least, least_at) = problem.extreme(false, &[])?;
+    let (most, most_at) = problem.extreme(true, &[])?;
+    let ratio = RationalInterval::new(least, most)?;
+    let verdict = Verdict::of(ratio);
+    let unit = quantity.unit();
+    let ranges = [problem.range(0)?, problem.range(1)?];
+    let overlap = ranges[0].lo() <= ranges[1].hi() && ranges[1].lo() <= ranges[0].hi();
+    let separated = matches!(verdict, Verdict::AHigher | Verdict::BHigher);
+    let mut answer = verdict.sentence(quantity.name());
+    if overlap && separated {
+        answer.push_str(
+            " Their separate ranges overlap, but a shared lot moves both recipes together, so the overlap never happens in one pair of batches.",
+        );
+    }
+
+    let mut next = Vec::new();
+    let mut inputs = Vec::new();
+    let mut advice = String::from("Nothing more needs measuring for this question.");
+    if verdict == Verdict::NotSeparated {
+        for prospect in prospects(&problem)? {
+            let assay = &problem.assays[prospect.index];
+            let name = assay.label();
+            let regions: Vec<(&str, Settled)> =
+                [("A", prospect.a_higher), ("B", prospect.b_higher)]
+                    .into_iter()
+                    .filter_map(|(label, part)| part.map(|p| (label, p)))
+                    .collect();
+            let when = regions.iter().map(|(label, part)| {
+                let excluded: Vec<&str> = ["lo", "hi"]
+                    .into_iter()
+                    .zip(part.excluded)
+                    .filter_map(|(end, out)| out.then_some(end))
+                    .collect();
+                format!(
+                    "{{\"higher\":{},\"result\":{},\"range\":{},\"excluded_ends\":{}}}",
+                    json::string(label),
+                    json::string(&region(*part)),
+                    interval(part.range),
+                    json::strings(&excluded)
+                )
+            });
+            inputs.push(format!(
+                "{{\"assay\":{},\"unit\":{},\"lo\":{},\"hi\":{},\"could_settle\":{},\"settling_share_of_range\":{},\"settles_when\":{}}}",
+                json::string(&name),
+                json::string(assay.kind.unit()),
+                json::string(&decimal(assay.range.lo(), false)),
+                json::string(&decimal(assay.range.hi(), true)),
+                !regions.is_empty(),
+                json::string(&decimal(prospect.share, false)),
+                list(when)
+            ));
+            if !regions.is_empty() {
+                let outcomes: Vec<String> = regions
+                    .iter()
+                    .map(|(label, part)| {
+                        format!("recipe {label} is higher if it is {}", region(*part))
+                    })
+                    .collect();
+                next.push(format!("{name}: {}", outcomes.join(", ")));
+            }
+        }
+        advice = match next.first() {
+            Some(first) => format!("Measure {first}."),
+            None => {
+                let [could, open] = problem.pairs()?;
+                match (could.first(), open.is_empty()) {
+                    (Some(pair), _) => {
+                        format!("No single assay can settle it. Measure {pair} together.")
+                    }
+                    (None, true) => {
+                        "No one or two of these assays can settle it, whatever they show."
+                            .to_owned()
+                    }
+                    (None, false) => format!(
+                        "No single assay can settle it. Not decided for these pairs: {}.",
+                        open.join("; ")
+                    ),
+                }
+            }
+        };
+    } else {
+        for assay in &problem.assays {
+            inputs.push(format!(
+                "{{\"assay\":{},\"unit\":{},\"lo\":{},\"hi\":{}}}",
+                json::string(&assay.label()),
+                json::string(assay.kind.unit()),
+                json::string(&decimal(assay.range.lo(), false)),
+                json::string(&decimal(assay.range.hi(), true)),
+            ));
+        }
+    }
+
+    // The files name ingredients, not lots, so say what one lot of each would change.
+    let twins = unpaired_twins(recipes, shared);
+    let mut one_lot = "null".to_owned();
+    if !twins.is_empty() {
+        let mut all = shared.clone();
+        all.extend(twins.iter().cloned());
+        let flags: Vec<String> = twins
+            .iter()
+            .map(|(a, b)| {
+                if a == b {
+                    format!("--shared {a}")
+                } else {
+                    format!("--shared {a}={b}")
+                }
+            })
+            .collect();
+        let options = flags.join(" ");
+        // A side question must not refuse the answer to the question that was asked.
+        one_lot = match build(&all) {
+            Err(refused) => format!(
+                "{{\"options\":{},\"refused\":{}}}",
+                json::string(&options),
+                json::string(&refused.what)
+            ),
+            Ok(other) => {
+                let ratio = other.ratio()?;
+                let then = Verdict::of(ratio);
+                if then != verdict {
+                    advice.push_str(&format!(
+                        " If both batches use one lot of each common ingredient, add {options}: {}",
+                        then.sentence(quantity.name())
+                    ));
+                }
+                format!(
+                    "{{\"options\":{},\"verdict\":{},\"ratio\":{}}}",
+                    json::string(&options),
+                    json::string(then.as_str()),
+                    interval(ratio)
+                )
+            }
+        };
+    }
+
+    let difference = match quantity {
+        // Gel conversions are square roots, so their difference has no exact form.
+        Quantity::Gel => "null".to_owned(),
+        Quantity::Index | Quantity::Latent => {
+            let (bounds, attained) = problem.difference()?;
+            format!(
+                "{{\"bounds\":{},\"unit\":{},\"attained\":{attained}}}",
+                interval(bounds),
+                json::string(unit)
+            )
+        }
+    };
+    let witnesses = match verdict {
+        Verdict::NotSeparated => list([
+            witness(&problem, quantity, least, &least_at)?,
+            witness(&problem, quantity, most, &most_at)?,
+        ]),
+        _ => "[]".to_owned(),
+    };
+    let pairs_used = shared
+        .iter()
+        .map(|(a, b)| format!("{{\"A\":{},\"B\":{}}}", json::string(a), json::string(b)));
+    let ids = [0, 1].map(|i| json::string(&recipes[i].compiled.spec.id().display()));
+    Ok(format!(
+        "{{\"schema\":\"fchem.compare.v1\",\"quantity\":{},\"answer\":{},\"verdict\":{},\"advice\":{},\"ranges\":{{\"A\":{},\"B\":{},\"unit\":{}}},\"ranges_overlap\":{overlap},\"ratio\":{},\"ratio_means\":{},\"difference\":{difference},\"witnesses\":{witnesses},\"assays\":{},\"next_measurements\":{},\"shared_lots\":{},\"if_one_lot_each\":{one_lot},\"stated_as_one_value\":{},\"formulation_ids\":{{\"A\":{},\"B\":{}}},{extra}\"assumptions\":{}}}",
+        json::string(quantity.name()),
+        json::string(&answer),
+        json::string(verdict.as_str()),
+        json::string(&advice),
+        range_json(quantity, ranges[0]),
+        range_json(quantity, ranges[1]),
+        json::string(unit),
+        interval(ratio),
+        json::string(quantity.ratio_means()),
+        list(inputs),
+        json::strings(&next),
+        list(pairs_used),
+        json::strings(&problem.exact),
+        ids[0],
+        ids[1],
+        json::strings(&[
+            "Every true value lies inside its stated range.",
+            "Ingredients are separate lots unless --shared says otherwise.",
+            "Masses are the commanded ones. Weighing error is not included.",
+            "The settling results are for an exact assay. The whole error range of a real one must clear the limit.",
+            "The settling share is a share of the stated range, not a probability.",
+        ])
+    ))
+}
+
+/// Both files, with the assays their isocyanate balance depends on.
+fn both(files: &[String; 2]) -> Result<[Recipe; 2], Refused> {
+    let recipes = [
+        Recipe::read(LABELS[0], &files[0])?.reactive(LABELS[0])?,
+        Recipe::read(LABELS[1], &files[1])?.reactive(LABELS[1])?,
+    ];
+    comparable(&recipes)?;
+    Ok(recipes)
+}
+
+const fn every_group_once(_side: usize, _slot: &str) -> Rational {
+    Rational::ONE
+}
+
+/// Each side is `scale` times isocyanate groups over active hydrogens.
+fn balance(
+    recipes: &[Recipe; 2],
+    shared: &BTreeMap<String, String>,
+    scale: Rational,
+) -> Result<Problem, Refused> {
+    let water = [recipes[0].water_eq, recipes[1].water_eq];
+    problem(recipes, shared, [scale; 2], water, &every_group_once)
+}
+
+pub(crate) fn index(args: &[String], _stdin: Option<&str>) -> Outcome {
+    let hundred = Rational::integer(100);
+    let parsed = arguments(Quantity::Index, args)?;
+    let recipes = both(&parsed.files)?;
+    let apart = balance(&recipes, &BTreeMap::new(), hundred)?;
+    for (side, recipe) in recipes.iter().enumerate() {
+        let library = recipe
+            .compiled
+            .achieved_index_range
+            .as_ref()
+            .map(|c| c.value);
+        if library != Some(apart.range(side)?) {
+            return Err(Refused::internal(format!(
+                "recipe {} has another index range here than in `fchem formulate recipe`",
+                LABELS[side]
+            )));
+        }
+    }
+    let shared = shared_slots(&recipes, &parsed.shared)?;
+    let build = |s: &BTreeMap<String, String>| balance(&recipes, s, hundred);
+    report(Quantity::Index, &recipes, &shared, &build, "")
+}
+
+/// The heat the capsules take up if every core melts, per gram of dosed batch.
+pub(crate) fn latent(args: &[String], _stdin: Option<&str>) -> Outcome {
+    let parsed = arguments(Quantity::Latent, args)?;
+    let read = |side: usize| {
+        Recipe::read(LABELS[side], &parsed.files[side])?.capsules(side, &parsed.heats)
+    };
+    let recipes = [read(0)?, read(1)?];
+    for heat in &parsed.heats {
+        let used = [0, 1].into_iter().any(|side| {
+            heat.side.is_none_or(|s| s == side)
+                && recipes[side]
+                    .slots_with_assays()
+                    .contains(heat.slot.as_str())
+        });
+        if !used {
+            return Err(Refused::usage(
+                format!(
+                    "a heat is given for {:?}, which is not a capsule slot",
+                    heat.slot
+                ),
+                "Name a pcm_capsule slot.",
+            ));
+        }
+    }
+    let mut batch = [Rational::ZERO; 2];
+    for (total, recipe) in batch.iter_mut().zip(&recipes) {
+        for grams in recipe.compiled.spec.amounts().values() {
+            *total = total.checked_add(*grams)?;
+        }
+    }
+    let shared = shared_slots(&recipes, &parsed.shared)?;
+    let build = |s: &BTreeMap<String, String>| {
+        problem(&recipes, s, [Rational::ONE; 2], batch, &every_group_once)
+    };
+    report(
+        Quantity::Latent,
+        &recipes,
+        &shared,
+        &build,
+        "\"model\":\"An upper limit: every capsule survives and every core melts fully. Heat per gram of everything dosed, before gas leaves. It does not say that the material melts at skin temperature, or how fast.\",",
+    )
+}
+
+/// The functionality of every reactive slot of both recipes.
+fn functionalities(
+    recipes: &[Recipe; 2],
+    parsed: &Arguments,
+) -> Result<[BTreeMap<String, u32>; 2], Refused> {
+    let mut found: [BTreeMap<String, u32>; 2] = Default::default();
+    for (only, slot, f) in &parsed.functionality {
+        let mut used = false;
+        for side in [0, 1] {
+            if only.is_none_or(|s| s == side)
+                && recipes[side].slots_with_assays().contains(slot.as_str())
+            {
+                used = true;
+                if found[side]
+                    .insert(slot.clone(), *f)
+                    .is_some_and(|old| old != *f)
+                {
+                    return Err(Refused::usage(
+                        format!(
+                            "slot {slot:?} of recipe {} has two functionalities",
+                            LABELS[side]
+                        ),
+                        "Give each slot one. Use A:SLOT=F and B:SLOT=F when the recipes differ.",
+                    ));
+                }
+            }
+        }
+        if !used {
+            return Err(Refused::usage(
+                format!("--functionality names {slot:?}, which has no reactive-group assay"),
+                "Name an isocyanate or active-hydrogen slot.",
+            ));
+        }
+    }
+    for side in [0, 1] {
+        let missing: Vec<&str> = recipes[side]
+            .slots_with_assays()
+            .into_iter()
+            .filter(|slot| !found[side].contains_key(*slot))
+            .collect();
+        if !missing.is_empty() {
+            return Err(Refused::typed(
+                "FCHEM-ID-MISSING-AXIS",
+                format!(
+                    "recipe {} does not say how many groups each molecule carries in {}",
+                    LABELS[side],
+                    missing.join(", ")
+                ),
+                "Add --functionality SLOT=F for each, from the supplier's data. A recipe file has no field for it.",
+            ));
+        }
+    }
+    Ok(found)
+}
+
+/// Whether a recipe gels at every value in its ranges.
+///
+/// With `N` isocyanate groups of functionality `fB`, `H` active hydrogens and `S = (fB - 1) Σ Hᵢ(fᵢ - 1)`, the squared
+/// threshold conversion of the hydrogens is `N/S`. It lies below full conversion of both kinds when `N < S` and `H² < N·S`.
+///
+/// `S` grows with every input, so the first is hardest at the most isocyanate and the fewest hydrogens. The second is
+/// hardest at the least isocyanate. There `N·S - H²` is the least, over λ, of `N·S - 2λH + λ²`, and for each λ that is
+/// linear: least with the most hydrogens from every input up to some functionality and the fewest from the others. So only
+/// those corners need a look.
+fn always_gels(
+    recipe: &Recipe,
+    groups: &BTreeMap<String, u32>,
+    arms: u32,
+) -> Result<bool, Refusal> {
+    let (mut isocyanate, mut hydrogens) = ([Rational::ZERO; 2], Vec::new());
+    for s in &recipe.stated {
+        let ends = [s.range.lo(), s.range.hi()].map(|value| s.kind.amount(s.grams, value));
+        let [a, b] = ends;
+        let (a, b) = (a?, b?);
+        let ends = [a.min(b), a.max(b)];
+        if s.kind == Kind::Nco {
+            isocyanate = ends;
+        } else {
+            hydrogens.push((groups[&s.slot], ends));
+        }
+    }
+    let others = |f: u32| Rational::integer(i128::from(f) - 1);
+    let sums = |high_up_to: u32| {
+        // A water molecule links two groups.
+        let (mut h, mut s) = (recipe.water_eq, recipe.water_eq);
+        for (f, ends) in &hydrogens {
+            let amount = ends[usize::from(*f <= high_up_to)];
+            h = h.checked_add(amount)?;
+            s = s.checked_add(amount.checked_mul(others(*f))?)?;
+        }
+        Ok::<_, Refusal>((h, s.checked_mul(others(arms))?))
+    };
+    if isocyanate[1] >= sums(0)?.1 {
+        return Ok(false);
+    }
+    for f in std::iter::once(0).chain(hydrogens.iter().map(|(f, _)| *f)) {
+        let (h, s) = sums(f)?;
+        if h.checked_mul(h)? >= isocyanate[0].checked_mul(s)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// One lot of an ingredient has one functionality.
+fn one_functionality(
+    groups: &[BTreeMap<String, u32>; 2],
+    shared: &BTreeMap<String, String>,
+) -> Result<(), Refused> {
+    for (a, b) in shared {
+        let (left, right) = (groups[0][a], groups[1][b]);
+        if left != right {
+            return Err(Refused::typed(
+                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                format!(
+                    "slot {a:?} is declared to be one lot, but it has {left} groups per molecule in recipe A and {right} in recipe B"
+                ),
+                "Give that lot one functionality, or leave out --shared for this slot.",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The library's squared gel threshold for one recipe at one corner of its own ranges.
+fn library_threshold(
+    recipe: &Recipe,
+    groups: &BTreeMap<String, u32>,
+    value: &dyn Fn(&Stated) -> Rational,
+) -> Result<Option<Rational>, Refusal> {
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    for stated in &recipe.stated {
+        let f = groups[&stated.slot];
+        let molecules = stated
+            .kind
+            .amount(stated.grams, value(stated))?
+            .checked_div(Rational::integer(f.into()))?;
+        let name = format!("{} {}", stated.slot, stated.kind.name());
+        let species = NetworkSpecies::new(name, f, molecules, stated.grams)?;
+        if stated.kind == Kind::Nco {
+            b.push(species)
+        } else {
+            a.push(species)
+        }
+    }
+    if !recipe.water_g.is_zero() {
+        let molecules = recipe.water_eq.checked_div(Rational::integer(2))?;
+        a.push(NetworkSpecies::new("water", 2, molecules, recipe.water_g)?);
+    }
+    let unreacted = QuantityInput::specified(
+        RationalInterval::point(Rational::ZERO),
+        "the unreacted mixture; its gel threshold does not depend on conversion",
+    )?;
+    let input = NetworkInput::new(a, b, unreacted)?;
+    Ok(gel_point(&input)?.radicand)
+}
+
+pub(crate) fn gel(args: &[String], _stdin: Option<&str>) -> Outcome {
+    let parsed = arguments(Quantity::Gel, args)?;
+    let recipes = both(&parsed.files)?;
+    if !parsed.water_linker && recipes.iter().any(|r| !r.water_g.is_zero()) {
+        return Err(Refused::typed(
+            "FCHEM-ID-MISSING-AXIS",
+            "water takes part, and the network model needs to know how it connects",
+            "Add --water-network bifunctional-linker to treat each water molecule as a two-group linker.",
+        ));
+    }
+    let groups = functionalities(&recipes, &parsed)?;
+    let mut scale = [Rational::ONE; 2];
+    for side in [0, 1] {
+        let arms = recipes[side]
+            .stated
+            .iter()
+            .find(|s| s.kind == Kind::Nco)
+            .map_or(1, |s| groups[side][&s.slot]);
+        if !always_gels(&recipes[side], &groups[side], arms)? {
+            return Err(Refused::typed(
+                "FCHEM-RUNG-OUT-OF-DOMAIN",
+                format!(
+                    "recipe {} does not gel at every stated value: it branches too little, or one kind of group can run out first",
+                    LABELS[side]
+                ),
+                "Check the functionalities and the index, or narrow the ranges. A mixture that does not gel has no gel point to compare.",
+            ));
+        }
+        scale[side] = Rational::ONE.checked_div(Rational::integer(i128::from(arms) - 1))?;
+    }
+    let weight = |side: usize, slot: &str| Rational::integer(i128::from(groups[side][slot]) - 1);
+    let water = [recipes[0].water_eq, recipes[1].water_eq];
+    let build = |s: &BTreeMap<String, String>| {
+        one_functionality(&groups, s)?;
+        problem(&recipes, s, scale, water, &weight)
+    };
+    let apart = build(&BTreeMap::new())?;
+    for side in [0, 1] {
+        let threshold = apart.range(side)?;
+        for (largest, expected) in [(false, threshold.lo()), (true, threshold.hi())] {
+            let value = |s: &Stated| {
+                let more_equivalents = (s.kind == Kind::Nco) == largest;
+                if more_equivalents == (s.kind != Kind::EqWeight) {
+                    s.range.hi()
+                } else {
+                    s.range.lo()
+                }
+            };
+            if library_threshold(&recipes[side], &groups[side], &value)? != Some(expected) {
+                return Err(Refused::internal(format!(
+                    "recipe {} has another gel threshold here than in the network model",
+                    LABELS[side]
+                )));
+            }
+        }
+    }
+    let shared = shared_slots(&recipes, &parsed.shared)?;
+    let groups_json: Vec<String> = [0, 1]
+        .into_iter()
+        .map(|side| {
+            let each: Vec<String> = groups[side]
+                .iter()
+                .map(|(slot, f)| format!("{}:{f}", json::string(slot)))
+                .collect();
+            format!("\"{}\":{{{}}}", LABELS[side], each.join(","))
+        })
+        .collect();
+    let extra = format!(
+        "\"model\":\"Flory-Stockmayer threshold of an ideal A-B network: equal reactivity, no loops. Conversion is that of the active hydrogens.\",\"declared_functionality\":{{{}}},",
+        groups_json.join(",")
+    );
+    report(Quantity::Gel, &recipes, &shared, &build, &extra)
+}

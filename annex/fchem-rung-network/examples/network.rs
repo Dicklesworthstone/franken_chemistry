@@ -22,6 +22,7 @@ use std::process::ExitCode;
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
 use bound_pu::pu::quantity;
 use bound_pu::set_once;
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, Result};
 use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::input::FunctionalityDistribution;
@@ -29,7 +30,6 @@ use fchem_rung_network::recursion::{
     GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, SpeciesSol, solve, solve_at,
 };
 use fchem_rung_network::{GelPoint, gel_point};
-use fs_ivl::Interval;
 use network_input::{NetworkArgs, binding_json, sourced_json};
 
 fn main() -> ExitCode {

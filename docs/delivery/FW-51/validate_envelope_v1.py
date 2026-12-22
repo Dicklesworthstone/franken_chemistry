@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate fchem.cli-envelope.v1 JSON envelopes & contract refusal codes (FW-51.01)."""
+"""Validate fchem.cli-envelope.v1 JSON envelopes & contract refusal codes (FW-51.01).
+
+With `-`, validate the envelopes on standard input instead, one per line.
+"""
+import json
 import re
 import runpy
 import sys
@@ -47,9 +51,16 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
         if admitted is not False or (isinstance(grants, list) and len(grants) != 0):
             errs.append(f"FCHEM-CLM-RAW-COLOR: claim_class={cc!r} requires admitted=false and grants=[]")
 
-    if isinstance(prov, str) and prov.startswith("off-graph-probe:"):
+    if isinstance(prov, str) and prov.startswith(("annex:", "off-graph-probe:")):
         if writes is not False:
-            errs.append("NL-01-PROBE-CHEMDB: off-graph probe cannot set writes_to_chemdb=true")
+            errs.append("NL-01-PROBE-CHEMDB: off-graph probes and the annex cannot set writes_to_chemdb=true")
+
+    budget = env.get("budget_used")
+    if prov == "workspace:fchem":
+        if env.get("git_rev") == "unrecorded":
+            errs.append("WORKSPACE-UNRECORDED: workspace:fchem must name its revision")
+        if isinstance(budget, dict) and budget.get("peak_rss_mib") is None:
+            errs.append("WORKSPACE-UNRECORDED: workspace:fchem must measure its memory")
 
     fe = env.get("five_explicits")
     explicit_keys = SCHEMA["properties"]["five_explicits"]["required"]
@@ -59,7 +70,6 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
 
     # A refusal may report a budget overrun. Successful results must fit
     # their own declared limits as well as the global maxima in the schema.
-    budget = env.get("budget_used")
     if cc != "Refused" and isinstance(budget, dict):
         for used, limit, scale in (("wall_ms", "limit_wall_s", 1000),
                                    ("peak_rss_mib", "limit_rss_mib", 1),
@@ -105,6 +115,24 @@ def check_contract_codes(registered_codes: set[str]) -> list[str]:
         if code not in registered_codes and "PROPOSED" not in ctx:
             errs.append(f"contract cites unregistered code {code!r}")
     return errs
+
+
+def unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return dict(pairs)
+
+
+def check_lines(lines) -> int:
+    registered = load_registered_codes()
+    count = 0
+    for count, line in enumerate(lines, 1):
+        errs = validate_envelope(json.loads(line, object_pairs_hook=unique), registered)
+        if errs:
+            print(f"FAIL line {count}: {errs}")
+            return 1
+    print(f"PASS {count} envelopes")
+    return 0 if count else 1
 
 
 def main() -> int:
@@ -166,6 +194,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        sys.exit(check_lines(sys.stdin) if sys.argv[1:] == ["-"] else main())
     except (OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"FAIL {error}")

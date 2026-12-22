@@ -2,7 +2,7 @@
 //! documents too, since a change of assays need not change the feed identity.
 //! The checksum detects corruption. It does not authenticate the observations.
 
-use fchem_elements::codec::{Decoder, Encoder};
+use fchem_elements::codec::{Decoder, Encoder, document_hash};
 use fchem_formulation::{FormulationCode, FormulationRefusal, FormulationResult};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -68,7 +68,7 @@ pub(super) fn encode(
     body.raw(feed);
     body.raw(article);
     let mut data = body.finish();
-    data.extend_from_slice(fs_blake3::hash_bytes(&data).as_bytes());
+    data.extend_from_slice(document_hash(&data).as_bytes());
     data
 }
 
@@ -79,7 +79,7 @@ pub(super) fn decode<'a>(
     record: &str,
 ) -> FormulationResult<(&'a [u8], &'a [u8])> {
     let (body, hash) = data.split_at(data.len().saturating_sub(32));
-    if hash != fs_blake3::hash_bytes(body).as_bytes() {
+    if hash != document_hash(body).as_bytes() {
         return Err(invalid("incomplete or corrupt weighing replay"));
     }
     let mut input = Decoder::new(

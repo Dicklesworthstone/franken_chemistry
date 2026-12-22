@@ -1,0 +1,633 @@
+//! The verb table: what each verb runs, what it reads and what its results mean.
+
+use crate::commands as c;
+use crate::envelope::{ClaimClass, Explicits, Outcome};
+use crate::json::Value;
+use crate::{compare, durability, explain, pack};
+
+/// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
+#[derive(Clone, Copy, Debug)]
+pub enum FileArg {
+    /// The argument at this position.
+    At(usize),
+    /// This many arguments after a flag.
+    After(&'static str, usize),
+}
+
+/// The arguments after the verb, and standard input when the caller named it with `-`.
+pub(crate) type Run = fn(&[String], Option<&str>) -> Outcome;
+
+/// The atom and charge imbalance of a result.
+pub(crate) type Imbalance = fn(&[String], &Value) -> Option<[f64; 2]>;
+
+/// One verb.
+pub struct Verb {
+    pub path: &'static [&'static str],
+    pub usage: &'static str,
+    pub summary: &'static str,
+    /// Arguments that work from the repository root. The tests run every one.
+    pub example: &'static [&'static str],
+    pub class: ClaimClass,
+    pub explicits: Explicits,
+    pub files: &'static [FileArg],
+    /// Whether a file argument may be `-`.
+    pub stdin: bool,
+    /// The payload fields a table leads with. Empty means all of them.
+    pub shows: &'static [&'static str],
+    pub(crate) run: Run,
+    pub(crate) residuals: Option<Imbalance>,
+}
+
+const ONCE: &str = "one deterministic evaluation";
+
+const FORMULA: Explicits = Explicits {
+    population: "the formulas on the command line",
+    protocol: "none: no measurement is involved",
+    regime: "composition bookkeeping over element symbols, isotope labels and charge",
+    uncertainty: "none: exact integer and rational arithmetic",
+    stopping_policy: ONCE,
+};
+
+const RECIPE: Explicits = Explicits {
+    population: "the one batch the inputs describe",
+    protocol: "the dosing, weighing and datasheet values the inputs declare",
+    regime: "equivalent and mass bookkeeping under the conventions the payload names",
+    uncertainty: "declared input ranges, carried through by exact interval arithmetic",
+    stopping_policy: ONCE,
+};
+
+const NETWORK: Explicits = Explicits {
+    population: "one declared batch, treated as an infinite ideal network",
+    protocol: "a declared conversion, not a measured one",
+    regime: "equal reactivity, random A-B bonds, no loops",
+    uncertainty: "declared input ranges only; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+const COMPARE: Explicits = Explicits {
+    population: "the two batches the files describe",
+    protocol: "the commanded masses and datasheet ranges in the files",
+    regime: "equivalent bookkeeping under the conventions the files name; lots are separate unless declared shared",
+    uncertainty: "the stated ranges, with shared lots counted once; bounds are exact. Weighing error is not included",
+    stopping_policy: ONCE,
+};
+
+const COMPARE_GEL: Explicits = Explicits {
+    regime: "equal reactivity, random A-B bonds, no loops; lots are separate unless declared shared",
+    uncertainty: "the stated ranges, with shared lots counted once; the error of the model is not estimated",
+    ..COMPARE
+};
+
+const COMPARE_LATENT: Explicits = Explicits {
+    protocol: "the commanded masses and core fractions in the files, and the DSC heats on the command line",
+    regime: "every capsule survives and every core melts fully; lots are separate unless declared shared",
+    uncertainty: "the stated ranges, with shared lots counted once; heat that stays unused is not estimated",
+    ..COMPARE
+};
+
+const MESO: Explicits = Explicits {
+    population: "the one specimen or capsule population the inputs describe",
+    protocol: "declared properties and histories, with their sources in the payload",
+    regime: "the applicability ranges the inputs declare; the command refuses outside them",
+    uncertainty: "declared input ranges only; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+const MIGRATE: Explicits = Explicits {
+    population: "the one declared inventory",
+    protocol: "declared extents and transport properties, not measured ones",
+    regime: "molar bookkeeping of declared transitions; no rate is predicted from chemistry",
+    uncertainty: "exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+const CORPUS: Explicits = Explicits {
+    population: "the sealed packs and rights records under the given root",
+    protocol: "read-only comparison with the committed seals and records",
+    regime: "file integrity and recorded rights",
+    uncertainty: "none: digests and records either agree or do not",
+    stopping_policy: "one pass over the named partitions",
+};
+
+const CATALOGUE: Explicits = Explicits {
+    population: "the refusal codes in plan section 29.6",
+    protocol: "lookup in the rendered catalogue compiled into this binary",
+    regime: "documentation",
+    uncertainty: "none: the text is quoted",
+    stopping_policy: "one lookup",
+};
+
+const SCREEN: Explicits = Explicits {
+    population: "the one requirement in the file",
+    protocol: "the MR47 screen on the requirement's typed clauses, not on its wording",
+    regime: "whether the question can be answered at all; no durability is predicted",
+    uncertainty: "a requirement written with the wrong horizon is screened as written",
+    stopping_policy: ONCE,
+};
+
+/// What prints when no verb ran.
+pub const NO_VERB: Explicits = Explicits {
+    population: "none: no verb ran",
+    protocol: "none: no verb ran",
+    regime: "command-line parsing",
+    uncertainty: "none: no verb ran",
+    stopping_policy: "stopped at the first error",
+};
+
+const RECIPE_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+const WEIGHING_FILE: &str =
+    "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml";
+const OTHER_RECIPE_FILE: &str = "annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml";
+const FOAM_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+const PAD_FILE: &str = "data/journeys/j-a-01-touch/recipes/known-answer.toml";
+const TWO_FILES: &[FileArg] = &[FileArg::At(0), FileArg::At(1)];
+const COMPARE_SHOWS: &[&str] = &[
+    "answer",
+    "advice",
+    "ranges",
+    "ratio_means",
+    "ratio",
+    "difference.bounds",
+    "assays",
+    "witnesses",
+];
+/// A difference of two square roots has no exact form, so `compare gel` gives none.
+const GEL_SHOWS: &[&str] = &[
+    "answer",
+    "advice",
+    "ranges",
+    "ratio_means",
+    "ratio",
+    "assays",
+    "witnesses",
+];
+const LEDGER_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis.ledger";
+const TRANSPORT_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis-film.transport";
+const REQUIREMENT_FILE: &str = "data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req";
+
+const RECIPE_FLAG: &[FileArg] = &[FileArg::After("--recipe", 1)];
+
+/// Every verb this binary can run.
+#[rustfmt::skip]
+pub const VERBS: &[Verb] = &[
+    Verb {
+        path: &["formula", "parse"],
+        usage: "fchem formula parse FORMULA",
+        summary: "Read a formula and list its atoms and charge",
+        example: &["CuSO4·5H2O"],
+        class: ClaimClass::NoClaim,
+        explicits: FORMULA,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::formula_parse,
+        residuals: None,
+    },
+    Verb {
+        path: &["formula", "reaction"],
+        usage: "fchem formula reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]",
+        summary: "Check that signed coefficients conserve atoms and charge",
+        example: &["-2", "H2", "-1", "O2", "2", "H2O"],
+        class: ClaimClass::NoClaim,
+        explicits: FORMULA,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::formula_reaction,
+        residuals: Some(c::reaction_residuals),
+    },
+    Verb {
+        path: &["formula", "balance"],
+        usage: "fchem formula balance REACTANT ... --to PRODUCT ...",
+        summary: "Find the unique whole-number coefficients of a reaction",
+        example: &["C3H8", "O2", "--to", "CO2", "H2O"],
+        class: ClaimClass::NoClaim,
+        explicits: FORMULA,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::formula_balance,
+        residuals: Some(c::balance_residuals),
+    },
+    Verb {
+        path: &["formulate", "pu"],
+        usage: "fchem formulate pu --polyol NAME GRAMS OH_LO OH_HI ... --water GRAMS --nco LO HI --index INDEX",
+        summary: "Isocyanate dose for a polyurethane recipe given on the command line",
+        example: &[
+            "--polyol", "diol", "70", "108", "116", "--polyol", "triol", "10", "320", "340",
+            "--water", "0.06", "--nco", "21.5", "22.1", "--index", "105",
+        ],
+        class: ClaimClass::NoClaim,
+        explicits: RECIPE,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::formulate_pu,
+        residuals: None,
+    },
+    Verb {
+        path: &["formulate", "recipe"],
+        usage: "fchem formulate recipe FILE|-",
+        summary: "Compile a recipe file: identities, balances and the index range it can reach",
+        example: &[RECIPE_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: RECIPE,
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "target_index.value",
+            "achieved_index_nominal",
+            "achieved_index_range",
+            "balance_range.quantities",
+            "bases",
+        ],
+        run: c::formulate_recipe,
+        residuals: None,
+    },
+    Verb {
+        path: &["formulate", "weighed"],
+        usage: "fchem formulate weighed RECIPE RECORD [--check-command] [--check-co2] [options]",
+        summary: "Check one weighed batch against its recipe",
+        example: &[RECIPE_FILE, WEIGHING_FILE, "--check-command", "--check-co2"],
+        class: ClaimClass::NoClaim,
+        explicits: RECIPE,
+        files: &[
+            FileArg::At(0),
+            FileArg::At(1),
+            FileArg::After("--replay-sample", 1),
+            FileArg::After("--replay-point", 1),
+        ],
+        stdin: true,
+        shows: &[],
+        run: c::formulate_weighed,
+        residuals: None,
+    },
+    Verb {
+        path: &["compare", "index"],
+        usage: compare::INDEX_USAGE,
+        summary: "Whether one recipe always has the higher index, or which assay could tell",
+        example: &[RECIPE_FILE, OTHER_RECIPE_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: COMPARE,
+        files: TWO_FILES,
+        stdin: false,
+        shows: COMPARE_SHOWS,
+        run: compare::index,
+        residuals: None,
+    },
+    Verb {
+        path: &["compare", "gel"],
+        usage: compare::GEL_USAGE,
+        summary: "Whether one recipe always gels at the higher conversion, or which assay could tell",
+        example: &[
+            RECIPE_FILE, OTHER_RECIPE_FILE, "--functionality", "polyester_diol=2", "--functionality", "triol=3",
+            "--functionality", "hdi_trimer=3", "--water-network", "bifunctional-linker",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: COMPARE_GEL,
+        files: TWO_FILES,
+        stdin: false,
+        shows: GEL_SHOWS,
+        run: compare::gel,
+        residuals: None,
+    },
+    Verb {
+        path: &["compare", "latent"],
+        usage: compare::LATENT_USAGE,
+        summary: "Whether one capsule recipe always stores more heat per gram, or which input could tell",
+        example: &[FOAM_FILE, PAD_FILE, "--core-heat", "mpcm=215,245", "--capsule-heat", "pcm=190,210"],
+        class: ClaimClass::Estimated,
+        explicits: COMPARE_LATENT,
+        files: TWO_FILES,
+        stdin: false,
+        shows: COMPARE_SHOWS,
+        run: compare::latent,
+        residuals: None,
+    },
+    Verb {
+        path: &["network"],
+        usage: "fchem network --illustrative | fchem network [options] --bound-pu --recipe FILE ...",
+        summary: "Gel point, sol fraction and strand statistics of an ideal network",
+        example: &["--illustrative"],
+        class: ClaimClass::Estimated,
+        explicits: NETWORK,
+        files: RECIPE_FLAG,
+        stdin: false,
+        shows: &[
+            "binding.conversion_a",
+            "gel_point",
+            "network.sol_fraction",
+            "network.dangling_fraction",
+            "network.effective_junction_mol",
+            "network.effective_strand_mol",
+            "network.phantom_effective_strand_mol",
+            "densities",
+            "plateau",
+            "scission",
+            "binding.populations",
+            "network.species_sol",
+        ],
+        run: c::network,
+        residuals: None,
+    },
+    Verb {
+        path: &["network", "cure-tg"],
+        usage: "fchem network cure-tg --uncured-tg-k ... --fully-cured-tg-k ... --lambda ... --validity ... --conversion ...",
+        summary: "Glass transition at a declared conversion (DiBenedetto)",
+        example: &[
+            "--uncured-tg-k", "250", "250", "illustrative", "synthetic uncured value",
+            "DSC midpoint", "synthetic phase",
+            "--fully-cured-tg-k", "350", "350", "illustrative", "synthetic cured value",
+            "DSC midpoint", "synthetic phase",
+            "--lambda", "1/2", "1/2", "illustrative", "synthetic family parameter",
+            "--validity", "single-phase-thermoset", "0", "1", "declared synthetic applicability",
+            "--conversion", "1/2", "1/2", "illustrative", "declared conversion",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: NETWORK,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::network_cure_tg,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "thermal"],
+        usage: "fchem meso thermal conductivity|properties|contact|cellular [options]",
+        summary: "Composite conductivity bounds, effusivity and ideal contact temperature",
+        example: &[
+            "conductivity",
+            "--phase1-k", "0.2", "0.2", "illustrative", "synthetic phase 1",
+            "--phase2-k", "0.5", "0.5", "illustrative", "synthetic phase 2",
+            "--phase2-volume-fraction", "0.3", "0.3", "illustrative", "synthetic volume fraction",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::meso_thermal,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "foam-thermal"],
+        usage: "fchem meso foam-thermal --illustrative | fchem meso foam-thermal [options] --foam ...",
+        summary: "Thermal properties and first contact of a foam bound to its recipe",
+        example: &["--illustrative"],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: RECIPE_FLAG,
+        stdin: false,
+        shows: &[
+            "ideal_contact.diagnostic.contact",
+            "ideal_contact.diagnostic.properties",
+            "observed_contact",
+            "selected_article",
+            "implied_bulk_volume.quantity",
+        ],
+        run: c::meso_foam_thermal,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "recharge"],
+        usage: "fchem meso recharge --class ... --volume-rate ... --time-s ... [options]",
+        summary: "How much of a capsule population refreezes at one temperature",
+        example: &[
+            "--class", "large", "1/2", "0.000005", "0.000005", "illustrative",
+            "synthetic large class", "synthetic capsule state", "0",
+            "--class", "small", "1/2", "0.000001", "0.000001", "illustrative",
+            "synthetic small class", "synthetic capsule state", "0",
+            "--reference-radius-m", "0.000005",
+            "--rate-temperature-domain", "290", "300",
+            "--rate-radius-domain", "0.000001", "0.000005",
+            "--growth", "instantaneous",
+            "--driving-temperature", "core",
+            "--thermal-temperature-domain", "290", "300",
+            "--thermal-hold-domain", "0", "30000",
+            "--thermal-limits", "0.01", "0.01", "illustrative thermal regime",
+            "--volume-rate", "1/60", "1/60", "illustrative", "synthetic rate",
+            "--surface-rate", "0", "0", "illustrative", "synthetic zero",
+            "--nucleant-rate", "0", "0", "illustrative", "synthetic zero",
+            "--feedback-ratio", "0", "0.01", "illustrative", "synthetic ratio",
+            "--relaxation-ratio", "0", "0.01", "illustrative", "synthetic ratio",
+            "--temperature-k", "295", "295", "illustrative", "synthetic hold",
+            "--time-s", "600", "600", "illustrative", "synthetic hold",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: &[],
+        stdin: false,
+        shows: &[
+            "recovered_latent_fraction",
+            "uncrystallized_latent_fraction",
+            "never_nucleated_latent_fraction",
+            "inputs.temperature",
+            "inputs.hold",
+            "heterogeneity",
+            "physical_recharge_claim",
+        ],
+        run: c::meso_recharge,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "recharge-history"],
+        usage: "fchem meso recharge-history [--stage ...] [options]",
+        summary: "Refreezing of a synthetic two-size population through a temperature history",
+        example: &[],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: &[],
+        stdin: false,
+        shows: &[
+            "final",
+            "initial_latent_capacity",
+            "heterogeneity",
+            "physical_recharge_claim",
+        ],
+        run: c::meso_recharge_history,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "foam-recharge"],
+        usage: "fchem meso foam-recharge --illustrative | fchem meso foam-recharge [options] --foam ... | ... --weighed-article RECIPE RECORD",
+        summary: "Melting capacity a foam recovers between uses, from its recipe",
+        example: &["--illustrative", "--time", "600"],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: &[
+            FileArg::After("--recipe", 1),
+            FileArg::After("--weighed-article", 1),
+            FileArg::After("--weighed-article", 2),
+        ],
+        stdin: false,
+        shows: &[
+            "available_melting_per_final_g",
+            "available_melting_total",
+            "unrecharged_melting_per_final_g",
+            "unrecharged_melting_total",
+            "recovered_latent_fraction",
+            "inventory",
+            "temperature",
+            "hold",
+            "physical_recharge_claim",
+        ],
+        run: c::meso_foam_recharge,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "phase-stability"],
+        usage: "fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT",
+        summary: "Whether a blend stays one phase (Flory-Huggins)",
+        example: &[
+            "--segments", "100", "100", "--chi", "0.05", "--feed", "1/2", "1/2",
+            "--source", "synthetic symmetric blend",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: c::meso_phase_stability,
+        residuals: None,
+    },
+    Verb {
+        path: &["migrate", "ledger"],
+        usage: "fchem migrate ledger --input FILE|-",
+        summary: "Book declared reactions and transfers of migrants, with exact balances",
+        example: &["--input", LEDGER_FILE],
+        class: ClaimClass::Estimated,
+        explicits: MIGRATE,
+        files: &[FileArg::After("--input", 1)],
+        stdin: true,
+        shows: &[
+            "records.last.payload.balances",
+            "records.last.payload.species_balance_closed",
+            "records.last.payload.element_and_charge_closed",
+        ],
+        run: c::migrate_ledger,
+        residuals: None,
+    },
+    Verb {
+        path: &["migrate", "film"],
+        usage: "fchem migrate film --ledger FILE --transport FILE",
+        summary: "Carry a booked inventory through a film into its surroundings",
+        example: &["--ledger", LEDGER_FILE, "--transport", TRANSPORT_FILE],
+        class: ClaimClass::Estimated,
+        explicits: MIGRATE,
+        files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
+        stdin: false,
+        shows: &[
+            "records.last.payload.duration_s",
+            "records.last.payload.species",
+            "records.last.payload.retained",
+            "records.last.payload.numerical_species_balance",
+        ],
+        run: c::migrate_film,
+        residuals: None,
+    },
+    Verb {
+        path: &["durability", "screen"],
+        usage: "fchem durability screen REQUIREMENT|- [--plan PLAN]",
+        summary: "Whether a durability question can be answered, and what to measure if not",
+        example: &[REQUIREMENT_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: SCREEN,
+        files: &[FileArg::At(0), FileArg::After("--plan", 1)],
+        stdin: true,
+        shows: &[],
+        run: durability::screen,
+        residuals: None,
+    },
+    Verb {
+        path: &["pack", "inspect"],
+        usage: "fchem pack inspect PACK_ID [--root DIR]",
+        summary: "One data pack: licence, sources and digests",
+        example: &["fchem-pcm-ma11101896"],
+        class: ClaimClass::NoClaim,
+        explicits: CORPUS,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: pack::inspect,
+        residuals: None,
+    },
+    Verb {
+        path: &["pack", "verify"],
+        usage: "fchem pack verify [--root DIR]",
+        summary: "Check every data pack against its seal and the no-laundering rules",
+        example: &[],
+        class: ClaimClass::NoClaim,
+        explicits: CORPUS,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: pack::verify,
+        residuals: None,
+    },
+    Verb {
+        path: &["pack", "rights"],
+        usage: "fchem pack rights ARTEFACT [--date YYYY-MM-DD] [--root DIR]",
+        summary: "What an artefact may be used for",
+        example: &["fchem-pcm-ma11101896"],
+        class: ClaimClass::NoClaim,
+        explicits: CORPUS,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: pack::rights,
+        residuals: None,
+    },
+    Verb {
+        path: &["explain"],
+        usage: "fchem explain CODE|RECEIPT.json",
+        summary: "What a refusal code means, or why a saved result was refused",
+        example: &["FCHEM-DUR-SERVICE-LIFE"],
+        class: ClaimClass::NoClaim,
+        explicits: CATALOGUE,
+        files: &[],
+        stdin: false,
+        shows: &[],
+        run: explain::explain,
+        residuals: None,
+    },
+];
+
+/// A verb the v1 contract lists that nothing staged can serve.
+pub struct NotStaged {
+    pub name: &'static str,
+    /// The work item that delivers it.
+    pub bead: &'static str,
+    pub instead: &'static str,
+}
+
+const fn later(name: &'static str, bead: &'static str, instead: &'static str) -> NotStaged {
+    NotStaged {
+        name,
+        bead,
+        instead,
+    }
+}
+
+const THERMOCHEM: &str = "Until then, run the r003-lab binary in probes/r003-thermochem.";
+
+pub const NOT_STAGED: &[NotStaged] = &[
+    later("sim", "FW-51.05", "It needs the FrankenSim worker."),
+    later("optimize", "FW-51.05", "It needs the FrankenSim worker."),
+    later("replay", "BD-110", "It needs the run ledger."),
+    later("catalog", "BD-108", "`fchem pack inspect` reads one pack."),
+    later("equilibrate", "FW-52.08", THERMOCHEM),
+    later("reactor", "FW-52.08", THERMOCHEM),
+    later("flash", "FW-52.08", THERMOCHEM),
+    later("mix", "FW-52.08", THERMOCHEM),
+    later("cure", "FW-52.08", THERMOCHEM),
+    later(
+        "abinitio",
+        "BD-108",
+        "Until then, run the r004-abinitio binary in probes/r004-abinitio.",
+    ),
+    later(
+        "design-experiment",
+        "FW-53",
+        "`fchem durability screen` gives the measurement plan for a refused durability question.",
+    ),
+];

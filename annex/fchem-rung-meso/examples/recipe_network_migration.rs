@@ -11,6 +11,7 @@ mod migration_input;
 #[allow(dead_code)]
 #[path = "../../support/network.rs"]
 mod network_input;
+#[allow(dead_code)]
 #[path = "../../support/network_migration.rs"]
 mod workflow;
 

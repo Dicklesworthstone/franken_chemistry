@@ -462,7 +462,7 @@ impl CheckpointTransportHistory {
                 relative_error: error,
             });
             for (atom, count) in formula.atoms() {
-                let added = introduced.checked_mul(Rational::integer(*count as i128))?;
+                let added = introduced.checked_mul(Rational::integer(*count))?;
                 let previous = introduced_atoms
                     .get(atom)
                     .copied()

@@ -23,10 +23,10 @@ use std::collections::BTreeMap;
 /// Prefix of every domain tag (§30.1).
 pub const DOMAIN_PREFIX: &str = "org.franken-chemistry.";
 
-/// Fingerprint the exact UTF-8 source, including line endings and trailing whitespace.
+/// Fingerprint the exact bytes of a source, including line endings and trailing whitespace.
 /// Recipe and weighing reports carry this beside the canonical formulation identity.
-pub fn document_hash(source: &str) -> ContentHash {
-    fs_blake3::hash_bytes(source.as_bytes())
+pub fn document_hash(source: impl AsRef<[u8]>) -> ContentHash {
+    fs_blake3::hash_bytes(source.as_ref())
 }
 
 /// A value with a canonical encoding and a content identity of kind `Kind`.

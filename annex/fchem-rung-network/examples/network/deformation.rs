@@ -3,9 +3,9 @@
 use super::bound_pu::design::{refused, string};
 use super::bound_pu::sourced;
 use super::{ivl, sourced_json};
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_rung_network::deformation::{DeformedNetwork, FaceNormalLoad, GaussianMember, NetworkPrestate};
-use fs_ivl::Interval;
 use fchem_rung_network::plateau::PlateauResponse;
 
 pub(super) struct DeformationQuery {

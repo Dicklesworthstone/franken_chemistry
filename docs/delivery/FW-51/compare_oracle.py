@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""Independent check of `fchem compare index`, `fchem compare gel` and `fchem compare latent`.
+
+It shares no code with fchem. It reads two recipe files with the standard TOML parser, computes the index, the squared
+Flory-Stockmayer gel conversion or the heat the capsules store per gram from its definition, and searches the declared
+ranges by brute force: every corner, and points inside. It then checks the corner answers fchem gives:
+
+    python3 docs/delivery/FW-51/compare_oracle.py A.toml B.toml [--shared SLOT]... < envelope.json
+
+A `--capsule-heat` or `--core-heat` option, written as for fchem, selects latent heat, and `--functionality` selects gel
+conversion, with water as a two-group linker. `--expect` prints this script's own answer and reads no envelope.
+`--self-test` runs the worked cases by hand figures. `--batch` reads one
+`{"a", "b", "shared", "heats", "groups", "envelope"}` object per line instead.
+"""
+
+import argparse
+import itertools
+import json
+import random
+import re
+import sys
+import tomllib
+from fractions import Fraction as F
+from pathlib import Path
+
+# Plan section 31.2, PU-CONV-1.
+M_KOH, M_NCO, EW_WATER = F("56.105") * 1000, F("42.017") * 100, F("18.015") / 2
+
+
+def recipe(path):
+    """The datasheet ranges and masses of one file. Raw text keeps decimals exact."""
+    data = tomllib.loads(Path(path).read_text(), parse_float=F)
+    out = {"active": {}, "water": F(0), "nco": None, "capsules": {}, "total": F(0)}
+    acids = data.get("target_index", {}).get("count_acids", False)
+    demand = F(0)
+    for slot in data["slot"]:
+        name, role = slot["name"], slot["role"]
+        grams = None if slot["amount"] == "from_index" else F(slot["amount"])
+        if role == "water":
+            out["water"] += grams / EW_WATER
+        elif role == "isocyanate":
+            out["nco"] = [name, grams, [F(v) for v in slot["nco_pct"]], F(slot.get("nominal", 0))]
+        elif role == "pcm_capsule":
+            capsule = data["subassembly"][slot["subassembly"]]
+            out["capsules"][name] = (grams, [F(v) for v in capsule["core_mass_fraction"]])
+        else:
+            spans, nominal = {}, {}
+            if "oh_number" in slot:
+                spans["OH number"] = [F(v) for v in slot["oh_number"]]
+                nominal["OH number"] = F(slot.get("nominal", slot.get("oh_number_nominal", 0)))
+            if "acid_number" in slot and acids:
+                spans["acid number"] = [F(v) for v in slot["acid_number"]]
+                nominal["acid number"] = F(slot.get("acid_number_nominal", 0))
+            if isinstance(slot.get("eq_weight"), str):
+                exact = F(*map(F, slot["eq_weight"].split("/")))
+                spans["equivalent weight"], nominal["equivalent weight"] = [exact, exact], exact
+            elif "eq_weight" in slot:
+                spans["equivalent weight"] = [F(v) for v in slot["eq_weight"]]
+            if spans:
+                out["active"][name] = (grams, spans)
+                demand += sum(equivalents(kind, grams, v) for kind, v in nominal.items())
+        out["total"] += grams or 0
+    if out["nco"] and out["nco"][1] is None:
+        if any(lo != hi for _, s in out["active"].values() for lo, hi in [s.get("equivalent weight", (0, 0))]):
+            sys.exit("an amount from the index needs a nominal, and a ranged equivalent weight has none")
+        out["nco"][1] = F(data["target_index"]["value"]) / 100 * (out["water"] + demand) * M_NCO / out["nco"][3]
+        out["total"] += out["nco"][1]
+    return out
+
+
+def equivalents(kind, grams, value):
+    """Active hydrogens, in mol, from one datasheet value."""
+    return grams / value if kind == "equivalent weight" else grams * value / M_KOH
+
+
+def balance(r, value):
+    """Isocyanate groups, and the active hydrogens of each slot, in mol."""
+    name, grams, *_ = r["nco"]
+    hydrogens = {s: sum(equivalents(k, g, value[f"{s} {k}"]) for k in kinds) for s, (g, kinds) in r["active"].items()}
+    return grams * value[f"{name} NCO content"] / M_NCO, hydrogens
+
+
+def index(r, value):
+    """100 times NCO equivalents over active-hydrogen equivalents."""
+    supply, hydrogens = balance(r, value)
+    return 100 * supply / (r["water"] + sum(hydrogens.values()))
+
+
+def gel(r, value):
+    """The squared conversion of active hydrogens at the gel point: p^2 r (fA - 1)(fB - 1) = 1.
+
+    r is hydrogens per isocyanate group. fA and fB are group-weighted mean functionalities. Water is a two-group linker.
+    """
+    supply, hydrogens = balance(r, value)
+    total = r["water"] + sum(hydrogens.values())
+    mean = (2 * r["water"] + sum(n * r["groups"][s] for s, n in hydrogens.items())) / total
+    return 1 / (total / supply * (mean - 1) * (r["groups"][r["nco"][0]] - 1))
+
+
+def gelled(r, value):
+    """Whether the gel point lies below full conversion of both kinds of group."""
+    supply, hydrogens = balance(r, value)
+    total = r["water"] + sum(hydrogens.values())
+    branches = r["water"] + sum(n * (r["groups"][s] - 1) for s, n in hydrogens.items())
+    return branches * (r["groups"][r["nco"][0]] - 1) > 0 and gel(r, value) < min(1, (supply / total) ** 2)
+
+
+def latent(r, value):
+    """Heat taken up when every core melts, per gram of everything dosed."""
+    heat = F(0)
+    for slot, (grams, _) in r["capsules"].items():
+        if f"{slot} capsule heat" in value:
+            heat += grams * value[f"{slot} capsule heat"]
+        else:
+            heat += grams * value[f"{slot} core fraction"] * value[f"{slot} core heat"]
+    return heat / r["total"]
+
+
+def assays(r):
+    own = {f"{s} {kind}": span for s, (_, spans) in r["active"].items() for kind, span in spans.items()}
+    return {**own, f"{r['nco'][0]} NCO content": r["nco"][2]}
+
+
+def functionalities(side, groups):
+    """`groups` holds "[A:|B:]SLOT=F" texts."""
+    out = {}
+    for text in groups:
+        name, f = text.split("=")
+        only, slot = name.split(":") if ":" in name else (side, name)
+        if only == side:
+            out[slot] = int(f)
+    return out
+
+
+def capsule_inputs(r, side, heats):
+    """`heats` holds [kind, "[A:|B:]SLOT=LO,HI"] pairs."""
+    out = {}
+    for kind, text in heats:
+        name, ends = text.split("=")
+        only, slot = name.split(":") if ":" in name else (side, name)
+        if only == side and slot in r["capsules"]:
+            out[f"{slot} {kind} heat"] = [F(v) for v in ends.split(",")]
+            if kind == "core":
+                out[f"{slot} core fraction"] = r["capsules"][slot][1]
+    return out
+
+
+class Pair:
+    def __init__(self, a, b, shared, heats=(), groups=()):
+        self.r, self.spans, self.score = [a, b], {}, latent if heats else gel if groups else index
+        if groups:
+            self.r = [{**r, "groups": functionalities(side, groups)} for side, r in zip("AB", self.r)]
+        sides = [capsule_inputs(r, side, heats) if heats else assays(r) for side, r in zip("AB", self.r)]
+        self.keys = [{i: ("A+B:" if i.rsplit(" ", 2)[0] in shared else side + ":") + i for i in own}
+                     for side, own in zip("AB", sides)]
+        for keys, own in zip(self.keys, sides):
+            for name, (lo, hi) in own.items():
+                old = self.spans.get(keys[name], (lo, hi))
+                self.spans[keys[name]] = (max(lo, old[0]), min(hi, old[1]))
+
+    def at(self, point, score=None):
+        return [(score or self.score)(r, {i: point[k] for i, k in keys.items()}) for r, keys in zip(self.r, self.keys)]
+
+    def corners(self, fixed=None):
+        free = [k for k in self.spans if k not in (fixed or {})]
+        for ends in itertools.product(*(sorted(set(self.spans[k])) for k in free)):
+            yield {**(fixed or {}), **dict(zip(free, ends))}
+
+    def ratios(self, fixed=None):
+        found = [a / b for a, b in (self.at(p) for p in self.corners(fixed))]
+        return min(found), max(found)
+
+    def random(self, rng):
+        return {k: lo + (hi - lo) * F(rng.randrange(1001), 1000) for k, (lo, hi) in self.spans.items()}
+
+
+def verdict(lo, hi):
+    if lo > 1:
+        return "A_higher"
+    if hi < 1:
+        return "B_higher"
+    return "equal" if lo == hi else "not_separated"
+
+
+def exact_reading(text):
+    """The CLI prints i128 values as an integer or a fraction, never a rounded or exponential decimal."""
+    if not isinstance(text, str) or not re.fullmatch(r"-?[0-9]{1,39}(?:/[1-9][0-9]{0,38})?", text):
+        raise ValueError("expected an integer or a fraction with a positive denominator")
+    return F(text)
+
+
+def witness_ratio(pair, witness):
+    """Check membership before arithmetic. A correct ratio can be made from two impossible readings."""
+    if not isinstance(witness, dict) or not isinstance(witness.get("at"), list):
+        raise ValueError("missing readings")
+    point = {}
+    for row in witness["at"]:
+        key = row.get("assay") if isinstance(row, dict) else None
+        if not isinstance(key, str) or key not in pair.spans:
+            raise ValueError(f"unknown assay {key!r}")
+        if key in point:
+            raise ValueError(f"repeated assay {key}")
+        v = exact_reading(row.get("value"))
+        lo, hi = pair.spans[key]
+        if not lo <= v <= hi:
+            raise ValueError(f"{key} = {v} outside [{lo}, {hi}]")
+        point[key] = v
+    for key, (lo, hi) in pair.spans.items():
+        if key not in point:
+            if lo != hi:
+                raise ValueError(f"missing assay {key}")
+            point[key] = lo
+    ratio = exact_reading(witness.get("exact_ratio"))
+    a, b = pair.at(point)
+    if not b or a != ratio * b:
+        raise ValueError(f"ratio {ratio} does not reproduce the comparison")
+    return ratio
+
+
+def check(pair, payload, trials=300):
+    """Every disagreement between fchem's payload and the brute-force search."""
+    wrong = []
+    if pair.score is gel:
+        # fchem compares gel points only for recipes that gel at every stated value, and otherwise prints no payload.
+        always = all(all(pair.at(p, gelled)) for p in pair.corners())
+        if always != (payload is not None):
+            wrong.append("refused, but it always gels" if always else "answered, but it does not always gel")
+        if payload is None or not always:
+            return wrong
+    lo, hi = pair.ratios()
+    said = [F(payload["ratio"][k]) for k in ("exact_lo", "exact_hi")]
+    if said != [lo, hi]:
+        wrong.append(f"ratio {said} is not {[lo, hi]}")
+    if payload["verdict"] != verdict(lo, hi):
+        wrong.append(f"verdict {payload['verdict']} is not {verdict(lo, hi)}")
+    # Gel conversions are square roots, so fchem gives their exact squares and no difference.
+    end = "_squared" if pair.score is gel else ""
+    ranges = [[F(payload["ranges"][s][k + end]) for k in ("exact_lo", "exact_hi")] for s in "AB"]
+    rng = random.Random(5110)
+    seen = [pair.at(p) for p in itertools.chain(pair.corners(), (pair.random(rng) for _ in range(trials)))]
+    gaps = [a - b for a, b in seen]
+    if min(a / b for a, b in seen) < lo or max(a / b for a, b in seen) > hi:
+        wrong.append("a point inside the ranges beats the corners")
+    if (payload["difference"] is None) != (pair.score is gel):
+        wrong.append("only a gel comparison goes without a difference")
+    elif payload["difference"]:
+        bounds = [F(payload["difference"]["bounds"][k]) for k in ("exact_lo", "exact_hi")]
+        if min(gaps) < bounds[0] or max(gaps) > bounds[1]:
+            wrong.append("the difference leaves its bounds")
+        if payload["difference"]["attained"] and [min(gaps), max(gaps)] != bounds:
+            wrong.append(f"the difference bounds {bounds} are not attained")
+    for side in (0, 1):
+        own = [s[side] for s in seen]
+        if [min(own), max(own)] != ranges[side]:
+            wrong.append(f"range {'AB'[side]} is not {[min(own), max(own)]}")
+    shown = []
+    for w in payload["witnesses"]:
+        try:
+            shown.append(witness_ratio(pair, w))
+        except ValueError as error:
+            wrong.append(f"invalid witness: {error}")
+    listed = sorted(x["assay"] for x in payload["assays"])
+    if listed != sorted(k for k, (lo, hi) in pair.spans.items() if lo != hi):
+        wrong.append(f"the assays listed are {listed}")
+    if payload["verdict"] == "not_separated":
+        if not shown or not min(shown) <= 1 <= max(shown) or min(shown) == max(shown):
+            wrong.append("no pair of witnesses shows both outcomes")
+        wrong += check_assays(pair, payload["assays"])
+    return wrong
+
+
+def check_assays(pair, listed):
+    """Each stated region must be exactly the values of one assay that settle the question."""
+    wrong = []
+    for entry in listed:
+        key = entry["assay"]
+        if key not in pair.spans:
+            wrong.append(f"{key} is not an assay of these lots")
+            continue
+        span = pair.spans[key]
+        regions = []
+        for w in entry["settles_when"]:
+            regions.append((w["higher"], *(F(w["range"][k]) for k in ("exact_lo", "exact_hi")), w["excluded_ends"]))
+        edges = [v for _, lo, hi, _ in regions for v in (lo, hi)]
+        for value in {span[0] + (span[1] - span[0]) * F(step, 20) for step in range(21)} | set(edges):
+            truth = verdict(*pair.ratios({key: value}))
+            inside = {h for h, lo, hi, out in regions
+                      if lo < value < hi or value == lo and "lo" not in out or value == hi and "hi" not in out}
+            if inside != {"A_higher": {"A"}, "B_higher": {"B"}}.get(truth, set()):
+                wrong.append(f"{key} = {value}: truth {truth}, claimed {inside or 'nothing'}")
+        for higher, lo, hi, out in regions:
+            # A region ends at the end of the stated range, or exactly where the least favourable corner is a tie.
+            for name, edge, stated in (("lo", lo, span[0]), ("hi", hi, span[1])):
+                worst = pair.ratios({key: edge})["AB".index(higher)]
+                if name in out and worst != 1 or name not in out and edge != stated:
+                    wrong.append(f"{key}: {edge} is not the limit of the region for {higher}")
+    return wrong
+
+
+def self_test():
+    """42 g and 41 g of one isocyanate at 21.5 to 22.1 % NCO, over the same exactly known polyol."""
+    side = {"active": {"polyol": (F(100), {"OH number": [F(112), F(112)]})}, "water": F(0)}
+    a = {**side, "nco": ("iso", F(42), [F("21.5"), F("22.1")])}
+    b = {**side, "nco": ("iso", F(41), [F("21.5"), F("22.1")])}
+    apart, together = Pair(a, b, set()), Pair(a, b, {"iso"})
+    assert apart.ratios() == (F("903.0") / F("906.1"), F("928.2") / F("881.5"))
+    assert verdict(*apart.ratios()) == "not_separated"
+    assert together.ratios() == (F(42, 41), F(42, 41))
+    # Scaling both measurements leaves the ratio unchanged but violates the input ranges.
+    left = {"assay": "A:iso NCO content", "value": "43/2"}
+    right = {"assay": "B:iso NCO content", "value": "221/10"}
+    r = apart.ratios()[0]
+    witness = {"at": [left, right], "exact_ratio": str(r)}
+    assert witness_ratio(apart, witness) == r
+    for bad in [
+        {**witness, "at": [{**left, "value": "43"}, {**right, "value": "221/5"}]},
+        {**witness, "at": [left, left, right]},
+        {**witness, "at": [left, right, {"assay": "A:polyol OH number", "value": "113"}]},
+        {**witness, "at": [left, {**right, "value": "0"}]},
+        {**witness, "at": [left]},
+        {**witness, "exact_ratio": "1/0"},
+    ]:
+        try:
+            witness_ratio(apart, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid witness accepted: {bad}")
+    # 30 g of capsules, 4/5 core, in 100 g: 250 J/g of core is 200 J/g of capsules, and 60 J/g of batch.
+    pad = {"capsules": {"pcm": (F(30), [F(4, 5), F(4, 5)])}, "total": F(100)}
+    heat = Pair(pad, pad, set(), [["core", "A:pcm=250,250"], ["capsule", "B:pcm=190,210"]])
+    assert [min(side) for side in zip(*map(heat.at, heat.corners()))] == [60, 57]
+    assert heat.ratios() == (F(60, 63), F(60, 57))
+    # A diol and a triisocyanate at balance gel at p^2 = 1 / ((2 - 1)(3 - 1)), and 100 g at OH 112 needs 4201.7 / 21.5
+    # times 11200 / 56105 grams of a 21.5 % isocyanate. A tenth of the hydrogens as water changes nothing: also f = 2.
+    grams = F("4201.7") / F("21.5") * F(11200, 56105)
+    level = {**side, "nco": ("iso", grams, [F("21.5"), F("21.5")])}
+    wet = {**level, "water": F(11200, 56105) / 9, "nco": ("iso", grams * 10 / 9, level["nco"][2])}
+    linked = Pair(level, wet, set(), groups=["polyol=2", "iso=3"])
+    assert [set(side) for side in zip(*map(linked.at, linked.corners()))] == [{F(1, 2)}, {F(1, 2)}]
+    # With a diisocyanate, a triol gels from half to twice the isocyanate for balance. 38.4 g is about balance.
+    for iso, gels in (("38.4", True), ("19", False), ("78", False)):
+        triol = {**side, "nco": ("iso", F(iso), [F("21.5"), F("22.1")])}
+        alike = Pair(triol, triol, {"polyol", "iso"}, groups=["polyol=3", "iso=2"])
+        assert check(alike, None) == (["refused, but it always gels"] if gels else [])
+        assert gels or check(alike, {}) == ["answered, but it does not always gel"]
+    print("ok: separate lots 903.0/906.1 to 928.2/881.5, one lot 42/41, capsules 60 J/g against 57 to 63, gel 1/2")
+
+
+def batch(lines):
+    count = failed = 0
+    for line in lines:
+        case = json.loads(line)
+        files = recipe(case["a"]), recipe(case["b"])
+        pair = Pair(*files, set(case["shared"]), case.get("heats", ()), case.get("groups", ()))
+        count += 1
+        for problem in check(pair, case["envelope"]["payload"]):
+            failed = 1
+            print(f"{case['a']}: {problem}")
+    if not failed and count:
+        print(f"ok: {count} comparisons")
+    return failed or not count
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--shared", action="append", default=[])
+    parser.add_argument("--capsule-heat", action="append", default=[])
+    parser.add_argument("--core-heat", action="append", default=[])
+    parser.add_argument("--functionality", action="append", default=[])
+    parser.add_argument("--expect", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--batch", action="store_true")
+    options = parser.parse_args()
+    if options.self_test:
+        return self_test()
+    if options.batch:
+        return batch(sys.stdin)
+    if len(options.files) != 2:
+        parser.error("two recipe files are needed")
+    heats = [["capsule", h] for h in options.capsule_heat] + [["core", h] for h in options.core_heat]
+    pair = Pair(*(recipe(f) for f in options.files), set(options.shared), heats, options.functionality)
+    if options.expect:
+        lo, hi = pair.ratios()
+        ends = [[f(i[s] for i in map(pair.at, pair.corners())) for f in (min, max)] for s in (0, 1)]
+        print(verdict(lo, hi), f"ratio {float(lo):.6f} to {float(hi):.6f}")
+        print(*(f"{n}: {float(x[0]):.4f} to {float(x[1]):.4f}" for n, x in zip("AB", ends)), sep="\n")
+        return None
+    envelope = json.load(sys.stdin)
+    wrong = check(pair, envelope["payload"])
+    print("\n".join(wrong) or "ok")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

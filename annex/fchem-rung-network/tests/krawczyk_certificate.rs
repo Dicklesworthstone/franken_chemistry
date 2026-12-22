@@ -50,7 +50,7 @@ fn krawczyk_certifies_exact_closed_form_a3_b2_root_with_strict_uniqueness() {
             contraction_norm_upper,
         } => {
             assert!(
-                contraction_norm_upper < 1.0 && contraction_norm_upper >= 0.0,
+                (0.0..1.0).contains(&contraction_norm_upper),
                 "contraction norm must be strictly < 1, got {contraction_norm_upper}"
             );
         }

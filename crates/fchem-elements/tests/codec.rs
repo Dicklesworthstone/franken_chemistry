@@ -29,6 +29,8 @@ fn document_hash_preserves_the_source_bytes() {
         document_hash(source),
         ContentHash::from_hex(expected).unwrap()
     );
+    assert_eq!(document_hash(source), document_hash(source.as_bytes()));
+    assert_ne!(document_hash([0xff_u8, 0x00]), document_hash([0xff_u8]));
     assert_ne!(document_hash(source), document_hash("A\né \n"));
     assert_ne!(document_hash(source), document_hash(source.trim_end()));
 }

@@ -687,10 +687,10 @@ fn parse(input: &str) -> Result<Document> {
     let plateau_cards =
         plateau_declarations.finish(network.as_ref().map(|value| value.mapping.network()))?;
     for action in &actions {
-        if let HistoryAction::Plateau { card, .. } = action {
-            if !plateau_cards.contains_key(card) {
-                return Err(invalid(format!("unknown plateau card {card}")));
-            }
+        if let HistoryAction::Plateau { card, .. } = action
+            && !plateau_cards.contains_key(card)
+        {
+            return Err(invalid(format!("unknown plateau card {card}")));
         }
     }
     Ok(Document {

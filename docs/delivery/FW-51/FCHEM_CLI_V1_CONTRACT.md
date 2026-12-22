@@ -4,6 +4,7 @@
 - **Machine-readable JSON Schema:** [`fchem_envelope_v1.schema.json`](fchem_envelope_v1.schema.json)
 - **Status:** Frozen v1 contract (`FW-51.01`, parent `FW-51`, label `track:barbell-4w`)
 - **Plan authority:** `§29` (agent surface, Five Explicits, Claim Passport), `§29.6` (refusal catalogue), `§46.3` (runtime entry), `GOAL-15`, `BD-107`, `BD-108`, `BD-110`.
+- **Amended 2026-12-21 (`FW-51.08`), additions only:** the staged build's provenance `annex:fchem`, the verbs marked *staged* in §2, `git_rev` `unrecorded` and a null `peak_rss_mib` for builds other than `workspace:fchem`. Every earlier envelope still validates.
 - **Standalone off-graph probe compatibility:** Shared verbatim by `workspace:fchem` (`FW-51.02`), `off-graph-probe:r003-thermochem` (`r003-lab`, `FW-52.10`), `off-graph-probe:r004-abinitio` (`r004-abinitio`, `FW-54.12`), and `off-graph-probe:r005-mlip-scout` (`FW-55`).
 
 ---
@@ -18,17 +19,22 @@ Every `workspace:fchem` binary **must** execute in order:
 
 Standalone off-graph probe CLIs (`r003-lab`, `r004-abinitio`) enforce identical budget ceilings, carry explicit `provenance: "off-graph-probe:<probe-id>"`, and never impersonate admitted main-workspace receipts (`provenance: "workspace:fchem"`).
 
+The staged binary in `annex/fchem-cli` runs the same two entry steps and prints `provenance: "annex:fchem"`. It wraps commands that already work, so people can use them before M1 and M2 open. It has no admission path. It prints only `NoClaim`, `Estimated` or `Refused`, including for the exact arithmetic that §2 lists as `Verified`.
+
 ---
 
 ## 2. Subcommand Tree (`fchem` v1)
 
 | Group / Verb | Subcommands / Arguments | Backing Crate / Probe | Default `claim_class` |
 |---|---|---|---|
-| `formula` | `parse <expr>`, `reaction <lhs->rhs>`, `balance <lhs->rhs>` | `fchem-formula` | `Verified` (exact rational stoichiometry) |
-| `formulate` | `pu [flags...]` | `fchem-formulation` | `Verified` (exact rational recipe balance) / `NoClaim` |
+| `formula` | `parse <formula>`, `reaction <coefficient> <formula> ...`, `balance <reactant> ... --to <product> ...` | `fchem-formula` | `Verified` (exact rational stoichiometry) |
+| `formulate` | `pu [flags...]`, *staged:* `recipe <file\|->`, `weighed <recipe> <record> [flags...]` | `fchem-formulation` | `Verified` (exact rational recipe balance) / `NoClaim` |
+| `compare` | *staged:* `index <a> <b> [--shared <slot>]...`, `gel <a> <b> --functionality <slot>=<f> ... [--shared <slot>]...`, `latent <a> <b> --capsule-heat\|--core-heat <slot>=<lo>,<hi> ... [--shared <slot>]...` | `fchem-formulation`, `fchem-rung-network` | `NoClaim` (index) / `Estimated` (gel, latent) |
 | `pack` | `inspect <id>`, `verify` (`fchem-pack seal --root .`), `seal`, `rights <artifact>` | `fchem-packs` | `NoClaim` (metadata/integrity) |
-| `network` | `[--recipe <file>] [--scission <lo> <hi>] [--cure-tg ...]` | `fchem-rung-network` | `Estimated` |
-| `meso` | `[thermal\|foam-thermal\|recharge\|recharge-history]` | `fchem-rung-meso` | `Estimated` |
+| `network` | `--illustrative`, `[--recipe <file>] [--scission <lo> <hi>] ...`, `cure-tg ...` | `fchem-rung-network` | `Estimated` |
+| `meso` | `[thermal\|foam-thermal\|recharge\|recharge-history]`, *staged:* `foam-recharge`, `phase-stability` | `fchem-rung-meso` | `Estimated` |
+| `migrate` | *staged:* `ledger --input <file\|->`, `film --ledger <file> --transport <file>` | `fchem-durability` | `Estimated` |
+| `durability` | *staged:* `screen <requirement\|-> [--plan <plan>]` | `fchem-claim` | `NoClaim` / `Refused` |
 | `sim` | `touch`, `hysteresis`, `dma` | `fchem-fsim-client` / worker (`r002-tierb` pre-M1) | `Estimated` |
 | `optimize` | `[--problem <spec.json>] [--budget <N>]` | `fs-bo` via worker | `Estimated` |
 | `equilibrate` | `--mix <spec> --mode hp\|tp\|uv\|sv --t-k <K> --p-pa <Pa>` | `fchem-thermo-bridge` (`r003-lab` pre-M2) | `Estimated` |
@@ -82,12 +88,13 @@ Every single emitted JSON line MUST include all 17 keys (`additionalProperties: 
 1. `schema`: literal `"fchem.cli-envelope.v1"`
 2. `provenance`: enum-patterned tag distinguishing main workspace vs off-graph probes:
    - `"workspace:fchem"`
+   - `"annex:fchem"`: the staged binary. It never sets `admitted`, `grants` or `writes_to_chemdb`.
    - `"off-graph-probe:r002-tierb"`
    - `"off-graph-probe:r003-thermochem"`
    - `"off-graph-probe:r004-abinitio"`
    - `"off-graph-probe:r005-mlip-scout"`
 3. `fchem_version`: semver string (e.g. `"0.1.0"`)
-4. `git_rev`: 40-char lowercase hex commit hash (or 40-char hash + `"-dirty"` suffix for uncommitted trees)
+4. `git_rev`: 40-char lowercase hex commit hash (or 40-char hash + `"-dirty"` suffix for uncommitted trees), or `"unrecorded"` when a build other than `workspace:fchem` was not told its revision
 5. `command`: canonical verb array, e.g. `["equilibrate"]` or `["abinitio", "thermo"]`
 6. `run_id`: deterministic or opaque non-empty identifier
 7. `inputs_blake3`: `"b3:<64 lowercase hex>"` over canonicalized inputs
@@ -98,7 +105,7 @@ Every single emitted JSON line MUST include all 17 keys (`additionalProperties: 
 12. `writes_to_chemdb`: boolean (always `false` for all computed/model verbs per `NL-01`/`NL-05`)
 13. `five_explicits`: **mandatory** object `{population, protocol, regime, uncertainty, stopping_policy}` (non-empty strings; omission is `FCHEM-GYM-EXPLICIT-MISSING`)
 14. `conservation_residuals`: object or `null` (populated with named residual + unit entries for balance/physics verbs)
-15. `budget_used`: `{wall_ms, peak_rss_mib, cores, limit_wall_s, limit_rss_mib, limit_cores}` (limits `<= 3600 / 16384 / 8`)
+15. `budget_used`: `{wall_ms, peak_rss_mib, cores, limit_wall_s, limit_rss_mib, limit_cores}` (limits `<= 3600 / 16384 / 8`; `peak_rss_mib` is `null` where the platform gives no measurement, which `workspace:fchem` may not leave out)
 16. `payload`: verb-specific JSON object carrying explicit `units` alongside every numeric quantity (`null` when `claim_class == "Refused"` unless partial refusal diagnostics apply)
 17. `refusal`: `null` on exit `0`; mandatory `{code, proposed, what, fix, deciding_experiment, protocol_ids}` on exit `2`/`3` (`code` verified against `plan/rendered/sec29_6_refusal_catalogue.md`, or `proposed: true` when tagged `[PROPOSED §29.6]`, with non-empty `what` and `fix` strings).
 

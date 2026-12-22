@@ -151,6 +151,7 @@ pub(super) fn report_finite_bath(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn report_history(
     recipe: &str,
     weighing: &str,

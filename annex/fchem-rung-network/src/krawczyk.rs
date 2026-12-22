@@ -8,8 +8,10 @@
 //!   `M = I - Y * J(X)`
 //!   `K(X) = x_tilde - Y * F(x_tilde) + M * (X - x_tilde)`
 //! Whenever BOTH:
-//!   1. strict componentwise interior inclusion `K(X)_i subset int(X_i)` for all `i`, AND
-//!   2. strict infinity-norm contraction `||M||_inf < 1` (computed with outward rounding),
+//!
+//! 1. strict componentwise interior inclusion `K(X)_i subset int(X_i)` for all `i`, AND
+//! 2. strict infinity-norm contraction `||M||_inf < 1` (computed with outward rounding),
+//!
 //! hold simultaneously, then `Y` and every matrix `A in J(X)` are nonsingular, and there exists
 //! a **unique** zero `x* in K(X) subset X` of `F(x) = 0`.
 //!
@@ -287,7 +289,8 @@ where
         }
     }
 
-    if !(norm_upper < 1.0) {
+    // An unordered bound (NaN) refuses too.
+    if norm_upper.partial_cmp(&1.0) != Some(std::cmp::Ordering::Less) {
         return Err(KrawczykRefusal::unproven(
             format!("Krawczyk contraction failed: ||I - Y J(X)||_inf <= {norm_upper:.6e} >= 1"),
             Some(norm_upper),
@@ -627,8 +630,14 @@ impl MacoskoMillerSystem {
                     }
                     // Clamp final enclosure into [0, 1) (physical probability domain).
                     cert.enclosure = [
-                        Interval::new(cert.enclosure[0].lo().max(0.0), cert.enclosure[0].hi().min(upper_cap)),
-                        Interval::new(cert.enclosure[1].lo().max(0.0), cert.enclosure[1].hi().min(upper_cap)),
+                        Interval::new(
+                            cert.enclosure[0].lo().max(0.0),
+                            cert.enclosure[0].hi().min(upper_cap),
+                        ),
+                        Interval::new(
+                            cert.enclosure[1].lo().max(0.0),
+                            cert.enclosure[1].hi().min(upper_cap),
+                        ),
                     ];
                     return Ok(cert);
                 }

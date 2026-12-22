@@ -6,8 +6,49 @@ Contains staged crates ahead of their scheduled milestone opening:
 - `fchem-rung-network/`: M1 (`G-WEDGE-00` opens M1; minimal closed-form step-growth network statistics, gel point, Miller–Macosko recursion, scission, DiBenedetto Tg, plateau shear, `j0_network`).
 - `fchem-rung-meso/`: M2 (`G-WEDGE-01` opens M2; two-phase conductivity bounds, thermal contact effusivity diagnostics, cellular scaling, foam thermal diagnostics, isothermal & multi-stage capsule PCM recharge).
 - `fchem-durability/`: M2 (declared-extent reactive migrant inventories, bound network groups, ten transition kinds, exact water/reaction/transfer accounting and persistent damage records; BD-354 remains partial).
+- `fchem-cli/`: the staged `fchem` binary (FW-51.08). One command for the working examples in these crates and in the
+  core crates.
 
 Note: M0 accretive capabilities from `origin/main` (`fchem-formula` exact rational reaction solver & isotope conservation; `fchem-molgraph` `Molecule::formula` projection; `fchem-formulation` foam/PCM/bound-PU kernels) live directly inside the active M0 crates under `crates/`.
+
+## Try it
+
+Build the command once, from the repository root:
+
+```bash
+cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
+alias fchem=annex/target/release/fchem
+```
+
+Then try a first session:
+
+```bash
+fchem --help
+fchem formula balance C3H8 O2 --to CO2 H2O
+fchem formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+fchem network --illustrative
+fchem compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
+fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
+fchem explain FCHEM-DUR-SERVICE-LIFE
+```
+
+The balance gives `C3H8 + 5 O2 → 3 CO2 + 4 H2O`. The durability question is refused, with the measurements that would
+answer it. That is a normal result, and the exit code is 2.
+
+`compare` asks whether the datasheets can tell two recipes apart. These two aim for index 105 and 108. From separate
+lots the datasheet ranges leave the order open, and the result names the assay that would settle most of its range. If
+both batches draw every ingredient from the same lots, the second recipe is always higher. Add `--shared SLOT` for each
+such ingredient.
+
+`compare latent` asks the same about the heat that phase-change capsules can store per gram, from the ranges of your DSC
+scans. It gives an upper limit for each recipe. It does not say which one feels cooler.
+
+In a terminal each result prints as a table that leads with the answer. Pipe it, or add `--format json`, for one JSON
+line with every input, digest and derivation. `fchem VERB --help` shows a verb's flags and an example that runs.
+
+Every result says `NoClaim`, `Estimated` or `Refused`, and `not admitted`. Nothing here is validated against a
+measurement. The [crate contract](fchem-cli/CONTRACT.md) lists what the staged build leaves out.
 
 ## Run the staged kernels
 
