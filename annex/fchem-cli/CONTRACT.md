@@ -76,9 +76,9 @@ These print with `"proposed": true`:
 
 | Code | When |
 |---|---|
-| `FCHEM-CLI-INTERNAL` | a wrapped command crashed or printed a malformed record |
-| `FCHEM-CLI-UNKNOWN-CODE` | `explain` was given a code that the catalogue does not list |
 | `FCHEM-DATA-PACK-RULE` | a pack check failed on a rule that has no catalogued code |
+| `FCHEM-IO-SCHEMA-INVALID` | the command line or an input file is malformed or cannot be read (exit 1) |
+| `FCHEM-SUB-INTERNAL` | a wrapped command crashed or printed a malformed record |
 
 ## Determinism class
 

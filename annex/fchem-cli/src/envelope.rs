@@ -88,7 +88,7 @@ impl Refused {
     pub fn internal(what: impl Into<String>) -> Self {
         Self::new(
             1,
-            "FCHEM-CLI-INTERNAL",
+            "FCHEM-SUB-INTERNAL",
             what,
             "This is a bug in fchem. Report the command line that caused it.",
         )

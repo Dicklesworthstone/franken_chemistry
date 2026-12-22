@@ -151,8 +151,7 @@ fn unknown(code: &str) -> Refused {
     } else {
         format!("The closest codes are {}.", near.join(", "))
     };
-    Refused::typed(
-        "FCHEM-CLI-UNKNOWN-CODE",
+    Refused::usage(
         format!(
             "{code:?} is not one of the {} catalogued refusal codes",
             catalogue_size()

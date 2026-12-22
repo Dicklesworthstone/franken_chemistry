@@ -107,6 +107,9 @@ fn fchem(args: &[&str]) -> Ran {
 fn log(ran: &Ran, elapsed_ms: u128) {
     let envelope = Value::parse(ran.stdout.trim_end()).unwrap_or(Value::Null);
     let text = |path: &str| envelope.at(path).and_then(Value::as_str);
+    // A table says "Refused: CODE (exit N)".
+    let in_table = || ran.stdout.split_once("\nRefused: ")?.1.split(' ').next();
+    let refusal = text("refusal.code").or_else(in_table);
     common::Line {
         bead: "FW-51.09",
         stage: "first-session",
@@ -120,12 +123,12 @@ fn log(ran: &Ran, elapsed_ms: u128) {
             |digest| format!("{{\"arguments\":{}}}", json::string(digest)),
         ),
         // The program answered, or said why not. The test itself judges which of the two was right.
-        outcome: if ran.exit == 0 || text("refusal.code").is_some() {
+        outcome: if ran.exit == 0 || refusal.is_some() {
             "PASS"
         } else {
             "FAIL"
         },
-        refusal: text("refusal.code"),
+        refusal,
         git_rev: text("git_rev"),
         elapsed_ms,
     }
@@ -510,8 +513,8 @@ fn refusals_say_what_is_wrong_and_exit_by_kind() {
     );
     expect(
         &["explain", "FCHEM-DUR-SERVICE-LIVE"],
-        2,
-        "FCHEM-CLI-UNKNOWN-CODE",
+        1,
+        usage,
         "FCHEM-DUR-SERVICE-LIFE",
     );
     for later in NOT_STAGED {
@@ -527,7 +530,7 @@ fn every_verb_refuses_an_unknown_flag_with_its_own_code() {
     for verb in VERBS {
         let ran = fchem(&[verb.path, &["--no-such-flag"]].concat());
         assert!(matches!(ran.exit, 1 | 2), "{}", ran.context());
-        assert_ne!(ran.code(), "FCHEM-CLI-INTERNAL", "{}", ran.context());
+        assert_ne!(ran.code(), "FCHEM-SUB-INTERNAL", "{}", ran.context());
         runs.push(ran);
     }
     // The film command prints its records first and refuses last.
@@ -547,7 +550,7 @@ fn every_verb_refuses_an_unknown_flag_with_its_own_code() {
     assert_eq!(wrong_ledger.exit, 2, "{}", wrong_ledger.context());
     assert_ne!(
         wrong_ledger.code(),
-        "FCHEM-CLI-INTERNAL",
+        "FCHEM-SUB-INTERNAL",
         "{}",
         wrong_ledger.context()
     );
@@ -668,6 +671,41 @@ fn a_file_counts_by_content_wherever_it_comes_from() {
         Some(&vec![b'#'; (16 << 20) + 1]),
     );
     assert_eq!(too_long.exit, 1, "{}", too_long.context());
+}
+
+/// A code outside §29.6 is a proposal: the contract must list it, and its area must be one the plan allows.
+#[test]
+fn the_contract_lists_every_code_the_catalogue_lacks() {
+    const AREAS: [&str; 11] = [
+        "CLM", "ID", "DUR", "RUNG", "GYM", "PROT", "IO", "WK", "NUM", "SUB", "DATA",
+    ];
+    let crate_dir = root().join("annex/fchem-cli");
+    let read = |path: &Path| std::fs::read_to_string(path).unwrap();
+    let mut source = String::new();
+    for dir in ["src", "src/compare"] {
+        for entry in std::fs::read_dir(crate_dir.join(dir)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "rs") {
+                source += &read(&path);
+            }
+        }
+    }
+    let coined: BTreeSet<&str> = source
+        .split('"')
+        .filter(|text| text.starts_with("FCHEM-") && !text.contains(' ') && !text.ends_with('-'))
+        .filter(|code| fchem(&["explain", code]).exit != 0)
+        .collect();
+    for code in &coined {
+        assert!(AREAS.contains(&code.split('-').nth(1).unwrap()), "{code}");
+    }
+    let contract = read(&crate_dir.join("CONTRACT.md"));
+    let listed: BTreeSet<&str> = contract
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split_once("` |"))
+        .map(|(code, _)| code)
+        .filter(|code| code.starts_with("FCHEM-"))
+        .collect();
+    assert_eq!(coined, listed);
 }
 
 #[test]
