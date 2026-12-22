@@ -1,0 +1,843 @@
+#!/usr/bin/env python3
+"""Measure the G-WEDGE-00 exit at one revision and write docs/delivery/G-WEDGE-00.md from what was measured.
+BD-075.01 to .06 and .08; plan §37.5, §50.0, §54.0 rules 2, 3 and 7, §54.2.
+
+    exit_record.py draft REV              print the record for candidate REV
+    exit_record.py check                  compare the committed record with the evidence, at the commit that adds it
+    exit_record.py tests REV LOG...       print tests.json: the outcomes of the named tests in `cargo test` logs of REV
+    exit_record.py --test                 the same rules on planted mistakes
+
+At the candidate, file the merge lane's log as docs/delivery/BD-075/merge.jsonl and the output of `tests` beside it as
+tests.json. The packages are fchem-admit, fchem-packs, fchem-registry and fchem-polymer, the last with
+FCHEM_POLYMETRIX_15210035 set and `-- --nocapture`. The row 4, build-time and gate records keep their own paths. Then
+run `draft REV > docs/delivery/G-WEDGE-00.md`.
+
+`draft` and `check` exit 0 when the exit holds, 3 when it is recorded as blocked, and 1 when the committed text is not
+what the evidence gives. No status is typed by hand: each one is worked out from a value read out of the candidate's
+tree or out of an evidence file bound to the candidate. Evidence bound to another revision leaves its line Pending.
+
+What a pass does NOT prove: that the logs given to `tests` came from REV (the caller says so), or that a named test
+tests what its name says.
+"""
+from __future__ import annotations
+
+import copy
+import datetime
+import importlib.util
+import io
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import tarfile
+import tomllib
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+RECORD = "docs/delivery/G-WEDGE-00.md"
+PLAN = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
+MET, MISS, PENDING, NA = "CriterionMet", "CriterionNotMet", "Pending", "NotApplicable"
+UNMEASURED = {"Underpowered", "Unavailable", "AwaitingAcquisition", "OperationallyBlocked"}
+START = datetime.date(2026, 11, 28)  # docs/delivery/BD-073.closeout.jsonl, detail.start
+
+BLOCKERS = "039 056 063 068 069 070 071 072 073 074 011 012 192 601 603 450 551 552 553 561".split()
+KILLS = "KILL-PORT-02 KILL-WEDGE-01 KILL-SUB-01 KILL-ID-01 KILL-CLM-01 KILL-WEDGE-04 KILL-WEDGE-05 KILL-DATA-05".split()
+OUTSIDE = "G-CLM-70 G-ID-90 G-ID-92 G-DATA-93 G-DATA-94 G-DATA-95".split()
+# §54.2's acceptance list, then the nine other gates §50 makes due at M0.
+ACCEPTANCE = """G-SUB-01 G-SUB-02 G-SUB-03 G-SUB-04 G-SUB-05 G-SUB-06 G-SUB-07 G-SUB-10 G-SUB-11 G-WK-00 G-DATA-01
+G-DATA-02 G-DATA-06 G-DATA-15 G-DATA-17 G-ID-01 G-ID-02 G-ID-05 G-ID-06 G-CLM-02 G-CLM-03 G-CLM-04 G-RUNG-01 G-RUNG-09
+G-SUB-08 G-VV-100 G-PORT-102 G-SUB-100 G-SUB-101 G-SUB-102 G-SUB-103 G-SUB-105 G-SUB-106 G-VV-102 G-VV-103
+G-GYM-09""".split()
+CG = """CG0-01 CG0-03 CG0-04 CG0-09 CG0-12 CG1-02 CG3-01 CG3-02 CG3-04 CG3-07 CG3-11 CG4-01 CG4-05 CG5-01 CG5-02 CG5-03
+CGX-04 CGR-01 CGR-02 CGR-03 CGR-04 CGR-05 CGR-06 CGR-07 CGR-08 CGO-01 CGO-02 CGO-03 CGO-04""".split()
+NAMED_PD = [9, 13, 14, 21, 34, 38, 41, 47, *range(52, 64)]
+WEEK1 = {"G-SUB-01", "G-WK-00", "G-DATA-17"}  # measured once at their date, so not bound to the candidate
+# Gates that are due on every CI run and whose record is the merge lane's own planted and honest tests.
+LANE_GATES = {
+    "G-SUB-02": ["check-substrate", "check-runtime-identity"],
+    "G-SUB-03": ["check-stack-lock"],
+    "G-SUB-04": ["check-substrate"],
+    "G-SUB-05": ["check-schedule"],
+    "G-SUB-07": ["loc", "check-scope"],
+    "G-SUB-08": ["envelope-battery"],
+    "G-SUB-106": ["check-runtime-identity"],
+    "G-DATA-94": ["bundle-check"],
+}
+QUALIFIER = {
+    "G-SUB-07": "with PD-252, correctness-debt exception",
+    "G-SUB-08": "in-process half; the process half is deferred",
+    "G-SUB-100": "build arm",
+    "G-SUB-102": "arm before the owner's ruling",
+    "G-SUB-106": "static arm, per workspace",
+    "G-DATA-06": "planted NC-ND, quarantine-tier and unlicensed packs rejected 100 %",
+    "G-ID-01": "from commit 1",
+    "G-CLM-03": "its NL-70 arm is deferred, owner BD-459",
+    "G-CLM-04": "K-VER and refusal arms",
+    "G-GYM-09": "refusal arm A-1",
+}
+A1 = "a1_late_ingest::a1_late_ingested_pre_seal_measurement_is_refused"
+A2 = "a2_raw_color::a2_caller_minted_validated_is_rejected_at_every_boundary"
+A9 = ["g_data_02::g_data_02_planted_chains_are_refused_on_every_path_into_chemdb",
+      "g_data_02::g_data_02_honest_lab_root_with_run_or_fit_receipt_passes"]
+MINT = ["kver::only_the_recomputed_interval_admits", "kver::caller_intervals_models_and_measurements_are_refused"]
+ROUND_TRIP = ["matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically",
+              "matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught"]
+PARSE = "polymetrix_full::polymetrix_full_set_two_runs"
+REKEY = {"not invertible": "g_id_02::kill_id_01_planted_non_invertible_rekey_fires_and_blocks",
+         "anchor from a method-unstated row":
+             "g_id_02::kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor"}
+NAMED_TESTS = [A1, A2, *A9, *MINT, *ROUND_TRIP, PARSE, *REKEY.values()]
+
+# Per row: the registered empirical criterion, what a pass permits, what holds without one.
+TOOLING = "tooling evidence only, no materials claim (CE-TOOLING-ONLY)"
+ROW_CLAIMS = {
+    1: ("KILL-SUB-01", TOOLING, "nothing builds on the pin"),
+    2: ("KILL-WEDGE-04", TOOLING, "no pack is admitted"),
+    3: ("OPEN", TOOLING, "no pack is replayed as evidence"),
+    4: ("TARGET: 100 % parsed", "identity of the parsed structures only, no property", "an unparsed structure is refused"),
+    5: ("KILL-WEDGE-01", TOOLING, "the KILL-WEDGE-01 fallback"),
+    6: ("KILL-CLM-01, KILL-WEDGE-05", "Verified for enclosures K-VER recomputed", "no Verified value"),
+    7: ("OPEN", "J-B-01's exact stoichiometry; J-B-02's typed refusal", "neither journey is cited"),
+    8: ("KILL-PORT-02", "M1 crates may be created", "no M1 crate is created"),
+    9: ("G-DATA-17", TOOLING, "the no-data branch's inputs are missing"),
+}
+CEILING = ("L1–L2 capabilities. Claims are `Verified` exact arithmetic, `Estimated` Prior, or typed refusal. Evidence rungs "
+           "ER-N and ER-E0 only, DUR0 only, no `Validated`.")
+
+
+class Line:
+    """One row, gate or kill: its value, its status and, when it stops the exit, why."""
+
+    def __init__(self, key, value, disposition, why="", fallback="", form="", blocks=None, action=None):
+        self.key, self.value, self.disposition, self.why, self.fallback, self.form = key, value, disposition, why, fallback, form
+        self.blocks = disposition not in (MET, NA) and not fallback if blocks is None else blocks
+        self.action = action or ("Stop" if disposition == MISS and self.blocks else "Continue")
+
+
+# ---- what each line needs from the evidence ----------------------------------------------------------------------------
+
+def stale(f: dict, *names: str) -> str:
+    """Why one of these evidence files cannot count at the candidate, or nothing."""
+    for n in names:
+        if not f.get(n):
+            return f"no {n} evidence at the candidate"
+        if f[n]["commit"] != f["candidate"]:
+            return f"{f[n]['path']} is bound to {f[n]['commit'][:12]}, not to the candidate"
+    return ""
+
+
+def lane(f: dict, *checks: str) -> tuple[list[str], list[str]]:
+    """The stages of these merge-lane checks that did not pass, and the checks that did not run."""
+    stages, failed, absent = f["merge"]["stages"], [], []
+    for c in checks:
+        mine = {s: o for s, o in stages.items() if s == f"ci/{c}" or s.startswith(f"ci/{c}/")}
+        failed += [s for s, o in mine.items() if o != "PASS"]
+        if f"ci/{c}" not in mine:
+            absent.append(c)
+    return failed, absent
+
+
+def by_lane(f: dict, key, value: str, *checks: str) -> Line:
+    if why := stale(f, "merge"):
+        return Line(key, "not measured", PENDING, why)
+    failed, absent = lane(f, *checks)
+    if failed:
+        return Line(key, value, MISS, "failed: " + ", ".join(failed))
+    return Line(key, value, PENDING, "did not run: " + ", ".join(absent)) if absent else Line(key, value, MET)
+
+
+def by_tests(f: dict, key, value: str, names: list[str]) -> Line:
+    if why := stale(f, "tests"):
+        return Line(key, "not measured", PENDING, why)
+    got = {n: f["tests"]["outcomes"].get(n) for n in names}
+    if failed := [n for n, o in got.items() if o == "FAILED"]:
+        return Line(key, value, MISS, "failed: " + ", ".join(failed))
+    absent = [n for n, o in got.items() if o != "ok"]
+    return Line(key, value, PENDING, "did not run: " + ", ".join(absent)) if absent else Line(key, value, MET)
+
+
+def worst(*lines: Line) -> Line:
+    """The first line that failed, else the first that is pending, else the first."""
+    return next((x for d in (MISS, PENDING) for x in lines if x.disposition == d), lines[0])
+
+
+# ---- the nine rows (§37.5) ---------------------------------------------------------------------------------------------
+
+def rows(f: dict) -> list[Line]:
+    return [row1(f), row2(f), by_tests(f, 3, "the replay is bit-identical; a reordered map is caught", ROUND_TRIP), row4(f),
+            row5(f), row6(f), row7(f), row8(f), row9(f)]
+
+
+def row1(f):
+    pinned = re.search(r"nightly-\d{4}-\d\d-\d\d", f["criteria"][0])[0]
+    value = f"{f['toolchain']}; asupersync ids per lane run: " + ", ".join(f"{r[:8]}: {n}" for r, n in f["locks"].items())
+    if {f["toolchain"], f["week1"]["toolchain"]} != {pinned} or f["week1"]["outcome"] != "PASS":
+        return Line(1, value, MISS, f"the week-1 compile receipt or the tree is not a pass on {pinned}")
+    if wrong := [r[:8] for r, n in f["locks"].items() if n != 1]:
+        return Line(1, value, MISS, "not exactly one asupersync id at " + ", ".join(wrong))
+    return by_lane(f, 1, value, "check-substrate", "check-runtime-identity")
+
+
+def row2(f):
+    arm = "ci/check-corpus-licenses/g_data_06::planted_arms_are_rejected_100_percent/planted"
+    out = by_lane(f, 2, "every planted pack rejected", "check-corpus-licenses")
+    if out.disposition == MET and arm not in f["merge"]["stages"]:
+        return Line(2, out.value, PENDING, f"did not run: {arm}")
+    if out.disposition == MISS:
+        out.why = "KILL-WEDGE-04; " + out.why
+    return out
+
+
+def row4(f):
+    p = f.get("parse")
+    if why := stale(f, "parse"):
+        return Line(4, "not measured", PENDING, why)
+    value = f"{p['parsed']:,} of {p['records']:,} parsed, {p['refused']:,} typed refusals, {p['panicked']} panics"
+    if p["digests"][0] != p["digests"][1] or p["panicked"]:
+        return Line(4, value, MISS, "the two runs differ" if not p["panicked"] else "a panic")
+    typed = sum(n for code, n in p["codes"].items() if code.startswith("FCHEM-IO-"))
+    if p["untyped"] or p["parsed"] + p["refused"] != p["records"] or typed != p["refused"]:
+        return Line(4, value, MISS, "a structure that did not parse has no typed refusal")
+    ran = by_tests(f, 4, value, [PARSE])
+    if ran.disposition != MET or p["parsed"] == p["records"]:
+        return ran
+    return Line(4, value, MISS, "", f"target miss recorded: {p['parsed'] / p['records']:.1%} parsed, not 100 %")
+
+
+def week2(f) -> tuple[str, str]:
+    """KILL-WEDGE-01's week-2 record in its own form, and what is wrong with it."""
+    k = f["week2"]["kill"]
+    said = lambda v: [v.get(x) for x in ("fired", "kill_kind", "test_disposition", "scientific_conclusion", "portfolio_action")]
+    if any(said(v) != said(k) for v in f["week2"]["versions"]):
+        return "", "the week-2 record's verdict was rewritten after it was first committed"
+    form = k.get("kill_kind") or ("" if k["fired"] else "not fired")
+    want = {"not fired": ({MET}, "Continue"), "MEASURED-MISS": ({MISS}, "Stop"), "UNMEASURED-KILLED": (UNMEASURED, "Stop")}
+    if form not in want or k["fired"] != (form != "not fired"):
+        return "", f"the week-2 record has no valid form: {form!r}"
+    dispositions, action = want[form]
+    if k["test_disposition"] not in dispositions or k["scientific_conclusion"] != "Inconclusive" or k["portfolio_action"] != action:
+        return "", f"the week-2 record's three status fields do not fit {form}"
+    return form, ""
+
+
+def row5(f):
+    form, wrong = week2(f)
+    if wrong:
+        return Line(5, "not recorded", MISS, wrong, blocks=True)
+    b = f.get("build")
+    if why := stale(f, "build"):
+        return Line(5, "not measured", PENDING, why)
+    if not isinstance(b["value_ms"], (int, float)):
+        return Line(5, "not measured", PENDING, "the build record holds no value")
+    s = b["value_ms"] / 1000
+    value = f"{s:.1f} s incremental test build; week 2: {form}"
+    if form != "not fired" or s > 90:
+        return Line(5, value, MISS, "", "KILL-WEDGE-01 fired: " + f["kills"]["KILL-WEDGE-01"]["fallback"], action="Stop")
+    return Line(5, value, MET) if s <= 60 else Line(5, value, MISS, "", "TARGET missed (over 60 s, not over 90 s)")
+
+
+def row6(f):
+    out = worst(by_tests(f, 6, "A-1, A-2 and A-9 pass; K-VER admits only an interval it recomputed; CGR-03 live", [A1, A2, *A9, *MINT]),
+                by_lane(f, 6, "", "check-color"))
+    gate = gate_line(f, "G-VV-CGR-03")
+    return Line(6, gate.value, gate.disposition, "G-VV-CGR-03: " + gate.why) if out.disposition == MET != gate.disposition else out
+
+
+def row7(f):
+    parts = []
+    for j, stage in (("J-B-01", "stoichiometry"), ("J-B-02", None)):
+        r = f["journeys"].get(j)
+        if not r or r["commit"] != f["candidate"]:
+            return Line(7, "not measured", PENDING, f"no {j} receipt at the candidate")
+        if r["spec_hash"] not in r["spec_now"]:
+            return Line(7, "not measured", PENDING, f"the {j} receipt has another spec_hash than the candidate's {j}")
+        if r["verdict"] != "green" or (stage and r["stages"].get(stage) != "Evaluated"):
+            return Line(7, f"{j}: {r['verdict']}", MISS, f"{j} did not pass" + (f", or its {stage} stage did not complete" if stage else ""))
+        parts.append(f"{j} {r['verdict']}")
+    return by_lane(f, 7, "; ".join(parts) + "; both in the merge lane", "journeys")
+
+
+def row8(f):
+    crates, scheduled = set(f["crates"]), set(f["scheduled"])
+    value = f"{len(crates)} crates and xtask"
+    if crates != scheduled or f["closed"] != "yes":
+        return Line(8, value, MISS, "KILL-PORT-02: not the M0 row of registries/schedule.toml: " + ", ".join(sorted(crates ^ scheduled)))
+    return by_lane(f, 8, value + ", as scheduled and dependency-closed", "check-schedule", "check-journey-coverage")
+
+
+def row9(f):
+    p, s = f["packet"], f["searches"]
+    sent = datetime.date.fromisoformat(p["sent"])
+    value = f"packet sent {sent}; " + "; ".join(f"{n}: {s[n]} hits" if s.get(n) else f"{n}: none found" for n in s)
+    if p["digest"] != p["recorded"] or not 0 <= (sent - START).days < 7:
+        return Line(9, value, MISS, "the packet differs from the one recorded" if p["digest"] != p["recorded"] else "sent after week 1")
+    if missing := {"PU series", "PCM composites"} - set(s):
+        return Line(9, value, MISS, "no search report: " + ", ".join(sorted(missing)))
+    return Line(9, value, MET)
+
+
+# ---- gates, kills, deferrals, blockers, claims -------------------------------------------------------------------------
+
+def gate_line(f: dict, gate: str) -> Line:
+    if gate in LANE_GATES:
+        x = by_lane(f, gate, "planted caught, honest passes (merge lane)", *LANE_GATES[gate])
+        stages = f["merge"]["stages"] if f.get("merge") else {}
+        for arm in ("planted", "honest"):
+            if x.disposition == MET and not any(s.startswith(f"ci/{c}/") and s.endswith(f"/{arm}") for c in LANE_GATES[gate] for s in stages):
+                return Line(gate, "one-sided", PENDING, f"no {arm} test ran")
+        return x
+    if gate == "G-GYM-09":
+        return by_tests(f, gate, "a measurement added after sealing is refused", [A1])
+    if gate == "G-SUB-100" and f["build_arm"] == "Unavailable":  # OPEN-SUB-100: due by M1; ADR-120 until then
+        return Line(gate, "no host class is qualified; deferred below", "Unavailable", blocks=False)
+    g = f["gates"].get(gate)
+    if not g:
+        return Line(gate, "no record", PENDING, "no record of it in docs/delivery")
+    if g["planted"] not in ("FAIL", "CAUGHT", "FAIL_AS_REQUIRED") or g["honest"] != "PASS":
+        return Line(gate, f"planted {g['planted']}, honest {g['honest']}", MISS, "an arm gave the wrong result")
+    if g["commit"] != f["candidate"] and gate not in WEEK1:
+        return Line(gate, "stale", PENDING, f"its record is bound to {g['commit'][:12]}")
+    return Line(gate, f"planted caught, honest passes ({g['date']})", MET)
+
+
+def kill_line(f: dict, kill: str) -> Line:
+    k = f["kills"][kill]
+
+    def line(source: Line, value: str) -> Line:
+        if source.disposition == PENDING:
+            return Line(kill, value, PENDING, source.why, form="not measured")
+        if source.disposition == MISS:
+            return Line(kill, value, MISS, source.why, k["fallback"], "MEASURED-MISS", True, k["fallback_action"])
+        return Line(kill, value, MET, form="not fired")
+
+    gates = lambda *ids: worst(*(gate_line(f, g) for g in ids))
+    if kill == "KILL-PORT-02":
+        return line(row8(f), row8(f).value)
+    if kill == "KILL-WEDGE-01":
+        form, wrong = week2(f)
+        r = row5(f)
+        if wrong or r.disposition == PENDING:
+            return Line(kill, r.value, r.disposition, r.why, form="not measured", blocks=True)
+        if form == "not fired" and r.action != "Stop":
+            return Line(kill, r.value, MET, form="not fired")
+        w = f["week2"]["kill"]
+        late = form == "not fired"  # fired by the M0 measurement, not in week 2
+        return Line(kill, r.value, MISS if late else w["test_disposition"], "", k["fallback"], "MEASURED-MISS" if late else form,
+                    False, k["fallback_action"])
+    if kill == "KILL-SUB-01":
+        value = "G-SUB-01 passed in week 1; the FrankenSim pin has not moved since"
+        moved = f["pins"]["week1"] != f["pins"]["now"]
+        return line(Line(kill, "", PENDING, "the pin moved, so G-SUB-01 is due again") if moved else gates("G-SUB-01"), value)
+    if kill == "KILL-ID-01":
+        return line(by_tests(f, kill, "", list(REKEY.values())), "both arms caught: " + "; ".join(REKEY))
+    if kill == "KILL-CLM-01":
+        return line(gates("G-CLM-04", *(f"G-VV-CGR-0{n}" for n in range(1, 9))), "G-CLM-04 and G-VV-CGR-01 to -08")
+    if kill == "KILL-WEDGE-05":
+        src = worst(gates("G-CLM-02", "G-VV-CGR-03"), by_lane(f, kill, "", "check-chem-claims"))
+        return line(src, f"G-CLM-02, CGR-03 and rule 14; the G-DUR-80 (e) arm is {NA} at M0, live at M2")
+    return line(by_lane(f, kill, "", "check-corpus-licenses"), "G-DATA-06 in the merge lane")
+
+
+def blockers(f: dict) -> list[str]:
+    """Blockers that are open, closed without evidence, or closed on a file that does not exist (§56.0 rule 1)."""
+    bad = []
+    for b in BLOCKERS:
+        got = f["blockers"].get(b)
+        reason = (got or {}).get("reason") or ""
+        cited = [p.rstrip(".,;:)") for p in re.findall(r"docs/delivery/[\w./-]+", reason)]
+        if not got or got["status"] != "closed":
+            bad.append(f"BD-{b} is open")
+        elif not (cited or re.search(r"\bb3:[0-9a-f]{8}|\bADR-\d{3}\b|\b[0-9a-f]{7,64}\b|\w+\.rs\b", reason)):
+            bad.append(f"BD-{b} was closed without naming its evidence")
+        else:
+            bad += [f"BD-{b} was closed on {p}, which does not exist" for p in cited if p not in f["files"]]
+    return bad
+
+
+def claims_over(f: dict) -> list[str]:
+    """Implemented claim rows above the M0 ceiling, or `cross-isa` on the single-ISA branch."""
+    bad = []
+    for r in f["claims"]:
+        name = f"{r['subject_family']}/{r['qoi']}"
+        if r["implementation_status"] != "implemented" and r["gate"] != "green":
+            continue
+        if r["determinism"] == "cross-isa":
+            bad.append(f"{name} claims cross-isa on the single-ISA branch")
+        if "validated" in str(r["declared_color"]).lower():
+            bad.append(f"{name} claims Validated")
+        if r["er_rung"] not in ("ER-N", "ER-E0", None) or r["dur_rung"] not in ("DUR0", None):
+            bad.append(f"{name} claims {r['er_rung']}, {r['dur_rung']}")
+    return bad
+
+
+def deferred_wrong(f: dict) -> list[str]:
+    bad = [f"deferral {d.get('arm')}: no {k}" for d in f["deferrals"] for k in ("arm", "owner", "date", "acquisition") if not d.get(k)]
+    return bad + [f"deferral {d['arm']}: its owner {b} is closed" for d in f["deferrals"] if d.get("owner")
+                  for b in re.findall(r"BD-\d{3}", d["owner"]) if f["owners"].get(b) == "closed"]
+
+
+def dead_arms(f: dict) -> list[str]:
+    """Named planted defects (§54.2) that none of the 29 gates is registered to catch. A gate that misses its own is a gate line."""
+    caught = {pd for pds in f["pd"].values() for pd in pds}
+    return [f"PD-{n:02d} is not among the planted defects of the 29 gates" for n in NAMED_PD if n not in caught]
+
+
+def due_but_unlisted(f: dict) -> list[str]:
+    listed = {*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{g}" for g in CG), "G-WEDGE-00"}
+    return [f"{g} is due at M0 and is not in this record" for g in f["due"] if g not in listed]
+
+
+def reasons(f: dict) -> list[str]:
+    """Everything that stops the exit."""
+    out = [f"row {x.key}: {x.why}" for x in rows(f) if x.blocks]
+    out += [f"{x.key}: {x.why or x.form}" for x in (kill_line(f, k) for k in KILLS) if x.blocks]
+    out += [f"{x.key}: {x.why}" for x in (gate_line(f, g) for g in [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{c}" for c in CG)]) if x.blocks]
+    plan = by_lane(f, "xtask plan check", "", "plan-check")
+    out += [f"{plan.key}: {plan.why}"] if plan.blocks else []
+    return out + blockers(f) + claims_over(f) + deferred_wrong(f) + dead_arms(f) + due_but_unlisted(f)
+
+
+# ---- the record --------------------------------------------------------------------------------------------------------
+
+def table(head: str, body: list[list]) -> list[str]:
+    cells = lambda r: "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in r) + " |"
+    names = head.split(" | ")
+    return [cells(names), "|" + "---|" * len(names), *map(cells, body), ""]
+
+
+def render(f: dict) -> str:
+    stops, status = reasons(f), lambda x: [x.disposition, "Inconclusive", x.action]
+    out = [
+        "# G-WEDGE-00: the M0 exit record", "",
+        f"**{'The exit holds.' if not stops else f'The exit is blocked. The last section gives {len(stops)} reason(s).'}** "
+        f"Candidate `{f['candidate']}`.", "",
+        "Written by `docs/delivery/BD-075/exit_record.py`; do not edit it. A line without evidence bound to the candidate is",
+        "`Pending`. Each status has three separate fields (plan §54.0 rule 7). A row that exits on its fallback is",
+        "`CriterionNotMet`, and never a pass.", "",
+        "## The nine rows (plan §37.5)", "",
+    ]
+    r = rows(f)
+    out += table("Row | Criterion | Value | Test disposition | Scientific conclusion | Portfolio action | Fallback in force",
+                 [[x.key, c, x.value, *status(x), x.fallback or "—"] for x, c in zip(r, f["criteria"])])
+    done = lambda x: "complete" if x.disposition == MET else "complete, on its fallback" if x.fallback else "not shown"
+    out += table("Row | Engineering | Empirical test | A pass permits | Without it",
+                 [[x.key, done(x), *ROW_CLAIMS[x.key]] for x in r])
+    out += [f"Ceiling: {CEILING}", "", "## Kill criteria (plan §51.1, §54.2)", ""]
+    out += table("Kill | Trigger | Form | Measured on | Test disposition | Scientific conclusion | Portfolio action | Fallback",
+                 [[k, f["kills"][k]["trigger"], x.form, x.value, *status(x), x.fallback or "not in force"] for k in KILLS for x in [kill_line(f, k)]])
+    record = lambda g: f.get("merge") if g in LANE_GATES else f.get("tests") if g == "G-GYM-09" else f["gates"].get(g)
+    cite = lambda e: f"`{e['path']}` `{e['digest']}`" if e else "—"
+    gate = lambda g: [g + (f" ({QUALIFIER[g]})" if g in QUALIFIER else ""), *status(gate_line(f, g)), gate_line(f, g).value, cite(record(g))]
+    head = "Gate | Test disposition | Scientific conclusion | Portfolio action | Value | Record"
+    out += ["## Gates outside the wedge rows", ""] + table(head, [gate(g) for g in OUTSIDE])
+    out += ["## Other gates due at M0 (plan §50, §54.2)", ""] + table(head, [gate(g) for g in ACCEPTANCE])
+    out += ["## The 29 verification gates (plan §48.14)", ""] + table(head, [gate(f"G-VV-{g}") for g in CG])
+    out += ["## Deferred, not live", ""] + table("Arm | Owner | Date | What would make it live", [[d.get(k, "") for k in ("arm", "owner", "date", "acquisition")] for d in f["deferrals"]])
+    files = {n: f[n] for n in ("week1", "merge", "tests", "parse", "build", "week2", "search_record") if f.get(n)} | f["journeys"]
+    out += ["## Evidence for the rows", ""] + table("File | BLAKE3 | Commit | Date", [[f"`{e['path']}`", f"`{e['digest']}`", f"`{e['commit']}`", e["date"]] for e in files.values()])
+    out += ["## What stops the exit", "", *(f"- {s}" for s in stops), *([] if stops else ["Nothing."]), ""]
+    return "\n".join(out)
+
+
+def words(text: str) -> list[str]:
+    """Maturity words this project does not use (§37.5; DR-X2-10), and a phase written as a month."""
+    return re.findall(r"L3-RANK|L4-COUPON|[Mm]onth M\d", text)
+
+
+# ---- reading the evidence ----------------------------------------------------------------------------------------------
+
+def cargo_outcomes(log: str) -> dict[str, str]:
+    """`target::test` to its outcome, from `cargo test` output. The worse outcome wins when a name occurs twice."""
+    out, target, rank = {}, "", {"ok": 0, "ignored": 1, "FAILED": 2}
+    for line in log.splitlines():
+        if m := re.search(r"Running .*?\(\S*/deps/(\w+)-[0-9a-f]{16}\)", line):
+            target = m[1]
+        elif m := re.match(r"test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", line):
+            key = f"{target}::{m[1]}"
+            out[key] = max(out.get(key, "ok"), m[2], key=rank.get)
+    # Without its data file the parse test passes and proves nothing, so its own comparison line has to be in the log.
+    runs = [json.loads(x) for x in log.splitlines() if x.startswith("{") and '"stage":"g-wedge-00-row4-compare"' in x]
+    if out.get(PARSE) == "ok" and not (runs and all(r["outcome"] == "PASS" and r["inputs"]["run1"] == r["inputs"]["run2"] for r in runs)):
+        out[PARSE] = "no data file, or run without --nocapture"
+    return out
+
+
+def spec_hashes(files: dict[str, bytes], b3) -> list[str]:
+    """The hashes a run of these journey files can carry. The transcript is a run's own output: the run that writes it
+    starts from an empty one, and later runs hash the committed one. Every other byte counts."""
+    return [spec_hash(files, b3), spec_hash(files | {"transcript.jsonl": b""}, b3)]
+
+
+def spec_hash(files: dict[str, bytes], b3) -> str:
+    """The journey bundle hash of crates/fchem-vv/src/journey/bundle.rs."""
+    frame = lambda x: len(x).to_bytes(8, "little") + x
+    keep = sorted((p.encode(), b) for p, b in files.items() if not any(c.startswith(".") for c in p.split("/")))
+    body = frame(b"fchem-vv/journey-spec/fchem.journey.v1") + len(keep).to_bytes(8, "little")
+    return b3(body + b"".join(frame(p) + frame(b) for p, b in keep)).removeprefix("b3:")
+
+
+def index():
+    spec = importlib.util.spec_from_file_location("verify_index", HERE.parent / "records/verify_index.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True
+    spec.loader.exec_module(module)
+    return module
+
+
+def git(*args: str) -> bytes:
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=True).stdout
+
+
+def gather(rev: str) -> dict:
+    vi = index()
+    rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
+    at = lambda path, r=rev: git("show", f"{r}:{path}")
+    toml = lambda path, r=rev: tomllib.loads(at(path, r).decode())
+
+    def source(path: str, commit: str, date: str, **more) -> dict:
+        return {"path": path, "digest": vi.b3_file(ROOT / path), "commit": commit, "date": date[:10], **more}
+
+    load = lambda path: json.loads((ROOT / path).read_text(encoding="utf-8"))
+    exists = lambda path: (ROOT / path).is_file()
+    asupersync = lambda r: sum(p["name"] == "asupersync" for p in toml("Cargo.lock", r)["package"])
+    spec = {r["id"]: r for r in toml("plan/spec/phase_tables.toml")["phase_table"]}["M0"]
+    criteria = next(o["rows"] for o in spec["summary_obligations"] if o["gate_id"] == "G-WEDGE-00")[:9]
+    f: dict = {"candidate": rev, "criteria": [re.sub(r"^Row \d: ", "", c) for c in criteria]}
+    f["toolchain"] = toml("rust-toolchain.toml")["toolchain"]["channel"]
+
+    path = "docs/delivery/BD-016/gate_evidence.json"
+    week1 = load(path)["gate_evidence"]
+    g = week1["G-SUB-01"]
+    f["week1"] = source(path, g["commit"], g["date"], outcome=g["value"], toolchain=g["last_run"]["run_env"]["toolchain"])
+    pins = lambda r: sorted({(p["name"], p["rev"]) for v in toml("franken-stack.lock", r).values() if isinstance(v, list)
+                             for p in v if isinstance(p, dict) and p.get("name") == "frankensim" and "rev" in p})
+    f["pins"] = {"week1": pins(g["commit"]), "now": pins(rev)}
+
+    # A run of the whole lane registers every check; `--only` runs are partial and are never a verdict.
+    f["locks"] = {rev: asupersync(rev)}
+    own = ROOT / "docs/delivery/BD-075/merge.jsonl"
+    for log in [*sorted((ROOT / "ledger/ci").glob("merge.*.jsonl")), *([own] if own.is_file() else [])]:
+        lines = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines() if x.strip()]
+        stages = {x["stage"]: x["outcome"] for x in lines}
+        ran = lines[0]["git_rev"]
+        if "ci/registry/check-substrate" not in stages or not re.fullmatch("[0-9a-f]{40}", ran):
+            continue
+        f["locks"][ran] = asupersync(ran)
+        if ran == rev and log == own:
+            f["merge"] = source(str(log.relative_to(ROOT)), ran, lines[0]["ts"], stages=stages)
+
+    path = "docs/delivery/BD-075/tests.json"
+    if exists(path):
+        t = load(path)
+        f["tests"] = source(path, t["commit"], t["date"], outcomes=t["outcomes"])
+    path = "docs/delivery/G-WEDGE-00-row4.parse.toml"
+    p = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
+    v, d = p["value"], p["determinism"]
+    f["parse"] = source(path, p["commit"], p["date"], codes={c: n["count"] for c, n in v["refused_by_code"].items()},
+                        digests=[d["run_digest_run1"], d["run_digest_run2"]], **{k: v[k] for k in ("records", "parsed", "refused", "panicked", "untyped")})
+    path = "docs/delivery/BD-069/build_time_record.json"
+    b = load(path)
+    f["build"] = source(path, b["commit"], b["date"], value_ms=b.get("value_ms"))
+    path = "docs/delivery/BD-192/week2_record.json"
+    w = load(path)
+    versions = git("log", "--format=%H", "--", path).decode().split()
+    f["week2"] = source(path, w["commit"], w["date"], kill=w["kill_wedge_01"], versions=[json.loads(at(path, r))["kill_wedge_01"] for r in versions])
+
+    f["journeys"], folders = {}, {}
+    for x in next(v for v in toml("data/journeys/INDEX.toml").values() if isinstance(v, list)):
+        folders[x["id"]] = x["dir"]
+    for j in ("J-B-01", "J-B-02"):
+        for r in sorted((ROOT / "ledger/journeys" / j).glob(f"*.{rev[:12]}.json")):
+            got = json.loads(r.read_text(encoding="utf-8"))
+            with tarfile.open(fileobj=io.BytesIO(git("archive", rev, f"data/journeys/{folders[j]}"))) as tar:
+                files = {m.name.removeprefix(f"data/journeys/{folders[j]}/"): tar.extractfile(m).read() for m in tar if m.isfile()}
+            f["journeys"][j] = source(str(r.relative_to(ROOT)), got["git_rev"], git("show", "-s", "--format=%cs", rev).decode().strip(),
+                                      spec_hash=got["spec_hash"], spec_now=spec_hashes(files, vi.b3_bytes), verdict=got["verdict"]["colour"],
+                                      stages={s["name"]: s["outcome"]["kind"] for s in got["stages"]})
+
+    f["crates"] = [m.split("/")[1] for m in toml("Cargo.toml")["workspace"]["members"] if m.startswith("crates/")]
+    m0 = next(r for r in toml("registries/schedule.toml")["row"] if r["id"] == "M0")
+    f["scheduled"], f["closed"] = [c["name"] for c in m0["crates"]], m0["closed"]
+    recorded = re.search(r"OWNER_RULING_PACKET\.md`\s*\(BLAKE3\s*`([0-9a-f]{64})`,\s*sent\s*(\d{4}-\d\d-\d\d)", at(PLAN).decode())
+    f["packet"] = {"digest": vi.b3_file(ROOT / "docs/delivery/OWNER_RULING_PACKET.md").removeprefix("b3:"), "recorded": recorded[1], "sent": recorded[2]}
+    path = "docs/delivery/G-DATA-17.toml"
+    s = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
+    f["searches"] = {n: s["value"][k]["hits"] for k, n in (("a", "PU series"), ("b", "PCM composites")) if k in s["value"]}
+    f["search_record"] = source(path, s["commit"], s["date"])
+
+    f["gates"] = {k: source(week1_path, v["commit"], v["date"], planted=v["planted"]["outcome"], honest=v["honest"]["outcome"])
+                  for week1_path in ["docs/delivery/BD-016/gate_evidence.json"] for k, v in week1.items()}
+    controls = (ROOT / "docs/delivery/BD-073.closeout.jsonl").read_text(encoding="utf-8")
+    caught, planned = re.search(r"check controls: (\d+)/(\d+) caught", controls).groups()
+    f["gates"]["G-DATA-17"] = f["search_record"] | {"planted": "CAUGHT" if caught == planned else "PASS",
+                                                    "honest": "PASS" if "check honest record: pass" in controls else "FAIL"}
+    for e in sorted((ROOT / "docs/delivery").glob("BD-*/gate_evidence.json")):
+        doc = json.loads(e.read_text(encoding="utf-8"))
+        for g in doc.get("gates") or [] if doc.get("schema") == "fchem.gate-arm-record.v1" else []:
+            new = source(str(e.relative_to(ROOT)), doc["commit"], doc["date"], planted=g["planted_outcome"], honest=g["honest_outcome"])
+            if g["gate_id"] not in f["gates"] or new["commit"] == rev:
+                f["gates"][g["gate_id"]] = new
+    registry = load("fchem-claims.json")
+    f["claims"] = registry["rows"]
+    for g, e in registry["gate_evidence"].items():
+        ref = str(e.get("last_run") or "").removeprefix("receipt:")
+        if ref and exists(ref):
+            f["gates"][g] = source(ref, load(ref)["revision"], e["date"], planted=load(ref)["outcomes"]["planted"], honest=load(ref)["outcomes"]["honest"])
+    spec_gates = toml("plan/spec/gates.toml")["gate"]
+    f["due"] = [g["id"] for g in spec_gates if re.match(r"M0\b|Commit 1\b|Week 1\b", g["phase"]) or re.search(r"from M0\b", g["phase"])]
+    staging = toml("crates/fchem-vv/registers/g_vv_staging.toml")
+    entries = [x for v in staging.values() if isinstance(v, list) for x in v if isinstance(x, dict)]
+    f["pd"] = {}
+    for x in entries:
+        gate = next((str(x[k]) for k in ("gate", "id", "gate_id") if k in x), "")
+        if gate.removeprefix("G-VV-") in CG:
+            f["pd"].setdefault("G-VV-" + gate.removeprefix("G-VV-"), []).extend(int(n) for n in re.findall(r"PD-(\d+)", json.dumps(x)))
+    f["kills"] = {k["id"]: k for k in toml("plan/spec/kills.toml")["kill"] if k["id"] in KILLS}
+
+    beads = [json.loads(x) for x in (ROOT / ".beads/issues.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    epics = {m[1]: r for r in beads if r["issue_type"] == "epic" and (m := re.match(r"BD-(\d{3})\b(?!\.)", r["title"]))}
+    f["blockers"] = {b: {"status": epics[b]["status"], "reason": epics[b].get("close_reason")} for b in BLOCKERS if b in epics}
+    f["owners"] = {f"BD-{b}": r["status"] for b, r in epics.items()}
+    f["files"] = set(git("ls-files", "docs/delivery").decode().splitlines())
+    f["files"] |= {str(pathlib.PurePosixPath(p).parent) for p in f["files"]} | {str(pathlib.PurePosixPath(p).parent) + "/" for p in f["files"]}
+    isa = dict(re.findall(r"^\| (arm|owner|date|acquisition) \| (.+?) \|$", (ROOT / "docs/delivery/SINGLE_ISA_BRANCH.md").read_text(encoding="utf-8"), re.M))
+    build = tomllib.loads((ROOT / "docs/delivery/BD-003.07/g_sub_100_build_arm.toml").read_text(encoding="utf-8"))
+    f["build_arm"] = build["status"]
+    f["deferrals"] = [
+        {"arm": "G-SUB-100, build arm", "owner": "operator (OPEN-SUB-100), BD-606", "date": "M1", "acquisition": build["acquisition"]},
+        isa | {"arm": "G-VV-CG5-02, cross-ISA arm"},
+        {"arm": "G-CLM-03, NL-70 arm", "owner": "BD-459", "date": "M2", "acquisition": "the endpoint-validation fixture of BD-459"},
+        {"arm": "G-SUB-08, process half; G-SUB-09", "owner": "BD-183, BD-606, BD-607", "date": "M1",
+         "acquisition": "a child-process watchdog and a qualified host class (§42.6, §46.3)"},
+    ]
+    return f
+
+
+# ---- planted mistakes --------------------------------------------------------------------------------------------------
+
+def honest() -> dict:
+    rev, src = "c" * 40, lambda n, **m: {"path": f"docs/delivery/{n}", "digest": "b3:" + "0" * 64, "commit": "c" * 40, "date": "2026-12-23", **m}
+    checks = "check-substrate check-runtime-identity check-corpus-licenses check-color journeys check-schedule check-journey-coverage check-chem-claims plan-check".split()
+    stages = {f"ci/{c}{arm}": "PASS" for c in {*checks, *sum(LANE_GATES.values(), [])} for arm in ("", "/t/planted", "/t/honest")} | {"ci/check-corpus-licenses/g_data_06::planted_arms_are_rejected_100_percent/planted": "PASS"}
+    week = {"fired": False, "test_disposition": MET, "scientific_conclusion": "Inconclusive", "portfolio_action": "Continue"}
+    receipt = lambda n: src(n, spec_hash="s", spec_now=["s"], verdict="green", stages={"stoichiometry": "Evaluated"})
+    gates = [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{g}" for g in CG)]
+    return {
+        "candidate": rev, "criteria": ["on nightly-2026-08-31", *(f"criterion {n}" for n in range(2, 10))],
+        "toolchain": "nightly-2026-08-31", "week1": src("w1", outcome="PASS", toolchain="nightly-2026-08-31"),
+        "pins": {"week1": [1], "now": [1]}, "locks": {rev: 1}, "merge": src("m", stages=stages),
+        "tests": src("t", outcomes={n: "ok" for n in NAMED_TESTS}),
+        "parse": src("p", codes={}, digests=["d", "d"], records=100, parsed=100, refused=0, panicked=0, untyped=0),
+        "build": src("b", value_ms=60_000), "week2": src("w2", kill=week, versions=[copy.deepcopy(week)]), "build_arm": "Unavailable",
+        "journeys": {"J-B-01": receipt("j1"), "J-B-02": receipt("j2")},
+        "crates": ["a", "b"], "scheduled": ["a", "b"], "closed": "yes",
+        "packet": {"digest": "x", "recorded": "x", "sent": "2026-11-30"}, "searches": {"PU series": 0, "PCM composites": 3}, "search_record": src("s"),
+        "gates": {g: src(g, planted="FAIL", honest="PASS") for g in gates}, "claims": [], "due": gates,
+        "pd": {"G-VV-CG0-01": list(NAMED_PD)},
+        "kills": {k: {"trigger": "t", "fallback": "the fallback text", "fallback_action": "Stop"} for k in KILLS},
+        "blockers": {b: {"status": "closed", "reason": "docs/delivery/ok.json, test g_x.rs"} for b in BLOCKERS},
+        "owners": {"BD-459": "open"}, "files": {"docs/delivery/ok.json"},
+        "deferrals": [{"arm": "a", "owner": "BD-459", "date": "M2", "acquisition": "it"}],
+    }
+
+
+def self_test() -> int:
+    failures, count = [], 0
+
+    def case(name: str, edit, stops: str | None = None, line=None, want=None):
+        """`stops`: text one reason must hold, or None when the exit must hold. `line`, `want`: one line's exact status."""
+        nonlocal count
+        count += 1
+        f = honest()
+        edit(f)
+        got = reasons(f)
+        if (stops is None) != (not got) or (stops and not any(stops in g for g in got)):
+            failures.append(f"{name}: expected {stops or 'the exit to hold'}, got {got}")
+        if line:
+            x = line(f)
+            if want != (x.disposition, x.action, bool(x.fallback)):
+                failures.append(f"{name}: {(x.disposition, x.action, bool(x.fallback))} is not {want}")
+
+    def put(path: str, value):
+        def edit(f):
+            *way, last = path.split("/")
+            for k in way:
+                f = f[k]
+            f.__setitem__(last, value) if value is not ... else f.__delitem__(last)
+        return edit
+
+    both = lambda *edits: lambda f: [e(f) for e in edits]
+    lane_fails = lambda check: lambda f: f["merge"]["stages"].__setitem__(f"ci/{check}", "FAIL")
+    old = "0" * 40
+    case("the honest record", lambda f: None)
+    # row 1
+    case("two asupersync ids", lambda f: f["locks"].update({"d" * 40: 2}), "row 1: not exactly one")
+    case("no asupersync id", lambda f: f["locks"].update({"d" * 40: 0}), "row 1: not exactly one")
+    case("another toolchain", put("toolchain", "nightly-2026-07-01"), "row 1")
+    case("a compile receipt on another toolchain", put("week1/toolchain", "nightly-2026-07-01"), "row 1")
+    # row 2, and the kills it feeds
+    case("a planted pack accepted", lane_fails("check-corpus-licenses"), "row 2: KILL-WEDGE-04")
+    case("the planted packs were not run", lambda f: f["merge"]["stages"].pop(next(s for s in f["merge"]["stages"] if "g_data_06" in s)), "row 2: did not run")
+    # row 3
+    case("a replay that differs", lambda f: f["tests"]["outcomes"].update({ROUND_TRIP[0]: "FAILED"}), "row 3: failed")
+    case("a replay that was skipped", lambda f: f["tests"]["outcomes"].update({ROUND_TRIP[0]: "ignored"}), "row 3: did not run")
+    # row 4
+    row = lambda n: lambda f: rows(f)[n - 1]
+    miss = lambda codes, **m: lambda f: f["parse"].update({"parsed": 99, "refused": 1, "codes": codes} | m)
+    case("99 % parsed, the rest refused by type", miss({"FCHEM-IO-X": 1}), None, row(4), (MISS, "Continue", True))
+    case("a refusal with no type", miss({}, untyped=1), "row 4: a structure")
+    case("a refusal with another type", miss({"FCHEM-ID-X": 1}), "row 4: a structure")
+    case("two parse runs that differ", put("parse/digests", ["d", "e"]), "row 4: the two runs differ")
+    case("a panic", put("parse/panicked", 1), "row 4: a panic")
+    # row 5 and KILL-WEDGE-01
+    kill = lambda k: lambda f: kill_line(f, k)
+    case("60 s", put("build/value_ms", 60_000), None, row(5), (MET, "Continue", False))
+    case("61 s", put("build/value_ms", 61_000), None, row(5), (MISS, "Continue", True))
+    case("90 s", put("build/value_ms", 90_000), None, kill("KILL-WEDGE-01"), (MET, "Continue", False))
+    case("91 s", put("build/value_ms", 91_000), None, row(5), (MISS, "Stop", True))
+    case("91 s fires the kill", put("build/value_ms", 91_000), None, kill("KILL-WEDGE-01"), (MISS, "Stop", True))
+    case("no build time", put("build/value_ms", None), "row 5: the build record holds no value")
+    fired = lambda **m: {"fired": True, "scientific_conclusion": "Inconclusive", "portfolio_action": "Stop"} | m
+    week = lambda k: both(put("week2/kill", k), put("week2/versions", [copy.deepcopy(k)]))
+    unmeasured = fired(kill_kind="UNMEASURED-KILLED", test_disposition="Unavailable")
+    case("a measured miss in week 2", week(fired(kill_kind="MEASURED-MISS", test_disposition=MISS)), None, row(5), (MISS, "Stop", True))
+    case("not measured in week 2", week(unmeasured), None, kill("KILL-WEDGE-01"), ("Unavailable", "Stop", True))
+    case("not measured, and Pending", week(unmeasured | {"test_disposition": PENDING}), "row 5: the week-2 record's three")
+    case("not measured, and Continue", week(unmeasured | {"portfolio_action": "Continue"}), "row 5: the week-2 record's three")
+    case("fired, with no form", week(fired(test_disposition=MISS)), "row 5: the week-2 record has no valid form")
+    case("a week-2 verdict rewritten later", lambda f: f["week2"]["versions"].append(unmeasured), "row 5: the week-2 record's verdict was rewritten")
+    case("new wording around the same verdict", lambda f: f["week2"]["versions"].append(f["week2"]["kill"] | {"reason": "other words"}))
+    # row 6
+    for n, t in (("A-1", A1), ("A-2", A2), ("A-9", A9[0]), ("a caller's own interval admitted", MINT[1])):
+        case(f"{n} fails", lambda f, t=t: f["tests"]["outcomes"].update({t: "FAILED"}), "row 6: failed")
+    case("CGR-03 not live", put("gates/G-VV-CGR-03", ...), "row 6: G-VV-CGR-03: no record")
+    # row 7
+    case("an old J-B-02 receipt", put("journeys/J-B-02/commit", old), "row 7: no J-B-02 receipt at the candidate")
+    case("a receipt for another specification", put("journeys/J-B-02/spec_hash", "t"), "row 7: the J-B-02 receipt has another spec_hash")
+    case("the stoichiometry stage did not run", put("journeys/J-B-01/stages", {}), "row 7: J-B-01 did not pass")
+    case("a merge without the journeys", lambda f: f["merge"]["stages"].pop("ci/journeys"), "row 7: did not run: journeys")
+    # row 8 and KILL-PORT-02
+    case("a crate ahead of its row", put("crates", ["a", "b", "early"]), "row 8: KILL-PORT-02")
+    case("a crate missing", put("crates", ["a"]), "KILL-PORT-02: KILL-PORT-02")
+    case("a crate unused for 14 days", lane_fails("check-journey-coverage"), "row 8: failed")
+    # row 9
+    case("the packet sent in week 2", put("packet/sent", "2026-12-05"), "row 9: sent after week 1")
+    case("another packet than the recorded one", put("packet/digest", "y"), "row 9: the packet differs")
+    case("a missing search report", put("searches/PU series", ...), "row 9: no search report: PU series")
+    # freshness, gates, completeness
+    for n in ("merge", "tests", "parse", "build"):
+        case(f"old {n} evidence", put(f"{n}/commit", old), "is bound to 000000000000")
+        case(f"no {n} evidence", put(n, None), f"no {n} evidence")
+    case("a gate record from another revision", put("gates/G-CLM-70/commit", old), "G-CLM-70: its record is bound to")
+    case("a gate without a record", put("gates/G-SUB-103", ...), "G-SUB-103: no record")
+    case("a lane gate whose planted test did not run", lambda f: f["merge"]["stages"].pop("ci/bundle-check/t/planted"), "G-DATA-94: no planted test ran")
+    case("a lane gate that fails", lane_fails("bundle-check"), "G-DATA-94: failed")
+    line_of = lambda g: lambda f: gate_line(f, g)
+    case("no qualified host", lambda f: None, None, line_of("G-SUB-100"), ("Unavailable", "Continue", False))
+    case("a build arm with another status", both(put("build_arm", "Pending"), put("gates/G-SUB-100", ...)), "G-SUB-100: no record")
+    case("a planted defect that passed", put("gates/G-DATA-95/planted", "PASS"), "G-DATA-95: an arm gave")
+    case("a gate due at M0 but not listed", lambda f: f["due"].append("G-NEW-01"), "G-NEW-01 is due at M0")
+    case("a named defect no gate catches", lambda f: f["pd"]["G-VV-CG0-01"].remove(47), "PD-47 is not among")
+    case("plan check fails", lane_fails("plan-check"), "xtask plan check: failed")
+    # the other kills
+    case("one re-key arm not run", lambda f: f["tests"]["outcomes"].pop(REKEY["anchor from a method-unstated row"]), "KILL-ID-01: did not run")
+    case("a re-key that is not invertible", lambda f: f["tests"]["outcomes"].update({REKEY["not invertible"]: "FAILED"}), "KILL-ID-01: failed", kill("KILL-ID-01"), (MISS, "Stop", True))
+    case("the FrankenSim pin moved", put("pins/now", [2]), "KILL-SUB-01: the pin moved")
+    # blockers
+    case("an open blocker", put("blockers/192/status", "open"), "BD-192 is open")
+    case("a blocker closed without evidence", put("blockers/561/reason", "Done, all good."), "BD-561 was closed without naming")
+    case("a blocker with no reason", put("blockers/561/reason", None), "BD-561 was closed without naming")
+    case("a blocker closed on an absent record", put("blockers/561/reason", "see docs/delivery/gone.json."), "docs/delivery/gone.json, which does not exist")
+    # claims and deferrals
+    claim = {"subject_family": "s", "qoi": "q", "implementation_status": "implemented", "gate": "green", "determinism": "same-isa",
+             "declared_color": "verified-enclosure", "er_rung": "ER-E0", "dur_rung": None}
+    case("a claim within the ceiling", put("claims", [claim]))
+    case("a cross-isa claim", put("claims", [claim | {"determinism": "cross-isa"}]), "claims cross-isa")
+    case("a cross-isa plan that is not implemented", put("claims", [claim | {"determinism": "cross-isa", "implementation_status": "unimplemented", "gate": "ungated"}]))
+    case("a Validated claim", put("claims", [claim | {"declared_color": "Validated"}]), "claims Validated")
+    case("an ER-E1 claim", put("claims", [claim | {"er_rung": "ER-E1"}]), "claims ER-E1")
+    case("a deferral without a date", lambda f: f["deferrals"][0].pop("date"), "no date")
+    case("a deferral whose owner is closed", put("owners/BD-459", "closed"), "its owner BD-459 is closed")
+
+    def same(name, got, want):
+        nonlocal count
+        count += 1
+        if got != want:
+            failures.append(f"{name}: {got!r} is not {want!r}")
+
+    # the text: only what the evidence gives is accepted
+    f = honest()
+    miss({"FCHEM-IO-X": 1})(f)
+    text = render(f)
+    same("a fallback is not written as a pass", re.findall(r"^\| 4 .*", text, re.M)[0].count(MET), 0)
+    same("it says which fallback", "target miss recorded: 99.0% parsed" in text, True)
+    same("three status fields on every row", all(r.count("Inconclusive") == 1 for r in re.findall(r"^\| \d \| (?!complete|not).*", text, re.M)), True)
+    same("the committed text", verdict(f, text), 0)
+    same("a miss retyped as a pass", verdict(f, text.replace(MISS, MET)), 1)
+    same("a dropped field", verdict(f, text.replace(" | Inconclusive", "", 1)), 1)
+    same("a gate moved into the rows", verdict(f, text.replace("| G-CLM-70 ", "| 10 ")), 1)
+    f["blockers"]["561"]["status"] = "open"
+    same("a blocked exit", verdict(f, render(f)), 3)
+    same("a blocked exit says so", "The exit is blocked. The last section gives 1 reason(s)." in render(f), True)
+    lane_row = re.findall(r"^\| G-SUB-05 .*", render(f), re.M)[0]
+    same("a lane gate cites the lane's log", f"`{f['merge']['path']}` `{f['merge']['digest']}`" in lane_row, True)
+    same("words", (words(text), words("L3-RANK at month M1, not month 2, L1–L2")), ([], ["L3-RANK", "month M1"]))
+    # the journey hash, against a receipt of the merge lane (J-B-02 at 873b852a hashed an empty transcript)
+    files = {"a": b"1", ".hidden/x": b"2", "transcript.jsonl": b"out"}
+    b3 = index().b3_bytes
+    same("a run that writes the transcript", spec_hash({"a": b"1", "transcript.jsonl": b""}, b3) in spec_hashes(files, b3), True)
+    same("a run after it", spec_hash({"a": b"1", "transcript.jsonl": b"out"}, b3) in spec_hashes(files, b3), True)
+    same("one other byte", spec_hash({"a": b"2", "transcript.jsonl": b""}, b3) in spec_hashes(files, b3), False)
+    same("another transcript", spec_hash({"a": b"1", "transcript.jsonl": b"other"}, b3) in spec_hashes(files, b3), False)
+    # reading a log
+    log = ("     Running tests/kver.rs (/w/target/debug/deps/kver-0123456789abcdef)\ntest a ... ok\ntest m::b ... FAILED\n"
+           "   Running unittests src/lib.rs (target/debug/deps/fchem_x-0123456789abcdef)\ntest a ... ignored, slow\ntest kver ... ok\n")
+    same("cargo output", cargo_outcomes(log), {"kver::a": "ok", "kver::m::b": "FAILED", "fchem_x::a": "ignored", "fchem_x::kver": "ok"})
+    parse = "     Running tests/polymetrix_full.rs (target/debug/deps/polymetrix_full-0123456789abcdef)\n"
+    line = '{"stage":"g-wedge-00-row4-compare","inputs":{"file":"b3:0","run1":"b3:aa","run2":"b3:aa"},"outcome":"PASS"}\n'
+    done = "test polymetrix_full_set_two_runs ... ok\n"
+    same("the parse test with its data", cargo_outcomes(parse + line + done)[PARSE], "ok")
+    same("the parse test without its data", cargo_outcomes(parse + done)[PARSE] == "ok", False)
+    same("two parse runs that differ", cargo_outcomes(parse + line.replace('run2":"b3:aa', 'run2":"b3:ab') + done)[PARSE] == "ok", False)
+    same("a name that passes once and fails once", cargo_outcomes(log + log.replace("a ... ok", "a ... FAILED"))["kver::a"], "FAILED")
+    print("\n".join(failures) or f"exit_record: all {count} self-tests pass")
+    return 1 if failures else 0
+
+
+def verdict(f: dict, text: str) -> int:
+    if text != render(f) or words(text):
+        return 1
+    return 3 if reasons(f) else 0
+
+
+def main() -> int:
+    match sys.argv[1:]:
+        case ["--test"]:
+            return self_test()
+        case ["draft", rev]:
+            f = gather(rev)
+            print(render(f))
+            return 3 if reasons(f) else 0
+        case ["check"]:
+            text = (ROOT / RECORD).read_text(encoding="utf-8")
+            got = verdict(f := gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1]), text.removesuffix("\n"))
+            print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
+            print("\n".join(f"  {r}" for r in reasons(f)) if got == 3 else "", end="\n" if got == 3 else "")
+            return got
+        case ["tests", rev, *logs] if logs:
+            vi, seen, taken = index(), {}, []
+            for p in map(pathlib.Path, logs):
+                got = cargo_outcomes(p.read_text(encoding="utf-8", errors="replace"))
+                taken.append({"log": p.name, "blake3": vi.b3_file(p), "tests": len(got), "failed": sorted(k for k, o in got.items() if o == "FAILED")})
+                seen |= {k: o for k, o in got.items() if k in NAMED_TESTS and seen.get(k) != "FAILED"}
+            rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
+            print(json.dumps({"schema": "fchem.exit-tests.v1", "commit": rev, "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
+                              "logs": taken, "outcomes": dict(sorted(seen.items()))}, indent=1))
+            return 0 if len(seen) == len(NAMED_TESTS) and "FAILED" not in seen.values() else 1
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
