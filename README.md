@@ -47,8 +47,10 @@ and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](
 > **M0 is partially implemented.** The thirteen M0 crates cover exact arithmetic and atomic weights, formulas and
 > reaction conservation, molecular graphs, polymers, water-aware formulations, ingredient and route identities,
 > content-addressed records, specimens and exposure histories. They also supply typed claims and refusals,
-> admission, pack licensing, the verification harness and resource controls. One of them, `fchem-xcheck`, rechecks
-> molar-mass bounds without sharing the others' code. The sealed corpus contains
+> admission, pack licensing, the verification harness and resource controls. One of the thirteen,
+> [`fchem-xcheck`](docs/delivery/FW-58/CLOSEOUT.md), independently computes both exact bounds for molar mass
+> on supported formulas without isotope labels. For example, `H2O` gets two checks and `[2]H2O` gets one.
+> K-VER decides admission in both cases. The sealed corpus contains
 > [four CC-BY-4.0 literature packs](docs/delivery/BD-056/seal_record.toml).
 > [Inspect the rows by specimen and method](#inspect-the-literature-packs).
 >
@@ -62,6 +64,8 @@ and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](
 > It also [simulates transient heat flow](docs/delivery/BD-554/README.md#heat-flow-over-time) through
 > layered blends and partially recharged articles. Only one of four historical panel tests met both
 > core-temperature targets. The foam prediction remains experimental.
+> Open the [J-A decision chart](docs/delivery/FW-73/decision.html) locally to see when uncertainty in either
+> foam reverses the ranking, or when supercooling puts overnight recharge in doubt.
 > The [finite-probe example](docs/delivery/BD-554/README.md#finite-contact-rest-and-reuse) follows a
 > sample across repeated uses. The [published foam comparison](docs/delivery/BD-554/README.md#published-foam-comparisons)
 > reads two sealed literature packs and tests whether a cooling advantage survives repeated contact
@@ -73,11 +77,14 @@ and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](
 > this result changes on a finer grid.
 > Adhesion, clean release and coating lifetime remain unmeasured.
 >
-> **M0 exit (BD-075) remains open.** The [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) gate records in
-> `fchem-claims.json` describe `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. The full merge
-> lane, current gate evidence, author requests and protected integration still need qualification. K-VER admits
-> model-free enclosures only. No measured or validated chemistry claim is admitted.
-> See the [latest reality check](docs/delivery/REALITY_CHECK_2026-12-21.md) for what works, what does not and why.
+> **M0 exit (BD-075) remains open.** The historical [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) run covered
+> `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. At `038db0a1` the [claims registry](fchem-claims.json)
+> contains 30 records from four revisions, covering 29 individual gates and the `G-RUNG-01` composite.
+> Check [the receipts](docs/delivery/BD-063/receipts/) against the candidate before counting passes.
+> The merge lane, author requests and protected integration remain open.
+> K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
+> See the [latest reality check](docs/delivery/REALITY_CHECK_2026-12-21.md) for what works, what does not and why,
+> and the [earlier review and verification results](docs/delivery/REALITY_CHECK_2026-12-11.md) for scope and revisions.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The design is [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 > (version 0.9; 17,114 lines at the R7 snapshot, `planning/reviews/snapshots/PLAN_R7.md`). It went through seven
@@ -110,6 +117,20 @@ and `Refused` with a reason. `fchem --help` lists the verbs. [More in `annex/`](
 ---
 
 ## Use the current SR0 slice
+
+For a quick J-A example, use the [offline chart](docs/delivery/FW-73/decision.html) or run the same comparison
+from the repository root with Python 3.11 or later.
+
+```sh
+python3 -IB docs/delivery/FW-73/decision.py contact 26.19 113.4 --errors 0.20 2
+python3 -IB docs/delivery/FW-73/decision.py recharge 27.10 100 --supercooling 4 --supercooling-error 0.10
+```
+
+The rival foam absorbs more heat over 30 minutes at the center values. Varying its melting point by ±0.20 K
+and fusion heat by ±2 J/g together leaves the ranking unresolved. The overnight example straddles the 90% target.
+Both are `Estimated` results for one [assumed scenario](docs/delivery/FW-73/ACCURACY.md). See
+[the research summary](docs/delivery/FW-73/CHARTER.md) for the distinction between measured inputs, predictions
+from neighbours and predictions from molecular structure alone.
 
 The M0 identity APIs now include explicit polymer microstructure, versioned equivalence with retained input
 receipts, attributed normalizer migrations, stable formulation concepts, and competing specimen interpretations
@@ -1215,7 +1236,9 @@ the two gallery images, then build into a fresh directory to pick up their new h
 To include the [molecular phase study](docs/delivery/BD-554/origin/README.md) in the offline checks, run
 `rch exec -- "${FCHEM_QM_PYTHON:-python3}" -IB -Werror planning/tools/check_research_suite.py --with-phase`.
 Use the study’s Python environment with NumPy and SciPy, with Node on PATH. This also runs the
-original nitrogen and hydrogen checks and compares both forecasts byte for byte.
+original nitrogen and hydrogen checks, compares both forecasts byte for byte and exercises the J-A foam
+calculator and [neighbour comparison](docs/delivery/FW-73/NEIGHBOUR.md). To test the offline chart separately,
+run `rch exec -- node docs/delivery/FW-73/test_decision_ui.mjs` with Chrome and the website dependencies installed.
 
 Set `FCHEM_PUBLICATION=1` for a preview that requires a Rust conflict certificate for every incompatible
 weighing. With an older engine, ordinary previews label the geometric explanation separately. The release
