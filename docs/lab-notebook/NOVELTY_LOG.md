@@ -49,6 +49,7 @@ In the archived protocols, “new” can mean a follow-up formulation or an inpu
 first-order comparator, the first component of a binary, the first download and a predicted first crystal.
 The literature example quotes a paper title.
 On the uses page it describes two reaction sequences and the order of a charge sign and magnitude.
+In the README’s Try it section it orders the example commands.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -61,7 +62,7 @@ claim, queries, databases and closest prior work.
 | Scope | Passages | SHA-256 |
 | --- | ---: | --- |
 | notebook | 262 | 8a4bfc3fc10c61e350c53bef10c53d1e38a6650234c2c4b2f414bf95fe80e2f1 |
-| readme | 25 | 7c2154e058415d95b43b3f705434e8ce3d9ab4856efffa7f0da1c6a773b43911 |
+| readme | 26 | e7c6ebd5a69f28e38387b9dd96802239681c9faedb384445f83c1b07e04ba6d4 |
 | website | 11 | 89755f78033ddb63434a0d6ce8e20b65d9f0ebca29b32dfc40cbc0e9818e8b91 |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
 | plan | 747 | 59cb52ad6a636ddd77b213ef2b42606ab2e1929b7387f65f70ed0060247f458b |
