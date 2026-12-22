@@ -270,7 +270,8 @@ fn cgo_03_planted_self_signed_ciaaw_record_or_misread_weight_fails() {
     let pack = AtomicWeightTable::pinned().expect("the pinned pack");
     let table = second_table();
     for (symbol, from, to) in [
-        ("Fe", "\t55.845\t", "\t55.846\t"),
+        // The next column is part of the pattern: iron's abridged weight is 55.845 too.
+        ("Fe", "\t55.845\t2\t", "\t55.846\t2\t"),
         ("C", "\t12.0096\t", "\t12.0069\t"),
         ("Yb", "\t0.010\t", "\t0.10\t"),
     ] {
