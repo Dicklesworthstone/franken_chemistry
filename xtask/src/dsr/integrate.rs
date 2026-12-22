@@ -1,4 +1,4 @@
-//! `cargo xtask integrate` — atomic compare-and-swap bare-repository integration authority
+//! `cargo xtask integrate` — atomic compare-and-swap integration authority
 //! (BD-603.07; plan §47.6 rules 1, 3, 4, 5, 6; §49.3 rule 2; G-SUB-103; AR04).
 //!
 //! Invokes ONLY the installed verifier and git plumbing (zero candidate code built or run at
@@ -6,8 +6,12 @@
 //! non-bare targets and any worktree checking out `refs/heads/<branch>`, and advances BOTH
 //! `refs/heads/<branch>` and `refs/fchem/qualified/<branch>` in one `git update-ref --stdin`
 //! CAS transaction.
+//!
+//! ADR-124 governs this repository: `--repo` names a clean, non-bare checkout of `main`, and the transaction also
+//! advances its `master` mirror. Everything that could stop the checkout from following is refused before the
+//! transaction (BD-603.11). `--bare-repo` keeps the original §47.6 bare authority.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -21,15 +25,14 @@ use super::qualify::ensure_clean_checkout;
 use super::receipt::{
     DsrAggregateReceipt, QualificationReceipt, verify_dsr_join, verify_qualification_receipt,
 };
-use super::{DsrError, check_no_github_workflows, git_cmd, git_stdout, validate_sha1};
+use super::{DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, validate_sha1};
 
-const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> (--bare-repo PATH | --repo PATH) --receipt PATH [--mode protected-bare|direct-main-mirror] [--dsr-receipt PATH] [--policy PATH] [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n";
+const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> (--bare-repo PATH | --repo PATH) --receipt PATH [--mode protected-bare|direct-main-mirror] [--dsr-receipt PATH] [--policy PATH] [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n  --repo PATH       a clean checkout of main; also advances master (direct-main-mirror, ADR-124)\n  --bare-repo PATH  a protected bare repository (protected-bare, plan 47.6)\n";
 
 /// Target repository integration mode (§47.6 protected bare authority vs ADR-124 direct main+master mirror CAS).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IntegrationTargetMode {
     /// Original §47.6 rule 3 protected bare repository target (refuses non-bare or checked-out branch).
-    #[default]
     ProtectedBare,
     /// ADR-124 Option A (`BD-003.01` / `BD-603.13`): direct non-bare `main` checkout with zero
     /// linked worktrees, strict clean-tree & non-diverged `main == master` checks, and one atomic
@@ -87,6 +90,8 @@ pub struct IntegrateOutcome {
     pub mirror_ref: Option<String>,
     pub qualification_ref: String,
     pub execution_input_digest: String,
+    /// Whether the qualification observed every file its build read. Without that it is not hermetic (§47.6 rule 2).
+    pub reads_observed: bool,
     pub check_only: bool,
 }
 
@@ -98,7 +103,7 @@ impl IntegrateOutcome {
             .as_deref()
             .map_or_else(|| "null".to_owned(), jstr);
         format!(
-            "{{\"ok\":true,\"branch\":{},\"target_mode\":{},\"old_base\":{},\"new_head\":{},\"mirror_ref\":{},\"qualification_ref\":{},\"execution_input_digest\":{},\"check_only\":{}}}",
+            "{{\"ok\":true,\"branch\":{},\"target_mode\":{},\"old_base\":{},\"new_head\":{},\"mirror_ref\":{},\"qualification_ref\":{},\"execution_input_digest\":{},\"reads_observed\":{},\"check_only\":{}}}",
             jstr(&self.branch),
             jstr(self.target_mode.as_str()),
             jstr(&self.old_base),
@@ -106,6 +111,7 @@ impl IntegrateOutcome {
             mirror,
             jstr(&self.qualification_ref),
             jstr(&self.execution_input_digest),
+            self.reads_observed,
             self.check_only
         )
     }
@@ -223,6 +229,95 @@ pub fn ensure_direct_main_mirror_target(repo_root: &Path, branch: &str) -> Resul
         ));
     }
     Ok(main_oid)
+}
+
+/// The NUL-separated paths a Git command prints. A path that is not UTF-8 is refused, never looked up under another name.
+fn list_paths(repo_root: &Path, args: &[&str]) -> Result<BTreeSet<String>, DsrError> {
+    let listed = String::from_utf8(git_bytes(repo_root, args)?)
+        .map_err(|e| DsrError::new("dsr/checkout-io", format!("a path is not UTF-8: {e}")))?;
+    Ok(listed.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect())
+}
+
+/// Local files the fast-forward from `base` to `candidate` would overwrite or remove.
+///
+/// The checkout is clean, so anything untracked in it is ignored by Git, and `git read-tree -u` replaces ignored files
+/// without a word. `evidence/`, `quarantine/` and `.deps/` are ignored here, and their contents exist nowhere else.
+fn files_in_the_way(repo_root: &Path, base: &str, candidate: &str) -> Result<Vec<String>, DsrError> {
+    let changed = |filter: &str| {
+        list_paths(
+            repo_root,
+            &["diff-tree", "-r", "--no-renames", "--name-only", "-z", filter, base, candidate],
+        )
+    };
+    let removed = changed("--diff-filter=D")?;
+    let mut in_the_way = BTreeSet::new();
+    for path in changed("--diff-filter=A")? {
+        // Each parent in turn, then the path itself: a local file where the candidate needs a directory counts too.
+        let ends = path.match_indices('/').map(|(i, _)| i).chain([path.len()]);
+        for prefix in ends.map(|end| &path[..end]) {
+            let meta = match std::fs::symlink_metadata(repo_root.join(prefix)) {
+                Ok(meta) => meta,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+                Err(e) => {
+                    return Err(DsrError::new(
+                        "dsr/checkout-io",
+                        format!("inspect `{prefix}` in `{}`: {e}", repo_root.display()),
+                    ));
+                }
+            };
+            if meta.is_dir() {
+                if prefix == path {
+                    // A tracked directory becomes a file: only the untracked files in it would be lost.
+                    let spec = format!(":(literal){prefix}");
+                    in_the_way.extend(list_paths(repo_root, &["ls-files", "--others", "-z", "--", &spec])?);
+                }
+            } else {
+                if !removed.contains(prefix) {
+                    in_the_way.insert(prefix.to_owned());
+                }
+                break;
+            }
+        }
+    }
+    Ok(in_the_way.into_iter().collect())
+}
+
+/// Move the index and working tree from `base` to `candidate` by a two-tree fast-forward, or only test that it would
+/// work. The test takes the index lock, so it also fails while another Git process holds it.
+fn fast_forward_checkout(
+    repo_root: &Path,
+    base: &str,
+    candidate: &str,
+    dry_run: bool,
+) -> Result<(), DsrError> {
+    let mut args = vec!["read-tree"];
+    if dry_run {
+        args.push("-n");
+    }
+    args.extend(["-u", "-m", base, candidate]);
+    git_stdout(repo_root, &args).map(|_| ())
+}
+
+/// Refuse, before any ref moves, a fast-forward the checkout could not follow (BD-603.11). Otherwise `main` would
+/// advance while the files stay behind, and the next commit made there would undo the promotion.
+fn ensure_checkout_can_follow(repo_root: &Path, base: &str, candidate: &str) -> Result<(), DsrError> {
+    let in_the_way = files_in_the_way(repo_root, base, candidate)?;
+    if !in_the_way.is_empty() {
+        return Err(DsrError::new(
+            "dsr/ignored-file-in-the-way",
+            format!(
+                "candidate `{candidate}` tracks paths where `{}` holds local files that Git ignores; they would be lost: {}",
+                repo_root.display(),
+                in_the_way.join(", ")
+            ),
+        ));
+    }
+    fast_forward_checkout(repo_root, base, candidate, true).map_err(|e| {
+        DsrError::new(
+            "dsr/checkout-cannot-follow",
+            format!("no ref was moved: `{}` cannot be updated now: {}", repo_root.display(), e.detail),
+        )
+    })
 }
 
 /// Verify and (unless `cfg.check_only`) atomically advance `refs/heads/<branch>` and
@@ -358,7 +453,14 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
+    let follows = cfg.target_mode == IntegrationTargetMode::DirectMainMirrorCas
+        && cfg.expected_base != cfg.candidate_commit;
+    if follows {
+        ensure_checkout_can_follow(&cfg.bare_repo, &cfg.expected_base, &cfg.candidate_commit)?;
+    }
+
     let qual_ref = format!("refs/fchem/qualified/{}", cfg.branch);
+    let reads_observed = qual.containment_evidence.is_os_verified();
     let mirror_ref = match cfg.target_mode {
         IntegrationTargetMode::ProtectedBare => None,
         IntegrationTargetMode::DirectMainMirrorCas => Some("refs/heads/master".to_owned()),
@@ -372,6 +474,7 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
             mirror_ref,
             qualification_ref: qual_ref,
             execution_input_digest: recomputed_digest,
+            reads_observed,
             check_only: true,
         });
     }
@@ -432,15 +535,21 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         ));
     }
 
-    // In `DirectMainMirrorCas`, synchronize the clean index + working tree safely from
-    // `expected_base` to `candidate_commit` using two-tree fast-forward plumbing (never reset --hard).
-    if cfg.target_mode == IntegrationTargetMode::DirectMainMirrorCas
-        && cfg.expected_base != cfg.candidate_commit
-    {
-        let _ = git_stdout(
-            &cfg.bare_repo,
-            &["read-tree", "-u", "-m", &cfg.expected_base, &cfg.candidate_commit],
-        )?;
+    // In `DirectMainMirrorCas`, bring the clean index and working tree along (never reset --hard). The refs have
+    // moved, so a failure here, which needs a change since the check above, must not read as a refusal.
+    if follows {
+        fast_forward_checkout(&cfg.bare_repo, &cfg.expected_base, &cfg.candidate_commit, false).map_err(|e| {
+            DsrError::new(
+                "dsr/checkout-left-behind",
+                format!(
+                    "main and master did move to `{new}`, but the files in `{}` did not follow: {}. Before anything is committed there, run `git read-tree -u -m {} {new}`",
+                    cfg.bare_repo.display(),
+                    e.detail,
+                    cfg.expected_base,
+                    new = cfg.candidate_commit,
+                ),
+            )
+        })?;
     }
 
     Ok(IntegrateOutcome {
@@ -451,6 +560,7 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         mirror_ref,
         qualification_ref: qual_ref,
         execution_input_digest: recomputed_digest,
+        reads_observed,
         check_only: false,
     })
 }
@@ -491,7 +601,8 @@ where
 pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
     let mut candidate: Option<String> = None;
     let mut bare_repo: Option<PathBuf> = None;
-    let mut target_mode = IntegrationTargetMode::ProtectedBare;
+    let mut target_mode: Option<IntegrationTargetMode> = None;
+    let mut flag_mode = IntegrationTargetMode::DirectMainMirrorCas;
     let mut receipt_path: Option<PathBuf> = None;
     let mut dsr_receipt_path: Option<PathBuf> = None;
     let mut policy_path: Option<PathBuf> = None;
@@ -521,11 +632,17 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
                 require_strong_principal = true;
                 i += 1;
             }
-            "--bare-repo" => bare_repo = next_path(args, &mut i, "--bare-repo")?,
-            "--repo" => bare_repo = next_path(args, &mut i, "--repo")?,
+            "--bare-repo" => {
+                bare_repo = next_path(args, &mut i, "--bare-repo")?;
+                flag_mode = IntegrationTargetMode::ProtectedBare;
+            }
+            "--repo" => {
+                bare_repo = next_path(args, &mut i, "--repo")?;
+                flag_mode = IntegrationTargetMode::DirectMainMirrorCas;
+            }
             "--mode" => {
                 let raw = next_arg(args, &mut i, "--mode")?;
-                target_mode = IntegrationTargetMode::parse(raw).map_err(|e| e.to_string())?;
+                target_mode = Some(IntegrationTargetMode::parse(raw).map_err(|e| e.to_string())?);
             }
             "--receipt" => receipt_path = next_path(args, &mut i, "--receipt")?,
             "--dsr-receipt" => dsr_receipt_path = next_path(args, &mut i, "--dsr-receipt")?,
@@ -578,7 +695,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 
     let cfg = IntegrateConfig {
         bare_repo,
-        target_mode,
+        target_mode: target_mode.unwrap_or(flag_mode),
         candidate_commit,
         expected_base,
         branch,
@@ -595,12 +712,13 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         Ok(outcome) => {
             let mode = if outcome.check_only { "check" } else { "swapped" };
             let text = format!(
-                "PASS xtask integrate ({mode}, G-SUB-103): branch={}, {} -> {}, qualified_ref={}, digest={}\n",
+                "PASS xtask integrate ({mode}, G-SUB-103): branch={}, {} -> {}, qualified_ref={}, digest={}, reads_observed={}\n",
                 outcome.branch,
                 outcome.old_base,
                 outcome.new_head,
                 outcome.qualification_ref,
-                outcome.execution_input_digest
+                outcome.execution_input_digest,
+                outcome.reads_observed
             );
             Ok(emit(
                 true,

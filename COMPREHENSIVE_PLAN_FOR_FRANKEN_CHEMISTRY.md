@@ -11360,6 +11360,14 @@ installed hook. The evidence:
      including linked worktrees. Verify that invariant before the compare-and-swap. Use one
      `git update-ref --stdin` transaction to advance `refs/heads/main` with the expected old value and publish
      its qualification association. A refusal leaves user indexes and files alone.
+   - *The selected target (ADR-124; owner ruling, 2026-12-21; BD-603.11).* `main` is worked on directly, so the target
+     is a clean, non-bare checkout of `main` with no linked worktree (`--repo`), and the same transaction advances its
+     `master` mirror. The bare layout above stays available (`--bare-repo`) and keeps its own refusals. The checkout
+     must be able to follow before any ref moves: refuse a dirty tree, a held index lock, a `master` that differs from
+     `main`, and a candidate that tracks a path where the checkout holds an ignored local file, because Git overwrites
+     such files silently. Run no hook, since a tracked hook directory would make the candidate's code run here.
+     A checkout holding other people's uncommitted work is dirty and refuses. Promote in a clean clone instead, publish
+     by a fast-forward push to `main` and `master`, and record a rejected push as a divergence, never forcing it.
    - *A moved base.* A concurrent change to the base fails the swap, and the command retries safely: it requalifies on
      the new base unless the candidate already fast-forwards it with an unchanged input digest.
    - *Receipt-only commits* are handled by the existing input-digest rule.
@@ -11393,9 +11401,13 @@ installed hook. The evidence:
 - Under the actual strong principals, try an always-success candidate CI, removal of a mandatory control and
   fabricated matching receipts/logs. Each must leave the ref unchanged; a clean candidate and a verifier upgrade
   approved under the previous trust root each pass their applicable path.
-- Plant clean, dirty and linked-worktree checkouts of `main`; each refuses before modifying refs, index or files.
-  A detached candidate in the supported bare layout advances the ref and qualification association atomically;
-  a stale expected base changes neither.
+- In the bare layout, plant clean, dirty and linked-worktree checkouts of `main`; each refuses before modifying refs,
+  index or files. A detached candidate advances the ref and qualification association atomically; a stale expected
+  base changes neither.
+- In the direct layout (ADR-124), plant a dirty tree, a linked worktree, a detached HEAD, a diverged `master`, a stale
+  base, an ignored file in the candidate's way, a held index lock and a candidate hook. Each refuses with every ref and
+  file unchanged, except the hook, which must not run. A clean checkout advances `main`, `master` and the qualification
+  association together, and its files follow.
 
 ### 47.7 Principals, custody and the authority boundary (ADR-111)
 

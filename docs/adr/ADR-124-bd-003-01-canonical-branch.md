@@ -55,6 +55,15 @@ Under explicit owner Rule-0 delegation (`2026-12-09T04:17:14Z`), all six Priorit
 
 ---
 
+## 4.1 `xtask integrate` under Option A (`BD-603.11`)
+
+The owner confirmed on 2026-12-21 (2026-12-22T00:08:44Z) that `xtask integrate` adapts to direct work on `main` and
+keeps its stale-base protection. Plan §47.6 rule 3 records the resulting contract, and `docs/delivery/CI.md` the
+procedure. `BD-603.07` implements it through `--repo`; `--bare-repo` remains for a bare authority. No real integration
+has been run (`BD-603.09`), and strong-principal promotion stays off until `BD-608`.
+
+---
+
 ## 5. Verbatim Owner Authorization Record (Filled ONLY Upon Explicit Reply)
 
 - **Delegated authority mode (`custody: cooperative`, `OPEN-OWN-100`):** Agent-executed owner sign-off under explicit `AGENTS.md` Rule-0 written delegation (no forged cryptographic human signature; revocable or narrowable by owner at any time).

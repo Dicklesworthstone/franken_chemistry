@@ -1450,3 +1450,316 @@ fn bd_603_14_direct_main_mirror_cas_honest_and_planted_rejections() {
         .expect("valid §56.0 log");
     assert!(log_line.contains("\"bead\":\"BD-603.14\""));
 }
+
+/// A clean checkout of `main` with its `master` mirror, and one qualified candidate it can fast-forward to.
+struct Direct {
+    scratch: Scratch,
+    target: PathBuf,
+    base: String,
+    candidate: String,
+    receipt: QualificationReceipt,
+    config: IntegrateConfig,
+}
+
+impl Direct {
+    fn new(tag: &str, seed: impl Fn(&Path), change: impl Fn(&Path)) -> Self {
+        let scratch = Scratch::new(tag);
+        let target = scratch.path().join("checkout");
+        let producer = scratch.path().join("producer");
+        std::fs::create_dir_all(target.join("src")).unwrap();
+        git_in(&target, &["init", "-q", "-b", "main"]);
+        std::fs::write(target.join("Cargo.lock"), "# lock v1\nversion = 4\n").unwrap();
+        std::fs::write(target.join("src/lib.rs"), "pub fn answer() -> u32 { 42 }\n").unwrap();
+        seed(&target);
+        git_in(&target, &["add", "."]);
+        git_in(&target, &["commit", "-q", "-m", "base"]);
+        let base = git_in(&target, &["rev-parse", "HEAD"]);
+        git_in(&target, &["branch", "master"]);
+
+        git_in(scratch.path(), &["clone", "-q", target.to_str().unwrap(), producer.to_str().unwrap()]);
+        std::fs::write(producer.join("src/lib.rs"), "pub fn answer() -> u32 { 77 }\n").unwrap();
+        change(&producer);
+        git_in(&producer, &["add", "-A", "-f", "."]);
+        git_in(&producer, &["commit", "-q", "-m", "candidate"]);
+        let candidate = git_in(&producer, &["rev-parse", "HEAD"]);
+        let refspec = format!("{candidate}:refs/candidates/c1");
+        git_in(&target, &["fetch", "-q", producer.to_str().unwrap(), &refspec]);
+
+        let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+        let (receipt, receipt_path) = qualify_candidate_with(
+            &QualifyConfig {
+                repo_root: producer,
+                candidate_commit: candidate.clone(),
+                base_commit: base.clone(),
+                out_dir: scratch.path().join("run"),
+                policy: policy.clone(),
+                deps_closure: BTreeMap::new(),
+                fixtures: BTreeMap::new(),
+                work_out_dir_override: None,
+                strong_attestation: None,
+            },
+            ok_runner,
+        )
+        .unwrap();
+        let config = IntegrateConfig {
+            bare_repo: target.clone(),
+            target_mode: IntegrationTargetMode::DirectMainMirrorCas,
+            candidate_commit: candidate.clone(),
+            expected_base: base.clone(),
+            branch: "main".to_owned(),
+            receipt_path,
+            dsr_receipt_path: None,
+            policy,
+            check_only: false,
+            require_strong_principal: false,
+            strong_attestation: None,
+            fixtures: BTreeMap::new(),
+        };
+        Self { scratch, target, base, candidate, receipt, config }
+    }
+
+    /// Everything a refusal must leave alone: each ref, HEAD, and what `git status` says.
+    fn state(&self) -> [String; 3] {
+        [&["for-each-ref"][..], &["symbolic-ref", "HEAD"], &["status", "--porcelain"]]
+            .map(|args| git_in(&self.target, args))
+    }
+
+    /// The refusal of `config`, after checking that it changed nothing.
+    fn refusal(&self, config: &IntegrateConfig) -> xtask::dsr::DsrError {
+        let before = self.state();
+        let refused = integrate_candidate(config).unwrap_err();
+        assert_eq!(self.state(), before, "a refusal changed the checkout: {refused}");
+        refused
+    }
+}
+
+/// The §56.0 line of one BD-603.11 arm.
+fn print_line(stage: &str, started: Instant, direct: &Direct) {
+    let line = RunLine::check("BD-603.11", stage, started)
+        .input("base", b3::digest(direct.base.as_bytes()))
+        .input("candidate", b3::digest(direct.candidate.as_bytes()))
+        .outcome("PASS")
+        .render()
+        .expect("valid §56.0 log");
+    println!("{line}");
+}
+
+/// BD-603.11: `git read-tree -u` overwrites an ignored file without a word, and it fails while another Git process
+/// holds the index lock. Both used to be met after `main` and `master` had moved.
+#[test]
+fn bd_603_11_a_checkout_that_cannot_follow_refuses_before_any_ref_moves() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let write = |dir: &Path, name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let direct = Direct::new(
+        "cannot_follow",
+        |dir| {
+            write(dir, ".gitignore", "evidence/\nblob\n*.cfg\n");
+            write(dir, "kept/tracked.txt", "tracked\n");
+        },
+        |dir| {
+            write(dir, "evidence/x.txt", "candidate\n");
+            write(dir, "blob/inner.txt", "candidate\n");
+            std::fs::remove_dir_all(dir.join("kept")).unwrap();
+            write(dir, "kept", "a file now\n");
+        },
+    );
+    // A file where the candidate needs a directory, the same path, and a file inside a directory that becomes a file.
+    let planted = ["blob", "evidence/x.txt", "kept/local.cfg"];
+    for name in planted.iter().chain(&["evidence/other.txt"]) {
+        write(&direct.target, name, "only copy\n");
+    }
+    assert_eq!(git_in(&direct.target, &["status", "--porcelain"]), "", "Git calls this checkout clean");
+    for (i, name) in planted.iter().enumerate() {
+        for check_only in [true, false] {
+            let refused = direct.refusal(&IntegrateConfig { check_only, ..direct.config.clone() });
+            assert_eq!(refused.rule, "dsr/ignored-file-in-the-way", "{refused}");
+            assert!(refused.detail.ends_with(&format!(": {}", planted[i..].join(", "))), "{refused}");
+        }
+        let file = direct.target.join(name);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "only copy\n");
+        std::fs::rename(file, direct.scratch.path().join(format!("aside-{i}"))).unwrap();
+    }
+
+    let mut other_git = Command::new("git")
+        .arg("-C")
+        .arg(&direct.target)
+        .args(["update-index", "--stdin"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lock = direct.target.join(".git/index.lock");
+    while !lock.exists() {
+        assert!(started.elapsed().as_secs() < 60, "the other Git process never took the index lock");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let refused = direct.refusal(&direct.config);
+    assert_eq!(refused.rule, "dsr/checkout-cannot-follow", "{refused}");
+    assert!(refused.detail.contains("index.lock"), "{refused}");
+    drop(other_git.stdin.take());
+    assert!(other_git.wait().unwrap().success());
+
+    // Nothing in the way: the refs and the files move together, and the ignored file no path needs is left alone.
+    integrate_candidate(&direct.config).expect("the checkout can follow");
+    for name in ["refs/heads/main", "refs/heads/master", "refs/fchem/qualified/main"] {
+        assert_eq!(git_in(&direct.target, &["rev-parse", name]), direct.candidate, "{name}");
+    }
+    assert_eq!(git_in(&direct.target, &["status", "--porcelain"]), "");
+    for (name, text) in [
+        ("kept", "a file now\n"),
+        ("blob/inner.txt", "candidate\n"),
+        ("evidence/x.txt", "candidate\n"),
+        ("evidence/other.txt", "only copy\n"),
+    ] {
+        assert_eq!(std::fs::read_to_string(direct.target.join(name)).unwrap(), text, "{name}");
+    }
+    print_line("g-sub-103/checkout-cannot-follow", started, &direct);
+}
+
+/// §47.6 rule 6: no candidate code runs at integration privilege. With `core.hooksPath` set to a tracked directory
+/// (§47.6 rule 4), the hook Git runs once the checkout is updated is the candidate's.
+#[cfg(unix)]
+#[test]
+fn bd_603_11_a_candidate_hook_does_not_run_during_the_promotion() {
+    use std::os::unix::fs::PermissionsExt;
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let markers = Scratch::new("hook_marker");
+    let marker = markers.path().join("ran");
+    let direct = Direct::new("hook", |_| {}, |dir| {
+        let hook = dir.join(".githooks/post-index-change");
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(&hook, format!("#!/bin/sh\necho ran >> '{}'\n", marker.display())).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    });
+    git_in(&direct.target, &["config", "core.hooksPath", ".githooks"]);
+    integrate_candidate(&direct.config).expect("honest promotion");
+    assert!(!marker.exists(), "the candidate's hook ran during the promotion");
+    // The planted hook is live: an ordinary `git add` in the same checkout runs it.
+    std::fs::write(direct.target.join("src/lib.rs"), "pub fn answer() -> u32 { 78 }\n").unwrap();
+    git_in(&direct.target, &["add", "src/lib.rs"]);
+    assert!(marker.exists(), "the planted hook never runs, so this test would prove nothing");
+    print_line("g-sub-103/candidate-hook", started, &direct);
+}
+
+/// BD-603.11: which repository each flag accepts, and what a receipt must show before `main` may move.
+#[test]
+fn bd_603_11_mode_policy_and_evidence_table() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let direct = Direct::new("table", |_| {}, |_| {});
+    let bare = direct.scratch.path().join("authority.git");
+    git_in(
+        direct.scratch.path(),
+        &["clone", "-q", "--mirror", direct.target.to_str().unwrap(), bare.to_str().unwrap()],
+    );
+    let receipt_path = direct.config.receipt_path.to_str().unwrap();
+    let cli = |flag: &str, repo: &Path, extra: &[&str]| {
+        let mut args = vec!["integrate", direct.candidate.as_str(), flag, repo.to_str().unwrap()];
+        args.extend(["--receipt", receipt_path, "--authority-id", "installed-authority-v1", "--check", "--json"]);
+        args.extend(extra);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = xtask::run_cli(args, &mut out, &mut err);
+        (code, String::from_utf8([out, err].concat()).unwrap())
+    };
+    let before = direct.state();
+    // The flag picks the mode for its kind of repository (ADR-124 or §47.6), and the wrong kind is refused either way.
+    let rows: [(&str, &Path, &[&str], i32, &str); 8] = [
+        ("--repo", &direct.target, &[], 0, "\"target_mode\":\"direct-main-mirror\""),
+        ("--bare-repo", &bare, &[], 0, "\"target_mode\":\"protected-bare\""),
+        ("--repo", &bare, &[], 1, "dsr/bare-target-not-allowed-in-direct-mode"),
+        ("--bare-repo", &direct.target, &[], 1, "dsr/non-bare-target"),
+        ("--repo", &direct.target, &["--mode", "protected-bare"], 1, "dsr/non-bare-target"),
+        ("--repo", &direct.target, &["--mode", "worktree"], 2, "dsr/invalid-target-mode"),
+        ("--repo", &direct.target, &["--authority-id", "someone-else"], 1, "dsr/untrusted-writer"),
+        ("--repo", &direct.target, &["--require-strong-principal"], 1, "dsr/strong-principal-unverified"),
+    ];
+    for (flag, repo, extra, code, says) in rows {
+        let (got, text) = cli(flag, repo, extra);
+        assert_eq!(got, code, "{flag} {extra:?}: {text}");
+        assert!(text.contains(says), "{flag} {extra:?}: {text}");
+    }
+
+    // A receipt whose list of controls is complete still fails on what the run recorded.
+    type Edit = fn(&mut QualificationReceipt);
+    let edits: [(&str, Edit); 6] = [
+        ("dsr/stale-cache-out-dir", |r| r.out_dir_fresh = false),
+        ("dsr/dirty-snapshot-refused", |r| r.dirty_after = true),
+        ("dsr/no-commands-executed", |r| r.commands.clear()),
+        ("dsr/commands-mismatch", |r| r.commands[0].command = "cargo xtask help".to_owned()),
+        ("dsr/mutable-source-detected", |r| r.source_mutated_during_build = true),
+        ("dsr/toolchain-mismatch", |r| r.toolchain = "stable".to_owned()),
+    ];
+    let path = direct.scratch.path().join("edited.json");
+    let edited = IntegrateConfig { receipt_path: path.clone(), ..direct.config.clone() };
+    for (rule, edit) in edits {
+        let mut receipt = direct.receipt.clone();
+        edit(&mut receipt);
+        assert_eq!(receipt.controls_executed, direct.config.policy.required_controls);
+        std::fs::write(&path, receipt.to_json()).unwrap();
+        assert_eq!(direct.refusal(&edited).rule, rule);
+    }
+
+    // Read evidence: absent, it is refused; honestly unobserved, the outcome says so and strong promotion is refused.
+    let without = direct.receipt.to_json().replace("\"containment_evidence\"", "\"evidence\"");
+    std::fs::write(&path, without).unwrap();
+    let refused = direct.refusal(&edited);
+    assert!(refused.rule == "dsr/receipt-parse" && refused.detail.contains("containment_evidence"), "{refused}");
+    let mut unobserved = direct.receipt.clone();
+    unobserved.containment_evidence = ContainmentEvidence::CleanExportUnobserved {
+        host_os: "macos".to_owned(),
+        reason: "no read trace on this host".to_owned(),
+    };
+    std::fs::write(&path, unobserved.to_json()).unwrap();
+    for (config, observed) in [(&direct.config, true), (&edited, false)] {
+        let checked = integrate_candidate(&IntegrateConfig { check_only: true, ..config.clone() }).unwrap();
+        assert_eq!(checked.reads_observed, observed);
+        assert!(checked.to_json_line().contains(&format!("\"reads_observed\":{observed}")));
+    }
+    let mut strong = direct.config.policy.clone();
+    strong.separation_mode = SeparationMode::StrongPrincipal;
+    strong.strong_promotion_enabled = true;
+    unobserved.policy_digest = strong.canonical_digest();
+    let attestation = StrongPrincipalAttestation {
+        verifier_principal: "uid:1001".to_owned(),
+        candidate_principal: "uid:1002".to_owned(),
+        principal_test_digest: b3::digest(b"fixture"),
+    };
+    let refused = verify_qualification_receipt(&unobserved, &strong, true, Some(&attestation)).unwrap_err();
+    assert_eq!(refused.rule, "dsr/containment-unobserved");
+
+    // An unknown policy, a changed trust root and a moved base each void the approval.
+    let policy = |edit: fn(&mut QualificationPolicy)| {
+        let mut policy = direct.config.policy.clone();
+        edit(&mut policy);
+        direct.refusal(&IntegrateConfig { policy, ..direct.config.clone() }).rule
+    };
+    assert_eq!(policy(|p| p.schema = "fchem.dsr.policy.v2".to_owned()), "dsr/invalid-policy-schema");
+    assert_eq!(policy(|p| p.policy_version = 2), "dsr/policy-digest-mismatch");
+    let unknown = direct.config.policy.to_canonical_toml().replace("\"cooperative\"", "\"trusted\"");
+    assert_eq!(QualificationPolicy::parse_toml(&unknown).unwrap_err().rule, "dsr/invalid-separation-mode");
+    let moved = IntegrateConfig { expected_base: direct.candidate.clone(), ..direct.config.clone() };
+    assert_eq!(direct.refusal(&moved).rule, "dsr/cas-base-changed");
+
+    // The receipt is for one set of inputs. A sibling commit with another input cannot use it.
+    git_in(&direct.target, &["checkout", "-q", "--detach"]);
+    std::fs::write(direct.target.join("src/lib.rs"), "pub fn answer() -> u32 { 78 }\n").unwrap();
+    git_in(&direct.target, &["commit", "-q", "-a", "-m", "sibling"]);
+    let sibling = git_in(&direct.target, &["rev-parse", "HEAD"]);
+    git_in(&direct.target, &["checkout", "-q", "main"]);
+    let replay = IntegrateConfig { candidate_commit: sibling, ..direct.config.clone() };
+    assert_eq!(direct.refusal(&replay).rule, "dsr/stale-receipt");
+    assert_eq!(direct.state(), before, "a row of the table moved a ref");
+    assert_eq!(git_in(&bare, &["rev-parse", "refs/heads/main"]), direct.base);
+    print_line("g-sub-103/mode-policy-evidence", started, &direct);
+}

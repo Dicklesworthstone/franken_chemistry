@@ -73,11 +73,13 @@ pub fn validate_sha1(field: &str, value: &str) -> Result<(), DsrError> {
     Ok(())
 }
 
-/// Build an isolated `git` command that never reads system or author `$HOME` git config.
+/// Build an isolated `git` command that never reads system or author `$HOME` git config and runs no hook. A checkout
+/// may set `core.hooksPath` to a tracked directory, and the hook run after a promotion is then the candidate's code.
 pub(crate) fn git_cmd(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(dir)
+        .args(["-c", "core.hooksPath=/dev/null"])
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_TERMINAL_PROMPT", "0");
