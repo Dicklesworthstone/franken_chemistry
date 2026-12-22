@@ -3,6 +3,7 @@
 
     refresh.py order   --rev SHA [--times FILE]... [--gate ID]...    print the launch order, longest expected first
     refresh.py run     --rev SHA --k K [--store DIR] [--gate ID]... [--times FILE]... [--export DIR]
+    refresh.py import  --rev SHA --label NAME [--store DIR] [--timing FILE] ACTIVATION
     refresh.py publish --rev SHA [--store DIR]                      record the runs' receipts and write refresh.json
     refresh.py prove   --rev SHA [--store DIR] GATE                 print the inclusion proofs of a gate's receipts
     refresh.py verify  --rev SHA [--store DIR]                      recompute the root and check every receipt
@@ -25,6 +26,10 @@ address: the flat layout `xtask check-gates --receipt-store DIR` reads for `ledg
 receipts in (gate, row) order, so the exit bundle (FW-74.04) can be checked against one digest; `claims_after.json` is
 the export's claims file after recording, with in-tree refs rewritten to ledger refs, for the bundle to apply.
 
+Grouped jobs must agree on revision, schema and execution environment. A failed recorder or an empty result
+cannot publish a refresh. If some gates were held back, the other receipts remain available but publication
+and verification report an incomplete refresh with a nonzero exit.
+
 Layout of the store (default docs/delivery/FW-75/store/, which no gate declares and git ignores):
     <64-hex>                         a receipt, named by its BLAKE3 digest
     runs/<rev>/<gate>/attempt-N.log  rch output of each attempt
@@ -41,6 +46,7 @@ import argparse
 import concurrent.futures
 import datetime
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -48,6 +54,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -220,32 +227,53 @@ def resolve_rev(rev: str) -> str:
 
 def export(rev: str, dest: pathlib.Path, paths: tuple[str, ...] = ()) -> pathlib.Path:
     """Unpack `git archive rev [paths]` into dest, which must be new or hold exactly this revision's export."""
+    return checked_export(rev, dest, git("archive", rev, "--", *paths).stdout)
+
+
+def checked_export(rev: str, dest: pathlib.Path, archive: bytes) -> pathlib.Path:
+    """Check the extracted bytes, including when another run already created the directory."""
     mark = dest / ".fw75-export-rev"
-    if dest.exists():
-        if mark.is_file() and mark.read_text().strip() == rev:
-            return dest
+    reuse = dest.exists()
+    if dest.is_symlink() or (reuse and (mark.is_symlink() or not mark.is_file() or mark.read_text().strip() != rev)):
         raise Refused(f"{dest} exists and is not an export of {rev}")
-    dest.mkdir(parents=True)
-    archive = git("archive", rev, "--", *paths).stdout
-    subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
-    mark.write_text(rev + "\n")
+    # A matching marker alone cannot distinguish an edited tree, a partial export,
+    # or a local build that left outputs under a declared input directory.
+    if not reuse:
+        dest.mkdir(parents=True)
+        subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
+    expected = {mark} if reuse else set()
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
+        for entry in tar:
+            path = dest / entry.name
+            if path.is_symlink() or not path.is_relative_to(dest) or ".." in path.parts or path == mark:
+                raise Refused(f"invalid export path {entry.name}")
+            expected.add(path)
+            if entry.isdir() and path.is_dir():
+                continue
+            if (not entry.isfile() or not path.is_file() or (path.stat().st_mode ^ entry.mode) & 0o100
+                    or path.read_bytes() != tar.extractfile(entry).read()):
+                raise Refused(f"export differs from {rev} at {entry.name}. Use a fresh --export directory")
+    extra = next((p for p in dest.rglob("*") if p not in expected), None)
+    if extra is not None:
+        raise Refused(f"unexpected file in export: {extra.relative_to(dest)}. Use a fresh --export directory")
+    if not reuse:
+        with mark.open("x", encoding="ascii") as f:
+            f.write(rev + "\n")
     return dest
 
 
 def declared_inputs(tree: pathlib.Path) -> list[str]:
-    text = (tree / GATE_INPUTS).read_text(encoding="utf-8")
-    return sorted(set(re.findall(r'^\s*"[a-z]+:([^"]+)",?\s*$', text, re.M)))
+    return sorted({path for gate in vi.parse_gate_inputs(tree / GATE_INPUTS).values() for _, path in gate["inputs"]})
 
 
 def refuse_declared_store(store: pathlib.Path, tree: pathlib.Path, repo: pathlib.Path = ROOT) -> None:
     """A store inside a declared input would change the gates' own digests: refuse it."""
     try:
-        rel = store.resolve().relative_to(repo.resolve()).as_posix() + "/"
+        rel = store.resolve().relative_to(repo.resolve())
     except ValueError:
         return  # outside the repository
     for p in declared_inputs(tree):
-        inside = rel.startswith(p) if p.endswith("/") else (rel.rstrip("/") == p or p.startswith(rel))
-        if inside or (p.endswith("/") and p.startswith(rel)):
+        if rel.is_relative_to(p) or pathlib.Path(p).is_relative_to(rel):
             raise Refused(f"store {rel} overlaps the declared input {p}: a receipt there would stale the gates")
 
 
@@ -266,7 +294,8 @@ def utc_now() -> str:
 
 
 def job_argv(gate: str, dest: pathlib.Path) -> list[str]:
-    return ["rch", "exec", "--job", "--require-remote", "--result-dir", f"gate-out/{gate}", "--result-dest", str(dest),
+    return ["rch", "exec", "--job", "--require-remote", "--result-dir", f"gate-out/{gate}",
+            "--result-dest", str(dest.resolve()),
             "--", "python3", "-I", "docs/delivery/records/activate_gates.py", "run", "--out", f"gate-out/{gate}",
             "--gate", gate]
 
@@ -340,8 +369,10 @@ def log_line(rev: str, run_id: str, gate: str, n: int, ts: str, wall: float, out
 def record_in(tree: pathlib.Path, activations: list[pathlib.Path]) -> subprocess.CompletedProcess:
     """`activate_gates.py record --apply` with the export as its root and this repository's history for git."""
     env = {**os.environ, "GIT_DIR": str(ROOT / ".git")}
-    return subprocess.run([sys.executable, "-I", str(tree / "docs/delivery/records/activate_gates.py"), "record",
-                           *map(str, activations), "--apply"], cwd=tree, env=env, capture_output=True, text=True)
+    # The child starts in the export. Relative store paths refer to the caller's directory.
+    return subprocess.run([sys.executable, "-I", str(tree.resolve() / "docs/delivery/records/activate_gates.py"), "record",
+                           *(str(a.resolve()) for a in activations), "--apply"], cwd=tree, env=env,
+                          capture_output=True, text=True)
 
 
 def receipts_at(tree: pathlib.Path, rev: str) -> list[tuple[str, str, str, bytes]]:
@@ -377,13 +408,21 @@ def ledger_claims(text: str, published: dict[str, str]) -> str:
 
 def publish(rev: str, store: pathlib.Path, tree: pathlib.Path, gates: dict[str, dict] | None = None,
             meta: dict | None = None, record=record_in) -> dict:
+    refuse_declared_store(store, ROOT)
     run_dir = store / "runs" / rev
     acts = sorted(run_dir.glob("*/gate-out/*/activation.json"))
     if not acts:
         raise Refused(f"no activation records under {run_dir}")
     p = record(tree, acts)
-    (run_dir / "record.log").write_text(p.stdout + p.stderr)
+    with (run_dir / "record.log").open("a", encoding="utf-8") as log:
+        log.write(p.stdout + p.stderr)
     found = receipts_at(tree, rev)
+    # record returns 1 both for held gates and for aborts such as a failed merge.
+    # Only a completed partial run can supply receipts. Never replace the previous
+    # claims or refresh with the contents of a failed recording directory.
+    held = re.search(rf"^{len(found)} receipts, [1-9][0-9]* held back, at {rev}$", p.stdout, re.MULTILINE)
+    if not found or (p.returncode and not (p.returncode == 1 and held)):
+        raise Refused(f"no usable refresh (record exit {p.returncode}, {len(found)} receipts). See {run_dir}/record.log")
     published = {path: put(store, raw) for _, _, path, raw in found}
     leaves = [leaf_hash(raw) for *_, raw in found]
     claims = ledger_claims((tree / CLAIMS).read_text(encoding="utf-8"), published)
@@ -414,6 +453,22 @@ def publish(rev: str, store: pathlib.Path, tree: pathlib.Path, gates: dict[str, 
 ACTIVATION_SCHEMAS = {"fchem-gate-activation-v1", "fchem-gate-activation-v2"}
 
 
+def activation_part(data: bytes, name: str, rev: str) -> dict:
+    """Check the fields the recorder needs to combine groups before filing one."""
+    doc = json.loads(data)
+    if (not isinstance(doc, dict) or not isinstance(doc.get("schema"), str)
+            or doc["schema"] not in ACTIVATION_SCHEMAS):
+        raise Refused(f"{name} is not an activation")
+    if doc.get("revision") != rev:
+        raise Refused(f"{name} ran at {doc.get('revision')}, not {rev}")
+    env = doc.get("env")
+    if not isinstance(env, dict) or not all(isinstance(env.get(k), str) and env[k] for k in ("isa", "host_class")):
+        raise Refused(f"{name} lacks an execution environment")
+    if not isinstance(doc.get("gates"), dict) or not doc["gates"]:
+        raise Refused(f"{name} contains no gates")
+    return doc
+
+
 def import_activation(store: pathlib.Path, rev: str, label: str, activation: pathlib.Path,
                       timing: pathlib.Path | None = None) -> pathlib.Path:
     """File an activation produced outside `run` (one job holding several gates) where `publish` reads it.
@@ -422,31 +477,37 @@ def import_activation(store: pathlib.Path, rev: str, label: str, activation: pat
     label that already holds other bytes; filing the same bytes again changes nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
         raise Refused(f"label {label!r} must be letters, digits, dot, dash or underscore")
+    refuse_declared_store(store, ROOT)
     data = activation.read_bytes()
-    doc = json.loads(data)
-    if doc.get("schema") not in ACTIVATION_SCHEMAS:
-        raise Refused(f"{activation.name} has schema {doc.get('schema')!r}, not an activation")
-    if doc.get("revision") != rev:
-        raise Refused(f"{activation.name} ran at {doc.get('revision')}, not {rev}")
+    doc = activation_part(data, activation.name, rev)
     run_dir = store / "runs" / rev
     dest = activation_of(run_dir, label)
-    filed = {g: a.parent.name for a in run_dir.glob("*/gate-out/*/activation.json") if a != dest
-             for g in json.loads(a.read_text(encoding="utf-8"))["gates"]}
+    filed = {}
+    for a in run_dir.glob("*/gate-out/*/activation.json"):
+        if a == dest:
+            continue
+        part = activation_part(a.read_bytes(), a.parent.name, rev)
+        if part["schema"] != doc["schema"] or part["env"] != doc["env"]:
+            raise Refused(f"{label} and {a.parent.name} differ in activation schema or environment")
+        filed.update(dict.fromkeys(part["gates"], a.parent.name))
     twice = sorted(g for g in doc["gates"] if g in filed)
     if twice:
         raise Refused(f"already filed for {rev[:12]} under another label: " +
                       ", ".join(f"{g} ({filed[g]})" for g in twice))
+    # Read each input once. Check both destinations before filing either, then
+    # file the activation last since it makes the group visible to publish.
+    files = {dest.with_name("timing.jsonl"): timing.read_bytes()} if timing is not None else {}
+    files[dest] = data
+    for target, raw in files.items():
+        if target.exists() and target.read_bytes() != raw:
+            raise Refused(f"{target.relative_to(store)} already holds other bytes")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    for src, target in ((activation, dest), (timing, dest.with_name("timing.jsonl"))):
-        if src is None:
-            continue
-        raw = src.read_bytes()
+    for target, raw in files.items():
         if target.exists():
-            if target.read_bytes() != raw:
-                raise Refused(f"{target.relative_to(store)} already holds other bytes")
             continue
-        tmp = target.with_name(f".{target.name}.tmp")
-        tmp.write_bytes(raw)
+        tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+        with tmp.open("xb") as f:
+            f.write(raw)
         tmp.rename(target)
     return dest
 
@@ -478,8 +539,17 @@ def prove(store: pathlib.Path, rev: str, gate: str) -> list[dict]:
 def verify(store: pathlib.Path, rev: str) -> list[str]:
     """Problems with the stored refresh: a receipt whose bytes do not match its name, its revision, or the root."""
     doc, bad = load_refresh(store, rev), []
+    if doc.get("schema") != SCHEMA or doc.get("revision") != rev:
+        bad.append("refresh has another schema or revision")
+    if doc.get("record_exit") != 0:
+        bad.append(f"incomplete refresh: record exit {doc.get('record_exit')}")
+    claims = store / "runs" / rev / "claims_after.json"
+    if not claims.is_file() or b3(claims.read_bytes()) != doc.get("claims_after_b3"):
+        bad.append("claims_after.json is missing or differs from the refresh")
     root = bytes.fromhex(doc["merkle"]["root"])
     rows = doc["receipts"]
+    if not rows:
+        bad.append("refresh contains no receipts")
     leaves = []
     for r in rows:
         raw = (store / r["b3"]).read_bytes()
@@ -502,6 +572,8 @@ def run(rev: str, k: int, store: pathlib.Path, gates: list[str], times: list[pat
         export_dir: pathlib.Path | None) -> int:
     tree = export(rev, export_dir or EXPORT_BASE / rev[:12] / "tree")
     refuse_declared_store(store, tree)
+    if store.resolve().is_relative_to(tree.resolve()):
+        raise Refused("put the receipt store outside the exported source tree")
     store.mkdir(parents=True, exist_ok=True)
     run_dir = store / "runs" / rev
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -522,7 +594,7 @@ def run(rev: str, k: int, store: pathlib.Path, gates: list[str], times: list[pat
     print(f"refresh of {rev}: {sum(g['outcome'] == 'ran' for g in results.values())} of {len(order)} gates ran, "
           f"{len(doc['receipts'])} receipts, root {doc['merkle']['root']}, p {meta['p_s']:.0f} s, "
           f"overruns {doc['overruns'] or 'none'}")
-    return 0 if all(g["outcome"] == "ran" for g in results.values()) else 1
+    return 0 if doc["record_exit"] == 0 and all(g["outcome"] == "ran" for g in results.values()) else 1
 
 
 def main() -> int:
@@ -569,14 +641,14 @@ def main() -> int:
         if a.cmd == "publish":
             doc = publish(rev, a.store, record_tree(rev))
             print(json.dumps({k: doc[k] for k in ("merkle", "overruns", "record_exit")}))
-            return 0
+            return doc["record_exit"]
         if a.cmd == "prove":
             print(json.dumps(prove(a.store, rev, a.gate), indent=1))
             return 0
         bad = verify(a.store, rev)
         print("\n".join(bad) or f"OK: every receipt of the refresh of {rev} matches its name, revision and root")
         return 1 if bad else 0
-    except Refused as e:
+    except (Refused, OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
 

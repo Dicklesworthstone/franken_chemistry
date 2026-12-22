@@ -1,15 +1,18 @@
 """Tests of refresh.py (FW-75.05): scheduling, the store, the Merkle proofs and the planted defects.
 
 Run with `python3 -I docs/delivery/FW-75/test_refresh.py` or `refresh.py --test`. No rch job is started: the runner and
-`record` are replaced by fakes that write what the real ones would.
+`record` are replaced by fakes except for one read-only rejection by the real recorder on incompatible environments.
 """
 from __future__ import annotations
 
+import io
 import json
+import os
 import pathlib
 import random
 import re
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -20,6 +23,7 @@ import refresh as R  # noqa: E402
 
 REV = "a" * 40
 OTHER = "b" * 40
+ENV = {"isa": "x86_64", "host_class": "rch-linux"}
 
 
 def fake_receipt(gate: str, rev: str, row: str | None = None) -> bytes:
@@ -261,7 +265,7 @@ class Store(unittest.TestCase):
 
     def test_a_grouped_activation_from_another_job_publishes_every_gate_it_holds(self):
         src = self.d / "chem-1.json"
-        src.write_text(json.dumps({"schema": "fchem-gate-activation-v2", "revision": REV, "gates": {
+        src.write_text(json.dumps({"schema": "fchem-gate-activation-v2", "revision": REV, "env": ENV, "gates": {
             "G-A": {"state": "live", "gate_wall_s": 900.0, "problems": []},
             "G-B": {"state": "live", "gate_wall_s": 3700.0, "problems": []}}}, sort_keys=True))
         timing = self.d / "timing.jsonl"
@@ -276,9 +280,9 @@ class Store(unittest.TestCase):
         self.assertEqual(R.verify(self.store, REV), [])
 
     def test_an_activation_import_is_refused_when_it_does_not_fit(self):
-        def act(name, rev=REV, gates=("G-A",), schema="fchem-gate-activation-v2"):
+        def act(name, rev=REV, gates=("G-A",), schema="fchem-gate-activation-v2", env=ENV):
             f = self.d / name
-            f.write_text(json.dumps({"schema": schema, "revision": rev,
+            f.write_text(json.dumps({"schema": schema, "revision": rev, "env": env,
                                      "gates": {g: {"state": "live"} for g in gates}}))
             return f
         R.import_activation(self.store, REV, "one", act("a.json"))
@@ -286,11 +290,118 @@ class Store(unittest.TestCase):
                  ("one", act("c.json", gates=("G-Z",)), "already holds other bytes"),
                  ("three", act("d.json", rev=OTHER), f"ran at {OTHER}, not {REV}"),
                  ("four", act("e.json", schema="x"), "not an activation"),
+                 ("five", act("g.json", gates=("G-B",), env=dict(ENV, isa="aarch64")), "environment"),
+                 ("six", act("h.json", gates=("G-C",), env=dict(ENV, host_class="other")), "environment"),
+                 ("seven", act("i.json", gates=("G-D",), schema="fchem-gate-activation-v1"), "schema"),
+                 ("eight", act("j.json", gates=()), "no gates"),
+                 ("nine", act("k.json", env={}), "environment"),
                  ("../x", act("f.json", gates=("G-Q",)), "must be letters")]
         for label, f, why in cases:
             with self.assertRaisesRegex(R.Refused, re.escape(why)):
                 R.import_activation(self.store, REV, label, f)
         self.assertEqual(sorted(p.parent.name for p in self.run_dir.glob("*/gate-out/*/activation.json")), ["one"])
+
+    def test_conflicting_timing_cannot_leave_a_new_group_for_publish(self):
+        dest = R.activation_of(self.run_dir, "one")
+        dest.parent.mkdir(parents=True)
+        previous = dest.with_name("timing.jsonl")
+        previous.write_bytes(b"first\n")
+        src, timing = self.d / "act.json", self.d / "later.jsonl"
+        src.write_text(json.dumps({"schema": "fchem-gate-activation-v2", "revision": REV, "env": ENV,
+                                   "gates": {"G-A": {"state": "live"}}}))
+        timing.write_bytes(b"second\n")
+        with self.assertRaisesRegex(R.Refused, "other bytes"):
+            R.import_activation(self.store, REV, "one", src, timing)
+        self.assertFalse(dest.exists())
+        self.assertEqual(previous.read_bytes(), b"first\n")
+
+    def test_record_failure_or_empty_run_preserves_the_preceding_refresh(self):
+        self.refresh(["G1"])
+        kept = {p: p.read_bytes() for p in (self.run_dir / "claims_after.json", self.run_dir / "refresh.json")}
+
+        class Failure:
+            returncode, stdout, stderr = 1, "", "the activations differ in schema, revision or environment\n"
+
+        for code in (1, 0):
+            Failure.returncode = code
+            with self.assertRaisesRegex(R.Refused, "no usable refresh"):
+                R.publish(REV, self.store, make_tree(self.d / f"empty-{code}"), record=lambda *_: Failure())
+            for path, data in kept.items():
+                self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(R.verify(self.store, REV), [])
+
+    def test_held_gate_keeps_only_the_other_receipt_and_marks_the_refresh_incomplete(self):
+        write_activation(self.run_dir, "G-LIVE")
+        write_activation(self.run_dir, "G-HELD", state="not-live")
+
+        def some_held(tree, acts):
+            result = fake_record(tree, acts)
+            result.returncode = 1
+            result.stdout = f"no receipt: G-HELD: not live\n1 receipts, 1 held back, at {REV}\n"
+            return result
+
+        doc = R.publish(REV, self.store, make_tree(self.d / "partial"), record=some_held)
+        self.assertEqual([r["gate"] for r in doc["receipts"]], ["G-LIVE"])
+        self.assertEqual(doc["record_exit"], 1)
+        self.assertEqual(R.verify(self.store, REV), ["incomplete refresh: record exit 1"])
+
+    def test_empty_historical_refresh_and_unrelated_claims_cannot_verify(self):
+        doc = self.refresh(["G1"])
+        (self.run_dir / "claims_after.json").write_text("{}")
+        self.assertIn("claims_after.json", R.verify(self.store, REV)[0])
+        doc["receipts"] = []
+        doc["merkle"].update(size=0, root=R.mth([]).hex())
+        (self.run_dir / "refresh.json").write_text(json.dumps(doc))
+        self.assertIn("refresh contains no receipts", R.verify(self.store, REV))
+
+    def test_reuse_requires_all_and_only_the_requested_archived_bytes(self):
+        def archive(*files):
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w") as tar:
+                for name in files:
+                    entry = tarfile.TarInfo(name)
+                    entry.size = len(original)
+                    tar.addfile(entry, io.BytesIO(original))
+            return data.getvalue()
+
+        original = b"[workspace]\n"
+        manifest = archive("Cargo.toml")
+        tree = R.checked_export(REV, self.d / "inputs", manifest)
+        self.assertEqual(R.checked_export(REV, tree, manifest), tree)
+        with self.assertRaisesRegex(R.Refused, "Cargo.lock"):
+            R.checked_export(REV, tree, archive("Cargo.toml", "Cargo.lock"))
+        (tree / "target").mkdir()
+        (tree / "target" / "local").write_bytes(b"compile output")
+        with self.assertRaisesRegex(R.Refused, "unexpected file"):
+            R.checked_export(REV, tree, manifest)
+        edited = R.checked_export(REV, self.d / "edits", manifest)
+        (edited / "Cargo.toml").write_bytes(original.replace(b"workspace", b"WORKSPACE", 1))
+        with self.assertRaisesRegex(R.Refused, "Cargo.toml"):
+            R.checked_export(REV, edited, manifest)
+        mode = R.checked_export(REV, self.d / "modes", manifest)
+        (mode / "Cargo.toml").chmod(0o700)
+        with self.assertRaisesRegex(R.Refused, "Cargo.toml"):
+            R.checked_export(REV, mode, manifest)
+        self.assertEqual((tree / "Cargo.toml").read_bytes(), original)
+
+    def test_relative_store_reaches_the_recorder_from_the_export_directory(self):
+        tree = self.d / "recorder"
+        records = tree / "docs/delivery/records"
+        records.mkdir(parents=True)
+        for module in ("activate_gates.py", "verify_index.py"):
+            (records / module).write_bytes((R.RECORDS / module).read_bytes())
+        acts = []
+        for isa in ("x86_64", "aarch64"):
+            path = self.d / f"{isa}.json"
+            path.write_text(json.dumps({"schema": "fchem-gate-activation-v2", "revision": REV,
+                                        "env": dict(ENV, isa=isa), "gates": {isa: {"state": "not-live"}}}))
+            acts.append(pathlib.Path(os.path.relpath(path)))
+        result = R.record_in(tree, acts)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("differ in schema, revision or environment", result.stderr)
+        self.assertFalse((tree / R.CLAIMS).exists())
+        command = R.job_argv("G", pathlib.Path("relative-store"))
+        self.assertEqual(command[command.index("--result-dest") + 1], str(pathlib.Path("relative-store").resolve()))
 
     # ---- planted defects (FW-75.05 table) ----
 
