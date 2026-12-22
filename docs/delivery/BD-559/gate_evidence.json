@@ -1,0 +1,68 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "bead": "BD-559.08",
+  "parent_bead": "BD-559",
+  "crate": "fchem-vv",
+  "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+  "date": "2026-12-20",
+  "rch_job": "j-30160879672624291",
+  "execution_input_files": [
+    "crates/fchem-vv/src/gauntlet/spread.rs",
+    "crates/fchem-vv/src/gauntlet/pooling.rs",
+    "crates/fchem-vv/tests/g_data_98_a.rs",
+    "crates/fchem-vv/tests/g_data_98_b.rs",
+    "crates/fchem-vv/tests/g_data_98_c.rs",
+    "crates/fchem-vv/CONTRACT.md"
+  ],
+  "execution_input_digest": "b3:f93a28ebfbd728161182ef24327979767569a03fc7411b31fdf63a4b627737a9",
+  "fallback": "Gate stays red; spread rows stay screening-only (\u00a750.1)",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (\u00a750.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "gates": [
+    {
+      "gate_id": "G-DATA-98",
+      "arm": "arm-a-copies-as-sources",
+      "child_bead": "BD-559.04",
+      "planted_defect": "copies-as-sources: ten copies of one biased table counted as ten independent sources",
+      "planted_test": "crates/fchem-vv/tests/g_data_98_a.rs::g_data_98_a_planted_copies_as_sources_refuses_spread_as_uncertainty",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_98_a.rs::g_data_98_a_honest_ten_copies_yield_one_event_and_no_reference_uncertainty",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_98_a.rs",
+      "test_file_blake3": "b3:d78f9e3f680dfdd21579fc50e45e8937e870ae46d1bf6216a5defd79e597c72e",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "3/3 pass on rch-worker j-30160879672624291; planted refused FCHEM-DATA-SPREAD-AS-UNCERTAINTY, honest gave 1 event and undefined spread"
+    },
+    {
+      "gate_id": "G-DATA-98",
+      "arm": "arm-b-scan-rate-spread",
+      "child_bead": "BD-559.05",
+      "planted_defect": "scan-rate-spread: spread between two DSC scan rates added to one measurand's uncertainty",
+      "planted_test": "crates/fchem-vv/tests/g_data_98_b.rs::g_data_98_b_planted_scan_rate_spread_as_measurand_uncertainty_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_98_b.rs::g_data_98_b_honest_two_scan_rates_not_pooled_without_transfer_model",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_98_b.rs",
+      "test_file_blake3": "b3:f66d744f185b56a38e7b84f00911abe01b7a248c5bc23c2b988dedb93edbe54b",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "3/3 pass on rch-worker j-30160879672624291; planted refused FCHEM-DATA-SPREAD-AS-UNCERTAINTY, honest refused FCHEM-DATA-POOLING-UNREGISTERED without transfer model"
+    },
+    {
+      "gate_id": "G-DATA-98",
+      "arm": "arm-c-unidentified-between-lab",
+      "child_bead": "BD-559.06",
+      "planted_defect": "unidentified-between-lab: between-lab component claimed from two labs without an identifying transfer design",
+      "planted_test": "crates/fchem-vv/tests/g_data_98_c.rs::g_data_98_c_planted_unidentified_between_lab_claim_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-vv/tests/g_data_98_c.rs::g_data_98_c_honest_identifying_two_lab_design_yields_between_lab_component",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-vv/tests/g_data_98_c.rs",
+      "test_file_blake3": "b3:573fdd66ccfa867df7782b096fa206e91332aa54f0b51aa495fd3fd44917b393",
+      "commit": "31704276fd68972c200f3be853c7b32b8192e358",
+      "date": "2026-12-20",
+      "value": "3/3 pass on rch-worker j-30160879672624291; planted refused FCHEM-ID-REFERENCE-SCOPE, honest yielded identified between-lab component"
+    }
+  ]
+}
