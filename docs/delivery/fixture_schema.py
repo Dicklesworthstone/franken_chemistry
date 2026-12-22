@@ -9,22 +9,26 @@ import re
 
 
 def load_json(path):
+    return parse_json(path.read_text(encoding="utf-8"), path.name)
+
+
+def parse_json(text, source):
+    """Use the same finite-number and unique-key rules for fixtures and streams."""
     def unique(pairs):
         result = {}
         for key, value in pairs:
             if key in result:
-                raise ValueError(f"duplicate JSON key {key!r} in {path.name}")
+                raise ValueError(f"duplicate JSON key {key!r} in {source}")
             result[key] = value
         return result
 
     def finite(token):
         value = float(token)
         if not math.isfinite(value):
-            raise ValueError(f"non-finite JSON number in {path.name}")
+            raise ValueError(f"non-finite JSON number in {source}")
         return value
 
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique,
-                      parse_float=finite, parse_constant=finite)
+    return json.loads(text, object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
 
 
 def number(value):

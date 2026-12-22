@@ -28,6 +28,37 @@ class Envelopes(unittest.TestCase):
                 with self.subTest(file=name, record=i):
                     self.assertEqual(cli["validate_envelope"](json.loads(line), codes), [])
 
+    def check_stream(self, data):
+        return subprocess.run([sys.executable, "-IB", "-Werror", cli["__file__"], "-"],
+                              input=data, capture_output=True, timeout=15)
+
+    def test_stream_checks_nested_numbers_and_reports_the_bad_line(self):
+        # Free-form payloads still have to be JSON, just as in a saved fixture.
+        encoded = json.dumps(dict(self.env, payload={"rows": [{"x": "TOKEN"}]})).encode()
+
+        def line(value):
+            return encoded.replace(b'"TOKEN"', value) + b"\n"
+
+        good = line(b'1.25') + line(b'"NaN"') + line(b'"Infinity"') + line(b'1e300')
+        result = self.check_stream(good)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"PASS 4 envelopes\n", b""))
+        for token in (b"NaN", b"Infinity", b"-Infinity", b"1e999", b"-1e999",
+                      b'1,"x":2', b'"\xff"', b"[", b"[" * 2000 + b"NaN" + b"]" * 2000):
+            with self.subTest(token=token[:20]):
+                result = self.check_stream(good + line(token) + good)
+                self.assertEqual(result.returncode, 1)
+                message = result.stdout + result.stderr
+                self.assertTrue(message.startswith(b"FAIL line 5:"), message)
+                self.assertEqual(message.count(b"line "), 1)
+                self.assertNotIn(b"PASS", message)
+                self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_empty_stream_never_reports_success(self):
+        result = self.check_stream(b"")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue((result.stdout + result.stderr).startswith(b"FAIL"))
+        self.assertNotIn(b"PASS", result.stdout + result.stderr)
+
     def test_malformed_claims_and_nested_fields(self):
         replay = self.env["replay_handle"]
         for mutation in (

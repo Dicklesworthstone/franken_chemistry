@@ -177,22 +177,27 @@ def check_contract_codes(registered_codes: set[str]) -> list[str]:
     return errs
 
 
-def unique(pairs):
-    if len(dict(pairs)) != len(pairs):
-        raise ValueError("duplicate JSON key")
-    return dict(pairs)
-
-
 def check_lines(lines) -> int:
     registered = load_registered_codes()
     count = 0
     for count, line in enumerate(lines, 1):
-        errs = validate_envelope(json.loads(line, object_pairs_hook=unique), registered)
+        try:
+            text = line.decode("utf-8") if isinstance(line, bytes) else line
+            envelope = fields["parse_json"](text, "input")
+        except (ValueError, RecursionError) as error:
+            # JSONDecodeError's own line count starts over for each record.
+            reason = error.msg if isinstance(error, json.JSONDecodeError) else str(error)
+            print(f"FAIL line {count}: {reason}", file=sys.stderr)
+            return 1
+        errs = validate_envelope(envelope, registered)
         if errs:
             print(f"FAIL line {count}: {errs}")
             return 1
+    if not count:
+        print("FAIL expected at least one envelope", file=sys.stderr)
+        return 1
     print(f"PASS {count} envelopes")
-    return 0 if count else 1
+    return 0
 
 
 def main() -> int:
@@ -255,6 +260,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(check_lines(sys.stdin) if sys.argv[1:] == ["-"] else main())
+        sys.exit(check_lines(sys.stdin.buffer) if sys.argv[1:] == ["-"] else main())
     except (OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"FAIL {error}")
