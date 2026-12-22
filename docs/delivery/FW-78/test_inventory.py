@@ -12,8 +12,8 @@ Validates:
 - Both FW-78.01 planted defects fail loudly:
     1) an entry without an exposure field -> validation error
     2) a property key without a method axis -> validation error
-- Emits one §56.0 JSONL line per entry to docs/delivery/FW-78/log.jsonl when run with --emit-log
-  (or during main() test verification).
+- Emits one §56.0 JSONL line per entry to docs/delivery/FW-78/log.jsonl when run with --emit-log.
+  The tests emit into a scratch file and check that the recorded log matches the inventory.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 import unittest
@@ -422,9 +423,13 @@ class TestFW7801Inventory(unittest.TestCase):
             )
 
     def test_emit_56_0_log_one_line_per_entry_no_worker_hostnames(self) -> None:
-        count = emit_log(self.doc, INVENTORY_PATH, LOG_PATH)
+        # Emit into a scratch file. LOG_PATH is the recorded inventory run that the FW-78.01
+        # closure cites; a test run must not replace it (run `--emit-log` to record a new one).
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = Path(tmp) / "log.jsonl"
+            count = emit_log(self.doc, INVENTORY_PATH, scratch)
+            lines = scratch.read_text(encoding="utf-8").splitlines()
         self.assertEqual(count, len(self.doc["entry"]))
-        lines = LOG_PATH.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), len(self.doc["entry"]))
         required = {
             "run",
@@ -453,6 +458,28 @@ class TestFW7801Inventory(unittest.TestCase):
             self.assertEqual(obj["stage"], "FW-78.01/inventory")
             self.assertEqual(obj["outcome"], "PASS")
 
+    def test_recorded_log_names_each_entry_of_the_committed_inventory_once(self) -> None:
+        rows = [json.loads(line) for line in LOG_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+        inventory_digest = b3_file(INVENTORY_PATH)
+        expected = {
+            entry["entry_id"]: b3_bytes(json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+            for entry in self.doc["entry"]
+        }
+        self.assertEqual(sorted(row["entry_id"] for row in rows), sorted(expected))
+        self.assertEqual(len({row["run"] for row in rows}), 1, "the log must record exactly one run")
+        for row in rows:
+            self.assertNotIn("worker", row)
+            self.assertNotIn("host", row)
+            self.assertEqual(row["fw_bead"], "FW-78.01")
+            self.assertEqual(row["stage"], "FW-78.01/inventory")
+            self.assertEqual(row["outcome"], "PASS")
+            self.assertEqual(row["inputs"]["inventory"], inventory_digest)
+            self.assertEqual(row["inputs"]["entry"], expected[row["entry_id"]])
+
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    if sys.argv[1:] == ["--emit-log"]:
+        with INVENTORY_PATH.open("rb") as fh:
+            print(emit_log(tomllib.load(fh), INVENTORY_PATH, LOG_PATH), "lines written to", LOG_PATH)
+    else:
+        unittest.main(verbosity=2)
