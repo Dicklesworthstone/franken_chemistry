@@ -211,6 +211,23 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
             ),
         ),
         pair(
+            G::G_VV_CG3_11,
+            "formulation-paths",
+            described(
+                "a pphp or NCO conversion that takes the wrong reference or a rounded molar mass",
+                t(
+                    FORMULATION,
+                    "tests/cg3_11_paths.rs",
+                    "cg3_11_planted_wrong_conversions_disagree_with_the_mass_path",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/cg3_11_paths.rs",
+                "cg3_11_honest_every_conversion_path_gives_one_composition_and_index",
+            ),
+        ),
+        pair(
             G::G_VV_CGX_04,
             "molgraph-pd47",
             pd(
@@ -849,6 +866,23 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
             ),
         ),
         pair(
+            G::G_VV_CGO_03,
+            "ciaaw-pack",
+            pd(
+                P::PD_62,
+                t(
+                    VV,
+                    "tests/cgo_03.rs",
+                    "cgo_03_planted_self_signed_ciaaw_record_or_misread_weight_fails",
+                ),
+            ),
+            t(
+                VV,
+                "tests/cgo_03.rs",
+                "cgo_03_honest_ciaaw_pack_matches_a_second_transcription",
+            ),
+        ),
+        pair(
             G::G_VV_CGO_04,
             "pd63-closed-by-loosening",
             pd(
@@ -1403,6 +1437,46 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
             )
         },
         LivenessPair {
+            tol: TolKey::arm(G::G_VV_CG5_01, "crate-level-class"),
+            ..pair(
+                G::G_VV_CG5_01,
+                "crate-level-class-molgraph",
+                described(
+                    "a crate-level single class in place of fchem-molgraph's per-operation rows",
+                    t(
+                        VV,
+                        "tests/g_vv_103.rs",
+                        "cg5_01_map_planted_one_class_for_molgraph_is_rejected",
+                    ),
+                ),
+                t(
+                    VV,
+                    "tests/g_vv_103.rs",
+                    "cg5_01_map_honest_molgraph_rows_pass",
+                ),
+            )
+        },
+        LivenessPair {
+            tol: TolKey::arm(G::G_VV_CG5_01, "crate-level-class"),
+            ..pair(
+                G::G_VV_CG5_01,
+                "crate-level-class-formulation",
+                described(
+                    "a crate-level single class in place of fchem-formulation's per-operation rows",
+                    t(
+                        VV,
+                        "tests/g_vv_103.rs",
+                        "cg5_01_map_planted_one_class_for_formulation_is_rejected",
+                    ),
+                ),
+                t(
+                    VV,
+                    "tests/g_vv_103.rs",
+                    "cg5_01_map_honest_formulation_rows_pass",
+                ),
+            )
+        },
+        LivenessPair {
             tol: TolKey::arm(G::G_VV_CG5_01, "pd483-interval-exact-value"),
             ..pair(
                 G::G_VV_CG5_01,
@@ -1816,6 +1890,42 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 XT,
                 "tests/g_sub_liveness.rs",
                 "g_sub_02_honest_workspaces_hold_one_approved_asupersync_id",
+            ),
+        ),
+        // BD-041.09: G-DATA-15 (§31.5, §31.6), fchem-formulation's tests/g_data_15.rs. Registered for BD-075.13: three
+        // claim rows carry this gate, and only a registered pair can earn them a receipt.
+        pair(
+            G::G_DATA_15,
+            "coating",
+            described(
+                "a recipe whose index drops its water, one that treats pphp as a simplex and one with f64 sums",
+                t(
+                    FORMULATION,
+                    "tests/g_data_15.rs",
+                    "the_three_planted_recipes_are_refused",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/g_data_15.rs",
+                "section_31_5_reproduces_bit_identically",
+            ),
+        ),
+        pair(
+            G::G_DATA_15,
+            "foam",
+            described(
+                "a recipe whose index drops its water, one that treats pphp as a simplex and one with f64 sums",
+                t(
+                    FORMULATION,
+                    "tests/g_data_15.rs",
+                    "the_three_planted_recipes_are_refused",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/g_data_15.rs",
+                "section_31_6_reproduces_bit_identically",
             ),
         ),
         // BD-551.05: G-ID-92's three arms (§13.5, §50.1), fchem-admit's tests/g_id_92.rs.
