@@ -1,5 +1,7 @@
 """Balanced assignment, randomization and power checks without drawing nitrogen trajectories."""
 
+import hashlib
+import json
 import math
 import sys
 import unittest
@@ -23,6 +25,38 @@ class Balanced(unittest.TestCase):
             for malformed in (b"{", b'{"seed":1,"seed":2}', b'{"seed":NaN}', metadata[:6]):
                 self.assertRaises((ValueError, DomainError), plan.archived_seeds, filename, malformed)
         self.assertRaises(ValueError, plan.archived_seeds, "run.json", metadata)
+
+    def test_original_inventory_stays_fixed_and_later_seeds_remain_visible(self):
+        original, current = plan.scan_exposures()
+        data = json.dumps(sorted(original), separators=(",", ":")).encode()
+        self.assertEqual(
+            hashlib.sha256(data).hexdigest(),
+            "b22c387195771d1ec5ccfb23f59d4e529e336ce4ec04543a8c463c99eecad67a",
+        )
+        self.assertEqual(len(original), 4119)
+        self.assertTrue(original <= current)
+        self.assertIn(554670, current - original)
+        self.assertTrue(current.isdisjoint(plan.SEEDS))
+
+    def test_later_reuse_and_equal_count_substitutions_are_refused(self):
+        folder = Path(__file__).resolve().parent / "diagnostics"
+        records = {name: (folder / name).read_bytes() for name in plan.ORIGINAL}
+        original, baseline = plan.exposure_sets(records.items())
+        self.assertEqual(original, baseline)
+        extra = {**records, ".later.json": b'[{"seed":554670}]'}
+        self.assertEqual(plan.exposure_sets(extra.items()), (original, original | {554670}))
+        for seed in (*plan.SEEDS, True, 1.0, None, "17", [], {}):
+            blob = json.dumps({"jobs": [{"seed": seed}]}).encode()
+            with self.subTest(seed=seed):
+                self.assertRaises(DomainError, plan.exposure_sets, [("later.json", blob), *records.items()])
+        self.assertRaises(DomainError, plan.exposure_sets, [*records.items(), ("allocation.json", b"{}")])
+        # A duplicate source can disappear without changing the set of seeds.
+        removed = records.pop("bridge-score.json")
+        kept = set().union(*(plan.archived_seeds(k, v) for k, v in records.items()))
+        self.assertEqual(kept, original)
+        self.assertRaises(DomainError, plan.exposure_sets, records.items())
+        changed = {**records, "bridge-score.json": removed + b" "}
+        self.assertRaises(DomainError, plan.exposure_sets, changed.items())
 
     def test_design_excludes_exposures_and_never_extends_the_run(self):
         row = plan.design()

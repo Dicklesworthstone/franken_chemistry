@@ -29,6 +29,16 @@ class PhaseDiscovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing phase"):
             suite.phase_files(suite.ROOT / "planning/tools")
 
+    def test_foam_solver_and_decisions_are_discovered_together(self):
+        paths = suite.foam_files(suite.FOAM)
+        self.assertEqual(paths, sorted(set(suite.FOAM.glob("test_*.py"))))
+        self.assertIn(suite.FOAM / "test_accuracy.py", paths)
+        self.assertIn(suite.FOAM / "test_decision.py", paths)
+        self.assertIn(suite.FOAM / "test_neighbour.py", paths)
+        self.assertIn(suite.FOAM / "test_replay.py", paths)
+        with self.assertRaisesRegex(ValueError, "missing foam tests"):
+            suite.foam_files(suite.PHASE)
+
 
 class LocalReplays(unittest.TestCase):
     def setUp(self):
@@ -109,16 +119,44 @@ class LocalReplays(unittest.TestCase):
         summary = {"colour": "Estimated", "admitted": False, "grants": [], "matched_book_rows": 3,
                    "independently_identified_lots": 0}
         for name in ("clearing-order", "clearing-offsets", "clearing-exchange", "clearing-reciprocity",
-                     "clearing-stability", "clearing-heat-panel", "density-pressure"):
+                     "clearing-stability", "clearing-heat-panel", "density-pressure",
+                     "acid-lineage", "acid-endpoints", "acid-heat", "acid-comparison", "acid-calorimetry",
+                     "acid-contrast", "acid-crystal"):
             self.assertIn("recorded replay", suite.check_output(name, json.dumps(summary).encode()))
         self.assertIn("recorded replay", suite.check_output("acid-sources", json.dumps(summary).encode()))
         summary["independently_identified_lots"] = 1
         self.assertIn("no independently identified", suite.check_output("acid-sources", json.dumps(summary).encode()))
 
+    def test_c22_malformed_reference_returns_a_typed_refusal(self):
+        # The original forecast parser expects a mapping. A valid JSON scalar must never reach it.
+        for name in ("j.fluid.2019.05.020.json", "j.fluid.2014.01.004.json"):
+            with (self.workspace / "quarantine" / name).open("xb") as stream:
+                stream.write(b"null")
+        result = subprocess.run([sys.executable, "-IB", "-Werror", suite.REPLAYS["acid-lineage"]],
+                                cwd=self.workspace, capture_output=True, timeout=15, check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stderr, b"")
+        self.assertNotIn(str(self.workspace).encode(), result.stdout)
+        report = suite.read_report(result.stdout)
+        self.assertEqual(report["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertTrue(report["fix"])
+        self.assertIs(report["admitted"], False)
+        self.assertEqual(report["grants"], [])
+
+    def test_acid_replays_cannot_grant_or_promote_evidence(self):
+        summary = {"colour": "Estimated", "admitted": False, "grants": []}
+        for name in ("acid-lineage", "acid-endpoints", "acid-heat", "acid-comparison", "acid-calorimetry",
+                     "acid-contrast", "acid-crystal"):
+            for change in ({"colour": "Verified"}, {"admitted": True}, {"grants": ["unearned"]}):
+                with self.subTest(name=name, change=change):
+                    self.assertIn("exceeded", suite.check_output(name, json.dumps(summary | change).encode()))
+
     def test_missing_sources_fail_separately_without_disclosing_paths(self):
         log = StringIO()
         selected = {key: self.workspace for key in
-                    ("crystal", "acid-sources", "contact", "diacid", "triester", "triester-hold",
+                    ("crystal", "acid-sources", "acid-lineage", "acid-endpoints", "acid-heat",
+                     "acid-comparison", "acid-calorimetry",
+                     "acid-contrast", "acid-crystal", "contact", "diacid", "triester", "triester-hold",
                      "triester-readout", "triester-assay", "alcohol", "alcohol-stability", "alcohol-forms",
                      "alcohol-groups", "alcohol-events", "alcohol-branches", "alcohol-transfer", "lattice-transfer",
                      "pressure-transfer", "pressure-missing", "pressure-branches", "pressure-joint",

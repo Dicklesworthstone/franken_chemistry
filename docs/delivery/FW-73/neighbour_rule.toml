@@ -1,0 +1,98 @@
+schema = "fchem.neighbour.v1"
+bead = "FW-73.02"
+colour = "Estimated"
+admitted = false
+grants = []
+operation = "Compare melting temperatures near ambient pressure using measured homologues"
+element = "Straight saturated chains only. The acid carbon counts toward n."
+exclusions = ["fusion heat", "polymorph", "supercooling", "crystallization time", "specific lot or DSC endpoint"]
+assumption = "The alkane limit and offset are empirical hypotheses for polar chains."
+exposed_sha256 = "861b2cbde5d198a67d02886d156d880450cda6317760df185dcba7880d8aaea5"
+exposure_scope = "CRYSTAL and TRANSFER, including calibration compounds and partners. Absence cannot establish blindness."
+
+[domain]
+carbon = [6, 24]
+acid = "supported even only, canonical suffix (=O)O"
+alcohol = "supported even, exploratory odd, canonical suffix O"
+alkane = "exploratory even and odd, no suffix"
+reference_K = [150, 400]
+reference_error_K = 0.5
+near_distance_max = 6
+far_distance_max = 8
+pair_span_max = 4
+eligibility = "Same family and parity. Reject odd acids. Reject a target supplied as an explicit reference."
+selection = "Withhold the target by identity before selecting from a library. Never use its temperature."
+order = "Order a pair by (distance, carbon). Minimize (far distance, near distance, first carbon, second carbon)."
+fallback = "An explicit singleton uses the offset rule. Never replace a missing or invalid pair with one reference."
+
+[model]
+limit_K = 414.3
+offset = 5
+one = "L - (L - Ti) * (i + offset) / (n + offset)"
+two = "For i < j, g = ((j-n)/(L-Ti) + (n-i)/(L-Tj)) / (j-i). Local = L - 1/g."
+weight = "(j-i) / (abs(n-i) + abs(n-j))"
+estimate = "Inside the bracket use Local. Outside use One(nearest) + weight * (Local - One(nearest))."
+uncertainty = "Check both ends of each independent +/- reference_error_K interval. This covers input stress only."
+refuse = "Reject Tj-Ti <= max(1 K, 2 * reference_error_K), g <= 0 or any stressed or nominal prediction outside 150-400 K."
+domain_code = "FCHEM-RUNG-OUT-OF-DOMAIN"
+rights_code = "FCHEM-DATA-RIGHTS-PURPOSE"
+
+[scoring]
+aggregation = "Median of all unflagged Bradley values per structure after adding 273.15 to degrees Celsius."
+webbook = "Use the published fusion average if available, otherwise the median of listed fusion temperatures."
+error = "Mean absolute error, one vote per target, no omissions. Count absolute errors <= 3 K before rounding."
+tolerance_K = 0.01
+within_K = 3
+role = "Exposed historical comparisons. No training or scientific admission."
+
+[sources.bradley]
+doi = "10.6084/m9.figshare.1031637.v2"
+sha256 = "e8a66818609bbad6b9a67844cd98cf5d18098724b9f5fd8e0413aaf97775aa12"
+file = "BradleyMeltingPointDataset.xlsx"
+scope = "FW-73.02-offline"
+register = "data/chemreg/source-register.toml"
+source_rights = "b3:d125e538fd20cb0238a84fafa759c2a16b0dc598d092c3d2922ed6477e4476f6"
+file_rights = "b3:adccf72e98e8b0c1926f62e499042f6a9d13d76abf37174c4dbc9d2aaaad9e3e"
+score_rights = "b3:f98c397dab4eacff22c54236e7b59a44c668dd2532783c3beec8e4c579191ead"
+
+[sources.thermoml]
+doi = ["10.1016/j.fluid.2019.05.020", "10.1016/j.fluid.2014.01.004"]
+sha256 = ["0d48cbf7064f4236bf80bad4698138623b1599e3ae1e69cc87e0e73b354b5398", "55c5a0d153dbbf519ece1896bfbeaa83c21803cf5775ee4d07d26a093dcd54ec"]
+members = ["2019 compound numbers 2 through 9", "2014 compound numbers 5 and 6"]
+withheld = "No release-specific ThermoML grants. OPEN-OWN-13(f) and OPEN-DATA-90."
+
+[sources.webbook]
+locator = "https://webbook.nist.gov/chemistry/"
+release = "NIST Standard Reference Database 69"
+withheld = "Unknown basis and no grants in data/chemreg/rights/nist-srd.toml."
+
+[panels.even_bradley]
+families = ["acid", "alcohol"]
+references = [10, 12, 14, 16, 18]
+targets = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24]
+reference_source = "thermoml"
+target_source = "bradley"
+selection = "Withhold one structure across all papers. Re-select both neighbours for each target."
+count = 20
+mae_K = 1.45
+within = 18
+misses = ["acid C6", "acid C22"]
+
+[panels.alkane_bradley]
+families = ["alkane"]
+references = [8, 9, 12, 13, 16, 17, 20, 21]
+targets = [6, 7, 10, 11, 14, 15, 18, 19, 22, 23, 24]
+reference_source = "bradley"
+target_source = "bradley"
+selection = "Withhold all eleven targets together. Use the same eight references at both scoring sources."
+count = 11
+mae_K = 0.78
+within = 11
+
+[panels.alkane_webbook]
+design = "alkane_bradley"
+reference_source = "bradley"
+target_source = "webbook"
+count = 11
+mae_K = 0.63
+within = 11

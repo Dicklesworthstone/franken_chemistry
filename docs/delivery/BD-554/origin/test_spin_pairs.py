@@ -52,6 +52,23 @@ class Operator(unittest.TestCase):
             rtol=0,
         )
 
+    def test_labelled_spectators_and_crossed_indices(self):
+        # Different determinants in the two populations expose a swapped spectator
+        # index. Separate one- and two-body tests also cover the one-pair n=2 case.
+        for n in (2, 3, 5, 8):
+            h, v, x = reference.example(n)
+            m = n * (n - 1) // 2
+            a = x.reshape(m, m)
+            unit = np.zeros_like(a)
+            unit[0, -1] = 1.0
+            for one, two, c in ((h, 0 * v, a.T), (0 * h, v, unit), (h, v, a[::-1])):
+                with self.subTest(n=n, shape=c.strides):
+                    saved = c.copy()
+                    expected = reference.product_action(one, two, c).reshape(c.shape)
+                    actual = spin_pairs.labelled(one, two, c)
+                    np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=0)
+                    np.testing.assert_array_equal(c, saved)
+
 
 def synthetic():
     from pyscf import fci

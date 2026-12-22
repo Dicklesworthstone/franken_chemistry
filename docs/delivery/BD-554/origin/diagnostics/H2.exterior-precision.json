@@ -1,0 +1,232 @@
+{
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "schema": "fchem.h2.exterior-precision.v1",
+  "numerical_only": true,
+  "post_reveal": true,
+  "writes_to_chemdb": false,
+  "dry_only": true,
+  "executed": false,
+  "sources": {
+    "H2.exterior-lock.json": "9b7906890b838e3c9d9438e342b6edfc343e75ffaaa8b1221d20b3a1fd2af84a",
+    "H2.exterior.json": "548015667346c13ead081b61697ed96a15e6aeabca589ba5a112a15a2c481e92",
+    "H2.exterior-score.json": "16c4f7aae3d8512f6a9773c1d6559eabe88b1d937cf6edcf431221c8420d5f0c",
+    "H2.exterior-gas.json": "596458207c673e16ff587675565c462f672d8fa35ca95df8b60a94ee64d7b3ea",
+    "H2.exterior-inputs.json": "b3bc6375171a9dd9653e23a25eaf3fe6439a75252129231747e256188e725bed"
+  },
+  "scope": "Conditional precision and feasibility only. No additional energy observations or revised verdict.",
+  "original_forecast_passed": false,
+  "leverage": {
+    "unit": "K A^6",
+    "target_A": 6.7,
+    "assumed_repeat_threshold_K": 2e-05,
+    "unchanged_centers": true,
+    "scenarios": [
+      {
+        "repeat_poses": [],
+        "low": -50.59862083845236,
+        "high": -25.66331070722599,
+        "below_limit": false,
+        "margin_to_cutoff": -4.336689292774011
+      },
+      {
+        "repeat_poses": [
+          2
+        ],
+        "low": -46.900483805934314,
+        "high": -29.361447739744037,
+        "below_limit": false,
+        "margin_to_cutoff": -0.6385522602559632
+      },
+      {
+        "repeat_poses": [
+          5
+        ],
+        "low": -46.653441225748544,
+        "high": -29.608490319929807,
+        "below_limit": false,
+        "margin_to_cutoff": -0.39150968007019316
+      },
+      {
+        "repeat_poses": [
+          8
+        ],
+        "low": -49.54643956179642,
+        "high": -26.715491983881932,
+        "below_limit": false,
+        "margin_to_cutoff": -3.2845080161180675
+      },
+      {
+        "repeat_poses": [
+          2,
+          5
+        ],
+        "low": -42.955304193230496,
+        "high": -33.306627352447855,
+        "below_limit": true,
+        "margin_to_cutoff": 3.3066273524478547
+      },
+      {
+        "repeat_poses": [
+          2,
+          8
+        ],
+        "low": -45.84830252927837,
+        "high": -30.41362901639998,
+        "below_limit": true,
+        "margin_to_cutoff": 0.4136290163999803
+      },
+      {
+        "repeat_poses": [
+          5,
+          8
+        ],
+        "low": -45.6012599490926,
+        "high": -30.66067159658575,
+        "below_limit": true,
+        "margin_to_cutoff": 0.6606715965857504
+      },
+      {
+        "repeat_poses": [
+          2,
+          5,
+          8
+        ],
+        "low": -41.90312291657455,
+        "high": -34.3588086291038,
+        "below_limit": true,
+        "margin_to_cutoff": 4.358808629103798
+      }
+    ],
+    "tests": {
+      "pose_5_most_leverage": true,
+      "single_insufficient": true,
+      "poses_2_and_5_sufficient": true
+    }
+  },
+  "budget": {
+    "seed": 554670,
+    "draws": 10000,
+    "method": "Independent whole-pair resampling by profile, nearest rank, includes startup and dispatch reserve.",
+    "observations": {
+      "main": 39,
+      "tight": 7
+    },
+    "pairs": {
+      "main": 21,
+      "tight": 9
+    },
+    "jobs": 60,
+    "fragments": 180,
+    "observed_overhead_s": 0.011080169962951913,
+    "startup_s": 20.0,
+    "dispatch_reserve_s": 100.0,
+    "quantiles_s": {
+      "p10": 1349.7264442860323,
+      "p50": 1360.588460374056,
+      "p90": 1371.9370935009647
+    },
+    "observed_max_stress_s": 1455.262668899668,
+    "proposed_limit_s": 1600.0,
+    "remaining_at_stress_s": 144.73733110033209,
+    "observed_peak_MiB": 10846.515625,
+    "limit_MiB": 13000,
+    "workers": 1,
+    "blas_threads": 5,
+    "fits_observed_stress": true
+  },
+  "proposed": {
+    "estimator": "Paired counterpoise D, same geometry, bases and electronic settings as the exterior lock.",
+    "previously_exposed": {
+      "r_A": 4.55,
+      "poses": [
+        2,
+        5,
+        8
+      ]
+    },
+    "well_A": 3.64,
+    "tail_A": 7.7,
+    "predictions": [
+      {
+        "pose": 1,
+        "well_K": -0.10917880822860959,
+        "linear_well_K": -0.13072315382266803,
+        "tail_K": -0.000848727498389862
+      },
+      {
+        "pose": 2,
+        "well_K": -0.1170862530475189,
+        "linear_well_K": -0.14020477094240386,
+        "tail_K": -0.0009038348452869349
+      },
+      {
+        "pose": 3,
+        "well_K": -0.10522691353616845,
+        "linear_well_K": -0.1267367064318567,
+        "tail_K": -0.0008818524833477281
+      },
+      {
+        "pose": 4,
+        "well_K": -0.0675656097302349,
+        "linear_well_K": -0.08466652023396468,
+        "tail_K": -0.00036529246410447634
+      },
+      {
+        "pose": 5,
+        "well_K": -0.06698202922984046,
+        "linear_well_K": -0.08416785080612851,
+        "tail_K": -0.00040565809229453355
+      },
+      {
+        "pose": 6,
+        "well_K": -0.06169993034265259,
+        "linear_well_K": -0.07800977002394746,
+        "tail_K": -0.0004330734700751866
+      },
+      {
+        "pose": 7,
+        "well_K": -0.011910623379223505,
+        "linear_well_K": -0.02277149804134647,
+        "tail_K": 3.1478309440196475e-05
+      },
+      {
+        "pose": 8,
+        "well_K": -0.009608840399751545,
+        "linear_well_K": -0.019595447219328918,
+        "tail_K": -3.143829209982054e-05
+      },
+      {
+        "pose": 9,
+        "well_K": -0.00663666929211902,
+        "linear_well_K": -0.015559444159328296,
+        "tail_K": -9.361081456018198e-05
+      }
+    ],
+    "tighter_poses_at_each_distance": [
+      2,
+      5,
+      8
+    ],
+    "limits": {
+      "repeat_K": 0.002,
+      "replay_K": 0.002,
+      "ghost_K": 0.001,
+      "residual_factor": 1.05,
+      "noise_floor_K": 2e-05,
+      "old_noise_K": 0.001,
+      "mae_K_A6": 45,
+      "max_K_A6": 100,
+      "mean_K_A6": 30,
+      "fraction_of_zero_mae": 0.5,
+      "quadrature_cm3_mol": 1e-09
+    },
+    "rules": [
+      "Exclude the 4.55 A repeats from prediction scoring. Report center changes and consistency with the old 1 mK scale. Never revise the original score.",
+      "Retain all controls and sign rules in the exterior lock, including rotated and exchanged pairs. Withhold all scores for a partial schedule or failed control.",
+      "Require both new nine-pose groups to meet all five original criteria vs zero. Also require strictly lower well MAE than the direct linear estimate.",
+      "Stop after all 60 jobs or at resource refusal. A retry consumes prior time. No chained execution and no use in a gas or phase forecast."
+    ]
+  }
+}

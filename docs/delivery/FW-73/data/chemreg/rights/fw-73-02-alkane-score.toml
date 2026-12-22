@@ -1,0 +1,43 @@
+id = "b3:f98c397dab4eacff22c54236e7b59a44c668dd2532783c3beec8e4c579191ead"
+schema = "fchem.rights-record.v1"
+subject_kind = "derived"
+subject_id = "fw-73-02-alkane-score"
+basis_kind = "licence"
+basis_primary = "CC0-1.0"
+basis_secondary = "b3:b7a6a1ef44aa3647db780392b4fa023c613fd9fa482678bb7a729e5fe385ca00"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Jean-Claude Bradley, Antony Williams and Andrew Lang. Jean-Claude Bradley Open Melting Point Dataset, version 2 (CC0 1.0)."
+attribution_url = "https://doi.org/10.6084/m9.figshare.1031637.v2"
+inherits_from = ["b3:adccf72e98e8b0c1926f62e499042f6a9d13d76abf37174c4dbc9d2aaaad9e3e"]
+evidence = ["b3:e5a96477fb62913834aabcdec9e02ab1e6c5aae60286a3095470f0a796a5fceb", "b3:530ff6c0a3ef1fb1fda88558ea8232b7355b1fe66282d5e54deaccfc129727db", "b3:b7a6a1ef44aa3647db780392b4fa023c613fd9fa482678bb7a729e5fe385ca00", "b3:72946495e06b9495a225f358d5bd666d2f90cc748132bcf5ae438603b64ace39"]
+rationale = "The alkane replay aggregates inherit the intersection of the workbook permissions. For internal comparison only. Retain the authors and the version DOI."
+signed_by = ["Codex PurpleJay (metadata, 2026-12-22 UTC)", "Codex explore_curator (metadata, 2026-12-22 UTC)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]

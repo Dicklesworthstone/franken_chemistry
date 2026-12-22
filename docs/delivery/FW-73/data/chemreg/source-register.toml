@@ -1,0 +1,45 @@
+# FW-73.02 research root. The production registry and seal do not include this release.
+schema = "fchem.source-register.v1"
+hash_algorithm = "BLAKE3"
+default_tier = "T-QUARANTINE"
+
+[[source]]
+id = "bradley-v2"
+name = "Jean-Claude Bradley Open Melting Point Dataset, version 2"
+locator = "https://doi.org/10.6084/m9.figshare.1031637.v2"
+pin = "BradleyMeltingPointDataset.xlsx, Figshare file 1503990, 2225265 bytes"
+sha256 = "e8a66818609bbad6b9a67844cd98cf5d18098724b9f5fd8e0413aaf97775aa12"
+observables = ["Melting temperatures and exclusion flags"]
+proposed_tier = "T-QUARANTINE"
+licence = "CC0-1.0"
+evidence_url = "https://api.datacite.org/dois/10.6084/m9.figshare.1031637.v2"
+evidence_file = "datacite-v2.json"
+evidence_blake3 = "e5a96477fb62913834aabcdec9e02ab1e6c5aae60286a3095470f0a796a5fceb"
+evidence_says = "The version DOI and DataCite rightsList specify CC0. The file API identifies the workbook but its licence fields are null."
+date_read = "2026-12-22"
+file_metadata_url = "https://api.figshare.com/v2/articles/1031637/versions/2"
+file_metadata_blake3 = "530ff6c0a3ef1fb1fda88558ea8232b7355b1fe66282d5e54deaccfc129727db"
+terms_url = "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+terms_blake3 = "b7a6a1ef44aa3647db780392b4fa023c613fd9fa482678bb7a729e5fe385ca00"
+open_items = ["Previously held offline copy only. No service access, third-party rights determination or redistribution."]
+
+# Same four hard exclusions as the suite register.
+[[rejected]]
+name = "PoLyInfo"
+reason = "Terms forbid redistribution and bulk acquisition"
+cite = "C138, C139"
+
+[[rejected]]
+name = "MatWeb"
+reason = "Commercial database with no redistribution"
+cite = "B5"
+
+[[rejected]]
+name = "CAMPUS"
+reason = "Commercial database with no redistribution"
+cite = "B5"
+
+[[rejected]]
+name = "UL Prospector"
+reason = "Commercial database with no redistribution"
+cite = "B5"

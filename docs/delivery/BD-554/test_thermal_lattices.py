@@ -1,4 +1,5 @@
 """Check binary solid solutions against chemical potentials, including split wells."""
+from decimal import Decimal, localcontext
 from itertools import product
 import json
 from math import exp, inf, log, nextafter, sqrt
@@ -26,6 +27,42 @@ def contacts(point):
 
 
 class Lattices(unittest.TestCase):
+    def test_dilute_support_below_pure_endpoints(self):
+        # Minimize in composition, independently of the solver's log-odds equation.
+        # For nonnegative bias the favored minimum is in [0, 1/2].
+        for chi, bias in [(0, 40), (1, 40), (40, 0), (40, 3), (-10, 50), (3, 0), (0, 30)]:
+            with self.subTest(chi=chi, bias=bias), localcontext() as ctx:
+                ctx.prec = 80
+                lo, hi = Decimal(0), Decimal(".5")
+                for _ in range(220):
+                    x = (lo+hi)/2
+                    if (x/(1-x)).ln() + chi*(1-2*x) + bias < 0:
+                        lo = x
+                    else:
+                        hi = x
+                expected = x*x.ln() + (1-x)*(1-x).ln() + chi*x*(1-x) + bias*x
+                self.assertLess(expected, 0)
+                for a, b in [(bias, 0), (0, bias)]:
+                    value = regular.Phase(1, chi, a, b).support(0)[0]
+                    self.assertLess(value, 0)
+                    self.assertAlmostEqual(value/float(expected), 1, places=12)
+
+    def test_a_larger_solid_penalty_cannot_displace_the_lower_one(self):
+        # Same pure functions for both lattices. At any interior crystal
+        # composition y, raising omega raises G by delta_omega * y * (1-y).
+        for h, omega, x in [(12000, 25000, .1), (50000, 10000, .001), (50000, 30000, .5)]:
+            a = pure()
+            a["liquid"] = branch(h/3, h)
+            a["crystals"]["beta"] = branch(0, 0)
+            for lower, higher in [("alpha", "beta"), ("beta", "alpha")]:
+                with self.subTest(h=h, omega=omega, lower=lower):
+                    cmd = command(a, a, [x, 1-x], omega)
+                    cmd["inputs"]["solid_interaction_J_mol"] = {
+                        lower: [omega]*2, higher: [omega*(1+1e-12)]*2}
+                    for point in thermal.estimate(cmd)["points"]:
+                        self.assertIn(lower, point["possible_lattices"])
+                        self.assertIn(lower, [r["lattice"] for r in point["solid_compositions"]])
+
     def test_ideal_limit_and_dilution(self):
         xs = [0, 1e-40, .1, .5, .9, 1]
         cmd = request(pure(), pure(2000), xs)

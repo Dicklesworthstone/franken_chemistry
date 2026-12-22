@@ -49,6 +49,9 @@ now test the molecular interaction and the fluid approximation separately. Both 
 · [Direct 92-orbital test](#does-the-correction-survive-in-92-orbitals)
 · [Two new distances](#can-three-tilt-pairs-predict-the-other-twists)
 · [What the five distances miss](#how-much-of-the-gas-change-lies-outside-the-test)
+· [Eight hydrogen distances](#what-did-the-expanded-hydrogen-grid-change)
+· [Quantum paths across distance bands](#does-motion-change-which-distances-matter)
+· [Choosing the next hydrogen distance](#where-could-one-new-distance-distinguish-the-curves)
 · [Whole-molecule exchange](#can-exchange-of-whole-molecules-explain-the-discrepancy)
 
 ## Can pressure determine the coexistence temperature?
@@ -764,11 +767,16 @@ and randomize assignment before sampling (fc-bd-001-1lfb4). The original verdict
 **Unlikely at this budget.** The [proposed experiment](allocation.py) keeps the same number
 of streams (twelve), 100,000 warmup sweeps, 28 production blocks, physical inputs and coverage checks as
 the longer warmup run. We drew twelve distinct candidate seeds from the operating system,
-six odd and six even, excluding all 4,119 archived seed values. An independent uniform draw
+six odd and six even, excluding all 4,119 seed values archived at the time. An independent uniform draw
 selected assignment 332, counting from zero. Three of the six in each group start at 140,
 the other three at 10. The [schedule and power calculation](diagnostics/allocation.json)
 cost two waves of six workers, with a ceiling of 3,200 seconds including a full replay.
 **We did not run these trajectories.**
+
+The replay checks the names and bytes of the 21 seed-bearing sources in
+`59ab783d32a315dcb17f308f17ebaf42d21eb7c3`. It also scans every later diagnostic for
+reuse of any of the twelve proposed seeds. For example, the hydrogen timing simulation
+added seed 554670. It is checked for collisions and leaves the historical count unchanged.
 
 The forecast is zero liquid-start minus vapor-start difference for each outcome below.
 Repeat each comparison for the within-stream change from early to late. Weight both parity
@@ -3374,11 +3382,1094 @@ even doubled limits miss 18 of 36 core and 9 of 99 outer grid values.
 That test concerns pointwise energies. It cannot establish a violation
 of the integrated limits for D.
 
-The next useful calculation samples the missing 4.55–7.70 Å range,
-starting at 5.10 and 6.70 Å, with a check near 2.40 Å for the warmer gas.
-It needs its own forecast and numerical noise controls for small differences.
-Neither the present calculation nor the two successful angular tests justify
-a revised quantum gas or phase prediction.
+This identified 5.10 and 6.70 Å as useful tests of the tail, with a check
+near 2.40 Å for the warmer gas. The following study uses its own forecast
+and numerical controls for those small differences.
+
+## What did the expanded hydrogen grid change?
+
+**Estimated.** The energy forecast **missed**. Four of five distance
+groups passed every check. At 6.70 Å, the extra attraction was smaller
+than predicted. A separate prediction about where the gas changes most
+**passed**. At 100 K the newly sampled tail matters more than the inner
+flank. At 400 K the order reverses. Both results concern a rigid hydrogen
+pair and a finite range of separations.
+
+### What was new?
+
+The [forecast](diagnostics/H2.exterior-lock.json) was recorded in Beads #2081 before
+the [new calculation](exterior.py). Its SHA-256 starts with `9b7906890b83`.
+The 26-distance double-zeta (DZ, 36 spatial orbitals) comparison, the earlier
+33 triple-zeta (TZ, 92 spatial orbitals) points, and the two experimental
+comparisons were already visible. The targets were new **paired numerical
+differences** on an already studied molecule.
+
+For each method and basis, subtract the two isolated-molecule energies in
+the full dimer basis from the dimer energy. For a given orientation and
+distance let δ be this counterpoise-corrected full CI interaction minus the
+corresponding conventional CCSD(T) interaction. The target D = δ(TZ) − δ(DZ)
+asks how much the full CI correction changes with the basis. D alone cannot
+convert a DZ interaction into a TZ interaction.
+
+We computed all nine orientations at 5.10, 6.70 and 2.40 Å. At 2.70 and 4.55 Å
+we computed the six missing twists per distance. Together with the old points,
+this makes 72 distinct positions, nine at each of eight distances. The three
+known right-angle pivots at each old edge count in the full angular mean.
+They never count as new predictions.
+
+For a pose i let j be its 90° pivot at the same two tilts, e the nearest old
+boundary, and m = 3.32 Å. The fixed rule predicted
+
+```text
+D_pred(i,r) = [e⁶ D(j,e) + m⁶ (D(i,m) − D(j,m))] / r⁶ .
+```
+
+The [score](diagnostics/H2.exterior-score.json) compares against predicting
+zero. Each group had to halve the zero predictor's mean absolute error (MAE).
+After multiplication by r⁶, the limits in K·Å⁶ were 45 for MAE, 100 for
+worst absolute error and 30 for absolute error of the nine-pose weighted
+mean. The mean had to be negative after allowing for numerical sensitivity.
+**Every group had to pass every check.** This is a test of the prediction,
+separate from whether the direct calculations were usable.
+
+| Distance (Å) | New poses | MAE (K) | Zero MAE (K) | Scaled MAE | Scaled maximum | Scaled signed mean error | Result |
+|---:|---:|---:|---:|---:|---:|---:|:---|
+| 2.40 | 9 | 0.061162 | 1.102252 | 11.688 | 30.854 | −14.231 | Pass |
+| 2.70 | 6 | 0.011560 | 0.574312 | 4.479 | 12.365 | +3.087 | Pass |
+| 4.55 | 6 | 0.000498 | 0.013409 | 4.423 | 10.080 | +0.757 | Pass |
+| 5.10 | 9 | 0.000534 | 0.006606 | 9.390 | 24.770 | −5.209 | Pass |
+| 6.70 | 9 | 0.000397 | 0.001023 | 35.933 | 58.852 | **−38.131** | **Miss** |
+
+The scaled columns are in K·Å⁶. The signed error is forecast minus direct
+calculation. Every angular mean was negative. At 6.70 Å the predicted
+mean was −0.00171027 K. The calculation gave −0.00128874 K. Scaling their
+difference puts the magnitude 8.131 K·Å⁶ above the limit. A small error
+in kelvin matters here because a shell at large separation occupies
+more volume. The sixth-power factor tests the assumed energy scaling.
+The volume element in the gas integral grows only as r².
+
+### What can be resolved numerically?
+
+The [fragment ledger](diagnostics/H2.exterior.json) contains 39 matched pairs of
+basis calculations plus seven tighter paired checks with the molecules exchanged
+and the Cartesian axes cycled. Those repeats cover all three right-angle tilt
+pairs at 5.10 and 6.70 Å and pose 5 at 2.40 Å. Each of 92 jobs includes both
+ghost-monomer calculations and the dimer. The [reader](triple_check.py)
+checks the residuals, agreement between the two-electron solutions, equal-tilt
+symmetry, recovery of the older DZ grid and the largest discrepancy over
+**all** repeats. A bad early repeat can no longer be hidden by a later one.
+
+The largest residual divided by its tolerance was 0.98601. The largest
+monomer and symmetry differences were 1.4242 and 0.2284 µK. Recovering
+the earlier DZ interactions gave a maximum discrepancy of 0.00071670 K.
+The largest change among the repeated interaction energies was 3.2558 µK.
+The largest change in the paired difference D was 0.3591 µK. All five
+numerical controls passed.
+
+The single run used one worker and five BLAS threads. The solver recorded
+1,862.51 seconds with a further 20 seconds charged against its 3,100 second
+budget. Sampled peak memory was 10,846.52 MiB against a limit of 13,000 MiB.
+These are cooperative and sampled checks. No OS hard-limit claim is made.
+
+For each new D the [scorer](exterior_check.py) takes the largest of 20 µK,
+twice the largest change in D on a paired repeat, and eight times the larger
+of the two monomer and symmetry discrepancies. The 33 old values retain
+a separate 1 mK sensitivity. Equality with a threshold leaves the sign
+unresolved. The raw signed estimate remains in the record. These are
+empirical numerical checks. They cannot bound the error in the physics.
+
+The 20 µK floor determined all 39 new sign tests. Of these, 36 were
+negative and three positive. The positives were poses 7 and 9 at 4.55 Å
+and pose 7 at 6.70 Å. The **old** 4.55 Å pivot at pose 8 is +0.00047067 K.
+Its sign remains unresolved at the original 1 mK scale.
+
+After scoring we asked in #2090 whether the older inputs could explain
+the 6.70 Å miss. The [input calculation](exterior_inputs.py) collects
+the coefficients of each shared pivot before taking absolute values.
+It also cancels the terms of the three already known poses when they
+appear on both sides of an angular comparison. At 6.70 Å the old and
+new inputs contribute ±10.658 and ±1.809 K·Å⁶ to the signed mean error.
+The [resulting range](diagnostics/H2.exterior-inputs.json) from −50.599
+to −25.663 straddles the cutoff. Raising the three old 4.55 Å pivots
+by 1 mK together would give −29.258 K·Å⁶. This is a sensitivity example.
+**The forecast remains a miss.** Five of 39 predicted signs are
+unresolved under the same perturbations. Two others, both pose 9 at
+5.10 and 6.70 Å, disagree with the direct signs.
+
+### Can we carry the 5.10 Å correction out to 6.70 Å?
+
+After scoring, we compared the two new outer distances directly (#2101).
+At each pose let X = 5.10⁶ D(5.10) and Y = 6.70⁶ D(6.70). The original
+forecast used the same scaled coefficient C for both. Subtracting its two
+scaled errors gives (C − Y) − (C − X) = X − Y. This removes the older
+pivots, including their uncertainty, from this particular question.
+
+The [direct comparison](diagnostics/H2.exterior-contrast.json) gives an
+angular mean X − Y of **−32.92221 K·Å⁶**. Moving each of the 18 new inputs
+by up to 20 µK gives [−35.08330, −30.76112]. Seven poses have a negative
+difference, pose 8 is unresolved and pose 9 is positive. Only pose 7
+changes the sign of D itself between the two distances.
+
+Carrying X to the second shell misses the −30 limit even at the nearest
+end of this range. An equal allowance of 27.0438 µK per input would first
+reach the limit. Could *some* constant still pass both angular means?
+Yes. The two ±30 bands overlap whenever the gap is at most 60. The smallest
+possible worst error on these two means is half the gap, 16.46110 K·Å⁶
+with a range of [15.38056, 17.54165]. This observation gives no guarantee
+for individual poses. We did not refit or rescore the forecast.
+
+The [gas calculation](exterior_contrast.py) compares carrying X throughout
+5.10–6.70 Å with interpolating the scaled coefficient from X to Y in 1/r.
+Carrying X makes the estimated classical change more negative at all six
+temperatures on both references. On the native reference the changes in
+cm³/mol for this band alone are
+
+| T (K) | Carry X | Interpolate | Carry minus interpolate | Paired range |
+|---:|---:|---:|---:|---:|
+| 100 | −0.00815395 | −0.00734105 | −0.00081291 | [−0.00086622, −0.00075959] |
+| 400 | −0.00199921 | −0.00179912 | −0.00020009 | [−0.00021322, −0.00018696] |
+
+The same X enters both estimates. At interpolation weight
+u = (1/5.10 − 1/r)/(1/5.10 − 1/6.70), the derivative of the difference
+with respect to X has the sign of 1 − (1 − u) exp[u(X − Y)/(T r⁶)].
+Since log(1 − u) ≤ −u for 0 ≤ u < 1, checking max(X − Y) < T × 5.10⁶
+over the allowed inputs suffices for a nonnegative derivative. At u = 1
+the factor is one. The difference decreases with Y, so opposite endpoints
+give the paired limits. They cover the specified numerical perturbations
+only. This comparison says nothing about the unsampled gas beyond 6.70 Å
+or the quantum response.
+
+### How much does each region contribute?
+
+For each orientation with weight w use the already corrected energy U in
+kelvin. Compute the [change in the classical second virial coefficient](exterior_gas.py)
+on the indicated bands, in cm³/mol, with r in Å.
+
+```text
+ΔB₂ = −2π × 0.602214076 × Σ w ∫ r² exp(−U/T) expm1(−D/T) dr .
+```
+
+The native reference is the rigid 36-orbital full CI interaction. The
+alternative adds the DZ full CI correction to the existing larger composite.
+The rigid D is held fixed on transfer. Applying D to a reference that already
+contains the DZ correction avoids counting that correction twice.
+
+We preserve all 26 knots in the shape-preserving cubic interpolation of U.
+For D we connect r⁶ D linearly in 1/r, then repeat with D linear in r.
+The [band results](diagnostics/H2.exterior-gas.json) stop at 2.40 and 6.70 Å.
+On each original interval 32 and 64 Gauss nodes check numerical convergence.
+The sign test moves all inputs to their lower and upper thresholds. The
+weights in either interpolation rule are nonnegative. Under these assumed
+perturbations the gas response is monotone in each input. A band whose range
+includes zero has an unresolved sign. These limits omit the interpolation and
+angular errors.
+
+| T (K) | Inner | Window | Near tail | Far tail | Total | Linear total | Composite total |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | −0.00081 | −0.07823 | −0.00635 | −0.00734 | −0.09273 | −0.10366 | −0.11457 |
+| 150 | −0.00186 | −0.05461 | −0.00414 | −0.00485 | −0.06546 | −0.07269 | −0.07750 |
+| 200 | −0.00274 | −0.04255 | −0.00307 | −0.00362 | −0.05198 | −0.05744 | −0.06008 |
+| 250 | −0.00338 | −0.03504 | −0.00244 | −0.00289 | −0.04374 | −0.04817 | −0.04973 |
+| 300 | −0.00381 | −0.02985 | −0.00202 | −0.00240 | −0.03808 | −0.04182 | −0.04275 |
+| 400 | −0.00424 | −0.02310 | −0.00151 | −0.00180 | −0.03064 | −0.03351 | −0.03375 |
+
+Each row gives estimated changes in cm³/mol. The first five values use
+the native reference and scaled interpolation. The four intervals are
+2.40–2.70, 2.70–4.55, 4.55–5.10 and 5.10–6.70 Å. The last columns
+change only the interpolation or only the reference. The totals use
+unrounded values.
+
+At 100 K the two outer bands sum to −0.01369 cm³/mol on the native
+reference. The inner region contributes −0.00081. At 400 K these become
+−0.00331 and −0.00424. In the warmer gas, close approaches carry more
+weight despite the steep repulsive wall. The predicted change of order
+survives opposing numerical perturbations under **both** rules. Even the
+linear comparison at 400 K places the inner region below −0.00440
+and the outer bands above −0.00406 cm³/mol. The temperature of the
+crossover was never a target.
+
+### Could different orientation weights change the result?
+
+We asked this after seeing the energy and gas results (#2110). Keep the same
+nine poses and allow any nonnegative weights that preserve the [five angular
+moments](sparse_mean.py) used in the earlier bond study. The moments are the
+constant, the symmetric degree-two term and three products of degree two
+with azimuthal orders 0, 1 and 2. The constant fixes the sum of the weights.
+
+The [calculation](exterior_angles.py) finds all 15 extreme choices. To see why
+this works, put the five moments for each pose in a column. Any six columns
+are dependent, so a rule with six or more positive weights can move a little
+in two opposite directions while preserving every moment. It cannot be an
+extreme point. The earlier enumeration found no rule on four or fewer poses.
+We solved the five equations on each independent set of five columns and
+kept every positive solution. Every allowed rule is a mixture of these 15.
+The earlier choice of poses 1, 2, 4, 6 and 9 is one of them.
+
+Here are the signed mean errors in K·Å⁶. Each range in the last column
+allows the weights and the electronic inputs to change together. The
+[archive](diagnostics/H2.exterior-angles.json) identifies the weights
+that attain each endpoint.
+
+| Comparison | Original nine | Earlier five | Vary weights only | Vary both |
+|---|---:|---:|---:|---:|
+| Forecast at 6.70 Å | −38.13097 | −37.09244 | [−39.53624, −36.82296] | [−52.01012, −24.23929] |
+| Carry 5.10 Å to 6.70 Å | −32.92221 | −33.53373 | [−33.53373, −32.23046] | [−35.69482, −30.06937] |
+
+The original forecast misses at every nominal weighting. Allowing the
+older inputs to move by 1 mK still leaves its interpretation uncertain.
+For the direct comparison we predicted that some choice would reach −30.
+**That prediction failed.** Poses 2, 3, 4, 5 and 7 come closest, with weights
+of 8.17%, 34.36%, 8.52%, 36.85% and 12.10%. Raising every near input and
+lowering every far input by 20 µK still leaves a gap of 0.06937 K·Å⁶.
+An allowance of 20.642 µK would just reach the cutoff. This narrow margin
+depends on the assumed numerical threshold.
+
+For each pose we subtract the inner contribution from the tail contribution
+before varying the weights. The two bands use disjoint energies, so the
+smallest difference uses the lower tail and upper inner endpoints. The
+original forecast uses shared inputs with the same coefficient sign wherever
+they recur. The direct comparison cancels those inputs. Consequently each
+extreme is attainable with one common perturbation across poses.
+
+| T (K) | Native tail minus inner | Composite tail minus inner |
+|---:|---:|---:|
+| 100 | [−0.013154, −0.012573] | [−0.011965, −0.011495] |
+| 250 | [−0.002032, −0.001861] | [−0.000365, −0.000137] |
+| 300 | [−0.000689, −0.000543] | [+0.000846, +0.001047] |
+| 400 | [+0.000872, +0.000994] | [+0.002123, +0.002283] |
+
+These ranges use scaled interpolation and have units of cm³/mol. Both
+contributions remain negative. At 300 K the tail matters more on the
+native reference and the inner region matters more on the composite.
+The same division holds for straight lines. Both references retain the
+100 and 400 K ordering. Carrying the near coefficient instead of interpolating
+to the far one makes the gas change more negative in all 12 comparisons.
+None of these checks constrains the energies of orientations outside the
+nine sampled poses.
+
+### How much is due to the grid?
+
+Before reading the new energies we registered a secondary test in #2082.
+The [smaller-basis control](exterior_grid.py) hides all but the chosen
+orientations and distances, then compares the result with the full 26-knot
+calculation over **the same restricted interval**. Absolute errors are taken
+before either angular or radial summation. We split panels where the
+reconstructed change crosses the reference so quadrature can resolve the
+corners of the absolute value. An independent calculation uses 96 uniform
+subdivisions per knot interval and subtracts Boltzmann factors directly.
+
+At 100 K on the native reference the integrated absolute errors are 0.009686
+and 0.105898 cm³/mol, respectively, for the scaled and linear rules. Scaled
+interpolation gives the smaller error at all six temperatures on both surfaces.
+Completing the twelve endpoint twists reduces the native 100 K window error
+from 0.009655 to 0.009310 cm³/mol. The earlier unsplit 32-node estimate for
+the first of these was 0.00965432. Splitting at the crossings gives 0.00965457.
+The earlier archive is unchanged.
+
+At 100 K, completing both end distances in the original window shifts
+the D estimate from −0.078166 to −0.078229 cm³/mol on the native surface
+and from −0.098587 to −0.098681 on the composite. These shifts are much
+smaller than the effect of changing the interpolation rule. The
+[grid results](diagnostics/H2.exterior-grid.json) include the signed and
+absolute contributions and both surface choices at all six temperatures.
+
+All nine new 2.40 Å values exceed the old core assumption |D| ≤ 0.74422 K,
+even after allowing for numerical sensitivity. All 18 new tail values
+fit the old 293.19/r⁶ assumption. Doubling both scales covers all 27 new
+points. The earlier counterexamples on the smaller grid still stand.
+Neither outcome establishes a bound at an untested geometry.
+
+### Which distances matter most?
+
+The second [sensitivity test](exterior_omit.py), registered in #2084 during the
+electronic run before inspecting the new energies, drops one whole interior
+distance. Use only the two adjacent distances to predict it. The endpoints
+and the integration interval never change. Six tests include previously
+exposed values. We separately score just the six new twists at 2.70 Å and
+the nine new poses at 5.10 Å. Both comparisons share data with the primary
+study and cannot serve as independent replication.
+
+The scaled rule had the lower MAE at all six interior distances.
+For the new 2.70 Å twists the errors were 0.04378 K with the scaled rule
+and 0.09187 K with straight lines. At 5.10 Å they were 0.000426 and
+0.004107 K. Both pairs remain separated after allowing the two neighbors
+and target to vary by their numerical thresholds.
+
+The [omission record](diagnostics/H2.exterior-omit.json) reports each
+signed change as the reduced grid minus the full grid. In the native
+scaled calculation at 100 K, omitting 3.96 Å moved the estimate by
+−0.00104026 cm³/mol. Its magnitude just exceeds the full grid’s
+0.00099091 cm³/mol numerical sensitivity. This satisfied the forecast.
+It leaves the direction uncertain if the two grids are allowed to move
+independently. On the central estimates the largest movement comes
+from 3.96 Å at 100–250 K and 2.70 Å at 300–400 K. Straight lines favor
+3.32 Å at all six temperatures.
+
+### Can the same energies change that ranking?
+
+We asked this **after** scoring the omissions. The original calculation
+allowed two different values for a shared energy. The [paired comparison](exterior_paired.py)
+instead moves each energy once and uses that value in both grids. Only
+the panels touching the omitted knot can change.
+
+For one pose write F for the full interpolation of D and F + h e for
+the reduced interpolation. Here h is the weight of the omitted knot in
+the full grid and e is its prediction error. Let c be the coefficient
+of one neighbor in that prediction and w its weight in F. The derivative
+of the signed gas change with respect to that neighbor has the sign of
+
+```text
+h c − w expm1(h e / T).
+```
+
+For a given three-knot span [a,b], both h and w are bounded by L = 1
+for straight lines and L = (b/a)⁶ for the scaled rule. Let z = L times
+the largest possible positive e/T, or zero if e is always negative.
+Since expm1(u) ≤ u exp(u) for u ≥ 0, c > z exp(z) is sufficient for the
+neighbor derivative to be positive wherever h is positive. We check
+this for both neighbors on every span. The omitted value enters only
+the full grid, with the opposite sign. The upper change therefore uses
+both neighbors high and the omitted knot low. Reverse all three for
+the lower change. The code refuses this shortcut when the condition fails.
+
+The [paired ranges](diagnostics/H2.exterior-paired.json) resolve 120 of
+144 signs across six omissions, two surfaces, two interpolation rules
+and six temperatures. The original independent comparison resolves 69.
+The check in #2092 kept a 10⁻¹⁰ cm³/mol margin around zero. The native
+scaled change for 3.96 Å at 100 K stays between −0.001821 and −0.000260
+cm³/mol. The 2.70 Å change at 400 K stays between +0.000306 and
++0.000330 cm³/mol. Both direction predictions held.
+
+An overlap in possible magnitudes alone cannot prove that the order
+changes. In #2093 we specified a [direct check](exterior_rank.py) after
+seeing these ranges. For each comparison we tried six shared grids.
+One moves the central leader to the endpoint closest to zero. Each
+other grid moves one rival to its endpoint farthest from zero.
+We then recompute **all six** changes on each grid.
+The [examples](diagnostics/H2.exterior-rank.json) show a different
+leader for all twelve scaled comparisons. At 100 K, raise every D at
+3.32 and 4.55 Å by its own threshold, and lower each D at 3.96 Å by
+its threshold. On that single native grid the magnitude of the 3.32 Å
+change is 0.00088106 cm³/mol, ahead of 0.00025958 for 3.96 Å. At
+400 K the opposite perturbation lets 3.96 Å overtake 2.70 Å. For
+straight lines the 3.32 Å lead survives the entire numerical range
+on both surfaces. Its stability does not make the interpolation more
+accurate.
+
+On the exposed DZ control we can also check what the expanded interval
+still omits. The native net fraction outside falls from 23.6–28.6% with
+the earlier window to **5.2–5.7%** across the same six temperatures.
+At 100 K the omitted signed changes below 2.40 and above 6.70 Å are
+−0.00000485 and −0.06810 cm³/mol. At 400 K they are −0.00395 and
+−0.01697 cm³/mol. The composite reference leaves 4.7–5.8% outside.
+These fractions use the signed net sum divided by the full signed change
+on the 1.80–19 Å DZ grid. They do not determine the missing fraction of D.
+
+### Which old inputs should we check first?
+
+**Poses 2 and 5 at 4.55 Å.** Their right-angle energies enter predictions
+for six of the nine poses at 6.70 Å. The [precision calculation](exterior_precision.py)
+keeps every central value fixed and replaces the 1 mK numerical threshold
+by 20 µK on any subset of the three old right-angle inputs. Each row shows
+the resulting range of the signed mean error times r⁶ at 6.70 Å. The lower
+edge of the allowed band is −30 K·Å⁶.
+
+| Poses checked at 4.55 Å | Low (K·Å⁶) | High (K·Å⁶) | Entire range misses? |
+|---|---:|---:|---|
+| None | −50.599 | −25.663 | No |
+| 2 | −46.900 | −29.361 | No |
+| 5 | −46.653 | −29.608 | No |
+| 8 | −49.546 | −26.715 | No |
+| 2, 5 | −42.955 | −33.307 | Yes |
+| 2, 8 | −45.848 | −30.414 | Yes |
+| 5, 8 | −45.601 | −30.661 | Yes |
+| 2, 5, 8 | −41.903 | −34.359 | Yes |
+
+With the original nine weights no single repeat settles the question.
+Checking any pair would put the whole range below the cutoff. **Only poses
+2 and 5 together do so for every allowed angular weighting.**
+
+This second comparison uses the already exposed [angular limits](diagnostics/H2.exterior-angles.json)
+and [repeat design](diagnostics/H2.exterior-precision.json) (#2113). The
+three tilt pairs have total weights of 0.42529, 0.45370 and 0.12100. The
+constant, symmetric P₂ term and P₂ product fix these totals. In fact, with
+two distinct P₂ values a and b, the three rows (1, 2a, a²), (1, a+b, ab)
+and (1, 2b, b²) have determinant (b−a)³. The weights can move between
+twists without changing these totals.
+
+Each pivot enters all three twists of its tilt pair with coefficient
+4.55⁶. If M is the sum of the selected tilt-pair weights, tightening those
+pivots moves each endpoint inward by 4.55⁶ M × 0.00098 K·Å⁶. The same
+shift applies at every angular extreme. The [independent test](test_exterior_precision.py)
+enumerates all 4,096 corners of the 12 old inputs for every subset of repeats
+and all 15 angular extremes. It moves the nine new values in the opposing
+direction for each endpoint.
+
+| Repeated poses | Low over all weights (K·Å⁶) | High over all weights (K·Å⁶) |
+|---|---:|---:|
+| None | −52.010 | −24.239 |
+| 2, 5 | −44.367 | −31.883 |
+| 2, 8 | −47.260 | −28.990 |
+| 5, 8 | −47.013 | −29.237 |
+| 2, 5, 8 | −43.315 | −32.935 |
+
+The earlier five-pose rule attains every upper endpoint. Even for poses
+2 and 5, raising both central D values by 241.4 µK would bring that endpoint
+to the cutoff. Repeating all three raises this tolerance to 330.8 µK and
+also checks the unresolved sign at pose 8. Actual repeats could move the
+central values or show a larger noise floor. Record both effects and the
+old 1 mK consistency check before interpreting them. The original forecast
+still missed.
+
+The [proposed test](diagnostics/H2.exterior-precision.json) separates the three
+previously seen values from 18 new forecasts. At 3.64 Å, interpolate r⁶D
+in 1/r between 3.32 and 3.96 Å. At 7.70 Å carry forward r⁶D from 6.70 Å.
+Each nine-pose group must meet all five original criteria against zero.
+At 3.64 Å the mean absolute error must also beat a straight line in D and r.
+Repeat poses 2, 5 and 8 at each distance with both bases, tighter tolerances,
+rotation and fragment exchange. An incomplete schedule or a failed control
+withholds the scores. Beads #2095–2097 record the design and forecast digest.
+
+**This is a cost estimate. No additional solver jobs ran.** Resample whole
+DZ/TZ timing pairs independently within each profile, drawing 21 ordinary
+and 9 tighter pairs from the 39 and 7 recorded pairs. The 10,000 trials
+include startup, observed overhead and a 100 s reserve. For 60 jobs and 180
+fragments the median is 1,360.59 s and the 90th percentile is 1,371.94 s.
+Using the slowest observed pair for every job of its kind gives 1,455.26 s.
+These times leave room under a proposed 1,600 s limit with one worker,
+five BLAS threads and a 13,000 MiB stop. They neither guarantee performance
+on a new host nor authorize a chained run.
+
+The earlier 13 hits out of 15 still fail the requirement of 14. Both original
+experimental screens remain failures. The classical analysis leaves the
+quantum response and the liquid–vapor boundary open.
+
+## Does motion change which distances matter?
+
+**It changes how much each region contributes.** On the 36-orbital reference
+at 100 K, the inner contribution grows in magnitude from 0.000810 to
+0.002672 cm³/mol when the molecules translate and rotate quantum mechanically.
+The tail still contributes more. At 400 K the inner contribution is larger.
+The signs of the mean tail-minus-inner differences agree with the classical
+calculation in all 24 comparisons.
+
+At **300 K the reference surface decides the ranking**. With r⁶ scaling,
+changing to the larger composite moves the tail from −0.004427 to −0.004440
+cm³/mol. The inner contribution moves much further, from −0.003971 to
+−0.005394. This reverses the order. Straight lines give the same split
+between references. The same rigid correction D enters both calculations.
+The different interactions change the statistical weight of close approaches.
+
+The table gives estimates in cm³/mol at 64 slices using r⁶ scaling.
+The three regional contributions, total and its paired sampling SE use the
+36-orbital reference. The last two columns compare tail minus inner on each
+reference. A negative difference favors the tail.
+
+| K | Inner | Window | Tail | Total | SE | Difference | Composite difference |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | −0.002672 | −0.072445 | −0.013735 | −0.088852 | 0.000184 | −0.011063 | −0.009036 |
+| 150 | −0.003036 | −0.051740 | −0.009002 | −0.063778 | 0.000043 | −0.005966 | −0.004147 |
+| 200 | −0.003385 | −0.040809 | −0.006695 | −0.050889 | 0.000027 | −0.003310 | −0.001631 |
+| 250 | −0.003727 | −0.033839 | −0.005330 | −0.042896 | 0.000015 | −0.001603 | −0.000064 ? |
+| 300 | −0.003971 | −0.029049 | −0.004427 | −0.037448 | 0.000013 | −0.000456 | +0.000954 |
+| 400 | −0.004211 | −0.022667 | −0.003307 | −0.030185 | 0.000006 | +0.000904 | +0.002058 |
+
+The question mark matters. At 250 K the composite difference is −0.0000645
+with SE 0.0000239. It falls within three sampling SE of zero. The six
+temperatures do not locate a crossover.
+
+### How can a single path contribute at several distances?
+
+The [protocol](diagnostics/H2.window-lock.json) was fixed in #2127–2128
+after the classical results, all 72 paired energy differences and the
+original quantum paths were exposed. It tests the response to adding D on
+**each slice** in [2.40, 6.70) Å. The reference U keeps its full 19 Å
+cutoff and repulsive core. Outside the interval the perturbation is zero by
+design. We have no evidence that the physical correction vanishes there.
+The underlying fields are `ci` and `post`. The latter adds the 36-orbital
+full CI correction to the larger composite once, keeping the fitting
+correction fixed. Both use the same effective inertia, normal hydrogen
+spin mixture and original nine angular cells.
+
+Let a = U/T, x = D/T and let angle brackets average over **all** slices in
+the path. Let Iⱼ indicate one of the four distance bands. Changing all
+energies at once along U + λD and integrating the derivative for each
+band from λ = 0 to 1 gives
+
+```text
+M  = ⟨x⟩
+f(M) = (1 − exp(−M)) / M,   f(0) = 1
+Pⱼ = exp(−⟨a⟩) ⟨Iⱼ x⟩ f(M)
+Sⱼ = ⟨Iⱼ exp(−a) (1 − exp(−x))⟩
+ΔB₂ⱼ = classical change in band j + weighted sum of (Pⱼ − Sⱼ).
+```
+
+The sum of Pⱼ recovers the direct path change, including when positive
+and negative energies cancel. Switching each band alone would miss the
+interaction between their exponentials. A path hitting the hard core has
+zero Pⱼ while its other slices can still contribute to Sⱼ. The
+[calculation](window_paths.py) retains the signed rotor weights in the
+paired subtraction. Each classical band is the [earlier integral](diagnostics/H2.exterior-gas.json).
+The control reduces sampling noise.
+
+Each of eight groups reuses 8,192 paths with nested 16, 32 and 64 slices.
+The [blocks](diagnostics/H2.window-blocks.json) reproduce all 288 original
+unshifted values exactly on the recorded host. The largest discrepancy
+between the partition and the direct difference of the two original gap
+calculations in any batch was below 7.30 × 10⁻¹⁴ cm³/mol.
+
+The [score](diagnostics/H2.window-score.json) uses strict three-SE
+margins. Each tested quantity also requires the absolute mean 64-minus-32
+step plus three paired SE to stay at or below 0.001 cm³/mol. All 24 totals
+were negative. At 100 K the two scaled quantum totals were less negative
+than their classical controls by **0.003877 ± 0.000184** and
+**0.007061 ± 0.000264** cm³/mol, both above the required 0.001.
+All 16 endpoint signs and eight endpoint orderings passed. These are 50
+related numerical checks on shared paths. The 6.70 Å miss and both
+experimental forecast failures stand.
+
+### What if each energy moves independently?
+
+The spin weights can be negative. Moving all inputs in the same direction
+need not cover their joint effect. In #2130 we let the 33 earlier D values
+move independently by up to 1 mK and the other 39 by up to 20 µK. Each
+value moves consistently wherever it appears. The [sensitivity calculation](window_noise.py)
+keeps the same sampled paths and classical quadrature.
+
+For tail minus inner, let c be +1 in the tail, −1 in the inner region and
+zero elsewhere. The path term contains B f(M) with B = ⟨c x⟩.
+If e bounds the absolute change on each slice, let u = ⟨e⟩ and v = ⟨|c|e⟩.
+The first-order remainder in B f(M) is at most
+exp(max(0, −M + u)) (|B| u²/6 + vu/2). Integrating λ and λ² against
+exp(−λM) gives the factors 1/2 and 1/3 in the derivative bounds.
+For each single-slice exponential the remainder is at most
+exp(−x + e) e²/2 before weighting. Use absolute weights for remainders
+and collect signed coefficients for each shared node before taking absolute values.
+
+For the eight block values z, SE is the length of z after subtracting its
+mean, divided by √56. Apply the triangle inequality to the centered
+coefficient of each node, and use the length of the block remainder vector
+for the nonlinear part. Subtract the possible losses in the signed mean
+and three SE, plus 10⁻¹² cm³/mol for numerical comparisons.
+The [results](diagnostics/H2.window-noise.json) keep positive clearance
+in 23 of 24 controlled comparisons. Only the 250 K result marked above
+was unresolved at the center. This is a floating-point sensitivity test on
+fixed paths. It omits errors from interpolation, orientation coverage,
+basis extrapolation, omitted distances and the nuclear model.
+
+### Why does the starting position give a different answer?
+
+The raw calculation can assign the entire change to the starting distance
+or assign each part locally. The [origin comparison](window_anchor.py)
+also treats all 64 positions in turn as the start. These are correlated
+views of each path. In the cyclic average, ⟨c x⟩ becomes ⟨c⟩⟨x⟩.
+Their difference is minus the within-path covariance of c and x.
+Thus even averaging over starting points can misassign the energy.
+
+| Reference and interpolation | K | Local | Start only | All starts |
+|---|---:|---:|---:|---:|
+| Composite, r⁶ | 300 | +0.000905 | −0.000204 | −0.000169 |
+| Composite, linear | 300 | +0.000159 | −0.001000 | −0.000964 |
+| 36 orbitals, linear | 400 | +0.000379 | −0.000383 | −0.000368 |
+
+The three rows show all reversals of the mean tail-minus-inner order in
+cm³/mol. They use raw paths without the classical noise reduction. At
+400 K the shift of −0.000747 comes mainly from reassignments between
+the inner region and the window (−0.000441) and from path positions
+below 2.40 Å (−0.000284). Both raw directions at 400 K survive the
+independent input test for the local and single-start methods.
+
+At 300 K [direct substitution](diagnostics/H2.window-anchor.json) of
+two allowed input combinations takes the scaled start-only and linear
+local estimates within three sampling SE of zero. Their means keep their
+signs. The estimates using the classical control keep their original
+rankings at 300 K. None of these tests supplies the missing whole-range
+92-orbital response or an experimental validation.
+
+### Is the split at 300 K an artifact of angular cells?
+
+The split survives when both energies vary smoothly with orientation.
+At each distance, replace a cell value by a function through the same nine
+calculated poses. Do this separately for the base interaction U and the
+increment D. Keep the same radial rules, 48 groups of paths, effective
+bond length and spin mixture. The [angular comparison](diagnostics/H2.window-orient.json)
+is conditional on the central energies. The independent input variations
+above apply to the cell model alone.
+
+| Reference and radial rule at 300 K | Both in cells | Smooth D | Smooth U | Smooth both ± SE |
+|---|---:|---:|---:|---:|
+| 36 orbitals, r⁶ | −0.000456 | −0.000453 | −0.000443 | −0.000438 ± 0.000019 |
+| 36 orbitals, linear | −0.001255 | −0.001251 | −0.001242 | −0.001236 ± 0.000020 |
+| Composite, r⁶ | +0.000954 | +0.000960 | +0.000977 | +0.000986 ± 0.000024 |
+| Composite, linear | +0.000210 | +0.000216 | +0.000234 | +0.000244 ± 0.000025 |
+
+All entries are tail minus inner in cm³/mol. For the scaled composite,
+smoothing D alone moves the difference by +5.50 nL/mol, smoothing U by
++22.98 and smoothing both by +32.43. The extra +3.95 comes from changing
+the statistical weight and the correction together. One nL is 10⁻⁶ cm³.
+The composite r⁶ comparison at 250 K stays unresolved in every variant.
+
+The [interpolant](window_mesh.py) uses three tilt pairs at each of three
+twist angles. Let a and b be the signed projections of the two molecular
+axes on the line between centers, and φ their relative twist. Fit a symmetric
+bilinear function of a² and b² to each of three components. The constant
+component uses that function directly. Multiply the first cosine harmonic
+by ab√[(1−a²)(1−b²)] and the second by (1−a²)(1−b²). The resulting expansion
+respects exchange, reversal of either molecule and the limit at the poles.
+It preserves both the original nine values and their weighted angular mean.
+The five-term projection used for comparison preserves the mean but moves
+some D values by up to 0.01124 K. It was excluded from the primary counts.
+
+**The initial numerical test failed.** The integration in #2136 split each
+tilt cosine and twist at the cell boundaries. Increasing the Gauss order
+from 8 to 12 changed a band by up to 3.97 × 10⁻⁸ cm³/mol against a limit of
+10⁻⁸. Of 24 cases per representation, ten failed when smoothing D alone
+and nine when smoothing U alone. The remaining three representations had
+no misses. A discontinuous factor can weight the twist regions differently.
+Then the first harmonic leaves a square root at the end of the tilt interval.
+An independent check multiplies that harmonic by +1, 0 and −1 in the
+three twist regions. The exact mean is √3/(9π).
+
+In #2137 we integrated over polar angles with the sine weight. The order
+8 to 12 difference fell below 3.5 × 10⁻¹⁵ cm³/mol. A full product rule in
+latitude at order 16 agreed to 1.3 × 10⁻¹⁶. The original failure remains
+recorded separately. For the [paired replay](window_orient.py) each
+representation uses its own classical trace plus the path correction.
+As a check, add the difference between raw path estimates to the original
+cell estimate. The two approaches agreed within three paired sampling
+errors for both the total and the ordering in every case.
+
+All 72 totals were negative. All 36 ordering tests at 100, 300 and 400 K
+met the declared sign and slice criteria. With both fields smooth the
+largest absolute ordering change plus three paired SE among 24 cases was
+0.00006317 cm³/mol, below 0.00025. These are related numerical tests.
+Many angular functions can agree on the nine poses. Independently calculated
+directions between them would test this interpolation.
+
+### Why does the larger model favor the inner flank at 300 K?
+
+The main difference comes from **how the reference weights short separations**.
+We held the extra correction D fixed. On the scaled rule, changing the reference
+moved its inner contribution by −1,422.81 nL/mol and its tail contribution by
+only −12.96 nL/mol. Tail minus inner went from −455.83 to +954.02 nL/mol.
+One nL is 10⁻⁶ cm³. All results here use the nine original angular cells.
+
+In [the paired comparison](diagnostics/H2.window-drivers.json) we replaced
+five parts of the reference independently. The 36-orbital full CI minus
+conventional CCSD(T) remainder stayed in every reference. The three electronic
+changes replace the conventional double-zeta quantities. The last two terms add
+bond motion. Each entry below gives the shift in tail minus inner at 300 K
+in nL/mol, with one paired sampling SE.
+
+| Change to the reference | Scale by r⁶ | Straight lines |
+| --- | ---: | ---: |
+| Restricted Hartree–Fock (RHF) to 6Z | +150.91 ± 0.56 | +156.86 ± 0.58 |
+| MP2 correlation to 6Z | +1,390.65 ± 4.59 | +1,445.69 ± 4.80 |
+| CCSD(T) minus MP2 to fitted QZ | +91.28 ± 0.30 | +94.84 ± 0.32 |
+| Ground state bond average | −198.95 ± 0.52 | −207.24 ± 0.55 |
+| Centrifugal shift | −24.04 ± 0.06 | −25.04 ± 0.07 |
+| All five together | +1,409.85 ± 4.86 | +1,465.11 ± 5.07 |
+
+The [replay](window_drivers.py) constructs all 32 sets of knot values and
+recomputes the cubic slopes after each substitution. It reuses the same 48
+streams and recomputes the classical control for each surface. For each paired
+block the [attribution](window_share.py) averages the change made by a term
+over all 120 orders of substitution. This is the Shapley value for this
+particular grouping. A term can be preceded by any subset of the other four.
+Each specific subset of size k receives weight k! (4−k)! / 120.
+The five contributions sum to the total shift before rounding. Their sampling
+errors are correlated. Turning on the electronic terms after the bond terms
+reduced their combined effect by 84.29 ± 0.16 nL/mol on the scaled rule.
+
+The endpoint rankings were known when we registered the tests in #2139.
+All 50 numerical comparisons passed. With all three electronic changes
+off or all on, the corresponding tail or inner ordering at 300 K held for
+all four choices of bond terms and both interpolation rules (16 cases).
+The MP2 correlation contribution was positive and exceeded each of the
+other four at 300 K (10 cases). Across six temperatures and two rules the
+electronic contribution exceeded 75% of the net shift (12 cases) and the
+absolute centrifugal contribution stayed below 10% (12 cases). Both
+sides of the last inequality had to pass. Each comparison required a
+strict three-SE margin and a final slice step plus three SE no larger
+than 0.001 cm³/mol. The largest such step was 0.00000794 cm³/mol.
+
+**Can the MP2 change by itself decide the ranking?** Its effect had the
+same positive sign in all 192 combinations of temperature, rule and other
+terms, but where it starts matters. In an exploratory check, keep the
+smaller RHF and CCSD(T) minus MP2 terms and use both bond changes and
+the 6Z MP2 correlation. At 300 K this gives +679.56 ± 22.23 nL/mol
+with the scaled rule and −74.78 ± 23.23 with straight lines. The explorer
+starts on this example. The mixed fields isolate model choices. They
+cannot establish a unique physical cause or validate either interpolation.
+
+### Which gap between calculated distances matters most?
+
+**The 5.10–6.70 Å gap has the most leverage.** Start with the r⁶ rule
+throughout and switch to a straight line in one interval. Switching
+the last interval pushes tail minus inner further down than the size
+of any other single change. This held for all six temperatures and both
+references. The size of that shift still led us to a wrong prediction.
+
+At 300 K we expected this one switch to put the tail ahead on the larger
+composite. The mean stayed positive. The inner flank led by 100.66 nL/mol,
+more than three sampling errors. An extra allowance of 39.82 nL/mol for
+the input energies leaves the order unresolved. Using straight lines in
+both tail intervals also leaves it unresolved, even at the central energies.
+
+The [comparison](diagnostics/H2.window-blend.json) below gives tail minus
+inner ± one paired sampling error on the composite, in nL/mol. Each row
+uses r⁶ scaling in the other intervals. A negative difference favors the tail.
+
+| Where D is linear in r | 250 K | 300 K |
+|---|---:|---:|
+| Nowhere | −64.46 ± 23.91 | +954.02 ± 23.08 |
+| 2.40–2.70 Å | +143.96 ± 24.96 | +1,167.67 ± 24.12 |
+| 4.55–5.10 Å | −189.85 ± 23.91 | +850.13 ± 23.08 |
+| 5.10–6.70 Å | −1,090.30 ± 23.92 | +100.66 ± 23.08 |
+| 4.55–6.70 Å | −1,215.69 ± 23.92 | −3.23 ± 23.08 |
+| Everywhere in the tested range | −1,007.20 ± 24.96 | +210.47 ± 24.12 |
+
+At 250 K the first and last gaps give **opposite rankings** even with
+the input allowances. Of 128 ways to choose a rule for each gap, 80
+favor the tail, 16 favor the inner flank and 32 remain unresolved. At
+300 K the counts are 0, 96 and 32. With fixed inputs they are 0, 112 and
+16 at 300 K. These are counts of choices, with no probability assigned.
+In the other ten combinations of temperature and reference the ranking
+survives every continuous blend of the two rules and the input allowances.
+The inner flank leads at 400 K. The tail leads in the other eight cases.
+
+The two uniform rules, previous failures and original paths were already
+known when we recorded #2141. The [replay](window_blend.py) checks
+the nine predicted uniform rankings and 72 comparisons of the last gap
+against each other gap. Each comparison requires both the sum and the
+difference of the two shifts to be negative. All 81 passed at the central
+inputs. The failed 300 K sign prediction makes the result **81 of 82**.
+We made no sign prediction at 250 K. Each decision requires a strict
+three-SE margin and a 64 minus 32 slice change within 0.001 cm³/mol after
+adding three SE. Neither of the original experimental misses changes.
+
+#### How do the 128 choices constrain the curves in between?
+
+In each interval take a fraction from zero to one of the change from
+interpolating r⁶D in 1/r to interpolating D in r. Use that same fraction
+for all poses and paths in the interval. The [path calculation](window_panels.py)
+keeps the nine angular cells and the same 48 random streams. It evaluates
+the 128 combinations of zeros and ones directly. Bit zero selects the
+first interval and bit six selects the last. At a slice let c be −1 on
+the inner flank, +1 in the tail and zero elsewhere. The path contribution
+before weighting is B f(M), with B = ⟨c D/T⟩ and M = ⟨D/T⟩. Both are
+affine in the seven fractions. The common switch f(M) still couples them.
+
+For a change ΔMᵢ across interval choice i, B changes by cᵢ ΔMᵢ. From the
+integral of exp(−λM) over 0 ≤ λ ≤ 1, the absolute second derivative
+of B f(M) along that coordinate is at most
+
+```text
+exp(max(0, −min M)) (ΔMᵢ)² (|cᵢ| + max |B| / 3).
+```
+
+Linear interpolation in each coordinate costs at most one eighth of
+its bound. Add those losses using absolute path weights. Apply the
+same argument to the classical control and slice subtractions using
+the second derivative of 1 − exp(−x). For the 72 shared node errors
+we differentiate at the midpoint of all seven blends, retaining the
+affine change in the node weights. Combine signed coefficients of each
+node before charging absolute values. A second derivative allowance
+covers the mixed change in interpolation and energy, including the
+quadratic energy term. The same node error applies on both sides of a
+knot and to every path and slice count.
+
+The paired SE is a norm of the centered eight block values divided by
+√56. Convexity bounds the interpolated SE by the weighted vertex SEs.
+For absolute block remainders r, charge mean(r) + 3 ‖r‖₂ / √56 and add
+10⁻¹² cm³/mol for rounding. Repeat on the paired step. The largest
+interpolation allowance was below 10⁻⁷ cm³/mol. The largest final step
+including both allowances was below 0.000077 cm³/mol. Direct checks of
+the first and last switches, a fractional blend and a signed perturbation
+agreed with independent coupling integration within 3.5 × 10⁻¹⁵ cm³/mol.
+The order 32 and 64 classical results differed by at most 1.4 × 10⁻¹⁷.
+
+These estimates concern the sampled paths and this family of curves.
+They leave other angular models, unsampled distances, sampling bias and
+physical accuracy open. A new electronic difference inside the last gap
+would check the curve where the two choices matter most.
+
+### Where could one new distance distinguish the curves?
+
+**Try 5.74 Å to challenge a straight line.** If the question is which
+of two scaled curves to use, energy precision matters more than this
+choice of distance. All three curves go through the same nine pairs
+of values at 5.10 and 6.70 Å. They differ only between the endpoints.
+
+| Rule | Quantity interpolated | Coordinate | Pose 1 prediction at 5.74 Å (µK) | Half-width (µK) |
+|---|---|---|---:|---:|
+| L | D | r | −8,293.13 | 40.00 |
+| S | r⁶D | 1/r | −5,592.44 | 48.86 |
+| P | r⁶D | 1/r² | −5,551.51 | 50.24 |
+
+For S and P divide by r⁶ after interpolating. P represents a sum of
+terms proportional to r⁻⁶ and r⁻⁸. We use it as a shape comparison.
+The [design](diagnostics/H2.tail-design.json) gives the other eight
+predictions, all three conditional ranges and the full search.
+**No new energy calculation ran.**
+
+The [selection rule](tail_design.py) was recorded in #2145 after the
+earlier results were known. Write a prediction as u D(5.10) + v D(6.70).
+Both coefficients are positive. If the reported inputs and one new result
+can each move by ε = 20 µK, a reported value up to (u + v + 1) ε away
+from that prediction is compatible with the curve. These allowances
+describe numerical perturbations only. A shape error can be larger.
+
+For each pair of rules subtract both half-widths from the absolute gap
+between their predictions. This compares two possible explanations of the
+same reports. Each explanation can have its own true endpoint values.
+Touching intervals count as unresolved. For angular means, use the same
+weights for both curves. Compute the signed difference at all 15 extreme
+weightings with the original five moments. If they span zero, an intermediate
+weighting can cancel the difference. For a full column, a single pose with
+disjoint intervals suffices to separate the two explanations.
+
+We maximized the smaller of the two worst angular margins L versus S and
+L versus P at 159 distances, every 0.01 Å strictly inside the gap. Require
+more than 10⁻¹² K of separation and take the earlier distance for ties within
+that tolerance. At 5.74 Å the margins are +1,748.33 and +1,777.37 µK.
+At 5.75 Å the smaller margin falls by just 0.14 µK. Each of poses 1–7
+alone separates L from both scaled curves at 5.74 Å.
+
+**The scaled curves are harder to separate.** At 5.74 Å their angular
+margin is −68.69 µK. Even an exact new angular mean cannot guarantee
+separation anywhere on this grid while the endpoints retain their 20 µK
+allowances. With equal allowances at all three distances, the best grid
+point for this pair is 5.52 Å. The intervals first touch at 6.76 µK for
+the least favorable angular weighting and 9.17 µK for the most informative
+pose. At 5.74 Å, tightening all three allowances to 5 µK would let any
+one of poses 1–6 separate all three curves.
+
+**Allow all three to fail.** We hid each of the six interior columns of
+the existing eight-distance grid and used only its two neighbors. These
+data were already exposed. We allowed the original 1 mK or 20 µK for
+each input and the hidden value, according to its source. Each entry is
+the number of incompatible poses out of nine.
+
+| Hidden distance (Å) | L | S | P |
+|---:|---:|---:|---:|
+| 2.70 | 9 | 9 | 9 |
+| 2.95 | 9 | 9 | 9 |
+| 3.32 | 9 | 7 | 5 |
+| 3.96 | 9 | 6 | 5 |
+| 4.55 | 7 | 4 | 4 |
+| 5.10 | 8 | 8 | 9 |
+
+All nine predictions about resolution and historical failures held.
+Every curve failed the all-pose comparison at all six hidden distances.
+For a future test, compare every reported pose to all three intervals,
+retain every compatible curve and report an empty set if all fail.
+Do not choose a winner by its relative error after a failure. The
+6.70 Å miss and the earlier proposal at 3.64 and 7.70 Å remain unchanged.
+
+A separate full column would need both bases at nine poses plus tighter
+checks at poses 2, 5 and 8 with rotation and fragment exchange. Those 24 jobs
+would require 72 fragments. Using the slowest observed pair in each profile,
+recorded overhead and 120 s for startup and dispatch gives 651.58 s. The
+observed peak was 10,846.52 MiB. These estimates grant no authority to
+extend the earlier run. Any future calculation needs its own budget and
+the original controls. Withhold scores on missing rows or failed controls.
+
+### Can more distances resolve the two scaled curves?
+
+**At the current 20 µK numerical allowance, even every distance
+between 5.10 and 6.70 Å could leave S and P indistinguishable.** This
+holds for all nine poses at once. There are two possible pairs of
+true endpoint values for each pose, one pair per curve, consistent with
+the same endpoint reports. Hold those pairs fixed. At every distance
+a report halfway between the curves is consistent with both.
+
+We tested whether tighter **new** values could help, keeping the endpoint
+allowance at 20 µK. The table shows the error per new value where the
+two explanations first become compatible. Smaller errors separate them,
+subject to the 10⁻¹² K guard on the gap. Zero means even an exact new
+value can leave the question open.
+
+| New distances (Å) | Least favorable mean (µK) | Pose 4 (µK) |
+|---|---:|---:|
+| 5.52 alone | 0 | 0 |
+| 5.11, 5.52, 6.69 | 6.28532 | 8.68512 |
+| 5.20, 5.52, 6.60 | 4.78008 | 6.60516 |
+| Every interior distance | 6.45326 | 8.91719 |
+
+**One of nine predictions in #2148 failed.** With a 5 µK allowance on
+new results, the first triplet separates every mean. For the second
+triplet, at least one admissible mean can give the same observations
+for both curves. We expected both triplets to work. Moving the outer
+points inward lets more endpoint uncertainty survive. Pose 4 still
+distinguishes both triplets. At pose 8 a common constant value of r⁶D
+is possible, so even measuring the entire interior exactly could fail.
+
+These are [tests of resolution](diagnostics/H2.tail-resolution.json)
+on exposed numerical inputs. We used each original pose and mixtures
+of the fifteen [angular rules](diagnostics/H2.exterior-angles.json)
+that preserve the five moments to numerical precision. The same weights
+apply to both curves and every distance. A full column can distinguish
+the curves when any one pose does. A guarantee for the mean must hold
+even with the least favorable weights. The calculation makes no
+probability assumption. It leaves unsampled angles, shape error and
+the experimental phase failures open.
+
+#### Why the continuous limit is attainable
+
+Let a = 5.10, b = 6.70 and K = a⁶ D(a) − b⁶ D(b). For a mean, average K
+with the fixed weights. The signed contrasts at all fifteen extremes
+are negative, so the smallest absolute mean occurs at a vertex. It is
+the tenth in the archive. Pose 4 has the largest absolute contrast.
+The [calculation](tail_resolution.py) takes each stored decimal value
+as a rational number and normalizes each weight vector to unit mass.
+
+Set C = a⁶ + b⁶, c = ab/(b² − a²), n = (r − a)(b − r), k = cn/r⁸.
+Write α for the coefficient of D(a) in P and β for the coefficient
+of D(b) in S. Direct subtraction gives S − P = Kk. If each model can
+shift its hidden endpoints by at most e, the residual becomes
+
+```text
+R = (K + a⁶ sₐ − b⁶ pᵦ) k + α(sₐ − pₐ) + β(sᵦ − pᵦ).
+```
+
+Consider K ≥ 0, reversing all signs otherwise. To allow a common
+report with error h we need |R| ≤ 2h. Approaching either endpoint
+forces the two shifts there to differ by at most 2h. Hence
+
+```text
+x = max k / [2(1 + α + β)]
+h ≥ max(0, K − Ce) x.
+```
+
+When e = h this gives h ≥ Kx/(1 + Cx). The [bound](tail_bounds.py)
+uses F = r⁸(1 + α + β), a positive increasing convex polynomial.
+The derivative of n/F has the sign of n′F − nF′, whose derivative is
+−2F − nF″ < 0. The unique maximum lies at 5.5174711824 Å to the
+digits shown. At 5.52 Å the relative loss in the equal-error
+threshold is at most 0.001605%. The thresholds at the maximum are
+6.76029 µK for the hardest mean and 9.16837 µK for pose 4.
+
+For either case in the calculation take t = min(e, K/C) and
+h = (K − Ct)x. Here h ≤ t. Choose the shifts for S as (−t, t − 2h)
+and for P as (−t + 2h, t). Then R = (K − Ct)k − 2h(α + β), so R ≤ 2h.
+For the opposite sign, r⁸(1 − α − β) is zero at both ends and its
+second derivative is at most 56b⁶. Subtract the parabola −28b⁶n
+to obtain a concave function with zero endpoints. Thus
+r⁸(α + β − 1) ≤ 28b⁶n. The rational check 56b⁶x ≤ c now gives
+R ≥ −2h. The archive brackets x and each contact. The upper endpoints
+give feasible shifts with the same inequalities.
+
+#### How to check each triplet
+
+Let z contain the three unshifted differences and M the three rows
+of four signed endpoint coefficients. For any vector λ with
+sum of absolute values one, a shared explanation requires
+
+```text
+2h ≥ λ·z − e ‖λᵀ M‖₁.
+```
+
+For each triplet the archive gives a λ that cancels the P coefficient
+at a and the S coefficient at b. The four endpoint shifts in the
+same record give |z + M shifts| = 2h at all three distances, matching
+the lower bound exactly. No extra electronic job ran. The strongest
+practical distinction is between testing the straight line at 5.74 Å
+and trying to resolve a much smaller difference between two scaled
+shapes. All three can still be wrong.
+
+### How many new distances are necessary?
+
+**Two if you keep the pose information. Three to guarantee a result
+for every angular mean.** Both statements concern the same three fixed
+shapes L, S and P. They assume numerical errors of at most 20 µK for
+the old endpoint reports and **5 µK** for each new report. The latter
+is a target for a future calculation. Its feasibility is untested.
+
+| What the test keeps | New distances (Å) | Where S and P first touch (µK) | Smallest gap from L at the indicated point (µK) |
+|---|---|---:|---:|
+| Pose 4 | 5.74 and 6.69 | 6.67955 | 1,584.11 at 5.74 Å |
+| Every allowed mean | 5.11, 5.52 and 6.69 | 6.28532 | 1,608.01 at 5.52 Å |
+
+The last column subtracts both numerical half-widths. Pose 4 has
+tilts of about 70.1° and 30.6° to the line of centers and a 30° twist.
+Poses 1, 2 and 5 also suffice individually for the specified pair.
+Testing an orientation this way does not estimate the angular mean.
+The count measures distinct separations. The number of solver jobs
+depends on the poses, basis sets, controls and precision required.
+
+The [minimum-distance study](diagnostics/H2.tail-minimum.json) used
+all previously exposed results. The pair in the table was specified
+in #2151 before the pair search. All six predictions about this design
+held, including the expected failure to resolve every mean with two
+points. The separate inset triplet prediction in #2148 remains a miss.
+
+#### What a grid search would tell us
+
+We checked all 12,561 unordered pairs of the 159 strictly interior
+distances spaced 0.01 Å apart. This search compared S and P alone.
+At 5 µK, 1,316 pairs separate them at pose 4. The best grid pair
+for this pose is 5.62 and 6.69 Å, with first contact at 6.92184 µK.
+For the hardest angular mean even the best pair, 5.69 and 6.69 Å,
+reaches contact at just 4.24153 µK. The two maxima are unique on the
+grid. Neither grid optimum was substituted for the proposed pair.
+
+#### Why moving off the grid cannot reduce either count
+
+At one distance the two predictions can agree exactly whenever
+
+```text
+|K| k ≤ e (S_left + S_right + P_left + P_right).
+```
+
+Use the positive coefficients of each interpolant here. After multiplying
+by r⁸ the slack is a quadratic. Even for the largest |K| its minimum,
+near 5.39612 Å, is positive. Thus at any one distance all nine poses can
+agree with both shapes, even for exact new reports.
+
+For a pair r < s, let z and M be the two-row versions of the signal and
+endpoint matrix above. The allowed shifts form a polygon in the plane
+of the two reports. It is the sum of four line segments along the columns
+of M, plus the square of half-width 2h for new reports. The two shapes
+can agree with the same reports if and only if z lies in that polygon.
+Every edge follows one of those six directions. Checking the projection
+inequality for a normal to each direction therefore suffices. The two
+axes are covered by the single-distance result. The [pair calculation](tail_pairs.py)
+also recovers feasible endpoint shifts at contact for the preset pair and
+both grid optima.
+
+To rule out a guarantee over angular means, find one allowed
+weighting that defeats every pair. Use vertex ten. For each endpoint
+coefficient f take the normal λ = (f(s), −f(r)). We need
+
+```text
+|λ·z| ≤ e ‖λᵀ M‖₁ + 2h ‖λ‖₁ .
+```
+
+The [continuous check](tail_cover.py) multiplies by r⁸s⁸. Each projected
+difference now has degree at most four. The last term has degree at most
+ten. Split the closed triangle a ≤ r ≤ s ≤ b at its edge midpoints.
+In each of the four triangles, use three nonnegative barycentric
+coordinates that sum to one. Multiply lower-degree terms by powers
+of this sum to make them all homogeneous of degree ten.
+
+For each component of λᵀ M take its sign at the centroid. The signed
+sum bounds the absolute penalty from below everywhere, including
+where a sign changes. Bound the signal from above by taking absolute
+values of its coefficients. Each of the 66 monomial coefficients
+then gives a lower bound on the h needed for this sufficient test.
+For zero coefficients of the norm, check the inequality directly.
+The largest sufficient h across all four directions and all four
+triangles is **below 4.483 µK**. This is an upper bound on the actual
+contact. The exact continuous optimum remains unknown. It covers arbitrarily close pairs and
+points arbitrarily near either endpoint. No fixed pair can guarantee
+separation of every mean at 5 µK.
+
+The table supplies matching examples at two and three distances.
+The bounds apply to fixed choices of distances with the same angular
+weights throughout. Neither the proof nor the examples establish
+which shape describes the molecule. The energy at 6.70 Å still
+missed its forecast. All three shapes remain open to rejection.
 
 ## Can exchange of whole molecules explain the discrepancy?
 
@@ -3681,6 +4772,27 @@ rch exec -- "$py" -IB -Werror "$p/test_triple.py"
 rch exec -- "$py" -IB -Werror "$p/test_twist.py"
 rch exec -- "$py" -IB -Werror "$p/test_tilt.py"
 rch exec -- "$py" -IB -Werror "$p/test_gas_support.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_grid.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_ledger.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_omit.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_paired.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_precision.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_contrast.py"
+rch exec -- "$py" -IB -Werror "$p/test_exterior_angles.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_paths.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_check.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_noise.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_anchor.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_mesh.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_orient.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_share.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_drivers.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_panels.py"
+rch exec -- "$py" -IB -Werror "$p/test_window_blend.py"
+rch exec -- "$py" -IB -Werror "$p/test_tail_design.py"
+rch exec -- "$py" -IB -Werror "$p/test_tail_resolution.py"
+rch exec -- "$py" -IB -Werror "$p/test_tail_minimum.py"
 rch exec -- "$py" -IB -Werror "$p/test_exchange.py"
 for species in N2 H2; do
   d="$p/frozen/$species"
@@ -3776,6 +4888,19 @@ rch exec -- "$py" -IB -Werror "$p/tilt.py" | cmp - "$d/H2.tilt-lock.json"
 rch exec -- "$py" -IB -Werror "$p/tilt_radial.py" | cmp - "$d/H2.tilt-radial.json"
 rch exec -- "$py" -IB -Werror "$p/tilt_check.py" "$d/H2.tilt.json" "$d/H2.tilt-predictions.json" | cmp - "$d/H2.tilt-score.json"
 rch exec -- "$py" -IB -Werror "$p/gas_support.py" | cmp - "$d/H2.support.json"
+rch exec -- "$py" -IB -Werror "$p/exterior.py" | cmp - "$d/H2.exterior-lock.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_check.py" "$d/H2.exterior.json" | cmp - "$d/H2.exterior-score.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_gas.py" | cmp - "$d/H2.exterior-gas.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_grid.py" | cmp - "$d/H2.exterior-grid.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_omit.py" | cmp - "$d/H2.exterior-omit.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_inputs.py" | cmp - "$d/H2.exterior-inputs.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_paired.py" | cmp - "$d/H2.exterior-paired.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_rank.py" | cmp - "$d/H2.exterior-rank.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_precision.py" | cmp - "$d/H2.exterior-precision.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_contrast.py" | cmp - "$d/H2.exterior-contrast.json"
+rch exec -- "$py" -IB -Werror "$p/exterior_angles.py" | cmp - "$d/H2.exterior-angles.json"
+rch exec -- "$py" -IB -Werror "$p/window_paths.py" | cmp - "$d/H2.window-lock.json"
+rch exec -- "$py" -IB -Werror "$p/window_check.py" | cmp - "$d/H2.window-score.json"
 rch exec -- "$py" -IB -Werror "$p/exchange.py" | cmp - "$d/H2.exchange.json"
 rch exec -- "$py" -IB -Werror "$p/coupled.py" | cmp - "$d/rotors.json"
 rch exec -- "$py" -IB -Werror "$p/hydrogen_check.py" "$d/H2.qz.json" | cmp - "$d/H2.basis.json"
@@ -3865,6 +4990,100 @@ OPENBLAS_NUM_THREADS=5 VECLIB_MAXIMUM_THREADS=5 MKL_NUM_THREADS=5 BLIS_NUM_THREA
   rch exec -- "$py" -IB -Werror "$p/triple.py" --output "$TMPDIR/H2.triple.json"
 rch exec -- "$py" -IB -Werror "$p/triple_check.py" "$TMPDIR/H2.triple.json"
 ```
+
+For the eight-distance study the commands above replay the recorded energies.
+Run `rch exec -- node "$p/test_exterior_ui.mjs" "$TMPDIR/phase.html"` from the
+repository root with the web dependencies installed. The [ledger checks](test_exterior_ledger.py)
+recompute all paired corrections with decimal arithmetic. The
+[grid checks](test_exterior_grid.py) use independent quadrature and interpolation
+weights. The [omission checks](test_exterior_omit.py) remove the held-out column
+entirely before recomputing each change. The [paired checks](test_exterior_paired.py)
+try all eight corners of each three-node input box and reconstruct every
+ranking example after physically leaving out one column of the input grid.
+The [precision checks](test_exterior_precision.py) enumerate all 32,768 corners
+of the eight repeat scenarios, recompute the cost estimate and verify the
+18 forecasts without reading any future target energies. The
+[outer comparison checks](test_exterior_contrast.py) enumerate the 262,144
+corners of the two direct columns and independently subtract Boltzmann
+factors for 432 endpoint combinations across poses, temperatures and
+references. The [angular checks](test_exterior_angles.py) reconstruct
+the moments independently from the three tilt classes and two twist
+harmonics. For each extreme they solve the dual equations on the reported
+support and check all nine inequalities. This gives an independent bound
+with the same value as the proposed weights. The archive stores the original bytes.
+Floating-point replays on other math libraries may require the stated numerical
+comparisons instead of byte equality.
+
+To regenerate the quantum distance analysis, use the same single-thread
+environment and a fresh scratch directory. Set `prior` to the seconds used
+by any earlier attempts. Each path replay stops after 900 seconds or when
+the cumulative 3,600 seconds are spent. The replay uses the stored energies
+and the original random streams. Check the blocks before scoring because
+the [scorer](window_check.py) reads the pinned copy.
+
+```zsh
+prior=0  # increase for retries
+started=$SECONDS
+rch exec -- "$py" -IB -Werror "$p/window_paths.py" --spent-s "$prior" --output "$TMPDIR/H2.window-blocks.json"
+cmp "$TMPDIR/H2.window-blocks.json" "$d/H2.window-blocks.json"
+rch exec -- "$py" -IB -Werror "$p/window_check.py" | cmp - "$d/H2.window-score.json"
+rch exec -- "$py" -IB -Werror "$p/window_noise.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.window-noise.json"
+rch exec -- "$py" -IB -Werror "$p/window_anchor.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.window-anchor.json"
+rch exec -- "$py" -IB -Werror "$p/window_orient.py" --spent-s "$((prior+SECONDS-started+1))" --polar | cmp - "$d/H2.window-orient.json"
+rch exec -- "$py" -IB -Werror "$p/window_drivers.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.window-drivers.json"
+rch exec -- "$py" -IB -Werror "$p/window_blend.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.window-blend.json"
+rch exec -- "$py" -IB -Werror "$p/tail_design.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.tail-design.json"
+rch exec -- "$py" -IB -Werror "$p/tail_resolution.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.tail-resolution.json"
+rch exec -- "$py" -IB -Werror "$p/tail_minimum.py" --spent-s "$((prior+SECONDS-started+1))" | cmp - "$d/H2.tail-minimum.json"
+rch exec -- node "$p/test_window_ui.mjs" "$TMPDIR/phase.html"
+rch exec -- node "$p/test_tail_ui.mjs" "$TMPDIR/phase.html"
+```
+
+The [path checks](test_window_paths.py) compare the switch integral to
+scalar quadrature, including signed weights and band boundaries. The
+[scoring checks](test_window_check.py) recompute paired errors from the
+blocks. The [sensitivity checks](test_window_noise.py) exercise the
+derivatives and nonlinear remainder. The [starting-point checks](test_window_anchor.py)
+compare all cyclic origins against explicit rotations and substitute
+the numerical extremes directly. The [browser test](test_window_ui.mjs)
+checks the plot, keyboard controls and tables at three screen widths.
+The [angular tests](test_window_mesh.py) check an independent interpolation
+formula, the signed twist example and an analytic gas integral. The
+[paired tests](test_window_orient.py) reconstruct all 132 comparisons and
+the original integration misses. Omitting `--polar` from the angular
+replay reproduces the original refusal before path sampling, with exit 2.
+The [substitution tests](test_window_drivers.py) check the two reference
+surfaces, every marginal effect, the 50 decisions and the joint switch
+against direct integration. [Known interactions](test_window_share.py)
+check the attribution independently of the hydrogen inputs.
+The [interval tests](test_window_panels.py) check all 128 vertices and
+fractional blends against direct evaluation. The [ranking tests](test_window_blend.py)
+rebuild the 82 decisions from the blocks and check the energy allowances,
+opposite rankings and refusal of changed results. The browser checks each
+interval combination on both surfaces at all six temperatures.
+The [distance design tests](test_tail_design.py) reconstruct all 159
+candidates with independent interpolation formulas and angular rules.
+They test all eight error corners for each hidden value and both neighbors.
+The [shared-endpoint tests](test_tail_resolution.py) differentiate
+the original inverse coordinates and check the derivative on both sides
+of the maximum. They verify both residual inequalities over the entire
+interval using exact Bernstein coefficients on three subintervals.
+Each triplet also has an independent minimum from enumerating vertices
+of the five-variable linear program. The [minimum-distance tests](test_tail_minimum.py)
+minimize the two residuals directly for all 12,561 pairs and both
+projections. They check the degree-ten polynomial identities at the
+66 lattice points that determine each polynomial, then test the coefficient
+inequalities over each full triangle. The [offline check](test_tail_ui.mjs)
+compares the nine poses, six hidden distances and every slider position
+to the three archives at three screen widths. All three design scripts
+take cumulative seconds with `--spent-s` and have no solver mode.
+
+The optional `exterior.py --output` mode runs the electronic solver and writes
+a fresh progress ledger beside the requested file. It is a separate calculation
+with a 3,100 s total limit. The accounting includes prior attempts via
+`--spent-s`. It needs a fresh work directory on the build SSD, PySCF 2.15.0,
+one OpenMP thread, five BLAS threads and sufficient memory for the full
+determinant calculation. The recorded replay above requires no new electronic run.
 
 For the two new distances, use the archive replay commands above. The
 [tests](test_tilt.py) also recompute the interaction differences using decimal

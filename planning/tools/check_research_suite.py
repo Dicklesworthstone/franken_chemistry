@@ -16,6 +16,7 @@ from time import monotonic
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
 PHASE = ROOT / "docs/delivery/BD-554/origin"
+FOAM = ROOT / "docs/delivery/FW-73"
 BOOK = ROOT / "docs/lab-notebook"
 THERMAL = BOOK / "thermal-memory/extension"
 MIXTURES = ("acoustic", "liquid-response", "ternary-response")
@@ -94,6 +95,13 @@ REPLAYS = {
     "crystal": THERMAL / "crystal_score.py",
     "acid": THERMAL / "acid_equilibrium.py",
     "acid-sources": THERMAL / "acid_equilibrium.py",
+    "acid-lineage": ROOT / "docs/delivery/BD-554/acid_lineage.py",
+    "acid-endpoints": ROOT / "docs/delivery/BD-554/acid_endpoints.py",
+    "acid-heat": ROOT / "docs/delivery/BD-554/acid_endpoints.py",
+    "acid-comparison": ROOT / "docs/delivery/BD-554/acid_comparison.py",
+    "acid-calorimetry": ROOT / "docs/delivery/BD-554/acid_calorimetry.py",
+    "acid-contrast": ROOT / "docs/delivery/BD-554/acid_contrast.py",
+    "acid-crystal": ROOT / "docs/delivery/BD-554/acid_crystal.py",
     "diacid": ROOT / "docs/delivery/BD-554/diacid_design.py",
     "alcohol": ROOT / "docs/delivery/BD-554/alcohol_score.py",
     "alcohol-stability": ROOT / "docs/delivery/BD-554/alcohol_stability.py",
@@ -113,6 +121,13 @@ REPLAYS = {
 # later diagnostics. Each scorer also checks its own source and prediction locks.
 REPORT_HASHES = {
     "acid-sources": "a97dc3b55a9fe52f62e6a8ce15decc88aab6546c71f9b46d55f4aba952e9f87b",
+    "acid-lineage": "7a27aa11838af12f1747e6847e29053ef442d9e41a77f54874f71c9fcec6e96a",
+    "acid-endpoints": "563d5d8c7dba96c75a7007810765ffa33bc9999243a98002197771eef47e7710",
+    "acid-heat": "8cfc875276500950471d012c9a7f962cbe08cb202766457b79bc3526303b2eeb",
+    "acid-comparison": "dd83fe1748e6a09ad15d11c180032f9fe3266714f48abff05bda183ec49145c3",
+    "acid-calorimetry": "934c31592b0a05542700f11b0a2af7036c36375aee34c8e20addd0d9f8af3f10",
+    "acid-contrast": "8734c9cefd4cd106ad83239a17c7a82e66d3d3a082969ba56ac01719781da3fb",
+    "acid-crystal": "7e0135a2116b3a8a468df2ce7d3bec88015e03309e04517fd12be8478ce0dfa2",
     "diacid": "bec13d40f9deb88b6b6985bd478e2810f009a3b2629c9d3b7e485a8a4e5eb5f5",
     "pressure-transfer": "15ff54d068c89da8fe2440b79bb65f014958854cddb4f0fdaa924fccbf155bec",
     "pressure-missing": "bf7f80a1861e597067f8b795e3f142abc491c96ddabe388fc0f24d80dfee3f48",
@@ -288,6 +303,10 @@ def replay_sources(name, workspace):
         command.append(str(workspace / "quarantine/robot_study/test"))
     elif name == "acid-sources":
         command.append("--sources")
+    elif name == "acid-heat":
+        command.append("--heat")
+    elif name == "acid-crystal":
+        command.append("--controls")
     elif name == "diacid":
         command.append("--audit")
     elif name in ("clearing-order", "clearing-offsets", "clearing-exchange", "clearing-reciprocity",
@@ -494,12 +513,20 @@ def phase_files(folder):
     return checks + tests
 
 
+def foam_files(folder):
+    tests = sorted(folder.glob("test_*.py"))
+    for name in ("test_accuracy.py", "test_decision.py", "test_neighbour.py", "test_replay.py"):
+        if not (folder / name).is_file():
+            raise ValueError(f"missing foam tests in {folder / name}")
+    return tests
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", type=int, default=4, choices=range(1, 5), help="parallel test files (default 4)")
     parser.add_argument("--junit", type=Path, help="write one XML report per file to a new directory")
     parser.add_argument("--with-phase", action="store_true",
-                        help="include the molecular phase study and frozen forecasts (NumPy, SciPy and Node)")
+                        help="include molecular phase, frozen forecasts and foam decisions (NumPy, SciPy and Node)")
     parser.add_argument("--replay", action="append", default=[], metavar="STUDY=DIR",
                         help="also replay local sources (surface uses DIR/inputs and DIR/src, others DIR/quarantine), "
                              "repeat for " + ", ".join(REPLAYS))
@@ -531,6 +558,7 @@ def main():
     if args.with_phase:
         try:
             files.extend(phase_files(PHASE))
+            files.extend(foam_files(FOAM))
         except ValueError as error:
             parser.error(str(error))
     if args.junit:

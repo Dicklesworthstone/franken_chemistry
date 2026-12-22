@@ -15,7 +15,9 @@ def exchange_map(n, source, target):
     """Gather the (ik,jl) and (il,jk) entries for every (ij,kl), including fermion signs."""
     i, j = np.tril_indices(n, 0 if target == 1 else -1)
     a, b = np.tril_indices(n, 0 if source == 1 else -1)
-    index = np.zeros((n, n), dtype=np.int32)
+    # Reuse native offsets across Davidson steps. A 32-bit table forces NumPy
+    # to convert roughly 17 million indices on each gather at n=92.
+    index = np.zeros((n, n), dtype=np.intp)
     index[a, b] = index[b, a] = np.arange(len(a))
     sign = np.zeros_like(index, dtype=np.int8)
     sign[b, a] = source
@@ -143,27 +145,36 @@ def labelled(h, eri, c):
     """Independent full-space action. Explicit antisymmetry within each pair, no spin-swap folding."""
     n = len(h)
     p, q = np.tril_indices(n, -1)
-    check(c.shape == (len(p),) * 2 and eri.shape == (n,) * 4, "wrong labelled space")
-    block = np.zeros((len(p), n, n))
+    m = len(p)
+    check(c.shape == (m, m) and eri.shape == (n,) * 4, "wrong labelled space")
+
+    # Neither one-body nor like-spin terms change the spectator pair. Keep its m
+    # ordered representatives and form only the m output rows we will read. The
+    # summed electron labels a,b still run independently over all n*n possibilities.
+    rows = eri[p, :, q, :].reshape(m, n * n)
+
+    def same(coeff, integrals):
+        t = np.zeros((n, n, m))
+        t[p, q], t[q, p] = coeff, -coeff
+        z = (h @ t.reshape(n, -1)).reshape(t.shape)
+        out = z[p, q] - z[q, p]
+        out += integrals @ t.reshape(n * n, m)
+        return out
+
+    y = same(c, rows)
+    y += same(c.T, rows).T
+    del rows
+
+    # Opposite spins couple both pairs. Write directly in (i,k,j,l) order
+    # and act on the full labelled tensor, independently of Pairs.action.
+    block = np.zeros((m, n, n))
     block[:, p, q], block[:, q, p] = c, -c
     x = np.zeros((n, n, n, n))
-    x[p, q], x[q, p] = block, -block
-    del block
-
-    def one(t):
-        return (h @ t.reshape(n, -1)).reshape(x.shape)
-
-    def two(t):
-        v = eri.transpose(0, 2, 1, 3).reshape(n * n, n * n)
-        return (v @ t.reshape(n * n, n * n)).reshape(x.shape)
-
-    def same(t):
-        z = one(t)
-        return z - z.swapaxes(0, 1) + two(t)
-
-    # Single-electron and like-spin terms, both populations evaluated separately.
-    y = same(x)
-    y += same(x.transpose(2, 3, 0, 1)).transpose(2, 3, 0, 1)
-    z = two(x.swapaxes(1, 2)).swapaxes(1, 2)
+    labelled_view = x.swapaxes(1, 2)
+    labelled_view[p, q], labelled_view[q, p] = block, -block
+    del block, labelled_view
+    v = eri.transpose(0, 2, 1, 3).reshape(n * n, n * n)
+    z = (v @ x.reshape(n * n, n * n)).reshape(x.shape).swapaxes(1, 2)
+    del v, x
     t = z[p, q] - z[q, p]
-    return y[p, q][:, p, q] + t[:, p, q] - t[:, q, p]
+    return y + t[:, p, q] - t[:, q, p]

@@ -113,6 +113,154 @@ button{cursor:pointer;font-size:14px}button:hover{background:#e2f0eb}
 #support-body i{display:inline-block;width:9px;height:9px;margin-right:5px}
 #gas-range .numbers caption{text-align:left;font-weight:600;margin-bottom:4px}
 #support-risk{padding:10px 12px;background:#fbf0df;border-left:3px solid #a3421e}
+#exterior{border-top:2px solid #315962;margin-top:26px;font-variant-numeric:tabular-nums;scroll-margin-top:1rem}
+#exterior h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#exterior h4{font:normal 1.35rem Georgia,serif;margin:20px 0 6px}
+#exterior label{flex-wrap:wrap}
+#exterior :is(select,summary):focus-visible{outline:3px solid #007467;outline-offset:3px}
+#exterior .edge-controls{display:flex;gap:10px 18px;flex-wrap:wrap;margin:16px 0}
+#edge-title,#edge-score{border-left:3px solid #007467;background:#e5efea;padding:12px;margin:12px 0}
+#edge-title b{display:block;font-size:1.2rem;color:#154c43}
+#edge-score.failed{border-color:#a3421e;background:#fbf0df}
+#edge-intervals{display:grid;gap:14px;margin:14px 0 10px}
+#edge-intervals div{display:grid;grid-template-columns:minmax(9rem,1fr) auto;gap:3px 6px;align-items:baseline}
+#edge-intervals div small{font-size:13px;grid-column:1/-1;margin:0;color:#42585d}
+#edge-intervals div i{grid-column:1/-1;position:relative;height:13px;background:#ebefec}
+#edge-intervals div i::before{content:"";position:absolute;left:50%;height:100%;border-left:1px solid #4e666a}
+#edge-intervals div em{position:absolute;display:block;height:100%;background:#007467}
+#edge-intervals .inner em{background:#955634}
+#edge-intervals .near em,#edge-intervals .far em{background:#4d648e}
+#edge-intervals div span{position:absolute;display:block;background:#152d38;top:5px;height:3px;min-width:1px}
+#exterior caption{text-align:left;font-weight:600;padding:7px 0}
+#edge-poses tr.anchor{background:#edf1ef}
+#edge-poses td:last-child{font-size:13px}
+#exterior .unknown{color:#844218;font-weight:650}
+#edge-caution{padding-left:10px;border-left:3px solid #a3421e}
+#edge-criteria li{margin:5px 0}
+#edge-criteria{margin:8px 0;padding-left:18px}
+#edge-precision{border-top:1px solid #b8c8c5;margin-top:18px}
+#edge-precision .interval{height:14px;position:relative;background:#dfe5e3;margin:7px 0}
+#edge-precision .interval span{position:absolute;height:100%;background:#4d648e}
+#edge-precision .interval i{position:absolute;top:-4px;bottom:-4px;border-left:3px solid #88340d}
+#edge-precision #edge-mixed span{background:#007467}
+#edge-scale{display:flex;justify-content:space-between;color:#42585d;font-size:13px}
+#edge-precision .readout{margin:15px 0 0;font-variant-numeric:tabular-nums}
+#edge-contact{font-weight:600}
+#edge-weights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin:12px 0}
+#edge-weights div{font-variant-numeric:tabular-nums;font-size:13px;color:#334957}
+#edge-weights i{display:block;height:7px;background:#dfe5e3;margin-top:3px}
+#edge-weights span{display:block;height:100%;background:#007467}
+#edge-weighted{border-left:3px solid #4d648e;padding-left:10px;font-weight:600}
+#tail-design{border-top:2px solid #315962;margin-top:24px;scroll-margin-top:1rem;font-variant-numeric:tabular-nums}
+#tail-design h3{font:normal 1.6rem Georgia,serif}
+#tail-design h4{font:normal 1.35rem Georgia,serif;margin:20px 0 8px}
+#tail-design .controls{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+#tail-design :is(select,input,summary):focus-visible{outline:3px solid #007467;outline-offset:2px}
+#tail-design :is(input,label){cursor:pointer}
+#tail-design label{min-height:44px}
+#td-zoom{min-width:18px;width:18px;height:18px;flex:none;margin:0}
+#tail-design figcaption,#tail-design caption{font-weight:650;text-align:left;margin:4px 0 8px}
+#tail-design .track{position:relative;height:12px;background:#e6eceb;border-radius:2px;margin:6px 0 10px}
+#tail-design .track span{display:block;height:100%;position:absolute;background:#057062;border-radius:2px}
+#td-ranges>div,#td-axis,#td-scale,#td-precision{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#td-ranges>div{margin-top:10px;font-size:.94rem}
+#td-ranges .track{flex:1 0 100%;margin:0 0 8px}
+#td-ranges .track span{min-width:1px}
+#td-ranges .line span{background:#854108}
+#td-ranges .inverse span{background:#4d648e}
+#tail-design :is(#td-axis,#td-scale){color:#41565a;font-size:.82em}
+#td-result{padding:8px 12px;background:#ecf4f2;border-left:3px solid #057062}
+#td-error{display:block;width:100%;min-height:32px;margin:0}
+#td-precision{font-size:1rem;min-height:0}
+#td-precision output{color:#004d43;font-size:1.1rem;width:auto;white-space:nowrap}
+#td-probes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:14px 22px;margin:14px 0}
+#td-probes article{border-top:1px solid #c3d0ce;padding-top:7px;min-width:0}
+#td-probes .reading{font-size:.88rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;margin:8px 0}
+#td-probes .track i{display:block;position:absolute;border-left:3px solid #162b40;top:-3px;bottom:-3px;margin-left:-1.5px}
+#td-probes .yes{color:#005b4c}
+#td-probes .no,#td-miss{color:#81360c}
+#td-miss{border-left:3px solid currentColor;padding-left:12px}
+#td-default{align-self:start;background:#ecf4f2;padding:10px 14px;border-left:3px solid #057062}
+#td-default p{margin:.4em 0;font-size:.92rem}
+#td-default button{min-height:44px;margin-top:4px}
+#td-angle{color:#3b545e;font-weight:600}
+#tail-design summary{cursor:pointer}
+@media(max-width:440px){#td-ranges>div{font-size:.85rem}#td-ranges b{flex-basis:100%}}
+#quantum-range{border-top:2px solid #315962;margin-top:24px;scroll-margin-top:1rem;font-variant-numeric:tabular-nums}
+#quantum-range h3{font:normal 1.6rem Georgia,serif;margin:18px 0 8px}
+#quantum-range .choices{display:flex;gap:10px 22px;flex-wrap:wrap;margin:18px 0 8px}
+#quantum-range label{flex-wrap:wrap}
+#quantum-range :is(button,select,summary):focus-visible{outline:3px solid #007467;outline-offset:2px}
+#quantum-range figure{margin:16px 0}
+#quantum-range :is(caption,figcaption){text-align:left;font-weight:650;padding:6px 0}
+#qr-labels{display:flex;justify-content:space-between;gap:6px;font-weight:600;color:#3e557e;font-size:.85rem}
+#qr-labels span:last-child{color:#884a23;text-align:right}
+#qr-plot{margin:6px 0;display:grid;gap:4px}
+#qr-plot button{display:grid;grid-template-columns:3.6em 1fr 7em;align-items:center;gap:8px;padding:7px 8px;min-height:44px;
+ border:1px solid transparent;font-variant-numeric:tabular-nums;text-align:left}
+#qr-plot button[aria-pressed=true]{border-color:#315962;background:#e2ede8;color:#153c39;box-shadow:inset 3px 0 #315962}
+#qr-plot button span:last-child{text-align:right;font-weight:600;white-space:nowrap}
+#qr-plot i{position:relative;height:22px;background:#ecefea}
+#qr-plot i:before{content:"";position:absolute;left:50%;border-left:1px solid #354b54;inset-block:0}
+#qr-plot b{position:absolute;top:4px;height:14px;min-width:1px;background:#4d648e}
+#qr-plot b.inner{background:#955634}
+#qr-plot b.uncertain{background:repeating-linear-gradient(120deg,#55656d 0 2px,#eee 2px 4px)}
+#qr-order{background:#e5efea;border-left:3px solid #007467;padding:12px;margin-top:14px}
+#qr-order.uncertain{background:#fbf0df;border-color:#a3421e}
+#qr-order strong{display:block}
+#qr-other{border-left:3px solid #4d648e;padding-left:12px}
+#qr-rows tr:last-child{font-weight:650}
+#qr-origin{margin:12px 0}
+#qr-flows{display:grid;gap:3px;margin:10px 0}
+#qr-flows div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:.88rem}
+#qr-flows span{font-weight:600}
+#qr-orient,#qr-drivers,#qr-blend{border-top:1px solid #bccdca;margin-top:18px;padding-top:8px}
+#quantum-range h4{margin:8px 0;font:normal 1.35rem Georgia,serif}
+#quantum-range input{min-width:18px;height:18px;flex:0 0 18px;margin:0;cursor:pointer;accent-color:#006457}
+#quantum-range input:focus-visible{outline:3px solid #007467;outline-offset:2px}
+#quantum-range :is(#qr-drivers,#qr-blend) label{cursor:pointer;flex-wrap:nowrap;min-height:44px;line-height:1.25;font-size:inherit}
+#qr-blend fieldset{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.4em),1fr));gap:5px;margin:12px 0}
+#qr-blend legend{font-weight:650;margin-bottom:6px;padding:0}
+#qr-gaps label{border:1px solid #bccdca;padding:6px 8px;border-radius:4px}
+#qr-blend .temperature{flex-wrap:wrap}
+#qr-gaps label:has(:checked){background:#e2ede8;border-color:#315962}
+#qr-blend .qr-pair small{display:block;margin:.5em 0 0;line-height:1.4}
+#qr-blend .qr-pair span{font-size:1.1rem;margin:.15em 0}
+#qr-drivers td{white-space:nowrap}
+#qr-drivers .picked{background:#e5efea}
+#qr-drivers .numbers th{line-height:1.35}
+#qr-drivers tbody th{padding-block:0}
+#qr-drivers #qr-sum{font-weight:650}
+.qr-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14em),1fr));gap:8px;margin-top:10px}
+.qr-pair div{padding:11px 12px;border-left:3px solid #4d648e;background:#eff3f7}
+.qr-pair .inner{border-color:#955634;background:#f9f1eb}
+.qr-pair .uncertain{border-color:#546068;background:#f0f2ef}
+.qr-pair strong,.qr-pair span{display:block}
+#qr-angles{display:grid;gap:8px;margin:6px 0 12px;font-size:.9rem}
+#qr-angles div{display:grid;grid-template-columns:10em 1fr 8.5em;align-items:center;gap:6px}
+#qr-angles span:last-child{font-weight:600;text-align:right}
+#qr-angles i{height:16px;background:#eff3f1;position:relative}
+#qr-angles i:before{content:"";position:absolute;left:6.66667%;height:100%;border-left:1px solid #435a5d}
+#qr-angles b{position:absolute;top:6px;height:4px;background:#506897}
+#qr-angles b:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:10px;height:10px;border-radius:50%;background:#253e67}
+#qr-angles div:nth-child(3){color:#006457;font-weight:650}
+#qr-angles div:nth-child(3) b,#qr-angles div:nth-child(3) b:after{background:#007467}
+@media(max-width:570px){
+ #qr-angles div{grid-template-columns:1fr auto;gap:3px}
+ #qr-angles i{grid-area:2 / 1 / auto / -1}
+}
+@media(max-width:440px){
+ #qr-plot button{padding:6px;gap:4px;font-size:13px}
+ #quantum-range .numbers{font-size:12px}
+ #quantum-range :is(td,th){padding-inline:1px}
+}
+@media(max-width:500px){
+ #edge-poses td:last-child{font-size:11px}
+ #edge-intervals div{font-size:14px;grid-template-columns:1fr auto}
+ #edge-poses .edge-angles{display:none}
+ #exterior .edge-controls{gap:10px}
+}
 #ci-plot{margin:16px 0 4px}
 #ci-plot div{position:relative;height:18px;background:#f2f1ec;margin:2px 0}
 #ci-plot div::before{content:"";display:block;height:100%;border-left:1px solid #62767b;position:absolute;left:50%}
@@ -532,9 +680,12 @@ The ± values describe sampling uncertainty in eight independent blocks. Each te
 <p>Explore the <a href="#well">electronic interaction</a>, <a href="#stretch">bond vibrations</a>
 <a href="#response">larger-basis test</a>, <a href="#basis-limit">basis extrapolation</a>,
 <a href="#six">direct 6Z test</a>, <a href="#excitation">four-electron test</a>,
-<a href="#triple">92-orbital test</a>
-<a href="#tilt">Predict other twists</a>
-<a href="#gas-range">What lies outside?</a>
+<a href="#triple">92-orbital test</a>,
+<a href="#tilt">twist predictions</a>,
+<a href="#gas-range">original window</a>,
+<a href="#exterior">expanded range</a>,
+<a href="#quantum-range">motion across distances</a>,
+<a href="#tail-design">new distance tests</a>,
 or <a href="#mesh">angular sensitivity</a> at this temperature.</p>
 <h3>Can nine energies stand in for 234?</h3>
 <p id="five-holdout"></p>
@@ -928,8 +1079,8 @@ requires integration over distance. Earlier results at 3.32 Å remain retrospect
 <section id="gas-range">
 <h3>How much of the gas correction lies outside the test?</h3>
 <p>We can check this on a smaller calculation. It covers 26 distances from 1.80 to
-19 Å. Only five of those distances have results in 92 orbitals. The green band
-spans those five distances.</p>
+19 Å. The green band spans the five distances in the original 92-orbital
+test. The next section extends this comparison to eight distances.</p>
 <label>Temperature <select id="support-temp"></select></label>
 <label>Starting surface <select id="support-model">
 <option value="native">36 orbitals</option>
@@ -952,6 +1103,353 @@ spans those five distances.</p>
 <small>Both choices use the same nine orientations. The error bar measures sampling
 of eight paired groups of paths. It leaves out basis, angle and interpolation errors.
 Both original phase forecasts still miss their experimental targets.</small>
+</section>
+<section id="exterior" aria-labelledby="edge-heading">
+<h3 id="edge-heading">What happens beyond the original window?</h3>
+<p>At long range each pair interacts weakly, but many more pairs fit in a shell.
+At short range the molecules repel each other. As the gas warms, more pairs can get that close.</p>
+<p>We calculated 39 new differences. Each asks how much the correction from
+CCSD(T) to full configuration interaction changes when we move from 36 to 92 orbitals.
+We call that extra change <i>D</i>. A negative D lowers the interaction energy.</p>
+<div class="edge-controls">
+<label>Gas temperature <select id="edge-temp"></select></label>
+<label>Reference <select id="edge-model">
+<option value="native">36 orbitals</option><option value="transfer">Larger composite</option>
+</select></label>
+<label>Between points <select id="edge-rule">
+<option value="scaled">Scale by r⁶</option><option value="linear">Straight lines</option>
+</select></label>
+</div>
+<div id="edge-title" aria-live="polite"></div>
+<figure aria-labelledby="edge-key">
+<figcaption id="edge-key">Contribution to the classical change in B₂ · cm³/mol</figcaption>
+<div id="edge-intervals"></div>
+<small>Zero is in the middle. Left means more attraction, right means less.
+Each dark line shows what happens when the input energies move by their numerical thresholds.
+The four bars share a scale for this selection.</small>
+</figure>
+<p id="edge-balance"></p>
+<p id="edge-window"></p>
+<details id="edge-breakdown">
+<summary>Which orientations contribute?</summary>
+<table class="numbers"><caption>Weighted contributions · cm³/mol</caption>
+<thead><tr><th scope="col">Pose</th><th scope="col">Inner</th><th scope="col">Window</th><th scope="col">Tail</th></tr></thead>
+<tbody id="edge-orientations"></tbody>
+</table>
+<small>The nine contributions sum to each band’s change. A ? marks a direction
+that could change within the assumed numerical range.</small>
+</details>
+<p id="edge-caution"></p>
+<details id="edge-direct">
+<summary>Can the value at 5.10 Å predict the one at 6.70 Å?</summary>
+<p>We asked this after seeing both results. The original forecast assumed that
+the correction times r⁶ stayed constant between the two distances. Compare the
+direct calculations to remove the older inputs from the question.</p>
+<p id="edge-transfer"></p>
+<table class="numbers">
+<caption>Correction times r⁶ · K·Å⁶</caption>
+<thead><tr><th scope="col">Pose</th><th scope="col">5.10 Å</th>
+<th scope="col">6.70 Å</th><th scope="col">Near − far</th></tr></thead>
+<tbody id="edge-constants"></tbody>
+</table>
+<small id="edge-flip"></small>
+<p id="edge-carry" aria-live="polite"></p>
+<small>This check always compares a constant with interpolation of r⁶D in 1/r.
+It stops at 6.70 Å. The range uses each uncertain input once across the two calculations.</small>
+</details>
+<details id="edge-angular">
+<summary>Could a different mix of orientations change the answer?</summary>
+<p>Keep the same nine poses. Change how much each counts, while preserving
+five averages that describe tilt and twist. Every allowed set of weights
+is a mixture of the fifteen five-pose choices below.</p>
+<label>Weights for this comparison <select id="edge-choice"></select></label>
+<figure>
+<figcaption>Pose number and share of the mean</figcaption>
+<div id="edge-weights"></div>
+<small>Each track runs from 0 to 50%. The other panels keep the original weights.</small>
+</figure>
+<p id="edge-weighted" aria-live="polite"></p>
+<p id="edge-bound"></p>
+<p id="edge-envelope" aria-live="polite"></p>
+<small>This sensitivity check used known energies. It cannot tell us what
+happens at angles we never computed. The original forecast still missed.</small>
+</details>
+<details>
+<summary>How much does interpolation matter?</summary>
+<p>We already knew the 36-orbital energies at 26 distances. We hid all but
+eight distances from the interpolation, then compared the reconstructed change
+with the original calculation on the same interval. We took absolute errors before
+adding contributions, so opposite errors could not cancel.</p>
+<table class="numbers">
+<caption>Smaller-basis check · cm³/mol</caption>
+<thead><tr><th scope="col">Rule</th><th scope="col">Change</th><th scope="col">Signed error</th><th scope="col">Absolute error</th></tr></thead>
+<tbody id="edge-errors"></tbody>
+</table>
+<p id="edge-method"></p>
+<small>Both surfaces use the same nine orientations. The size of this error
+does not establish an error limit for the larger basis.</small>
+</details>
+<details id="edge-omit">
+<summary>Which distance changes the answer most?</summary>
+<p>Hide all nine orientations at one separation. Join its neighbors directly,
+keeping the endpoints fixed. The signed column shows how much the estimate
+moves. The absolute column adds up movements before they can cancel.</p>
+<table class="numbers">
+<caption>Omit one distance, vary the grids separately · cm³/mol</caption>
+<thead><tr><th scope="col">Skip · Å</th><th scope="col">Signed</th><th scope="col">Absolute</th><th scope="col">Sign</th></tr></thead>
+<tbody id="edge-removals"></tbody>
+</table>
+<p id="edge-worst"></p>
+<small>For each direction check, we let the full and reduced grids move in opposite
+directions within their numerical thresholds. The calculations share most of
+their inputs, so this comparison is conservative.</small>
+<h4>What if both grids use the same inputs?</h4>
+<p>Now vary each energy once and use it in both calculations.
+The unchanged parts of the two curves cancel exactly.</p>
+<table class="numbers">
+<caption>Shared inputs · cm³/mol</caption>
+<thead><tr><th scope="col">Skip · Å</th><th scope="col">Low</th><th scope="col">High</th><th scope="col">Sign</th></tr></thead>
+<tbody id="edge-pairs"></tbody>
+</table>
+<p id="edge-rank"></p>
+<p id="edge-example"></p>
+<small>These checks use the numerical thresholds on the calculated energies.
+They hold the reference surface and interpolation rule fixed.</small>
+<p id="edge-remaining"></p>
+</details>
+<h4>Did the energy forecasts hold up?</h4>
+<p id="edge-summary"></p>
+<div class="edge-controls"><label>Separation <select id="edge-radius"></select></label></div>
+<div id="edge-score" aria-live="polite"></div>
+<table class="numbers" id="edge-poses">
+<caption id="edge-caption"></caption>
+<thead><tr><th scope="col">Pose</th><th scope="col" class="edge-angles">Tilts · twist</th><th scope="col">Forecast</th>
+<th scope="col">Direct</th><th scope="col">Sign</th></tr></thead>
+<tbody id="edge-table"></tbody>
+</table>
+<small id="edge-noise"></small>
+<details>
+<summary>Which requirements were met?</summary>
+<ul id="edge-criteria"></ul>
+<p id="edge-checks"></p>
+<p id="edge-sensitivity"></p>
+<div id="edge-precision" hidden>
+<h4>Which earlier poses could settle the miss?</h4>
+<p>Try a tighter calculation at 4.55 Å. Hold the energies fixed and reduce the numerical
+threshold from 1 mK to 20 µK for the selected poses. The other thresholds stay unchanged.
+These are hypothetical repeats. The original 6.70 Å forecast still missed.</p>
+<div class="edge-controls"><label>Poses to repeat <select id="edge-subset"></select></label></div>
+<small>Signed mean error at 6.70 Å multiplied by r⁶. Both bars use the same scale.
+The vertical line marks the −30 K·Å⁶ cutoff.</small>
+<div aria-live="polite" aria-atomic="true">
+<p class="readout"><strong>Original weights</strong> · <span id="edge-effect"></span></p>
+<div id="edge-range" class="interval" aria-hidden="true"><span></span><i></i></div>
+<p class="readout"><strong>All weights preserving five moments</strong> · <span id="edge-mixed-effect"></span></p>
+<div id="edge-mixed" class="interval" aria-hidden="true"><span></span><i></i></div>
+<div id="edge-scale" aria-hidden="true"></div>
+<p id="edge-contact"></p>
+</div>
+<small>With the original weights, any two repeats put the entire range below the cutoff.
+Allowing all weights that preserve the five angular moments on these nine poses leaves only
+one such pair, 2 and 5. Actual repeats could move the energies or change the numerical threshold.</small>
+</div>
+<p>At each new distance we carried over the right-angle offset from the nearer
+edge of the old window and the twist difference at 3.32 Å. Both were scaled by
+the sixth power of distance. Each prediction was fixed before the new energies were computed.</p>
+</details>
+<p><strong>Scope.</strong> This is a classical sensitivity calculation for rigid hydrogen.
+It excludes distances below 2.40 Å and above 6.70 Å. The numerical thresholds leave out
+interpolation, angular sampling, basis and nuclear motion errors. Both original phase forecasts still miss.</p>
+<p><a href="#quantum-range">Follow a pair across the distance bands ↓</a></p>
+</section>
+<section id="quantum-range" aria-labelledby="qr-heading">
+<h3 id="qr-heading">Does motion change which distances matter?</h3>
+<p>A quantum path samples many separations. We added the extra energy correction
+at each sampled position from 2.40 to 6.70 Å, keeping the original interaction everywhere.
+The tail covers 4.55–6.70 Å and the inner flank covers 2.40–2.70 Å.</p>
+<div class="choices">
+<label>Reference surface <select id="qr-model">
+<option value="native">36 orbitals</option><option value="transfer">Larger composite</option>
+</select></label>
+<label>Interpolation <select id="qr-rule">
+<option value="scaled">Scale by r⁶</option><option value="linear">Straight lines</option>
+</select></label>
+</div>
+<figure aria-labelledby="qr-caption">
+<figcaption id="qr-caption">Tail minus inner flank · cm³/mol</figcaption>
+<div id="qr-labels"><span>← Tail dominates</span><span>Inner dominates →</span></div>
+<div id="qr-plot" role="group" aria-label="Choose a gas temperature"></div>
+<small>Select a temperature to inspect the calculation. All six bars use the same linear scale.
+Zero is in the middle. A question mark means the order is unresolved.</small>
+</figure>
+<div id="qr-order" role="status" aria-atomic="true"></div>
+<p id="qr-other"></p>
+<table class="numbers">
+<caption id="qr-caption-bands"></caption>
+<thead><tr><th scope="col">Region</th><th scope="col">Classical</th><th scope="col">Quantum</th><th scope="col">SE</th></tr></thead>
+<tbody id="qr-rows"></tbody>
+</table>
+<p id="qr-change"></p>
+<small>SE measures sampling variation across eight paired groups. For the ordering we also
+varied the 72 energy differences independently by up to 1 mK on the older grid and 20 µK
+on the added points. The test leaves out errors in the choice of surfaces and interpolation.</small>
+<div id="qr-blend">
+<h4>Which gap between distances matters most?</h4>
+<p>Keep the calculated energies at each distance. Between them, choose how to draw the curve.
+Each check uses a straight line in that interval. Clear it to scale by r⁶ and interpolate in 1/r.
+These choices apply to both references here, independently of the menus above.</p>
+<fieldset id="qr-gaps">
+<legend>Use straight lines between these distances (Å)</legend>
+</fieldset>
+<label class="temperature">Gas temperature <select id="qr-gap-temp"></select></label>
+<div role="status" aria-atomic="true">
+<strong id="qr-gap-caption"></strong>
+<div id="qr-local" class="qr-pair"></div>
+</div>
+<small>Values show tail minus inner flank ± one sampling error in nL/mol. The ranking must
+survive three sampling errors, the extra allowance for the 72 energy differences and the
+check on the number of time slices. The counts cover the 128 ways to set the boxes.</small>
+<p>The last gap makes the biggest difference. At 300 K we predicted that changing just
+5.10–6.70 Å would put the tail ahead on the larger composite. That prediction failed.
+The mean still favors the inner flank. The energy allowance leaves the order unresolved.</p>
+<p>Try 250 K. Switch from the last gap alone to the first gap alone. The larger
+composite changes which side leads even after allowing for the energy errors.</p>
+<p><a href="#tail-design">Where could we test the curves in the last gap?</a></p>
+</div>
+<div id="qr-orient">
+<h4>Between the nine directions</h4>
+<p>In each angular cell the energy stays fixed as the molecules turn.
+Instead, let it vary smoothly through all nine calculated values. We can do this
+for the base interaction, the extra correction, or both.</p>
+<figure>
+<figcaption id="qr-angle-caption"></figcaption>
+<div id="qr-angles"></div>
+<small>Dots show the shift in tail minus inner. Lines extend three paired sampling
+errors on either side. Each scale runs from −5 to 70 nL/mol. The vertical line marks zero.
+One nL is one millionth of a cm³. Positive shifts favor the inner flank.</small>
+</figure>
+<p id="qr-smooth"></p>
+<small id="qr-reduced"></small>
+<p><small>The original integration missed its tolerance in 19 of 120 cases, all with
+one field held fixed in each cell. We integrated over the polar angle directly and
+checked against a separate grid. These shifts use the central energies. They leave
+other possible variations between the nine directions untested.</small></p>
+</div>
+<div id="qr-drivers">
+<h4>Which changes tip the balance?</h4>
+<p>At 300 K the larger model changes how much the inner flank counts.
+Most of that shift comes from the MP2 correlation energy. Bond motion pushes back.
+Keep the extra correction fixed and change the reference one piece at a time.</p>
+<p id="qr-guide">Clear the checkboxes to see the 36-orbital model. Each check adds one part of
+the larger model. All five together give the full composite. These combinations help explain
+the calculation. They do not represent different gases.</p>
+<table class="numbers" aria-describedby="qr-guide qr-marginal">
+<caption id="qr-swap-title"></caption>
+<thead><tr><th scope="col">Use in mixture</th><th scope="col">Average shift</th><th scope="col">With other<br>choices here</th></tr></thead>
+<tbody id="qr-swap"></tbody>
+<tfoot><tr id="qr-sum"><th scope="row">All five together</th><td></td><td></td></tr></tfoot>
+</table>
+<small id="qr-marginal">Each shift is the change in tail minus inner when adding that part.
+The first column of numbers averages over all 120 orders. The last column holds the other
+four choices as shown, so its entries need not add up. A positive shift favors the inner flank.</small>
+<div id="qr-selection" role="status" aria-atomic="true">
+<strong id="qr-pick"></strong>
+<div id="qr-compare" class="qr-pair"></div>
+</div>
+<small>Each box gives tail minus inner ± one paired SE in nL/mol. We call the order unresolved
+within three sampling errors or if the slice check fails. The correction values are held fixed here.</small>
+<p>Try MP2 correlation with both bond changes at 300 K. The two interpolation rules
+give opposite rankings. We found this example after scoring the planned comparisons.</p>
+</div>
+<details id="qr-origin">
+<summary>What if we only use the starting distance?</summary>
+<p>Keep the same paths and the same total change. Give each part to the distance where
+it acts, or give everything to the starting position. Taking turns with all 64 positions
+as the start checks whether the choice of one particular position caused the difference.</p>
+<table class="numbers">
+<caption>Tail minus inner flank without the sampling control · cm³/mol</caption>
+<thead><tr><th scope="col">Allocation</th><th scope="col">Change</th><th scope="col">SE</th></tr></thead>
+<tbody id="qr-methods"></tbody>
+</table>
+<p id="qr-explanation"></p>
+<div id="qr-flows"></div>
+<small>The five shifts sum to the change from local assignment to averaging over all
+starting positions. The 64 choices share a single path. The estimates above use a
+classical calculation to reduce sampling noise.</small>
+</details>
+<p>These estimates test a change over a finite range. They leave the full 92-orbital gas
+response open. Both original phase forecasts still miss.</p>
+</section>
+<section id="tail-design" aria-labelledby="td-heading">
+<h3 id="td-heading">Where would another energy calculation help?</h3>
+<p><strong>Try 5.74 Å to test the straight line.</strong> The last gap runs from 5.10 to 6.70 Å.
+All three curves agree at both ends. Between them, L draws a straight line through the extra
+energy correction D. S and P draw straight lines through r⁶D in 1/r and 1/r² respectively,
+then divide by r⁶. These are predictions from known endpoints. We have no new measurement here.</p>
+<figure>
+<figcaption>Ranges for D at 5.74 Å (µK)</figcaption>
+<div class="controls">
+<label>Pose <select id="td-pose" aria-label="Molecular pose" aria-describedby="td-angle"></select></label>
+<label><input type="checkbox" id="td-zoom"> Zoom in on S and P</label>
+</div>
+<small id="td-angle"></small>
+<div id="td-ranges"></div>
+<div id="td-axis" aria-hidden="true"></div>
+<p id="td-result" role="status"></p>
+<small>Try pose 8 to see where all three overlap. The bars share one scale for the selected view.
+Each endpoint and the new result can move
+by 20 µK. An overlap lets two curves explain the same number. A number outside all three ranges
+would reject all three curves. One µK is one millionth of a kelvin.</small>
+</figure>
+<details>
+<summary>How did these curves do at known distances?</summary>
+<p>Hide one distance and connect its neighbors. A single incompatible pose rules out the curve at
+that distance. Each curve failed all six comparisons. The values were already known.</p>
+<table class="numbers">
+<caption>Incompatible poses out of nine</caption>
+<thead><tr><th scope="col">Hidden (Å)</th><th scope="col">L</th><th scope="col">S</th><th scope="col">P</th></tr></thead>
+<tbody id="td-history"></tbody>
+</table>
+</details>
+<h4>Can several distances tell S and P apart?</h4>
+<p>Each curve must use the same two endpoint values at every distance. Let each true endpoint
+differ from its report by up to 20 µK. Change the error allowed for <em>new</em> results below.
+Try 5 µK, then 9 µK. A single new result at 5.52 Å can leave both curves in play even if it is exact.</p>
+<figure>
+<figcaption>How precise would new results have to be?</figcaption>
+<label id="td-precision" for="td-error">New error allowance <output id="td-value" for="td-error"></output></label>
+<input type="range" min="0" max="20" step="0.1" value="5" id="td-error" aria-label="New error allowance" aria-describedby="td-key">
+<div id="td-scale" aria-hidden="true"><span>Exact</span><span>10 µK</span><span>20 µK</span></div>
+<small id="td-key">Each bar runs from zero to the error where the predictions first touch.
+Keep the marker inside the bar, below that limit, to separate the curves. All scales run to 20 µK.</small>
+<div id="td-probes">
+<aside id="td-default">
+<strong>Fewest new distances at 5 µK</strong>
+<p id="td-counts"></p>
+<button type="button" id="td-reset">Set error to 5 µK</button>
+</aside>
+</div>
+<p id="td-verdict" role="status" aria-atomic="true"></p>
+<small>Mean requires separation for every mixture of the fifteen
+<a href="#edge-angular">angular weightings</a>, using the same weights throughout.
+Pose 4 is the most sensitive of the nine. Values are rounded for display. Touching counts as overlap.</small>
+</figure>
+<p id="td-miss"><strong>One of nine predictions failed.</strong> At 5 µK we expected both sets
+of three distances to separate every angular mean. Moving the outer two points to 5.20 and 6.60 Å
+costs enough precision to lose that guarantee. Pose 4 still separates the curves in both sets.</p>
+<p id="td-equal"></p>
+<details>
+<summary>Why two distances can be enough</summary>
+<p id="td-grid"></p>
+<p>At 5 µK no pair can cover every angular mean, even between grid points. For one allowed
+weighting, both curves can always explain the same two reports. A third point near the
+opposite endpoint limits how far the curves can move together.</p>
+<p>The two- and three-distance designs also separate L. The grid search compared only S and P.
+Both designs assume future calculations can reach 5 µK. At 20 µK, S and P remain unresolved.</p>
+</details>
+<small>These limits assume one of the two scaled shapes holds exactly between the endpoints.
+They cover numerical error on these nine poses. Neither curve has passed the checks at known distances.
+Both original phase predictions still miss.</small>
 </section>
 <section id="mesh">
 <h3>Can nine orientations settle the sign?</h3>
@@ -1934,6 +2432,568 @@ function initSupport(){
   render();
 }
 initSupport();
+function initExterior(){
+  const {study,gas,stress,limits,omission,precision}=data.exterior;
+  const rad=el('edge-radius'),temp=el('edge-temp'),model=el('edge-model'),rule=el('edge-rule');
+  const units=' cm³/mol',fmt=ciNumber;
+  const radii=study.radii.slice().sort((a,b)=>a.r_A-b.r_A);
+  const verdict=pass=>pass?'passed':'missed';
+  const all=study.radii.reduce((n,r)=>n+r.count,0);
+  const unknown=study.radii.reduce((n,r)=>n+r.directions.unresolved,0);
+  for(const x of gas.rows)temp.add(new Option(x.T_K+' K'));
+  for(const r of radii)rad.add(new Option(r.r_A.toFixed(2)+' Å'));
+  const failed=radii.filter(r=>!r.passed);
+  rad.selectedIndex=failed.length?radii.indexOf(failed[0]):radii.findIndex(r=>r.r_A===5.1);
+  const subset=el('edge-subset'),mixed=data.exterior.repeat_ranges;
+  const base=mixed[0],width=base.high-base.low;
+  for(const choice of precision.scenarios){
+    subset.add(new Option(choice.repeat_poses.join(' + ')||'None'));
+  }
+  for(const end of [base.low,base.high]){
+    const tick=document.createElement('span');
+    tick.textContent=end.toFixed(3);
+    el('edge-scale').append(tick);
+  }
+  function interval(track,readout,choice){
+    const bar=track.querySelector('span');
+    track.querySelector('i').style.left=100*(-limits.mean_K_A6-base.low)/width+'%';
+    bar.style.left=100*(choice.low-base.low)/width+'%';
+    bar.style.width=100*(choice.high-choice.low)/width+'%';
+    readout.textContent=choice.low.toFixed(3)+' to '+choice.high.toFixed(3)+' K·Å⁶. '+
+      (choice.below_limit?'The whole range falls below the cutoff.':'The range crosses the cutoff.');
+  }
+  function repeatEffect(){
+    const choice=precision.scenarios[subset.selectedIndex],allRules=mixed[subset.selectedIndex];
+    interval(el('edge-range'),el('edge-effect'),choice);
+    interval(el('edge-mixed'),el('edge-mixed-effect'),allRules);
+    el('edge-contact').textContent=allRules.below_limit?
+      'A rise of '+(allRules.contact_K*1e6).toFixed(1)+' µK in each repeated D would bring the upper end to the cutoff.':
+      choice.below_limit?'Changing the weights can bring this pair back across the cutoff.':
+      'Even the original weights leave the comparison uncertain.';
+  }
+  subset.onchange=repeatEffect;
+  repeatEffect();
+  el('edge-summary').textContent='The prediction '+verdict(study.passed)+' the full test. '+
+    (radii.length-failed.length)+' of '+radii.length+' distances met every requirement. '+
+    (failed.length?'The test failed at '+failed.map(r=>r.r_A.toFixed(2)+' Å').join(', ')+'. ':'')+
+    'We could resolve '+(all-unknown)+' of '+all+' new signs. The earlier 13 of 15 result still misses its 14 required hits.';
+  function cell(tr,value,header=false){
+    const c=document.createElement(header?'th':'td');
+    if(header)c.scope='row';
+    c.textContent=value;
+    tr.append(c);
+    return c;
+  }
+  const direct=data.exterior.contrast.coefficients;
+  el('edge-transfer').textContent='Using the nearer value gives a weighted mean error of '+
+    direct.signed.toFixed(3)+' K·Å⁶. Allowing '+(direct.noise_K*1e6).toFixed(0)+
+    ' µK on both columns gives '+direct.low.toFixed(3)+' to '+direct.high.toFixed(3)+' K·Å⁶. '+
+    (direct.carry_below_negative_limit?'The entire range falls below −'+direct.limit+'. ':'')+
+    (direct.two_mean_bands_always_overlap?'A different constant could still meet both mean limits.':'');
+  for(const p of direct.poses){
+    const tr=el('edge-constants').insertRow();
+    cell(tr,String(p.pose),true);
+    cell(tr,p.X.toFixed(2));
+    cell(tr,p.Y.toFixed(2));
+    cell(tr,p.difference.toFixed(2)+(p.sign==='unresolved'?' ?':'')).classList.toggle('unknown',p.sign==='unresolved');
+  }
+  el('edge-flip').textContent='A ? means the sign of the difference is unresolved. The correction itself changes sign on pose '+
+    direct.poses.filter(p=>p.sign_change).map(p=>p.pose).join(', ')+'.';
+  const angular=data.exterior.angles,choice=el('edge-choice'),gap=angular.direct;
+  for(const [j,w] of angular.weights.entries()){
+    const poses=w.flatMap((v,k)=>v>0?[k+1]:[]).join(' ');
+    const label=j===0?'Original nine':j===gap.witnesses[3]?'Closest to cutoff':
+      j===angular.sparse_index?'Earlier five':'Poses '+poses;
+    choice.add(new Option(label,String(j)));
+  }
+  function showWeights(){
+    const w=angular.weights[choice.selectedIndex],chart=el('edge-weights');
+    chart.replaceChildren();
+    for(const [k,v] of w.entries()){
+      const block=document.createElement('div'),base=document.createElement('i'),bar=document.createElement('span');
+      bar.style.width=200*v+'%';
+      base.append(bar);
+      block.append((k+1)+' · '+(100*v).toFixed(1)+'%',base);
+      chart.append(block);
+    }
+    const mean=field=>direct.poses.reduce((a,p,k)=>a+w[k]*p[field],0).toFixed(3);
+    el('edge-weighted').textContent='With these weights, the mean of r⁶D at 5.10 Å minus the mean at 6.70 Å is '+
+      mean('difference')+' K·Å⁶. Varying each energy difference by up to '+(direct.noise_K*1e6).toFixed(0)+
+      ' µK gives '+mean('low')+' to '+mean('high')+' K·Å⁶.';
+  }
+  choice.selectedIndex=gap.witnesses[3];
+  choice.addEventListener('change',showWeights);
+  showWeights();
+  el('edge-bound').textContent='We expected at least one mix to reach −'+direct.limit+
+    '. The closest came to '+gap.joint[1].toFixed(3)+' K·Å⁶. To reach the cutoff, each input would need an allowance of '+
+    (gap.first_contact_K*1e6).toFixed(3)+' µK.';
+  function energy(){
+    const r=radii[rad.selectedIndex];
+    el('edge-precision').hidden=r.r_A!==precision.target_A;
+    const active=el('edge-score');
+    active.classList.toggle('failed',!r.passed);
+    active.textContent='At '+rad.value+' the rule '+verdict(r.passed)+'. Mean absolute error for '+r.count+
+      ' new poses '+fmt(r.mae_K)+' K. Predicting zero gives '+fmt(r.null_mae_K)+' K. '+
+      'Mean over all nine poses '+fmt(r.mean_K)+' K ('+r.mean_sign+').';
+    el('edge-caption').textContent='Extra energy D at '+rad.value+' · K';
+    const body=el('edge-table');
+    body.replaceChildren();
+    const deg=a=>Math.round(a*180/Math.PI)+'°';
+    for(const row of r.rows){
+      const tr=body.insertRow(),[a,b,c]=data.triple.angles[row.pose-1];
+      tr.classList.toggle('anchor',!row.new);
+      const angle=deg(Math.acos(a))+' / '+deg(Math.acos(b))+' · '+deg(c);
+      cell(tr,row.pose+(row.new?'':' *'),true).title=angle;
+      cell(tr,angle).className='edge-angles';
+      cell(tr,row.new?fmt(row.forecast_K):'known');
+      cell(tr,fmt(row.D_K));
+      cell(tr,row.sign).classList.toggle('unknown',row.sign==='unresolved');
+    }
+    el('edge-noise').textContent='A sign needs |D| above '+fmt(study.controls.noise_K)+' K for new calculations.'+
+      (r.count===6?' * The three known pivots enter the mean only. Their threshold is '+fmt(limits.old_noise_K)+' K.':'');
+    const l=limits,list=el('edge-criteria');
+    const items=[
+      ['mae','Mean absolute error '+r.scaled_mae_K_A6.toFixed(3)+', limit '+l.mae_K_A6],
+      ['maximum','Worst absolute error '+r.scaled_max_K_A6.toFixed(3)+', limit '+l.max_K_A6],
+      ['mean','Absolute error of the mean '+Math.abs(r.scaled_mean_error_K_A6).toFixed(3)+', limit '+l.mean_K_A6],
+      ['improvement','Mean absolute error no larger than half the error of predicting zero'],
+      ['negative','Mean below −'+fmt(r.mean_noise_K)+' K']
+    ];
+    list.replaceChildren();
+    for(const [key,description] of items){
+      const item=document.createElement('li');
+      item.textContent=(r.tests[key]?'Pass · ':'Miss · ')+description;
+      if(!r.tests[key])item.className='unknown';
+      list.append(item);
+    }
+    const ctr=study.controls;
+    const test=data.exterior.inputs.groups.find(g=>g.r_A===r.r_A);
+    el('edge-sensitivity').textContent='After scoring, we varied the older inputs and the new energy differences within their numerical thresholds. '+
+      'The signed error in the mean at '+rad.value+' then ranged from '+test.low.toFixed(2)+' to '+test.high.toFixed(2)+
+      ' K·Å⁶. '+(test.inside_for_all?'The entire range meets the mean limit.':
+        test.outside_for_all?'The entire range misses the mean limit.':'The range crosses the mean limit. The original verdict stands.');
+    el('edge-checks').textContent='The first three limits use the error times r⁶ in K·Å⁶. All five numerical controls passed. '+
+       'The largest paired change across '+ctr.repeats.length+' tighter repeats was '+fmt(ctr.max_paired_repeat_K)+' K.';
+  }
+  function update(){
+    const i=temp.selectedIndex,name=model.value,method=rule.value;
+    const bands=gas.rows[i][name][method].bands;
+    const envelope=angular.rows[i][name][method].joint;
+    const reference=name==='native'?'36-orbital':'larger composite';
+    const interpolation=method==='scaled'?'scaling by r⁶':'straight lines';
+    const stronger=envelope[1] < -angular.guard?'The tail contributes more.':
+      envelope[0] > angular.guard?'The inner flank contributes more.':'The order remains uncertain.';
+    el('edge-envelope').textContent='At '+temp.value+' using the '+reference+' reference and '+interpolation+
+      ', the tail minus the inner flank ranges from '+fmt(envelope[0])+' to '+fmt(envelope[1])+units+
+      ' across all allowed weights and energy changes. '+stronger;
+    const tail=data.exterior.contrast.rows[i][name];
+    el('edge-carry').textContent='At '+temp.value+' on the '+reference+
+      ' reference, a constant gives '+fmt(tail.carried)+units+' instead of '+fmt(tail.interpolated)+
+      units+' across this interval. The difference is '+fmt(tail.difference)+units+
+      ', with a numerical range of '+fmt(tail.low)+' to '+fmt(tail.high)+units+'.';
+    const test=stress.rows[i],dz=test[name],old=test.windows[name][method];
+    const heading=document.createElement('b');
+    heading.textContent=fmt(bands.covered.signed)+units+' at '+temp.value;
+    el('edge-title').replaceChildren(heading,
+      'Extra change over 2.40–6.70 Å ('+bands.covered.sign+'). Numerical sensitivity from '+
+      fmt(bands.covered.low)+' to '+fmt(bands.covered.high)+units+'.');
+    const plot=el('edge-intervals'),ranges=Object.keys(gas.ranges_A);
+    const span=Math.max(...ranges.flatMap(k=>[Math.abs(bands[k].low),Math.abs(bands[k].high)]));
+    const percent=x=>(50*x/span);
+    plot.replaceChildren();
+    for(const [j,key] of ranges.entries()){
+      const x=bands[key],labels=['Inner flank','Original window','Near tail','Far tail'];
+      const row=document.createElement('div'),label=document.createElement('strong'),val=document.createElement('b');
+      const text=document.createElement('small'),track=document.createElement('i'),bar=document.createElement('em'),noise=document.createElement('span');
+      row.className=key;
+      label.textContent=labels[j]+' · '+gas.ranges_A[key].map(r=>r.toFixed(2)).join('–')+' Å';
+      val.textContent=fmt(x.signed);
+      const rangeNumber=fmt(x.low)===fmt(x.high)?v=>v.toFixed(8):fmt;
+      text.textContent=x.sign+' · '+rangeNumber(x.low)+' to '+rangeNumber(x.high);
+      track.setAttribute('aria-hidden','true');
+      bar.style.left=50+Math.min(0,percent(x.signed))+'%';
+      bar.style.width=Math.abs(percent(x.signed))+'%';
+      noise.style.left=50+percent(x.low)+'%';
+      noise.style.width=percent(x.high-x.low)+'%';
+      track.append(bar,noise);
+      row.append(label,val,track,text);
+      plot.append(row);
+    }
+    const {outer,inner}=bands;
+    const comparison=outer.high<inner.low?'The tail gives the lower value.':
+       inner.high<outer.low?'The inner flank gives the lower value.':'The two numerical ranges overlap.';
+    el('edge-balance').textContent='Combined tail '+fmt(outer.signed)+units+', inner flank '+fmt(inner.signed)+units+'. '+
+      comparison+' The forecast of a reversal from 100 to 400 K on the 36-orbital reference '+
+      verdict(gas.ordering_passed)+' across both interpolation rules.';
+    el('edge-window').textContent='In the original 2.70–4.55 Å window, calculating the twelve missing twists changed the estimate from '+
+      fmt(old.sparse)+' to '+fmt(old.completed)+units+'.';
+    const orientations=el('edge-orientations');
+    orientations.replaceChildren();
+    for(let pose=0;pose<9;pose++){
+      const tr=orientations.insertRow();
+      cell(tr,pose+1,true);
+      for(const band of [bands.inner,bands.window,bands.outer]){
+        const uncertain=band.pose_signs[pose]==='unresolved';
+        cell(tr,fmt(band.poses[pose])+(uncertain?' ?':'')).classList.toggle('unknown',uncertain);
+      }
+    }
+    const counts=k=>Object.values(stress.limits).reduce((n,x)=>n+x.counts[k].outside,0);
+    const unclear=Object.values(stress.limits).reduce((n,x)=>n+x.counts['1'].unresolved,0);
+    el('edge-caution').textContent='Of 27 new points outside that window, '+counts('1')+
+      ' exceeded the previous scale by more than the numerical threshold. '+
+      (unclear?unclear+' were too close to call. ':'')+
+      (counts('2')?'Doubling the scale left '+counts('2')+' clear misses. ':'Doubling the scale covered all 27 central values. ')+
+      'These checks cannot bound the untested region.';
+    const sensitivity=omission.rows[i][name],omit=sensitivity[method],dzOnly=sensitivity.DZ_only;
+    const removals=el('edge-removals');
+    removals.replaceChildren();
+    for(const entry of omit.omitted){
+      const tr=removals.insertRow();
+      cell(tr,entry.omit_A.toFixed(2),true);
+      cell(tr,fmt(entry.signed));
+      cell(tr,fmt(entry.absolute));
+      cell(tr,entry.sign).classList.toggle('unknown',entry.sign==='unresolved');
+    }
+    el('edge-worst').textContent='Removing '+omit.largest_signed_at_A.toFixed(2)+
+      ' Å moved the central estimate most. Its effect was '+(omit.exceeds_numerical?'larger than':'within')+
+      ' the full grid’s numerical sensitivity of '+fmt(omit.numerical_change)+units+'.';
+    const shared=data.exterior.paired.rows[i][name][method],table=el('edge-pairs');
+    table.replaceChildren();
+    for(const entry of shared.omitted){
+      const row=table.insertRow();
+      cell(row,entry.omit_A.toFixed(2),true);
+      cell(row,fmt(entry.low));
+      cell(row,fmt(entry.high));
+      cell(row,entry.sign).classList.toggle('unknown',entry.sign==='unresolved');
+    }
+    const rank=data.exterior.rank.rows[i][name][method];
+    const example=el('edge-example');
+    example.textContent='';
+    const label=rank.leader_A.toFixed(2)+' Å';
+    if(rank.verdict==='reversed'){
+      const witness=rank.trials.find(x=>x.target_A===rank.largest_gap_at_A);
+      const shift=r=>fmt(witness.changes[data.exterior.rank.omitted_A.indexOf(r)]);
+      el('edge-rank').textContent='The ranking can change. In one example, omitting '+witness.rival_A.toFixed(2)+
+        ' Å shifts the result by '+shift(witness.rival_A)+units+', a larger movement than the '+
+        shift(rank.leader_A)+units+' from omitting '+label+'.';
+      const sign=s=>s>0?'raise D':'lower D';
+      const steps=witness.offset_thresholds.flatMap((s,j)=>s?[sign(s)+' at '+gas.radii_A[j].toFixed(2)+' Å']:[]);
+      example.textContent='To reproduce it, '+steps.slice(0,-1).join(', ')+', and '+steps.at(-1)+
+        '. Move each pose by its own threshold and keep every other energy fixed.';
+    }else{
+      el('edge-rank').textContent=rank.verdict==='separated'
+        ? 'Omitting '+label+' still produces the largest change across the entire shared numerical range.'
+        : 'The ranges overlap. The six examples do not establish which distance matters most.';
+    }
+    el('edge-remaining').textContent='On the known 36-orbital correction, '+
+      (dzOnly.missing_net_fraction*100).toFixed(2)+'% of the net change falls outside 2.40–6.70 Å. '+
+      'The fraction for D remains unknown.';
+    const errors=el('edge-errors');
+    errors.replaceChildren();
+    for(const key of ['scaled','linear']){
+      const tr=errors.insertRow(),entry=dz[key].covered;
+      cell(tr,key==='scaled'?'Scaled':'Linear',true);
+      for(const metric of ['estimate','signed_error','absolute_error'])cell(tr,fmt(entry[metric]));
+    }
+    el('edge-method').textContent='The full grid gives '+fmt(dz.scaled.covered.reference)+units+
+      '. The scaled rule connects r⁶ times the energy linearly in 1/r. The linear rule connects the energies directly in r.';
+  }
+  rad.onchange=energy;
+  temp.onchange=model.onchange=rule.onchange=update;
+  energy();
+  update();
+}
+initExterior();
+function initQuantumRange(){
+  const rows=data.quantum_range,model=el('qr-model'),rule=el('qr-rule'),plot=el('qr-plot');
+  const names={native:'36 orbitals',transfer:'the larger composite'};
+  const units=' cm³/mol',num=x=>(x!==0 && Math.abs(x)<1e-6?x.toExponential(2):x.toFixed(6)).replaceAll('-','−');
+  const pair=([x,se])=>num(x)+' ± '+num(se);
+  const order=d=>d.order!=='retained'?'The order is unresolved.':
+    d.quantum.outer_minus_inner[0]<0?'The tail matters more.':'The inner flank matters more.';
+  let active=rows.findIndex(row=>row.T_K===300);
+  function addRow(table,label,values){
+    const tr=table.insertRow(),th=document.createElement('th');
+    th.scope='row';
+    th.textContent=label;
+    tr.append(th);
+    for(const x of values)tr.insertCell().textContent=num(x);
+  }
+  const choices=rows.map((row,i)=>{
+    const button=document.createElement('button'),label=document.createElement('strong');
+    const track=document.createElement('i'),bar=document.createElement('b'),value=document.createElement('span');
+    label.textContent=row.T_K+' K';
+    track.setAttribute('aria-hidden','true');
+    track.append(bar);
+    button.type='button';
+    button.append(label,track,value);
+    button.onclick=()=>{active=i;show()};
+    plot.append(button);
+    return {button,bar,value};
+  });
+  const switches=['RHF','MP2 correlation','CCSD(T) minus MP2','Ground state bond','Centrifugal shift'].map((text,i)=>{
+    const tr=el('qr-swap').insertRow(),th=document.createElement('th');
+    const label=document.createElement('label'),input=document.createElement('input');
+    th.scope='row';
+    input.type='checkbox';
+    input.checked=Boolean(26 & (1<<i));
+    input.onchange=mixture;
+    label.append(input,text);
+    th.append(label);
+    tr.append(th);
+    return {input,tr,avg:tr.insertCell(),marginal:tr.insertCell()};
+  });
+  const nano=x=>(x*1e6).toFixed(2).replace('-','−');
+  const signed=x=>(x>0?'+':'')+nano(x);
+  function comparison(container,label,mean,se,unknown){
+    const box=document.createElement('div'),name=document.createElement('strong'),value=document.createElement('span');
+    box.className=unknown?'uncertain':mean>0?'inner':'tail';
+    name.textContent=label;
+    value.textContent=signed(mean)+' ± '+nano(se);
+    box.append(name,value,unknown?'Unresolved':mean>0?'Inner flank dominates':'Tail dominates');
+    container.append(box);
+    return box;
+  }
+  const temperature=el('qr-gap-temp');
+  for(const row of rows)temperature.add(new Option(row.T_K+' K',row.T_K));
+  temperature.onchange=()=>{active=temperature.selectedIndex;show()};
+  const gaps=rows[0].knots.slice(1).map((right,i)=>{
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';
+    input.checked=i===6;
+    input.onchange=localComparison;
+    label.append(input,rows[0].knots[i].toFixed(2)+'–'+right.toFixed(2));
+    el('qr-gaps').append(label);
+    return input;
+  });
+  function localComparison(){
+    const row=rows[active],limits=row.limits;
+    const mask=gaps.reduce((m,box,i)=>box.checked?m|(1<<i):m,0);
+    el('qr-gap-caption').textContent=row.T_K+' K · Tail minus inner flank · nL/mol';
+    const container=el('qr-local');
+    container.replaceChildren();
+    for(const [key,label] of [['native','36 orbitals'],['transfer','Larger composite']]){
+      const v=row[key].blend,mean=v.mean[mask],se=v.SE[mask],counts=v.joint;
+      const cost=v.node_cost[mask],step=v.step[mask]+v.node_step_cost[mask]+limits.pad;
+      const unknown=step>limits.slices || Math.abs(mean)<=limits.SE*se+cost+limits.pad;
+      const box=comparison(container,label,mean,se,unknown);
+      const detail=document.createElement('small'),summary=document.createElement('small');
+      detail.textContent='Energy allowance '+nano(cost)+' · Step check '+nano(step)+' of '+nano(limits.slices);
+      summary.textContent=counts.tail+' tail · '+counts.inner+' inner · '+counts.unresolved+' unresolved';
+      box.append(detail,summary);
+    }
+  }
+  function mixture(){
+    const {T_K,swaps}=rows[active],study=swaps[rule.value];
+    const mask=switches.reduce((m,v,i)=>v.input.checked?m|(1<<i):m,0);
+    const labels={scaled:'Scale by r⁶',linear:'Straight lines'};
+    el('qr-swap-title').textContent=T_K+' K · '+labels[rule.value]+' · Shifts in nL/mol';
+    for(const [i,v] of switches.entries()){
+      const bit=1<<i;
+      v.tr.classList.toggle('picked',v.input.checked);
+      v.avg.textContent=signed(study.effects[i][0]);
+      v.marginal.textContent=signed(study.cases[mask|bit][0]-study.cases[mask & ~bit][0]);
+    }
+    el('qr-sum').cells[1].textContent=signed(study.change[0]);
+    el('qr-pick').textContent=T_K+' K · '+(mask===0?'36 orbitals':mask===31?'Larger composite':
+      switches.filter(v=>v.input.checked).length+' of 5 changes selected');
+    const compare=el('qr-compare');
+    compare.replaceChildren();
+    for(const [key,label] of Object.entries(labels)){
+      const [mean,se,step]=swaps[key].cases[mask];
+      comparison(compare,label,mean,se,!step || Math.abs(mean)<=3*se);
+    }
+  }
+  function show(){
+    temperature.selectedIndex=active;
+    mixture();
+    localComparison();
+    const cases=rows.map(r=>r[model.value][rule.value]),d=cases[active];
+    const span=Math.max(...cases.map(v=>Math.abs(v.quantum.outer_minus_inner[0])));
+    for(const [i,v] of cases.entries()){
+      const {button,bar,value}=choices[i],x=v.quantum.outer_minus_inner[0];
+      const length=50*Math.abs(x)/span;
+      button.setAttribute('aria-pressed',String(i===active));
+      button.setAttribute('aria-label',rows[i].T_K+' K, '+num(x)+units+'. '+order(v));
+      bar.style.left=(x<0?50-length:50)+'%';
+      bar.style.width=length+'%';
+      bar.className=v.order!=='retained'?'uncertain':x>0?'inner':'';
+      value.textContent=num(x)+(v.order==='retained'?'':' ?');
+    }
+    const t=rows[active].T_K+' K',title=document.createElement('strong'),q=d.quantum;
+    title.textContent=t+' · '+order(d);
+    const unresolved=d.order!=='retained';
+    el('qr-order').classList.toggle('uncertain',unresolved);
+    el('qr-order').replaceChildren(title,'Tail minus inner flank is '+pair(q.outer_minus_inner)+units+'. '+
+        (unresolved?'The difference is smaller than three standard errors even before varying the energy inputs.':
+        'After allowing for input changes and three standard errors, at least '+
+        num(Math.floor(d.lower*1e6)/1e6)+units+' remains.'));
+    const alt=model.value==='native'?'transfer':'native',other=rows[active][alt][rule.value];
+    el('qr-other').textContent='Using '+names[alt]+', the same difference is '+pair(other.quantum.outer_minus_inner)+
+      units+'. '+order(other)+' The inner contribution changes from '+num(q.inner[0])+' to '+
+      num(other.quantum.inner[0])+', the tail from '+num(q.outer[0])+' to '+num(other.quantum.outer[0])+units+'.';
+    const table=el('qr-rows');
+    table.replaceChildren();
+    el('qr-caption-bands').textContent='Change in B₂ at '+t+' using '+names[model.value]+' · cm³/mol';
+    for(const [key,name] of Object.entries({inner:'Inner',window:'Window',near:'Near tail',far:'Far tail',total:'Total'}))
+      addRow(table,name,[d.classical[key],...q[key]]);
+    el('qr-change').textContent='Quantum motion changes the total by '+pair(q.quantum_minus_classical)+units+
+      '. The window runs from 2.70 to 4.55 Å. The tail splits at 5.10 Å.';
+    const angles=el('qr-angles'),nl=x=>(x*1e6).toFixed(2).replace('-','−');
+    el('qr-angle-caption').textContent=t+' · Shift from the nine cells ± one SE · nL/mol';
+    angles.replaceChildren();
+    for(const [key,label] of [['CI','Correction only'],['IC','Base only'],['II','Both fields']]){
+      const [x,se]=d.angles[key].shift,left=100*(5+1e6*(x-3*se))/75,width=100*6e6*se/75;
+      if(!(left>=0 && width>=0 && left+width<=100))throw Error('Angular comparison outside its scale');
+      const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('span');
+      const track=document.createElement('i'),line=document.createElement('b');
+      name.textContent=label;
+      value.textContent=nl(x)+' ± '+nl(se);
+      track.setAttribute('aria-hidden','true');
+      line.style.left=left+'%';
+      line.style.width=width+'%';
+      track.append(line);
+      row.append(name,track,value);
+      angles.append(row);
+    }
+    const both=d.angles.II.estimate;
+    el('qr-smooth').textContent='Smoothing both changes the difference from '+num(q.outer_minus_inner[0])+
+      ' to '+pair(both)+units+'. '+(Math.abs(both[0])<=3*both[1]?'The order remains unresolved. ':
+      both[0]<0?'The tail still dominates. ':'The inner flank still dominates. ')+
+      'The joint shift exceeds the sum of the two separate shifts by '+nl(d.interaction)+' nL/mol.';
+    el('qr-reduced').textContent='A simpler fit with five angular terms gives '+pair(d.angles.PP.estimate)+units+
+      '. That fit changes some of the nine input values.';
+    const raw=el('qr-methods');
+    raw.replaceChildren();
+    for(const [key,name] of Object.entries({direct:'Each position',first:'Start only',cyclic:'All starts'}))
+      addRow(raw,name,d.raw[key]);
+    const flip=d.raw.direct[0]*d.raw.cyclic[0]<0;
+    el('qr-explanation').textContent=(flip?'The two ways of assigning the same energy give opposite mean rankings. ':
+      'The two ways of assigning the same energy give the same mean ranking. ')+
+      (d.corner?'One allowed combination of input errors reduces the difference to within three standard errors for the '+
+       (d.corner==='anchor'?'start-only':'local')+' calculation. The mean keeps its sign. ':'')+
+      'Averaging over starts changes the local result by '+num(d.raw.cyclic[0]-d.raw.direct[0])+units+'.';
+    const flows=el('qr-flows');
+    flows.replaceChildren();
+    for(const [key,label] of Object.entries({below:'Starts below 2.40 Å',inner_window:'Inner ↔ window',
+          inner_tail:'Inner ↔ tail',window_tail:'Window ↔ tail',above:'Starts above 6.70 Å'})){
+      const row=document.createElement('div'),value=document.createElement('span');
+      value.textContent=num(d.flows[key]);
+      row.append(label,value);
+      flows.append(row);
+    }
+  }
+  model.onchange=rule.onchange=show;
+  show();
+}
+initQuantumRange();
+function initTailDesign(){
+  const design=data.tail_design,pose=el('td-pose'),zoom=el('td-zoom'),slider=el('td-error');
+  const minimum=data.tail_minimum;
+  const micro=v=>(v*1e6).toFixed(2).replace('-','−');
+  function node(tag,text,className){
+    const field=document.createElement(tag);
+    if(text!==undefined)field.textContent=text;
+    if(className)field.className=className;
+    return field;
+  }
+  function track(start,end,colour,marker){
+    const bar=node('div',undefined,'track '+colour),part=node('span');
+    bar.setAttribute('aria-hidden','true');
+    part.style.left=start+'%';
+    part.style.width=(end-start)+'%';
+    bar.append(part);
+    if(marker!==undefined){
+      const tick=node('i');
+      tick.style.left=marker+'%';
+      bar.append(tick);
+    }
+    return bar;
+  }
+  for(let i=1;i<=9;i++)pose.add(new Option(String(i),String(i)));
+  const titles={L:'Straight line',S:'Scale in 1/r',P:'Scale in 1/r²'};
+  const colours={L:'line',S:'inverse',P:'square'};
+  function intervals(){
+    const i=+pose.value-1,models=zoom.checked?['S','P']:['L','S','P'];
+    const [a,b,phi]=data.triple.angles[i],deg=t=>(180*t/Math.PI).toFixed(1)+'°';
+    el('td-angle').textContent='Tilts '+deg(Math.acos(a))+' and '+deg(Math.acos(b))+' · Twist '+deg(phi);
+    const ends=key=>design.ranges[key][i];
+    const low=Math.min(...models.map(k=>ends(k)[0])),high=Math.max(...models.map(k=>ends(k)[1]));
+    const position=x=>100*(x-low)/(high-low);
+    el('td-ranges').replaceChildren(...models.map(key=>{
+      const [a,b]=ends(key),row=node('div');
+      row.append(node('b',key+' · '+titles[key]),node('span',micro(a)+' to '+micro(b)),
+                 track(position(a),position(b),colours[key]));
+      return row;
+    }));
+    el('td-axis').replaceChildren(node('span',micro(low)),node('span',micro(high)+' µK'));
+    const overlap=(a,b)=>Math.max(ends(a)[0],ends(b)[0])-Math.min(ends(a)[1],ends(b)[1])<=design.pad;
+    const withL=['S','P'].filter(k=>overlap(k,'L'));
+    el('td-result').textContent='Pose '+pose.value+' · '+(overlap('S','P')?'S and P overlap. ':'S and P separate. ')+
+      (!withL.length?'L is clear of both.':'L overlaps '+withL.join(' and ')+'.');
+  }
+  pose.onchange=zoom.onchange=intervals;
+  intervals();
+  for(const [r,...values] of design.historical){
+    const row=el('td-history').insertRow(),head=node('th',r.toFixed(2));
+    head.scope='row';
+    row.append(head);
+    for(const count of values)row.insertCell().textContent=count;
+  }
+  const [single,near,inset,continuum]=design.contacts;
+  const probeRows=[single,minimum.pair,near,inset,continuum].map(([r,...limits])=>{
+    const plot=node('article'),title=r.length?r.map(x=>x.toFixed(2)).join(' · ')+' Å':'Every interior distance';
+    plot.append(node('strong',title));
+    const lines=limits.map((limit,j)=>{
+      const line=node('div',undefined,'reading'),status=node('b');
+      const bar=track(0,limit*1e6*100/slider.max,'',0);
+      line.append(node('span',(j?'Pose 4':'Mean')+' · '+micro(limit)+' µK'),status);
+      plot.append(line,bar);
+      return {limit,status,tick:bar.querySelector('i')};
+    });
+    el('td-default').before(plot);
+    return lines;
+  });
+  function setPrecision(){
+    const value=+slider.value;
+    el('td-value').value=value.toFixed(1)+' µK';
+    slider.setAttribute('aria-valuetext',value.toFixed(1)+' microkelvin');
+    const decisions=probeRows.map(lines=>lines.map(({limit,status,tick})=>{
+      const clear=2*(limit-value*1e-6)>design.pad;
+      status.textContent=clear?'Separate':'Overlap';
+      status.className=clear?'yes':'no';
+      tick.style.left=100*value/slider.max+'%';
+      return clear;
+    }));
+    function summary(j){
+      if(decisions[1][j])return 'the pair at 5.74 and 6.69 Å suffices.';
+      const count=Number(decisions[2][j])+Number(decisions[3][j]);
+      if(count===2)return 'both sets of three distances separate the curves.';
+      if(count===1)return 'only the set starting at 5.11 Å separates the curves.';
+      return decisions[4][j]?'neither set is enough, though the full interval would separate the curves.':
+        'the curves could agree with the same reports everywhere.';
+    }
+    el('td-verdict').textContent='For the mean, '+summary(0)+' For pose 4, '+summary(1);
+  }
+  slider.oninput=setPrecision;
+  el('td-reset').onclick=()=>{
+    slider.value='5';
+    setPrecision();
+  };
+  el('td-counts').textContent=minimum.counts.column+' at pose 4. Use 5.74 and 6.69 Å. '+
+    minimum.counts.angular+' for every mean. Use 5.11, 5.52 and 6.69 Å.';
+  el('td-grid').textContent='The pair at 5.74 and 6.69 Å distinguishes all three shapes at each of poses '+
+    minimum.poses.join(', ')+'. We also checked '+minimum.pairs.toLocaleString('en-US')+' pairs for S versus P. '+
+    minimum.above.toLocaleString('en-US')+' separate those curves at pose 4 with a 5 µK allowance. '+
+    'The strongest pair on the 0.01 Å grid uses '+minimum.best.map(x=>x.toFixed(2)).join(' and ')+
+    ' Å. Its predictions first touch at '+micro(minimum.threshold)+' µK.';
+  setPrecision();
+  const [mean,full]=design.equal.map(micro);
+  el('td-equal').textContent='What if all readings improve together? The curves first touch at '+mean+
+    ' µK for the hardest mean and '+full+' µK for pose 4. At 20 µK they can share every report for all nine poses.'+
+    ' With the original endpoints, even exact new results could leave pose 8 ambiguous everywhere.';
+}
+initTailDesign();
 function showSix(){
   const s=data.six,k=el('six-model').value,j=+el('six-radius').value,e=s.errors[k],lim=s.limits;
   const summary=el('six-summary'),label=document.createElement('strong'),grid=el('six-matrix');

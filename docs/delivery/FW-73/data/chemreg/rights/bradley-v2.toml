@@ -1,0 +1,43 @@
+id = "b3:d125e538fd20cb0238a84fafa759c2a16b0dc598d092c3d2922ed6477e4476f6"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "bradley-v2"
+basis_kind = "licence"
+basis_primary = "CC0-1.0"
+basis_secondary = "b3:b7a6a1ef44aa3647db780392b4fa023c613fd9fa482678bb7a729e5fe385ca00"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Jean-Claude Bradley, Antony Williams and Andrew Lang. Jean-Claude Bradley Open Melting Point Dataset, version 2 (CC0 1.0)."
+attribution_url = "https://doi.org/10.6084/m9.figshare.1031637.v2"
+inherits_from = []
+evidence = ["b3:e5a96477fb62913834aabcdec9e02ab1e6c5aae60286a3095470f0a796a5fceb", "b3:530ff6c0a3ef1fb1fda88558ea8232b7355b1fe66282d5e54deaccfc129727db", "b3:b7a6a1ef44aa3647db780392b4fa023c613fd9fa482678bb7a729e5fe385ca00", "b3:72946495e06b9495a225f358d5bd666d2f90cc748132bcf5ae438603b64ace39"]
+rationale = "The version 2 DOI and its DataCite rightsList independently identify CC0-1.0. The file API has null licence fields. The two curators concur only on offline replay with a lawfully held copy. No service access or third-party rights clearance."
+signed_by = ["Codex PurpleJay (metadata, 2026-12-22 UTC)", "Codex explore_curator (metadata, 2026-12-22 UTC)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "Named:FW-73.02-offline"
+conjoined_scopes = []
+conditions = ["attribution"]

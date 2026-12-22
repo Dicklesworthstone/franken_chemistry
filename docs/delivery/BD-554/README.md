@@ -70,6 +70,7 @@ and optional private study replays.
 | Which measurements would resolve incomplete mixing? | [Guard bands, recovery limits, delayed opening and masked tests](../../lab-notebook/thermal-memory/extension/CHALLENGE.md) · [Try the planner](../../lab-notebook/thermal-memory/extension/design.html) |
 | Can both cells clear after finite contact? | [Check the whole exchange path and optimize a split](../../lab-notebook/thermal-memory/extension/CONTACT.md#calculator) · [Check whether one set of pure properties can explain both branches](../../lab-notebook/thermal-memory/extension/CONTACT.md#shared-pure-properties) |
 | Can neighboring molecules predict a crystal melting point? | [One or two references, held-out structures and mixture errors](../../lab-notebook/thermal-memory/extension/CRYSTAL.md) · [Run the calculator](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#run-the-calculator) |
+| Which melting point is the target? | [Choose eligible neighbors and compare a report, range or matched measurement](../../rigor/ACID_COMPARISON.md#calculator) · [Compare onset and peak on one C22 grade](../../rigor/ACID_COMPARISON.md#a-direct-check-on-the-same-grade) |
 | Can we predict which crystal remains in a triglyceride blend? | [Twelve mixtures, liquidus and eutectic errors, and a discriminating composition](TRIESTERS.md) |
 | Can one liquid feed set three melting thresholds? | [Masked test on ten mixtures and a divided temperature reference](LIPID.md) · [Explore the temperature window](lipid_window.html) |
 | What changes when a crystal transforms before melting? | [Five transitions, a masked wax test and a solvent error bound](LIPID.md#crystals-that-transform-before-melting) |
@@ -88,6 +89,8 @@ and optional private study replays.
 | Can density predict how heat capacity changes with pressure? | [Two masked comparisons with 99 targets](BATH.md#can-density-predict-the-pressure-response), [54 replication targets](BATH.md#does-the-result-transfer-to-another-publication), [limits on pure corrections and 57 new contrasts](BATH.md#can-pure-liquid-errors-explain-the-misses), [rounding and shared calibration](BATH.md#could-rounding-alone-hide-the-pressure-signal), [744 measurement choices](BATH.md#what-would-make-a-new-pressure-test-informative), [which density to recover](BATH.md#which-original-density-should-we-recover-first), [local pressure slopes](BATH.md#does-pressure-affect-heat-capacity-at-a-fixed-composition), [replication targets](BATH.md#where-should-a-replication-check-for-a-systematic-offset) and [pressure calculations](BATH.md#try-the-pressure-calculations) |
 | When do reference errors or a second crystal matter? | [Check sensitivity and compare ideal and UNIFAC curves](../../lab-notebook/thermal-memory/extension/TRANSFER.md#calculator) · [Results for six pairs](../../lab-notebook/thermal-memory/extension/TRANSFER.md) |
 | Which solid melts last at fixed pressure? | [Use phase energies and test liquidus constraints](../../lab-notebook/thermal-memory/extension/ACIDS.md#fixed-pressure-calculator) · [Two acid failures](../../lab-notebook/thermal-memory/extension/ACIDS.md) |
+| Why do two docosanoic acid records agree? | [Trace both reported ranges and compare onset with peak on the same scan](../../rigor/ACID_LINEAGE.md) |
+| Can I check a calculated melting interval against a measurement? | [Match a phase, pressure and event](../../rigor/ACID_COMPARISON.md#calculate-and-compare-in-one-request) · [Withhold both mixture components from the references](../../rigor/ACID_COMPARISON.md#withhold-both-components-of-a-mixture) |
 | Does pressure raise or lower a particular crystal's melting point? | [Calculate the local slope from a finite set of states](#pressure-response-of-a-finite-cell) |
 | Could any shared shift explain the pressure experiments? | [Test the pressure and liquid assumptions separately](#testing-pressure-transfer) |
 | What temperatures are still possible at a missing pressure point? | [Bound one unmeasured condition](#bounding-a-missing-reading) |
@@ -563,6 +566,13 @@ python3 -IB -Werror planning/tools/check_research_suite.py \
 | `surface` | [Four forecast hashes](../../lab-notebook/surface/REPLAY.md). Supply the original `inputs/` and `src/` directories. The score tables are excluded. |
 | `crystal` | [Frozen melting predictions, WebBook and Bradley panels, mixtures and controls](../../lab-notebook/thermal-memory/extension/CRYSTAL.md#replay) |
 | `acid`, `acid-sources` | [Equilibrium diagnostic and separate C22 source check](../../lab-notebook/thermal-memory/extension/ACIDS.md#replay), both require `pdftotext` |
+| `acid-lineage` | [C22 source files and overlap controls](../../rigor/ACID_LINEAGE.md#replay). Checks both range midpoints and the sensitivity of the original decision. |
+| `acid-endpoints` | [C22 calorimetry](../../rigor/ACID_LINEAGE.md#replay). Checks the two studies and ten printed traces, including four cooling histories. Requires `pdftotext` and the reviewed transcription. |
+| `acid-heat` | [Can inert dilution explain the integrated heats?](../../rigor/ACID_LINEAGE.md#can-inert-dilution-explain-the-integrated-heats) Uses the same two calorimetry studies and transcription. |
+| `acid-comparison` | [Reference placement and endpoint ambiguity](../../rigor/ACID_COMPARISON.md#replay). Includes the failed adjacent-pair forecast, all refusals and the unchanged original misses. |
+| `acid-calorimetry` | [Two further calorimetry studies](../../rigor/ACID_COMPARISON.md#replay). Checks the locked estimates against two peak panels and a separate onset panel. Requires `pdftotext`. |
+| `acid-contrast` | [C4 activity contrast](../../rigor/ACID_CONTRAST.md#replay). Needs the ThermoML study, UNIFAC and three WebBook pages. The [WebBook reader](../../lab-notebook/thermal-memory/extension/webbook_snapshot.py) permits only the specified delivery token differences. |
+| `acid-crystal` | [C6 crystal and four even-chain controls](../../rigor/ACID_CRYSTAL.md#reproduce). Runs `--controls` on five pinned COD files. The independent Gemmi calculation remains a separate test. |
 | `diacid` | [Nine binary diagrams](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#replay). Supply the original `quarantine/` and `isolated/` directories. Checks the frozen prediction, all 139 rows, failed eutectics and the subsequent experiment design. |
 | `triester` | [Two triglycerides with acids and alcohols](TRIESTERS.md#replay). Supply the five files under `quarantine/`. Recomputes the masked forecasts, eight comparisons and separate diagnostics. |
 | `triester-hold` | [One common bath](TRIESTERS.md#one-common-bath). Same five inputs. Checks 990 candidate feeds, the earlier 26.58% proposal and the phase assignments at 91 reported compositions. |
@@ -616,9 +626,12 @@ Each requested replay runs serially after the public tests, with a five-minute l
 command fail. The separate `source-replays.xml` under `--junit` records study names and outcomes and omits
 private paths and child output. Use the linked commands in private scratch for detailed diagnostics.
 Reproduction checks the calculation on previously exposed data. It cannot establish blinding or validate a model.
-The `acid` comparison preserves Boolean flags separately from numeric counts. The `acid-sources` and `diacid`
-comparisons check full report hashes in addition to source and scoring conditions. These two extra hashes
-record post-reveal replays, including the diacid experiment design. They confer no prediction priority.
+The `acid` comparison preserves Boolean flags separately from numeric counts. The `acid-sources`,
+`acid-lineage`, `acid-endpoints`, `acid-heat`, `acid-comparison`, `acid-calorimetry`, `acid-contrast`, `acid-crystal`
+and `diacid` comparisons
+check full report hashes in addition to source and scoring conditions. The hashes record post-reveal
+replays, including the diacid experiment design.
+They confer no prediction priority.
 
 To run individual calculator tests, set numerical thread counts to one.
 
@@ -1287,6 +1300,15 @@ two solid solutions. See [MIT's notes on miscibility gaps](https://ocw.mit.edu/c
 It tracks where the crystal-only and liquid-only states lose stability. The heating chart inserts
 both boundaries and represents an invariant heat jump at one temperature. The remaining curve uses
 the requested grid. An endpoint with an unknown phase fraction refuses.
+
+The [phase-curve calculator](../../lab-notebook/thermal-memory/extension/LATTICES.md#calculator)
+uses the same supporting lines to compare competing lattices. Near a pure endpoint the minor
+fraction m can still affect which crystal wins even when 1 − m rounds to one. The solver uses
+`log1p(-m)` and evaluates the mixing energy at the computed composition. The
+[numerical tests](test_thermal_lattices.py) include a liquid with 10 mol% A and two lattices
+with identical pure functions. Raising one mixing penalty from 25,000 J/mol by one part in
+10¹² must leave the cheaper lattice among the candidates. Multiple candidates can remain
+unresolved. Fractions below the representable range still require higher precision.
 
 Supply a nonempty source and one explicit pair per distinct binary, keyed by ingredient IDs in either
 order. Both `solid_J_mol` and `liquid_J_mol` are required, even for zero. Zero means ideal mixing in
