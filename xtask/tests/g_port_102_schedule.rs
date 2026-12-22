@@ -1401,8 +1401,10 @@ fn phase_row<'a>(
     r.phase_exits.iter().find(|p| p.phase == phase).unwrap()
 }
 
-fn log_case(bead: &str, stage: &str, started: Instant) {
+/// `read` is what the case read; its digest is the line's input.
+fn log_case(bead: &str, stage: &str, read: &impl std::fmt::Debug, started: Instant) {
     let line = RunLine::check(bead, stage.to_owned(), started)
+        .input("read", b3::digest(format!("{read:?}").as_bytes()))
         .outcome("PASS")
         .render()
         .unwrap();
@@ -1471,7 +1473,12 @@ fn bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup() {
         (rc.base_slots, rc.stress_slots) = (0, 0);
     }
     assert!(!report(&spec, &idle, 0, false).base_feasible);
-    log_case("BD-075.12", "schedule/empty-phase", started);
+    log_case(
+        "BD-075.12",
+        "schedule/empty-phase",
+        &(&spec, &idle),
+        started,
+    );
 
     // One lab slot (the optimistic scenario): the lab operation waits for its release, the runner's does not.
     let delayed = report(&spec, &reg, 720, false);
@@ -1484,7 +1491,7 @@ fn bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup() {
             "{control} does not need the lab"
         );
     }
-    log_case("BD-075.12", "schedule/lab-delay", started);
+    log_case("BD-075.12", "schedule/lab-delay", &(&spec, &reg), started);
 
     // Splitting one operation into two sequential halves keeps its hours, its order and the makespan.
     let mut split = reg.clone();
@@ -1508,7 +1515,7 @@ fn bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup() {
         assert_eq!((pa.scheduled_operations, pb.scheduled_operations), (1, 2));
         assert!(b.solution.ops["BD-CORE/impl-2"].start >= b.solution.ops["BD-CORE/impl"].finish);
     }
-    log_case("BD-075.11", "schedule/split", started);
+    log_case("BD-075.11", "schedule/split", &(&spec, &split), started);
 
     // The live plan. No operation needs a lab, so a 720 h delay tests nothing. Losing the Linux runner shortens the
     // optimistic schedule only by dropping work.
@@ -1554,7 +1561,12 @@ fn bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup() {
     validate_speedup_claim(&with(1, &ops), &with(2, &ops)).unwrap();
     validate_speedup_claim(&with(1, &ops), &with(1, &ops)).unwrap_err();
     validate_speedup_claim(&with(1, &ops), &with(1, &ops[..1])).unwrap_err();
-    log_case("BD-075.12", "schedule/dropped-work", started);
+    log_case(
+        "BD-075.12",
+        "schedule/dropped-work",
+        &(&live_spec, &live_reg),
+        started,
+    );
 }
 
 const REV: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -1750,6 +1762,7 @@ fn bd_075_12_a_live_claim_needs_its_own_grant() {
         log_case(
             "BD-075.12",
             &format!("grants/{}", name.replace([' ', ','], "-")),
+            &(&reg, &l),
             started,
         );
     }
@@ -1766,7 +1779,7 @@ fn bd_075_12_a_live_claim_needs_its_own_grant() {
         for (op, res) in [(core, "owner"), (review, "reviewer"), (lab, "lab")] {
             for attempt in 1..=2 {
                 let r = rng.next_u64();
-                if r % 3 == 0 {
+                if r.is_multiple_of(3) {
                     continue;
                 }
                 l.operations.push(live_op(op, attempt, "h"));
@@ -1812,7 +1825,7 @@ fn bd_075_12_a_live_claim_needs_its_own_grant() {
         verdicts.iter().all(|&n| n > 200),
         "both verdicts occur often: {verdicts:?}"
     );
-    log_case("BD-075.12", "grants/seeded", started);
+    log_case("BD-075.12", "grants/seeded", &(&reg, 0x0750_1200), started);
 }
 
 /// BD-075.11: `xtask plan schedule --grants` on the live plan passes a granted claim and exits 1 on an ungranted one.

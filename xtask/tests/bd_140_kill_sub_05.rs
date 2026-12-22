@@ -176,13 +176,12 @@ fn validate_kill_sub_05_case(c: &KillSub05Case) -> Result<(), String> {
     if let AskEvalKind::Accepted {
         merge_or_acceptance_ref,
     } = &c.eval_kind
+        && merge_or_acceptance_ref.trim().is_empty()
     {
-        if merge_or_acceptance_ref.trim().is_empty() {
-            return Err(format!(
-                "{}: Accepted recorded without upstream merge or written maintainer acceptance (silence is not accepted)",
-                c.ua
-            ));
-        }
+        return Err(format!(
+            "{}: Accepted recorded without upstream merge or written maintainer acceptance (silence is not accepted)",
+            c.ua
+        ));
     }
 
     // BD-140.05: §54.0 rule 7 three-field check (no empty fields, no relabelling, no Disproven on miss,
