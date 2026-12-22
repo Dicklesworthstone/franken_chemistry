@@ -480,51 +480,8 @@ fn check_registries_cover(
 
 const WASM_MANIFEST: &str = "web/src/wasm-manifest.json";
 
-/// The source closure of the website's engine, as `web/wasm/build.rs` computes it, and its file count. The crate and
-/// example lists are read from that build script, so the two cannot drift.
-///
-/// # Errors
-/// An unreadable build script or source file.
-pub fn wasm_closure(root: &Path) -> Result<(String, u64), String> {
-    const BUILD: &str = "web/wasm/build.rs";
-    let read = |rel: &str| std::fs::read(root.join(rel)).map_err(|e| format!("read `{rel}`: {e}"));
-    let build = String::from_utf8(read(BUILD)?).map_err(|e| format!("`{BUILD}`: {e}"))?;
-    let list = |name: &str| -> Result<Vec<String>, String> {
-        build
-            .split_once(&format!("const {name}:"))
-            .and_then(|(_, rest)| rest.split_once("];"))
-            .map(|(body, _)| body.split('"').skip(1).step_by(2).map(str::to_owned).collect::<Vec<_>>())
-            .filter(|names| !names.is_empty())
-            .ok_or_else(|| format!("`{BUILD}` has no `{name}` list"))
-    };
-    let mut files: BTreeSet<String> = ["web/wasm/Cargo.toml", "web/wasm/Cargo.lock", BUILD]
-        .into_iter()
-        .map(str::to_owned)
-        .chain(list("INCLUDED_EXAMPLES")?)
-        .collect();
-    let mut sources = vec!["web/wasm/src".to_owned()];
-    for krate in list("CONSUMED_CRATES")? {
-        files.insert(format!("crates/{krate}/Cargo.toml"));
-        sources.push(format!("crates/{krate}/src"));
-        let mut data = Vec::new();
-        walk_files(root, &root.join(format!("crates/{krate}/data")), &mut data);
-        files.extend(data);
-    }
-    for dir in sources {
-        let mut found = Vec::new();
-        walk_files(root, &root.join(dir), &mut found);
-        files.extend(found.into_iter().filter(|f| f.ends_with(".rs")));
-    }
-    files.retain(|f| root.join(f).is_file());
-    let mut acc = b"org.franken-chemistry.web.wasm-closure.v1\n".to_vec();
-    for rel in &files {
-        acc.extend_from_slice(rel.as_bytes());
-        acc.push(0);
-        acc.extend_from_slice(digest(&read(rel)?).trim_start_matches("b3:").as_bytes());
-        acc.push(b'\n');
-    }
-    Ok((digest(&acc), files.len() as u64))
-}
+mod wasm;
+pub use wasm::wasm_closure;
 
 /// The recorded closure and file count in `web/src/wasm-manifest.json`.
 fn recorded_closure(raw: &str) -> Result<(String, u64), String> {

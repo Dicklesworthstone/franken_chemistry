@@ -332,8 +332,7 @@ fn run(call: impl FnOnce(String) -> (String, u8)) -> i32 {
     }
 }
 
-/// Build-closure manifest for `FW-71.03`: exact BLAKE3 source-closure digest across `web/wasm`
-/// and all 9 consumed M0 crates (8 direct + transitive `fchem-xcheck`).
+/// The FW-71.03 source manifest. The crate names come from the same list as the digest.
 pub fn build_manifest() -> (String, u8) {
     let closure_b3 = env!("FCHEM_WASM_CLOSURE_B3");
     let file_count = env!("FCHEM_WASM_FILE_COUNT");
@@ -341,9 +340,9 @@ pub fn build_manifest() -> (String, u8) {
         concat!(
             "{{\"schema\":\"fchem.wasm-manifest.v1\",",
             "\"closure_b3\":\"{}\",",
-            "\"crates\":[\"fchem-web\",\"fchem-admit\",\"fchem-claim\",\"fchem-elements\",",
-            "\"fchem-formula\",\"fchem-formulation\",\"fchem-molgraph\",\"fchem-polymer\",",
-            "\"fchem-specimen\",\"fchem-xcheck\"],",
+            "\"crates\":[\"fchem-web\",\"",
+            env!("FCHEM_WASM_CRATES"),
+            "\"],",
             "\"file_count\":{}}}"
         ),
         closure_b3, file_count
@@ -552,6 +551,7 @@ mod tests {
         assert_eq!(status, 0, "{out}");
         assert!(out.contains("\"schema\":\"fchem.wasm-manifest.v1\""), "{out}");
         assert!(out.contains("\"closure_b3\":\"b3:"), "{out}");
+        assert!(out.contains("\"fchem-registry\""), "{out}");
         assert!(out.contains("\"fchem-xcheck\""), "{out}");
         assert!(out.contains("\"fchem-web\""), "{out}");
     }
