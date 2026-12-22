@@ -9,7 +9,7 @@ BD-075.01 to .09; plan §37.5, §50.0, §53.0 rule 4, §54.0 rules 2 to 5 and 7,
     exit_record.py --test                 the same rules on planted mistakes
 
 At the candidate, file the merge lane's log as docs/delivery/BD-075/merge.jsonl and the output of `tests` beside it as
-tests.json. The packages are fchem-admit, fchem-packs, fchem-registry, fchem-vv with `--features gauntlet` (without it
+tests.json. The packages are fchem-admit, fchem-packs, fchem-registry, fchem-runtime, fchem-vv with `--features gauntlet` (without it
 cargo skips the tests named here), and fchem-polymer with FCHEM_POLYMETRIX_15210035 set and `-- --nocapture`. File the
 output of `xtask loc --no-git-churn --json` there too, as loc.json. The row 4, build-time and gate records keep their own paths. Then
 run `draft REV > docs/delivery/G-WEDGE-00.md`.
@@ -67,7 +67,6 @@ LANE_GATES = {
     "G-SUB-04": ["check-substrate"],
     "G-SUB-05": ["check-schedule"],
     "G-SUB-07": ["loc", "check-scope"],
-    "G-SUB-08": ["envelope-battery"],
     "G-SUB-106": ["check-runtime-identity"],
     "G-DATA-94": ["bundle-check"],
 }
@@ -91,6 +90,11 @@ MINT = ["kver::only_the_recomputed_interval_admits", "kver::caller_intervals_mod
 ROUND_TRIP = ["matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically",
               "matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught"]
 PARSE = "polymetrix_full::polymetrix_full_set_two_runs"
+# G-SUB-08's in-process half (BD-030). Its battery runs in the nightly lane, so the merge lane's log never holds it.
+ENVELOPE = [f"g_sub_08_in_process::g_sub_08_{t}" for t in (
+    "planted_a_9_thread_pool_is_refused", "honest_an_8_thread_pool_runs",
+    "planted_a_retry_storm_past_3600_s_is_stopped_and_charged", "honest_retries_inside_the_envelope_complete",
+    "planted_a_resumed_chain_past_the_remaining_envelope_is_refused", "honest_a_resume_within_the_envelope_runs")]
 REKEY = {"not invertible": "g_id_02::kill_id_01_planted_non_invertible_rekey_fires_and_blocks",
          "anchor from a method-unstated row":
              "g_id_02::kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor"}
@@ -111,7 +115,7 @@ INTEROP = {
 }
 CURRENCIES = """elapsed_wall cpu_seconds cpu_entitlement cpu_bandwidth threads logical_partitions processes kernel_tasks
 charged_memory storage_bytes campaign_budget""".split()
-NAMED_TESTS = [A1, A2, *A9, *MINT, *ROUND_TRIP, PARSE, *REKEY.values(), *(t for x in INTEROP.values() for t in x[2])]
+NAMED_TESTS = [A1, A2, *A9, *MINT, *ROUND_TRIP, PARSE, *ENVELOPE, *REKEY.values(), *(t for x in INTEROP.values() for t in x[2])]
 
 EXEMPT = {"fchem-vv"}  # from the journey rule (G-SUB-06), with xtask
 PHASE_END = {"M0": 2, "M1": 6, "M2": 12, "M3": 18, "M4": 24, "M5": 30, "M6": 36}  # months (§54.1)
@@ -349,6 +353,8 @@ def gate_line(f: dict, gate: str) -> Line:
         return x
     if gate == "G-GYM-09":
         return by_tests(f, gate, "a measurement added after sealing is refused", [A1])
+    if gate == "G-SUB-08":
+        return by_tests(f, gate, "a 9-thread pool, a retry storm and an overlong resume are refused; the honest runs pass", ENVELOPE)
     if gate == "G-SUB-100" and f["build_arm"] == "Unavailable":  # OPEN-SUB-100: due by M1; ADR-120 until then
         return Line(gate, "no host class is qualified; deferred below", "Unavailable", blocks=False)
     g = f["gates"].get(gate)
@@ -947,6 +953,8 @@ def self_test() -> int:
     case("a reused receipt with a failed arm", both(put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", True), put("gates/G-CLM-70/honest", "FAIL")),
          "G-CLM-70: an arm gave")
     case("a gate without a record", put("gates/G-SUB-103", ...), "G-SUB-103: no record")
+    case("an envelope test that did not run", put("tests/outcomes/" + ENVELOPE[2], ...), "G-SUB-08: did not run")
+    case("an envelope test that failed", put("tests/outcomes/" + ENVELOPE[1], "FAILED"), "G-SUB-08: failed")
     case("a lane gate whose planted test did not run", lambda f: f["merge"]["stages"].pop("ci/bundle-check/t/planted"), "G-DATA-94: no planted test ran")
     case("a lane gate that fails", lane_fails("bundle-check"), "G-DATA-94: failed")
     line_of = lambda g: lambda f: gate_line(f, g)

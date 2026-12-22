@@ -6,8 +6,9 @@
     renew_records.py bind REV ID VALUE [--apply]     the same for one record whose artefact another tool wrote
     renew_records.py --test                          the same rules on planted mistakes
 
-Run each `plan` command in a plain export of REV, one log per crate. `renew` covers every record that says PASS and
-whose artefact is a `fchem.gate-arm-record.v1` file. It refuses unless every test binary those files name ran in its
+Run each `plan` command in a plain export of REV, one log per run. A crate may have several logs, for example those
+of a full test run split into parts. `renew` covers every record that says PASS and
+whose artefact is a `fchem.gate-arm-record.v1` file, and the files in ALSO. It refuses unless every test binary those files name ran in its
 crate's log, ran at least one test, and had none failed or ignored. Each such binary holds both arms of its gate, so a
 green binary means that the honest input passed and the planted defect was caught.
 
@@ -33,6 +34,8 @@ import verify_index as vi  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 INDEX = "docs/delivery/records/INDEX.md"
+# Evidence that the M0 exit record reads (BD-075.06) and no record here points to.
+ALSO = [f"docs/delivery/BD-{b}/gate_evidence.json" for b in ("047", "048", "052", "605")]
 
 
 def git(root: pathlib.Path, *args: str) -> bytes:
@@ -55,46 +58,54 @@ def binary(path: str) -> tuple[str, str]:
     raise ValueError(f"{path} is not a test binary")
 
 
-def evidence(root: pathlib.Path) -> dict[pathlib.Path, dict]:
-    """Record file -> its evidence, for the PASS records that a `cargo test` run renews."""
-    out = {}
+def evidence(root: pathlib.Path) -> dict[str, tuple[dict, pathlib.Path | None]]:
+    """Evidence file -> its content and the record that cites it, for what a `cargo test` run renews."""
+    out = {p: (json.loads((root / p).read_text(encoding="utf-8")), None) for p in ALSO if (root / p).is_file()}
     for record in sorted((root / INDEX).parent.glob("*.md")):
         fields = vi.parse_record_fields(record.read_text(encoding="utf-8"))
         artefact = root / fields.get("artefact", "")
         if fields.get("outcome") == "PASS" and artefact.name == "gate_evidence.json":
             doc = json.loads(artefact.read_text(encoding="utf-8"))
             if doc.get("schema") == "fchem.gate-arm-record.v1":
-                out[record] = doc
+                out[fields["artefact"]] = doc, record
     return out
 
 
-def wanted(docs: dict[pathlib.Path, dict]) -> dict[str, set[str]]:
+def wanted(docs: dict[str, tuple[dict, pathlib.Path | None]]) -> dict[str, set[str]]:
     out = collections.defaultdict(set)
-    for record, doc in docs.items():
+    for path, (doc, _) in docs.items():
         for gate in doc["gates"]:
             if not test_files(gate):
-                raise ValueError(f"{record.stem}: {gate['gate_id']} names no test")
+                raise ValueError(f"{path}: {gate['gate_id']} names no test")
             for crate, name in map(binary, test_files(gate)):
                 out[crate].add(name)
     return out
 
 
-def ran(log: str) -> dict[str, tuple[str, int, int, int]]:
-    """Test binary -> its result word and its passed, failed and ignored counts."""
-    return {name: cargo_log.counts(report) for name, report in cargo_log.runs(log)}
+def ran(logs: list[str]) -> dict[str, tuple[str, int, int, int]]:
+    """Test binary -> its result word and its passed, failed and ignored counts. A result that is not green stays."""
+    out: dict[str, tuple[str, int, int, int]] = {}
+    for name, report in (r for log in logs for r in cargo_log.runs(log)):
+        if name not in out or green(out[name]):
+            out[name] = cargo_log.counts(report)
+    return out
 
 
-def problems(need: dict[str, set[str]], logs: dict[str, str], rev: str) -> list[str]:
-    out = [f"{c}: the log never mentions {rev[:7]}" for c, text in sorted(logs.items()) if rev[:7] not in text]
+def green(r: tuple[str, int, int, int]) -> bool:
+    return r[0] == "ok" and r[1] > 0 and r[2] == r[3] == 0
+
+
+def problems(need: dict[str, set[str]], logs: dict[str, list[str]], rev: str) -> list[str]:
+    out = [f"{c}: a log never mentions {rev[:7]}" for c, texts in sorted(logs.items()) if any(rev[:7] not in t for t in texts)]
     for crate in sorted(need):
         try:
-            got = ran(logs.get(crate, ""))
+            got = ran(logs.get(crate, []))
         except ValueError as e:
             out.append(f"{crate}: {e}")
             continue
         for name in sorted(need[crate]):
             r = got.get(name)
-            if not r or r[0] != "ok" or r[1] < 1 or r[2] or r[3]:
+            if not r or not green(r):
                 out.append(f"{crate} --test {name}: " + (f"{r[0]}, {r[1]} passed, {r[2]} failed, {r[3]} ignored" if r else "no result"))
     return out
 
@@ -122,24 +133,25 @@ def reindexed(root: pathlib.Path, new: dict[str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def renew(root: pathlib.Path, rev: str, date: str, logs: dict[str, str], at) -> dict[str, str]:
+def renew(root: pathlib.Path, rev: str, date: str, logs: dict[str, list[str]], at) -> dict[str, str]:
     """Every file to write, as path -> text. `at(path)` gives a file's bytes at `rev`."""
     docs = evidence(root)
     if bad := problems(wanted(docs), logs, rev):
         raise ValueError("\n".join(bad))
-    results = {c: ran(text) for c, text in logs.items()}
+    results = {c: ran(texts) for c, texts in logs.items()}
     files, records = {}, {}
-    for record, doc in docs.items():
+    for artefact, (doc, record) in docs.items():
         names = set()
         for gate in doc["gates"]:
             if len(paths := test_files(gate)) != 1:
-                raise ValueError(f"{record.stem}: one digest cannot cover {paths}")
+                raise ValueError(f"{artefact}: one digest cannot cover {paths}")
             gate["test_file_blake3"] = vi.b3_bytes(at(paths[0]))
             names.add(binary(paths[0]))
         doc |= {"commit": rev, "date": date}
         doc.pop("rch_job", None)  # the old value names a worker, and one record can rest on several jobs
-        artefact = vi.parse_record_fields(record.read_text(encoding="utf-8"))["artefact"]
         files[artefact] = json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        if record is None:
+            continue
         value = "; ".join(f"{c} {n}: {results[c][n][1]} passed, 0 failed, 0 ignored" for c, n in sorted(names))
         path = str(record.relative_to(root))
         records[path] = rebound(record.read_text(encoding="utf-8"), rev, date, value, vi.b3_bytes(files[artefact].encode()))
@@ -189,6 +201,8 @@ def self_test() -> int:
                "gates": [gate("G-ONE", "crates/fchem-a/tests/g_one.rs"), gate("G-TWO", "crates/fchem-a/tests/g_two/main.rs")]}
         (base / "BD-1/gate_evidence.json").write_text(json.dumps(doc))
         (base / "BD-1/report.json").write_text('{"ok": true}\n')
+        (base / "BD-047").mkdir()
+        (root / ALSO[0]).write_text(json.dumps(doc | {"gates": [gate("G-ALSO", "crates/fchem-a/tests/g_one.rs")]}))
         fields = lambda artefact: "\n".join(["# T", "", *(f"- **{k}:** `{v}`" for k, v in (
             ("Outcome", "PASS"), ("Method", "measured"), ("Value", "old"), ("Artefact", artefact), ("Artefact Digest", "b3:" + "0" * 64),
             ("Commit", old), ("Date", "2026-01-01"))), "", "Notes stay.", ""])
@@ -206,20 +220,26 @@ def self_test() -> int:
             "a binary that was announced and never reported": good.split("\nrunning 1 test")[0],
             "a binary that gave no result": good.replace("test result: ok. 1 passed", "killed 1 passed"),
             "a log of another commit": good.replace(rev[:7], "ddddddd"),
+            "a second run that failed": [good, good.replace("ok. 3 passed; 0 failed", "FAILED. 2 passed; 1 failed")],
+            "a first run that failed": [good.replace("ok. 3 passed; 0 failed", "FAILED. 2 passed; 1 failed"), good],
         }.items():
             try:
-                renew(root, rev, "2026-02-02", {"fchem-a": log}, at)
+                renew(root, rev, "2026-02-02", {"fchem-a": log if isinstance(log, list) else [log]}, at)
                 failures.append(f"{name}: accepted")
             except ValueError:
                 pass
         if vi.verify_index(root, INDEX, rev)[0]:
             failures.append("the old index already passes")
-        new = renew(root, rev, "2026-02-02", {"fchem-a": good}, at)
+        one, two = good.replace(start("tests/g_two/main.rs", "g_two"), "").split("\nrunning 1 test")
+        two = f"export_{rev[:7]}\n" + start("tests/g_two/main.rs", "g_two") + "\nrunning 1 test" + two
+        new = renew(root, rev, "2026-02-02", {"fchem-a": [one, two]}, at)  # one crate in two logs
         for path, text in new.items():
             (root / path).write_text(text)
         left = vi.verify_index(root, INDEX, rev)[1]
         if not left or any("[G-ONE]" in x for x in left):
             failures.append(f"after renew, only REPORT may be stale: {left}")
+        if json.loads((root / ALSO[0]).read_text())["commit"] != rev:
+            failures.append("an evidence file without a record was not renewed")
         for path, text in bind(root, rev, "2026-02-02", "REPORT", "ok").items():
             (root / path).write_text(text)
         ok, left, _ = vi.verify_index(root, INDEX, rev)
@@ -234,7 +254,7 @@ def self_test() -> int:
             failures.append("an artefact of another commit: accepted")
         except ValueError:
             pass
-    print("\n".join(failures) or "renew_records: all 12 self-tests pass")
+    print("\n".join(failures) or "renew_records: all 15 self-tests pass")
     return 1 if failures else 0
 
 
@@ -252,7 +272,9 @@ def main() -> int:
         return 0
     try:
         if args[0] == "renew":
-            logs = {c: pathlib.Path(p).read_text(encoding="utf-8", errors="replace") for c, p in (a.split("=", 1) for a in args[2:])}
+            logs: dict[str, list[str]] = {}
+            for crate, path in (a.split("=", 1) for a in args[2:]):
+                logs.setdefault(crate, []).append(pathlib.Path(path).read_text(encoding="utf-8", errors="replace"))
             new = renew(ROOT, rev, date, logs, lambda path: git(ROOT, "show", f"{rev}:{path}"))
         else:
             new = bind(ROOT, rev, date, *args[2:])
