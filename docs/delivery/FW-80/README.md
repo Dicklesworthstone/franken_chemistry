@@ -11,7 +11,7 @@ against the tracker and the plan.
 | the owner's action | 1 |
 
 **The chain is long, but the work in it is not.** The longest path through the tracker is 23 beads. Yet
-the 51 share seven runs, which can all start at the same candidate:
+the 51 share seven runs, all for the same candidate:
 
 | Run | What it is | Beads it serves |
 |---|---|---:|
@@ -22,6 +22,16 @@ the 51 share seven runs, which can all start at the same candidate:
 | E | the ten incremental builds, with and without `xtask` | 2 |
 | F | one hosted `dsr quality` run and one real integration | 4 |
 | G | the three live interop checks of BD-075.07 | 1 |
+
+**Two runs have to wait for records** (found on 2026-12-22, when these tests failed on a worker):
+
+- A comes after C. `bd_600_12_m0_exit_record_form_and_coercion_refusals` and
+  `merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass` pass only when every M0 gate receipt is
+  at one commit.
+- B needs a committed J-A-01 receipt for each profile. Its journey files changed in `998bfd0b`, after the last ones.
+
+No run here includes the `fchem-claim` suite, but two of its tests fail too, because the G-CLM-73, G-RUNG-53 and
+G-RUNG-09 records are stale. They hash `crates/fchem-claim/CONTRACT.md`, so renew them after its last edit.
 
 Some beads need two runs. BD-074.04 needs none of them, only a comparison of five records with Appendix J. The beads then
 close in the tracker's order, each citing the same candidate.
