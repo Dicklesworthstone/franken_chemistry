@@ -204,19 +204,47 @@ fn numbers(text: &str, joiners: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Migrant records carry the time they were written. Blank it so two runs can be compared.
-fn without_clock(value: &Value) -> Value {
+/// The fields that differ between two runs of the same command, because they record the run and not the answer.
+fn run_fields(verb: &Verb) -> &'static [&'static str] {
+    match verb.path[0] {
+        // Migrant records carry the time they were written.
+        "migrate" => &["ts", "elapsed_ms"],
+        // A journey also names its process and what each stage took. The last two are digests over those times.
+        "journey" => &[
+            "ts",
+            "elapsed_ms",
+            "run",
+            "wall_ms",
+            "charged_ms",
+            "stage_record",
+            "inputs.receipt",
+        ],
+        _ => &[],
+    }
+}
+
+/// The value with `fields` blank, so two runs can be compared. A field is a key, or a key with the one above it.
+fn without(fields: &[&str], value: &Value) -> Value {
+    without_under("", fields, value)
+}
+
+fn without_under(above: &str, fields: &[&str], value: &Value) -> Value {
     match value {
-        Value::Array(items) => Value::Array(items.iter().map(without_clock).collect()),
-        Value::Object(fields) => Value::Object(
-            fields
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| without_under(above, fields, item))
+                .collect(),
+        ),
+        Value::Object(entries) => Value::Object(
+            entries
                 .iter()
                 .map(|(key, value)| {
-                    let clock = matches!(key.as_str(), "ts" | "elapsed_ms");
-                    let value = if clock {
+                    let path = format!("{above}.{key}");
+                    let value = if fields.iter().any(|field| *field == key || *field == path) {
                         Value::Null
                     } else {
-                        without_clock(value)
+                        without_under(key, fields, value)
                     };
                     (key.clone(), value)
                 })
@@ -259,16 +287,13 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
         let again = fchem(&args).envelope();
         for key in ["inputs_blake3", "payload", "refusal", "run_id"] {
             let (first, second) = (envelope.get(key).unwrap(), again.get(key).unwrap());
-            if verb.path[0] == "migrate" {
-                assert_eq!(
-                    without_clock(first),
-                    without_clock(second),
-                    "{key}: {}",
-                    ran.context()
-                );
-            } else {
-                assert_eq!(first, second, "{key}: {}", ran.context());
-            }
+            let fields = run_fields(verb);
+            assert_eq!(
+                without(fields, first),
+                without(fields, second),
+                "{key}: {}",
+                ran.context()
+            );
         }
 
         for path in verb.shows {

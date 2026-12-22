@@ -1,0 +1,72 @@
+# How the staged `fchem` reaches each fchem crate it imports, once it moves to `crates/fchem-cli` (FW-76.08, FW-51.02).
+# Plan §44.2 row 27 allows `fchem-cli` two fchem dependencies: `gym` and `runtime`.
+#
+# route:    "runtime", "gym", or "none" if the plan gives no way.
+# from:     the first milestone with that route.
+# decision: for "none", the bead that asks for one.
+# `tests/routes.rs` fails if a crate is imported without a table here, or a table is no longer needed.
+
+[fchem_runtime]
+route = "runtime"
+from = "M1"
+why = "Row 27 names it."
+
+[fchem_packs]
+route = "gym"
+from = "M1"
+why = "Row 25 makes gym the composition root for packs. The `pack` verbs need its read-only inspect, verify and rights."
+
+[fchem_rung_network]
+route = "gym"
+from = "M1"
+why = "Row 25 names it."
+
+[fchem_vv]
+route = "gym"
+from = "M1"
+why = "BD-096 moves the journey harness into gym with the same receipt. The index and TOML readers move with it."
+
+[fchem_rung_meso]
+route = "gym"
+from = "M2"
+why = "Rows 15 and 25: the crate and gym's edge to it start at M2. Its verbs stay in the annex until then."
+
+[fchem_durability]
+route = "gym"
+from = "M2"
+why = "Rows 17 and 25: the crate and gym's edge to it start at M2. Its verbs stay in the annex until then."
+
+[fchem_claim]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row 25 nor row 27 names it. `durability screen` builds its refusal and plan from it."
+
+[fchem_elements]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. Every verb uses its exact numbers, digests and property types."
+
+[fchem_formula]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. The `formula` verbs are a thin layer over it."
+
+[fchem_formulation]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. The `formulate`, `compare` and `network` verbs read recipes with it."
+
+[fchem_molgraph]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. `screen melting` reads SMILES with it."
+
+[fchem_polymer]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. A formulation example names polymer specifications with it."
+
+[fchem_registry]
+route = "none"
+decision = "FW-51.12"
+why = "Neither row names it. `pack verify` checks the chemical registry's seal with it."

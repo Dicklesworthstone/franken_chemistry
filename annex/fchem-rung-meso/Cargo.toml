@@ -10,10 +10,10 @@ description = "Conditional mesoscale thermal, composite and species-transport mo
 fchem-claim.workspace = true
 fchem-elements.workspace = true
 fchem-formulation.workspace = true
+fchem-molgraph.workspace = true
 fchem-rung-network = { path = "../fchem-rung-network" }
 
 [dev-dependencies]
-fchem-molgraph.workspace = true
 fchem-polymer.workspace = true
 
 [lints]

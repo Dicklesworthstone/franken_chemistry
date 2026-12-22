@@ -8,8 +8,11 @@
 pub mod cellular;
 pub mod conductivity;
 pub mod contact;
+pub mod decide_touch;
 pub mod film_migration;
 pub mod foam;
+pub mod frozen;
+pub mod melting_neighbour;
 pub mod migration;
 pub mod pcm_coupled;
 pub mod pcm_coupled_inventory;

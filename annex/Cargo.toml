@@ -20,6 +20,7 @@ fchem-packs = { path = "../crates/fchem-packs" }
 fchem-polymer = { path = "../crates/fchem-polymer" }
 fchem-registry = { path = "../crates/fchem-registry" }
 fchem-runtime = { path = "../crates/fchem-runtime" }
+fchem-vv = { path = "../crates/fchem-vv" }
 # FD-16, for fchem-runtime only. The version, features and patch below repeat the root workspace's.
 asupersync = { version = "0.7.0", default-features = false }
 fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }

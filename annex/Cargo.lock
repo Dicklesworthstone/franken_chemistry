@@ -464,6 +464,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fchem-admit"
+version = "0.1.0"
+dependencies = [
+ "fchem-claim",
+ "fchem-elements",
+ "fchem-formula",
+ "fchem-formulation",
+ "fchem-xcheck",
+ "fs-blake3",
+ "fs-evidence",
+]
+
+[[package]]
 name = "fchem-claim"
 version = "0.1.0"
 dependencies = [
@@ -492,6 +505,7 @@ dependencies = [
  "fchem-rung-meso",
  "fchem-rung-network",
  "fchem-runtime",
+ "fchem-vv",
 ]
 
 [[package]]
@@ -620,6 +634,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-vv"
+version = "0.1.0"
+dependencies = [
+ "fchem-admit",
+ "fchem-claim",
+ "fchem-formulation",
+ "fchem-packs",
+ "fchem-runtime",
+ "fchem-specimen",
+ "fs-blake3",
+ "fs-evidence",
+ "fs-vvreg",
+]
+
+[[package]]
+name = "fchem-xcheck"
+version = "0.1.0"
+
+[[package]]
 name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -709,6 +742,16 @@ version = "0.0.1"
 source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb841e4f1303660983800cd6b8f6343fa16"
 dependencies = [
  "fs-blake3",
+]
+
+[[package]]
+name = "fs-vvreg"
+version = "0.0.1"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb841e4f1303660983800cd6b8f6343fa16"
+dependencies = [
+ "fs-blake3",
+ "fs-evidence",
+ "fs-qty",
 ]
 
 [[package]]

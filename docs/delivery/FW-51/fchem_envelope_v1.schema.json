@@ -136,6 +136,193 @@
         "stopping_policy": { "type": "string", "minLength": 1 }
       }
     },
+    "passport": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "fchem.passport.v1 (plan §29.4; FW-76.03). Every result of annex:fchem has one. It is null for a refusal, which returns no value, and for a verb's help.",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "value",
+        "authority",
+        "form",
+        "grants",
+        "policy",
+        "guarantee",
+        "selection",
+        "domain",
+        "properties",
+        "provenance",
+        "blockers",
+        "promote"
+      ],
+      "properties": {
+        "schema": {
+          "const": "fchem.passport.v1"
+        },
+        "value": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The payload field that is the answer. null when the payload holds several values; the passport covers them all.",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "q",
+            "unit"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^payload\\..+$"
+            },
+            "q": {
+              "type": "string",
+              "minLength": 1
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
+          }
+        },
+        "authority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "admitted",
+            "declared"
+          ],
+          "properties": {
+            "admitted": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^b3:[0-9a-f]{64}$",
+              "description": "The admission receipt. Only fchem-admit issues one."
+            },
+            "declared": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(Verified|Validated|Estimated)$",
+              "description": "null for exact bookkeeping, which claims nothing about a material."
+            }
+          }
+        },
+        "form": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(Prior|Ordinal|AnchoredContrast|Absolute|MechanismDiscrimination|NoUsefulBound)$"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "policy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The permission policy that was evaluated, if any."
+        },
+        "guarantee": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "selection": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "enum": [
+            "not-applicable",
+            "inside",
+            "inside-declared",
+            "not-checked",
+            "exploratory"
+          ]
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "numerical",
+            "replay"
+          ],
+          "properties": {
+            "numerical": {
+              "enum": [
+                "ExactValue",
+                "CertifiedEnclosure",
+                "BoundedApproximation",
+                "EmpiricalEstimate"
+              ]
+            },
+            "replay": {
+              "enum": [
+                "none",
+                "one-host",
+                "same-isa",
+                "cross-isa"
+              ]
+            }
+          }
+        },
+        "provenance": {
+          "type": "string",
+          "pattern": "^b3:[0-9a-f]{64}$",
+          "description": "inputs_blake3 with the options that the verb treats as a set in sorted order."
+        },
+        "blockers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z]+\\{[a-z0-9:-]+\\}$"
+          }
+        },
+        "promote": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "cost"
+            ],
+            "properties": {
+              "step": {
+                "type": "string",
+                "pattern": "^(lab\\.sheet PROT-[A-Z]+-[0-9]{2}|owner sets [a-z-]+ \\(OPEN-OWN-[0-9]{2}\\)|NoKnownIdentifyingAction)$"
+              },
+              "cost": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "null when the plan states no cost."
+              }
+            }
+          }
+        }
+      }
+    },
     "conservation_residuals": {
       "type": ["object", "null"],
       "additionalProperties": {
@@ -231,6 +418,7 @@
       "then": {
         "properties": {
           "refusal": { "type": "object" },
+          "passport": { "const": null },
           "writes_to_chemdb": { "const": false }
         }
       },
@@ -265,6 +453,122 @@
         "properties": {
           "git_rev": { "pattern": "^[0-9a-f]{40}(-dirty)?$" },
           "budget_used": { "properties": { "peak_rss_mib": { "type": "number" } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "provenance",
+          "claim_class",
+          "payload"
+        ],
+        "properties": {
+          "provenance": {
+            "const": "annex:fchem"
+          },
+          "claim_class": {
+            "not": {
+              "const": "Refused"
+            }
+          },
+          "payload": {
+            "not": {
+              "type": "object",
+              "required": [
+                "schema"
+              ],
+              "properties": {
+                "schema": {
+                  "const": "fchem.cli-verb-help.v1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "passport"
+        ],
+        "properties": {
+          "passport": {
+            "type": "object",
+            "properties": {
+              "authority": {
+                "properties": {
+                  "admitted": {
+                    "const": null
+                  }
+                }
+              },
+              "grants": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "claim_class",
+          "passport"
+        ],
+        "properties": {
+          "claim_class": {
+            "const": "Estimated"
+          },
+          "passport": {
+            "type": "object"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "passport": {
+            "properties": {
+              "authority": {
+                "properties": {
+                  "declared": {
+                    "const": "Estimated"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "claim_class",
+          "passport"
+        ],
+        "properties": {
+          "claim_class": {
+            "const": "NoClaim"
+          },
+          "passport": {
+            "type": "object"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "passport": {
+            "properties": {
+              "authority": {
+                "properties": {
+                  "declared": {
+                    "const": null
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

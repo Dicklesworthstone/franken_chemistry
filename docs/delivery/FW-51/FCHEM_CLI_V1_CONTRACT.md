@@ -83,7 +83,7 @@ All diagnostic logs and warnings go strictly to **stderr**; stdout carries only 
 
 ## 5. Mandatory Top-Level Envelope Keys (`fchem.cli-envelope.v1`)
 
-Every single emitted JSON line MUST include all 17 keys (`additionalProperties: false`):
+Every single emitted JSON line MUST include keys 1 to 17 (`additionalProperties: false`). Every line of `annex:fchem` also has key 18:
 
 1. `schema`: literal `"fchem.cli-envelope.v1"`
 2. `provenance`: enum-patterned tag distinguishing main workspace vs off-graph probes:
@@ -108,6 +108,7 @@ Every single emitted JSON line MUST include all 17 keys (`additionalProperties: 
 15. `budget_used`: `{wall_ms, peak_rss_mib, cores, limit_wall_s, limit_rss_mib, limit_cores}` (limits `<= 3600 / 16384 / 8`; `peak_rss_mib` is `null` where the platform gives no measurement, which `workspace:fchem` may not leave out)
 16. `payload`: verb-specific JSON object carrying explicit `units` alongside every numeric quantity (`null` when `claim_class == "Refused"` unless partial refusal diagnostics apply)
 17. `refusal`: `null` on exit `0`; mandatory `{code, proposed, what, fix, deciding_experiment, protocol_ids}` on exit `2`/`3` (`code` verified against `plan/rendered/sec29_6_refusal_catalogue.md`, or `proposed: true` when tagged `[PROPOSED §29.6]`, with non-empty `what` and `fix` strings).
+18. `passport`: `fchem.passport.v1` (plan §29.4), or `null` for a refusal and for a verb's help. `authority.admitted` is `null` unless the envelope is admitted. `authority.declared` equals `claim_class`, and is `null` for `NoClaim`. Every `promote` step names a protocol or an owner question that the plan defines.
 
 ---
 

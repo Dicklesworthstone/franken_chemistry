@@ -27,6 +27,8 @@ fchem-packs.workspace = true
 fchem-polymer.workspace = true
 fchem-registry.workspace = true
 fchem-runtime.workspace = true
+# The journey runner. It lives behind the feature that no release build may enable, and this binary is not a release.
+fchem-vv = { workspace = true, features = ["gauntlet"] }
 fchem-rung-network = { path = "../fchem-rung-network" }
 fchem-rung-meso = { path = "../fchem-rung-meso" }
 fchem-durability = { path = "../fchem-durability" }

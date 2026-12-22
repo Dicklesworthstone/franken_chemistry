@@ -1,0 +1,292 @@
+//! FW-77.01: `fchem screen melting` through the binary. Every reference temperature here is synthetic.
+
+mod common;
+mod run;
+
+use fchem_cli::json::{self, Value};
+use fchem_elements::Rational;
+use run::{Ran, assert_valid, fchem};
+
+const PARITY: &str = include_str!("../../fchem-rung-meso/tests/data/melting_neighbour_parity.tsv");
+const OUTSIDE: &str = "FCHEM-RUNG-OUT-OF-DOMAIN";
+const EXAMPLE: [&str; 5] = [
+    "acid:14",
+    "--reference",
+    "acid:12=317",
+    "--reference",
+    "acid:16=336",
+];
+
+fn melting(args: &[&str]) -> Ran {
+    fchem(&[&["screen", "melting"], args].concat())
+}
+
+fn exact(text: &str) -> f64 {
+    let value: Rational = text.parse().unwrap();
+    value.numerator() as f64 / value.denominator() as f64
+}
+
+/// What an answer lacks. Each result must say how wrong the rule has been and what a reference error would do.
+fn gap(payload: &Value) -> Option<String> {
+    let all = [
+        "tm_K",
+        "tm_K_exact",
+        "if_references_are_off.by_K",
+        "if_references_are_off.exact_lo",
+        "if_references_are_off.exact_hi",
+        "method",
+        "exploratory",
+        "references",
+        "past_errors",
+        "exposure",
+        "rule.blake3",
+        "limitations",
+    ];
+    if let Some(path) = all.iter().find(|path| payload.at(path).is_none()) {
+        return Some(format!("{path} is missing"));
+    }
+    let Some(past) = payload.get("past_errors").and_then(Value::as_array) else {
+        return Some("past_errors is not a list".to_owned());
+    };
+    past.iter()
+        .find(|panel| {
+            ["panel", "mean_abs_error_K", "within_K", "hits", "of"]
+                .iter()
+                .any(|key| panel.get(key).is_none())
+        })
+        .map(|panel| format!("an incomplete past error: {panel:?}"))
+}
+
+/// The 59 structures of the FW-73 record, each with the same synthetic library, against the Python comparator.
+#[test]
+fn every_recorded_structure_agrees_with_the_python_comparator() {
+    let (mut answered, mut refused, mut failures) = (0, 0, Vec::new());
+    let mut lines = Vec::new();
+    for row in PARITY.lines() {
+        let fields: Vec<&str> = row.split('\t').collect();
+        let &[
+            "library-exploratory",
+            "scatter",
+            target,
+            references,
+            used,
+            tm,
+            low,
+            high,
+        ] = fields.as_slice()
+        else {
+            continue;
+        };
+        // The program refuses a target among its own references, so leave it out. The library test covers passing it.
+        let suffix = target.trim_start_matches('C');
+        let given: Vec<String> = references
+            .split(',')
+            .filter_map(|entry| entry.split_once('='))
+            .map(|(n, t)| (format!("{}{suffix}", "C".repeat(n.parse().unwrap())), t))
+            .filter(|(smiles, _)| smiles != target)
+            .map(|(smiles, t)| format!("{smiles}={t}"))
+            .collect();
+        let mut args = vec![target, "--exploratory"];
+        for reference in &given {
+            args.extend(["--reference", reference]);
+        }
+        let ran = melting(&args);
+        let mut detail = format!(
+            "\"structure\":{},\"python\":{}",
+            json::string(target),
+            json::string(if used == "refused" { used } else { tm })
+        );
+        let same = if used == "refused" {
+            refused += 1;
+            ran.exit == 2 && ran.code() == OUTSIDE
+        } else {
+            answered += 1;
+            let worst = [
+                ("payload.if_references_are_off.exact_lo", low),
+                ("payload.tm_K_exact", tm),
+                ("payload.if_references_are_off.exact_hi", high),
+            ]
+            .map(|(path, expected)| {
+                let expected: f64 = expected.parse().unwrap();
+                ran.text(path)
+                    .map_or(f64::INFINITY, |got| (exact(got) - expected).abs())
+            })
+            .into_iter()
+            .fold(0.0, f64::max);
+            detail += &format!(",\"difference_K\":{worst:e}");
+            let payload = ran.payload();
+            ran.exit == 0 && worst < 1e-9 && gap(payload).is_none()
+        };
+        let digest = json::string(ran.text("inputs_blake3").unwrap());
+        common::Line {
+            bead: "FW-77.01",
+            stage: "parity",
+            detail,
+            inputs: format!("{{\"arguments\":{digest}}}"),
+            outcome: if same { "PASS" } else { "FAIL" },
+            refusal: ran.text("refusal.code"),
+            git_rev: ran.text("git_rev"),
+            elapsed_ms: ran.elapsed_ms,
+        }
+        .print();
+        if !same {
+            failures.push(ran.line.clone());
+        }
+        lines.push(ran.line);
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+    assert_eq!((answered, refused), (46, 13));
+    assert_valid(&lines);
+}
+
+#[test]
+fn an_answer_says_how_wrong_it_may_be() {
+    let ran = melting(&EXAMPLE);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("claim_class"), Some("Estimated"));
+    assert_eq!(ran.envelope.get("admitted"), Some(&Value::Bool(false)));
+    let payload = ran.payload();
+    assert_eq!(gap(payload), None);
+    for expected in [
+        "\"tm_K\":327.53,",
+        "\"lo_K\":327.02,\"hi_K\":328.03",
+        "\"panel\":\"even_bradley\",\"mean_abs_error_K\":1.45,\"within_K\":3.00,\"hits\":18,\"of\":20",
+        "\"scored_this_structure\":true,\"missed_this_structure\":false",
+        "\"role\":\"CRYSTAL:even\"",
+        "not a measurement",
+    ] {
+        assert!(ran.line.contains(expected), "{expected}: {}", ran.line);
+    }
+
+    // The planted defect: an answer without its error band.
+    for dropped in ["past_errors", "if_references_are_off"] {
+        let Value::Object(mut fields) = payload.clone() else {
+            panic!("{payload:?}");
+        };
+        fields.retain(|(key, _)| key != dropped);
+        let found = gap(&Value::Object(fields)).unwrap();
+        assert!(found.contains(dropped), "{found}");
+    }
+
+    // One of the two structures the rule got wrong by more than 3 K.
+    let missed = melting(&[
+        "OC(=O)CCCCC",
+        "--reference",
+        "acid:8=289",
+        "--reference",
+        "acid:10=304",
+    ]);
+    assert!(
+        missed.line.contains("\"missed_this_structure\":true"),
+        "{}",
+        missed.line
+    );
+    // No panel scored odd alcohols, and the C21 alcohol is not in the exposure list.
+    let odd = [
+        "alcohol:21",
+        "--exploratory",
+        "--reference",
+        "alcohol:19=334",
+    ];
+    let unscored = melting(&odd);
+    for expected in [
+        "\"past_errors\":[]",
+        "\"exposure\":null",
+        "\"exploratory\":true",
+        "No recorded comparison covers",
+        "does not show that its melting temperature was unknown",
+    ] {
+        assert!(
+            unscored.line.contains(expected),
+            "{expected}: {}",
+            unscored.line
+        );
+    }
+    assert_valid(&[ran.line, missed.line, unscored.line]);
+}
+
+#[test]
+fn more_than_two_references_leave_the_choice_to_the_rule() {
+    let given = [
+        "acid:8=290",
+        "acid:10=305",
+        "acid:12=317",
+        "acid:16=336",
+        "acid:18=343",
+    ];
+    let mut args = vec!["acid:14"];
+    for reference in &given {
+        args.extend(["--reference", reference]);
+    }
+    let chosen = melting(&args);
+    let pair = melting(&EXAMPLE);
+    assert_eq!(
+        chosen.text("payload.tm_K_exact"),
+        pair.text("payload.tm_K_exact")
+    );
+    let unused = "\"references_not_used\":[\"acid C8\",\"acid C10\",\"acid C18\"]";
+    assert!(chosen.line.contains(unused), "{}", chosen.line);
+
+    // The target's own temperature is refused here too, not passed over in silence.
+    args.extend(["--reference", "CCCCCCCCCCCCCC(=O)O=327"]);
+    let own = melting(&args);
+    assert_eq!((own.exit, own.code()), (2, OUTSIDE));
+    assert!(own.line.contains("its own reference"), "{}", own.line);
+}
+
+#[test]
+fn bad_questions_are_refused_by_kind() {
+    let reference = ["--reference", "acid:12=317"];
+    let mut lines = Vec::new();
+    for (args, exit, code) in [
+        // Outside the rule.
+        (vec!["acid:15", "--reference", "acid:13=315"], 2, OUTSIDE),
+        (vec!["acid:14", "--reference", "acid:14=327"], 2, OUTSIDE),
+        (vec!["acid:14", "--reference", "acid:12=44"], 2, OUTSIDE),
+        (vec!["acid:14"], 2, OUTSIDE),
+        (
+            vec!["alkane:14", "--reference", "alkane:12=263"],
+            2,
+            OUTSIDE,
+        ),
+        (vec!["CC(=O)CCCCC"], 2, OUTSIDE),
+        (vec!["acid:999"], 2, OUTSIDE),
+        // Not a molecule.
+        (vec!["tetradecanoic"], 2, "FCHEM-IO-SMILES-SYNTAX"),
+        (vec!["C(C)(C)(C)(C)C"], 2, "FCHEM-IO-SMILES-VALENCE"),
+        // Not a command.
+        (vec![], 1, "FCHEM-IO-SCHEMA-INVALID"),
+        (vec!["acid:14", "--reference"], 1, "FCHEM-IO-SCHEMA-INVALID"),
+        (
+            vec!["acid:14", "--reference", "acid:12"],
+            1,
+            "FCHEM-IO-SCHEMA-INVALID",
+        ),
+        (
+            vec!["acid:14", "--reference", "acid:12=44C"],
+            1,
+            "FCHEM-IO-SCHEMA-INVALID",
+        ),
+        (
+            [&["acid:14", "acid:16"][..], &reference].concat(),
+            1,
+            "FCHEM-IO-SCHEMA-INVALID",
+        ),
+        (
+            [&["acid:14", "--celsius"][..], &reference].concat(),
+            1,
+            "FCHEM-IO-SCHEMA-INVALID",
+        ),
+    ] {
+        let ran = melting(&args);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (exit, code),
+            "{args:?}: {}",
+            ran.line
+        );
+        assert_eq!(ran.text("claim_class"), Some("Refused"), "{}", ran.line);
+        lines.push(ran.line);
+    }
+    assert_valid(&lines);
+}

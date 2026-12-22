@@ -7,11 +7,15 @@
 
 mod commands;
 mod compare;
+mod decide;
 mod durability;
 pub mod envelope;
 mod explain;
+mod journey;
 pub mod json;
 mod pack;
+pub mod passport;
+mod screen;
 pub mod verbs;
 
 use std::io::{IsTerminal as _, Read, Write as _};
@@ -27,6 +31,7 @@ use fchem_runtime::{
 
 use envelope::{ClaimClass, Envelope, Outcome, PROVENANCE, Refused, Residual};
 use json::Value;
+use passport::{Stamp, Which};
 use verbs::{FileArg, NO_VERB, NOT_STAGED, VERBS, Verb};
 
 /// `docs/delivery/FW-51/fchem_envelope_v1.schema.json`, as `--schema` prints it.
@@ -188,7 +193,8 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
         args,
         &[],
         None,
-        &digest(&["none"], args, &[]),
+        &digest(&["none"], args, &[], &[]),
+        None,
         &NO_VERB,
         ClaimClass::NoClaim,
         &[],
@@ -237,20 +243,20 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
         Format::Json
     });
     let help_only = matches!(verb_args, [only] if matches!(only.as_str(), "--help" | "-h"));
-    let mut inputs = String::new();
+    let [mut inputs, mut canonical] = [String::new(), String::new()];
     let outcome = if help_only {
-        inputs = digest(verb.path, verb_args, &[]);
+        inputs = digest(verb.path, verb_args, &[], &[]);
         Ok(verb_help(verb))
     } else {
-        read_inputs(verb, verb_args, stdin).and_then(|(digest, text)| {
-            inputs = digest;
+        read_inputs(verb, verb_args, stdin).and_then(|([given, sorted], text)| {
+            (inputs, canonical) = (given, sorted);
             let wall = Duration::from_secs(globals.wall_s);
             bounded(wall, &inputs, || (verb.run)(verb_args, text.as_deref()))
         })
     };
     if inputs.is_empty() {
         // An input could not be read, so only the arguments identify the run.
-        inputs = digest(verb.path, verb_args, &[]);
+        inputs = digest(verb.path, verb_args, &[], &[]);
     }
     let residuals = match (&outcome, verb.residuals) {
         (Ok(payload), Some(compute)) if !help_only => Value::parse(payload)
@@ -285,6 +291,7 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
         verb.path,
         globals.seed,
         &inputs,
+        (!help_only).then_some((&verb.stamp, &canonical)),
         &verb.explicits,
         class,
         &residuals,
@@ -317,6 +324,7 @@ fn finish(
     command: &[&str],
     seed: Option<u64>,
     inputs: &str,
+    passport: Option<(&Stamp, &String)>,
     explicits: &envelope::Explicits,
     class: ClaimClass,
     residuals: &[Residual],
@@ -341,6 +349,8 @@ fn finish(
         inputs,
         class,
         explicits: *explicits,
+        stamp: passport.map(|(stamp, _)| stamp),
+        canonical_inputs: passport.map_or(inputs, |(_, canonical)| canonical.as_str()),
         residuals,
         outcome: &outcome,
         shows,
@@ -458,6 +468,10 @@ fn file_positions(verb: &Verb, args: &[String]) -> Vec<usize> {
         .iter()
         .flat_map(|file| match *file {
             FileArg::At(i) => vec![i],
+            FileArg::Receipt(i) => match args.get(i) {
+                Some(arg) if arg.ends_with(".json") => vec![i],
+                _ => vec![],
+            },
             FileArg::After(flag, n) => args
                 .iter()
                 .enumerate()
@@ -472,12 +486,13 @@ fn file_positions(verb: &Verb, args: &[String]) -> Vec<usize> {
     at
 }
 
-/// Read what the verb will read: the digest of its arguments and files, and the text of standard input if used.
+/// Read what the verb will read: the digests of its arguments and files, as given and in canonical order, and the text
+/// of standard input if used.
 fn read_inputs(
     verb: &Verb,
     args: &[String],
     stdin: &mut dyn Read,
-) -> Result<(String, Option<String>), Refused> {
+) -> Result<([String; 2], Option<String>), Refused> {
     let mut contents: Vec<(usize, Vec<u8>)> = Vec::new();
     let mut piped = None;
     for at in file_positions(verb, args) {
@@ -524,7 +539,13 @@ fn read_inputs(
         };
         contents.push((at, bytes));
     }
-    Ok((digest(verb.path, args, &contents), piped))
+    let digests = [&[][..], verb.stamp.unordered]
+        .map(|unordered| digest(verb.path, args, &contents, unordered));
+    let [given, mut sorted] = digests;
+    if !verb.stamp.reads.is_empty() {
+        sorted = with_corpus(&sorted, args, &verb.stamp);
+    }
+    Ok(([given, sorted], piped))
 }
 
 fn read_some(reader: &mut dyn Read) -> std::io::Result<Vec<u8>> {
@@ -536,8 +557,80 @@ fn read_some(reader: &mut dyn Read) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// BLAKE3 over the verb, its arguments and its files. A file counts by content, not by path.
-fn digest(verb: &[&str], args: &[String], files: &[(usize, Vec<u8>)]) -> String {
+/// A digest of `inputs`, of the files that the stamp `reads` under `--root` or under the working directory, and of the
+/// verb's surroundings.
+///
+/// What cannot be read counts as unreadable. The verb itself then refuses, or says what is missing.
+fn with_corpus(inputs: &str, args: &[String], stamp: &Stamp) -> String {
+    fn add(whole: &mut Vec<u8>, path: &Path, name: &str, which: Which) {
+        let mut part = |kind: u8, bytes: &[u8]| {
+            whole.push(kind);
+            whole.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            whole.extend_from_slice(bytes);
+        };
+        part(b'n', name.as_bytes());
+        if let Ok(entries) = std::fs::read_dir(path) {
+            let mut names: Vec<String> = entries
+                .flatten()
+                .map(|entry| (entry.file_name(), entry.path().is_dir()))
+                .map(|(name, folder)| (name.to_string_lossy().into_owned(), folder))
+                .filter(|(name, folder)| which.takes(name, *folder))
+                .map(|(name, _)| name)
+                .collect();
+            names.sort();
+            part(b'd', &(names.len() as u64).to_le_bytes());
+            for child in names {
+                add(whole, &path.join(&child), &child, which);
+            }
+        } else {
+            match std::fs::read(path) {
+                Ok(bytes) => part(b'f', &bytes),
+                Err(_) => part(b'x', &[]),
+            }
+        }
+    }
+    let root = args.windows(2).find(|pair| pair[0] == "--root");
+    let root = Path::new(root.map_or(".", |pair| &pair[1]));
+    let mut whole = inputs.as_bytes().to_vec();
+    for (name, which) in stamp.reads {
+        add(&mut whole, &root.join(name), name, *which);
+    }
+    if let Some(surroundings) = stamp.surroundings {
+        whole.extend_from_slice(surroundings().as_bytes());
+    }
+    format!("b3:{}", document_hash(&whole).to_hex())
+}
+
+/// The positions of the arguments, with each `unordered` option and its values moved to the end and sorted by text. Two
+/// command lines that differ only in the order of those options give the same sequence of arguments.
+fn canonical_order(args: &[String], unordered: &[(&str, usize)]) -> Vec<usize> {
+    let (mut fixed, mut options) = (Vec::new(), Vec::new());
+    let mut at = 0;
+    while at < args.len() {
+        let taken = unordered.iter().find(|(flag, _)| *flag == args[at]);
+        let end = taken.map_or(at + 1, |(_, values)| (at + 1 + values).min(args.len()));
+        if taken.is_some() {
+            options.push(at..end);
+        } else {
+            fixed.push(at);
+        }
+        at = end;
+    }
+    options.sort_by(|a, b| args[a.clone()].cmp(&args[b.clone()]));
+    fixed
+        .into_iter()
+        .chain(options.into_iter().flatten())
+        .collect()
+}
+
+/// BLAKE3 over the verb, its arguments and its files. A file counts by content, not by path. The order of `unordered`
+/// options does not count.
+fn digest(
+    verb: &[&str],
+    args: &[String],
+    files: &[(usize, Vec<u8>)],
+    unordered: &[(&str, usize)],
+) -> String {
     let mut whole = Vec::new();
     let mut part = |kind: u8, bytes: &[u8]| {
         whole.push(kind);
@@ -548,10 +641,10 @@ fn digest(verb: &[&str], args: &[String], files: &[(usize, Vec<u8>)]) -> String 
     for word in verb {
         part(b'v', word.as_bytes());
     }
-    for (at, arg) in args.iter().enumerate() {
+    for at in canonical_order(args, unordered) {
         match files.iter().find(|(i, _)| *i == at) {
             Some((_, bytes)) => part(b'f', bytes),
-            None => part(b'a', arg.as_bytes()),
+            None => part(b'a', args[at].as_bytes()),
         }
     }
     format!("b3:{}", document_hash(&whole).to_hex())

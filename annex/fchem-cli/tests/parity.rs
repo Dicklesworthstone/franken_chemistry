@@ -91,7 +91,14 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["migrate", "ledger"] => original!(migrant_ledger::execute(args)),
         ["migrate", "film"] => original!(migrant_film::execute(args)),
         // These call library functions directly. There is no older command with the same record.
-        ["pack", _] | ["explain"] | ["durability", "screen"] | ["compare", _] => return None,
+        // `tests/journey.rs` compares journeys with what `xtask` recorded.
+        ["pack" | "journey", _]
+        | ["explain"]
+        | [_, "screen" | "melting"]
+        | ["compare", _]
+        | ["decide", ..] => {
+            return None;
+        }
         _ => panic!("no parity case for {path:?}"),
     })
 }

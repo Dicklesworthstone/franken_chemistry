@@ -3,6 +3,7 @@
 
 With `-`, validate the envelopes on standard input instead, one per line.
 """
+import functools
 import json
 import re
 import runpy
@@ -14,6 +15,7 @@ SCHEMA_PATH = Path(__file__).resolve().parent / "fchem_envelope_v1.schema.json"
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden_envelopes.json"
 CONTRACT_PATH = Path(__file__).resolve().parent / "FCHEM_CLI_V1_CONTRACT.md"
 CATALOGUE_PATH = ROOT / "plan" / "rendered" / "sec29_6_refusal_catalogue.md"
+PLAN_PATH = ROOT / "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
 
 # The CLI remains runnable under python -I, without editing sys.path.
 fields = runpy.run_path(str(SCHEMA_PATH.parents[1] / "fixture_schema.py"))
@@ -25,6 +27,64 @@ VALID_CLASSES = SCHEMA["properties"]["claim_class"]["enum"]
 def load_registered_codes() -> set[str]:
     txt = CATALOGUE_PATH.read_text(encoding="utf-8")
     return set(re.findall(r"FCHEM-[A-Z0-9]+-[A-Z0-9-]+", txt))
+
+
+@functools.cache
+def plan_ids() -> frozenset[str]:
+    """Every lab protocol and open owner question that the plan names."""
+    return frozenset(re.findall(r"\b(?:PROT-[A-Z]+|OPEN-OWN)-[0-9]{2}\b", PLAN_PATH.read_text(encoding="utf-8")))
+
+
+def record_errors(passport: dict, admitted: object) -> list[str]:
+    """Rules for any passport: it shows no admission that the envelope lacks, and only steps that the plan defines."""
+    errs = []
+    authority = passport.get("authority")
+    authority = authority if isinstance(authority, dict) else {}
+    if admitted is not True and (authority.get("admitted") is not None or passport.get("grants")):
+        errs.append("PASSPORT-ADMITTED: the envelope is not admitted, so its passport cannot say so")
+    promote = passport.get("promote")
+    for entry in promote if isinstance(promote, list) else []:
+        step = entry.get("step") if isinstance(entry, dict) else None
+        cited = set(re.findall(r"(?:PROT-[A-Z]+|OPEN-OWN)-[0-9]+", step)) if isinstance(step, str) else set()
+        if not cited <= plan_ids() or (not cited and step != "NoKnownIdentifyingAction"):
+            errs.append(f"PASSPORT-STEP: the plan does not define {step!r}")
+    return errs
+
+
+def stage_errors(env: dict) -> list[str]:
+    """Each evaluated stage of a journey run has a passport, and no other stage has one."""
+    payload = env.get("payload")
+    if not isinstance(payload, dict) or payload.get("schema") != "fchem.journey-run.v1":
+        return []
+    stages, errs = payload.get("stages"), []
+    if not isinstance(stages, list) or not all(isinstance(stage, dict) for stage in stages):
+        return ["PASSPORT-STAGE: payload.stages must be a list of objects"]
+    for at, stage in enumerate(stages):
+        passport, where = stage.get("passport"), f"payload.stages[{at}].passport"
+        if isinstance(passport, dict) != (stage.get("outcome") == "Evaluated"):
+            errs.append(f"PASSPORT-STAGE: {where} does not fit the outcome {stage.get('outcome')!r}")
+        if isinstance(passport, dict):
+            errs.extend(fields["field_errors"](SCHEMA["properties"]["passport"], passport, where))
+            errs.extend(record_errors(passport, env.get("admitted")))
+    return errs
+
+
+def passport_errors(env: dict) -> list[str]:
+    """Rules of plan §29.4 that tie the passport to the rest of the envelope and to the plan."""
+    passport, claim_class, payload = env.get("passport"), env.get("claim_class"), env.get("payload")
+    if claim_class == "Refused":
+        return [] if passport is None else ["PASSPORT-REFUSED: a refusal returns no value to vouch for"]
+    if not isinstance(passport, dict):
+        helps = isinstance(payload, dict) and payload.get("schema") == "fchem.cli-verb-help.v1"
+        if env.get("provenance") == "annex:fchem" and not helps:
+            return ["PASSPORT-MISSING: every result of annex:fchem needs one"]
+        return []
+    errs = record_errors(passport, env.get("admitted"))
+    authority = passport.get("authority")
+    declared = authority.get("declared") if isinstance(authority, dict) else None
+    if declared != (None if claim_class == "NoClaim" else claim_class):
+        errs.append(f"PASSPORT-DECLARED: {declared!r} does not match claim_class={claim_class!r}")
+    return errs
 
 
 def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
@@ -101,7 +161,7 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
         if not isinstance(payload, dict):
             errs.append(f"claim_class={cc!r} requires non-null payload object")
 
-    return errs
+    return errs + passport_errors(env) + stage_errors(env)
 
 
 def check_contract_codes(registered_codes: set[str]) -> list[str]:
@@ -179,7 +239,8 @@ def main() -> int:
         if not errs or not any(tag in e for e in errs):
             print(f"FAIL planted negative {name}: expected tag {tag!r}, got {errs}")
             return 1
-        if js_validator is not None and not js_errs:
+        # A schema cannot look into the plan.
+        if js_validator is not None and not js_errs and tag != "PASSPORT-STEP":
             print(f"FAIL planted negative {name}: jsonschema Draft202012 failed to reject!")
             return 1
         print(f"PASS planted negative {name} rejected ({next(e for e in errs if tag in e)})")

@@ -270,9 +270,606 @@
         "s_298k": { "value": 248.9, "unit": "J/(mol*K)" }
       },
       "refusal": null
+    },
+    {
+      "name": "annex_screen_melting",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "annex:fchem",
+      "fchem_version": "0.1.0",
+      "git_rev": "unrecorded",
+      "command": [
+        "screen",
+        "melting"
+      ],
+      "run_id": "golden-melting-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+      "replay_handle": {
+        "argv": [
+          "fchem",
+          "screen",
+          "melting",
+          "acid:14",
+          "--reference",
+          "acid:12=317",
+          "--reference",
+          "acid:16=336"
+        ],
+        "seed": null,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "frankensim_rev": null,
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Estimated",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "one straight-chain structure",
+        "protocol": "reference melting temperatures from the command line; their source is not checked",
+        "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+        "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+        "stopping_policy": "one deterministic evaluation"
+      },
+      "conservation_residuals": null,
+      "budget_used": {
+        "wall_ms": 1,
+        "peak_rss_mib": null,
+        "cores": 1,
+        "limit_wall_s": 60,
+        "limit_rss_mib": 1024,
+        "limit_cores": 1
+      },
+      "payload": {
+        "schema": "fchem.screen-melting.v1",
+        "tm_K": 327.53
+      },
+      "refusal": null,
+      "passport": {
+        "schema": "fchem.passport.v1",
+        "value": {
+          "path": "payload.tm_K",
+          "q": "327.53",
+          "unit": "K"
+        },
+        "authority": {
+          "admitted": null,
+          "declared": "Estimated"
+        },
+        "form": "Absolute",
+        "grants": [],
+        "policy": null,
+        "guarantee": null,
+        "selection": "exploratory: selection not covered",
+        "domain": "inside",
+        "properties": {
+          "numerical": "EmpiricalEstimate",
+          "replay": "cross-isa"
+        },
+        "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "blockers": [
+          "NoAdmissionPath{annex:fchem}",
+          "NoCalibrationRecord{neighbour-melting-rule}"
+        ],
+        "promote": [
+          {
+            "step": "lab.sheet PROT-DSC-02",
+            "cost": null
+          }
+        ]
+      }
     }
   ],
   "planted_negatives": [
+    {
+      "name": "passport_missing",
+      "expected_reason_tag": "PASSPORT-MISSING",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": {
+          "schema": "fchem.screen-melting.v1",
+          "tm_K": 327.53
+        },
+        "refusal": null
+      }
+    },
+    {
+      "name": "passport_shows_admission",
+      "expected_reason_tag": "PASSPORT-ADMITTED",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": {
+          "schema": "fchem.screen-melting.v1",
+          "tm_K": 327.53
+        },
+        "refusal": null,
+        "passport": {
+          "schema": "fchem.passport.v1",
+          "value": {
+            "path": "payload.tm_K",
+            "q": "327.53",
+            "unit": "K"
+          },
+          "authority": {
+            "admitted": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+            "declared": "Estimated"
+          },
+          "form": "Absolute",
+          "grants": [],
+          "policy": null,
+          "guarantee": null,
+          "selection": "exploratory: selection not covered",
+          "domain": "inside",
+          "properties": {
+            "numerical": "EmpiricalEstimate",
+            "replay": "cross-isa"
+          },
+          "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "blockers": [
+            "NoAdmissionPath{annex:fchem}",
+            "NoCalibrationRecord{neighbour-melting-rule}"
+          ],
+          "promote": [
+            {
+              "step": "lab.sheet PROT-DSC-02",
+              "cost": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "passport_calls_a_model_verified",
+      "expected_reason_tag": "PASSPORT-DECLARED",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": {
+          "schema": "fchem.screen-melting.v1",
+          "tm_K": 327.53
+        },
+        "refusal": null,
+        "passport": {
+          "schema": "fchem.passport.v1",
+          "value": {
+            "path": "payload.tm_K",
+            "q": "327.53",
+            "unit": "K"
+          },
+          "authority": {
+            "admitted": null,
+            "declared": "Verified"
+          },
+          "form": "Absolute",
+          "grants": [],
+          "policy": null,
+          "guarantee": null,
+          "selection": "exploratory: selection not covered",
+          "domain": "inside",
+          "properties": {
+            "numerical": "EmpiricalEstimate",
+            "replay": "cross-isa"
+          },
+          "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "blockers": [
+            "NoAdmissionPath{annex:fchem}",
+            "NoCalibrationRecord{neighbour-melting-rule}"
+          ],
+          "promote": [
+            {
+              "step": "lab.sheet PROT-DSC-02",
+              "cost": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "passport_on_a_refusal",
+      "expected_reason_tag": "PASSPORT-REFUSED",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Refused",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": null,
+        "refusal": {
+          "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+          "proposed": false,
+          "what": "planted",
+          "fix": "planted",
+          "deciding_experiment": null
+        },
+        "passport": {
+          "schema": "fchem.passport.v1",
+          "value": {
+            "path": "payload.tm_K",
+            "q": "327.53",
+            "unit": "K"
+          },
+          "authority": {
+            "admitted": null,
+            "declared": "Estimated"
+          },
+          "form": "Absolute",
+          "grants": [],
+          "policy": null,
+          "guarantee": null,
+          "selection": "exploratory: selection not covered",
+          "domain": "inside",
+          "properties": {
+            "numerical": "EmpiricalEstimate",
+            "replay": "cross-isa"
+          },
+          "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "blockers": [
+            "NoAdmissionPath{annex:fchem}",
+            "NoCalibrationRecord{neighbour-melting-rule}"
+          ],
+          "promote": [
+            {
+              "step": "lab.sheet PROT-DSC-02",
+              "cost": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "passport_promotes_by_more_models",
+      "expected_reason_tag": "PASSPORT-STEP",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": {
+          "schema": "fchem.screen-melting.v1",
+          "tm_K": 327.53
+        },
+        "refusal": null,
+        "passport": {
+          "schema": "fchem.passport.v1",
+          "value": {
+            "path": "payload.tm_K",
+            "q": "327.53",
+            "unit": "K"
+          },
+          "authority": {
+            "admitted": null,
+            "declared": "Estimated"
+          },
+          "form": "Absolute",
+          "grants": [],
+          "policy": null,
+          "guarantee": null,
+          "selection": "exploratory: selection not covered",
+          "domain": "inside",
+          "properties": {
+            "numerical": "EmpiricalEstimate",
+            "replay": "cross-isa"
+          },
+          "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "blockers": [
+            "NoAdmissionPath{annex:fchem}",
+            "NoCalibrationRecord{neighbour-melting-rule}"
+          ],
+          "promote": [
+            {
+              "step": "run more models",
+              "cost": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "passport_cites_an_unknown_protocol",
+      "expected_reason_tag": "PASSPORT-STEP",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "annex:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "unrecorded",
+        "command": [
+          "screen",
+          "melting"
+        ],
+        "run_id": "golden-melting-001",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "replay_handle": {
+          "argv": [
+            "fchem",
+            "screen",
+            "melting",
+            "acid:14",
+            "--reference",
+            "acid:12=317",
+            "--reference",
+            "acid:16=336"
+          ],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "frankensim_rev": null,
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "one straight-chain structure",
+          "protocol": "reference melting temperatures from the command line; their source is not checked",
+          "regime": "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+          "uncertainty": "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+          "stopping_policy": "one deterministic evaluation"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": null,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": {
+          "schema": "fchem.screen-melting.v1",
+          "tm_K": 327.53
+        },
+        "refusal": null,
+        "passport": {
+          "schema": "fchem.passport.v1",
+          "value": {
+            "path": "payload.tm_K",
+            "q": "327.53",
+            "unit": "K"
+          },
+          "authority": {
+            "admitted": null,
+            "declared": "Estimated"
+          },
+          "form": "Absolute",
+          "grants": [],
+          "policy": null,
+          "guarantee": null,
+          "selection": "exploratory: selection not covered",
+          "domain": "inside",
+          "properties": {
+            "numerical": "EmpiricalEstimate",
+            "replay": "cross-isa"
+          },
+          "provenance": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+          "blockers": [
+            "NoAdmissionPath{annex:fchem}",
+            "NoCalibrationRecord{neighbour-melting-rule}"
+          ],
+          "promote": [
+            {
+              "step": "lab.sheet PROT-DSC-99",
+              "cost": null
+            }
+          ]
+        }
+      }
+    },
     {
       "name": "fake_validated_unadmitted",
       "expected_reason_tag": "FCHEM-CLM-RAW-COLOR",

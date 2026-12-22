@@ -3,13 +3,16 @@
 use crate::commands as c;
 use crate::envelope::{ClaimClass, Explicits, Outcome};
 use crate::json::Value;
-use crate::{compare, durability, explain, pack};
+use crate::passport::{self as p, Stamp};
+use crate::{compare, decide, durability, explain, journey, pack, screen};
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
 #[derive(Clone, Copy, Debug)]
 pub enum FileArg {
     /// The argument at this position.
     At(usize),
+    /// The argument at this position if it names a saved result, `*.json`.
+    Receipt(usize),
     /// This many arguments after a flag.
     After(&'static str, usize),
 }
@@ -29,6 +32,8 @@ pub struct Verb {
     pub example: &'static [&'static str],
     pub class: ClaimClass,
     pub explicits: Explicits,
+    /// What the passport of a result says.
+    pub stamp: Stamp,
     pub files: &'static [FileArg],
     /// Whether a file argument may be `-`.
     pub stdin: bool,
@@ -109,12 +114,45 @@ const CORPUS: Explicits = Explicits {
     stopping_policy: "one pass over the named partitions",
 };
 
+const JOURNEY: Explicits = Explicits {
+    population: "one journey listed in data/journeys/INDEX.toml, with its own recipe and tasks",
+    protocol: "the M0 journey runner of fchem-vv, with the registered invalidation events and the last clean receipt",
+    regime: "the stages whose crates exist at M0; the others are reported as absent",
+    uncertainty: "stated by each stage in its own passport; the run itself estimates nothing",
+    stopping_policy: "at most two attempts per stage, inside the journey's own budget",
+};
+
+const TOUCH_SHOWS: &[&str] = &[
+    "requirement",
+    "verdict",
+    "at_center",
+    "difference",
+    "flipping",
+    "distance_to_change",
+];
+
 const CATALOGUE: Explicits = Explicits {
     population: "the refusal codes in plan section 29.6",
     protocol: "lookup in the rendered catalogue compiled into this binary",
     regime: "documentation",
     uncertainty: "none: the text is quoted",
     stopping_policy: "one lookup",
+};
+
+const MELTING: Explicits = Explicits {
+    population: "one straight-chain structure",
+    protocol: "reference melting temperatures from the command line; their source is not checked",
+    regime: "even acids and even primary alcohols from C6 to C24; alkanes and odd alcohols are exploratory",
+    uncertainty: "past errors of the rule and the effect of a 0.5 K reference error; neither bounds this estimate",
+    stopping_policy: ONCE,
+};
+
+const TOUCH: Explicits = Explicits {
+    population: "foams of the one construction in the study, by the melting point and fusion heat of their PCM",
+    protocol: "a published grid of one assumed scenario, computed by a Python slab model",
+    regime: "the study's grid: 18 to 38 °C and 50 to 250 J/g for contact, freezing at 20 to 28 °C for recharge",
+    uncertainty: "the error ranges on the command line; the error of the slab model is not included",
+    stopping_policy: ONCE,
 };
 
 const SCREEN: Explicits = Explicits {
@@ -177,6 +215,7 @@ pub const VERBS: &[Verb] = &[
         example: &["CuSO4·5H2O"],
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
+        stamp: p::RECORD,
         files: &[],
         stdin: false,
         shows: &[],
@@ -190,6 +229,7 @@ pub const VERBS: &[Verb] = &[
         example: &["-2", "H2", "-1", "O2", "2", "H2O"],
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
+        stamp: p::RECORD,
         files: &[],
         stdin: false,
         shows: &[],
@@ -203,6 +243,7 @@ pub const VERBS: &[Verb] = &[
         example: &["C3H8", "O2", "--to", "CO2", "H2O"],
         class: ClaimClass::NoClaim,
         explicits: FORMULA,
+        stamp: p::RECORD,
         files: &[],
         stdin: false,
         shows: &[],
@@ -219,6 +260,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
+        stamp: p::RECIPE,
         files: &[],
         stdin: false,
         shows: &[],
@@ -232,6 +274,7 @@ pub const VERBS: &[Verb] = &[
         example: &[RECIPE_FILE],
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
+        stamp: p::RECIPE,
         files: &[FileArg::At(0)],
         stdin: true,
         shows: &[
@@ -251,6 +294,7 @@ pub const VERBS: &[Verb] = &[
         example: &[RECIPE_FILE, WEIGHING_FILE, "--check-command", "--check-co2"],
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
+        stamp: p::RECIPE,
         files: &[
             FileArg::At(0),
             FileArg::At(1),
@@ -269,6 +313,7 @@ pub const VERBS: &[Verb] = &[
         example: &[RECIPE_FILE, OTHER_RECIPE_FILE],
         class: ClaimClass::NoClaim,
         explicits: COMPARE,
+        stamp: p::COMPARE_INDEX,
         files: TWO_FILES,
         stdin: false,
         shows: COMPARE_SHOWS,
@@ -285,6 +330,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::Estimated,
         explicits: COMPARE_GEL,
+        stamp: p::COMPARE_GEL,
         files: TWO_FILES,
         stdin: false,
         shows: GEL_SHOWS,
@@ -298,6 +344,7 @@ pub const VERBS: &[Verb] = &[
         example: &[FOAM_FILE, PAD_FILE, "--core-heat", "mpcm=215,245", "--capsule-heat", "pcm=190,210"],
         class: ClaimClass::Estimated,
         explicits: COMPARE_LATENT,
+        stamp: p::COMPARE_LATENT,
         files: TWO_FILES,
         stdin: false,
         shows: COMPARE_SHOWS,
@@ -311,6 +358,7 @@ pub const VERBS: &[Verb] = &[
         example: &["--illustrative"],
         class: ClaimClass::Estimated,
         explicits: NETWORK,
+        stamp: p::NETWORK,
         files: RECIPE_FLAG,
         stdin: false,
         shows: &[
@@ -345,6 +393,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::Estimated,
         explicits: NETWORK,
+        stamp: p::CURE_TG,
         files: &[],
         stdin: false,
         shows: &[],
@@ -363,6 +412,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::THERMAL,
         files: &[],
         stdin: false,
         shows: &[],
@@ -376,6 +426,7 @@ pub const VERBS: &[Verb] = &[
         example: &["--illustrative"],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::THERMAL,
         files: RECIPE_FLAG,
         stdin: false,
         shows: &[
@@ -415,6 +466,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::RECHARGE,
         files: &[],
         stdin: false,
         shows: &[
@@ -436,6 +488,7 @@ pub const VERBS: &[Verb] = &[
         example: &[],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::RECHARGE,
         files: &[],
         stdin: false,
         shows: &[
@@ -454,6 +507,7 @@ pub const VERBS: &[Verb] = &[
         example: &["--illustrative", "--time", "600"],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::RECHARGE,
         files: &[
             FileArg::After("--recipe", 1),
             FileArg::After("--weighed-article", 1),
@@ -484,6 +538,7 @@ pub const VERBS: &[Verb] = &[
         ],
         class: ClaimClass::Estimated,
         explicits: MESO,
+        stamp: p::PHASE,
         files: &[],
         stdin: false,
         shows: &[],
@@ -497,6 +552,7 @@ pub const VERBS: &[Verb] = &[
         example: &["--input", LEDGER_FILE],
         class: ClaimClass::Estimated,
         explicits: MIGRATE,
+        stamp: p::MIGRATE_LEDGER,
         files: &[FileArg::After("--input", 1)],
         stdin: true,
         shows: &[
@@ -514,6 +570,7 @@ pub const VERBS: &[Verb] = &[
         example: &["--ledger", LEDGER_FILE, "--transport", TRANSPORT_FILE],
         class: ClaimClass::Estimated,
         explicits: MIGRATE,
+        stamp: p::MIGRATE,
         files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
         stdin: false,
         shows: &[
@@ -526,12 +583,63 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["screen", "melting"],
+        usage: screen::USAGE,
+        summary: "Melting temperature of a straight chain from one or two measured neighbours",
+        // Round illustrative temperatures, not cited measurements.
+        example: &["acid:14", "--reference", "acid:12=317", "--reference", "acid:16=336"],
+        class: ClaimClass::Estimated,
+        explicits: MELTING,
+        stamp: p::MELTING,
+        files: &[],
+        stdin: false,
+        shows: &[
+            "tm_K",
+            "if_references_are_off",
+            "method",
+            "exploratory",
+            "references",
+            "past_errors",
+        ],
+        run: screen::melting,
+        residuals: None,
+    },
+    Verb {
+        path: &["decide", "touch", "contact"],
+        usage: decide::CONTACT_USAGE,
+        summary: "Whether a rival foam takes up more heat on touch than the reference foam",
+        example: &["26.19", "113.4", "--errors", "0.20", "2"],
+        class: ClaimClass::Estimated,
+        explicits: TOUCH,
+        stamp: p::TOUCH_CONTACT,
+        files: &[],
+        stdin: false,
+        shows: TOUCH_SHOWS,
+        run: decide::contact,
+        residuals: None,
+    },
+    Verb {
+        path: &["decide", "touch", "recharge"],
+        usage: decide::RECHARGE_USAGE,
+        summary: "Whether a foam gives back enough of its fusion heat overnight",
+        example: &["27.10", "100", "--supercooling", "4", "--supercooling-error", "0.10"],
+        class: ClaimClass::Estimated,
+        explicits: TOUCH,
+        stamp: p::TOUCH_RECHARGE,
+        files: &[],
+        stdin: false,
+        shows: TOUCH_SHOWS,
+        run: decide::recharge,
+        residuals: None,
+    },
+    Verb {
         path: &["durability", "screen"],
         usage: "fchem durability screen REQUIREMENT|- [--plan PLAN]",
         summary: "Whether a durability question can be answered, and what to measure if not",
         example: &[REQUIREMENT_FILE],
         class: ClaimClass::NoClaim,
         explicits: SCREEN,
+        stamp: p::RECORD,
         files: &[FileArg::At(0), FileArg::After("--plan", 1)],
         stdin: true,
         shows: &[],
@@ -545,6 +653,7 @@ pub const VERBS: &[Verb] = &[
         example: &["fchem-pcm-ma11101896"],
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
+        stamp: p::PACK,
         files: &[],
         stdin: false,
         shows: &[],
@@ -558,6 +667,7 @@ pub const VERBS: &[Verb] = &[
         example: &[],
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
+        stamp: p::PACK,
         files: &[],
         stdin: false,
         shows: &[],
@@ -571,10 +681,25 @@ pub const VERBS: &[Verb] = &[
         example: &["fchem-pcm-ma11101896"],
         class: ClaimClass::NoClaim,
         explicits: CORPUS,
+        stamp: p::PACK,
         files: &[],
         stdin: false,
         shows: &[],
         run: pack::rights,
+        residuals: None,
+    },
+    Verb {
+        path: &["journey", "run"],
+        usage: journey::USAGE,
+        summary: "Run one maintained journey from recipe to refusal, and say how each stage ended",
+        example: &["J0-touch", "--profile", "known-answer"],
+        class: ClaimClass::NoClaim,
+        explicits: JOURNEY,
+        stamp: p::JOURNEY,
+        files: &[],
+        stdin: false,
+        shows: &["journey", "profile", "verdict", "summary", "receipt.properties"],
+        run: journey::run,
         residuals: None,
     },
     Verb {
@@ -584,7 +709,8 @@ pub const VERBS: &[Verb] = &[
         example: &["FCHEM-DUR-SERVICE-LIFE"],
         class: ClaimClass::NoClaim,
         explicits: CATALOGUE,
-        files: &[],
+        stamp: p::RECORD,
+        files: &[FileArg::Receipt(0)],
         stdin: false,
         shows: &[],
         run: explain::explain,

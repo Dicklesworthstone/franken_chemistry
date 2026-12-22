@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use crate::explain;
 use crate::json::{self, Value};
+use crate::passport::Stamp;
 
 /// This binary's provenance. `workspace:fchem` is reserved for the M1 crate.
 pub const PROVENANCE: &str = "annex:fchem";
@@ -117,6 +118,10 @@ pub struct Envelope<'a> {
     pub inputs: &'a str,
     pub class: ClaimClass,
     pub explicits: Explicits,
+    /// What the passport says. `None` for help and for a command line that names no verb.
+    pub stamp: Option<&'a Stamp>,
+    /// `inputs`, but the same for every order of options that the verb treats as a set.
+    pub canonical_inputs: &'a str,
     pub residuals: &'a [Residual],
     pub outcome: &'a Outcome,
     pub wall_ms: u128,
@@ -144,7 +149,7 @@ pub fn toolchain() -> &'static str {
 
 /// The `FCHEM_GIT_REV` of the build when it is a full commit id, with or without `-dirty`; otherwise `unrecorded`.
 /// It is fixed at compile time, so whoever runs the program cannot relabel its results.
-fn git_rev() -> &'static str {
+pub(crate) fn git_rev() -> &'static str {
     option_env!("FCHEM_GIT_REV")
         .filter(|rev| {
             let id = rev.strip_suffix("-dirty").unwrap_or(rev);
@@ -172,6 +177,17 @@ impl Envelope<'_> {
         } else {
             self.class.as_str()
         }
+    }
+
+    /// The passport and its table form. A refusal returns no value, so it has none.
+    fn passport(&self) -> Option<(String, String)> {
+        let (payload, stamp) = (self.outcome.as_ref().ok()?, self.stamp?);
+        // A malformed payload has no fields to quote. The table reports it.
+        let payload = Value::parse(payload).unwrap_or(Value::Null);
+        Some((
+            stamp.json(self.class, &payload, self.canonical_inputs),
+            stamp.table(self.class, &payload),
+        ))
     }
 
     /// The envelope as one line of JSON with sorted keys.
@@ -233,6 +249,12 @@ impl Envelope<'_> {
         let _ = write!(out, ",\"git_rev\":{}", json::string(git_rev()));
         out.push_str(",\"grants\":[]");
         let _ = write!(out, ",\"inputs_blake3\":{}", json::string(self.inputs));
+        let passport = self.passport().map(|(json, _)| json);
+        let _ = write!(
+            out,
+            ",\"passport\":{}",
+            passport.as_deref().unwrap_or("null")
+        );
         let _ = write!(out, ",\"payload\":{payload}");
         let _ = write!(out, ",\"provenance\":{}", json::string(PROVENANCE));
         let _ = write!(out, ",\"refusal\":{refusal}");
@@ -281,6 +303,9 @@ impl Envelope<'_> {
                 r.payload.as_deref()
             }
         };
+        if let Some((_, table)) = self.passport() {
+            let _ = write!(out, "\n{table}");
+        }
         let _ = writeln!(out, "\nRegime: {}", self.explicits.regime);
         let _ = writeln!(out, "Uncertainty: {}", self.explicits.uncertainty);
         let Some(payload) = payload else {
