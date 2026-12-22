@@ -30,6 +30,7 @@ SPEC = tomllib.loads(RAW.decode(), parse_float=F)
 DOMAIN = SPEC["domain"]
 LIMIT = SPEC["model"]["limit_K"]
 OFFSET = SPEC["model"]["offset"]
+PANEL_INPUTS = ("neighbour_rule.toml", "exposed_structures.tsv", "fw73_offline.py")
 
 
 def identity(key):
@@ -230,6 +231,10 @@ class IndependentChecks(unittest.TestCase):
         rows, worst = balance.audit(original)
         self.assertEqual(len(rows), 30)
         self.assertEqual(len({(r["decision"], r["fixed"]) for r in rows}), 30)
+        check_coverage(rows)
+        for broken in (rows[1:], [*rows[:-1], rows[0]]):
+            with self.assertRaisesRegex(ValueError, "Incomplete or repeated"):
+                check_coverage(broken)
         self.assertLessEqual(worst, .001)
         self.assertTrue(all(r["reproduced"] and r["bracketed"] for r in rows))
         original["contact"]["1800"]["needed_J_g"]["1.0"] += 2 * balance.CLOSE["fusion_heat_J_g"]
@@ -239,13 +244,47 @@ class IndependentChecks(unittest.TestCase):
         for test in ("reproduced", "bracketed"):
             self.assertEqual({(r["decision"], r["fixed"]) for r in changed if not r[test]}, expected)
 
+    def test_panel_agreement_requires_two_complete_sets_and_matching_sources(self):
+        # Synthetic event fields only. No workbook, measurement or access to a refused source.
+        inputs = dict.fromkeys(PANEL_INPUTS, "same")
+        replayed = [dict(panel=p, git_rev="r", inputs=inputs, count=0, outcome="Unavailable", refusal=RIGHTS)
+                    for p in SPEC["panels"]]
+        pair_panels(replayed, replayed[::-1])
+        for broken in (replayed[:-1], [*replayed, replayed[0]], [*replayed[:-1], replayed[0]]):
+            with self.assertRaisesRegex(ValueError, "melting panel"):
+                pair_panels(replayed, broken)
+        for bad in ({"refusal": None}, {"count": 1}, {"outcome": "PASS"}, {"git_rev": "other"},
+                    {"inputs": {**inputs, "fw73_offline.py": "other"}}, {"inputs": {}}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pair_panels(replayed, [{**replayed[0], **bad}, *replayed[1:]])
+
+    def test_two_separately_passing_scores_can_still_disagree(self):
+        rows = []
+        for panel, spec in SPEC["panels"].items():
+            inputs = dict.fromkeys(PANEL_INPUTS, "same")
+            row = dict(panel=panel, git_rev="r", inputs=inputs, count=0, outcome="Unavailable", refusal=RIGHTS)
+            if panel == "alkane_bradley":
+                inputs["workbook"] = "synthetic"
+                row.update(outcome="PASS", refusal=None, count=spec["count"], within=spec["within"],
+                           reference_entries=8, target_entries=11, recomputed=.771, mae_K=.771)
+            rows.append(row)
+        pair_panels(rows, rows[::-1])
+        # The stated 0.01 K tolerance includes equality, even when float subtraction would exceed it.
+        def altered(**changes):
+            return [{**r, **changes} if r["outcome"] == "PASS" else r for r in rows]
+
+        pair_panels(altered(recomputed=.78), altered(mae_K=.79))
+        for bad in ({"mae_K": .789}, {"mae_K": float("nan")}, {"within": 0}, {"target_entries": 12},
+                    {"inputs": {**dict.fromkeys(PANEL_INPUTS, "same"), "workbook": "other"}}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pair_panels(rows, altered(**bad))
+
 
 def events(workspace):
     start = time.monotonic()
     run = "fw-73.03-" + str(time.time_ns())
     rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
-    common = {name: b3((HERE / name).read_bytes()) for name in
-              ("test_replay.py", "fw73_offline.py", "neighbour_rule.toml", "exposed_structures.tsv")}
+    common = {name: b3((HERE / name).read_bytes()) for name in ("test_replay.py", *PANEL_INPUTS)}
 
     def line(inputs, *, outcome, refusal=None, **detail):
         return dict(ts=datetime.now(UTC).isoformat(timespec="seconds"), run=run, bead="FW-73.03",
@@ -273,20 +312,94 @@ def events(workspace):
     inputs = {name: b3((HERE / name).read_bytes()) for name in
               ("test_replay.py", "energy_balance.py", "scenario.toml", "result.json")}
     decisions, maximum = balance.audit(balance.published())
-    if len(decisions) != 30:
-        raise ValueError("Incomplete set of contact and recharge decisions")
+    check_coverage(decisions)
     for check in decisions:
         passed = check["reproduced"] and check["bracketed"]
         yield line(inputs, outcome="PASS" if passed else "FAIL", max_energy_residual_J_m2=maximum,
                    units="K" if check["decision"].startswith("recharge") else "J/g", **check)
 
 
+def check_coverage(decisions):
+    expected = {(f"heat {s} s", i) for s in balance.CONTACT["dwells_s"] for i in range(-1, 4)}
+    expected.update((f"recharge {p}", h) for p in balance.RECHARGE["thresholds"] for h in balance.HEATS)
+    if len(decisions) != len(expected) or {(d["decision"], d["fixed"]) for d in decisions} != expected:
+        raise ValueError("Incomplete or repeated contact and recharge decisions")
+
+
+def pair_panels(replayed, compared):
+    """Never infer agreement from two incomplete sets, two refusals or the order in which panels ran."""
+    def index(rows):
+        by_name = {row["panel"]: row for row in rows}
+        if len(rows) != len(by_name) or by_name.keys() != SPEC["panels"].keys():
+            raise ValueError("Incomplete or repeated melting panel")
+        return by_name
+
+    first, second = index(replayed), index(compared)
+    for name, spec in SPEC["panels"].items():
+        a, b = first[name], second[name]
+        if a["git_rev"] != b["git_rev"]:
+            raise ValueError(f"{name} ran at different revisions")
+        shared = a["inputs"].keys() & b["inputs"].keys()
+        if not set(PANEL_INPUTS) <= shared:
+            raise ValueError(f"{name} is missing the rule, exposures or permissions check")
+        for key in shared:
+            if a["inputs"][key] != b["inputs"][key]:
+                raise ValueError(f"{name} used different {key} inputs")
+        if a["outcome"] != b["outcome"]:
+            raise ValueError(f"{name} had different outcomes")
+        if a["outcome"] == "Unavailable":
+            if any(r["refusal"] != RIGHTS or r["count"] for r in (a, b)):
+                raise ValueError(f"{name} was scored despite a rights refusal")
+        elif a["outcome"] == "PASS":
+            if any(not r["inputs"].get("workbook") or r["refusal"] is not None
+                   or r["count"] != spec["count"] or r["within"] != spec["within"] for r in (a, b)):
+                raise ValueError(f"{name} has inconsistent counts or no workbook")
+            if any(a[k] != b[k] for k in ("reference_entries", "target_entries")):
+                raise ValueError(f"{name} used different numbers of measurements")
+            scores = F(str(a["recomputed"])), F(str(b["mae_K"])), spec["mae_K"]
+            if max(scores) - min(scores) > SPEC["scoring"]["tolerance_K"]:
+                raise ValueError(f"{name} mean absolute errors disagree")
+        elif a["outcome"] != "FAIL":
+            raise ValueError(f"{name} has an unrecognized outcome")
+
+
+def paired_log(replay, comparator):
+    """The log schema names the plan consumer. Keep the actual FW task and the original run of each check."""
+    panels = [r for r in replay if "panel" in r]
+    pair_panels(panels, comparator)
+    check_coverage([r for r in replay if "panel" not in r])
+    driver = panels[0]["inputs"]["test_replay.py"]
+    for row in [*replay, *comparator]:
+        if row["git_rev"] != panels[0]["git_rev"] or row["inputs"].get("test_replay.py", driver) != driver:
+            raise ValueError("The replay inputs changed during the run")
+        if row["admitted"] is not False or row["grants"] != [] or row["colour"] != "Estimated":
+            raise ValueError("A historical replay cannot grant admission")
+        if "panel" in row:
+            consumer = "BD-114.03"
+        else:
+            consumer = "BD-169" if row["decision"].startswith("recharge") else "BD-130"
+        yield {**row, "bead": consumer, "detail": {"fw_bead": row["bead"]},
+               "inputs": {**row["inputs"], "test_replay.py": driver}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", required=True, type=Path, help="offline workspace containing quarantine/")
+    parser.add_argument("--with-comparator", action="store_true",
+                        help="also run the original comparator and emit a checked section 56 log")
     args = parser.parse_args()
+    rows = events(args.replay)
+    if args.with_comparator:
+        # Finish the independent calculations before importing the original implementation.
+        replay = list(rows)
+        import neighbour
+        try:
+            rows = list(paired_log(replay, list(neighbour.events(args.replay))))
+        except (KeyError, ValueError) as exc:
+            print(f"Cannot pair the two replays: {exc}", file=sys.stderr)
+            return 1
     outcomes = set()
-    for row in events(args.replay):
+    for row in rows:
         print(json.dumps(row, sort_keys=True, allow_nan=False), flush=True)
         outcomes.add(row["outcome"])
     if "FAIL" in outcomes:

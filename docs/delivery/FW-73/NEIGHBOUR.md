@@ -71,10 +71,18 @@ checkout and the original `series-forecast.json`, supply their locations explici
 
 ```sh
 python3 -IB "$D/check_forecast.py" --replay "$OFFLINE" --forecast "$FORECAST"
-python3 -IB "$D/neighbour.py" --replay "$OFFLINE"
-python3 -IB "$D/test_replay.py" --replay "$OFFLINE"
+python3 -IB "$D/test_replay.py" --replay "$OFFLINE" --with-comparator
 ```
 
-The last two commands write one JSON line per panel, and the last also writes one per decision boundary.
-They return 2 while any comparison is unavailable, 1 for a failed comparison and 0 only for a complete match.
+The second command finishes the independent calculation before it loads the original comparator. It checks
+the identities of all 30 contact and recharge boundaries and pairs the two sets of three panels by name. For a
+scored panel the input digests, measurement counts and hit counts must agree. The two mean absolute errors
+and the historical value must fit within 0.01 K of each other. Exit 2 means at least one panel is unavailable,
+1 means a check failed and 0 requires a complete match. A missing workbook cannot turn into a passing score.
+
+Each of the 36 JSON lines carries its FW task in `detail.fw_bead`. The §56.0 `bead` field names the intended
+plan consumer, BD-114.03 for the melting screen, BD-130 for contact and BD-169 for recharge. These lines
+do not qualify those stages. Save stdout to a new file outside the checkout for `cargo xtask check-log`.
+To get the original records separately, run `neighbour.py --replay "$OFFLINE"` and
+`test_replay.py --replay "$OFFLINE"` from this directory. Those use FW task names directly.
 Keep these internal receipts out of the corpus. FW-73.02 and FW-73.03 remain open until all three panels replay.
