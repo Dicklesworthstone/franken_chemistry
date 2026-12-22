@@ -51,7 +51,10 @@ fn discovery_only_advertises_implemented_commands() {
     assert!(commands.get("equilibrate").is_some());
     assert!(commands.get("flash").is_some());
     assert!(commands.get("mix").is_some());
-    assert!(commands.get("cure").is_none());
+    assert!(commands.get("cure").is_some());
+    assert!(commands.get("bz").is_some());
+    assert!(commands.get("titrate").is_some());
+    assert!(commands.get("peninsula").is_none());
     let schema = invoke(&["--schema"]);
     assert!(schema.status.success());
     parse_json(std::str::from_utf8(&schema.stdout).unwrap()).unwrap();

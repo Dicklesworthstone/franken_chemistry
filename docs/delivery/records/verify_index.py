@@ -9,7 +9,7 @@ Verifies docs/delivery/records/INDEX.md and every indexed record under docs/deli
     `fchem-exec-input-v1` five-digest constructive verifying trace (`registries/gate_inputs.toml`) and
     `--require-exact-commit` is not set (§49.3 rule 2, BD-063.10).
 
-Run `--test` to execute planted-defect arms + honest controls (including constructive reuse & 1-byte invalidation).
+Run `--test` for the workspace declarations, missing inputs, receipt reuse and one-byte invalidation controls.
 Run `--dump-exec-inputs` to emit canonical `fchem-exec-input-v1` JSON matching `cargo xtask check-gates --dump-exec-inputs`.
 """
 import argparse
@@ -415,10 +415,13 @@ def undeclared_build_inputs(repo_root: pathlib.Path, decl: dict) -> set[str]:
                     continue
                 base = repo_root / d if manifest_relative else f.parent
                 target = pathlib.Path(os.path.normpath(f"{base}/{literals[manifest_relative].lstrip('/')}"))
-                if target.is_file() and target.is_relative_to(repo_root):
-                    rel = target.relative_to(repo_root).as_posix()
-                    if not rel.startswith(d) and not _covers(decl, rel):
-                        missing.add(rel)
+                # Match Rust's filter order. A marker in prose can capture pages of
+                # unrelated text. Only probe a path if it could be an undeclared input.
+                if not target.is_relative_to(repo_root):
+                    continue
+                rel = target.relative_to(repo_root).as_posix()
+                if not rel.startswith(d) and not _covers(decl, rel) and target.is_file():
+                    missing.add(rel)
     return missing
 
 
@@ -725,6 +728,30 @@ class TestDeliveryIndexArms(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("artefact-stale-commit" in f for f in findings), findings)
 
+    def test_internal_include_text_does_not_hide_undeclared_inputs(self):
+        td, _, _ = self._make_scratch()
+        (td / "Cargo.toml").write_text('[workspace]\nmembers = ["crates/demo"]\n')
+        package = td / "crates/demo"
+        package.mkdir(parents=True)
+        (package / "Cargo.toml").write_text('[package]\nname = "demo"\n')
+        # Like xtask's check_color diagnostic, the marker is in prose. The next
+        # pair of quotes spans more than a full filesystem path.
+        (package / "lib.rs").write_text(
+            'const NOTE: &str = "include!, build scripts";\n'
+            f'// {"a" * 8192}\n'
+            'const DATA: &str = include_str!("../../data.txt");\n'
+            'const RAW: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../raw.bin"));\n'
+            '#[path = "../../other.rs"] mod other;\n'
+            'include!("../../more.rs");\n'
+        )
+        expected = {"data.txt", "raw.bin", "other.rs", "more.rs"}
+        for name in expected:
+            (td / name).write_bytes(b"")
+        decl = {"inputs": [("source", "crates/demo/")], "env": {}}
+        self.assertEqual(undeclared_build_inputs(td, decl), expected)
+        decl["inputs"].extend(("fixture", name) for name in sorted(expected))
+        self.assertEqual(undeclared_build_inputs(td, decl), set())
+
     def test_exec_input_v1_reuse_and_one_byte_invalidation(self):
         td, old_rev, art_b3 = self._make_scratch()
         new_rev = "b" * 40
@@ -804,7 +831,10 @@ def main():
     args = ap.parse_args()
 
     if args.test:
-        suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestDeliveryIndexArms)
+        loader = unittest.TestLoader()
+        suite = loader.loadTestsFromTestCase(TestDeliveryIndexArms)
+        tests = pathlib.Path(__file__).with_name("test_verify_index.py").resolve(strict=True)
+        suite.addTests(loader.discover(str(tests.parent), pattern=tests.name))
         res = unittest.TextTestRunner(verbosity=2).run(suite)
         sys.exit(0 if res.wasSuccessful() else 1)
 
