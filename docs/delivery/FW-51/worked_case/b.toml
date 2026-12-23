@@ -1,0 +1,11 @@
+# Worked case of FW-51.10, invented: the same polyol, and 41 g of an isocyanate at 21.5 to 22.1 % NCO.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = { value = "100", count_water = true }
+slot = [
+  { name = "polyol", role = "polyol", grade = "TEST-polyol", spec = "blake3:706f6c796f6c706f6c796f6c706f6c796f6c706f6c796f6c706f6c796f6c706f", spec_revision = "test-r1", tier = "T-OPEN", oh_number = [112, 112], nominal = 112, amount = "100" },
+  { name = "water", role = "water", amount = "0" },
+  { name = "iso", role = "isocyanate", grade = "TEST-iso", spec = "blake3:69736f69736f69736f69736f69736f69736f69736f69736f69736f69736f6973", spec_revision = "test-r1", tier = "T-OPEN", nco_pct = [21.5, 22.1], nominal = 21.5, amount = "41" },
+]
