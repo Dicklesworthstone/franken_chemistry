@@ -3,8 +3,9 @@
 
 Usage:
   python3 -I docs/delivery/import_beads.py import PLAN [--workspace DIR]   # create issues in table order, then verify
-  python3 -I docs/delivery/import_beads.py verify PLAN [--workspace DIR]   # compare the br graph with the plan
-  python3 -I docs/delivery/import_beads.py lint PLAN [--decomposed] [--workspace DIR]
+  python3 -I docs/delivery/import_beads.py verify PLAN [--jsonl FILE] [--no-write] [--workspace DIR]
+                                         # compare the br graph (or an immutable JSONL snapshot) with the plan
+  python3 -I docs/delivery/import_beads.py lint PLAN [--jsonl FILE] [--no-write] [--decomposed] [--workspace DIR]
                                          # check bodies against the beads brief and DECOMPOSE_BRIEF.md
   python3 -I docs/delivery/import_beads.py epics PLAN [--workspace DIR]    # §55.1 work-package epics; plan beads
                                                                          # become features under them
@@ -14,6 +15,11 @@ Usage:
                                          # --check only reports the drop-nothing check, and writes nothing
   python3 -I docs/delivery/import_beads.py nest PLAN [--workspace DIR]
                                          # decomposed beads become epics; parent -> own-child edges removed
+
+Snapshot read-only commands (identify the exact plan and JSONL inputs by BLAKE3 digest, never launch `br`,
+and never write `.beads/`, `bead_map.tsv`, `beads_graph.json`, or `hierarchy_map.tsv`):
+  python3 -I docs/delivery/import_beads.py verify COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md --jsonl FILE --no-write
+  python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md --jsonl FILE --no-write --decomposed
 
 DIR defaults to the repository root. It is the directory whose `.beads/` holds the issues and whose
 `docs/delivery/` receives `bead_map.tsv` and `beads_graph.json`.
@@ -42,7 +48,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'planning' / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'records'))
 from plan_beads_parse import load  # noqa: E402
+from verify_index import _b3_pure_hex  # noqa: E402
 
 PHASE = {'56.2': 'week1', '56.3': 'M0', '56.4': 'M1', '56.5': 'M2'}
 PRIORITY = {'56.2': 1, '56.3': 1, '56.4': 2, '56.5': 3}
@@ -107,11 +115,124 @@ def read_map(mp):
     return out
 
 
+class SnapshotError(ValueError):
+    """Raised when a selected JSONL or plan file is missing, unreadable, ambiguous, or malformed."""
+
+
+def file_b3(path):
+    """Immutable BLAKE3 digest (`b3:<64-lower-hex>`) of a file's raw bytes.
+
+    Uses `b3sum --num-threads 1` for fast native hashing of multi-megabyte plans/JSONL snapshots,
+    falling back to pure-Python BLAKE3 only if `b3sum` is unavailable on PATH.
+    """
+    p = Path(path)
+    if not p.exists() or not p.is_file():
+        raise SnapshotError(f'input file does not exist or is not a regular file: {p}')
+    try:
+        res = subprocess.run(
+            ['b3sum', '--num-threads', '1', '--no-names', str(p)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if res.returncode == 0:
+            digest = res.stdout.strip().split()[0]
+            if re.fullmatch(r'[0-9a-f]{64}', digest):
+                return 'b3:' + digest
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        raw = p.read_bytes()
+    except OSError as exc:
+        raise SnapshotError(f'cannot read input file {p}: {exc}') from exc
+    return 'b3:' + _b3_pure_hex(raw)
+
+
+def _no_dup_object_pairs_hook(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise SnapshotError(f'duplicate JSON key {k!r}')
+        out[k] = v
+    return out
+
+
+def load_jsonl_snapshot(path):
+    """Strictly parse a JSONL tracker snapshot without calling `br` or hiding duplicate IDs.
+
+    Returns `(records, source_b3, pre_problems)` where `pre_problems` captures duplicate internal IDs
+    and duplicate non-empty `external_ref`s before any dictionary conversion can overwrite a row.
+    """
+    p = Path(path)
+    if not p.exists() or not p.is_file():
+        raise SnapshotError(f'JSONL input does not exist or is not a regular file: {p}')
+    source_b3 = file_b3(p)
+    try:
+        raw = p.read_bytes()
+    except OSError as exc:
+        raise SnapshotError(f'cannot read JSONL input {p}: {exc}') from exc
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise SnapshotError(f'JSONL input {p} is not valid UTF-8: {exc}') from exc
+    records = []
+    pre_problems = []
+    seen_ids = {}
+    seen_refs = {}
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line, object_pairs_hook=_no_dup_object_pairs_hook)
+        except (json.JSONDecodeError, SnapshotError) as exc:
+            raise SnapshotError(f'{p}:{lineno}: malformed JSONL record: {exc}') from exc
+        if not isinstance(obj, dict):
+            raise SnapshotError(f'{p}:{lineno}: expected JSON object, got {type(obj).__name__}')
+        iid = obj.get('id')
+        if not isinstance(iid, str) or not iid.strip():
+            raise SnapshotError(f'{p}:{lineno}: missing or non-string internal issue id')
+        if iid in seen_ids:
+            pre_problems.append(f'duplicate internal issue id {iid!r} (first line {seen_ids[iid]}, repeated line {lineno})')
+        else:
+            seen_ids[iid] = lineno
+        ref = obj.get('external_ref')
+        if ref is not None and not isinstance(ref, str):
+            raise SnapshotError(f'{p}:{lineno}: non-string external_ref on issue {iid!r}')
+        ref = (ref or '').strip()
+        if ref:
+            seen_refs.setdefault(ref, []).append(iid)
+        records.append(obj)
+    for ref, iids in sorted(seen_refs.items()):
+        if len(iids) > 1:
+            pre_problems.append(f'duplicate external_ref {ref} across issues {sorted(iids)}')
+    return records, source_b3, sorted(pre_problems)
+
+
+def read_issues_source(jsonl_path=None, no_write=False):
+    """Load issues from an explicit snapshot or the workspace tracker.
+
+    Never launches `br` when `jsonl_path` is provided or `no_write` is True.
+    """
+    if jsonl_path is not None:
+        src = Path(jsonl_path)
+        records, src_b3, pre_probs = load_jsonl_snapshot(src)
+        return records, src, src_b3, pre_probs
+    f = WS / '.beads' / 'issues.jsonl'
+    if not no_write:
+        br('sync', '--flush-only')
+    records, src_b3, pre_probs = load_jsonl_snapshot(f)
+    return records, f, src_b3, pre_probs
+
+
 def jsonl_issues():
     """Every issue in the flushed .beads/issues.jsonl."""
     br('sync', '--flush-only')
     f = WS / '.beads' / 'issues.jsonl'
-    return [json.loads(line) for line in f.read_text().splitlines() if line.strip()] if f.exists() else []
+    if not f.exists():
+        return []
+    records, _, _ = load_jsonl_snapshot(f)
+    return records
 
 
 def do_import(plan):
@@ -351,16 +472,16 @@ def hierarchy_checks(rows, issues, problems):
     return {k: v for k, v in ref_of.items() if kind[k] not in ('plan', 'track_b', None)}, blocks
 
 
-def do_verify(plan, jsonl_path=None, write_outputs=True):
+def do_verify(plan, jsonl_path=None, write_outputs=True, no_write=False):
+    plan_b3 = file_b3(plan)
     _, rows, _, _, _ = load(plan)
-    _, graph = paths()
+    read_only = (jsonl_path is not None) or no_write
+    if read_only:
+        write_outputs = False
+    issues, src_path, src_b3, pre_problems = read_issues_source(jsonl_path=jsonl_path, no_write=read_only)
     plan_ids = [r['id'] for r in rows]
     plan_edges = {(r['id'], d) for r in rows for d in r['deps']}
-    if jsonl_path is not None:
-        issues = [json.loads(l) for l in Path(jsonl_path).read_text(encoding='utf-8').splitlines() if l.strip()]
-    else:
-        issues = jsonl_issues()
-    problems, bd_of = [], {}
+    problems, bd_of = list(pre_problems), {}
     for i in issues:
         ref = i.get('external_ref') or ''
         k = kind_of(ref)
@@ -396,7 +517,7 @@ def do_verify(plan, jsonl_path=None, write_outputs=True):
         problems.append(f'edges in br but not the plan: {sorted(br_edges - plan_edges)[:12]}')
     if plan_edges - br_edges:
         problems.append(f'edges in the plan but not br: {sorted(plan_edges - br_edges)[:12]}')
-    if jsonl_path is None:
+    if not read_only:
         cyc = br('dep', 'cycles', '--json', check=False)
         try:
             data = json.loads(cyc) if cyc else []
@@ -408,6 +529,7 @@ def do_verify(plan, jsonl_path=None, write_outputs=True):
     rev = {v: k for k, v in bd_of.items()}
     ref_of = {i['id']: i.get('external_ref') for i in issues}
     if write_outputs:
+        _, graph = paths()
         graph.write_text(json.dumps({
             'plan_beads': len(plan_ids), 'plan_edges': len(plan_edges),
             'br_issues': len(issues), 'br_blocks_edges': len(br_edges),
@@ -419,8 +541,10 @@ def do_verify(plan, jsonl_path=None, write_outputs=True):
         hm = WS / 'docs' / 'delivery' / 'hierarchy_map.tsv'
         hm.write_text('# WP/FW epic or child ref -> br id, written by import_beads.py verify\n' +
                       ''.join(f'{ref}\t{iid}\n' for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])))
+    print(f'source: {src_path} ({src_b3}, {len(issues)} records); plan: {plan} ({plan_b3}, {len(plan_ids)} beads)')
     print(f'plan: {len(plan_ids)} beads, {len(plan_edges)} edges; br: {len(issues)} issues, '
           f'{len(br_edges)} blocks edges between BD issues')
+    problems = sorted(set(problems))
     if problems:
         print('VERIFY FAILED')
         for p in problems:
@@ -451,120 +575,207 @@ def decomposition_section(desc):
     return m.group(1) if m else None
 
 
-def lint_hierarchy(rows, issues, decomposed):
-    """Children, the parent's Decomposition table, and epics (planning/beads/DECOMPOSE_BRIEF.md)."""
-    report, nchild, ndec = [], 0, 0
+def lint_hierarchy(rows, issues_by_ref, decomposed):
+    """Children, the parent's Decomposition table, and epics (planning/beads/DECOMPOSE_BRIEF.md).
+
+    `issues_by_ref` maps each non-empty `external_ref` to the list of all records carrying that ref
+    (preserving duplicates so a valid duplicate can never mask a malformed record).
+    Returns `(report, stats)` with strictly separated plan and forward denominators.
+    """
+    report = []
+    plan_ids = [r['id'] for r in rows]
+    plan_set = set(plan_ids)
+    fw_ids = sorted(r for r in issues_by_ref if kind_of(r) == 'fw')
     kids = {}
-    for ref in issues:
+    for ref in sorted(issues_by_ref):
         if kind_of(ref) in ('child', 'fwchild'):
             kids.setdefault(ref.split('.')[0], []).append(ref)
-    parents = [r['id'] for r in rows] + sorted(r for r in issues if kind_of(r) == 'fw')
-    id2ref = {v['id']: k for k, v in issues.items()}
-    deps_of = {k: {id2ref.get(d.get('depends_on_id')) for d in v.get('dependencies') or [] if d.get('type') == 'blocks'}
-               for k, v in issues.items()}
-    for p in parents:
-        i = issues.get(p)
-        if i is None:
+
+    id2ref = {}
+    deps_of = {}
+    for ref, recs in sorted(issues_by_ref.items()):
+        for rec in recs:
+            id2ref[rec['id']] = ref
+    for ref, recs in sorted(issues_by_ref.items()):
+        dep_refs = set()
+        for rec in recs:
+            for d in rec.get('dependencies') or []:
+                if d.get('type') == 'blocks':
+                    dep_refs.add(id2ref.get(d.get('depends_on_id')))
+        deps_of[ref] = dep_refs
+
+    plan_decomposed = 0
+    fw_decomposed = 0
+    for p in plan_ids + fw_ids:
+        recs = issues_by_ref.get(p)
+        if not recs:
             continue
-        sec = decomposition_section(i.get('description') or '')
+        is_plan = p in plan_set
         mine = sorted(kids.get(p, []))
         probs = []
-        if sec is None:
-            if mine or decomposed:
-                probs.append('no "## Decomposition" section' + (f' for its {len(mine)} children' if mine else ''))
-        else:
-            ndec += 1
-            named = set(re.findall(r'\b' + re.escape(p) + r'\.\d{2}\b', sec))
-            probs += [f'child {c} missing from the Decomposition table' for c in mine if c not in named]
-            probs += [f'Decomposition names {c}, which does not exist' for c in sorted(named - set(mine))]
-            if not mine and not re.search(r'\bAtomic:', sec):
-                probs.append('Decomposition lists no children and gives no "Atomic:" reason')
-            if mine:
-                # Exactly one close-out child, and it depends (directly or through siblings) on every other child.
-                cos = [c for c in mine if re.search(r'\bClose-out\b', issues[c].get('title') or '')]
-                if len(cos) != 1:
-                    probs.append(f'{len(cos)} close-out children (need exactly one, titled "{p}.NN Close-out: ...")')
-                else:
-                    seen, stack = set(), [cos[0]]
-                    while stack:
-                        for d in deps_of.get(stack.pop(), ()):
-                            if d in mine and d not in seen:
-                                seen.add(d)
-                                stack.append(d)
-                    miss = [c for c in mine if c != cos[0] and c not in seen]
-                    if miss:
-                        probs.append(f'close-out {cos[0]} does not depend, directly or through siblings, on '
-                                     f'{len(miss)} children: {miss[:8]}')
+        any_dec = False
+        for i in sorted(recs, key=lambda x: x.get('id', '')):
+            sec = decomposition_section(i.get('description') or '')
+            if sec is None:
+                if mine or decomposed:
+                    probs.append('no "## Decomposition" section' + (f' for its {len(mine)} children' if mine else ''))
+            else:
+                any_dec = True
+                named = set(re.findall(r'\b' + re.escape(p) + r'\.\d{2}\b', sec))
+                probs += [f'child {c} missing from the Decomposition table' for c in mine if c not in named]
+                probs += [f'Decomposition names {c}, which does not exist' for c in sorted(named - set(mine))]
+                if not mine and not re.search(r'\bAtomic:', sec):
+                    probs.append('Decomposition lists no children and gives no "Atomic:" reason')
+                if mine:
+                    # Exactly one close-out child, and it depends (directly or through siblings) on every other child.
+                    cos = [c for c in mine if any(re.search(r'\bClose-out\b', r.get('title') or '') for r in issues_by_ref[c])]
+                    if len(cos) != 1:
+                        probs.append(f'{len(cos)} close-out children (need exactly one, titled "{p}.NN Close-out: ...")')
+                    else:
+                        seen, stack = set(), [cos[0]]
+                        while stack:
+                            for d in deps_of.get(stack.pop(), ()):
+                                if d in mine and d not in seen:
+                                    seen.add(d)
+                                    stack.append(d)
+                        miss = [c for c in mine if c != cos[0] and c not in seen]
+                        if miss:
+                            probs.append(f'close-out {cos[0]} does not depend, directly or through siblings, on '
+                                         f'{len(miss)} children: {miss[:8]}')
+        if any_dec:
+            if is_plan:
+                plan_decomposed += 1
+            else:
+                fw_decomposed += 1
         if probs:
-            report.append((p, probs))
+            report.append((p, sorted(set(probs))))
+
+    plan_children = 0
+    fw_children = 0
     for p, mine in sorted(kids.items()):
         for c in mine:
-            nchild += 1
-            i = issues[c]
+            if kind_of(c) == 'child':
+                plan_children += 1
+            else:
+                fw_children += 1
+            probs = []
+            for i in sorted(issues_by_ref[c], key=lambda x: x.get('id', '')):
+                desc = i.get('description') or ''
+                probs += [f'heading missing: {h}' for h in CHILD_REQUIRED if h not in desc]
+                items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
+                if len(items) < 2:
+                    probs.append(f'acceptance checklist has {len(items)} item(s)')
+                kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
+                if len(kinds) != 1 or kinds[0] not in CHILD_KINDS:
+                    probs.append(f'kind label {kinds} (need exactly one of {sorted(CHILD_KINDS)})')
+            if probs:
+                report.append((c, sorted(set(probs))))
+
+    stats = {
+        'plan_total': len(plan_ids),
+        'plan_decomposed': plan_decomposed,
+        'plan_children': plan_children,
+        'fw_total': len(fw_ids),
+        'fw_decomposed': fw_decomposed,
+        'fw_children': fw_children,
+    }
+    return sorted(report, key=lambda x: x[0]), stats
+
+
+def do_lint(plan, decomposed=False, jsonl_path=None, no_write=False):
+    """Check each BD issue's body against planning/beads/BEADS_BRIEF.md's template."""
+    plan_b3 = file_b3(plan)
+    _, rows, _, _, _ = load(plan)
+    done = {r['id']: r['done'] for r in rows}
+    read_only = (jsonl_path is not None) or no_write
+    raw_issues, src_path, src_b3, pre_problems = read_issues_source(jsonl_path=jsonl_path, no_write=read_only)
+
+    issues_by_ref = {}
+    structural_report = []
+    track_b_count = 0
+    if pre_problems:
+        structural_report.append(('<snapshot>', pre_problems))
+    for i in sorted(raw_issues, key=lambda x: (x.get('id', ''), x.get('external_ref') or '')):
+        ref = (i.get('external_ref') or '').strip()
+        if not ref:
+            if is_valid_track_b(i):
+                track_b_count += 1
+            else:
+                structural_report.append((i['id'], [
+                    f"issue {i['id']} has no valid BD, WP, FW or Track-B id (external_ref={ref!r}, title {i.get('title', '')[:60]!r})"
+                ]))
+            continue
+        if kind_of(ref) is None:
+            structural_report.append((i['id'], [
+                f"issue {i['id']} has no valid BD, WP, FW or Track-B id (external_ref={ref!r}, title {i.get('title', '')[:60]!r})"
+            ]))
+            continue
+        issues_by_ref.setdefault(ref, []).append(i)
+
+    hreport, hstats = lint_hierarchy(rows, issues_by_ref, decomposed)
+    report, skeletons = [], 0
+    for r in rows:
+        recs = issues_by_ref.get(r['id'])
+        if not recs:
+            report.append((r['id'], ['missing from br']))
+            continue
+        probs = []
+        is_skeleton = False
+        for i in sorted(recs, key=lambda x: x.get('id', '')):
             desc = i.get('description') or ''
-            probs = [f'heading missing: {h}' for h in CHILD_REQUIRED if h not in desc]
+            if '_Skeleton body.' in desc:
+                is_skeleton = True
+                probs.append('skeleton body')
+                continue
+            container = CONTAINER in desc
+            probs += [f'heading missing: {h}' for h in (KEEP if container else REQUIRED) if h not in desc]
+            if norm(done[r['id']]) not in norm(desc):
+                probs.append('Done-when text not present verbatim')
             items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
             if len(items) < 2:
                 probs.append(f'acceptance checklist has {len(items)} item(s)')
+            first = re.split(r'\n\s*- \[[ x]\] ', '\n' + (i.get('acceptance_criteria') or '').lstrip())
+            if len(first) > 1 and norm(done[r['id']]) not in norm(first[1]):
+                probs.append('acceptance item 1 is not the Done-when verbatim')
             kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
-            if len(kinds) != 1 or kinds[0] not in CHILD_KINDS:
-                probs.append(f'kind label {kinds} (need exactly one of {sorted(CHILD_KINDS)})')
-            if probs:
-                report.append((c, probs))
-    return report, nchild, ndec
-
-
-def do_lint(plan, decomposed=False):
-    """Check each BD issue's body against planning/beads/BEADS_BRIEF.md's template."""
-    _, rows, _, _, _ = load(plan)
-    done = {r['id']: r['done'] for r in rows}
-    issues = {i.get('external_ref'): i for i in jsonl_issues() if i.get('external_ref')}
-    hreport, nchild, ndec = lint_hierarchy(rows, issues, decomposed)
-    report, skeletons = [], 0
-    for r in rows:
-        i = issues.get(r['id'])
-        if i is None:
-            report.append((r['id'], ['missing from br']))
-            continue
-        desc = i.get('description') or ''
-        probs = []
-        if '_Skeleton body.' in desc:
+            kid_text = '\n'.join(
+                v.get('description') or ''
+                for k, vlist in sorted(issues_by_ref.items())
+                if kind_of(k) == 'child' and k.startswith(r['id'] + '.')
+                for v in vlist
+            ) if container else ''
+            if len(kinds) != 1 or kinds[0] not in KINDS:
+                probs.append(f'kind label {kinds} (need exactly one of {sorted(KINDS)})')
+            elif container:
+                if kinds[0] == 'gate' and not (re.search(r'planted', kid_text, re.I) and re.search(r'honest', kid_text, re.I)):
+                    probs.append('gate container whose children carry no planted defect and honest control')
+            elif kinds[0] == 'code' and '### End-to-end journey check' not in desc:
+                probs.append('code bead without an end-to-end journey check')
+            elif kinds[0] == 'gate' and not (re.search(r'planted', desc, re.I) and re.search(r'honest', desc, re.I)):
+                probs.append('gate bead without both a planted defect and an honest control')
+        if is_skeleton:
             skeletons += 1
-            report.append((r['id'], ['skeleton body']))
-            continue
-        container = CONTAINER in desc
-        probs += [f'heading missing: {h}' for h in (KEEP if container else REQUIRED) if h not in desc]
-        if norm(done[r['id']]) not in norm(desc):
-            probs.append('Done-when text not present verbatim')
-        items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
-        if len(items) < 2:
-            probs.append(f'acceptance checklist has {len(items)} item(s)')
-        first = re.split(r'\n\s*- \[[ x]\] ', '\n' + (i.get('acceptance_criteria') or '').lstrip())
-        if len(first) > 1 and norm(done[r['id']]) not in norm(first[1]):
-            probs.append('acceptance item 1 is not the Done-when verbatim')
-        kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
-        kid_text = '\n'.join(v.get('description') or '' for k, v in issues.items()
-                             if kind_of(k) == 'child' and k.startswith(r['id'] + '.')) if container else ''
-        if len(kinds) != 1 or kinds[0] not in KINDS:
-            probs.append(f'kind label {kinds} (need exactly one of {sorted(KINDS)})')
-        elif container:
-            if kinds[0] == 'gate' and not (re.search(r'planted', kid_text, re.I) and re.search(r'honest', kid_text, re.I)):
-                probs.append('gate container whose children carry no planted defect and honest control')
-        elif kinds[0] == 'code' and '### End-to-end journey check' not in desc:
-            probs.append('code bead without an end-to-end journey check')
-        elif kinds[0] == 'gate' and not (re.search(r'planted', desc, re.I) and re.search(r'honest', desc, re.I)):
-            probs.append('gate bead without both a planted defect and an honest control')
         if probs:
-            report.append((r['id'], probs))
+            report.append((r['id'], sorted(set(probs))))
+
     full = len(rows) - len(report)
-    print(f'lint: {len(rows)} beads; {full} pass; {skeletons} still skeletons; '
+    print(f'source: {src_path} ({src_b3}, {len(raw_issues)} records); plan: {plan} ({plan_b3}, {len(rows)} beads)')
+    print(f'lint: {len(rows)} plan beads; {full} pass; {skeletons} still skeletons; '
           f'{len(report) - skeletons} with problems')
-    print(f'lint (hierarchy): {ndec} of {len(rows)} plan beads decomposed; {nchild} children; '
-          f'{len(hreport)} with problems' + (' (--decomposed: every plan bead must be decomposed)' if decomposed else ''))
-    for bid, probs in report + hreport:
+    print(
+        f'lint (hierarchy): {hstats["plan_decomposed"]} of {hstats["plan_total"]} plan beads decomposed '
+        f'({hstats["plan_children"]} plan children); '
+        f'{hstats["fw_decomposed"]} of {hstats["fw_total"]} forward epics decomposed '
+        f'({hstats["fw_children"]} forward children); '
+        f'{track_b_count} Track-B issues; '
+        f'{len(hreport) + len(structural_report)} with problems'
+        + (' (--decomposed: every plan bead must be decomposed)' if decomposed else '')
+    )
+    all_findings = sorted(structural_report + report + hreport, key=lambda x: x[0])
+    for bid, probs in all_findings:
         if probs != ['skeleton body']:
             print(f' - {bid}: ' + '; '.join(probs))
-    return 0 if not (report or hreport) else 1
+    return 0 if not (structural_report or report or hreport) else 1
 
 
 KEEP = ['## Purpose and background', '## Decomposition', '## Evidence required to close',
@@ -811,30 +1022,81 @@ def do_forward(plan):
     return do_verify(plan)
 
 
-if __name__ == '__main__':
-    argv = sys.argv[1:]
-    if '--workspace' in argv:
-        k = argv.index('--workspace')
-        WS = Path(argv[k + 1]).resolve()
-        del argv[k:k + 2]
+def main(argv=None):
+    global WS
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    pos = []
     jsonl_override = None
-    if '--jsonl' in argv:
-        k = argv.index('--jsonl')
-        jsonl_override = argv[k + 1]
-        del argv[k:k + 2]
-    no_write = '--no-write' in argv
-    argv = [a for a in argv if a != '--no-write']
-    dec = '--decomposed' in argv
-    argv = [a for a in argv if a != '--decomposed']
-    if argv and argv[0] == 'contain' and len(argv) >= 2:
-        chk = '--check' in argv
-        sys.exit(do_contain(argv[1], {a for a in argv[2:] if a != '--check'}, chk))
-    if len(argv) == 2 and argv[0] == 'nest':
-        sys.exit(do_nest(argv[1]))
-    if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint', 'epics', 'forward'):
-        sys.exit(__doc__)
-    if argv[0] == 'lint':
-        sys.exit(do_lint(argv[1], dec))
-    if argv[0] == 'verify':
-        sys.exit(do_verify(argv[1], jsonl_path=jsonl_override, write_outputs=not no_write))
-    sys.exit({'import': do_import, 'epics': do_epics, 'forward': do_forward}[argv[0]](argv[1]))
+    no_write = False
+    dec = False
+    chk = False
+    ws_seen = False
+    i = 0
+    while i < len(raw_argv):
+        a = raw_argv[i]
+        if a == '--workspace':
+            if ws_seen or i + 1 >= len(raw_argv):
+                print('error: --workspace requires a single directory argument', file=sys.stderr)
+                return 2
+            WS = Path(raw_argv[i + 1]).resolve()
+            ws_seen = True
+            i += 2
+        elif a == '--jsonl':
+            if jsonl_override is not None or i + 1 >= len(raw_argv):
+                print('error: --jsonl requires a single file argument (ambiguous or missing value)', file=sys.stderr)
+                return 2
+            jsonl_override = raw_argv[i + 1]
+            i += 2
+        elif a == '--no-write':
+            no_write = True
+            i += 1
+        elif a == '--decomposed':
+            dec = True
+            i += 1
+        elif a == '--check':
+            chk = True
+            i += 1
+        elif a.startswith('-'):
+            print(f'error: unknown option {a!r}', file=sys.stderr)
+            return 2
+        else:
+            pos.append(a)
+            i += 1
+
+    if not pos:
+        print(__doc__, file=sys.stderr)
+        return 2
+    cmd = pos[0]
+    if cmd not in ('import', 'verify', 'lint', 'epics', 'forward', 'contain', 'nest'):
+        print(__doc__, file=sys.stderr)
+        return 2
+    if (jsonl_override is not None or no_write) and cmd not in ('verify', 'lint'):
+        print(f'error: --jsonl and --no-write are supported only for verify and lint, not {cmd!r}', file=sys.stderr)
+        return 2
+    if dec and cmd != 'lint':
+        print(f'error: --decomposed is supported only for lint, not {cmd!r}', file=sys.stderr)
+        return 2
+    if chk and cmd != 'contain':
+        print(f'error: --check is supported only for contain, not {cmd!r}', file=sys.stderr)
+        return 2
+
+    try:
+        if cmd == 'contain' and len(pos) >= 2:
+            return do_contain(pos[1], set(pos[2:]), chk)
+        if cmd == 'nest' and len(pos) == 2:
+            return do_nest(pos[1])
+        if len(pos) != 2:
+            print(__doc__, file=sys.stderr)
+            return 2
+        if cmd == 'lint':
+            return do_lint(pos[1], decomposed=dec, jsonl_path=jsonl_override, no_write=no_write)
+        if cmd == 'verify':
+            return do_verify(pos[1], jsonl_path=jsonl_override, write_outputs=not no_write, no_write=no_write)
+        return {'import': do_import, 'epics': do_epics, 'forward': do_forward}[cmd](pos[1])
+    except SnapshotError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

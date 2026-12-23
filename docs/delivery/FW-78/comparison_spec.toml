@@ -1,0 +1,1308 @@
+# FW-78.09 / FW-78.11: Separately versioned comparison eligibility specification for docs/delivery/FW-78.
+# Links the 42 immutable FW-78.02/03 forecast bodies and the FW-78.08 Merkle tree head.
+# Every refusal code is verified against plan/rendered/sec29_6_refusal_catalogue.md.
+# This specification NEVER claims the 42 bodies registered a sequential comparison and NEVER modifies them.
+schema = "fchem.fw78-comparison-spec.v2"
+checker_version = "2.0.0"
+supersedes = "fchem.fw78-comparison-spec.v1"
+bead = "FW-78.11"
+origin_bead = "FW-78.09"
+registered_separately_after_bodies = true
+original_bodies_registered_sequential_comparison = false
+witness_status = "unwitnessed"
+authority_ceiling = "Estimated, sealed-scored (unwitnessed)"
+
+[bindings]
+inventory_path = "docs/delivery/FW-78/inventory.toml"
+inventory_digest = "b3:a48dfc397e20dfcb246d409c7743c43667b053252ee43ba842936894eb76d84e"
+seal_path = "docs/delivery/FW-78/SEAL.toml"
+seal_digest = "b3:1d8b487503ff4384cf84c0aadfed910f31de43b5a455fce694f498e928eab6aa"
+seal_root_digest = "b3:3ec47e0eedd370d8ea841c22b17691f6f1573a7c09058e1f7c3dd20e2b428126"
+sealed_at = "2026-12-22T10:32:33Z"
+requests_path = "data/chemreg/leads/requests.toml"
+requests_digest = "b3:96849ef4021d7d765b56e58da5318dcc3e6f6f5e6f2bf21f966ac325534dcbef"
+refusal_catalogue_path = "plan/rendered/sec29_6_refusal_catalogue.md"
+refusal_catalogue_digest = "b3:f240d243e79f34eb7c1e434b5a0df75e2e9250cb459c9f21d4ead206acb23fb0"
+merkle_log_tree_size = 42
+merkle_log_root = "257366765a5d008100352f66f6f9359734d3ab4923659e7287ea415e9986d5a5"
+merkle_log_appended_at = "2026-12-22T10:32:35Z"
+
+[reconciliation]
+inventory_quantities = 25
+triples = 12
+direct_triples = 10
+conditional_triples = 2
+baseline_only_pairs = 3
+no_forecast_quantities = 10
+partial_arm_quantities = 0
+sealed_bodies = 42
+offered_model_comparisons = 24
+common_registered_loss_pairs = 12
+mismatched_registered_loss_pairs = 12
+distinct_dependence_groups_per_triple = 1
+sequential_eligible_pairs_in_sealed_42 = 0
+data_received_count = 0
+no_data_result = "no observations returned; all three author requests remain QUEUED; zero scores computed"
+
+[[quantity]]
+entry_id = "palle-2023/tg-dma-tan-delta"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "tg_dma_tan_delta_peak"
+unit = "K"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "palle-2023/storage-modulus-dma"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+unit = "Pa"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "palle-2023/loss-modulus-dma"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "loss_modulus_dma"
+unit = "Pa"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "palle-2023/loss-tangent-dma"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "loss_tangent_dma"
+unit = "1"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "palle-2023/sol-fraction"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "sol_fraction_solvent_extraction"
+unit = "1"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "palle-2023/crosslink-density-dma"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndirectUnderModel"
+method_key = "crosslink_density_dma_affine"
+unit = "mol/m^3"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "palle-2023/ftir-spectrum"
+lead_id = "palle-2023"
+doi = "10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "ftir_absorbance_spectrum_ir"
+unit = "1"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "serrano-2021/bulk-density"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "bulk_density_gravimetric"
+unit = "kg/m^3"
+coverage_kind = "baseline_pair_only"
+arms_present = ["NULL-0", "NULL-1"]
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "baseline_only_pair_no_model_arm"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: baseline-only pair (no sealed model arm for this quantity)"
+
+[[quantity]]
+entry_id = "serrano-2021/compressive-modulus-astm-d1621"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "compressive_modulus_astm_d1621"
+unit = "Pa"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "serrano-2021/compressive-stress-astm-d1621"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "compressive_stress_astm_d1621"
+unit = "Pa"
+coverage_kind = "baseline_pair_only"
+arms_present = ["NULL-0", "NULL-1"]
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "baseline_only_pair_no_model_arm"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: baseline-only pair (no sealed model arm for this quantity)"
+
+[[quantity]]
+entry_id = "serrano-2021/cell-size-sem"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndirectUnderModel"
+method_key = "cell_size_sem_2d"
+unit = "m"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "serrano-2021/dsc-enthalpy"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+unit = "J/kg"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "serrano-2021/dsc-melting-onset"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+unit = "K"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "serrano-2021/effective-k"
+lead_id = "serrano-2021"
+doi = "10.3390/polym13142328"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndirectUnderModel"
+method_key = "effective_thermal_conductivity_heat_flux"
+unit = "W/(m*K)"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "vevere-2025/foaming-start-time"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "foaming_start_time_reactivity"
+unit = "s"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/foaming-rise-time"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "foaming_rise_time_reactivity"
+unit = "s"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/max-exotherm-temp"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "max_exotherm_temperature_thermocouple"
+unit = "K"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/component-a-viscosity"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "component_a_viscosity_rheometer"
+unit = "Pa*s"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/dsc-enthalpy"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+unit = "J/kg"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "vevere-2025/dsc-melting-onset"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+unit = "K"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "vevere-2025/dma-storage-modulus"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+unit = "Pa"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[quantity]]
+entry_id = "vevere-2025/compressive-stress"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "compressive_stress_uniaxial_foam"
+unit = "Pa"
+coverage_kind = "baseline_pair_only"
+arms_present = ["NULL-0", "NULL-1"]
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "baseline_only_pair_no_model_arm"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: baseline-only pair (no sealed model arm for this quantity)"
+
+[[quantity]]
+entry_id = "vevere-2025/tensile-strength"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "tensile_strength_uniaxial_foam"
+unit = "Pa"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/adhesion-strength"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "adhesion_strength_substrate_pull"
+unit = "Pa"
+coverage_kind = "no_forecast"
+arms_present = []
+distinct_eligible_dependence_groups = 0
+exclusion_refusal_code = "FCHEM-GYM-DESIGN-INELIGIBLE"
+exclusion_detail = "no_sealed_forecast_body"
+exclusion_reason = "FCHEM-GYM-DESIGN-INELIGIBLE: no sealed forecast body exists for this inventory quantity"
+
+[[quantity]]
+entry_id = "vevere-2025/k-iso-8301"
+lead_id = "vevere-2025"
+doi = "10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "thermal_conductivity_iso8301"
+unit = "W/(m*K)"
+coverage_kind = "triple"
+arms_present = ["NULL-0", "NULL-1", "model"]
+distinct_eligible_dependence_groups = 1
+exclusion_refusal_code = ""
+exclusion_detail = ""
+exclusion_reason = ""
+
+[[comparison]]
+comparison_id = "palle-2023/tg-dma-tan-delta::model_vs_null0"
+entry_id = "palle-2023/tg-dma-tan-delta"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "tg_dma_tan_delta_peak"
+protocol_id = "bd561-palle-2023-tg_dma_tan_delta_peak"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__tg-dma-tan-delta__model.json"
+model_blake3 = "b3:f520b4b6f16ba7e59b8aaa30602f161e0092c5f69dfc2de1c1e7cec3df31eb9c"
+reference_arm = "NULL-0"
+reference_file = "palle-2023__tg-dma-tan-delta__null0.json"
+reference_blake3 = "b3:b87c0d46c275b726ba86b7a241b533287a9295e2eac334142ff32ed7aaeb083e"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/tg-dma-tan-delta::model_vs_null1"
+entry_id = "palle-2023/tg-dma-tan-delta"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "tg_dma_tan_delta_peak"
+protocol_id = "bd561-palle-2023-tg_dma_tan_delta_peak"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__tg-dma-tan-delta__model.json"
+model_blake3 = "b3:f520b4b6f16ba7e59b8aaa30602f161e0092c5f69dfc2de1c1e7cec3df31eb9c"
+reference_arm = "NULL-1"
+reference_file = "palle-2023__tg-dma-tan-delta__null1.json"
+reference_blake3 = "b3:1ba7981a29b9ba9a57b7e4f96308af0c9ea96d117a4573062a171e87776b96f9"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/storage-modulus-dma::model_vs_null0"
+entry_id = "palle-2023/storage-modulus-dma"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+protocol_id = "bd561-palle-2023-storage_modulus_dma"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__storage-modulus-dma__model.json"
+model_blake3 = "b3:4618010b809818266fc733ebf2a57b170ffe5468b0ca5cfe59e36d00836e8449"
+reference_arm = "NULL-0"
+reference_file = "palle-2023__storage-modulus-dma__null0.json"
+reference_blake3 = "b3:eeba8decced9d4cb50978583a3471a532933647698eb977cd7401eefd5af6d0a"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/storage-modulus-dma::model_vs_null1"
+entry_id = "palle-2023/storage-modulus-dma"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+protocol_id = "bd561-palle-2023-storage_modulus_dma"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__storage-modulus-dma__model.json"
+model_blake3 = "b3:4618010b809818266fc733ebf2a57b170ffe5468b0ca5cfe59e36d00836e8449"
+reference_arm = "NULL-1"
+reference_file = "palle-2023__storage-modulus-dma__null1.json"
+reference_blake3 = "b3:c075c2d6ac3c7e49ba2980f0e9ab11197d8e403818dfadaf07416416d6e73f73"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/sol-fraction::model_vs_null0"
+entry_id = "palle-2023/sol-fraction"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "sol_fraction_solvent_extraction"
+protocol_id = "bd561-palle-2023-sol_fraction_solvent_extraction"
+unit = "1"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__sol-fraction__model.json"
+model_blake3 = "b3:076a63c0713be86c65b768c1b748514d02d6d1993607547319633b7fce1d6c31"
+reference_arm = "NULL-0"
+reference_file = "palle-2023__sol-fraction__null0.json"
+reference_blake3 = "b3:d0d5f55287fdab0b815336d5beb8a4a287af3849372e7a99ba353515c1f80dd2"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/sol-fraction::model_vs_null1"
+entry_id = "palle-2023/sol-fraction"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndependentEndpoint"
+method_key = "sol_fraction_solvent_extraction"
+protocol_id = "bd561-palle-2023-sol_fraction_solvent_extraction"
+unit = "1"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__sol-fraction__model.json"
+model_blake3 = "b3:076a63c0713be86c65b768c1b748514d02d6d1993607547319633b7fce1d6c31"
+reference_arm = "NULL-1"
+reference_file = "palle-2023__sol-fraction__null1.json"
+reference_blake3 = "b3:09291e52e351650137e3d1c068d190962959be78fdb372edfa3b45368b980419"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/crosslink-density-dma::model_vs_null0"
+entry_id = "palle-2023/crosslink-density-dma"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndirectUnderModel"
+method_key = "crosslink_density_dma_affine"
+protocol_id = "bd561-palle-2023-crosslink_density_dma_affine"
+unit = "mol/m^3"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__crosslink-density-dma__model.json"
+model_blake3 = "b3:6e6f01163a8e28defa52ac56322e63b9012aab5a1cbea5859c0ca4650dfde2a2"
+reference_arm = "NULL-0"
+reference_file = "palle-2023__crosslink-density-dma__null0.json"
+reference_blake3 = "b3:ab55bfd87de0e778a9f01468b8c3b8aec0743387b16422c79ffaccdf66e4a422"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-DATA-CIRCULAR-TARGET", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "conditional_indirect_target", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-DATA-CIRCULAR-TARGET: IndirectUnderModel conditional reduction kept distinct from independent direct endpoints (§34.7, G-DATA-99)", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "palle-2023/crosslink-density-dma::model_vs_null1"
+entry_id = "palle-2023/crosslink-density-dma"
+lead_id = "palle-2023"
+dependence_group_id = "dg-palle-2023-polym15051154"
+target_class = "IndirectUnderModel"
+method_key = "crosslink_density_dma_affine"
+protocol_id = "bd561-palle-2023-crosslink_density_dma_affine"
+unit = "mol/m^3"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "palle-2023__crosslink-density-dma__model.json"
+model_blake3 = "b3:6e6f01163a8e28defa52ac56322e63b9012aab5a1cbea5859c0ca4650dfde2a2"
+reference_arm = "NULL-1"
+reference_file = "palle-2023__crosslink-density-dma__null1.json"
+reference_blake3 = "b3:b1138a6367eb23fb803cf48271142e4aec15a8306b23e543d4602655ab456158"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-DATA-CIRCULAR-TARGET", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["conditional_indirect_target", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-DATA-CIRCULAR-TARGET: IndirectUnderModel conditional reduction kept distinct from independent direct endpoints (§34.7, G-DATA-99)", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-palle-2023-polym15051154) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/compressive-modulus-astm-d1621::model_vs_null0"
+entry_id = "serrano-2021/compressive-modulus-astm-d1621"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "compressive_modulus_astm_d1621"
+protocol_id = "bd561-serrano-2021-compressive_modulus_astm_d1621"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__compressive-modulus-astm-d1621__model.json"
+model_blake3 = "b3:514c49466ea8ef50ae8b5029f75e84719d5fd15edd9e6e471f9b503bdf1f3975"
+reference_arm = "NULL-0"
+reference_file = "serrano-2021__compressive-modulus-astm-d1621__null0.json"
+reference_blake3 = "b3:7e11f8b0c49c0892ba9b77ecd0ae5da2b441c9ff1755d3e90a84c886d4c8772c"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/compressive-modulus-astm-d1621::model_vs_null1"
+entry_id = "serrano-2021/compressive-modulus-astm-d1621"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "compressive_modulus_astm_d1621"
+protocol_id = "bd561-serrano-2021-compressive_modulus_astm_d1621"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__compressive-modulus-astm-d1621__model.json"
+model_blake3 = "b3:514c49466ea8ef50ae8b5029f75e84719d5fd15edd9e6e471f9b503bdf1f3975"
+reference_arm = "NULL-1"
+reference_file = "serrano-2021__compressive-modulus-astm-d1621__null1.json"
+reference_blake3 = "b3:1164ba265dbad9cc64ab2d202f1d0eeb34bad9c609208ed6fa4e866f87860dd1"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/dsc-enthalpy::model_vs_null0"
+entry_id = "serrano-2021/dsc-enthalpy"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+protocol_id = "bd561-serrano-2021-latent_heat_fusion_dsc"
+unit = "J/kg"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__dsc-enthalpy__model.json"
+model_blake3 = "b3:2d663301198808ee74ad4fbb935382286f5bb8650e25bda34976e99b0d584fbb"
+reference_arm = "NULL-0"
+reference_file = "serrano-2021__dsc-enthalpy__null0.json"
+reference_blake3 = "b3:12624e16dd894a9b980e71279b81e09b1a16aa02d19c6d52381131d107f455d9"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/dsc-enthalpy::model_vs_null1"
+entry_id = "serrano-2021/dsc-enthalpy"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+protocol_id = "bd561-serrano-2021-latent_heat_fusion_dsc"
+unit = "J/kg"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__dsc-enthalpy__model.json"
+model_blake3 = "b3:2d663301198808ee74ad4fbb935382286f5bb8650e25bda34976e99b0d584fbb"
+reference_arm = "NULL-1"
+reference_file = "serrano-2021__dsc-enthalpy__null1.json"
+reference_blake3 = "b3:2ade06c41ce7f7cd9adcbe5dcde1153733a1568fe97b349270b69fcebcd0f0c2"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/dsc-melting-onset::model_vs_null0"
+entry_id = "serrano-2021/dsc-melting-onset"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+protocol_id = "bd561-serrano-2021-melting_onset_temperature_dsc"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__dsc-melting-onset__model.json"
+model_blake3 = "b3:d7e8d4680b1bf3e7883abf56e753a54f189e5a254929228d1d9d61fb419d0a42"
+reference_arm = "NULL-0"
+reference_file = "serrano-2021__dsc-melting-onset__null0.json"
+reference_blake3 = "b3:58595413d4e2ec83f79851e7d0c6d3c29b38bff44d294703b31255cdae53b94f"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/dsc-melting-onset::model_vs_null1"
+entry_id = "serrano-2021/dsc-melting-onset"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+protocol_id = "bd561-serrano-2021-melting_onset_temperature_dsc"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__dsc-melting-onset__model.json"
+model_blake3 = "b3:d7e8d4680b1bf3e7883abf56e753a54f189e5a254929228d1d9d61fb419d0a42"
+reference_arm = "NULL-1"
+reference_file = "serrano-2021__dsc-melting-onset__null1.json"
+reference_blake3 = "b3:5162cc3c46ef3742d166a58e9c0c02af3fd49fb862daa53549849600b95ac401"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/effective-k::model_vs_null0"
+entry_id = "serrano-2021/effective-k"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndirectUnderModel"
+method_key = "effective_thermal_conductivity_heat_flux"
+protocol_id = "bd561-serrano-2021-effective_thermal_conductivity_heat_flux"
+unit = "W/(m*K)"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__effective-k__model.json"
+model_blake3 = "b3:82c790cb0c8a5d520b2a2655afa95337d79b04969b1d91341d17b418ae98c272"
+reference_arm = "NULL-0"
+reference_file = "serrano-2021__effective-k__null0.json"
+reference_blake3 = "b3:2be467b69082e2b15d4adb15167a38bf10e592ce56adf342fc575f3d9a51b3a3"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-DATA-CIRCULAR-TARGET", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "conditional_indirect_target", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-DATA-CIRCULAR-TARGET: IndirectUnderModel conditional reduction kept distinct from independent direct endpoints (§34.7, G-DATA-99)", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "serrano-2021/effective-k::model_vs_null1"
+entry_id = "serrano-2021/effective-k"
+lead_id = "serrano-2021"
+dependence_group_id = "dg-serrano-thesis-root"
+target_class = "IndirectUnderModel"
+method_key = "effective_thermal_conductivity_heat_flux"
+protocol_id = "bd561-serrano-2021-effective_thermal_conductivity_heat_flux"
+unit = "W/(m*K)"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "serrano-2021__effective-k__model.json"
+model_blake3 = "b3:82c790cb0c8a5d520b2a2655afa95337d79b04969b1d91341d17b418ae98c272"
+reference_arm = "NULL-1"
+reference_file = "serrano-2021__effective-k__null1.json"
+reference_blake3 = "b3:b29dabaa9736dadb6311fe3125aeb59d6b0028a4adacd30618a8cd4aed9c1246"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-DATA-CIRCULAR-TARGET", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["conditional_indirect_target", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-DATA-CIRCULAR-TARGET: IndirectUnderModel conditional reduction kept distinct from independent direct endpoints (§34.7, G-DATA-99)", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-serrano-thesis-root) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dsc-enthalpy::model_vs_null0"
+entry_id = "vevere-2025/dsc-enthalpy"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+protocol_id = "bd561-vevere-2025-latent_heat_fusion_dsc"
+unit = "J/kg"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dsc-enthalpy__model.json"
+model_blake3 = "b3:1eb9404b7316acfce7b407efb628f9d3be9567ad549c5f4984e2ce3370571730"
+reference_arm = "NULL-0"
+reference_file = "vevere-2025__dsc-enthalpy__null0.json"
+reference_blake3 = "b3:8c249848c4cdaf34639723748f3408b107c0544be0280623297165550ac4a4bb"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dsc-enthalpy::model_vs_null1"
+entry_id = "vevere-2025/dsc-enthalpy"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "latent_heat_fusion_dsc"
+protocol_id = "bd561-vevere-2025-latent_heat_fusion_dsc"
+unit = "J/kg"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dsc-enthalpy__model.json"
+model_blake3 = "b3:1eb9404b7316acfce7b407efb628f9d3be9567ad549c5f4984e2ce3370571730"
+reference_arm = "NULL-1"
+reference_file = "vevere-2025__dsc-enthalpy__null1.json"
+reference_blake3 = "b3:34c2ccd77076d0eb9fd98bca8d145d13de698aae3b49e05efc777422c598e719"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dsc-melting-onset::model_vs_null0"
+entry_id = "vevere-2025/dsc-melting-onset"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+protocol_id = "bd561-vevere-2025-melting_onset_temperature_dsc"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dsc-melting-onset__model.json"
+model_blake3 = "b3:8cff31e54f492373bcad26e46d6b6a79a93e9670b7d49339fbe88df8d1725a02"
+reference_arm = "NULL-0"
+reference_file = "vevere-2025__dsc-melting-onset__null0.json"
+reference_blake3 = "b3:216faa6e4397d19e3476c916c81735759768f89c86d7ff3fdabdd67ed45a3cc4"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dsc-melting-onset::model_vs_null1"
+entry_id = "vevere-2025/dsc-melting-onset"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "melting_onset_temperature_dsc"
+protocol_id = "bd561-vevere-2025-melting_onset_temperature_dsc"
+unit = "K"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dsc-melting-onset__model.json"
+model_blake3 = "b3:8cff31e54f492373bcad26e46d6b6a79a93e9670b7d49339fbe88df8d1725a02"
+reference_arm = "NULL-1"
+reference_file = "vevere-2025__dsc-melting-onset__null1.json"
+reference_blake3 = "b3:c4c25c4c294893b93fde16533f24ed3dd00237136e283f82fa17f0dec10d0b28"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dma-storage-modulus::model_vs_null0"
+entry_id = "vevere-2025/dma-storage-modulus"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+protocol_id = "bd561-vevere-2025-storage_modulus_dma"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dma-storage-modulus__model.json"
+model_blake3 = "b3:96d497ff11d2eddbc1ad5263ffb198fe1817bc12908ffa8ba9d6f9c31d9f8e02"
+reference_arm = "NULL-0"
+reference_file = "vevere-2025__dma-storage-modulus__null0.json"
+reference_blake3 = "b3:fade764dcc01e2a80a548f4aa7c0633dc5ce2cac16af4eb95c4fb20891ef6b9c"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/dma-storage-modulus::model_vs_null1"
+entry_id = "vevere-2025/dma-storage-modulus"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "storage_modulus_dma"
+protocol_id = "bd561-vevere-2025-storage_modulus_dma"
+unit = "Pa"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__dma-storage-modulus__model.json"
+model_blake3 = "b3:96d497ff11d2eddbc1ad5263ffb198fe1817bc12908ffa8ba9d6f9c31d9f8e02"
+reference_arm = "NULL-1"
+reference_file = "vevere-2025__dma-storage-modulus__null1.json"
+reference_blake3 = "b3:d1ea6a639f97a76f74430ced36b947ae13ac2509d86a96c4b1dcea332d457a4e"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/k-iso-8301::model_vs_null0"
+entry_id = "vevere-2025/k-iso-8301"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "thermal_conductivity_iso8301"
+protocol_id = "bd561-vevere-2025-thermal_conductivity_iso8301"
+unit = "W/(m*K)"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__k-iso-8301__model.json"
+model_blake3 = "b3:a462238af1b2ee971a4113dbe1880622ed46fad26c5e61140d6b61af815886f2"
+reference_arm = "NULL-0"
+reference_file = "vevere-2025__k-iso-8301__null0.json"
+reference_blake3 = "b3:193fb6167c1536bf72cdfa2a36c3045cb7f656a00ea140044f23394d98261b26"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "WeightedIntervalScore"
+common_registered_loss = false
+raw_score_subtraction_allowed = false
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-SCORE-REPRESENTATION", "FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["rule_mismatch", "no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-SCORE-REPRESENTATION: model registers IntervalWinklerScore while NULL-0 registers WeightedIntervalScore; raw scores cannot be subtracted", "FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]
+
+[[comparison]]
+comparison_id = "vevere-2025/k-iso-8301::model_vs_null1"
+entry_id = "vevere-2025/k-iso-8301"
+lead_id = "vevere-2025"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+target_class = "IndependentEndpoint"
+method_key = "thermal_conductivity_iso8301"
+protocol_id = "bd561-vevere-2025-thermal_conductivity_iso8301"
+unit = "W/(m*K)"
+horizon = "upon_author_reply_or_2027-06-30"
+missingness_mode = "RestrictedPopulation"
+model_file = "vevere-2025__k-iso-8301__model.json"
+model_blake3 = "b3:a462238af1b2ee971a4113dbe1880622ed46fad26c5e61140d6b61af815886f2"
+reference_arm = "NULL-1"
+reference_file = "vevere-2025__k-iso-8301__null1.json"
+reference_blake3 = "b3:3e3553d4c4b8e25a4249f5b64a027fed67e39ce2894eb9b6888f1b6fb9feca68"
+model_scoring_rule = "IntervalWinklerScore"
+reference_scoring_rule = "IntervalWinklerScore"
+common_registered_loss = true
+raw_score_subtraction_allowed = true
+descriptive_90_projection_available = true
+descriptive_90_counts_as_sealed_test = false
+weighting = "equal_per_dependence_group"
+direction = "lower_loss_is_better"
+registered_by_original_bodies = false
+sequential_eligible = false
+descriptive_eligible_upon_return = true
+distinct_dependence_groups = 1
+max_e_pinned_rust_pairwise_race = "1"
+max_e_predictable_lambda1_zero = "1"
+max_e_fixed_bet = "7/4"
+single_comparison_threshold = "20"
+ebh_top1_threshold = "120"
+refusal_codes = ["FCHEM-GYM-NO-PREANALYSIS", "FCHEM-CLM-NO-TIME-WITNESS", "FCHEM-CLM-INSUFFICIENT-CLUSTERS"]
+eligibility_detail_kinds = ["no_sealed_sequential_design", "unwitnessed_historical_seal", "single_dependence_group_underpowered"]
+ineligibility_reasons = ["FCHEM-GYM-NO-PREANALYSIS: the 42 sealed bodies did not pre-register a sequential comparison, frozen joint roster, support bound, or stopping policy", "FCHEM-CLM-NO-TIME-WITNESS: author-held historical measurements require a qualifying BlindedArchive witness; file timestamps/hashes alone do not prove prior ignorance", "FCHEM-CLM-INSUFFICIENT-CLUSTERS: 1 distinct dependence group (dg-vevere-2025-polym17060729) yields max pinned PairwiseRace E=1, diagnostic zero-first E=1, and diagnostic fixed-bet E=7/4 < threshold 20 (e-BH top-1 requires 120)"]

@@ -1,0 +1,48 @@
+{
+  "alarm_available": true,
+  "alarm_day": "2026-12-02",
+  "alarm_status": "alarmed",
+  "alarmed": true,
+  "alpha": 0.05,
+  "bet_fraction": 0.75,
+  "daily_digests": {
+    "2026-12-01": "b3:3b9e3feed34ada5e1d4b596d9fb2ea8ebdecb3e964f9bcce9d7a2d9209169166",
+    "2026-12-02": "b3:bd714663693e19822bb3ab9fdf39d097807e7aea843a35daba5dfaa48de06398"
+  },
+  "e_value": 20.71,
+  "e_value_exact": 20.71,
+  "e_value_rational": "2071/100",
+  "first_valid_crossing_day": "2026-12-02",
+  "last_accepted_day": "2026-12-02",
+  "last_window": {
+    "days": 2,
+    "since": "2026-12-01",
+    "until": "2026-12-02"
+  },
+  "max_e_value": 20.71,
+  "max_e_value_exact": 20.71,
+  "max_e_value_rational": "2071/100",
+  "origin_since": "2026-12-01",
+  "policy": {
+    "alpha": "1/20",
+    "bet_fraction": "3/4",
+    "bound_rule": "minus_opening_backlog_before_day_events",
+    "clock_tz": "UTC",
+    "cohort_definition": "wide_m0_exit_non_epic_excluding_tombstone",
+    "population": "m0-exit",
+    "scale": "25",
+    "schema": "fchem-fw79-19-alarm-state-v2",
+    "support_lower_bound": "-100/3",
+    "threshold": "20"
+  },
+  "population": "m0-exit",
+  "prefix_digest": "b3:bd714663693e19822bb3ab9fdf39d097807e7aea843a35daba5dfaa48de06398",
+  "reset_decision": null,
+  "reset_ruling_digest": null,
+  "scale": 25.0,
+  "schema": "fchem-fw79-19-alarm-state-v2",
+  "support_lower_bound": -33.333333,
+  "support_lower_bound_rational": "-100/3",
+  "support_valid": true,
+  "support_violations": []
+}
