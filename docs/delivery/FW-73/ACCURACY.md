@@ -95,9 +95,96 @@ The contact interval adds that allowance at both ends for **each** foam. Recharg
 The chart limits displayed recharge to 0–100% and flags that limit. The JSON preserves the full difference
 interval. These sampled discrepancies give no guarantee between checks and do not measure model error.
 
+### Which melting points work for both tests?
+
+Suppose a 25 mm foam has a core fusion heat of 113.4 J/g. Can it take up more heat than the 25.69 °C,
+103.4 J/g reference in 30 minutes **and** recover over 90% of its latent capacity overnight?
+[Find the intervals](both.py) for a 4 K freezing shift, then allow a second possibility of 2 K.
+
+```sh
+python3 -IB docs/delivery/FW-73/both.py 26 27.5 --pair 113.4 4 --threshold 0.9
+python3 -IB docs/delivery/FW-73/both.py 26 27.5 --pair 113.4 4 --pair 113.4 2 --threshold 0.9 --json
+```
+
+**No melting midpoint in that range clears both tests at 4 K.** Even using the favorable ends of the numerical
+allowances, contact fails above about 26.58 °C while recovery fails below about 27.07 °C. The two successes
+belong to different materials. At 2 K the same chart clears both tests from 26 °C to just below 26.447 °C.
+If either shift is plausible, the answer at 26.19 °C stays open. Measure melting, fusion heat and freezing on
+the same lot before choosing, then test the layer under the intended load.
+
+Each `--pair` keeps fusion heat (J/g) and freezing shift (K) together. Each applies over the entire range.
+Use equal endpoints to check one midpoint. The calculation splits both curves at their knots and at every
+zero of either edge of a margin. At fixed fusion heat the chart is linear between knots. Square brackets
+include an endpoint and parentheses exclude it. A tie leaves the answer open unless the other test fails.
+The JSON gives exact chart ratios. Printed decimals and the illustrative targets of 80%, 90% or 95% do
+not establish a product requirement. Use `--seconds 60` or `--seconds 28800` to change the contact time.
+Use `--reference-errors 0.3 5` to allow the reference errors above.
+
+These are **separate trials**. Contact starts at 22 °C. The eight hours at 22 °C start with a fully melted
+foam at 34 °C. To simulate a second contact after an intervening rest, [carry the temperature and
+melt profile forward](repeat.py) instead.
+
+```sh
+python3 -IB docs/delivery/FW-73/repeat.py 26.19 113.4 --shifts 2 2 --shifts 4 2
+```
+
+Here each `--shifts` gives the rival and reference freezing shifts in K. Both commands return model
+estimates. The numerical checks cannot say whether a manufactured foam will behave this way.
+
+### Can paired readings settle both tests?
+
+Suppose one lot has a melting midpoint somewhere from 26.18 to 26.20 °C. At 113.4 J/g, a 2 K freezing
+shift clears both tests. A 4 K shift misses the recovery target. Can measurements tell those cases apart?
+
+```sh
+# Give the three reading errors and the shared temperature offset bound.
+python3 -IB docs/delivery/FW-73/both.py 26.18 26.20 --pair 113.4 2 --pair 113.4 4 \
+  --threshold 0.9 --measure 0.49 0.49 1 1
+
+# Try a pair of readings. A dash means the fusion heat was not measured.
+python3 -IB docs/delivery/FW-73/both.py 26.18 26.20 --pair 113.4 2 --pair 113.4 4 \
+  --threshold 0.9 --measure 0.49 0.49 1 1 --read 26.19 24.19 -
+```
+
+The first two numbers after `--measure` are absolute errors in K on the melting and freezing readings.
+The third is the error in J/g on core fusion heat. Each of these errors may vary independently. The last
+number bounds one additive offset in K shared by both temperature readings on the same lot. All four
+bounds include equality. With `--read`, give melting and freezing midpoints in °C and core heat in J/g,
+in that order. Use a dash for any unknown. Each channel can be read once. The midpoints and heat must
+correspond to the model inputs. A measured onset or a heat per gram of finished foam cannot stand in for them.
+
+The first command needs both temperatures. The common offset cancels in the difference. With ±0.49 K
+on each reading, a 2 K shift can produce differences from 1.02 to 2.98 K. A 4 K shift can give 3.02 to
+4.98 K. Neither temperature alone resolves every possible reading. Heat is identical in the two cases.
+The second command leaves just the 2 K shift. A pair of 26.19 and 23.19 °C fits **neither** shift under
+these assumptions. It gives a refusal to compare.
+
+Change the first two error bounds to 0.50. Now a difference of exactly 3 K fits both. For example, at
+26.18 °C true melting, a 2 K shift with −1 K offset or a 4 K shift with zero offset can both give readings
+of 25.68 and 22.68 °C. The same unknown offset must work for both readings within each explanation.
+The displayed precision is a test of this calculation. It cannot establish an instrument requirement.
+
+The calculation covers every midpoint in the interval. Write *z* for the true melting midpoint plus the
+offset. Each observed temperature constrains *z*, since the freezing reading is centered at *z* minus
+the shift. Intersect those constraints and check the heat reading on the same alternative. Project back to
+the true midpoint and keep the surviving comparison intervals, including any tie at a single temperature.
+A material whose numerical margins leave the answer open can do so even with perfect input readings.
+
+For each subset of unread channels, compare every pair of opposing answers. A shared melting reading
+requires their two possible *z* values to differ by at most twice the melting error. A shared freezing
+reading requires **that same difference** minus the difference of shifts to lie within twice the freezing
+error. Shared heats must also fit both alternatives if selected. All bounds are exact chart fractions.
+
+In `--json`, `cases`, `across_pairs` and `prior_verdict` describe the original support. The
+`conditional_verdict` uses `measurement.survivors`. Under `measurement`, `choices` lists all shortest sets
+guaranteeing a decision for every compatible outcome, and `trials` shows an example of the ambiguity for
+each insufficient set. A `minimum_additional` of zero means the chart already decides. A null means even
+all three channels can leave the decision open. It counts readings only. It gives no probabilities and
+does not resolve model error. A physical comparison still needs measured uptake and recovery.
+
 ### Which measurement would help?
 
-Add `--precision` to any command above. For an unresolved choice, `single_error_limits` varies one absolute
+Add `--precision` to a `decision.py` command above. For an unresolved choice, `single_error_limits` varies one absolute
 error while keeping all the other ranges unchanged. Smaller ranges fit inside larger ones, even when a peak
 falls between grid lines. This lets the calculator find the largest error that still gives one outcome
 (`last_resolving`) and check the next wider setting (`first_unresolved`).
@@ -209,14 +296,16 @@ recharge change neither column at this precision.
 python3 -IB docs/delivery/FW-73/accuracy.py --check   # recomputes and compares with result.json, about 20 s
 python3 -IB docs/delivery/FW-73/test_accuracy.py      # physics and grid refinement, including the peak
 python3 -IB docs/delivery/FW-73/test_decision.py      # margins, reversals and refusals
+python3 -IB docs/delivery/FW-73/test_both.py          # shared melting intervals and endpoints
+python3 -IB docs/delivery/FW-73/test_repeat.py        # two contacts with a cooling step
 python3 -IB docs/delivery/FW-77/touch_grid.py         # recompute the refined table and sampled discrepancies
 ```
 
 The calculator uses the Python standard library. The solver and its tests need NumPy and SciPy. The replay also
 needs `b3sum`. The original refinement tests cover four 30-minute offsets and one recharge threshold at 103.4 J/g.
 They do not establish a bound for every pair of materials.
-The offline research suite includes all four Python test files with `--with-phase`. See the
-[neighbour comparison and independent energy balance](NEIGHBOUR.md) for the other two.
+The offline research suite discovers all `test_*.py` files here with `--with-phase`, including those for the
+[neighbour comparison and independent energy balance](NEIGHBOUR.md).
 
 Run `node docs/delivery/FW-73/test_decision_ui.mjs` with Chrome and the website's Playwright installation to
 exercise the chart at desktop and phone widths. The tests include the old wrong winner and two near misses

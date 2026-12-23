@@ -1,0 +1,4 @@
+specimen,state,mode,temperature_K,strain_fraction,linear_limit,omega_rad_s,storage_min_Pa,storage_max_Pa,loss_min_Pa,loss_max_Pa
+X05,synthetic,tension,298.15,0.001,0.002,0.1,1519786,1519818,197019,199020
+X05,synthetic,tension,298.15,0.001,0.002,1,2499975,2500025,999000,1001000
+X05,synthetic,tension,298.15,0.001,0.002,100,3499765,3499836,18998,20999
