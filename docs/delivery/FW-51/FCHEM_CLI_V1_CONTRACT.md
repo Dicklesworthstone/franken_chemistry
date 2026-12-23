@@ -28,12 +28,14 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 | Group / Verb | Subcommands / Arguments | Backing Crate / Probe | Default `claim_class` |
 |---|---|---|---|
 | `formula` | `parse <formula>`, `reaction <coefficient> <formula> ...`, `balance <reactant> ... --to <product> ...` | `fchem-formula` | `Verified` (exact rational stoichiometry) |
+| `structure` | *staged:* `inspect <smiles> [--count <smarts>]...` | `fchem-molgraph` | `NoClaim` |
 | `formulate` | `pu [flags...]`, *staged:* `recipe <file\|->`, `weighed <recipe> <record> [flags...]` | `fchem-formulation` | `Verified` (exact rational recipe balance) / `NoClaim` |
 | `compare` | *staged:* `index <a> <b> [--shared <slot>]...`, `gel <a> <b> --functionality <slot>=<f> ... [--shared <slot>]...`, `latent <a> <b> --capsule-heat\|--core-heat <slot>=<lo>,<hi> ... [--shared <slot>]...` | `fchem-formulation`, `fchem-rung-network` | `NoClaim` (index) / `Estimated` (gel, latent) |
 | `pack` | `inspect <id>`, `verify` (`fchem-pack seal --root .`), `seal`, `rights <artifact>` | `fchem-packs` | `NoClaim` (metadata/integrity) |
 | `network` | `--illustrative`, `[--recipe <file>] [--scission <lo> <hi>] ...`, `cure-tg ...` | `fchem-rung-network` | `Estimated` |
 | `meso` | `[thermal\|foam-thermal\|recharge\|recharge-history]`, *staged:* `foam-recharge`, `phase-stability` | `fchem-rung-meso` | `Estimated` |
 | `migrate` | *staged:* `ledger --input <file\|->`, `film --ledger <file> --transport <file>` | `fchem-durability` | `Estimated` |
+| `tack` | *staged:* `trace <file\|-> [--product]`, `panel <schedule> <trace>... [--product]` | `fchem-durability` | `NoClaim` |
 | `durability` | *staged:* `screen <requirement\|-> [--plan <plan>]` | `fchem-claim` | `NoClaim` / `Refused` |
 | `sim` | `touch`, `hysteresis`, `dma` | `fchem-fsim-client` / worker (`r002-tierb` pre-M1) | `Estimated` |
 | `optimize` | `[--problem <spec.json>] [--budget <N>]` | `fs-bo` via worker | `Estimated` |
@@ -46,7 +48,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 | `abinitio` | `energy`, `opt`, `freq`, `aimd`, `neb`, `thermo`, `reactor` | `r004-abinitio` (off-graph probe per `ADR-125`) | `Estimated` |
 | `robot-docs` | *staged:* `[<verb>]`; prints a reference page in Markdown, not an envelope | `fchem-cli` | none |
 | `explain` | `<FCHEM-CODE \| receipt.json>` | `fchem-claim` / catalogue | `NoClaim` |
-| `replay` | `<receipt.json>` | `fchem-cli` | Matches replayed verb |
+| `replay` | *staged:* `<receipt.json>` | `fchem-cli` | `NoClaim`; `payload.claim_class` is that of the replayed verb |
 | `catalog` | *staged:* `query [--pack <id>] [--property <text>]` | `fchem-packs` | `NoClaim` |
 
 *Durability guardrail (`J-B-02`, §39):* Any multi-year service-life / "won't turn sticky" query emits exit **`2`** with typed refusal **`FCHEM-DUR-SERVICE-LIFE`** naming the deciding accelerated-aging protocol IDs.

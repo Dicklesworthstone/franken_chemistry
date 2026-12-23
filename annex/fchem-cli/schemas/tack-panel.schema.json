@@ -1,0 +1,478 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/tack-panel.schema.json",
+ "title": "fchem tack panel",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": [
+    "tack",
+    "panel"
+   ]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-DUR-PATH-LAW-UNDECLARED",
+       "FCHEM-GYM-THRESHOLD-UNSET",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-EXTRACT-UNDEFINED",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": [
+       "schema"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "question",
+       "event",
+       "event_means",
+       "above",
+       "planned_specimens",
+       "share",
+       "next",
+       "product_verdict",
+       "product_verdict_because",
+       "limit",
+       "horizon_s",
+       "dwell_s",
+       "specimens",
+       "visits",
+       "open",
+       "origin",
+       "exposure_protocol",
+       "site_sampling_premise",
+       "method",
+       "documents",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.tack-panel.v1"
+       },
+       "question": {
+        "type": "string"
+       },
+       "event": {
+        "enum": [
+         "first",
+         "terminal",
+         "persistent"
+        ]
+       },
+       "event_means": {
+        "type": "string"
+       },
+       "above": {
+        "description": "lowest and highest number of specimens with the event",
+        "type": "object",
+        "required": [
+         "lo",
+         "hi"
+        ],
+        "properties": {
+         "lo": {
+          "type": "integer"
+         },
+         "hi": {
+          "type": "integer"
+         }
+        },
+        "additionalProperties": false
+       },
+       "planned_specimens": {
+        "type": "integer"
+       },
+       "share": {
+        "type": "object",
+        "required": [
+         "lo",
+         "hi"
+        ],
+        "properties": {
+         "lo": {
+          "type": "string"
+         },
+         "hi": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       "next": {
+        "type": "string"
+       },
+       "product_verdict": {
+        "const": "Indeterminate"
+       },
+       "product_verdict_because": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "object",
+        "required": [
+         "observable",
+         "value",
+         "unit",
+         "rule",
+         "source"
+        ],
+        "properties": {
+         "observable": {
+          "enum": [
+           "probe_tack_max_stress",
+           "probe_tack_work"
+          ]
+         },
+         "value": {
+          "type": "string"
+         },
+         "unit": {
+          "enum": [
+           "Pa",
+           "J/m2"
+          ]
+         },
+         "rule": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       "horizon_s": {
+        "type": "string"
+       },
+       "dwell_s": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "specimens": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "specimen",
+          "event"
+         ],
+         "properties": {
+          "specimen": {
+           "type": "string"
+          },
+          "event": {
+           "enum": [
+            "yes",
+            "no",
+            "open"
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "visits": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "specimen",
+          "checkpoint",
+          "time_s",
+          "counts",
+          "state",
+          "lo",
+          "hi",
+          "exact",
+          "unit",
+          "missing_because",
+          "trace_source",
+          "probe_site",
+          "calibration_source"
+         ],
+         "properties": {
+          "specimen": {
+           "type": "string"
+          },
+          "checkpoint": {
+           "type": "string"
+          },
+          "time_s": {
+           "type": "string"
+          },
+          "counts": {
+           "description": "false after the horizon",
+           "type": "boolean"
+          },
+          "state": {
+           "enum": [
+            "above",
+            "not above",
+            "open",
+            "missing"
+           ]
+          },
+          "lo": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "hi": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "exact": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "string"
+           },
+           "minItems": 2,
+           "maxItems": 2
+          },
+          "unit": {
+           "enum": [
+            "Pa",
+            "J/m2"
+           ]
+          },
+          "missing_because": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "trace_source": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "probe_site": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "calibration_source": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "open": {
+        "description": "the visits that leave a specimen open, and its event if that visit alone were known",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "specimen",
+          "checkpoint",
+          "state",
+          "if_clear",
+          "if_above"
+         ],
+         "properties": {
+          "specimen": {
+           "type": "string"
+          },
+          "checkpoint": {
+           "type": "string"
+          },
+          "state": {
+           "enum": [
+            "open",
+            "missing"
+           ]
+          },
+          "if_clear": {
+           "enum": [
+            "yes",
+            "no",
+            "open"
+           ]
+          },
+          "if_above": {
+           "enum": [
+            "yes",
+            "no",
+            "open"
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "origin": {
+        "enum": [
+         "declared-measurement",
+         "synthetic-control"
+        ]
+       },
+       "exposure_protocol": {
+        "type": "string"
+       },
+       "site_sampling_premise": {
+        "type": "string"
+       },
+       "method": {
+        "type": "object",
+        "required": [
+         "probe_material",
+         "probe_geometry",
+         "probe_surface_finish",
+         "contact_time_s",
+         "contact_pressure_pa",
+         "debond_rate_m_s",
+         "temperature_k",
+         "relative_humidity",
+         "film_thickness_m",
+         "substrate",
+         "contamination"
+        ],
+        "properties": {
+         "probe_material": {
+          "type": "string"
+         },
+         "probe_geometry": {
+          "type": "string"
+         },
+         "probe_surface_finish": {
+          "type": "string"
+         },
+         "contact_time_s": {
+          "type": "string"
+         },
+         "contact_pressure_pa": {
+          "type": "string"
+         },
+         "debond_rate_m_s": {
+          "type": "string"
+         },
+         "temperature_k": {
+          "type": "string"
+         },
+         "relative_humidity": {
+          "type": "string"
+         },
+         "film_thickness_m": {
+          "type": "string"
+         },
+         "substrate": {
+          "type": "string"
+         },
+         "contamination": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       "documents": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "role",
+          "file",
+          "blake3",
+          "specimen",
+          "checkpoint"
+         ],
+         "properties": {
+          "role": {
+           "enum": [
+            "schedule",
+            "trace"
+           ]
+          },
+          "file": {
+           "type": "string"
+          },
+          "blake3": {
+           "type": "string",
+           "pattern": "^b3:[0-9a-f]{64}$"
+          },
+          "specimen": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "checkpoint": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "limitations": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/replay.schema.json",
+ "title": "fchem replay",
+ "type": "object",
+ "properties": {"command": {"const": ["replay"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-GYM-REPLAY-DIFFERS", "FCHEM-GYM-REPLAY-INCOMPLETE", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {
+      "type": "object",
+      "required": ["schema", "same", "command_line", "claim_class", "saved_by", "replayed_by", "difference_count", "differences", "description_changed"],
+      "properties": {
+       "schema": {"const": "fchem.replay.v1"},
+       "same": {"const": false},
+       "command_line": {"type": "array", "items": {"type": "string"}},
+       "claim_class": {"description": "that of the saved answer", "type": ["string", "null"]},
+       "saved_by": {"type": "object", "required": ["fchem_version", "git_rev", "toolchain"], "properties": {"fchem_version": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}, "toolchain": {"type": ["string", "null"]}}},
+       "replayed_by": {"type": "object", "required": ["fchem_version", "git_rev", "toolchain"], "properties": {"fchem_version": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}, "toolchain": {"type": ["string", "null"]}}},
+       "difference_count": {"type": "integer"},
+       "differences": {
+        "description": "the first 20, with values as JSON text",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["path", "saved", "now"],
+         "properties": {"path": {"type": "string"}, "saved": {"type": ["string", "null"]}, "now": {"type": ["string", "null"]}}
+        }
+       },
+       "description_changed": {"type": "array", "items": {"enum": ["five_explicits", "passport"]}}
+      }
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": ["schema", "same", "command_line", "claim_class", "saved_by", "replayed_by", "difference_count", "differences", "description_changed"],
+      "properties": {
+       "schema": {"const": "fchem.replay.v1"},
+       "same": {"const": true},
+       "command_line": {"type": "array", "items": {"type": "string"}},
+       "claim_class": {"description": "that of the saved answer", "type": ["string", "null"]},
+       "saved_by": {"type": "object", "required": ["fchem_version", "git_rev", "toolchain"], "properties": {"fchem_version": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}, "toolchain": {"type": ["string", "null"]}}},
+       "replayed_by": {"type": "object", "required": ["fchem_version", "git_rev", "toolchain"], "properties": {"fchem_version": {"type": ["string", "null"]}, "git_rev": {"type": ["string", "null"]}, "toolchain": {"type": ["string", "null"]}}},
+       "difference_count": {"type": "integer"},
+       "differences": {
+        "description": "the first 20, with values as JSON text",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["path", "saved", "now"],
+         "properties": {"path": {"type": "string"}, "saved": {"type": ["string", "null"]}, "now": {"type": ["string", "null"]}}
+        }
+       },
+       "description_changed": {"type": "array", "items": {"enum": ["five_explicits", "passport"]}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -24,6 +24,7 @@ use fchem_rung_network::{NetworkInput, NetworkSpecies, gel_point};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 use exact::{Corner, Problem, Settled, Share};
 pub(crate) use sol::sol;
 
@@ -178,10 +179,11 @@ struct Recipe {
 }
 
 impl Recipe {
-    fn read(label: &str, path: &str) -> Result<Self, Refused> {
-        let text = std::fs::read_to_string(path)
+    fn read(label: &str, path: &str, sources: &Sources) -> Result<Self, Refused> {
+        let text = sources
+            .text(path)
             .map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), "Check the path."))?;
-        let decl = RecipeDecl::from_toml(&text).map_err(|r| of_recipe(label, &r))?;
+        let decl = RecipeDecl::from_toml(text).map_err(|r| of_recipe(label, &r))?;
         let compiled = decl.compile().map_err(|r| of_recipe(label, &r))?;
         Ok(Self {
             decl,
@@ -558,7 +560,7 @@ impl Verdict {
 }
 
 /// A decimal rounded down, or up, to `PLACES`.
-fn decimal(value: Rational, up: bool) -> String {
+pub(crate) fn decimal(value: Rational, up: bool) -> String {
     decimal_to(PLACES, value, up)
 }
 
@@ -1158,10 +1160,10 @@ fn report(
 }
 
 /// Both files, with the assays their isocyanate balance depends on.
-fn both(files: &[String; 2]) -> Result<[Recipe; 2], Refused> {
+fn both(files: &[String; 2], sources: &Sources) -> Result<[Recipe; 2], Refused> {
     let recipes = [
-        Recipe::read(LABELS[0], &files[0])?.reactive(LABELS[0])?,
-        Recipe::read(LABELS[1], &files[1])?.reactive(LABELS[1])?,
+        Recipe::read(LABELS[0], &files[0], sources)?.reactive(LABELS[0])?,
+        Recipe::read(LABELS[1], &files[1], sources)?.reactive(LABELS[1])?,
     ];
     comparable(&recipes)?;
     Ok(recipes)
@@ -1181,10 +1183,10 @@ fn balance(
     problem(recipes, shared, [scale; 2], water, &every_group_once)
 }
 
-pub(crate) fn index(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn index(args: &[String], sources: &Sources) -> Outcome {
     let hundred = Rational::integer(100);
     let parsed = arguments(Quantity::Index, args)?;
-    let recipes = both(&parsed.files)?;
+    let recipes = both(&parsed.files, sources)?;
     let apart = balance(&recipes, &BTreeMap::new(), hundred)?;
     for (side, recipe) in recipes.iter().enumerate() {
         let library = recipe
@@ -1205,10 +1207,10 @@ pub(crate) fn index(args: &[String], _stdin: Option<&str>) -> Outcome {
 }
 
 /// The heat the capsules take up if every core melts, per gram of dosed batch.
-pub(crate) fn latent(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn latent(args: &[String], sources: &Sources) -> Outcome {
     let parsed = arguments(Quantity::Latent, args)?;
     let read = |side: usize| {
-        Recipe::read(LABELS[side], &parsed.files[side])?.capsules(side, &parsed.heats)
+        Recipe::read(LABELS[side], &parsed.files[side], sources)?.capsules(side, &parsed.heats)
     };
     let recipes = [read(0)?, read(1)?];
     for heat in &parsed.heats {
@@ -1426,9 +1428,9 @@ fn library_threshold(
     Ok(gel_point(&input)?.radicand)
 }
 
-pub(crate) fn gel(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn gel(args: &[String], sources: &Sources) -> Outcome {
     let parsed = arguments(Quantity::Gel, args)?;
-    let recipes = both(&parsed.files)?;
+    let recipes = both(&parsed.files, sources)?;
     water_connects(&recipes, &parsed)?;
     let groups = functionalities(&recipes, &parsed)?;
     let mut scale = [Rational::ONE; 2];

@@ -1,6 +1,7 @@
 """FW-76.07. Read the staged examples and name the independent refusal controls."""
 from dataclasses import dataclass
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
 import re
 import shlex
@@ -43,6 +44,14 @@ FLAG_REFUSALS = {
 STRAY_REFUSALS = {**FLAG_REFUSALS, "formulate recipe": USAGE, "screen melting": "FCHEM-IO-SMILES-SYNTAX"}
 
 
+# Two recorded decisions (FW-81.06, FW-82.04). Each one keeps the questions that are refused beside those that have an answer:
+# without them, the answers would read as a verdict on a product.
+DECISIONS = {
+    "joint-transcript": ("docs/delivery/FW-81/transcript.jsonl", ["", "FCHEM-PROT-SUPERCOOL-UNMODELLED", "", OUTSIDE, "FCHEM-GYM-THRESHOLD-UNSET"]),
+    "tack-transcript": ("docs/delivery/FW-82/transcript.jsonl", [SERVICE, "", "", "", "", "", "FCHEM-GYM-THRESHOLD-UNSET"]),
+}
+
+
 @dataclass(frozen=True)
 class Case:
     group: str
@@ -54,6 +63,7 @@ class Case:
     step: dict = None
     stdin: bytes = b""
     baseline: Path = None
+    after: object = None  # called once this case has passed, before the next one runs
 
 
 def root_commands(text, build):
@@ -76,6 +86,22 @@ def root_commands(text, build):
     return calls
 
 
+def decision(group, text=None):
+    """The steps of one recorded decision. Every input file must still be the one that it was recorded with."""
+    path, codes = DECISIONS[group]
+    steps = [session.parse_json(line, path) for line in (text or (ROOT / path).read_text(encoding="utf-8")).splitlines()]
+    if [step.get("code") for step in steps] != codes:
+        raise ValueError(f"{path}: the refusals must be {codes}, in this order")
+    for i, step in enumerate(steps, 1):
+        if (set(step) != {"args", "exit", "code", "files", "expect", "prints"} or step["exit"] != (2 if step["code"] else 0)
+                or len(step["expect"]) < 2):
+            raise ValueError(f"{path}, step {i}: incomplete")
+        now = {arg: sha256((ROOT / arg).read_bytes()).hexdigest() for arg in step["args"] if arg.startswith(("annex/", "docs/", "data/"))}
+        if step["files"] != now:
+            raise ValueError(f"{path}, step {i}: an input file changed")
+    return steps
+
+
 def guides():
     build, annex = session.commands((ROOT / session.GUIDE).read_text(encoding="utf-8"))
     transcript = session.transcript((ROOT / session.TRANSCRIPT).read_text(encoding="utf-8"))
@@ -84,6 +110,7 @@ def guides():
         "root": root_commands((ROOT / "README.md").read_text(encoding="utf-8"), build),
         "annex": [tuple(args[1:]) for args in annex],
         "transcript": transcript,
+        **{group: decision(group) for group in DECISIONS},
     }
 
 
@@ -179,7 +206,7 @@ def parity_controls():
 def coverage(cases, verbs, docs):
     """Compare the actual planned invocations, including multiplicity and order, with each source."""
     required = {"verb": [args for args, _ in verbs.values()], "root": docs["root"], "annex": docs["annex"],
-                "transcript": [tuple(step["args"]) for step in docs["transcript"]],
+                **{group: [tuple(step["args"]) for step in docs[group]] for group in ("transcript", *DECISIONS)},
                 "verb-help": [path + ("--help",) for path in verbs],
                 "bad-flag": [path + ("--no-such-flag",) for path in verbs],
                 "stray": [(*path, "stray", *args[len(path):]) for path, (args, _) in verbs.items()]}
@@ -202,6 +229,9 @@ def questions(verbs, later, docs):
         for words in ("robot-docs sim", "robot-docs formula", "robot-docs network extra", "--schema nonsense"):
             cases.append(Case("robot-usage", tuple(words.split()), (1,), USAGE))
     cases.extend(documented("transcript", tuple(step["args"]), verbs, step) for step in docs["transcript"])
+    for group in DECISIONS:
+        cases.extend(Case(group, tuple(step["args"]), (step["exit"],), step["code"], step=step,
+                          claim="" if step["code"] else verbs[match(tuple(step["args"]), verbs)][1]) for step in docs[group])
     for name in ("root", "annex"):
         cases.extend(documented(name, args, verbs) for args in docs[name])
     for args, _ in verbs.values():
@@ -231,7 +261,7 @@ def questions(verbs, later, docs):
         Case("budget", ("formula", "parse", "H2O", "--budget-wall-s", "4000"), (3,),
              "FCHEM-GYM-EXCEEDS-MACHINE-LAW", prints=("4000 s",)),
         Case("encoding", ("formulate", "recipe", "-"), (1,), USAGE, stdin=b"\xff\xfe"),
-        Case("size", ("formulate", "recipe", "-"), (1,), USAGE, stdin=b"#" * ((16 << 20) + 1)),
+        Case("size", ("formulate", "recipe", "-"), (3,), "FCHEM-WK-BUDGET", stdin=b"#" * ((16 << 20) + 1)),
     ])
     transport = verbs[("migrate", "film")][0][-1]
     cases.append(Case("ledger", ("migrate", "film", "--ledger", transport, "--transport", transport), (2,), TRANSITION))
@@ -264,6 +294,26 @@ def questions(verbs, later, docs):
             cases.append(Case("touch", ("decide", "touch", *args.split()), (1,), USAGE))
         cases.append(Case("peak", tuple("decide touch contact 23.5 88 --errors 0.1 1".split()),
                           claim="Estimated"))
+    if ("decide", "touch", "joint") in verbs:
+        record = "annex/fchem-cli/examples/inputs/duty/assumed-lots.toml"
+        joint = ("decide", "touch", "joint")
+        cases.append(Case("joint", (*joint, record), claim="Estimated", prints=("OPEN-OWN-11", "Indeterminate")))
+        cases.append(Case("joint", (*joint, record, "--product"), (2,), "FCHEM-GYM-THRESHOLD-UNSET"))
+        for args in ((), ("--product",), ("--screen",), (record, record), (record, "--screen", record), ("absent.toml",)):
+            cases.append(Case("joint", (*joint, *args), (1,), USAGE))
+    if ("tack", "panel") in verbs:
+        inputs = "annex/fchem-durability/examples/inputs/"
+        single, law = inputs + "withdrawal.tack", inputs + "tack-crossing.exposure"
+        plan, *traces = (f"{inputs}tack-panel/{name}" for name in ("panel.exposure", "a-wet.tack", "a-dry.tack", "b-wet.tack"))
+        trace, panel = ("tack", "trace"), ("tack", "panel")
+        cases.append(Case("tack", (*trace, single), claim="NoClaim", prints=("30.000000", "20000.000000", "Indeterminate")))
+        cases.append(Case("tack", (*panel, plan, *reversed(traces)), claim="NoClaim", prints=('"above":{"lo":1,"hi":2}',)))
+        for args in ((*trace, single, "--product"), (*panel, plan, *traces, "--product")):
+            cases.append(Case("tack", args, (2,), "FCHEM-GYM-THRESHOLD-UNSET", prints=("OPEN-OWN-11",)))
+        for args in ((law, *traces), (plan, *traces[:2]), (plan, *traces, traces[0]), (plan, single)):
+            cases.append(Case("tack", (*panel, *args), (2,), "FCHEM-DUR-PATH-LAW-UNDECLARED"))
+        for args in (trace, (*trace, plan), (*trace, *traces), panel, (*panel, plan), (*panel, *traces, plan)):
+            cases.append(Case("tack", args, (1,), USAGE))
     if ("journey", "run") in verbs:
         for words, messages in (
             ("", ("name a journey",)),

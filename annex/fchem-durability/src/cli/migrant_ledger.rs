@@ -1350,7 +1350,7 @@ fn input_reference(run: Option<&str>) -> String {
 }
 
 /// JSON string escaping; the example has no serializer or network dependency.
-fn string(value: &str) -> String {
+pub(super) fn string(value: &str) -> String {
     use std::fmt::Write;
     let mut output = String::with_capacity(value.len() + 2);
     output.push('"');

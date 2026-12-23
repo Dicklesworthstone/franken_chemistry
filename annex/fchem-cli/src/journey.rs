@@ -4,7 +4,7 @@
 //! whole result. `xtask` also checks the journey schema and the claims registry, and keeps the ledger. This verb does
 //! none of that.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use fchem_elements::codec::document_hash;
@@ -15,6 +15,7 @@ use fchem_vv::journey::bundle::Bundle;
 use fchem_vv::journey::entry::{self, Request};
 use fchem_vv::journey::invalidation::EventRegister;
 use fchem_vv::journey::ledger::{self, LedgerInputs};
+use fchem_vv::journey::ratchet::{self, ContextBasis};
 use fchem_vv::journey::receipt::{JourneyReceipt, StageRecord};
 use fchem_vv::journey::runner::{RightsLedger, RunConfig};
 use fchem_vv::journey::spec::JourneySpec;
@@ -25,6 +26,7 @@ use fchem_vv::journey::{
 use crate::envelope::{self, Outcome, Refused};
 use crate::json::{self, Value};
 use crate::passport;
+use crate::sources::Sources;
 
 pub(crate) const USAGE: &str = "fchem journey run ID [--profile NAME] [--root DIR]";
 
@@ -119,7 +121,12 @@ fn crates_linked() -> BTreeSet<String> {
 }
 
 /// The registered invalidation events and the last clean receipt, as `xtask` hands them to the runner.
-fn ledger_inputs(root: &Path, id: &str, profile: Option<&str>) -> Result<LedgerInputs, Refused> {
+fn ledger_inputs(
+    root: &Path,
+    id: &str,
+    profile: Option<&str>,
+    sources: &Sources,
+) -> Result<LedgerInputs, Refused> {
     let events = root.join("ledger/invalidations");
     let (register, rejected) =
         EventRegister::load_dir(&events).map_err(|e| unreadable(&events, e))?;
@@ -127,8 +134,12 @@ fn ledger_inputs(root: &Path, id: &str, profile: Option<&str>) -> Result<LedgerI
         || "baseline.json".to_owned(),
         |profile| format!("baseline.{profile}.json"),
     );
-    let path = root.join("ledger/journeys").join(id).join(name);
+    let below = Path::new("ledger/journeys").join(id).join(name);
     // A link that leads nowhere is an error, not a missing baseline.
+    if let Some(refused) = sources.unreadable(&below) {
+        return Err(refused.clone());
+    }
+    let path = root.join(below);
     let baseline = if std::fs::symlink_metadata(&path).is_ok() {
         let receipt = JourneyReceipt::parse(&text(&path)?).map_err(|e| unreadable(&path, e))?;
         if receipt.journey != id || receipt.profile.as_deref() != profile {
@@ -178,6 +189,50 @@ pub(crate) fn surroundings() -> String {
         }
     }
     out
+}
+
+fn changed(what: &str) -> Refused {
+    Refused::usage(
+        format!("{what} changed while the journey ran, so its result belongs to neither version"),
+        "Run it again.",
+    )
+}
+
+/// Refuse a receipt whose stages used another contract than the one whose digest the result carries.
+///
+/// The runner opens the contracts itself. Its receipt holds one digest per stage over what that stage read, so the same
+/// digests are made here from the contracts that were read before the run.
+fn same_contracts(
+    request: &Request,
+    inputs: &LedgerInputs,
+    receipt: &JourneyReceipt,
+    surroundings: &str,
+) -> Result<(), Refused> {
+    let contracts: BTreeMap<String, String> = surroundings
+        .lines()
+        .skip(2)
+        .filter_map(|line| line.split_once(' '))
+        .map(|(name, digest)| (name.to_owned(), format!("b3:{digest}")))
+        .collect();
+    let spec = JourneySpec::from_bundle(&request.bundle);
+    let spec = spec.map_err(|e| Refused::internal(format!("the journey no longer reads: {e}")))?;
+    let profile = request.config.profile.as_deref();
+    let staged: Vec<_> = spec.stages.iter().map(|s| s.for_profile(profile)).collect();
+    let source = inputs.baseline.as_ref().unwrap_or(receipt);
+    let derived = ratchet::derive(&staged, &request.bundle, &source.stages, &inputs.register);
+    let expected = ratchet::contexts(
+        &receipt.journey,
+        &staged,
+        &request.bundle,
+        profile,
+        request.config.phase,
+        &derived,
+        &ContextBasis::with_contracts(contracts),
+    );
+    if expected != receipt.contexts {
+        return Err(changed("the CONTRACT.md of a crate"));
+    }
+    Ok(())
 }
 
 struct Asked<'a> {
@@ -245,8 +300,9 @@ fn in_words(stage: &StageRecord) -> String {
     format!("{}: {}{more}", stage.name, stage.outcome.label())
 }
 
-pub(crate) fn run(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let asked = asked(args)?;
+pub(crate) fn run(args: &[String], sources: &Sources) -> Outcome {
+    let mut asked = asked(args)?;
+    asked.root = sources.private_root(&asked.root)?;
     let listed = index(&asked.root)?;
     let journey = listed
         .iter()
@@ -287,6 +343,9 @@ pub(crate) fn run(args: &[String], _stdin: Option<&str>) -> Outcome {
         ..entry::workspace_rights()
     };
     let rights_as_of = rights.as_of.to_string();
+    if sources.surroundings().lines().next() != Some(rights_as_of.as_str()) {
+        return Err(changed("the date"));
+    }
     let request = Request {
         bundle,
         id: Some(journey.id.clone()),
@@ -306,11 +365,12 @@ pub(crate) fn run(args: &[String], _stdin: Option<&str>) -> Outcome {
         },
         bead: None,
     };
-    let inputs = ledger_inputs(&asked.root, &journey.id, asked.profile)?;
+    let inputs = ledger_inputs(&asked.root, &journey.id, asked.profile, sources)?;
     let ran = ledger::execute(&request, &stages::library(), &inputs)
         .map_err(|e| Refused::internal(format!("the journey did not run: {e}")))?;
 
     let receipt = &ran.executed.receipt;
+    same_contracts(&request, &inputs, receipt, sources.surroundings())?;
     let verdict = receipt.verdict();
     let reasons: &[String] = match &verdict {
         JourneyVerdict::Red(reasons) => reasons,

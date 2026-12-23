@@ -1,0 +1,2 @@
+{"args":["decide","touch","joint","--no-such-flag"],"claim_class":"Refused","blake3":"15608c4892a7c54f55a9795c22344fdd115123418f533022c290331b67daba69"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem decide touch joint [RECORD.toml|-] [--screen RESULT.json] [--product]","proposed":true,"what":"unknown argument --no-such-flag"}}

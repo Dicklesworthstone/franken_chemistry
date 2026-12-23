@@ -47,6 +47,10 @@ def field_errors(schema, value, path):
         if value not in schema["enum"]:
             yield f"{path} must be one of {schema['enum']}"
         return
+    if "anyOf" in schema:
+        # One kind has to fit. The nearest one says what is wrong.
+        yield from min((list(field_errors(kind, value, path)) for kind in schema["anyOf"]), key=len)
+        return
     types = schema["type"]
     if isinstance(types, str):
         types = [types]

@@ -15,6 +15,24 @@ pub enum TackEndpoint {
     WorkPerArea,
 }
 
+impl TackEndpoint {
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::PeakStressPa => "probe_tack_max_stress",
+            Self::WorkPerArea => "probe_tack_work",
+        }
+    }
+
+    #[must_use]
+    pub fn unit(self) -> &'static str {
+        match self {
+            Self::PeakStressPa => "Pa",
+            Self::WorkPerArea => "J/m2",
+        }
+    }
+}
+
 pub struct Checkpoint<'a> {
     pub label: &'a str,
     pub time_s: Rational,
@@ -54,6 +72,7 @@ pub struct TackPanel<'a> {
     pub specimens: Vec<SpecimenVisits<'a>>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpecimenEvent {
     pub specimen: String,
     /// Same order as the planned checkpoint schedule. None is an explicitly
@@ -63,6 +82,7 @@ pub struct SpecimenEvent {
     pub possible: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TackPanelResult {
     pub specimens: Vec<SpecimenEvent>,
     pub certain_count: usize,

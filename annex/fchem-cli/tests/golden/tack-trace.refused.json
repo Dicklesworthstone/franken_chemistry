@@ -1,0 +1,2 @@
+{"args":["tack","trace","--no-such-flag"],"claim_class":"Refused","blake3":"9ebc03fc6947b43dbb7ee9771ae0d67149b8a6d47461002c9cdb6653ed2aa48f"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem tack trace TRACE|- [--product]","proposed":true,"what":"unknown argument --no-such-flag"}}

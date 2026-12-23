@@ -17,10 +17,12 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fchem_session as session
+import fchem_joint_cases as joint
+import fchem_tack_cases as tack
 import fchem_score_cases as scoring
 from fchem_session import VERBS, match, verb_table
 from journey_receipt import check_resources, mask_observations
-from fchem_e2e_cases import (FORMULA_TEST, MELTING_TABLE, ROBOT_DOCS, ROOT, TOUCH_TABLE, Case, SERVICE, USAGE,
+from fchem_e2e_cases import (DECISIONS, FORMULA_TEST, MELTING_TABLE, ROBOT_DOCS, ROOT, TOUCH_TABLE, Case, SERVICE, USAGE,
                              comparison_cases, coverage, guides, journey_cases, questions)
 
 SEAL = ROOT / session.SEAL
@@ -168,6 +170,14 @@ def source_digests(inputs, verbs):
         digests["score_cases"] = file_digest(HERE / "fchem_score_cases.py")
         digests["score_controls"] = file_digest(scoring.SOURCE)
         digests["score_example"] = b3(encoded({key: file_digest(scoring.SAMPLE / key) for key in scoring.FILES}))
+    if joint.JOINT in verbs:
+        digests["joint_cases"] = file_digest(HERE / "fchem_joint_cases.py")
+        digests["joint_table"] = file_digest(joint.GRID)
+        digests["joint_scenario"] = file_digest(joint.SCENARIO)
+        digests["joint_example"] = file_digest(joint.EXAMPLE)
+    if tack.PANEL in verbs:
+        digests["tack_cases"] = file_digest(HERE / "fchem_tack_cases.py")
+        digests["tack_examples"] = b3(encoded({path.name: file_digest(path) for path in (tack.SINGLE, tack.PLAN, *tack.TRACES, tack.LAW)}))
     return digests
 
 
@@ -340,6 +350,12 @@ def assess(case, result, args, verbs, later, schemas):
     session.verify_example(["fchem", *args], record)
     if path == ("score",) and not code and case.group != "verb-help":
         scoring.check_score(args, record["payload"])
+    if path == joint.JOINT and not code and case.group != "verb-help":
+        # Its own calculation from the record and the published table. The command's numbers are never an input.
+        joint.check_joint(joint.question(args), record["payload"],
+                          program=dict(grid=file_digest(joint.GRID), scenario=file_digest(joint.SCENARIO)))
+    if path in (tack.TRACE, tack.PANEL) and not code and case.group != "verb-help":
+        tack.check_tack(args, record["payload"], lambda text: b3(text.encode("utf-8")))
     if case.group in ("red-plan", "red-refusal") and record["payload"]["verdict"] != "red":
         raise ValueError("a red journey lost its receipt")
     if path == ("journey", "run") and case.group != "verb-help":
@@ -384,11 +400,20 @@ def stable_output(case, raw):
     return repr(record).encode("utf-8")
 
 
+# The groups "joint", "joint-control" and so on. All others belong to the driver itself.
+BEADS = {"joint": "FW-81.05", "joint-transcript": "FW-81.06", "tack": "FW-82.03", "tack-transcript": "FW-82.04"}
+
+
 def event(case, idx, argv, result, ms, code, problem, context, stable, record=None):
     inputs = dict(context["inputs"], argv=b3(encoded(argv)), stdin=b3(case.stdin))
     if record is not None:
         # The binary binds the actual file contents it consumed, in addition to their argv paths.
         inputs["invocation"] = record["inputs_blake3"]
+    found = {}
+    if case.group.startswith(("joint", "tack")):
+        # `error` says so if the exact calculation gives another verdict.
+        payload = record["payload"] if record is not None else None
+        found = dict(files=[Path(arg).name for arg in case.args if arg.startswith("/")], verdict=(payload or {}).get("verdict"))
     return dict(
         ts=datetime.now(timezone.utc).isoformat(timespec="microseconds"), run=context["run"],
         bead="BD-107", journey=None, stage="first-session" if case.group == "transcript" else "staged-cli",
@@ -396,11 +421,11 @@ def event(case, idx, argv, result, ms, code, problem, context, stable, record=No
         inputs=inputs,
         budget=dict(wall_s=3600, cores=8, rss_mib=16384), elapsed_ms=ms,
         outcome="FAIL" if problem else "PASS", refusal=code,
-        detail=dict(fw_bead="FW-76.07", step=idx, group=case.group, verb=context["verb"],
+        detail=dict(fw_bead=BEADS.get(case.group) or BEADS.get(case.group.split("-")[0], "FW-76.07"), step=idx, group=case.group, verb=context["verb"],
                     expected_exit=case.exits, expected_refusal=case.code or None, exit=result.returncode,
                     expected_claim=case.claim or ("Refused" if 0 not in case.exits else None),
                     binary_rev=record["git_rev"] if record is not None else None,
-                    stdout=b3(result.stdout), stderr=b3(result.stderr), stable_stdout=stable, error=problem))
+                    stdout=b3(result.stdout), stderr=b3(result.stderr), stable_stdout=stable, error=problem, **found))
 
 
 def write_new(path, data):
@@ -478,6 +503,8 @@ def run(exe, out, rev, cases, verbs, later, docs, deadline):
                     if case.baseline is not None:
                         case.baseline.parent.mkdir(parents=True)
                         write_new(case.baseline, encoded(record["payload"]["receipt"]) + b"\n")
+                if case.after is not None:
+                    case.after()
                 if repeat and digest != previous:
                     raise ValueError("repeat differs after masking host observations")
                 if case.group == "receipt":
@@ -541,7 +568,7 @@ def main():
     print("Coverage", coverage(cases, verbs, docs))
     if args.check:
         for case in cases:
-            if case.group in ("root", "annex", "transcript", "verb"):
+            if case.group in ("root", "annex", "transcript", "verb", *DECISIONS):
                 print(case.group, shlex.join(["fchem", *command(case)]))
         print("No build or execution.")
         return 0
@@ -556,6 +583,10 @@ def main():
     cases.extend(comparison_cases(fixtures, verbs))
     if ("score",) in verbs:
         cases.extend(scoring.score_cases(fixtures, b3))
+    if joint.JOINT in verbs:
+        cases.extend(joint.joint_cases(fixtures))
+    if tack.PANEL in verbs:
+        cases.extend(tack.tack_cases(fixtures))
     if ("journey", "run") in verbs:
         cases.extend(journey_cases(fixtures))
     return run(exe, output, rev, cases, verbs, later, docs, deadline)

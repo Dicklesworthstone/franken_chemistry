@@ -13,6 +13,9 @@
 //! The verdict follows plan §22.3: only a strictly positive margin over the whole error range satisfies a requirement,
 //! and an exact touch is `Indeterminate`. The error of the slab model is not known and not included.
 
+pub mod apart;
+pub mod joint;
+
 use std::sync::OnceLock;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, Result};
@@ -254,6 +257,8 @@ pub struct Decision {
 /// A table over melting point and fusion heat.
 #[derive(Clone, Debug)]
 struct Table {
+    /// What `melting` holds: a recharge depends on the temperature at which the foam freezes.
+    rows: &'static str,
     melting: Vec<Rational>,
     fusion: Vec<Rational>,
     /// One row per melting point.
@@ -288,7 +293,7 @@ fn split(axis: &[Rational], low: Rational, high: Rational, what: &str) -> Result
 
 impl Table {
     fn at(&self, melting: Rational, fusion: Rational) -> Result<Rational> {
-        split(&self.melting, melting, melting, "the melting point")?;
+        split(&self.melting, melting, melting, self.rows)?;
         split(&self.fusion, fusion, fusion, "the fusion heat")?;
         let mut total = Rational::ZERO;
         for (row, a) in weights(&self.melting, melting)? {
@@ -308,7 +313,7 @@ impl Table {
     ) -> Result<RationalInterval> {
         let ends = |x: Rational, by| Ok((x.checked_sub(by)?, x.checked_add(by)?));
         let (low, high) = ends(melting, melting_error)?;
-        let across = split(&self.melting, low, high, "the melting point")?;
+        let across = split(&self.melting, low, high, self.rows)?;
         let (low, high) = ends(fusion, fusion_error)?;
         let along = split(&self.fusion, low, high, "the fusion heat")?;
         let mut found: Option<(Rational, Rational)> = None;
@@ -481,7 +486,7 @@ fn single(json: &str, keys: &[&str]) -> Result<Rational> {
 }
 
 /// The table named by the last of `keys`, with the allowance beside it.
-fn table(json: &str, axes: [&[Rational]; 2], keys: &[&str]) -> Result<Table> {
+fn table(json: &str, rows: &'static str, axes: [&[Rational]; 2], keys: &[&str]) -> Result<Table> {
     let cells = numbers(json, keys)?;
     let allowance = single(json, &[&keys[..keys.len() - 1], &["allowance"]].concat())?;
     let [melting, fusion] = axes.map(<[Rational]>::to_vec);
@@ -491,6 +496,7 @@ fn table(json: &str, axes: [&[Rational]; 2], keys: &[&str]) -> Result<Table> {
         return Err(GRID.missing(&keys.join(".")));
     }
     Ok(Table {
+        rows,
         melting,
         fusion,
         cells,
@@ -508,6 +514,10 @@ pub struct Study {
     /// The recharge targets the study used, as fractions.
     pub targets: Vec<Rational>,
     supercooling_max: Rational,
+    /// Where a contact starts, with the layer warmed from the solid.
+    pub room_c: Rational,
+    /// Where a recharge starts, with the layer liquid.
+    pub skin_c: Rational,
     /// The highest melting point at which the layer starts fully liquid at skin temperature.
     liquid_below_c: Rational,
 }
@@ -534,6 +544,7 @@ impl Study {
         let heat = |dwell: Dwell| {
             table(
                 grid,
+                "the melting point",
                 [&melting, &fusion],
                 &[
                     "contact",
@@ -547,7 +558,12 @@ impl Study {
         let supercooling = SCENARIO.list(SCENARIO.table(&root, "grid")?, "supercooling_K")?;
         Ok(Self {
             contact: [minute?, half_hour?, night?],
-            recharge: table(grid, [&freezing, &fusion], &["recharge", "fraction"])?,
+            recharge: table(
+                grid,
+                "the freezing temperature",
+                [&freezing, &fusion],
+                &["recharge", "fraction"],
+            )?,
             reference: Foam {
                 melting_c: value("reference_candidate", "melting_point_C")?,
                 fusion_j_g: value("reference_candidate", "fusion_heat_J_g")?,
@@ -560,6 +576,8 @@ impl Study {
                 .map(|v| SCENARIO.number(Some(v), "thresholds"))
                 .collect::<Result<_>>()?,
             supercooling_max: SCENARIO.number(supercooling.last(), "supercooling_K")?,
+            room_c: value("recharge", "room_C")?,
+            skin_c: value("contact", "temperature_C")?,
             liquid_below_c: value("contact", "temperature_C")?.checked_sub(half_width)?,
         })
     }

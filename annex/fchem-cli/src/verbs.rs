@@ -4,7 +4,11 @@ use crate::commands as c;
 use crate::envelope::{ClaimClass, Explicits, Outcome};
 use crate::json::Value;
 use crate::passport::{self as p, Stamp};
-use crate::{catalog, compare, decide, durability, explain, journey, pack, score, screen};
+use crate::sources::Sources;
+use crate::{
+    catalog, compare, decide, durability, duty, explain, journey, pack, replay, score, screen,
+    structure, tack,
+};
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
 #[derive(Clone, Copy, Debug)]
@@ -15,10 +19,12 @@ pub enum FileArg {
     Receipt(usize),
     /// This many arguments after a flag.
     After(&'static str, usize),
+    /// Every argument from this position on. Their order means nothing.
+    From(usize),
 }
 
-/// The arguments after the verb, and standard input when the caller named it with `-`.
-pub(crate) type Run = fn(&[String], Option<&str>) -> Outcome;
+/// The arguments after the verb, and what was read for them.
+pub(crate) type Run = fn(&[String], &Sources) -> Outcome;
 
 /// The atom and charge imbalance of a result.
 pub(crate) type Imbalance = fn(&[String], &Value) -> Option<[f64; 2]>;
@@ -45,6 +51,25 @@ pub struct Verb {
     pub(crate) residuals: Option<Imbalance>,
 }
 
+impl Verb {
+    /// The position from which on the arguments are files whose order means nothing.
+    pub(crate) fn set_from(&self) -> Option<usize> {
+        self.files.iter().find_map(|file| match file {
+            FileArg::From(at) => Some(*at),
+            _ => None,
+        })
+    }
+
+    /// The wall limit in seconds when the caller gives none.
+    pub(crate) fn wall_s(&self) -> u64 {
+        match self.path {
+            // Naming a structure with many equal, symmetric parts could take for ever. Others take milliseconds.
+            ["structure", ..] => 60,
+            _ => crate::MAX_WALL_S,
+        }
+    }
+}
+
 const ONCE: &str = "one deterministic evaluation";
 
 const FORMULA: Explicits = Explicits {
@@ -52,6 +77,14 @@ const FORMULA: Explicits = Explicits {
     protocol: "none: no measurement is involved",
     regime: "composition bookkeeping over element symbols, isotope labels and charge",
     uncertainty: "none: exact integer and rational arithmetic",
+    stopping_policy: ONCE,
+};
+
+const STRUCTURE: Explicits = Explicits {
+    population: "the one structure on the command line",
+    protocol: "none: no measurement is involved",
+    regime: "graph bookkeeping under the aromaticity, hydrogen and pattern conventions of fchem-molgraph, and PU-CONV-1 for the numbers of a recipe",
+    uncertainty: "the range of the standard atomic weights, carried through by exact interval arithmetic",
     stopping_policy: ONCE,
 };
 
@@ -146,6 +179,22 @@ const JOURNEY: Explicits = Explicits {
     stopping_policy: "at most two attempts per stage, inside the journey's own budget",
 };
 
+const TACK_TRACE: Explicits = Explicits {
+    population: "the one pull-off in the document",
+    protocol: "PROT-TACK-01 with the eleven method values that the document states; nothing checks that it was followed",
+    regime: "the recorded curve, taken as straight between two samples",
+    uncertainty: "the calibration bounds in the document, if any; noise, the give of the instrument and whatever happened between two samples are not included",
+    stopping_policy: ONCE,
+};
+
+const TACK_PANEL: Explicits = Explicits {
+    population: "the specimens that the schedule names, those with missing visits included",
+    protocol: "PROT-TACK-01 with one set of method values for all traces; the schedule states that each visit used a fresh site",
+    regime: "the named inspections up to the horizon, and nothing between or after them",
+    uncertainty: "the calibration bounds and the missing visits, as a lowest and a highest count; no probability is given",
+    stopping_policy: ONCE,
+};
+
 const TOUCH_SHOWS: &[&str] = &[
     "requirement",
     "verdict",
@@ -163,6 +212,14 @@ const CATALOGUE: Explicits = Explicits {
     stopping_policy: "one lookup",
 };
 
+const REPLAY: Explicits = Explicits {
+    population: "the one saved answer",
+    protocol: "the command line in the answer, run again by this build on the files as they are now",
+    regime: "an equal answer shows that this build gives it too, not that it is right",
+    uncertainty: "none: the answers are compared field by field, as printed",
+    stopping_policy: "one run",
+};
+
 const MELTING: Explicits = Explicits {
     population: "one straight-chain structure",
     protocol: "reference melting temperatures from the command line; their source is not checked",
@@ -178,6 +235,16 @@ const TOUCH: Explicits = Explicits {
     uncertainty: "the error ranges on the command line; the error of the slab model is not included",
     stopping_policy: ONCE,
 };
+
+const TOUCH_JOINT: Explicits = Explicits {
+    population: "the lots in the record, in foams of the one construction in the study",
+    protocol: "a table for one assumed scenario, computed by a Python slab model. Contact and recharge each start from a prescribed state",
+    uncertainty: "the error ranges in the record, with shared errors counted once; the error of the slab model is not included",
+    stopping_policy: "one deterministic search, which stops at a verdict or after 4000 boxes",
+    ..TOUCH
+};
+
+const DUTY_FILE: &str = "annex/fchem-cli/examples/inputs/duty/assumed-lots.toml";
 
 const SCREEN: Explicits = Explicits {
     population: "the one requirement in the file",
@@ -200,6 +267,7 @@ const RECIPE_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrat
 const WEIGHING_FILE: &str =
     "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml";
 const OTHER_RECIPE_FILE: &str = "annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml";
+const SAVED_RESULT: &str = "annex/fchem-cli/examples/results/propane-combustion.json";
 const FOAM_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
 const PAD_FILE: &str = "data/journeys/j-a-01-touch/recipes/known-answer.toml";
 const TWO_FILES: &[FileArg] = &[FileArg::At(0), FileArg::At(1)];
@@ -235,6 +303,11 @@ const SOL_SHOWS: &[&str] = &[
 const LEDGER_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis.ledger";
 const TRANSPORT_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis-film.transport";
 const REQUIREMENT_FILE: &str = "data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req";
+const TACK_FILE: &str = "annex/fchem-durability/examples/inputs/withdrawal.tack";
+const TACK_PLAN: &str = "annex/fchem-durability/examples/inputs/tack-panel/panel.exposure";
+const TACK_A_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-wet.tack";
+const TACK_A_DRY: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack";
+const TACK_B_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack";
 
 const RECIPE_FLAG: &[FileArg] = &[FileArg::After("--recipe", 1)];
 
@@ -285,6 +358,33 @@ pub const VERBS: &[Verb] = &[
         shows: &[],
         run: c::formula_balance,
         residuals: Some(c::balance_residuals),
+    },
+    Verb {
+        path: &["structure", "inspect"],
+        usage: structure::USAGE,
+        summary: "Formula, molar mass and reactive groups of a SMILES, with the numbers of the pure compound for a recipe",
+        example: &["O=C=NCCCCCCN=C=O"],
+        class: ClaimClass::NoClaim,
+        explicits: STRUCTURE,
+        stamp: p::RECIPE,
+        schema: include_str!("../schemas/structure-inspect.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &[
+            "canonical_smiles",
+            "formula",
+            "charge",
+            "molar_mass",
+            "mass_basis",
+            "groups[group, count, equivalent_mass, recipe_field, recipe_value, pattern]",
+            "heavy_atoms",
+            "separate_parts",
+            "ring_sizes",
+            "stereo_stated",
+            "stereo_open",
+        ],
+        run: structure::inspect,
+        residuals: None,
     },
     Verb {
         path: &["formulate", "pu"],
@@ -711,6 +811,35 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["decide", "touch", "joint"],
+        usage: duty::USAGE,
+        summary: "Whether one foam meets contact and recharge together, or what to measure first",
+        example: &[DUTY_FILE],
+        class: ClaimClass::Estimated,
+        explicits: TOUCH_JOINT,
+        stamp: p::TOUCH_JOINT,
+        schema: include_str!("../schemas/decide-touch-joint.schema.json"),
+        files: &[FileArg::At(0), FileArg::After("--screen", 1)],
+        stdin: true,
+        shows: &[
+            "requirement",
+            "verdict",
+            "product_verdict",
+            "product_verdict_because",
+            "next",
+            "needs[what, about, why, measure]",
+            "margins[alternative, duty, verdict, at_center, center, lo, hi, units]",
+            "duties[duty, asks, seconds, starts, counts, target, target_source]",
+            "alternatives[alternative, verdict, source]",
+            "settled_by[alternative, by, together]",
+            "not_told_apart",
+            "inputs[alternative, role, lot, property, basis, value, half_width, unit, from]",
+            "lots[role, lot, material, structure, label]",
+        ],
+        run: duty::joint,
+        residuals: None,
+    },
+    Verb {
         path: &["durability", "screen"],
         usage: "fchem durability screen REQUIREMENT|- [--plan PLAN]",
         summary: "Whether a durability question can be answered, and what to measure if not",
@@ -723,6 +852,67 @@ pub const VERBS: &[Verb] = &[
         stdin: true,
         shows: &[],
         run: durability::screen,
+        residuals: None,
+    },
+    Verb {
+        path: &["tack", "trace"],
+        usage: tack::TRACE_USAGE,
+        summary: "Peak stress and work of one probe-tack pull-off, from its force curve",
+        example: &[TACK_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: TACK_TRACE,
+        stamp: p::TACK,
+        schema: include_str!("../schemas/tack-trace.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "observable",
+            "max_stress",
+            "work",
+            "with_calibration.max_stress",
+            "with_calibration.work",
+            "with_calibration.source",
+            "origin",
+            "specimen",
+            "checkpoint",
+            "failure_mode",
+            "residue",
+            "product_verdict",
+            "product_verdict_because",
+        ],
+        run: tack::trace,
+        residuals: None,
+    },
+    Verb {
+        path: &["tack", "panel"],
+        usage: tack::PANEL_USAGE,
+        summary: "How many inspected specimens were above a tack limit, and which visit leaves it open",
+        example: &[TACK_PLAN, TACK_A_WET, TACK_A_DRY, TACK_B_WET],
+        class: ClaimClass::NoClaim,
+        explicits: TACK_PANEL,
+        stamp: p::TACK,
+        schema: include_str!("../schemas/tack-panel.schema.json"),
+        files: &[FileArg::At(0), FileArg::From(1)],
+        stdin: true,
+        shows: &[
+            "question",
+            "event_means",
+            "above",
+            "planned_specimens",
+            "share",
+            "next",
+            "limit.value",
+            "limit.rule",
+            "limit.source",
+            "horizon_s",
+            "specimens[specimen, event]",
+            "visits[specimen, checkpoint, time_s, counts, state, lo, hi, unit, missing_because]",
+            "open[specimen, checkpoint, state, if_clear, if_above]",
+            "origin",
+            "product_verdict",
+            "product_verdict_because",
+        ],
+        run: tack::panel,
         residuals: None,
     },
     Verb {
@@ -844,6 +1034,21 @@ pub const VERBS: &[Verb] = &[
         run: explain::explain,
         residuals: None,
     },
+    Verb {
+        path: &["replay"],
+        usage: replay::USAGE,
+        summary: "Run the command of a saved result again, and say whether the answer is the same",
+        example: &[SAVED_RESULT],
+        class: ClaimClass::NoClaim,
+        explicits: REPLAY,
+        stamp: p::RECORD,
+        schema: include_str!("../schemas/replay.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: false,
+        shows: &[],
+        run: replay::replay,
+        residuals: None,
+    },
 ];
 
 /// A verb the v1 contract lists that nothing staged can serve.
@@ -867,7 +1072,6 @@ const THERMOCHEM: &str = "Until then, run the r003-lab binary in probes/r003-the
 pub const NOT_STAGED: &[NotStaged] = &[
     later("sim", "FW-51.05", "It needs the FrankenSim worker."),
     later("optimize", "FW-51.05", "It needs the FrankenSim worker."),
-    later("replay", "BD-110", "It needs the run ledger."),
     later("equilibrate", "FW-52.08", THERMOCHEM),
     later("reactor", "FW-52.08", THERMOCHEM),
     later("flash", "FW-52.08", THERMOCHEM),

@@ -16,6 +16,7 @@ pub mod decide_touch;
 pub mod film_migration;
 pub mod foam;
 pub mod frozen;
+pub mod handoff;
 pub mod melting_neighbour;
 pub mod migration;
 pub mod pcm_coupled;

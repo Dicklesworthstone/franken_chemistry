@@ -17,7 +17,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fchem_e2e as e2e
-from fchem_e2e_cases import Case, SERVICE, documented, root_commands
+from fchem_e2e_cases import Case, SERVICE, decision, documented, root_commands
 
 
 class Driver(unittest.TestCase):
@@ -47,7 +47,7 @@ class Driver(unittest.TestCase):
                                text=True, timeout=60)
         self.assertEqual(check.returncode, 0, check.stderr)
         self.assertEqual(check.stdout.splitlines()[0], "Coverage " + str(e2e.coverage(self.cases, self.verbs, self.docs)))
-        for group in ("verb", "root", "annex", "transcript"):
+        for group in ("verb", "root", "annex", "transcript", *e2e.DECISIONS):
             examples = [line for line in check.stdout.splitlines() if line.startswith(group + " fchem ")]
             self.assertEqual(len(examples), sum(c.group == group for c in self.cases), group)
         self.assertTrue(check.stdout.endswith("No build or execution.\n"))
@@ -89,7 +89,7 @@ print(rev, runner.log_path(root, rev).name)
 
     def test_each_omitted_or_reordered_command_is_caught(self):
         counts = e2e.coverage(self.cases, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 16, 6))
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 24, 6))
         self.assertGreaterEqual(counts["verb"], 28)
         for group, size in counts.items():
             locs = [i for i, c in enumerate(self.cases) if c.group == group]
@@ -102,6 +102,47 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
+
+    @staticmethod
+    def answer(values):
+        """An envelope with exactly these values."""
+        envelope = {}
+        for name, value in values.items():
+            *parts, key = name.split(".")
+            parent = envelope
+            for part in parts:
+                parent = parent.setdefault(part, {})
+            parent[key] = value
+        return envelope
+
+    def test_a_recorded_decision_notices_every_change(self):
+        for group, (path, codes) in e2e.DECISIONS.items():
+            steps = self.docs[group]
+            for i in range(len(steps)):
+                left = "\n".join(json.dumps(step) for step in steps[:i] + steps[i + 1:])
+                with self.subTest(group=group, left_out=i), self.assertRaisesRegex(ValueError, "the refusals must be"):
+                    decision(group, left)
+            for word, change in (
+                ("an input file changed", lambda step: step["files"].update({next(iter(step["files"])): "0" * 64})),
+                ("an input file changed", lambda step: step["files"].popitem()), ("incomplete", lambda step: step.update(expect={})),
+                ("incomplete", lambda step: step.update(exit=1)), ("incomplete", lambda step: step.pop("prints")),
+            ):
+                changed = deepcopy(steps)
+                change(changed[2])
+                with self.subTest(group=group, word=word), self.assertRaisesRegex(ValueError, f"step 3: {word}"):
+                    decision(group, "\n".join(map(json.dumps, changed)))
+            # Each stated value is compared: an answer that has exactly these values passes, and one with another value does not.
+            for step in steps:
+                envelope = self.answer(step["expect"])
+                shown = " ".join(step["prints"])
+                e2e.session.verify_step(step, shown, envelope)
+                for name in step["expect"]:
+                    other = self.answer({**step["expect"], name: "another"})
+                    with self.subTest(args=step["args"], name=name), self.assertRaisesRegex(ValueError, name):
+                        e2e.session.verify_step(step, shown, other)
+                for i in range(len(step["prints"])):
+                    with self.assertRaisesRegex(ValueError, "missing output"):
+                        e2e.session.verify_step(step, " ".join(step["prints"][:i]), envelope)
 
     def test_seeded_formula_refusals_match_the_reviewed_bridge(self):
         # All 1,000 draws checked with the raw fc_formula export of the

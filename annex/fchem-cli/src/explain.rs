@@ -2,6 +2,7 @@
 
 use crate::envelope::{Outcome, Refused};
 use crate::json::{self, Value};
+use crate::sources::Sources;
 
 const CATALOGUE: &str = include_str!("../../../plan/rendered/sec29_6_refusal_catalogue.md");
 /// Most rows only repeat who owns the code. Those carry no advice.
@@ -95,8 +96,33 @@ fn describe(row: &Row) -> String {
     )
 }
 
+fn not_a_receipt(file: &str, why: &str) -> Refused {
+    Refused::usage(
+        format!("{file} is not an fchem envelope: {why}"),
+        "Name a file written by --out-receipt.",
+    )
+}
+
+/// The envelope in `file`.
+pub(crate) fn saved(file: &str, sources: &Sources) -> Result<Value, Refused> {
+    let text = sources.text(file).map_err(|e| {
+        Refused::usage(
+            format!("cannot read {file}: {e}"),
+            "Name a readable receipt file.",
+        )
+    })?;
+    let envelope = Value::parse(text.trim_end()).map_err(|why| not_a_receipt(file, &why))?;
+    if envelope.get("schema").and_then(Value::as_str) != Some("fchem.cli-envelope.v1") {
+        return Err(not_a_receipt(
+            file,
+            "its schema is not fchem.cli-envelope.v1",
+        ));
+    }
+    Ok(envelope)
+}
+
 /// Explain one code, or the refusal inside a saved envelope.
-pub(crate) fn explain(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn explain(args: &[String], sources: &Sources) -> Outcome {
     let [subject] = args else {
         return Err(Refused::usage(
             "explain takes one refusal code or one receipt file",
@@ -110,27 +136,10 @@ pub(crate) fn explain(args: &[String], _stdin: Option<&str>) -> Outcome {
             describe(&row)
         ));
     }
-    let text = std::fs::read_to_string(subject).map_err(|e| {
-        Refused::usage(
-            format!("cannot read {subject}: {e}"),
-            "Name a readable receipt file.",
-        )
-    })?;
-    let not_a_receipt = |why: String| {
-        Refused::usage(
-            format!("{subject} is not an fchem envelope: {why}"),
-            "Name a file written by --out-receipt.",
-        )
-    };
-    let receipt = Value::parse(text.trim_end()).map_err(not_a_receipt)?;
-    let field = |key: &str| receipt.get(key).and_then(Value::as_str);
-    if field("schema") != Some("fchem.cli-envelope.v1") {
-        return Err(not_a_receipt(
-            "its schema is not fchem.cli-envelope.v1".into(),
-        ));
-    }
-    let class =
-        field("claim_class").ok_or_else(|| not_a_receipt("it has no claim_class".into()))?;
+    let receipt = saved(subject, sources)?;
+    let not_a_receipt = |why: &str| not_a_receipt(subject, why);
+    let class = receipt.get("claim_class").and_then(Value::as_str);
+    let class = class.ok_or_else(|| not_a_receipt("it has no claim_class"))?;
     let Some(refusal) = receipt.get("refusal").filter(|r| **r != Value::Null) else {
         return Ok(format!(
             "{{\"schema\":\"fchem.explain.v1\",\"claim_class\":{},\"refused\":false}}",
@@ -138,7 +147,7 @@ pub(crate) fn explain(args: &[String], _stdin: Option<&str>) -> Outcome {
         ));
     };
     let part = |key: &str| refusal.get(key).and_then(Value::as_str);
-    let code = part("code").ok_or_else(|| not_a_receipt("its refusal has no code".into()))?;
+    let code = part("code").ok_or_else(|| not_a_receipt("its refusal has no code"))?;
     let catalogue = find(code).map_or_else(
         || "null".to_owned(),
         |row| format!("{{{}}}", describe(&row)),

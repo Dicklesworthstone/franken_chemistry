@@ -331,6 +331,18 @@ fn the_ledger_is_read_as_xtask_reads_it() {
     std::fs::create_dir_all(&folder).unwrap();
     std::os::unix::fs::symlink("nowhere", folder.join("baseline.json")).unwrap();
     unusable(journey(&root, "J-B-01", None), "cannot read");
+    // The broken baseline of one journey does not stop another, and an unlisted one is still called that.
+    std::fs::remove_dir_all(root.join("ledger/journeys/J-B-02")).unwrap();
+    let ran = journey(&root, "J-B-02", None);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.payload().at("ratchet.baseline"), none);
+    let ran = journey(&root, "J-Z-99", None);
+    assert!(ran.line.contains("lists no journey"), "{}", ran.line);
+    // Nor can a whole folder that is a link pass for a journey without a baseline.
+    std::os::unix::fs::symlink("nowhere", root.join("ledger/journeys/J-B-02")).unwrap();
+    let ran = journey(&root, "J-B-02", None);
+    assert_eq!((ran.exit, ran.code()), (1, "FCHEM-IO-SCHEMA-INVALID"));
+    assert!(ran.line.contains("symbolic link"), "{}", ran.line);
 }
 
 #[test]

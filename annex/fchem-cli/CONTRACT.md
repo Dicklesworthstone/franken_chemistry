@@ -141,6 +141,67 @@ structure from one or two shorter or longer members of its family.
   (OPEN-OWN-11).
 - Heat taken up is not a comfort or coolness rating.
 
+**`decide touch joint RECORD.toml`** asks whether one and the same foam meets both duties (FW-81). Two answers of the
+commands above do not say that. Each may hold for another melting point within the error, and no single one for both.
+
+- The record (`fchem.foam-duty.v1`, example in `examples/inputs/duty/`) names each lot and gives each value with its lot,
+  sample, basis, status, source and error. A value for one lot is used for another only through a `[transfer.NAME]` with
+  its own error. An error that is unknown, or stated as a standard deviation, is asked for and never read as zero.
+- A value from `screen melting` enters only through `--screen RESULT.json` and a transfer. The saved command runs again,
+  and only the new answer is used. If any part that carries meaning differs from the file, such as `admitted`, the refusal
+  is `FCHEM-GYM-REPLAY-DIFFERS`. A file that names another command is refused before anything runs.
+- `verdict` covers every state in the ranges: `Satisfied` if both duties hold in all of them, `Violated` if none meets
+  both, otherwise `Indeterminate`. An error that two values share is counted once. The search is exact and stops after
+  4,000 boxes with `Indeterminate`.
+- If melting and freezing were both measured, a state in which the foam freezes above its melting point is left out. A
+  record that allows no other state is refused.
+- `witnesses` shows a state for each outcome that was found, `settled_by` which better values would settle an open
+  verdict if they confirm the center values. If the only error of a value is one that it shares, its confirmation fixes
+  that error for every value that shares it.
+- The two duties start from different states, which the record has to repeat. They are not a cycle, and a record that
+  chains them is refused.
+- `[alternative.NAME]` gives values in place of those of the evidence. If a record lists alternatives, one of them is
+  taken to be the real foam. A recorded value that they replace then counts only if one of them repeats it, and
+  `assumptions` says so.
+- `[measurement.NAME]` is a planned measurement with its error. `settled_by` gives the smallest sets of planned
+  measurements that tell every pair with opposite verdicts apart. `not_told_apart` lists the pairs for which this could
+  not be shown. An error that two inputs of the record share is counted twice there.
+- If a value is missing, the refusal lists it under `needs` with the measurement that gives it. Without supercooling or a
+  freezing temperature the code is `FCHEM-PROT-SUPERCOOL-UNMODELLED`.
+- `product_verdict` is always `Indeterminate`, and `--product` is refused with `FCHEM-GYM-THRESHOLD-UNSET`, because the
+  owner has set no limit (OPEN-OWN-05, OPEN-OWN-11). A target in a record is only the target of that record.
+
+## Reading probe-tack traces
+
+Both verbs read recorded pull-offs of PROT-TACK-01 (`fchem_durability::tack_documents`, FW-82). They predict no tack.
+
+**`tack trace TRACE`** gives the peak stress and the work of one pull-off, per original contact area. Each zero crossing
+adds a denominator to the exact work. If the fraction gets too long, as with a noisy tail, `work` has `lo` and `hi`,
+rounded outwards, in place of `value`, and `exact.work_j_m2` is `null`. If the document
+states bounds of the calibration, `with_calibration` gives both values with them. Without bounds it is `null`, and a
+limitation says that the error of the instrument is unknown.
+
+**`tack panel SCHEDULE TRACE...`** counts the named specimens that were above a limit at the named inspections.
+
+- The schedule states the limit, the event, the inspections and every planned visit. A visit without a trace needs a
+  `missing` line with the reason. `above.lo` and `above.hi` are the lowest and highest count that the bounds and the
+  missing visits allow.
+- Above means strictly above. A value equal to the limit is not above it.
+- The event is `first` (above at one inspection or more), `terminal` (above at the horizon) or `persistent` (above at
+  consecutive inspections that span the dwell). `event_means` says so in words, with what is not seen between inspections.
+- An inspection after the horizon has `counts` false. It changes no count, but its trace must still fit the panel.
+- `open` lists the visits that can still decide the event of a specimen. `if_clear` and `if_above` give that event if this
+  visit alone were known. `next` names a visit that settles the specimen either way, or says that none does.
+- The order of the traces on the command line changes neither the answer nor the provenance.
+- Traces with different probes, contact, speed, temperature, humidity, film or surface are refused, and so are traces
+  without calibration bounds. A measured trace must also say where on the specimen it was taken and after which exposure.
+- A document can declare that it is a measurement. Nothing here checks that, and no line in it can admit a result.
+- The counts are no probability and no service life. A file with a failure law is refused, and `durability screen` still
+  refuses a question about years.
+- `product_verdict` is always `Indeterminate`, and `--product` is refused with `FCHEM-GYM-THRESHOLD-UNSET`, because the
+  owner has set no limit for tack (OPEN-OWN-11).
+- A document may hold 1 MiB and a panel 16 MiB. Larger input is refused with exit 3.
+
 ## Running a journey
 
 `journey run ID` runs one maintained journey of `data/journeys/INDEX.toml` (plan §37.3) through `fchem-vv`, the runner that
@@ -252,14 +313,31 @@ Each verb's entries are constants in `src/passport.rs`. They describe the method
 digest from another path or through `-`. `explain` counts a saved result by its contents too. `pack` verbs read the
 corpus under `--root` instead, so their digest covers only the arguments. Their payload carries the seals.
 
-A file must be a regular file of at most 16 MiB. The wrapper reads it for the digest and the command reads it again.
-A file that changes between the two reads gives a digest for contents the command did not use.
+A file must be a regular file of at most 16 MiB. A larger one is refused with `FCHEM-WK-BUDGET` and exit 3. Each input is
+read once, before the calculation starts (FW-81.01). The
+digests and the calculation use those bytes. So a file that changes during a run gives the answer to one version, with
+the digest of that version.
+
+- Some commands and the readers of packs and journeys open paths themselves. They get a private copy in the folder for
+  temporary files, which only the user can open. It holds the inputs that the verb declares and nothing else, and it goes
+  when the run ends. If the program is killed, the copy stays there as `fchem-*`.
+- Under `--root`, only a named folder or file that is not there at all counts as absent. A file that cannot be read, a
+  symbolic link inside a named folder and a folder deeper than 16 levels are refused. A baseline in the journey ledger
+  that cannot be read stops only the journey it belongs to.
+- `score` also reads the other sealed files of the lead. They are not in `inputs_blake3`, but the seal is. Each of them is
+  read once and refused if it does not have the digest that the seal gives.
+- The journey runner opens the contracts of the crates itself, in the checkout where the program was built. Its receipt
+  has a digest for each stage. `journey run` refuses if that digest does not follow from the contracts that it read before,
+  or if the date changed since.
+- `replay` runs a command that reads its own inputs, in the same way.
 
 ## Limits
 
-Each run enters `fchem-runtime` with the RULE 1.1 envelope. The wrapped commands do not poll for cancellation. A run past
-`--budget-wall-s` finishes and is then refused with `FCHEM-WK-BUDGET`. Nothing interrupts it. The memory limit is
-recorded and is not enforced.
+Each run enters `fchem-runtime` with the RULE 1.1 envelope. The time for reading the inputs counts towards the limit. The
+wrapped commands do not poll for cancellation. A command that returns after `--budget-wall-s` is refused with `FCHEM-WK-BUDGET`. One that is still running a second after the limit
+is stopped: the program prints the same refusal and exits with code 3. Its `inputs_blake3` then covers the arguments and not
+the files. The default is 60 s for `structure inspect` and 3600 s for the others. The memory limit is recorded and is not
+enforced.
 
 `--seed` is recorded. No staged verb draws random numbers.
 
@@ -277,6 +355,52 @@ because computed values are not measurements.
 - `unit` is the sealed SI unit in its usual form, such as `W/(m K)`. Unit 1 also covers shares, which are fractions.
 - `claim_class` is `NoClaim`. The numbers come from the articles, and `fchem` vouches only for having copied them.
 
+## Reading one structure
+
+`structure inspect` describes one SMILES (FW-76.10). `fchem-molgraph` reads it, names it and counts the groups.
+`fchem-elements` gives the molar mass.
+
+- `molar_mass` is a range, because standard atomic weights are ranges. Both ends are rounded outwards to four decimals. An
+  isotope label takes the mass of that nuclide. For an ion it is the mass of the neutral atoms, and a limitation says so.
+- Seven groups have a fixed pattern, printed beside the count: isocyanate, hydroxyl, amine, thiol, water, carboxylic acid
+  and acid on sulfur or phosphorus. Silanols, oximes, amidines, amino groups beside a C=N in a ring of five such as in
+  2-aminothiazole, anhydrides and ionised groups are not counted. The N-H of pyrrole, carbazole and the azoles is no
+  amine. `--count` counts any other pattern. In it, small letters match benzene and pyridine rings and not thiophene, furan
+  or the azoles.
+- `recipe_field` and `recipe_value` are the key and the number of the pure compound for a recipe file, with the masses of
+  `PU-CONV-1`: `nco_pct`, `oh_number`, `acid_number` or `eq_weight`. A commercial lot has its own certificate.
+- An OH number from hydroxyl alone would leave out amines and thiols and dose too little isocyanate. A compound with two
+  kinds gets one `eq_weight` for all of them, as a recipe file has it for diethanolamine, and no OH number. Beside an
+  `eq_weight` there is no `acid_number`, because a recipe file refuses the pair. Beside an acid group on sulfur or
+  phosphorus there is none either, because KOH titrates both. A hydrate gets no number for the groups that react with
+  isocyanate, because its water does too.
+- An `eq_weight` counts each nitrogen that has hydrogen once. That is right for isocyanate and not for an epoxy resin.
+- `count` is the number of different sets of atoms that match. A pattern is refused beforehand (`FCHEM-WK-BUDGET`) if it
+  has more than 1000 characters or if its search may visit more than 200000 partial matches.
+- `claim_class` is `NoClaim`. The result describes the drawing, not a substance.
+
+## Replaying a saved answer
+
+`replay` reads a file that `--out-receipt` wrote, or one line of printed JSON. It runs the command line in it again and
+compares the two answers field by field (FW-76.11).
+
+- Every field of the result is compared but those of the run: `budget_used`, `fchem_version`, `git_rev` and
+  `replay_handle`. If the others are equal, `same` is true and the exit code is 0. A saved refusal that comes out again is
+  the same answer. A file that was edited to say `admitted` or to hold a grant differs.
+- `ts`, `elapsed_ms` and `git_rev` of a log line inside a payload are not compared. A log line has these three with `crate`
+  and `stage`. Numbers are compared as printed: `1.50` and `1.5` differ. The order of fields does not count.
+- If something differs, the refusal `FCHEM-GYM-REPLAY-DIFFERS` gives the number of differences and lists the first 20.
+- `five_explicits` and `passport` describe the answer. If only they changed, `same` is true and `description_changed` names
+  them. `passport` also changes when the packs that a command reads have changed.
+- An answer is not compared if its inputs are not what they were (`inputs_blake3`), a file is missing, it read standard
+  input, a time limit ended it, or it is the record of a journey. The refusal is `FCHEM-GYM-REPLAY-INCOMPLETE`.
+- Paths in the command line are used as they stand, so run `replay` in the directory where the answer was made.
+- The options for all commands are not repeated, so a file from someone else cannot make `fchem` write a file.
+- `claim_class` of the envelope is `NoClaim`: an equal answer shows that this build gives it too, not that it is right. The
+  class of the replayed answer is `payload.claim_class`.
+
+This needs no run ledger. Replay capsules (plan section 29.7) do, and stay with BD-110.
+
 ## Codes that are not in the catalogue yet
 
 These print with `"proposed": true`:
@@ -285,6 +409,7 @@ These print with `"proposed": true`:
 |---|---|
 | `FCHEM-DATA-PACK-RULE` | a pack check failed on a rule that has no catalogued code |
 | `FCHEM-GYM-JOURNEY-RED` | a journey is red and no red stage gives a refusal of its own |
+| `FCHEM-GYM-REPLAY-DIFFERS` | the command of a saved answer now gives another answer |
 | `FCHEM-IO-SCHEMA-INVALID` | the command line or an input file is malformed or cannot be read (exit 1) |
 | `FCHEM-SUB-INTERNAL` | a wrapped command crashed or printed a malformed record |
 
@@ -323,6 +448,9 @@ These print with `"proposed": true`:
   lots counted as one, duplicate readings and witnesses outside the declared ranges, even if their ratio is correct.
 - `tests/screen.rs` and `tests/decide.rs` compare both verbs with the original Python programs, on 59 structures and
   227 questions, and plant the defects listed in FW-77.
+- `src/sources/tests.rs` changes and removes the files of each verb after they were read. The answer must stay the same.
+  Each file must also change the answer if it changes before. `tests/input_binding.rs` does this with a whole run, and
+  lists the few places outside `src/sources.rs` that open anything.
 - `tests/passport.rs` checks the passport of every documented example, and that `provenance` follows the inputs and
   not the output. The published validator must reject a passport that shows admission, calls a model output
   `Verified` or names a step that the plan does not define.

@@ -5,13 +5,14 @@
 //! `fchem` run the same code.
 
 use std::collections::BTreeMap;
-use std::io::Cursor;
 
 use fchem_elements::Rational;
 use fchem_formula::{Atom, Formula};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json::Value;
+use crate::sources::Sources;
+use crate::verbs::Run;
 
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
@@ -120,7 +121,7 @@ fn with(first: &str, rest: &[String]) -> Vec<String> {
         .collect()
 }
 
-pub(crate) fn formula_parse(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn formula_parse(args: &[String], _sources: &Sources) -> Outcome {
     match args {
         [text] if !text.starts_with("--") => run!(formula::execute(args)),
         _ => Err(Refused::usage(
@@ -130,23 +131,23 @@ pub(crate) fn formula_parse(args: &[String], _stdin: Option<&str>) -> Outcome {
     }
 }
 
-pub(crate) fn formula_reaction(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn formula_reaction(args: &[String], _sources: &Sources) -> Outcome {
     run!(formula::execute(&with("--reaction", args)))
 }
 
-pub(crate) fn formula_balance(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn formula_balance(args: &[String], _sources: &Sources) -> Outcome {
     run!(formula::execute(&with("--balance", args)))
 }
 
-pub(crate) fn formulate_pu(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn formulate_pu(args: &[String], _sources: &Sources) -> Outcome {
     run!(pu::execute(args))
 }
 
-pub(crate) fn formulate_recipe(args: &[String], stdin: Option<&str>) -> Outcome {
+pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
     match args {
         [path] if path != "weighed" => run!(recipe::execute(
-            args,
-            &mut Cursor::new(stdin.unwrap_or_default())
+            &sources.private(args)?,
+            &mut sources.piped()
         )),
         _ => Err(Refused::usage(
             "recipe takes one recipe file",
@@ -155,7 +156,7 @@ pub(crate) fn formulate_recipe(args: &[String], stdin: Option<&str>) -> Outcome 
     }
 }
 
-pub(crate) fn formulate_weighed(args: &[String], stdin: Option<&str>) -> Outcome {
+pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
     if args.len() < 2 {
         return Err(Refused::usage(
             "weighed takes a recipe file and a weighing record",
@@ -163,72 +164,75 @@ pub(crate) fn formulate_weighed(args: &[String], stdin: Option<&str>) -> Outcome
         ));
     }
     run!(recipe::execute(
-        &with("weighed", args),
-        &mut Cursor::new(stdin.unwrap_or_default())
+        &with("weighed", &sources.private(args)?),
+        &mut sources.piped()
     ))
 }
 
-pub(crate) fn network(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn network(args: &[String], sources: &Sources) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_network::execute(&rest)),
-        None => run!(network::execute(args)),
+        None => run!(network::execute(&sources.private(args)?)),
     }
 }
 
-pub(crate) fn network_cure_tg(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn network_cure_tg(args: &[String], _sources: &Sources) -> Outcome {
     run!(cure_tg::execute(args))
 }
 
-pub(crate) fn meso_thermal(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_thermal(args: &[String], _sources: &Sources) -> Outcome {
     run!(thermal::execute(args))
 }
 
-pub(crate) fn meso_foam_thermal(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_foam_thermal(args: &[String], sources: &Sources) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_thermal::execute(&rest)),
-        None => run!(foam_thermal::execute(args)),
+        None => run!(foam_thermal::execute(&sources.private(args)?)),
     }
 }
 
-pub(crate) fn meso_recharge(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_recharge(args: &[String], _sources: &Sources) -> Outcome {
     run!(recharge::execute(args))
 }
 
-pub(crate) fn meso_recharge_history(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_recharge_history(args: &[String], _sources: &Sources) -> Outcome {
     run!(recharge_history::execute(args))
 }
 
-pub(crate) fn meso_foam_recharge(args: &[String], stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_foam_recharge::execute(&rest)),
         None => run!(recipe_foam_recharge::execute_with_input(
-            args,
-            &mut Cursor::new(stdin.unwrap_or_default())
+            &sources.private(args)?,
+            &mut sources.piped()
         )),
     }
 }
 
-pub(crate) fn meso_phase_stability(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn meso_phase_stability(args: &[String], _sources: &Sources) -> Outcome {
     let (output, exit_code) = phase_stability::execute(args);
     read_record(&output, exit_code)
 }
 
-pub(crate) fn migrate_ledger(args: &[String], stdin: Option<&str>) -> Outcome {
-    match (args, stdin) {
-        ([flag, path], Some(text)) if flag == "--input" && path == "-" => {
+pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
+    match args {
+        [flag, path] if flag == "--input" && path == "-" => {
+            let text = sources
+                .text(path)
+                .map_err(|e| Refused::internal(format!("standard input: {e}")))?;
             run!(migrant_ledger::execute_document(text))
         }
-        _ => run!(migrant_ledger::execute(args)),
+        _ => run!(migrant_ledger::execute(&sources.private(args)?)),
     }
 }
 
-pub(crate) fn migrate_film(args: &[String], _stdin: Option<&str>) -> Outcome {
-    run!(migrant_film::execute(args))
+pub(crate) fn migrate_film(args: &[String], sources: &Sources) -> Outcome {
+    run!(migrant_film::execute(&sources.private(args)?))
 }
 
 /// The command's own `--help` record.
-pub(crate) fn help(run: fn(&[String], Option<&str>) -> Outcome) -> Option<String> {
-    run(&["--help".to_owned()], None).ok()
+pub(crate) fn help(run: Run) -> Option<String> {
+    run(&["--help".to_owned()], &Sources::default()).ok()
 }
 
 /// The largest element imbalance and the charge imbalance over signed `terms`, recomputed from the formulas.

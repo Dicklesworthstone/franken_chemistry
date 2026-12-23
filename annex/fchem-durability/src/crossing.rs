@@ -15,6 +15,17 @@ pub enum FailureEvent {
     Persistent { dwell_s: Rational },
 }
 
+impl FailureEvent {
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::First => "first",
+            Self::Terminal => "terminal",
+            Self::Persistent { .. } => "persistent",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InspectionRule {
     Discrete,

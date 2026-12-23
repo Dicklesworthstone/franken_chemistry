@@ -59,6 +59,19 @@ class Envelopes(unittest.TestCase):
         self.assertTrue((result.stdout + result.stderr).startswith(b"FAIL"))
         self.assertNotIn(b"PASS", result.stdout + result.stderr)
 
+    def test_a_field_may_have_one_of_two_shapes(self):
+        # `fchem tack trace` prints its work as one value, or as bounds if the exact work is too long for a fraction.
+        def shape(*names):
+            return dict(type="object", required=list(names), additionalProperties=False,
+                        properties={name: {"type": "number"} for name in names})
+
+        rule = dict(type="object", properties={"work": {"anyOf": [shape("value"), shape("lo", "hi")]}})
+        for work, errors in (({"value": 30}, []), ({"lo": 1, "hi": 2}, []), ({"lo": 1}, ["p.work missing 'hi'"]),
+                             ({"value": "30"}, ["p.work.value must have type ['number']"]),
+                             (None, ["p.work must have type ['object']"])):
+            with self.subTest(work=work):
+                self.assertEqual(list(cli["fields"]["field_errors"](rule, {"work": work}, "p")), errors)
+
     def test_malformed_claims_and_nested_fields(self):
         replay = self.env["replay_handle"]
         for mutation in (

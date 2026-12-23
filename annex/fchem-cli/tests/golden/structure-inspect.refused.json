@@ -1,0 +1,2 @@
+{"args":["structure","inspect","--no-such-flag"],"claim_class":"Refused","blake3":"7b1155d5f3ae1d937c5c72e2716025fb99a4b4cde132b67f96b20c7e5fb8faf5"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem structure inspect SMILES [--count SMARTS ...]","proposed":true,"what":"unknown option --no-such-flag"}}

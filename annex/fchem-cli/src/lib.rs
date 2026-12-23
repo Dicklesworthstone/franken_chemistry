@@ -1,8 +1,8 @@
 //! The staged `fchem` command line (FW-51.08).
 //!
-//! One binary over commands that already work: formulas, recipes, network statistics, thermal and recharge models,
-//! migrant bookkeeping, the sealed data packs and the refusal catalogue. Each verb runs an existing command and puts
-//! its record in one `fchem.cli-envelope.v1` result. See `CONTRACT.md` for what a result does and does not say.
+//! One binary over commands that already work: formulas, structures, recipes, network statistics, thermal and recharge
+//! models, migrant bookkeeping, the sealed data packs and the refusal catalogue. Each verb runs an existing command and
+//! puts its record in one `fchem.cli-envelope.v1` result. See `CONTRACT.md` for what a result does and does not say.
 #![forbid(unsafe_code)]
 
 mod catalog;
@@ -10,20 +10,29 @@ mod commands;
 mod compare;
 mod decide;
 mod durability;
+mod duty;
 pub mod envelope;
 mod explain;
 mod journey;
 pub mod json;
 mod pack;
 pub mod passport;
+mod replay;
 pub mod robot;
 pub mod score;
 mod screen;
+mod sources;
+mod structure;
+mod tack;
 pub mod verbs;
 
+use std::cell::Cell;
 use std::io::{IsTerminal as _, Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use fchem_elements::codec::document_hash;
@@ -36,14 +45,13 @@ pub use explain::is_catalogued;
 
 use envelope::{ClaimClass, Envelope, Outcome, PROVENANCE, Refused, Residual};
 use json::Value;
-use passport::{Stamp, Which};
-use verbs::{FileArg, NO_VERB, NOT_STAGED, VERBS, Verb};
+use passport::Stamp;
+use sources::{Part, Sources};
+use verbs::{NO_VERB, NOT_STAGED, VERBS, Verb};
 
 /// `docs/delivery/FW-51/fchem_envelope_v1.schema.json`, as `--schema` prints it.
 pub const SCHEMA: &str = include_str!("../../../docs/delivery/FW-51/fchem_envelope_v1.schema.json");
 
-/// The most a verb reads from one file or from standard input for the digest. Each command's own limit is lower.
-const MAX_INPUT_BYTES: u64 = 16 << 20;
 const MAX_WALL_S: u64 = 3600;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -53,10 +61,12 @@ enum Format {
 }
 
 /// The flags every verb takes, and the rest of the command line.
+#[derive(Default)]
 struct Globals {
     format: Option<Format>,
     seed: Option<u64>,
-    wall_s: u64,
+    /// `None`: the limit of the verb.
+    wall_s: Option<u64>,
     out_receipt: Option<PathBuf>,
     help_json: bool,
     schema: bool,
@@ -74,7 +84,7 @@ const GLOBAL_FLAGS: [(&str, &str); 8] = [
     ),
     (
         "--budget-wall-s N",
-        "refuse a result that took longer than N seconds, at most 3600",
+        "stop after N seconds and refuse, at most 3600; 60 for structure inspect and 3600 for the others unless given",
     ),
     (
         "--seed N",
@@ -92,16 +102,18 @@ const GLOBAL_FLAGS: [(&str, &str); 8] = [
     ),
 ];
 
+impl Globals {
+    fn format(&self, terminal: bool) -> Format {
+        self.format.unwrap_or(if terminal {
+            Format::Table
+        } else {
+            Format::Json
+        })
+    }
+}
+
 fn globals(args: &[String]) -> Result<Globals, Refused> {
-    let mut out = Globals {
-        format: None,
-        seed: None,
-        wall_s: MAX_WALL_S,
-        out_receipt: None,
-        help_json: false,
-        schema: false,
-        rest: Vec::new(),
-    };
+    let mut out = Globals::default();
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let mut value = || {
@@ -133,7 +145,7 @@ fn globals(args: &[String]) -> Result<Globals, Refused> {
                         "Pass a limit between 1 and 3600 seconds.",
                     ));
                 }
-                out.wall_s = seconds;
+                out.wall_s = Some(seconds);
             }
             "--out-receipt" => out.out_receipt = Some(PathBuf::from(value()?)),
             "--quiet" => {}
@@ -171,6 +183,16 @@ pub fn main_entry() -> ExitCode {
         .skip(1)
         .map(std::ffi::OsString::into_string)
         .collect();
+    let claimed = Arc::new(AtomicBool::new(false));
+    let mine = Cell::new(false);
+    let claim = || {
+        if !mine.replace(true) && claimed.swap(true, Ordering::SeqCst) {
+            // The limit has passed and `watch` is printing the refusal. It ends the program.
+            loop {
+                std::thread::park();
+            }
+        }
+    };
     let reply = match (threads, args) {
         (Err(e), args) => refuse(
             &args.unwrap_or_default(),
@@ -186,13 +208,101 @@ pub fn main_entry() -> ExitCode {
             terminal,
             Refused::usage("an argument is not valid UTF-8", "Pass UTF-8 text."),
         ),
-        (Ok(_), Ok(args)) => run(&args, &mut std::io::stdin().lock(), terminal),
+        (Ok(_), Ok(args)) => {
+            let _running = watch(&args, terminal, &claimed);
+            run_with(&args, &mut std::io::stdin().lock(), terminal, &claim)
+        }
     };
+    claim();
+    ExitCode::from(print(&reply))
+}
+
+/// Print a reply. Returns the exit code.
+fn print(reply: &Reply) -> u8 {
     let mut stdout = std::io::stdout().lock();
     let printed = stdout
         .write_all(reply.stdout.as_bytes())
         .and_then(|()| stdout.flush());
-    ExitCode::from(if printed.is_ok() { reply.exit } else { 1 })
+    if printed.is_ok() { reply.exit } else { 1 }
+}
+
+/// End the program with a refusal when its verb is still running at the wall limit. The commands do not poll a clock.
+///
+/// The watch ends when the returned sender is dropped. Whoever sets `claimed` first saves and prints.
+fn watch(args: &[String], terminal: bool, claimed: &Arc<AtomicBool>) -> Option<mpsc::Sender<()>> {
+    /// A verb that is only a little late returns by itself. `bounded` then refuses it with the digest of its inputs.
+    const GRACE: Duration = Duration::from_secs(1);
+    let started = Instant::now();
+    let globals = globals(args).ok()?;
+    let (verb, _) = find(&globals.rest).ok()?;
+    let wall_s = globals.wall_s.unwrap_or(verb.wall_s());
+    let (running, stopped) = mpsc::channel();
+    let (args, claimed) = (args.to_vec(), Arc::clone(claimed));
+    let watching = std::thread::Builder::new().spawn(move || {
+        let waited = stopped.recv_timeout(Duration::from_secs(wall_s) + GRACE);
+        if waited != Err(RecvTimeoutError::Timeout) || claimed.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let verb_args = globals.rest.get(verb.path.len()..).unwrap_or_default();
+        let (record, reply) = finish(
+            &args,
+            verb.path,
+            globals.seed,
+            &digest(verb.path, verb_args, &[], &[], None),
+            None,
+            &verb.explicits,
+            verb.class,
+            &[],
+            verb.shows,
+            Err(too_late(Duration::from_secs(wall_s))),
+            started,
+            wall_s,
+            globals.format(terminal),
+        );
+        let reply = deliver(
+            globals.out_receipt.as_deref(),
+            &args,
+            terminal,
+            &record,
+            reply,
+        );
+        sources::remove_copies();
+        std::process::exit(print(&reply).into());
+    });
+    // Without a thread the limit is still checked when the verb returns.
+    watching.ok().map(|_| running)
+}
+
+/// How the refusal of a run that reached its wall limit starts.
+const TOO_LATE: &str = "the run took longer than its limit";
+
+fn too_late(wall: Duration) -> Refused {
+    Refused::resource(
+        "FCHEM-WK-BUDGET",
+        format!("{TOO_LATE} of {} s", wall.as_secs_f64()),
+        "Raise --budget-wall-s, or give a smaller problem.",
+    )
+}
+
+/// Save the record if a file was named, and return what to print.
+fn deliver(
+    path: Option<&Path>,
+    args: &[String],
+    terminal: bool,
+    record: &str,
+    reply: Reply,
+) -> Reply {
+    match path.map(|path| (path, save(path, record))) {
+        Some((path, Err(e))) => refuse(
+            args,
+            terminal,
+            Refused::usage(
+                format!("the result was not saved to {}: {e}", path.display()),
+                "Name a new file in a directory you can write to. Existing files are never replaced.",
+            ),
+        ),
+        _ => reply,
+    }
 }
 
 /// A refusal before any verb ran.
@@ -204,7 +314,7 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
         args,
         &[],
         None,
-        &digest(&["none"], args, &[], &[]),
+        &digest(&["none"], args, &[], &[], None),
         None,
         &NO_VERB,
         ClaimClass::NoClaim,
@@ -220,6 +330,11 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
 
 /// Run one command line.
 pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
+    run_with(args, stdin, terminal, &|| {})
+}
+
+/// `claim` is called before the result is saved. It does not return if the refusal of the wall limit is already on its way.
+fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn Fn()) -> Reply {
     let started = Instant::now();
     let globals = match globals(args) {
         Ok(globals) => globals,
@@ -268,27 +383,84 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
     if globals.schema {
         return plain(robot::schema(verb));
     }
-    let format = globals.format.unwrap_or(if terminal {
-        Format::Table
-    } else {
-        Format::Json
-    });
+    let format = globals.format(terminal);
+    let (record, reply) = answer(
+        args, &globals, verb, verb_args, stdin, format, started, false,
+    );
+    claim();
+    deliver(
+        globals.out_receipt.as_deref(),
+        args,
+        terminal,
+        &record,
+        reply,
+    )
+}
+
+/// The record that the command line `rest` gives now, for a verb that already runs inside [`bounded`].
+///
+/// Standard input counts as empty.
+fn answer_within(rest: &[String]) -> Result<String, Refused> {
+    let started = Instant::now();
+    let (verb, verb_args) = find(rest).map_err(|group| not_a_verb(rest, &group))?;
+    let (globals, stdin) = (Globals::default(), &mut std::io::empty());
+    let answered = answer(
+        rest,
+        &globals,
+        verb,
+        verb_args,
+        stdin,
+        Format::Json,
+        started,
+        true,
+    );
+    Ok(answered.0)
+}
+
+/// Run one verb, and return its JSON record and what to print. `inside`: this is already within [`bounded`].
+#[allow(clippy::too_many_arguments)]
+fn answer(
+    args: &[String],
+    globals: &Globals,
+    verb: &Verb,
+    verb_args: &[String],
+    stdin: &mut dyn Read,
+    format: Format,
+    started: Instant,
+    inside: bool,
+) -> (String, Reply) {
+    let wall_s = globals.wall_s.unwrap_or(verb.wall_s());
     // A last `--help` asks for the help of the verb, whatever stands before it, `--` included. No verb takes such a value.
     let help_only = matches!(verb_args, [.., last] if matches!(last.as_str(), "--help" | "-h"));
     let [mut inputs, mut canonical] = [String::new(), String::new()];
     let outcome = if help_only {
-        inputs = digest(verb.path, verb_args, &[], &[]);
+        inputs = digest(verb.path, verb_args, &[], &[], None);
         Ok(verb_help(verb))
     } else {
-        read_inputs(verb, verb_args, stdin).and_then(|([given, sorted], text)| {
-            (inputs, canonical) = (given, sorted);
-            let wall = Duration::from_secs(globals.wall_s);
-            bounded(wall, &inputs, || (verb.run)(verb_args, text.as_deref()))
+        Sources::read(verb, verb_args, stdin).and_then(|sources| {
+            let files = sources.parts(verb_args);
+            let sorted = digest(
+                verb.path,
+                verb_args,
+                &files,
+                verb.stamp.unordered,
+                verb.set_from(),
+            );
+            inputs = digest(verb.path, verb_args, &files, &[], None);
+            canonical = sources.with_corpus(&sorted, &verb.stamp);
+            let wall = Duration::from_secs(wall_s);
+            let work = || (verb.run)(verb_args, &sources);
+            let outcome = if inside {
+                work()
+            } else {
+                bounded(wall, started.elapsed(), &inputs, work)
+            };
+            sources.as_given(outcome)
         })
     };
     if inputs.is_empty() {
         // An input could not be read, so only the arguments identify the run.
-        inputs = digest(verb.path, verb_args, &[], &[]);
+        inputs = digest(verb.path, verb_args, &[], &[], None);
     }
     let residuals = match (&outcome, verb.residuals) {
         (Ok(payload), Some(compute)) if !help_only => Value::parse(payload)
@@ -318,7 +490,7 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
     } else {
         verb.class
     };
-    let (record, reply) = finish(
+    finish(
         args,
         verb.path,
         globals.seed,
@@ -330,23 +502,9 @@ pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
         if help_only { &[] } else { verb.shows },
         outcome,
         started,
-        globals.wall_s,
+        wall_s,
         format,
-    );
-    match globals.out_receipt {
-        Some(path) => match save(&path, &record) {
-            Ok(()) => reply,
-            Err(e) => refuse(
-                args,
-                terminal,
-                Refused::usage(
-                    format!("the result was not saved to {}: {e}", path.display()),
-                    "Name a new file in a directory you can write to. Existing files are never replaced.",
-                ),
-            ),
-        },
-        None => reply,
-    }
+    )
 }
 
 /// Build the envelope and print it. Returns the JSON record too.
@@ -493,162 +651,32 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// The positions of the verb's file arguments that are present.
-fn file_positions(verb: &Verb, args: &[String]) -> Vec<usize> {
-    let mut at: Vec<usize> = verb
-        .files
-        .iter()
-        .flat_map(|file| match *file {
-            FileArg::At(i) => vec![i],
-            FileArg::Receipt(i) => match args.get(i) {
-                Some(arg) if arg.ends_with(".json") => vec![i],
-                _ => vec![],
-            },
-            FileArg::After(flag, n) => args
-                .iter()
-                .enumerate()
-                .filter(|(_, arg)| *arg == flag)
-                .map(|(i, _)| i + n)
-                .collect(),
-        })
-        .filter(|&i| i < args.len() && !args[i].starts_with("--"))
-        .collect();
-    at.sort_unstable();
-    at.dedup();
-    at
-}
-
-/// Read what the verb will read: the digests of its arguments and files, as given and in canonical order, and the text
-/// of standard input if used.
-fn read_inputs(
-    verb: &Verb,
+/// The positions of the arguments, with each `unordered` option and its values moved to the end and sorted. So is each
+/// argument from position `set` on. A file sorts by its content, anything else by its text. Two command lines that differ
+/// only in the order of those give the same sequence.
+fn canonical_order(
     args: &[String],
-    stdin: &mut dyn Read,
-) -> Result<([String; 2], Option<String>), Refused> {
-    let mut contents: Vec<(usize, Vec<u8>)> = Vec::new();
-    let mut piped = None;
-    for at in file_positions(verb, args) {
-        let path = &args[at];
-        let bytes = if path == "-" {
-            if !verb.stdin {
-                return Err(Refused::usage(
-                    format!(
-                        "`fchem {}` does not read standard input",
-                        verb.path.join(" ")
-                    ),
-                    "Save the input to a file and pass its path, so the result can record what it read.",
-                ));
-            }
-            if piped.is_some() {
-                return Err(Refused::usage(
-                    "only one input can be standard input",
-                    "Pass the other as a file.",
-                ));
-            }
-            let bytes = read_some(stdin).map_err(|e| {
-                Refused::usage(
-                    format!("cannot read standard input: {e}"),
-                    "Pipe a file in.",
-                )
-            })?;
-            let text = String::from_utf8(bytes.clone()).map_err(|_| {
-                Refused::usage("standard input is not valid UTF-8", "Pipe in a UTF-8 file.")
-            })?;
-            piped = Some(text);
-            bytes
-        } else {
-            let unreadable = |why: String| {
-                Refused::usage(format!("cannot read {path}: {why}"), "Check the path.")
-            };
-            let meta = std::fs::metadata(path).map_err(|e| unreadable(e.to_string()))?;
-            if !meta.is_file() {
-                // A pipe can be read once, and the digest and the command each need the bytes.
-                return Err(unreadable("it is not a regular file".to_owned()));
-            }
-            std::fs::File::open(path)
-                .and_then(|mut file| read_some(&mut file))
-                .map_err(|e| unreadable(e.to_string()))?
-        };
-        contents.push((at, bytes));
-    }
-    let digests = [&[][..], verb.stamp.unordered]
-        .map(|unordered| digest(verb.path, args, &contents, unordered));
-    let [given, mut sorted] = digests;
-    if !verb.stamp.reads.is_empty() {
-        sorted = with_corpus(&sorted, args, &verb.stamp);
-    }
-    Ok(([given, sorted], piped))
-}
-
-fn read_some(reader: &mut dyn Read) -> std::io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    reader.take(MAX_INPUT_BYTES + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_INPUT_BYTES {
-        return Err(std::io::Error::other("it is larger than 16 MiB"));
-    }
-    Ok(bytes)
-}
-
-/// A digest of `inputs`, of the files that the stamp `reads` under `--root` or under the working directory, and of the
-/// verb's surroundings.
-///
-/// What cannot be read counts as unreadable. The verb itself then refuses, or says what is missing.
-fn with_corpus(inputs: &str, args: &[String], stamp: &Stamp) -> String {
-    fn add(whole: &mut Vec<u8>, path: &Path, name: &str, which: Which) {
-        let mut part = |kind: u8, bytes: &[u8]| {
-            whole.push(kind);
-            whole.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
-            whole.extend_from_slice(bytes);
-        };
-        part(b'n', name.as_bytes());
-        if let Ok(entries) = std::fs::read_dir(path) {
-            let mut names: Vec<String> = entries
-                .flatten()
-                .map(|entry| (entry.file_name(), entry.path().is_dir()))
-                .map(|(name, folder)| (name.to_string_lossy().into_owned(), folder))
-                .filter(|(name, folder)| which.takes(name, *folder))
-                .map(|(name, _)| name)
-                .collect();
-            names.sort();
-            part(b'd', &(names.len() as u64).to_le_bytes());
-            for child in names {
-                add(whole, &path.join(&child), &child, which);
-            }
-        } else {
-            match std::fs::read(path) {
-                Ok(bytes) => part(b'f', &bytes),
-                Err(_) => part(b'x', &[]),
-            }
-        }
-    }
-    let root = args.windows(2).find(|pair| pair[0] == "--root");
-    let root = Path::new(root.map_or(".", |pair| &pair[1]));
-    let mut whole = inputs.as_bytes().to_vec();
-    for (name, which) in stamp.reads {
-        add(&mut whole, &root.join(name), name, *which);
-    }
-    if let Some(surroundings) = stamp.surroundings {
-        whole.extend_from_slice(surroundings().as_bytes());
-    }
-    format!("b3:{}", document_hash(&whole).to_hex())
-}
-
-/// The positions of the arguments, with each `unordered` option and its values moved to the end and sorted by text. Two
-/// command lines that differ only in the order of those options give the same sequence of arguments.
-fn canonical_order(args: &[String], unordered: &[(&str, usize)]) -> Vec<usize> {
+    files: &[Part<'_>],
+    unordered: &[(&str, usize)],
+    set: Option<usize>,
+) -> Vec<usize> {
     let (mut fixed, mut options) = (Vec::new(), Vec::new());
     let mut at = 0;
     while at < args.len() {
         let taken = unordered.iter().find(|(flag, _)| *flag == args[at]);
         let end = taken.map_or(at + 1, |(_, values)| (at + 1 + values).min(args.len()));
-        if taken.is_some() {
+        if taken.is_some() || set.is_some_and(|set| at >= set) {
             options.push(at..end);
         } else {
             fixed.push(at);
         }
         at = end;
     }
-    options.sort_by(|a, b| args[a.clone()].cmp(&args[b.clone()]));
+    let bytes = |at: usize| match files.iter().find(|(i, _)| *i == at) {
+        Some((_, content)) => *content,
+        None => args[at].as_bytes(),
+    };
+    options.sort_by(|a, b| a.clone().map(bytes).cmp(b.clone().map(bytes)));
     fixed
         .into_iter()
         .chain(options.into_iter().flatten())
@@ -656,12 +684,13 @@ fn canonical_order(args: &[String], unordered: &[(&str, usize)]) -> Vec<usize> {
 }
 
 /// BLAKE3 over the verb, its arguments and its files. A file counts by content, not by path. The order of `unordered`
-/// options does not count.
+/// options and of the files from position `set` on does not count.
 fn digest(
     verb: &[&str],
     args: &[String],
-    files: &[(usize, Vec<u8>)],
+    files: &[Part<'_>],
     unordered: &[(&str, usize)],
+    set: Option<usize>,
 ) -> String {
     let mut whole = Vec::new();
     let mut part = |kind: u8, bytes: &[u8]| {
@@ -673,7 +702,7 @@ fn digest(
     for word in verb {
         part(b'v', word.as_bytes());
     }
-    for at in canonical_order(args, unordered) {
+    for at in canonical_order(args, files, unordered, set) {
         match files.iter().find(|(i, _)| *i == at) {
             Some((_, bytes)) => part(b'f', bytes),
             None => part(b'a', args[at].as_bytes()),
@@ -684,10 +713,22 @@ fn digest(
 
 /// Run `work` inside the runtime's bounded region (contract §1), as the run that `inputs` identifies.
 ///
-/// The commands do not poll for cancellation, so the wall limit is checked when they return: a late result is
-/// refused, not interrupted.
-pub fn bounded(wall: Duration, inputs: &str, work: impl FnOnce() -> Outcome) -> Outcome {
-    let limits = Limits { wall, ..RULE_1_1 };
+/// The commands do not poll for cancellation, so the wall limit is checked here when they return. `watch` ends the
+/// program if they do not. The time `spent` on reading the inputs counts towards the limit.
+pub fn bounded(
+    wall: Duration,
+    spent: Duration,
+    inputs: &str,
+    work: impl FnOnce() -> Outcome,
+) -> Outcome {
+    let left = wall.saturating_sub(spent);
+    if left.is_zero() {
+        return Err(too_late(wall));
+    }
+    let limits = Limits {
+        wall: left,
+        ..RULE_1_1
+    };
     let lineage = LineageId(document_hash(inputs));
     let outcome = enter(
         RuntimeConfig::with_profile(RuntimeProfile::m0("fchem-cli", 1)),
@@ -701,14 +742,7 @@ pub fn bounded(wall: Duration, inputs: &str, work: impl FnOnce() -> Outcome) -> 
         },
     );
     if outcome.is_cancelled() {
-        return Err(Refused::resource(
-            "FCHEM-WK-BUDGET",
-            format!(
-                "the run took longer than its limit of {} s",
-                wall.as_secs_f64()
-            ),
-            "Raise --budget-wall-s, or give a smaller problem.",
-        ));
+        return Err(too_late(wall));
     }
     outcome
         .into_result()

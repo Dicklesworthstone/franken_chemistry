@@ -1,0 +1,455 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/tack-trace.schema.json",
+ "title": "fchem tack trace",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": [
+    "tack",
+    "trace"
+   ]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-GYM-THRESHOLD-UNSET",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-EXTRACT-UNDEFINED",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": [
+       "schema"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "observable",
+       "max_stress",
+       "work",
+       "with_calibration",
+       "exact",
+       "extraction",
+       "product_verdict",
+       "product_verdict_because",
+       "origin",
+       "specimen",
+       "checkpoint",
+       "trace_source",
+       "probe_site",
+       "exposure_protocol",
+       "failure_mode",
+       "residue",
+       "baseline_source",
+       "original_area_m2",
+       "area_source",
+       "samples",
+       "method",
+       "document",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.tack-trace.v1"
+       },
+       "observable": {
+        "type": "string"
+       },
+       "max_stress": {
+        "description": "rounded down to six decimals",
+        "type": "object",
+        "required": [
+         "value",
+         "unit"
+        ],
+        "properties": {
+         "value": {
+          "type": "number"
+         },
+         "unit": {
+          "enum": [
+           "Pa",
+           "J/m2"
+          ]
+         }
+        },
+        "additionalProperties": false
+       },
+       "work": {
+        "description": "rounded down to six decimals. Bounds, rounded outward, if the exact work does not fit in one fraction",
+        "anyOf": [
+         {
+          "type": "object",
+          "required": [
+           "value",
+           "unit"
+          ],
+          "properties": {
+           "value": {
+            "type": "number"
+           },
+           "unit": {
+            "enum": [
+             "Pa",
+             "J/m2"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number"
+           },
+           "hi": {
+            "type": "number"
+           },
+           "unit": {
+            "enum": [
+             "Pa",
+             "J/m2"
+            ]
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "with_calibration": {
+        "description": "null if the document states no calibration bounds",
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "max_stress",
+         "work",
+         "source",
+         "baseline_offset_n",
+         "force_gain",
+         "separation_gain",
+         "original_area_m2"
+        ],
+        "properties": {
+         "max_stress": {
+          "description": "rounded outward to six decimals",
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number"
+           },
+           "hi": {
+            "type": "number"
+           },
+           "unit": {
+            "enum": [
+             "Pa",
+             "J/m2"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "work": {
+          "description": "rounded outward to six decimals",
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number"
+           },
+           "hi": {
+            "type": "number"
+           },
+           "unit": {
+            "enum": [
+             "Pa",
+             "J/m2"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "source": {
+          "type": "string"
+         },
+         "baseline_offset_n": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "force_gain": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "separation_gain": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "original_area_m2": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "additionalProperties": false
+       },
+       "exact": {
+        "description": "the same values as fractions",
+        "type": "object",
+        "required": [
+         "max_stress_pa",
+         "work_j_m2",
+         "with_calibration"
+        ],
+        "properties": {
+         "max_stress_pa": {
+          "type": "string"
+         },
+         "work_j_m2": {
+          "description": "null if the exact work does not fit in one fraction",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "with_calibration": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "required": [
+           "max_stress_pa",
+           "work_j_m2"
+          ],
+          "properties": {
+           "max_stress_pa": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2
+           },
+           "work_j_m2": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2
+           }
+          },
+          "additionalProperties": false
+         }
+        },
+        "additionalProperties": false
+       },
+       "extraction": {
+        "type": "string"
+       },
+       "product_verdict": {
+        "const": "Indeterminate"
+       },
+       "product_verdict_because": {
+        "type": "string"
+       },
+       "origin": {
+        "enum": [
+         "declared-measurement",
+         "synthetic-control"
+        ]
+       },
+       "specimen": {
+        "type": "string"
+       },
+       "checkpoint": {
+        "type": "string"
+       },
+       "trace_source": {
+        "type": "string"
+       },
+       "probe_site": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "exposure_protocol": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "failure_mode": {
+        "type": "string"
+       },
+       "residue": {
+        "type": "string"
+       },
+       "baseline_source": {
+        "type": "string"
+       },
+       "original_area_m2": {
+        "type": "string"
+       },
+       "area_source": {
+        "type": "string"
+       },
+       "samples": {
+        "type": "integer"
+       },
+       "method": {
+        "type": "object",
+        "required": [
+         "probe_material",
+         "probe_geometry",
+         "probe_surface_finish",
+         "contact_time_s",
+         "contact_pressure_pa",
+         "debond_rate_m_s",
+         "temperature_k",
+         "relative_humidity",
+         "film_thickness_m",
+         "substrate",
+         "contamination"
+        ],
+        "properties": {
+         "probe_material": {
+          "type": "string"
+         },
+         "probe_geometry": {
+          "type": "string"
+         },
+         "probe_surface_finish": {
+          "type": "string"
+         },
+         "contact_time_s": {
+          "type": "string"
+         },
+         "contact_pressure_pa": {
+          "type": "string"
+         },
+         "debond_rate_m_s": {
+          "type": "string"
+         },
+         "temperature_k": {
+          "type": "string"
+         },
+         "relative_humidity": {
+          "type": "string"
+         },
+         "film_thickness_m": {
+          "type": "string"
+         },
+         "substrate": {
+          "type": "string"
+         },
+         "contamination": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       "document": {
+        "type": "object",
+        "required": [
+         "file",
+         "blake3"
+        ],
+        "properties": {
+         "file": {
+          "type": "string"
+         },
+         "blake3": {
+          "type": "string",
+          "pattern": "^b3:[0-9a-f]{64}$"
+         }
+        },
+        "additionalProperties": false
+       },
+       "limitations": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

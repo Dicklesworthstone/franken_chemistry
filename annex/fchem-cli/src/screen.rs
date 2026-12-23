@@ -8,6 +8,7 @@ use fchem_rung_meso::melting_neighbour::{Chain, Estimate, Family, RULE, Record, 
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 
 pub(crate) const USAGE: &str = "fchem screen melting STRUCTURE --reference STRUCTURE=KELVIN [--reference STRUCTURE=KELVIN ...] [--exploratory]";
 
@@ -121,7 +122,7 @@ fn record(rule: &Rule, estimate: &Estimate, given: &[(Chain, Rational)]) -> Outc
 }
 
 /// Read `acid:14` or any SMILES of the same molecule.
-fn structure(text: &str) -> Result<Chain, Refused> {
+pub(crate) fn structure(text: &str) -> Result<Chain, Refused> {
     if text
         .split_once(':')
         .is_some_and(|(family, _)| Family::named(family).is_some())
@@ -142,7 +143,7 @@ fn structure(text: &str) -> Result<Chain, Refused> {
 }
 
 /// Estimate one melting temperature. One or two references are used as given. From more, the rule picks two.
-pub(crate) fn melting(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn melting(args: &[String], _sources: &Sources) -> Outcome {
     let wrong = |what: String| Refused::usage(what, format!("Usage: {USAGE}"));
     let mut target = None;
     let mut given: Vec<(Chain, Rational)> = Vec::new();

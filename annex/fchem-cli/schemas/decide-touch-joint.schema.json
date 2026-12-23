@@ -1,0 +1,461 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/decide-touch-joint.schema.json",
+ "title": "fchem decide touch joint",
+ "type": "object",
+ "properties": {"command": {"const": ["decide", "touch", "joint"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-GYM-REPLAY-DIFFERS", "FCHEM-GYM-REPLAY-INCOMPLETE", "FCHEM-GYM-THRESHOLD-UNSET",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-PROT-SUPERCOOL-UNMODELLED",
+       "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-SOURCE-UNRESOLVED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {
+      "type": "object",
+      "required": ["schema", "needs", "screen", "record_blake3"],
+      "properties": {
+       "schema": {"const": "fchem.decide-touch-joint-needs.v1"},
+       "needs": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["about", "what", "why", "measure", "cannot_be_measured"],
+         "properties": {
+          "about": {"type": "string"},
+          "what": {"type": "string"},
+          "why": {"type": "string"},
+          "measure": {"type": "string"},
+          "cannot_be_measured": {
+           "description": "the reason that the record gives",
+           "type": ["string", "null"]
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "screen": {
+        "type": ["object", "null"],
+        "required": [
+         "structure", "tm_K", "used", "exploratory", "if_references_are_off_K", "worst_past_error_K",
+         "references", "command_line", "result_blake3", "rule_blake3", "limitations"
+        ],
+        "properties": {
+         "structure": {"type": "string"},
+         "tm_K": {"type": "number"},
+         "used": {
+          "description": "whether an answer below rests on it",
+          "type": "boolean"
+         },
+         "exploratory": {"type": "boolean"},
+         "if_references_are_off_K": {
+          "type": "object",
+          "required": ["lo", "hi"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"}
+          },
+          "additionalProperties": false
+         },
+         "worst_past_error_K": {"description": "not a bound", "type": "number"},
+         "references": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["structure", "tm_K"],
+           "properties": {
+            "structure": {"type": "string"},
+            "tm_K": {"type": "string"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "command_line": {"type": "array", "items": {"type": "string"}},
+         "result_blake3": {"description": "of the saved file", "type": "string"},
+         "rule_blake3": {"type": "string"},
+         "limitations": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+       },
+       "record_blake3": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "requirement", "verdict", "product_verdict", "product_verdict_because", "margins", "next",
+       "duties", "alternatives", "settled_by", "opposed", "not_told_apart", "inputs", "lots", "witnesses",
+       "search", "screen", "record_blake3", "source", "assumptions", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.decide-touch-joint.v1"},
+       "requirement": {"type": "string"},
+       "verdict": {
+        "description": "of the model, over all states in the ranges of the record",
+        "enum": ["Satisfied", "Violated", "Indeterminate"]
+       },
+       "product_verdict": {"const": "Indeterminate"},
+       "product_verdict_because": {"type": "string"},
+       "margins": {
+        "description": "each duty alone. A positive margin meets it",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "alternative", "duty", "verdict", "at_center", "center", "lo", "hi", "units", "allowance", "exact_lo",
+          "exact_hi"
+         ],
+         "properties": {
+          "alternative": {
+           "description": "a name from the record, or null for the record as it stands",
+           "type": ["string", "null"]
+          },
+          "duty": {"type": "string"},
+          "verdict": {
+           "enum": [
+            "Satisfied", "Violated", "Indeterminate"
+           ]
+          },
+          "at_center": {"type": "string"},
+          "center": {"type": "number"},
+          "lo": {"type": "number"},
+          "hi": {"type": "number"},
+          "units": {"type": "string"},
+          "allowance": {"type": "number"},
+          "exact_lo": {"type": "string"},
+          "exact_hi": {"type": "string"}
+         },
+         "additionalProperties": false
+        }
+       },
+       "next": {"type": "string"},
+       "duties": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "duty", "asks", "seconds", "starts", "counts", "target", "target_source", "observed_not_used"
+         ],
+         "properties": {
+          "duty": {"type": "string"},
+          "asks": {"type": "string"},
+          "seconds": {"type": "integer"},
+          "starts": {"type": "string"},
+          "counts": {"type": "string"},
+          "target": {"type": ["number", "null"]},
+          "target_source": {"type": ["string", "null"]},
+          "observed_not_used": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "share", "value", "source"
+            ],
+            "properties": {
+             "share": {
+              "type": "string"
+             },
+             "value": {
+              "type": "number"
+             },
+             "source": {
+              "type": "string"
+             }
+            },
+            "additionalProperties": false
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "alternatives": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["alternative", "verdict", "source"],
+         "properties": {
+          "alternative": {"type": "string"},
+          "verdict": {
+           "enum": [
+            "Satisfied", "Violated", "Indeterminate"
+           ]
+          },
+          "source": {"type": ["string", "null"]}
+         },
+         "additionalProperties": false
+        }
+       },
+       "settled_by": {
+        "description": "what settles an open verdict. The members of one row are needed together",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["alternative", "by", "together"],
+         "properties": {
+          "alternative": {
+           "description": "a name from the record, or null for the record as it stands",
+           "type": ["string", "null"]
+          },
+          "by": {"enum": ["better values", "planned measurements"]},
+          "together": {
+           "type": "array",
+           "items": {"type": "string"}
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "opposed": {
+        "description": "alternatives with opposite verdicts",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["one", "other"],
+         "properties": {"one": {"type": "string"}, "other": {"type": "string"}},
+         "additionalProperties": false
+        }
+       },
+       "not_told_apart": {
+        "description": "those that the planned measurements leave open",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["one", "other"],
+         "properties": {
+          "one": {"type": "string"},
+          "other": {"type": "string"}
+         },
+         "additionalProperties": false
+        }
+       },
+       "inputs": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "alternative", "role", "lot", "property", "basis", "value", "half_width", "unit", "from", "exact",
+          "errors"
+         ],
+         "properties": {
+          "alternative": {
+           "description": "a name from the record, or null for the record as it stands",
+           "type": ["string", "null"]
+          },
+          "role": {"type": "string"},
+          "lot": {"type": "string"},
+          "property": {"type": "string"},
+          "basis": {"type": "string"},
+          "value": {"type": "number"},
+          "half_width": {"type": "number"},
+          "unit": {"type": "string"},
+          "from": {"type": "array", "items": {"type": "string"}},
+          "exact": {"type": "string"},
+          "errors": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "from", "half_width", "means", "source", "shared"
+            ],
+            "properties": {
+             "from": {
+              "type": "string"
+             },
+             "half_width": {
+              "type": [
+               "number", "null"
+              ]
+             },
+             "means": {
+              "type": "string"
+             },
+             "source": {
+              "type": "string"
+             },
+             "shared": {
+              "type": [
+               "string", "null"
+              ]
+             }
+            },
+            "additionalProperties": false
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "lots": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "role", "lot", "material", "structure", "label", "samples", "preparation"
+         ],
+         "properties": {
+          "role": {"type": "string"},
+          "lot": {"type": "string"},
+          "material": {"type": "string"},
+          "structure": {"type": ["string", "null"]},
+          "label": {"type": "string"},
+          "samples": {"type": "array", "items": {"type": "string"}},
+          "preparation": {"type": "string"}
+         },
+         "additionalProperties": false
+        }
+       },
+       "witnesses": {
+        "description": "one state for each outcome that was found",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "alternative", "shows", "melting_C", "fusion_J_g", "freezing_C", "reference_melting_C",
+          "reference_fusion_J_g", "margins"
+         ],
+         "properties": {
+          "alternative": {
+           "description": "a name from the record, or null for the record as it stands",
+           "type": ["string", "null"]
+          },
+          "shows": {"enum": ["holds", "fails", "unclear"]},
+          "melting_C": {"type": "string"},
+          "fusion_J_g": {"type": "string"},
+          "freezing_C": {"type": ["string", "null"]},
+          "reference_melting_C": {"type": ["string", "null"]},
+          "reference_fusion_J_g": {"type": ["string", "null"]},
+          "margins": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": ["duty", "lo", "hi"],
+            "properties": {
+             "duty": {
+              "type": "string"
+             },
+             "lo": {
+              "type": "number"
+             },
+             "hi": {
+              "type": "number"
+             }
+            },
+            "additionalProperties": false
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "search": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["alternative", "boxes", "open"],
+         "properties": {
+          "alternative": {
+           "description": "a name from the record, or null for the record as it stands",
+           "type": ["string", "null"]
+          },
+          "boxes": {"type": "integer"},
+          "open": {"type": "integer"}
+         },
+         "additionalProperties": false
+        }
+       },
+       "screen": {
+        "type": ["object", "null"],
+        "required": [
+         "structure", "tm_K", "used", "exploratory", "if_references_are_off_K", "worst_past_error_K",
+         "references", "command_line", "result_blake3", "rule_blake3", "limitations"
+        ],
+        "properties": {
+         "structure": {"type": "string"},
+         "tm_K": {"type": "number"},
+         "used": {
+          "description": "whether an answer below rests on it",
+          "type": "boolean"
+         },
+         "exploratory": {"type": "boolean"},
+         "if_references_are_off_K": {
+          "type": "object",
+          "required": ["lo", "hi"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"}
+          },
+          "additionalProperties": false
+         },
+         "worst_past_error_K": {"description": "not a bound", "type": "number"},
+         "references": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["structure", "tm_K"],
+           "properties": {
+            "structure": {"type": "string"},
+            "tm_K": {"type": "string"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "command_line": {"type": "array", "items": {"type": "string"}},
+         "result_blake3": {"description": "of the saved file", "type": "string"},
+         "rule_blake3": {"type": "string"},
+         "limitations": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+       },
+       "record_blake3": {"description": "of what the record says, not of its bytes", "type": "string"},
+       "source": {
+        "type": "object",
+        "required": [
+         "grid", "grid_blake3", "scenario", "scenario_blake3", "computed_by", "model"
+        ],
+        "properties": {
+         "grid": {"type": "string"},
+         "grid_blake3": {"type": "string"},
+         "scenario": {"type": "string"},
+         "scenario_blake3": {"type": "string"},
+         "computed_by": {"type": "string"},
+         "model": {"type": "string"}
+        },
+        "additionalProperties": false
+       },
+       "assumptions": {"type": "array", "items": {"type": "string"}},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

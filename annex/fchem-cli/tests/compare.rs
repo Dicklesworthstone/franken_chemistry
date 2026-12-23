@@ -665,13 +665,13 @@ fn oracle(cases: &str) -> (bool, String) {
         .stderr(Stdio::piped())
         .spawn()
         .expect("these tests need python3");
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(cases.as_bytes())
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
+    let mut input = child.stdin.take().unwrap();
+    // A search with many complaints fills its output before it has read every case. If this waited until all cases were
+    // sent, neither side would go on. A search that gives up early takes no more cases, and says why.
+    let out = std::thread::scope(|scope| {
+        scope.spawn(move || input.write_all(cases.as_bytes()));
+        child.wait_with_output().unwrap()
+    });
     let said = [out.stdout, out.stderr].concat();
     (
         out.status.success(),

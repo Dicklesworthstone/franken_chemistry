@@ -1,0 +1,89 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/structure-inspect.schema.json",
+ "title": "fchem structure inspect",
+ "type": "object",
+ "properties": {"command": {"const": ["structure", "inspect"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-ISOTOPE-CONVENTION", "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-IO-SMARTS-UNSUPPORTED",
+       "FCHEM-IO-SMILES-STEREO-AMBIG", "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "canonical_smiles", "molecule", "formula", "charge", "molar_mass", "mass_basis", "groups",
+       "heavy_atoms", "separate_parts", "ring_sizes", "stereo_stated", "stereo_open", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.structure.v1"},
+       "canonical_smiles": {"type": "string"},
+       "molecule": {"type": "string", "pattern": "^fchem:molecule:[0-9a-f]{64}$"},
+       "formula": {"type": "string"},
+       "charge": {"type": "integer"},
+       "molar_mass": {
+         "type": "object",
+         "required": ["lo", "hi", "unit"],
+         "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+        },
+       "mass_basis": {"type": "string"},
+       "groups": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["group", "pattern", "count", "equivalent_mass", "recipe_field", "recipe_value"],
+         "properties": {
+          "group": {"type": "string"},
+          "pattern": {"type": "string"},
+          "count": {"type": "integer"},
+          "equivalent_mass": {
+         "type": ["object", "null"],
+         "required": ["lo", "hi", "unit"],
+         "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+        },
+          "recipe_field": {"type": ["string", "null"]},
+          "recipe_value": {
+         "type": ["object", "null"],
+         "required": ["lo", "hi", "unit"],
+         "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+        }
+         }
+        }
+       },
+       "heavy_atoms": {"type": "integer"},
+       "separate_parts": {"type": "integer"},
+       "ring_sizes": {"type": "array", "items": {"type": "integer"}},
+       "stereo_stated": {"type": "integer"},
+       "stereo_open": {"type": "integer"},
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

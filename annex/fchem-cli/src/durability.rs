@@ -17,6 +17,7 @@ use fchem_formulation::recipe::toml::{self, Value};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 
 const COATING_PLAN: &str =
     include_str!("../../../data/journeys/j-b-02-coating-refusal/protocols.toml");
@@ -127,16 +128,19 @@ fn plan(file: &str) -> Result<PlanDeclaration, String> {
 const USAGE: &str = "Run `fchem durability screen REQUIREMENT [--plan PLAN]`. data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req is a worked requirement.";
 
 /// Screen one requirement file.
-pub(crate) fn screen(args: &[String], stdin: Option<&str>) -> Outcome {
+pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
+    let option = |arg: &&String| arg.starts_with("--") && *arg != "--plan";
+    if let Some(unknown) = args.iter().find(option) {
+        return Err(Refused::usage(format!("unknown argument {unknown}"), USAGE));
+    }
     let (path, plan_path) = match args {
         [path] => (path, None),
         [path, flag, plan] if flag == "--plan" => (path, Some(plan)),
         _ => return Err(Refused::usage("expected one requirement file", USAGE)),
     };
-    let read = |path: &str| match stdin {
-        Some(text) if path == "-" => Ok(text.to_owned()),
-        _ => std::fs::read_to_string(path)
-            .map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), USAGE)),
+    let read = |path: &str| {
+        let text = sources.text(path).map(str::to_owned);
+        text.map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), USAGE))
     };
     let requirement = Requirement::parse(&read(path)?)
         .map_err(|e| Refused::usage(format!("{path}: {e}"), USAGE))?;

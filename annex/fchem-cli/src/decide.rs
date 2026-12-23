@@ -11,6 +11,7 @@ use fchem_rung_meso::decide_touch::{
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 
 pub(crate) const CONTACT_USAGE: &str = "fchem decide touch contact MELTING_C FUSION_J_G [--errors K J_G] [--reference-errors K J_G] [--seconds 60|1800|28800]";
 pub(crate) const RECHARGE_USAGE: &str = "fchem decide touch recharge MELTING_C FUSION_J_G [--errors K J_G] [--supercooling K] [--supercooling-error K] [--threshold 0.8|0.9|0.95]";
@@ -34,11 +35,11 @@ fn floor(value: Rational) -> Result<(i128, bool), Refused> {
     Ok((whole, Rational::integer(whole) != scaled))
 }
 
-fn down(value: Rational) -> Result<String, Refused> {
+pub(crate) fn down(value: Rational) -> Result<String, Refused> {
     Ok(millionths(floor(value)?.0))
 }
 
-fn up(value: Rational) -> Result<String, Refused> {
+pub(crate) fn up(value: Rational) -> Result<String, Refused> {
     let (whole, more) = floor(value)?;
     Ok(millionths(whole + i128::from(more)))
 }
@@ -49,7 +50,7 @@ fn thousandths(value: Rational) -> Result<String, Refused> {
     Ok(format!("{}.{:03}", whole / 1000, whole % 1000))
 }
 
-fn exact(value: Rational) -> String {
+pub(crate) fn exact(value: Rational) -> String {
     json::string(&value.to_string())
 }
 
@@ -233,7 +234,7 @@ fn record(question: &Question<'_>, foam: &Foam, decision: &Decision) -> Outcome 
 }
 
 /// Does the rival foam take up more heat than the study's reference foam?
-pub(crate) fn contact(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn contact(args: &[String], _sources: &Sources) -> Outcome {
     let known = [("--errors", 2), ("--reference-errors", 2), ("--seconds", 1)];
     let asked = Asked::read(args, &known, CONTACT_USAGE)?;
     let rival = asked.foam()?;
@@ -266,7 +267,7 @@ pub(crate) fn contact(args: &[String], _stdin: Option<&str>) -> Outcome {
 }
 
 /// Does the foam give back more than the target share of its fusion heat overnight?
-pub(crate) fn recharge(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn recharge(args: &[String], _sources: &Sources) -> Outcome {
     let known = [
         ("--errors", 2),
         ("--supercooling", 1),

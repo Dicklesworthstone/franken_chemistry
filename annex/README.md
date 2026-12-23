@@ -49,6 +49,29 @@ The readings alone cannot tell which gas escaped or how far the reaction went.
 The network model reports `Estimated`. The last command explains why the coating screen cannot predict
 service life. The [six-step transcript](fchem-cli/tests/first_session.jsonl) lists the expected fields.
 
+### Does a saved answer still hold?
+
+```bash
+fchem replay annex/fchem-cli/examples/results/propane-combustion.json
+```
+
+Save any answer with `--out-receipt FILE`. `fchem replay FILE` runs its command again and compares the two answers. It says
+which values changed. It refuses if an input file is not the one that the answer was computed from.
+
+### How much NCO or OH does a pure compound have?
+
+```bash
+fchem structure inspect 'O=C=NCCCCCCN=C=O'
+fchem structure inspect 'OCC(O)CO'
+fchem structure inspect 'OCCNCCO'
+fchem structure inspect 'CC(C)(c1ccc(OCC2CO2)cc1)c1ccc(OCC2CO2)cc1' --count 'C1OC1'
+```
+
+Hexamethylene diisocyanate has two isocyanate groups and 49.96% NCO. Glycerol has three hydroxyl groups and an OH number of
+1828 mg KOH/g. These are the numbers that a recipe file takes as `nco_pct` and `oh_number`. The amine group of
+diethanolamine also reacts with isocyanate, so it gets an `eq_weight` for all three groups, 35.05 g/eq. For a commercial lot
+use its certificate. The last command counts a group of your own, here the two epoxide rings of an epoxy resin at 170 g each.
+
 ### What can two neighbouring molecules tell us?
 
 Estimate the melting point of a straight-chain acid with 14 carbons, counting the acid carbon. The
@@ -97,6 +120,24 @@ These are `Estimated` comparisons for [one assumed slab model](../docs/delivery/
 The ranges include the largest interpolation discrepancies observed in model checks. The model's error
 against a real foam is unknown. Explore the same examples in the [offline chart](../docs/delivery/FW-73/decision.html).
 
+### Can one foam do both?
+
+A foam that melts at a lower temperature takes up more heat while you sit on it, and may not recharge overnight. This
+command asks for both at once. It reads a record of the two lots, their values and the errors:
+
+```bash
+fchem decide touch joint annex/fchem-cli/examples/inputs/duty/assumed-lots.toml
+```
+
+Every value in that example is invented. For them the answer is `Satisfied`: with any melting point, fusion heat and
+supercooling in the ranges, the foam takes up more heat than the reference and gives back more than 90% overnight. The
+product verdict stays `Indeterminate`, because nobody has set a limit for a product and no measurement has validated the
+model.
+
+Copy the file and enter your own values. If one is missing, the command names the measurement that you need. An estimate
+from `fchem screen melting`, saved with `--out-receipt`, can stand in for a melting point: add `--screen RESULT.json` and
+say in the record how far the lot may be from the pure crystal.
+
 ### Compare recipes and check a service-life request
 
 ```bash
@@ -133,6 +174,26 @@ Here 95 to 99% of the scarcer groups have reacted, equally far in both batches. 
 loose material and the second 0.01 to 0.92%, so the order is open again. From the same lots, the second keeps more. The
 answer is `Estimated`, for an ideal network without loops.
 
+### Read a tack test
+
+A coating that turns sticky shows it in a probe-tack test: a probe touches the film and is pulled off. The first command
+gives the peak stress and the work of one recorded pull-off. The second counts the specimens of a small panel that were
+above a limit, wet and after drying.
+
+```bash
+fchem tack trace annex/fchem-durability/examples/inputs/withdrawal.tack
+fchem tack panel annex/fchem-durability/examples/inputs/tack-panel/panel.exposure \
+  annex/fchem-durability/examples/inputs/tack-panel/a-wet.tack \
+  annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack \
+  annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack
+```
+
+The traces are made up. One of the two specimens was above the limit of 20 J/m² when wet. The second may have been: the
+force calibration leaves its work between 20 and 40 J/m², and nobody measured it dry. So the count is 1 to 2 of 2, and
+the result lists the visits that leave it open.
+
+The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
+
 ### Score a sealed forecast
 
 ```bash
@@ -150,6 +211,20 @@ line with every input, digest and derivation. `fchem VERB --help` shows a verb's
 
 Every result says `NoClaim`, `Estimated` or `Refused`, and `not admitted`. Nothing here is validated against a
 measurement. The [crate contract](fchem-cli/CONTRACT.md) lists what the staged build leaves out.
+
+## Build on a Mac
+
+If `cargo` on your Mac sends its builds to Linux workers through `rch`, the build command above gives you a program that
+does not run there. Use this one:
+
+```bash
+python3 planning/tools/fchem_mac.py
+```
+
+A worker compiles the current commit for Apple silicon, and your Mac links the program. The script then asks it every
+recorded question. It puts the program where the command above would, but only if every answer matches the one recorded
+on Linux, byte for byte. Changes that you have not committed are not included. The build takes about 12 minutes once a
+worker is free.
 
 ## Check the examples
 

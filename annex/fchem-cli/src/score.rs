@@ -19,6 +19,7 @@ use fchem_vv::gauntlet::toml::{self, Value as Toml};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json::{self, Value};
+use crate::sources::{Sources, unread};
 
 pub(crate) const USAGE: &str = "fchem score FORECAST.json OBSERVATIONS.toml SEAL.toml";
 
@@ -77,8 +78,8 @@ fn scoring(error: ScoreRefusal) -> Refused {
     }
 }
 
-fn read(path: &str) -> Result<String, Refused> {
-    std::fs::read_to_string(path).map_err(|e| malformed(path, e))
+fn read<'a>(path: &str, sources: &'a Sources) -> Result<&'a str, Refused> {
+    sources.text(path).map_err(|e| malformed(path, e))
 }
 
 fn blake3(text: &str) -> String {
@@ -248,8 +249,8 @@ impl Texts<'_> {
 }
 
 impl Seal {
-    fn read(path: &str) -> Result<Self, Refused> {
-        let document = toml::parse(&read(path)?).map_err(|e| malformed(path, e))?;
+    fn read(path: &str, sources: &Sources) -> Result<Self, Refused> {
+        let document = toml::parse(read(path, sources)?).map_err(|e| malformed(path, e))?;
         let root = Texts(path, &document.root);
         if root.text("schema")? != "fchem.fw78-forecast-seal.v1" {
             return Err(malformed(path, "it is not a forecast seal"));
@@ -324,19 +325,24 @@ struct Sealed<'a> {
 }
 
 impl<'a> Sealed<'a> {
-    /// Read the file of one row. Another sealed file under its name is refused like any other change.
+    /// Read the file of one row. The seal names it with its digest, so another file under its name is refused.
     fn read(path: &str, row: &'a Row) -> Result<Self, Refused> {
-        let text = read(path)?;
-        if blake3(&text) != row.blake3 {
-            return Err(preseal(format!(
+        let text = Sources::text_with_digest(Path::new(path), &row.blake3)
+            .map_err(|why| unread(path, &why, "Repair it, or name an intact copy."))?;
+        let text = text.ok_or_else(|| {
+            preseal(format!(
                 "{path} is not the file that the seal lists as {}",
                 row.file
-            )));
-        }
+            ))
+        })?;
+        Self::parse(path, &text, row)
+    }
+
+    fn parse(path: &str, text: &str, row: &'a Row) -> Result<Self, Refused> {
         let sealed = Self {
             row,
             path: path.to_owned(),
-            body: Value::parse(&text).map_err(|e| malformed(path, e))?,
+            body: Value::parse(text).map_err(|e| malformed(path, e))?,
         };
         if sealed.text("schema")? != "fchem.forecast-registration.v1" {
             return Err(malformed(path, "it is not a forecast registration"));
@@ -420,8 +426,13 @@ impl<'a> Forecast<'a> {
 /// Every forecast of the entry that the file at `path` predicts, by arm, and the arm of that file.
 ///
 /// All files of the lead are read, because only they say which entry they belong to.
-fn entry<'a>(path: &str, seal: &'a Seal) -> Result<(Vec<Forecast<'a>>, &'a str), Refused> {
-    let digest = blake3(&read(path)?);
+fn entry<'a>(
+    path: &str,
+    seal: &'a Seal,
+    sources: &Sources,
+) -> Result<(Vec<Forecast<'a>>, &'a str), Refused> {
+    let given = read(path, sources)?;
+    let digest = blake3(given);
     let asked = seal.rows.iter().find(|row| row.blake3 == digest);
     let asked = asked.ok_or_else(|| {
         preseal(format!(
@@ -434,13 +445,11 @@ fn entry<'a>(path: &str, seal: &'a Seal) -> Result<(Vec<Forecast<'a>>, &'a str),
             return Err(malformed(&row.file, "a seal names files without folders"));
         }
         let beside = Path::new(path).with_file_name(&row.file);
-        let own = std::ptr::eq(row, asked);
-        let place = if own {
-            path.into()
+        let sealed = if std::ptr::eq(row, asked) {
+            Sealed::parse(path, given, row)?
         } else {
-            beside.to_string_lossy()
+            Sealed::read(&beside.to_string_lossy(), row)?
         };
-        let sealed = Sealed::read(&place, row)?;
         if row.entry == asked.entry {
             forecasts.push(Forecast::new(sealed)?);
         }
@@ -537,8 +546,8 @@ struct Observations {
 }
 
 impl Observations {
-    fn read(path: &str) -> Result<Self, Refused> {
-        let document = toml::parse(&read(path)?).map_err(|e| malformed(path, e))?;
+    fn read(path: &str, sources: &Sources) -> Result<Self, Refused> {
+        let document = toml::parse(read(path, sources)?).map_err(|e| malformed(path, e))?;
         let root = Texts(path, &document.root);
         root.only(&[
             "schema",
@@ -642,7 +651,7 @@ fn tied(a: f64, b: f64) -> bool {
 }
 
 /// `score FORECAST OBSERVATIONS SEAL`.
-pub(crate) fn score(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
     let [body, observations, seal] = args else {
         return Err(Refused::usage(
             "score takes a forecast, its observations and the seal",
@@ -655,8 +664,8 @@ pub(crate) fn score(args: &[String], _stdin: Option<&str>) -> Outcome {
             format!("Usage: {USAGE}"),
         ));
     }
-    let seal = Seal::read(seal)?;
-    let (forecasts, asked_arm) = entry(body, &seal)?;
+    let seal = Seal::read(seal, sources)?;
+    let (forecasts, asked_arm) = entry(body, &seal, sources)?;
     let of_asked = |forecast: &&Forecast<'_>| forecast.arm() == asked_arm;
     let asked = forecasts.iter().find(of_asked).unwrap_or(&forecasts[0]);
     let quantity = |f: &Forecast<'_>| (f.method.clone(), f.unit.clone(), f.target_class.clone());
@@ -666,7 +675,7 @@ pub(crate) fn score(args: &[String], _stdin: Option<&str>) -> Outcome {
             other.sealed.row.file
         )));
     }
-    let seen = Observations::read(observations)?;
+    let seen = Observations::read(observations, sources)?;
     let same = [
         ("entry", &asked.sealed.row.entry, &seen.entry),
         ("method", &asked.method, &seen.method),

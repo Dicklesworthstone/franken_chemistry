@@ -337,3 +337,33 @@ gives a 1/4 cleavage fraction and the independent closed-form sol fraction
 1/27. At total cleavage 1/2, the conditional infinite network disappears. The
 CLI's `network-scission.ledger` supplies a balanced reacting-group example,
 using CHNO2 + H2O → NH2 + OH + CO2 with the explicit bond-population premise.
+
+## Sampled tack documents
+
+`tack_documents::Withdrawal::parse` reads one PROT-TACK-01 pull-off, and
+`tack_documents::panel::PanelDocuments` reads a schedule of visits with one such
+document for each visit, or a stated reason for its absence. Both take text that
+the caller already holds and open no file. `cli::probe_tack` and
+`cli::tack_panel` turn the answer into the JSON record; the examples
+`probe_tack` and `coating_crossing` call them.
+
+- A document holds at most 1 MiB and 16,384 samples. A schedule and its
+  withdrawals together hold at most 16 MiB, 4,096 visits and 256 inspections.
+  The commands stop reading one byte past a limit.
+- A repeated, unknown or missing field is refused and named. The five
+  calibration rows come together or not at all, and so do `probe_site` and
+  `exposure_protocol`. A trace in a panel must have its calibration.
+- `PanelDocuments` matches traces with visits by their acquisition reference, so
+  the order in which they are added changes nothing. Every trace must belong to
+  exactly one planned visit.
+- For `origin=declared-measurement` the trace itself must name its site and
+  exposure, and both must agree with the plan. A synthetic control may omit them.
+- `PanelAnswer::missing` lists the visits without a trace. Their specimens stay in
+  the count, as clear for the lower bound and as failed for the upper one.
+- Peak stress is in Pa and work in J/m². Only a value strictly above the
+  threshold is a failure.
+
+An answer describes the named specimens at the named inspections. It carries no
+grant, and it says nothing about finger tack, other methods or service life.
+`tests/tack_documents.rs` covers the limits, the sixteen corners of a calibration
+box, the order of the documents and every refusal above.

@@ -1,0 +1,2 @@
+{"args":["replay","--no-such-flag"],"claim_class":"Refused","blake3":"f41c14019f8cf30f85085675dbae331e9d5f66506a38e2dacbbc2cd019458700"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem replay RESULT.json","proposed":true,"what":"unknown option --no-such-flag"}}

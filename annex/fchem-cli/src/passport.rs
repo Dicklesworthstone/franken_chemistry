@@ -288,6 +288,32 @@ pub const TOUCH_RECHARGE: Stamp = Stamp {
     ..TOUCH_CONTACT
 };
 
+/// Contact and recharge of one foam. The lots and ranges come from a file.
+pub const TOUCH_JOINT: Stamp = Stamp {
+    blockers: &[
+        "ThresholdUnset{contact-and-recharge-targets}",
+        "NoCalibrationRecord{melting-slab}",
+    ],
+    promote: &[
+        Step::Owner("recharge-target", "OPEN-OWN-11"),
+        Step::Lab("PROT-TOUCH-02"),
+        Step::Lab("PROT-DSC-60"),
+    ],
+    unordered: &[("--screen", 1)],
+    ..TOUCH_RECHARGE
+};
+
+/// Numbers of recorded pull-offs, or counts of the inspected specimens. Nobody has set a limit for tack.
+pub const TACK: Stamp = Stamp {
+    domain: Domain::NotChecked,
+    blockers: &["ThresholdUnset{instrumental-tack-limit}"],
+    promote: &[
+        Step::Owner("instrumental-tack-limit", "OPEN-OWN-11"),
+        Step::Lab("PROT-TACK-01"),
+    ],
+    ..RECIPE
+};
+
 /// The score of a sealed forecast. The order of seal and data has no witness (UA-16).
 pub const SCORE: Stamp = Stamp {
     blockers: &["NoSealWitness{ua-16}"],

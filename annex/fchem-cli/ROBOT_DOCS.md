@@ -145,6 +145,59 @@ limitations
 The JSON output (--format json) has more detail, also on: certificate
 ```
 
+## `fchem structure inspect`
+
+Formula, molar mass and reactive groups of a SMILES, with the numbers of the pure compound for a recipe.
+
+```text
+fchem structure inspect SMILES [--count SMARTS ...]
+```
+
+- **Claim class:** `NoClaim`
+- **Regime:** graph bookkeeping under the aromaticity, hydrogen and pattern conventions of fchem-molgraph, and PU-CONV-1 for the numbers of a recipe
+- **Uncertainty:** the range of the standard atomic weights, carried through by exact interval arithmetic
+- **Reads:** its arguments only
+- **Payload:** `schema`, `canonical_smiles`, `molecule`, `formula`, `charge`, `molar_mass`, `mass_basis`, `groups`, `heavy_atoms`, `separate_parts`, `ring_sizes`, `stereo_stated`, `stereo_open`, `limitations`
+- **Refuses with:** `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-ISOTOPE-CONVENTION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-GRAPH-SIZE-CAP`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-IO-SMARTS-UNSUPPORTED`, `FCHEM-IO-SMILES-STEREO-AMBIG`, `FCHEM-IO-SMILES-SYNTAX`, `FCHEM-IO-SMILES-VALENCE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem structure inspect O=C=NCCCCCCN=C=O
+fchem structure inspect
+NoClaim | not admitted | annex:fchem
+
+Passport: declared nothing | form none | domain not-applicable | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}
+
+Regime: graph bookkeeping under the aromaticity, hydrogen and pattern conventions of fchem-molgraph, and PU-CONV-1 for the numbers of a recipe
+Uncertainty: the range of the standard atomic weights, carried through by exact interval arithmetic
+
+canonical_smiles  C(=NCCCCCCN=C=O)=O
+formula           C8H12N2O2
+charge            0
+molar_mass        168.1817 to 168.2043 g/mol
+mass_basis        standard atomic weights
+heavy_atoms       12
+separate_parts    1
+ring_sizes        none
+stereo_stated     0
+stereo_open       0
+
+groups
+  group       count  equivalent_mass          recipe_field  recipe_value                     pattern
+  isocyanate  2      84.0908 to 84.1022 g/eq  nco_pct       49.9595 to 49.9662 mass percent  [NX2]=[CX2]=[OX1]
+
+limitations
+  - This describes the structure as written. It does not say that a substance exists, is pure or is in a bottle.
+  - The numbers for a recipe are those of the pure compound. For a commercial lot use its certificate.
+  - Only the patterns shown are counted. Silanols, oximes, amidines, amino groups beside a C=N in a ring of five such as in 2-aminothiazole, anhydrides and ionised groups are not, although some of them react with isocyanate or base.
+  - An eq_weight is for isocyanate: each nitrogen that has hydrogen counts once. An epoxy resin uses every hydrogen on nitrogen, so its hydrogen equivalent weight is lower.
+  - Alcohols, phenols, thiols and amines react with isocyanate at very different rates.
+  - count is the number of different sets of atoms that match the pattern, so overlapping groups each count.
+  - stereo_open counts centers with four neighbours and C=C or C=N bonds that the structure leaves open. It does not see sulfoxides, phosphines and allenes, and in a cage it can count centers that have no other form.
+
+The JSON output (--format json) has more detail, also on: molecule, groups (part)
+```
+
 ## `fchem formulate pu`
 
 Isocyanate dose for a polyurethane recipe given on the command line.
@@ -1411,6 +1464,87 @@ limitations
 The JSON output (--format json) has more detail, also on: question, inputs, source
 ```
 
+## `fchem decide touch joint`
+
+Whether one foam meets contact and recharge together, or what to measure first.
+
+```text
+fchem decide touch joint [RECORD.toml|-] [--screen RESULT.json] [--product]
+```
+
+- **Claim class:** `Estimated`
+- **Regime:** the study's grid: 18 to 38 °C and 50 to 250 J/g for contact, freezing at 20 to 28 °C for recharge
+- **Uncertainty:** the error ranges in the record, with shared errors counted once; the error of the slab model is not included
+- **Reads:** the files you name, or standard input for one that you name `-`
+- **Payload:** `schema`, `requirement`, `verdict`, `product_verdict`, `product_verdict_because`, `margins`, `next`, `duties`, `alternatives`, `settled_by`, `opposed`, `not_told_apart`, `inputs`, `lots`, `witnesses`, `search`, `screen`, `record_blake3`, `source`, `assumptions`, `limitations`
+- **Payload of a refusal:** `schema`, `needs`, `screen`, `record_blake3`
+- **Refuses with:** `FCHEM-GYM-REPLAY-DIFFERS`, `FCHEM-GYM-REPLAY-INCOMPLETE`, `FCHEM-GYM-THRESHOLD-UNSET`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-SUPERCOOL-UNMODELLED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem decide touch joint annex/fchem-cli/examples/inputs/duty/assumed-lots.toml
+fchem decide touch joint
+Estimated | not admitted | annex:fchem
+
+Passport: declared Estimated | form Absolute | domain inside | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, ThresholdUnset{contact-and-recharge-targets}, NoCalibrationRecord{melting-slab}
+What would help: owner sets recharge-target (OPEN-OWN-11); lab.sheet PROT-TOUCH-02; lab.sheet PROT-DSC-60
+
+Regime: the study's grid: 18 to 38 °C and 50 to 250 J/g for contact, freezing at 20 to 28 °C for recharge
+Uncertainty: the error ranges in the record, with shared errors counted once; the error of the slab model is not included
+
+requirement              One and the same foam meets every duty, each from its own start.
+verdict                  Satisfied
+product_verdict          Indeterminate
+product_verdict_because  The verdict above is about one model and the ranges in the record. Whether a product is good enough stays open: no owner limit is set for the first touch, for longer contact or for recharge (OPEN-OWN-05, OPEN-OWN-11), nothing measured has validated the model, and repeated use was not asked.
+next                     Nothing inside the declared ranges changes this verdict. To test the model, measure the heat of contact and of recharge on both foams.
+alternatives             none
+settled_by               none
+not_told_apart           none
+
+margins
+  alternative  duty          verdict    at_center  center    lo        hi        units
+  not given    overnight     Satisfied  meets      0.100000  0.097000  0.103000  recharged fraction minus target
+  not given    sitting-down  Satisfied  rival      7.396574  5.305108  9.494733  rival minus reference, kJ/m2
+
+duties
+  duty          asks                                              seconds  starts                       counts                                                                          target     target_source
+  overnight     The rival gives back more than the target.        28800    all liquid at 34 °C          latent heat given back, as a share of the full capacity and not of what melted  0.900000   chosen for this example. No owner threshold is set (OPEN-OWN-11)
+  sitting-down  The rival takes up more heat than the reference.  1800     solid, then warmed to 22 °C  heat into the foam per skin area                                                not given  not given
+
+inputs
+  alternative  role       lot      property      basis     value       half_width  unit  from
+  not given    rival      new      melting       midpoint  27.000000   0.300000    degC  new-melting
+  not given    rival      new      fusion-heat   pcm       200.000000  10.000000   J/g   new-fusion
+  not given    rival      new      supercooling  midpoint  2.000000    0.500000    K     new-supercooling
+  not given    reference  current  melting       midpoint  25.690000   0.200000    degC  current-melting
+  not given    reference  current  fusion-heat   pcm       103.400000  2.000000    J/g   current-fusion
+
+lots
+  role       lot      material                     structure  label
+  reference  current  the PCM of the study         not given  SYNTHETIC-B
+  rival      new      a PCM that melts near 27 °C  not given  SYNTHETIC-A
+
+assumptions
+  - The heat and recharge values come from a slab model that was run for one assumed scenario.
+  - Both foams are built as in that scenario (assumed: both foams are taken to have the construction of the scenario).
+  - The melting of new is assumed (chosen for this example).
+  - The fusion-heat of new is assumed (chosen for this example).
+  - The supercooling of new is assumed (chosen for this example).
+  - The melting of current is assumed (the reference value of the scenario).
+  - The fusion-heat of current is assumed (the reference value of the scenario).
+
+limitations
+  - This is a model result for one assumed construction and scenario. The heat and recharge values are a table that a Python slab model computed. No Rust kernel did, and the error of that model is unknown and not included.
+  - Each margin is widened by its allowance, the largest error found when the table was checked against the same model on a finer grid. It was measured at those points and is not a bound.
+  - The two duties start from different states. That both hold does not show that a foam recovers between two uses. That question needs the heat over two contacts with the rest between them, the melting and freezing enthalpy of one sample, and the time until it starts to freeze at the temperature of the rest.
+  - A recharged fraction above 1 comes from the allowance. No foam gives back more than its full capacity.
+  - Heat taken up is not a comfort or coolness rating.
+  - Where two inputs share an error, or melting and freezing were both measured, lo and hi of a margin can be wider than what is possible. The verdicts count a shared error once and leave out states in which the foam freezes above its melting point.
+  - The verdict counts every state in the ranges and says nothing about how likely one is.
+
+The JSON output (--format json) has more detail, also on: margins (part), duties (part), alternatives (part), settled_by (part), opposed, inputs (part), lots (part), witnesses, search, record_blake3, source
+```
+
 ## `fchem durability screen`
 
 Whether a durability question can be answered, and what to measure if not.
@@ -1463,6 +1597,123 @@ contingencies
   dry-and-retest reversibility, with a dry-control arm                                                                the tack persists after drying                              run the migrant-only and light-only arms and the extraction first: an irreversible channel (scission or migrant) leads
   humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH)  the light arm changes tack and its dark control does not    add PROT-SPEC-01 carbonyl and formate markers before attributing the change to photo-oxidation
   surface state before and after a cleaner-wipe program                                                               the wipe changes the surface readouts but not the bulk DMA  treat the tack as a surface-state effect and keep the bulk G' rank screen out of the verdict
+```
+
+## `fchem tack trace`
+
+Peak stress and work of one probe-tack pull-off, from its force curve.
+
+```text
+fchem tack trace TRACE|- [--product]
+```
+
+- **Claim class:** `NoClaim`
+- **Regime:** the recorded curve, taken as straight between two samples
+- **Uncertainty:** the calibration bounds in the document, if any; noise, the give of the instrument and whatever happened between two samples are not included
+- **Reads:** the files you name, or standard input for one that you name `-`
+- **Payload:** `schema`, `observable`, `max_stress`, `work`, `with_calibration`, `exact`, `extraction`, `product_verdict`, `product_verdict_because`, `origin`, `specimen`, `checkpoint`, `trace_source`, `probe_site`, `exposure_protocol`, `failure_mode`, `residue`, `baseline_source`, `original_area_m2`, `area_source`, `samples`, `method`, `document`, `limitations`
+- **Refuses with:** `FCHEM-GYM-THRESHOLD-UNSET`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-EXTRACT-UNDEFINED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem tack trace annex/fchem-durability/examples/inputs/withdrawal.tack
+fchem tack trace
+NoClaim | not admitted | annex:fchem
+
+Passport: declared nothing | form none | domain not-checked | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, ThresholdUnset{instrumental-tack-limit}
+
+Regime: the recorded curve, taken as straight between two samples
+Uncertainty: the calibration bounds in the document, if any; noise, the give of the instrument and whatever happened between two samples are not included
+
+observable               instrumental probe tack (PROT-TACK-01), one pull-off
+max_stress               ≈20000 Pa
+work                     30.000000 J/m2
+origin                   synthetic-control
+specimen                 square punch control
+checkpoint               after conditioning
+failure_mode             unknown
+residue                  unknown
+product_verdict          Indeterminate
+product_verdict_because  No owner limit is set for tack (OPEN-OWN-11), so nothing here says whether a coating is good enough. A limit in a schedule is only the limit of that schedule.
+
+limitations
+  - These are the numbers of one recorded pull-off. One specimen says nothing about how others vary.
+  - This is instrumental tack with one probe and one method. It is not finger tack, and another probe, speed, contact time or film thickness gives other numbers.
+  - A curve is taken as straight between two samples. A peak between them is not seen.
+  - The documents say where and how each trace was taken. Nothing here checks that.
+  - The document states no calibration bounds, so the error of the instrument is unknown and not included.
+  - The traces are synthetic controls. They describe no material.
+
+The JSON output (--format json) has more detail, also on: exact, extraction, trace_source, baseline_source, original_area_m2, area_source, samples, method, document
+```
+
+## `fchem tack panel`
+
+How many inspected specimens were above a tack limit, and which visit leaves it open.
+
+```text
+fchem tack panel SCHEDULE TRACE... [--product]
+```
+
+- **Claim class:** `NoClaim`
+- **Regime:** the named inspections up to the horizon, and nothing between or after them
+- **Uncertainty:** the calibration bounds and the missing visits, as a lowest and a highest count; no probability is given
+- **Reads:** the files you name, or standard input for one that you name `-`
+- **Payload:** `schema`, `question`, `event`, `event_means`, `above`, `planned_specimens`, `share`, `next`, `product_verdict`, `product_verdict_because`, `limit`, `horizon_s`, `dwell_s`, `specimens`, `visits`, `open`, `origin`, `exposure_protocol`, `site_sampling_premise`, `method`, `documents`, `limitations`
+- **Refuses with:** `FCHEM-DUR-PATH-LAW-UNDECLARED`, `FCHEM-GYM-THRESHOLD-UNSET`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-EXTRACT-UNDEFINED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem tack panel annex/fchem-durability/examples/inputs/tack-panel/panel.exposure annex/fchem-durability/examples/inputs/tack-panel/a-wet.tack annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack
+fchem tack panel
+NoClaim | not admitted | annex:fchem
+
+Passport: declared nothing | form none | domain not-checked | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, ThresholdUnset{instrumental-tack-limit}
+
+Regime: the named inspections up to the horizon, and nothing between or after them
+Uncertainty: the calibration bounds and the missing visits, as a lowest and a highest count; no probability is given
+
+question                 How many of the named specimens had the event, at the named inspections?
+event_means              above the limit at one inspection or more, up to and including 20 s. When it went above between two inspections is not known
+above                    1 to 2
+planned_specimens        2
+share                    ≈0.5 to 1
+next                     No single visit settles specimen B whichever way it comes out. `open` says what each would do alone.
+limit.value              20
+limit.rule               above means strictly above; a value equal to the limit is not above
+limit.source             synthetic panel limit
+horizon_s                20
+origin                   synthetic-control
+product_verdict          Indeterminate
+product_verdict_because  No owner limit is set for tack (OPEN-OWN-11), so nothing here says whether a coating is good enough. A limit in a schedule is only the limit of that schedule.
+
+specimens
+  specimen  event
+  A         yes
+  B         open
+
+visits
+  specimen  checkpoint  time_s  counts  state      lo         hi         unit  missing_because
+  A         wet         10      yes     above      30.000000  60.000000  J/m2  not given
+  A         dry         20      yes     not above  10.000000  20.000000  J/m2  not given
+  B         wet         10      yes     open       20.000000  40.000000  J/m2  not given
+  B         dry         20      yes     missing    not given  not given  J/m2  post-drying acquisition unavailable
+
+open
+  specimen  checkpoint  state    if_clear  if_above
+  B         wet         open     open      yes
+  B         dry         missing  open      yes
+
+limitations
+  - The counts are for the named specimens at the named inspections. They are no probability, no forecast for other specimens and no service life. `fchem durability screen` says what a lifetime needs.
+  - The lowest and the highest count hold whatever links the errors of the visits. They are bounds and not the history of any specimen.
+  - The premise about fresh sites is the schedule's. If an earlier pull-off changed a later site, the traces do not show the coating alone.
+  - This is instrumental tack with one probe and one method. It is not finger tack, and another probe, speed, contact time or film thickness gives other numbers.
+  - A curve is taken as straight between two samples. A peak between them is not seen.
+  - The documents say where and how each trace was taken. Nothing here checks that.
+  - The traces are synthetic controls. They describe no material.
+
+The JSON output (--format json) has more detail, also on: event, limit (part), specimens (part), visits (part), open (part), exposure_protocol, site_sampling_premise, method, documents
 ```
 
 ## `fchem pack inspect`
@@ -1802,6 +2053,46 @@ deciding_measurement  predict.seal; "after exposure X"; one regime
 The JSON output (--format json) has more detail.
 ```
 
+## `fchem replay`
+
+Run the command of a saved result again, and say whether the answer is the same.
+
+```text
+fchem replay RESULT.json
+```
+
+- **Claim class:** `NoClaim`
+- **Regime:** an equal answer shows that this build gives it too, not that it is right
+- **Uncertainty:** none: the answers are compared field by field, as printed
+- **Reads:** the files you name
+- **Payload:** `schema`, `same`, `command_line`, `claim_class`, `saved_by`, `replayed_by`, `difference_count`, `differences`, `description_changed`
+- **Refuses with:** `FCHEM-GYM-REPLAY-DIFFERS`, `FCHEM-GYM-REPLAY-INCOMPLETE`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem replay annex/fchem-cli/examples/results/propane-combustion.json
+fchem replay
+NoClaim | not admitted | annex:fchem
+
+Passport: declared nothing | form none | domain not-applicable | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}
+
+Regime: an equal answer shows that this build gives it too, not that it is right
+Uncertainty: none: the answers are compared field by field, as printed
+
+same                       yes
+command_line               fchem, formula, balance, C3H8, O2, --to, CO2, H2O
+claim_class                NoClaim
+saved_by.fchem_version     0.1.0
+saved_by.git_rev           77373488f1c647ab263fbb577b4f66a369f418ac-dirty
+saved_by.toolchain         nightly-2026-08-31
+replayed_by.fchem_version  0.1.0
+replayed_by.git_rev        1d068e99ee0ea611d3367c4e3b8a284e016fb36f-dirty
+replayed_by.toolchain      nightly-2026-08-31
+difference_count           0
+differences                none
+description_changed        none
+```
+
 ## Refusal codes
 
 | Code | Verbs | What it means, or what would decide the question |
@@ -1848,7 +2139,7 @@ The JSON output (--format json) has more detail.
 | `FCHEM-DATA-SPREAD-AS-UNCERTAINTY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-BELOW-TESTED-T` | `durability screen`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-OUT-OF-HORIZON` | `journey run` | The refusal carries the reason. |
-| `FCHEM-DUR-PATH-LAW-UNDECLARED` | `journey run` | The refusal carries the reason. |
+| `FCHEM-DUR-PATH-LAW-UNDECLARED` | `tack panel`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-SERVICE-LIFE` | `durability screen`, `journey run` | Virtual record offered as Validated; "years" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag. Decided by: predict.seal; "after exposure X"; one regime |
 | `FCHEM-DUR-TRANSITION-UNDECLARED` | `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-GYM-EXCEEDS-MACHINE-LAW` | `journey run` | Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key. Decided by: study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key |
@@ -1856,45 +2147,49 @@ The JSON output (--format json) has more detail.
 | `FCHEM-GYM-NULL-MISSING` | `score`, `journey run` | Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms. Decided by: Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls |
 | `FCHEM-GYM-PRESEAL-INGEST` | `score`, `journey run` | Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment. Decided by: As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed) |
 | `FCHEM-GYM-PSEUDOREPLICATION` | `journey run` | The refusal carries the reason. |
+| `FCHEM-GYM-REPLAY-DIFFERS` | `decide touch joint`, `replay` | Not in the catalogue yet. The refusal carries the reason. |
+| `FCHEM-GYM-REPLAY-INCOMPLETE` | `decide touch joint`, `replay` | The refusal carries the reason. |
 | `FCHEM-GYM-SCORE-REPRESENTATION` | `score`, `journey run` | A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02). Decided by: Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or "conditional on ascertainment" |
 | `FCHEM-GYM-SCORING-TARGET` | `score`, `journey run` | A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02). Decided by: Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or "conditional on ascertainment" |
+| `FCHEM-GYM-THRESHOLD-UNSET` | `decide touch joint`, `tack trace`, `tack panel` | Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms. Decided by: Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls |
 | `FCHEM-GYM-WITNESS-SCOPE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-COMPOSITION-UNCLOSED` | `formula parse`, `formula reaction`, `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-EQUIVALENCE-TRANSPORT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-ESTIMAND-MISMATCH` | `compare index`, `compare gel`, `compare sol`, `compare latent`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-FORMULA-SYNTAX` | `formula parse`, `formula reaction`, `formula balance`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-HISTORY-MISMATCH` | `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-ISOTOPE-CONVENTION` | `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-ISOTOPE-CONVENTION` | `structure inspect`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-JOINT-SUPPORT` | `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-MISSING-AXIS` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-MISSING-AXIS` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `tack trace`, `tack panel`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-POOLED-METHOD` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-REFERENCE-SCOPE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-SOURCE-AMBIGUOUS` | `compare index`, `compare gel`, `compare sol`, `compare latent`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-STATE-REQUIRED` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-UNKNOWN-ELEMENT` | `formula parse`, `formula reaction`, `formula balance`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-UNKNOWN-ELEMENT` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-BIGSMILES-DESC` | `journey run` | The refusal carries the reason. |
-| `FCHEM-IO-GRAPH-SIZE-CAP` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-GRAPH-SIZE-CAP` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-MWD-INVALID` | `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SCHEMA-INVALID` | all | Not in the catalogue yet. The refusal carries the reason. |
-| `FCHEM-IO-SMARTS-UNSUPPORTED` | `journey run` | The refusal carries the reason. |
-| `FCHEM-IO-SMILES-STEREO-AMBIG` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
-| `FCHEM-IO-SMILES-SYNTAX` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
-| `FCHEM-IO-SMILES-VALENCE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-SMARTS-UNSUPPORTED` | `structure inspect`, `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-SMILES-STEREO-AMBIG` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-SMILES-SYNTAX` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-SMILES-VALENCE` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `tack trace`, `tack panel`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
 | `FCHEM-PROT-CAPSULE-INTEGRITY` | `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
-| `FCHEM-PROT-EXTRACT-UNDEFINED` | `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
+| `FCHEM-PROT-EXTRACT-UNDEFINED` | `tack trace`, `tack panel`, `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
 | `FCHEM-PROT-NO-CONDITIONING` | `journey run` | "Conformant" without a pinned licensed edition; card edited after first run; missing representation field or conditioning. Decided by: InspiredBy; new id; supply the field |
 | `FCHEM-PROT-SCALE-SEPARATION` | `meso thermal`, `meso foam-thermal`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
+| `FCHEM-PROT-SUPERCOOL-UNMODELLED` | `decide touch joint` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-TAIL-UNBOUNDED` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-DIFFUSION-KIND` | `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-ENDPOINT` | `meso thermal`, `meso foam-thermal`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-OUT-OF-DOMAIN` | `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-OUT-OF-DOMAIN` | `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-PLATEAU-PREMISE` | `compare gel`, `compare sol`, `network`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED` | `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-SLOT-SEMANTICS` | `compare gel`, `compare sol`, `network`, `network cure-tg`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-SOURCE-UNRESOLVED` | `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-SOURCE-UNRESOLVED` | `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-SPINODAL-UNREGULARIZED` | `meso phase-stability`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-TRANSPORT-KINEMATICS` | `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-SUB-CAMPAIGN-UNAPPROVED` | `journey run` | The refusal carries the reason. |

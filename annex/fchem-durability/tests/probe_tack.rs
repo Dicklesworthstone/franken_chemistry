@@ -1,9 +1,15 @@
 use fchem_durability::{
-    ProbeTackMethod, ProbeTackTrace, Rational, RefusalCode, TackTraceOrigin, WithdrawalSample,
+    MAX_TACK_SAMPLES, ProbeTackMethod, ProbeTackTrace, Rational, RefusalCode, TackCalibration,
+    TackTraceOrigin, WithdrawalSample,
 };
+use fchem_elements::RationalInterval;
 
 fn q(value: &str) -> Rational {
     value.parse().unwrap()
+}
+
+fn exactly(value: &str) -> RationalInterval {
+    RationalInterval::point(q(value))
 }
 
 fn trace(points: &[(&str, &str)]) -> ProbeTackTrace {
@@ -46,7 +52,7 @@ fn integrates_only_tension_between_interpolated_crossings() {
     let input = trace(&[("0", "-2"), ("0.002", "2"), ("0.005", "-1")]);
     let out = input.reduce().unwrap();
     assert_eq!(out.max_stress_pa, q("20000"));
-    assert_eq!(out.work_j_m2, q("30"));
+    assert_eq!(out.work_j_m2, exactly("30"));
     assert_eq!(out.trace.origin, TackTraceOrigin::SyntheticControl);
     assert_eq!(out.trace.method.contamination, "clean");
 }
@@ -62,12 +68,12 @@ fn refinement_translation_and_multiple_lobes_preserve_area() {
         ("13", "2"),
         ("14", "0"),
     ]);
-    assert_eq!(a.reduce().unwrap().work_j_m2, q("50000"));
+    assert_eq!(a.reduce().unwrap().work_j_m2, exactly("50000"));
     assert_eq!(a.reduce().unwrap().work_j_m2, b.reduce().unwrap().work_j_m2);
     let mut doubled = a.clone();
     doubled.original_area_m2 = doubled.original_area_m2.checked_mul(q("2")).unwrap();
     let out = doubled.reduce().unwrap();
-    assert_eq!(out.work_j_m2, q("25000"));
+    assert_eq!(out.work_j_m2, exactly("25000"));
     assert_eq!(out.max_stress_pa, q("15000"));
 }
 
@@ -77,7 +83,7 @@ fn compression_has_zero_sampled_tack_and_truncation_refuses() {
     let out = baseline.reduce().unwrap();
     assert_eq!(
         (out.max_stress_pa, out.work_j_m2),
-        (Rational::ZERO, Rational::ZERO)
+        (Rational::ZERO, exactly("0"))
     );
     for points in [
         [("0", "1"), ("1", "0")],
@@ -110,9 +116,6 @@ fn invalid_method_area_and_missing_context_refuse() {
 
 #[test]
 fn shared_calibration_moves_both_zero_crossings_before_gain_and_area_scaling() {
-    use fchem_durability::TackCalibration;
-    use fchem_elements::RationalInterval;
-
     let interval = |a, b| RationalInterval::new(q(a), q(b)).unwrap();
     let input = trace(&[("0", "-2"), ("0.002", "2"), ("0.005", "-1")]);
     let mut cal = TackCalibration {
@@ -126,7 +129,8 @@ fn shared_calibration_moves_both_zero_crossings_before_gain_and_area_scaling() {
     let result = input.reduce_with_calibration(&cal).unwrap();
     assert_eq!(result.max_stress_pa, interval("135000/11", "275000/9"));
     assert_eq!(result.work_j_m2, interval("243/22", "275/4"));
-    assert!(result.work_j_m2.contains(result.nominal.work_j_m2));
+    let nominal = result.nominal.work_j_m2;
+    assert!(result.work_j_m2.contains(nominal.lo()) && result.work_j_m2.contains(nominal.hi()));
     cal.baseline_offset_n = interval("-2", "0");
     assert_eq!(
         input.reduce_with_calibration(&cal).unwrap_err().code,
@@ -271,4 +275,116 @@ mod inspected_panel {
         }]);
         assert!(incomplete.evaluate(FailureEvent::First, q("20")).is_err());
     }
+}
+
+/// Every zero crossing adds a denominator of its own, so the exact work of a noisy tail soon needs more digits than one
+/// fraction holds. The answer then has bounds, and they hold the exact value.
+#[test]
+fn a_noisy_tail_gives_tight_bounds_and_no_refusal() {
+    let forces = [
+        "-0.05", "2", "-0.0041", "0.006", "-0.0043", "0.0064", "-0.0045", "0.0068", "-0.0059",
+        "0.0072", "-0.0065", "0.0074", "-0.0075", "0.0076", "-0.0081", "0.0082", "-0.0041",
+    ];
+    let separations: Vec<String> = (0..forces.len()).map(|i| format!("{i}/100000")).collect();
+    let points: Vec<(&str, &str)> = separations.iter().map(String::as_str).zip(forces).collect();
+    let noisy = trace(&points);
+    let out = noisy.reduce().unwrap();
+    assert_eq!(out.max_stress_pa, q("20000"));
+    // The exact work has a denominator of 43 digits. With Python's fractions it is 0.200097905702 J/m².
+    let work = out.work_j_m2;
+    assert!(work.lo() < work.hi());
+    assert!(work.lo() > q("0.200097905") && work.hi() < q("0.200097906"));
+
+    // The same trace with a calibration that changes nothing, and with a force scale up to 10 % off.
+    let calibration = |force_gain| TackCalibration {
+        source: "synthetic bounds".into(),
+        baseline_offset_n: exactly("0"),
+        force_gain,
+        separation_gain: exactly("1"),
+        original_area_m2: exactly("1/10000"),
+    };
+    // The reduction refers to its calibration, so that has a name of its own.
+    let unchanged = calibration(exactly("1"));
+    let same = noisy.reduce_with_calibration(&unchanged).unwrap();
+    assert_eq!(same.work_j_m2, work);
+    let scaled = calibration(RationalInterval::new(q("0.9"), q("1.1")).unwrap());
+    let wide = noisy.reduce_with_calibration(&scaled).unwrap();
+    let times = |value: Rational, by: &str| value.checked_mul(q(by)).unwrap();
+    assert_eq!(wide.work_j_m2.lo(), times(work.lo(), "0.9"));
+    assert_eq!(wide.work_j_m2.hi(), times(work.hi(), "1.1"));
+}
+
+/// Values with twelve decimals make one single piece of work longer than half a fraction.
+#[test]
+fn many_decimals_give_bounds_and_no_refusal() {
+    for (first, second, low, high) in [
+        (
+            "0.0000123",
+            "0.0000234",
+            "0.143766041977058",
+            "0.143766041977059",
+        ),
+        (
+            "0.000012345679",
+            "0.000023456781",
+            "0.144115863450502",
+            "0.144115863450503",
+        ),
+    ] {
+        let points = [
+            ("0", "0"),
+            (first, "1.234567890123"),
+            (second, "-0.012345678901"),
+        ];
+        let work = trace(&points).reduce().unwrap().work_j_m2;
+        // With Python's fractions the exact values lie between `low` and `high`. The bounds hold them, and two roundings
+        // of 2^-53 N m at each end over 1e-4 m² widen them by less than 1e-11 J/m².
+        assert!(work.lo() < q(low) && work.hi() > q(high), "{work:?}");
+        let width = work.hi().checked_sub(work.lo()).unwrap();
+        assert!(width < q("0.00000000001"), "{work:?}");
+    }
+}
+
+/// As many samples as a trace may have, with a zero crossing at every step.
+#[test]
+fn the_longest_noisy_trace_stays_tight() {
+    let mut seed = 0x0051_8204_u64;
+    let mut noise = || {
+        // A 64-bit LCG with Knuth's constants. The high bits are the good ones.
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        i128::from(1 + (seed >> 33) % 9_999)
+    };
+    let mut long = trace(&[("0", "0"), ("1", "0")]);
+    let part = |up, down| Rational::new(up, down).unwrap();
+    long.samples = (0..MAX_TACK_SAMPLES as i128)
+        .map(|i| WithdrawalSample {
+            separation_m: part(i, 1_000_000),
+            tensile_force_n: part(if i % 2 == 0 { -noise() } else { noise() }, 1_000_000),
+        })
+        .collect();
+    long.samples.last_mut().unwrap().tensile_force_n = Rational::ZERO;
+    let float = |value: Rational| value.numerator() as f64 / value.denominator() as f64;
+    let expected: f64 = long
+        .samples
+        .windows(2)
+        .map(|pair| {
+            let (a, b) = (
+                float(pair[0].tensile_force_n),
+                float(pair[1].tensile_force_n),
+            );
+            let (top, bottom) = (a.max(b), a.min(b));
+            if top <= 0.0 {
+                0.0
+            } else {
+                top * top / (2.0 * (top - bottom)) * 1e-6
+            }
+        })
+        .sum::<f64>()
+        / 1e-4;
+    let work = long.reduce().unwrap().work_j_m2;
+    let (lo, hi) = (float(work.lo()), float(work.hi()));
+    assert!(hi - lo < 1e-6, "{lo} to {hi}");
+    assert!((lo - expected).abs() < 1e-6 * expected && (hi - expected).abs() < 1e-6 * expected);
 }

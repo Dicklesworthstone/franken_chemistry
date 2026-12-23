@@ -1,0 +1,2 @@
+{"args":["tack","panel","--no-such-flag"],"claim_class":"Refused","blake3":"6fb244e33c9b554e564cc78b1eadc3f8a6740d2d671d4e41f55fb9e7c55dfd8a"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem tack panel SCHEDULE TRACE... [--product]","proposed":true,"what":"unknown argument --no-such-flag"}}

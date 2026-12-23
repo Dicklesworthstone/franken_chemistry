@@ -455,6 +455,45 @@ fn only_checked_observations_vary_in_journey_repeats() {
     }
 }
 
+/// Runs of the verb of an example that have a value for the fields that its table names and the example leaves out.
+fn further(verb: &Verb) -> Vec<Ran> {
+    let ask = |name: &str, text: String| {
+        let file = scratch("further").join(name);
+        std::fs::write(&file, text).unwrap();
+        fchem(&[verb.path, &[file.to_str().unwrap()]].concat())
+    };
+    let example = || std::fs::read_to_string(root().join(verb.example[0])).unwrap();
+    match verb.path {
+        ["decide", "touch", "joint"] => {
+            let whole = example();
+            // Nobody measured the heat of the new lot.
+            let (head, rest) = whole.split_once("[evidence.new-fusion]").unwrap();
+            let (_, rest) = rest.split_once("[evidence.new-supercooling]").unwrap();
+            let needs = format!("{head}[evidence.new-supercooling]{rest}");
+            // Two readings of its supercooling, and the first one leaves the answer open.
+            let rival = "role = \"rival\"";
+            assert_eq!(whole.matches(rival).count(), 1);
+            let mut two = whole.replace(rival, &format!("{rival}\nstructure = \"alcohol:12\""));
+            for (name, cold) in [("colder", "3.4"), ("same", "2")] {
+                two += &format!(
+                    "\n[alternative.{name}]\nsource = \"test\"\nvalues = [{{ evidence = \"new-supercooling\", value = \"{cold}\", unit = \"K\" }}]\n"
+                );
+            }
+            let runs = vec![ask("needs.toml", needs), ask("alternatives.toml", two)];
+            assert_eq!(runs[0].code(), "FCHEM-RUNG-SOURCE-UNRESOLVED");
+            assert_eq!([runs[0].exit, runs[1].exit], [2, 0]);
+            runs
+        }
+        ["tack", "trace"] => {
+            let bounds = "calibration_source=test\nbaseline_offset_n=0,0\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n";
+            let ran = ask("calibrated.tack", example() + bounds);
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        _ => Vec::new(),
+    }
+}
+
 #[test]
 fn every_documented_example_runs_and_prints_a_valid_envelope() {
     let seal = std::fs::read(root().join("data/chemdb/SEAL")).unwrap();
@@ -506,22 +545,22 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
             );
         }
 
+        let more = further(verb);
+        let answers: Vec<Value> = more.iter().map(Ran::envelope).collect();
         for path in verb.shows {
             let (path, columns) = path.split_once('[').unwrap_or((*path, ""));
-            let shown = envelope.at(&format!("payload.{path}"));
-            assert!(
-                shown.is_some_and(|v| *v != Value::Null),
-                "{path}: {}",
-                ran.context()
-            );
+            let place = format!("payload.{path}");
+            let shown: Vec<&Value> = std::iter::once(&envelope)
+                .chain(&answers)
+                .filter_map(|answer| answer.at(&place))
+                .filter(|v| **v != Value::Null)
+                .collect();
+            assert!(!shown.is_empty(), "{path}: {}", ran.context());
             // A misspelt column would read "not given" in every line.
             for column in columns.trim_end_matches(']').split(", ") {
                 let found = |record: &Value| record.at(column).is_some_and(|v| *v != Value::Null);
-                let records = shown.and_then(Value::as_array).unwrap_or_default();
-                assert!(
-                    column.is_empty() || records.iter().any(found),
-                    "{path}[{column}]"
-                );
+                let mut records = shown.iter().filter_map(|v| v.as_array()).flatten();
+                assert!(column.is_empty() || records.any(found), "{path}[{column}]");
             }
         }
         let table = fchem(&[&args[..], &["--format", "table"]].concat());
@@ -575,6 +614,7 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
             .collect();
         assert!(long.is_empty(), "{long:?}\n{}", table.context());
         runs.push(ran);
+        runs.extend(more);
     }
     assert_valid(&runs);
     for ran in &runs {
@@ -1030,7 +1070,44 @@ fn a_file_counts_by_content_wherever_it_comes_from() {
         &["formulate", "recipe", "-"],
         Some(&vec![b'#'; (16 << 20) + 1]),
     );
-    assert_eq!(too_long.exit, 1, "{}", too_long.context());
+    let refused = (too_long.exit, too_long.code());
+    assert_eq!(refused, (3, "FCHEM-WK-BUDGET".to_owned()));
+}
+
+/// The digest of the inputs, computed here from its definition: a letter, a length and the bytes for each part.
+#[test]
+fn the_digest_of_the_inputs_can_be_computed_from_the_files() {
+    let part = |kind: u8, bytes: &[u8]| {
+        let length = u64::try_from(bytes.len()).unwrap().to_le_bytes();
+        [&[kind][..], &length, bytes].concat()
+    };
+    let read = |path: &str| std::fs::read(root().join(path)).unwrap();
+    let find = |path: &[&str]| VERBS.iter().find(|v| v.path == path).unwrap();
+    let (tack, joint) = (
+        find(&["tack", "trace"]),
+        find(&["decide", "touch", "joint"]),
+    );
+    for (args, parts) in [
+        (command(tack), vec![part(b'f', &read(tack.example[0]))]),
+        (
+            [&command(joint)[..], &["--product"]].concat(),
+            vec![
+                part(b'f', &read(joint.example[0])),
+                part(b'a', b"--product"),
+            ],
+        ),
+    ] {
+        let mut whole = part(b's', b"fchem.cli-inputs.v1");
+        let verb = if args[0] == "tack" { tack } else { joint };
+        for word in verb.path {
+            whole.extend(part(b'v', word.as_bytes()));
+        }
+        whole.extend(parts.concat());
+        let ran = fchem(&args);
+        let envelope = ran.envelope();
+        let said = envelope.at("inputs_blake3").and_then(Value::as_str);
+        assert_eq!(said, Some(b3(&whole).as_str()), "{}", ran.context());
+    }
 }
 
 /// A code outside §29.6 is a proposal: the contract must list it, and its area must be one the plan allows.
@@ -1078,8 +1155,9 @@ fn the_contract_lists_every_code_the_catalogue_lacks() {
 fn a_late_result_is_refused_and_a_crash_is_reported() {
     let done = || Ok("{}".to_owned());
     let limit = Duration::from_millis(50);
-    assert!(fchem_cli::bounded(Duration::from_secs(60), "on time", done).is_ok());
-    let late = fchem_cli::bounded(limit, "late", || {
+    let none = Duration::ZERO;
+    assert!(fchem_cli::bounded(Duration::from_secs(60), none, "on time", done).is_ok());
+    let late = fchem_cli::bounded(limit, none, "late", || {
         std::thread::sleep(4 * limit);
         done()
     });
@@ -1088,6 +1166,9 @@ fn a_late_result_is_refused_and_a_crash_is_reported() {
         (refused.exit, refused.code.as_str()),
         (3, "FCHEM-WK-BUDGET")
     );
-    let crashed = fchem_cli::bounded(limit, "crash", || panic!("planted"));
+    // Reading the inputs took the whole limit, so the command does not start.
+    let started = fchem_cli::bounded(limit, limit, "spent", || panic!("it started"));
+    assert_eq!(started.expect_err("nothing is left"), refused);
+    let crashed = fchem_cli::bounded(limit, none, "crash", || panic!("planted"));
     assert_eq!(crashed.expect_err("a crash is not a result").exit, 1);
 }

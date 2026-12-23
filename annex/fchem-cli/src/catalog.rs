@@ -13,6 +13,7 @@ use fchem_packs::seal::{Partition, SealedPack};
 use crate::envelope::{Outcome, Refused};
 use crate::json;
 use crate::pack::{options, profile, refused, sealed};
+use crate::sources::Sources;
 
 pub(crate) const USAGE: &str = "fchem catalog query [--pack ID] [--property TEXT] [--root DIR]";
 
@@ -212,8 +213,8 @@ fn measurement(row: &Row) -> String {
 }
 
 /// `catalog query`.
-pub(crate) fn query(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, [pack, property], rest) = options(args, ["--pack", "--property"])?;
+pub(crate) fn query(args: &[String], sources: &Sources) -> Outcome {
+    let (root, [pack, property], rest) = options(args, sources, ["--pack", "--property"])?;
     if let Some(word) = rest.first() {
         return Err(Refused::usage(
             format!("unexpected argument {word:?}"),

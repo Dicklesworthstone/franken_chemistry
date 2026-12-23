@@ -568,3 +568,20 @@ fn the_true_quantile_scores_best() {
     );
     assert!(near(found, 1.0), "{found}");
 }
+
+/// A companion is found through the seal, and not among the arguments that are read first.
+#[test]
+fn a_companion_over_the_size_limit_is_refused_for_its_size() {
+    let copy = Copied::new("large");
+    let companion = copy.0.join("forecasts/synthetic__bulk-density__null1.json");
+    let file = std::fs::OpenOptions::new().write(true).open(companion);
+    file.unwrap().set_len(16 * 1024 * 1024 + 1).unwrap();
+    let ran = copy.score(GRID);
+    assert_eq!(
+        (ran.exit, ran.code()),
+        (3, "FCHEM-WK-BUDGET"),
+        "{}",
+        ran.line
+    );
+    assert!(ran.line.contains("null1.json"), "{}", ran.line);
+}

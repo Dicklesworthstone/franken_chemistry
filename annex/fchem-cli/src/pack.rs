@@ -14,6 +14,7 @@ use fchem_registry::ChemregSeal;
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 
 const PARTITIONS: [Partition; 4] = [
     Partition::Root,
@@ -34,12 +35,13 @@ pub(crate) fn refused(error: &fchem_packs::Refusal) -> Refused {
     )
 }
 
-/// The root, the value of each of `flags`, and the other words.
+/// The private copy of the root, the value of each of `flags`, and the other words.
 type Options<'a, const N: usize> = (PathBuf, [Option<&'a str>; N], Vec<&'a str>);
 
 /// Read `--root DIR` and the options in `flags`, each of which takes a value.
 pub(crate) fn options<'a, const N: usize>(
     args: &'a [String],
+    sources: &Sources,
     flags: [&str; N],
 ) -> Result<Options<'a, N>, Refused> {
     let (mut root, mut given, mut rest) = (None, [None; N], Vec::new());
@@ -68,7 +70,7 @@ pub(crate) fn options<'a, const N: usize>(
             ));
         }
     }
-    let root = PathBuf::from(root.unwrap_or("."));
+    let root = sources.private_root(Path::new(root.unwrap_or(".")))?;
     if !root.join("data/chemdb").is_dir() {
         return Err(Refused::usage(
             format!("{} has no data/chemdb", root.display()),
@@ -125,8 +127,8 @@ fn pack_json(partition: Partition, pack: &SealedPack) -> String {
 }
 
 /// `pack inspect ID`.
-pub(crate) fn inspect(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, [], rest) = options(args, [])?;
+pub(crate) fn inspect(args: &[String], sources: &Sources) -> Outcome {
+    let (root, [], rest) = options(args, sources, [])?;
     let [id] = rest[..] else {
         return Err(Refused::usage(
             "inspect takes one pack id",
@@ -156,8 +158,8 @@ pub(crate) fn inspect(args: &[String], _stdin: Option<&str>) -> Outcome {
 }
 
 /// `pack verify`: the checks `fchem-pack seal` runs, without its `--write`.
-pub(crate) fn verify(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, [], rest) = options(args, [])?;
+pub(crate) fn verify(args: &[String], sources: &Sources) -> Outcome {
+    let (root, [], rest) = options(args, sources, [])?;
     if !rest.is_empty() {
         return Err(Refused::usage(
             "verify takes no pack id",
@@ -232,8 +234,8 @@ pub(crate) fn profile(
 }
 
 /// `pack rights ARTEFACT`.
-pub(crate) fn rights(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, [date], rest) = options(args, ["--date"])?;
+pub(crate) fn rights(args: &[String], sources: &Sources) -> Outcome {
+    let (root, [date], rest) = options(args, sources, ["--date"])?;
     let [artefact] = rest[..] else {
         return Err(Refused::usage(
             "rights takes one artefact id",

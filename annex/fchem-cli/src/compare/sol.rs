@@ -20,6 +20,7 @@ use super::{
 };
 use crate::envelope::{Outcome, Refused};
 use crate::json;
+use crate::sources::Sources;
 
 /// Boxes looked at to decide the order, to bound a range, and for each part of one assay's range.
 const TO_DECIDE: u32 = 20_000;
@@ -376,9 +377,9 @@ fn what_could_settle(named: &Named) -> Result<(Vec<String>, Vec<String>, String)
     Ok((inputs, next, advice))
 }
 
-pub(crate) fn sol(args: &[String], _stdin: Option<&str>) -> Outcome {
+pub(crate) fn sol(args: &[String], sources: &Sources) -> Outcome {
     let parsed = arguments(Quantity::Sol, args)?;
-    let recipes = both(&parsed.files)?;
+    let recipes = both(&parsed.files, sources)?;
     water_connects(&recipes, &parsed)?;
     let groups = functionalities(&recipes, &parsed)?;
     let [Some(a), Some(b)] = parsed.conversion else {

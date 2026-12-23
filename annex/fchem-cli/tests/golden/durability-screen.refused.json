@@ -1,2 +1,2 @@
-{"args":["durability","screen","--no-such-flag"],"claim_class":"Refused","blake3":"17d7c4278f0666dba3fd91022c285475abbc082da9639a485a50321a79526507"}
-{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Run `fchem durability screen REQUIREMENT [--plan PLAN]`. data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req is a worked requirement.","proposed":true,"what":"cannot read --no-such-flag: No such file or directory (os error 2)"}}
+{"args":["durability","screen","--no-such-flag"],"claim_class":"Refused","blake3":"06d6d87af01a2e5579aaac3df69e6f3979f799c492ae3c87740a92371ebcdf90"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Run `fchem durability screen REQUIREMENT [--plan PLAN]`. data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req is a worked requirement.","proposed":true,"what":"unknown argument --no-such-flag"}}

@@ -17,6 +17,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SESSION = runpy.run_path(str(HERE / "fchem_session.py"))
 GUIDE = (ROOT / "annex/README.md").read_text(encoding="utf-8")
+# The verbs of the examples that follow the first session in the guide.
+EXAMPLES = [
+    "replay", *["structure inspect"] * 4, "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
+    "decide touch recharge", "decide touch joint", "compare index", "durability screen", "compare sol", "tack trace",
+    "tack panel", "score",
+]
 
 
 class FirstSession(unittest.TestCase):
@@ -80,11 +86,10 @@ class FirstSession(unittest.TestCase):
         self.assertEqual(selected, [["fchem", *s["args"]] for s in steps])
         original = SESSION["commands"](GUIDE)[1]
         self.assertEqual(original[:6], selected)
-        self.assertEqual(original[6][1:4], ["screen", "melting", "acid:14"])
-        self.assertEqual([c[1:4] for c in original[7:10]], [
-            ["decide", "touch", "contact"], ["decide", "touch", "contact"], ["decide", "touch", "recharge"],
-        ])
-        self.assertEqual([c[1:3] for c in original[10:]], [["compare", "index"], ["durability", "screen"]])
+        # Every other example of the guide, in its order. A new one has to be named here.
+        verbs = SESSION["verb_table"](SESSION["VERBS"].read_text(encoding="utf-8"))[0]
+        self.assertEqual([" ".join(SESSION["match"](c[1:], verbs)) for c in original[6:]], EXAMPLES)
+        self.assertIn(["screen", "melting", "acid:14"], [c[1:4] for c in original])  # `verify_example` knows its numbers
         self.assertIn("6/6 transcript commands", result.stdout)
         for changed in (original[:3] + original[4:], original[1:], original[::-1], original[:5]):
             with self.assertRaisesRegex(ValueError, "differ from the transcript"):
@@ -173,7 +178,7 @@ class FirstSession(unittest.TestCase):
 
     def test_touch_examples_bind_the_verdict_and_both_rounded_and_exact_margins(self):
         guide = [" ".join(call[3:]) for call in SESSION["commands"](GUIDE)[1]
-                 if call[:3] == ["fchem", "decide", "touch"]]
+                 if call[:3] == ["fchem", "decide", "touch"] and call[3] != "joint"]  # fchem_joint_cases.py checks that one
         self.assertEqual(guide, list(SESSION["TOUCH"]))
         parity = ROOT / "annex/fchem-cli/tests/data/decide_touch_parity.tsv"
         rows = {line.split("\t")[0]: line.split("\t")[1:6] for line in parity.read_text().splitlines()

@@ -1,0 +1,112 @@
+# SYNTHETIC. Nothing here was measured, and no such lot exists. Every value and every error is assumed.
+# Each duty is possible for some melting point inside the error, and no single one gives both.
+schema = "fchem.foam-duty.v1"
+
+[scenario]
+blake3 = "b3:e42d861f436ed9c579efc79512bcb620bbd10cb1165ff080dc3a3fcc76d04fa8"
+status = "assumed"
+source = "test"
+
+[lot.new]
+role = "rival"
+material = "invented"
+label = "SYNTHETIC-A-1"
+samples = ["A-1"]
+preparation = "in capsules"
+
+[lot.current]
+role = "reference"
+material = "invented"
+label = "SYNTHETIC-B-1"
+samples = ["B-1"]
+preparation = "in capsules"
+
+[evidence.new-melting]
+lot = "new"
+sample = "A-1"
+property = "melting"
+endpoint = "midpoint"
+value = "26.75"
+unit = "degC"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules"
+pressure = "ambient"
+error = [{ half_width = "0.75", unit = "K", means = "range", source = "test" }]
+
+[evidence.new-fusion-heat]
+lot = "new"
+sample = "A-1"
+property = "fusion-heat"
+per = "pcm"
+value = "113.4"
+unit = "J/g"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules"
+pressure = "ambient"
+error = [{ half_width = "0", unit = "J/g", means = "range", source = "test" }]
+
+[evidence.new-supercooling]
+lot = "new"
+sample = "A-1"
+property = "supercooling"
+endpoint = "midpoint"
+value = "4"
+unit = "K"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules"
+pressure = "ambient"
+error = [{ half_width = "0", unit = "K", means = "range", source = "test" }]
+
+[evidence.current-melting]
+lot = "current"
+sample = "B-1"
+property = "melting"
+endpoint = "midpoint"
+value = "25.69"
+unit = "degC"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules"
+pressure = "ambient"
+error = [{ half_width = "0", unit = "K", means = "range", source = "test" }]
+
+[evidence.current-fusion-heat]
+lot = "current"
+sample = "B-1"
+property = "fusion-heat"
+per = "pcm"
+value = "103.4"
+unit = "J/g"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules"
+pressure = "ambient"
+error = [{ half_width = "0", unit = "J/g", means = "range", source = "test" }]
+
+[duty.sitting-down]
+question = "contact"
+seconds = "1800"
+start_phase = "warmed-from-solid"
+start_C = "22"
+before = "prescribed-start"
+counts = "heat-taken-up"
+of = "skin-area"
+
+[duty.overnight]
+question = "recharge"
+seconds = "28800"
+start_phase = "liquid"
+start_C = "34"
+before = "prescribed-start"
+counts = "latent-heat-given-back"
+of = "full-capacity"
+target = "0.9"
+target_source = "test. No owner threshold is set (OPEN-OWN-11)"
