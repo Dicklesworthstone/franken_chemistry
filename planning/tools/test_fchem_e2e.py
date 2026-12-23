@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -145,15 +146,21 @@ print(rev, runner.log_path(root, rev).name)
                 e2e.command(Case("root", ("formulate", "recipe", rel)))
         for case in self.cases:
             argv = e2e.command(case)
-            if case.group == "verb" and argv[0] in ("pack", "journey"):
+            if case.group == "verb" and case.args[:2] in e2e.ROOTED:
                 self.assertEqual(argv[-2:], ["--root", str(e2e.ROOT)])
             if case.group == "verb-help":
                 self.assertEqual(argv, list(case.args))
         self.assertEqual(e2e.command(Case("journey", ("journey", "run", "--root", "here"))).count("--root"), 1)
 
+    def test_every_command_that_reads_the_repository_is_told_where_it_is(self):
+        sources = "".join(path.read_text(encoding="utf-8") for path in e2e.VERBS.parent.glob("*.rs"))
+        usages = re.findall(r'"fchem ([a-z-]+) ([a-z-]+)[^"\n]*\[--root DIR\]', sources)
+        self.assertEqual(set(usages), e2e.ROOTED)
+
     def test_registry_must_match_the_binary(self):
         info = dict(schema="fchem.cli-help.v1", provenance="annex:fchem",
-                    verbs=[dict(command=list(path), example=["fchem", *args], claim_class=claim)
+                    verbs=[dict(command=list(path), example=["fchem", *args], claim_class=claim,
+                                usage="[--root DIR]" if path in e2e.ROOTED else "")
                            for path, (args, claim) in self.verbs.items()],
                     not_yet=[dict(command=[name], work_item=work) for name, work in self.later.items()])
         if "verb_schemas" in e2e.CONTRACT:
@@ -171,6 +178,11 @@ print(rev, runner.log_path(root, rev).name)
             bad["verbs"][0][key] = []
             with self.assertRaises(ValueError):
                 e2e.check_inventory(bad, self.verbs, self.later)
+        rooted = next(v for v in info["verbs"] if v["usage"])
+        rooted["usage"] = ""
+        with self.assertRaisesRegex(ValueError, "--root"):
+            e2e.check_inventory(info, self.verbs, self.later)
+        rooted["usage"] = "[--root DIR]"
         info["not_yet"].pop()
         with self.assertRaises(ValueError):
             e2e.check_inventory(info, self.verbs, self.later)

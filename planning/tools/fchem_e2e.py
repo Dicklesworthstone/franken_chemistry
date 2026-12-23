@@ -102,6 +102,10 @@ def executable(path, *, deadline):
     return session.executable(path)
 
 
+# These read the repository. The driver runs elsewhere, so it has to tell them where that is.
+ROOTED = {("pack", "inspect"), ("pack", "verify"), ("pack", "rights"), ("catalog", "query"), ("journey", "run")}
+
+
 def command(case):
     """Only the data locations change when running away from the repository."""
     args = []
@@ -112,8 +116,7 @@ def command(case):
                 raise ValueError(f"missing or nonlocal example input {token!r}")
             token = str(location)
         args.append(token)
-    rooted = args[:1] == ["pack"] or args[:2] == ["journey", "run"]
-    if rooted and "--root" not in args and "--help" not in args:
+    if tuple(args[:2]) in ROOTED and "--root" not in args and "--help" not in args:
         args += ["--root", str(ROOT)]
     return args
 
@@ -125,6 +128,8 @@ def check_inventory(info, verbs, later):
     expected = [(list(path), ["fchem", *args], claim) for path, (args, claim) in verbs.items()]
     if offered != expected:
         raise ValueError("binary commands, examples or claim classes differ from src/verbs.rs")
+    if {tuple(v["command"]) for v in info["verbs"] if "--root DIR" in v["usage"]} != ROOTED:
+        raise ValueError("the commands that take --root differ from ROOTED")
     for verb in info["verbs"]:
         check_help_codes(verb)
     if [(v["command"], v["work_item"]) for v in info["not_yet"]] != [([k], v) for k, v in later.items()]:
