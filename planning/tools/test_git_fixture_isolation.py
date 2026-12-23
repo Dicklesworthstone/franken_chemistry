@@ -15,12 +15,15 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
@@ -58,17 +61,55 @@ def literal_constant(node: ast.stmt) -> bool:
     return True
 
 
-def helper(script: str, name: str):
-    """The top-level function `name` of `script` and the constants it may read, without running the rest."""
+def helper(script: str, name: str, owner: str | None = None):
+    """Read a fixture helper and its constants without running the script or its setup."""
     tree = ast.parse((ROOT / script).read_text(encoding="utf-8"), filename=script)
-    picked = [node for node in tree.body
-              if (isinstance(node, ast.FunctionDef) and node.name == name) or literal_constant(node)]
-    if not any(isinstance(node, ast.FunctionDef) for node in picked):
-        raise AssertionError(f"{script} has no top-level {name}()")
+    body = tree.body if owner is None else next(node.body for node in tree.body
+                                               if isinstance(node, ast.ClassDef) and node.name == owner)
+    functions = [node for node in body if isinstance(node, ast.FunctionDef) and node.name == name]
+    if len(functions) != 1:
+        raise AssertionError(f"Expected one {name}() in {script}")
+    picked = [node for node in tree.body if literal_constant(node)] + functions
     ns = {"os": os, "subprocess": subprocess, "pathlib": pathlib, "__name__": "helper"}
     exec(compile(ast.Module(body=picked, type_ignores=[]), script, "exec"), ns)
     ns["WORKSPACE"] = ROOT
     return ns[name]
+
+
+class GitRedirectEnvironment(unittest.TestCase):
+    """Ask Git itself which redirects reached it. No repository or checkout is needed."""
+
+    def test_fixture_and_history_calls_keep_different_environments(self) -> None:
+        volume = os.environ.get("BUILD_SSD")
+        scratch = pathlib.Path(volume) / "scratch" if volume else None
+        base = pathlib.Path(tempfile.mkdtemp(prefix="fixture-trace-", dir=scratch)).resolve()
+        redirects = {key: str(base / key) for key in GIT_REDIRECTS}
+        # A positive control on every call distinguishes isolation from a missing trace.
+        marker = {"FCHEM_TRACE_CONTROL": "visible"}
+        env = {**redirects, **marker, "GIT_TRACE2_ENV_VARS": ",".join((*redirects, *marker)),
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+        def check(label, invoke, *, history=False):
+            with self.subTest(call=label):
+                trace = base / (label + ".jsonl")
+                with patch.dict(os.environ, {**env, "GIT_TRACE2_EVENT": str(trace)}):
+                    invoke()
+                events = (json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines())
+                seen = {e["param"]: e["value"] for e in events
+                        if e["event"] == "def_param" and e["param"] in (*redirects, *marker)}
+                self.assertEqual(seen, {**redirects, **marker} if history else marker)
+
+        order = helper("planning/tools/test_check_freezes.py", "git", "Order")
+        keeper = helper("docs/delivery/FW-75/test_keeper.py", "run", "History")
+        pubchem = helper("planning/tools/check_pubchem_raw_ignored.py", "git")
+        check("freeze", lambda: order(SimpleNamespace(repo=base), "--version"))
+        check("keeper", lambda: keeper(SimpleNamespace(root=base, t=1800000000), "--version"))
+        check("pubchem", lambda: pubchem(base, "--version").check_returncode())
+        check("pubchem-history", lambda: pubchem(ROOT, "--version").check_returncode(), history=True)
+        for bead in ("005_03", "008_02"):
+            run = helper(f"planning/tools/verify_bd_{bead}_source_admission.py", "run")
+            check(bead, lambda: self.assertEqual(run(["git", "--version"], cwd=str(base))[0], 0))
+            check(bead + "-history", lambda: self.assertEqual(run(["git", "--version"])[0], 0), history=True)
 
 
 class FixtureGitIgnoresOuterGitDir(unittest.TestCase):

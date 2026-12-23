@@ -4,7 +4,6 @@ import argparse
 import json
 import subprocess
 import sys
-import tomllib
 from hmac import compare_digest
 from pathlib import Path
 
@@ -112,6 +111,9 @@ def check_matrix_source(matrix, record):
 
 
 def inventory(load=read_bytes):
+    # The offline CLI check uses only the table join on Python 3.10.
+    import tomllib
+
     def read(name, expected=None):
         data = load(name)
         if expected is not None:

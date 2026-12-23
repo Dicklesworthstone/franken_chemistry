@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = ("docs/delivery/BD-554", "docs/delivery/FW-50", "docs/delivery", "planning/tools")
 PHASE = ROOT / "docs/delivery/BD-554/origin"
 FOAM = ROOT / "docs/delivery/FW-73"
+COATING = ROOT / "docs/delivery/FW-82"
 VOI = ROOT / "docs/delivery/FW-78/test_voi.py"
 BOOK = ROOT / "docs/lab-notebook"
 THERMAL = BOOK / "thermal-memory/extension"
@@ -505,6 +506,22 @@ def run_file(task):
     return name, result.testsRun, ok, stream.getvalue()
 
 
+def offline_files(coating=COATING):
+    files = []
+    for directory in DIRECTORIES:
+        group = sorted((ROOT / directory).glob("test_*.py"))
+        if not group:
+            raise ValueError(f"no tests discovered under {directory}")
+        files.extend(group)
+    # Only the synthetic and public examples. No specimen data or blind scoring.
+    for name in ("test_inspections.py", "test_dma.py", "test_hold.py"):
+        path = coating / name
+        if not path.is_file():
+            raise ValueError(f"missing coating tests in {path}")
+        files.append(path)
+    return files
+
+
 def phase_files(folder):
     """The off-graph calculators use NumPy, SciPy and Node in addition to the core dependencies."""
     checks = [folder / f for f in ("check_review.py", "check_diagnostics.py")]
@@ -559,17 +576,12 @@ def main():
     for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS",
                      "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         os.environ[variable] = "1"
-    files = []
-    for directory in DIRECTORIES:
-        group = sorted((ROOT / directory).glob("test_*.py"))
-        if not group:
-            parser.error(f"no tests discovered under {directory}")
-        files.extend(group)
-    if args.with_phase:
-        try:
+    try:
+        files = offline_files()
+        if args.with_phase:
             files.extend(phase_suite())
-        except ValueError as error:
-            parser.error(str(error))
+    except ValueError as error:
+        parser.error(str(error))
     if args.junit:
         try:
             args.junit.mkdir()

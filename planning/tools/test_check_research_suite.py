@@ -15,6 +15,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_research_suite as suite
 
 
+class OfflineDiscovery(unittest.TestCase):
+    def test_coating_checks_run_once_without_replay_or_phase(self):
+        paths = suite.offline_files()
+        original = [p for folder in suite.DIRECTORIES for p in (suite.ROOT / folder).glob("test_*.py")]
+        coating = suite.ROOT / "docs/delivery/FW-82"
+        self.assertCountEqual(paths, original + [coating / "test_inspections.py", coating / "test_dma.py",
+                                                coating / "test_hold.py"])
+        self.assertTrue(set(paths).isdisjoint(suite.phase_suite()))
+
+    def test_missing_coating_input_stops_discovery(self):
+        with self.assertRaisesRegex(ValueError, "missing coating"):
+            suite.offline_files(coating=suite.PHASE)
+
+
 class PhaseDiscovery(unittest.TestCase):
     def test_phase_checks_include_the_frozen_driver_once(self):
         paths = suite.phase_files(suite.PHASE)
