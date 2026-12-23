@@ -1,0 +1,11 @@
+# Closure-time check of close reasons (G-VV-CGR-08, §56.0 rule 1).
+# The merge lane's `xtask check-closures` fails a closed bead whose reason names no test, gate record, ADR, receipt
+# hash or disposition (xtask/src/ratchet/closures.rs, `cited_evidence`). This regex accepts every form that check
+# accepts (checked against every closed bead on 2026-12-23), so it refuses only reasons the lane would refuse later.
+# It cannot tell a bug from a task: a bug must cite a regression test or a DISP-<n>, so before closing one run
+# `xtask check-closures --check-reason "<reason>" --bug`. Bypass: `br close --bypass-policy --bypass-reason ...`.
+close_policy:
+  require_close_reason:
+    enabled: true
+    min_length: 20
+    regex: '(tests/\S*\.rs|\.rs::|docs/delivery/[^\s,;()\[\]{}''"`]*[A-Za-z0-9]|planning/tools/\S*test_\w+\.py::\w+::test_\w+|web/(src|browser)/\S+\.test\.ts|ADR-[0-9]|b3:[0-9a-fA-F]{8}|\b[0-9a-fA-F]{64}\b|(?i:blake3|b3|digest)[:\s]+[0-9a-fA-F]{8}|DISP-[0-9])'
