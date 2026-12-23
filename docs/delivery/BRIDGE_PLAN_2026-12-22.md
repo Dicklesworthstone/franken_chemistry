@@ -1,4 +1,457 @@
-# Bridge plan, 2026-12-22
+# Bridge plan for 23 December 2026
+
+**First make a result reproducible. Then make it useful for a choice.** The
+[review](REALITY_CHECK_2026-12-22.md) found that today's strongest result is a check on the consistency
+of a weighing. The nearest useful addition for a formulator is an answer to a narrower question than
+“which foam should I make?” Given a rival's uncertain PCM properties, can the **same material** absorb
+more heat than the reference over 30 minutes and recover enough capacity overnight? When the evidence
+runs out, show what measurement could change the decision.
+
+The baseline is `c2fe160a`, with a CLI recheck at `216f64a0`. The [22 December plan](#bridge-plan-2026-12-22) below
+preserves the original baselines, calculations and targets. Its staffing assumptions, proposed per-observation
+test, receipt rule and assertions about what exists are historical. No M1 crate opens here.
+
+**Three tasks can advance the exit now.** Resolve the matrix identity for BD-027.12 while FW-74.02
+gets the first complete candidate test. In parallel, give FW-75.11 a read-only path from new receipts
+to the verifier. For product work, continue FW-81.01 and .02 with mismatched-file and mismatched-lot
+examples. Each action can expose a failure without waiting for a new measurement.
+
+## Where the eight targets stand
+
+| Test due by 28 January | 23 December evidence | Next result to insist on |
+|---|---|---|
+| T1 Single clean candidate | **Open.** The [log](FW-74/candidate_tests.jsonl) has four test attempts at `6ae17c69`. Network passed, claim failed on a stale input, xtask lacked the graph input and verification ran out of compile time. Two fresh native requests here did not start. | FW-74.02 must give all 18 packages a test and lint disposition at one revision. Include the complete graph inputs. Give each failure an owner. |
+| T2 M0 exit | **Blocked.** One of nine wedge rows met. Nine of 29 verification receipts still matched their inputs. Zero of six green claim rows had a fully matching battery. | BD-027 through BD-075. Require the certified merge, strict verifier, correct composite, claim-specific checks and the exit record on one source. |
+| T3 Shrinking exit queue | **Miss.** Nine parent subtrees grew by seven in the last complete week. | Count gross arrivals and closures on two disjoint weeks with the same parent set. Show extra forward work separately. FW-80's planning tasks can be complete while this outcome remains open. |
+| T4 Staged interface ready to move | **Partial.** Three example imports remain. The [route map](../../annex/fchem-cli/routes.toml) gives ten M1 paths and two M2 paths. | FW-76 and FW-51.09 must demonstrate a clean session with working examples, refusals, passports, schemas and replay. At M1 move only the eligible subset. |
+| T5 Research result in Rust | **Partial.** Two calculations are wired, including two duty queries. Current grid and history still need fresh parity. | FW-77 must match the corrected Python cases and honor the coverage ceiling. FW-81 carries a result through the user's decision without losing uncertainty. |
+| T6 Author forecasts | **Local seal achieved, outcome unknown.** FW-78.03 records 42 bodies at `4bb4c7be`. The three requests were queued. | Keep the 25-quantity denominator. Require evidence of order for each return and preserve the unwitnessed ceiling. No data means no score. |
+| T7 Weekly allocation | **Available with limits.** The historical report includes both 15 and 22 December. The new comparison uses seven inclusive UTC dates, 16–22 December. | FW-79 must preserve the counts over one window and in chunks. Show workload, qualifiers and owners. A statistically unsupported alarm stays off. |
+| T8 Ready product or exit task | **Initially missed, later met.** Only an owner action qualified among the original 12. At 04:19 UTC the corrected check on 14 ready IDs found two engineering tasks and the owner action. | Show both the literal supply test and whether a contributor can start. Preserve the owner action even if another task becomes available. |
+
+### How to pick up the work
+
+Use `br ready --json` for availability and the external reference to find the full record in
+`br list --all --limit 0 --json`. Give the internal ID to `br show`. The [queue recheck](REALITY_CHECK_2026-12-22.md#what-changed-in-the-work-queue)
+distinguishes the original staffing problem from the later supply of actionable tasks.
+
+| Start with | First result to show a reviewer | What follows |
+|---|---|---|
+| FW-75.11 | An identified new result is actually read by the verifier on one unchanged candidate. | FW-75.05, FW-75.10 and FW-74.04 test the complete refresh. |
+| FW-82.01 | A withdrawal trace produces the same answer through the existing examples and the shared reader. | FW-82.02–04 add the command, challenge it and preserve the scope of the panel. |
+| FW-81.01–02 | A changed input cannot get the wrong receipt. A different lot cannot inherit an earlier result. | FW-81.03–06 check joint feasibility, the two contacts, the command and its refusals. |
+| FW-60.07 | The same evidence has full coverage for the old exact register and a specific miss for the newer one. | FW-60.08 supplies the equivalent-recipe and inventory challenges. |
+| FW-78.07 and FW-79.20 | Demonstrate which independent results can count, and which earlier days can be reused. | Keep the pre-access and workload controls in the respective suites. No outcome or alarm is required for success. |
+| `fc-bd-001-glhim` | Identify the public module, arithmetic and receipts together. | `fc-bd-001-mc011` checks old, mixed and reviewed releases. |
+| `fc-bd-001-y1k64` | Lint and verification identify the same frozen tracker without writing to it. | `fc-bd-001-itgnx` reproduces the exact historical findings, then reports the changes by ID. |
+
+The table identifies the work and its first test. Existing dependencies, assignments and phase
+conditions still apply. The 29 December checkpoint belongs to FW-79.12.
+
+## Execution order
+
+1. **Now through 29 December.** Finish the assigned BD-027.12 and .14 paths in parallel with FW-74.02.
+   The real matrix needs a sealed permitted identity or an explicitly superseding decision. Otherwise
+   keep the rights refusal and report the blocker. Reconcile changed definitions and mismatched recipes
+   before treating the fixture as evidence. Keep the original FW-79.12 checkpoint on 29 December. If
+   T1 is still open then, put capacity and failing controls first and revise the schedule.
+2. **When the first candidate can run.** Pin its source and evidence manifest, give the workers the
+   necessary tracked inputs, and record queue, compilation, execution, outcome and retry costs separately.
+   Carry forward only what the named rule permits. The [simulation](FW-75/SIMULATION_2026-12-22.md)
+   assumes 1,200 seconds per gate on four runners. Six measured gates do not establish the distribution
+   for a complete refresh. Replace `TIMES.toml` with full measurements for the policy decision. The
+   simulator's three-hour median is unsuitable as a promise.
+3. **Before declaring a pass.** BD-027.13 and .15 challenge identity and the complete merge lane.
+   Require BD-027.07's success and deliberate failure. Clear BD-062/063, BD-068/069, BD-074, BD-603 and
+   BD-561 on their own evidence. BD-075.01–14 assemble the rows, kills, ancillary gates, live resource
+   and authority tests, phase review and six claim batteries. Only §37.5 rows 4 and 5 can use their
+   specified fallbacks. A fallback is reported as a miss. Retain the earlier failed attempts.
+4. **Alongside the exit.** Continue staging in `annex/`. Build the input and duty fixtures without
+   editing a frozen gate input. Finish the command work as its real providers become ready. FW-79.02
+   limits independent research to one agent until G-WEDGE-00. Extra capacity serves product and exit.
+   Nothing here authorizes external messages, laboratory work, publication or a change to a scientific gate.
+
+**Build discipline.** Use the repository's one-slot wrapper and existing rch admission rules.
+FW-79.01 and .10 cover eligible remote tests, checks and refreshes. Apply the load correction in the last
+comment on FW-79.15. A worker refusal is not a failed scientific test. Keep every run, including retries,
+within 16 GiB, eight cores and 3,600 seconds. Record cooperative versus qualified enforcement. An incomplete
+lane remains incomplete. Avoid claims about elapsed product time based on queue observations.
+
+### Reconcile the exit before scheduling a refresh
+
+* FW-75.09 follows BD-063.11. Use the verified gate decision for the candidate and the selected strictness.
+  Record exact revision, reusable digest or rejection for each leaf. Keep historical week-one facts,
+  claim-specific receipts and standalone gate receipts distinct. Re-evaluate `G-RUNG-01` from CG0-01,
+  CG0-04, CG0-12, CG3-01, CG3-02 and the molecular round trip. A top-level pass cannot override an input.
+* FW-75.10 independently compares the Rust decision, draft, record and any derived green summaries on
+  one exported source. A raw receipt inventory can still show a successful round trip if it labels it as
+  such. Plant a stale component under a fresh parent. Require a reason and the responsible input. An exact
+  campaign must also reject an otherwise reusable receipt when its revision does not qualify.
+* Start with the discrepancy in the review. Do not treat a diagnostic run as qualification. A full refresh
+  still belongs to FW-74.04, using FW-75.05's external store and the approved checks. Never narrow an input
+  set because it invalidates often. FW-75.06 and .02 must first prove actual reads and catch planted misses.
+
+### Which results will the verifier read?
+
+**FW-75.11 → FW-75.05 → FW-74.04** covers the route from completed tests to the proposed exit.
+FW-75.09 and FW-75.11 also feed the independent FW-75.10 comparison before certification. Passing
+a few gate jobs is useful for debugging. It cannot qualify the entire attempt.
+
+| Step | Produce once | What must stop it |
+|---|---|---|
+| Select | The source revision, comparison base, branch, clean file inventory, toolchain, locks, claims, read declarations and release policy. Record the history needed for ancestry, LOC and non-deletion. | Unknown comparison base, another checkout, missing graph inputs or unverified history. A revision string alone cannot identify the bytes. |
+| Execute | On an authorized worker run the [activation driver](records/activate_gates.py) with `run --out DIR --gate ID`. Give each attempt its own path outside the export. Keep actual commands, both arms, traces, environment, failure or refusal and costs. | Unadmitted execution, changed declared input, uncaptured read, mismatched subject, exceeded budget or unknown prior execution. A retry needs authority and remaining budget. |
+| Assemble | Use a read-only candidate index of the accepted results. Reconcile the candidate's original claims with separate gate, nested round trip and per-quantity references. Require one unambiguous source per key. Bind the named body, digest, environment, actual tests and observed input set. | Store-only results with no reference, duplicate keys, a missing arm, a body for another scope, a changed claim or mixing two attempts without an eligible carry rule. |
+| Verify | Feed the **same** index to gate checks, claim checks and exit drafting. Compare the source projection with the original. Require exact body and scope checks even at the same SHA. Check every result against the selected policy. | A correct count with a wrong leaf, malformed component list, ignored declared failure, wrong ISA branch, missing store contents, structural error or a report reading a moving checkout. |
+| Record | Retain a reproducible result for the candidate. Re-read it independently, including all unsupported cases. Any authorized later recording must recheck the destination projection against intervening changes. | A newer checkout passing on the strength of the old candidate, a changed destination or an attempt to publish or commit without owner direction. |
+
+FW-75.11 has to supply the missing interface. The current `--receipt-store` option is a resolver
+for existing references. The current strict gate command checks the whole register. It cannot select
+one gate with `--gate`. Never equate setting `--target-rev` with checking out a source tree. With an
+exact policy, `--require-exact-commit` disables reuse. With a reuse policy, prove ancestry and all
+five digests using read-only history as described in [CI.md](CI.md). Preserve the no-worktree rule.
+An export without demonstrated history cannot justify reuse. A partial report never counts as strict.
+
+**Select the first useful diagnostic.** For the reference batteries, the largest number of complete
+rows obtainable from 0 through 10 distinct IDs is `0, 0, 0, 1, 2, 4, 4, 5, 5, 5, 6`, assuming success
+and every required subject test. Each entry is the maximum over all subsets of that size. For example,
+`G-DATA-15`, `G-ID-92`, `G-VV-CG0-04`, `G-VV-CG3-11` and `G-VV-CG5-01` cover the four formulation
+rows and their 17 receipts. Removing a cited common arm must withhold the affected rows. The present
+writer needs complete batteries together. Merge compatible activations before deriving the rows.
+Use these five as a diagnostic subset of the full run if available. The count optimum says nothing
+about elapsed time. Never shorten the authoritative run to the subset.
+
+The strict attempt still needs 29 verification gates, the separate BD-036 round trip and the two
+additional claim-only jobs at this revision. Verify the 24 row bindings for the six quantities across
+three subject families. Leave the other twelve rows ungated. Derive the sets from each candidate.
+On the four-state **disposition** table (met, pending, missed and inapplicable), exactly one of 4,096
+assignments meets the composite, 63 are pending and 4,032 miss. This is a different table from the
+[receipt-state tests](REALITY_CHECK_2026-12-22.md#which-findings-survived-changes-in-the-checkout).
+
+### Give the user one accountable answer
+
+1. **Bind the original input.** FW-81.01 makes input hashing and execution read the same bounded bytes.
+   Include the files under a corpus root, the ordering and stdin policies and the cost of acquiring inputs.
+   Support equivalent paths with identical contents. Deliberate file changes must yield the original answer
+   with its original digest or a typed refusal. Never emit a plausible answer bound to the wrong inputs.
+2. **Explain what transfers.** FW-81.02 carries the selected molecule, references, lot, phase, pressure,
+   endpoint, protocol, scale, evidence class and units. A pure melting point is not a capsule DSC onset.
+   Neither reference perturbation nor past error frequencies supply a predictive bound. Require evidence
+   or explicit hypothetical ranges for fusion heat, transfer uncertainty and supercooling. Keep every use
+   conditional on the named construction.
+3. **Evaluate the same state twice.** FW-81.03 computes contact and recharge margins on shared inputs with
+   the declared joint support. Use the refined table and its numerical allowance. Make strict verdicts
+   distinct from nominal results and return indeterminate at a touch. Retain all assumptions and any
+   unsupported case. Do not use the illustrative utility penalty from FW-78.06 as an acceptance rule.
+4. **Expose the answer.** FW-81.04 joins the two verbs under the staged dispatcher. Include a compact
+   human explanation, JSON, schema, replay, next measurement or irreducible ambiguity, and generated
+   examples. Keep all existing verbs, including the new catalogue lookup. Results remain `Estimated`,
+   with no admission, grants or measured-corpus writes. An example backed by assumptions must say so even after export.
+5. **Try to fool it.** FW-81.05 supplies an independent oracle, paired and perturbed examples and a
+   clean-session test. FW-81.06 records actual runs and the first discrepancy, retaining both versions
+   when a defect is corrected. Each implementation ships its own unit, property and end-to-end checks.
+
+### Decide when two answers apply to the same foam
+
+FW-81 must name the two protocols in every view. Ask **two separate questions about the same
+material**, each with its own initial condition. Keep initial touch, sustained contact and recharge
+separate under OPEN-OWN-05. Report the conditional conjunction only for the user's stated comparison.
+With OPEN-OWN-11 unset the product task remains bounds-only and `Indeterminate`. A recharge fraction
+from a fully molten start cannot be attached to a contact trace as its next state.
+
+**A test that can reject a misleading recommendation.** Use the [two halves of the melting range](REALITY_CHECK_2026-12-22.md#can-the-same-material-do-both-jobs).
+The possible winners at 26 °C and 27.50 °C occur at opposite ends. The contact **and** recharge
+question is violated throughout the range under the example assumptions. The same interface must
+accept a separately specified, clearly conditional 2 K case and return an unresolved case when
+uncertainty spans both outcomes. Neither a positive synthetic control nor a better-conditioned table
+establishes `FeasibilityWitnessed` under §38.5.
+
+1. Let each admissible state include both lots, shared calibration variables, phase and preparation,
+   transition properties and declared error sets. Derive freezing from the same melting point and
+   supercooling. Refuse unsupported states or an empty joint domain. Preserve the support of the
+   original comparison and state every additional physical assumption.
+2. Let `a` be the heat advantage and `b` the recovered fraction minus the target. For the sign test
+   only, divide each by its own fixed positive scale in matching units. Use the **minimum at the same
+   state**. If its lower bound is positive over the domain, both conditions hold. If its upper bound
+   is negative, at least one condition fails everywhere. All other cases remain indeterminate.
+   Keep the dimensional margins in the output. There is no weighted performance score.
+3. For finite alternatives, enumerate the actual pairs. For ranges, split at all crossed knots,
+   including those of the shifted freezing chart. Two separately bounded margins on one piece
+   give a conservative upper bound `min(upper_a, upper_b)` there. One strict negative is enough
+   to exclude that piece. Split ambiguous pieces if justified. Corner checks on either bilinear
+   function alone cannot maximize their minimum. For example, `min(u, 1-u)` peaks at the interior
+   point ½. Preserve shared variables through every split. Record unresolved pieces if the bound
+   cannot decide and respect the budget refusal when execution itself is exhausted.
+4. Challenge every combination of one to three distinct states drawn from the nine pairs of negative,
+   zero and positive signs. The 129 sets give one robust success, 25 failures and 103 unresolved.
+   In 61 sets each marginal can be strictly positive. Only 37 have a common positive witness.
+   Of the other 24, four are failures and 20 include a boundary. This guards against both a false
+   possibility and a false impossibility.
+5. To recommend a measurement on a **finite** set, pair alternatives that imply different decisions.
+   A measurement distinguishes a pair only when the possible readings, including error, are disjoint.
+   Find sets covering every conflicting pair. Check each omission before claiming minimality.
+   If joint readings depend on one another, use the full joint reading regions when certifying
+   separation. Never assume unknown costs or calibrated probabilities. If even all readings overlap,
+   show a surviving pair, the missing precision or an ambiguity under the available observations.
+   On continuous ranges, offer useful discriminators without claiming minimality absent a proof.
+
+**Three controls for FW-81.03–05.** I checked the first two with exposed inputs and exact arithmetic.
+
+* At 113.4 J/g, pair 24 °C with 1 K supercooling and 30 °C with 7 K. Both freeze at 23 °C
+  and give the same [recharge result](FW-73/decision.py). Crossing the pairs creates 17 °C and
+  29 °C, both outside the chart. Preserve both real alternatives. Reject a request that actually
+  includes either unsupported combination.
+* Suppose the possible readings in two normalized coordinates are (0,0) or (1,1) for one decision
+  and (0,1) or (1,0) for the other. Neither reading alone separates them. With closed errors of
+  ±0.49 on each coordinate, the pair does. At ±0.50 both allow (½,½). The claimed minimum set
+  must change when that precision changes.
+* If an illustrative limit is entered as a product requirement, keep `ThresholdUnset` with its
+  slot. Refuse binary use with `FCHEM-GYM-THRESHOLD-UNSET`. A conditional example can still run.
+
+**Repeat use has its own test.** FW-81.05 must catch a false connection between the two initial states.
+Use the [carried example](REALITY_CHECK_2026-12-22.md#does-a-first-use-win-survive-a-second-use) for
+the failure and a second use with 2 K supercooling for the control. A staged request for an actual
+repeat must explain the missing history. BD-130.05 covers equilibrium refreeze only. BD-130.07 preserves
+`FCHEM-PROT-SUPERCOOL-UNMODELLED`. BD-169.03–09 require the rate-dependent evidence and M2 route.
+Test the carried inventory, rest protocol and denominator there or preserve the specific refusal. Do
+not port a second thermal solver into the staged CLI. Keep compression, process, retention, foils and
+the comparison against unloaded foam on the full J-A path.
+
+### Give the coating user the answer the traces support
+
+FW-82 is lower-priority annex work. It has no edge into M0 exit. A standing service-life refusal
+should not hide a question the available traces can answer. For the named coupons alone, show which
+instrumental endpoint exceeded the specified threshold at the inspected times. The answer carries
+the [actual denominator and missing visits](REALITY_CHECK_2026-12-22.md#what-can-a-coating-formulator-learn-today).
+
+1. **FW-82.01** shares the two example readers with the library. Keep the existing withdrawal and
+   panel front ends and limits. Validate the acquisition's own site and exposure information. A plan
+   cannot supply that information for a declared measurement. Keep the endpoint, units, threshold
+   source, calibration, method axes, fresh-site premise and explicit reason for each absent reading.
+2. **FW-82.02** uses that library and the same bounded bytes for calculation and receipt. Keep the
+   single withdrawal, finite roster and hypothetical population law separate. Explain first, terminal
+   and persistent outcomes with the horizon and inspection schedule. Retain no-authority labels in
+   every view. Never infer tack from modulus or friction or fit a lifetime to the inspected count.
+3. **FW-82.03** independently integrates positive force and compares cases at every calibration corner.
+   Replay the four histories for the exposed two-coupon control. Show why the dry result is decisive
+   only for the terminal query across all wet classifications. Test a repeated probe site, a discarded
+   coupon, an omitted missing visit, a unit substitution, a hidden file change and a population claim.
+4. **FW-82.04** repeats the examples, staged commands, service-life refusal, schema, generated help
+   and replay at one revision. Keep the M2 durability route in the annex. The separate paired transfer
+   study, adhesion model, service-life restrictions and ADR-128 freezes remain in force.
+
+**How to exercise all four histories.** Keep the incomplete roster as the baseline. For separate
+synthetic controls multiply all three authored force profiles in the example by one or two and set
+the gain support to [1,1]. Supply a fourth triangle at a fresh B dry site with a 1 or 3 N peak,
+the same 2 mm base and 100 mm² area. I reproduced the four count triples by integrating these
+triangles. This is an arithmetic control. The native replay remains open. A gain support of [2,2]
+would exclude the nominal scale and must be rejected.
+
+### What can the sealed comparisons establish?
+
+The current files can support **descriptive scoring** if the requested records arrive and match. Under
+FW-78.09, register eligibility, masks, grouping, target, common loss, weight and order before looking at
+any new outcomes. Keep earlier commitments intact. FW-78.07 can show the evidence accumulated under a
+qualifying design. FW-78.10 must independently test batch splitting, order, duplicate events and missing
+outcomes. An after-the-fact comparison never gains a prospective label.
+
+The 25 quantities include only 12 three-arm comparisons. Ten address direct endpoints and two are
+reductions conditional on a model. The 24 pairs include 12 where the registered rules differ. Show
+Winkler and weighted interval scores under their own rules. Never subtract them. Evaluating all arms
+on a common central interval is descriptive for these bodies. Use one update per eligible dependence
+group for each registered comparison. The same author supplying another column cannot, by itself,
+provide another independent experiment.
+
+**Set an upper limit before trying to win.** For a new design, use the pinned `fs-eproc` source
+at `dca8bbb841e4f1303660983800cd6b8f6343fa16` in FrankenSim. In `crates/fs-eproc/src/lib.rs` see
+`BettingEProcess::next_lambda`, `PairwiseRace::observe` and `e_benjamini_hochberg`. The following
+calculation concerns evidence **for the model**. Reverse the order to test the opposite direction,
+with its own registration.
+
+* Set A to the model and B to the null arm. Let `d = loss_null − loss_model` and fix a positive
+  `LossSpan` S with `|d| ≤ S` before observing a group. The directional null requires the conditional
+  mean of d given the joint past to be nonpositive. Grouping, release, nonresponse, revisions and
+  selection can all break that condition. A common file label cannot establish it.
+* The outcome is `x = (1 + d/S)/2`. Evidence starts at 1 and multiplies by `1 + λ(x − ½)` with
+  predictable λ in [0,1]. The initial pseudo-observation is ½, hence the first λ is zero. Even a
+  perfect first score leaves evidence at 1. With n ≥ 1 groups the maximum is `(3/2)^(n−1)`.
+  For one prespecified test at 5%, eight perfect groups give 17.09 and nine give 25.63 against 20.
+* At a valid common stopping time use the **current** e-values. For exploratory e-BH, take the largest
+  rank k with the k-th largest value at least `m/(0.05 k)`. Holding all 24 hypotheses in an example
+  family would require 480 for a lone discovery. Even the upper bound first reaches that at group 17.
+  Keep the registered family intact, including missing and losing arms. Never combine peak values,
+  take the union over looks, or use this list for promotion. Promotion requires its own anchored
+  holdout and familywise error control under §10.5 and G-CLM-80.
+
+**The registered shapes constrain the best possible score.** This diagnostic uses no observations.
+For all 24 pairs, extract the common central 90% interval [l,h] or the 0.05 and 0.95 grid points.
+For this comparison alone, set `L(y) = h − l + 20 max(l − y, 0, y − h)`. The two losses are affine
+between sorted endpoints, with equal slopes outside. Thus the maximum absolute difference S occurs
+at one of four endpoints. All 24 spans were positive. With exact decimals, checking each endpoint,
+each intervening midpoint and two exterior points gave 216 checks. This bounds **differences** even
+when the separate losses have no finite global upper bound.
+
+For a hypothetical later step let `r = max(0, max_y d(y)/S)`. Its factor is at most `1 + r/2`.
+Only 13 of 24 pairs permit 1.5. For Vevere melting onset against NULL-1, `r = 15469/212551`.
+Even if every new group had this same geometry and the most favourable outcome, reaching 20 would
+take at least 85 distinct eligible groups including the first. That is a necessary count in a
+hypothetical design. It gives neither power nor a recruitment target.
+
+Both nulls also face the **same observation**. Maximize `min(d₀/S₀, d₁/S₁)` at the union of endpoints
+and interior line crossings. All 12 have some favourable value over the real line. Only Palle's DMA
+glass transition and Serrano's DSC enthalpy reach 1 against both. For Palle sol fraction the separate
+maxima are each 1, yet the common maximum is `150383/1672243 ≈ 0.08993`. An exact check included 19
+interior crossings and 12,012 rational probes using a second loss expression. Restricting the possible
+observation range can only reduce these maxima for fixed S. Use the result to decide whether to pursue
+a **future** comparison. Never change a sealed arm, choose a span after observation or count the
+diagnostic as a registered test.
+
+**Could a different bet salvage one observation?** FW-78.07 comment 2502 suggested a stronger
+one-step bound. I checked it independently. Write G for the greatest gain and L for the magnitude
+of the greatest loss. Each is strictly positive in all 24 diagnostic comparisons. If the null admits
+**every** distribution with nonpositive mean gain, the distribution putting probability L/(G+L) on G
+and G/(G+L) on −L has mean zero. Any nonnegative e-value with null expectation at most one must
+therefore be at most `1 + G/L` at G. Replacing G in the construction by any smaller positive gain
+only lowers the bound. At a nonpositive gain the point mass itself is a null distribution.
+
+The highest bound was `53681645/2695438 ≈ 19.916` for Palle's glass transition against NULL-1.
+The lowest was `228020/212551 ≈ 1.073` for Vevere's melting onset against NULL-1. The extrema
+survived restricting the inputs to nonnegative values and sol fraction to [0,1]. Under identical
+geometry and the conditional mean null at each step, multiplying these generous one-step maxima
+gives lower limits of two through 43 groups to reach 20. The particular pinned procedure needs
+more. Do not assume a smaller error model to obtain a favourable threshold. These limits apply to
+the stated loss, supports and null class, without a claim of power.
+
+**What to build first.** Keep FW-78.04's descriptive score. FW-78.11 must verify the roster, time
+order and score bounds **before** an update. A joint roster connects each event and specimen to
+its source group. Separate lists of allowed specimens and groups permit the same specimen to earn
+credit in nine places. FW-78.07 and .10 can use synthetic controls now. Keep the two fixed ¾ bets in
+the development checker separate from the adaptive pinned test. A prospective real comparison requires
+a new eligible design and sufficient distinct groups. All 42 historical bodies stay unchanged.
+
+**A reproducible test of the stopping rule.** I independently evaluated the pinned equations with
+fair signs of `d/S` under the null. This is a synthetic check of the proposed acceptance test.
+
+| Paths | Ever at least 20 | At least 20 at the end |
+|---|---:|---:|
+| All 65,536 ordered sign sequences of length 16 | 487 | 156 |
+| 10,000 seeded sequences of length 256 | 260 | 12 |
+
+For j past signs of which w were positive, use mean (w + ½)/(j + 1) and variance
+`max(0.0001, (4w(j−w) + j) / (4(j+1)²))`. Divide the mean excess over ½ by that variance and limit
+the bet to [0,1]. The exact rational product and a separate log implementation agreed on **every
+first crossing** in the shorter test. The first possible crossing was group nine.
+
+For the longer test use NumPy `PCG64(7807).random_raw(40000)`, four words per stream, low bit first,
+1 for a positive sign. The one-sided check specified before running rejects at 570 crossings, the
+first count with upper binomial tail at most 0.001 for 10,000 independent streams at 5%. It passed.
+That cutoff tests the simulation. FW-78.07 and .10 must also reproduce the actual stream results
+and distinguish current evidence from a previous crossing. The first-crossing indices, one-based
+or zero for no crossing, as little-endian unsigned 16-bit integers have SHA-256
+`b8068041e4bce9577a59bbc6110c0441e703a13aad75b91dc8f3d5bd628c8e5f`.
+The local advance record is `mem_01MAGFY4BZE5AVEZT9FVTM7YXT`. No native parity, validity for a
+new population or empirical win follows from these controls.
+
+### Keep the calibration current
+
+FW-60.07 compares the chosen [registry](../../crates/fchem-vv/fchem-gate-tolerances.toml) with
+the actual gate and arm identifiers. Require a reason for missing, renamed, superseded and out-of-phase
+cases. FW-60.08 checks the historical [46 of 47 result](REALITY_CHECK_2026-12-22.md#do-the-tests-still-cover-todays-gates)
+and the refreshed inventory. Vary each of the two G-DATA-15 recipes at least 1,000 ways without
+changing the chemistry. Check the exact outputs and nominal brackets, retain changing file digests
+and catch planted order dependence and numerical drift. Check the numerical G-DATA-04 floor and
+honest-residual evidence for the closed forms and the separate propriety arm at their applicable phase.
+
+FW-60.06 retains the six historical null-test records through FW-60.02. It requires the new cases,
+FW-60.03's remaining scopes and a reconciliation of timeouts, overlaps, unviable changes and written
+equivalence proofs. Keep the published convention and show the conservative sensitivity alongside
+it. This is calibration work. It adds no new §37.5 exit condition and cannot substitute for BD-137.
+
+### Can the released commands answer the published questions?
+
+**First prove the staged version.** FW-51.09 and FW-76.06 now require the complete inventory, the
+six-step first session and the [catalogue controls](REALITY_CHECK_2026-12-22.md#what-changed-in-the-next-commit)
+on a verified read-only export, with an empty home and separate output. For FW-76.07, reconcile the
+[reviewed examples](../../annex/README.md) with both driver modes. Check each removal, repetition
+and within-group reordering independently of the count. Keep all 16 annex examples at `216f64a0`.
+A check of an older inventory does not establish coverage for a changed release.
+
+* Cross-check each lookup against the sealed source and FW-50. Preserve the distinction between
+  measurements and author inferences, including the pure PCM exception. Keep unstated spreads absent.
+  Test denied publication, edits to the pack, altered output, summaries and saved answers. Give the
+  operator enough information to trace which model underlies each of the 28 indirect quantities.
+* For `compare index`, pin whether the lots are shared and whether the dose stays fixed after an
+  assay. Changing the assay in a `from_index` recipe changes the commanded dose. Compare the
+  range, the proposed measurements and a witness to any claimed ambiguity. For `compare sol`
+  challenge the cure and functionality inputs. Run the [independent checks](FW-51/compare_oracle.py)
+  and the executable at the same revision. Include a changed endpoint and a false authority claim.
+
+**Move each command when its dependencies open.** FW-51.02 now depends on the route decision in
+FW-51.12 as well as the session proof. FW-51.03 requires the BD-080 client, with BD-081 still owning
+the later lifecycle work. FW-51.04 must retain the annex [plateau controls](../../annex/fchem-rung-network/src/plateau.rs)
+that already reject a command as a measured reference. Exercise the scheduled network and meso routes
+at their respective milestones. FW-51.06 executes both journeys with the worker. FW-51.07 requires
+evidence for all eleven siblings. A clean staged transcript cannot establish the worker round trip.
+
+### M0 intake and release checks
+
+* FW-79.16 joins sparse ready records by ID before assigning a lane. FW-79.17 preserves the workload
+  alarm across dates and handles its support restriction. FW-79.18 checks both through the real reporting
+  interface, with a separate operational count of ready engineering work. Keep the nine-parent series
+  comparable with its own baseline when new forward children enter the wider lane. For the fixed 0.03
+  bet, the next increment has to be bounded below by −100/3 **before** the day begins. If that cannot
+  be proved, suppress the alarm and report the counts. A clipped negative factor cannot repair the bet.
+  Changing the bet requires a separately identified rule. Never select the rule on the test window.
+  The [later tests](REALITY_CHECK_2026-12-22.md#which-findings-survived-changes-in-the-checkout) show
+  the earlier ready-list and daily support failures corrected in the working tree. FW-79.19 and .20
+  check a separate fault when earlier membership changes. The 04:18 UTC recheck passed. Reconstruct
+  the saved days on the supplied snapshot before continuing, including the policy and population.
+  One calculation or any partition of those days must yield the same digest. If history cannot be
+  verified, keep the raw report available
+  and explain how to replay. Never attach a prior alarm to a different population.
+* For the public site, `fc-bd-001-glhim` binds the delivered page to its actual binary, full digest,
+  [build manifest](../../web/src/wasm-manifest.json) and checker details under an identified release.
+  `fc-bd-001-mc011` challenges that decision through the browser and raw ABI on old, current and mixed
+  page and module pairs in both cache states. Run the [14 probes](REALITY_CHECK_2026-12-22.md#reproduction).
+  Distinguish a coherent other release from an unknown release, a changed receipt and changed arithmetic.
+  Both filenames matched their modules in the sample. Only the preview matched the reviewed digest.
+  Preserve the prepublication checks. A preview cannot certify a deployment. Never publish as a test.
+* FW-76.12 adds a host-specific check to the staged command matrix. A Linux worker's successful build
+  alone cannot establish that an Apple silicon user can run the binary. Record the actual architecture,
+  toolchain, linked dependencies and matching source. Run the documented first session and all golden
+  questions on that host. Track any differing digit or refusal and challenge parity by changing a known
+  answer. Keep this distinct from the scheduled aarch64 CI lane and the M1 release.
+
+* FW-76.06 must reconcile the executed error paths with the [staged proposals](../../annex/fchem-cli/CONTRACT.md#codes-that-are-not-in-the-catalogue-yet).
+  Check malformed input, internal failure, an uncatalogued pack rule and a red journey with no stage
+  code. Retain the BD-141.02 catalogue decision before any move to the main workspace. For all verbs
+  require a real failing control alongside the successful example. A schema match alone is insufficient.
+
+## From an engineering exit to a scientific result
+
+Use the [goal and scenario checklist](REALITY_CHECK_2026-12-22.md#vision-checklist) for the individual
+owners. The work below connects their outputs. Each row inherits the phase entry gates and §51 consequences.
+The [phase register](../../plan/spec/phase_tables.toml) controls if a date or a fallback differs.
+
+| When eligible | Assemble and test | If the decisive evidence is absent |
+|---|---|---|
+| M0 identity, claims and evidence | Replay ordered histories, method re-keying, exact formula and mass arithmetic, second checker, restrictions on grants, curation and licence failures. Bind all named tests to the candidate. | Leave unsupported rows ungated. Preserve the no-authority result and all rejected rows in the denominator. |
+| M1 product and runtime | Join worker schema, admitted law set, streaming, cancel and drain, deterministic replay, budget enforcement and ledger. Run protocol cards on known answers, out-of-range requests, nulls and foils through the gym, CLI and daemon. Time cold and warm use, verify the eligible package routes, re-run the three journeys. | Refuse unavailable worker stages. Keep probe timings and cooperative runs separate from qualification. Refuse optimisation if the hostile set can fool the judge. |
+| M1–M2 flagships | Separate early heat flow from sustained uptake. Verify recharge on the matched history, compress only in the admitted strain range, and test DMA fit validity, trace provenance, tack and aging for the coating. Compare group contribution, simpler nulls and network predictions on the same eligible data. Add a third journey without a new branch in core code. | Rank only where allowed. Show an explicit measurement plan for missing calibration, missing protocol or service life. Keep the three ADR-128 freezes unless the scope is formally revised. |
+| M2 measurements and process | Require independent, purpose-cleared returns, duplicate detection, group-level scoring, the shadow lab round trip and the replayable ledger. Bind process changes to balances, actual state and uncertainty. Compare each predicted state to a formulation-only baseline on at least five withheld route clusters. | A route without evidence remains a command. An unsupported process slot stays a seed prior. Keep model output outside the measured corpus. |
+| M2–M4 coupled choice | BD-306, BD-309 and BD-311 freeze the family, split, budget, endpoints, utility and scoring. Require G-RUNG-140 and G-GYM-40 with the same components run separately. Measure held-out decision quality first, then prospective improvement or fewer assays for an equally correct decision. | File the data shortfall or failed comparison. The engineering scorecard can stand alone. No transfer of a useful endpoint to its mechanism. |
+| M3–M4 extensions | At equal inventory compare architectures. Check scoped feasibility and restoration, disagreement-based experiment choice, inference against simpler models, precursor sourcing, costs versus acceptance, qualified sensory transfer and no-transfer controls. Link each visual view to a sealed snapshot. Challenge the combined system on withheld episodes. | Apply each of G-RUNG-42, G-ID-40, G-CLM-40 and G-GYM-41–46 independently. Preserve narrow successes without promoting unsupported uses. |
+| M5–M6 checkpoint forecasts | Score independent exposure histories by the registered horizon, censoring and dependence policy. Retain all missing and failed cases and the no-transfer result. | [ADR-126](../adr/ADR-126-month6-open-own-defaults.md) supplies no funded DUR4 design. Refuse extrapolated lifetime. A technical success cannot backdate an enrollment. |
+
+Keep the owner's [structure-to-phase work](FW-73/CHARTER.md) separate. The next useful physical discriminator
+for J-A is melting and freezing on the intended capsule lot, with transition width, fusion heat and supercooling,
+then heat flow through the actual layer. This identifies material inputs. It cannot test a structure-only
+forecast if those same inputs were given to the solver. For that question, use an unexposed and eligible
+system, a logged Hamiltonian, solid forms and liquid sampling, independent numerical convergence checks
+and a frozen joint score before acquiring any target value. Retain failed and incomplete forecasts. No
+laboratory action follows from this plan.
+
+## Bridge plan, 2026-12-22
 
 Companion to [the reality check of 22 December](REALITY_CHECK_2026-12-22.md). That review found that the staged `fchem`
 command works and nothing else in the product does; that 0 of 29 M0 gates hold at `6de94b56`; that no one has compiled
@@ -752,3 +1205,7 @@ drafted, nothing committed. The keeper runs in shadow (compute and report, launc
   checks Graham's bound instead. The v5 and v6 entries now appear in order.
 - **v8 (first results, 22 December):** FW-80.02 and FW-80.03 done; section 10.4 records the calibration, the blind check
   and the forecast, and why the graph and Little's law disagree.
+- **v9 (23 December)** adds the current decision and tests [at the top](#bridge-plan-for-23-december-2026).
+  It links the verifier to the actual candidate, separates the thermal histories, calculates the maximum
+  evidence obtainable from the forecasts and distinguishes contributor readiness from owner requests.
+  The dated sections above this entry retain the reasoning behind the previous choices.
