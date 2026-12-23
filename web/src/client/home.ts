@@ -16,6 +16,9 @@ const figures: Record<string, () => Promise<Figure>> = {
   replay: () => import("../figures/replay"),
   nulls: () => import("../figures/nulls"),
   agent: () => import("../figures/agent"),
+  "stage-foam": () => import("../figures/stage-foam"),
+  "stage-boxes": () => import("../figures/stage-boxes"),
+  "stage-bonds": () => import("../figures/stage-bonds"),
 };
 
 async function mount(el: HTMLElement) {

@@ -51,18 +51,18 @@ async function beaker() {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.addStyleTag({
-    content: `header.top,.skip,.hero-stage .pins{visibility:hidden!important}body::after{display:none!important}.hero{background:#05050b!important}`,
+    content: `header.top,.skip,.hero-stage .pins,.hero-grid{visibility:hidden!important}.hero-stage::after{display:none!important}body::after{display:none!important}.hero{background:#05050b!important}`,
   });
   await page.waitForSelector("#fig-hero[data-ready]");
   await page.waitForTimeout(3500);
   await page.waitForSelector(".hero-stage[data-live]");
-  // A tall frame around the beaker, which sits at the middle of the stage, a little below centre.
+  // A tall frame around the beaker, which sits to the right of the copy, a little below centre.
   const box = (await page.locator(".hero-stage").boundingBox())!;
   const w = Math.min(440, box.width);
   const h = Math.min(580, box.height);
   const png = await page.screenshot({
     type: "png",
-    clip: { x: box.x + box.width * 0.502 - w / 2, y: box.y + box.height * 0.52 - h / 2, width: w, height: h },
+    clip: { x: box.x + box.width * 0.705 - w / 2, y: box.y + box.height * 0.52 - h / 2, width: w, height: h },
   });
   await page.close();
   return `data:image/png;base64,${png.toString("base64")}`;
@@ -212,7 +212,7 @@ h1 em.g{font-style:normal;background:linear-gradient(92deg,#5cc8ff,#6ee7b7 40%,#
 .hc-stats b{font:700 40px/1 var(--mono);letter-spacing:-.045em;color:#fff}
 .hc-stats span{font:500 16px/1.2 var(--sans);color:#aab0cc}
 .hc{position:absolute;inset:-14px 0 -16px 0}
-.hc-photo{position:absolute;left:-6px;top:50%;translate:0 -50%;width:386px;-webkit-mask-image:radial-gradient(64% 54% at 50% 50%,#000 74%,transparent 100%)}
+.hc-photo{position:absolute;left:-6px;top:50%;translate:0 -50%;width:386px;mask-image:radial-gradient(64% 54% at 50% 50%,#000 74%,transparent 100%),linear-gradient(90deg,transparent 1%,#000 17%);mask-composite:intersect}
 .hc-photo img{display:block;width:100%}
 .hc-stack{position:absolute;right:0;top:0;bottom:0;width:318px;display:flex;flex-direction:column;justify-content:center;gap:${h < 630 ? 14 : 17}px}
 .hc-r{--k:#5cc8ff;position:relative;padding:${h < 630 ? "15px 16px 11px" : "18px 17px 13px"};border:1px solid color-mix(in srgb,var(--k) 52%,transparent);border-radius:15px;background:linear-gradient(180deg,color-mix(in srgb,var(--k) 11%,transparent),transparent 70%),rgb(8 9 18/.92);box-shadow:0 20px 44px -18px #000,0 0 44px -12px color-mix(in srgb,var(--k) 75%,transparent)}

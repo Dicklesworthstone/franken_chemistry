@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { clamp, rng } from "./lib";
 import { colourOf } from "./shared";
+import { surround } from "../scenes/kit";
 
 export interface Graph {
   atoms: { el: string; h: number; q: number; iso: number | null; ring: boolean }[];
@@ -205,11 +206,13 @@ function embed(g: Graph, atoms: Atom[], bonds: [number, number, number][], aroma
 export function molview(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x24163a, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  surround(renderer, scene, "#fff4e4", "#7db7ff", "#4a4f86");
+  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x24163a, 0.7));
+  const key = new THREE.DirectionalLight(0xfff4e4, 2.5);
   key.position.set(4, 6, 8);
   const rim = new THREE.DirectionalLight(0x5cc8ff, 1.6);
   rim.position.set(-6, -2, -6);
@@ -219,14 +222,14 @@ export function molview(canvas: HTMLCanvasElement) {
   const group = new THREE.Group();
   scene.add(group);
 
-  const sphere = new THREE.SphereGeometry(1, 32, 20);
-  const stick = new THREE.CylinderGeometry(1, 1, 1, 14, 1);
+  const sphere = new THREE.SphereGeometry(1, 48, 32);
+  const stick = new THREE.CylinderGeometry(1, 1, 1, 24, 1);
   const halo = new THREE.TorusGeometry(1, 0.06, 10, 64);
   const mats = new Map<string, THREE.Material>();
   const mat = (colour: string) => {
     let m = mats.get(colour);
     if (!m) {
-      m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(colour), roughness: 0.32, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(colour), roughness: 0.3, metalness: 0, clearcoat: 0.9, clearcoatRoughness: 0.12 });
       mats.set(colour, m);
     }
     return m;

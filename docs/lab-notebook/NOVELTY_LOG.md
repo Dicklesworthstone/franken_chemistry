@@ -51,6 +51,8 @@ The literature example quotes a paper title.
 On the uses page it describes two reaction sequences and the order of a charge sign and magnitude.
 In the README’s Try it section it identifies the line that locates the executable and orders the four
 example commands. The last example demonstrates a refusal to predict service life.
+In the home page’s findings, “first” orders touches, forecasts, laboratories and dates, and “new” describes
+bonds that form after heating, or measurements and materials that somebody still has to make.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -64,6 +66,6 @@ claim, queries, databases and closest prior work.
 | --- | ---: | --- |
 | notebook | 262 | 8a4bfc3fc10c61e350c53bef10c53d1e38a6650234c2c4b2f414bf95fe80e2f1 |
 | readme | 27 | 5434ef3950862dfd39e16b0c6440f242a9464ae53841102a948f9699a6b2eeb1 |
-| website | 11 | 89755f78033ddb63434a0d6ce8e20b65d9f0ebca29b32dfc40cbc0e9818e8b91 |
+| website | 24 | 628ae08a02476d4a76a512cae9bbc1ea8a6625a3f7675289699ba8d1de3b51ad |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
 | plan | 747 | 7af807bbb09288949bd4ed8f09b6ba32e8385260720624675859a9207e943fe6 |

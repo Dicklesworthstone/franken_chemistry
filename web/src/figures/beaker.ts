@@ -1,10 +1,12 @@
 /**
- * The hero's beaker, drawn with three.js: a polyol and isocyanate mix at the bottom and a foam that rises with the
- * carbon dioxide FrankenChemistry's pu calculator says the water makes. The picture is a picture (the height is not a
- * prediction); every number printed beside it comes from the calculator.
+ * The hero's beaker, drawn with three.js: a glass beaker on a dark bench with a polyol and isocyanate mix at the bottom
+ * and a foam that rises with the carbon dioxide FrankenChemistry's pu calculator says the water makes. The picture is a
+ * picture (the height is not a prediction, and the CO₂ molecules leaving the crown are drawn millions of times too
+ * large); every number printed beside it comes from the calculator.
  */
 import * as THREE from "three";
-import { clamp, mix, rng } from "./lib";
+import { along, bench, bokeh, foamCells, foamMaterial, frameTo, glass, liquid, lumps, mirrored, orbit, put, studio, turning } from "../scenes/kit";
+import { clamp, mix, rng, smooth } from "./lib";
 
 export interface BeakerLook {
   /** 0 to 1: the foam's rise, scaled from the computed CO₂. */
@@ -15,344 +17,366 @@ export interface BeakerLook {
 /** Points in the scene that the page's readouts are pinned to, in CSS pixels, recomputed every frame. */
 export type Pins = Record<string, { x: number; y: number; hidden: boolean }>;
 
-const ISO: Record<string, THREE.Color> = { tdi: new THREE.Color("#fbbf24"), mdi: new THREE.Color("#f08a3c") };
-const POLYOL = new THREE.Color("#8b6cff");
-const CORAL = new THREE.Color("#ff8f70");
-const CREAM = new THREE.Color("#fff1d2");
-
 const LIQUID_TOP = 0.62;
 const RIM = 2.7;
-const RADIUS = 1;
+/** Inside radius of the glass. */
+const R = 0.95;
 
-const glassVertex = /* glsl */ `
-varying vec3 vN; varying vec3 vV; varying vec3 vP;
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vN = normalize(mat3(modelMatrix) * normal);
-  vV = normalize(cameraPosition - wp.xyz);
-  vP = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const glassFragment = /* glsl */ `
-uniform vec3 uTint; uniform float uStrength;
-varying vec3 vN; varying vec3 vV; varying vec3 vP;
-void main() {
-  float facing = abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(1.0 - facing, 3.0);
-  // Two vertical highlights, as from a softbox on either side.
-  float a1 = atan(vP.z, vP.x);
-  float streak = smoothstep(0.06, 0.0, abs(a1 - 1.05)) * 0.55 + smoothstep(0.035, 0.0, abs(a1 - 2.2)) * 0.3;
-  float fade = smoothstep(0.0, 0.25, vP.y) * (1.0 - smoothstep(${RIM - 0.1}, ${RIM + 0.05}, vP.y) * 0.4);
-  float a = (0.025 + rim * 0.55 + streak * 0.5) * uStrength * fade;
-  gl_FragColor = vec4(mix(vec3(0.75, 0.86, 1.0), uTint, 0.25) * a, a);
-}`;
+/** The two isocyanates give liquids and foams of different colours; the shades are illustrative. */
+const LOOK: Record<string, { low: string; high: string; foam: string }> = {
+  tdi: { low: "#a8480c", high: "#ffbf4a", foam: "#f6e3b4" },
+  mdi: { low: "#4d1a06", high: "#c8641c", foam: "#dcb885" },
+};
+const CORAL = new THREE.Color("#ff6a4a");
 
-const liquidVertex = /* glsl */ `
-varying vec3 vN; varying vec3 vV; varying float vY;
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vN = normalize(mat3(modelMatrix) * normal);
-  vV = normalize(cameraPosition - wp.xyz);
-  vY = wp.y;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const liquidFragment = /* glsl */ `
-uniform vec3 uLow; uniform vec3 uHigh; uniform float uTop; uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying float vY;
-void main() {
-  float t = clamp(vY / uTop, 0.0, 1.0);
-  vec3 col = mix(uLow, uHigh, smoothstep(0.0, 1.0, t));
-  float facing = abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(1.0 - facing, 2.0);
-  float swirl = 0.5 + 0.5 * sin(vY * 18.0 - uTime * 1.3 + facing * 6.0);
-  col += rim * 0.55 + swirl * 0.06;
-  float a = 0.78 + rim * 0.2;
-  gl_FragColor = vec4(col * a, a);
-}`;
+/** The beaker's section: a rounded foot, a thick base, straight walls and a rolled lip. */
+function beakerGlass() {
+  const out = R + 0.055;
+  const p: [number, number][] = [
+    [0, 0.0],
+    [out - 0.17, 0.0],
+    [out - 0.06, 0.03],
+    [out - 0.01, 0.1],
+    [out, 0.2],
+    [out, RIM - 0.16],
+    [out + 0.025, RIM - 0.07],
+    [out + 0.075, RIM - 0.015],
+    [out + 0.085, RIM + 0.02],
+    [out + 0.055, RIM + 0.045],
+    [out + 0.01, RIM + 0.025],
+    [R + 0.012, RIM - 0.06],
+    [R, RIM - 0.16],
+    [R, 0.22],
+    [R - 0.05, 0.12],
+    [R - 0.16, 0.085],
+    [0, 0.085],
+  ];
+  const g = new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 128);
+  // The spout: the lip pulled out and down on one side.
+  const at = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i);
+    if (y < RIM - 0.42) continue;
+    const a = Math.atan2(at.getZ(i), at.getX(i)) - 2.5;
+    const d = Math.atan2(Math.sin(a), Math.cos(a));
+    const k = Math.exp(-((d / 0.2) ** 2)) * smooth((y - (RIM - 0.42)) / 0.42);
+    const r = Math.hypot(at.getX(i), at.getZ(i));
+    const s = (r + 0.2 * k) / r;
+    at.setXYZ(i, at.getX(i) * s, y - 0.035 * k, at.getZ(i) * s);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
-const bubbleVertex = /* glsl */ `
-varying vec3 vN; varying vec3 vV; varying float vY;
-void main() {
-  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-  vV = normalize(cameraPosition - wp.xyz);
-  vY = wp.y;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const bubbleFragment = /* glsl */ `
-uniform vec3 uCream; uniform vec3 uTint; uniform float uOpacity; uniform float uTop;
-varying vec3 vN; varying vec3 vV; varying float vY;
-void main() {
-  float facing = abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(1.0 - facing, 2.4);
-  // A thin-film shimmer at grazing angles.
-  vec3 film = 0.5 + 0.5 * cos(6.2831 * (rim * 1.4 + vec3(0.0, 0.33, 0.67)));
-  vec3 col = mix(uCream, uTint, 0.22 + 0.25 * (1.0 - clamp(vY / max(uTop, 0.001), 0.0, 1.0)));
-  col = mix(col, film, 0.28 * rim);
-  float a = (0.035 + 0.5 * rim) * uOpacity;
-  gl_FragColor = vec4(col * a, a);
-}`;
+/** White printed graduations and a frosted writing patch, as on lab glass. */
+function printing() {
+  if (typeof document === "undefined") return new THREE.Texture();
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 1024;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "rgba(255,255,255,.9)";
+  for (let i = 0; i < 17; i++) {
+    const long = i % 4 === 0;
+    const y = 930 - i * 50;
+    g.fillRect(40, y, long ? 190 : i % 2 ? 78 : 118, long ? 7 : 5);
+  }
+  g.fillStyle = "rgba(255,255,255,.2)";
+  g.beginPath();
+  g.roundRect(300, 240, 176, 250, 18);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 
-const sparkVertex = /* glsl */ `
-attribute float aSize;
-uniform float uScale;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * uScale / -mv.z;
-  gl_Position = projectionMatrix * mv;
-}`;
-const sparkFragment = /* glsl */ `
-uniform vec3 uColor; uniform float uOpacity;
-void main() {
-  vec2 p = gl_PointCoord - 0.5;
-  float d = length(p);
-  float ring = smoothstep(0.5, 0.36, d) * (0.35 + 0.65 * smoothstep(0.18, 0.42, d));
-  float a = ring * uOpacity;
-  gl_FragColor = vec4(uColor * a, a);
-}`;
-
-const floorVertex = /* glsl */ `
-varying vec2 vP;
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vP = wp.xz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const floorFragment = /* glsl */ `
-uniform vec3 uGlow;
-varying vec2 vP;
-void main() {
-  float d = length(vP);
-  float glow = exp(-d * 1.35) * 0.55;
-  vec2 g = abs(fract(vP * 2.0) - 0.5);
-  float grid = smoothstep(0.035, 0.0, min(g.x, g.y)) * exp(-d * 0.38) * 0.16;
-  float ring = smoothstep(0.03, 0.0, abs(d - 1.32)) * 0.5 + smoothstep(0.02, 0.0, abs(d - 1.7)) * 0.18;
-  vec3 col = uGlow * (glow + ring) + vec3(0.62, 0.68, 0.95) * grid;
-  float a = clamp(glow + grid + ring * 0.8, 0.0, 1.0) * (1.0 - smoothstep(3.5, 6.5, d));
-  gl_FragColor = vec4(col * a, a);
-}`;
-
-interface Cell {
-  angle: number;
-  r: number;
-  v: number;
-  size: number;
-  phase: number;
+/** Standing further back on the bench: a flask and a measuring cylinder, dim and out of the way. */
+function company() {
+  const group = new THREE.Group();
+  const lathe = (p: [number, number][], m: THREE.Material) =>
+    new THREE.Mesh(new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 72), m);
+  const pane = glass({ edge: 0.03, body: 0.0015, shine: 0.6 });
+  const flask = new THREE.Group();
+  flask.add(
+    lathe([[0, 0.03], [0.82, 0.03], [0.93, 0.12], [0.9, 0.26], [0.3, 1.5], [0.27, 1.62], [0.27, 2.05], [0.34, 2.12], [0.33, 2.16], [0.25, 2.12]], pane),
+    lathe([[0, 0.06], [0.8, 0.06], [0.885, 0.14], [0.86, 0.26], [0.62, 0.77], [0, 0.77]], liquid("#0b3a66", "#2f8fc9", 0.8, { glow: 0.34 })),
+  );
+  flask.position.set(1.2, 0, -4.1);
+  const tube = new THREE.Group();
+  tube.add(
+    lathe([[0, 0.02], [0.44, 0.02], [0.47, 0.07], [0.24, 0.13], [0.22, 0.2], [0.22, 2.5], [0.27, 2.56], [0.26, 2.6], [0.2, 2.54]], pane),
+    lathe([[0, 0.2], [0.2, 0.2], [0.2, 1.42], [0, 1.42]], liquid("#2c1a5e", "#8b6cff", 1.45, { glow: 0.36 })),
+  );
+  tube.position.set(-2.75, 0, -2.3);
+  group.add(flask, tube);
+  return group;
 }
 
 export function beaker(canvas: HTMLCanvasElement, small: boolean) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setClearColor(0x000000, 0);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-  const add = (o: THREE.Object3D) => (scene.add(o), o);
-  const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const;
-
-  // The bench under the glass.
-  const floorU = { uGlow: { value: ISO.tdi!.clone() } };
-  const floor = add(
-    new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 16),
-      new THREE.ShaderMaterial({ vertexShader: floorVertex, fragmentShader: floorFragment, uniforms: floorU, ...additive }),
-    ),
-  );
-  floor.rotation.x = -Math.PI / 2;
-
-  // The liquid: polyol at the bottom shading into isocyanate where they meet.
-  const liquidU = {
-    uLow: { value: POLYOL.clone() },
-    uHigh: { value: ISO.tdi!.clone() },
-    uTop: { value: LIQUID_TOP },
-    uTime: { value: 0 },
-  };
-  const liquidMat = new THREE.ShaderMaterial({ vertexShader: liquidVertex, fragmentShader: liquidFragment, uniforms: liquidU, ...additive });
-  const liquid = add(new THREE.Mesh(new THREE.CylinderGeometry(RADIUS * 0.965, RADIUS * 0.94, LIQUID_TOP, 72, 1), liquidMat));
-  liquid.position.y = LIQUID_TOP / 2 + 0.02;
-  const surface = add(new THREE.Mesh(new THREE.CircleGeometry(RADIUS * 0.965, 72), liquidMat));
-  surface.rotation.x = -Math.PI / 2;
-  surface.position.y = LIQUID_TOP + 0.02;
-
-  // The foam: cells packed on rings in layers, scaled to the height the CO₂ gives.
+  const s = studio(canvas, { small, key: "#ffefd8", rim: "#86b8ff", exposure: 1.32, fov: 27 });
+  const { scene, camera, renderer } = s;
   const random = rng(7);
-  const cells: Cell[] = [];
-  const layers = small ? 13 : 17;
-  const rings = small ? [0.3, 0.62, 0.9] : [0.14, 0.38, 0.62, 0.8, 0.93];
-  for (let l = 0; l < layers; l++)
-    for (const r of rings) {
-      const count = Math.max(3, Math.round((2 * Math.PI * r) / (small ? 0.26 : 0.2)));
-      const turn = random() * Math.PI * 2;
-      for (let i = 0; i < count; i++)
-        cells.push({
-          angle: turn + (i / count) * Math.PI * 2 + (random() - 0.5) * 0.12,
-          r: r + (random() - 0.5) * 0.05,
-          v: (l + 0.5 + (random() - 0.5) * 0.5) / layers,
-          size: 0.75 + random() * 0.55,
-          phase: random() * Math.PI * 2,
-        });
-    }
-  const bubbleU = {
-    uCream: { value: CREAM.clone() },
-    uTint: { value: ISO.tdi!.clone() },
-    uOpacity: { value: 1 },
-    uTop: { value: 2 },
-  };
-  const foam = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, small ? 1 : 2),
-    new THREE.ShaderMaterial({ vertexShader: bubbleVertex, fragmentShader: bubbleFragment, uniforms: bubbleU, ...additive }),
-    cells.length,
-  );
-  foam.frustumCulled = false;
-  add(foam);
 
-  // Gas rising through the liquid and the foam.
-  const sparks = small ? 70 : 140;
-  const sparkPos = new Float32Array(sparks * 3);
-  const sparkSize = new Float32Array(sparks);
-  const sparkSpeed = new Float32Array(sparks);
-  for (let i = 0; i < sparks; i++) {
-    const a = random() * Math.PI * 2;
-    const r = Math.sqrt(random()) * 0.85;
-    sparkPos.set([Math.cos(a) * r, random() * 2.4, Math.sin(a) * r], i * 3);
-    sparkSize[i] = 16 + random() * 34;
-    sparkSpeed[i] = 0.35 + random() * 0.6;
-  }
-  const sparkGeo = new THREE.BufferGeometry();
-  sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
-  sparkGeo.setAttribute("aSize", new THREE.BufferAttribute(sparkSize, 1));
-  const sparkU = { uColor: { value: new THREE.Color("#c9f1ff") }, uOpacity: { value: 0.8 }, uScale: { value: 1 } };
-  const spark = add(
-    new THREE.Points(sparkGeo, new THREE.ShaderMaterial({ vertexShader: sparkVertex, fragmentShader: sparkFragment, uniforms: sparkU, ...additive })),
-  );
-  spark.frustumCulled = false;
+  /* The bench, the light behind and the glass that stands about. */
+  const top = bench(7.5, { colour: "#0d0f16", rough: 0.42, solid: 0.88, glow: "#2a1405" });
+  const lights = bokeh(small ? 20 : 34, ["#ffb45c", "#5cc8ff", "#8b6cff", "#ffd9a0"], { wide: 22, high: 7.5, z: -9, size: 1.15, alpha: 0.42 });
+  scene.add(top, lights);
+  if (!small) scene.add(company());
 
-  // The glass, drawn last so the contents glow through it.
-  const glassU = { uTint: { value: ISO.tdi!.clone() }, uStrength: { value: 1 } };
-  const glassMat = new THREE.ShaderMaterial({
-    vertexShader: glassVertex,
-    fragmentShader: glassFragment,
-    uniforms: glassU,
-    side: THREE.DoubleSide,
-    ...additive,
-  });
-  const glass = add(new THREE.Mesh(new THREE.CylinderGeometry(RADIUS * 1.03, RADIUS * 1.0, RIM, 96, 1, true), glassMat));
-  glass.position.y = RIM / 2;
-  const base = add(new THREE.Mesh(new THREE.CircleGeometry(RADIUS * 1.0, 72), glassMat));
-  base.rotation.x = -Math.PI / 2;
-  base.position.y = 0.01;
-  const lip = add(
-    new THREE.Mesh(
-      new THREE.TorusGeometry(RADIUS * 1.03, 0.018, 12, 120),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color("#cfe2ff"), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+  /* The liquid. */
+  const mixGeo = new THREE.LatheGeometry(
+    [[0, 0.095], [R - 0.17, 0.095], [R - 0.06, 0.13], [R - 0.026, 0.23], [R - 0.026, LIQUID_TOP], [R - 0.08, LIQUID_TOP - 0.012], [0, LIQUID_TOP - 0.02]].map(
+      ([x, y]) => new THREE.Vector2(x!, y!),
     ),
+    96,
   );
-  lip.rotation.x = Math.PI / 2;
-  lip.position.y = RIM;
-  // Graduations on the side facing the viewer.
-  const marks: number[] = [];
-  for (let y = 0.5; y < RIM - 0.2; y += 0.25) {
-    const long = Math.abs((y * 2) % 1) < 0.01;
-    const span = long ? 0.3 : 0.16;
-    for (let k = 0; k < 12; k++) {
-      const a0 = Math.PI / 2 - span / 2 + (span * k) / 12 + 0.35;
-      const a1 = Math.PI / 2 - span / 2 + (span * (k + 1)) / 12 + 0.35;
-      marks.push(Math.cos(a0) * 1.035, y, Math.sin(a0) * 1.035, Math.cos(a1) * 1.035, y, Math.sin(a1) * 1.035);
+  const mixMat = liquid(LOOK.tdi!.low, LOOK.tdi!.high, LIQUID_TOP, { glow: 0.92 });
+  const pool = new THREE.Mesh(mixGeo, mixMat);
+  scene.add(pool);
+  const glowLight = new THREE.PointLight("#ffae4a", 2.2, 5, 2);
+  glowLight.position.set(0, 0.4, 0.2);
+  scene.add(glowLight);
+
+  /* The foam: a wall against the glass and a risen crown, one sheet from the liquid's edge to the middle of the top. */
+  const NU = small ? 72 : 112;
+  const NV = small ? 44 : 64;
+  const WALL = Math.round(NV * 0.46);
+  const foamGeo = new THREE.BufferGeometry();
+  const fPos = new Float32Array((NU + 1) * (NV + 1) * 3);
+  const fUv = new Float32Array((NU + 1) * (NV + 1) * 2);
+  const index: number[] = [];
+  for (let j = 0; j <= NV; j++)
+    for (let i = 0; i <= NU; i++) {
+      const k = j * (NU + 1) + i;
+      fUv.set([(i / NU) * 9, (j / NV) * 4.8], k * 2);
+      if (i < NU && j < NV) index.push(k, k + NU + 1, k + 1, k + 1, k + NU + 1, k + NU + 2);
     }
+  foamGeo.setIndex(index);
+  foamGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+  foamGeo.setAttribute("uv", new THREE.BufferAttribute(fUv, 2));
+  const foamMat = foamMaterial(LOOK.tdi!.foam, { depth: 0.62, warm: 0.1 });
+  const foam = new THREE.Mesh(foamGeo, foamMat);
+  foam.castShadow = foam.receiveShadow = true;
+  foam.frustumCulled = false;
+  scene.add(foam);
+  const bump = lumps(12);
+  /** Lays the sheet for a crown that tops out at `y`. */
+  function rise(y: number) {
+    const h = Math.max(0.001, y - LIQUID_TOP);
+    const crown = Math.min(h * 0.66, 0.56);
+    const shoulder = y - crown;
+    const over = clamp((shoulder - (RIM - 0.12)) / 0.34, 0, 1);
+    for (let j = 0; j <= NV; j++) {
+      const wall = j <= WALL;
+      const t = wall ? j / WALL : (j - WALL) / (NV - WALL);
+      const phi = (t * Math.PI) / 2;
+      const y0 = wall ? mix(LIQUID_TOP - 0.02, shoulder, t) : shoulder + crown * Math.sin(phi) ** 0.92;
+      // Past the rim nothing holds the foam in, so it swells over the lip.
+      const swell = over * 0.17 * smooth((y0 - (RIM - 0.02)) / 0.2);
+      const r0 = (R - 0.006 + swell) * (wall ? 1 : Math.max(0, Math.cos(phi)) ** 0.74);
+      for (let i = 0; i <= NU; i++) {
+        const a = (i / NU) * Math.PI * 2;
+        const cx = Math.cos(a);
+        const cz = Math.sin(a);
+        const free = wall ? smooth((y0 - RIM) / 0.16) * over : smooth(t * 2.2);
+        const b = bump(cx * r0 * 1.15, (y0 - y) * 1.1 + 3, cz * r0 * 1.15) * free * Math.min(1, h * 1.4);
+        const r = r0 + b * 0.05;
+        fPos.set([cx * r, y0 + b * 0.085 * (wall ? 0.2 : 1), cz * r], (j * (NU + 1) + i) * 3);
+      }
+    }
+    foamGeo.attributes.position!.needsUpdate = true;
+    foamGeo.computeVertexNormals();
+    // The sheet's two edges meet, so their normals must too.
+    const n = foamGeo.attributes.normal as THREE.BufferAttribute;
+    for (let j = 0; j <= NV; j++) {
+      const p = j * (NU + 1);
+      const q = p + NU;
+      const x = n.getX(p) + n.getX(q);
+      const ny = n.getY(p) + n.getY(q);
+      const z = n.getZ(p) + n.getZ(q);
+      const l = Math.hypot(x, ny, z) || 1;
+      n.setXYZ(p, x / l, ny / l, z / l);
+      n.setXYZ(q, x / l, ny / l, z / l);
+    }
+    n.needsUpdate = true;
   }
-  const markGeo = new THREE.BufferGeometry();
-  markGeo.setAttribute("position", new THREE.Float32BufferAttribute(marks, 3));
-  add(new THREE.LineSegments(markGeo, new THREE.LineBasicMaterial({ color: new THREE.Color("#b9c8ff"), transparent: true, opacity: 0.35, depthWrite: false })));
+
+  /* Bubbles: small ones climbing through the liquid, and a few that swell on the crown and burst. */
+  const skin = glass({ tint: "#ffe9c4", edge: 0.32, body: 0.012, shine: 1.5 });
+  const ball = new THREE.SphereGeometry(1, 20, 14);
+  const climbing = Array.from({ length: small ? 34 : 70 }, () => ({
+    a: random() * Math.PI * 2,
+    r: Math.sqrt(random()) * (R - 0.08),
+    v: random(),
+    speed: 0.1 + random() * 0.22,
+    size: 0.008 + random() ** 2 * 0.024,
+  }));
+  const gas = new THREE.InstancedMesh(ball, glass({ tint: "#fff3d6", edge: 0.8, body: 0.05, shine: 1.6 }), climbing.length);
+  gas.frustumCulled = false;
+  gas.renderOrder = 2;
+  const crowning = Array.from({ length: small ? 22 : 46 }, () => ({
+    a: random() * Math.PI * 2,
+    r: Math.sqrt(random()) * 0.84,
+    life: random(),
+    speed: 0.1 + random() * 0.16,
+    size: 0.03 + random() ** 2 * 0.075,
+  }));
+  const domes = new THREE.InstancedMesh(ball, skin, crowning.length);
+  domes.frustumCulled = false;
+  domes.renderOrder = 3;
+  scene.add(gas, domes);
+
+  /* CO₂ leaving the crown, a carbon between two oxygens. */
+  const flying = Array.from({ length: small ? 8 : 15 }, (_, i) => ({
+    a: random() * Math.PI * 2,
+    r: 0.15 + random() * 0.62,
+    v: (i + random() * 0.6) / (small ? 8 : 15),
+    turn: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(),
+    phase: random() * 6.28,
+  }));
+  const atom = new THREE.SphereGeometry(1, 28, 18);
+  const satin = (c: string) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.1 });
+  const carbons = new THREE.InstancedMesh(atom, satin("#3a3f4d"), flying.length);
+  const oxygens = new THREE.InstancedMesh(atom, satin("#e0412f"), flying.length * 2);
+  const bonds = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), satin("#aab2c8"), flying.length * 2);
+  for (const m of [carbons, oxygens, bonds]) {
+    m.frustumCulled = false;
+    scene.add(m);
+  }
+
+  /* The glass, drawn last so its reflections lie over what it holds. */
+  const pane = glass({ tint: "#cfe2ff", edge: 0.055, body: 0.002, shine: 0.95 });
+  const vessel = new THREE.Mesh(beakerGlass(), pane);
+  vessel.renderOrder = 4;
+  const print = new THREE.Mesh(
+    new THREE.CylinderGeometry(R + 0.058, R + 0.058, 1.9, 48, 1, true, -0.12, 0.98),
+    new THREE.MeshBasicMaterial({ map: printing(), transparent: true, depthWrite: false, opacity: 0.62, color: "#dfe8ff" }),
+  );
+  print.position.y = 1.5;
+  print.renderOrder = 5;
+  scene.add(vessel, print);
+  const under = mirrored(pool, foam, vessel);
+  scene.add(under);
+  // What the shadow falls from: the glass itself is too clear to cast one, so a ring at its foot does.
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.03, R, 0.12, 48), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  foot.position.y = 0.06;
+  foot.castShadow = true;
+  scene.add(foot);
 
   /* ---------- State ---------- */
   const want: BeakerLook = { rise: 0.6, iso: "tdi", refused: false };
-  const now = { rise: 0.6, refused: 0 };
-  const tint = ISO.tdi!.clone();
+  const now = { rise: 0.35, refused: 0 };
+  let laid = -1;
   let W = 1;
   let H = 1;
-  let pointer = 0;
   let time = 0;
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3();
+  let pointer = 0;
+  let wake = () => {};
+  const drag = turning(canvas, { az: 0.26, el: 0.17, low: 0.05, high: 0.62 }, () => wake());
+  const look = { low: new THREE.Color(LOOK.tdi!.low), high: new THREE.Color(LOOK.tdi!.high), foam: new THREE.Color(LOOK.tdi!.foam) };
+  const to = new THREE.Color();
   const p = new THREE.Vector3();
-  const foamTop = () => LIQUID_TOP + 0.05 + now.rise * 2.55;
+  const spin = new THREE.Quaternion();
+  const stick = new THREE.Quaternion();
+  const dir = new THREE.Vector3();
+  const focus = new THREE.Vector3(0, 1.5, 0);
+  const foamTop = () => LIQUID_TOP + 0.05 + now.rise * 2.62;
+  let dist = 9;
 
   function size(w: number, h: number, ratio: number) {
     W = w;
     H = h;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // Frame the beaker and its foam whatever the shape of the stage.
-    const fit = small ? 7.6 / Math.min(1, Math.max(camera.aspect, 0.75)) : camera.aspect < 0.9 ? 9.4 / Math.max(camera.aspect, 0.55) : 8.6;
-    camera.userData.distance = Math.min(15, fit);
-    camera.updateProjectionMatrix();
-    sparkU.uScale.value = h * ratio * 0.012;
+    const wide = w >= 900;
+    // The copy takes the left of a wide stage, so the beaker stands right of the middle.
+    frameTo(s, w, h, Math.min(ratio, small ? 1.75 : 2), wide ? [0.205, 0.015] : [0, 0.01]);
+    dist = wide ? 9.3 : 9.7 / clamp(w / h, 0.72, 1);
+    lights.userData.scale.value = h * Math.min(ratio, 2) * 2.05;
   }
 
   const anchors: Record<string, () => THREE.Vector3> = {
-    iso: () => p.set(0.98, 0.34, 0.28),
-    polyol: () => p.set(-0.98, 0.2, 0.3),
-    water: () => p.set(-0.96, 0.55, 0.32),
-    co2: () => p.set(0.42, Math.min(foamTop() + 0.08, 3.5), 0.4),
-    urea: () => p.set(0.95, LIQUID_TOP + (foamTop() - LIQUID_TOP) * 0.5, 0.3),
-    urethane: () => p.set(-0.95, LIQUID_TOP + (foamTop() - LIQUID_TOP) * 0.62, 0.3),
+    iso: () => p.set(0.93, 0.36, 0.34),
+    polyol: () => p.set(-0.93, 0.2, 0.3),
+    water: () => p.set(-0.92, 0.5, 0.32),
+    co2: () => p.set(0.4, Math.min(foamTop() + 0.12, 3.6), 0.2),
+    urea: () => p.set(0.9, LIQUID_TOP + (foamTop() - LIQUID_TOP) * 0.56, 0.3),
+    urethane: () => p.set(-0.9, LIQUID_TOP + (foamTop() - LIQUID_TOP) * 0.66, 0.3),
   };
 
   function frame(dt: number, pins: Pins, motion: boolean) {
     time += dt;
     const k = 1 - Math.exp(-dt * (motion ? 2.4 : 60));
-    now.rise = mix(now.rise, want.refused ? 0 : want.rise, k * 0.8);
+    now.rise = mix(now.rise, want.refused ? 0 : want.rise, k * 0.7);
     now.refused = mix(now.refused, want.refused ? 1 : 0, k);
-    tint.lerp(ISO[want.iso] ?? ISO.tdi!, k);
+    const goal = LOOK[want.iso] ?? LOOK.tdi!;
+    look.low.lerp(to.set(goal.low), k);
+    look.high.lerp(to.set(goal.high), k);
+    look.foam.lerp(to.set(goal.foam), k);
 
-    // Camera: a slow drift, nudged by the pointer.
-    const az = (motion ? Math.sin(time * 0.16) * 0.32 : 0.18) + pointer * 0.22;
-    const d = camera.userData.distance as number;
-    camera.position.set(Math.sin(az) * d, 2.9, Math.cos(az) * d);
-    camera.lookAt(0, 1.45, 0);
+    drag.step(motion ? dt : 1, motion ? 0.2 : 0);
+    orbit(camera, drag.az + pointer * 0.07, drag.el, dist, focus);
 
-    const coral = now.refused;
-    const high = tint.clone().lerp(CORAL, coral);
-    liquidU.uHigh.value.copy(high);
-    liquidU.uLow.value.copy(POLYOL).lerp(CORAL, coral * 0.6);
-    liquidU.uTime.value = time;
-    floorU.uGlow.value.copy(high);
-    glassU.uTint.value.copy(high);
-    bubbleU.uTint.value.copy(tint);
-    const top = foamTop();
-    const height = top - LIQUID_TOP;
-    bubbleU.uTop.value = top;
-    bubbleU.uOpacity.value = clamp(height / 0.35, 0, 1) * (1 - coral);
+    const no = now.refused;
+    const u = mixMat.userData.liquid;
+    u.lLow.value.copy(look.low).lerp(CORAL, no * 0.35);
+    u.lHigh.value.copy(look.high).lerp(CORAL, no * 0.6);
+    u.lGlow.value = 0.92 - no * 0.2 + (motion ? Math.sin(time * 1.3) * 0.02 : 0);
+    glowLight.color.copy(look.high).lerp(CORAL, no);
+    top.material.userData.bench.bGlow.value.copy(glowLight.color).multiplyScalar(0.06);
+    pane.userData.glass.gTint.value.set("#cfe2ff").lerp(CORAL, no * 0.8);
+    foamMat.color.copy(look.foam);
 
-    // Cells: their spacing follows the height, and the top rounds into a dome above the rim.
-    const spacing = Math.min(height / layers, small ? 0.26 : 0.2);
-    cells.forEach((c, i) => {
-      const dome = Math.max(0, c.v - 0.78) / 0.22;
-      const over = clamp((top - RIM) / 0.6, 0, 1);
-      const shrink = 1 - dome * dome * (0.45 + 0.35 * over);
-      const r = c.r * RADIUS * 0.96 * shrink * (1 + over * 0.12 * (1 - dome));
-      const wob = motion ? Math.sin(time * 1.4 + c.phase) * 0.012 : 0;
-      p.set(Math.cos(c.angle) * r, LIQUID_TOP + 0.04 + c.v * height + wob, Math.sin(c.angle) * r);
-      const sc = Math.max(0.0001, spacing * 0.58 * c.size * (1 + (motion ? Math.sin(time * 0.9 + c.phase) * 0.04 : 0)));
-      s.set(sc, sc * 0.92, sc);
-      m.compose(p, q, s);
-      foam.setMatrixAt(i, m);
-    });
-    foam.instanceMatrix.needsUpdate = true;
-
-    // Gas: rises while the reaction runs; stops when the request was refused.
-    const flow = (0.25 + now.rise) * (1 - coral);
-    sparkU.uOpacity.value = 0.75 * (1 - coral) * clamp(now.rise * 3, 0.15, 1);
-    for (let i = 0; i < sparks; i++) {
-      let y = sparkPos[i * 3 + 1]!;
-      if (motion) y += dt * sparkSpeed[i]! * flow;
-      if (y > top) y = 0.08 + (y - top) * 0.1;
-      sparkPos[i * 3 + 1] = y;
+    const y = foamTop();
+    if (Math.abs(y - laid) > 0.0015) {
+      rise(y);
+      laid = y;
     }
-    sparkGeo.attributes.position!.needsUpdate = true;
+    const shown = y - LIQUID_TOP > 0.07;
+    foam.visible = shown;
+    under.children[1]!.visible = shown;
+
+    // Gas climbs while the reaction runs; a refused recipe makes none.
+    const flow = motion ? (0.3 + now.rise) * (1 - no) : 0;
+    climbing.forEach((b, i) => {
+      b.v += dt * b.speed * flow;
+      if (b.v > 1) b.v -= 1;
+      const sway = Math.sin(time * 2 + i) * 0.01;
+      put(gas, i, Math.cos(b.a) * b.r + sway, 0.13 + b.v * (LIQUID_TOP - 0.16), Math.sin(b.a) * b.r, b.size * (0.5 + b.v * 0.7) * (1 - no));
+    });
+    gas.instanceMatrix.needsUpdate = true;
+    crowning.forEach((b, i) => {
+      if (motion) b.life += dt * b.speed;
+      if (b.life > 1) b.life -= 1;
+      // Where the crown is at this radius.
+      const crown = Math.min((y - LIQUID_TOP) * 0.66, 0.56);
+      const at = y - crown + crown * Math.sqrt(Math.max(0, 1 - (b.r / 0.97) ** 2.7));
+      const grow = smooth(b.life / 0.55) * (b.life > 0.97 ? 0 : 1);
+      put(domes, i, Math.cos(b.a) * b.r, at, Math.sin(b.a) * b.r, shown ? Math.max(1e-4, b.size * grow * Math.min(1, now.rise * 2)) : 1e-4);
+    });
+    domes.instanceMatrix.needsUpdate = true;
+
+    flying.forEach((m, i) => {
+      if (motion) m.v = (m.v + dt * 0.055 * (0.5 + now.rise)) % 1;
+      const fade = smooth(m.v / 0.16) * smooth((1 - m.v) / 0.3) * (shown ? Math.min(1, now.rise * 3) : 0);
+      const size = Math.max(1e-4, 0.052 * fade);
+      const a = m.a + m.v * 1.3 + Math.sin(m.phase + m.v * 5) * 0.2;
+      const r = m.r * (0.75 + m.v * 0.95);
+      const x = Math.cos(a) * r;
+      const yy = y - 0.12 + m.v * 1.85;
+      const z = Math.sin(a) * r;
+      spin.setFromAxisAngle(m.turn, m.phase + time * (motion ? 0.5 : 0));
+      dir.set(0, 1, 0).applyQuaternion(spin);
+      put(carbons, i, x, yy, z, size * 1.16);
+      along(dir.x, dir.y, dir.z, stick);
+      for (const e of [0, 1]) {
+        const g = e ? 1 : -1;
+        put(oxygens, i * 2 + e, x + dir.x * size * 2.5 * g, yy + dir.y * size * 2.5 * g, z + dir.z * size * 2.5 * g, size);
+        put(bonds, i * 2 + e, x + dir.x * size * 1.25 * g, yy + dir.y * size * 1.25 * g, z + dir.z * size * 1.25 * g, [size * 0.34, size * 2.5, size * 0.34], stick);
+      }
+    });
+    for (const m of [carbons, oxygens, bonds]) m.instanceMatrix.needsUpdate = true;
 
     renderer.render(scene, camera);
-
     for (const [id, at] of Object.entries(anchors)) {
       const v = at().project(camera);
       pins[id] = { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, hidden: v.z > 1 };
@@ -366,12 +390,16 @@ export function beaker(canvas: HTMLCanvasElement, small: boolean) {
      *  them in parallel (KHR_parallel_shader_compile) the page is free meanwhile, and the first frame no longer stops to
      *  wait for them; the programs are the ones that frame would have built. */
     compile: () => renderer.compileAsync(scene, camera),
-    set(look: BeakerLook) {
-      Object.assign(want, look);
+    set(next: BeakerLook) {
+      Object.assign(want, next);
     },
     /** -1 to 1, from the pointer's place across the stage. */
     lean(x: number) {
       pointer = clamp(x, -1, 1);
+    },
+    /** Called when a drag wants a frame drawn. */
+    onDrag(fn: () => void) {
+      wake = fn;
     },
     /** True once the scene has caught up with the last change. */
     settled() {
@@ -379,3 +407,6 @@ export function beaker(canvas: HTMLCanvasElement, small: boolean) {
     },
   };
 }
+
+/** Bakes the foam's texture ahead of the scene, so that the two are separate tasks. */
+export const prepare = () => void foamCells();

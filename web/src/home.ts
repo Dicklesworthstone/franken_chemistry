@@ -4,6 +4,7 @@ import { rigor } from "./rigor";
 import { codes, crates, engineKB, lines, rustAtBuild, safe, tests } from "./facts";
 import { FOAM, foamArgs, foamView, ivData, ivHtml, paintOp, receiptDigits, receiptValue, span } from "./figures/shared";
 import { consoleSection } from "./figures/console-section";
+import { idea, research } from "./findings";
 import { escape } from "./html";
 import { repo } from "./layout";
 import { cards } from "./notebook";
@@ -11,7 +12,7 @@ import { icon, range, seg, title, toggle, type Refs } from "./parts";
 
 export { chapters };
 
-export const homeNav = chapters
+export const homeNav = [{ id: "findings", short: "Findings", colour: "#ffb45c" }, ...chapters]
   .map(
     (c) =>
       `<a href="#${c.id}" data-spy="${c.id}" style="--chapter:${c.colour}"><span class="joint" aria-hidden="true"></span>${c.short}</a>`,
@@ -70,7 +71,7 @@ function hero() {
     FOAM.index,
     String(FOAM.index),
   )}</div><div class="console-out" data-out><p class="tally" data-ok><b data-n="iso" data-iv="${escape(ivData(v.exact.iso))}" data-iv-d="1">${span(v.exact.iso)}</b> g isocyanate to weigh</p><div class="tallybar" aria-hidden="true"><i data-bar="water" style="flex-grow:${v.share.toFixed(4)}"></i><i data-bar="polyol" style="flex-grow:${(1 - v.share).toFixed(4)}"></i></div><p class="tallykeys"><span class="water"><b data-n="water">${Math.round(v.share * 100)}%</b> of reactive H from water</span><span class="polyol"><b data-n="polyol">${Math.round((1 - v.share) * 100)}%</b> from polyol</span></p><p class="refusal" data-refusal hidden><span class="cs refused">Refused</span><code data-code>FCHEM-ID-MISSING-AXIS</code><span data-why>Supply the water, or declare zero as a dry assumption.</span></p></div></div>
-<p class="console-note">The Rust calculator carries the stated OH and NCO ranges all the way to a bounded dose. The beaker animates that recipe with rounded values.</p>
+<p class="console-note">The Rust calculator carries the stated OH and NCO ranges all the way to a bounded dose. The beaker animates that recipe with rounded values, and draws the CO₂ molecules far larger than life.</p>
 <div class="receipts-head"><p class="micro">The receipts behind the dose</p><span class="cs computed">Computed · exact interval</span></div><ol class="receipts" aria-label="Receipts from the calculator">${receipts}</ol></div></section>`;
 }
 
@@ -103,5 +104,5 @@ const close = (ref: Refs, sections: number, words: string) => `
 export function home(o: { ref: Refs; sections: number; words: string }) {
   return `${hero()}<div id="stats" class="wrap"><ul class="stats">${stats()
     .map(([n, label, note, to]) => `<li><a href="${to}"><b>${n}</b><strong>${label}</strong><span>${note}</span></a></li>`)
-    .join("")}</ul></div>${consoleSection()}${glance()}${audiences()}${renderChapters(o.ref)}${rigor(o.ref)}${roadmap(o.ref)}${close(o.ref, o.sections, o.words)}`;
+    .join("")}</ul></div>${idea()}${research()}${consoleSection()}${glance()}${audiences()}${renderChapters(o.ref)}${rigor(o.ref)}${roadmap(o.ref)}${close(o.ref, o.sections, o.words)}`;
 }

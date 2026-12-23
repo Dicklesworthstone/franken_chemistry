@@ -715,16 +715,16 @@ svg.chart {
     content-visibility: visible;
   }
 }
-#glance { --cv-p: 3191px; --cv-t: 1610px; --cv-d: 1207px; }
-#for { --cv-p: 2956px; --cv-t: 1780px; --cv-d: 1410px; }
-[data-chapter="problem"] { --cv-p: 3440px; --cv-t: 2500px; --cv-d: 2331px; }
-[data-chapter="chemistry"] { --cv-p: 8512px; --cv-t: 5940px; --cv-d: 5752px; }
-[data-chapter="materials"] { --cv-p: 3823px; --cv-t: 2900px; --cv-d: 2967px; }
-[data-chapter="claims"] { --cv-p: 4529px; --cv-t: 3010px; --cv-d: 2967px; }
-[data-chapter="refusals"] { --cv-p: 4765px; --cv-t: 3100px; --cv-d: 2883px; }
-[data-chapter="gym"] { --cv-p: 2663px; --cv-t: 2150px; --cv-d: 2342px; }
-[data-chapter="notebook"] { --cv-p: 2206px; --cv-t: 1650px; --cv-d: 1549px; }
-[data-chapter="build"] { --cv-p: 3339px; --cv-t: 2340px; --cv-d: 2347px; }
-[data-chapter="rigor"] { --cv-p: 4398px; --cv-t: 2490px; --cv-d: 1787px; }
-#next { --cv-p: 2620px; --cv-t: 1430px; --cv-d: 1113px; }
-#library { --cv-p: 1387px; --cv-t: 940px; --cv-d: 900px; }
+#glance { --cv-p: 3260px; --cv-t: 1774px; --cv-d: 1237px; }
+#for { --cv-p: 2956px; --cv-t: 2002px; --cv-d: 1404px; }
+[data-chapter="problem"] { --cv-p: 3380px; --cv-t: 2892px; --cv-d: 2134px; }
+[data-chapter="chemistry"] { --cv-p: 8531px; --cv-t: 6474px; --cv-d: 5477px; }
+[data-chapter="materials"] { --cv-p: 3843px; --cv-t: 3191px; --cv-d: 2708px; }
+[data-chapter="claims"] { --cv-p: 4590px; --cv-t: 3346px; --cv-d: 2712px; }
+[data-chapter="refusals"] { --cv-p: 4765px; --cv-t: 3270px; --cv-d: 2696px; }
+[data-chapter="gym"] { --cv-p: 2608px; --cv-t: 2162px; --cv-d: 2172px; }
+[data-chapter="notebook"] { --cv-p: 2469px; --cv-t: 1815px; --cv-d: 1578px; }
+[data-chapter="build"] { --cv-p: 3451px; --cv-t: 2416px; --cv-d: 2339px; }
+[data-chapter="rigor"] { --cv-p: 6267px; --cv-t: 3812px; --cv-d: 2509px; }
+#next { --cv-p: 2620px; --cv-t: 1424px; --cv-d: 1156px; }
+#library { --cv-p: 1387px; --cv-t: 867px; --cv-d: 900px; }

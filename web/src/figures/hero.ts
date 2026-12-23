@@ -4,7 +4,7 @@
  * and the readouts pinned to the beaker print the calculator's numbers with what kind of number each one is.
  * A request it refuses (water left out) gets no foam, no dose and the refusal code.
  */
-import { beaker, type Pins } from "./beaker";
+import { beaker, prepare, type Pins } from "./beaker";
 import { engine } from "./engine";
 import { $, $$, fit, loop, range, reduced, seg, toggle } from "./lib";
 import { FOAM, foamArgs, foamView, receiptDigits, setIv, type Iv } from "./shared";
@@ -48,6 +48,8 @@ export default async function hero(root: HTMLElement) {
 
   let gl: ReturnType<typeof beaker> | undefined;
   try {
+    prepare();
+    await pause();
     gl = beaker(canvas, matchMedia("(max-width: 699px)").matches);
   } catch (error) {
     // No WebGL: the readouts stay, laid out as a list instead of pinned to a picture.
@@ -158,6 +160,7 @@ export default async function hero(root: HTMLElement) {
     return;
   }
   const scene = gl;
+  scene.onDrag(() => view?.poke());
   const at: Pins = {};
   // Where a pin may sit: inside the stage, and to the right of the copy where the two overlap.
   const copy = document.querySelector<HTMLElement>(".hero-copy");
