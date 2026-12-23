@@ -3,6 +3,8 @@
 
     lane_job.py export DIR REV [--site DIR]      here: write commit REV to the new directory DIR
     lane_job.py run --base REV [CI ARGUMENT]...  in DIR on a Linux worker: fetch the pinned clones, then run the lane
+    lane_job.py remote REV --base REV --repo DIR --dest DIR [--site DIR]
+                                                 here: both of the above as one rch job, for `dsr-qualify --on-worker`
     lane_job.py --test
 
 The lane needs things a source export lacks. `export` adds the history, in a read-only Git directory that nothing can
@@ -10,6 +12,8 @@ commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetche
 `upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
 the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
+`remote` puts them in `ledger/` under `--dest`, where the export goes too. A full queue refuses at once, so it asks again
+every minute for up to 12 hours. Only an explicit refusal before execution permits another submission.
 
 A run with `--only` is PARTIAL and is never a CI verdict.
 """
@@ -17,6 +21,9 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
+import io
+import json
 import os
 import pathlib
 import re
@@ -24,10 +31,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REMOTE = "https://github.com/Dicklesworthstone/"
 # The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
 HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
+STARTED = "lane_job: started on the worker"
 REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
@@ -46,7 +55,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     rev = git(repo, "rev-parse", "--verify", rev + "^{commit}", capture_output=True, text=True).stdout.strip()
     dest.mkdir(parents=True)
     tree = git(repo, "archive", rev, capture_output=True).stdout
-    subprocess.run(["tar", "-x", "-C", str(dest)], input=tree, check=True)
+    subprocess.run(["tar", "-x", "-C", str(dest)], input=tree, check=True, timeout=900)
     history = dest / HISTORY
     for sub in ("objects/pack", "info", "refs"):
         (history / sub).mkdir(parents=True)
@@ -110,7 +119,16 @@ def web_inputs(root: pathlib.Path) -> None:
     subprocess.run(install, cwd=root / "web", check=True, timeout=300)
 
 
+def changes(root: pathlib.Path, env: dict[str, str]) -> bytes:
+    # --raw uses a zero object ID for unstaged content. Two different edits can look identical.
+    return git(root, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD",
+               env=env, capture_output=True).stdout
+
+
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
+    print(STARTED, flush=True)
+    if any((root / OUT).glob("*")):
+        raise SystemExit(f"{OUT}/ holds an earlier run's output")
     rev = (root / HISTORY / "HEAD").read_text().strip()
     missing = {n: r for n, r in pins((root / "upstream.lock").read_text()).items() if not (root / ".deps" / n).exists()}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -119,7 +137,134 @@ def run(root: pathlib.Path, base: str, more: list[str]) -> int:
         web_inputs(root)
     env = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0", FCHEM_GIT_REV=rev, FCHEM_MERGE_BASE=base)
     lane = ["cargo", "run", "-j", "2", "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", "2"]
-    return subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env).returncode
+    # rch leaves some tracked files behind, so compare with the state before the lane, not with the commit alone.
+    before = changes(root, env)
+    code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
+    if changes(root, env) != before:
+        print("lane_job: the lane changed the candidate's files", flush=True)
+        return code or 1
+    return code
+
+
+def ended(text: str, pause: float) -> bool:
+    """Whether rch confirms that every job `text` names is over. Only then may the lane be sent again."""
+    jobs = set(re.findall(r"\brchw-[\w-]*", text))
+    for job in sorted(jobs):
+        if not re.fullmatch(r"rchw-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", job):
+            return False
+        for attempt in range(10):
+            try:
+                ask = subprocess.run(["rch", "jobs", "recover" if attempt == 1 else "show", job, "--json"],
+                                     capture_output=True, text=True, timeout=30)
+                if ask.returncode == 0 and json.loads(ask.stdout)["data"]["terminal_acknowledged"] is True:
+                    break
+            except subprocess.TimeoutExpired:
+                return False
+            except (ValueError, KeyError, TypeError):
+                pass
+            time.sleep(pause)
+        else:
+            print(f"lane_job: rch does not confirm that {job} has ended", flush=True)
+            return False
+    return True
+
+
+def refused_before_start(code: int, text: str) -> bool:
+    """A missing start marker alone says nothing about a lost worker connection."""
+    return code in (103, 120) and STARTED not in text and any(msg in text for msg in (
+        "all workers at capacity", "no admissible workers", "queue full", "queue_timeout",
+        "no source or execution grant was issued",
+    ))
+
+
+def passed_merge(ledger: pathlib.Path, rev: str) -> bool:
+    """xtask ci writes merge.<rev12>.jsonl and ends with the verdict for the whole lane."""
+    path = ledger / "ci" / f"merge.{rev[:12]}.jsonl"
+    if any(p.is_symlink() for p in (ledger, path.parent, path)) or not path.is_file():
+        return False
+    verdict = None
+    try:
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                if not isinstance(row, dict) or verdict is not None:
+                    return False
+                if row.get("stage") == "ci/lane/merge":
+                    verdict = row
+    except (OSError, ValueError):
+        return False
+    return (verdict is not None and verdict.get("git_rev") == rev and verdict.get("outcome") == "PASS"
+            and verdict.get("partial") is False and verdict.get("failed") == [] and verdict.get("unavailable") == []
+            and isinstance(verdict.get("checks"), list) and bool(verdict["checks"]))
+
+
+def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pathlib.Path | None,
+           pause: float = 60, patience: float = 12 * 3600) -> int:
+    results, ledger = dest / OUT, dest / "ledger"
+    if any(p.exists() or p.is_symlink() for p in (results, ledger)):
+        raise SystemExit("lane_job: the destination already contains lane output")
+    tree = dest / f"franken_chemistry_lane_{rev[:7]}"
+    rev = export(repo, tree, rev, site)
+    job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(dest), "--", "env",
+           "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
+           "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
+    env = clean_env(RCH_BUILD_SLOTS="2", RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
+                    RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="10800")
+    until = time.monotonic() + patience
+    while True:
+        try:
+            # Bound the client wait too. A lost reply cannot establish whether the worker started.
+            p = subprocess.run(job, cwd=tree, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               timeout=max(0, until - time.monotonic()) + 3600)
+        except subprocess.TimeoutExpired:
+            print("lane_job: worker status unknown after client timeout", flush=True)
+            return 1
+        text = p.stdout.decode(errors="replace")
+        print(text, flush=True)
+        if (not refused_before_start(p.returncode, text) or results.exists() or results.is_symlink()
+                or not ended(text, pause / 2) or time.monotonic() + pause >= until):
+            break
+        time.sleep(pause)
+    returned = results / "ledger"
+    if results.is_symlink() or returned.is_symlink() or ledger.exists() or ledger.is_symlink():
+        print("lane_job: the lane did not return a fresh ledger", flush=True)
+        return p.returncode or 1
+    if returned.is_dir():
+        returned.rename(ledger)
+    if p.returncode == 0 and not passed_merge(ledger, rev):
+        print("lane_job: missing or invalid full merge verdict for the candidate", flush=True)
+        return 1
+    return p.returncode
+
+
+# The self-test's `rch`: `plan` names each answer in turn, and each call is logged.
+FAKE_RCH = '''#!/usr/bin/env python3
+import json, os, pathlib, sys
+top = pathlib.Path(__file__).parent
+if sys.argv[1] == "jobs":
+    sys.exit(print(json.dumps({"data": {"terminal_acknowledged": (top / "ended").read_text() == "yes"}})))
+answers = (top / "plan").read_text().split()
+(top / "plan").write_text(" ".join(answers[1:]))
+with open(top / "calls", "a") as f:
+    print(json.dumps([os.getcwd(), sys.argv[1:]]), file=f)
+answer = answers[0]
+if answer == "refuse":
+    sys.exit(print("queue full, rchw-00000000-0000-0000-0000-000000000000") or 103)
+if answer == "unknown":
+    sys.exit(print("lost contact with worker") or 103)
+if answer == "failed":
+    sys.exit(7)
+print("STARTED")
+rev = pathlib.Path("git-input/HEAD").read_text().strip()
+log = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1], "lane-out/ledger/ci", f"merge.{rev[:12]}.jsonl")
+if answer != "lost":
+    log.parent.mkdir(parents=True)
+    summary = {"stage": "ci/lane/merge", "outcome": "FAIL" if answer in ("fail", "bad") else "PASS",
+               "git_rev": rev if answer != "wrong" else rev[:12] + "0"*28, "partial": answer == "partial",
+               "checks": ["check-substrate"], "failed": [], "unavailable": []}
+    log.write_text("" if answer == "empty" else json.dumps(summary))
+sys.exit(answer == "fail")
+'''.replace("STARTED", STARTED)
 
 
 def self_test() -> int:
@@ -150,13 +295,16 @@ def self_test() -> int:
             git(repo, *who, "commit", "-q", "-m", text.strip())
             revs.append(git(repo, "rev-parse", "HEAD", capture_output=True, text=True).stdout.strip())
         (repo / "a.txt").write_text("not committed\n")
+        baseline = changes(repo, clean_env())
+        (repo / "a.txt").write_text("second local edit\n")
+        check("another edit to an already changed path is visible", changes(repo, clean_env()) != baseline)
         (top / "site").mkdir()
         (top / "site/index.html").write_text("x")
 
         dest = top / "export"
         check("the export is the commit asked for", export(repo, dest, "HEAD", top / "site") == revs[1])
         inside = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0")
-        ask = lambda *a: subprocess.run(["git", *a], cwd=dest, env=inside, capture_output=True, text=True)
+        ask = lambda *a: subprocess.run(["git", *a], cwd=dest, env=inside, capture_output=True, text=True, timeout=30)
         check("its files are the commit's, not the checkout's", (dest / "a.txt").read_text() == "two\n")
         check("Git sees no difference and no stray file", ask("status", "--porcelain").stdout == "")
         check("the earlier commit is there to compare with", ask("show", f"{revs[0]}:a.txt").stdout == "one\n")
@@ -180,6 +328,47 @@ def self_test() -> int:
         for folder, _, _ in os.walk(dest / HISTORY):
             os.chmod(folder, 0o755)  # so the temporary directory can be removed
 
+        tools = top / "tools"
+        tools.mkdir()
+        (tools / "rch").write_text(FAKE_RCH)
+        (tools / "rch").chmod(0o755)
+        path, os.environ["PATH"] = os.environ["PATH"], f"{tools}:{os.environ['PATH']}"
+        for i, (name, plan, over, want, calls) in enumerate([
+            ("a full queue is asked again", "refuse refuse pass", True, 0, 3),
+            ("a lane that failed is not sent again", "fail pass", True, 1, 1),
+            ("a lost connection cannot prove refusal", "unknown pass", True, 103, 1),
+            ("a failure with no output is final", "failed pass", True, 7, 1),
+            ("a pass without the lane's log is a failure", "lost", True, 1, 1),
+            ("an empty log cannot pass", "empty", True, 1, 1),
+            ("a partial lane cannot pass", "partial", True, 1, 1),
+            ("the whole revision must match", "wrong", True, 1, 1),
+            ("the log must agree with the exit code", "bad", True, 1, 1),
+            ("nothing is sent while an earlier job may still run", "refuse pass", False, 103, 1),
+        ]):
+            (tools / "plan").write_text(plan)
+            (tools / "calls").write_text("")
+            (tools / "ended").write_text("yes" if over else "no")
+            to = top / f"job {i}"
+            to.mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = remote(repo, to, revs[1], revs[0], top / "site", pause=0)
+            asked = [json.loads(line) for line in (tools / "calls").read_text().splitlines()]
+            check(name, (code, len(asked)) == (want, calls))
+            logged = plan.split()[calls - 1] in ("pass", "fail", "empty", "partial", "wrong", "bad")
+            check("  and its log is kept", (to / f"ledger/ci/merge.{revs[1][:12]}.jsonl").is_file() == logged)
+            tree = to / f"franken_chemistry_lane_{revs[1][:7]}"
+            check("  and its history stays read-only", not ((tree / HISTORY).stat().st_mode & 0o222))
+            check("  from the candidate's export", {pathlib.Path(where).resolve() for where, _ in asked} == {tree.resolve()}
+                  and (tree / "a.txt").read_text() == "two\n" and all(revs[0] in words for _, words in asked))
+        for folder in (OUT, "ledger"):
+            stale = top / f"old {folder}"
+            (stale / folder).mkdir(parents=True)
+            refuses(f"existing {folder} cannot supply the result",
+                    lambda: remote(repo, stale, revs[1], revs[0], None, pause=0), SystemExit)
+        os.environ["PATH"] = path
+        (dest / OUT / "stale").write_text("x")
+        refuses("a worker folder with old output is refused", lambda: run(dest, revs[0], []), SystemExit)
+
     good = f"# c\nfrankensim_rev\t{'a' * 40}\nclone\tasupersync\tb3:0\t{'b' * 40}\twhy\npack\tp\tb3:1\tparity\n"
     check("the pins are read by name", pins(good) == {"frankensim": "a" * 40, "asupersync": "b" * 40})
     refuses("a shortened pin is refused", lambda: pins(good.replace("b" * 40, "b" * 12)), SystemExit)
@@ -199,11 +388,19 @@ def main() -> int:
     e.add_argument("--site", type=pathlib.Path)
     r = sub.add_parser("run")
     r.add_argument("--base", required=True)
+    j = sub.add_parser("remote")
+    j.add_argument("rev")
+    j.add_argument("--base", required=True)
+    for name in ("--repo", "--dest"):
+        j.add_argument(name, type=pathlib.Path, required=True)
+    j.add_argument("--site", type=pathlib.Path)
     args, more = p.parse_known_args()
     if args.do == "run":
         return run(pathlib.Path.cwd(), args.base, more)
     if more:
         p.error(f"unknown arguments: {more}")
+    if args.do == "remote":
+        return remote(args.repo.resolve(), args.dest.resolve(), args.rev, args.base, args.site)
     print(export(pathlib.Path(__file__).resolve().parents[3], args.dir.resolve(), args.rev, args.site))
     return 0
 
