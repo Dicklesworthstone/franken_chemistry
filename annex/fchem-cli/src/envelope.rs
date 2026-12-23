@@ -559,14 +559,18 @@ fn cell(value: &Value) -> Option<String> {
     }
 }
 
-/// The columns `a, b.c` of a list of records, with their names in the first line.
+/// The columns `a, b.c` of a list of records, with their names in the first line. One verb can answer with different kinds
+/// of records, so a column is left out when no record has its field. A field that is there and empty stays.
 fn named_columns(value: &Value, columns: &str) -> Option<Vec<Vec<String>>> {
+    let items = value.as_array()?;
     let names: Vec<&str> = columns
         .split(", ")
-        .filter(|name| !name.is_empty())
+        .filter(|name| {
+            let field = name.split('.').next().unwrap_or(name);
+            items.iter().any(|item| item.get(field).is_some())
+        })
         .collect();
-    let items = value.as_array()?;
-    if names.is_empty() || items.is_empty() {
+    if names.is_empty() {
         return None;
     }
     let mut lines = vec![names.iter().map(|&name| name.to_owned()).collect()];
@@ -759,7 +763,7 @@ mod tests {
     fn a_verb_can_name_the_columns_of_a_list_and_put_it_first() {
         let payload = Value::parse(
             r#"{"target":105,"slots":[
-                {"name":"diol","amount":{"value":"70","unit":"g","mode":"exact"},"hazards":[]},
+                {"name":"diol","supplier":null,"amount":{"value":"70","unit":"g","mode":"exact"},"hazards":[]},
                 {"name":"iso","amount":{"value":"124593/3000","unit":"g","mode":"index"},"hazards":["a","b"]}
             ]}"#,
         )
@@ -774,8 +778,11 @@ mod tests {
         let row = "\ntarget  105\n";
         assert!(print(&[named, "target"]).starts_with(&format!("{table}{row}")));
         assert!(print(&["target", named]).starts_with(&format!("{row}{table}")));
-        // An absent column says so. The records of an unnamed list with a nested object stay apart.
-        assert!(print(&["slots[name, supplier]"]).contains("not given"));
+        // An empty column says so, and one that no record has is left out. The records of an unnamed list with a nested
+        // object stay apart.
+        let supplier = "\nslots\n  name  supplier\n  diol  not given\n  iso   not given\n";
+        assert!(print(&["slots[name, supplier]"]).starts_with(supplier));
+        assert!(print(&["slots[name, wiped.top]"]).starts_with("\nslots\n  name\n  diol\n  iso\n"));
         assert!(print(&["slots"]).contains("slots[1].amount.value"));
         assert!(print(&[named]).ends_with(", also on: target, slots (part)\n"));
         assert!(print(&["slots", "target"]).ends_with(" has more detail.\n"));

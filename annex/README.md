@@ -194,6 +194,22 @@ the result lists the visits that leave it open.
 
 The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
 
+### What is left in a film after washing and drying?
+
+Small molecules move out of a coating into whatever touches it. Here a film soaks for an hour, half of the liquid is replaced
+with fresh liquid, and it soaks for another half hour. Then the liquid is drained and the film dries for two hours.
+
+```bash
+fchem migrate film --ledger annex/fchem-durability/examples/inputs/hydrolysis.ledger \
+  --transport annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport
+```
+
+The table says where each substance is at the end: in the film (`bulk_mol`), above it (`top_mol`), in the liquid that was
+replaced (`wiped_by_face_mol`) and in the liquid that was drained (`retired_by_face_mol`). The last two give the substrate side
+first and the top side second. Of the 0.00015 mol of acid, 0.000115904 mol is still in the film, and the two liquids took
+0.0000135934 and 0.0000205024 mol. `fchem` predicts none of this from the chemistry: the diffusion and partition coefficients
+are inputs, and here they are made up. The [history guide](../docs/implementation/MOLAR_FILM_HISTORY.md) explains the file.
+
 ### Score a sealed forecast
 
 ```bash

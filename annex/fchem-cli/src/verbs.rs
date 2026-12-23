@@ -748,9 +748,12 @@ pub const VERBS: &[Verb] = &[
         files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
         stdin: false,
         shows: &[
+            // One exposure ends with a film record. A history ends with a history record, and the film record comes before it.
             "records.last.payload.duration_s",
-            "records.last.payload.species[id, selected_d_m2_s, top.kind, top.reservoir, bulk_mol, substrate_mol, top_mol]",
+            "records.last.payload.elapsed_s",
+            "records.last.payload.species[id, selected_d_m2_s, top.kind, top.reservoir, active_top.kind, bulk_mol, substrate_mol, top_mol, wiped_by_face_mol, retired_by_face_mol]",
             "records.last.payload.retained",
+            "records.last-1.payload.retained",
             "records.last.payload.numerical_species_balance",
         ],
         run: c::migrate_film,

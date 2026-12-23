@@ -455,6 +455,9 @@ fn only_checked_observations_vary_in_journey_repeats() {
     }
 }
 
+const FILM_HISTORY: &str =
+    "annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport";
+
 /// Runs of the verb of an example that have a value for the fields that its table names and the example leaves out.
 fn further(verb: &Verb) -> Vec<Ran> {
     let ask = |name: &str, text: String| {
@@ -487,6 +490,13 @@ fn further(verb: &Verb) -> Vec<Ran> {
         ["tack", "trace"] => {
             let bounds = "calibration_source=test\nbaseline_offset_n=0,0\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n";
             let ran = ask("calibrated.tack", example() + bounds);
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        ["migrate", "film"] => {
+            let mut args = command(verb);
+            *args.last_mut().unwrap() = FILM_HISTORY;
+            let ran = fchem(&args);
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
@@ -622,6 +632,71 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
     }
     let after = std::fs::read(root().join("data/chemdb/SEAL")).unwrap();
     assert_eq!(seal, after, "data/chemdb/SEAL changed");
+}
+
+/// The lines of the table under `name`, each as its cells.
+fn table_at<'a>(out: &'a str, name: &str) -> Vec<Vec<&'a str>> {
+    out.lines()
+        .skip_while(|line| *line != name)
+        .skip(1)
+        .take_while(|line| line.starts_with("  "))
+        .map(|line| {
+            let cells = line.split("  ").map(str::trim);
+            cells.filter(|cell| !cell.is_empty()).collect()
+        })
+        .collect()
+}
+
+/// fc-bd-001-m1tby: the table named the film and what is above it now, and not what replaced and drained liquid took along.
+#[test]
+fn the_table_of_a_film_history_accounts_for_every_mole() {
+    let film = VERBS
+        .iter()
+        .find(|v| v.path == ["migrate", "film"])
+        .unwrap();
+    // The seconds of each file, and the moles that it puts in: its `mobile` rows and the liquid it adds later.
+    for (file, seconds, water) in [
+        ("history", "12600", 3e-4),
+        ("refill", "12600", 3.1e-4),
+        ("phases", "300", 9e-4),
+    ] {
+        let transport = FILM_HISTORY.replace("film-history", &format!("film-{file}"));
+        let mut args = command(film);
+        *args.last_mut().unwrap() = &transport;
+        let ran = fchem(&[&args[..], &["--format", "table"]].concat());
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        let elapsed = ["records.last.payload.elapsed_s", seconds];
+        let mut lines = ran.stdout.lines().map(str::split_whitespace);
+        assert!(lines.any(|words| words.eq(elapsed)), "{}", ran.context());
+        assert!(!ran.stdout.contains("not given"), "{}", ran.context());
+
+        let table = table_at(&ran.stdout, "records.last.payload.species");
+        let (names, rows) = table.split_first().unwrap();
+        let put_in = [
+            ("acid", 1.5e-4),
+            ("alcohol", 2e-4),
+            ("ester", 8e-4),
+            ("water", water),
+        ];
+        assert_eq!(rows.len(), put_in.len(), "{}", ran.context());
+        for (row, (id, moles)) in rows.iter().zip(put_in) {
+            assert_eq!(row[0], id);
+            let amounts = names.iter().zip(row).filter(|(n, _)| n.ends_with("_mol"));
+            let found: f64 = amounts
+                .flat_map(|(_, cell)| cell.split(", "))
+                .map(|amount| amount.trim_start_matches('≈').parse::<f64>().unwrap())
+                .sum();
+            // A table prints six digits.
+            assert!(
+                (found - moles).abs() < 2e-5 * moles,
+                "{file}: {found} of {moles} mol {id}\n{}",
+                ran.stdout
+            );
+        }
+        // The acid that an earlier wipe took is not part of these amounts.
+        let earlier = table_at(&ran.stdout, "records.last-1.payload.retained");
+        assert_eq!(earlier[1][..2], ["acid", "wipe"], "{}", ran.context());
+    }
 }
 
 /// Whether an exact `a/b` rounds to the decimal a README prints.

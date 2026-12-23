@@ -44,11 +44,12 @@ impl Value {
         }
     }
 
-    /// The value at a dotted path. A number or `last` selects an array element.
+    /// The value at a dotted path. A number, `last` or `last-1` selects an array element.
     #[must_use]
     pub fn at(&self, path: &str) -> Option<&Self> {
         path.split('.').try_fold(self, |value, key| match value {
             Self::Array(items) if key == "last" => items.last(),
+            Self::Array(items) if key == "last-1" => items.iter().nth_back(1),
             Self::Array(items) => items.get(key.parse::<usize>().ok()?),
             _ => value.get(key),
         })

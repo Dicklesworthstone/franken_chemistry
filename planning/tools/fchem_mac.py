@@ -171,6 +171,21 @@ def never_started(log):
     return "Selected worker" not in log and any(words in log for words in NO_WORKER)
 
 
+def refused_unstarted(log):
+    """A worker can take the job and still refuse to start it, for want of cores or disk. rch's own record settles whether
+    anything ran."""
+    ids = set(re.findall(r"rchw-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", log))
+    if '"started":false' not in log or len(ids) != 1:
+        return False
+    ran = subprocess.run(["rch", "--json", "jobs", "recover", *ids, "--timeout-secs", "60"], capture_output=True, text=True,
+                         check=False)
+    try:
+        job = json.loads(ran.stdout)["data"]
+        return job["terminal_acknowledged"] is True and job["command_started"] is False
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def why_it_ended(log):
     """A worker that is too slow is stopped after an hour. That says nothing about the code."""
     if "completion is unconfirmed" in log and not re.search(r"^error(\[|:)", log, re.MULTILINE):
@@ -180,7 +195,7 @@ def why_it_ended(log):
 
 
 def on_a_worker(tree, results, revision, log, pause=120, tries=600):
-    """Let a worker compile `tree`. Ask again while the queue is full, and never after a worker has started."""
+    """Let a worker compile `tree`. Ask again while no worker takes it, and never after one has started."""
     env = os.environ | {"RCH_REQUIRE_REMOTE": "1", "RCH_BUILD_SLOTS": "2", "RCH_SYNC_TIMEOUT_MS": "400000",
                         # rch ends a waiting job after 24 hours. If this gave up long before, the job would stay unsettled.
                         "RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS": "82800"}
@@ -194,10 +209,10 @@ def on_a_worker(tree, results, revision, log, pause=120, tries=600):
         if code == 0:
             return
         said = log.read_text(encoding="utf-8", errors="replace")
-        if not left or not never_started(said):
+        if not left or not (never_started(said) or refused_unstarted(said)):
             raise ValueError(f"{why_it_ended(said)}, see {log}:\n{said[-1500:]}")
         if not told:
-            print(f"The queue for the workers is full. This asks again every {pause} s, for up to "
+            print(f"No worker has room for this now. This asks again every {pause} s, for up to "
                   f"{tries * pause // 3600} hours.", flush=True)
             told = True
         time.sleep(pause)

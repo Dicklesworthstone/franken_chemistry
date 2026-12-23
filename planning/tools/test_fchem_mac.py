@@ -80,12 +80,13 @@ class Mac(unittest.TestCase):
         self.assertEqual(subprocess.run([out], capture_output=True, text=True, check=True).stdout, "linked here\n")
 
     def test_it_waits_for_a_worker_but_never_repeats_a_build(self):
-        def tries(first, then="exit 0"):
+        def tries(first, then="exit 0", record=""):
             count, log = self.dir / "count", self.dir / "log"
             count.write_text("", encoding="utf-8")
             wanted = f"exec --job --require-remote --result-dir mac_out --result-dest {self.dir}/results -- " \
                      "python3 -I planning/tools/fchem_mac.py --compile mac_out abc"
-            rch = Path(self.file("bin/rch", f'#!/bin/sh\n[ "$*" = "{wanted}" ] || exit 9\necho >> "{count}"\n'
+            rch = Path(self.file("bin/rch", f'#!/bin/sh\nif [ "$*" = "--json jobs recover {job} --timeout-secs 60" ]; then echo \'{record}\'; exit 0; fi\n'
+                                 f'[ "$*" = "{wanted}" ] || exit 9\necho >> "{count}"\n'
                                  f'if [ $(wc -l < "{count}") -eq 1 ]; then {first}; else {then}; fi\n'))
             rch.chmod(0o755)
             path = f"{rch.parent}{os.pathsep}{os.environ['PATH']}"
@@ -96,6 +97,7 @@ class Mac(unittest.TestCase):
             except ValueError as error:
                 ended = str(error)
             return len(count.read_text(encoding="utf-8")), ended
+        job = "rchw-aa66397c-41ca-4058-8438-9aa538ce14b0"
         busy = "echo all workers at capacity; exit 1"
         self.assertEqual(tries("exit 0"), (1, "built"))
         self.assertEqual(tries(busy), (2, "built"))
@@ -104,6 +106,12 @@ class Mac(unittest.TestCase):
             count, ended = tries(first)
             self.assertEqual(count, 1, first)
             self.assertIn("the build failed", ended)
+        # A worker took it and did not start it. Only rch's record of the job allows another try.
+        refused = f"echo Selected worker: w, local_wrapper_id: {job}; echo '{{\"started\":false}}'; exit 120"
+        for ended, started, runs in (("true", "false", 2), ("true", "true", 1), ("false", "false", 1), ("true", "null", 1)):
+            record = f'{{"data":{{"terminal_acknowledged":{ended},"command_started":{started}}}}}'
+            self.assertEqual(tries(refused, record=record)[0], runs, record)
+        self.assertEqual(tries(refused, record="no answer")[0], 1)
         slow = "echo Selected worker; echo remote execution completion is unconfirmed; "
         for first, words in ((slow, "A run may take one hour"), (slow + "echo error: no such crate; ", "the build failed")):
             count, ended = tries(first + "exit 1")
