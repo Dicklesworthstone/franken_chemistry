@@ -77,14 +77,15 @@ def pack(args, dest):
 
 
 def link_arguments(shown, here, out):
-    """The arguments for this Mac. cc finds the SDK by itself, and the worker had none."""
+    """The arguments for this Mac. cc finds the SDK by itself, and the worker had none. The libraries of the worker's folders are
+    in the pack. If one were missing, cc would say so."""
     args, skip = [], False
     for word in shown:
-        if skip or word == "-isysroot":
-            skip = word == "-isysroot"
-        elif word == "-L" or (word.startswith("/") and not word.startswith("/dev/")):
+        if skip or word in ("-isysroot", "-L"):
+            skip = not skip
+        elif word.startswith("/") and not word.startswith("/dev/"):
             raise ValueError(f"the link needs {word!r} from the worker")
-        elif not word.startswith("-L"):  # the libraries of the worker's folders are in the pack
+        elif not word.startswith("-L"):
             args.append(word.replace("{HERE}", str(here)).replace("{OUT}", str(out)))
     return args
 

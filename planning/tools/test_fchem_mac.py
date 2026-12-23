@@ -46,9 +46,9 @@ class Mac(unittest.TestCase):
         spaced = self.file("with space/c.o", "third")
         listed = self.file("args", f"{again}\n-Wl,-force_load,{first}\n{spaced.replace(' ', chr(92) + ' ')}\n")
         out = str(self.dir / "program")
-        here, shown = self.packed([first, "-isysroot", str(self.dir), "-L/worker/libs", f"@{listed}", "-lobjc", "-o", out])
+        here, shown = self.packed([first, "-isysroot", str(self.dir), "-L/worker/libs", f"@{listed}", "-lobjc", "-L", "/worker/std", "-o", out])
         self.assertEqual(shown, ["{HERE}/0000-lib.rlib", "-isysroot", str(self.dir), "-L/worker/libs", "{HERE}/0001-lib.rlib",
-                                 "-Wl,-force_load,{HERE}/0000-lib.rlib", "{HERE}/0002-c.o", "-lobjc", "-o", "{OUT}"])
+                                 "-Wl,-force_load,{HERE}/0000-lib.rlib", "{HERE}/0002-c.o", "-lobjc", "-L", "/worker/std", "-o", "{OUT}"])
         self.assertEqual([(here / name).read_text(encoding="utf-8") for name in ("0000-lib.rlib", "0001-lib.rlib", "0002-c.o")],
                          ["first", "second", "third"])
         self.assertTrue(os.access(out, os.X_OK))
@@ -56,9 +56,8 @@ class Mac(unittest.TestCase):
                          ["/h/0000-lib.rlib", "/h/0001-lib.rlib", "-Wl,-force_load,/h/0000-lib.rlib", "/h/0002-c.o", "-lobjc", "-o", "/o"])
 
     def test_a_link_that_needs_the_worker_is_refused(self):
-        for shown in (["-L", "/worker/libs"], ["/worker/missing.rlib"]):
-            with self.assertRaisesRegex(ValueError, "from the worker"):
-                mac.link_arguments(shown, "/h", "/o")
+        with self.assertRaisesRegex(ValueError, "from the worker"):
+            mac.link_arguments(["-L", "/worker/libs", "/worker/missing.rlib"], "/h", "/o")
         with self.assertRaisesRegex(ValueError, "without -o"):
             mac.pack([self.file("a.o")], self.dir / "pack.tgz")
 
