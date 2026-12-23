@@ -1,0 +1,85 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "bead": "BD-556.09",
+  "parent_bead": "BD-556",
+  "crate": "fchem-packs",
+  "gate": "G-DATA-92",
+  "commit": "1a0d9b42729080f01a83f7fcc79c0645180449af",
+  "date": "2026-12-23",
+  "rch_job": "rchw-e729bc91-d902-43bc-abee-8f8a51d566a1",
+  "execution_input_files": [
+    "crates/fchem-packs/CONTRACT.md",
+    "crates/fchem-packs/src/bin/fchem-pack.rs",
+    "crates/fchem-packs/src/emit/agnostic.rs",
+    "crates/fchem-packs/src/pack/compat.rs",
+    "crates/fchem-packs/src/pack/composite.rs",
+    "crates/fchem-packs/tests/bd_556_composite.rs",
+    "crates/fchem-packs/tests/e2e_prony_strip.rs",
+    "crates/fchem-packs/tests/g_data_92.rs",
+    "crates/fchem-packs/tests/support/mod.rs",
+    "registries/pack-compat.toml"
+  ],
+  "execution_input_digest": "b3:6fb5d05eab92f2c0b47211f97d0a675d7789a1d66626575a0526e0a861397d54",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "fallback": "Gate stays red; export waits (OPEN-DATA-91) (§50.1).",
+  "gates": [
+    {
+      "gate_id": "G-DATA-92",
+      "arm": "strip-extension",
+      "child_bead": "BD-556.06",
+      "planted_defect": "A permission-keeping consumer that drops uncertainty_ext, protocol_ext, or rights_ext (L22) and retains the claim's permission",
+      "planted_test": "crates/fchem-packs/tests/g_data_92.rs::g_data_92_arm1_strip_extension_planted_permission_keeping_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_92.rs::g_data_92_arm1_strip_extension_honest_refuses_and_downgrades",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_92.rs",
+      "test_file_blake3": "b3:73a3d573b604b5b9f0fe5b105798a6dc19e06757f3f8cc16639ab13c30fdbd12",
+      "commit": "1a0d9b42729080f01a83f7fcc79c0645180449af",
+      "date": "2026-12-23",
+      "value": "All 3 extensions (uncertainty_ext, protocol_ext, rights_ext / §7.5 L22): planted permission-keeping consumer rejected (FAIL); honest strip refuses FCHEM-DATA-EXTENSION-MISSING and emits Downgraded view with LossReport withdrawing supported permissions (PASS)"
+    },
+    {
+      "gate_id": "G-DATA-92",
+      "arm": "covariance-only-change",
+      "child_bead": "BD-556.06",
+      "planted_defect": "A seal computed over compiled bytes (pack.bin) only, ignoring uncertainty_ext covariance edits",
+      "planted_test": "crates/fchem-packs/tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails",
+      "planted_outcome": "FAIL",
+      "honest_test": "crates/fchem-packs/tests/g_data_92.rs::g_data_92_arm2_covariance_only_change_honest_moves_composite_and_seal",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_92.rs",
+      "test_file_blake3": "b3:73a3d573b604b5b9f0fe5b105798a6dc19e06757f3f8cc16639ab13c30fdbd12",
+      "commit": "1a0d9b42729080f01a83f7fcc79c0645180449af",
+      "date": "2026-12-23",
+      "value": "Covariance-only change leaves pack.bin identical: planted compiled-only seal stays unchanged (FAIL); honest composite_digest and CorpusSeal both change (PASS; plus 1,000-case seeded property in BD-556.01)"
+    },
+    {
+      "gate_id": "G-DATA-92",
+      "arm": "old-schema-round-trip",
+      "child_bead": "BD-556.06",
+      "planted_defect": "None (plan §32.10 names no planted defect for old-schema round trip; honest-only arm)",
+      "planted_test": null,
+      "planted_outcome": null,
+      "honest_test": "crates/fchem-packs/tests/g_data_92.rs::g_data_92_arm3_old_schema_round_trip_honest_full_loss_report",
+      "honest_outcome": "PASS",
+      "test": "crates/fchem-packs/tests/g_data_92.rs",
+      "test_file_blake3": "b3:73a3d573b604b5b9f0fe5b105798a6dc19e06757f3f8cc16639ab13c30fdbd12",
+      "commit": "1a0d9b42729080f01a83f7fcc79c0645180449af",
+      "date": "2026-12-23",
+      "value": "Downgrade through oldest supported schema (fchem.composite-manifest.v0-legacy) emits full LossReport naming all 4 extensions and withdrawn permissions and refuses lossy reverse migration (PASS; plus 4,000 lossless v1<->v2 round trips in BD-556.04)"
+    }
+  ],
+  "supersedes": {
+    "record": "docs/delivery/BD-556/gate_evidence.json",
+    "commit": "2901282c2f01b6b798b73376ea6c473232b7a7e0",
+    "bead": "BD-556.08"
+  },
+  "suite": {
+    "command": "cargo test -j 1 --locked -p fchem-packs -- --nocapture --test-threads 1",
+    "binaries": 60,
+    "passed": 282,
+    "failed": 0,
+    "ignored": 0
+  }
+}
