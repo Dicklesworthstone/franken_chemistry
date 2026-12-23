@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 694,
- "br_issues": 3829,
+ "br_issues": 3830,
  "br_blocks_edges": 694,
  "beads": [
   {
@@ -28064,7 +28064,8 @@
     "FW-76.04",
     "FW-76.05",
     "FW-76.07",
-    "FW-76.08"
+    "FW-76.08",
+    "FW-76.09"
    ]
   },
   {
@@ -28075,6 +28076,11 @@
   {
    "ref": "FW-76.08",
    "br": "fc-bd-001-fw-76-staged-fchem-ready-to-move-library-1blqg.8",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-76.09",
+   "br": "fc-bd-001-fw-76-staged-fchem-ready-to-move-library-1blqg.9",
    "depends_on": []
   },
   {
