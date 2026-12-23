@@ -548,6 +548,13 @@ class TestFW7802Forecasts(unittest.TestCase):
                     for name, (_body, raw) in self.bodies.items()}
         self.assertEqual(recorded, expected)
 
+    def test_emit_test_leaves_the_recorded_log_untouched(self) -> None:
+        # fc-bd-001-4ojc4: the emit test once wrote LOG_PATH, replacing the sealed run's revision, time and
+        # elapsed_ms with its own while every body digest stayed the same, so the test above could not see it.
+        before = LOG_PATH.read_bytes()
+        self.test_emit_56_0_log_one_line_per_body()
+        self.assertEqual(LOG_PATH.read_bytes(), before, f"running the emit test changed {LOG_PATH.name}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -476,6 +476,12 @@ class TestFW7801Inventory(unittest.TestCase):
             self.assertEqual(row["inputs"]["inventory"], inventory_digest)
             self.assertEqual(row["inputs"]["entry"], expected[row["entry_id"]])
 
+    def test_emit_test_leaves_the_recorded_log_untouched(self) -> None:
+        # fc-bd-001-5t0yw: the emit test once wrote LOG_PATH, replacing the recorded run's revision and time.
+        before = LOG_PATH.read_bytes()
+        self.test_emit_56_0_log_one_line_per_entry_no_worker_hostnames()
+        self.assertEqual(LOG_PATH.read_bytes(), before, f"running the emit test changed {LOG_PATH.name}")
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--emit-log"]:
