@@ -58,6 +58,7 @@ struct Ran {
     exit: i32,
     stdout: String,
     stderr: String,
+    elapsed_ms: u128,
 }
 
 impl Ran {
@@ -114,8 +115,9 @@ fn spawn(args: &[&str], stdin: Option<&[u8]>) -> Ran {
         exit: out.status.code().expect("fchem was killed by a signal"),
         stdout: String::from_utf8(out.stdout).expect("UTF-8 output"),
         stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        elapsed_ms: started.elapsed().as_millis(),
     };
-    log(&ran, started.elapsed().as_millis());
+    log("FW-51.09", "first-session", &ran);
     ran
 }
 
@@ -124,15 +126,15 @@ fn fchem(args: &[&str]) -> Ran {
 }
 
 /// One plan §56.0 line for one process.
-fn log(ran: &Ran, elapsed_ms: u128) {
+fn log(bead: &str, stage: &str, ran: &Ran) {
     let envelope = Value::parse(ran.stdout.trim_end()).unwrap_or(Value::Null);
     let text = |path: &str| envelope.at(path).and_then(Value::as_str);
     // A table says "Refused: CODE (exit N)".
     let in_table = || ran.stdout.split_once("\nRefused: ")?.1.split(' ').next();
     let refusal = text("refusal.code").or_else(in_table);
     common::Line {
-        bead: "FW-51.09",
-        stage: "first-session",
+        bead,
+        stage,
         detail: format!(
             "\"argv\":{},\"exit\":{}",
             json::strings(&ran.args),
@@ -150,7 +152,7 @@ fn log(ran: &Ran, elapsed_ms: u128) {
         },
         refusal,
         git_rev: text("git_rev"),
-        elapsed_ms,
+        elapsed_ms: ran.elapsed_ms,
     }
     .print();
 }
@@ -213,7 +215,7 @@ fn command(verb: &Verb) -> Vec<&'static str> {
 
 /// Numbers in a text, as written. `joiners` are the characters that do not end a word.
 ///
-/// An `≈` value is a rounded copy of an exact fraction in the JSON, so it does not count.
+/// An `≈` value is a rounded copy of a number in the JSON, so it does not count.
 fn numbers(text: &str, joiners: &str) -> BTreeSet<String> {
     text.split(|c: char| !(c.is_ascii_alphanumeric() || joiners.contains(c)))
         .filter(|word| {
@@ -377,7 +379,9 @@ fn log_matches(lines: &[Value], spec: &str, stages: &[(&str, String)], receipt: 
         && matches(end, "receipt", Some(spec), None, Some(receipt))
         && middle.len() == 3 * stages.len()
         && middle
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .zip(stages)
             .all(|(lines, (name, hash))| {
                 matches(&lines[0], name, Some(spec), Some(hash), None)
@@ -503,12 +507,22 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
         }
 
         for path in verb.shows {
+            let (path, columns) = path.split_once('[').unwrap_or((*path, ""));
             let shown = envelope.at(&format!("payload.{path}"));
             assert!(
                 shown.is_some_and(|v| *v != Value::Null),
                 "{path}: {}",
                 ran.context()
             );
+            // A misspelt column would read "not given" in every line.
+            for column in columns.trim_end_matches(']').split(", ") {
+                let found = |record: &Value| record.at(column).is_some_and(|v| *v != Value::Null);
+                let records = shown.and_then(Value::as_array).unwrap_or_default();
+                assert!(
+                    column.is_empty() || records.iter().any(found),
+                    "{path}[{column}]"
+                );
+            }
         }
         let table = fchem(&[&args[..], &["--format", "table"]].concat());
         println!("{}", table.stdout);
@@ -519,6 +533,28 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
             table.context()
         );
         assert!(table.stdout.contains("not admitted"), "{}", table.context());
+        // Whatever a table leaves out, it names.
+        if let Some(Value::Object(fields)) = envelope.get("payload") {
+            let named = table.stdout.lines().find_map(|line| {
+                Some(line.split_once("has more detail, also on: ")?.1.split(", "))
+            });
+            let named: Vec<&str> = named.into_iter().flatten().collect();
+            let starts = |line: &str, key: &str| {
+                line.strip_prefix(key)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[', ' ']))
+            };
+            for (key, value) in fields {
+                let marks = ["schema", "ok", "colour", "color", "grants", "authority"];
+                assert!(
+                    *value == Value::Null
+                        || marks.contains(&key.as_str())
+                        || table.stdout.lines().any(|line| starts(line, key))
+                        || named.contains(&key.as_str()),
+                    "{key} is missing: {}",
+                    table.context()
+                );
+            }
+        }
         let in_json = numbers(&ran.stdout, "≈.+-/_");
         let extra: Vec<_> = numbers(&table.stdout, "≈.+-/_[]")
             .into_iter()
@@ -529,9 +565,21 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
             "only in the table: {extra:?}\n{}",
             table.context()
         );
+        // The JSON has every digit. A table is for reading.
+        let digits = |word: &str| word.chars().filter(char::is_ascii_digit).count();
+        let long: Vec<&str> = table
+            .stdout
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|word| word.contains('.') && word.parse::<f64>().is_ok())
+            .filter(|word| digits(word.trim_start_matches(['-', '0', '.'])) > 9)
+            .collect();
+        assert!(long.is_empty(), "{long:?}\n{}", table.context());
         runs.push(ran);
     }
     assert_valid(&runs);
+    for ran in &runs {
+        log("FW-51.08", "staged-cli", ran);
+    }
     let after = std::fs::read(root().join("data/chemdb/SEAL")).unwrap();
     assert_eq!(seal, after, "data/chemdb/SEAL changed");
 }
@@ -636,6 +684,66 @@ fn the_first_session_matches_its_transcript() {
             replay(&Value::parse(&planted).unwrap()).is_err(),
             "{planted}"
         );
+    }
+}
+
+/// Two answers whose main point is in a field that the documented example does not have.
+#[test]
+fn a_weighed_batch_shows_its_gas_balance_and_its_conflict_in_a_table() {
+    let step = FIRST_SESSION
+        .lines()
+        .find(|l| l.contains("--balance-point"))
+        .unwrap();
+    let step = Value::parse(step).unwrap();
+    let mut args: Vec<&str> = step
+        .get("args")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a.as_str().unwrap())
+        .collect();
+    args.extend(["--format", "table"]);
+    let table = fchem(&args);
+    assert_eq!(table.exit, 0, "{}", table.context());
+    // The figures of the README: 3.387 to 4.397 g generated, at least 1.387 g retained.
+    let row = |name: &str| {
+        let line = table.stdout.lines().find(|l| l.contains(name));
+        line.unwrap_or_else(|| panic!("no {name}: {}", table.context()))
+    };
+    let made = row("if_limiting_reagent_exhausted.generated_co2");
+    assert!(made.contains("≈3.38") && made.contains("≈4.39"), "{made}");
+    assert!(row("minimum_retained_co2_g").contains("≈1.38"));
+    assert!(row("retained_fraction_if_only_co2").contains("≈0.409"));
+
+    // One milligram of water more, and no single calibration fits all six readings, although each alone could fit.
+    let weighed = VERBS
+        .iter()
+        .find(|v| v.path == ["formulate", "weighed"])
+        .unwrap();
+    let record = std::fs::read_to_string(root().join(weighed.example[1])).unwrap();
+    let shifted = record.replace(r#"water = "0.06""#, r#"water = "0.061""#);
+    assert_ne!(shifted, record);
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("shifted-{}.toml", std::process::id()));
+    std::fs::write(&path, shifted).unwrap();
+    let table = fchem(&[
+        "formulate",
+        "weighed",
+        weighed.example[0],
+        path.to_str().unwrap(),
+        "--check-command",
+        "--format",
+        "table",
+    ]);
+    assert_eq!(table.exit, 0, "{}", table.context());
+    for shown in [
+        "incompatible",
+        "command_match.conflict.kind",
+        "crossing",
+        "catalyst, water",
+    ] {
+        assert!(table.stdout.contains(shown), "{shown}: {}", table.context());
     }
 }
 

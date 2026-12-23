@@ -70,7 +70,8 @@ def recipe(path):
                 out["active"][name] = (grams, spans)
                 demand += sum(equivalents(kind, grams, v) for kind, v in nominal.items())
         out["total"] += grams or 0
-    if out["nco"] and out["nco"][1] is None:
+    out["dosed"] = bool(out["nco"]) and out["nco"][1] is None
+    if out["dosed"]:
         out["nco"][1] = F(data["target_index"]["value"]) / 100 * (out["water"] + demand) * M_NCO / out["nco"][3]
         out["total"] += out["nco"][1]
     return out
@@ -94,15 +95,20 @@ def index(r, value):
     return 100 * supply / (r["water"] + sum(hydrogens.values()))
 
 
-def gel(r, value):
-    """The squared conversion of active hydrogens at the gel point: p^2 r (fA - 1)(fB - 1) = 1.
+def branching(r, value):
+    """r (fA - 1)(fB - 1). r is hydrogens per isocyanate group. fA and fB are group-weighted mean functionalities.
 
-    r is hydrogens per isocyanate group. fA and fB are group-weighted mean functionalities. Water is a two-group linker.
+    Water is a two-group linker.
     """
     supply, hydrogens = balance(r, value)
     total = r["water"] + sum(hydrogens.values())
     mean = (2 * r["water"] + sum(n * r["groups"][s] for s, n in hydrogens.items())) / total
-    return 1 / (total / supply * (mean - 1) * (r["groups"][r["nco"][0]] - 1))
+    return total / supply * (mean - 1) * (r["groups"][r["nco"][0]] - 1)
+
+
+def gel(r, value):
+    """The squared conversion of active hydrogens at the gel point: p^2 r (fA - 1)(fB - 1) = 1."""
+    return 1 / branching(r, value)
 
 
 def gelled(r, value):
@@ -111,6 +117,12 @@ def gelled(r, value):
     total = r["water"] + sum(hydrogens.values())
     branches = r["water"] + sum(n * (r["groups"][s] - 1) for s, n in hydrogens.items())
     return branches * (r["groups"][r["nco"][0]] - 1) > 0 and gel(r, value) < min(1, (supply / total) ** 2)
+
+
+def cure(r, value):
+    """p^2 r (fA - 1)(fB - 1) at the stated conversion of the groups that run out first. Above 1 it has gelled."""
+    supply, hydrogens = balance(r, value)
+    return (value["conversion"] * min(1, supply / (r["water"] + sum(hydrogens.values())))) ** 2 * branching(r, value)
 
 
 def latent(r, value):
@@ -127,8 +139,8 @@ def latent(r, value):
 def sol(r, value):
     """The share of the reactive mass that belongs to finite molecules, by the Miller-Macosko recursion.
 
-    x is the chance that a path looking out of an active hydrogen is finite, y the same for an isocyanate group. Both
-    start at zero and rise to the smallest solution.
+    x is the chance that a path looking out of an active hydrogen is finite, y the same for an isocyanate group. As a
+    function of x, the right side is convex. So Newton steps from zero rise to the smallest solution and never pass it.
     """
     supply, hydrogens = balance(r, value)
     a = [(float(n), r["groups"][s], float(r["active"][s][0])) for s, n in hydrogens.items()]
@@ -138,14 +150,18 @@ def sol(r, value):
     na, nb = (sum(n for n, *_ in side) for side in (a, b))
     c = float(value["conversion"])
     pa, pb = c * min(1, nb / na), c * min(1, na / nb)
-    x = y = 0.0
-    for _ in range(100_000):
-        old = x, y
-        x = 1 - pa + pa * sum(n * y ** (f - 1) for n, f, _ in b) / nb
+    if cure(r, value) <= 1:
+        return 1.0  # decided in fractions, because the steps below lose digits next to the gel point
+    x = 0.0
+    for _ in range(200):
         y = 1 - pb + pb * sum(n * x ** (f - 1) for n, f, _ in a) / na
-        # Both must have settled. At full conversion x is still 0 after the first step, when y has moved.
-        if x - old[0] < 1e-15 and y - old[1] < 1e-15:
+        slope = pb * sum(n * (f - 1) * x ** (f - 2) for n, f, _ in a if f > 1) / na
+        slope *= pa * sum(n * (f - 1) * y ** (f - 2) for n, f, _ in b if f > 1) / nb
+        step = 1 - pa + pa * sum(n * y ** (f - 1) for n, f, _ in b) / nb - x
+        if step < 1e-16 or slope >= 1:
             break
+        x = min(1.0, x + step / (1 - slope))
+    y = 1 - pb + pb * sum(n * x ** (f - 1) for n, f, _ in a) / na
     return (sum(m * x**f for _, f, m in a) + sum(m * y**f for _, f, m in b)) / sum(m for *_, m in a + b)
 
 
@@ -189,6 +205,7 @@ def capsule_inputs(r, side, heats):
 
 class Pair:
     def __init__(self, a, b, shared, heats=(), groups=(), conversion=(), same=False):
+        self.again = lambda more: Pair(a, b, {*shared, *more}, heats, groups, conversion, same)
         self.r, self.spans, self.score = [a, b], {}, latent if heats else gel if groups else index
         if groups:
             self.r = [{**r, "groups": functionalities(side, groups)} for side, r in zip("AB", self.r)]
@@ -205,6 +222,10 @@ class Pair:
 
     def at(self, point, score=None):
         return [(score or self.score)(r, {i: point[k] for i, k in keys.items()}) for r, keys in zip(self.r, self.keys)]
+
+    def gap(self, point):
+        a, b = self.at(point)
+        return a - b
 
     def one_recipe(self):
         """Whether both are the same recipe with the same lots and conversion, in batches of any size."""
@@ -225,6 +246,49 @@ class Pair:
 
     def random(self, rng):
         return {k: lo + (hi - lo) * F(rng.randrange(1001), 1000) for k, (lo, hi) in self.spans.items()}
+
+
+def along(pair, score, point, key):
+    """The best (score, point) that changing one input finds."""
+    lo, hi = pair.spans[key]
+    step = (hi - lo) / 8
+    if not step:
+        return score(point), point
+    best, value = max((score({**point, key: lo + i * step}), lo + i * step) for i in range(9))
+    while step > (hi - lo) / 10_000:
+        step /= 2
+        near = (v for v in (value - step, value + step) if lo <= v <= hi)
+        best, value = max((best, value), *((score({**point, key: v}), v) for v in near))
+    return best, {**point, key: value}
+
+
+def extreme(pair, score, starts):
+    """The greatest `score` that a search over the inputs finds.
+
+    The sol fraction has a fold where the index is 100. A search that changes one input at a time stops there. The best
+    point of a fold often lies on an edge of the box, so this first looks along the edges from the 8 best starts. Then it
+    changes one input at a time from the three best points.
+    """
+    firsts = [along(pair, score, p, key) for p in sorted(starts, key=score)[-8:] for key in pair.spans]
+    found = []
+    for best, point in sorted(firsts, key=lambda f: f[0])[-3:]:
+        for _ in range(6):
+            before = best
+            for key in pair.spans:
+                best, point = max((best, point), along(pair, score, point, key), key=lambda f: f[0])
+            if best - before < 1e-6:
+                break
+        found.append(best)
+    return max(found)
+
+
+ANSWERS = {
+    "A_higher": "Recipe A has the higher ",
+    "B_higher": "Recipe B has the higher ",
+    "equal": "The two recipes have the same ",
+    "not_separated": "The files do not settle which recipe has the higher ",
+    "undecided": "Not decided: ",
+}
 
 
 def verdict(lo, hi):
@@ -284,6 +348,134 @@ def check_words(entry, part):
     return [] if lo <= lower < upper <= hi else [f"{entry['assay']}: {part['result']!r} is not inside {lo} to {hi}"]
 
 
+def rounded(part):
+    """Every pair of printed ends in an answer, with the exact ends beside them."""
+    if isinstance(part, list):
+        for item in part:
+            yield from rounded(item)
+    elif isinstance(part, dict):
+        for end in ("", "_squared"):
+            if "lo" in part and f"exact_lo{end}" in part:
+                power = 2 if end else 1
+                yield [F(part[k]) ** power for k in ("lo", "hi")], [F(part[f"exact_{k}{end}"]) for k in ("lo", "hi")]
+        for item in part.values():
+            yield from rounded(item)
+
+
+def check_text(pair, payload):
+    """The sentences and rounded numbers that people read, against the fields that the other checks judge."""
+    wrong, said, advice = [], payload["verdict"], payload["advice"]
+    if not payload["answer"].startswith(ANSWERS[said]):
+        wrong.append(f"the answer to {said} reads {payload['answer']!r}")
+    useful = [x["assay"] for x in payload["assays"] if x.get("settles_when")]
+    if any(x["could_settle"] != bool(x["settles_when"]) for x in payload["assays"] if "could_settle" in x):
+        wrong.append("could_settle disagrees with the parts that settle it")
+    if [line.split(": ")[0] for line in payload["next_measurements"]] != useful:
+        wrong.append(f"the next measurements are not those of {useful}")
+    start = ("No single ", "No one or two of these assays ")
+    if said != "not_separated":
+        start = "Nothing more needs measuring"
+    if useful:
+        start = f"Measure {payload['next_measurements'][0]}."
+    if said != "undecided" and not advice.startswith(start):
+        wrong.append(f"the advice does not start with {start!r}: {advice!r}")
+    # A dose taken from the index changes with the file, so advice to measure something must say which dose it means.
+    doses = [f"g of {r['nco'][0]} in recipe {side}" for side, r in zip("AB", pair.r) if r.get("dosed")]
+    if pair.score is latent or not (useful or "together." in advice):
+        doses = []
+    if any(dose not in advice for dose in doses) or ("only while the dose stays" in advice) != bool(doses):
+        wrong.append(f"the advice should name these doses: {doses}")
+    one = payload["if_one_lot_each"] or {}
+    other = one.get("verdict", said)
+    if other != said and f"add {one['options']}: {ANSWERS[other]}" not in advice:
+        wrong.append("the advice leaves out what one lot of each would change")
+    if other == said and "If both batches use one lot" in advice:
+        wrong.append("the advice says that one lot of each changes the verdict")
+    for (lo, hi), (least, most) in rounded(payload):
+        near = F(1, 1000) * max(1, abs(lo), abs(hi))
+        if not least - near <= lo <= least <= most <= hi <= most + near:
+            wrong.append(f"{float(lo)} to {float(hi)} is printed for {float(least)} to {float(most)}")
+    return wrong
+
+
+def check_one_lot(pair, payload):
+    """What fchem says about one lot of each common ingredient, against the same question asked with those lots."""
+    said = payload["if_one_lot_each"]
+    names = re.findall(r"--shared (\S+)", said["options"]) if said else []
+    if not names or any("=" in name for name in names):  # `Pair` knows only lots with one name in both files
+        return []
+    other = pair.again(names)
+    empty = any(lo > hi for lo, hi in other.spans.values())
+    stated = [{tuple(i.split(" ", 1)) for i in own if i.split(" ", 1)[0] in names} for own in pair.keys]
+    kinds = stated[0] != stated[1]
+    if "refused" in said:
+        differ = kinds or "groups" in pair.r[0] and any(len({r["groups"].get(n) for r in pair.r}) > 1 for n in names)
+        return [] if empty or differ or pair.score is gel else [f"one lot each is refused: {said['refused']}"]
+    if empty or kinds:
+        return ["one lot each has a verdict, but the two files state no common value for some lot"]
+    if pair.score is not sol:
+        ends = other.ratios()
+        if [F(said["ratio"][k]) for k in ("exact_lo", "exact_hi")] != [*ends]:
+            return [f"with one lot each the ratio is {ends}"]
+        now = verdict(*ends)
+        return [] if said["verdict"] == now else [f"with one lot each the verdict is {now}, not {said['verdict']}"]
+    rng = random.Random(5111)
+    points = [*itertools.islice(other.corners(), 40), *(other.random(rng) for _ in range(20))]
+    gaps = [a - b for a, b in map(other.at, points)]
+    return [f"with one lot each: {problem}" for problem in check_order(other, said["verdict"], points, gaps)]
+
+
+def check_order(pair, said, points, gaps, slack=1e-9, clear=1e-6):
+    """What contradicts a verdict on the sol fraction at the samples, or where a search moves on from the best ones."""
+    wrong = []
+    if said != "equal" and pair.one_recipe():
+        wrong.append(f"{said}, but both files hold one recipe with the same lots")
+    if said == "equal":
+        return wrong + (["equal, but a sampled difference is not zero"] if max(map(abs, gaps)) > slack else [])
+
+    def least(sign):
+        """The least of A - B (for sign 1) or B - A."""
+        return -extreme(pair, lambda p: -sign * pair.gap(p), points)
+
+    if said.endswith("_higher"):
+        sign = 1 if said == "A_higher" else -1
+        if (worst := least(sign)) < -slack:
+            wrong.append(f"{said}, but the difference can be {sign * worst}")
+        # Where neither gels, all of both is sol.
+        elif any(min(pair.at(p)) > 1 - slack for p in points):
+            wrong.append(f"{said}, but at some values neither has gelled")
+        return wrong
+    cured = lambda side: lambda p: pair.at(p, cure)[side]
+    if not any(max(pair.at(p, cure)) >= F(999, 1000) for p in points) and all(
+            extreme(pair, cured(side), points) < F(999, 1000) for side in (0, 1)):
+        return [*wrong, f"{said}, but neither recipe gels anywhere, so both are all sol"]
+    lowest, highest = min(gaps), max(gaps)
+    if lowest < -1e-4 and highest > 1e-4 and said == "not_separated":
+        return wrong  # The samples show both orders, so a search has nothing to add.
+    lowest, highest = least(1), -least(-1)
+    if said == "not_separated" and (lowest > clear or highest < -clear):
+        wrong.append(f"not_separated, but a search finds only differences from {lowest} to {highest}")
+    # The samples must show both orders clearly, or a search one order clearly, before "undecided" is called wrong.
+    if said == "undecided" and (min(gaps) < -1e-4 and max(gaps) > 1e-4 or lowest > 1e-4 or highest < -1e-4):
+        wrong.append(f"undecided, but a search finds differences from {lowest} to {highest}")
+    return wrong
+
+
+def check_attained(pair, name, stated, points, found, score):
+    """`attained` must be true exactly if values of the inputs come within 0.0002 of both ends."""
+    left = []
+    for sign, end in ((-1, "lo"), (1, "hi")):
+        far = sign * float(stated[end]) - max(sign * v for v in found)
+        if far > 3e-4 and stated["attained"]:
+            far = sign * float(stated[end]) - extreme(pair, lambda p: sign * score(p), points)
+        left.append(far)
+    if stated["attained"] and max(left) > 3e-4:
+        return [f"{name}: said to be attained, but a search stays {max(left)} away from an end"]
+    if not stated["attained"] and max(left) < 1e-4:
+        return [f"{name}: said not to be attained, but samples reach both ends"]
+    return []
+
+
 def check_sol(pair, payload, trials=60):
     """Every sampled value that fchem's bounds, verdict, witnesses or advice on the sol fraction exclude."""
     wrong, rng, slack = [], random.Random(5110), 1e-9
@@ -301,15 +493,18 @@ def check_sol(pair, payload, trials=60):
     if outside(gaps, payload["difference"]["bounds"]):
         wrong.append("a sampled difference leaves its bounds")
     said = payload["verdict"]
-    if said == "A_higher" and min(gaps) < -slack or said == "B_higher" and max(gaps) > slack:
-        wrong.append(f"{said}, but a sampled difference is {min(gaps)} to {max(gaps)}")
-    if said != "equal" and pair.one_recipe():
-        wrong.append(f"{said}, but both files hold one recipe with the same lots")
-    if said == "equal" and max(map(abs, gaps)) > slack:
-        wrong.append("equal, but a sampled difference is not zero")
+    wrong += check_order(pair, said, points, gaps)
+    for side, name in enumerate("AB"):
+        own = [s[side] for s in seen]
+        wrong += check_attained(pair, name, payload["ranges"][name], points, own, lambda p, i=side: pair.at(p)[i])
+    wrong += check_attained(pair, "A - B", payload["difference"]["bounds"], points, gaps, pair.gap)
+    wrong += check_one_lot(pair, payload)
     overlap, own = payload["ranges_overlap"], [[f(s[side] for s in seen) for f in (min, max)] for side in (0, 1)]
-    if overlap is False and min(own[0][1], own[1][1]) - max(own[0][0], own[1][0]) > slack:
+    common = min(own[0][1], own[1][1]) - max(own[0][0], own[1][0])
+    if overlap is False and common > slack:
         wrong.append("sampled values of both recipes overlap, but the ranges are said not to")
+    if overlap is None and common > 1e-4:
+        wrong.append(f"sampled values of both recipes overlap by {common}, but that is said to be unknown")
     if overlap is True and said.endswith("_higher") and not set(pair.keys[0].values()) & set(pair.keys[1].values()):
         wrong.append("the order is settled without a shared input, so the ranges cannot overlap")
     if sorted(x["assay"] for x in payload["assays"]) != sorted(k for k, (lo, hi) in pair.spans.items() if lo != hi):
@@ -362,7 +557,7 @@ def check_sol(pair, payload, trials=60):
 def check(pair, payload, trials=300):
     """Every disagreement between fchem's payload and the brute-force search."""
     if pair.score is sol:
-        return check_sol(pair, payload)
+        return check_sol(pair, payload) + check_text(pair, payload)
     wrong = []
     if pair.score is gel:
         # fchem compares gel points only for recipes that gel at every stated value, and otherwise prints no payload.
@@ -371,6 +566,7 @@ def check(pair, payload, trials=300):
             wrong.append("refused, but it always gels" if always else "answered, but it does not always gel")
         if payload is None or not always:
             return wrong
+    wrong += check_text(pair, payload)
     lo, hi = pair.ratios()
     said = [F(payload["ratio"][k]) for k in ("exact_lo", "exact_hi")]
     if said != [lo, hi]:
@@ -409,6 +605,7 @@ def check(pair, payload, trials=300):
     listed = sorted(x["assay"] for x in payload["assays"])
     if listed != sorted(k for k, (lo, hi) in pair.spans.items() if lo != hi):
         wrong.append(f"the assays listed are {listed}")
+    wrong += check_one_lot(pair, payload)
     if payload["verdict"] == "not_separated":
         if not shown or not min(shown) <= 1 <= max(shown) or min(shown) == max(shown):
             wrong.append("no pair of witnesses shows both outcomes")

@@ -14,9 +14,9 @@ use fchem_rung_network::range::{
 };
 
 use super::{
-    Kind, LABELS, PLACES, Quantity, Recipe, Verdict, arguments, both, decimal, functionalities,
-    functionality_json, interval, inward, list, lots, one_functionality, quoted, shared_slots,
-    unpaired_twins, water_connects,
+    Kind, LABELS, PLACES, Quantity, Recipe, Verdict, arguments, both, decimal, dose_note,
+    functionalities, functionality_json, interval, inward, list, lots, one_functionality, quoted,
+    shared_slots, unpaired_twins, water_connects,
 };
 use crate::envelope::{Outcome, Refused};
 use crate::json;
@@ -431,7 +431,11 @@ pub(crate) fn sol(args: &[String], _stdin: Option<&str>) -> Outcome {
         );
     }
     let (inputs, next, mut advice) = if matches!(verdict, Verdict::NotSeparated) {
-        what_could_settle(&named)?
+        let (inputs, next, mut advice) = what_could_settle(&named)?;
+        if !next.is_empty() {
+            advice.push_str(&dose_note(&recipes));
+        }
+        (inputs, next, advice)
     } else {
         let stated = named.inputs.iter().filter(|input| !input.is_exact());
         let stated = stated.map(|input| {

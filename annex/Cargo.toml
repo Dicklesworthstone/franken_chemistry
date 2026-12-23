@@ -40,3 +40,11 @@ result_large_err = "allow"
 
 [profile.release]
 overflow-checks = true
+
+# Comparing two sol fractions evaluates many thousands of boxes. Unoptimised, one comparison took up to 80 s in the tests.
+# Overflow checks and debug assertions stay on in these crates.
+[profile.dev.package]
+fchem-elements = { opt-level = 2 }
+fchem-rung-network = { opt-level = 2 }
+fs-ivl = { opt-level = 2 }
+fs-math = { opt-level = 2 }

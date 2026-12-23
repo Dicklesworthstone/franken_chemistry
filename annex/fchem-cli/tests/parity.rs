@@ -73,7 +73,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["migrate", "film"] => original!(migrant_film::execute(args)),
         // These call library functions directly. There is no older command with the same record.
         // `tests/journey.rs` compares journeys with what `xtask` recorded.
-        ["pack" | "journey", _]
+        ["catalog" | "journey" | "pack", _]
         | ["explain" | "score"]
         | [_, "screen" | "melting"]
         | ["compare", _]

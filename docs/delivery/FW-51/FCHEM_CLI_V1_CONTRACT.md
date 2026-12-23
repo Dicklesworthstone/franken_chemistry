@@ -47,7 +47,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 | `robot-docs` | *staged:* `[<verb>]`; prints a reference page in Markdown, not an envelope | `fchem-cli` | none |
 | `explain` | `<FCHEM-CODE \| receipt.json>` | `fchem-claim` / catalogue | `NoClaim` |
 | `replay` | `<receipt.json>` | `fchem-cli` | Matches replayed verb |
-| `catalog` | `query [--pack <id>] [--property <key>]` | `fchem-packs` / `fchem-registry` | `NoClaim` |
+| `catalog` | *staged:* `query [--pack <id>] [--property <text>]` | `fchem-packs` | `NoClaim` |
 
 *Durability guardrail (`J-B-02`, §39):* Any multi-year service-life / "won't turn sticky" query emits exit **`2`** with typed refusal **`FCHEM-DUR-SERVICE-LIFE`** naming the deciding accelerated-aging protocol IDs.
 

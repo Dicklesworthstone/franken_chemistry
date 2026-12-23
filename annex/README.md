@@ -36,7 +36,8 @@ fchem network --illustrative
 fchem explain FCHEM-DUR-SERVICE-LIFE
 ```
 
-The balance gives `C3H8 + 5 O2 → 3 CO2 + 4 H2O`. The coating recipe targets index 105. The next command
+The balance gives `C3H8 + 5 O2 → 3 CO2 + 4 H2O`. The coating recipe targets index 105. For that it doses
+41.53 g of isocyanate, and the table starts with the grams of every ingredient. The next command
 switches to an illustrative foam. Its feed totals 165 g. At a final reading of 163 g the loss is 2 g.
 
 Suppose the limiting reagent is consumed and no material enters after dispensing. Across the assay ranges the
@@ -63,6 +64,18 @@ hundredths. That range describes sensitivity to the two inputs. The rule itself 
 [earlier comparison](../docs/delivery/FW-73/NEIGHBOUR.md) of 20 acids and alcohols with even carbon counts,
 18 estimates were within 3 K and the largest error was 5.03 K. The comparison included this acid.
 Neither number bounds the error for a new sample.
+
+### What have others measured?
+
+```bash
+fchem catalog query
+fchem catalog query --property thermal_conductivity
+```
+
+The repository holds 344 values from four open-access articles on polyurethanes and phase-change foams. The first command
+lists the properties with their lowest and highest values. The second shows 15 thermal conductivities, from
+0.035 to 0.086 W/(m K), each with its sample, method and table in the article. The spread is shown where the article states
+one.
 
 ### Which foam takes up more heat?
 
@@ -96,12 +109,41 @@ The durability question is refused. Exit code 2 is expected here. The result lis
 that would help answer it.
 
 `compare` asks whether the datasheets can tell two recipes apart. These two aim for index 105 and 108. From separate
-lots the datasheet ranges leave the order open, and the result names the assay that would settle most of its range. If
-both batches draw every ingredient from the same lots, the second recipe is always higher. Add `--shared SLOT` for each
-such ingredient.
+lots the datasheet ranges leave the order open. No single assay would settle it, so the result names two to measure
+together. If both batches draw every ingredient from the same lots, the second recipe is always higher. Add
+`--shared SLOT` for each such ingredient.
+
+Advice to measure something holds for the amounts already in the batch. Both files dose the isocyanate with
+`from_index`, so a new assay in a file changes its dose too. Write the grams into the file first.
 
 `compare latent` asks the same about the heat that phase-change capsules can store per gram, from the ranges of your DSC
 scans. It gives an upper limit for each recipe. It does not say which one feels cooler.
+
+`compare sol` asks which coating keeps more loose material: molecules that never joined the network and that a solvent
+could wash out. State how many groups each ingredient has and how far the cure went.
+
+```bash
+fchem compare sol crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml \
+  --functionality polyester_diol=2 --functionality triol=3 --functionality hdi_trimer=3 \
+  --conversion 0.95,0.99 --same-conversion --water-network bifunctional-linker
+```
+
+Here 95 to 99% of the scarcer groups have reacted, equally far in both batches. The first recipe keeps at most 0.66%
+loose material and the second 0.01 to 0.92%, so the order is open again. From the same lots, the second keeps more. The
+answer is `Estimated`, for an ideal network without loops.
+
+### Score a sealed forecast
+
+```bash
+fchem score annex/fchem-cli/examples/inputs/score/forecasts/synthetic__bulk-density__model.json \
+  annex/fchem-cli/examples/inputs/score/observations.toml annex/fchem-cli/examples/inputs/score/SEAL.toml
+```
+
+Every number in this example is made up. `score` first checks that the forecast and its two baselines are the sealed
+ones. Then it scores all three against the observations, and lower is better. The simplest baseline (`NULL-0`) wins here,
+with a mean 90% interval score of 60 kg/m³ against 113.3 for the model. No outside party witnessed the seal, and the
+result says so.
 
 In a terminal each result prints as a table that leads with the answer. Pipe it, or add `--format json`, for one JSON
 line with every input, digest and derivation. `fchem VERB --help` shows a verb's flags and an example that runs.

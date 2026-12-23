@@ -363,18 +363,46 @@ struct Rows {
     rows: Vec<(String, String)>,
     /// Lists of records with the same fields. The first line holds the field names.
     tables: Vec<(String, Vec<Vec<String>>)>,
+    /// How many of the tables come before the rows.
+    lead: usize,
     sentences: Vec<(String, Vec<String>)>,
     /// Whether something was left out of the table.
     hidden: bool,
+    /// The fields of the payload that were left out, or shown only in part.
+    absent: Vec<String>,
+}
+
+/// Whether `shows` names all of the field at `path`. The named columns of a list are a part.
+fn shown_whole(value: &Value, path: &str, shows: &[&str]) -> bool {
+    *value == Value::Null
+        || shows.contains(&path)
+        || match value {
+            Value::Object(fields) => {
+                !fields.is_empty()
+                    && fields
+                        .iter()
+                        .all(|(key, value)| shown_whole(value, &format!("{path}.{key}"), shows))
+            }
+            _ => false,
+        }
 }
 
 impl Rows {
     /// The fields at `shows`, then the payload's own caveats. Everything, when none of `shows` is there.
     fn choose(payload: &Value, shows: &[&str]) -> Self {
         let mut rows = Self::default();
-        for path in shows {
-            if let Some(value) = payload.at(path).filter(|v| **v != Value::Null) {
-                rows.add(path, value);
+        for shown in shows {
+            // `list[a, b.c]` names the columns to show of a list of records.
+            let (path, columns) = shown.split_once('[').unwrap_or((*shown, ""));
+            let Some(value) = payload.at(path).filter(|v| **v != Value::Null) else {
+                continue;
+            };
+            match named_columns(value, columns.trim_end_matches(']')) {
+                Some(lines) => rows.tables.push((path.to_owned(), lines)),
+                None => rows.add(path, value),
+            }
+            if rows.rows.is_empty() {
+                rows.lead = rows.tables.len();
             }
         }
         if rows.rows.is_empty() && rows.tables.is_empty() {
@@ -384,6 +412,11 @@ impl Rows {
             for (key, value) in fields {
                 if let (true, Some(lines)) = (SENTENCES.contains(&key.as_str()), sentences(value)) {
                     rows.sentences.push((key.clone(), lines));
+                } else if !SHOWN_ABOVE.contains(&key.as_str()) && !shown_whole(value, key, shows) {
+                    let deeper = |path: &&str| path.split(['.', '[']).next() == Some(key.as_str());
+                    let part = shows.iter().any(deeper);
+                    rows.absent
+                        .push(format!("{key}{}", if part { " (part)" } else { "" }));
                 }
             }
             rows.hidden = true;
@@ -406,6 +439,9 @@ impl Rows {
                     let document = value.as_str().is_some_and(|text| text.contains('\n'));
                     if derivation || document || *value == Value::Null || is_digest(value) {
                         self.hidden = true;
+                        if path.is_empty() && *value != Value::Null {
+                            self.absent.push(key.clone());
+                        }
                         continue;
                     }
                     let child = if path.is_empty() {
@@ -428,6 +464,9 @@ impl Rows {
                 let scalars: Option<Vec<String>> = items.iter().map(scalar).collect();
                 if scalars.as_ref().is_some_and(|s| s.len() > LONG_LIST) {
                     self.hidden = true;
+                    if !path.contains(['.', '[']) {
+                        self.absent.push(path.to_owned());
+                    }
                 } else if let Some(scalars) = scalars {
                     self.rows.push((path.to_owned(), scalars.join(", ")));
                 } else if let Some(lines) = same_fields(items) {
@@ -454,35 +493,46 @@ impl Rows {
             .max()
             .unwrap_or(0)
             .min(56);
+        let (first, others) = self.tables.split_at(self.lead);
+        print_tables(first, out);
         if !self.rows.is_empty() {
             out.push('\n');
         }
         for (name, value) in &self.rows {
             let _ = writeln!(out, "{name:<width$}  {value}");
         }
-        for (name, lines) in &self.tables {
-            let _ = writeln!(out, "\n{name}");
-            let wide = |column: usize| lines.iter().map(|l| l[column].chars().count()).max();
-            let widths: Vec<usize> = (0..lines[0].len()).filter_map(wide).collect();
-            for line in lines {
-                let cells: Vec<String> = line
-                    .iter()
-                    .zip(&widths)
-                    .map(|(cell, width)| format!("{cell:<width$}"))
-                    .collect();
-                let _ = writeln!(out, "  {}", cells.join("  ").trim_end());
-            }
-        }
+        print_tables(others, out);
         for (name, lines) in &self.sentences {
             let _ = writeln!(out, "\n{name}");
             for line in lines {
                 let _ = writeln!(out, "  - {line}");
             }
         }
-        if self.hidden {
-            out.push_str(
-                "\nInputs, digests and derivations are in the JSON output (--format json).\n",
+        if !self.absent.is_empty() {
+            // No full stop: it would look like a part of the last name.
+            let names = self.absent.join(", ");
+            let _ = writeln!(
+                out,
+                "\nThe JSON output (--format json) has more detail, also on: {names}"
             );
+        } else if self.hidden {
+            out.push_str("\nThe JSON output (--format json) has more detail.\n");
+        }
+    }
+}
+
+fn print_tables(tables: &[(String, Vec<Vec<String>>)], out: &mut String) {
+    for (name, lines) in tables {
+        let _ = writeln!(out, "\n{name}");
+        let wide = |column: usize| lines.iter().map(|l| l[column].chars().count()).max();
+        let widths: Vec<usize> = (0..lines[0].len()).filter_map(wide).collect();
+        for line in lines {
+            let cells: Vec<String> = line
+                .iter()
+                .zip(&widths)
+                .map(|(cell, width)| format!("{cell:<width$}"))
+                .collect();
+            let _ = writeln!(out, "  {}", cells.join("  ").trim_end());
         }
     }
 }
@@ -495,7 +545,41 @@ fn is_digest(value: &Value) -> bool {
         .is_some_and(|last| last.len() == 64 && last.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// Records with the same fields, each a scalar or a range: the field names, then one line per record.
+/// One table cell: a scalar, a range, a quantity, or a list of scalars.
+fn cell(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(fields) => range(fields).or_else(|| quantity(fields)),
+        Value::Array(items) if items.is_empty() => Some("none".to_owned()),
+        Value::Array(items) if items.len() <= LONG_LIST => {
+            let items: Option<Vec<String>> = items.iter().map(scalar).collect();
+            items.map(|items| items.join(", "))
+        }
+        Value::Array(_) => None,
+        other => scalar(other),
+    }
+}
+
+/// The columns `a, b.c` of a list of records, with their names in the first line.
+fn named_columns(value: &Value, columns: &str) -> Option<Vec<Vec<String>>> {
+    let names: Vec<&str> = columns
+        .split(", ")
+        .filter(|name| !name.is_empty())
+        .collect();
+    let items = value.as_array()?;
+    if names.is_empty() || items.is_empty() {
+        return None;
+    }
+    let mut lines = vec![names.iter().map(|&name| name.to_owned()).collect()];
+    for item in items {
+        let line = names
+            .iter()
+            .map(|name| cell(item.at(name).unwrap_or(&Value::Null)));
+        lines.push(line.collect::<Option<_>>()?);
+    }
+    Some(lines)
+}
+
+/// Records with the same fields, each of which fits a cell: the field names, then one line per record.
 fn same_fields(items: &[Value]) -> Option<Vec<Vec<String>>> {
     let Value::Object(first) = items.first()? else {
         return None;
@@ -509,13 +593,7 @@ fn same_fields(items: &[Value]) -> Option<Vec<Vec<String>>> {
         if !fields.iter().map(|(name, _)| name).eq(&lines[0]) {
             return None;
         }
-        let cells: Option<Vec<String>> = fields
-            .iter()
-            .map(|(_, value)| match value {
-                Value::Object(fields) => range(fields).or_else(|| quantity(fields)),
-                other => scalar(other),
-            })
-            .collect();
+        let cells: Option<Vec<String>> = fields.iter().map(|(_, value)| cell(value)).collect();
         lines.push(cells?);
     }
     Some(lines)
@@ -583,16 +661,32 @@ fn quantity(fields: &[(String, Value)]) -> Option<String> {
     )
 }
 
-/// A scalar as text. An exact fraction becomes a decimal, marked `≈`.
+/// A scalar as text. An exact fraction or a long decimal is rounded, marked `≈`. The JSON has every digit.
 fn scalar(value: &Value) -> Option<String> {
     Some(match value {
         Value::Null => "not given".to_owned(),
         Value::Bool(true) => "yes".to_owned(),
         Value::Bool(false) => "no".to_owned(),
-        Value::Number(text) => text.clone(),
-        Value::Text(text) => decimal(text).unwrap_or_else(|| text.clone()),
+        Value::Number(text) => long(text).unwrap_or_else(|| text.clone()),
+        Value::Text(text) => decimal(text)
+            .or_else(|| long(text))
+            .unwrap_or_else(|| text.clone()),
         Value::Array(_) | Value::Object(_) => return None,
     })
+}
+
+/// A decimal with more than nine significant digits, rounded.
+fn long(text: &str) -> Option<String> {
+    let mantissa = text.split(['e', 'E']).next()?;
+    let digits = mantissa.strip_prefix('-').unwrap_or(mantissa);
+    if !digits.contains('.') || !digits.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return None;
+    }
+    let digits = digits.replace('.', "");
+    let significant = digits.trim_start_matches('0').len();
+    (significant > 9)
+        .then(|| rounded(text.parse().ok()?))
+        .flatten()
 }
 
 fn decimal(text: &str) -> Option<String> {
@@ -603,16 +697,114 @@ fn decimal(text: &str) -> Option<String> {
             .then(|| s.parse::<f64>().ok())
             .flatten()
     };
-    let value = whole(top)? / whole(bottom)?;
+    rounded(whole(top)? / whole(bottom)?)
+}
+
+/// Six significant digits. A number below 0.0001 is written as a power of ten.
+fn rounded(value: f64) -> Option<String> {
     if !value.is_finite() {
         return None;
     }
-    // Six significant digits, from the exponent of the scientific form.
-    let exponent: i32 = format!("{value:e}").split_once('e')?.1.parse().ok()?;
-    let places = usize::try_from((5 - exponent).clamp(0, 12)).ok()?;
-    let mut shown = format!("{value:.places$}");
-    if shown.contains('.') {
-        shown.truncate(shown.trim_end_matches('0').trim_end_matches('.').len());
+    let short = |text: &str| {
+        let part = text.contains('.').then(|| text.trim_end_matches('0'));
+        part.map_or(text, |part| part.trim_end_matches('.'))
+            .to_owned()
+    };
+    // Rounding first gives the exponent of the number that is shown.
+    let scientific = format!("{value:.5e}");
+    let (mantissa, exponent) = scientific.split_once('e')?;
+    let exponent: i32 = exponent.parse().ok()?;
+    if value != 0.0 && exponent < -4 {
+        return Some(format!("≈{}e{exponent}", short(mantissa)));
     }
-    Some(format!("≈{shown}"))
+    let places = usize::try_from((5 - exponent).max(0)).ok()?;
+    Some(format!("≈{}", short(&format!("{value:.places$}"))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Rows, Value, range, scalar};
+
+    fn shown(json: &str) -> String {
+        scalar(&Value::parse(json).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_table_rounds_long_numbers_and_leaves_the_others() {
+        for (json, text) in [
+            ("0.30589973512104696", "≈0.3059"),
+            ("186.66666666666666", "≈186.667"),
+            ("-1.8168796405886513e-3", "≈-0.00181688"),
+            ("0.00000000000007228014483236697", "≈7.22801e-14"),
+            ("0.00000999999999999", "≈1e-5"),
+            ("1234567.8901234", "≈1234568"),
+            ("\"9/10\"", "≈0.9"),
+            ("\"1/9000000\"", "≈1.11111e-7"),
+            // A diffusion coefficient in m^2/s. It used to read "≈0".
+            ("\"1/10000000000000\"", "≈1e-13"),
+            // Nine digits or fewer, and whole numbers, stay as they are.
+            ("0.00019999", "0.00019999"),
+            ("123456.789", "123456.789"),
+            ("12345678901", "12345678901"),
+            ("-0", "-0"),
+            // Text that only looks like a number.
+            ("\"10.3390/ma11101896\"", "10.3390/ma11101896"),
+            ("\"2026.12.2212345\"", "2026.12.2212345"),
+        ] {
+            assert_eq!(shown(json), text, "{json}");
+        }
+    }
+
+    #[test]
+    fn a_verb_can_name_the_columns_of_a_list_and_put_it_first() {
+        let payload = Value::parse(
+            r#"{"target":105,"slots":[
+                {"name":"diol","amount":{"value":"70","unit":"g","mode":"exact"},"hazards":[]},
+                {"name":"iso","amount":{"value":"124593/3000","unit":"g","mode":"index"},"hazards":["a","b"]}
+            ]}"#,
+        )
+        .unwrap();
+        let print = |shows: &[&str]| {
+            let mut out = String::new();
+            Rows::choose(&payload, shows).print(&mut out);
+            out
+        };
+        let named = "slots[name, amount.value, amount.unit, hazards]";
+        let table = "\nslots\n  name  amount.value  amount.unit  hazards\n  diol  70            g            none\n  iso   ≈41.531       g            a, b\n";
+        let row = "\ntarget  105\n";
+        assert!(print(&[named, "target"]).starts_with(&format!("{table}{row}")));
+        assert!(print(&["target", named]).starts_with(&format!("{row}{table}")));
+        // An absent column says so. The records of an unnamed list with a nested object stay apart.
+        assert!(print(&["slots[name, supplier]"]).contains("not given"));
+        assert!(print(&["slots"]).contains("slots[1].amount.value"));
+        assert!(print(&[named]).ends_with(", also on: target, slots (part)\n"));
+        assert!(print(&["slots", "target"]).ends_with(" has more detail.\n"));
+    }
+
+    #[test]
+    fn a_table_names_what_it_leaves_out() {
+        let payload = Value::parse(
+            r#"{"kept":1,"dropped":2,"none":null,"both":{"a":1,"b":2},"one":{"a":1,"b":"no equilibrium"}}"#,
+        )
+        .unwrap();
+        let rows = Rows::choose(&payload, &["kept", "both.a", "both.b", "one.a"]);
+        assert_eq!(rows.absent, ["dropped", "one (part)"]);
+    }
+
+    #[test]
+    fn a_range_with_equal_ends_after_rounding_is_one_number() {
+        let line = |json: &str| match Value::parse(json).unwrap() {
+            Value::Object(fields) => range(&fields).unwrap(),
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            line(r#"{"lo":0.0015563711330217247,"hi":0.001556371133022054,"unit":"mol"}"#),
+            "≈0.00155637 mol"
+        );
+        assert_eq!(
+            line(r#"{"lo":20.352242994619946,"hi":24.84229598532484}"#),
+            "≈20.3522 to ≈24.8423"
+        );
+        assert_eq!(line(r#"{"lo":3.387,"hi":4.397}"#), "3.387 to 4.397");
+    }
 }

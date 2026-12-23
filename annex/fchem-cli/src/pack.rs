@@ -6,7 +6,8 @@ use fchem_elements::codec::ContentHash;
 use fchem_packs::licence::map::LicenceMap;
 use fchem_packs::lint::Registry;
 use fchem_packs::rights::{
-    Date, FREEZE_LATCH_FILE, FreezeLatch, RIGHTS_DIR, audit_artefact, load_records_dir,
+    Date, FREEZE_LATCH_FILE, FreezeLatch, RIGHTS_DIR, RightsProfile, audit_artefact,
+    load_records_dir,
 };
 use fchem_packs::seal::{Partition, SealedCorpus, SealedPack};
 use fchem_registry::ChemregSeal;
@@ -22,7 +23,7 @@ const PARTITIONS: [Partition; 4] = [
 ];
 
 /// `fchem-packs` rules without a catalogue code get a stable name here, which the envelope marks `proposed`.
-fn refused(error: &fchem_packs::Refusal) -> Refused {
+pub(crate) fn refused(error: &fchem_packs::Refusal) -> Refused {
     if matches!(error.rule, fchem_packs::Rule::Io) {
         return Refused::usage(&error.reason, &error.repair);
     }
@@ -33,24 +34,29 @@ fn refused(error: &fchem_packs::Refusal) -> Refused {
     )
 }
 
-/// `args` without `--root DIR` and `--date DATE`: the root, the date and what is left.
-fn options(args: &[String], dated: bool) -> Result<(PathBuf, Option<&str>, Vec<&str>), Refused> {
-    let (mut root, mut date, mut rest) = (None, None, Vec::new());
+/// The root, the value of each of `flags`, and the other words.
+type Options<'a, const N: usize> = (PathBuf, [Option<&'a str>; N], Vec<&'a str>);
+
+/// Read `--root DIR` and the options in `flags`, each of which takes a value.
+pub(crate) fn options<'a, const N: usize>(
+    args: &'a [String],
+    flags: [&str; N],
+) -> Result<Options<'a, N>, Refused> {
+    let (mut root, mut given, mut rest) = (None, [None; N], Vec::new());
     let mut args = args.iter().map(String::as_str);
     while let Some(arg) = args.next() {
-        let slot = match arg {
-            "--root" => &mut root,
-            "--date" if dated => &mut date,
-            flag if flag.starts_with('-') => {
-                return Err(Refused::usage(
-                    format!("unknown option {flag:?}"),
-                    "Run the verb with --help.",
-                ));
-            }
-            other => {
-                rest.push(other);
-                continue;
-            }
+        let slot = if arg == "--root" {
+            &mut root
+        } else if let Some(at) = flags.iter().position(|flag| *flag == arg) {
+            &mut given[at]
+        } else if arg.starts_with('-') {
+            return Err(Refused::usage(
+                format!("unknown option {arg:?}"),
+                "Run the verb with --help.",
+            ));
+        } else {
+            rest.push(arg);
+            continue;
         };
         let value = args.next().ok_or_else(|| {
             Refused::usage(format!("{arg} needs a value"), "Run the verb with --help.")
@@ -69,11 +75,11 @@ fn options(args: &[String], dated: bool) -> Result<(PathBuf, Option<&str>, Vec<&
             "Run from the repository root, or pass --root DIR.",
         ));
     }
-    Ok((root, date, rest))
+    Ok((root, given, rest))
 }
 
 /// Read a partition and check its packs against its SEAL.
-fn sealed(root: &Path, partition: Partition) -> Result<SealedCorpus, Refused> {
+pub(crate) fn sealed(root: &Path, partition: Partition) -> Result<SealedCorpus, Refused> {
     let corpus = SealedCorpus::scan(&root.join(partition.relative_dir()), partition)
         .map_err(|e| refused(&e))?;
     corpus.check_seal_file().map_err(|e| refused(&e))?;
@@ -120,7 +126,7 @@ fn pack_json(partition: Partition, pack: &SealedPack) -> String {
 
 /// `pack inspect ID`.
 pub(crate) fn inspect(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, _, rest) = options(args, false)?;
+    let (root, [], rest) = options(args, [])?;
     let [id] = rest[..] else {
         return Err(Refused::usage(
             "inspect takes one pack id",
@@ -151,7 +157,7 @@ pub(crate) fn inspect(args: &[String], _stdin: Option<&str>) -> Outcome {
 
 /// `pack verify`: the checks `fchem-pack seal` runs, without its `--write`.
 pub(crate) fn verify(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, _, rest) = options(args, false)?;
+    let (root, [], rest) = options(args, [])?;
     if !rest.is_empty() {
         return Err(Refused::usage(
             "verify takes no pack id",
@@ -201,16 +207,14 @@ pub(crate) fn verify(args: &[String], _stdin: Option<&str>) -> Outcome {
     ))
 }
 
-/// `pack rights ARTEFACT`.
-pub(crate) fn rights(args: &[String], _stdin: Option<&str>) -> Outcome {
-    let (root, date, rest) = options(args, true)?;
-    let [artefact] = rest[..] else {
-        return Err(Refused::usage(
-            "rights takes one artefact id",
-            "The records are in data/chemreg/rights.",
-        ));
-    };
-    // With no date, every grant that can expire counts as expired. The wall clock is never read.
+/// What the records under `root` allow for `artefact`.
+///
+/// With no date, every grant that can expire counts as expired. The wall clock is never read.
+pub(crate) fn profile(
+    root: &Path,
+    artefact: &str,
+    date: Option<&str>,
+) -> Result<RightsProfile, Refused> {
     let as_of = Date::parse(date.unwrap_or("9999-12-31")).map_err(|e| refused(&e))?;
     let records = load_records_dir(&root.join(RIGHTS_DIR)).map_err(|e| refused(&e))?;
     let latch_path = root.join(FREEZE_LATCH_FILE);
@@ -224,8 +228,19 @@ pub(crate) fn rights(args: &[String], _stdin: Option<&str>) -> Outcome {
             ));
         }
     };
-    let profile =
-        audit_artefact(artefact, &records, as_of, latch.as_ref()).map_err(|e| refused(&e))?;
+    audit_artefact(artefact, &records, as_of, latch.as_ref()).map_err(|e| refused(&e))
+}
+
+/// `pack rights ARTEFACT`.
+pub(crate) fn rights(args: &[String], _stdin: Option<&str>) -> Outcome {
+    let (root, [date], rest) = options(args, ["--date"])?;
+    let [artefact] = rest[..] else {
+        return Err(Refused::usage(
+            "rights takes one artefact id",
+            "The records are in data/chemreg/rights.",
+        ));
+    };
+    let profile = profile(&root, artefact, date)?;
     let rows: Vec<String> = profile
         .rows
         .iter()

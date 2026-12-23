@@ -17,8 +17,8 @@ use fchem_elements::enclosure::rational_enclosure;
 use fchem_elements::{Rational, RationalInterval, Refusal};
 use fchem_formulation::equivalents::{eq_cooh, eq_from_ew, eq_oh, ew_nco};
 use fchem_formulation::{
-    AcidNumber, BasisDecl, CompiledRecipe, EquivalentWeight, FormulationRefusal, NcoContent,
-    OhNumber, QuantityInput, RecipeDecl, Role,
+    AcidNumber, AmountDecl, BasisDecl, CompiledRecipe, EquivalentWeight, FormulationRefusal,
+    NcoContent, OhNumber, QuantityInput, RecipeDecl, Role, SlotDecl,
 };
 use fchem_rung_network::{NetworkInput, NetworkSpecies, gel_point};
 
@@ -421,6 +421,27 @@ fn lots<'a>(
         }
     }
     Ok(found)
+}
+
+/// What to add to the advice to measure something when a recipe doses its isocyanate from the target index.
+///
+/// Measuring does not change what is in the batch. Writing the result into such a file does: the dose is worked out
+/// again, and the stated limit no longer holds.
+fn dose_note(recipes: &[Recipe; 2]) -> String {
+    let doses = LABELS.iter().zip(recipes).filter_map(|(label, recipe)| {
+        let dosed = |d: &&SlotDecl| d.amount == AmountDecl::FromIndex;
+        let slot = &recipe.decl.slots.iter().find(dosed)?.name;
+        let grams = decimal(recipe.compiled.spec.amounts()[slot], false);
+        Some(format!("about {grams} g of {slot} in recipe {label}"))
+    });
+    let doses: Vec<String> = doses.collect();
+    if doses.is_empty() {
+        return String::new();
+    }
+    format!(
+        " This holds only while the dose stays at {}. A file with from_index works its dose out again from a new assay, so write the grams there first.",
+        doses.join(" and ")
+    )
 }
 
 /// The two recipes as an exact problem.
@@ -1007,13 +1028,18 @@ fn report(
                 next.push(format!("{name}: {}", outcomes.join(", ")));
             }
         }
+        // What a capsule stores does not depend on the dose of isocyanate.
+        let note = match quantity {
+            Quantity::Latent => String::new(),
+            Quantity::Index | Quantity::Gel | Quantity::Sol => dose_note(recipes),
+        };
         advice = match next.first() {
-            Some(first) => format!("Measure {first}."),
+            Some(first) => format!("Measure {first}.{note}"),
             None => {
                 let [could, open] = problem.pairs()?;
                 match (could.first(), open.is_empty()) {
                     (Some(pair), _) => {
-                        format!("No single assay can settle it. Measure {pair} together.")
+                        format!("No single assay can settle it. Measure {pair} together.{note}")
                     }
                     (None, true) => {
                         "No one or two of these assays can settle it, whatever they show."

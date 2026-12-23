@@ -4,7 +4,7 @@ use crate::commands as c;
 use crate::envelope::{ClaimClass, Explicits, Outcome};
 use crate::json::Value;
 use crate::passport::{self as p, Stamp};
-use crate::{compare, decide, durability, explain, journey, pack, score, screen};
+use crate::{catalog, compare, decide, durability, explain, journey, pack, score, screen};
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
 #[derive(Clone, Copy, Debug)]
@@ -39,7 +39,7 @@ pub struct Verb {
     pub files: &'static [FileArg],
     /// Whether a file argument may be `-`.
     pub stdin: bool,
-    /// The payload fields a table leads with. Empty means all of them.
+    /// The payload fields a table leads with. Empty means all of them. `list[a, b.c]` names the columns of a list.
     pub shows: &'static [&'static str],
     pub(crate) run: Run,
     pub(crate) residuals: Option<Imbalance>,
@@ -120,6 +120,14 @@ const CORPUS: Explicits = Explicits {
     regime: "file integrity and recorded rights",
     uncertainty: "none: digests and records either agree or do not",
     stopping_policy: "one pass over the named partitions",
+};
+
+const CATALOG: Explicits = Explicits {
+    population: "the measurements in the sealed packs of data/chemdb under the given root",
+    protocol: "the method that each article names, printed beside its values",
+    regime: "values from tables in published articles, converted to SI units",
+    uncertainty: "the spread each article states; many values have none",
+    stopping_policy: "one pass over the named packs",
 };
 
 const SCORE: Explicits = Explicits {
@@ -299,7 +307,7 @@ pub const VERBS: &[Verb] = &[
     Verb {
         path: &["formulate", "recipe"],
         usage: "fchem formulate recipe FILE|-",
-        summary: "Compile a recipe file: identities, balances and the index range it can reach",
+        summary: "Compile a recipe file: how much of each ingredient, the balances and the index range it can reach",
         example: &[RECIPE_FILE],
         class: ClaimClass::NoClaim,
         explicits: RECIPE,
@@ -308,9 +316,11 @@ pub const VERBS: &[Verb] = &[
         files: &[FileArg::At(0)],
         stdin: true,
         shows: &[
-            "target_index.value",
+            "slots[name, commanded_amount.value, commanded_amount.unit, package, role, commanded_amount.mode]",
+            "target_index",
             "achieved_index_nominal",
             "achieved_index_range",
+            "balance_range.acid_convention",
             "balance_range.quantities",
             "bases",
         ],
@@ -621,6 +631,7 @@ pub const VERBS: &[Verb] = &[
             "records.last.payload.balances",
             "records.last.payload.species_balance_closed",
             "records.last.payload.element_and_charge_closed",
+            "records.last.payload.reaction_structure",
         ],
         run: c::migrate_ledger,
         residuals: None,
@@ -638,7 +649,7 @@ pub const VERBS: &[Verb] = &[
         stdin: false,
         shows: &[
             "records.last.payload.duration_s",
-            "records.last.payload.species",
+            "records.last.payload.species[id, selected_d_m2_s, top.kind, top.reservoir, bulk_mol, substrate_mol, top_mol]",
             "records.last.payload.retained",
             "records.last.payload.numerical_species_balance",
         ],
@@ -760,6 +771,21 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["catalog", "query"],
+        usage: catalog::USAGE,
+        summary: "Measured values from the sealed packs, with sample, spread, method and article",
+        example: &["--property", "thermal_conductivity"],
+        class: ClaimClass::NoClaim,
+        explicits: CATALOG,
+        stamp: p::PACK,
+        schema: include_str!("../schemas/catalog-query.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &["values", "properties", "measurements", "sources"],
+        run: catalog::query,
+        residuals: None,
+    },
+    Verb {
         path: &["score"],
         usage: score::USAGE,
         summary: "How well a sealed forecast and its null forecasts fit observations that arrived later",
@@ -777,7 +803,7 @@ pub const VERBS: &[Verb] = &[
         shows: &[
             "label",
             "entry_id",
-            "scores",
+            "scores[arm, interval_90.mean, interval_90.inside, rule, mean]",
             "lowest_interval_90",
             "unit",
             "observations",
@@ -842,7 +868,6 @@ pub const NOT_STAGED: &[NotStaged] = &[
     later("sim", "FW-51.05", "It needs the FrankenSim worker."),
     later("optimize", "FW-51.05", "It needs the FrankenSim worker."),
     later("replay", "BD-110", "It needs the run ledger."),
-    later("catalog", "BD-108", "`fchem pack inspect` reads one pack."),
     later("equilibrate", "FW-52.08", THERMOCHEM),
     later("reactor", "FW-52.08", THERMOCHEM),
     later("flash", "FW-52.08", THERMOCHEM),

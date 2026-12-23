@@ -248,6 +248,44 @@ fn measuring_the_named_assay_does_settle_it() {
     assert_eq!(measured("21.5738"), "not_separated");
 }
 
+/// A file that doses from the index gives another dose once a new assay is written into it.
+#[test]
+fn advice_names_the_dose_that_it_holds_for() {
+    let dir = scratch("dose");
+    // At 21.5 % NCO the index asks for 39.0124 g. B holds 1.2 % more of an isocyanate at exactly 21.5 %.
+    let mut fuller = worked("39.48");
+    fuller.iso.1 = span("21.5", "21.5");
+    let b = save(&dir, "b.toml", &fuller);
+    let ask = |name: &str, grams: &str, nco: Span| {
+        let mut recipe = worked(grams);
+        recipe.iso.1 = nco;
+        answer(&["compare", "index", &save(&dir, name, &recipe), &b])
+    };
+    let dosed = ask("dosed.toml", "from_index", span("21.5", "22.1"));
+    assert_eq!(text(&dosed, "payload.verdict"), "not_separated");
+    let advice = text(&dosed, "payload.advice");
+    assert!(
+        advice.starts_with("Measure A:iso NCO content: recipe A is higher if it is above 21.7577"),
+        "{advice}"
+    );
+    assert!(
+        advice.contains("only while the dose stays at about 39.0124 g of iso in recipe A."),
+        "{advice}"
+    );
+    // 22 % is above that limit. It settles the question for the dose in the batch, and not for a new dose.
+    let measured = || span("22", "22");
+    for (name, grams, verdict) in [
+        ("kept.toml", "39.0124", "A_higher"),
+        ("dosed-again.toml", "from_index", "B_higher"),
+    ] {
+        let then = ask(name, grams, measured());
+        assert_eq!(text(&then, "payload.verdict"), verdict, "{name}");
+    }
+    let weighed = ask("weighed.toml", "39.0124", span("21.5", "22.1"));
+    assert_eq!(text(&weighed, "payload.verdict"), "not_separated");
+    assert!(!text(&weighed, "payload.advice").contains("dose"));
+}
+
 #[test]
 fn gel_thresholds_match_the_textbook_case() {
     let dir = scratch("gel");
@@ -657,7 +695,27 @@ fn json_of(command: &[&str], options: &[&str]) -> String {
     let args = [command, options].concat();
     let reply = run(&args);
     assert_eq!(reply.exit, 0, "{args:?}: {}", reply.stdout);
+    no_rank_or_odds(&reply.stdout);
     reply.stdout.trim_end().to_owned()
+}
+
+/// A comparison ranks nothing that it has no licence for, and gives no odds.
+fn no_rank_or_odds(printed: &str) {
+    let said = printed.to_lowercase();
+    assert!(!said.contains("rankgrant"), "{said}");
+    assert_eq!(
+        said.matches("probab").count(),
+        said.matches("not a probability").count(),
+        "{said}"
+    );
+}
+
+fn turned(verdict: &str) -> &str {
+    match verdict {
+        "A_higher" => "B_higher",
+        "B_higher" => "A_higher",
+        same => same,
+    }
 }
 
 /// A fixed-seed linear congruential generator (Knuth's MMIX constants).
@@ -728,14 +786,7 @@ impl Compared {
         }
         let reply = run(&args);
         assert_eq!(reply.exit, 0, "{args:?}: {}", reply.stdout);
-        // It ranks nothing it has no licence for, and gives no odds.
-        let said = reply.stdout.to_lowercase();
-        assert!(!said.contains("rankgrant"), "{said}");
-        assert_eq!(
-            said.matches("probab").count(),
-            said.matches("not a probability").count(),
-            "{said}"
-        );
+        no_rank_or_odds(&reply.stdout);
         let envelope = parsed(&reply.stdout);
         let grants = envelope.at("grants").and_then(Value::as_array);
         assert_eq!(grants.map(<[_]>::len), Some(0));
@@ -832,15 +883,16 @@ fn random_pairs(seed: u64) {
                 }
             }
             // A recipe equals itself from the same lots.
-            assert_eq!(Compared::new(&a, &a, &LOTS).verdict(), "equal", "{context}");
+            let itself = Compared::new(&a, &a, &LOTS);
+            assert_eq!(itself.verdict(), "equal", "{context}");
+            assert_eq!(
+                itself.ends("difference.bounds"),
+                [Rational::ZERO; 2],
+                "{context}"
+            );
             // Swapping the files turns the answer round.
             let swapped = Compared::new(&b, &a, &some);
-            let turned = match partly.verdict() {
-                "A_higher" => "B_higher",
-                "B_higher" => "A_higher",
-                same => same,
-            };
-            assert_eq!(swapped.verdict(), turned, "{context}");
+            assert_eq!(swapped.verdict(), turned(partly.verdict()), "{context}");
             let ([lo, hi], [back_lo, back_hi]) = (partly.ends("ratio"), swapped.ends("ratio"));
             for (one, other) in [(lo, back_hi), (hi, back_lo)] {
                 assert_eq!(one.checked_mul(other).unwrap(), Rational::ONE, "{context}");
@@ -1391,6 +1443,24 @@ fn the_separate_search_rejects_planted_errors() {
             "is not the limit",
         ),
         ("\"9282/8815\"", "\"9281/8815\"", "is not"),
+        // What people read: the sentence, the advice, the rounded numbers and the answer for one lot of each.
+        (
+            "\"answer\":\"The files do not settle",
+            "\"answer\":\"Recipe A has the higher",
+            "reads",
+        ),
+        (
+            "\"advice\":\"Measure ",
+            "\"advice\":\"Do not measure ",
+            "the advice does not start",
+        ),
+        (
+            "\"could_settle\":true",
+            "\"could_settle\":false",
+            "could_settle disagrees",
+        ),
+        ("\"lo\":\"", "\"lo\":\"1", "is printed for"),
+        ("\"42/41\"", "\"43/41\"", "with one lot each the ratio"),
     ];
     for (right, wrong, complaint) in planted {
         assert!(honest.contains(right), "{right} is not in {honest}");
@@ -1600,10 +1670,72 @@ fn sol_order_depends_on_what_the_batches_share() {
         let (ok, judged) = oracle(&planted);
         assert!(!ok, "a planted error passed: {judged}");
     }
+
+    // The fields that no printed point can show: one planted error each, and the words that it must be caught with.
+    let one = text(&apart, "payload.if_one_lot_each.verdict");
+    let lots = "--shared triol\",\"verdict\":\"";
+    for (from, to, caught) in [
+        (
+            "\"verdict\":\"not_separated\"".to_owned(),
+            "\"verdict\":\"undecided\"".to_owned(),
+            "undecided, but a search",
+        ),
+        (
+            format!("\"hi\":\"{hi}\""),
+            "\"hi\":\"0.9999\"".to_owned(),
+            "said to be attained",
+        ),
+        (
+            "\"ranges_overlap\":true".to_owned(),
+            "\"ranges_overlap\":null".to_owned(),
+            "said to be unknown",
+        ),
+        (
+            format!("{lots}{one}\""),
+            format!("{lots}equal\""),
+            "with one lot each: equal",
+        ),
+    ] {
+        assert!(open.contains(&from), "{from}");
+        let (ok, judged) = oracle(&open.replacen(&from, &to, 1));
+        assert!(
+            !ok && judged.contains(caught),
+            "a planted error passed: {judged}"
+        );
+    }
 }
 
 /// The sol fraction is least at index 1. With a coating on either side of it, the order depends on the isocyanate's
 /// assay even if both batches share every lot.
+/// Recipe A leaves the least sol where its index is 1, which is inside its ranges and at none of their ends.
+#[test]
+fn the_separate_search_looks_between_its_samples() {
+    let dir = scratch("sol-inside");
+    let [a, b] = [
+        ("a.toml", 370, [[1080, 1180], [3200, 3400], [212, 227]]),
+        ("b.toml", 390, [[1130, 1130], [3300, 3300], [220, 220]]),
+    ]
+    .map(|(name, iso_tenths, ranges)| {
+        let masses = Masses {
+            diol: 64,
+            triol: 13,
+            water_tenths: 0,
+            iso_tenths,
+        };
+        masses.save(&dir, name, ranges)
+    });
+    let (envelope, honest) = sol(&a, &b, &[], "0.8,0.8", true);
+    assert_eq!(text(&envelope, "payload.verdict"), "not_separated");
+    let (ok, judged) = oracle(&honest);
+    assert!(ok, "{judged}");
+    let open = "\"verdict\":\"not_separated\"";
+    let (ok, judged) = oracle(&honest.replacen(open, "\"verdict\":\"A_higher\"", 1));
+    assert!(
+        !ok && judged.contains("A_higher, but the difference can be -0.0045"),
+        "{judged}"
+    );
+}
+
 #[test]
 fn sharing_every_lot_does_not_settle_the_order_across_index_one() {
     let dir = scratch("sol-across");
@@ -1745,8 +1877,13 @@ fn a_measurement_in_the_stated_part_settles_the_sol_question() {
 
 #[test]
 fn sol_agrees_with_the_separate_search_on_random_pairs() {
+    const SEED: u64 = 89_146_880_592_289;
+    let started = Instant::now();
     let dir = scratch("sol-random");
-    let mut draw = Draw(89_146_880_592_289);
+    let mut draw = Draw(SEED);
+    // For the changed questions, so that the pairs above stay the same.
+    let mut other = Draw(SEED + 1);
+    let mut revision = None;
     let mut cases = String::new();
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     for index in 0..24 {
@@ -1754,17 +1891,40 @@ fn sol_agrees_with_the_separate_search_on_random_pairs() {
             let lo = base + draw.below(wide);
             [lo, lo + draw.below(wide)]
         });
-        let [a, b] = ["a", "b"].map(|side| {
-            Masses::random(&mut draw).save(&dir, &format!("{index}-{side}.toml"), ranges)
-        });
+        let masses = [Masses::random(&mut draw), Masses::random(&mut draw)];
+        let save = |set: &str, ranges: Ranges| {
+            [0, 1].map(|i| masses[i].save(&dir, &format!("{index}-{set}-{i}.toml"), ranges))
+        };
+        let [a, b] = save("stated", ranges);
         let shared: Vec<&str> = LOTS.into_iter().filter(|_| draw.below(3) > 0).collect();
         let lo = 900 + draw.below(90);
         let cure = format!("0.{lo},0.{}", lo + draw.below(1000 - lo));
-        let (envelope, case) = sol(&a, &b, &shared, &cure, draw.below(3) > 0);
-        *seen
-            .entry(text(&envelope, "payload.verdict").to_owned())
-            .or_default() += 1;
+        let same = draw.below(3) > 0;
+        let (envelope, case) = sol(&a, &b, &shared, &cure, same);
+        let verdict = text(&envelope, "payload.verdict").to_owned();
         cases.push_str(&case);
+        if index % 2 == 0 {
+            // Swapping the files turns the answer round.
+            let (swapped, case) = sol(&b, &a, &shared, &cure, same);
+            let back = text(&swapped, "payload.verdict");
+            assert_eq!(back, turned(&verdict), "{a} {b} {shared:?} {cure} {same}");
+            cases.push_str(&case);
+        } else {
+            // Narrowing one range never turns a settled question into an open one.
+            let mut narrower = ranges;
+            let [lo, hi] = &mut narrower[other.below(3) as usize];
+            *lo += other.below(*hi - *lo + 1);
+            *hi -= other.below(*hi - *lo + 1);
+            let [a, b] = save("narrow", narrower);
+            let (narrow, case) = sol(&a, &b, &shared, &cure, same);
+            if verdict.ends_with("_higher") {
+                let now = text(&narrow, "payload.verdict");
+                assert_eq!(now, verdict, "{a} {b} {shared:?} {cure} {same}");
+            }
+            cases.push_str(&case);
+        }
+        revision = Some(text(&envelope, "git_rev").to_owned());
+        *seen.entry(verdict).or_default() += 1;
     }
     println!("sol verdicts: {seen:?}");
     let (ok, judged) = oracle(&cases);
@@ -1774,6 +1934,20 @@ fn sol_agrees_with_the_separate_search_on_random_pairs() {
         "{seen:?}"
     );
     assert!(seen.get("undecided").copied().unwrap_or(0) <= 2, "{seen:?}");
+    common::Line {
+        bead: "FW-51.11",
+        stage: "compare-sol-properties",
+        detail: format!(
+            "\"pairs\":24,\"changed_pairs\":24,\"verdicts\":{}",
+            json::string(&format!("{seen:?}"))
+        ),
+        inputs: format!("{{\"seed\":{SEED}}}"),
+        outcome: "PASS",
+        refusal: None,
+        git_rev: revision.as_deref(),
+        elapsed_ms: started.elapsed().as_millis(),
+    }
+    .print();
 }
 
 #[test]

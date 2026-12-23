@@ -20,6 +20,11 @@ staged build adds or does differently.
   `{"records":[…]}`.
 - `conservation_residuals` appears for `formula balance` and `formula reaction`. The wrapper recomputes the atom and
   charge sums from the printed coefficients.
+- A table rounds a number with more than nine significant digits to six. When the ends of a range agree that far, it prints
+  one number. `≈` marks a rounded number and every fraction written as a decimal, also an exact one such as 1/20. The JSON
+  has every digit.
+- A table names each top-level field of the payload that it leaves out, and marks with `(part)` one that it shows only in
+  part.
 - `git_rev` is the value of `FCHEM_GIT_REV` when the binary was compiled, and `unrecorded` without it. Setting the
   variable later changes nothing. The binary never asks Git.
 - `peak_rss_mib` is read from `/proc` and is `null` where that does not exist, including macOS.
@@ -257,6 +262,20 @@ Each run enters `fchem-runtime` with the RULE 1.1 envelope. The wrapped commands
 recorded and is not enforced.
 
 `--seed` is recorded. No staged verb draws random numbers.
+
+## Showing the sealed measurements
+
+`catalog query` prints the values in the sealed packs of `data/chemdb` (FW-76.09). It never reads `data/inferred`,
+because computed values are not measurements.
+
+- Before it prints a value it checks the seal, reads the source table with `fchem-packs`, and compares what that compiles
+  to with the sealed pack. The rights record must allow `Publish`. If one pack fails, the answer has no values at all.
+- A record it cannot show in full is refused: a validity range, a relative spread, an interpolated value, or a value from
+  more than one observation. The four packs have none of these.
+- `value`, `plus_minus` and `confidence` are printed to 12 significant digits. The packs hold converted numbers, such as
+  86.4% as 0.8640000000000001. A missing `plus_minus` is `null`.
+- `unit` is the sealed SI unit in its usual form, such as `W/(m K)`. Unit 1 also covers shares, which are fractions.
+- `claim_class` is `NoClaim`. The numbers come from the articles, and `fchem` vouches only for having copied them.
 
 ## Codes that are not in the catalogue yet
 

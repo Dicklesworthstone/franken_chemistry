@@ -93,7 +93,7 @@ limitations
   - A bookkeeping certificate does not establish kinetics, thermodynamics, physical feasibility or molecular identity.
   - Isomers are indistinguishable by composition in this calculation; isotope-bearing reactions are refused.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: certificate
 ```
 
 ## `fchem formula balance`
@@ -142,7 +142,7 @@ limitations
   - A bookkeeping certificate does not establish kinetics, thermodynamics, physical feasibility or molecular identity.
   - Isotope labels are conserved as declared; no nuclide existence, isotope mass or physical isotope distribution is inferred.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: certificate
 ```
 
 ## `fchem formulate pu`
@@ -187,12 +187,12 @@ quantities.required_isocyanate_mass    ≈39.6151 to ≈43.5003 g
 scope
   - conditional arithmetic
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: convention, receipts
 ```
 
 ## `fchem formulate recipe`
 
-Compile a recipe file: identities, balances and the index range it can reach.
+Compile a recipe file: how much of each ingredient, the balances and the index range it can reach.
 
 ```text
 fchem formulate recipe FILE|-
@@ -216,9 +216,21 @@ Not admitted because: NoAdmissionPath{annex:fchem}
 Regime: equivalent and mass bookkeeping under the conventions the payload names
 Uncertainty: declared input ranges, carried through by exact interval arithmetic
 
+slots
+  name            commanded_amount.value  commanded_amount.unit  package  role         commanded_amount.mode
+  catalyst        ≈0.05                   g                      A        catalyst     exact_command
+  hdi_trimer      ≈41.531                 g                      B        isocyanate   from_index_at_labelled_nominals
+  polyester_diol  70                      g                      A        polyol       exact_command
+  solvent         40                      g                      A        solvent      exact_command
+  triol           10                      g                      A        crosslinker  exact_command
+  water           ≈0.06                   g                      A        water        exact_command
+
 target_index.value                                   105
+target_index.count_water                             yes
+target_index.count_acids                             no
 achieved_index_nominal.quantity                      105 index
 achieved_index_range.quantity                        ≈100.247 to ≈110.078 index
+balance_range.acid_convention                        excluded_declared
 balance_range.quantities.hydroxyl_equivalents        ≈0.191783 to ≈0.205329 eq
 balance_range.quantities.water_equivalents           ≈0.00666112 eq
 balance_range.quantities.additional_equivalents      0 eq
@@ -256,7 +268,7 @@ bases.solids.fractions.water                         ≈0.000493255
 scope
   - conditional arithmetic
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: origin, admitted, input, formulation_id, entry_basis, slots (part), basis_steps, route, candidate_design_id, balance_nominal, balance_range (part), compilation_receipts
 ```
 
 ## `fchem formulate weighed`
@@ -299,18 +311,6 @@ corrected_total                                   ≈159.538 to ≈163.69 g
 normalization.class                               AffineOverPositiveAffine
 normalization.offset_over_scale                   ≈-0.010101 to ≈0.010101 g
 normalization.total_over_scale_min_g              ≈161.149
-normalization.groups[0].group                     package-A
-normalization.groups[0].members                   catalyst, polyester_diol, solvent, triol, water
-normalization.groups[0].feed_fraction             ≈0.742237 to ≈0.744178
-normalization.groups[0].residual_gap              0
-normalization.groups[1].group                     package-B
-normalization.groups[1].members                   hdi_trimer
-normalization.groups[1].feed_fraction             ≈0.255822 to ≈0.257763
-normalization.groups[1].residual_gap              0
-normalization.groups[2].group                     solids
-normalization.groups[2].members                   catalyst, hdi_trimer, polyester_diol, triol, water
-normalization.groups[2].feed_fraction             ≈0.751534 to ≈0.753444
-normalization.groups[2].residual_gap              0
 pu.method                                         shared-calibration-linear-fractional-extrema
 pu.convention                                     PU-CONV-1
 pu.programmed_mass_index                          ≈100.247 to ≈110.078 index
@@ -354,6 +354,12 @@ command_match.witness.indicated_g.solvent         40
 command_match.witness.indicated_g.triol           10
 command_match.witness.indicated_g.water           ≈0.06
 
+normalization.groups
+  group      members                                             feed_fraction           residual_gap
+  package-A  catalyst, polyester_diol, solvent, triol, water     ≈0.742237 to ≈0.744178  0
+  package-B  hdi_trimer                                          ≈0.255822 to ≈0.257763  0
+  solids     catalyst, hdi_trimer, polyester_diol, triol, water  ≈0.751534 to ≈0.753444  0
+
 slots
   slot            programmed_g  indicated         fraction_projection
   catalyst        ≈0.05         ≈0.05 g           ≈0.000246367 to ≈0.000372672
@@ -380,7 +386,7 @@ command_match.projections
 command_match.scope
   - exact programmed feed masses under one shared calibration
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: formulation_id, recipe_blake3, weighing_record_blake3
 ```
 
 ## `fchem compare index`
@@ -409,74 +415,41 @@ Not admitted because: NoAdmissionPath{annex:fchem}
 Regime: equivalent bookkeeping under the conventions the files name; lots are separate unless declared shared
 Uncertainty: the stated ranges, with shared lots counted once; bounds are exact. Weighing error is not included
 
-answer                             The files do not settle which recipe has the higher isocyanate index.
-advice                             No single assay can settle it. Measure A:polyester_diol OH number and A:triol OH number together. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher isocyanate index for every value the files allow.
-ranges.A.lo                        100.2465
-ranges.A.hi                        110.078
-ranges.A.exact_lo                  ≈100.247
-ranges.A.exact_hi                  ≈110.078
-ranges.B.lo                        103.1106
-ranges.B.hi                        113.2231
-ranges.B.exact_lo                  ≈103.111
-ranges.B.exact_hi                  ≈113.223
-ranges.unit                        index
-ratio_means                        index of A divided by index of B
-ratio.lo                           0.8853
-ratio.hi                           1.0676
-ratio.exact_lo                     ≈0.885389
-ratio.exact_hi                     ≈1.06757
-difference.bounds.lo               -12.9766
-difference.bounds.hi               6.9673
-difference.bounds.exact_lo         ≈-12.9766
-difference.bounds.exact_hi         ≈6.96729
-assays[0].assay                    A:polyester_diol OH number
-assays[0].unit                     mg KOH/g
-assays[0].lo                       108
-assays[0].hi                       116
-assays[0].could_settle             no
-assays[0].settling_share_of_range  0
-assays[0].settles_when             none
-assays[1].assay                    A:triol OH number
-assays[1].unit                     mg KOH/g
-assays[1].lo                       320
-assays[1].hi                       340
-assays[1].could_settle             no
-assays[1].settling_share_of_range  0
-assays[1].settles_when             none
-assays[2].assay                    A:hdi_trimer NCO content
-assays[2].unit                     mass percent
-assays[2].lo                       21.5
-assays[2].hi                       22.1
-assays[2].could_settle             no
-assays[2].settling_share_of_range  0
-assays[2].settles_when             none
-assays[3].assay                    B:polyester_diol OH number
-assays[3].unit                     mg KOH/g
-assays[3].lo                       108
-assays[3].hi                       116
-assays[3].could_settle             no
-assays[3].settling_share_of_range  0
-assays[3].settles_when             none
-assays[4].assay                    B:triol OH number
-assays[4].unit                     mg KOH/g
-assays[4].lo                       320
-assays[4].hi                       340
-assays[4].could_settle             no
-assays[4].settling_share_of_range  0
-assays[4].settles_when             none
-assays[5].assay                    B:hdi_trimer NCO content
-assays[5].unit                     mass percent
-assays[5].lo                       21.5
-assays[5].hi                       22.1
-assays[5].could_settle             no
-assays[5].settling_share_of_range  0
-assays[5].settles_when             none
-witnesses[0].A                     100.2465
-witnesses[0].B                     113.223
-witnesses[0].exact_ratio           ≈0.885389
-witnesses[1].A                     110.0779
-witnesses[1].B                     103.1106
-witnesses[1].exact_ratio           ≈1.06757
+answer                      The files do not settle which recipe has the higher isocyanate index.
+advice                      No single assay can settle it. Measure A:polyester_diol OH number and A:triol OH number together. This holds only while the dose stays at about 41.5309 g of hdi_trimer in recipe A and about 42.7175 g of hdi_trimer in recipe B. A file with from_index works its dose out again from a new assay, so write the grams there first. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher isocyanate index for every value the files allow.
+ranges.A.lo                 100.2465
+ranges.A.hi                 110.078
+ranges.A.exact_lo           ≈100.247
+ranges.A.exact_hi           ≈110.078
+ranges.B.lo                 103.1106
+ranges.B.hi                 113.2231
+ranges.B.exact_lo           ≈103.111
+ranges.B.exact_hi           ≈113.223
+ranges.unit                 index
+ratio_means                 index of A divided by index of B
+ratio.lo                    0.8853
+ratio.hi                    1.0676
+ratio.exact_lo              ≈0.885389
+ratio.exact_hi              ≈1.06757
+difference.bounds.lo        -12.9766
+difference.bounds.hi        6.9673
+difference.bounds.exact_lo  ≈-12.9766
+difference.bounds.exact_hi  ≈6.96729
+witnesses[0].A              100.2465
+witnesses[0].B              113.223
+witnesses[0].exact_ratio    ≈0.885389
+witnesses[1].A              110.0779
+witnesses[1].B              103.1106
+witnesses[1].exact_ratio    ≈1.06757
+
+assays
+  assay                       unit          lo    hi    could_settle  settling_share_of_range  settles_when
+  A:polyester_diol OH number  mg KOH/g      108   116   no            0                        none
+  A:triol OH number           mg KOH/g      320   340   no            0                        none
+  A:hdi_trimer NCO content    mass percent  21.5  22.1  no            0                        none
+  B:polyester_diol OH number  mg KOH/g      108   116   no            0                        none
+  B:triol OH number           mg KOH/g      320   340   no            0                        none
+  B:hdi_trimer NCO content    mass percent  21.5  22.1  no            0                        none
 
 witnesses[0].at
   assay                       value  unit
@@ -503,7 +476,7 @@ assumptions
   - The settling results are for an exact assay. The whole error range of a real one must clear the limit.
   - The settling share is a share of the stated range, not a probability.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, difference (part), next_measurements, shared_lots, if_one_lot_each, stated_as_one_value, formulation_ids
 ```
 
 ## `fchem compare gel`
@@ -533,70 +506,37 @@ What would help: lab.sheet PROT-RHEO-01
 Regime: equal reactivity, random A-B bonds, no loops; lots are separate unless declared shared
 Uncertainty: the stated ranges, with shared lots counted once; the error of the model is not estimated
 
-answer                             The files do not settle which recipe has the higher gel conversion.
-advice                             No single assay can settle it. Measure A:polyester_diol OH number and A:triol OH number together. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher gel conversion for every value the files allow.
-ranges.A.lo                        0.6243
-ranges.A.hi                        0.6539
-ranges.A.exact_lo_squared          ≈0.389802
-ranges.A.exact_hi_squared          ≈0.427515
-ranges.B.lo                        0.6331
-ranges.B.hi                        0.6632
-ranges.B.exact_lo_squared          ≈0.400939
-ranges.B.exact_hi_squared          ≈0.43973
-ranges.unit                        conversion of active hydrogens
-ratio_means                        squared gel conversion of A divided by that of B
-ratio.lo                           0.8864
-ratio.hi                           1.0663
-ratio.exact_lo                     ≈0.886457
-ratio.exact_hi                     ≈1.06629
-assays[0].assay                    A:polyester_diol OH number
-assays[0].unit                     mg KOH/g
-assays[0].lo                       108
-assays[0].hi                       116
-assays[0].could_settle             no
-assays[0].settling_share_of_range  0
-assays[0].settles_when             none
-assays[1].assay                    A:triol OH number
-assays[1].unit                     mg KOH/g
-assays[1].lo                       320
-assays[1].hi                       340
-assays[1].could_settle             no
-assays[1].settling_share_of_range  0
-assays[1].settles_when             none
-assays[2].assay                    A:hdi_trimer NCO content
-assays[2].unit                     mass percent
-assays[2].lo                       21.5
-assays[2].hi                       22.1
-assays[2].could_settle             no
-assays[2].settling_share_of_range  0
-assays[2].settles_when             none
-assays[3].assay                    B:polyester_diol OH number
-assays[3].unit                     mg KOH/g
-assays[3].lo                       108
-assays[3].hi                       116
-assays[3].could_settle             no
-assays[3].settling_share_of_range  0
-assays[3].settles_when             none
-assays[4].assay                    B:triol OH number
-assays[4].unit                     mg KOH/g
-assays[4].lo                       320
-assays[4].hi                       340
-assays[4].could_settle             no
-assays[4].settling_share_of_range  0
-assays[4].settles_when             none
-assays[5].assay                    B:hdi_trimer NCO content
-assays[5].unit                     mass percent
-assays[5].lo                       21.5
-assays[5].hi                       22.1
-assays[5].could_settle             no
-assays[5].settling_share_of_range  0
-assays[5].settles_when             none
-witnesses[0].A                     0.6243
-witnesses[0].B                     0.6631
-witnesses[0].exact_ratio           ≈0.886457
-witnesses[1].A                     0.6538
-witnesses[1].B                     0.6332
-witnesses[1].exact_ratio           ≈1.06629
+answer                     The files do not settle which recipe has the higher gel conversion.
+advice                     No single assay can settle it. Measure A:polyester_diol OH number and A:triol OH number together. This holds only while the dose stays at about 41.5309 g of hdi_trimer in recipe A and about 42.7175 g of hdi_trimer in recipe B. A file with from_index works its dose out again from a new assay, so write the grams there first. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher gel conversion for every value the files allow.
+ranges.A.lo                0.6243
+ranges.A.hi                0.6539
+ranges.A.exact_lo_squared  ≈0.389802
+ranges.A.exact_hi_squared  ≈0.427515
+ranges.B.lo                0.6331
+ranges.B.hi                0.6632
+ranges.B.exact_lo_squared  ≈0.400939
+ranges.B.exact_hi_squared  ≈0.43973
+ranges.unit                conversion of active hydrogens
+ratio_means                squared gel conversion of A divided by that of B
+ratio.lo                   0.8864
+ratio.hi                   1.0663
+ratio.exact_lo             ≈0.886457
+ratio.exact_hi             ≈1.06629
+witnesses[0].A             0.6243
+witnesses[0].B             0.6631
+witnesses[0].exact_ratio   ≈0.886457
+witnesses[1].A             0.6538
+witnesses[1].B             0.6332
+witnesses[1].exact_ratio   ≈1.06629
+
+assays
+  assay                       unit          lo    hi    could_settle  settling_share_of_range  settles_when
+  A:polyester_diol OH number  mg KOH/g      108   116   no            0                        none
+  A:triol OH number           mg KOH/g      320   340   no            0                        none
+  A:hdi_trimer NCO content    mass percent  21.5  22.1  no            0                        none
+  B:polyester_diol OH number  mg KOH/g      108   116   no            0                        none
+  B:triol OH number           mg KOH/g      320   340   no            0                        none
+  B:hdi_trimer NCO content    mass percent  21.5  22.1  no            0                        none
 
 witnesses[0].at
   assay                       value  unit
@@ -623,7 +563,7 @@ assumptions
   - The settling results are for an exact assay. The whole error range of a real one must clear the limit.
   - The settling share is a share of the stated range, not a probability.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, next_measurements, shared_lots, if_one_lot_each, stated_as_one_value, formulation_ids, model, declared_functionality
 ```
 
 ## `fchem compare sol`
@@ -653,78 +593,32 @@ What would help: lab.sheet PROT-SOL-01
 Regime: equal reactivity, random A-B bonds, no loops; lots and conversions are separate unless declared shared
 Uncertainty: the stated ranges, with shared lots counted once; the error of the model is not estimated
 
-answer                             The files do not settle which recipe has the higher sol fraction.
-advice                             No single measurement can settle it, whatever it shows. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher sol fraction for every value the files allow.
-ranges.A.lo                        0.0000
-ranges.A.hi                        0.0066
-ranges.A.attained                  yes
-ranges.B.lo                        0.0001
-ranges.B.hi                        0.0092
-ranges.B.attained                  yes
-ranges.unit                        mass fraction of the reactive ingredients
-difference.bounds.lo               -0.0069
-difference.bounds.hi               0.0036
-difference.bounds.attained         yes
-assays[0].assay                    A:polyester_diol OH number
-assays[0].unit                     mg KOH/g
-assays[0].lo                       108
-assays[0].hi                       116
-assays[0].could_settle             no
-assays[0].settling_share_of_range  0.0000
-assays[0].open_share_of_range      0.0000
-assays[0].settles_when             none
-assays[1].assay                    A:triol OH number
-assays[1].unit                     mg KOH/g
-assays[1].lo                       320
-assays[1].hi                       340
-assays[1].could_settle             no
-assays[1].settling_share_of_range  0.0000
-assays[1].open_share_of_range      0.0000
-assays[1].settles_when             none
-assays[2].assay                    A:hdi_trimer NCO content
-assays[2].unit                     mass percent
-assays[2].lo                       21.5
-assays[2].hi                       22.1
-assays[2].could_settle             no
-assays[2].settling_share_of_range  0.0000
-assays[2].open_share_of_range      0.0000
-assays[2].settles_when             none
-assays[3].assay                    B:polyester_diol OH number
-assays[3].unit                     mg KOH/g
-assays[3].lo                       108
-assays[3].hi                       116
-assays[3].could_settle             no
-assays[3].settling_share_of_range  0.0000
-assays[3].open_share_of_range      0.0000
-assays[3].settles_when             none
-assays[4].assay                    B:triol OH number
-assays[4].unit                     mg KOH/g
-assays[4].lo                       320
-assays[4].hi                       340
-assays[4].could_settle             no
-assays[4].settling_share_of_range  0.0000
-assays[4].open_share_of_range      0.0000
-assays[4].settles_when             none
-assays[5].assay                    B:hdi_trimer NCO content
-assays[5].unit                     mass percent
-assays[5].lo                       21.5
-assays[5].hi                       22.1
-assays[5].could_settle             no
-assays[5].settling_share_of_range  0.0000
-assays[5].open_share_of_range      0.0000
-assays[5].settles_when             none
-assays[6].assay                    A+B:conversion
-assays[6].unit                     fraction of the scarcer groups
-assays[6].lo                       0.95
-assays[6].hi                       0.99
-assays[6].could_settle             no
-assays[6].settling_share_of_range  0.0000
-assays[6].open_share_of_range      0.0000
-assays[6].settles_when             none
-witnesses[0].A                     0.002235 to 0.002236
-witnesses[0].B                     0.009107 to 0.009108
-witnesses[1].A                     0.006541 to 0.006542
-witnesses[1].B                     0.002998 to 0.002999
+answer                      The files do not settle which recipe has the higher sol fraction.
+advice                      No single measurement can settle it, whatever it shows. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher sol fraction for every value the files allow.
+ranges.A.lo                 0.0000
+ranges.A.hi                 0.0066
+ranges.A.attained           yes
+ranges.B.lo                 0.0001
+ranges.B.hi                 0.0092
+ranges.B.attained           yes
+ranges.unit                 mass fraction of the reactive ingredients
+difference.bounds.lo        -0.0069
+difference.bounds.hi        0.0036
+difference.bounds.attained  yes
+witnesses[0].A              0.002235 to 0.002236
+witnesses[0].B              0.009107 to 0.009108
+witnesses[1].A              0.006541 to 0.006542
+witnesses[1].B              0.002998 to 0.002999
+
+assays
+  assay                       unit                            lo    hi    could_settle  settling_share_of_range  open_share_of_range  settles_when
+  A:polyester_diol OH number  mg KOH/g                        108   116   no            0.0000                   0.0000               none
+  A:triol OH number           mg KOH/g                        320   340   no            0.0000                   0.0000               none
+  A:hdi_trimer NCO content    mass percent                    21.5  22.1  no            0.0000                   0.0000               none
+  B:polyester_diol OH number  mg KOH/g                        108   116   no            0.0000                   0.0000               none
+  B:triol OH number           mg KOH/g                        320   340   no            0.0000                   0.0000               none
+  B:hdi_trimer NCO content    mass percent                    21.5  22.1  no            0.0000                   0.0000               none
+  A+B:conversion              fraction of the scarcer groups  0.95  0.99  no            0.0000                   0.0000               none
 
 witnesses[0].at
   assay                       value  unit
@@ -756,7 +650,7 @@ assumptions
   - The settling results are for an exact measurement. The whole error range of a real one must clear the limit.
   - The settling share is a share of the stated range, not a probability. The open share was not decided either way.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, difference (part), next_measurements, shared_lots, same_conversion, if_one_lot_each, stated_as_one_value, formulation_ids, model, declared_functionality, not_in_the_network
 ```
 
 ## `fchem compare latent`
@@ -821,7 +715,7 @@ assumptions
   - The settling results are for an exact assay. The whole error range of a real one must clear the limit.
   - The settling share is a share of the stated range, not a probability.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, difference (part), next_measurements, shared_lots, stated_as_one_value, formulation_ids, model
 ```
 
 ## `fchem network`
@@ -853,14 +747,14 @@ Uncertainty: declared input ranges only; the error of the model is not estimated
 
 binding.conversion_a                     ≈0.95 (illustrative)
 gel_point.squared_conversion             ≈0.816095
-gel_point.conversion                     0.9033799003807139 to 0.9033799003807146
+gel_point.conversion                     ≈0.90338
 gel_point.maximum_feasible_conversion_a  1
 gel_point.threshold_reachable            yes
-network.sol_fraction                     0.30589973512104696 to 0.30589973512108076
-network.dangling_fraction                0.4845460985487986 to 0.48454609854880837
-network.effective_junction_mol           0.0015563711330217247 to 0.001556371133022054 mol
-network.effective_strand_mol             0.002334556699532586 to 0.002334556699533082 mol
-network.phantom_effective_strand_mol     0.0007781855665108621 to 0.0007781855665110271 mol
+network.sol_fraction                     ≈0.3059
+network.dangling_fraction                ≈0.484546
+network.effective_junction_mol           ≈0.00155637 mol
+network.effective_strand_mol             ≈0.00233456 mol
+network.phantom_effective_strand_mol     ≈0.000778186 mol
 densities.status                         absent
 densities.reason                         Supply --dry-volume-m3 to derive molar densities; --dry-mass-g additionally enables mass density and M_c.
 plateau.status                           absent
@@ -877,12 +771,12 @@ binding.populations
 
 network.species_sol
   name                 side  initial_mass_fraction  sol_share
-  participating-water  A     ≈0.000576925           0.00018759127932746155 to 0.0001875912793274814
-  slot-1/f-2           A     ≈0.673079              0.21885649254870518 to 0.21885649254872827
-  slot-2/f-2           B     ≈0.23019               0.06902743066233896 to 0.06902743066234654
-  slot-4/f-3           A     ≈0.0961542             0.017828220630675476 to 0.01782822063067829
+  participating-water  A     ≈0.000576925           ≈0.000187591
+  slot-1/f-2           A     ≈0.673079              ≈0.218856
+  slot-2/f-2           B     ≈0.23019               ≈0.0690274
+  slot-4/f-3           A     ≈0.0961542             ≈0.0178282
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: model_status, model, bound_pu, binding (part), network (part)
 ```
 
 ## `fchem network cure-tg`
@@ -937,7 +831,7 @@ parameters.uncured_tg.scope
 parameters.fully_cured_tg.scope
   - synthetic phase
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail.
 ```
 
 ## `fchem meso thermal`
@@ -1020,15 +914,15 @@ What would help: lab.sheet PROT-TOUCH-01
 Regime: the applicability ranges the inputs declare; the command refuses outside them
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
-ideal_contact.diagnostic.contact.contact_temperature      306.75365957219555 to 306.75365957219617 K
-ideal_contact.diagnostic.contact.heat_flux_into_body2     335.4167113589481 to 335.41671135894984 W/m^2
-ideal_contact.diagnostic.contact.cumulative_heat_into_body2  670.833422717896 to 670.8334227178999 J/m^2
-ideal_contact.diagnostic.contact.diffusion_length_body1   0.0003333333333333331 to 0.00033333333333333365 m
-ideal_contact.diagnostic.contact.diffusion_length_body2   0.0006831300510639728 to 0.0006831300510639737 m
-ideal_contact.diagnostic.properties.body1_effusivity      1499.9999999999984 to 1500.0000000000016 W s^(1/2)/(m^2 K)
-ideal_contact.diagnostic.properties.body2_effusivity      51.23475382979794 to 51.23475382979804 W s^(1/2)/(m^2 K)
-ideal_contact.diagnostic.properties.body1_diffusivity     ≈0.000000111111 m^2/s
-ideal_contact.diagnostic.properties.body2_diffusivity     ≈0.000000466667 m^2/s
+ideal_contact.diagnostic.contact.contact_temperature      ≈306.754 K
+ideal_contact.diagnostic.contact.heat_flux_into_body2     ≈335.417 W/m^2
+ideal_contact.diagnostic.contact.cumulative_heat_into_body2  ≈670.833 J/m^2
+ideal_contact.diagnostic.contact.diffusion_length_body1   ≈0.000333333 m
+ideal_contact.diagnostic.contact.diffusion_length_body2   ≈0.00068313 m
+ideal_contact.diagnostic.properties.body1_effusivity      ≈1500 W s^(1/2)/(m^2 K)
+ideal_contact.diagnostic.properties.body2_effusivity      ≈51.2348 W s^(1/2)/(m^2 K)
+ideal_contact.diagnostic.properties.body1_diffusivity     ≈1.11111e-7 m^2/s
+ideal_contact.diagnostic.properties.body2_diffusivity     ≈4.66667e-7 m^2/s
 observed_contact.status                                   refused
 observed_contact.code                                     FCHEM-PROT-SCALE-SEPARATION
 observed_contact.reason                                   this foam contact query has no declared measured time window
@@ -1050,7 +944,7 @@ implied_bulk_volume.quantity                              ≈0.00320657 m^3
 scope
   - conditional effective bulk foam thermal properties and ideal contact diagnostics
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: model_status, binding_scope, foam, thermal_card, implied_bulk_volume (part), contact_inputs, ideal_contact (part)
 ```
 
 ## `fchem meso recharge`
@@ -1080,20 +974,20 @@ What would help: lab.sheet PROT-DSC-60; lab.sheet PROT-DSC-02
 Regime: the applicability ranges the inputs declare; the command refuses outside them
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
-recovered_latent_fraction        0.5384191268417976 to 0.538419126841804
-uncrystallized_latent_fraction   0.4615808731581959 to 0.46158087315820245
-never_nucleated_latent_fraction  0.46158087315819624 to 0.4615808731582023
+recovered_latent_fraction        ≈0.538419
+uncrystallized_latent_fraction   ≈0.461581
+never_nucleated_latent_fraction  ≈0.461581
 inputs.temperature               295 K (illustrative)
 inputs.hold                      600 s (illustrative)
-heterogeneity.quenched_mean      0.5384191268417976 to 0.538419126841804
-heterogeneity.annealed_mean      0.5384191268417976 to 0.538419126841804
+heterogeneity.quenched_mean      ≈0.538419
+heterogeneity.annealed_mean      ≈0.538419
 heterogeneity.cycle_correlation  unidentified
 physical_recharge_claim          Indeterminate
 
 scope
   - conditional isothermal population diagnostic
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: model_status, admitted, model, inputs (part), classes, capsule_state
 ```
 
 ## `fchem meso recharge-history`
@@ -1124,19 +1018,19 @@ Regime: the applicability ranges the inputs declare; the command refuses outside
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
 final.elapsed_s                        120
-final.recovered_latent_fraction        0.3022174465251151 to 0.30221744652516935
-final.uncrystallized_latent_fraction   0.6977825534748305 to 0.697782553474885
-final.never_nucleated_latent_fraction  0.5311418359653169 to 0.5311418359653359
+final.recovered_latent_fraction        ≈0.302217
+final.uncrystallized_latent_fraction   ≈0.697783
+final.never_nucleated_latent_fraction  ≈0.531142
 initial_latent_capacity                1000 J (illustrative)
-heterogeneity.quenched_mean            0.3022174465251151 to 0.30221744652516935
-heterogeneity.annealed_mean            0.3022174465251151 to 0.30221744652516935
+heterogeneity.quenched_mean            ≈0.302217
+heterogeneity.annealed_mean            ≈0.302217
 heterogeneity.cycle_correlation        unidentified
 physical_recharge_claim                Indeterminate
 
 scope
   - illustrative prescribed-history population diagnostic
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: admitted, model_status, model, population, population_thermal_reduction, stages, capsule_state
 ```
 
 ## `fchem meso foam-recharge`
@@ -1166,11 +1060,11 @@ What would help: lab.sheet PROT-DSC-60; lab.sheet PROT-DSC-02
 Regime: the applicability ranges the inputs declare; the command refuses outside them
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
-available_melting_per_final_g        20.352242994619946 to 24.84229598532484 J/g final article
-available_melting_total              2035.2242994619946 to 2455.191218398627 J
-unrecharged_melting_per_final_g      17.4477570053798 to 21.297030696923684 J/g final article
-unrecharged_melting_total            1744.7757005379804 to 2104.8087816014036 J
-recovered_latent_fraction            0.5384191268417976 to 0.538419126841804
+available_melting_per_final_g        ≈20.3522 to ≈24.8423 J/g final article
+available_melting_total              ≈2035.22 to ≈2455.19 J
+unrecharged_melting_per_final_g      ≈17.4478 to ≈21.297 J/g final article
+unrecharged_melting_total            ≈1744.78 to ≈2104.81 J
+recovered_latent_fraction            ≈0.538419
 inventory.batch_mass_g               100
 inventory.capsule_mass_g             30
 inventory.within_capsule_core_share  ≈0.7 to ≈0.8 g/g capsule
@@ -1185,7 +1079,7 @@ physical_recharge_claim              Indeterminate
 scope
   - conditional next-melt capacity under the reference protocol; not heat release or a contact-cooling prediction
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: model_status, evidence_origin, measured_data, formulation_id, capsule_id, capsule_slot, specimen_state, transfer_assumption, recharge_cycle_index, recipe, pu_inputs, melting_reference, thermal_reduction, classes, uncrystallized_latent_fraction, never_nucleated_latent_fraction, capacity_balance_residual, integrity_identified_set
 ```
 
 ## `fchem meso phase-stability`
@@ -1220,7 +1114,7 @@ parameter_source        synthetic symmetric blend
 admitted                no
 verdict                 splits
 lower_phase             ≈0.25, ≈0.75
-tangent_plane_distance  -1.8168796405886513e-3, -1.816879640588611e-3
+tangent_plane_distance  ≈-0.00181688, ≈-0.00181688
 local_curvature         spinodal
 transient_refusal       FCHEM-RUNG-SPINODAL-UNREGULARIZED
 boxes_checked           2
@@ -1253,18 +1147,34 @@ What would help: lab.sheet PROT-MIG-01
 Regime: molar bookkeeping of declared transitions; no rate is predicted from chemistry
 Uncertainty: exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated
 
-records.last.payload.species_balance_closed     yes
-records.last.payload.element_and_charge_closed  yes
-
 records.last.payload.balances
   species  location  initial      current       transfer_delta  binding_delta  reaction_delta  residual
-  acid     bulk      0 mol        ≈0.00015 mol  ≈-0.00005 mol   0 mol          ≈0.0002 mol     0 mol
-  acid     wipe      0 mol        ≈0.00005 mol  ≈0.00005 mol    0 mol          0 mol           0 mol
+  acid     bulk      0 mol        ≈0.00015 mol  ≈-5e-5 mol      0 mol          ≈0.0002 mol     0 mol
+  acid     wipe      0 mol        ≈5e-5 mol     ≈5e-5 mol       0 mol          0 mol           0 mol
   alcohol  bulk      0 mol        ≈0.0002 mol   0 mol           0 mol          ≈0.0002 mol     0 mol
   ester    bulk      ≈0.001 mol   ≈0.0008 mol   0 mol           0 mol          ≈-0.0002 mol    0 mol
   water    bulk      ≈0.0005 mol  ≈0.0003 mol   0 mol           0 mol          ≈-0.0002 mol    0 mol
 
-Inputs, digests and derivations are in the JSON output (--format json).
+records.last.payload.species_balance_closed               yes
+records.last.payload.element_and_charge_closed            yes
+records.last.payload.reaction_structure.conserved_totals[0].acid@bulk  1
+records.last.payload.reaction_structure.conserved_totals[0].alcohol@bulk  -1
+records.last.payload.reaction_structure.conserved_totals[1].acid@bulk  1
+records.last.payload.reaction_structure.conserved_totals[1].ester@bulk  1
+records.last.payload.reaction_structure.conserved_totals[2].acid@bulk  1
+records.last.payload.reaction_structure.conserved_totals[2].water@bulk  1
+records.last.payload.reaction_structure.complexes         2
+records.last.payload.reaction_structure.linkage_classes   1
+records.last.payload.reaction_structure.rank              1
+records.last.payload.reaction_structure.deficiency        0
+records.last.payload.reaction_structure.weakly_reversible  no
+records.last.payload.reaction_structure.verdict           no-positive-equilibrium
+records.last.payload.reaction_structure.kinetics_premise  mass-action
+
+records.last.payload.reaction_structure.scope
+  - declared reactions and bindings; transfers excluded
+
+The JSON output (--format json) has more detail, also on: records (part)
 ```
 
 ## `fchem migrate film`
@@ -1294,236 +1204,27 @@ What would help: lab.sheet PROT-MIG-01
 Regime: molar bookkeeping of declared transitions; no rate is predicted from chemistry
 Uncertainty: exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated
 
-records.last.payload.duration_s                           3600
-records.last.payload.species[0].id                        acid
-records.last.payload.species[0].selection_source          exact acid remaining after the booked wipe distributed uniformly by explicit premise
-records.last.payload.species[0].selected_d_m2_s           ≈0
-records.last.payload.species[0].diffusion.kind            fick-mutual
-records.last.payload.species[0].diffusion.frame           polymer
-records.last.payload.species[0].diffusion.basis           moles-per-current-volume
-records.last.payload.species[0].diffusion.support.lo      ≈0
-records.last.payload.species[0].diffusion.support.hi      ≈0
-records.last.payload.species[0].diffusion.support.unit    m2/s
-records.last.payload.species[0].diffusion.support.kind    Illustrative
-records.last.payload.species[0].diffusion.support.source  synthetic neutral-acid mutual D in m2/s
-records.last.payload.species[0].diffusion.temperature_k   300, 300
-records.last.payload.species[0].diffusion.concentration_mol_m3  0, 100
-records.last.payload.species[0].diffusion.state           post-hydrolysis-fixed-film
-records.last.payload.species[0].diffusion.constant_model_source  this declared neutral molecular member has no dissociation or continuing reaction
-records.last.payload.species[0].gamma.lo                  1
-records.last.payload.species[0].gamma.hi                  1
-records.last.payload.species[0].gamma.unit                1
-records.last.payload.species[0].gamma.kind                Illustrative
-records.last.payload.species[0].gamma.source              synthetic stable neutral-region premise
-records.last.payload.species[0].substrate.kind            sealed
-records.last.payload.species[0].substrate.source          no acid transfer through the backing
-records.last.payload.species[0].top.kind                  partition
-records.last.payload.species[0].top.reservoir             medium
-records.last.payload.species[0].top.volume_m3             ≈0.0001
-records.last.payload.species[0].top.initial_mol           0
-records.last.payload.species[0].top.partition_reservoir_over_film.support.lo  1
-records.last.payload.species[0].top.partition_reservoir_over_film.support.hi  1
-records.last.payload.species[0].top.partition_reservoir_over_film.support.unit  1
-records.last.payload.species[0].top.partition_reservoir_over_film.support.kind  Illustrative
-records.last.payload.species[0].top.partition_reservoir_over_film.support.source  same finite receiver volume with explicitly supplied neutral-acid K and h
-records.last.payload.species[0].top.partition_reservoir_over_film.selected  1
-records.last.payload.species[0].top.partition_reservoir_over_film.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[0].top.transfer_m_s.support.lo  ≈0.000001
-records.last.payload.species[0].top.transfer_m_s.support.hi  ≈0.000001
-records.last.payload.species[0].top.transfer_m_s.support.unit  m/s
-records.last.payload.species[0].top.transfer_m_s.support.kind  Illustrative
-records.last.payload.species[0].top.transfer_m_s.support.source  same finite receiver volume with explicitly supplied neutral-acid K and h
-records.last.payload.species[0].top.transfer_m_s.selected  ≈0.000001
-records.last.payload.species[0].top.transfer_m_s.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[0].top.source                same finite receiver volume with explicitly supplied neutral-acid K and h
-records.last.payload.species[0].bulk_mol                  0.0001228132715122805
-records.last.payload.species[0].substrate_mol             0
-records.last.payload.species[0].top_mol                   0.000027186728487708647
-records.last.payload.species[0].face_net_transfers_mol    -0, 0.000027186728487709037
-records.last.payload.species[0].numerical_audit.attempted_steps  413
-records.last.payload.species[0].numerical_audit.accepted_steps  413
-records.last.payload.species[0].numerical_audit.positivity_rejections  0
-records.last.payload.species[0].numerical_audit.bounds_rejections  0
-records.last.payload.species[0].numerical_audit.error_rejections  0
-records.last.payload.species[0].numerical_audit.amount_balance_rejections  0
-records.last.payload.species[0].numerical_audit.max_amount_balance_relative_error  0.00000000000007228014483236697
-records.last.payload.species[0].numerical_audit.max_node_balance_relative_error  0.000000000000007087876834933893
-records.last.payload.species[0].numerical_audit.accumulated_local_error_estimate_mol  0.0000000002091181954298068
-records.last.payload.species[1].id                        alcohol
-records.last.payload.species[1].selection_source          exact created alcohol bulk distributed uniformly by explicit premise
-records.last.payload.species[1].selected_d_m2_s           ≈0.000000000001
-records.last.payload.species[1].diffusion.kind            fick-mutual
-records.last.payload.species[1].diffusion.frame           polymer
-records.last.payload.species[1].diffusion.basis           moles-per-current-volume
-records.last.payload.species[1].diffusion.support.lo      ≈0.000000000001
-records.last.payload.species[1].diffusion.support.hi      ≈0.000000000001
-records.last.payload.species[1].diffusion.support.unit    m2/s
-records.last.payload.species[1].diffusion.support.kind    Illustrative
-records.last.payload.species[1].diffusion.support.source  synthetic alcohol mutual D in m2/s
-records.last.payload.species[1].diffusion.temperature_k   300, 300
-records.last.payload.species[1].diffusion.concentration_mol_m3  0, 100
-records.last.payload.species[1].diffusion.state           post-hydrolysis-fixed-film
-records.last.payload.species[1].diffusion.constant_model_source  D is constant throughout this declared molar T/c/state domain
-records.last.payload.species[1].gamma.lo                  1
-records.last.payload.species[1].gamma.hi                  1
-records.last.payload.species[1].gamma.unit                1
-records.last.payload.species[1].gamma.kind                Illustrative
-records.last.payload.species[1].gamma.source              synthetic stable ideal-region premise
-records.last.payload.species[1].substrate.kind            sealed
-records.last.payload.species[1].substrate.source          no alcohol transfer through the backing
-records.last.payload.species[1].top.kind                  partition
-records.last.payload.species[1].top.reservoir             medium
-records.last.payload.species[1].top.volume_m3             ≈0.0001
-records.last.payload.species[1].top.initial_mol           0
-records.last.payload.species[1].top.partition_reservoir_over_film.support.lo  1
-records.last.payload.species[1].top.partition_reservoir_over_film.support.hi  1
-records.last.payload.species[1].top.partition_reservoir_over_film.support.unit  1
-records.last.payload.species[1].top.partition_reservoir_over_film.support.kind  Illustrative
-records.last.payload.species[1].top.partition_reservoir_over_film.support.source  same finite receiver volume with explicitly supplied alcohol K and h
-records.last.payload.species[1].top.partition_reservoir_over_film.selected  1
-records.last.payload.species[1].top.partition_reservoir_over_film.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[1].top.transfer_m_s.support.lo  ≈0.000001
-records.last.payload.species[1].top.transfer_m_s.support.hi  ≈0.000001
-records.last.payload.species[1].top.transfer_m_s.support.unit  m/s
-records.last.payload.species[1].top.transfer_m_s.support.kind  Illustrative
-records.last.payload.species[1].top.transfer_m_s.support.source  same finite receiver volume with explicitly supplied alcohol K and h
-records.last.payload.species[1].top.transfer_m_s.selected  ≈0.000001
-records.last.payload.species[1].top.transfer_m_s.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[1].top.source                same finite receiver volume with explicitly supplied alcohol K and h
-records.last.payload.species[1].bulk_mol                  0.0001154161438563616
-records.last.payload.species[1].substrate_mol             0
-records.last.payload.species[1].top_mol                   0.00008458385614362937
-records.last.payload.species[1].face_net_transfers_mol    -0, 0.00008458385614362977
-records.last.payload.species[1].numerical_audit.attempted_steps  572
-records.last.payload.species[1].numerical_audit.accepted_steps  572
-records.last.payload.species[1].numerical_audit.positivity_rejections  0
-records.last.payload.species[1].numerical_audit.bounds_rejections  0
-records.last.payload.species[1].numerical_audit.error_rejections  0
-records.last.payload.species[1].numerical_audit.amount_balance_rejections  0
-records.last.payload.species[1].numerical_audit.max_amount_balance_relative_error  0.000000000000047704895589362195
-records.last.payload.species[1].numerical_audit.max_node_balance_relative_error  0.000000000000004378442053365461
-records.last.payload.species[1].numerical_audit.accumulated_local_error_estimate_mol  0.0000000008761310259876422
-records.last.payload.species[2].id                        ester
-records.last.payload.species[2].selection_source          exact remaining ester bulk distributed uniformly by explicit premise
-records.last.payload.species[2].selected_d_m2_s           ≈0
-records.last.payload.species[2].diffusion.kind            fick-mutual
-records.last.payload.species[2].diffusion.frame           polymer
-records.last.payload.species[2].diffusion.basis           moles-per-current-volume
-records.last.payload.species[2].diffusion.support.lo      ≈0
-records.last.payload.species[2].diffusion.support.hi      ≈0
-records.last.payload.species[2].diffusion.support.unit    m2/s
-records.last.payload.species[2].diffusion.support.kind    Illustrative
-records.last.payload.species[2].diffusion.support.source  synthetic ester mutual D in m2/s
-records.last.payload.species[2].diffusion.temperature_k   300, 300
-records.last.payload.species[2].diffusion.concentration_mol_m3  0, 100
-records.last.payload.species[2].diffusion.state           post-hydrolysis-fixed-film
-records.last.payload.species[2].diffusion.constant_model_source  D is constant throughout this declared molar T/c/state domain
-records.last.payload.species[2].gamma.lo                  1
-records.last.payload.species[2].gamma.hi                  1
-records.last.payload.species[2].gamma.unit                1
-records.last.payload.species[2].gamma.kind                Illustrative
-records.last.payload.species[2].gamma.source              synthetic stable ideal-region premise
-records.last.payload.species[2].substrate.kind            sealed
-records.last.payload.species[2].substrate.source          no ester transfer through the backing
-records.last.payload.species[2].top.kind                  partition
-records.last.payload.species[2].top.reservoir             medium
-records.last.payload.species[2].top.volume_m3             ≈0.0001
-records.last.payload.species[2].top.initial_mol           0
-records.last.payload.species[2].top.partition_reservoir_over_film.support.lo  1
-records.last.payload.species[2].top.partition_reservoir_over_film.support.hi  1
-records.last.payload.species[2].top.partition_reservoir_over_film.support.unit  1
-records.last.payload.species[2].top.partition_reservoir_over_film.support.kind  Illustrative
-records.last.payload.species[2].top.partition_reservoir_over_film.support.source  synthetic finite clean receiver with K=c_medium/c_film and polymer-side h
-records.last.payload.species[2].top.partition_reservoir_over_film.selected  1
-records.last.payload.species[2].top.partition_reservoir_over_film.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[2].top.transfer_m_s.support.lo  ≈0.000001
-records.last.payload.species[2].top.transfer_m_s.support.hi  ≈0.000001
-records.last.payload.species[2].top.transfer_m_s.support.unit  m/s
-records.last.payload.species[2].top.transfer_m_s.support.kind  Illustrative
-records.last.payload.species[2].top.transfer_m_s.support.source  synthetic finite clean receiver with K=c_medium/c_film and polymer-side h
-records.last.payload.species[2].top.transfer_m_s.selected  ≈0.000001
-records.last.payload.species[2].top.transfer_m_s.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[2].top.source                synthetic finite clean receiver with K=c_medium/c_film and polymer-side h
-records.last.payload.species[2].bulk_mol                  0.0007522236049306197
-records.last.payload.species[2].substrate_mol             0
-records.last.payload.species[2].top_mol                   0.00004777639506935383
-records.last.payload.species[2].face_net_transfers_mol    -0, 0.00004777639506935386
-records.last.payload.species[2].numerical_audit.attempted_steps  205
-records.last.payload.species[2].numerical_audit.accepted_steps  205
-records.last.payload.species[2].numerical_audit.positivity_rejections  0
-records.last.payload.species[2].numerical_audit.bounds_rejections  0
-records.last.payload.species[2].numerical_audit.error_rejections  0
-records.last.payload.species[2].numerical_audit.amount_balance_rejections  0
-records.last.payload.species[2].numerical_audit.max_amount_balance_relative_error  0.000000000000033203691532368573
-records.last.payload.species[2].numerical_audit.max_node_balance_relative_error  0.0000000000000032966544409403337
-records.last.payload.species[2].numerical_audit.accumulated_local_error_estimate_mol  0.00000000027330213519426655
-records.last.payload.species[3].id                        water
-records.last.payload.species[3].selection_source          exact remaining water bulk distributed uniformly by explicit premise
-records.last.payload.species[3].selected_d_m2_s           ≈0.000000000002
-records.last.payload.species[3].diffusion.kind            fick-mutual
-records.last.payload.species[3].diffusion.frame           polymer
-records.last.payload.species[3].diffusion.basis           moles-per-current-volume
-records.last.payload.species[3].diffusion.support.lo      ≈0.000000000002
-records.last.payload.species[3].diffusion.support.hi      ≈0.000000000002
-records.last.payload.species[3].diffusion.support.unit    m2/s
-records.last.payload.species[3].diffusion.support.kind    Illustrative
-records.last.payload.species[3].diffusion.support.source  synthetic water mutual D in m2/s
-records.last.payload.species[3].diffusion.temperature_k   300, 300
-records.last.payload.species[3].diffusion.concentration_mol_m3  0, 100
-records.last.payload.species[3].diffusion.state           post-hydrolysis-fixed-film
-records.last.payload.species[3].diffusion.constant_model_source  D is constant throughout this declared molar T/c/state domain
-records.last.payload.species[3].gamma.lo                  1
-records.last.payload.species[3].gamma.hi                  1
-records.last.payload.species[3].gamma.unit                1
-records.last.payload.species[3].gamma.kind                Illustrative
-records.last.payload.species[3].gamma.source              synthetic stable ideal-region premise
-records.last.payload.species[3].substrate.kind            sealed
-records.last.payload.species[3].substrate.source          no water transfer through the backing
-records.last.payload.species[3].top.kind                  partition
-records.last.payload.species[3].top.reservoir             medium
-records.last.payload.species[3].top.volume_m3             ≈0.0001
-records.last.payload.species[3].top.initial_mol           0
-records.last.payload.species[3].top.partition_reservoir_over_film.support.lo  1
-records.last.payload.species[3].top.partition_reservoir_over_film.support.hi  1
-records.last.payload.species[3].top.partition_reservoir_over_film.support.unit  1
-records.last.payload.species[3].top.partition_reservoir_over_film.support.kind  Illustrative
-records.last.payload.species[3].top.partition_reservoir_over_film.support.source  same finite receiver volume with explicitly supplied water K and h
-records.last.payload.species[3].top.partition_reservoir_over_film.selected  1
-records.last.payload.species[3].top.partition_reservoir_over_film.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[3].top.transfer_m_s.support.lo  ≈0.000001
-records.last.payload.species[3].top.transfer_m_s.support.hi  ≈0.000001
-records.last.payload.species[3].top.transfer_m_s.support.unit  m/s
-records.last.payload.species[3].top.transfer_m_s.support.kind  Illustrative
-records.last.payload.species[3].top.transfer_m_s.support.source  same finite receiver volume with explicitly supplied water K and h
-records.last.payload.species[3].top.transfer_m_s.selected  ≈0.000001
-records.last.payload.species[3].top.transfer_m_s.selection_source  explicit point coefficient in this transport document
-records.last.payload.species[3].top.source                same finite receiver volume with explicitly supplied water K and h
-records.last.payload.species[3].bulk_mol                  0.00015566077413672744
-records.last.payload.species[3].substrate_mol             0
-records.last.payload.species[3].top_mol                   0.000144339225863254
-records.last.payload.species[3].face_net_transfers_mol    -0, 0.00014433922586325884
-records.last.payload.species[3].numerical_audit.attempted_steps  619
-records.last.payload.species[3].numerical_audit.accepted_steps  619
-records.last.payload.species[3].numerical_audit.positivity_rejections  0
-records.last.payload.species[3].numerical_audit.bounds_rejections  0
-records.last.payload.species[3].numerical_audit.error_rejections  0
-records.last.payload.species[3].numerical_audit.amount_balance_rejections  0
-records.last.payload.species[3].numerical_audit.max_amount_balance_relative_error  0.00000000000006414862853872569
-records.last.payload.species[3].numerical_audit.max_node_balance_relative_error  0.000000000000017985612998927536
-records.last.payload.species[3].numerical_audit.accumulated_local_error_estimate_mol  0.0000000017022277627354619
+records.last.payload.duration_s  3600
+
+records.last.payload.species
+  id       selected_d_m2_s  top.kind   top.reservoir  bulk_mol      substrate_mol  top_mol
+  acid     ≈1e-13           partition  medium         ≈0.000122813  0              ≈2.71867e-5
+  alcohol  ≈1e-12           partition  medium         ≈0.000115416  0              ≈8.45839e-5
+  ester    ≈1e-14           partition  medium         ≈0.000752224  0              ≈4.77764e-5
+  water    ≈2e-12           partition  medium         ≈0.000155661  0              ≈0.000144339
 
 records.last.payload.retained
-  species  location  amount    unit  reason
-  acid     wipe      ≈0.00005  mol   the already removed 1/20000 mol acid remains in the earlier used wipe and does not re-enter this contact
+  species  location  amount  unit  reason
+  acid     wipe      ≈5e-5   mol   the already removed 1/20000 mol acid remains in the earlier used wipe and does not re-enter this contact
 
 records.last.payload.numerical_species_balance
-  species  initial_mol  final_mol               residual_mol                          relative_error
-  acid     ≈0.0002      0.00019999999999998914  -0.000000000000000010869126779167182  0.00000000000005434563389583591
-  alcohol  ≈0.0002      0.00019999999999999098  -0.000000000000000009025983085941824  0.00000000000004512991542970912
-  ester    ≈0.0008      0.0007999999999999735   -0.00000000000000002656295322589486   0.000000000000033203691532368573
-  water    ≈0.0003      0.00029999999999998143  -0.000000000000000018539857149502126  0.00000000000006179952383167375
+  species  initial_mol  final_mol  residual_mol   relative_error
+  acid     ≈0.0002      ≈0.0002    ≈-1.08691e-17  ≈5.43456e-14
+  alcohol  ≈0.0002      ≈0.0002    ≈-9.02598e-18  ≈4.51299e-14
+  ester    ≈0.0008      ≈0.0008    ≈-2.6563e-17   ≈3.32037e-14
+  water    ≈0.0003      ≈0.0003    ≈-1.85399e-17  ≈6.17995e-14
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: records (part)
 ```
 
 ## `fchem screen melting`
@@ -1578,7 +1279,7 @@ limitations
   - The reference temperatures must belong to comparable solids at ambient pressure. This program cannot check that.
   - It says nothing about fusion heat, polymorphs, supercooling or a commercial lot.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: target, tm_K_exact, references_not_used, exposure, rule
 ```
 
 ## `fchem decide touch contact`
@@ -1641,7 +1342,7 @@ limitations
   - Each distance_to_change moves one input with every other at its center value, without the allowance. Errors that act together can change the answer sooner.
   - Heat taken up is not a comfort or coolness rating.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: question, inputs, source
 ```
 
 ## `fchem decide touch recharge`
@@ -1707,7 +1408,7 @@ limitations
   - Each distance_to_change moves one input with every other at its center value, without the allowance. Errors that act together can change the answer sooner.
   - The target is the caller's choice. No owner threshold is set (OPEN-OWN-11).
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: question, inputs, source
 ```
 
 ## `fchem durability screen`
@@ -1740,36 +1441,21 @@ Protocols: PROT-AGE-05, PROT-DMA-01, PROT-AGE-01, PROT-AGE-03, PROT-AGE-06, PROT
 Regime: whether the question can be answered at all; no durability is predicted
 Uncertainty: a requirement written with the wrong horizon is screened as written
 
-task                 TASK-J-B-02-01
-question             Won't turn sticky over time
-horizon              over-time
-screen               refused
-plan_source          data/journeys/j-b-02-coating-refusal/protocols.toml
-steps[0].measure     dry-and-retest reversibility, with a dry-control arm
-steps[0].protocols   PROT-AGE-05, PROT-DMA-01
-steps[0].cost        ≈0.5 to 2 relative cost units
-steps[0].cost_basis  illustrative
-steps[1].measure     humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH)
-steps[1].protocols   PROT-AGE-01, PROT-AGE-03, PROT-AGE-06
-steps[1].cost        1 to 4 relative cost units
-steps[1].cost_basis  illustrative
-steps[2].measure     surface state before and after a cleaner-wipe program
-steps[2].protocols   PROT-SURF-01, PROT-AGE-07
-steps[2].cost        2 to 5 relative cost units
-steps[2].cost_basis  illustrative
-steps[3].measure     extraction, with GPC/IR of the extract
-steps[3].protocols   PROT-SOL-01
-steps[3].cost        3 to 6 relative cost units
-steps[3].cost_basis  illustrative
-steps[4].measure     DMA near 1 Hz at 32-37 °C
-steps[4].protocols   PROT-DMA-01
-steps[4].cost        4 to 7 relative cost units
-steps[4].cost_basis  illustrative
-steps[5].measure     probe tack with every mandatory axis, before and after each arm
-steps[5].protocols   PROT-TACK-01
-steps[5].cost        5 to 8 relative cost units
-steps[5].cost_basis  illustrative
-still_open           the mapping from chamber or model time to field time: no measurement in the plan supplies it (MR47; DUR4 (§9.6) is the only route to a duty bound), owner input `thresholds` is unset (OPEN-OWN-11), owner input `duty` is unset (OPEN-OWN-11), owner input `polyol-class` is unset (OPEN-OWN-10)
+task         TASK-J-B-02-01
+question     Won't turn sticky over time
+horizon      over-time
+screen       refused
+plan_source  data/journeys/j-b-02-coating-refusal/protocols.toml
+still_open   the mapping from chamber or model time to field time: no measurement in the plan supplies it (MR47; DUR4 (§9.6) is the only route to a duty bound), owner input `thresholds` is unset (OPEN-OWN-11), owner input `duty` is unset (OPEN-OWN-11), owner input `polyol-class` is unset (OPEN-OWN-10)
+
+steps
+  measure                                                                                                             protocols                              cost                           cost_basis
+  dry-and-retest reversibility, with a dry-control arm                                                                PROT-AGE-05, PROT-DMA-01               ≈0.5 to 2 relative cost units  illustrative
+  humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH)  PROT-AGE-01, PROT-AGE-03, PROT-AGE-06  1 to 4 relative cost units     illustrative
+  surface state before and after a cleaner-wipe program                                                               PROT-SURF-01, PROT-AGE-07              2 to 5 relative cost units     illustrative
+  extraction, with GPC/IR of the extract                                                                              PROT-SOL-01                            3 to 6 relative cost units     illustrative
+  DMA near 1 Hz at 32-37 °C                                                                                           PROT-DMA-01                            4 to 7 relative cost units     illustrative
+  probe tack with every mandatory axis, before and after each arm                                                     PROT-TACK-01                           5 to 8 relative cost units     illustrative
 
 contingencies
   after                                                                                                               if_observed                                                 then
@@ -1819,7 +1505,7 @@ sources
   source                                                                                                                                                                                                                                                                                                                                                                                         claims
   Gama, N. V.; Amaral, C.; Silva, T.; Vicente, R.; Coutinho, J. A. P.; Barros-Timmons, A.; Ferreira, A. (2018) Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite. Materials 11(10), 1896. https://doi.org/10.3390/ma11101896 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)  87
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: content_hash, composite_digest
 ```
 
 ## `fchem pack verify`
@@ -1866,7 +1552,7 @@ chemreg.files            63
 limitations
   - An agreeing seal shows that no sealed byte changed. It says nothing about whether a source is right.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail.
 ```
 
 ## `fchem pack rights`
@@ -1895,60 +1581,87 @@ Not admitted because: NoAdmissionPath{annex:fchem}
 Regime: file integrity and recorded rights
 Uncertainty: none: digests and records either agree or do not
 
-artefact                fchem-pcm-ma11101896
-basis                   Licence(CC-BY-4.0)
-licence_tier            T-OPEN
-as_of                   no date given: grants that can expire are denied
-purposes[0].purpose     Obtain
-purposes[0].allowed     yes
-purposes[0].conditions  attribution
-purposes[1].purpose     Retain
-purposes[1].allowed     yes
-purposes[1].conditions  attribution
-purposes[2].purpose     Compute
-purposes[2].allowed     yes
-purposes[2].conditions  attribution
-purposes[3].purpose     Train
-purposes[3].allowed     yes
-purposes[3].conditions  attribution
-purposes[4].purpose     Validate
-purposes[4].allowed     yes
-purposes[4].conditions  attribution
-purposes[5].purpose     Publish
-purposes[5].allowed     yes
-purposes[5].conditions  attribution
-purposes[6].purpose     RedistributeRaw
-purposes[6].allowed     yes
-purposes[6].conditions  attribution
-purposes[7].purpose     RedistributeDerived
-purposes[7].allowed     yes
-purposes[7].conditions  attribution
+artefact      fchem-pcm-ma11101896
+basis         Licence(CC-BY-4.0)
+licence_tier  T-OPEN
+as_of         no date given: grants that can expire are denied
 
-purposes[0].scope
-  - AnyUse
+purposes
+  purpose              allowed  scope   conditions   provisional_expiry
+  Obtain               yes      AnyUse  attribution  not given
+  Retain               yes      AnyUse  attribution  not given
+  Compute              yes      AnyUse  attribution  not given
+  Train                yes      AnyUse  attribution  not given
+  Validate             yes      AnyUse  attribution  not given
+  Publish              yes      AnyUse  attribution  not given
+  RedistributeRaw      yes      AnyUse  attribution  not given
+  RedistributeDerived  yes      AnyUse  attribution  not given
 
-purposes[1].scope
-  - AnyUse
+The JSON output (--format json) has more detail, also on: record_id
+```
 
-purposes[2].scope
-  - AnyUse
+## `fchem catalog query`
 
-purposes[3].scope
-  - AnyUse
+Measured values from the sealed packs, with sample, spread, method and article.
 
-purposes[4].scope
-  - AnyUse
+```text
+fchem catalog query [--pack ID] [--property TEXT] [--root DIR]
+```
 
-purposes[5].scope
-  - AnyUse
+- **Claim class:** `NoClaim`
+- **Regime:** values from tables in published articles, converted to SI units
+- **Uncertainty:** the spread each article states; many values have none
+- **Reads:** files under `--root`
+- **Payload:** `schema`, `pack`, `property`, `values`, `properties`, `measurements`, `sources`, `limitations`
+- **Refuses with:** `FCHEM-CLM-MISSING-ANCHOR`, `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-AXES-MISSING`, `FCHEM-DATA-EMIT-FAMILY-LIMIT`, `FCHEM-DATA-EMIT-GRAMMAR`, `FCHEM-DATA-EXTENSION-MISSING`, `FCHEM-DATA-LINEAGE-AUDIT-MISSING`, `FCHEM-DATA-PACK-RULE`, `FCHEM-DATA-RIGHTS-PURPOSE`, `FCHEM-DATA-ROLE-DESTINATION`, `FCHEM-DATA-SPLIT-CUTS-GROUP`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
-purposes[6].scope
-  - AnyUse
+```console
+$ fchem catalog query --property thermal_conductivity
+fchem catalog query
+NoClaim | not admitted | annex:fchem
 
-purposes[7].scope
-  - AnyUse
+Passport: declared nothing | form none | domain not-applicable | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}
 
-Inputs, digests and derivations are in the JSON output (--format json).
+Regime: values from tables in published articles, converted to SI units
+Uncertainty: the spread each article states; many values have none
+
+values  15
+
+properties
+  property                     pack                     values  lowest  highest  unit
+  thermal_conductivity_kd2pro  fchem-pcm-ma11101896     11      0.035   0.044    W/(m K)
+  thermal_conductivity_tps     fchem-pcm-polym13121987  4       0.054   0.086    W/(m K)
+
+measurements
+  property                     sample             value  plus_minus  unit     confidence  pack                     method                           place
+  thermal_conductivity_kd2pro  PUF                0.035  0.002       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-PCM2.5         0.036  0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-PCM5.0         0.037  0.002       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-PCM7.5         0.038  0.003       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG0.50         0.039  0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-PCM10.0        0.039  0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG0.75         0.04   0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG1.00         0.042  0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG1.25         0.042  0.001       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG1.50         0.043  0.002       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_kd2pro  PUF-EG1.00-PCM5.0  0.044  0.002       W/(m K)  ≈0.682689   fchem-pcm-ma11101896     KD2_Pro_transient_probe          PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+  thermal_conductivity_tps     PW05               0.054  not given   W/(m K)  not given   fchem-pcm-polym13121987  HotDisk_2500_TPS_and_DSC8500_cp  PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+  thermal_conductivity_tps     PW1                0.066  not given   W/(m K)  not given   fchem-pcm-polym13121987  HotDisk_2500_TPS_and_DSC8500_cp  PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+  thermal_conductivity_tps     P05                0.073  not given   W/(m K)  not given   fchem-pcm-polym13121987  HotDisk_2500_TPS_and_DSC8500_cp  PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+  thermal_conductivity_tps     P1                 0.086  not given   W/(m K)  not given   fchem-pcm-polym13121987  HotDisk_2500_TPS_and_DSC8500_cp  PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+
+sources
+  pack                     licence    citation
+  fchem-pcm-ma11101896     CC-BY-4.0  Gama, N. V.; Amaral, C.; Silva, T.; Vicente, R.; Coutinho, J. A. P.; Barros-Timmons, A.; Ferreira, A. (2018) Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite. Materials 11(10), 1896. https://doi.org/10.3390/ma11101896 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+  fchem-pcm-polym13121987  CC-BY-4.0  Sobolciak, P.; Mrlik, M.; Popelka, A.; Minarik, A.; Ilcikova, M.; Srnec, P.; Nogellova, Z.; Ouederni, M.; Krupa, I. (2021) Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends. Polymers 13(12), 1987. https://doi.org/10.3390/polym13121987 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+
+limitations
+  - Values are in SI units, to 12 digits. Unit 1 is a pure number: a share of 0.748 is 74.8%, also under a name that ends in _pct.
+  - plus_minus is the half-width the pack records from the article, at the confidence beside it. Without one, the article states none for that value.
+  - Each value is for one sample in one article. fchem did not measure or correct any of them.
+
+The JSON output (--format json) has more detail, also on: property
 ```
 
 ## `fchem score`
@@ -1978,34 +1691,25 @@ What would help: no step is known (NoKnownIdentifyingAction)
 Regime: the entry that the forecast registered; the observations file states no conditions, so none are compared
 Uncertainty: none given: a mean over few groups can differ much from the expected score
 
-label                         Estimated, sealed-scored (unwitnessed)
-entry_id                      synthetic-example/bulk-density
-scores[0].arm                 NULL-0
-scores[0].rule                WeightedIntervalScore
-scores[0].mean                9.633333333333333
-scores[0].interval_90.mean    60
-scores[0].interval_90.inside  4
-scores[1].arm                 NULL-1
-scores[1].rule                IntervalWinklerScore
-scores[1].mean                186.66666666666666
-scores[1].interval_90.mean    186.66666666666666
-scores[1].interval_90.inside  2
-scores[2].arm                 model
-scores[2].rule                IntervalWinklerScore
-scores[2].mean                113.33333333333333
-scores[2].interval_90.mean    113.33333333333333
-scores[2].interval_90.inside  1
-lowest_interval_90            NULL-0
-unit                          kg/m^3
-observations.count            4
-observations.groups           3
-observations.ingested_at      2026-01-02T00:00:00Z
-observations.source           synthetic example
-exposure.class                synthetic
-exposure.note                 Synthetic. Nothing was predicted or measured.
-horizon                       synthetic
-seal.sealed_at                2026-01-01T00:00:00Z
-seal.witness_status           unwitnessed
+label                     Estimated, sealed-scored (unwitnessed)
+entry_id                  synthetic-example/bulk-density
+lowest_interval_90        NULL-0
+unit                      kg/m^3
+observations.count        4
+observations.groups       3
+observations.ingested_at  2026-01-02T00:00:00Z
+observations.source       synthetic example
+exposure.class            synthetic
+exposure.note             Synthetic. Nothing was predicted or measured.
+horizon                   synthetic
+seal.sealed_at            2026-01-01T00:00:00Z
+seal.witness_status       unwitnessed
+
+scores
+  arm     interval_90.mean  interval_90.inside  rule                   mean
+  NULL-0  60                4                   WeightedIntervalScore  ≈9.63333
+  NULL-1  ≈186.667          2                   IntervalWinklerScore   ≈186.667
+  model   ≈113.333          1                   IntervalWinklerScore   ≈113.333
 
 limitations
   - Lower is better. Compare forecasts by interval_90 only: their registered rules can have different scales.
@@ -2016,7 +1720,7 @@ limitations
   - Anyone can seal other forecasts and get a consistent seal. Compare `seal.root_blake3` with the root that was published before the data arrived.
   - Only the observations that were sent are scored. This says nothing about those that were not. The registered horizon is printed and not checked.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: asked_arm, scores (part), method_key, target_class
 ```
 
 ## `fchem journey run`
@@ -2060,7 +1764,7 @@ limitations
   - A profile that runs on synthetic cards, such as `known-answer`, checks the calculation. Its numbers describe no real foam.
   - The revision is the one that the program was built from. The journey files are read when it runs.
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail, also on: summary, reasons, stages, receipt (part), ratchet, log, rights_as_of
 ```
 
 ## `fchem explain`
@@ -2095,7 +1799,7 @@ aliases               FCHEM-REF-402
 summary               Virtual record offered as Validated; "years" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag
 deciding_measurement  predict.seal; "after exposure X"; one regime
 
-Inputs, digests and derivations are in the JSON output (--format json).
+The JSON output (--format json) has more detail.
 ```
 
 ## Refusal codes
@@ -2107,7 +1811,7 @@ Inputs, digests and derivations are in the JSON output (--format json).
 | `FCHEM-CLM-FLIP-UNCALIBRATED` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-GATE-AS-EVIDENCE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-INSUFFICIENT-CLUSTERS` | `journey run` | The refusal carries the reason. |
-| `FCHEM-CLM-MISSING-ANCHOR` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
+| `FCHEM-CLM-MISSING-ANCHOR` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-NO-ACQUISITION-COMMITMENT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-NO-ADMISSION` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-NO-IMPLICATION` | `journey run` | The refusal carries the reason. |
@@ -2125,22 +1829,22 @@ Inputs, digests and derivations are in the JSON output (--format json).
 | `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-SYNTHETIC-PROVENANCE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-UNIT-SENSITIVITY` | `journey run` | The refusal carries the reason. |
-| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
+| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VERIFIER-DENY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VVREG-CAP` | `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-AXES-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-AXES-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-CIRCULAR-TARGET` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-COMPOSITION-ENCLOSURE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-EMIT-FAMILY-LIMIT` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-EMIT-GRAMMAR` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-EXTENSION-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-EMIT-FAMILY-LIMIT` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-EMIT-GRAMMAR` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-EXTENSION-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-MARGINAL-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-PACK-RULE` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | Not in the catalogue yet. The refusal carries the reason. |
+| `FCHEM-DATA-PACK-RULE` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | Not in the catalogue yet. The refusal carries the reason. |
 | `FCHEM-DATA-POOLING-UNREGISTERED` | `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-RIGHTS-PURPOSE` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-ROLE-DESTINATION` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-SPLIT-CUTS-GROUP` | `pack inspect`, `pack verify`, `pack rights`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-RIGHTS-PURPOSE` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-ROLE-DESTINATION` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-SPLIT-CUTS-GROUP` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-SPREAD-AS-UNCERTAINTY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-BELOW-TESTED-T` | `durability screen`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-OUT-OF-HORIZON` | `journey run` | The refusal carries the reason. |
@@ -2177,8 +1881,8 @@ Inputs, digests and derivations are in the JSON output (--format json).
 | `FCHEM-IO-SMILES-STEREO-AMBIG` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-SYNTAX` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-VALENCE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `score`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
 | `FCHEM-PROT-CAPSULE-INTEGRITY` | `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-EXTRACT-UNDEFINED` | `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
 | `FCHEM-PROT-NO-CONDITIONING` | `journey run` | "Conformant" without a pinned licensed edition; card edited after first run; missing representation field or conditioning. Decided by: InspiredBy; new id; supply the field |

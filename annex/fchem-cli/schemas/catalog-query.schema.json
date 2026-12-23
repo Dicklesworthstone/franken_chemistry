@@ -1,0 +1,101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/catalog-query.schema.json",
+ "title": "fchem catalog query",
+ "type": "object",
+ "properties": {"command": {"const": ["catalog", "query"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-MISSING-ANCHOR", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-AXES-MISSING",
+       "FCHEM-DATA-EMIT-FAMILY-LIMIT", "FCHEM-DATA-EMIT-GRAMMAR", "FCHEM-DATA-EXTENSION-MISSING",
+       "FCHEM-DATA-LINEAGE-AUDIT-MISSING", "FCHEM-DATA-PACK-RULE", "FCHEM-DATA-RIGHTS-PURPOSE",
+       "FCHEM-DATA-ROLE-DESTINATION", "FCHEM-DATA-SPLIT-CUTS-GROUP", "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "pack", "property", "values", "properties", "measurements", "sources", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.catalog-query.v1"},
+       "pack": {"type": ["string", "null"]},
+       "property": {"type": ["string", "null"]},
+       "values": {"type": "integer"},
+       "properties": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["property", "pack", "values", "lowest", "highest", "unit"],
+         "properties": {
+          "property": {"type": "string"},
+          "pack": {"type": "string"},
+          "values": {"type": "integer"},
+          "lowest": {"type": "number"},
+          "highest": {"type": "number"},
+          "unit": {"type": "string"}
+         }
+        }
+       },
+       "measurements": {
+        "type": ["array", "null"],
+        "items": {
+         "type": "object",
+         "required": [
+          "property", "sample", "value", "plus_minus", "unit", "confidence", "pack", "method", "place"
+         ],
+         "properties": {
+          "property": {"type": "string"},
+          "sample": {"type": "string"},
+          "value": {"type": "number"},
+          "plus_minus": {"type": ["number", "null"]},
+          "unit": {"type": "string"},
+          "confidence": {"type": ["number", "null"]},
+          "pack": {"type": "string"},
+          "method": {"type": "string"},
+          "place": {"type": "string"}
+         }
+        }
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["pack", "licence", "citation"],
+         "properties": {
+          "pack": {"type": "string"},
+          "licence": {"type": "string"},
+          "citation": {"type": "string"}
+         }
+        }
+       },
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}
