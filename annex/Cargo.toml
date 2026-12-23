@@ -41,6 +41,11 @@ result_large_err = "allow"
 [profile.release]
 overflow-checks = true
 
+# At the default level a build on two cores was still compiling this crate after 55 minutes. `fchem` only starts, limits and
+# cancels its runs with it.
+[profile.release.package.asupersync]
+opt-level = 1
+
 # Comparing two sol fractions evaluates many thousands of boxes. Unoptimised, one comparison took up to 80 s in the tests.
 # Overflow checks and debug assertions stay on in these crates.
 [profile.dev.package]
