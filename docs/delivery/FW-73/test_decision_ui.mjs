@@ -1,9 +1,9 @@
-// Run with node test_decision_ui.mjs. Use the same Playwright and Chrome as the website checks.
+// Run with node test_decision_ui.mjs. Add --webkit to check the native menu in WebKit.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { chromium } = createRequire(new URL("../../../web/package.json", import.meta.url))("playwright-core");
-const browser = await chromium.launch({
+const { chromium, webkit } = createRequire(new URL("../../../web/package.json", import.meta.url))("playwright-core");
+const browser = process.argv.includes("--webkit") ? await webkit.launch({ headless: true }) : await chromium.launch({
   channel: "chrome", headless: true, args: ["--disable-gpu", "--renderer-process-limit=1"],
 });
 const url = new URL("decision.html", import.meta.url).href;
@@ -127,6 +127,8 @@ try {
     assert.ok(await page.locator("#whatIf").isHidden());
     await sample("night");
     assert.equal(await text("headline"), "Recharge is uncertain");
+    const limit = await page.locator("#limit").boundingBox();
+    assert.ok(limit && limit.height >= 44 && limit.width >= 44, "Recharge target must be at least 44 × 44 px");
     await fits();
     await enter("dh", "0");
     await enter("t", "23.07");

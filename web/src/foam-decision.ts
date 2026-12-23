@@ -8,7 +8,7 @@ export const FOAM_PATH = "/research/measurements/foam/";
 const root = resolve(import.meta.dir, "../..");
 const chart = "docs/delivery/FW-73/decision.html";
 const grid = "docs/delivery/FW-77/touch_grid.json";
-const reviewedChart = "29b75c2034eb4c3154fb40c7bea7465f74b73cfe9fb88da040f48b0837186e70";
+const reviewedChart = "b287db85a2f6b0776330bb41279dbb428999760e7595604bb1814f86948e089d";
 const reviewedGrid = "2c35cc5d9e62a0f7f32b4d3b05b98ad94dee7f999a618d1cfc87e64af0a40d82";
 
 function checkedChart(read: (path: string) => Buffer) {

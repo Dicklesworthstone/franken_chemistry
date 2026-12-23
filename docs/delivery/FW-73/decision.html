@@ -9,6 +9,8 @@
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1220px;margin:auto;padding:22px clamp(14px,3.6vw,48px) 44px}
 h1,h2,p,figure,fieldset{margin:0}h1,h2{font:normal clamp(36px,4.6vw,63px)/1.08 Georgia,serif;letter-spacing:-.035em}h1{margin:18px 0 8px}h2{font-size:26px;letter-spacing:-.015em}
 button,input,select{font:inherit;color:inherit}button,input[type=range],summary,select{cursor:pointer}button,select{border:1px solid var(--fine);background:var(--panel);font-size:14px;font-weight:600;border-radius:9px;padding:8px 13px;min-height:44px}
+/* WebKit's native menu ignores min-height. Keep its target as tall as the buttons. */
+select{font-size:16px;height:2.75em}
 button:hover,select:hover{border-color:var(--teal)}button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
 :focus-visible{outline:3px solid #0b64d3;outline-offset:3px}a{color:var(--teal)}
 .top,.bar,.scenario,.key,.row,.controls,.group{display:flex;align-items:center;justify-content:space-between;gap:9px}
