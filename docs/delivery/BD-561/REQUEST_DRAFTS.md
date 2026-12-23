@@ -8,6 +8,12 @@ Take each address from the article's own correspondence line. Do not write names
 After sending a letter, set `status = "SENT"` and `sent_on` for that entry in `requests.toml`. BD-561.05 closes
 when all three are sent and logged. The sealed reports do not change; a reply goes into a new dated report revision.
 
+**On hold by the owner since 2026-12-23.** The owner wrote: "I think for now I don't feel comfortable sending
+those (I may change my mind), so proceed without them for now (I don't think we need them tbh)". So the letters stay
+unsent. No agent sends them or asks for mail access to send them, and M0 does not wait on them. The three entries in
+`requests.toml` stay `QUEUED` with an empty `sent_on`, which is true. Without the data the three leads stay uncounted
+under G-DATA-95, as before. If the owner sends a letter later, log it as above and reopen BD-561.05.
+
 ---
 
 ## 1. Acacia mangium polyurethane films (`palle-2023`)
