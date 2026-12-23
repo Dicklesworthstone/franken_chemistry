@@ -13,8 +13,8 @@ Note: M0 accretive capabilities from `origin/main` (`fchem-formula` exact ration
 
 ## Try it
 
-Run these commands from the repository root. The first builds the program. The second makes the release
-binary available to the current shell.
+Run these commands from the repository root. The first builds the program, which took 11 minutes on two cores of a build
+worker. The second makes the release binary available to the current shell.
 
 ```bash
 cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
