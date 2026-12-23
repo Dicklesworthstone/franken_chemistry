@@ -85,6 +85,19 @@ pub fn claims_before_any_run() -> String {
     reg.render()
 }
 
+/// The committed row `key` as it was before its gates ran (see [`claims_before_any_run`]). A gate arm that checks one row
+/// against the live workspace takes its row from here. With a `green` row's `last_run` left in, the check opens that
+/// row's receipts and hashes the inputs of every gate they name. Those are files the arm's own gate does not declare, so
+/// the gate could get no receipt (G-VV-CGR-01 at 2d5bfc8a: ten such reads).
+pub fn seed_row_before_any_run(key: &str) -> Row {
+    Registry::parse(&claims_before_any_run())
+        .expect("the committed registry reads")
+        .rows
+        .into_iter()
+        .find(|r| r.key.to_string() == key)
+        .unwrap_or_else(|| panic!("seed row {key}"))
+}
+
 pub fn seed_row(key: &str) -> Row {
     seed_registry()
         .rows

@@ -19,7 +19,8 @@ use std::time::Instant;
 
 use chem_claims_support::{
     GATE, REV_A, REV_B, commit_receipt, context_with, d, green_row, line, live_context, log,
-    publish_receipt, receipt, registry, root, scratch, seed_registry, seed_row, workspace, write,
+    publish_receipt, receipt, registry, root, scratch, seed_registry, seed_row_before_any_run,
+    workspace, write,
 };
 use xtask::check_chem_claims::check::{self, ClaimsVerdict, Context};
 use xtask::check_chem_claims::floor::FloorMap;
@@ -237,13 +238,15 @@ fn floor() -> FloorMap {
 #[test]
 fn cgr_01_planted_rule6_map_refusals_fail() {
     let ctx = live_context();
-    let mut unsupported = seed_row("touch/wk-pcm-composite-contact-transient/contact-temperature");
+    let mut unsupported =
+        seed_row_before_any_run("touch/wk-pcm-composite-contact-transient/contact-temperature");
     unsupported.claim_class = ClaimClass::BroadbandSpectrum;
-    let mut unmapped = seed_row("species-thermo/nasa9-bridge/cp-h-s-consistency");
+    let mut unmapped = seed_row_before_any_run("species-thermo/nasa9-bridge/cp-h-s-consistency");
     unmapped.key.numerical_image = "nasa7-bridge".into();
-    let mut mismatched = seed_row("elements/sr0-ciaaw-pack/standard-atomic-weight-interval");
+    let mut mismatched =
+        seed_row_before_any_run("elements/sr0-ciaaw-pack/standard-atomic-weight-interval");
     mismatched.claim_class = ClaimClass::RootOrEventTime;
-    let mut regime = seed_row("foam/sr2-gibson-ashby/relative-modulus");
+    let mut regime = seed_row_before_any_run("foam/sr2-gibson-ashby/relative-modulus");
     regime.claim_class = ClaimClass::DutyCycleReliability;
     let mut seen = Vec::new();
     for (r, class) in [
@@ -293,12 +296,12 @@ fn pd450(planted: bool, n: usize) -> (bool, String) {
     let ctx = live_context();
     let (r, rule, want): (Row, &str, &str) = match (n, planted) {
         (1, true) => {
-            let mut r = seed_row("molgraph/sr0-canonical-label/structure-identity");
+            let mut r = seed_row_before_any_run("molgraph/sr0-canonical-label/structure-identity");
             r.claim_class = ClaimClass::ConservedQuantity;
             (r, "rule-6", "class-mismatch")
         }
         (2, true) => {
-            let mut r = seed_row("viscoelastic/prony-wlf/storage-modulus-1hz");
+            let mut r = seed_row_before_any_run("viscoelastic/prony-wlf/storage-modulus-1hz");
             r.permitted_uses.insert(PermittedUse {
                 kind: UseKind::AbsoluteThreshold,
                 scope: None,
@@ -306,12 +309,12 @@ fn pd450(planted: bool, n: usize) -> (bool, String) {
             (r, "rule-8", "uses-ceiling")
         }
         (3, true) => {
-            let mut r = seed_row("foam/sr2-gibson-ashby/relative-modulus");
+            let mut r = seed_row_before_any_run("foam/sr2-gibson-ashby/relative-modulus");
             r.claim_class = ClaimClass::LongHorizonMeanLoad;
             (r, "rule-6", "class-mismatch")
         }
         (4, true) => {
-            let mut r = seed_row("md-alkane/sr3-trappe-ua-nvt/liquid-density");
+            let mut r = seed_row_before_any_run("md-alkane/sr3-trappe-ua-nvt/liquid-density");
             r.gate_battery.remove("G-VV-CG2-61");
             r.gate_battery.remove("G-VV-CG3-60");
             (r, "rule-6", "missing-floor-gate")
@@ -323,17 +326,17 @@ fn pd450(planted: bool, n: usize) -> (bool, String) {
         ),
         (5, false) => (refusal(ClaimClass::None), "rule-6", ""),
         (2, false) => (
-            seed_row("viscoelastic/prony-wlf/storage-modulus-1hz"),
+            seed_row_before_any_run("viscoelastic/prony-wlf/storage-modulus-1hz"),
             "rule-8",
             "",
         ),
         (4, false) => (
-            seed_row("md-alkane/sr3-trappe-ua-nvt/liquid-density"),
+            seed_row_before_any_run("md-alkane/sr3-trappe-ua-nvt/liquid-density"),
             "rule-6",
             "",
         ),
         (_, false) => {
-            let r = seed_row("foam/sr2-gibson-ashby/relative-modulus");
+            let r = seed_row_before_any_run("foam/sr2-gibson-ashby/relative-modulus");
             assert!(
                 !r.gate_battery.contains("G-VV-CG2-03") && !r.gate_battery.contains("G-VV-CG1-05")
             );
@@ -354,7 +357,8 @@ fn pd450(planted: bool, n: usize) -> (bool, String) {
 
 /// A service-life refusal row (`FCHEM-DUR-SERVICE-LIFE`) with the refusal floor's battery.
 fn refusal(class: ClaimClass) -> Row {
-    let mut r = seed_row("touch/wk-pcm-composite-contact-transient/contact-temperature");
+    let mut r =
+        seed_row_before_any_run("touch/wk-pcm-composite-contact-transient/contact-temperature");
     r.key.subject_family = "adhesive".into();
     r.key.numerical_image = "refusal-dur-service-life".into();
     r.key.qoi = "claim".into();
