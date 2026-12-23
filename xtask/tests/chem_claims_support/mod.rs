@@ -69,6 +69,22 @@ pub fn seed_registry() -> Registry {
     Registry::parse(&claims_text()).expect("the committed registry reads")
 }
 
+/// The committed registry before its gates ran: no gate names a run and no row is `green`. A gate test that needs a
+/// passing registry reads this one. With the receipts left in, one stale receipt failed it, so after a change no
+/// refresh could renew that gate.
+pub fn claims_before_any_run() -> String {
+    let mut reg = seed_registry();
+    for row in &mut reg.rows {
+        if row.gate == GateState::Green {
+            row.gate = GateState::Ungated;
+        }
+        for evidence in row.gate_evidence.values_mut() {
+            evidence.last_run = None;
+        }
+    }
+    reg.render()
+}
+
 pub fn seed_row(key: &str) -> Row {
     seed_registry()
         .rows
@@ -238,6 +254,7 @@ pub fn workspace(name: &str, rows: &[Row], rev: &str) -> ReceiptEnv {
         declarations: BTreeMap::from([(GATE.to_owned(), declared())]),
         kinds,
         corpus: None,
+        digest_memo: None,
     }
 }
 

@@ -12,8 +12,9 @@ commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetche
 `upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
 the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
-`remote` puts them in `ledger/` under `--dest`, where the export goes too. A full queue refuses at once, so it asks again
-every minute for up to 12 hours. Only an explicit refusal before execution permits another submission.
+`remote` puts them in `ledger/` under `--dest`. The export and `returned/` stand side by side there, because rch refuses to
+return results to a folder that contains the source. A full queue refuses at once, so it asks again every minute for up
+to 12 hours. Only an explicit refusal before execution permits another submission.
 
 A run with `--only` is PARTIAL and is never a CI verdict.
 """
@@ -200,12 +201,14 @@ def passed_merge(ledger: pathlib.Path, rev: str) -> bool:
 
 def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pathlib.Path | None,
            pause: float = 60, patience: float = 12 * 3600) -> int:
-    results, ledger = dest / OUT, dest / "ledger"
-    if any(p.exists() or p.is_symlink() for p in (results, ledger)):
+    back, ledger = dest / "returned", dest / "ledger"
+    results = back / OUT
+    if any(p.exists() or p.is_symlink() for p in (back, ledger)):
         raise SystemExit("lane_job: the destination already contains lane output")
     tree = dest / f"franken_chemistry_lane_{rev[:7]}"
     rev = export(repo, tree, rev, site)
-    job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(dest), "--", "env",
+    back.mkdir()
+    job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
            "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
     env = clean_env(RCH_BUILD_SLOTS="2", RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
@@ -248,6 +251,9 @@ answers = (top / "plan").read_text().split()
 with open(top / "calls", "a") as f:
     print(json.dumps([os.getcwd(), sys.argv[1:]]), file=f)
 answer = answers[0]
+to = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1])
+if not to.is_dir() or pathlib.Path.cwd().is_relative_to(to.resolve()):
+    sys.exit(print("[RCH-E001] --result-dest overlaps source") or 1)
 if answer == "refuse":
     sys.exit(print("queue full, rchw-00000000-0000-0000-0000-000000000000") or 103)
 if answer == "unknown":
@@ -256,7 +262,7 @@ if answer == "failed":
     sys.exit(7)
 print("STARTED")
 rev = pathlib.Path("git-input/HEAD").read_text().strip()
-log = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1], "lane-out/ledger/ci", f"merge.{rev[:12]}.jsonl")
+log = pathlib.Path(to, "lane-out/ledger/ci", f"merge.{rev[:12]}.jsonl")
 if answer != "lost":
     log.parent.mkdir(parents=True)
     summary = {"stage": "ci/lane/merge", "outcome": "FAIL" if answer in ("fail", "bad") else "PASS",
@@ -360,7 +366,7 @@ def self_test() -> int:
             check("  and its history stays read-only", not ((tree / HISTORY).stat().st_mode & 0o222))
             check("  from the candidate's export", {pathlib.Path(where).resolve() for where, _ in asked} == {tree.resolve()}
                   and (tree / "a.txt").read_text() == "two\n" and all(revs[0] in words for _, words in asked))
-        for folder in (OUT, "ledger"):
+        for folder in ("returned", "ledger"):
             stale = top / f"old {folder}"
             (stale / folder).mkdir(parents=True)
             refuses(f"existing {folder} cannot supply the result",

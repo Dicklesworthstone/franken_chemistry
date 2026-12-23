@@ -245,23 +245,23 @@ fn build_j0_network_census_fixture() -> (String, Vec<CensusTarget>) {
     let targets = vec![
         CensusTarget::Audited {
             stage: "plateau_eligibility".to_owned(),
-            audit: dma_e,
+            audit: Box::new(dma_e),
         },
         CensusTarget::Audited {
             stage: "network".to_owned(),
-            audit: sol,
+            audit: Box::new(sol),
         },
         CensusTarget::Audited {
             stage: "network".to_owned(),
-            audit: nu_cond,
+            audit: Box::new(nu_cond),
         },
         CensusTarget::Audited {
             stage: "plateau_eligibility".to_owned(),
-            audit: nu_taut,
+            audit: Box::new(nu_taut),
         },
         CensusTarget::Audited {
             stage: "plateau_eligibility".to_owned(),
-            audit: prony,
+            audit: Box::new(prony),
         },
         CensusTarget::Unaudited {
             target_id: "j-b-01/unlisted/unaudited-candidate".to_owned(),

@@ -8,7 +8,7 @@
 //! commit), the rule-6 map (unsupported, unmapped and mismatched rows fail; the seed rows pass their floor), PD-450's
 //! five mismatched-certificate arms, and PD-253 (a JSON `true` in a flag field).
 //!
-//! What green does NOT prove: that any committed row is green (none is), that a receipt's outcomes were produced by
+//! What green does NOT prove: that any committed row is green, that a receipt's outcomes were produced by
 //! the run it names (BD-136), or the clauses `check-chem-claims` lists as fail-closed or not checked.
 
 mod chem_claims_support;
@@ -470,11 +470,9 @@ fn cli(claims: &std::path::Path) -> (Option<i32>, String) {
 #[test]
 fn cgr_01_planted_pd253_boolean_flag_is_refused() {
     let dir = scratch("pd253-planted");
-    let text = chem_claims_support::claims_text().replacen(
-        "\"live_default\": \"no\"",
-        "\"live_default\": true",
-        1,
-    );
+    let honest = chem_claims_support::claims_before_any_run();
+    let text = honest.replacen("\"live_default\": \"no\"", "\"live_default\": true", 1);
+    assert_ne!(text, honest);
     write(&dir, "fchem-claims.json", &text);
     let (code, out) = cli(&dir.join("fchem-claims.json"));
     arm(
@@ -488,15 +486,11 @@ fn cgr_01_planted_pd253_boolean_flag_is_refused() {
 
 #[test]
 fn cgr_01_honest_pd253_string_enums_pass() {
-    let (code, out) = cli(&root().join("fchem-claims.json"));
-    let reg: Result<Registry, _> = Registry::parse(&chem_claims_support::claims_text());
-    arm(
-        "pd253",
-        false,
-        code == Some(0) && reg.is_ok(),
-        "fchem-claims.json",
-        out,
-    );
+    let dir = scratch("pd253-honest");
+    let text = chem_claims_support::claims_before_any_run();
+    write(&dir, "fchem-claims.json", &text);
+    let (code, out) = cli(&dir.join("fchem-claims.json"));
+    arm("pd253", false, code == Some(0), &text, out);
 }
 
 #[test]

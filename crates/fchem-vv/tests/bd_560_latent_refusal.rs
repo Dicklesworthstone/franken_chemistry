@@ -146,7 +146,7 @@ fn bd_560_05_unit_fitted_parameter_latent_target_and_anchor_chain_refusals() {
     )
     .expect("LatentStateInference step");
 
-    assert!(admit_anchor_chain(&[acq.clone()]).is_ok());
+    assert!(admit_anchor_chain(std::slice::from_ref(&acq)).is_ok());
     let err_anchor = admit_anchor_chain(&[acq.clone(), latent_step])
         .expect_err("anchor chain with LatentStateInference step must refuse");
     assert_eq!(err_anchor.code, Some(CODE_MISSING_ANCHOR));

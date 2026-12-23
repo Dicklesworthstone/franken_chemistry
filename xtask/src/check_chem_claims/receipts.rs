@@ -29,6 +29,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::model::{
     ErRung, EvidenceKind, GateEvidence, GateState, ImplStatus, Registry, Row, RowKey,
@@ -60,7 +61,7 @@ pub fn group_of(role: &str) -> Option<&'static str> {
 }
 
 /// One gate's declared inputs: `(role, path)` with a directory path ending in `/`, plus environment constraints.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GateInputs {
     pub inputs: Vec<(String, String)>,
     pub env: BTreeMap<String, String>,
@@ -458,6 +459,9 @@ pub fn render_receipt(r: &Receipt) -> String {
     )
 }
 
+/// The digests of each declared input set at each tree, or why they could not be computed.
+type DigestMemo = BTreeMap<(PathBuf, GateInputs), Result<BTreeMap<String, String>, String>>;
+
 /// Where receipts and declared inputs are read from.
 #[derive(Debug, Clone, Default)]
 pub struct ReceiptEnv {
@@ -473,6 +477,23 @@ pub struct ReceiptEnv {
     pub kinds: BTreeMap<String, Option<String>>,
     /// `vvreg:` ids of the corpus manifest, for `vvreg` evidence.
     pub corpus: Option<BTreeSet<String>>,
+    /// Digests kept for a run that judges one fixed tree (`None`: read the inputs again for every receipt). Several
+    /// rows share a gate, and a gate can declare the whole workspace.
+    pub digest_memo: Option<Arc<Mutex<DigestMemo>>>,
+}
+
+impl ReceiptEnv {
+    /// The five digests of `decl` at this tree.
+    fn digests(&self, decl: &GateInputs) -> Result<BTreeMap<String, String>, String> {
+        let Some(memo) = &self.digest_memo else {
+            return compute_digests(&self.root, decl);
+        };
+        memo.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry((self.root.clone(), decl.clone()))
+            .or_insert_with(|| compute_digests(&self.root, decl))
+            .clone()
+    }
 }
 
 fn is_receipt_path(p: &str) -> bool {
@@ -676,7 +697,7 @@ pub fn verify(
             }
         }
     }
-    let digests_now = decl.map(|d| compute_digests(&env.root, d)).transpose();
+    let digests_now = decl.map(|d| env.digests(d)).transpose();
     let exact = rc.revision.is_some() && rc.revision == env.candidate_rev;
     if exact {
         if let Some(now) = digests_now? {

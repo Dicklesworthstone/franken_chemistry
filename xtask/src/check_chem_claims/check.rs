@@ -967,6 +967,7 @@ pub fn context(
             declarations,
             kinds: receipts::read_kinds(&gates),
             corpus: corpus.clone(),
+            digest_memo: Some(Default::default()),
         },
         corpus,
         crates,

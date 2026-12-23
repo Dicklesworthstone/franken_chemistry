@@ -260,7 +260,7 @@ fn bd059_01_reader_refuses_booleans_duplicates_unknown_values_and_prose_keys() {
         ("yes-accepted", one(&r0.replace("\"live_default\": \"no\"", "\"live_default\": \"yes\"")), None),
         ("pd-253-true-refused", one(&r0.replace("\"live_default\": \"no\"", "\"live_default\": true")), Some(|e| matches!(e, ReadError::BooleanFlag { .. }))),
         ("pd-253-false-refused", one(&r0.replace("\"live_default\": \"no\"", "\"live_default\": false")), Some(|e| matches!(e, ReadError::BooleanFlag { .. }))),
-        ("duplicate-key", one(&r0.replace("\"gate\": \"ungated\",", "\"gate\": \"ungated\",\n      \"gate\": \"green\",")), Some(|e| matches!(e, ReadError::Json(m) if m.contains("duplicate")))),
+        ("duplicate-key", one(&r0.replacen("\"rung\":", "\"gate\": \"ungated\",\n      \"rung\":", 1)), Some(|e| matches!(e, ReadError::Json(m) if m.contains("duplicate")))),
         ("unknown-value", one(&r0.replace("\"rung\": \"SR0\"", "\"rung\": \"SR9\"")), Some(|e| matches!(e, ReadError::Value { .. }))),
         ("unknown-field", one(&r0.replace("\"notes\":", "\"colour\": \"green\",\n      \"notes\":")), Some(|e| matches!(e, ReadError::Shape(_)))),
         ("missing-field", one(&r0.replace("      \"dur_rung\": null,\n", "")), Some(|e| matches!(e, ReadError::Shape(_)))),
@@ -270,6 +270,10 @@ fn bd059_01_reader_refuses_booleans_duplicates_unknown_values_and_prose_keys() {
         ("numeric-budget-string", one(&r0.replace("\"budget_row\": null", "\"budget_row\": {\"ram_gib\": \"16\", \"cores\": 8, \"wall_s\": 1, \"receipt\": \"r\"}")), Some(|e| matches!(e, ReadError::Shape(_)))),
     ];
     for (name, text, want) in &cases {
+        // A planted edit whose target text is gone plants nothing (the duplicate-key case did that once row 0 turned green).
+        if want.is_some() && *text == committed {
+            fail.push(format!("chem-claims/reader/{name}: the planted edit changed nothing"));
+        }
         let t = Instant::now();
         let got = Registry::parse(text);
         let ok = match (want, &got) {

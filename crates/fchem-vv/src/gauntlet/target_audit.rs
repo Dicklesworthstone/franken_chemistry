@@ -335,17 +335,17 @@ impl TargetAudit {
                 "attach the BD-555 DependenceGroupId before constructing TargetAudit",
             ));
         };
-        if let Some(parent_group) = derived_from_group {
-            if parent_group != dependence_group {
-                return Err(TargetAuditRefusal::structural(
-                    format!(
-                        "derived target `{target_id}` recorded in DependenceGroupId {} different from observed endpoint group {}",
-                        hex32(dependence_group.as_bytes()),
-                        hex32(parent_group.as_bytes())
-                    ),
-                    "record the source-derived target in the same DependenceGroupId as its observed endpoint",
-                ));
-            }
+        if let Some(parent_group) = derived_from_group
+            && parent_group != dependence_group
+        {
+            return Err(TargetAuditRefusal::structural(
+                format!(
+                    "derived target `{target_id}` recorded in DependenceGroupId {} different from observed endpoint group {}",
+                    hex32(dependence_group.as_bytes()),
+                    hex32(parent_group.as_bytes())
+                ),
+                "record the source-derived target in the same DependenceGroupId as its observed endpoint",
+            ));
         }
 
         // Enforce root <-> class consistency (§34.7, §36.8).
@@ -418,13 +418,12 @@ impl TargetAudit {
             equation,
             assumptions,
         } = &target_class
+            && (equation.trim().is_empty() || assumptions.is_empty())
         {
-            if equation.trim().is_empty() || assumptions.is_empty() {
-                return Err(TargetAuditRefusal::structural(
-                    "IndirectUnderModel requires a non-blank equation and at least one assumption",
-                    "state the derivation equation and model assumptions",
-                ));
-            }
+            return Err(TargetAuditRefusal::structural(
+                "IndirectUnderModel requires a non-blank equation and at least one assumption",
+                "state the derivation equation and model assumptions",
+            ));
         }
 
         let mut dedup_events: Vec<PhysicalMeasurementEventId> = events;
@@ -474,17 +473,17 @@ impl TargetAudit {
                     }
                     has_target = true;
                 }
-                AuditNodeRole::CalibrationOrNuisance { source } => {
-                    // Calibration/nuisance nodes carry UncertaintySourceId so a shared source is one node.
-                    if !seen_cal_sources.insert(source.clone()) {
-                        return Err(TargetAuditRefusal::structural(
-                            format!(
-                                "duplicate CalibrationOrNuisance node for UncertaintySourceId `{}`",
-                                source.as_str()
-                            ),
-                            "represent each shared UncertaintySourceId by one node in the graph",
-                        ));
-                    }
+                // Calibration/nuisance nodes carry UncertaintySourceId so a shared source is one node.
+                AuditNodeRole::CalibrationOrNuisance { source }
+                    if !seen_cal_sources.insert(source.clone()) =>
+                {
+                    return Err(TargetAuditRefusal::structural(
+                        format!(
+                            "duplicate CalibrationOrNuisance node for UncertaintySourceId `{}`",
+                            source.as_str()
+                        ),
+                        "represent each shared UncertaintySourceId by one node in the graph",
+                    ));
                 }
                 _ => {}
             }
@@ -1595,10 +1594,9 @@ pub fn enforce_class_monotonicity(
 
 /// Entry in a validation-target census (BD-560.08; G-DATA-99 fallback: unaudited targets uncounted).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CensusTarget {
-    Audited {
+pub enum CensusTarget {    Audited {
         stage: String,
-        audit: TargetAudit,
+        audit: Box<TargetAudit>,
     },
     Unaudited {
         target_id: String,

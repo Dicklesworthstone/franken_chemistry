@@ -6,8 +6,7 @@
 //! One §56.0 line per case (`bead` BD-059.04).
 //!
 //! What green does NOT prove: that a receipt was produced honestly by the run it describes (BD-136's activation run),
-//! that a declared input set is complete beyond the reads the run observed, or that any committed row is green (none
-//! is: no gate has run against the seed rows).
+//! that a declared input set is complete beyond the reads the run observed, or that any committed row is green.
 
 mod chem_claims_support;
 
@@ -275,6 +274,46 @@ fn rule_2_property_stored_gate_equals_derived_or_the_check_fails() {
     }
     log("bd059_04_property.jsonl", &lines);
     assert!(fail.is_empty(), "{}", fail.join("\n"));
+}
+
+/// A run that judges one tree reads each declared input set once. The kept digests answer for that tree and that
+/// input set only, and an environment without a memo sees every change.
+#[test]
+fn rule_2_kept_digests_answer_for_one_tree_and_one_input_set() {
+    let probe = green_row(None);
+    let mut env = workspace("r2-memo", std::slice::from_ref(&probe), REV_A);
+    let rc = receipt(&env, &probe, Some(REV_B));
+    let row = green_row(Some(&commit_receipt(&env, "memo", &rc)));
+    let fresh = |env: &receipts::ReceiptEnv| {
+        receipts::verify(env, &row.key, GATE, &row.gate_evidence[GATE]).map(|v| v.0)
+    };
+    env.digest_memo = Some(Default::default());
+    assert_eq!(fresh(&env), Ok(Freshness::DigestReuse));
+
+    let other = workspace("r2-memo-other", std::slice::from_ref(&probe), REV_A);
+    commit_receipt(&other, "memo", &rc);
+    for root in [&env.root, &other.root] {
+        write(
+            root,
+            "src/lib.rs",
+            "pub fn evaluate(x: f64) -> f64 { x * 3.0 }\n",
+        );
+    }
+    // The same run keeps the digests it read.
+    assert_eq!(fresh(&env), Ok(Freshness::DigestReuse));
+    let stale = |env: &receipts::ReceiptEnv| {
+        fresh(env).is_err_and(|e| e.contains("dependency digest changed"))
+    };
+    let mut moved = env.clone();
+    moved.root = other.root.clone();
+    assert!(stale(&moved), "a memo answered for another tree");
+    // The same paths under another role: every read stays covered, and only the digests can tell the sets apart.
+    let mut regrouped = env.clone();
+    let decl = regrouped.declarations.get_mut(GATE).expect("declared");
+    decl.inputs[1].0 = "scope".into();
+    assert!(stale(&regrouped), "a memo answered for another input set");
+    env.digest_memo = None;
+    assert!(stale(&env), "a check without a memo missed a change");
 }
 
 #[test]

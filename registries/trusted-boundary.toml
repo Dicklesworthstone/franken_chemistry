@@ -27,6 +27,9 @@ allowed = [
     # BD-603.04: `bun install --frozen-lockfile --ignore-scripts` gives the exported website the packages its lockfile
     # pins, which `web-gates` runs with.
     "bun",
+    # BD-603.06: `python3 -I docs/delivery/records/lane_job.py remote` runs the merge lane as one rch job for
+    # `dsr-qualify --on-worker`. The merge lane's `web-gates` step also runs `planning/tools/check_web_gates.py`.
+    "python3",
 ]
 
 # Chemistry / oracle binaries forbidden outside `tests/oracles/` (G-SUB-11).

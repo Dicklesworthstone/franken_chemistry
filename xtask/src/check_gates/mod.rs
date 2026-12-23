@@ -72,7 +72,8 @@ const USAGE: &str = "Usage: cargo xtask check-gates [--workspace-root PATH] [--t
   --workspace-root PATH       workspace root (default: repo root)\n\
   --target-rev SHA40          40-hex candidate commit required for non-stale gate_evidence\n\
   --branch single-isa|dual-isa  ISA branch for G-VV-CG5-02 cross-ISA arm (default: single-isa)\n\
-  --strict-m0                 fail closed unless all 29 M0 gates and G-RUNG-01 are CriterionMet (needs --target-rev)\n\
+  --strict-m0                 fail closed unless all 29 M0 gates and G-RUNG-01 are CriterionMet (needs --target-rev\n\
+                              and, unless --require-exact-commit is given, the Git history)\n\
   --require-exact-commit      disable fchem-exec-input-v1 digest reuse (milestone snapshots)\n\
   --receipt-store PATH        content-addressed store for ledger:b3:<hex> receipt refs\n\
   --dump-exec-inputs          emit canonical fchem-exec-input-v1 five-digest JSON for all declared gates\n\
@@ -1283,6 +1284,16 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         let _ = writeln!(
             stderr,
             "error: check-gates: --strict-m0 requires --target-rev, the commit the records must hold for\n{USAGE}"
+        );
+        return 2;
+    }
+    if opts.strict_m0 && !reuse.require_exact_commit && !crate::dsr::has_history(&root) {
+        // Reuse takes only records from before the named commit, and without Git nothing shows which those are.
+        let _ = writeln!(
+            stderr,
+            "error: check-gates: --strict-m0 needs the Git history of {}: run it in the checkout, or name the history of \
+             an export with GIT_DIR and GIT_WORK_TREE",
+            root.display()
         );
         return 2;
     }

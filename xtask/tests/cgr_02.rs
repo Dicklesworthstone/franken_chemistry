@@ -12,7 +12,7 @@ mod chem_claims_support;
 use std::process::Command;
 use std::time::Instant;
 
-use chem_claims_support::{d, line, log, root, scratch, write};
+use chem_claims_support::{claims_before_any_run, d, line, log, root, scratch, write};
 use xtask::check_chem_claims::manifest::KITCHEN_HEADER;
 
 fn manifest(oracle_public: usize, holdout: usize) -> String {
@@ -33,9 +33,12 @@ fn manifest(oracle_public: usize, holdout: usize) -> String {
 fn run(name: &str, text: &str) -> (Option<i32>, String) {
     let dir = scratch(name);
     write(&dir, "chem-v1.tsv", text);
+    write(&dir, "fchem-claims.json", &claims_before_any_run());
     let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .current_dir(root())
-        .args(["check-chem-claims", "--no-base", "--corpus"])
+        .args(["check-chem-claims", "--no-base", "--claims"])
+        .arg(dir.join("fchem-claims.json"))
+        .arg("--corpus")
         .arg(dir.join("chem-v1.tsv"))
         .output()
         .expect("run xtask");

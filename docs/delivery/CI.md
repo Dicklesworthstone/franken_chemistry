@@ -100,7 +100,8 @@ What a run does, in order (`xtask/src/ci/`):
    The merge lane passes that revision to `check-gates --target-rev` in the selected workspace. A missing or
    malformed revision fails the check. The report shows historical and matching counts separately. The comparison
    preserves structural failures, including a bundle claiming PASS with stale components. It cannot authenticate
-   a source export. Use `check-gates --target-rev "$FCHEM_GIT_REV" --strict-m0` for the separate M0 requirement.
+   a source export. Use `check-gates --target-rev "$FCHEM_GIT_REV" --strict-m0` for the separate M0 requirement. It
+   reads the Git history: run it in the checkout, or in an export whose history `GIT_DIR` and `GIT_WORK_TREE` name.
 5. On the merge lane, every journey whose `data/journeys/INDEX.toml` cadence is `EveryMerge`, once per declared profile,
    through `cargo xtask journey run` (BD-068.01, below).
 6. The arm suites: one `cargo test -j 1 --locked -p <package> --test …` per package over the registered arms. A check
@@ -307,10 +308,19 @@ Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Ru
      tools:
        franken_chemistry:
          required_checks:
-           - test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)" && cargo xtask dsr-qualify "$(git rev-parse HEAD)" --repo . --base "${FCHEM_MERGE_BASE:?}" --site "${FCHEM_SITE:?}" --out-dir "$DSR_QUALITY_RUN_DIR"
+           - test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)" && "${FCHEM_XTASK:?}" dsr-qualify "$(git rev-parse HEAD)" --repo . --base "${FCHEM_MERGE_BASE:?}" --site "${FCHEM_SITE:?}" --on-worker --out-dir "$DSR_QUALITY_RUN_DIR"
      ```
 
-     With those two variables and `TMPDIR` set, `DSR_REPOS_FILE=<that file> DSR_QUALITY_LOG_DIR=<outside the repository> dsr quality --tool franken_chemistry --work-dir .` leaves `receipt.json` beside `qualification.json`. Step 3 then also takes `--dsr-receipt <run>/receipt.json`.
+     Set `FCHEM_XTASK` to the `xtask` binary a Mac worker built from `<old>` and use it for step 3 too.
+     `--on-worker` submits the merge lane as a single remote job. The runner waits up to 12 hours for admission.
+     It retries only after an explicit refusal before execution and confirmation that any named job has ended.
+     An unknown outcome stops the run. The receipt records that no read trace was taken.
+
+     The worker must return a fresh `ledger/ci/merge.<rev12>.jsonl`. The last line must report a full
+     `ci/lane/merge` pass for the exact candidate, with no failed or unavailable checks. A partial run can
+     report `PASS` for its selected checks and still cannot qualify a merge.
+
+     With those three variables and `TMPDIR` set, `DSR_REPOS_FILE=<that file> DSR_QUALITY_LOG_DIR=<outside the repository> dsr quality --tool franken_chemistry --work-dir . --check-timeout 50400` (by default DSR stops a check after an hour) leaves `receipt.json` beside `qualification.json`. Step 3 then also takes `--dsr-receipt <run>/receipt.json`.
   2. File both receipts, but not the logs or DSR's config copy, in a commit `<new>` on top of it that touches only `docs/delivery/dsr/`, built with a separate index (`GIT_INDEX_FILE`, `git write-tree`, `git commit-tree`) so that `main` does not move yet. A commit that changes anything else has another input digest and is refused as `dsr/stale-receipt`.
   3. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
   4. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.

@@ -23,7 +23,7 @@ use super::{
 
 static QUALIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
-const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
+const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--on-worker] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
 
 /// The system calls that name a file to read, inspect or execute. `?` lets strace skip one its kernel lacks.
 const TRACED_CALLS: &str = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx";
@@ -311,10 +311,15 @@ fn trace_is_complete(trace_text: &str) -> bool {
     ended && running.is_empty()
 }
 
+/// Whether a call failed without reading anything: the path is missing (`ENOENT`, `ENOTDIR`), or the caller may not enter
+/// it (`EACCES`). A program search tries every `PATH` directory, and a worker's `PATH` can name one that the build user
+/// cannot enter, such as root's `~/.cargo/bin`: each probe there is refused, opens nothing and runs nothing.
 fn is_benign_missing_probe(body: &str) -> bool {
     if let Some((_, rc)) = body.rsplit_once(" = ") {
         let rc = rc.trim();
-        return rc.starts_with("-1 ENOENT") || rc.starts_with("-1 ENOTDIR");
+        return rc.starts_with("-1 ENOENT")
+            || rc.starts_with("-1 ENOTDIR")
+            || rc.starts_with("-1 EACCES");
     }
     false
 }
@@ -338,7 +343,7 @@ fn extract_returned_fd_path(body: &str) -> Option<PathBuf> {
 
 /// Parse observed filesystem read paths from `strace -f -y` output (resolving `AT_FDCWD`,
 /// `strace -y` `<dirfd>` annotations, `chdir`/`fchdir` per-PID working directories, symlinks,
-/// and `..` traversals). Benign `-1 ENOENT`/`ENOTDIR` negative probes are ignored.
+/// and `..` traversals). Failed probes that read nothing (`-1 ENOENT`, `ENOTDIR`, `EACCES`) are ignored.
 #[must_use]
 pub fn parse_strace_read_paths(trace_text: &str, default_cwd: &Path) -> Vec<PathBuf> {
     traced_paths(trace_text, default_cwd)
@@ -1421,6 +1426,44 @@ struct LaneInputs {
     base: String,
     /// The candidate's built website, which `web-gates` checks.
     site: Option<PathBuf>,
+    /// Send the lane to an rch worker instead of starting it here.
+    on_worker: bool,
+}
+
+/// The one policy command that `lane_job.py` runs on a worker.
+const MERGE_LANE: &str = "cargo xtask ci --lane merge";
+
+/// Run the merge lane as one rch job. A worker holds neither this repository's history nor `fresh_out_dir`, so the
+/// candidate's own `lane_job.py` sends an export that carries the history and the site, and brings the lane's log back
+/// to `fresh_out_dir/ledger`.
+fn run_lane_on_worker(
+    lane: &LaneInputs,
+    export_dir: &Path,
+    fresh_out_dir: &Path,
+) -> Result<RunnerOutcome, DsrError> {
+    let mut job = Command::new("python3");
+    job.arg("-I")
+        .arg(export_dir.join("docs/delivery/records/lane_job.py"))
+        .args(["remote", &lane.candidate, "--base", &lane.base, "--repo"])
+        .arg(&lane.repo_root)
+        .arg("--dest")
+        .arg(fresh_out_dir);
+    if let Some(site) = &lane.site {
+        job.arg("--site").arg(site);
+    }
+    let out = job
+        .output()
+        .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn python3: {e}")))?;
+    Ok(RunnerOutcome {
+        exit_code: out.status.code().unwrap_or(1),
+        stdout: out.stdout,
+        stderr: out.stderr,
+        containment_evidence: ContainmentEvidence::CleanExportUnobserved {
+            host_os: std::env::consts::OS.to_owned(),
+            reason: "the lane ran on an rch worker without a read trace; not eligible for G-SUB-103 hard-containment credit"
+                .to_owned(),
+        },
+    })
 }
 
 /// Default production runner executing `cargo xtask ci --lane merge` inside the clean export.
@@ -1502,6 +1545,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let mut repo_arg: Option<PathBuf> = None;
     let mut base_arg: Option<String> = None;
     let mut site: Option<PathBuf> = None;
+    let mut on_worker = false;
     let mut policy_arg: Option<PathBuf> = None;
     let mut out_dir_arg: Option<PathBuf> = None;
     let mut authority_arg: Option<String> = None;
@@ -1521,6 +1565,10 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
             "--check-only" => {
                 check_only = true;
+                i += 1;
+            }
+            "--on-worker" => {
+                on_worker = true;
                 i += 1;
             }
             "--repo" => repo_arg = next_path(args, &mut i, "--repo")?,
@@ -1555,6 +1603,12 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             authority_arg.unwrap_or_else(|| "fchem-installed-authority-v1".to_owned()),
         ),
     };
+    if on_worker && policy.commands != [MERGE_LANE] {
+        return Err(format!(
+            "`--on-worker` runs only `{MERGE_LANE}`, and the policy lists {:?}\n\n{DSR_QUALIFY_USE}",
+            policy.commands
+        ));
+    }
     let base_commit = match base_arg {
         Some(b) => b,
         None => git_cmd(&repo_root)
@@ -1628,6 +1682,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         candidate: candidate_commit.clone(),
         base: base_commit.clone(),
         site: site.clone(),
+        on_worker,
     };
     let cfg = QualifyConfig {
         repo_root,
@@ -1641,7 +1696,11 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         strong_attestation: None,
     };
     let run = |export: &Path, out: &Path, command: &str| {
-        run_default_cargo_ci(&lane, export, out, command)
+        if lane.on_worker {
+            run_lane_on_worker(&lane, export, out)
+        } else {
+            run_default_cargo_ci(&lane, export, out, command)
+        }
     };
     match qualify_with_site(&cfg, site.as_deref(), run) {
         Ok((receipt, path)) => {

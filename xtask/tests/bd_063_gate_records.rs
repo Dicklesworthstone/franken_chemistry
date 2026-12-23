@@ -50,6 +50,36 @@ fn scratch_ws(label: &str) -> PathBuf {
     scratch_ws_opt(label, true)
 }
 
+/// The frozen wedge-1 keys whose row says `"gate": "green"`, counted from the two JSON files without the tally's code.
+fn green_wedge_1_rows(claims: &str) -> usize {
+    use xtask::check_chem_claims::wedge_manifest::WEDGE_1_MANIFEST_PATH;
+    use xtask::json::{JsonValue, parse_json_strict};
+    let manifest = std::fs::read_to_string(repo_root().join(WEDGE_1_MANIFEST_PATH)).unwrap();
+    let (claims, manifest) = (
+        parse_json_strict(claims).unwrap(),
+        parse_json_strict(&manifest).unwrap(),
+    );
+    let field = |value: &JsonValue, name: &str| value.as_object().unwrap()[name].clone();
+    let text = |row: &JsonValue, name: &str| field(row, name).as_str().unwrap().to_owned();
+    let green: Vec<String> = field(&claims, "rows")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| text(row, "gate") == "green")
+        .map(|row| {
+            ["subject_family", "numerical_image", "qoi"]
+                .map(|part| text(row, part))
+                .join("/")
+        })
+        .collect();
+    field(&manifest, "claim_keys")
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|key| green.contains(key))
+        .count()
+}
+
 fn full_m0_claims_json(m0_ids: &[String], rev: &str, cg5_02_cross: &str, bundle_out: &str) -> String {
     let dig = format!("b3:{}", "a".repeat(64));
     let mut entries = Vec::new();
@@ -90,7 +120,11 @@ fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
     assert_eq!(rep.g_rung_01, GateDisposition::CriterionMet);
 
     // Emit §56.0 non-journey JSON lines: 1 (BD-063.01) + 1 (BD-063.05) + 45 (BD-063.06) + 1 (BD-063.08) = 48 lines.
-    assert_eq!(rep.wedge_1_tally, Some((0, 7)));
+    let claims_raw = std::fs::read_to_string(repo_root().join(CLAIMS_PATH)).unwrap();
+    assert_eq!(
+        rep.wedge_1_tally,
+        Some((green_wedge_1_rows(&claims_raw), 7))
+    );
     let lines = rep.log_lines(started).expect("log_lines");
     assert_eq!(lines.len(), 48);
     assert!(lines[0].contains("\"bead\":\"BD-063.01\"") && lines[0].contains("\"outcome\":\"PASS\""));
@@ -210,9 +244,28 @@ fn bd_063_strict_mode_needs_a_revision() {
         assert_eq!((code, out.as_str()), (2, ""), "{args:?}");
         assert!(err.contains("--strict-m0 requires --target-rev"), "{err}");
     }
+    // Refused either way: Git does not know the commit, or this tree has no Git to ask.
     let zeros = "0".repeat(40);
-    let (code, out, _) = run(&["--strict-m0", "--target-rev", &zeros]);
-    assert_eq!(code, 1, "{out}");
+    let (code, out, err) = run(&["--strict-m0", "--target-rev", &zeros]);
+    assert!(
+        code == 1 || (code == 2 && err.contains("needs the Git history")),
+        "{code}: {out}{err}"
+    );
+    // Without history nothing shows that a record comes from before the named commit.
+    let bare = scratch_ws("no_history");
+    let strict = [
+        "--workspace-root",
+        bare.to_str().unwrap(),
+        "--strict-m0",
+        "--target-rev",
+        &zeros,
+    ];
+    let (code, out, err) = run(&strict);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("needs the Git history"), "{err}");
+    // Exact-commit mode reuses nothing, so it needs no history. No record names this commit.
+    let (code, out, err) = run(&[&strict[..], &["--require-exact-commit"]].concat());
+    assert_eq!(code, 1, "{out}{err}");
     let (code, out, _) = run(&[]);
     assert_eq!(code, 0, "{out}");
     assert!(out.starts_with("gate records are historical"), "{out}");
@@ -504,16 +557,28 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     let claims_raw = std::fs::read_to_string(root.join(CLAIMS_PATH)).unwrap();
     let reg = Registry::parse(&claims_raw).unwrap();
 
-    // 1. Committed frozen manifest passes integrity and honestly reports 0/7 green (KILL-VV-01 fired).
+    // 1. The committed frozen manifest passes integrity, and its tally follows the registry's rows.
     let committed_raw = std::fs::read_to_string(root.join(WEDGE_1_MANIFEST_PATH)).unwrap();
     let live_tally = tally_manifest(&reg, &committed_raw).expect("committed wedge manifest valid");
     assert_eq!(live_tally.kill_vv_01.denominator, 7);
-    assert_eq!(live_tally.kill_vv_01.green_count, 0);
-    assert!(live_tally.kill_vv_01.fired);
-    assert_eq!(live_tally.kill_vv_01.test_disposition, "CriterionNotMet");
-    assert_eq!(live_tally.kill_vv_01.scientific_conclusion, "Inconclusive");
-    assert_eq!(live_tally.kill_vv_01.portfolio_action, "Shelve");
-    assert!(live_tally.kill_vv_01.reentry_criterion.is_some());
+    let live_green = green_wedge_1_rows(&claims_raw);
+    assert_eq!(live_tally.kill_vv_01.green_count, live_green);
+    assert_eq!(
+        live_tally.kill_vv_01.fired,
+        live_green < 4,
+        "4 of 7 is the first count at or over one half"
+    );
+    let mut ungated = reg.clone();
+    for row in &mut ungated.rows {
+        row.gate = GateState::Ungated;
+    }
+    let none = tally_manifest(&ungated, &committed_raw).unwrap().kill_vv_01;
+    assert_eq!((none.green_count, none.denominator), (0, 7));
+    assert!(none.fired);
+    assert_eq!(none.test_disposition, "CriterionNotMet");
+    assert_eq!(none.scientific_conclusion, "Inconclusive");
+    assert_eq!(none.portfolio_action, "Shelve");
+    assert!(none.reentry_criterion.is_some());
 
     // 2. Reproduce the original freeze from 0e423b441d858d523287a32b2accc476eb91f647:fchem-claims.json.
     // The manifest authenticates these exact bytes. The live registry has since acquired new rows.
@@ -544,9 +609,7 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
         row.gate = GateState::Green;
     }
     let unchanged = tally_manifest(&expanded, &committed_raw).unwrap();
-    assert_eq!(unchanged.kill_vv_01.green_count, 0);
-    assert_eq!(unchanged.kill_vv_01.denominator, 7);
-    assert!(unchanged.kill_vv_01.fired);
+    assert_eq!(unchanged.kill_vv_01, live_tally.kill_vv_01);
 
     // 3. Planted refusals: empty key set, absent key, duplicate key, bad date, tampered digest/denom.
     assert!(freeze_manifest(&reg, &claims_raw, &[], "2026-12-05").is_err());
@@ -604,13 +667,14 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     assert!(t4.kill_vv_01.reentry_criterion.is_none());
 
     let (m2, _) = freeze_manifest(&reg_mod, &claims_raw, &keys[0..2], "2026-12-05").unwrap();
-    let mut reg_half = reg.clone();
+    // Only keys[0] is green. Start from no green rows: the live registry may already have some of these keys green.
+    let mut reg_half = ungated.clone();
     reg_half.rows.iter_mut().find(|r| r.key.to_string() == keys[0]).unwrap().gate = GateState::Green;
     assert!(!tally_manifest(&reg_half, &m2).unwrap().kill_vv_01.fired, "1/2 == 50% passes");
     let (m3, _) = freeze_manifest(&reg_mod, &claims_raw, &keys[0..3], "2026-12-05").unwrap();
     assert!(tally_manifest(&reg_half, &m3).unwrap().kill_vv_01.fired, "1/3 < 50% fires");
 
-    // 6. CLI enforces --enforce-kill-vv-01 (exit 1 on 0/7) and refuses mutating frozen file.
+    // 6. CLI enforces --enforce-kill-vv-01 (exit 1 below one half) and refuses mutating frozen file.
     let mut out = Vec::new();
     let mut err = Vec::new();
     let c_enf = xtask::check_chem_claims::check::run_cli(
@@ -628,7 +692,7 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
         &mut err,
     )
     .unwrap();
-    assert_eq!(c_enf, 1);
+    assert!(c_enf == 1 || !live_tally.kill_vv_01.fired, "{c_enf}");
 
     // Forged "gate": "green" on 3/5 rows WITHOUT live receipts MUST still fail --enforce-kill-vv-01!
     let ws_forged = scratch_ws("forged_green_kill_vv_01");

@@ -128,6 +128,24 @@ fn write_dsr_run_artifacts(
     (p, DsrAggregateReceipt::from_json(&text).unwrap())
 }
 
+/// Write the record that makes `git worktree list` report a second checkout at `head`, and return
+/// its folder. Nothing is checked out: the folder it names does not exist.
+fn record_linked_checkout(git_dir: &Path, head: &str) -> PathBuf {
+    let records = git_dir.join("worktrees");
+    let one = records.join("linked");
+    std::fs::create_dir_all(&one).unwrap();
+    for (name, text) in [
+        ("HEAD", head),
+        ("commondir", "../.."),
+        ("gitdir", "/example/linked/.git"),
+    ] {
+        std::fs::write(one.join(name), format!("{text}\n")).unwrap();
+    }
+    let listed = git_in(git_dir, &["worktree", "list", "--porcelain"]);
+    assert!(listed.contains("worktree /example/linked\n"), "{listed}");
+    records
+}
+
 fn ok_runner(_export: &Path, _out: &Path, _cmd: &str) -> Result<RunnerOutcome, xtask::dsr::DsrError> {
     Ok(RunnerOutcome {
         exit_code: 0,
@@ -878,6 +896,13 @@ fn g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms() {
             "dsr/branch-checked-out"
         );
     }
+    // The whole path refuses too, on a listing that Git makes from a recorded checkout.
+    let record = record_linked_checkout(&bare, "ref: refs/heads/main");
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/branch-checked-out"
+    );
+    std::fs::rename(&record, scratch.path().join("record_of_bare")).unwrap();
     assert_eq!(git_in(&bare, &["rev-parse", "refs/heads/main"]), base);
 
     // Planted (7): Tracked `.github/workflows/ci.yml` in candidate refuses (AR04).
@@ -1158,6 +1183,34 @@ fn bd_603_14_strace_parser_symlinks_relative_openat_and_allowlist() {
         let path = path.to_string_lossy().into_owned();
         let trace = format!("{lookups}5001 {}\n", call.replace("PATH", &path));
         assert_eq!(verdict(&trace).undeclared_paths(), [path], "{trace}");
+    }
+
+    // A program search tries every `PATH` directory. In one the build user may not enter, each probe is refused with
+    // EACCES: nothing is opened or run, so it is no read (BD-603.04: a worker's PATH named root's ~/.cargo/bin and
+    // ~/.local/bin, and the honest lane failed on eight such probes). The same file opened or run is a read.
+    let tool = outside_dir.join("bin/git");
+    let tool_text = tool.to_string_lossy().into_owned();
+    let refused = format!(
+        "{lookups}6001 execve(\"{tool_text}\", [\"git\", \"rev-parse\"], 0x7ffd /* 12 vars */) = -1 EACCES (Permission denied)\n\
+         6001 newfstatat(AT_FDCWD, \"{tool_text}\", 0x7ffd, 0) = -1 EACCES (Permission denied)\n\
+         6001 openat(AT_FDCWD, \"{tool_text}\", O_RDONLY|O_CLOEXEC) = -1 EACCES (Permission denied)\n"
+    );
+    assert!(
+        verdict(&refused).is_os_verified(),
+        "{:?}",
+        verdict(&refused)
+    );
+    let tool_read = resolve_path(&tool).to_string_lossy().into_owned();
+    for granted in [
+        format!("6001 execve(\"{tool_text}\", [\"git\"], 0x7ffd /* 12 vars */) = 0\n"),
+        format!("6001 openat(AT_FDCWD, \"{tool_text}\", O_RDONLY|O_CLOEXEC) = 3\n"),
+    ] {
+        let trace = format!("{lookups}{granted}");
+        assert_eq!(
+            verdict(&trace).undeclared_paths(),
+            std::slice::from_ref(&tool_read),
+            "{trace}"
+        );
     }
 
     // 5. Receipt verification rejects mismatched bool/evidence and refuses CleanExportUnobserved
@@ -1562,6 +1615,13 @@ fn bd_603_14_direct_main_mirror_cas_honest_and_planted_rejections() {
         check_direct_worktree_list(&target, "").unwrap_err().rule,
         "dsr/worktrees-forbidden"
     );
+    let record = record_linked_checkout(&target.join(".git"), &base);
+    assert_eq!(
+        integrate_candidate(&base_cfg).unwrap_err().rule,
+        "dsr/worktrees-forbidden"
+    );
+    std::fs::rename(&record, scratch.path().join("record_of_direct")).unwrap();
+    assert_eq!(git_in(&target, &["rev-parse", "refs/heads/main"]), base);
 
     // Planted (5): Stale expected_base (competing commit advanced main+master) refuses cleanly!
     let mut cfg_stale = base_cfg.clone();
@@ -2242,6 +2302,99 @@ fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_pro
     println!(
         "BD-603.04 real runner: {:.1} s",
         started.elapsed().as_secs_f64()
+    );
+}
+
+/// Stands in for the candidate's `lane_job.py` below: it logs what it was asked and fails without a site.
+const JOB_STAND_IN: &str = r#"
+import json, pathlib, sys
+asked = sys.argv[1:]
+log = pathlib.Path(asked[asked.index("--dest") + 1], "ledger/ci/merge.jsonl")
+log.parent.mkdir(parents=True)
+log.write_text(json.dumps(asked))
+sys.exit("--site" not in asked)
+"#;
+
+/// BD-603.06: the shim never builds on the owner's Mac, so the lane that DSR hosts there runs as a worker job. The
+/// receipt takes the job's exit status and log, and claims no read trace.
+#[test]
+fn bd_603_06_a_worker_lane_decides_the_receipt_and_earns_no_containment_credit() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let scratch = Scratch::new("on_worker");
+    let (_bare, work, base) = make_authority_and_work(scratch.path());
+    let job = work.join("docs/delivery/records/lane_job.py");
+    std::fs::create_dir_all(job.parent().unwrap()).unwrap();
+    std::fs::write(&job, JOB_STAND_IN).unwrap();
+    git_in(&work, &["add", "."]);
+    git_in(&work, &["commit", "-q", "-m", "tip"]);
+    let tip = git_in(&work, &["rev-parse", "HEAD"]);
+    let site = scratch.path().join("site");
+    std::fs::create_dir(&site).unwrap();
+    std::fs::write(site.join("index.html"), "<main></main>\n").unwrap();
+    let (repo, site) = (work.to_str().unwrap(), site.to_str().unwrap());
+
+    let qualify = |run: &str, more: &[&str]| {
+        let dir = scratch.path().join(run);
+        let mut args = vec![
+            "dsr-qualify",
+            &tip,
+            "--repo",
+            repo,
+            "--base",
+            &base,
+            "--on-worker",
+            "--out-dir",
+        ];
+        args.push(dir.to_str().unwrap());
+        args.extend(more);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = xtask::run_cli(args, &mut out, &mut err);
+        (
+            code,
+            dir,
+            String::from_utf8_lossy(&[out, err].concat()).into_owned(),
+        )
+    };
+    for (run, more, passes) in [
+        ("with_site", &["--site", site][..], true),
+        ("without", &[], false),
+    ] {
+        let (code, dir, said) = qualify(run, more);
+        assert_eq!(code, i32::from(!passes), "{run}: {said}");
+        let receipt = std::fs::read_to_string(dir.join("qualification.json")).unwrap();
+        let receipt = QualificationReceipt::from_json(&receipt).unwrap();
+        assert_eq!(
+            (receipt.qualified, receipt.commands[0].exit_code),
+            (passes, code),
+            "{run}"
+        );
+        assert!(
+            !receipt.containment_evidence.is_os_verified(),
+            "{run}: {receipt:?}"
+        );
+        let asked = std::fs::read_to_string(dir.join("ledger/ci/merge.jsonl"))
+            .expect("the lane's log was not kept");
+        for word in ["remote", &tip, "--base", &base, "--repo", repo]
+            .iter()
+            .chain(more)
+        {
+            assert!(
+                asked.contains(&format!("\"{word}\"")),
+                "{run}: no {word} in {asked}"
+            );
+        }
+    }
+
+    let mut policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+    policy.commands.push("cargo test --locked".to_owned());
+    let file = scratch.path().join("policy.toml");
+    std::fs::write(&file, policy.to_canonical_toml()).unwrap();
+    let (code, dir, said) = qualify("two_commands", &["--policy", file.to_str().unwrap()]);
+    assert!(
+        code == 2 && said.contains("cargo test --locked") && !dir.exists(),
+        "{code}: {said}"
     );
 }
 

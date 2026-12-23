@@ -286,7 +286,7 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
     let sources = vec![
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/bad.rs".into(),
-            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); let _ = Command::new(r#\"rdkit-cli\"#); }\n#[ link(name = \"foo\") ] extern \"C-unwind\" { fn g(); }\nextern\"C\" fn tight() {}\nextern { fn bare_c_block(); }\nextern \"system-unwind\" fn sys() {}".into(),
+            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"perl\"); let _ = Command::new(r#\"rdkit-cli\"#); }\n#[ link(name = \"foo\") ] extern \"C-unwind\" { fn g(); }\nextern\"C\" fn tight() {}\nextern { fn bare_c_block(); }\nextern \"system-unwind\" fn sys() {}".into(),
         },
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/clean_literals.rs".into(),
@@ -372,6 +372,13 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
             .iter()
             .any(|f| { f.rule == Rule::UndeclaredExternalTool && f.detail.contains("rdkit-cli") }),
         "raw-string Command::new(r#\"rdkit-cli\"#) must be detected: {:?}",
+        v.findings
+    );
+    assert!(
+        v.findings
+            .iter()
+            .any(|f| { f.rule == Rule::UndeclaredExternalTool && f.detail.contains("`perl`") }),
+        "plain-string Command::new(\"perl\") must be detected: {:?}",
         v.findings
     );
     assert!(
