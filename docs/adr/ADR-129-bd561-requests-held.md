@@ -25,11 +25,16 @@ three `QUEUED` with an empty `sent_on`. No agent sends them.
 
 - Uses that need the authors' raw data stay refused, as they already are. A held request is not evidence about any
   lead.
+- The expected loss is small. FW-78.06's [VOI.md](../delivery/FW-78/VOI.md) (Estimated, under assumed priors and
+  measurement errors) puts the expected value of the requested data at 3.5% of the J-A cooling-foam stake for
+  Serrano, 0.33% for Vevere, and 5.2% of the J-B network-gate stake for Palle.
+- FW-78.07 and FW-78.10, which score author replies as they arrive, are deferred with BD-561.05.
 - M0 does not wait on replies that might not come in the months 1–2 window.
 - Revocable by the owner at any time. Sending a letter needs no new ADR, only the log entry.
 
 ## Sequencing
 
 The `owner_disposition` rows and the G-DATA-95 evidence note in `docs/delivery/BD-561/gate_evidence.json` land after
-the M0-candidate refresh, because `data/` and gate inputs are held until it lands. BD-561.08 then runs its close-out
-with `--verify-sent`.
+the M0-candidate refresh, because `data/` and gate inputs are held until it lands. `data/chemreg/SEAL` covers
+`requests.toml`, so that edit re-seals it. BD-561.08 then runs its close-out with `--verify-sent`. Today that check
+accepts any identifier shaped like an ADR, so fc-bd-001-f7i4b makes it require the recorded one.
