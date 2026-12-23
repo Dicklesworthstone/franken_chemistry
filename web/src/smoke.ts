@@ -128,7 +128,7 @@ try {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const ids = await page.locator("[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 13);
+  assert.equal(ids.length, 16);
   for (const id of ids) {
     await page.evaluate((x) => document.getElementById(x)!.scrollIntoView({ block: "center", behavior: "instant" }), id);
     await page.locator(`#${id}[data-ready]`).waitFor({ timeout: 20_000 }).catch(() => {
