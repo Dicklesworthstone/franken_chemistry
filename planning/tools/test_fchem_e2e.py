@@ -88,7 +88,7 @@ print(rev, runner.log_path(root, rev).name)
 
     def test_each_omitted_or_reordered_command_is_caught(self):
         counts = e2e.coverage(self.cases, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 12, 6))
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 16, 6))
         self.assertGreaterEqual(counts["verb"], 28)
         for group, size in counts.items():
             locs = [i for i, c in enumerate(self.cases) if c.group == group]
