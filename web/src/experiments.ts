@@ -1,5 +1,8 @@
 /** What changes if we take different measurements? Only public, checksummed simulations enter here. */
 import { blob } from "./layout";
+import { batchTools } from "./batch";
+import { CATALOG_PATH } from "./catalog";
+import { SCAN_PATH } from "./scan-model";
 import { FOAM_PATH } from "./foam-decision";
 import { icon, title } from "./parts";
 import { escape } from "./html";
@@ -474,6 +477,9 @@ export function experiments(data: Data) {
       <nav aria-label="Experiment topics" data-pagefind-ignore>
         <a href="#foam">Cooling foam${icon("down")}</a><a href="#coating">Coatings${icon("down")}</a>
         <a href="#solvents">Solvents${icon("down")}</a><a href="#pressure">Pressure${icon("down")}</a>
+        <a href="${CATALOG_PATH}">Look up published material data${icon("right")}</a>
+        <a href="${SCAN_PATH}">Compare melting curves${icon("right")}</a>
+        <a href="#calculators">Try a batch calculation${icon("down")}</a>
       </nav>
     </header>
     <section id="foam" class="rn-split" aria-labelledby="foam-title">
@@ -508,6 +514,17 @@ export function experiments(data: Data) {
         <p class="rn-links"><a href="/notebook/coating-mechanics/">Coating study${icon("right")}</a><a href="${blob("docs/lab-notebook/coating-mechanics/RESULTS.md")}">Screen results${icon("out")}</a></p>
       </div>
       ${coatingChart(data.coatings)}
+    </section>
+    <section id="calculators" class="rn-split" aria-label="Batch calculators">
+      ${batchTools.map(tool => `<div class="rn-copy">
+        <p class="kick small">Synthetic batch · ${tool.index ? "Coating" : "Cooling pad"}</p>
+        <h2 class="d3">${tool.title}</h2>
+        <p>${tool.description}</p>
+        <p>${tool.index ? "Tighten the limits or change the scale resolution. A compatible weighing alone cannot tell you whether a coating will turn sticky."
+          : "Change the heat load to see when heat travels too slowly through the pad, even with enough total storage."}</p>
+        <p class="rn-links"><a href="${tool.path}">${tool.index ? "Check the index" : "Test the pad"}${icon("right")}</a>
+          <a href="${tool.path}" download="${tool.filename}">Save ${tool.index ? "coating" : "pad"} calculator · HTML${icon("down")}</a></p>
+      </div>`).join("")}
     </section>
     ${solvents()}
     ${pressureTest(data.pressure)}

@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 
+import fchem_compare as comparison
 import fchem_session as session
 from fchem_session import match
 
@@ -203,6 +204,17 @@ def parity_controls():
     return groups
 
 
+# Exercise both summary and full detail. An empty substring selects every
+# measurement, including properties such as ShoreA without an underscore.
+CATALOG = [
+    ("catalog", "query"),
+    ("catalog", "query", "--property", ""),
+    ("catalog", "query", "--pack", "fchem-pu-ijms23147904", "--property", "Crosslink_DENSITY"),
+    ("catalog", "query", "--property", "Crosslink_DENSITY", "--pack", "fchem-pu-ijms23147904"),
+    ("catalog", "query", "--property", "viscosity"),
+]
+
+
 def coverage(cases, verbs, docs):
     """Compare the actual planned invocations, including multiplicity and order, with each source."""
     required = {"verb": [args for args, _ in verbs.values()], "root": docs["root"], "annex": docs["annex"],
@@ -212,12 +224,19 @@ def coverage(cases, verbs, docs):
                 "stray": [(*path, "stray", *args[len(path):]) for path, (args, _) in verbs.items()]}
     if ROBOT_DOCS.is_file():
         required["robot-docs"] = [("robot-docs",), *(("robot-docs", *path) for path in verbs)]
+    if ("catalog", "query") in verbs:
+        required["catalog"] = CATALOG
+    required["shared-lots"] = [verbs[path][0] + comparison.SHARED for path in comparison.EXAMPLES if path in verbs]
     for group, corpus in parity_controls().items():
         required[group] = [case.args for case in corpus]
     for group, wanted in required.items():
         actual = [case.args for case in cases if case.group == group]
         if actual != wanted:
-            raise ValueError(f"incomplete or reordered {group} coverage")
+            i = next((i for i, pair in enumerate(zip(wanted, actual)) if pair[0] != pair[1]),
+                     min(len(wanted), len(actual)))
+            expected = shlex.join(wanted[i]) if i < len(wanted) else "(end)"
+            got = shlex.join(actual[i]) if i < len(actual) else "(end)"
+            raise ValueError(f"incomplete or reordered {group} coverage at {i + 1}: expected {expected}, got {got}")
     return {name: len(args) for name, args in required.items()}
 
 
@@ -236,6 +255,9 @@ def questions(verbs, later, docs):
         cases.extend(documented(name, args, verbs) for args in docs[name])
     for args, _ in verbs.values():
         cases.append(documented("verb", args, verbs))
+    for path in comparison.EXAMPLES:
+        if path in verbs:
+            cases.append(documented("shared-lots", verbs[path][0] + comparison.SHARED, verbs))
     for path in verbs:
         cases.append(Case("verb-help", path + ("--help",), claim="NoClaim"))
         example = verbs[path][0][len(path):]
@@ -267,6 +289,9 @@ def questions(verbs, later, docs):
     cases.append(Case("ledger", ("migrate", "film", "--ledger", transport, "--transport", transport), (2,), TRANSITION))
     for corpus in parity_controls().values():
         cases.extend(corpus)
+    if ("catalog", "query") in verbs:
+        cases.extend(documented("catalog", args, verbs) for args in CATALOG[:-1])
+        cases.append(Case("catalog", CATALOG[-1], (1,), USAGE, prints=("no property name",)))
     if ("screen", "melting") in verbs:
         # tests/passport.rs compares two saved refusals. tests/screen.rs
         # plants the target itself after five otherwise valid references.
@@ -328,10 +353,10 @@ def questions(verbs, later, docs):
     return cases
 
 
-def journey_cases(folder):
+def journey_cases(folder, *, root=ROOT):
     """Replay the journey.rs red controls and ledger errors in fresh data-only roots."""
     coating = Path("data/journeys/j-b-02-coating-refusal/journey.toml")
-    original = (ROOT / coating).read_text(encoding="utf-8")
+    original = (root / coating).read_text(encoding="utf-8")
     baseline = Path("ledger/journeys")
 
     def fixture(name, change=None):
@@ -341,14 +366,14 @@ def journey_cases(folder):
         def copy(src, dst):
             src = Path(src)
             with Path(dst).open("xb") as out:
-                if src == ROOT / coating and change is not None:
+                if src == root / coating and change is not None:
                     out.write(change.encode("utf-8"))
                 elif src.name != "transcript.jsonl":
                     out.write(src.read_bytes())
 
         for part in ("data/chemdb", "data/chemreg", "data/inferred", "data/journeys"):
-            shutil.copytree(ROOT / part, dest / part, ignore=shutil.ignore_patterns(".*"), copy_function=copy)
-        copy(ROOT / "fchem-claims.json", dest / "fchem-claims.json")
+            shutil.copytree(root / part, dest / part, ignore=shutil.ignore_patterns(".*"), copy_function=copy)
+        copy(root / "fchem-claims.json", dest / "fchem-claims.json")
         return dest
 
     def ask(dest, name, *args):
@@ -382,7 +407,11 @@ def journey_cases(folder):
     yield Case("ledger-error", ask(dangling, "J-B-01"), (1,), USAGE, prints=("baseline.json", "cannot read"))
     network = dangling / "data/journeys/j-b-01-network"
     unlisted = network.with_name("j-z-99-unlisted")
+    # copytree preserves directory modes, including 0555 on a read-only export.
+    # Only these two freshly copied scratch directories need to accept new entries.
+    network.parent.chmod(0o700)
     shutil.copytree(network, unlisted, ignore=shutil.ignore_patterns("journey.toml"))
+    unlisted.chmod(0o700)
     spec = (network / "journey.toml").read_text(encoding="utf-8")
     if spec.count('"J-B-01"') != 1:
         raise ValueError("expected one J-B-01 id in the network spec")

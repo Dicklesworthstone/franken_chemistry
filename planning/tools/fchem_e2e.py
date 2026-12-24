@@ -16,6 +16,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fchem_catalog as catalog
+import fchem_compare as comparison
 import fchem_session as session
 import fchem_joint_cases as joint
 import fchem_tack_cases as tack
@@ -43,7 +45,7 @@ def raw_b3(data):
     # The verifier also supplies the portable fallback when b3sum is unavailable.
     if sys.version_info >= (3, 11):
         return hashes["b3_bytes"](data)
-    return "b3:" + subprocess.check_output(["b3sum", "--no-names", "-"], input=data).decode().strip()
+    return "b3:" + subprocess.check_output(["b3sum", "--no-names", "-"], input=data, timeout=30).decode().strip()
 
 
 hashes = runpy.run_path(str(session.DELIVERY / "records/verify_index.py")) if sys.version_info >= (3, 11) else None
@@ -158,6 +160,19 @@ def robot_section(page, path):
 
 def source_digests(inputs, verbs):
     digests = {name: file_digest(path) for name, path in inputs.items()}
+    if comparison.EXAMPLES.keys() & verbs.keys():
+        digests["compare_checker"] = file_digest(HERE / "fchem_compare.py")
+        digests["compare_oracle"] = file_digest(comparison.ORACLE)
+        for path, example in comparison.EXAMPLES.items():
+            if path in verbs:
+                digests["compare_" + path[1]] = file_digest(example)
+                for side, name in zip("AB", verbs[path][0][2:4]):
+                    digests[f"compare_{path[1]}_{side}"] = file_digest(ROOT / name)
+    if ("catalog", "query") in verbs:
+        digests["catalog_checker"] = file_digest(HERE / "fchem_catalog.py")
+        digests["catalog_reader"] = file_digest(catalog.READER)
+        digests["catalog_example"] = file_digest(catalog.EXAMPLE)
+        digests["catalog_tables"] = b3(encoded({name: b3(data) for name, data in catalog.tables().items()}))
     if "verb_schemas" in CONTRACT:
         folder = CONTRACT["VERB_SCHEMAS"]
         files = {path.name: file_digest(path) for path in sorted(folder.glob("*.schema.json"))}
@@ -348,6 +363,10 @@ def assess(case, result, args, verbs, later, schemas):
     if path in schemas and list(path) == record["command"]:
         schemas[path](record, example=case.group == "verb")
     session.verify_example(["fchem", *args], record)
+    if path == ("catalog", "query") and not code and case.group != "verb-help":
+        catalog.check(args, stdout)
+    if path in comparison.EXAMPLES and not code and case.group in ("verb", "annex", "root", "shared-lots"):
+        comparison.check(args, record, shared=case.group == "shared-lots", digest=b3)
     if path == ("score",) and not code and case.group != "verb-help":
         scoring.check_score(args, record["payload"])
     if path == joint.JOINT and not code and case.group != "verb-help":
@@ -401,7 +420,8 @@ def stable_output(case, raw):
 
 
 # The groups "joint", "joint-control" and so on. All others belong to the driver itself.
-BEADS = {"joint": "FW-81.05", "joint-transcript": "FW-81.06", "tack": "FW-82.03", "tack-transcript": "FW-82.04"}
+BEADS = {"joint": "FW-81.05", "joint-transcript": "FW-81.06", "tack": "FW-82.03", "tack-transcript": "FW-82.04",
+         "transcript": "FW-51.09", "shared-lots": "FW-51.09"}
 
 
 def event(case, idx, argv, result, ms, code, problem, context, stable, record=None):
@@ -410,6 +430,9 @@ def event(case, idx, argv, result, ms, code, problem, context, stable, record=No
         # The binary binds the actual file contents it consumed, in addition to their argv paths.
         inputs["invocation"] = record["inputs_blake3"]
     found = {}
+    if case.args[:2] in comparison.EXAMPLES and case.group in ("verb", "annex", "root", "shared-lots"):
+        payload = record["payload"] if record is not None else {}
+        found = dict(verdict=payload.get("verdict"), shared=case.group == "shared-lots")
     if case.group.startswith(("joint", "tack")):
         # `error` says so if the exact calculation gives another verdict.
         payload = record["payload"] if record is not None else None
@@ -568,7 +591,7 @@ def main():
     print("Coverage", coverage(cases, verbs, docs))
     if args.check:
         for case in cases:
-            if case.group in ("root", "annex", "transcript", "verb", *DECISIONS):
+            if case.group in ("root", "annex", "transcript", "verb", "catalog", "shared-lots", *DECISIONS):
                 print(case.group, shlex.join(["fchem", *command(case)]))
         print("No build or execution.")
         return 0

@@ -21,7 +21,25 @@ admission verifier currently denies validation.
 
 ## Try it
 
-Build the staged command from the repository root.
+With Bun and the [reviewed web module](web/CALCULATOR.md#inputs-outputs-and-installation) installed,
+you can run the Rust web calculators in a terminal from the repository root.
+
+```sh
+bun web/src/calculate.ts balance 'C3H8 + O2 -> CO2 + H2O'
+bun web/src/calculate.ts smiles 'OCCO'
+bun web/src/calculate.ts admit H2O
+```
+
+The coefficients for the reaction are 1, 5, 3 and 4. The other commands return the molecule ID
+for the supplied structure and the admission receipt for the molar-mass enclosure of water.
+See [the terminal examples](web/CALCULATOR.md) for all eight operations, including a batch where a
+1 mg change makes the weighing record incompatible with the recipe.
+
+For a worked foam example, [open the offline batch calculator](web/CALCULATOR.md#compare-two-melting-scans-offline).
+It runs the Rust weighing calculation on two editable files. The synthetic repeat scan gives half the original
+melting heat on the same core sample. The finished pad has a separate full-melt estimate.
+
+For the staged `fchem` command, build from the repository root.
 
 ```bash
 cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
@@ -89,8 +107,9 @@ and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `an
 > so check [the receipts](docs/delivery/BD-063/receipts/) against the candidate before counting passes.
 > The merge lane, author requests and protected integration remain open.
 > K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
-> See the [latest reality check](docs/delivery/REALITY_CHECK_2026-12-21.md) for what works, what does not and why,
-> and the [earlier review and verification results](docs/delivery/REALITY_CHECK_2026-12-11.md) for scope and revisions.
+> See the [23 December reality check](docs/delivery/REALITY_CHECK_2026-12-22.md) for the working examples and gaps,
+> the [21 December review](docs/delivery/REALITY_CHECK_2026-12-21.md) for the previous comparison,
+> and the [earlier verification results](docs/delivery/REALITY_CHECK_2026-12-11.md) for scope and revisions.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The design is [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 > (version 0.9; 17,114 lines at the R7 snapshot, `planning/reviews/snapshots/PLAN_R7.md`). It went through seven
@@ -137,6 +156,54 @@ and fusion heat by ±2 J/g together leaves the ranking unresolved. The overnight
 Both are `Estimated` results for one [assumed scenario](docs/delivery/FW-73/ACCURACY.md). See
 [the research summary](docs/delivery/FW-73/CHARTER.md) for the distinction between measured inputs, predictions
 from neighbours and predictions from molecular structure alone.
+
+**Does the same foam still lead on the second use?** The recharge chart starts fully melted. To start the rest
+with the heat and melt profile left by the first contact, use the [two-contact comparison](docs/delivery/FW-73/repeat.py)
+with NumPy and SciPy. Each `--shifts` pair gives assumed supercooling in kelvin for the rival and reference, in that
+order. The two pairs below are alternative scenarios.
+
+```sh
+python3 -IB docs/delivery/FW-73/repeat.py 26.19 113.4 --shifts 2 2 --shifts 4 2
+```
+
+At 2 K for both foams the rival absorbs more heat on both 30-minute contacts. At 4 K for the rival it leads by
+0.46 kJ/m² on the first use and trails by 6.02 kJ/m² after eight hours at 22 °C. That leaves the second-use
+ranking unresolved across the two cases. During that rest the rival releases 48% of the latent heat present at
+unloading, equivalent to 40% of full capacity. Try `--rest-minutes 60` for a shorter rest or `--json` for both grids
+and the heat balances.
+These `Estimated` results assume a fixed 25 mm layer and a shifted freezing curve. Check heat flux and temperature
+on the same sample through both contacts and the rest before drawing conclusions about a real foam.
+
+**Can the same material clear contact and recovery?** For the separate trials, find the
+[melting intervals that satisfy both tests](docs/delivery/FW-73/ACCURACY.md#which-melting-points-work-for-both-tests).
+At 113.4 J/g and 4 K of supercooling, different parts of the range pass each test. No midpoint
+from 26 to 27.5 °C clears both in the chart. Try 2 K to see where the two ranges overlap.
+
+```sh
+python3 -IB docs/delivery/FW-73/both.py 26 27.5 --pair 113.4 4 --threshold 0.9
+```
+
+**Which coating reading would settle the result?** In the synthetic J-B
+[two-inspection example](docs/delivery/FW-82/INSPECTIONS.md), one coupon exceeds 20 J/m² when wet
+and clears that limit after drying. The other lacks a dry reading. Recovering it settles the final
+count. Add `--if B dry clear` to see what would remain open. The calculation assumes one force gain
+between 1 and 2 across all traces. It covers those inspections only and gives no service life.
+
+```sh
+p=annex/fchem-durability/examples/inputs/tack-panel
+python3 -IB docs/delivery/FW-82/inspections.py --gain 1 2 --files "$p/panel.exposure" "$p"/*.tack
+```
+
+**Can one coating meet both stiffness and loss limits?** In a [synthetic frequency sweep](docs/delivery/FW-82/DMA.md),
+readings on either side of 1 rad/s leave two possibilities. Some spectra meet a storage ceiling of 5.6 MPa
+and a loss floor of 4.4 MPa together, and others miss. The command below includes a third reading at 1 rad/s.
+Now every compatible spectrum on the stated grid meets both limits. This calculation gives no tack or service
+life estimate.
+
+```sh
+python3 -IB docs/delivery/FW-82/dma.py docs/delivery/FW-82/synthetic-dma.csv \
+  --omega 1 --tau 0.1 1 10 --target 5600000 4400000
+```
 
 The M0 identity APIs now include explicit polymer microstructure, versioned equivalence with retained input
 receipts, attributed normalizer migrations, stable formulation concepts, and competing specimen interpretations
@@ -491,6 +558,10 @@ back into the exact ledger. See the [molar transport guide](docs/implementation/
 hydrolysis/extraction example and complete sourced input format.
 
 ### Inspect the literature packs
+
+In a local website preview, open `/research/measurements/catalog/` from the measurement tools. Search by sample,
+property or method. Open a row for its source table, select **Model estimates only** to see the flagged rows or
+download all four papers’ attributed data as JSON. The published tables and the simulated experiments are separate.
 
 Use Python 3.11+ and `b3sum` from the repository root. The offline reader checks the pinned FW-50 seals,
 pack components, journey bindings and source rights before displaying rows. The first command lists specimen

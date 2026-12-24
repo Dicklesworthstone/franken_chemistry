@@ -1,0 +1,163 @@
+/** Online and offline clients never infer a decision from rounded numbers. */
+import { batchView } from "./batch-view";
+import { escape } from "./html";
+import { frac, outward, roundedText } from "./figures/shared";
+import type { Answer, ScaleBound } from "./figures/engine";
+import type { IndexReport } from "./index-window";
+import type { CommandEvidence, WeighingEvidence } from "./weighing-check";
+
+export const windowExample = ["100", "110", "0.01", "0.01"];
+
+export function windowControls() {
+  const captions = ["Lower index", "Upper index", "Display step · g", "Error bound · g"];
+  return `<fieldset id="settings" disabled>
+    <legend>Check your limits</legend>
+    <p id="index-units">Enter both limits as indices of 10 or more. A ratio of 1.05 corresponds to index 105.</p>
+    <div class="settings">${captions.map((s, i) => `<label>${s}
+      <input type="text" data-field="${i}" value="${windowExample[i]}" inputmode="decimal" autocomplete="off"${i < 2 ? ' aria-describedby="index-units"' : ""}></label>`).join("")}
+      <button id="apply">Check band</button></div>
+    <div class="row"><label><input type="checkbox" id="include" checked> Also check the weighing record</label>
+      <span>Include rounding in the error. Only the isocyanate mass varies.</span></div>
+  </fieldset>`;
+}
+
+export const windowMethod = `<p>All masses use grams. The recipe must specify a target index, one isocyanate and
+  the PU-CONV-1 convention. The reviewed Rust calculator returns the programmed index interval [a, b]
+  at mass m. At another mass x, each index scales by x/m if all other masses and assays are fixed.</p>
+  <p>Across the independent assay intervals the true mass must be at least m × lower index / a and at most
+  m × upper index / b. Move both limits inward by the total error. Keep every positive display multiple
+  between them, including equality. The best possible error allowance occurs at a tick nearest the original
+  midpoint. The local page and terminal do this arithmetic with exact fractions.</p>
+  <p>The optional weighing check uses all the recorded masses and their shared scale and offset in Rust.
+  Its uncertainties come from that file alone. A compatible command means that at least one calibration
+  can explain it. The index interval covers all supported calibrations and assays.</p>
+  <p>Corrected mass equals scale times the indication plus the offset. Each ingredient limits the
+  offset at a given scale. If the resulting scale limits cross, or two equal readings would need
+  different offsets, the programmed masses cannot all fit.</p>
+  <p>With a whole article, Rust subtracts its mass from the dispensed feed on the same balance.
+  The model gives water priority over other reactants, allows two NCO groups per water molecule
+  and lets all the resulting CO₂ escape. It minimizes the remaining loss over the weighing and
+  assay ranges. This calculation uses the recorded batch even when the command cannot explain it.</p>
+  <p>One example changes the water indication from 60 to 61 mg. The moisture example keeps every
+  reading fixed and allows up to 20 mg of water within the other ingredients. A third example changes
+  only the article reading to 161.1 g so that the gas check becomes inconclusive. The original files stay
+  unchanged. Inspect the exact fractions and input identities in the JSON. These are arithmetic checks
+  of the supplied data. There is no material approval or instruction to mix a batch.</p>
+  <p>Terminal replay with the example settings. Omit record.toml to check only the recipe.</p>
+  <pre>bun web/src/calculate.ts index-window recipe.toml 100 110 0.01 0.01 record.toml</pre>`;
+
+// These values come only from finite decimal entries and their integer multiples.
+const finite = (x: string) => roundedText(x, 12, false).replace(/\.?0+$/, "");
+const interval = (p: {lo: string; hi: string}) => outward(p.lo, p.hi, 4, {trim: true});
+
+export function calibration(e: CommandEvidence) {
+  const match = e.command_match;
+  if (match.status === "compatible") {
+    const { scale, offset_g } = match.witness;
+    return `One setting that fits every programmed mass has scale ${escape(scale)} and offset ${escape(offset_g)} g.`;
+  }
+  const label = (slot: string | null) => slot === null ? "Offset limit" : escape(slot);
+  const limit = (b: ScaleBound, sign: string) => {
+    const from = b.source === "calibration" ? "Balance" : label(b.lower.slot) + " + " + label(b.upper.slot);
+    return `<span>${from} · scale ${sign} ${escape(b.scale)}</span>`;
+  };
+  const c = match.conflict;
+  const why = c.kind === "parallel"
+    ? `${label(c.lower.slot)} and ${label(c.upper.slot)} require different offsets at the same indication.`
+    : `The scale limits conflict.<span class="idx-limits">${limit(c.floor, "≥")}${limit(c.ceiling, "≤")}</span>`;
+  const misses = match.projections.filter(p => !p.contains_programmed);
+  const separate = misses.length === 0 ? "Each programmed mass fits on its own."
+    : misses.length === 1 ? `The programmed mass for ${escape(misses[0]!.slot)} falls outside its own corrected range.`
+    : `${misses.length} of ${match.projections.length} programmed masses fall outside their corrected ranges.`;
+  return `${separate} ${why} Recheck the cited readings and the shared calibration.`;
+}
+
+export function readings(e: CommandEvidence) {
+  const corrected = new Map(e.command_match.projections.map(p => [p.slot, p]));
+  const cited = e.command_match.status === "incompatible" ? e.command_match.conflict.slots : [];
+  return `<details id="readings"><summary>Check the individual readings</summary>
+    <p>Each corrected range allows the whole calibration range for that slot alone. Values round outward.</p>
+    <div class="idx-readings">${e.slots.map(row => {
+      const p = corrected.get(row.slot)!;
+      return `<div><h3>${escape(row.slot)}${cited.includes(row.slot) ? " · cited in conflict" : ""}</h3>
+        <dl><dt>Indicated</dt><dd>${interval(row.indicated)} g</dd>
+        <dt>Programmed</dt><dd>${outward(row.programmed_g, row.programmed_g, 4, {trim: true})} g</dd>
+        <dt>Corrected</dt><dd>${interval(p.corrected)} g</dd></dl>
+        <strong>${p.contains_programmed ? "Fits alone" : "Outside range"}</strong></div>`;
+    }).join("")}</div></details>`;
+}
+
+function lossCheck(e: WeighingEvidence) {
+  const check = e.co2_check;
+  if (!check) return `<p class="fine">No article weighing. Include a whole article on the same balance to compare mass loss with CO₂.</p>`;
+  const positive = check.status === "water-co2-alone-insufficient";
+  const lower = roundedText(check.excess_loss_lower_g, 3, false);
+  const title = !positive ? "Inconclusive" : lower === "0.000"
+    ? "A positive lower bound below 0.001 g" : `At least ${lower} g remains unexplained`;
+  return `<section class="budget" id="loss-check">
+    <h2>Can CO₂ from water explain the mass loss?</h2>
+    <p class="stamp">Estimated · Recorded batch · PU-CONV-1</p>
+    <p class="idx-loss">${title}</p>
+    <p>${positive ? "Even if all the gas escapes, the model leaves some loss unaccounted for."
+      : "The lower bound is zero. This cannot establish how much gas escaped or what else left the article."}</p>
+    <dl><dt>Net loss at the minimizing setting</dt><dd>≥ ${roundedText(check.net_loss_g, 4, false)} g</dd>
+      <dt>CO₂ ceiling at that setting</dt><dd>≤ ${roundedText(check.co2_ceiling_g, 3, true)} g</dd></dl>
+    <p>Both numbers use scale ${escape(check.scale)} and offset ${escape(check.offset_g)} g.
+      They describe the same possible weighing, with water given priority. The command check is separate.</p>
+    <p>Measure moisture in the feed and collect the gas and other volatile losses during conditioning.
+      Mass alone cannot identify what escaped or predict tack.</p></section>`;
+}
+
+export function windowView(answer: Answer) {
+  if (answer.status === 2) return batchView(answer);
+  if (answer.status !== 0 || answer.json.calculation !== "index-window" || answer.json.admitted !== false)
+    throw Error("Unexpected response to the index question.");
+  const { window: w, request, programmed: c, weighed: batch } = answer.json as IndexReport;
+  const moisture = batch && batch.implied_residual_water_g.hi !== "0" ? batch.implied_residual_water_g : null;
+  const entries = [
+    ["Nominal assays", c.nominal],
+    ["Programmed masses", c.range],
+    ...batch && moisture ? [["Same masses with residual moisture", batch.programmed_mass_index] as const] : [],
+    ...batch ? [["Recorded batch", batch.achieved_index] as const] : [],
+  ] as const;
+  const lo = Math.min(frac(request.low), ...entries.map(([, value]) => frac(value.lo)));
+  const hi = Math.max(frac(request.high), ...entries.map(([, value]) => frac(value.hi)));
+  const offset = (x: string) => hi === lo ? 50 : 3 + 94 * (frac(x) - lo) / (hi - lo);
+  const position = (a: string, b: string) => `left:${offset(a)}%;width:${offset(b) - offset(a)}%`;
+  const description = { inside: "Inside", overlap: "Partly outside", outside: "Outside" };
+  const cards = entries.map(([label, value]) => `<div class="idx-row"><div>
+      <h3>${label}</h3><span>${interval(value)}</span></div>
+    <div class="idx-track" aria-hidden="true">
+      <span style="${position(request.low, request.high)}"></span>
+      <b style="${position(value.lo, value.hi)}"></b></div>
+    <strong class="${value.coverage}">${description[value.coverage]}</strong></div>`).join("");
+  const display = w.first && w.last ? w.count === "1" ? `${finite(w.first.g)} g` :
+    `${finite(w.first.g)} to ${finite(w.last.g)} g` : "No display value";
+  const why = w.reason === "assays" ? "Assay ranges conflict" : w.reason === "error" ? "Error too large"
+    : w.reason === "spacing" ? "Display too coarse" : `${w.count} ${w.count === "1" ? "value" : "values"} at ${finite(request.step_g)} g spacing`;
+  const endpoints = w.first && w.last ? `<p>Index at the first reading · ${interval(w.first.index)}
+    ${w.count === "1" ? "" : `<br>Index at the last reading · ${interval(w.last.index)}`}</p>` : "";
+  const record = batch ? `<p id="batch-fit"><strong>${batch.command_match === "compatible" ? "Compatible" : "Incompatible"} weighing.</strong>
+    ${calibration(batch.evidence)}</p>
+    <p>The recorded range uses the file’s own uncertainty. Source · ${escape(batch.origin)}.</p>
+    ${readings(batch.evidence)}` :
+    `<p id="batch-fit">Only the recipe was checked. Select the weighing option to compare a record.</p>`;
+  return `<p class="stamp">Conditional arithmetic · PU-CONV-1 · No admission</p>
+    <section class="comparison index-card"><div>
+      <h2 id="count">${why}</h2><strong id="indications">${display}</strong>
+      <p>${escape(c.slot)} · ±${finite(request.error_g)} g total error</p></div>
+      <div>${moisture ? `<p id="record-moisture"><strong>Recipe only.</strong> The display calculation excludes
+        the additional ${interval(moisture)} g of water in the other ingredients implied by the weighing record.
+        That moisture changes the index without adding mass. Compare the two cases below.</p>` : ""}
+      <p>${escape(w.action)}</p>${endpoints}
+      ${w.max_grid_error_g === null ? "" : `<p>Largest error allowance on this grid, rounded down · ±${roundedText(w.max_grid_error_g, 6, false)} g</p>`}</div>
+    </section>
+    <section class="budget"><h2>How the original recipe compares</h2>
+      <p>The shaded band spans ${finite(request.low)} to ${finite(request.high)}. The line shows the calculated index.
+        The declared target is ${escape(c.target)}.</p>
+      ${cards}${record}
+    </section>
+    ${batch ? lossCheck(batch.evidence) : ""}
+    <p class="fine">Index ranges round outward. The exact comparisons include equality.
+      The recipe stays unchanged. These examples provide no mixing instructions or product approval.</p>`;
+}

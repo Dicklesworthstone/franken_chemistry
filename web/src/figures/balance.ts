@@ -8,6 +8,7 @@ import { $, $$ } from "./lib";
 import { REACTIONS, balanceHtml } from "./shared";
 import { highlight } from "../highlight";
 import { reactionTerms, species } from "./console-kind";
+import { chargeChoice } from "./charge-choice";
 
 const split = (s: string) => s.split(",").flatMap(part => part.trim() ? species(part) : [""]);
 
@@ -26,6 +27,7 @@ export default async function balance(root: HTMLElement) {
     if (terms.note) {
       invalidate();
       out.textContent = terms.note;
+      chargeChoice(out, terms, lhs, rhs);
       return;
     }
     const r = balanceHtml(e, terms.reactants, terms.products, true, terms.coefficients);
@@ -48,7 +50,7 @@ export default async function balance(root: HTMLElement) {
   );
   function invalidate() {
     const terms = reactionTerms(split(lhs.value), split(rhs.value));
-    action.textContent = terms.coefficients || terms.note ? "Check" : "Balance";
+    action.textContent = terms.coefficients || (terms.note && !terms.charge) ? "Check" : "Balance";
     out.textContent = "Submit the edited reaction to solve or check its coefficients.";
     out.classList.remove("refused");
     raw.textContent = "";

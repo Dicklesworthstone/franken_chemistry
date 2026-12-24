@@ -2,6 +2,7 @@
 from collections import Counter
 from contextlib import redirect_stderr
 from copy import deepcopy
+from decimal import Decimal, localcontext
 from hashlib import sha256
 from importlib.util import find_spec
 import io
@@ -10,8 +11,10 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shlex
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -47,10 +50,49 @@ class Driver(unittest.TestCase):
                                text=True, timeout=60)
         self.assertEqual(check.returncode, 0, check.stderr)
         self.assertEqual(check.stdout.splitlines()[0], "Coverage " + str(e2e.coverage(self.cases, self.verbs, self.docs)))
-        for group in ("verb", "root", "annex", "transcript", *e2e.DECISIONS):
+        for group in ("verb", "root", "annex", "transcript", "catalog", *e2e.DECISIONS):
             examples = [line for line in check.stdout.splitlines() if line.startswith(group + " fchem ")]
             self.assertEqual(len(examples), sum(c.group == group for c in self.cases), group)
         self.assertTrue(check.stdout.endswith("No build or execution.\n"))
+        # Read the actual printed invocations, independently of guides(), questions() and command().
+        # The two guides share several examples, including the first session. Keep repetitions and order.
+        examples = {}
+        for path in (e2e.ROOT / "annex/fchem-cli/tests/golden").glob("*.example.json"):
+            examples[path.name.split(".")[0]] = json.loads(path.read_text().splitlines()[0])["args"]
+        examples["journey-run"] = ["journey", "run", "J0-touch", "--profile", "known-answer"]
+        names = re.findall(r"^## `fchem ([a-z -]+)`$", e2e.ROBOT_DOCS.read_text(), re.MULTILINE)
+        ordered = [name.replace(" ", "-") for name in names]
+        self.assertCountEqual(ordered, examples.keys())
+        reviewed = [examples[name] for name in ordered]
+        steps = [json.loads(line)["args"] for line in (e2e.ROOT / e2e.session.TRANSCRIPT).read_text().splitlines()]
+        examples.update({
+            "glycerol": ["structure", "inspect", "OCC(O)CO"],
+            "amine": ["structure", "inspect", "OCCNCCO"],
+            "epoxy": ["structure", "inspect", "CC(C)(c1ccc(OCC2CO2)cc1)c1ccc(OCC2CO2)cc1", "--count", "C1OC1"],
+            "summary": ["catalog", "query"],
+            "cooler": "decide touch contact 23.5 88 --errors 0.1 1".split(),
+            "film": ["migrate", "film", "--ledger", "annex/fchem-durability/examples/inputs/hydrolysis.ledger",
+                     "--transport", "annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport"],
+        })
+        root = "formula-balance formulate-recipe compare-index durability-screen"
+        annex = ("replay structure-inspect glycerol amine epoxy screen-melting summary catalog-query "
+                 "decide-touch-contact cooler decide-touch-recharge decide-touch-joint compare-index "
+                 "durability-screen compare-sol tack-trace tack-panel film score")
+        actual = {}
+        for line in check.stdout.splitlines()[1:-1]:
+            group, exe, *args = shlex.split(line)
+            self.assertEqual(exe, "fchem")
+            if tuple(args[:2]) in {("catalog", "query"), ("journey", "run"), ("pack", "inspect"),
+                                   ("pack", "verify"), ("pack", "rights")}:
+                self.assertEqual(args[-2:], ["--root", str(e2e.ROOT)])
+                args = args[:-2]
+            actual.setdefault(group, []).append([arg.removeprefix(str(e2e.ROOT) + "/") for arg in args])
+        self.assertEqual(actual["transcript"], steps)
+        self.assertEqual(actual["root"], [examples[name] for name in root.split()])
+        self.assertEqual(actual["annex"], steps + [examples[name] for name in annex.split()])
+        self.assertEqual(actual["verb"], reviewed)
+        shared = ["--shared", "hdi_trimer", "--shared", "polyester_diol", "--shared", "triol"]
+        self.assertEqual(actual["shared-lots"], [examples[name] + shared for name in ("compare-index", "compare-sol")])
 
     def test_an_expired_session_never_starts_another_command(self):
         expired = time.monotonic() - 1
@@ -89,19 +131,22 @@ print(rev, runner.log_path(root, rev).name)
 
     def test_each_omitted_or_reordered_command_is_caught(self):
         counts = e2e.coverage(self.cases, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 25, 6))
-        self.assertGreaterEqual(counts["verb"], 28)
         for group, size in counts.items():
             locs = [i for i, c in enumerate(self.cases) if c.group == group]
-            self.assertEqual(len(locs), size)
+            with self.subTest(group=group):
+                self.assertEqual(len(locs), size)
             for i in locs:
-                with self.subTest(group=group, i=i), self.assertRaisesRegex(ValueError, group):
+                with self.subTest(omit=self.cases[i].args, group=group), self.assertRaisesRegex(ValueError, group):
                     e2e.coverage(self.cases[:i] + self.cases[i + 1:], self.verbs, self.docs)
+                with self.subTest(duplicate=self.cases[i].args, group=group), self.assertRaisesRegex(ValueError, group):
+                    e2e.coverage(self.cases[:i + 1] + self.cases[i:], self.verbs, self.docs)
             swapped = self.cases.copy()
             a, b = locs[:2]
             swapped[a], swapped[b] = swapped[b], swapped[a]
-            with self.assertRaisesRegex(ValueError, group):
+            with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 25, 6))
+        self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod
     def answer(values):
@@ -170,6 +215,169 @@ print(rev, runner.log_path(root, rev).name)
         own = [c for c in self.cases if c.group == "melting" and "its own reference" in c.prints]
         self.assertEqual(len(own), 1)
         self.assertEqual(own[0].args[-1], "C" * 14 + "(=O)O=327")
+
+    def test_catalog_query_checks_the_actual_reported_measurements(self):
+        path = ("catalog", "query")
+        case = next(c for c in self.cases if c.group == "verb" and c.args[:2] == path)
+        args = e2e.command(case)
+        example = e2e.ROOT / "annex/fchem-cli/tests/golden/catalog-query.example.json"
+        request, response = map(json.loads, example.read_bytes().splitlines())
+        self.assertEqual(args, [*request["args"], "--root", str(e2e.ROOT)])
+        # Use the ordinary envelope and the actual CLI example payload. The
+        # envelope is synthetic. This exercises assess, not the native binary.
+        golden = json.loads(e2e.CONTRACT["GOLDEN_PATH"].read_bytes())["golden"]
+        sample = next(r for r in golden if r["name"] == "annex_screen_melting")
+        del sample["name"]
+        sample.update(provenance="annex:fchem", command=list(path), claim_class="NoClaim",
+                      payload=response["payload"])
+        sample["passport"]["authority"]["declared"] = None
+        sample["replay_handle"]["argv"] = ["fchem", *args]
+        common = e2e.CONTRACT["SCHEMA"]
+        fragment = e2e.CONTRACT["verb_schemas"]()[path]
+        schemas = {path: e2e.verb_schema({"$schema": common["$schema"], "title": "fchem catalog query",
+                                          "allOf": [common, fragment]}, path)}
+
+        def assess(record):
+            result = subprocess.CompletedProcess(args, 0, e2e.encoded(record) + b"\n", b"")
+            e2e.assess(case, result, args, self.verbs, self.later, schemas)
+
+        assess(sample)
+        self.assertEqual(sample["payload"]["measurements"][0]["value"], 0.035)
+        self.assertEqual(sample["payload"]["values"], 15)
+        observed = sample["payload"]["measurements"]
+        for field, wrong in [
+            ("measurements.0.value", 0.036), ("values", 14), ("property", "GEL_content"),
+            ("pack", observed[0]["pack"]), ("measurements", observed[::-1]),
+            ("measurements.0.sample", "PUF-PCM5.0"), ("measurements.0.plus_minus", None),
+            ("measurements.0.unit", "mW/(m K)"), ("measurements.0.confidence", 0.95),
+            ("measurements.0.pack", observed[-1]["pack"]), ("measurements.0.method", "unidentified"),
+            ("measurements.0.place", "PMC6212961 Table 1"), ("properties.0.lowest", 0.034),
+            ("properties.0.values", 10), ("properties.0.highest", 0.045), ("properties.0.unit", "K"),
+            ("sources.0.licence", "CC0"), ("sources.0.citation", "no attribution"), ("limitations", []),
+        ]:
+            changed = deepcopy(sample)
+            self.replace_field(changed["payload"], field, wrong)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "catalog"):
+                assess(changed)
+
+        # A wrong decimal which would round back to the original binary64.
+        raw = e2e.encoded(sample).replace(b'"value":0.035}', b'"value":0.035000000000000001}', 1)
+        self.assertIn(b'0.035000000000000001', raw)
+        self.assertEqual(json.loads(raw), sample)
+        with self.assertRaisesRegex(ValueError, "catalog measurements"):
+            e2e.assess(case, subprocess.CompletedProcess(args, 0, raw + b"\n", b""),
+                       args, self.verbs, self.later, schemas)
+
+    def test_documented_comparisons_need_the_actual_answers_and_witnesses(self):
+        common = e2e.CONTRACT["SCHEMA"]
+        golden = json.loads(e2e.CONTRACT["GOLDEN_PATH"].read_bytes())["golden"]
+        for kind in ("index", "sol"):
+            path = ("compare", kind)
+            case = next(c for c in self.cases if c.group == "annex" and c.args[:2] == path)
+            args = e2e.command(case)
+            example = e2e.ROOT / f"annex/fchem-cli/tests/golden/compare-{kind}.example.json"
+            request, expected = map(json.loads, example.read_bytes().splitlines())
+            self.assertEqual(request["args"], list(case.args))
+            # The real example in a synthetic envelope. Run the published schema and then the driver.
+            sample = deepcopy(next(r for r in golden if r["name"] == "annex_screen_melting"))
+            sample.pop("name")
+            sample.update(command=list(path), claim_class=request["claim_class"], **expected)
+            sample["passport"]["authority"]["declared"] = None if kind == "index" else "Estimated"
+            sample["replay_handle"]["argv"] = ["fchem", *args]
+            fragment = e2e.CONTRACT["verb_schemas"]()[path]
+            schemas = {path: e2e.verb_schema({"$schema": common["$schema"], "title": "fchem " + " ".join(path),
+                                             "allOf": [common, fragment]}, path)}
+
+            def assess(data):
+                result = subprocess.CompletedProcess(args, 0, e2e.encoded(data) + b"\n", b"")
+                return e2e.assess(case, result, args, self.verbs, self.later, schemas)
+
+            self.assertEqual(assess(sample), sample)
+            wrong = [
+                ("assays.0.assay", "A:triol OH number"), ("assays.0.hi", "115"),
+                ("witnesses.0.at.0.value", "111"), ("witnesses.0.at.0.unit", "mol/s"),
+                ("if_one_lot_each.options", "--shared triol"), ("if_one_lot_each.verdict", "A_higher"),
+                ("shared_lots", [{"A": "hdi_trimer", "B": "hdi_trimer"}]),
+                ("formulation_ids.B", sample["payload"]["formulation_ids"]["A"]),
+            ]
+            if kind == "index":
+                advice = sample["payload"]["advice"]
+                wrong += [("ratio.exact_hi", "1"), ("advice", advice.replace("41.5309", "41.9309")),
+                          ("advice", advice.replace("A:triol OH number", "B:hdi_trimer NCO content"))]
+            else:
+                wrong += [("ranges.A.hi", "0.0001"), ("difference.bounds.lo", "0.0001"),
+                          ("same_conversion", False), ("declared_functionality.A.triol", 2)]
+            for field, value in wrong:
+                with self.subTest(kind=kind, field=field, planted=value):
+                    altered = deepcopy(sample)
+                    self.replace_field(altered["payload"], field, value)
+                    self.assertNotEqual(altered, sample)
+                    schemas[path](altered, example=False)
+                    with self.assertRaisesRegex(ValueError, re.escape("payload." + field)):
+                        assess(altered)
+
+    def test_catalog_all_rows_match_the_article_transcriptions(self):
+        cases = [c for c in self.cases if c.group == "catalog"]
+        self.assertEqual(len(cases), 5)
+        summary, detail, filtered, reversed_options, empty = map(e2e.command, cases)
+        self.assertEqual((cases[-1].exits, cases[-1].code), ((1,), e2e.USAGE))
+        with self.assertRaisesRegex(ValueError, "empty selection"):
+            e2e.catalog.expected(empty)
+        all_rows = e2e.catalog.expected(detail)
+        brief = e2e.catalog.expected(summary)
+        self.assertIsNone(brief["measurements"])
+        self.assertIsNone(brief["property"])
+        self.assertEqual(all_rows["property"], "")
+        self.assertEqual(brief["properties"], all_rows["properties"])
+        self.assertEqual((brief["values"], len(brief["properties"]), len(brief["sources"])), (344, 57, 4))
+        self.assertEqual(sum(group["values"] for group in brief["properties"]), 344)
+
+        # The reviewed article transcription is separate from the Rust tables,
+        # the FW-50 join and the CLI example. Retain repeated observations.
+        articles = json.loads((e2e.ROOT / "docs/rigor/citations/numbers.json").read_bytes())["entries"]
+        with localcontext() as context:
+            context.prec = 12
+            want = Counter((pack, specimen, prop, +Decimal(value), +Decimal(delta) if delta else None)
+                           for pack in e2e.catalog.PACKS
+                           for _, specimen, prop, value, delta, _ in articles[pack]["values"])
+        rows = all_rows["measurements"]
+        self.assertEqual(len(rows), 344)
+        self.assertEqual(Counter((r["pack"], r["sample"], r["property"], r["value"], r["plus_minus"])
+                                 for r in rows), want)
+        self.assertEqual(sum(r["plus_minus"] is None for r in rows), 209)
+        self.assertTrue(all((r["plus_minus"] is None) == (r["confidence"] is None) for r in rows))
+        subset = e2e.catalog.expected(filtered)
+        self.assertEqual(e2e.catalog.expected(reversed_options), subset)
+        self.assertEqual((subset["values"], len(subset["properties"]), len(subset["sources"])), (18, 2, 1))
+        self.assertEqual({(r["value"], r["unit"], r["plus_minus"]) for r in subset["measurements"]
+                          if r["sample"] == "SUPUR-1"}, {(3900, "mol/m^3", None), (2200, "mol/m^3", None)})
+
+        def check(args, payload):
+            e2e.catalog.check(args, json.dumps({"payload": payload}, default=float))
+
+        for args, payload in ((summary, brief), (detail, all_rows), (filtered, subset)):
+            check(args, payload)
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            check(summary, all_rows)
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            check(filtered, all_rows)
+        missing = next(row for row in subset["measurements"] if row["plus_minus"] is None)
+        missing["plus_minus"] = 0
+        with self.assertRaisesRegex(ValueError, "catalog measurements"):
+            check(filtered, subset)
+
+    def test_catalog_rejects_changed_inputs_and_unbound_options(self):
+        files = e2e.catalog.tables()
+        for path in files:
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "catalog source"):
+                e2e.catalog.tables(lambda name: files[name] + (b" " if name == path else b""))
+        for suffix in [[], ["--root", "."], ["--root", str(e2e.ROOT), "--pack"],
+                       ["--root", str(e2e.ROOT)] * 2, ["--root", str(e2e.ROOT), "--bogus", "1"]]:
+            with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, "catalog query arguments"):
+                e2e.catalog.expected(["catalog", "query", *suffix])
+        digests = e2e.source_digests({}, self.verbs)
+        for name in ("catalog_reader", "catalog_checker", "catalog_example", "catalog_tables"):
+            self.assertRegex(digests[name], r"^b3:[a-f0-9]{64}$")
 
     def test_guide_and_input_locations(self):
         build, _ = e2e.session.commands((e2e.ROOT / e2e.session.GUIDE).read_text(encoding="utf-8"))
@@ -634,6 +842,33 @@ print(rev, runner.log_path(root, rev).name)
 
         self.assertEqual(estimated_run(0), estimated_run(7))
 
+    def test_unlisted_journey_can_be_planted_from_a_read_only_export(self):
+        base = os.environ.get("BIG_SCRATCH") or os.environ.get("TMPDIR")
+        work = Path(tempfile.mkdtemp(prefix="journey export ", dir=base))
+        source = work / "source"
+        for name in ("chemdb", "chemreg", "inferred", "journeys"):
+            (source / "data" / name).mkdir(parents=True)
+        (source / "fchem-claims.json").write_text("{}")
+        journeys = Path("data/journeys")
+        network = journeys / "j-b-01-network"
+        for name in (network, journeys / "j-b-02-coating-refusal"):
+            (source / name).mkdir()
+            spec = name / "journey.toml"
+            (source / spec).write_bytes((e2e.ROOT / spec).read_bytes())
+        for path in [*source.rglob("*"), source]:
+            path.chmod(0o555 if path.is_dir() else 0o444)
+        cases = list(e2e.journey_cases(work, root=source))
+        self.assertEqual([c.args[2] for c in cases if c.group == "unlisted"], ["J-Z-99", "j-z-99-unlisted"])
+        scratch = work / "dangling-ledger"
+        unlisted = journeys / "j-z-99-unlisted"
+        original = (e2e.ROOT / network / "journey.toml").read_bytes()
+        self.assertEqual((scratch / unlisted / "journey.toml").read_bytes(),
+                         original.replace(b'"J-B-01"', b'"J-Z-99"'))
+        self.assertEqual((scratch / network / "journey.toml").read_bytes(), original)
+        self.assertEqual((source / network / "journey.toml").read_bytes(), original)
+        self.assertFalse((source / unlisted).exists())
+        self.assertFalse(any(p.stat().st_mode & 0o222 for p in source.rglob("*")))
+
     def test_journey_log_binds_the_unmasked_receipt(self):
         base = self.charged_run()["payload"]
         e2e.check_journey_log(base["receipt"], base["log"])
@@ -720,6 +955,22 @@ print(rev, runner.log_path(root, rev).name)
                 self.assertIsNone(detail["binary_rev"])
             self.assertEqual((detail["step"], detail["exit"], detail["expected_refusal"]), (3, status, SERVICE))
             self.assertEqual((detail["stdout"], detail["stderr"]), (e2e.b3(b"output"), e2e.b3(b"")))
+
+    def test_first_session_and_comparison_evidence_identify_the_reviewed_inputs(self):
+        digests = e2e.source_digests({}, self.verbs)
+        self.assertEqual(digests["compare_oracle"], e2e.file_digest(e2e.session.DELIVERY / "FW-51/compare_oracle.py"))
+        ctx = dict(run="self-test", rev="a" * 40, inputs=digests, verb="")
+        selected = [c for c in self.cases if c.group in ("transcript", "shared-lots")]
+        self.assertEqual(len(selected), 8)
+        for i, case in enumerate(selected):
+            argv = ["fchem", *e2e.command(case)]
+            proc = subprocess.CompletedProcess(argv, 0, b"output", b"")
+            row = e2e.event(case, i, argv, proc, 14, None, None, ctx, None)
+            self.assertEqual(row["stage"], "first-session" if i < 6 else "staged-cli")
+            self.assertEqual((row["bead"], row["detail"]["fw_bead"]), ("BD-107", "FW-51.09"))
+            if case.group == "shared-lots":
+                for side, file in zip("AB", argv[3:5]):
+                    self.assertEqual(row["inputs"][f"compare_{argv[2]}_{side}"], e2e.file_digest(Path(file)))
 
 
 if __name__ == "__main__":

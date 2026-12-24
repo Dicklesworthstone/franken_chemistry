@@ -3,8 +3,10 @@
  * notebook filters and opens its reports, search and the palette work, nothing overflows on a phone, and every share
  * card is an image of the size it claims.
  *
- *   bun run smoke                                  # the local preview
- *   bun run smoke https://frankenchemistry.com     # a deployment
+ *   bun run smoke                                                     # the local preview
+ *   bun run smoke https://frankenchemistry.com                        # a deployment
+ *   bun run smoke --release-check --offline-dir <OUT_DIR> --from-repo-review
+ *   bun run smoke --release-check --url http://127.0.0.1:8787 --approval <FILE>
  */
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright-core";
@@ -13,6 +15,12 @@ import robot from "../../docs/lab-notebook/contact/robot.json";
 import { rustAtBuild } from "./facts";
 import { FOAM, foamArgs } from "./figures/shared";
 import { checkPage, heroProblems } from "./page-check";
+import { runReleaseCheckCli } from "./release-check";
+
+if (process.argv.includes("--release-check")) {
+  const code = await runReleaseCheckCli(process.argv.slice(2));
+  process.exit(code);
+}
 
 const base = new URL(process.argv[2] ?? "http://localhost:8787").origin;
 const browser = await chromium.launch({ channel: "chrome", headless: true });

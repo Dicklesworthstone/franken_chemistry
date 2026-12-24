@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { rustAtBuild } from "../facts";
-import { detect, species } from "./console-kind";
+import { detect, formulaReading, hintHtml, reactionTerms, species } from "./console-kind";
+import { chargeRange } from "./charge-choice";
 import { ask, PRESETS, timing } from "./console-view";
 import { benchArgs, moleculeCard } from "./shared";
 
@@ -129,6 +130,54 @@ test("no partial reaction receives a certificate after dropping an empty term or
     expect(result.html).not.toContain("bal-cert");
     expect(e.formula(benchArgs("balance", input)).status, input).toBe(2);
   }
+});
+
+test("choose an ion or keep the count before solving or checking either side", () => {
+  const e = rustAtBuild();
+  for (const [word, ion, count] of [
+    ["Fe2+", "Fe+2", "Fe2+1"], ["SO42-", "SO4-2", "SO42-1"],
+    ["[Cu(NH3)4]2+", "[Cu(NH3)4]+2", "[Cu(NH3)4]2+1"],
+    ["[13]C2-", "[13]C-2", "[13]C2-1"], ["Cr2O72-", "Cr2O7-2", "Cr2O72-1"],
+  ] as const) {
+    const left = reactionTerms([word, "H2"], ["H2"]);
+    expect(left.charge).toMatchObject({ word, ion, literal: count });
+    for (const input of [word + " -> H2", "H2 -> " + word, "1/2 H2 = 3" + word]) {
+      const d = detect(input);
+      expect(hintHtml(d)).not.toContain("sent to");
+      const r = ask(e, input);
+      expect(r, input).toMatchObject({ ok: false, kind: "reaction", calls: 0, ms: null, raw: "" });
+      expect(r.json).toBeUndefined();
+      expect(r.html).not.toContain("bal-cert");
+      expect(r.say).toContain(ion);
+      expect(r.say).toContain(count);
+    }
+    const literal = ask(e, word), explicit = ask(e, count), charged = ask(e, ion);
+    expect([literal.ok, explicit.ok, charged.ok]).toEqual([true, true, true]);
+    expect(literal.html).toContain(ion);
+    expect(literal.say).toContain(count);
+    expect(literal.json!.atoms).toEqual(explicit.json!.atoms);
+    expect(literal.json!.charge).toBe(explicit.json!.charge);
+    expect(charged.json!.charge).not.toBe(explicit.json!.charge);
+  }
+  for (const word of ["NO3-", "NH4+", "HCO3-", "Al(OH)4-", "C6H12+", "C60-", "VO2+", "Ca+2", "Fe2+1", "SO4-2"]) {
+    expect(formulaReading(word), word).toBeUndefined();
+    expect(reactionTerms([word], [word]).note, word).toBeUndefined();
+    expect(ask(e, word).json?.canonical).toBe(e.formula([word]).json.canonical);
+  }
+  for (const smiles of ["[NH4+]", "[Na+].[Cl-]", "[Fe+2]", "O=C=O", "C1CC[CH2]-1"])
+    expect(detect(smiles).kind).toBe("smiles");
+  expect(ask(e, "Fe2++Ce4+->Fe3++Ce3+").calls).toBe(0);
+  expect(ask(e, "Fe+2 + Ce+4 -> Fe+3 + Ce+3").say).toBe("Balanced: Fe+2 + Ce+4 → Fe+3 + Ce+3.");
+  expect(ask(e, "Fe2+1 + Ce4+1 -> Fe3+1 + Ce3+1").say).toBe("Balanced: 3 Fe2+1 + 3 Ce4+1 → 2 Fe3+1 + 4 Ce3+1.");
+});
+
+test("a charge edit targets one complete term, skipping occurrences in other species", () => {
+  const text = "  2NaFe2+  + 1/2 Fe2+ → Fe2+1 + 2Fe2+";
+  const parsed = detect(text);
+  const [lo, hi] = chargeRange(text, [...parsed.reactants, ...parsed.products], parsed.charge!.word)!;
+  expect(text.slice(0, lo) + parsed.charge!.ion + text.slice(hi)).toBe("  2NaFe2+  + 1/2 Fe+2 → Fe2+1 + 2Fe2+");
+  expect(chargeRange(text, ["missing", "Fe2+"], "Fe2+")).toBeUndefined();
+  expect(ask(rustAtBuild(), "Fe2+ + <img> -> Fe3+").html).not.toContain("<img");
 });
 
 test("the supplied equation is checked at its stated scale and never solved in its place", () => {

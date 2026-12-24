@@ -1,4 +1,8 @@
+import { batchPage, batchTools } from "./batch";
 import { blurbs } from "./blurbs";
+import { CATALOG_PATH, catalog, readCatalog, reviewedCatalog } from "./catalog";
+import { calorimeter } from "./calorimeter";
+import { SCAN_PATH, heatingInputs } from "./scan-model";
 import { checkClaims, checkEvidence, checkUses, evidencePage, landingPage, usesLanding } from "./claims";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -9,7 +13,7 @@ import { phaseData } from "./phase-comparison";
 import { hydrogenData } from "./hydrogen";
 import { experimentData, experiments } from "./experiments";
 import { FOAM_PATH, foamDecision } from "./foam-decision";
-import { hash, media, researchShare, share } from "./site-assets";
+import { hash, media, researchShare, share, staticCopyFilter } from "./site-assets";
 import { keep } from "./html";
 import { host, origin, shell, type Shell } from "./layout";
 import { cards, gallery, readNotebookRecord, reports, study, untracked, VERDICTS } from "./notebook";
@@ -43,6 +47,13 @@ for (const gate of [checkEvidence, checkClaims, checkUses]) {
 const measurements = experimentData(readNotebookRecord);
 const measurementPage = keep(experiments(measurements));
 const foamPage = foamDecision(researchShare());
+const calculators = [];
+for (const tool of batchTools) {
+  calculators.push({ path: tool.path, html: await batchPage(tool.index, researchShare()) });
+}
+const articles = readCatalog();
+const articlePage = catalog(articles);
+const scanPage = calorimeter(heatingInputs(reviewedCatalog(articles)), CATALOG_PATH);
 if (process.env.OUT_DIR === undefined && existsSync(out)) rmSync(out, { recursive: true, force: true });
 
 function emit(path: string, data: string | Uint8Array) {
@@ -53,11 +64,12 @@ function emit(path: string, data: string | Uint8Array) {
 /** Files the build writes in place of their copy in static/. */
 const built = new Map<string, string | Uint8Array>();
 // The home page's stylesheet, followed by each figure's own (static/fig/*.css), as one file.
-const figDir = join(root, "static/fig");
+const staticDir = join(root, "static");
+const figDir = join(staticDir, "fig");
 built.set(
   "/home.css",
   [
-    readFileSync(join(root, "static/home.css"), "utf8"),
+    readFileSync(join(staticDir, "home.css"), "utf8"),
     ...(existsSync(figDir) ? readdirSync(figDir).filter((f) => f.endsWith(".css")).sort() : []).map((f) =>
       readFileSync(join(figDir, f), "utf8"),
     ),
@@ -67,7 +79,7 @@ const versions = new Map<string, string>();
 /** A static file's address, with its content hash so that a deploy never mixes two versions. */
 function asset(file: string) {
   if (!versions.has(file)) {
-    const data = built.get(file) ?? readFileSync(join(root, "static", file));
+    const data = built.get(file) ?? readFileSync(join(staticDir, file));
     const dot = file.lastIndexOf(".");
     const path = `/assets${file.slice(0, dot)}-${hash(data)}${file.slice(dot)}`;
     emit(path, data);
@@ -83,7 +95,7 @@ const engine = `/assets/engine-${hash(wasmBytes)}.wasm`;
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
   // The engine console (src/figures/console.ts) wires itself, as its own entry, beside the home page's figures.
-  entrypoints: [...["home", "notebook", "probe", "phase-comparison"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
+  entrypoints: [...["home", "notebook", "probe", "phase-comparison", "catalog", "calorimeter"].map((entry) => join(root, `src/client/${entry}.ts`)), join(root, "src/figures/console.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -95,6 +107,8 @@ if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not 
 let client = "";
 let notebookClient = "";
 let probeClient = "";
+let catalogClient = "";
+let scanClient = "";
 let phaseClient = "";
 let consoleClient = "";
 for (const file of bundle.outputs) {
@@ -102,12 +116,16 @@ for (const file of bundle.outputs) {
   if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/notebook-")) notebookClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/probe-")) probeClient = path;
+  if (file.kind === "entry-point" && path.startsWith("/assets/catalog-")) catalogClient = path;
+  if (file.kind === "entry-point" && path.startsWith("/assets/calorimeter-")) scanClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/phase-comparison-")) phaseClient = path;
   if (file.kind === "entry-point" && path.startsWith("/assets/console-")) consoleClient = path;
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
 if (!client || !notebookClient || !probeClient || !consoleClient) throw Error("Missing the home, notebook, probe or console bundle");
 if (!phaseClient) throw Error("Missing the phase comparison bundle");
+if (!catalogClient) throw Error("Missing the catalogue bundle");
+if (!scanClient) throw Error("Missing the calorimeter bundle");
 
 /* ---------- Pages ---------- */
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
@@ -157,6 +175,26 @@ page({
 });
 emit("research/measurements/results.json", JSON.stringify(measurements) + "\n");
 emit(`${FOAM_PATH}index.html`, foamPage);
+for (const tool of calculators) emit(`${tool.path}index.html`, tool.html);
+page({
+  path: CATALOG_PATH,
+  title: "Material data from four papers",
+  description: "Look up published values for polymer foams and networks. Check the sample, test method, reported spread and original paper behind each value.",
+  share: researchShare(),
+  body: articlePage,
+  head: `${researchHead}<link rel="stylesheet" href="${asset("/catalog.css")}"><script type="module" src="${catalogClient}"></script>`,
+  solid: true,
+});
+emit(`${CATALOG_PATH}data.json`, articles);
+page({
+  path: SCAN_PATH,
+  title: "How much heat by 25 °C? · Research notes",
+  description: "Compare two illustrative melting curves for each of six published samples. Change the temperature and see how the latent heat per unit area changes.",
+  share: researchShare(),
+  body: scanPage,
+  head: `${researchHead}<link rel="stylesheet" href="${asset("/calorimeter.css")}"><script type="module" src="${scanClient}"></script>`,
+  solid: true,
+});
 const notebookHead = `${js}<link rel="stylesheet" href="${asset("/notebook.css")}"><script type="module" src="${notebookClient}"></script>`;
 page({
   path: "/notebook/",
@@ -219,7 +257,7 @@ const jumps = entries.flatMap((e) => [
   }),
 ]);
 emit("jump.json", JSON.stringify({ sections: jumps, ids: Object.fromEntries([...definitions].map(([id, d]) => [id, d.href])) }));
-cpSync(join(root, "static"), out, { recursive: true, filter: (from) => !from.startsWith(figDir) });
+cpSync(staticDir, out, { recursive: true, filter: staticCopyFilter(staticDir, built.keys()) });
 for (const [file, data] of built) emit(file, data);
 emit(engine, wasmBytes);
 if (existsSync(media)) cpSync(media, join(out, "media"), { recursive: true });
@@ -246,6 +284,9 @@ emit(
     "/research/",
     "/research/measurements/",
     FOAM_PATH,
+    ...batchTools.map(tool => tool.path),
+    CATALOG_PATH,
+    SCAN_PATH,
     ...cards.map((c) => `/notebook/${c.slug}/`),
     "/plan/",
     "/search/",

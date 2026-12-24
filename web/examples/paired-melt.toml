@@ -1,0 +1,94 @@
+# Synthetic readings in grams for the illustrative visco PCM B recipe.
+# The two DSC document IDs below hash the source labels as UTF-8 without a newline.
+# These labels identify examples. They do not authenticate a real acquisition.
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "fchem:formulation:6374108c27a0e5ca12311991a837a8b00aaf19a712ce106464a5b9ff5bbd3a40"
+programmed_total_g = "165"
+source = "illustrative foam dispenses"
+calibration_source = "synthetic balance"
+scale = "1"
+offset_g = "0"
+
+[indicated_g]
+polyol_a = "70"
+polyol_b = "30"
+water = "1.8"
+deoa = "0.5"
+surfactant = "1"
+catalysts = "0.3"
+mpcm = "15"
+pmdi = "46.4"
+
+[article]
+feed_source = "illustrative foam dispenses"
+calibration_source = "synthetic balance"
+source = "entire illustrative pad after conditioning"
+indicated_g = "162"
+
+[article.retained]
+mpcm = "assume complete capsule retention"
+
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "assume intact capsules and unchanged core fraction"
+enthalpy_transfer_source = "assume unchanged core heat in the pad and a complete transition"
+
+[article.latent.dsc]
+core_ingredient_id = "fchem:ingredient:0bb0138944fc887420f322c4cd49f4b181dd4024e23f29d5a02b7f25e529b3ba"
+document_blake3 = "blake3:fee864ff5c6d31fc247bd0e9b4b37e77afcfc24b802cc0de56c6136128f2a756"
+revision = "synthetic-1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "paired-melt-v1 reference control"
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after complete crystallization"
+
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = ["1", "1.01"]
+correction_gain = ["0.99", "1.01"]
+window_correction_mj = "0"
+reduction_source = "illustrative calibration and linear baseline"
+# Seconds, indicated mW, baseline mW
+samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]
+
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+source = "assume equilibrium at the start and no further heat input after 20 s"
+tau_s = "5"
+
+[article.latent.repeat]
+duration_s = "1800"
+temperature_k = ["289", "291"]
+matching_source = "one unchanged sealed core sample, one weighing and one power calibration"
+conditioning_source = "complete first melt followed by 30 minutes at the indicated specimen temperature"
+
+[article.latent.repeat.dsc]
+core_ingredient_id = "fchem:ingredient:0bb0138944fc887420f322c4cd49f4b181dd4024e23f29d5a02b7f25e529b3ba"
+document_blake3 = "blake3:29a33a8f386ddd90d60e6bd4ab98546f9bd211624906a59838885734dabbef5d"
+revision = "synthetic-1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "paired-melt-v1 repeat control"
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "3"
+thermal_history = "third heating after the specified rest"
+
+[article.latent.repeat.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = ["1", "1.01"]
+correction_gain = ["0.99", "1.01"]
+window_correction_mj = "0"
+reduction_source = "illustrative calibration and linear baseline"
+# Seconds, indicated mW, baseline mW
+samples = [["0","1","1"], ["10","9","2"], ["20","5","3"]]
+
+[article.latent.repeat.dsc.trace.tail]
+method = "first-order-return"
+source = "assume equilibrium at the start and no further heat input after 20 s"
+tau_s = "5"

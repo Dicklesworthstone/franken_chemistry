@@ -131,6 +131,9 @@ test("every displayed range follows from one resistance and four independent the
     const sampled: number[] = [], continuous: number[] = [];
     const sensors = [0, 8].flatMap(side => [[0, 1, 2, 4, 5, 6], [3, 7]].map(cols =>
       cols.filter(k => slots.includes(k)).map(k => side + k)));
+    // Residuals are affine in the resistance fraction. Entry zero is the
+    // zero line for absolute errors. Reuse the two columns across segments.
+    const intercept = [0], slope = [0];
     for (const grid of grids) {
       let fits = false;
       for (let j = 0; j < 120; j++) {
@@ -142,13 +145,15 @@ test("every displayed range follows from one resistance and four independent the
           else if (a > limit) lo = 2;
         }
         for (const sensor of sensors) {
-          const residuals: [number, number][] = [[0, 0]];
-          for (const k of sensor) {
+          for (let n = 0; n < sensor.length; n++) {
+            const k = sensor[n]!;
             const first = grid[j]!.y[k]!;
-            residuals.push([observed[k]! - first, first - grid[j + 12]!.y[k]!]);
+            intercept[n + 1] = observed[k]! - first;
+            slope[n + 1] = first - grid[j + 12]!.y[k]!;
           }
-          for (const [u, [a, b]] of residuals.entries()) for (const [v, [x, y]] of residuals.entries()) {
-            if (u !== v) constrain(a - x, b - y, !u || !v ? .01 : stable ? .004 : .02);
+          for (let u = 0; u <= sensor.length; u++) for (let v = 0; v <= sensor.length; v++) {
+            if (u !== v) constrain(intercept[u]! - intercept[v]!, slope[u]! - slope[v]!,
+              !u || !v ? .01 : stable ? .004 : .02);
           }
           if (lo > hi) break;
         }

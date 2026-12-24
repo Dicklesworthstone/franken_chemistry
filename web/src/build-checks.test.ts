@@ -16,6 +16,15 @@ test("publication requires the reviewed certificate setting and the entire weigh
     .toThrow("/#weigh");
 });
 
+test("smoke.ts figure count matches the home page's [data-fig] elements (fc-bd-001-jhdgk)", () => {
+  const rendered = (landingPage().match(/\bdata-fig=/g) ?? []).length;
+  const smoke = readFileSync(join(import.meta.dir, "smoke.ts"), "utf8");
+  const m = smoke.match(/assert\.equal\(ids\.length,\s*(\d+)\)/);
+  expect(m).not.toBeNull();
+  expect(rendered).toBeGreaterThanOrEqual(16);
+  expect(Number(m![1])).toBe(rendered);
+});
+
 // Each edit runs in a separate process. It must fail before writing even one page.
 for (const gate of ["checkEvidence", "checkClaims", "checkUses"]) {
   test("publication stops when the build skips " + gate, () => {

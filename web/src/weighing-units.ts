@@ -1,0 +1,52 @@
+/** Limits for editable records. Inspect the parsed Rust quantities, including both ends of each interval. */
+import { cmp, quantity, type Quantity } from "./batch-math";
+import { outward } from "./figures/shared";
+
+type Extraction = { sample_mass: Quantity; correction_gain: Quantity };
+type Latent = {
+  dsc: { extraction?: Extraction };
+  rest_repeat?: { specimen_temperature: Quantity; extraction: Extraction };
+};
+
+function reading(q: Quantity) {
+  const shown = outward(q.lo, q.hi, 12, { trim: true });
+  // A non-terminating point like 1/3 is still a single reading.
+  return q.lo === q.hi && shown.includes("–") ? q.lo : shown;
+}
+
+function factor(name: string, q: Quantity) {
+  const [lo, hi] = quantity(q, "1");
+  if (cmp(lo, [1n, 2n]) < 0n || cmp(hi, [2n, 1n]) > 0n)
+    return `${name} (${reading(q)}) must be a multiplier from 0.5 to 2 in this calculator. ` +
+      "Enter 100% as 1 and 99% to 101% as 0.99 to 1.01.";
+}
+
+function trace(name: string, data: Extraction) {
+  const mass = data.sample_mass;
+  const [lo] = quantity(mass, "mg");
+  if (cmp(lo, [1n, 100n]) < 0n)
+    return `${name} sample_mass_mg (${reading(mass)} mg) is below this calculator’s minimum of 0.01 mg. ` +
+      "Enter 0.001 g as 1 mg.";
+  return factor(name + " correction_gain", data.correction_gain);
+}
+
+export function weighingUnitProblem(report: Record<string, unknown>): string | undefined {
+  const calibration = report.calibration as { scale: Quantity };
+  const scale = factor("Balance scale", calibration.scale);
+  if (scale) return scale;
+  const article = report.article as { latent_capacity?: Latent } | undefined;
+  const latent = article?.latent_capacity;
+  if (!latent) return;
+  if (latent.dsc.extraction) {
+    const problem = trace("Reference DSC", latent.dsc.extraction);
+    if (problem) return problem;
+  }
+  const repeat = latent.rest_repeat;
+  if (!repeat) return;
+  const temp = repeat.specimen_temperature;
+  const [lo] = quantity(temp, "K");
+  if (cmp(lo, [100n, 1n]) < 0n)
+    return `Rest temperature_k (${reading(temp)} K) is below this calculator’s minimum of 100 K. ` +
+      "Enter 20 °C as 293.15 K.";
+  return trace("Repeat DSC", repeat.extraction);
+}

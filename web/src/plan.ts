@@ -82,9 +82,12 @@ const add = (id: string, title: string, label: string, start: number) =>
     body: [],
   });
 add("introduction", "Introduction and contents", `Version ${version}`, 0);
-const all = md.parse(source, {});
+const env: Parameters<typeof md.parse>[1] = {};
+const all = md.parse(source, env);
+const headingAt = new Map<number, number>();
 for (const [i, t] of all.entries()) {
   if (t.type !== "heading_open") continue;
+  if (t.level === 0) headingAt.set(t.map![0], i);
   const heading = all[i + 1]!.content;
   if (t.tag === "h1" && (heading.startsWith("PART ") || heading === "APPENDICES"))
     group =
@@ -112,7 +115,29 @@ const chunks = entries.map((p, i) => lines.slice(p.start, entries[i + 1]?.start 
 if (chunks.join("\n") !== source) throw Error("Incomplete plan segmentation");
 export const groups = [...new Set(entries.map((e) => e.group))];
 export const groupSlug = (g: string) => `part-${groups.indexOf(g)}`;
-export const words = entries.reduce((n, _, i) => n + chunks[i]!.split(/\s+/).filter(Boolean).length, 0);
+
+// Split the existing tokens at the same top-level headings as the source, including
+// any part divider moved above. Markdown reference definitions are chapter-local.
+// If the source gains one, parse the chapters separately to keep that scope.
+const starts = entries.map((p, i) => {
+  if (!i) return 0;
+  const start = headingAt.get(p.start);
+  if (start === undefined) throw Error("Missing top-level plan heading for " + p.label);
+  return start;
+});
+function chapter(i: number) {
+  if (env.references) return md.parse(chunks[i]!, {});
+  const block = all.slice(starts[i], starts[i + 1]);
+  const offset = entries[i]!.start;
+  // A list may include the blank line before the next heading. In the chapter
+  // source that newline terminates the list, without adding a line to its map.
+  const end = entries[i + 1]?.start ?? lines.length;
+  const limit = lines[end - 1] === "" ? end - 1 : end;
+  for (const t of block) {
+    if (t.map) t.map = [t.map[0] - offset, Math.min(t.map[1], limit) - offset];
+  }
+  return block;
+}
 
 /* ---------- Headings, references and definitions ---------- */
 const refs = new Map<string, string>();
@@ -122,7 +147,7 @@ for (const [i, p] of entries.entries()) {
   refs.set(p.id, p.url);
   // §20A is published at /plan/20a/; the text cites it in capitals.
   if (p.label.startsWith("§")) refs.set(p.label.slice(1), p.url);
-  const block = md.parse(chunks[i]!, {});
+  const block = chapter(i);
   const ids = new Set<string>();
   p.words = chunks[i]!.split(/\s+/).filter(Boolean).length;
   for (let j = 0; j < block.length; j++) {
@@ -160,8 +185,9 @@ for (const [i, p] of entries.entries()) {
     const level = Math.min(before + 1, sub.level - least + 2, 6);
     before = sub.level = level;
     t.tag = `h${level}`;
-    const close = block.slice(j).find((x) => x.type === "heading_close");
-    close!.tag = t.tag;
+    const close = block[j + 2]!;
+    if (close.type !== "heading_close") throw Error("Unclosed heading in " + p.label);
+    close.tag = t.tag;
   }
   // Where an identifier is defined: a table row or a list item that opens with it.
   for (const [j, t] of block.entries()) {
@@ -184,6 +210,7 @@ for (const [i, p] of entries.entries()) {
   const first = block.findIndex((t, j) => t.type === "paragraph_open" && t.level === 0 && plain(block[j + 1]!).length > 60);
   if (first >= 0) p.summary = clip(plain(block[first + 1]!).replace(/\s+/g, " "), 190);
 }
+export const words = entries.reduce((n, p) => n + p.words, 0);
 export const definitions = new Map<string, Definition>();
 for (const [id, list] of candidates) {
   const best = list.reduce((a, b) => (b.score > a.score ? b : a));

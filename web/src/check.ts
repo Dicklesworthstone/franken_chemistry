@@ -2,8 +2,12 @@ import { readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { host, origin } from "./layout";
+import { batchPage, batchTools } from "./batch";
 import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
 import { checkLanguage } from "./claim-language";
+import { CATALOG_PATH, catalog, reviewedCatalog } from "./catalog";
+import { calorimeter } from "./calorimeter";
+import { SCAN_PATH, heatingInputs } from "./scan-model";
 import { checkContactChart } from "./contact";
 import { FOAM_PATH, foamDecision } from "./foam-decision";
 import { researchShare } from "./site-assets";
@@ -17,6 +21,12 @@ import { appendFileSync } from "node:fs";
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
 checkEvidence();
+// Fail on a different engine or an unreviewed landing page before scanning the entire archive.
+const landing = readFileSync(join(out, "index.html"), "utf8");
+const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];
+assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloadable module differs from the checked module");
+checkClaims(landing);
+checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
 checkLanguage(out);
 // Priority claims have their own reviewed inventory, including the archived studies.
 // Only the standalone test:claims command appends a notebook result.
@@ -30,11 +40,6 @@ checkLanguage(out);
   assert.match(report, /\band [1-9]\d* rendered pages\./, "Priority review skipped the rendered site");
   console.log(report.trim());
 }
-const landing = readFileSync(join(out, "index.html"), "utf8");
-checkClaims(landing);
-checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
-const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];
-assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloadable module differs from the checked module");
 assert(readFileSync(join(out, "evidence/index.html"), "utf8").includes(`<main id="main">${evidencePage(engine)}</main>`),
   "The published evidence differs from the checked examples");
 const source = readFileSync(join(root, "../COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"));
@@ -44,6 +49,7 @@ assert(
 );
 
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
+const calculatorLinks: { href: string; download: string | null }[] = [];
 for (const path of ["lab-notebook/NOVELTY_LOG.md", "lab-notebook/TRIALS.toml", "rigor/STATEMENTS.md", "rigor/TRUST_MODEL.md", "rigor/MUTATION_AUDIT.md", "rigor/HUNTS.md"]) {
   const download = path.replace(/^lab-notebook\//, "notebook/");
   assert(readFileSync(join(root, "../docs", path)).equals(readFileSync(join(out, download))),
@@ -71,6 +77,13 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
     .on("[href], [src]", {
       element(el) {
         links.add((el.getAttribute("href") ?? el.getAttribute("src"))!);
+      },
+    })
+    .on("#calculators a[href]", {
+      element(el) {
+        if (url === "/research/measurements/") {
+          calculatorLinks.push({ href: el.getAttribute("href")!, download: el.getAttribute("download") });
+        }
       },
     })
     .on("meta[property], meta[name]", {
@@ -113,6 +126,27 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   pages.set(url, { links, ids });
 }
 
+assert(pages.get("/research/measurements/")?.links.has("#calculators"), "Missing link to the batch calculators");
+const sitemap = readFileSync(join(out, "sitemap.xml"), "utf8");
+for (const tool of batchTools) {
+  const links = calculatorLinks.filter(link => link.href === tool.path);
+  assert(links.some(link => link.download === null), "Missing calculator link to " + tool.path);
+  assert(links.some(link => link.download === tool.filename), "Missing download for " + tool.filename);
+  assert(sitemap.includes(`<loc>${origin}${tool.path}</loc>`), "Missing sitemap entry for " + tool.path);
+  const expected = await batchPage(tool.index, researchShare());
+  assert(readFileSync(join(out, tool.path, "index.html")).equals(Buffer.from(expected)),
+    "Published calculator differs from the reviewed module, inputs or page at " + tool.path);
+}
+assert(pages.get("/research/measurements/")?.links.has(CATALOG_PATH), "Missing link to published material data");
+const publishedMaterials = readFileSync(join(out, CATALOG_PATH, "data.json"), "utf8");
+const reviewedTables = catalog(publishedMaterials);
+assert(readFileSync(join(out, CATALOG_PATH, "index.html"), "utf8").includes(`<main id="main">${reviewedTables}</main>`),
+  "The published material tables differ from the reviewed sources");
+for (const path of ["/research/measurements/", CATALOG_PATH])
+  assert(pages.get(path)?.links.has(SCAN_PATH), "Missing link to the melting comparison on " + path);
+const melting = calorimeter(heatingInputs(reviewedCatalog(publishedMaterials)), CATALOG_PATH);
+assert(readFileSync(join(out, SCAN_PATH, "index.html"), "utf8").includes(`<main id="main">${melting}</main>`),
+  "The melting comparison differs from the reviewed inputs");
 assert(pages.get("/research/measurements/")?.links.has(FOAM_PATH), "Missing link to the cooling comparison");
 assert(readFileSync(join(out, FOAM_PATH, "index.html"), "utf8") === foamDecision(researchShare()),
   "The published cooling comparison differs from the reviewed chart");

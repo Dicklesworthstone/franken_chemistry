@@ -1,0 +1,122 @@
+import { checkEntry, EntryError, type Sheet } from "../weighing-entry";
+import type { Engine } from "../figures/engine";
+import type { EntryField } from "../weighing-form";
+import { calibration } from "../window-view";
+
+function control(field: EntryField) {
+  if (field.kind === "origin") {
+    const select = document.createElement("select");
+    select.add(new Option("Choose origin…", ""));
+    select.add(new Option("Illustrative example", "illustrative"));
+    select.add(new Option("Batch record", "batch_record"));
+    return select;
+  }
+  const input = document.createElement("input");
+  input.type = "text";
+  if (field.kind === "quantity") {
+    input.placeholder = "Value or low .. high";
+    input.setAttribute("aria-describedby", "entry-guide");
+  }
+  return input;
+}
+
+/** Keep a separate, unsaved draft for each exact recipe in this tab. Never copy the open weighing. */
+export function connectEntry(engine: Pick<Engine, "weighed">, save: (name: string, data: string, type: string) => void) {
+  const panel = document.querySelector<HTMLDetailsElement>("#entry")!;
+  const legend = panel.querySelector("summary")!;
+  const body = document.getElementById("entry-fields")!;
+  const status = document.getElementById("entry-status")!;
+  const download = document.getElementById("save-entry")!;
+  const recipe = document.querySelector<HTMLTextAreaElement>("#recipe")!;
+  const drafts = new Map<string, string[]>();
+  let sheet: Sheet | undefined;
+  let inputs: (HTMLSelectElement | HTMLInputElement)[] = [];
+  let checked: { values: string[]; toml: string } | undefined;
+
+  function invalidate() {
+    checked = undefined;
+    download.hidden = true;
+    status.replaceChildren();
+    status.removeAttribute("data-outcome");
+  }
+  function changed() {
+    invalidate();
+    if (sheet) drafts.set(sheet.digest, inputs.map(input => input.value));
+  }
+  body.addEventListener("input", changed);
+  body.addEventListener("change", changed);
+  window.addEventListener("pagehide", invalidate);
+  // A restored control can change without an input event. Textareas expose file line endings as LF.
+  function currentRecipe(active: Sheet) {
+    if (recipe.value === active.recipe.replace(/\r\n?/g, "\n")) return true;
+    invalidate();
+    status.textContent = "The recipe changed. Reopen the intended recipe and prepare its blank again.";
+    return false;
+  }
+  document.getElementById("check-entry")!.addEventListener("click", () => {
+    invalidate();
+    if (!sheet || !currentRecipe(sheet)) return;
+    try {
+      const values = inputs.map(input => input.value);
+      const { answer, evidence, toml } = checkEntry(engine, sheet, values);
+      if (toml && evidence) {
+        const fits = evidence.command_match.status === "compatible";
+        status.dataset.outcome = fits ? "fits" : "conflict";
+        status.innerHTML = `<strong>${fits ? "These readings can match the recipe." : "These readings differ from the recipe."}</strong>
+          ${calibration(evidence)}`;
+        checked = { values, toml };
+        download.hidden = false;
+      } else {
+        status.textContent = `${answer.json.code} · ${answer.json.reason}`;
+      }
+    } catch (e) {
+      status.textContent = "FCHEM-IO-BRIDGE · " + (e instanceof Error ? e.message : String(e));
+      if (e instanceof EntryError) inputs[e.index]?.focus();
+    }
+  });
+  download.addEventListener("click", () => {
+    const current = checked;
+    if (!current || !sheet || !currentRecipe(sheet)) return;
+    if (inputs.some((input, i) => input.value !== current.values[i])) {
+      invalidate();
+      status.textContent = "Readings changed. Check them again before saving.";
+      return;
+    }
+    save("entered-weighing.toml", current.toml, "text/plain");
+  });
+
+  return (next?: Sheet) => {
+    invalidate();
+    panel.open = false;
+    body.replaceChildren();
+    inputs = [];
+    sheet = next;
+    if (!next) return;
+    const draft = drafts.get(next.digest);
+    legend.textContent = draft ? "Continue these readings" : "Enter readings here";
+    let section: string | undefined;
+    let group: HTMLFieldSetElement;
+    for (const field of next.fields) {
+      if (field.section !== section) {
+        section = field.section;
+        group = document.createElement("fieldset");
+        const title = document.createElement("legend");
+        title.textContent = section;
+        group.append(title);
+        body.append(group);
+      }
+      const row = document.createElement("div");
+      const input = control(field);
+      const label = document.createElement("label");
+      input.id = "entry-field-" + inputs.length;
+      label.htmlFor = input.id;
+      label.textContent = field.label;
+      input.autocomplete = "off";
+      input.required = true;
+      input.value = draft?.[inputs.length] ?? "";
+      inputs.push(input);
+      row.append(label, input);
+      group!.append(row);
+    }
+  };
+}

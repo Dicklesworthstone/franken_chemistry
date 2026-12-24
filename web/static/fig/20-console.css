@@ -129,6 +129,39 @@
 .cx-note {
   display: block;
   color: #fcd34d;
+  overflow-wrap: anywhere;
+}
+.charge-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.charge-choice p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+.charge-choice button {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 0.25);
+  color: var(--soft);
+  text-align: left;
+  font-size: 0.86rem;
+}
+.charge-choice button:is(:hover, :focus-visible) {
+  border-color: var(--life-2);
+  background: rgb(110 231 183 / 0.08);
+}
+.charge-choice code {
+  font: 600 1rem/1.4 var(--mono);
+  color: var(--life-2);
+  white-space: normal;
 }
 .cx-meta {
   margin: 0;

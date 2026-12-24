@@ -5,7 +5,7 @@
  */
 import { highlight } from "../highlight";
 import { escape } from "../html";
-import { CHECK_REACTION, detect, OPERATION, type Kind } from "./console-kind";
+import { CHECK_REACTION, detect, formulaReading, OPERATION, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
 import { receiptHtml } from "./receipt";
 import { balanceHtml, enclosureText, formulaHtml, hill as plain, hillHtml, hydrogenCount, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
@@ -169,17 +169,18 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
     const fj = f.json as Json;
     const byte = Number(String(fj.reason ?? "").match(/byte (\d+)/)?.[1] ?? NaN);
     const mj = m?.json as Json | undefined;
+    const reading = f.status === 0 ? formulaReading(text) : undefined;
     return {
       kind: "formula",
       ok: f.status === 0,
-      html: f.status === 0 ? formulaCard(text, fj, m) : refusal(fj, text, Number.isNaN(byte) ? undefined : byte),
+      html: f.status === 0 ? (reading ? `<p class="cx-note">${escape(reading)}</p>` : "") + formulaCard(text, fj, m)
+        : refusal(fj, text, Number.isNaN(byte) ? undefined : byte),
       raw: block("fc_formula", f.line) + (m ? block("fc_admit", m.line) : ""),
-      say:
-        f.status !== 0
+      say: reading ?? (f.status !== 0
           ? `Refused with ${fj.code ?? "no code"}.`
           : mj?.ok
             ? `${text}: molar mass ${enclosureText(mj.recomputed.lo, mj.recomputed.hi)} g/mol.`
-            : `${text}: composition ${fj.canonical}, molar mass refused with ${mj?.code ?? "no code"}.`,
+            : `${text}: composition ${fj.canonical}, molar mass refused with ${mj?.code ?? "no code"}.`),
       ms,
       calls: m ? 2 : 1,
       json: fj,

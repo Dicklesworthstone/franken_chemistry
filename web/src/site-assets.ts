@@ -5,6 +5,15 @@ import type { Shell } from "./layout";
 export const media = process.env.MEDIA_DIR ? resolve(process.env.MEDIA_DIR) : resolve(import.meta.dir, "../media");
 export const hash = (data: string | Uint8Array) => Bun.hash(data).toString(16).padStart(16, "0").slice(0, 10);
 
+/** cpSync preserves read-only modes. Leave generated paths for their one writer.
+ * Rejecting the fig directory itself skips its entire subtree.
+ */
+export function staticCopyFilter(dir: string, generated: Iterable<string>) {
+  const skip = new Set([join(dir, "fig")]);
+  for (const file of generated) skip.add(join(dir, file));
+  return (from: string) => !skip.has(from);
+}
+
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
 export function share(id: string, alt: string): Shell["share"] {
   const file = (name: string) => {

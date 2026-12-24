@@ -11,7 +11,7 @@
  * - Of the rest, a symbol SMILES writes only in brackets (Na, Cu) or a digit with no partner (the 2 of CO2; SMILES ring
  *   numbers come in pairs) makes a formula, and everything else goes to the SMILES reader, whose refusal says why.
  *
- * Nothing here repairs the input: the species are passed on exactly as typed, and a mistake is the engine's to refuse.
+ * Never rewrite a species. Ask for explicit charges before solving an ambiguous equation.
  * Shared by the page's script, the build and the tests; it touches neither the DOM nor the process.
  */
 
@@ -25,6 +25,8 @@ export interface Detected {
   coefficients?: { left: string[]; right: string[] };
   /** A hint for the line under the input. Set for a reaction, it means the text cannot be sent as it stands. */
   note?: string;
+  /** The first term still needing a decision. Repeated terms can mean different things. */
+  charge?: ReturnType<typeof chargeChoices>;
 }
 
 const ELEMENTS = new Set(
@@ -48,8 +50,46 @@ export function species(side: string): string[] {
 
 const NONE = (): Pick<Detected, "reactants" | "products"> => ({ reactants: [], products: [] });
 
+/** §13.2 is sign first. Fe2+ is two Fe with charge +1, but readers may mean Fe+2.
+ * Leave common polyatomic ions such as NH4+ and NO3- alone. This is a prompt,
+ * never a rule for inferring valence or changing a formula before parsing it. */
+function chargeChoices(word: string) {
+  if (!/[2-9][+-]$/.test(word) || !/^[A-Z([][A-Za-z0-9[\]()·•]*[+-]$/.test(word)) return;
+  const stem = word.slice(0, -2), sign = word.slice(-1), magnitude = word.at(-2)!;
+  let i = stem.length;
+  while (i && /[0-9]/.test(stem[i - 1]!)) i--;
+  if (i < stem.length) {
+    // SO42- can mean SO4-2. Splitting C6H12+ would leave a count of just 1.
+    if (stem[i] === "0" || stem.slice(i) === "1") return;
+  } else {
+    const atom = stem.replace(/^\[\d+\]/, "");
+    if (!ELEMENTS.has(atom) && !/^\[.+\]$/.test(stem)) return;
+  }
+  return { word, ion: stem + sign + magnitude, literal: word + "1", sign, magnitude };
+}
+
+export function formulaReading(word: string) {
+  const c = chargeChoices(word);
+  if (c) return `${word} is read as ${c.literal} (charge ${c.sign}1). For charge ${c.sign}${c.magnitude}, write ${c.ion}.`;
+}
+
+function checkCharges(terms: Detected): Detected {
+  const choices: string[] = [];
+  let charge: Detected["charge"];
+  for (const word of new Set([...terms.reactants, ...terms.products])) {
+    const c = chargeChoices(word);
+    if (!c) continue;
+    charge ??= c;
+    choices.push(`For ${word} use ${c.ion} or ${c.literal}.`);
+  }
+  if (!charge) return terms;
+  return { ...terms, charge,
+    note: "Write the charge sign first. Use +1 or -1 to keep the atom or group count. " + choices.join(" ") };
+}
+
 export function reactionTerms(reactants: string[], products: string[]): Detected {
-  if (![...reactants, ...products].some(s => /^\d/.test(s))) return { kind: "reaction", reactants, products };
+  if (![...reactants, ...products].some(s => /^\d/.test(s)))
+    return checkCharges({ kind: "reaction", reactants, products });
   // Once any coefficient is given, an omitted coefficient means exactly one.
   // A zero would silently drop a term in the net conservation calculation.
   const parse = (term: string) => /^([1-9]\d*(?:\/[1-9]\d*)?)?\s*([A-Z([]\S*)$/.exec(term);
@@ -58,10 +98,10 @@ export function reactionTerms(reactants: string[], products: string[]): Detected
     kind: "reaction", reactants, products,
     note: "Give each term a formula and an optional positive whole number or fraction, such as 1/2 O2.",
   };
-  return {
+  return checkCharges({
     kind: "reaction", reactants: left.map(t => t![2]!), products: right.map(t => t![2]!),
     coefficients: { left: left.map(t => t![1] ?? "1"), right: right.map(t => t![1] ?? "1") },
-  };
+  });
 }
 
 export function detect(input: string): Detected {
@@ -100,7 +140,10 @@ export function detect(input: string): Detected {
   const formula = (): Detected => ({ kind: "formula", ...NONE(), note });
   const smiles = (): Detected => ({ kind: "smiles", ...NONE(), note });
   const brackets = [...text.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]!);
-  if (/[·•]/.test(text) || /H/.test(outside) || brackets.some((b) => /^\d+$/.test(b)) || /[^\]\s][+-]\d*$/.test(text))
+  // [Cu(NH3)4]+2 has an outer charge. Leave a SMILES ring closure such as C1CC[CH2]-1 alone.
+  const chargedComplex = /^\[[A-Z][A-Za-z0-9()[\]]*\][+-]\d*$/.test(text);
+  if (/[·•]/.test(text) || /H/.test(outside) || brackets.some((b) => /^\d+$/.test(b)) ||
+      /[^\]\s][+-]\d*$/.test(text) || chargedComplex)
     return formula();
 
   let aromatic = false;
@@ -134,6 +177,7 @@ export const CHECK_REACTION = "fc_formula --reaction";
 /** The line under the input: what the text reads as, where it goes, and a hint when one helps. Fixed strings only. */
 export function hintHtml(d: Detected) {
   if (d.kind === "empty") return "Type a SMILES string, a formula or a reaction.";
+  if (d.charge) return "Reaction · choose explicit ion charges before checking the equation.";
   if (d.coefficients) return `Check supplied coefficients · <code>${CHECK_REACTION}</code> · omitted coefficients count as 1`;
   const line = `Reads as <b>${NAME[d.kind]}</b> · sent to <code>${OPERATION[d.kind]}</code>`;
   return d.note ? `${line}<span class="cx-note">${d.note}</span>` : line;
