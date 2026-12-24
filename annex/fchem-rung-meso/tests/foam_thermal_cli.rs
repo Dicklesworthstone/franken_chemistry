@@ -226,6 +226,38 @@ fn a_specific_heat_in_grams_is_refused_for_the_foam_and_for_the_counterface() {
     }
 }
 
+/// fc-bd-001-qgt0g: a foam's density in g/cm³ or its conductivity in mW/(m K) is refused for the bulk, which is a foam.
+/// Values at the edge of what a PU foam can be are answered, and the counterface may still conduct like a metal.
+#[test]
+fn a_foam_density_in_grams_or_a_conductivity_in_milliwatts_is_refused() {
+    for (flag, kept, typed, fix) in [
+        ("--bulk-rho", "1.5", "0.05", "0.05 g/cm³ is 50 kg/m³"),
+        ("--bulk-k", "0.9", "40", "40 mW/(m K) is 0.04 W/(m K)"),
+    ] {
+        let mut args = prepend(command(), contact_options("1"));
+        replace(&mut args, flag, 1, kept);
+        replace(&mut args, flag, 2, kept);
+        let answered = cli::execute(&args);
+        assert_eq!(answered.exit_code, 0, "{}", answered.output);
+        replace(&mut args, flag, 1, typed);
+        replace(&mut args, flag, 2, typed);
+        let refused = cli::execute(&args);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        for text in ["FCHEM-RUNG-OUT-OF-DOMAIN", &format!("{flag}: "), fix] {
+            assert!(refused.output.contains(text), "{text}: {}", refused.output);
+        }
+    }
+    let mut args = prepend(command(), contact_options("1"));
+    replace(&mut args, "--counterface-k", 1, "237");
+    replace(&mut args, "--counterface-k", 2, "237");
+    replace(&mut args, "--counterface-rho", 1, "2700");
+    replace(&mut args, "--counterface-rho", 2, "2700");
+    replace(&mut args, "--counterface-cp", 1, "900");
+    replace(&mut args, "--counterface-cp", 2, "900");
+    let metal = cli::execute(&args);
+    assert_eq!(metal.exit_code, 0, "{}", metal.output);
+}
+
 #[test]
 fn contact_temperatures_in_celsius_are_refused_and_named() {
     for (flag, celsius, fix) in [

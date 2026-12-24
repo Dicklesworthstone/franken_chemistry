@@ -76,6 +76,39 @@ pub(crate) fn in_si_units(body: ThermalBody, prefix: &str) -> Result<ThermalBody
     Ok(body)
 }
 
+/// Screen the effective bulk properties of a polyurethane foam, beyond `in_si_units`. A foam below 1 kg/m³ would be lighter
+/// than the air in its own cells, and every PU foam made is above about 6 kg/m³: that is a density in g/cm³. Solid PU
+/// conducts 0.2 to 0.3 W/(m K) and paraffin 0.2 to 0.4, so a foam of them above 1 W/(m K) is a conductivity in mW/(m K).
+/// As in `in_si_units`, only a band wholly outside is refused.
+pub(crate) fn a_foam(body: ThermalBody, prefix: &str) -> Result<ThermalBody> {
+    let density = body.rho_kg_m3().bounds().hi();
+    if density < Rational::integer(1) {
+        return Err(domain(
+            format!(
+                "--{prefix}rho: a foam of {} kg/m³ would be lighter than the air in its cells",
+                digits(density)
+            ),
+            &in_thousands("g/cm³", density, "kg/m³"),
+        ));
+    }
+    let conductivity = body.k_w_m_k().bounds().lo();
+    if conductivity > Rational::integer(1) {
+        let watts = conductivity.checked_div(Rational::integer(1000))?;
+        return Err(domain(
+            format!(
+                "--{prefix}k: a foam that conducts {} W/(m K) would conduct better than solid polyurethane or paraffin",
+                digits(conductivity)
+            ),
+            &format!(
+                "If the source gives mW/(m K), divide by 1000. {} mW/(m K) is {} W/(m K).",
+                digits(conductivity),
+                digits(watts)
+            ),
+        ));
+    }
+    Ok(body)
+}
+
 /// Ask when a range of temperatures lies wholly below 150 K, which is most often in °C. `flag` gave it.
 pub(crate) fn in_kelvin(flag: &str, given: RationalInterval) -> Result<RationalInterval> {
     if given.hi() < Rational::integer(150) {

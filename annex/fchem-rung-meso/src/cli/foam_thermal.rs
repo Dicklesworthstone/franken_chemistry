@@ -80,7 +80,12 @@ impl BodyOptions {
             self.temperature_domain
                 .ok_or_else(|| missing(&format!("--{prefix}-temperature-domain")))?,
         )?;
-        super::in_si_units(body, &format!("{prefix}-"))
+        let body = super::in_si_units(body, &format!("{prefix}-"))?;
+        // The counterface may be skin or a metal. Only the bulk is a foam.
+        if prefix == "bulk" {
+            return super::a_foam(body, "bulk-");
+        }
+        Ok(body)
     }
 }
 
