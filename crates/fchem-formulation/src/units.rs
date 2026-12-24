@@ -182,12 +182,23 @@ impl AcidNumber {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NcoContent(QuantityInput);
 impl NcoContent {
+    /// An NCO content below 1 mass percent is refused. It is almost surely a mass fraction (0.218 for 21.8 %), which
+    /// would dose a hundred times the isocyanate. A prepolymer that really holds less than 1 % is refused too.
     pub fn new(input: QuantityInput) -> Result<Self> {
         positive_bounds(input.bounds(), "NCO mass percent")?;
         if input.bounds().hi() > Rational::integer(100) {
             return Err(invalid(
                 "NCO mass percent exceeds 100",
                 "Supply NCO content as mass percent in (0, 100].",
+            ));
+        }
+        let lo = input.bounds().lo();
+        if lo < Rational::ONE {
+            return Err(invalid(
+                format!(
+                    "an NCO content from {lo} mass percent is below 1 %, the least accepted here: it is almost surely a mass fraction"
+                ),
+                "Give NCO content in mass percent: a mass fraction of 0.218 is 21.8.",
             ));
         }
         Ok(Self(input))
@@ -209,11 +220,25 @@ impl EquivalentWeight {
     }
 }
 /// A commanded index; 100 means one NCO equivalent per active hydrogen.
+///
+/// An index below 10 is refused. It is almost surely an NCO:OH ratio, which papers often give instead (1.05
+/// for an index of 105), and it would dose a hundredth of the isocyanate. No cured polyurethane is dosed that low. There
+/// is no upper limit: quasi-prepolymers run past 1000.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IsocyanateIndex(Rational);
+/// The lowest index that [`IsocyanateIndex::new`] takes.
+const MIN_INDEX: i128 = 10;
 impl IsocyanateIndex {
     pub fn new(value: Rational) -> Result<Self> {
         nonnegative(value, "target isocyanate index")?;
+        if value < Rational::integer(MIN_INDEX) {
+            return Err(invalid(
+                format!(
+                    "a target isocyanate index of {value} is below {MIN_INDEX}, so it doses less than a tenth of the isocyanate the active hydrogens take up"
+                ),
+                "Give the index as 100 times the NCO:OH ratio: NCO:OH 1.05 is index 105. An index of 0 asks for no isocyanate.",
+            ));
+        }
         Ok(Self(value))
     }
     pub fn value(self) -> Rational {
@@ -229,12 +254,31 @@ pub struct Density {
     temperature_k: Rational,
 }
 impl Density {
+    /// A density above 25 g/cm³ is refused: osmium, the densest element, has 22.59, so such a number is in kg/m³. A
+    /// temperature below 100 K is refused too: it is almost surely in degrees Celsius.
     pub fn new(value: QuantityInput, temperature_k: Rational) -> Result<Self> {
         positive_bounds(value.bounds(), "density")?;
         if temperature_k <= Rational::ZERO {
             return Err(invalid(
                 "a density's temperature must be a positive kelvin value",
                 "State the temperature, in kelvin, at which the density holds.",
+            ));
+        }
+        let hi = value.bounds().hi();
+        if hi > Rational::integer(25) {
+            return Err(invalid(
+                format!(
+                    "a density up to {hi} g/cm³ is above that of any substance: osmium has 22.59"
+                ),
+                "Give density in g/cm³: 1100 kg/m³ is 1.1 g/cm³.",
+            ));
+        }
+        if temperature_k < Rational::integer(100) {
+            return Err(invalid(
+                format!(
+                    "a density temperature of {temperature_k} K is colder than any recipe is weighed at"
+                ),
+                "Give the temperature in kelvin: 25 °C is 298.15 K.",
             ));
         }
         Ok(Self {

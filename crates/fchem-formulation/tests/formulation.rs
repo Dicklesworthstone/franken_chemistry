@@ -256,10 +256,62 @@ fn semantic_domains_refuse_invalid_or_division_by_zero_inputs() {
             RefusalCode::CompositionUnclosed
         );
     }
+    // fc-bd-001-caadp: an NCO mass fraction typed as mass percent is refused; real contents, from 1 %, are not.
+    for (lo, hi) in [("0.215", "0.221"), ("0.5", "0.5"), ("0.99", "2")] {
+        let refused = NcoContent::new(sample(lo, hi)).unwrap_err();
+        assert_eq!(refused.code, RefusalCode::CompositionUnclosed, "{lo}..{hi}");
+        assert!(
+            refused.reason.contains("below 1 %"),
+            "{lo}..{hi}: {refused}"
+        );
+        assert!(
+            refused
+                .next_actions
+                .iter()
+                .any(|a| a.contains("0.218 is 21.8")),
+            "{lo}..{hi}: {refused}"
+        );
+    }
+    for (lo, hi) in [("1", "1"), ("2", "2"), ("21.5", "22.1"), ("50", "50")] {
+        assert!(NcoContent::new(sample(lo, hi)).is_ok(), "{lo}..{hi}");
+    }
+    // fc-bd-001-aphdf: a density in kg/m³, or at a temperature in °C, is refused; physical ones are not.
+    for (lo, hi, t, fix) in [
+        ("1080", "1120", "298.15", "1100 kg/m³ is 1.1 g/cm³"),
+        ("26", "26", "298.15", "1100 kg/m³ is 1.1 g/cm³"),
+        ("1.1", "1.1", "25", "25 °C is 298.15 K"),
+    ] {
+        let refused = Density::new(sample(lo, hi), q(t)).unwrap_err();
+        assert_eq!(
+            refused.code,
+            RefusalCode::CompositionUnclosed,
+            "{lo}..{hi} at {t}"
+        );
+        assert!(
+            refused.next_actions.iter().any(|a| a.contains(fix)),
+            "{lo}..{hi} at {t}: {refused}"
+        );
+    }
+    for t in ["100", "298.15", "500"] {
+        assert!(Density::new(sample("0.6", "22.6"), q(t)).is_ok(), "{t}");
+    }
     assert!(EquivalentWeight::new(sample("0", "1")).is_err());
     assert!(OhNumber::new(sample("-1", "1")).is_err());
     assert!(AcidNumber::new(sample("-1", "1")).is_err());
     assert!(IsocyanateIndex::new(q("-1")).is_err());
+    // fc-bd-001-ftm27: an NCO:OH ratio typed as the index, and an index of 0, are refused; real indices are not.
+    for ratio in ["1.05", "21/20", "9.99", "0"] {
+        let refused = IsocyanateIndex::new(q(ratio)).unwrap_err();
+        assert_eq!(refused.code, RefusalCode::CompositionUnclosed, "{ratio}");
+        assert!(refused.reason.contains("below 10"), "{ratio}: {refused}");
+        assert!(
+            refused.next_actions.iter().any(|a| a.contains("index 105")),
+            "{ratio}: {refused}"
+        );
+    }
+    for index in ["10", "50", "105", "1000"] {
+        assert_eq!(IsocyanateIndex::new(q(index)).unwrap().value(), q(index));
+    }
     let mut recipe = coating(false);
     recipe.water_g = Some(sample("-0.01", "0.01"));
     assert!(compile_pu(&recipe).is_err());
