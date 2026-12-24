@@ -930,6 +930,60 @@ fn refusals_say_what_is_wrong_and_exit_by_kind() {
     let ran = fchem(&no_water);
     assert_eq!(ran.exit, 2, "{}", ran.context());
     assert!(ran.stdout.contains("water"), "{}", ran.context());
+    // fc-bd-001-ftm27: NCO:OH 1.05 typed as the index used to dose a hundredth of the isocyanate, with exit 0.
+    expect(
+        &[
+            "formulate",
+            "pu",
+            "--polyol",
+            "diol",
+            "70",
+            "108",
+            "116",
+            "--polyol",
+            "triol",
+            "10",
+            "320",
+            "340",
+            "--water",
+            "0.06",
+            "--nco",
+            "21.5",
+            "22.1",
+            "--index",
+            "1.05",
+        ],
+        2,
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+        "NCO:OH 1.05 is index 105",
+    );
+    // fc-bd-001-caadp: an NCO mass fraction typed as mass percent used to dose a hundred times the isocyanate.
+    expect(
+        &[
+            "formulate",
+            "pu",
+            "--polyol",
+            "diol",
+            "70",
+            "108",
+            "116",
+            "--polyol",
+            "triol",
+            "10",
+            "320",
+            "340",
+            "--water",
+            "0.06",
+            "--nco",
+            "0.215",
+            "0.221",
+            "--index",
+            "105",
+        ],
+        2,
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+        "0.218 is 21.8",
+    );
 
     expect(&[], 1, usage, "no verb given");
     expect(&["forumla"], 1, usage, "Did you mean `fchem formula parse`");

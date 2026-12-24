@@ -28,6 +28,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Bounds on a route: at most this many operations, trajectory segments and merge inputs.
 pub const MAX_OPS: usize = 64;
 const MAX_LABEL_BYTES: usize = 128;
+/// The lowest temperature of a route step or a rest, in kelvin. Lower values are degrees Celsius written as kelvin: 23 °C as
+/// 23 K. Coatings and foams are not processed there.
+pub(crate) const LOWEST_SETPOINT_K: i128 = 100;
 
 /// Identity kind of a process route (§30.2 kind `route`).
 #[derive(Debug)]
@@ -60,6 +63,19 @@ fn route_refusal(reason: impl Into<String>) -> FormulationRefusal {
         "Write each route step as `<verb> <setpoints>` with a §31.1 operation verb, durations in s/min/h/d, \
          temperatures in K, relative humidity as a fraction followed by RH and thickness in µm wet or dry.",
     )
+}
+/// Refuse a positive temperature below [`LOWEST_SETPOINT_K`]. Zero and below have a refusal of their own.
+fn check_setpoint(temperature_k: Rational) -> FormulationResult<()> {
+    if temperature_k >= Rational::integer(LOWEST_SETPOINT_K) {
+        return Ok(());
+    }
+    Err(FormulationRefusal::core(
+        RefusalCode::CompositionUnclosed,
+        format!(
+            "a temperature setpoint of {temperature_k} K is below the {LOWEST_SETPOINT_K} K limit for a route"
+        ),
+        "Give route temperatures in kelvin: 23 °C is 296.15 K and 80 °C is 353.15 K.",
+    ))
 }
 fn check_label(text: &str) -> FormulationResult<()> {
     if text.trim().is_empty()
@@ -228,6 +244,8 @@ impl Operation {
                             "a temperature setpoint must be a positive kelvin value",
                         ));
                     }
+                    check_setpoint(s.start)?;
+                    check_setpoint(s.end)?;
                 }
                 if let Some(rh) = humidity {
                     for s in rh.segments() {

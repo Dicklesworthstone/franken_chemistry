@@ -1,8 +1,20 @@
 //! Read a branch-specific DSC acquisition for the weighed article.
-use super::super::{bounds, endpoint, invalid, no_extra, take_string};
+use super::super::{bounds, endpoint, invalid, multiplier, no_extra, slip, take_string, typed};
 use crate::basis::pcm_budget::trace::{CoreDscTrace, DscSample, DscTail, HeatFlowSign, MAX_DSC_SAMPLES};
 use crate::recipe::toml::Value;
-use crate::FormulationResult;
+use crate::{FormulationResult, Rational, RationalInterval};
+
+/// The core sample mass. Pans hold milligrams, so a reading below 0.01 mg was most likely written in grams.
+fn sample_mass(value: Option<&Value>) -> FormulationResult<RationalInterval> {
+    let mass = bounds(value, "sample_mass_mg")?;
+    if mass.lo() > Rational::ZERO && mass.lo() < Rational::new(1, 100)? {
+        return Err(slip(
+            format!("sample_mass_mg {} is below 0.01 mg", typed(value)),
+            "Give the core sample mass in milligrams: 0.001 g is 1 mg.",
+        ));
+    }
+    Ok(mass)
+}
 
 fn tail(value: Value) -> FormulationResult<DscTail> {
     let Value::Table(mut fields) = value else {
@@ -38,8 +50,8 @@ pub(super) fn parse(value: Value) -> FormulationResult<CoreDscTrace> {
         "exotherm-positive" => HeatFlowSign::ExothermPositive,
         _ => return Err(invalid("state the indicated DSC heat-flow sign convention")),
     };
-    let sample_mass_mg = bounds(fields.remove("sample_mass_mg").as_ref(), "sample_mass_mg")?;
-    let correction_gain = bounds(fields.remove("correction_gain").as_ref(), "correction_gain")?;
+    let sample_mass_mg = sample_mass(fields.remove("sample_mass_mg").as_ref())?;
+    let correction_gain = multiplier(fields.remove("correction_gain").as_ref(), "correction_gain")?;
     let window_correction_mj = bounds(fields.remove("window_correction_mj").as_ref(), "window_correction_mj")?;
     let reduction_source = take_string(&mut fields, "reduction_source")?;
     let Some(Value::Array(rows)) = fields.remove("samples") else {
