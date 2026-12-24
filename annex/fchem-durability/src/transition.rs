@@ -240,9 +240,9 @@ impl MigrantTransition {
             ));
         }
         // Looking up both endpoints also checks the declared species/location basis.
-        let original = inventory.amount(&transfer.species, &transfer.from)?;
-        original.zero_like().checked_add(transfer.amount)?;
+        inventory.amount(&transfer.species, &transfer.from)?;
         inventory.amount(&transfer.species, &transfer.to)?;
+        inventory.check_unit(&transfer.species, &transfer.from, transfer.amount)?;
         let film = |location: &Location| matches!(location, Location::Bulk | Location::Surface);
         let contacting = |location: &Location| {
             matches!(

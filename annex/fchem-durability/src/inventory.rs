@@ -228,6 +228,28 @@ impl MobileSpeciesInventory {
         Ok(total)
     }
 
+    /// A species is counted in one unit, mol or kg. An amount in the other one is refused with both units named.
+    pub(crate) fn check_unit(
+        &self,
+        species: &str,
+        location: &Location,
+        amount: InventoryAmount,
+    ) -> Result<()> {
+        let reason = match (&self.declaration(species)?.basis, amount) {
+            (SpeciesBasis::NonreactingMass { .. }, InventoryAmount::Moles(_)) => format!(
+                "{species} is declared as a mass and counted in kg, but an amount at {location} is in mol"
+            ),
+            (
+                SpeciesBasis::Molecular { .. } | SpeciesBasis::BoundGroup { .. },
+                InventoryAmount::MassKg(_),
+            ) => format!(
+                "{species} is declared with a formula and counted in mol, but an amount at {location} is in kg; divide it by the molar mass, or declare {species} as a mass"
+            ),
+            _ => return Ok(()),
+        };
+        Err(undeclared(reason))
+    }
+
     /// Apply one signed ledger delta transactionally. An overdraw, incompatible
     /// basis, illegal location, or arithmetic overflow leaves this inventory intact.
     pub(crate) fn add_delta(
@@ -237,6 +259,7 @@ impl MobileSpeciesInventory {
         delta: InventoryAmount,
     ) -> Result<()> {
         let previous = self.amount(species, location)?;
+        self.check_unit(species, location, delta)?;
         let next = previous.checked_add(delta)?;
         if next.value().is_negative() {
             return Err(undeclared(format!(

@@ -196,6 +196,44 @@ fn restoring_intact_groups_does_not_silently_apply_the_deletion_model() {
     assert!(!outcome.output.contains(r#""stage":"complete""#));
 }
 
+/// A plasticiser is weighed, but a species with a formula is counted in mol. The refusal names the species, the place
+/// and both units, for a starting amount and for a transfer.
+#[test]
+fn an_amount_in_the_other_unit_names_the_species_and_both_units() {
+    let ledger = |row: &str, start: &str, wiped: &str| {
+        [
+            "schema | fchem.migrant-ledger.v1",
+            "run | wipe",
+            &format!("{row} | supplier sheet"),
+            &format!("amount | dinp | surface | {start}"),
+            "law | w | illustrative | surface to wipe",
+            "irreversible | w | the wipe is thrown away",
+            &format!("wipe | s1 | dinp | surface | wipe | {wiped} | free face | w | forward"),
+        ]
+        .join("\n")
+    };
+    let molecule = "molecule | dinp | C26H42O4";
+    let mass = "mass | dinp | DINP plasticiser";
+    for (row, start, wiped) in [
+        (molecule, "mol | 0.0048", "mol | 0.0005"),
+        (mass, "kg | 0.002", "kg | 0.0002"),
+    ] {
+        final_line(&command::execute_document(&ledger(row, start, wiped)));
+    }
+    let in_mol = "dinp is declared with a formula and counted in mol, but an amount at surface is in kg; divide it by the molar mass, or declare dinp as a mass";
+    let in_kg = "dinp is declared as a mass and counted in kg, but an amount at surface is in mol";
+    for (row, start, wiped, expected) in [
+        (molecule, "kg | 0.002", "kg | 0.0002", in_mol),
+        (molecule, "mol | 0.0048", "kg | 0.0002", in_mol),
+        (mass, "mol | 0.0048", "mol | 0.0005", in_kg),
+        (mass, "kg | 0.002", "mol | 0.0005", in_kg),
+    ] {
+        let outcome = command::execute_document(&ledger(row, start, wiped));
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        assert!(outcome.output.contains(expected), "{}", outcome.output);
+    }
+}
+
 #[test]
 fn missing_reverse_law_and_malformed_amount_are_typed_refusals() {
     let no_reverse = HYDROLYSIS.replace(
