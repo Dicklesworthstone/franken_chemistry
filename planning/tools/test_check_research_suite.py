@@ -28,6 +28,17 @@ class OfflineDiscovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing coating"):
             suite.offline_files(coating=suite.PHASE)
 
+    def test_tack_cases_runs_offline_without_skips(self):
+        # fc-bd-001-v1t6g: offline discovery must not skip when Rust examples are absent.
+        tack_tests = suite.ROOT / "planning/tools/test_fchem_tack_cases.py"
+        self.assertIn(tack_tests, suite.offline_files())
+        self.assertNotIn(suite.ROOT / "planning/tools/fchem_tack_examples.py", suite.offline_files())
+        name, count, ok, log = suite.run_file((tack_tests, None))
+        self.assertEqual(name, "planning/tools/test_fchem_tack_cases.py")
+        self.assertGreaterEqual(count, 17)
+        self.assertTrue(ok, log)
+        self.assertNotIn("skipped", log.lower())
+
 
 class PhaseDiscovery(unittest.TestCase):
     def test_phase_checks_include_the_frozen_driver_once(self):

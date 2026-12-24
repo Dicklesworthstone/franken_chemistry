@@ -1,12 +1,14 @@
-"""FW-82.03. Tests of the exact checker for `fchem tack`, with planted faults that it must name.
+"""FW-82.03. Offline tests of the exact checker for `fchem tack`, with planted faults that it must name.
 
 No answer here comes from fchem. The builders below make one from the checker's own numbers, so that a test can damage it.
+Built-binary checks of the `probe_tack` and `coating_crossing` Rust examples live in `fchem_tack_examples.py` so the
+offline suite never skips when local Rust binaries are absent (fc-bd-001-v1t6g).
 """
 from copy import deepcopy
 from fractions import Fraction as F
 from hashlib import sha256
 from itertools import product
-import json
+import os
 from pathlib import Path
 from random import Random
 import re
@@ -14,18 +16,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fchem_tack_cases as tack
+import fchem_tack_examples as tack_examples
 from fchem_case_log import CaseLog
 from fchem_tack_cases import OPEN, STRESS, UNITS, WORK, happens, pull, read_panel, read_trace, said, swap
 
-# After cargo build --manifest-path annex/Cargo.toml -p fchem-durability --example probe_tack --example coating_crossing
-PROGRAMS = {name: path for name in ("probe_tack", "coating_crossing")
-            if (path := tack.ROOT / "annex/target/debug/examples" / name).is_file()}
 LOG = CaseLog("FCHEM_TACK_LOG", "tack-oracle", "FW-82.03", {
     "single": tack.SINGLE, "schedule": tack.PLAN, **{path.stem: path for path in tack.TRACES}, "law": tack.LAW,
-    "checker": Path(tack.__file__), "tests": Path(__file__), **PROGRAMS})
+    "checker": Path(tack.__file__), "tests": Path(__file__), "examples": Path(tack_examples.__file__)})
 note, tearDownModule = LOG.note, LOG.write
 EVENTS = ("first", "terminal", "persistent")
 ENDS = (F(243, 22), F(275, 4)), (F(135000, 11), F(275000, 9))
@@ -415,82 +416,75 @@ class Planted(unittest.TestCase):
             read_trace(tack.signed() + "specimen=other\n")
 
 
-def joint_law(first, second):
-    """Everything that two visits with these chances of failure allow, as (lowest, highest) for each event."""
-    both = max(F(0), first + second - 1), min(first, second)
-    return (first + second - both[1], first + second - both[0]), (second, second), both
+class ExampleRunner(unittest.TestCase):
+    """Offline checks for `fchem_tack_examples.py` (fc-bd-001-v1t6g): Fréchet bounds and fail-loud binary resolution."""
 
-
-@unittest.skipUnless(len(PROGRAMS) == 2, "needs the examples probe_tack and coating_crossing. A skip is not evidence for FW-82.03")
-class Examples(unittest.TestCase):
-    """`probe_tack` and `coating_crossing` read the same documents through the library, without fchem."""
-
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
-
-    def ask(self, program, *args):
-        ran = subprocess.run([PROGRAMS[program], *args], cwd=self.dir, env={"HOME": str(self.dir)}, capture_output=True, timeout=60)
-        return ran.returncode, json.loads(ran.stdout)
-
-    def test_every_trace(self):
-        questions = list(tack.trace_questions())
-        self.assertLessEqual(tack.ONLY_FCHEM, {name for name, *_ in questions})
-        for name, text, code_exit, code, _ in questions:
-            if name in tack.ONLY_FCHEM:
-                code_exit, code = 0, ""
-            status, record = self.ask("probe_tack", tack.save(self.dir / f"{name}.tack", text))
-            self.assertEqual((status != 0, record.get("refusal", "")), (code_exit != 0, code), name)
-            if code:
-                continue
-            trace = read_trace(text)
-            work, exact = record["probe_tack_work_j_m2"], trace.at()
-            self.assertEqual(F(record["probe_tack_max_stress_pa"]), exact[STRESS], name)
-            self.assertEqual(isinstance(work, list), tack.too_long(trace.samples), name)
-            low, high = map(F, work if isinstance(work, list) else (work, work))
-            self.assertTrue(low <= exact[WORK] <= high and high - low < F(1, 10**6), name)
-            bounds = record["calibration_support"]
-            self.assertEqual(bounds is None, trace.box is None, name)
-            if bounds:
-                self.assertEqual(tuple(map(F, bounds["max_stress_pa"])), trace.range(STRESS), name)
-                self.assertEqual(tuple(map(F, bounds["work_j_m2"])), trace.range(WORK), name)
-            note(f"probe_tack {name}", "the exact values", "the exact values", True)
-
-    def test_every_panel(self):
-        for name, plan, traces, code_exit, code, _ in tack.panel_questions():
-            status, record = self.ask("coating_crossing", "tack-panel", *tack.panel_files(self.dir / name, plan, traces))
-            self.assertEqual((status != 0, record.get("refusal", "")), (code_exit != 0, code), name)
-            if code:
-                continue
-            panel = read_panel(plan, traces)
-            answers = {unit: panel.outcomes(unit) for unit in panel.specimens}
-            self.assertEqual([(row["specimen"], row["certain"], row["possible"]) for row in record["specimens"]],
-                             [(unit, min(found), max(found)) for unit, found in answers.items()], name)
-            found = record["certain_count"], record["possible_count"], record["specimen_count"]
-            self.assertEqual(found, (sum(map(min, answers.values())), sum(map(max, answers.values())), len(answers)), name)
-            for row in record["specimens"]:
-                for visit in row["inspections"]:
-                    bounds = visit["support"] and (F(visit["support"]["lo"]), F(visit["support"]["hi"]))
-                    self.assertEqual(bounds, panel.range(row["specimen"], visit["checkpoint"]), name)
-            note(f"coating_crossing {name}", list(found), list(found), True)
-
-    def test_the_weighted_law_is_another_question(self):
-        """Its limit is 40 J/m2 and its answers are chances: 0.19, 0.10 and 0.01. None of them belongs to the inspected panel."""
+    def test_joint_law_matches_exact_frechet_bounds_and_weighted_fixture(self):
+        self.assertEqual(tack_examples.joint_law(F(1, 10), F(1, 10)),
+                         ((F(1, 10), F(1, 5)), (F(1, 10), F(1, 10)), (F(0), F(1, 10))))
+        self.assertEqual(tack_examples.joint_law(F(0), F(0)), ((F(0), F(0)), (F(0), F(0)), (F(0), F(0))))
+        self.assertEqual(tack_examples.joint_law(F(1), F(1)), ((F(1), F(1)), (F(1), F(1)), (F(1), F(1))))
+        self.assertEqual(tack_examples.joint_law(F(3, 4), F(3, 4)),
+                         ((F(3, 4), F(1)), (F(3, 4), F(3, 4)), (F(1, 2), F(3, 4))))
         law = tack.LAW.read_text(encoding="utf-8")
         paths = {bits: F(weight) for weight, bits in re.findall(r"^path=(.*),(.*)$", law, re.MULTILINE)}
-        chances = [sum(weight for bits, weight in paths.items() if happens(name, [bit == "1" for bit in bits], [10, 20], 10)) for name in EVENTS]
+        chances = [sum(weight for bits, weight in paths.items()
+                       if happens(name, [bit == "1" for bit in bits], [10, 20], 10)) for name in EVENTS]
         self.assertEqual(chances, [F(19, 100), F(1, 10), F(1, 100)])
-        alone = re.sub(r"^path=.*\n", "", swap(law, ("law=weighted-inspections", "law=marginals\nprobabilities=0.1,0.1")), flags=re.MULTILINE)
-        allowed = joint_law(F(1, 10), F(1, 10))
-        self.assertEqual(allowed, ((F(1, 10), F(1, 5)), (F(1, 10), F(1, 10)), (F(0), F(1, 10))))
-        for name, chance, support in zip(EVENTS, chances, allowed):
-            for kind, text, expected in (("weighted", law, (chance, chance)), ("alone", alone, support)):
-                status, record = self.ask("coating_crossing", tack.save(self.dir / f"{name}-{kind}.exposure", tack.event(text, name)))
-                self.assertEqual(status, 0, record)
-                found = tuple(F(record["failure_probability"][end]) for end in ("lo", "hi"))
-                self.assertEqual(found, expected, (name, kind))
-                note(f"coating_crossing {kind} {name}", text_of(expected), text_of(found), True)
+
+    def test_require_programs_resolves_one_complete_directory_without_mixing_builds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            override = root / "override"
+            target = root / "cargo-target"
+            target_examples = target / "debug/examples"
+            partial = root / "partial"
+            override.mkdir()
+            target_examples.mkdir(parents=True)
+            partial.mkdir()
+            for name in tack_examples.REQUIRED_PROGRAMS:
+                (override / name).write_text("", encoding="utf-8")
+                (target_examples / name).write_text("", encoding="utf-8")
+            (partial / "probe_tack").write_text("", encoding="utf-8")
+
+            resolved = tack_examples.require_programs(env={"FCHEM_TACK_EXAMPLES_DIR": str(override)})
+            self.assertEqual(resolved, {name: override.resolve() / name for name in tack_examples.REQUIRED_PROGRAMS})
+
+            resolved_target = tack_examples.require_programs(env={"CARGO_TARGET_DIR": os.path.relpath(target)})
+            self.assertEqual(resolved_target, {name: target_examples.resolve() / name
+                                               for name in tack_examples.REQUIRED_PROGRAMS})
+
+            with self.assertRaisesRegex(FileNotFoundError, "coating_crossing"):
+                tack_examples.require_programs(env={"FCHEM_TACK_EXAMPLES_DIR": str(partial),
+                                                    "CARGO_TARGET_DIR": str(target)})
+
+            # A complete default build must not hide a missing or incomplete requested build.
+            with patch.object(tack, "ROOT", root):
+                default = root / "annex/target/debug/examples"
+                default.mkdir(parents=True)
+                for name in tack_examples.REQUIRED_PROGRAMS:
+                    (default / name).touch()
+                self.assertEqual(tack_examples.require_programs(env={}),
+                                 {name: default.resolve() / name for name in tack_examples.REQUIRED_PROGRAMS})
+                with self.assertRaisesRegex(FileNotFoundError, "coating_crossing"):
+                    tack_examples.require_programs(env={"CARGO_TARGET_DIR": str(root / "missing")})
+
+    def test_missing_example_binaries_fail_loudly_instead_of_skipping(self):
+        with tempfile.TemporaryDirectory() as folder:
+            empty = Path(folder) / "empty"
+            empty.mkdir()
+            log_path = Path(folder) / "should-not-write.jsonl"
+            ran = subprocess.run(
+                [sys.executable, "-IB", "-Werror", str(Path(tack_examples.__file__).resolve())],
+                env={"HOME": folder, "FCHEM_TACK_EXAMPLES_DIR": str(empty), "FCHEM_TACK_LOG": str(log_path)},
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+            self.assertNotEqual(ran.returncode, 0, ran.stderr)
+            self.assertNotIn("skipped", ran.stderr.lower())
+            self.assertIn("probe_tack", ran.stderr)
+            self.assertIn("coating_crossing", ran.stderr)
+            self.assertIn(tack_examples.BUILD_HINT, ran.stderr)
+            self.assertFalse(log_path.exists())
 
 
 if __name__ == "__main__":
