@@ -869,10 +869,15 @@ impl Search<'_> {
             &p.pos,
             &mut self.scratch_cert,
         );
-        let fast_skip = self.best.as_ref().is_some_and(|best| {
-            self.scratch_cert[..vertex_end].cmp(&best.certificate[..vertex_end])
-                == Ordering::Greater
-        });
+        // The first leaf may have lost. A match with it can still supply an
+        // automorphism and a backjump, even when its header cannot win.
+        let fast_skip = if let (Some(first), Some(best)) = (&self.first, &self.best) {
+            let v_bytes = &self.scratch_cert[..vertex_end];
+            v_bytes != &first.certificate[..vertex_end]
+                && v_bytes.cmp(&best.certificate[..vertex_end]) == Ordering::Greater
+        } else {
+            false
+        };
         if fast_skip {
             #[cfg(test)]
             {
@@ -1113,6 +1118,32 @@ mod tests {
     fn protons(k: usize) -> ColoredGraph {
         let attrs = vec![[0, 1, 0, 0, 1, 0]; k];
         ColoredGraph::new(attrs, Vec::new())
+    }
+
+    #[test]
+    fn a_repeat_of_the_first_leaf_can_still_backjump_after_it_loses() {
+        let g = protons(4);
+        let mut settings = Settings::empty(g.n, 0);
+        // Synthetic marks. The first order reads 1010 and the minimum reads 0011.
+        for v in [0, 2] {
+            settings.tetra[v] = Setting::State(NOT_STEREOGENIC);
+        }
+        let mut search = run(&g, &settings);
+        let first = search.first.as_ref().unwrap();
+        assert!(first.certificate > search.best.as_ref().unwrap().certificate);
+
+        // Swap the two unmarked vertices. The path shares only its first choice
+        // with the initial path. A strict comparison to the winner misses this.
+        let prefix = [0, 3, 2];
+        let mut repeat = prepare(&g).root;
+        for &v in &prefix {
+            search.refiner.individualize(&mut repeat, v);
+            search.refiner.refine(&mut repeat, &g);
+        }
+        assert_eq!(repeat.lab, [0, 3, 2, 1]);
+        let unlike = search.stats.unlike_first;
+        assert_eq!(search.leaf(&repeat, &prefix), Some(1));
+        assert_eq!(search.stats.unlike_first, unlike);
     }
 
     #[test]
