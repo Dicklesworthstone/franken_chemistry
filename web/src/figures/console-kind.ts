@@ -113,7 +113,8 @@ export function plainSpelling(input: string): string | undefined {
     .replace(/[₀-₉]+/g, n => ascii(n, SUB))
     .replace(/_(?:(\d)|\{(\d+)\})/g, "$1$2")
     .replace(/\^(?:(\d*)([+-])|\{(\d*)([+-])\})(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, a: string, s: string, b: string, t: string) => signFirst(s ?? t, a ?? b))
-    .replace(/(?<=[A-Za-z\d)\]])([+-])\1+(?=$|[\s=→⟶⇌⇄↔⇒⇔<-])/g, (run, sign: string) => signFirst(sign, String(run.length)))
+    // "O2--->" may be a long arrow, so a run of minus signs before "->" is not read as a charge.
+    .replace(/(?<=[A-Za-z\d)\]])([+-])\1+(?=$|[\s=→⟶⇌⇄↔⇒⇔<]|(?<!-)->)/g, (run, sign: string) => signFirst(sign, String(run.length)))
     .replace(/(?<=[A-Za-z\d)\]]) (\d)([+-])(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, n: string, sign: string) => signFirst(sign, n))
     .replace(/\s*[·•⋅∙]\s*(?:(\d+)\s+(?=[A-Z(]))?/g, (_, n?: string) => `·${n ?? ""}`)
     // A full stop, a star or a space can mean other things, so read them as the dot only before water.

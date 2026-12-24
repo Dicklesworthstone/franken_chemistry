@@ -224,6 +224,11 @@ test("a pasted formula stays refused and offers the same chemistry in plain char
   }
   // Ambiguous triple-plus compact reaction must not be guessed into Ca+3.
   expect(ask(e, "Ca+++CO3-- -> CaCO3").offer).not.toBe("Ca+3CO3-2 -> CaCO3");
+  // Three minus signs may be a long arrow or a charge before an arrow. With a space or with "+", only one reading is left.
+  expect(ask(e, "H2+O2--->H2O").offer).toBeUndefined();
+  expect(ask(e, "H₂+O₂--->H₂O").offer).toBeUndefined();
+  expect(ask(e, "CO3-- -> CO2 + O--").offer).toBe("CO3-2 -> CO2 + O-2");
+  expect(ask(e, "Zn + Cu++->Cu + Zn++").offer).toBe("Zn + Cu+2->Cu + Zn+2");
   // The plain text can still be refused, now for the chemistry, or need a choice of charge.
   expect(ask(e, "H₂ + O₂ → H₂O + H₂O₂").offer).toBe("H2 + O2 → H2O + H2O2");
   expect(ask(e, "Fe2⁺ + Ce⁴⁺ → Fe³⁺ + Ce³⁺").offer).toBe("Fe2+ + Ce+4 → Fe+3 + Ce+3");
