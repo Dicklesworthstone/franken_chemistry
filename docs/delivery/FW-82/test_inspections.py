@@ -243,6 +243,59 @@ class Panel(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "A/wet"):
                         inspect(first, later, pressure, area, peak)
 
+    def test_machine_unit_traces_are_refused_on_files_and_panel_with_exact_limits(self):
+        # Boundary values at the inclusive limits remain valid answers.
+        def check_single(replacements):
+            data = m["fields"](TRACES[0], "sample")
+            for key in ("origin", "probe_site", "exposure_protocol", "trace_source", "specimen", "checkpoint"):
+                data.pop(key)
+            for k, v in replacements.items():
+                data[k] = v
+            return m["on_trace"](data, "probe_tack_work", (F(1), F(2)), acquisition="A at wet (A/wet)")[0]
+
+        for label, ok_patch, bad_patch, needle in (
+            ("sep", {"sample": ["0,0", "0.25,3", "0.5,0"]}, {"sample": ["0,0", "0.25,3", "0.500001,0"]}, "separation"),
+            ("sep-mm", {"sample": ["0,0", "0.001,3", "0.002,0"]}, {"sample": ["0,0", "1,3", "2,0"]}, "separation"),
+            ("force+", {"sample": ["0,0", "0.001,500", "0.002,0"]}, {"sample": ["0,0", "0.001,500.000001", "0.002,0"]}, "force"),
+            ("force-mN", {"sample": ["0,0", "0.001,3", "0.002,0"]}, {"sample": ["0,0", "0.001,3000", "0.002,0"]}, "force"),
+            ("force-", {"sample": ["0,-500", "0.001,0"]}, {"sample": ["0,-500.000001", "0.001,0"]}, "force"),
+            ("area", {"original_area_m2": "0.1", "area_support_m2": "0.1,0.1"},
+             {"original_area_m2": "0.100001", "area_support_m2": "0.100001,0.100001"}, "original_area_m2"),
+            ("area-mm2", {"original_area_m2": "1/10000", "area_support_m2": "0.0001,0.0001"},
+             {"original_area_m2": "100", "area_support_m2": "100,100"}, "original_area_m2"),
+            ("film", {"film_thickness_m": "0.1"}, {"film_thickness_m": "0.100001"}, "film_thickness_m"),
+            ("film-um", {"film_thickness_m": "1/10000"}, {"film_thickness_m": "100"}, "film_thickness_m"),
+            ("rate", {"debond_rate_m_s": "0.5"}, {"debond_rate_m_s": "0.500001"}, "debond_rate_m_s"),
+            ("rate-mms", {"debond_rate_m_s": "1/1000"}, {"debond_rate_m_s": "1"}, "debond_rate_m_s"),
+            ("temp", {"temperature_k": "100"}, {"temperature_k": "99.999999"}, "temperature_k"),
+            ("temp-C", {"temperature_k": "298"}, {"temperature_k": "25"}, "temperature_k"),
+        ):
+            with self.subTest(case=label):
+                self.assertGreaterEqual(check_single(ok_patch), 0)
+                with self.assertRaisesRegex(m["TraceUnitError"], needle):
+                    check_single(bad_patch)
+
+        # CLI refusal on both --files and a self-consistent --panel export (mm separation -> 30,000 J/m2).
+        mm_trace = TRACES[0].replace("sample=0.001,3\nsample=0.002,0", "sample=1,3\nsample=2,0")
+        files = ["-" if p == str(INPUT / "a-wet.tack") else p for p in FILES]
+        doc = exported()
+        doc["withdrawal_documents"][0] = mm_trace
+        doc["specimens"][0]["inspections"][0]["support"] = dict(lo="30000", hi="60000")
+        panel = ["--gain", "1", "2", "--panel", "-", "--json"]
+        for args, stdin in ((files, mm_trace), (panel, json.dumps(doc))):
+            with self.subTest(route=args[3]):
+                reply = command(*args, data=stdin)
+                self.assertEqual(reply.returncode, 2, reply.stdout[:160])
+                self.assertEqual(reply.stderr, "")
+                msg = json.loads(reply.stdout)
+                self.assertEqual(msg["refusal"], "FCHEM-PROT-EXTRACT-UNDEFINED")
+                self.assertIn("A/wet", msg["reason"])
+                self.assertIn("separation", msg["reason"])
+                self.assertIn("metres", msg["next_measurement"])
+                self.assertIs(msg["admitted"], False)
+                self.assertEqual(msg["grants"], [])
+                self.assertNotIn("triples", msg)
+
     def test_mutated_export_cannot_change_support_scope_or_claims(self):
         valid = exported()
         for key, value in dict(event="terminal", failure_if="at-least", origin="declared-measurement", unit="Pa",

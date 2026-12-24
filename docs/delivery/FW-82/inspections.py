@@ -22,10 +22,24 @@ NEXT = ("Recover missing acquisitions at the scheduled visits or resolve the sha
         "A later inspection cannot reconstruct an earlier one.")
 MAX_COUPONS = 16
 MAX_BYTES = 1 << 20
+MAX_SEPARATION_M = F(1, 2)
+MAX_FORCE_N = F(500)
+MAX_AREA_M2 = F(1, 10)
+MAX_FILM_M = F(1, 10)
+MAX_RATE_M_S = F(1, 2)
+MIN_TEMP_K = F(100)
 
 
 class ForceSignError(ValueError):
     """The withdrawal may have recorded tension with the wrong sign."""
+
+
+class TraceUnitError(ValueError):
+    """A withdrawal field or sample exceeds this tool's SI probe-tack input limits."""
+
+    def __init__(self, reason, next_measurement):
+        super().__init__(reason)
+        self.next_measurement = next_measurement
 
 
 def require(condition, message):
@@ -111,6 +125,38 @@ def on_trace(record, endpoint, gain, *, acquisition="withdrawal"):
                 0 <= value <= 1 if key == "relative_humidity" else value > 0, f"invalid {key}")
         method[key] = value
     require(not r, "unknown withdrawal field")
+    if area > MAX_AREA_M2:
+        raise TraceUnitError(
+            f"{acquisition} original_area_m2 ({area} m²) exceeds this tool's maximum of {MAX_AREA_M2} m².",
+            "Enter contact area in m² (e.g. 100 mm² as 0.0001 m² or 1/10000) and resubmit the trace.",
+        )
+    max_sep = points[-1][0]
+    if max_sep > MAX_SEPARATION_M:
+        raise TraceUnitError(
+            f"{acquisition} sample separation ({max_sep} m) exceeds this tool's maximum of {MAX_SEPARATION_M} m.",
+            "Enter withdrawal separation in metres (e.g. 2 mm as 0.002 m) and resubmit the trace.",
+        )
+    for _, force in points:
+        if abs(force) > MAX_FORCE_N:
+            raise TraceUnitError(
+                f"{acquisition} sample force ({force} N) exceeds this tool's maximum magnitude of {MAX_FORCE_N} N.",
+                "Enter withdrawal force in newtons (e.g. 3000 mN as 3 N) and resubmit the trace.",
+            )
+    if method["film_thickness_m"] > MAX_FILM_M:
+        raise TraceUnitError(
+            f"{acquisition} film_thickness_m ({method['film_thickness_m']} m) exceeds this tool's maximum of {MAX_FILM_M} m.",
+            "Enter film thickness in metres (e.g. 100 µm as 0.0001 m or 1/10000) and resubmit the trace.",
+        )
+    if method["debond_rate_m_s"] > MAX_RATE_M_S:
+        raise TraceUnitError(
+            f"{acquisition} debond_rate_m_s ({method['debond_rate_m_s']} m/s) exceeds this tool's maximum of {MAX_RATE_M_S} m/s.",
+            "Enter debond rate in m/s (e.g. 1 mm/s as 0.001 m/s or 1/1000) and resubmit the trace.",
+        )
+    if method["temperature_k"] < MIN_TEMP_K:
+        raise TraceUnitError(
+            f"{acquisition} temperature_k ({method['temperature_k']} K) is below this tool's minimum of {MIN_TEMP_K} K.",
+            "Enter test temperature in kelvin (e.g. 25 °C as 298.15 K) and resubmit the trace.",
+        )
     peak = max(force for _, force in points)
     if peak <= 0:
         # Compare nominal forces before applying any hypothetical shared gain.
@@ -418,6 +464,10 @@ def main(argv):
     try:
         panel, assumptions, machine = parse(argv)
         result = solve(panel, assumptions)
+    except TraceUnitError as exc:
+        print(json.dumps(dict(refusal="FCHEM-PROT-EXTRACT-UNDEFINED", reason=str(exc), admitted=False, grants=[],
+                              next_measurement=exc.next_measurement)))
+        return 2
     except ForceSignError as exc:
         print(json.dumps(dict(refusal="FCHEM-PROT-EXTRACT-UNDEFINED", reason=str(exc), admitted=False, grants=[],
                               next_measurement="Check the force sign and baseline against a known pull. "

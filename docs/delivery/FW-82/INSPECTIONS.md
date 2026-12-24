@@ -77,7 +77,13 @@ into an observation. A contradiction refuses the request.
   source name alone cannot establish a common gain. The files must explicitly agree with the stated interval.
 - **Limits.** Use at most 16 coupons, two visits, 1 MiB total file input and 2–4,096 samples per withdrawal.
   The horizon must be the second visit. A persistent input event must use the full gap between visits.
-  At least one recorded visit is required. Unsupported requests exit 2 with a reason. The general
+  At least one recorded visit is required. Unsupported requests exit 2 with a reason.
+- **Trace units.** On `--files` and `--panel`, `inspections.py` checks each withdrawal before counting.
+  Separation must be at most 0.5 m, force magnitude at most 500 N, original contact area at most 0.1 m²,
+  film thickness at most 0.1 m, debond rate at most 0.5 m/s and temperature at least 100 K. A value outside
+  these limits gives exit 2 and `FCHEM-PROT-EXTRACT-UNDEFINED`. Check the original units even if the trace
+  passes. For example, enter 2 mm as 0.002 m and 20 mN as 0.02 N. The number 20 would also pass as newtons.
+  These limits apply to this two-visit tool. The general
   [Rust panel calculation](../../../annex/fchem-durability/src/tack_panel.rs) handles other panel shapes
   and a wider range of calibrations for its individual event bounds.
 
