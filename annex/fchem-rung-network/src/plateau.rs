@@ -13,10 +13,10 @@ use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 use fs_ivl::Interval;
 
-use crate::NetworkInput;
 use crate::gel::rational_enclosure;
 use crate::recursion::NetworkSolution;
 use crate::tg::{LOWEST_CURED_K, below_temperature_limit, not_in_kelvin};
+use crate::{NetworkInput, digits};
 
 /// Exact 2019-SI molar gas constant, J mol⁻¹ K⁻¹ (plan Appendix E).
 pub const GAS_CONSTANT_J_PER_MOL_K: &str = "8.31446261815324";
@@ -88,6 +88,17 @@ fn quotient(value: Interval, divisor: Interval) -> Result<Interval> {
     nonnegative(value / divisor)
 }
 
+/// The least and the greatest mass of reactants per m³ of the dry batch that a command accepts, in kg.
+/// Dense dry organic networks lie between about 800 and 2300. The room below is for fillers in the volume.
+const BATCH_KG_M3: [f64; 2] = [200.0, 3000.0];
+
+/// Four digits are enough to recognize a mass in a message.
+fn four_digits(value: f64) -> String {
+    format!("{value:.3e}")
+        .parse::<f64>()
+        .map_or_else(|_| value.to_string(), |rounded| rounded.to_string())
+}
+
 /// M_c = declared retained dry mass / effective strand amount.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum StrandMolarMass {
@@ -120,6 +131,7 @@ pub struct NetworkDensity {
     phantom_strand_mol_m3: Interval,
     mass_density_kg_m3: Option<Interval>,
     strand_molar_mass: StrandMolarMass,
+    least_gel_share: f64,
 }
 
 impl NetworkDensity {
@@ -184,7 +196,50 @@ impl NetworkDensity {
             phantom_strand_mol_m3: quotient(solution.phantom_strand_mol(), volume)?,
             mass_density_kg_m3: mass.map(|mass| quotient(mass, volume)).transpose()?,
             strand_molar_mass,
+            least_gel_share: (1.0 - solution.sol_fraction().hi()).max(0.0),
         })
+    }
+
+    /// Refuse a volume or a mass that cannot be that of the whole modeled batch.
+    ///
+    /// The strands are counted for all of its reactants. A volume in cm³, or the volume and mass of a cut test
+    /// piece, puts every density and modulus off by the ratio of the two. The commands ask for this check. A
+    /// caller with an abstract reference state can do without it.
+    pub fn of_the_whole_batch(self) -> Result<Self> {
+        let batch_g = rational_enclosure(self.input.total_mass_g());
+        let whole = four_digits(batch_g.lo());
+        let volume = self.reference_volume_m3.bounds();
+        let packed = quotient(batch_g / Interval::point(1000.0), numeric(volume))?;
+        let [least, greatest] = BATCH_KG_M3;
+        for (wrong, end, weight) in [
+            (packed.lo() < least, volume.hi(), packed.lo()),
+            (packed.hi() > greatest, volume.lo(), packed.hi()),
+        ] {
+            if wrong {
+                return Err(invalid(
+                    format!(
+                        "a dry volume of {} m³ does not fit the batch: its {whole} g of reactants would weigh {} kg per m³, and {least} to {greatest} is possible",
+                        digits(end),
+                        four_digits(weight),
+                    ),
+                    "Give the volume of the whole dry batch in m³ (1 cm³ is 0.000001 m³), without pores. If you measured a cut piece, scale its volume and mass up to the batch.",
+                ));
+            }
+        }
+        let gel_g = self.least_gel_share * batch_g.lo();
+        if let Some(mass) = &self.reference_mass_g
+            && numeric(mass.bounds()).lo() < gel_g / 2.0
+        {
+            return Err(invalid(
+                format!(
+                    "a dry mass of {} g does not fit the batch: the gel alone holds {} g of its {whole} g of reactants",
+                    digits(mass.bounds().lo()),
+                    four_digits(gel_g),
+                ),
+                "Give the dry mass of the whole batch in g, for the same state as the volume. If you measured a cut piece, scale its volume and mass up to the batch.",
+            ));
+        }
+        Ok(self)
     }
 
     pub fn input(&self) -> &NetworkInput {

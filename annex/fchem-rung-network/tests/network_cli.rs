@@ -166,8 +166,8 @@ fn entanglement_command(conversion: &str) -> Vec<String> {
     base[poly + 2] = "2".into();
     let mut options = vec![
         "--dry-volume-m3",
-        "0.001",
-        "0.001",
+        "0.0001",
+        "0.0001",
         "illustrative",
         "synthetic dry volume",
     ];
@@ -246,8 +246,8 @@ fn recipe_bound_network_and_permanent_shear_are_reported_with_sources_and_units(
 
     let mut conditions = vec![
         "--dry-volume-m3",
-        "0.001",
-        "0.001",
+        "0.0001",
+        "0.0001",
         "illustrative",
         "synthetic dry volume",
     ];
@@ -274,8 +274,8 @@ fn retained_dry_mass_is_separate_from_precursor_inventory_in_a_water_recipe() {
             "--water-network",
             "bifunctional-linker",
             "--dry-volume-m3",
-            "0.001",
-            "0.001",
+            "0.0001",
+            "0.0001",
             "illustrative",
             "synthetic retained specimen volume",
         ],
@@ -327,14 +327,93 @@ fn retained_dry_mass_is_separate_from_precursor_inventory_in_a_water_recipe() {
     assert!(missing_volume.contains("--dry-volume-m3"));
 }
 
+/// The strands are counted for the whole batch, here 98.122 g. The volume and the mass must be those of the batch too.
+#[test]
+fn a_volume_or_a_mass_that_is_not_that_of_the_batch_is_refused() {
+    let answer = |volume: [&str; 2], mass: Option<[&str; 2]>| {
+        let mut options = vec![
+            "--dry-volume-m3",
+            volume[0],
+            volume[1],
+            "measurement",
+            "pycnometer",
+        ];
+        if let Some([low, high]) = mass {
+            options.extend(["--dry-mass-g", low, high, "measurement", "balance"]);
+        }
+        options.extend(plateau_args());
+        success(&add_options(command(false), &options))
+    };
+    for (volume, mass, said) in [
+        // 98 cm³, typed as m³.
+        (
+            ["98", "98"],
+            None,
+            "a dry volume of 98 m³ does not fit the batch: its 98.12 g of reactants would weigh 0.001001 kg per m³",
+        ),
+        // A cut piece of 1 cm³ and 1.1 g. Its density is right, but it is not the batch.
+        (
+            ["0.000001", "0.000001"],
+            Some(["1.1", "1.1"]),
+            "a dry volume of 0.000001 m³ does not fit",
+        ),
+        // One end of the range is enough.
+        (
+            ["0.0001", "0.0005"],
+            None,
+            "a dry volume of 0.0005 m³ does not fit",
+        ),
+        (
+            ["0.00003", "0.0001"],
+            None,
+            "a dry volume of 0.00003 m³ does not fit",
+        ),
+        (
+            ["0.0001", "0.0001"],
+            Some(["49", "98"]),
+            "a dry mass of 49 g does not fit the batch: the gel alone holds 98.12 g of its 98.12 g of reactants",
+        ),
+    ] {
+        let output = answer(volume, mass);
+        assert!(output.contains(said), "{output}");
+        assert!(
+            output.contains(r#""densities":{"status":"refused""#),
+            "{output}"
+        );
+        assert!(
+            output.contains(r#""plateau":{"status":"refused""#),
+            "{output}"
+        );
+        assert!(output.contains(r#""sol_fraction":{"lo":"#), "{output}");
+        assert!(
+            !output.contains(r#""affine_permanent_shear":{"lo":"#),
+            "{output}"
+        );
+    }
+    for (volume, mass) in [
+        (["0.00004", "0.0004"], None),
+        (["0.0001", "0.0001"], Some(["50", "98"])),
+    ] {
+        let output = answer(volume, mass);
+        assert!(
+            output.contains(r#""densities":{"status":"estimated""#),
+            "{output}"
+        );
+        assert!(
+            output.contains(r#""affine_permanent_shear":{"lo":"#),
+            "{output}"
+        );
+    }
+}
+
 #[test]
 fn optional_plateau_refusals_preserve_the_network_and_valid_density_outputs() {
     let base = add_options(
         command(false),
         &[
             "--dry-volume-m3",
-            "0.001",
-            "0.001",
+            "0.0001",
+            "0.0001",
             "illustrative",
             "synthetic volume",
         ],
@@ -558,8 +637,8 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
         "--equilibrium-young",
         "affine",
         "isotropic-dry",
-        "100000",
-        "200000",
+        "1000000000",
+        "2000000000",
         "illustrative",
         "synthetic relaxed bulk",
         "synthetic uniform network",
@@ -598,6 +677,31 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
         let record = success(&add_options(entanglement_command("1"), &invalid_flags));
         assert!(record.contains(r#""equilibrium_young":{"status":"refused""#));
         assert!(record.contains("FCHEM-RUNG-SLOT-SEMANTICS"));
+        assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
+    }
+    // 2 GPa typed as 2 Pa or 2000 Pa, and a range with one end outside.
+    for (low, high, said) in [
+        ("2", "2", "a bulk modulus of 2 Pa does not fit"),
+        ("2000", "2000", "a bulk modulus of 2000 Pa does not fit"),
+        (
+            "50000000",
+            "2000000000",
+            "a bulk modulus of 50000000 Pa does not fit",
+        ),
+        (
+            "1000000000",
+            "200000000000",
+            "a bulk modulus of 200000000000 Pa does not fit",
+        ),
+    ] {
+        let mut invalid_flags = flags;
+        (invalid_flags[3], invalid_flags[4]) = (low, high);
+        let record = success(&add_options(entanglement_command("1"), &invalid_flags));
+        assert!(
+            record.contains(r#""equilibrium_young":{"status":"refused""#),
+            "{record}"
+        );
+        assert!(record.contains(said), "{record}");
         assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
     }
     flags[8] = "22";
@@ -652,6 +756,33 @@ fn deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network() {
         );
         assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
         flags[index] = saved;
+    }
+    // The diagonal in percent, then both ends of what is possible.
+    for (diagonal, said) in [
+        (
+            ["100", "100", "100"],
+            Some("gives 1000000 times the volume of the dry network"),
+        ),
+        (["10", "10", "11"], Some("gives 1100 times")),
+        (["10", "10", "10"], None),
+        (["1", "1", "0.5"], None),
+        (["1", "1", "0.4"], Some("gives 0.4 times")),
+    ] {
+        [flags[6], flags[10], flags[14]] = diagonal;
+        let record = success(&add_options(entanglement_command("1"), &flags));
+        let status = if said.is_some() {
+            "refused"
+        } else {
+            "estimated"
+        };
+        assert!(
+            record.contains(&format!(r#""deformed_shear":{{"status":"{status}""#)),
+            "{record}"
+        );
+        assert!(
+            record.contains(said.unwrap_or("dry_to_current_F")),
+            "{record}"
+        );
     }
 }
 

@@ -4,10 +4,14 @@ use super::bound_pu::design::{missing, string};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::sourced;
 use super::{ivl, sourced_json};
-use fchem_elements::{RationalInterval, Refusal, RefusalCode, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_rung_network::digits;
 use fchem_rung_network::entanglement::EntangledPlateauResponse;
 use fchem_rung_network::equilibrium::{EquilibriumBulk, PermanentMember};
 use fchem_rung_network::plateau::PlateauResponse;
+
+/// The least and the greatest bulk modulus that the command accepts, in Pa. Dense dry polymers have about 1 to 10 GPa.
+const BULK_PA: [i128; 2] = [100_000_000, 100_000_000_000];
 
 enum Member {
     Affine,
@@ -47,6 +51,22 @@ impl YoungQuery {
             RationalInterval::new(fields[9].parse()?, fields[10].parse()?)?,
             sourced(&fields[2..6])?,
         )?;
+        let (given, [least, greatest]) =
+            (bulk.modulus_pa().bounds(), BULK_PA.map(Rational::integer));
+        let wrong = [
+            (given.lo() < least, given.lo()),
+            (given.hi() > greatest, given.hi()),
+        ];
+        if let Some((_, end)) = wrong.into_iter().find(|(outside, _)| *outside) {
+            return Err(Refusal::new(
+                RefusalCode::RungSlotSemantics,
+                format!(
+                    "a bulk modulus of {} Pa does not fit a dense dry polymer, which has about 1 to 10 GPa",
+                    digits(end)
+                ),
+                "Give the bulk modulus in Pa: 2 GPa is 2000000000 Pa. This conversion does not hold for a foam.",
+            ));
+        }
         Ok(Self { bulk, member })
     }
 

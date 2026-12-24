@@ -182,6 +182,12 @@ Actual dry density and strand molar mass require a further sourced retained part
 mass, accepted by the CLI as --dry-mass-g. The adapter does not substitute the original
 precursor inventory for that retained mass and applies no automatic CO2 correction.
 
+The strands are counted for the whole batch, so the volume and the mass must be those of the
+whole batch. `NetworkDensity::of_the_whole_batch` refuses a volume at which the reactants would
+weigh less than 200 or more than 3000 kg per m³, and a dry mass below half of what the gel alone
+holds. `fchem network` and `fchem migrate ledger` use it. The limits find a volume in cm³ and the
+values of a cut test piece. They do not find an error of less than a factor of about two.
+
 The affine and phantom plateau calculations use the corresponding effective strand
 density in nu RT. They require a caller-declared homogeneous scope, a measured Tg record
 with the same declared scope and a named measurement method, and a positive temperature
@@ -421,7 +427,9 @@ a positive, sourced relaxed bulk modulus, in pascals, for the same dry state:
 the linear-precursor declarations above. The declared bulk record covers the whole
 temperature and family-A conversion supports of the network query. Scope, temperature
 and conversion checks run even below gel. The caller declares homogeneous isotropy
-and the shared dry reference state.
+and the shared dry reference state. The command refuses a bulk modulus outside 0.1 to
+100 GPa: a dense dry polymer has about 1 to 10, so such a value is in another unit or
+belongs to a foam. The library accepts any positive value.
 
 The returned equilibrium uniaxial modulus is `E = 9KG / (3K + G)`. This function
 increases in both positive bulk modulus and nonnegative permanent shear modulus, so
@@ -459,6 +467,9 @@ the difference σⱼⱼ − σᵢᵢ. The latter two are independent of hydrosta
 pressure. For the example, G₁₃ = 3G₀ and G₃₁ = G₀/3. Isotropic swelling to
 J=8 instead gives Gᵢⱼ=G₀/2 in every plane. A rotation applies to the rows
 of F before evaluation in the reporting frame.
+
+The command refuses a gradient that gives less than half or more than 1000 times the dry
+volume. That finds stretches written in percent. The library accepts any J > 0.
 
 Geometry uses checked rationals; the dry-modulus enclosure propagates by
 outward interval multiplication. The gradient is a point declaration.

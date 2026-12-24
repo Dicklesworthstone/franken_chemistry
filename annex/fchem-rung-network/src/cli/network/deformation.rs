@@ -8,7 +8,11 @@ use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_rung_network::deformation::{
     DeformedNetwork, FaceNormalLoad, GaussianMember, NetworkPrestate,
 };
+use fchem_rung_network::digits;
 use fchem_rung_network::plateau::PlateauResponse;
+
+/// The greatest volume, as a multiple of the dry one, that the command accepts. Swollen networks reach some hundreds.
+const GREATEST_SWELLING: i128 = 1000;
 
 pub(super) struct DeformationQuery {
     member: GaussianMember,
@@ -50,6 +54,17 @@ impl DeformationQuery {
         load: Option<Result<FaceNormalLoad>>,
     ) -> Result<String> {
         let response = self.prestate.apply(plateau, self.member)?;
+        let volume = response.jacobian();
+        if volume < Rational::new(1, 2)? || volume > Rational::integer(GREATEST_SWELLING) {
+            return Err(Refusal::new(
+                RefusalCode::RungSlotSemantics,
+                format!(
+                    "this deformation gives {} times the volume of the dry network, and 0.5 to {GREATEST_SWELLING} is possible",
+                    digits(volume)
+                ),
+                "Give the entries as ratios of a current to a dry length, not in percent: 1 is no change and 2 is twice as long.",
+            ));
+        }
         let loaded = load.map_or_else(String::new, |load| {
             let report = match load.and_then(|load| loaded_stress(&response, &load)) {
                 Ok(report) => report,

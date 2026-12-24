@@ -166,6 +166,21 @@ fn out_of_domain_margin_and_unmapped_mass_cannot_be_silently_accepted() {
         ),
         "retained dry mass exceeds",
     );
+    // The 900 g of the network, typed with a volume in cm³ and with the mass of a cut piece.
+    refused(
+        &INPUT.replace(
+            "plateau-volume | quarter-cleaved | 1/1000 | 1/1000",
+            "plateau-volume | quarter-cleaved | 1000 | 1000",
+        ),
+        "a dry volume of 1000 m³ does not fit the batch: its 900 g of reactants would weigh 0.0009 kg per m³",
+    );
+    refused(
+        &INPUT.replace(
+            "plateau-dry-mass | quarter-cleaved | 600 | 600",
+            "plateau-dry-mass | quarter-cleaved | 6 | 6",
+        ),
+        "a dry mass of 6 g does not fit the batch",
+    );
     refused(
         &INPUT.replace(
             "same damaged participating phase; not computed from group masses or precursor sol",

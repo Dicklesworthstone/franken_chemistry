@@ -244,7 +244,8 @@ pub fn solve_history_plateau(
             mass.mass_g().clone(),
         )?,
         None => NetworkDensity::from_solution(surviving, reference.dry_volume_m3().clone())?,
-    };
+    }
+    .of_the_whole_batch()?;
     let response = PlateauResponse::from_density(density, query.clone())?;
     Ok(HistoryPlateauSolution {
         scission,

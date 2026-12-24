@@ -253,6 +253,10 @@ An optional independently sourced mass enables mass density and strand molar mas
 plateau-dry-mass | damaged | 600 | 600 | specification | declared retained dry mass | same damaged dry participating population and reference state
 ```
 
+The strands are counted for the whole network population, so the volume and the mass
+must be those of all of it. The values of a cut test piece refuse, and so does a volume
+in cm³. Scale both up to the batch first.
+
 The mass must be positive and cannot exceed the initial participating precursor
 mass under the existing density owner's no-uptake model. It is never computed
 from partial reacting-group formulas, cleavage extent or original-basis sol

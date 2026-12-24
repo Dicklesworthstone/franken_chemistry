@@ -22,7 +22,7 @@ use fchem_rung_network::plateau::{
 use fchem_rung_network::recursion::NetworkSolution;
 
 pub(super) const HELP: &[&str] = &[
-    "--dry-volume-m3 LOW HIGH KIND SOURCE (declared reference volume of the modeled dry population)",
+    "--dry-volume-m3 LOW HIGH KIND SOURCE (declared reference volume of the modeled dry population: the whole batch, not a cut piece)",
     "--dry-mass-g LOW HIGH KIND SOURCE (optional retained dry mass of that population; required for mass density and M_c)",
     "--plateau-scope FAMILY_OR_PHASE (caller-declared scope of the homogeneous ideal network)",
     "--temperature-k LOW HIGH KIND SOURCE (absolute use-temperature interval)",
@@ -137,7 +137,8 @@ impl MechanicsOptions {
             (Some(volume), None) => Some(NetworkDensity::from_solution(solution, volume)),
             (None, Some(_)) => Some(Err(missing("--dry-volume-m3"))),
             (None, None) => None,
-        };
+        }
+        .map(|density| density.and_then(NetworkDensity::of_the_whole_batch));
         let density_json = match density.as_ref() {
             Some(Ok(value)) => density_json(value),
             Some(Err(error)) => refused_json(error.clone()),
