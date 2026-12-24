@@ -54,7 +54,7 @@ FOUR_STATES: tuple[str, ...] = (
     "CriterionNotMet",
     "NotApplicable",
 )
-DEFAULT_XTASK = ROOT / "target/local/debug/xtask"
+DEFAULT_XTASK = bc.DEFAULT_XTASK_BIN
 CANDIDATE_SHA = "c" * 40
 OLD_SHA = "a" * 40
 FAKE_B3 = "b3:" + "1" * 64
@@ -788,13 +788,13 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                 diffs_3.append("bind_candidate accepted corrupted nested round_trip body")
             if py_3 == "CriterionMet":
                 diffs_3.append(f"python exit_record accepted corrupted round_trip body: {py_3}")
-            # Record xtask check-gates's exact-rev observation transparently (known FW-75.11 Rust gap behind BD-063.11 hold).
-            rust_3_note = f"{cg_3.get('g_rung_01')} (xtask exact-rev gap pending Rust patch)" if cg_3.get("g_rung_01") == "CriterionMet" else str(cg_3.get("g_rung_01"))
+            if cg_3.get("g_rung_01") != "CriterionNotMet":
+                diffs_3.append(f"xtask check-gates did not refuse the corrupted round_trip body: {cg_3.get('g_rung_01')}")
             out.append({
                 "case": "handoff/wrong-nested-round-trip",
                 "command": " ".join(cmd_3),
                 "expected": "rejected (!= CriterionMet)",
-                "actual_rust": rust_3_note,
+                "actual_rust": str(cg_3.get("g_rung_01")),
                 "actual_python": py_3,
                 "rust_exit": rc_3,
                 "first_diff": diffs_3[0] if diffs_3 else None,
@@ -898,12 +898,13 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                 diffs_7.append("bind_candidate accepted stale body at exact SHA")
             if py_7 == "CriterionMet":
                 diffs_7.append(f"python exit_record accepted stale body at exact SHA: {py_7}")
-            rust_7_note = f"{cg_7.get('g_rung_01')} (xtask exact-rev gap pending Rust patch)" if cg_7.get("g_rung_01") == "CriterionMet" else str(cg_7.get("g_rung_01"))
+            if cg_7.get("g_rung_01") != "CriterionNotMet":
+                diffs_7.append(f"xtask check-gates did not refuse the stale body at exact SHA: {cg_7.get('g_rung_01')}")
             out.append({
                 "case": "handoff/stale-body-at-exact-sha",
                 "command": " ".join(cmd_7),
                 "expected": "rejected (!= CriterionMet)",
-                "actual_rust": rust_7_note,
+                "actual_rust": str(cg_7.get("g_rung_01")),
                 "actual_python": py_7,
                 "rust_exit": rc_7,
                 "first_diff": diffs_7[0] if diffs_7 else None,

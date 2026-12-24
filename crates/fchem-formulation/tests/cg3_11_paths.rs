@@ -102,7 +102,8 @@ fn case(rng: &mut Rng, pool: &[IngredientRef]) -> Case {
         reference,
         scale: R::new(1 + rng.below(97) as i128, 1 + rng.below(89) as i128).unwrap(),
         oh: hundredths(rng, 60_000),
-        nco_percent: hundredths(rng, 5_000),
+        // From 1 % to 50 %: `NcoContent` refuses a lower value as a mass fraction.
+        nco_percent: R::new(100 + rng.below(4_901) as i128, 100).unwrap(),
     }
 }
 

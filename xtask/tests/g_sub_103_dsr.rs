@@ -2107,6 +2107,15 @@ fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_pro
         });
         return;
     }
+    // Worker jobs name Cargo's build directory relative to the workspace. The qualified command must not inherit that,
+    // because its workspace is the read-only export.
+    let (key, relative) = ("CARGO_BUILD_BUILD_DIR", "{workspace-root}/target");
+    if std::env::var(key).as_deref() != Ok(relative) {
+        scratch_git::rerun(|cmd| {
+            cmd.env(key, relative);
+        });
+        return;
+    }
     let started = Instant::now();
     let scratch = Scratch::new("real_runner");
     let target = scratch.path().join("checkout");

@@ -6,6 +6,7 @@ Run with: python3 -IB -Werror docs/delivery/FW-75/test_composite_parity.py -v
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,27 @@ import check_composite_parity as cp  # noqa: E402
 
 
 class TestFW7510CompositeParity(unittest.TestCase):
+    def test_xtask_override_is_shared_and_anchored_before_changing_directories(self) -> None:
+        fallback = ROOT / "target/local/debug/xtask"
+        for value in (None, "", "worker artifacts/xtask", str(ROOT / "target/debug/xtask")):
+            with self.subTest(value=value):
+                env = os.environ.copy()
+                env.pop("FCHEM_XTASK_BIN", None)
+                if value is not None:
+                    env["FCHEM_XTASK_BIN"] = value
+                paths = subprocess.check_output(
+                    [
+                        sys.executable, "-IB", "-c",
+                        "import sys; sys.path.insert(0, sys.argv[1]); "
+                        "import check_composite_parity as cp; "
+                        "print(cp.DEFAULT_XTASK); print(cp.bc.DEFAULT_XTASK_BIN)",
+                        str(HERE),
+                    ],
+                    cwd=ROOT, env=env, text=True, timeout=30,
+                )
+                expected = str(ROOT / value if value else fallback)
+                self.assertEqual(paths.splitlines(), [expected, expected])
+
     def test_independent_4096_table_exact_counts(self) -> None:
         res = cp.check_independent_4096_table()
         self.assertTrue(res["ok"])
@@ -42,7 +64,7 @@ class TestFW7510CompositeParity(unittest.TestCase):
 
     def test_synthetic_rust_and_python_parity_all_challenges(self) -> None:
         if not cp.DEFAULT_XTASK.is_file():
-            self.skipTest("target/local/debug/xtask not built locally")
+            self.skipTest(f"xtask unavailable at {cp.DEFAULT_XTASK}")
         er = cp.load_exit_record()
         cases = cp.run_synthetic_cli_challenges(er, cp.DEFAULT_XTASK)
         self.assertEqual(len(cases), 16)
@@ -51,7 +73,7 @@ class TestFW7510CompositeParity(unittest.TestCase):
 
     def test_cli_end_to_end_and_section_56_log(self) -> None:
         if not cp.DEFAULT_XTASK.is_file():
-            self.skipTest("target/local/debug/xtask not built locally")
+            self.skipTest(f"xtask unavailable at {cp.DEFAULT_XTASK}")
         with tempfile.TemporaryDirectory() as td:
             log_path = Path(td) / "fw75_10_log.jsonl"
             p = subprocess.run(

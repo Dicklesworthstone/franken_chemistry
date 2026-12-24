@@ -364,6 +364,43 @@ fn one_molecule_has_one_identity_however_it_is_written() {
     }
 }
 
+/// fc-bd-001-ypejj: the pruned canonical search of 17c25efb and 3b37e149 must give every structure the molecule id that
+/// the full search gave before it. These ids were printed by `fchem structure inspect` built from b8f701f0, whose
+/// fchem-molgraph, fchem-formula and fchem-elements equal those of 03e93784, the commit before the pruning. The structures
+/// are copies of one stereo part, the case where the pruning bounds and the stereo flip trials do the most: R and S
+/// 2-fluorobutane, the two relative configurations A and B of 1,4-dimethylcyclohexane, E and Z 2-butene, and M,
+/// 2-methyl-2-butene, whose double bond has no configuration even when one is written. Each case gives every order of
+/// its parts and parts respelled in another atom order.
+#[test]
+fn copies_of_one_stereo_part_keep_the_identity_of_the_full_search() {
+    #[rustfmt::skip]
+    let cases: [(&str, &str, &[&str]); 13] = [
+        ("R.R", "6454ad3de2221f501bb736c90a2b87cd0d7e4d0b1c4a8b38637b47f7cc98a3a2", &["C[C@H](F)CC.C[C@H](F)CC", "CC[C@@H](F)C.CC[C@@H](F)C", "F[C@@H](C)CC.F[C@@H](C)CC", "C[C@H](F)CC.CC[C@@H](F)C", "CC[C@@H](F)C.F[C@@H](C)CC", "F[C@@H](C)CC.C[C@H](F)CC"]),
+        ("S.S", "51cf32e83ff7d6ec0e362e5ba8a950cacaf21d0b1d79128a471e38322f1a7d8c", &["C[C@@H](F)CC.C[C@@H](F)CC", "CC[C@H](F)C.CC[C@H](F)C", "F[C@H](C)CC.F[C@H](C)CC", "C[C@@H](F)CC.CC[C@H](F)C", "CC[C@H](F)C.F[C@H](C)CC", "F[C@H](C)CC.C[C@@H](F)CC"]),
+        ("R.S", "4af1d3fd017575d759b5016d40361033d6adef41bc4411177a443806bd106fc4", &["C[C@H](F)CC.C[C@@H](F)CC", "CC[C@@H](F)C.CC[C@H](F)C", "F[C@@H](C)CC.F[C@H](C)CC", "C[C@@H](F)CC.C[C@H](F)CC", "CC[C@H](F)C.CC[C@@H](F)C", "F[C@H](C)CC.F[C@@H](C)CC", "C[C@H](F)CC.CC[C@H](F)C", "CC[C@@H](F)C.F[C@H](C)CC", "F[C@@H](C)CC.C[C@@H](F)CC", "C[C@@H](F)CC.CC[C@@H](F)C", "CC[C@H](F)C.F[C@@H](C)CC", "F[C@H](C)CC.C[C@H](F)CC"]),
+        ("R.R.S", "669fc7effe16d128b09645e7b4462e3014c9e2649dd13aba29b1476940511f24", &["C[C@H](F)CC.C[C@H](F)CC.C[C@@H](F)CC", "C[C@H](F)CC.CC[C@@H](F)C.F[C@H](C)CC"]),
+        ("R.S.S", "f98637527b77d2d13ec0c3a4617719b6968c7d5114fe37cb749f6291e027a8f1", &["C[C@H](F)CC.C[C@@H](F)CC.C[C@@H](F)CC", "C[C@H](F)CC.CC[C@H](F)C.F[C@H](C)CC"]),
+        ("A.A", "64721b524b6d99b25efd781d52825c3f498027db8838eb14a90c15dc754e8211", &["C[C@H]1CC[C@@H](C)CC1.C[C@H]1CC[C@@H](C)CC1", "C[C@@H]1CC[C@H](C)CC1.C[C@@H]1CC[C@H](C)CC1", "C[C@H]1CC[C@@H](C)CC1.C[C@@H]1CC[C@H](C)CC1", "C[C@@H]1CC[C@H](C)CC1.C[C@H]1CC[C@@H](C)CC1"]),
+        ("B.B", "a36b543c2a150e2304dafdcd101a2e9e307ead820df78b7bee70eddae12dfb1f", &["C[C@H]1CC[C@H](C)CC1.C[C@H]1CC[C@H](C)CC1", "C[C@@H]1CC[C@@H](C)CC1.C[C@@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1.C[C@@H]1CC[C@@H](C)CC1", "C[C@@H]1CC[C@@H](C)CC1.C[C@H]1CC[C@H](C)CC1"]),
+        ("A.B", "2b01a7892d1bf5971a9c1ce540926986616f4a87bf4a9744b80ae36c5a1cd753", &["C[C@H]1CC[C@@H](C)CC1.C[C@H]1CC[C@H](C)CC1", "C[C@@H]1CC[C@H](C)CC1.C[C@@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1.C[C@H]1CC[C@@H](C)CC1", "C[C@@H]1CC[C@@H](C)CC1.C[C@@H]1CC[C@H](C)CC1", "C[C@H]1CC[C@@H](C)CC1.C[C@@H]1CC[C@@H](C)CC1", "C[C@@H]1CC[C@H](C)CC1.C[C@H]1CC[C@H](C)CC1", "C[C@H]1CC[C@H](C)CC1.C[C@@H]1CC[C@H](C)CC1", "C[C@@H]1CC[C@@H](C)CC1.C[C@H]1CC[C@@H](C)CC1"]),
+        ("E.E", "ee0d37ee96baee528c6b5d79db72fa6386aed0172c0602568cfe125f5b9fa04f", &["C/C=C/C.C/C=C/C", "C\\C=C\\C.C\\C=C\\C", "C/C=C/C.C\\C=C\\C", "C\\C=C\\C.C/C=C/C"]),
+        ("Z.Z", "b21ece5fe1760c75b3e2b5491f46f79dd942feb77b7aca4e4498c3bae723cdf6", &["C/C=C\\C.C/C=C\\C", "C\\C=C/C.C\\C=C/C", "C/C=C\\C.C\\C=C/C", "C\\C=C/C.C/C=C\\C"]),
+        ("E.Z", "4d68fe7a22019bc3438e90d0c0728fa7a0dc8c72a1fe24421d695d441839ffca", &["C/C=C/C.C/C=C\\C", "C\\C=C\\C.C\\C=C/C", "C/C=C\\C.C/C=C/C", "C\\C=C/C.C\\C=C\\C", "C/C=C/C.C\\C=C/C", "C\\C=C\\C.C/C=C\\C", "C/C=C\\C.C\\C=C\\C", "C\\C=C/C.C/C=C/C"]),
+        ("M.M", "af2cb59e77874b7f53e09bd2fa25608e8a0a18713be192d8d9f9497ab948eba3", &["C/C(C)=C/C.C/C(C)=C/C", "CC(C)=CC.CC(C)=CC", "C/C(C)=C/C.CC(C)=CC", "CC(C)=CC.C/C(C)=C/C"]),
+        ("R.S.A.Z", "ebdbfedc889698b69e7c04af30eb9fd46760be621792c219032ac660d65a2015", &["C[C@H](F)CC.C[C@@H](F)CC.C[C@H]1CC[C@@H](C)CC1.C/C=C\\C", "C[C@H](F)CC.C[C@H]1CC[C@@H](C)CC1.C/C=C\\C.C[C@@H](F)CC", "C[C@@H](F)CC.C[C@H](F)CC.C[C@H]1CC[C@@H](C)CC1.C/C=C\\C", "C[C@@H](F)CC.C[C@H]1CC[C@@H](C)CC1.C/C=C\\C.C[C@H](F)CC", "C[C@H]1CC[C@@H](C)CC1.C[C@H](F)CC.C[C@@H](F)CC.C/C=C\\C", "C[C@H]1CC[C@@H](C)CC1.C[C@@H](F)CC.C/C=C\\C.C[C@H](F)CC", "C/C=C\\C.C[C@H](F)CC.C[C@@H](F)CC.C[C@H]1CC[C@@H](C)CC1", "C/C=C\\C.C[C@@H](F)CC.C[C@H]1CC[C@@H](C)CC1.C[C@H](F)CC", "C[C@H](F)CC.CC[C@H](F)C.C[C@H]1CC[C@@H](C)CC1.C\\C=C/C", "C[C@H](F)CC.C[C@@H]1CC[C@H](C)CC1.C/C=C\\C.C[C@@H](F)CC", "C[C@@H](F)CC.CC[C@@H](F)C.C[C@H]1CC[C@@H](C)CC1.C\\C=C/C", "C[C@@H](F)CC.C[C@@H]1CC[C@H](C)CC1.C/C=C\\C.C[C@H](F)CC", "C[C@H]1CC[C@@H](C)CC1.CC[C@@H](F)C.F[C@H](C)CC.C\\C=C/C", "C[C@H]1CC[C@@H](C)CC1.CC[C@H](F)C.C/C=C\\C.C[C@H](F)CC", "C/C=C\\C.CC[C@@H](F)C.F[C@H](C)CC.C[C@@H]1CC[C@H](C)CC1", "C/C=C\\C.CC[C@H](F)C.C[C@H]1CC[C@@H](C)CC1.C[C@H](F)CC"]),
+    ];
+    let mut ids = Vec::new();
+    for (name, id, spellings) in cases {
+        let id = format!("fchem:molecule:{id}");
+        for smiles in spellings {
+            let ran = answer(&[smiles]);
+            assert_eq!(text(ran.payload(), "molecule"), id, "{name}: {smiles}");
+        }
+        assert!(!ids.contains(&id), "{name} has the id of another case");
+        ids.push(id);
+    }
+}
+
 #[test]
 fn stereo_charge_parts_rings_and_isotopes_are_stated() {
     let facts = |smiles: &str| {

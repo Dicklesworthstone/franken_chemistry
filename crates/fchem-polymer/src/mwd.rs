@@ -6,7 +6,8 @@
 //! (CG0-01). They come from the artefact and inherit its supplier's or measurement's claim; nothing here derives them
 //! from a name (§13.5).
 //!
-//! Validation (CG0-12): Mw ≥ Mn > 0 and Đ ≥ 1, with exact or interval arithmetic only. Anything else refuses
+//! Validation (CG0-12): Mw ≥ Mn ≥ 10 g/mol and Đ ≥ 1, with exact or interval arithmetic only (molar masses below
+//! 10 g/mol refuse `FCHEM-IO-MWD-INVALID` to catch kDa-for-g/mol slips; `fc-bd-001-ni7ah`). Anything else refuses
 //! `FCHEM-IO-MWD-INVALID`. A distribution is never inferred from moments (INV-ID-91): no constructor takes moments
 //! alone and returns a distribution, and a parametric family enters only as a named assumption that
 //! [`Mwd::named_assumption`] prints.
@@ -227,6 +228,16 @@ impl GpcTrace {
                 repair,
             ));
         }
+        if masses[0] < Rational::integer(MIN_MOLAR_MASS_G_MOL) {
+            return Err(Refusal::mwd(
+                format!(
+                    "GPC slice molar mass {} g/mol is below the minimum of {MIN_MOLAR_MASS_G_MOL} g/mol \
+                     (likely kDa entered for g/mol)",
+                    masses[0]
+                ),
+                UNIT_REPAIR,
+            ));
+        }
         if amounts.iter().any(|a| *a < Rational::ZERO) {
             return Err(Refusal::mwd("a GPC slice has a negative amount", repair));
         }
@@ -313,7 +324,10 @@ fn interval(lo: Rational, hi: Rational) -> Result<RationalInterval, Refusal> {
     RationalInterval::new(lo, hi).map_err(Refusal::exact)
 }
 
-const MOMENT_REPAIR: &str = "Re-read Mn, Mw and Đ from the artefact: Mw ≥ Mn > 0 and Đ = Mw/Mn ≥ 1 hold for every distribution.";
+const MIN_MOLAR_MASS_G_MOL: i128 = 10;
+const MOMENT_REPAIR: &str = "Re-read Mn, Mw and Đ from the artefact: Mw ≥ Mn ≥ 10 g/mol and Đ = Mw/Mn ≥ 1 hold for every distribution.";
+const UNIT_REPAIR: &str =
+    "Check the molar-mass units: enter values in g/mol (write 2 kDa as 2000 g/mol).";
 
 impl Mwd {
     /// Validate an artefact (CG0-12). Refuses `FCHEM-IO-MWD-INVALID` for Mn ≤ 0, Mw ≤ 0, Mw < Mn, Đ < 1 (PD-21) or a
@@ -367,6 +381,15 @@ impl Mwd {
                 MOMENT_REPAIR,
             ));
         }
+        if mw.lo() < Rational::integer(MIN_MOLAR_MASS_G_MOL) {
+            return Err(Refusal::mwd(
+                format!(
+                    "Mw {mw} reaches below the minimum of {MIN_MOLAR_MASS_G_MOL} g/mol \
+                     (likely kDa entered for g/mol)"
+                ),
+                UNIT_REPAIR,
+            ));
+        }
         let ratio = mw.checked_div(mn).map_err(Refusal::exact)?;
         let dispersity = interval(ratio.lo().max(Rational::ONE), ratio.hi())?;
         Ok(Self {
@@ -418,6 +441,15 @@ fn check_mn(mn: RationalInterval) -> Result<(), Refusal> {
         return Err(Refusal::mwd(
             format!("Mn {mn} reaches ≤ 0 g/mol (Mn ≤ 0)"),
             MOMENT_REPAIR,
+        ));
+    }
+    if mn.lo() < Rational::integer(MIN_MOLAR_MASS_G_MOL) {
+        return Err(Refusal::mwd(
+            format!(
+                "Mn {mn} reaches below the minimum of {MIN_MOLAR_MASS_G_MOL} g/mol \
+                 (likely kDa entered for g/mol)"
+            ),
+            UNIT_REPAIR,
         ));
     }
     Ok(())

@@ -10,8 +10,13 @@
 The lane needs things a source export lacks. `export` adds the history, in a read-only Git directory that nothing can
 commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetches each `.deps/` clone at the revision
 `upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
-the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. It
+the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. The
+gate also bundles the calculators again and compares the bytes, which differ between Bun versions. So `export` notes the
+version on its PATH, the one that must have built the site, and `run` fetches that version if the worker has another. A
+page names its share image with a digest of the file, and Git ignores those images, so the gate reads the site's own. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
+The lane prints the last 20 lines of a failed test run, which rarely name the test. So `run` then runs each failed test
+target once more and keeps its whole output in `lane-out/failed-tests.txt`. That never changes the lane's result.
 `remote` puts them in `ledger/` under `--dest`. The export and `returned/` stand side by side there, because rch refuses to
 return results to a folder that contains the source. A full queue refuses at once, so it asks again every minute for up
 to 12 hours. Only an explicit refusal before execution permits another submission.
@@ -37,7 +42,12 @@ import time
 REMOTE = "https://github.com/Dicklesworthstone/"
 # The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
 HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
+AGAIN = "failed-tests.txt"
+BUN = "site-bun-version"
 STARTED = "lane_job: started on the worker"
+JOB_LIMIT = 3540  # seconds; the job is stopped then, and what is not written by then is lost
+# Build slots to reserve, and as many compile jobs and checks at once. The shared queue starts one-slot jobs much sooner.
+JOBS = os.environ.get("FCHEM_LANE_JOBS", "2")
 REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
@@ -50,6 +60,28 @@ def git(where: pathlib.Path, *args: str, env: dict[str, str] | None = None, inpu
         stdout=None, capture_output: bool = False, text: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(where), *args], check=True, env=env or clean_env(), timeout=900,
                           input=input, stdout=stdout, capture_output=capture_output, text=text)
+
+
+def bun_version() -> str:
+    return subprocess.run(["bun", "--version"], check=True, capture_output=True, text=True, timeout=60).stdout.strip()
+
+
+def bun_for_site(root: pathlib.Path, into: pathlib.Path) -> str:
+    """The PATH with the Bun version that built the site in front. Its package goes to `into`, outside the candidate."""
+    want = (root / BUN).read_text().strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", want):
+        raise SystemExit(f"{BUN} does not name a Bun release: {want!r}")
+    have = bun_version()
+    print(f"lane_job: the site was built with Bun {want}, the worker has {have}", flush=True)
+    if want == have:
+        return os.environ["PATH"]
+    (into / "package.json").write_text('{"private": true}\n')
+    subprocess.run(["bun", "add", "--exact", "--ignore-scripts", f"@oven/bun-linux-x64-baseline@{want}"], cwd=into, check=True, timeout=300)
+    path = f"{into / 'node_modules/@oven/bun-linux-x64-baseline/bin'}:{os.environ['PATH']}"
+    got = subprocess.run(["bun", "--version"], env={**os.environ, "PATH": path}, check=True, capture_output=True, text=True, timeout=60)
+    if got.stdout.strip() != want:
+        raise SystemExit(f"asked for Bun {want} and got {got.stdout.strip()}")
+    return path
 
 
 def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path | None) -> str:
@@ -69,7 +101,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     git(dest, "index-pack", "--threads=1", str(pack.resolve()), stdout=subprocess.DEVNULL)
     (history / "HEAD").write_text(rev + "\n")
     (history / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
-    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{OUT}/\n/.rch/\n")
+    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{BUN}\n/{OUT}/\n/.rch/\n")
     git(dest, "read-tree", rev, env=clean_env(GIT_DIR=str(history)))
     for folder, _, files in os.walk(history, topdown=False):
         for name in files:
@@ -79,6 +111,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     (dest / ".rch/config.toml").write_text("[compilation]\ndisk_headroom_gib = 16\n")
     if site:
         shutil.copytree(site, dest / SITE)
+        (dest / BUN).write_text(bun_version() + "\n")
     return rev
 
 
@@ -120,27 +153,80 @@ def web_inputs(root: pathlib.Path) -> None:
     subprocess.run(install, cwd=root / "web", check=True, timeout=300)
 
 
+def web_env(root: pathlib.Path, tools: pathlib.Path) -> dict[str, str]:
+    """What `web-gates` needs to make the site's pages again: the Bun that built them and the images they name."""
+    return {"PATH": bun_for_site(root, tools), "MEDIA_DIR": str((root / OUT / "web/out/media").resolve())}
+
+
 def changes(root: pathlib.Path, env: dict[str, str]) -> bytes:
     # --raw uses a zero object ID for unstaged content. Two different edits can look identical.
     return git(root, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD",
                env=env, capture_output=True).stdout
 
 
+def lane_output(lane: list[str], root: pathlib.Path, env: dict[str, str]) -> tuple[int, list[list[str]]]:
+    """The lane's exit code, and Cargo's arguments for each test target it reports as failed. The output is passed on."""
+    found = []
+    with subprocess.Popen(lane, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        for raw in p.stdout:
+            sys.stdout.buffer.write(raw)
+            sys.stdout.flush()
+            named = re.search(rb"`(-p [\w-]+ (?:--lib|--(?:test|bin) [\w-]+))`", raw)
+            if named and named[1].decode().split() not in found:
+                found.append(named[1].decode().split())
+    return p.returncode, found
+
+
+def test_again(root: pathlib.Path, env: dict[str, str], targets: list[list[str]], until: float) -> None:
+    """Run each failed target once more, for its output alone. The lane has compiled them already."""
+    with (root / OUT / AGAIN).open("xb") as kept:
+        for target in targets:
+            name, left = " ".join(target), until - time.monotonic()
+            if left < 60:
+                print(f"lane_job: no time left to run {name} again", flush=True)
+                continue
+            command = ["cargo", "test", "-j", JOBS, "--locked", *target]
+            kept.write(f"$ {' '.join(command)}\n".encode())
+            try:
+                p = subprocess.run(command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=min(left, 900))
+                output, end = p.stdout, f"exit {p.returncode}"
+            except subprocess.TimeoutExpired as e:
+                output, end = e.stdout or b"", "out of time"
+            kept.write(output)
+            print(f"lane_job: {name} once more: {end}", flush=True)
+            for line in re.findall(rb"^test .* FAILED$|^.*panicked at .*$", output, re.M):
+                print("   ", line.decode(errors="replace"), flush=True)
+
+
+def lane_limit(used: float) -> str:
+    """The lane's own limit, which leaves it a minute to write its log. Its default, 3600 seconds, is past the job's end."""
+    return str(max(1, int(JOB_LIMIT - 60 - used)))
+
+
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
+    began = time.monotonic()
     print(STARTED, flush=True)
+    if not re.fullmatch("[0-9a-f]{40}", base):  # loc, journeys and check-stack-lock would refuse it 20 minutes later
+        raise SystemExit(f"--base needs a full commit ID, not {base!r}")
     if any((root / OUT).glob("*")):
         raise SystemExit(f"{OUT}/ holds an earlier run's output")
     rev = (root / HISTORY / "HEAD").read_text().strip()
     missing = {n: r for n, r in pins((root / "upstream.lock").read_text()).items() if not (root / ".deps" / n).exists()}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda item: fetch(root, *item), missing.items()))
-    if (root / SITE).exists():
-        web_inputs(root)
     env = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0", FCHEM_GIT_REV=rev, FCHEM_MERGE_BASE=base)
-    lane = ["cargo", "run", "-j", "2", "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", "2"]
+    lane = ["cargo", "run", "-j", JOBS, "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", JOBS]
     # rch leaves some tracked files behind, so compare with the state before the lane, not with the commit alone.
     before = changes(root, env)
-    code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
+    with tempfile.TemporaryDirectory(prefix="fchem-lane-bun-") as tools:
+        if (root / SITE).exists():
+            web_inputs(root)
+            env.update(web_env(root, pathlib.Path(tools)))
+        subprocess.run(["cargo", "build", "-j", JOBS, "--locked", "-p", "xtask"], cwd=root, env=env)  # the lane reports a failure
+        limit = lane_limit(time.monotonic() - began)
+        code, failed = lane_output([*lane, "--out-root", OUT, "--lane-timeout", limit, *more], root, env)
+        if code and failed:
+            test_again(root, env, failed, began + 3300)
     if changes(root, env) != before:
         print("lane_job: the lane changed the candidate's files", flush=True)
         return code or 1
@@ -172,10 +258,10 @@ def ended(text: str, pause: float) -> bool:
 
 def refused_before_start(code: int, text: str) -> bool:
     """A missing start marker alone says nothing about a lost worker connection."""
-    return code in (103, 120) and STARTED not in text and any(msg in text for msg in (
+    return code in (103, 120) and STARTED not in text and (any(msg in text for msg in (
         "all workers at capacity", "no admissible workers", "queue full", "queue_timeout",
         "no source or execution grant was issued",
-    ))
+    )) or ("(daemon unavailable)" in text and "Selected worker" not in text))  # a lost daemon, before any worker was chosen
 
 
 def passed_merge(ledger: pathlib.Path, rev: str) -> bool:
@@ -207,11 +293,12 @@ def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pa
         raise SystemExit("lane_job: the destination already contains lane output")
     tree = dest / f"franken_chemistry_lane_{rev[:7]}"
     rev = export(repo, tree, rev, site)
+    base = git(repo, "rev-parse", "--verify", base + "^{commit}", capture_output=True, text=True).stdout.strip()
     back.mkdir()
     job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
-           "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
-    env = clean_env(RCH_BUILD_SLOTS="2", RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
+           f"FCHEM_LANE_JOBS={JOBS}", "timeout", "-k", "30", str(JOB_LIMIT), "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
+    env = clean_env(RCH_BUILD_SLOTS=JOBS, RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
                     RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="10800")
     until = time.monotonic() + patience
     while True:
@@ -249,13 +336,16 @@ if sys.argv[1] == "jobs":
 answers = (top / "plan").read_text().split()
 (top / "plan").write_text(" ".join(answers[1:]))
 with open(top / "calls", "a") as f:
-    print(json.dumps([os.getcwd(), sys.argv[1:]]), file=f)
+    print(json.dumps([os.getcwd(), [*sys.argv[1:], "slots=" + os.environ["RCH_BUILD_SLOTS"]]]), file=f)
 answer = answers[0]
 to = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1])
 if not to.is_dir() or pathlib.Path.cwd().is_relative_to(to.resolve()):
     sys.exit(print("[RCH-E001] --result-dest overlaps source") or 1)
 if answer == "refuse":
     sys.exit(print("queue full, rchw-00000000-0000-0000-0000-000000000000") or 103)
+if answer in ("down", "dropped"):
+    print("Selected worker w1" if answer == "dropped" else "waiting")
+    sys.exit(print("[RCH] remote required; refusing local fallback (daemon unavailable)") or 103)
 if answer == "unknown":
     sys.exit(print("lost contact with worker") or 103)
 if answer == "failed":
@@ -271,6 +361,22 @@ if answer != "lost":
     log.write_text("" if answer == "empty" else json.dumps(summary))
 sys.exit(answer == "fail")
 '''.replace("STARTED", STARTED)
+
+
+# The self-test's `cargo`: `run` is a lane with two failed targets, and `test` is one of them.
+FAKE_CARGO = '''#!/bin/sh
+if [ "$1" = run ]; then
+    echo 'FAIL  arms:one'
+    echo '      | error: test failed, to rerun pass `-p one --test bad`' >&2
+    echo '      |     `-p one --test bad`'
+    echo '      |     `-p two --lib`'
+    exit 1
+fi
+echo 'test bad::x ... FAILED'
+echo "thread 'x' panicked at a.rs:1:1:"
+echo '  left: 1'
+exit 101
+'''
 
 
 def self_test() -> int:
@@ -314,6 +420,10 @@ def self_test() -> int:
         check("its files are the commit's, not the checkout's", (dest / "a.txt").read_text() == "two\n")
         check("Git sees no difference and no stray file", ask("status", "--porcelain").stdout == "")
         check("the earlier commit is there to compare with", ask("show", f"{revs[0]}:a.txt").stdout == "one\n")
+        check("the site's Bun version travels with it", (dest / BUN).read_text().strip() == bun_version())
+        check("the same Bun needs no download", bun_for_site(dest, top / "absent") == os.environ["PATH"])
+        (dest / BUN).write_text("latest\n")
+        refuses("a Bun version that is no release is refused", lambda: bun_for_site(dest, top / "absent"), SystemExit)
         check("nothing can commit there", ask(*who, "commit", "--allow-empty", "-m", "no").returncode != 0)
         check("nothing can move its HEAD", ask("update-ref", "HEAD", revs[0]).returncode != 0)
         refuses("a site without its engine is refused", lambda: web_inputs(dest), SystemExit)
@@ -324,6 +434,11 @@ def self_test() -> int:
         (site / "assets/engine-1.wasm").write_text("engine")
         refuses("packages without a lockfile are refused", lambda: web_inputs(dest), SystemExit)
         check("the engine is the site's", module.read_text() == "engine")
+        (site / "media/share").mkdir(parents=True)
+        (site / "media/share/home.jpg").write_text("card")
+        (dest / BUN).write_text(bun_version() + "\n")
+        media = pathlib.Path(web_env(dest, top / "absent")["MEDIA_DIR"])
+        check("the images are the site's", media.is_absolute() and (media / "share/home.jpg").read_text() == "card")
         refuses("an existing directory is left alone", lambda: export(repo, dest, "HEAD", None), FileExistsError)
         refuses("an unknown revision is refused", lambda: export(repo, top / "none", "f" * 40, None), subprocess.CalledProcessError)
 
@@ -336,6 +451,22 @@ def self_test() -> int:
 
         tools = top / "tools"
         tools.mkdir()
+        (tools / "cargo").write_text(FAKE_CARGO)
+        (tools / "cargo").chmod(0o755)
+        fake = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}
+        with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), write_through=True)) as said:
+            code, found = lane_output([str(tools / "cargo"), "run"], dest, fake)
+            test_again(dest, fake, found, time.monotonic() + 600)
+        said, kept = said.buffer.getvalue().decode(), (dest / OUT / AGAIN).read_text()
+        check("the lane's own exit code and output are passed on", code == 1 and "FAIL  arms:one" in said)
+        check("each failed target is found once", found == [["-p", "one", "--test", "bad"], ["-p", "two", "--lib"]])
+        check("and runs again with its whole output kept", kept.count("thread 'x' panicked at a.rs:1:1:") == 2 and "left: 1" in kept)
+        check("the failing test is named", "test bad::x ... FAILED" in said and "--lib once more: exit 101" in said)
+        (dest / OUT / AGAIN).unlink()
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            test_again(dest, fake, found, time.monotonic())
+        check("without time left nothing starts", (dest / OUT / AGAIN).read_text() == "" and said.getvalue().count("no time left") == 2)
+        check("a slow lane ends before its job", (lane_limit(200.5), lane_limit(9999)) == ("3279", "1"))
         (tools / "rch").write_text(FAKE_RCH)
         (tools / "rch").chmod(0o755)
         path, os.environ["PATH"] = os.environ["PATH"], f"{tools}:{os.environ['PATH']}"
@@ -343,6 +474,8 @@ def self_test() -> int:
             ("a full queue is asked again", "refuse refuse pass", True, 0, 3),
             ("a lane that failed is not sent again", "fail pass", True, 1, 1),
             ("a lost connection cannot prove refusal", "unknown pass", True, 103, 1),
+            ("an unreachable daemon is asked again", "down pass", True, 0, 2),
+            ("but not once a worker was chosen", "dropped pass", True, 103, 1),
             ("a failure with no output is final", "failed pass", True, 7, 1),
             ("a pass without the lane's log is a failure", "lost", True, 1, 1),
             ("an empty log cannot pass", "empty", True, 1, 1),
@@ -357,7 +490,7 @@ def self_test() -> int:
             to = top / f"job {i}"
             to.mkdir()
             with contextlib.redirect_stdout(io.StringIO()):
-                code = remote(repo, to, revs[1], revs[0], top / "site", pause=0)
+                code = remote(repo, to, revs[1], revs[0][:12], top / "site", pause=0)
             asked = [json.loads(line) for line in (tools / "calls").read_text().splitlines()]
             check(name, (code, len(asked)) == (want, calls))
             logged = plan.split()[calls - 1] in ("pass", "fail", "empty", "partial", "wrong", "bad")
@@ -366,6 +499,8 @@ def self_test() -> int:
             check("  and its history stays read-only", not ((tree / HISTORY).stat().st_mode & 0o222))
             check("  from the candidate's export", {pathlib.Path(where).resolve() for where, _ in asked} == {tree.resolve()}
                   and (tree / "a.txt").read_text() == "two\n" and all(revs[0] in words for _, words in asked))
+            check("  and it reserves the slots it uses",
+                  all({f"FCHEM_LANE_JOBS={JOBS}", f"slots={JOBS}"} <= set(words) for _, words in asked))
         for folder in ("returned", "ledger"):
             stale = top / f"old {folder}"
             (stale / folder).mkdir(parents=True)
@@ -374,6 +509,13 @@ def self_test() -> int:
         os.environ["PATH"] = path
         (dest / OUT / "stale").write_text("x")
         refuses("a worker folder with old output is refused", lambda: run(dest, revs[0], []), SystemExit)
+        said = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(said):
+                run(top / "absent", revs[0][:12], [])
+        except SystemExit as stop:
+            said.write(str(stop))
+        check("a shortened base is refused before anything else", "full commit ID" in said.getvalue())
 
     good = f"# c\nfrankensim_rev\t{'a' * 40}\nclone\tasupersync\tb3:0\t{'b' * 40}\twhy\npack\tp\tb3:1\tparity\n"
     check("the pins are read by name", pins(good) == {"frankensim": "a" * 40, "asupersync": "b" * 40})
@@ -384,6 +526,8 @@ def self_test() -> int:
 
 
 def main() -> int:
+    if not re.fullmatch(r"[1-8]", JOBS):
+        raise SystemExit(f"FCHEM_LANE_JOBS is {JOBS!r}, not 1 to 8")
     if sys.argv[1:] == ["--test"]:
         return self_test()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

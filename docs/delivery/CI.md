@@ -73,8 +73,12 @@ cp .git/index "$tmp/index" && export GIT_INDEX_FILE="$tmp/index" && git add -- $
 candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. Never push.") && unset GIT_INDEX_FILE
 ```
 
-- **The whole lane has not run this way yet.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial
-  runs is a CI verdict.
+- **Time.** On 2026-12-24 the whole lane took 20 minutes of worker time on one build slot (`FCHEM_LANE_JOBS=1`).
+  On a busy worker it needed more than an hour. The lane stops a minute before its job does, so its log still comes back
+  and shows which checks had no time left.
+- **Parts.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial runs is a CI verdict.
+- **Failed tests.** The lane shows the end of a failed run's output. `lane_job.py run` then runs each failed test target
+  once more and keeps the whole output in `lane-out/failed-tests.txt`. The lane's result stays as it was.
 - **Disk.** A job starts with a 6 GiB allowance. On 2026-12-19 the whole lane passed 6.5 GB and was stopped before any
   check reported. The export's `.rch/config.toml` asks for 16.
 - **Location.** Put the export under the projects folder, where rch expects projects. Elsewhere it also needs
@@ -82,9 +86,14 @@ candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. N
 - **Time.** The lane has 3,600 s. On 2026-12-19 `journeys` and the five chemistry checks together were stopped at that
   limit, and nothing came back. At 1b94d7b, builds included, the 32 static checks took 505 s, check-color,
   check-substrate and check-ratchet 453 s, the five chemistry checks 76 s and the journeys 555 s.
+- **Slots.** The shared queue starts one-slot jobs much sooner: on 24 December two-slot jobs had waited up to 9.7 hours. For
+  one slot set `RCH_BUILD_SLOTS=1` here and put `env FCHEM_LANE_JOBS=1` before `python3` in the job's command. `remote`
+  sets both from `FCHEM_LANE_JOBS`. Whether the whole lane fits its time limit on one slot is not measured yet.
 - **The site.** `web-gates` needs the rendered site described below, built from the candidate. `run` installs the
   packages `web/bun.lock` pins and takes the engine from that site. Build the site where `web/media/share/` holds every
   page's card. Those 212 images are not in Git (FW-79.03), and a site built without them fails the wording review.
+  The gate bundles the two calculators again and compares the bytes. On 24 December a site built with Bun 1.4.0 failed on a
+  worker with Bun 1.5.0. `export` now notes the version on its PATH, so use the same one for the build, and `run` fetches it.
 
 What a run does, in order (`xtask/src/ci/`):
 

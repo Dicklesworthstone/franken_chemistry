@@ -2,31 +2,31 @@
 
 - **Gate ID:** `G-RUNG-53` (plan §12.2, §12.3, §12.7, §50.0, §50.2; **INV-RUNG-50**; **ADR-050**)
 - **Owning Crate & Bead:** `fchem-claim` (`BD-350`; children `BD-350.01`–`BD-350.09`; `WP-10`, M1)
-- **Candidate Revision:** `df6094a3c2bff1f6b6ffd9505eb6296de721a8eb`
-- **Source comparison:** The run used a clone at the named revision. Every registered execution input equals the file at `df6094a3c2bff1f6b6ffd9505eb6296de721a8eb` byte for byte.
-- **Verified Execution-Input Digest:** `b3:9b74eba7ef54ead70cee7a1c96ac098e529a94d7db5fbf93d77cff21eddc540a`
-- **Date:** `2026-12-20`
-- **Outcome:** `PASS` (candidate-bound to `df6094a3c2bff1f6b6ffd9505eb6296de721a8eb` and execution-input digest `b3:9b74eba7ef54ead70cee7a1c96ac098e529a94d7db5fbf93d77cff21eddc540a`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-RUNG-53` `PENDING` per §50.0 & §49.3 rule 2)
+- **Candidate Revision:** `a752a917f781799caad3517807f3b8d10618d7f5`
+- **Source comparison:** The run used a source export of the named revision. Every registered execution input equals the file at `a752a917f781799caad3517807f3b8d10618d7f5` byte for byte.
+- **Verified Execution-Input Digest:** `b3:9ac3632a11145def0aafb446a82b3221ad730cdce5af24fc72165ce6ba9128d6`
+- **Date:** `2026-12-24`
+- **Outcome:** `PASS` (candidate-bound to `a752a917f781799caad3517807f3b8d10618d7f5` and execution-input digest `b3:9ac3632a11145def0aafb446a82b3221ad730cdce5af24fc72165ce6ba9128d6`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-RUNG-53` `PENDING` per §50.0 & §49.3 rule 2)
 - **Fallback if Any Arm Is Red (§12.7, §50.2):** Equal-unit substitution refuses `FCHEM-RUNG-SLOT-SEMANTICS`; gate stays red.
 - **Scheduled ledger handoff:** To be ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait).
-- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-350/gate_evidence.json` (`b3:4426f88d189c5168d7f1d599df3a5cb2c984f0418f1e0107dcbce59d3c7cdd65`)
+- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-350/gate_evidence.json` (`b3:fedec16c06ccac1e93b9a29fa9b91949004b49755bf0bdcee28621765c111ede`)
 - **Companion Lint Extension Record:** `docs/delivery/gates/G-RUNG-09.md`
 - **Conversion Table Data File:** `crates/fchem-claim/data/slot_conversions.toml` (`b3:6ee4395d09495e3a46366de7238514057ba98855fbb443d00bb101853b47c75a`, 10 §12.3 rows, order-independent canonical digest `b3:711515d6d41e22ab5e6897f82bd33d590afecae9b220c26223a55725499c9015`)
 - **GF-70 Fixture Data File:** `crates/fchem-claim/tests/fixtures/gf_70_constrained_film.toml` (`b3:f03b70c020feb50deea1c80be0b13332d8e0158bac06cb56dabb76ea737e1635`)
-- **E2E `J-B-01` (`J0-network`) Log (`BD-350.08`):** `docs/delivery/BD-350/e2e_j0_network_slot_df6094a.jsonl` (`b3:f0884383b369244f99297a938b9e41d48e3d4a9dd06efebe9df3948bdee03fb4`, validated by `xtask check-log`; `BD-116` hand-off recorded)
-- **Consolidated §56.0 Verification Log:** `docs/delivery/BD-350/log_df6094a.jsonl` (`b3:1f527502d9574e539d893159502335e69a79019f29861d41eff9eed6ec1490b7`, 24 lines, validated by `xtask check-log`)
-- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets --locked -- -D warnings` passed (rch run finished 2026-12-20T07:46:07Z, an rch worker).
-- **Gate tests:** rch run finished 2026-12-20T07:53:46Z passed the `fchem-claim` arms and rch run finished 2026-12-20T07:55:21Z passed `xtask/tests/check_slots.rs`. The tests of the records themselves run after this file is written.
+- **E2E `J-B-01` (`J0-network`) Log (`BD-350.08`):** `docs/delivery/BD-350/e2e_j0_network_slot_a752a91.jsonl` (`b3:ce504f88e0231b62d0572a96b1d2f581ed08379bfd8983c7650fbe3366850692`, validated by `xtask check-log`; `BD-116` hand-off recorded)
+- **Consolidated §56.0 Verification Log:** `docs/delivery/BD-350/log_a752a91.jsonl` (`b3:d61b485baa380579ac7ac3cfd56e9e7db62d57ac5e97fe513004c66cb37310f1`, 24 lines, validated by `xtask check-log`)
+- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets --locked -- -D warnings` passed (rch run finished 2026-12-24T08:36:42Z, an rch worker).
+- **Gate tests:** rch run finished 2026-12-24T07:23:51Z passed the `fchem-claim` arms and rch run finished 2026-12-24T07:23:51Z passed `xtask/tests/check_slots.rs`. The tests of the records themselves run after this file is written.
 
 ## `last_run` Receipt (§50.0)
 
 | Field | Value |
 |---|---|
-| `commit` | `df6094a3c2bff1f6b6ffd9505eb6296de721a8eb` |
-| `date` | `2026-12-20` |
-| `gate_rev` | `df6094a3c2bff1f6b6ffd9505eb6296de721a8eb` |
-| `execution_input_digest` | `b3:9b74eba7ef54ead70cee7a1c96ac098e529a94d7db5fbf93d77cff21eddc540a` |
-| `contract_blake3` | `b3:a6da6f349b4d9d9b687cb06d6ac7e93dca726df17a1fcfdef9ceedbbb4314753` (`crates/fchem-claim/CONTRACT.md`) |
+| `commit` | `a752a917f781799caad3517807f3b8d10618d7f5` |
+| `date` | `2026-12-24` |
+| `gate_rev` | `a752a917f781799caad3517807f3b8d10618d7f5` |
+| `execution_input_digest` | `b3:9ac3632a11145def0aafb446a82b3221ad730cdce5af24fc72165ce6ba9128d6` |
+| `contract_blake3` | `b3:bd84800458d708952413e6615de95bbdae60ada724468b98c5865136b0001475` (`crates/fchem-claim/CONTRACT.md`) |
 | `scope` | `fchem-claim::slot mandatory SlotSemantics, §12.3 conversion table as data, admission fill rule, GF-56, GF-70, PD-156, PD-151, PD-411, and G-RUNG-09 lint extension` |
 | `run_env` | an rch worker, Linux x86_64, nightly-2026-08-31, RULE 1.1 cooperative limits |
 | `outcome` | `PASS` |

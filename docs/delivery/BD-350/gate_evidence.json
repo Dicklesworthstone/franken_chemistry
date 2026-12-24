@@ -1,14 +1,14 @@
 {
   "adr": "ADR-050",
   "bead": "BD-350",
-  "commit": "df6094a3c2bff1f6b6ffd9505eb6296de721a8eb",
+  "commit": "a752a917f781799caad3517807f3b8d10618d7f5",
   "conversion_table": "crates/fchem-claim/data/slot_conversions.toml",
   "conversion_table_blake3": "b3:6ee4395d09495e3a46366de7238514057ba98855fbb443d00bb101853b47c75a",
   "crate": "fchem-claim",
-  "date": "2026-12-20",
-  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot_df6094a.jsonl",
-  "e2e_log_blake3": "b3:f0884383b369244f99297a938b9e41d48e3d4a9dd06efebe9df3948bdee03fb4",
-  "execution_input_digest": "b3:9b74eba7ef54ead70cee7a1c96ac098e529a94d7db5fbf93d77cff21eddc540a",
+  "date": "2026-12-24",
+  "e2e_log": "docs/delivery/BD-350/e2e_j0_network_slot_a752a91.jsonl",
+  "e2e_log_blake3": "b3:ce504f88e0231b62d0572a96b1d2f581ed08379bfd8983c7650fbe3366850692",
+  "execution_input_digest": "b3:9ac3632a11145def0aafb446a82b3221ad730cdce5af24fc72165ce6ba9128d6",
   "fallback": "Equal-unit substitution refuses FCHEM-RUNG-SLOT-SEMANTICS; gate stays red (§12.2, §12.7, §50.2)",
   "gates": [
     {
@@ -92,13 +92,13 @@
   "gf_70_fixture": "crates/fchem-claim/tests/fixtures/gf_70_constrained_film.toml",
   "gf_70_fixture_blake3": "b3:f03b70c020feb50deea1c80be0b13332d8e0158bac06cb56dabb76ea737e1635",
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
-  "log": "docs/delivery/BD-350/log_df6094a.jsonl",
-  "log_blake3": "b3:1f527502d9574e539d893159502335e69a79019f29861d41eff9eed6ec1490b7",
+  "log": "docs/delivery/BD-350/log_a752a91.jsonl",
+  "log_blake3": "b3:d61b485baa380579ac7ac3cfd56e9e7db62d57ac5e97fe513004c66cb37310f1",
   "outcome": "PASS",
-  "rch_clippy_job": "rch run finished 2026-12-20T07:46:07Z",
+  "rch_clippy_job": "rch run finished 2026-12-24T08:36:42Z",
   "rch_jobs": [
-    "rch run finished 2026-12-20T07:53:46Z",
-    "rch run finished 2026-12-20T07:55:21Z"
+    "rch run finished 2026-12-24T07:23:51Z",
+    "rch run finished 2026-12-24T07:23:51Z"
   ],
   "schema": "fchem.gate-arm-record.v1"
 }

@@ -268,7 +268,7 @@ fn the_strict_reader_refuses_and_never_repairs() {
     let unclosed = "FCHEM-ID-COMPOSITION-UNCLOSED";
     let missing = "FCHEM-ID-MISSING-AXIS";
     let unstated = "FCHEM-CLM-UNSTATED-UNCERTAINTY";
-    let cases: [(&str, &str, &str); 19] = [
+    let cases: [(&str, &str, &str); 22] = [
         (
             "schema = \"fchem.recipe.v1\"\n",
             "schema = \"fchem.recipe.v1\"\nflavour = \"x\"\n",
@@ -309,6 +309,22 @@ fn the_strict_reader_refuses_and_never_repairs() {
         (
             "target_index = { value = \"105\"",
             "target_index = { value = 105",
+            unclosed,
+        ),
+        // fc-bd-001-ftm27: an NCO:OH ratio in place of the index, as a decimal or a fraction, and an index of 0.
+        (
+            "target_index = { value = \"105\"",
+            "target_index = { value = \"1.05\"",
+            unclosed,
+        ),
+        (
+            "target_index = { value = \"105\"",
+            "target_index = { value = \"21/20\"",
+            unclosed,
+        ),
+        (
+            "target_index = { value = \"105\"",
+            "target_index = { value = \"0\"",
             unclosed,
         ),
         (

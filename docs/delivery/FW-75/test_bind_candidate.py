@@ -24,8 +24,9 @@ import bind_candidate as bc
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 HIST_REV = "c2fe160ab97b2c9269f9cd597e2097f9c2371da0"
 # a6ac95d8 changed only planning/tools/test_fchem_e2e.py (outside all 34 declared gate inputs),
-# so 216f64a0 -> a6ac95d8 is a genuine ancestor reuse pair with bit-identical execution inputs!
-REUSE_BASE_REV = "216f64a0c35e4f9a3e2c7f197254d11f9e6b3f0b"
+# so this pair exercises reuse with identical execution inputs even as HEAD moves.
+REUSE_BASE_REV = "216f64a09aeee862e1fcac8e867ee627ff0e9107"
+REUSE_HEAD_REV = "a6ac95d8e076085564108df36ee7e9f273ea5c3f"
 FIVE_IDS = ("G-DATA-15", "G-ID-92", "G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01")
 
 
@@ -114,8 +115,8 @@ class TestFW7511BindCandidate(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.vi = bc.load_verify_index()
         cls.ag = bc.load_activate_gates()
-        cls.head_rev = _resolve_rev("HEAD")
-        cls.reuse_rev = _resolve_rev("216f64a0")
+        cls.reuse_head_rev = _resolve_rev(REUSE_HEAD_REV)
+        cls.reuse_rev = _resolve_rev(REUSE_BASE_REV)
         cls.hist_rev = _resolve_rev(HIST_REV)
         cls.ssd = _ssd_root()
         cls.work = pathlib.Path(tempfile.mkdtemp(prefix="fw75_11_suite_", dir=str(cls.ssd)))
@@ -274,8 +275,8 @@ class TestFW7511BindCandidate(unittest.TestCase):
     def test_03_full_32_job_exact_and_reuse_policies(self) -> None:
         # Full 32-job activation built at REUSE_BASE_REV (216f64a0), then bound to:
         # (a) exact candidate = 216f64a0 under exact policy -> ALL 3 consumers pass strict M0 + 6 green rows!
-        # (b) descendant candidate = HEAD (a6ac95d8) under reuse policy -> ALL 3 consumers pass via reuse!
-        # (c) descendant candidate = HEAD under exact policy -> rejected (forbids carry)!
+        # (b) all three consumers accept the pinned descendant under the reuse policy
+        # (c) the same descendant is rejected under the exact policy
         reqs = bc.derive_requirements(self.reuse_tree)
         full_doc = _build_synthetic_activation(
             tree=self.reuse_tree,
@@ -304,11 +305,11 @@ class TestFW7511BindCandidate(unittest.TestCase):
         self.assertEqual(rep_exact["consumers"]["check_gates"]["exit_code"], 0)
         self.assertEqual(rep_exact["consumers"]["check_chem_claims"]["exit_code"], 0)
 
-        # (b) Reuse from 216f64a0 -> HEAD (a6ac95d8)
+        # (b) Reuse from 216f64a0 to a6ac95d8.
         b_reuse = self._fresh_dir("bundle_full_reuse")
         idx_reuse = bc.build_bundle(
             repo_root=REPO_ROOT,
-            candidate_rev=self.head_rev,
+            candidate_rev=self.reuse_head_rev,
             activation_paths=[full_p],
             dest_dir=b_reuse,
             base_rev=self.reuse_rev,
@@ -330,7 +331,7 @@ class TestFW7511BindCandidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exact policy forbids carry"):
             bc.build_bundle(
                 repo_root=REPO_ROOT,
-                candidate_rev=self.head_rev,
+                candidate_rev=self.reuse_head_rev,
                 activation_paths=[full_p],
                 dest_dir=self._fresh_dir("bundle_forbid_build"),
                 policy="exact",

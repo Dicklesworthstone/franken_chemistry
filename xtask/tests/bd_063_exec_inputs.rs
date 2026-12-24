@@ -548,3 +548,217 @@ fn cone_isolation_1byte_mutations_invalidate_only_dependent_gates() {
     assert!(!check("G-ALPHA", "docs/delivery/receipts/alpha.json"));
     assert!(!check("G-BETA", "docs/delivery/receipts/beta.json"));
 }
+
+#[test]
+fn fw75_11_exact_commit_gate_receipt_checks_body_digests_artefact_hash_and_row_scope() {
+    use xtask::check_gates::{
+        CLAIMS_PATH, G_RUNG_01_COMPONENTS, GATES_TXT_PATH, GateCheckOptions, GateDisposition,
+        IsaBranch, SINGLE_ISA_RECORD, SPEC_GATES_PATH, STAGING_PATH, evaluate_workspace_with_reuse,
+    };
+    use xtask::journey::b3;
+
+    let real = repo_root();
+    let ws = unique_tmp_dir("fw75_11_exact_body");
+    let store = unique_tmp_dir("fw75_11_store");
+    for rel in [STAGING_PATH, GATES_TXT_PATH, SPEC_GATES_PATH, SINGLE_ISA_RECORD] {
+        let dst = ws.join(rel);
+        fs::create_dir_all(dst.parent().unwrap()).unwrap();
+        fs::copy(real.join(rel), dst).unwrap();
+    }
+    write_f(&ws, "Cargo.lock", "version = 4\n");
+    write_f(&ws, "Cargo.toml", "[workspace]\nmembers = [\"crates/fchem-elements\"]\n");
+    write_f(&ws, "crates/fchem-elements/Cargo.toml", "[package]\nname = \"fchem-elements\"\n");
+    write_f(&ws, "crates/fchem-elements/src/lib.rs", "pub const X: u32 = 1;\n");
+    let gi_toml = concat!(
+        "schema = \"fchem-gate-inputs-v1\"\n\n",
+        "[[gate]]\n",
+        "id = \"G-VV-CG0-04\"\n",
+        "inputs = [\"pin:Cargo.lock\", \"source:crates/fchem-elements/\"]\n",
+        "env = { isa = \"x86_64\", host_class = \"rch-linux\" }\n\n",
+        "[[gate]]\n",
+        "id = \"G-RUNG-01\"\n",
+        "inputs = [\"pin:Cargo.lock\", \"source:crates/fchem-elements/\"]\n",
+        "env = { isa = \"x86_64\", host_class = \"rch-linux\" }\n",
+    );
+    write_f(&ws, GATE_INPUTS_PATH, gi_toml);
+    let decls = parse_gate_inputs(gi_toml).expect("parse decls");
+
+    let rev = "1".repeat(40);
+    let old_rev = "2".repeat(40);
+    let put_store = |rc: &Receipt| -> (String, String) {
+        let raw = render_receipt(rc);
+        let dig = b3::digest(raw.as_bytes());
+        let hex = dig.strip_prefix("b3:").expect("b3 prefix");
+        fs::write(store.join(hex), raw.as_bytes()).expect("write store body");
+        (dig.clone(), format!("ledger:{dig}"))
+    };
+    let make_rc = |gate: &str, row: &str, commit: &str| -> Receipt {
+        Receipt {
+            gate: gate.to_owned(),
+            row: row.to_owned(),
+            revision: Some(commit.to_owned()),
+            digests: compute_digests(&ws, &decls[gate]).expect("digests"),
+            observed_reads: BTreeSet::from(["crates/fchem-elements/src/lib.rs".to_owned(), "Cargo.lock".to_owned()]),
+            env: BTreeMap::from([("isa".to_owned(), "x86_64".to_owned()), ("host_class".to_owned(), "rch-linux".to_owned())]),
+            planted: "FAIL".to_owned(),
+            honest: "PASS".to_owned(),
+            tested_subject: None,
+            target_subject: None,
+            oc_envelope: None,
+        }
+    };
+
+    // Collect the 29 M0 gate IDs from the real staging register.
+    let base_m0: Vec<String> = evaluate_workspace_with_reuse(
+        &real,
+        &GateCheckOptions::default(),
+        &ExecInputReusePolicy::default(),
+    )
+    .expect("real eval")
+    .rows
+    .into_iter()
+    .filter(|r| r.live_phase == "M0")
+    .map(|r| r.id)
+    .collect();
+    assert_eq!(base_m0.len(), 29);
+
+    let write_claims = |cg04_commit: &str, cg04_dig: &str, cg04_lr: &str, rt_dig: &str, rt_lr: &str| {
+        let dummy_dig = format!("b3:{}", "a".repeat(64));
+        let mut entries = Vec::new();
+        for gid in &base_m0 {
+            if gid == "G-VV-CG0-04" {
+                entries.push(format!(
+                    "\"{gid}\":{{\"commit\":\"{cg04_commit}\",\"date\":\"2026-12-23\",\"method\":\"measured\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"artefact_digest\":\"{cg04_dig}\",\"last_run\":\"{cg04_lr}\",\"outcome\":\"PASS\"}}"
+                ));
+            } else {
+                let extra = if gid == "G-VV-CG5-02" {
+                    ",\"cross_isa_arm\":\"NotApplicable\""
+                } else {
+                    ""
+                };
+                entries.push(format!(
+                    "\"{gid}\":{{\"commit\":\"{rev}\",\"date\":\"2026-12-23\",\"method\":\"measured\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"artefact_digest\":\"{dummy_dig}\",\"outcome\":\"PASS\"{extra}}}"
+                ));
+            }
+        }
+        let comps: Vec<String> = G_RUNG_01_COMPONENTS.iter().map(|c| format!("\"{c}\"")).collect();
+        entries.push(format!(
+            "\"G-RUNG-01\":{{\"outcome\":\"PASS\",\"components\":[{}],\"round_trip\":{{\"commit\":\"{rev}\",\"date\":\"2026-12-23\",\"method\":\"measured\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"artefact_digest\":\"{rt_dig}\",\"last_run\":\"{rt_lr}\",\"outcome\":\"PASS\"}}}}",
+            comps.join(",")
+        ));
+        let body = format!(
+            "{{\"schema\":\"franken-chemistry-claims-v1\",\"owner\":\"fchem-vv\",\"restrictions\":{{\"string-enum-flags\":\"test\"}},\"rows\":[],\"gate_evidence\":{{{}}}}}",
+            entries.join(",")
+        );
+        write_f(&ws, CLAIMS_PATH, &body);
+    };
+
+    let (ok_cg04_dig, ok_cg04_lr) = put_store(&make_rc("G-VV-CG0-04", "G-VV-CG0-04", &rev));
+    let (ok_rt_dig, ok_rt_lr) = put_store(&make_rc("G-RUNG-01", "G-RUNG-01", &rev));
+
+    let opts = GateCheckOptions {
+        target_rev: Some(rev.clone()),
+        branch: IsaBranch::SingleIsa,
+        strict_m0: true,
+    };
+    let exact_pol = ExecInputReusePolicy {
+        require_exact_commit: true,
+        receipt_store: Some(store.clone()),
+        verify_git_ancestor: false,
+    };
+    let reuse_pol = ExecInputReusePolicy {
+        require_exact_commit: false,
+        receipt_store: Some(store.clone()),
+        verify_git_ancestor: false,
+    };
+
+    // Honest control: valid out-of-tree ledger:b3 receipts pass in BOTH exact and reuse modes.
+    write_claims(&rev, &ok_cg04_dig, &ok_cg04_lr, &ok_rt_dig, &ok_rt_lr);
+    for pol in [&exact_pol, &reuse_pol] {
+        let rep = evaluate_workspace_with_reuse(&ws, &opts, pol).expect("honest eval");
+        assert!(rep.is_ok(), "honest failed: {}", rep.render_text());
+        assert_eq!(rep.m0_met, 29);
+        assert_eq!(rep.g_rung_01, GateDisposition::CriterionMet);
+    }
+
+    // Plant 1: matching SHA on a corrupted dependency digest (re-hashed so artefact_digest matches body!).
+    let mut bad_digest_rc = make_rc("G-VV-CG0-04", "G-VV-CG0-04", &rev);
+    bad_digest_rc
+        .digests
+        .insert("dependency".to_owned(), format!("b3:{}", "f".repeat(64)));
+    let (p1_dig, p1_lr) = put_store(&bad_digest_rc);
+    write_claims(&rev, &p1_dig, &p1_lr, &ok_rt_dig, &ok_rt_lr);
+    for pol in [&exact_pol, &reuse_pol] {
+        let rep = evaluate_workspace_with_reuse(&ws, &opts, pol).expect("plant1 eval");
+        assert!(!rep.is_ok(), "Plant 1 must fail even with matching commit SHA");
+        assert_eq!(rep.m0_met, 28, "Plant 1 must not count tampered gate as met");
+        assert_eq!(rep.m0_not_met, 1);
+        assert!(
+            rep.findings.iter().any(|f| {
+                f.rule == "invalid-gate-receipt"
+                    && f.gate_id == "G-VV-CG0-04"
+                    && f.detail.contains("dependency")
+            }),
+            "{:?}",
+            rep.findings
+        );
+    }
+
+    // Plant 2: swapped quantity-row receipt (gate == G-VV-CG0-04, row == composition-closure, valid digests & SHA!).
+    let swapped_rc = make_rc("G-VV-CG0-04", "composition-closure", &rev);
+    let (p2_dig, p2_lr) = put_store(&swapped_rc);
+    write_claims(&rev, &p2_dig, &p2_lr, &ok_rt_dig, &ok_rt_lr);
+    for pol in [&exact_pol, &reuse_pol] {
+        let rep = evaluate_workspace_with_reuse(&ws, &opts, pol).expect("plant2 eval");
+        assert!(!rep.is_ok(), "Plant 2 must reject swapped quantity-row receipt");
+        assert_eq!(rep.m0_met, 28);
+        assert_eq!(rep.m0_not_met, 1);
+        assert!(
+            rep.findings.iter().any(|f| {
+                f.rule == "invalid-gate-receipt"
+                    && f.gate_id == "G-VV-CG0-04"
+                    && f.detail.contains("swapped gate/quantity receipt")
+            }),
+            "{:?}",
+            rep.findings
+        );
+    }
+
+    // Plant 3: recorded artefact_digest differs from receipt body bytes at last_run.
+    write_claims(&rev, &format!("b3:{}", "9".repeat(64)), &ok_cg04_lr, &ok_rt_dig, &ok_rt_lr);
+    let rep3 = evaluate_workspace_with_reuse(&ws, &opts, &exact_pol).expect("plant3 eval");
+    assert!(!rep3.is_ok());
+    assert_eq!(rep3.m0_met, 28);
+    assert!(
+        rep3.findings
+            .iter()
+            .any(|f| f.rule == "invalid-gate-receipt" && f.detail.contains("body digest")),
+        "{:?}",
+        rep3.findings
+    );
+
+    // Plant 4: G-RUNG-01 round_trip swapped row refuses and blocks G-RUNG-01 bundle.
+    let swapped_rt = make_rc("G-RUNG-01", "some-quantity-row", &rev);
+    let (p4_dig, p4_lr) = put_store(&swapped_rt);
+    write_claims(&rev, &ok_cg04_dig, &ok_cg04_lr, &p4_dig, &p4_lr);
+    let rep4 = evaluate_workspace_with_reuse(&ws, &opts, &exact_pol).expect("plant4 eval");
+    assert!(!rep4.is_ok());
+    assert_eq!(rep4.g_rung_01, GateDisposition::CriterionNotMet);
+    assert!(
+        rep4.findings
+            .iter()
+            .any(|f| f.rule == "invalid-gate-receipt" && f.gate_id == "G-RUNG-01"),
+        "{:?}",
+        rep4.findings
+    );
+
+    // Plant 5: --require-exact-commit forbids carry of an older-commit receipt while reuse allows it.
+    let (old_dig, old_lr) = put_store(&make_rc("G-VV-CG0-04", "G-VV-CG0-04", &old_rev));
+    write_claims(&old_rev, &old_dig, &old_lr, &ok_rt_dig, &ok_rt_lr);
+    let rep_exact_old = evaluate_workspace_with_reuse(&ws, &opts, &exact_pol).expect("exact old");
+    assert!(!rep_exact_old.is_ok());
+    assert_eq!(rep_exact_old.m0_pending, 1);
+    let rep_reuse_old = evaluate_workspace_with_reuse(&ws, &opts, &reuse_pol).expect("reuse old");
+    assert!(rep_reuse_old.is_ok(), "{}", rep_reuse_old.render_text());
+    assert_eq!(rep_reuse_old.m0_met, 29);
+}

@@ -76,6 +76,10 @@ class TraceError(Exception):
     """The trace cannot show what the test read."""
 
 
+# Compile jobs of every cargo command. A worker job that reserves one build slot sets 1.
+JOBS = os.environ.get("FCHEM_GATE_JOBS", "2")
+
+
 def parse_trace(text: str, exe: str, cwd: str) -> dict[str, set[str]]:
     """Absolute paths by how they were used: `file` read, `dir` listed, `stat` inspected, `absent` looked for.
 
@@ -219,7 +223,7 @@ def split_test(locator: str) -> tuple[str, str, str]:
 
 
 def liveness(captures: list[pathlib.Path]) -> list[str]:
-    cmd = ["cargo", "run", "--quiet", "--locked", "-j", "2", "-p", "fchem-vv", *FEATURES["fchem-vv"],
+    cmd = ["cargo", "run", "--quiet", "--locked", "-j", JOBS, "-p", "fchem-vv", *FEATURES["fchem-vv"],
            "--bin", "fchem-liveness", "--", *map(str, captures)]
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if p.returncode not in (0, 1, 3):  # 1 and 3 report gates that are red or did not run, M1 gates included
@@ -328,6 +332,9 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     rev = os.environ.get("FCHEM_GIT_REV", "")
     if not re.fullmatch(r"[0-9a-f]{40}", rev) or sys.platform != "linux":
         sys.exit("run needs FCHEM_GIT_REV (40 lowercase hex) and a Linux host")
+    if not re.fullmatch(r"[1-8]", JOBS):
+        sys.exit(f"FCHEM_GATE_JOBS is {JOBS!r}, not 1 to 8")
+    print(f"compile jobs: {JOBS}", flush=True)
     claims = json.loads((ROOT / CLAIMS).read_text(encoding="utf-8"))
     batteries = [r["gate_battery"] for r in claims["rows"] if r["implementation_status"] == "implemented"]
     wanted = set(only) or set(claims["gate_evidence"]).union(*batteries)
@@ -361,7 +368,7 @@ def run(out: pathlib.Path, only: list[str]) -> int:
             for old in traces.iterdir():
                 old.rename(old.with_name(old.name + ".old"))  # a stale trace must not stand in for a missing one
             # `--lib` always runs: its header is what ties the integration-test sections to this crate.
-            cmd = ["cargo", "test", "--locked", "-j", "2", "--no-fail-fast", "-p", crate, *FEATURES.get(crate, []),
+            cmd = ["cargo", "test", "--locked", "-j", JOBS, "--no-fail-fast", "-p", crate, *FEATURES.get(crate, []),
                    *sorted(flags | {"--lib"}), "--", "--exact", *sorted(names)]
             env = {**os.environ, "FCHEM_TEST_HOME": str(empty_home), "CARGO_HOME": homes[0], "RUSTUP_HOME": homes[1],
                    "FCHEM_TRACE_DIR": str(traces),

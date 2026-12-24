@@ -990,7 +990,7 @@ pub fn evaluate_workspace_with_reuse(
         }
     }
 
-    let gate_decls = if opts.target_rev.is_some() && !reuse.require_exact_commit {
+    let gate_decls = if opts.target_rev.is_some() {
         exec_inputs::load_gate_inputs(root)?
     } else {
         None
@@ -1029,26 +1029,40 @@ pub fn evaluate_workspace_with_reuse(
         }
         let rec = evidence_map.get(&row.id);
         let mut eff_target = opts.target_rev.as_deref();
-        if let (Some(want), Some(r), Some(lr), Some(decls)) = (
+        let mut receipt_invalid = false;
+        if let (Some(want), Some(r), Some(lr)) = (
             opts.target_rev.as_deref(),
             rec,
             last_runs.get(&row.id),
-            gate_decls.as_ref(),
-        ) && r.commit != want
-        {
-            match exec_inputs::verify_reusable_receipt(root, &row.id, lr, want, decls, reuse) {
-                Ok(true) => eff_target = None,
-                Ok(false) => {}
-                Err(msg) => findings.push(GateFinding::new("evidence", "invalid-reuse-receipt", &row.id, msg)),
+        ) {
+            match exec_inputs::verify_gate_receipt(
+                root,
+                &row.id,
+                lr,
+                &r.commit,
+                &r.artefact_digest,
+                want,
+                gate_decls.as_ref(),
+                reuse,
+            ) {
+                Ok(exec_inputs::GateReceiptVerdict::Fresh) => eff_target = None,
+                Ok(exec_inputs::GateReceiptVerdict::Stale) => {}
+                Err(msg) => {
+                    receipt_invalid = true;
+                    findings.push(GateFinding::new("evidence", "invalid-gate-receipt", &row.id, msg));
+                }
             }
         }
-        let (disp, mut ef) = classify_gate_evidence(
+        let (mut disp, mut ef) = classify_gate_evidence(
             &row.id,
             rec,
             eff_target,
             opts.branch,
             has_single_isa,
         );
+        if receipt_invalid {
+            disp = GateDisposition::CriterionNotMet;
+        }
         findings.append(&mut ef);
         match disp {
             GateDisposition::CriterionMet => m0_met += 1,
@@ -1079,26 +1093,40 @@ pub fn evaluate_workspace_with_reuse(
     }
 
     let mut rt_target = opts.target_rev.as_deref();
-    if let (Some(want), Some(r), Some(lr), Some(decls)) = (
+    let mut rt_receipt_invalid = false;
+    if let (Some(want), Some(r), Some(lr)) = (
         opts.target_rev.as_deref(),
         round_trip_rec.as_ref(),
         round_trip_last_run.as_deref(),
-        gate_decls.as_ref(),
-    ) && r.commit != want
-    {
-        match exec_inputs::verify_reusable_receipt(root, "G-RUNG-01", lr, want, decls, reuse) {
-            Ok(true) => rt_target = None,
-            Ok(false) => {}
-            Err(msg) => findings.push(GateFinding::new("bundle", "invalid-reuse-receipt", "G-RUNG-01", msg)),
+    ) {
+        match exec_inputs::verify_gate_receipt(
+            root,
+            "G-RUNG-01",
+            lr,
+            &r.commit,
+            &r.artefact_digest,
+            want,
+            gate_decls.as_ref(),
+            reuse,
+        ) {
+            Ok(exec_inputs::GateReceiptVerdict::Fresh) => rt_target = None,
+            Ok(exec_inputs::GateReceiptVerdict::Stale) => {}
+            Err(msg) => {
+                rt_receipt_invalid = true;
+                findings.push(GateFinding::new("bundle", "invalid-gate-receipt", "G-RUNG-01", msg));
+            }
         }
     }
-    let (rt_disp, mut rt_f) = classify_gate_evidence(
+    let (mut rt_disp, mut rt_f) = classify_gate_evidence(
         "G-RUNG-01/round-trip",
         round_trip_rec.as_ref(),
         rt_target,
         opts.branch,
         has_single_isa,
     );
+    if rt_receipt_invalid {
+        rt_disp = GateDisposition::CriterionNotMet;
+    }
     findings.append(&mut rt_f);
     let derived_g_rung_01 = evaluate_g_rung_01(&m0_dispositions, rt_disp);
     // Never silently promote an explicitly declared failing G-RUNG-01 bundle to CriterionMet.
