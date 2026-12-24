@@ -168,6 +168,57 @@ There are no reversed patches in this alternative. The [numerical check](cancell
 uses m = 0.8 and integrates work on real signals separately. A local,
 sign-sensitive orientation map or selective restraint is still needed.
 
+## Start from reversal traces
+
+Use [film_sweep.py](film_sweep.py) with two or more frequencies. It calculates both signed
+coefficients, checks the electrical and mechanical controls and feeds each frequency into the
+[single-frequency checker](#use-the-loss-checker). Rehearse a pair of competing explanations
+with the exposed Q54 models. The examples use NumPy and SciPy. Reading your own file or
+standard input uses the Python standard library.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB -Werror "$D/film_sweep.py" --example reversed
+python3 -IB -Werror "$D/film_sweep.py" --example shunt --show-input |
+  python3 -IB -Werror "$D/film_sweep.py" -
+```
+
+The two examples agree at 10 Hz. Each leaves **36%** of the shorted mechanical loss after
+optimal cancellation. At 100 Hz the reversed case still leaves about 36% and the parallel
+leakage case leaves about **3.16%**. Under the illustrative errors only the latter permits one
+common parallel conductivity at all three frequencies. Different combinations of passive
+responses could still give the same observations.
+
+For an external sweep replace the exported inputs with independently calibrated SI records.
+Keep restricted payloads outside the repository. Use one specimen and state across frequencies,
+and identify the electrical blank and neutral-film control separately.
+
+1. Record a positive drive and its reversal on the **same phase reference**. Each leg contains
+   one steady period at uniform phases 2πj/N, starting at zero and excluding the duplicate endpoint.
+   Enter engineering shear, rail field, external stress, inward current density, optical tilt and
+   absolute temperature in the stated order. Use the active thickness and mounted area.
+2. Repeat for shorted shear, clamped field, free motion, isolated electrodes, the calibrated
+   shunt and the two drives on each control. Give the complex external shunt admittance times
+   thickness divided by iω and area in `load_F_m`. Include simultaneous absolute error radii
+   for complex peak phasors, including phase, clock, fixture, aliasing and calibration errors.
+3. Declare the comparison and challenge frequencies before looking at a new result. The example
+   uses 1 and 10 Hz against 100 Hz. All three were seen before. A role in a file cannot establish
+   that a measurement was withheld.
+
+The reader uses twice the first Fourier coefficient under the positive-time convention above.
+It takes the half difference of the two drive signs, then solves the two equations using the
+actual strain and field in both runs. A moving clamp or residual field need not bias the result
+if both drives are resolved. It checks the half sum against the measured drive imbalance, retains
+optical and thermal phasors and checks independent free, isolated and shunted responses.
+The complex error discs propagate through this solve. The loss checker uses enclosing rectangles.
+
+An incompatible blank, boundary or response leaves the coefficients visible and suppresses the
+hypothesis comparison. Otherwise the reader tests whether all frequencies admit one common
+residual or one common parallel loss conductivity ω(−Im εˢ) times the residual. The second test
+assumes all loss left over is in that parallel path. Overlap only keeps an explanation possible.
+Thermal and optical histories still require inspection. The example holds both channels constant.
+No physical evidence, blind score or grant is added.
+
 ## Use the loss checker
 
 ```sh

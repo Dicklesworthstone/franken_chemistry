@@ -30,6 +30,54 @@ the peak force. No rate law, contact area, persistence or effective range is kno
 - Actual charge, current, voltage and temperature on the same clock. Report gross input, returned energy,
   storage change, receiver work, damping and opening loss. A second touch has no acoustic calibration here.
 
+### Read a command through shutdown
+
+[contact_trace.py](contact_trace.py) follows one mounting through the last command, drive removal and idle.
+It reads a local file or standard input. These two examples rerun the final three slots of the
+[Q51 and Q52 models](POLAR.md) with NumPy and SciPy. The reader itself uses the Python standard library.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB -Werror "$D/contact_trace.py" --example biased
+python3 -IB -Werror "$D/contact_trace.py" --example neutral --show-input |
+  python3 -IB -Werror "$D/contact_trace.py" -
+```
+
+On the biased example there is a confirmed opening by **60.5 ms**. Compressive force has fallen below
+the 1 mN floor, yet the gap is still inside the assumed 20 µm interaction range. Full escape is visible
+by 61.5 ms. A new compression is visible by **109.5 ms**, after the shutdown request at 100 ms and
+before the rail reaches zero at 120 ms. Compression persists into idle. The neutral example has a
+minimum idle gap between 167.0355 and 245.759 µm. The mountings differ. This comparison cannot
+isolate the effect of the waveform. All results are **Estimated** under illustrative error budgets.
+
+For your own record start with the exported input. Set `source` to `external` and supply positive
+simultaneous absolute bounds in the indicated units. Keep sensitive records outside the repository.
+
+- Use one aligned clock and one zero. Both positions increase toward the receiver. The open gap is
+  `mount_nm + receiver_nm - pad_nm`. The reader checks this against an independent gap signal with the
+  **same** mounting offset at every time. Bound relative speed independently. Keep the true command end,
+  shutdown request and zero-rail boundary as samples. The last two may coincide. Bound timing error
+  relative to these marks and include the effects of timing on other channels in their respective errors.
+- Mark signed force positive in compression. Use `compressive_only` for a channel missing the attractive
+  component, as in both examples. Give the detectable force floor and the range of possible outer
+  interaction distances in nm. A zero force reading alone establishes neither departure nor escape.
+- Supply the endpoint velocity independently in µm/s. Bound receiver mass in mg and linear stiffness
+  in mN/m. The energy limit applies to ½(ky² + mv²) relative to the unloaded receiver. Equivalent free
+  amplitude is √(y² + mv²/k). Continuing contact can supply more energy after this sample.
+  Terminal charge in nC can persist at zero rail voltage. It does not measure trapped charge directly.
+
+The [gap calculation](RELEASE_WINDOW.md) uses the full trace to tighten each sample interval. Between
+adjacent readings the highest feasible gap is the lesser of the two upward speed cones. The lowest
+is the greater of the downward cones. `forced_us` gives the intervals where even the highest gap is
+negative. `possible_us` gives those where the lowest is negative. Endpoints are exact fractions of µs.
+Use the interiors for strict compression. Several forced intervals may belong to one engagement.
+The separate hit count requires a confirmed positive opening between witnesses. A null witness
+means the samples did not establish that event. It cannot rule out a missed event.
+
+These examples exercise the reader for `fc-bd-001-gzynv`. Physical conclusions still require a fresh
+and a withheld sequence on the same mounting, with bare and adhesive controls at several rates, dwells
+and ages. Record thermal drift and wear alongside the normal history.
+
 ### Why one withdrawal curve is insufficient
 
 At fixed speed the entire tensile curve depends on W and L through **W + L v/(v+v₀)**.

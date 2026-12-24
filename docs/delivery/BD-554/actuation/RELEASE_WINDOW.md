@@ -9,6 +9,7 @@ consistent with its readings have touched the receiver during the rest?
 Use the [release calculator](release_window.py) when the speed and measurement
 bounds have an independent basis. The built-in examples are synthetic. This
 diagnostic reuses exposed data and adds no scores to the [forecast register](REPLAY.md).
+For a synchronized two-body record, [check opening, escape and recontact through shutdown](CONTACT.md#read-a-command-through-shutdown).
 
 ## What the plotted data can settle
 

@@ -65,8 +65,10 @@ rch exec -- python3 -IB -Werror "$D/train_study.py"
 ```
 
 To explore new bounded inputs, see the [stress interval calculator](COMPRESSION.md#try-an-interval)
-and the [sampled-gap diagnostic](RELEASE_WINDOW.md).
-The [cycle ledger](cycle.py) and [film comparison](COUPON.md) have their own
+and the [sampled-gap diagnostic](RELEASE_WINDOW.md). For full commands use the
+[two-body trace reader](CONTACT.md#read-a-command-through-shutdown) and
+[matched power ledgers](POWER.md#compare-your-own-matched-commands).
+The [cycle ledger](cycle.py) and [signed film sweep](COUPON.md#start-from-reversal-traces) have their own
 input conventions. Do not combine readings across specimens or change the
 reference area without an explicit conversion.
 
@@ -75,6 +77,7 @@ reference area without an explicit conversion.
 ```sh
 rch exec -- python3 -IB -Werror "$D/../test_actuation.py"
 rch exec -- python3 -IB -Werror "$D/../test_actuation_mechanics.py"
+rch exec -- python3 -IB -Werror "$D/../test_actuation_readout.py"
 rch exec -- python3 -IB -Werror "$D/workbench.py" --check
 rch exec -- python3 -IB -Werror "$D/compression_view.py" --check
 rch exec -- node "$D/test_workbench.mjs"

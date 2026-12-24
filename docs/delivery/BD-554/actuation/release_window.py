@@ -39,11 +39,8 @@ def example(kind):
                 speed_mm_s=200, gap_error_nm=500, time_error_us=5, samples=samples)
 
 
-def envelopes(rows, speed, error, cutoff):
-    """Tighten all intervals with one forward and one backward pass."""
-    t = [row[0] for row in rows]
-    lo = [row[1]-error for row in rows]
-    hi = [row[1]+error for row in rows]
+def tighten(t, lo, hi, speed):
+    """Intersect the speed cones in place, including across command boundaries."""
     for step, indices in ((1, range(1, len(t))), (-1, range(len(t)-2, -1, -1))):
         for i in indices:
             j = i-step
@@ -53,6 +50,14 @@ def envelopes(rows, speed, error, cutoff):
             check(lo[i] <= hi[i], f"incompatible speed and gap intervals at {t[i]} µs",
                   "Check synchronization, sign, gap calibration and the independent speed bound.",
                   cycle["EXTRACT"])
+
+
+def envelopes(rows, speed, error, cutoff):
+    """Tighten all intervals with one forward and one backward pass."""
+    t = [row[0] for row in rows]
+    lo = [row[1]-error for row in rows]
+    hi = [row[1]+error for row in rows]
+    tighten(t, lo, hi, speed)
     pos = bisect_left(t, cutoff)
     if t[pos] != cutoff:
         left = speed*(cutoff-t[pos-1])
@@ -65,6 +70,11 @@ def envelopes(rows, speed, error, cutoff):
 
 def minimum(rows, speed, error, cutoff):
     t, lo, hi, start = envelopes(rows, speed, error, cutoff)
+    return bounds(t, lo, hi, speed, start)
+
+
+def bounds(t, lo, hi, speed, start):
+    """Use the whole tightened record to evaluate a tail starting at a node."""
     # The lower envelope is the larger of two inward descending lines on each
     # interval. Their intersection attains its minimum. Work in half-nanometers.
     twice, index = min((lo[i]+lo[i+1]-speed*(t[i+1]-t[i]), i) for i in range(start, len(t)-1))
@@ -132,19 +142,20 @@ def analyze(raw):
 
 class Arguments(argparse.ArgumentParser):
     def error(self, message):
-        raise Refused(cycle["CONVENTION"], message, "Use one file, - for stdin, or --example one or two.")
+        raise Refused(cycle["CONVENTION"], message, "Use one file, - for stdin, or an example listed in --help.")
 
 
-def main(argv=None):
-    parser = Arguments(description=__doc__, allow_abbrev=False)
+def run_cli(argv, description, choices, example_help, make_example, calculate):
+    parser = Arguments(description=description, allow_abbrev=False)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("input", nargs="?", help="one JSON record, or - for stdin")
-    group.add_argument("--example", choices=("one", "two"), help="synthetic Q220 strong slot")
+    group.add_argument("--example", choices=choices, help=example_help)
     parser.add_argument("--show-input", action="store_true", help="print the synthetic example instead of analyzing")
     try:
         args = parser.parse_args(argv)
         if args.example:
-            raw = json.dumps(example(args.example), ensure_ascii=False, indent=2).encode("utf8")+b"\n"
+            raw = json.dumps(make_example(args.example), ensure_ascii=False, indent=2,
+                             allow_nan=False).encode("utf8")+b"\n"
             if args.show_input:
                 sys.stdout.buffer.write(raw)
                 return 0
@@ -155,15 +166,19 @@ def main(argv=None):
             else:
                 with Path(args.input).open("rb") as f:
                     raw = f.read(LIMIT+1)
-        print(json.dumps(analyze(raw), allow_nan=False, indent=2))
+        print(json.dumps(calculate(raw), allow_nan=False, indent=2))
     except Refused as exc:
         print(json.dumps(exc.result), file=sys.stderr)
         return 2
-    except (ValueError, TypeError, OSError, KeyError, IndexError, ArithmeticError) as exc:
-        print(json.dumps(Refused(cycle["CONVENTION"], str(exc), "Check the example or gap record.").result),
+    except (ValueError, TypeError, OSError, KeyError, IndexError, ArithmeticError, ImportError) as exc:
+        print(json.dumps(Refused(cycle["CONVENTION"], str(exc), "Check the example or input record.").result),
               file=sys.stderr)
         return 2
     return 0
+
+
+def main(argv=None):
+    return run_cli(argv, __doc__, ("one", "two"), "synthetic Q220 strong slot", example, analyze)
 
 
 if __name__ == "__main__":

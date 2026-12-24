@@ -60,7 +60,8 @@ conductivity polar shear draws less throughout the modeled recovery range. Raisi
 the ordinary permittivity to 8 can change the choice again. Only the insulating peaks
 were matched. Leakage changes the polar motion at the same command. Neither model has
 a measured driver or a qualified dielectric. Both use 4.20 cm³ of active material and
-9,000 films. The installed lengths differ. [Equations, traces and limitations](POWER.md)
+9,000 films. The installed lengths differ. [Equations, traces and limitations](POWER.md) ·
+[Compare two synchronized commands](POWER.md#compare-your-own-matched-commands)
 
 ## What could make the polar idea work?
 
@@ -95,8 +96,10 @@ one term alone, rotation against friction, consumes 274 mW in the matched test.
   optical tilt and temperature together. Then combine the two drives to see how much
   loss cancels. A single mode makes a quantitative prediction that can fail. Include
   a nonpolar control, a known poled witness and an electrical blank.
+  [Read signed reversal traces](COUPON.md#start-from-reversal-traces) ·
   [Protocol, ambiguity tests and coefficient checker](COUPON.md)
-- **One pad.** Record force and actual gap through the next command and power removal.
+- **One pad.** [Read force, positions, gap and charge through shutdown](CONTACT.md#read-a-command-through-shutdown).
+  Record the next command as well as power removal.
   Every tapered shutdown in the six biased-rest cases caused an extra engagement
   9.47–10.96 ms into the taper. Mounting at zero voltage avoided it in the larger
   design across 12 primary trials. Both material families still fail the strict

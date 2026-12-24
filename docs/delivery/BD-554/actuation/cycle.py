@@ -41,21 +41,22 @@ def number(x):
     return type(x) in (int, float) and abs(x) <= 1.e12 and math.isfinite(x)
 
 
-def split(v0, i0, v1, i1, dt):
-    """Integrate product of two linear interpolants exactly, also across sign changes."""
-    times = [0., 1.]
+def split(v0, i0, v1, i1, dt, *, unit=1.):
+    """Integrate two linear interpolants across both signs. Pass Fraction(1) for rational arithmetic."""
+    zero = 0*unit
+    times = [zero, unit]
     for a, b in ((v0, v1), (i0, i1)):
         if a*b < 0:
-            times.append(a/(a-b))
+            times.append(unit*a/(a-b))
     times.sort()
 
     def power(t):
         return (v0+t*(v1-v0))*(i0+t*(i1-i0))
-    positive, returned = 0., 0.
+    positive, returned = zero, zero
     for a, b in zip(times, times[1:]):
         energy = dt*(b-a)*(power(a)+4*power((a+b)/2)+power(b))/6
-        positive += max(0., energy)
-        returned += max(0., -energy)
+        positive += max(zero, energy)
+        returned += max(zero, -energy)
     return positive, returned
 
 

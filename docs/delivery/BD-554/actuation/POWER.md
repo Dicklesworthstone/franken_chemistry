@@ -69,6 +69,60 @@ needs about 69.6% to tie. A larger peak voltage and lower current may call for a
 driver. Measure both source and film ports. The [cycle checker](cycle.py) provides a
 signed-work calculation for synchronized records.
 
+### Compare your own matched commands
+
+[power_trace.py](power_trace.py) reads two complete commands on the same fixture. Each includes a
+[two-body record through shutdown](CONTACT.md#read-a-command-through-shutdown). Use a file path or
+standard input. The examples are analytic controls for the arithmetic. They model no specific film.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB -Werror "$D/power_trace.py" --example matched
+python3 -IB -Werror "$D/power_trace.py" --example mismatch --show-input |
+  python3 -IB -Werror "$D/power_trace.py" -
+```
+
+In the matched example both receivers move 100 µm and spend 20 ms in compression. At the film
+terminals the polar control takes 30 µJ and returns 10 µJ. The ordinary control takes and returns
+50 µJ. The example driver dumps the returned energy as heat. The supply meters therefore give a
+20 µJ advantage to the polar control. Under a **different**, hypothetical driver with common recovery
+and no overhead, the costs meet at ½. Set the polar `overhead_pJ` to `[10000000,10000000]` and
+the crossing moves to ¼. The measured columns stay unchanged. In the second example doubling one
+stroke suppresses the matched comparison and preserves both ledgers.
+
+Before recording, declare peak-travel and compression-time tolerances and the maximum absolute
+storage change at each stage. Use the exact exported field names and integer units. For each arm
+
+- Supply the same sample times for motion and power. Use signed normal force on the receiver.
+  A compression-only channel misses work during withdrawal. Measure initial and final velocity.
+  Include timing error in the simultaneous bounds and bound any missed travel peak independently.
+- Report current positive **into** the film and **into** the driver from the source. Include idle.
+  Integrate heat flow positive **out** of each control volume. Use separate signed final-minus-initial
+  storage intervals, including thermal storage. Specify the electrical rest condition before removal,
+  any changes during the protocol and how each measurement and assumption was obtained.
+- Use positive error allowances and finite-width storage intervals for external records. Include
+  integration and sampling error for work, each electrical port, each heat flow and through-charge.
+  The pJ electrical allowances must cover gross, returned and signed net energy separately.
+  The calculation splits the product of piecewise linear voltage and current at both zero crossings.
+  It integrates force against receiver displacement and heat flow against time.
+
+The same net film energy has to fit three intervals. They come from the electrical film port,
+receiver work plus pad heat and storage change, and net supply less driver heat and storage change.
+An empty intersection refuses. Overlap is a consistency check. Through-charge less terminal-charge
+change remains unassigned. It cannot establish a leakage mechanism.
+
+The result gives exact rational strings for the ledger intervals. A matched comparison requires a
+confirmed touch, no confirmed extra engagement, idle clearance, receiver and storage bounds within
+limits, and the **entire** travel and duration differences within tolerance. Compression duration
+lies between the totals of the forced and possible intervals. The test does not prove identical
+trajectories or exclude an undetected second hit.
+
+The hypothetical driver prices each command as gross film energy divided by forward efficiency
+(`forward_ppm` in parts per million), plus fixed overhead, less common recovery times returned
+energy. Each input may have a range. `possible_equal_cost_fraction` encloses the crossings in
+[0, 1] under this model. An empty set gives `null` within `modeled`. When the comparison itself
+fails, the entire `modeled` field is `null`. No duty, driver rating, lifetime or material claim follows.
+
 ## How little conduction matters · Q60
 
 [Q60](power_loss.json) holds the commands fixed. Let the active conductivity of each film
