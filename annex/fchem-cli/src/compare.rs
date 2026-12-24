@@ -138,6 +138,10 @@ impl Kind {
     }
 }
 
+/// Input limit for this PCM comparison. It catches common J/kg entries without
+/// inferring a unit, converting a value or asserting a universal physical bound.
+const MAX_HEAT_J_PER_G: i128 = 3000;
+
 fn core(refusal: &Refusal) -> Refused {
     Refused::typed(
         refusal.code.as_str(),
@@ -298,6 +302,19 @@ impl Recipe {
                             slot.name
                         ),
                         "State a range that starts above zero.",
+                    ));
+                }
+                if kind != Kind::CoreFraction && range.hi() > Rational::integer(MAX_HEAT_J_PER_G) {
+                    return Err(Refused::typed(
+                        "FCHEM-RUNG-OUT-OF-DOMAIN",
+                        format!(
+                            "the {} of slot {:?} in recipe {label} reaches {} {}, above the comparison limit of {MAX_HEAT_J_PER_G} J/g",
+                            kind.name(),
+                            slot.name,
+                            range.hi(),
+                            kind.unit()
+                        ),
+                        "Check the unit of the measured heat. Divide J/kg by 1000 to obtain J/g. For example, 215000 J/kg is 215 J/g.",
                     ));
                 }
                 self.stated.push(Stated {

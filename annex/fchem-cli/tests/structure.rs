@@ -150,7 +150,9 @@ fn known_compounds_have_their_published_mass_groups_and_numbers() {
             assert_eq!(text(group, "group"), kind, "{name}");
             assert_eq!(whole(group, "count"), count, "{name}");
             let per = group.get("equivalent_mass").unwrap();
-            holds(per, mass / count as f64, "g/eq");
+            // PU-CONV-1: one water takes up two isocyanate groups.
+            let equivalents = if kind == "water" { 2.0 } else { 1.0 };
+            holds(per, mass / (equivalents * count as f64), "g/eq");
             let Some((field, value)) = number else {
                 for key in ["recipe_field", "recipe_value"] {
                     assert_eq!(group.get(key), Some(&Value::Null), "{name}: {kind}");
@@ -193,6 +195,76 @@ fn known_compounds_have_their_published_mass_groups_and_numbers() {
         lines.push(ran.line);
     }
     assert_valid(&lines);
+}
+
+fn limitations(ran: &Ran) -> Vec<&str> {
+    let all = ran
+        .payload()
+        .get("limitations")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    all.iter().map(|line| line.as_str().unwrap()).collect()
+}
+
+/// fc-bd-001-60p7v: water is two equivalents a molecule, as in PU-CONV-1, and a structure with isocyanate beside water or
+/// beside a group that reacts with it gets counts and no number for a recipe.
+#[test]
+fn water_and_structures_that_react_with_themselves_follow_pu_conv_1() {
+    // 18.015 g/mol in two equivalents: 9.0075 g/eq, the water equivalent weight that fchem formulate pu uses.
+    let water = answer(&["O"]);
+    let [group] = groups(&water) else {
+        panic!("{}", water.line)
+    };
+    assert_eq!(text(group, "group"), "water");
+    holds(group.get("equivalent_mass").unwrap(), 9.0075, "g/eq");
+    assert!(
+        limitations(&water)
+            .iter()
+            .any(|l| l.contains("two equivalents"))
+    );
+    for (smiles, kinds, note) in [
+        (
+            "O=C=NCCCCCCN=C=O.O",
+            ["isocyanate", "water"],
+            "two equivalents",
+        ),
+        ("O=C=NCCO", ["isocyanate", "hydroxyl"], "reactive partner"),
+        ("O=C=NCCS", ["isocyanate", "thiol"], "reactive partner"),
+        (
+            "O=C=NCCC(=O)O",
+            ["isocyanate", "carboxylic acid"],
+            "reactive partner",
+        ),
+        (
+            "O=C=NCCCCCCN=C=O.NCCN",
+            ["isocyanate", "amine"],
+            "reactive partner",
+        ),
+    ] {
+        let ran = answer(&[smiles]);
+        let found: Vec<&str> = groups(&ran).iter().map(|g| text(g, "group")).collect();
+        assert_eq!(found, kinds, "{smiles}");
+        for group in groups(&ran) {
+            for key in ["recipe_field", "recipe_value"] {
+                assert_eq!(group.get(key), Some(&Value::Null), "{smiles}: {}", ran.line);
+            }
+        }
+        assert!(
+            limitations(&ran).iter().any(|l| l.contains(note)),
+            "{smiles}: {}",
+            ran.line
+        );
+    }
+    // HDI alone keeps its NCO content, and neither note.
+    let hdi = answer(&["O=C=NCCCCCCN=C=O"]);
+    assert_eq!(text(&groups(&hdi)[0], "recipe_field"), "nco_pct");
+    let notes = limitations(&hdi);
+    assert!(
+        !notes
+            .iter()
+            .any(|l| l.contains("two equivalents") || l.contains("reactive partner"))
+    );
 }
 
 /// One mole of a pure diol needs one mole of a pure diisocyanate at index 100. `fchem formulate pu` finds that mass from

@@ -37,6 +37,8 @@ const LIMITATIONS: [&str; 7] = [
 /// Added where they apply.
 const OF_PATTERNS: &str = "In a pattern, small letters match rings with alternating double bonds that can shift, such as benzene and pyridine. Thiophene, furan, pyrrole and the azoles are read with fixed double bonds: c1ccsc1 finds none of them, and C1=CSC=C1 does.";
 const OF_IONS: &str = "The mass is that of the neutral atoms. An electron weighs 0.00055 g/mol, and the missing or extra ones are not counted.";
+const OF_WATER: &str = "PU-CONV-1 counts two equivalents per water molecule. Its equivalent_mass uses the mass of the whole structure divided by twice the water count.";
+const OF_MUTUAL: &str = "This input includes both isocyanate and a potentially reactive partner. Group counts alone cannot establish the available quantities. No group gets a number for a recipe.";
 
 /// What a recipe file asks for: the key, and how the number follows from the mass per group.
 #[derive(Clone, Copy)]
@@ -277,17 +279,19 @@ fn quantity(range: RationalInterval, unit: &str) -> String {
 }
 
 /// One line of `groups`. `equivalent_mass` is null if there is no such group. `recipe_value` is null if a recipe file has
-/// no key for it.
+/// no key for it. `equivalents` is how many equivalents one match is: two for water, as in PU-CONV-1, and one otherwise.
 fn group(
     name: &str,
     pattern: &str,
     number: Option<Number>,
     count: usize,
+    equivalents: i128,
     mass: RationalInterval,
 ) -> Result<String, Refused> {
     let (mut equivalent, mut field, mut value) = (None, None, None);
     if count > 0 {
-        let whole = Rational::integer(i128::try_from(count).unwrap_or(i128::MAX));
+        let matches = i128::try_from(count).unwrap_or(i128::MAX);
+        let whole = Rational::integer(matches.saturating_mul(equivalents));
         let share = times(mass, Rational::ONE.checked_div(whole)?)?;
         equivalent = Some(quantity(share, "g/eq"));
         let constants = pu_constants()?;
@@ -316,13 +320,17 @@ fn group(
     ))
 }
 
-/// The groups that a recipe file has a number for, and water.
+/// The groups that a recipe file has a number for, and water, with the limitations that they add.
 ///
 /// An OH number leaves amines and thiols out. So a compound with two kinds that react with isocyanate gets one
 /// `eq_weight` for all of them and no OH number. A recipe file refuses an acid number beside an `eq_weight`. Water also
-/// reacts with isocyanate, so a hydrate gets a count and no number for its other groups. An acid group on sulfur or
-/// phosphorus takes up KOH too, so beside one there is no acid number.
-fn reactive_groups(molecule: &Molecule, mass: RationalInterval) -> Result<Vec<String>, Refused> {
+/// reacts with isocyanate, so a hydrate or a wet isocyanate gets a count and no number for its other groups, and one
+/// water is two equivalents. An acid group on sulfur or phosphorus takes up KOH too, so beside one there is no acid
+/// number. Isocyanate beside a hydroxyl, amine, thiol or carboxylic acid reacts with it, so none of them gets a number.
+fn reactive_groups(
+    molecule: &Molecule,
+    mass: RationalInterval,
+) -> Result<(Vec<String>, Vec<&'static str>), Refused> {
     let found = |text: &str| count(molecule, text);
     let [hydroxyls, amines, thiols] = [found(HYDROXYL)?, found(AMINE)?, found(THIOL)?];
     let several = [hydroxyls, amines, thiols]
@@ -332,16 +340,13 @@ fn reactive_groups(molecule: &Molecule, mass: RationalInterval) -> Result<Vec<St
         > 1;
     let (water, weighed) = (found(WATER)?, amines + thiols > 0);
     let other_acids = found(OTHER_ACID)?;
-    let dry = |number| (water == 0).then_some(number);
+    let [isocyanates, acids] = [found(ISOCYANATE)?, found(ACID)?];
+    let mutual = isocyanates > 0 && hydroxyls + amines + thiols + acids > 0;
+    let dry = |number| (water == 0 && !mutual).then_some(number);
     let alone = |number| if several { None } else { dry(number) };
     let every = format!("[$({HYDROXYL}),$({AMINE}),$({THIOL})]");
     [
-        (
-            "isocyanate",
-            ISOCYANATE,
-            Some(Number::Nco),
-            found(ISOCYANATE)?,
-        ),
+        ("isocyanate", ISOCYANATE, dry(Number::Nco), isocyanates),
         (
             "hydroxyl",
             HYDROXYL,
@@ -360,8 +365,8 @@ fn reactive_groups(molecule: &Molecule, mass: RationalInterval) -> Result<Vec<St
         (
             "carboxylic acid",
             ACID,
-            (!weighed && other_acids == 0).then_some(Number::Koh("acid_number")),
-            found(ACID)?,
+            (!weighed && other_acids == 0 && !mutual).then_some(Number::Koh("acid_number")),
+            acids,
         ),
         (
             "acid on sulfur or phosphorus",
@@ -372,8 +377,15 @@ fn reactive_groups(molecule: &Molecule, mass: RationalInterval) -> Result<Vec<St
     ]
     .into_iter()
     .filter(|(.., count)| *count > 0)
-    .map(|(name, pattern, number, count)| group(name, pattern, number, count, mass))
-    .collect()
+    .map(|(name, pattern, number, count)| {
+        let equivalents = if pattern == WATER { 2 } else { 1 };
+        group(name, pattern, number, count, equivalents, mass)
+    })
+    .collect::<Result<Vec<_>, _>>()
+    .map(|groups| {
+        let notes = [(water > 0).then_some(OF_WATER), mutual.then_some(OF_MUTUAL)];
+        (groups, notes.into_iter().flatten().collect())
+    })
 }
 
 /// `structure inspect`.
@@ -436,15 +448,16 @@ pub(crate) fn inspect(args: &[String], _sources: &Sources) -> Outcome {
         }
     };
 
+    let (mut groups, notes) = reactive_groups(&molecule, mass)?;
     let limitations: Vec<&str> = LIMITATIONS
         .into_iter()
         .chain((!patterns.is_empty()).then_some(OF_PATTERNS))
         .chain((formula.charge() != 0).then_some(OF_IONS))
+        .chain(notes)
         .collect();
-    let mut groups = reactive_groups(&molecule, mass)?;
     for pattern in patterns {
         let found = count(&molecule, pattern)?;
-        groups.push(group("--count", pattern, None, found, mass)?);
+        groups.push(group("--count", pattern, None, found, 1, mass)?);
     }
     let in_state = |state| stereo.iter().filter(|s| s.state == state).count();
     let sizes: Vec<String> = molecule

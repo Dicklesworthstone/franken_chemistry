@@ -570,6 +570,60 @@ fn latent_heat_matches_the_published_budget() {
 }
 
 #[test]
+fn a_heat_of_melting_in_joules_per_kilogram_is_refused() {
+    // fc-bd-001-bjvxg: one recipe's core heat copied in J/kg from an SI table used to exit 0 and flip the verdict.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let file = |path: &str| root.join(path).to_str().unwrap().to_owned();
+    let pad = file("data/journeys/j-a-01-touch/recipes/known-answer.toml");
+    let foam = file("crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml");
+    let (a, b) = (foam.as_str(), pad.as_str());
+    for args in [
+        vec![
+            a,
+            b,
+            "--core-heat",
+            "mpcm=215000,245000",
+            "--capsule-heat",
+            "pcm=190,210",
+        ],
+        vec![b, b, "--capsule-heat", "pcm=190000,210000"],
+        vec![
+            b,
+            b,
+            "--capsule-heat",
+            "A:pcm=190,210",
+            "--capsule-heat",
+            "B:pcm=3001,3001",
+        ],
+        vec![b, b, "--core-heat", "pcm=250,3001"],
+    ] {
+        let (exit, envelope) = fchem(&[&["compare", "latent"][..], &args[..]].concat());
+        assert_eq!(exit, 2, "{args:?}: {envelope:?}");
+        assert_eq!(text(&envelope, "refusal.code"), "FCHEM-RUNG-OUT-OF-DOMAIN");
+        let what = text(&envelope, "refusal.what");
+        assert!(what.contains("slot \"") && what.contains("J/g"), "{what}");
+        assert!(what.contains("comparison limit of 3000 J/g"), "{what}");
+        assert!(text(&envelope, "refusal.fix").contains("215000 J/kg is 215 J/g"));
+    }
+    // Ordinary inputs and the inclusive software limit are accepted.
+    let pcm = ["compare", "latent", &pad, &pad, "--capsule-heat"];
+    for heat in ["pcm=215,245", "pcm=333.5,333.5", "pcm=3000,3000"] {
+        assert_eq!(
+            text(&answer(&[&pcm[..], &[heat]].concat()), "payload.verdict"),
+            "equal"
+        );
+    }
+    let core = answer(
+        &[
+            &["compare", "latent", &pad, &pad, "--core-heat"][..],
+            &["pcm=3000,3000"],
+        ]
+        .concat(),
+    );
+    assert_eq!(text(&core, "payload.verdict"), "equal");
+}
+
+#[test]
 fn comparisons_that_mean_nothing_are_refused() {
     let dir = scratch("refuse");
     let a = save(&dir, "a.toml", &worked("42"));
