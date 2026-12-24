@@ -1529,11 +1529,11 @@ records.last.payload.retained
   acid     wipe      ≈5e-5   mol   the already removed 1/20000 mol acid remains in the earlier used wipe and does not re-enter this contact
 
 records.last.payload.numerical_species_balance
-  species  initial_mol  final_mol  residual_mol   relative_error
-  acid     ≈0.0002      ≈0.0002    ≈-1.08691e-17  ≈5.43456e-14
-  alcohol  ≈0.0002      ≈0.0002    ≈-9.02598e-18  ≈4.51299e-14
-  ester    ≈0.0008      ≈0.0008    ≈-2.6563e-17   ≈3.32037e-14
-  water    ≈0.0003      ≈0.0003    ≈-1.85399e-17  ≈6.17995e-14
+  species  initial_mol  final_mol  residual_mol  relative_error
+  acid     ≈0.0002      ≈0.0002    ≈2.1684e-19   ≈1.0842e-15
+  alcohol  ≈0.0002      ≈0.0002    ≈2.71051e-20  ≈1.35525e-16
+  ester    ≈0.0008      ≈0.0008    ≈3.25261e-19  ≈4.06576e-16
+  water    ≈0.0003      ≈0.0003    ≈-1.6263e-19  ≈5.42101e-16
 
 The JSON output (--format json) has more detail, also on: records (part)
 ```

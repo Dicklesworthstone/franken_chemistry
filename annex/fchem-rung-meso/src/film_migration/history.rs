@@ -13,7 +13,7 @@ use super::model::{
     FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions, TransportPhase,
 };
 use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
-use super::solver::{CompensatedSum, TimeControl, sum};
+use super::solver::{BALANCE_ADVICE, CompensatedSum, TimeControl, sum};
 use crate::domain;
 use crate::migration::{Face, text_present};
 
@@ -833,7 +833,7 @@ impl FilmHistory {
         {
             return Err(domain(
                 "film history no longer closes against its original inventory, introduced charges and per-species transfer/removal ledger",
-                "Use fewer cells. Rounding adds up over all segments, and more of it with a faster substance, a longer time and more cells. Shorter time steps do not reduce it. A substance that is spread evenly needs only a few cells. A balance tolerance below 1e-12 can also be raised to that.",
+                BALANCE_ADVICE,
             ));
         }
         Ok(())

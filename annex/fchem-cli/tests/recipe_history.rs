@@ -300,16 +300,10 @@ fn after_a_long_time_equal_volumes_hold_equal_amounts() {
     let mut args = instead(&start(), "1/1000000000000000", fast);
     args = instead(&args, "1/5000000000000000", fast);
     args = instead(&args, "most", "least");
-    // Half of the foil is replaced: the film and the foil share the other three quarters.
-    let history = "--history --replace-receiver top 1/2 fresh --advance 2592000";
+    // Half of the foil is replaced, and a year follows: the film and the foil share the other three quarters.
+    let history = "--history --replace-receiver top 1/2 fresh --advance 31536000";
     args.extend(history.split(' '));
-    // With 32 cells the rounding of two months adds up to more than the mass balance allows.
-    let fine = ask(&args);
-    assert_eq!((fine.exit, fine.code()), (2, DOMAIN), "{}", fine.line);
-    let advice = fine.text("refusal.fix").unwrap();
-    assert!(advice.starts_with("Use fewer cells."), "{advice}");
-    log(&fine, "too many cells for a fast substance");
-    let ran = ask(&with(&args, "--cells", 1, "4"));
+    let ran = ask(&args);
     for (which, whole) in loose(0.95).into_iter().enumerate() {
         let half = [("film_mass_kg", whole / 2.0), ("top_mass_kg", whole / 2.0)];
         holds(rows(&ran, FOIL)[which], whole, &half);
@@ -323,12 +317,21 @@ fn after_a_long_time_equal_volumes_hold_equal_amounts() {
     }
     log(&ran, "half a fresh foil");
 
+    let strict = ask(&with(&args, "--time-control", 6, "1e-18"));
+    assert_eq!((strict.exit, strict.code()), (2, DOMAIN), "{}", strict.line);
+    let advice = strict.text("refusal.fix").unwrap();
+    assert!(
+        advice.starts_with("Raise the balance tolerance"),
+        "{advice}"
+    );
+    log(&strict, "a balance that no calculation keeps");
+
     // With one conversion the range is so narrow that a typed decimal hardly ever lies in it. At 350 g the upper ends of
     // the two ranges add up to a hair more than the upper end of their sum.
     let film = "film_transport.result.species";
     let sure = with(&start(), "--conversion", 1, "0.9");
     let sure = with(&sure, "--conversion", 2, "0.9");
-    let mut lines = vec![fine.line, ran.line];
+    let mut lines = vec![strict.line, ran.line];
     for (batch_g, factor) in [("300", 1.0), ("350", 350.0 / 300.0)] {
         let most = with(&sure, "--batch-g", 1, batch_g);
         for args in [instead(&most, "most", "least"), most] {

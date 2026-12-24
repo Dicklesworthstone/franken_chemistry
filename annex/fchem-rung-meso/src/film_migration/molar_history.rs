@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use fchem_elements::{Rational, RationalInterval, RefusalCode, Result};
 
 use super::super::model::FilmReservoir;
-use super::super::solver::{CompensatedSum, sum};
+use super::super::solver::{BALANCE_ADVICE, CompensatedSum, sum};
 use super::{
     MolarBoundary, MolarFilmEvolution, MolarFilmProblem, MolarSpeciesEvolution, MolarTimeControl,
     MolarTransportPhase, RetainedBoundaryConditions, assemble, evolve_species, invalid, numeric,
@@ -918,7 +918,7 @@ impl MolarFilmHistory {
         {
             return Err(domain(
                 "film history no longer closes against its original inventory, introduced charges and per-species transfer/removal ledger",
-                "Use fewer cells. Rounding adds up over all segments, and more of it with a faster substance, a longer time and more cells. Shorter time steps do not reduce it. A substance that is spread evenly needs only a few cells. A balance tolerance below 1e-12 can also be raised to that.",
+                BALANCE_ADVICE,
             ));
         }
         Ok(())

@@ -120,6 +120,43 @@ fn temporal_error_is_second_order_for_an_independent_finite_chain_eigenmode() {
     assert!((orders[1] - orders[2]).abs() <= tolerance);
 }
 
+/// A film of 50 µm with a coefficient of 1e-12 m²/s on 32 cells, and a foil that holds as much. Everything is even within
+/// hours. Then about 730 equal steps follow, and each repeats the rounding of the one before.
+#[test]
+fn a_year_of_fast_exchange_closes_as_well_as_a_day() {
+    let cells = 32;
+    let inside = 1.0e-12 / (5.0e-5_f64 / 32.0).powi(2);
+    let mut forward = vec![inside; cells];
+    let mut reverse = forward.clone();
+    forward[cells - 1] = 2.0 * inside;
+    reverse[cells - 1] = 2.0 * inside / 32.0;
+    let rates = ChainRates::new(forward, reverse).unwrap();
+    let mut initial = vec![1.0 / 32.0; cells];
+    initial.push(0.0);
+    let control = TimeControl::new(1.0, 43_200.0, 1.0e-3, 1.0e-6, 1.0e-12, 1.0e-12, 100_000);
+    let year = integrate(&rates, &initial, 365.0 * 86_400.0, &control.unwrap()).unwrap();
+    let (foil, film) = year.final_mass_kg().split_last().unwrap();
+    assert!((foil - 0.5).abs() < 1.0e-10, "{foil}");
+    for cell in film {
+        assert!((cell - 0.5 / 32.0).abs() < 1.0e-11, "{cell}");
+    }
+    let errors = [
+        year.max_mass_balance_relative_error(),
+        year.max_node_balance_relative_error(),
+    ];
+    assert!(errors.iter().all(|error| *error < 1.0e-13), "{errors:?}");
+
+    // No step closes to 1e-18, however short it is.
+    let control = TimeControl::new(1.0, 43_200.0, 1.0e-3, 1.0e-6, 1.0e-12, 1.0e-18, 100_000);
+    let refused = integrate(&rates, &initial, 86_400.0, &control.unwrap()).unwrap_err();
+    assert!(refused.reason.contains("balance"), "{refused:?}");
+    let advice = &refused.next_actions[0];
+    assert!(
+        advice.starts_with("Raise the balance tolerance"),
+        "{advice}"
+    );
+}
+
 #[test]
 fn oversized_step_is_rejected_without_clipping_a_depleting_species() {
     let rates = ChainRates::new(vec![1.0], vec![0.0]).unwrap();

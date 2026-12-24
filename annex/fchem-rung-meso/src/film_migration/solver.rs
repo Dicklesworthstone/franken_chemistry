@@ -23,6 +23,9 @@ const MAX_NODES: usize = 258;
 const MAX_ATTEMPTS: u32 = 100_000;
 const MAX_MASS_BALANCE_TOLERANCE: f64 = 1.0e-12;
 
+/// What helps if the balance does not close. The solver has tried shorter steps before it says so.
+pub(crate) const BALANCE_ADVICE: &str = "Raise the balance tolerance if it is below 1e-12. If that is not enough, use fewer cells or a shorter time.";
+
 fn refusal(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::NetworkDomain,
@@ -416,6 +419,11 @@ struct Step {
 
 /// Solve (I - dt Q/2)m_new = (I + dt Q/2)m_old. Each edge supplies
 /// one signed RHS transfer and the same signed old/new trapezoidal ledger flow.
+///
+/// In a nearly even chain with fast exchange each flow is a small difference of
+/// two large products, and every step repeats its rounding error. One refinement
+/// solves the same equations for what the nodes are short of, so that masses and
+/// flows close to the rounding of the masses and not of those products.
 fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<Step, Rejection> {
     let half_step = step_s * 0.5;
     if half_step <= 0.0 || !half_step.is_finite() {
@@ -451,25 +459,35 @@ fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<
     // The left matrix is a nonsingular M-matrix. Its tridiagonal pivots are
     // positive; all RHS operations in elimination/back substitution add
     // nonnegative contributions when the trial RHS passed the positivity check.
+    let mut factors = vec![0.0; n];
     for node in 1..n {
-        let factor = -forward[node - 1] / diagonal[node - 1];
-        diagonal[node] -= factor * -reverse[node - 1];
-        rhs[node] -= factor * rhs[node - 1];
-        if !diagonal[node].is_finite() || diagonal[node] <= 0.0 || !rhs[node].is_finite() {
+        factors[node] = forward[node - 1] / diagonal[node - 1];
+        diagonal[node] -= factors[node] * reverse[node - 1];
+        if !diagonal[node].is_finite() || diagonal[node] <= 0.0 {
             return Err(Rejection::NonFinite);
         }
     }
-    let mut mass = vec![0.0; n];
-    mass[n - 1] = rhs[n - 1] / diagonal[n - 1];
-    for node in (0..n - 1).rev() {
-        mass[node] = (rhs[node] + reverse[node] * mass[node + 1]) / diagonal[node];
-    }
-    if mass.iter().any(|x| !x.is_finite()) {
-        return Err(Rejection::NonFinite);
-    }
-    if mass.iter().any(|x| *x < 0.0) {
-        return Err(Rejection::Positivity);
-    }
+    let solve = |mut right: Vec<f64>| {
+        for node in 1..n {
+            right[node] += factors[node] * right[node - 1];
+        }
+        right[n - 1] /= diagonal[n - 1];
+        for node in (0..n - 1).rev() {
+            right[node] = (right[node] + reverse[node] * right[node + 1]) / diagonal[node];
+        }
+        right
+    };
+    let check = |mass: &[f64]| {
+        if mass.iter().any(|x| !x.is_finite()) {
+            return Err(Rejection::NonFinite);
+        }
+        if mass.iter().any(|x| *x < 0.0) {
+            return Err(Rejection::Positivity);
+        }
+        Ok(())
+    };
+    let mut mass = solve(rhs);
+    check(&mass)?;
     let mut edge_transfers = Vec::with_capacity(n - 1);
     for edge in 0..n - 1 {
         let transfer =
@@ -478,6 +496,23 @@ fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<
             return Err(Rejection::NonFinite);
         }
         edge_transfers.push(transfer);
+    }
+    let shortfall = (0..n).map(|node| {
+        let incoming = if node > 0 {
+            edge_transfers[node - 1]
+        } else {
+            0.0
+        };
+        let outgoing = edge_transfers.get(node).copied().unwrap_or(0.0);
+        sum([old[node], -mass[node], incoming, -outgoing])
+    });
+    let correction = solve(shortfall.collect());
+    for (amount, more) in mass.iter_mut().zip(&correction) {
+        *amount += more;
+    }
+    check(&mass)?;
+    for (edge, transfer) in edge_transfers.iter_mut().enumerate() {
+        *transfer += forward[edge] * correction[edge] - reverse[edge] * correction[edge + 1];
     }
     Ok(Step {
         mass_kg: mass,
@@ -565,12 +600,16 @@ fn smaller_step(
         || smaller <= 0.0
         || result.elapsed_s + smaller <= result.elapsed_s
     {
-        return Err(refusal(format!(
+        let mut refused = refusal(format!(
             "chain integration cannot reduce step {step:e} s after {} at elapsed time {:e} s; the declared minimum step is {:e} s",
             rejection.reason(),
             result.elapsed_s,
             control.min_step_s
-        )));
+        ));
+        if matches!(rejection, Rejection::MassBalance) {
+            refused.next_actions = vec![BALANCE_ADVICE.to_owned()];
+        }
+        return Err(refused);
     }
     Ok(smaller)
 }

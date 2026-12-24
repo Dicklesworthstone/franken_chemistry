@@ -1135,8 +1135,9 @@ the early-time transport formula, and incorrect-binding or missing-declaration r
 `film_migration::solver` supplies the local finite-volume time integrator for
 plan §16.4 and BD-190. Adjacent compartments exchange nonnegative directed rates;
 an absorbing receiver remains a compartment in the closed species ledger.
-Crank–Nicolson uses an O(N) tridiagonal solve, compares one full step with two
-half steps, and accepts the two-half-step state. Each edge contributes one
+Crank–Nicolson uses an O(N) tridiagonal solve with one refinement for the
+rounding of the node balances, compares one full step with two half steps, and
+accepts the two-half-step state. Each edge contributes one
 signed transfer to both adjacent compartments. Compensated cumulative transfers
 must reproduce every node's mass, and total relative mass defect must remain
 within the caller's tolerance, capped at 1e-12.
