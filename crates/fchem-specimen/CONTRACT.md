@@ -124,8 +124,9 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
 
 Two errors carry no §29.6 code, because §29.6 lists none for them: `Error::SimulatedRoot` (NL-05: a synthetic
 specimen or a simulated trace offered as an observation root; repair: measure a physical specimen) and
-`Error::OutOfDomain` (a segment value outside its domain: duration or temperature ≤ 0, ambient RH outside [0, 1],
-negative strain or irradiance, zero cycles; repair: state the commanded value). Both carry a repair action.
+`Error::OutOfDomain` (a segment value outside its domain: duration ≤ 0, temperature below 100 K, ambient RH outside
+[0, 1], negative strain or irradiance, zero cycles; repair: state the commanded value, a temperature in kelvin). Both
+carry a repair action.
 
 Interpretation storage uses `fchem_registry::Error`: invalid ensemble schemas and missing or cross-specimen
 references return its typed `Rejected` variant with the required repair in the reason. The catalogue supplies no

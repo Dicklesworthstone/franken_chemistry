@@ -11,6 +11,9 @@ use fchem_elements::Rational;
 use fchem_elements::codec::{self, Decoder, Encoder, Field};
 use std::fmt;
 
+/// The lowest temperature of a segment, in kelvin. Lower values are degrees Celsius written as kelvin: 32 °C as 32 K.
+const LOWEST_SEGMENT_K: i128 = 100;
+
 /// What a segment does to the specimen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SegmentKind {
@@ -56,7 +59,7 @@ pub struct SegmentSpec {
     pub kind: SegmentKind,
     /// Duration in seconds; > 0.
     pub duration_s: Rational,
-    /// Absolute temperature in kelvin; > 0.
+    /// Absolute temperature in kelvin; at least 100.
     pub temperature_k: Rational,
     /// Ambient relative humidity as a fraction in [0, 1]. Never the specimen's moisture.
     pub ambient_rh: Rational,
@@ -102,7 +105,7 @@ impl ExposureSegment {
         if spec.duration_s <= zero {
             return Err(out_of_domain("duration_s", spec.duration_s));
         }
-        if spec.temperature_k <= zero {
+        if spec.temperature_k < Rational::integer(LOWEST_SEGMENT_K) {
             return Err(out_of_domain("temperature_k", spec.temperature_k));
         }
         if spec.ambient_rh < zero || spec.ambient_rh > one {

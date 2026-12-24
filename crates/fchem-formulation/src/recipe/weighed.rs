@@ -124,6 +124,38 @@ fn bounds(value: Option<&Value>, name: &str) -> FormulationResult<RationalInterv
     }
 }
 
+/// A value that was most likely written in another unit, with the unit it belongs in. Readings show as they were typed.
+fn slip(reason: String, repair: &str) -> FormulationRefusal {
+    FormulationRefusal::new(FormulationCode::CompositionEnclosure, reason, repair)
+}
+
+/// The quoted number or pair of a field, as written in the record.
+fn typed(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::Str(text)) => text.clone(),
+        Some(Value::Array(pair)) => pair
+            .iter()
+            .map(|end| typed(Some(end)))
+            .collect::<Vec<_>>()
+            .join(" to "),
+        _ => String::new(),
+    }
+}
+
+/// A calibration factor. It is near one, so 100 or 99 to 101 is a percentage, and it would multiply every mass or heat.
+/// A range that reaches zero is left to the check of the calibration itself.
+fn multiplier(value: Option<&Value>, name: &str) -> FormulationResult<RationalInterval> {
+    let range = bounds(value, name)?;
+    let half = Rational::new(1, 2)?;
+    if range.lo() > Rational::ZERO && (range.lo() < half || range.hi() > Rational::integer(2)) {
+        return Err(slip(
+            format!("{name} {} is outside 0.5 to 2", typed(value)),
+            "Give it as a multiplier: 100% is 1, and 99% to 101% is 0.99 to 1.01.",
+        ));
+    }
+    Ok(range)
+}
+
 fn slot_evidence(value: Option<Value>, name: &str) -> FormulationResult<BTreeMap<String, String>> {
     let entries = match value {
         None => return Ok(BTreeMap::new()),
@@ -228,7 +260,7 @@ impl WeighedBatchInput {
         let source = take_string(&mut fields, "source")?;
         let calibration = BalanceCalibration {
             source: take_string(&mut fields, "calibration_source")?,
-            scale: bounds(fields.remove("scale").as_ref(), "scale")?,
+            scale: multiplier(fields.remove("scale").as_ref(), "scale")?,
             offset_g: bounds(fields.remove("offset_g").as_ref(), "offset_g")?,
         };
         let programmed_total_g = take_string(&mut fields, "programmed_total_g")?.parse()?;

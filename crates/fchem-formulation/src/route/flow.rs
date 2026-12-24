@@ -132,6 +132,9 @@ impl EnvironmentProfile {
                 "an environment profile needs 2..=256 increasing time knots starting at zero, positive kelvin and humidity in [0, 1]",
             ));
         }
+        for knot in &knots {
+            super::check_setpoint(knot.temperature_k)?;
+        }
         Ok(Self {
             interpolation,
             knots,

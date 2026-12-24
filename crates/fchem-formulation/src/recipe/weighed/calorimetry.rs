@@ -2,17 +2,48 @@
 
 mod trace;
 
-use super::{ArticleCalorimetry, bounds, invalid, no_extra, take_string};
+use super::{ArticleCalorimetry, bounds, invalid, no_extra, slip, take_string, typed};
 use crate::basis::weighed::ArticleDscTransfer;
 use crate::recipe::toml::Value;
 use crate::{
     CoreDscCard, DscBranch, DscMassBasis, DscScan, FormulationResult, FormulationSpec,
-    IngredientRef, LicenseTier, QuantityInput, SpecRevisionRef,
+    IngredientRef, LicenseTier, QuantityInput, Rational, RationalInterval, SpecRevisionRef,
 };
 use fs_blake3::ContentHash;
 use std::collections::BTreeMap;
 use super::RestedScan;
 use crate::basis::pcm_budget::repeat::{RestProtocol, paired_melt_recovery};
+use crate::route::LOWEST_SETPOINT_K;
+
+/// No core stores this much heat in one transition: ice melts at 334 J/g. A higher value has a unit slip in the heat, the
+/// sample mass or the heat flow.
+const HIGHEST_CORE_J_PER_G: i128 = 3000;
+
+fn require_core_heat(heat: RationalInterval, reported: Option<&Value>) -> FormulationResult<()> {
+    if heat.hi() <= Rational::integer(HIGHEST_CORE_J_PER_G) {
+        return Ok(());
+    }
+    let what = match reported {
+        Some(value) => format!("the core enthalpy {} J/g-core", typed(Some(value))),
+        None => "the core enthalpy from the DSC trace".to_owned(),
+    };
+    Err(slip(
+        format!("{what} is above {HIGHEST_CORE_J_PER_G} J/g-core"),
+        "Check the units: 200000 J/kg is 200 J/g-core, the sample mass is in mg and the heat flow in mW.",
+    ))
+}
+
+/// The specimen temperature of the rest. A range that reaches 0 K is left to the check of the rest protocol.
+fn rest_temperature(value: Option<&Value>) -> FormulationResult<RationalInterval> {
+    let range = bounds(value, "repeat.temperature_k")?;
+    if range.lo() > Rational::ZERO && range.lo() < Rational::integer(LOWEST_SETPOINT_K) {
+        return Err(slip(
+            format!("repeat.temperature_k {} is below {LOWEST_SETPOINT_K} K", typed(value)),
+            "Give the rest temperature in kelvin: 20 °C is 293.15 K.",
+        ));
+    }
+    Ok(range)
+}
 
 fn branch(value: &str) -> FormulationResult<DscBranch> {
     match value {
@@ -53,7 +84,7 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
             };
             let protocol = RestProtocol {
                 duration_s: take_string(&mut pair, "duration_s")?.parse()?,
-                temperature_k: bounds(pair.remove("temperature_k").as_ref(), "repeat.temperature_k")?,
+                temperature_k: rest_temperature(pair.remove("temperature_k").as_ref())?,
                 matching_source: take_string(&mut pair, "matching_source")?,
                 conditioning_source: take_string(&mut pair, "conditioning_source")?,
             };
@@ -105,9 +136,14 @@ fn read_card(mut dsc: BTreeMap<String, Value>, core: &IngredientRef) -> Formulat
     let card = match (reported, acquisition) {
         (Some(value), None) => {
             let heat = bounds(Some(&value), "article.latent.dsc.enthalpy")?;
+            require_core_heat(heat, Some(&value))?;
             CoreDscCard::new(core, record, QuantityInput::measured(heat, &source)?, basis, scan)?
         }
-        (None, Some(value)) => CoreDscCard::from_trace(core, record, &source, basis, scan, trace::parse(value)?)?,
+        (None, Some(value)) => {
+            let card = CoreDscCard::from_trace(core, record, &source, basis, scan, trace::parse(value)?)?;
+            require_core_heat(card.enthalpy_j_per_g_core().bounds(), None)?;
+            card
+        }
         _ => return Err(invalid("supply exactly one DSC source: a reported enthalpy or a trace acquisition")),
     };
     Ok(card)
