@@ -32,7 +32,9 @@ from typing import Any
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 RECORDS_DIR = REPO_ROOT / "docs/delivery/records"
 EXIT_RECORD_SCRIPT = REPO_ROOT / "docs/delivery/BD-075/exit_record.py"
-DEFAULT_XTASK_BIN = REPO_ROOT / "target/local/debug/xtask"
+DEFAULT_XTASK_BIN = pathlib.Path(
+    os.environ.get("FCHEM_XTASK_BIN") or (REPO_ROOT / "target/local/debug/xtask")
+).absolute()
 
 INDEX_SCHEMA = "fchem-candidate-activation-index-v1"
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
