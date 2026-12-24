@@ -54,12 +54,15 @@ struct StageInput {
 }
 
 fn stage_input(values: &[String]) -> Result<StageInput> {
-    Ok(StageInput {
+    let stage = StageInput {
         name: values[0].clone(),
         duration: illustrative(&values[1], &values[1], &values[6])?,
         temperature: illustrative(&values[2], &values[3], &values[6])?,
         rate: illustrative(&values[4], &values[5], &values[6])?,
-    })
+    };
+    // A stage at 22 is 22 °C, not a temperature to measure the population at.
+    super::in_kelvin("--stage", stage.temperature.bounds())?;
+    Ok(stage)
 }
 
 fn thermal() -> Result<ThermalReduction> {

@@ -231,3 +231,24 @@ fn stage_growth_option_changes_recharge_but_preserves_nucleation_and_chronology(
         interval(final_record(&baseline), survival)
     );
 }
+
+/// A stage temperature typed in °C is refused as one, and the fix gives it in kelvin. A stage just outside the
+/// 290–300 K domain keeps its domain refusal.
+#[test]
+fn a_stage_temperature_in_celsius_is_refused_and_named() {
+    let stage = |t: &str| words(&["--stage", "hold", "60", t, t, "1/60", "1/60", "synthetic"]);
+    let kelvin = cli::execute(&stage("295"));
+    assert_eq!(kelvin.exit_code, 0, "{}", kelvin.output);
+    let celsius = cli::execute(&stage("22"));
+    assert_eq!(celsius.exit_code, 2, "{}", celsius.output);
+    for text in [
+        "FCHEM-RUNG-OUT-OF-DOMAIN",
+        "--stage: 22 K lies wholly below 150 K",
+        "22 °C is 295.15 K",
+    ] {
+        assert!(celsius.output.contains(text), "{text}: {}", celsius.output);
+    }
+    let warm = cli::execute(&stage("310"));
+    assert_eq!(warm.exit_code, 2, "{}", warm.output);
+    assert!(!warm.output.contains("°C"), "{}", warm.output);
+}
