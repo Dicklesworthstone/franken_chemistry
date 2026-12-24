@@ -259,6 +259,14 @@ pub fn mwd(text: &str) -> (String, u8) {
         }
     };
     let calibration = lines.next().unwrap_or("").to_string();
+    // Without its standard, the first slice would sit on this line and silently leave the averages.
+    if !calibration.is_empty() && (calibration.split_whitespace().all(numeric_token) || calibration.chars().any(char::is_control)) {
+        return refused(
+            "FCHEM-IO-MWD-INVALID",
+            "line 2 needs a calibration standard before the first slice",
+            &["Name the standard (for example, polystyrene) on its own line after number or weight.".to_string()],
+        );
+    }
     let mut points = Vec::new();
     for line in lines.filter(|l| !l.is_empty()) {
         let mut parts = line.split_whitespace();
@@ -292,6 +300,11 @@ pub fn mwd(text: &str) -> (String, u8) {
         ),
         0,
     )
+}
+
+/// A word made only of digits, signs, separators and an exponent. `fchem polymer mwd` uses the same rule.
+fn numeric_token(word: &str) -> bool {
+    word.bytes().enumerate().all(|(i, c)| c.is_ascii_digit() || b"+.,/-".contains(&c) || (i > 0 && matches!(c, b'e' | b'E')))
 }
 
 /// An exact decimal ("1500", "0.25") as a rational; `None` for anything else.
@@ -457,6 +470,22 @@ mod tests {
         assert_eq!(status, 2, "a blank calibration is refused: {out}");
     }
 
+    /// Without this check the first slice became the standard, and the other slices gave the wrong averages (fc-bd-001-oaj6r).
+    #[test]
+    fn mwd_does_not_take_the_first_slice_for_the_calibration_standard() {
+        for row in ["100 1", "100. 0.5", "100\u{85}1", "1e2 1", "1/2 2", "2,5 1", "8", "PS\tlot 8"] {
+            let (out, status) = mwd(&format!("weight\r\n{row}\r\n200 1\r\n"));
+            assert_eq!(status, 2, "{row:?}: {out}");
+            assert!(out.contains("FCHEM-IO-MWD-INVALID") && out.contains("calibration standard before the first slice"), "{row:?}: {out}");
+        }
+        for name in ["polystyrene", "PS \\\"batch 1\\\"", "1,4-polyisoprene", "PMMA 2024-11"] {
+            let (out, status) = mwd(&format!("number\n{}\n100. 1\n200 1", name.replace('\\', "")));
+            assert_eq!(status, 0, "{name}: {out}");
+            assert!(out.contains(&format!("\"calibration\":\"{name}\"")) && out.contains("\"slices\":2"), "{name}: {out}");
+            assert!(out.contains("\"mn\":{\"lo\":\"150\""), "{name}: {out}");
+        }
+    }
+
     #[test]
     fn smiles_valence_error_is_refused_not_repaired() {
         let (out, status) = smiles("C(C)(C)(C)(C)C");
@@ -511,6 +540,11 @@ mod tests {
         assert_ne!(id(&a), id(&b), "wet then hot and hot then wet share a dose but not an identity");
         let (bad, status) = history("exposure 0 313.15 0.85 air 0 0");
         assert_eq!(status, 2, "{bad}");
+        // A refusal names the segment, the field and the unit in words, not as a Rust value.
+        let (cold, status) = history(&format!("{wet}\n\n{}", hot.replace("353.15", "80")));
+        assert_eq!(status, 2, "{cold}");
+        assert!(cold.contains("segment 2: temperature_k = 80 is outside its domain") && cold.contains("305.15 K"), "{cold}");
+        assert!(!cold.contains("OutOfDomain"), "{cold}");
     }
 
     #[test]

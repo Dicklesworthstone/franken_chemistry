@@ -4,7 +4,7 @@ import { connectDuty } from "../duty-view";
 import { editableEngine } from "../index-scale";
 import { indexWindow } from "../index-window";
 import { prepareWeighing } from "../weighing-form";
-import { connectEntry } from "./weighing-entry";
+import { connectEntry, refusalText } from "./weighing-entry";
 import { windowExample, windowView } from "../window-view";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -233,7 +233,7 @@ async function start() {
     try {
       const { answer: { json }, sheet } = prepareWeighing(engine, inputs.recipe, !!settings);
       if (!sheet) {
-        formStatus.textContent = `${json.code} · ${json.reason} Check the recipe and try again.`;
+        formStatus.textContent = refusalText(json);
         return;
       }
       showEntry(sheet);

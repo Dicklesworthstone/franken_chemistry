@@ -74,7 +74,7 @@ for (const pu of [false, true]) {
       const factor = await scale.inputValue();
       await scale.fill("100");
       await check.press("Enter");
-      expect(await status.innerText()).toContain("100%");
+      expect(await status.innerText()).toContain("scale 100 is outside 0.5 to 2. Give it as a multiplier: 100% is 1");
       expect(await scale.inputValue()).toBe("100");
       expect(await save.isVisible()).toBe(false);
       await scale.fill(factor);

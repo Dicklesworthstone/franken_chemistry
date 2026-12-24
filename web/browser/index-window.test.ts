@@ -114,9 +114,9 @@ test("the offline index band separates a grid limit from a recorded weighing and
     await page.waitForFunction(() => !(document.getElementById("settings") as HTMLFieldSetElement).disabled);
     await at("#run").click();
     await cleared();
-    expect(await at(".refusal").innerText()).toContain("target_index");
+    expect(await at(".refusal").innerText()).toContain("target isocyanate index of 21/20 is below 10");
     await at("#prepare").click();
-    expect(await at("#form-status").innerText()).toContain("1.05 as index 105");
+    expect(await at("#form-status").innerText()).toContain("NCO:OH 1.05 is index 105");
     expect(await at("#save-blank").isVisible()).toBe(false);
     await at("#recipe").fill(original.replace('"105"', '"106"'));
     await at("#run").click();

@@ -15,11 +15,12 @@ const args = (index: string) => ["--index", index, "--polyol", "triol", "100", "
   "--water", "3.5", "--nco", "48", "48.6"];
 const document = (n: string) => recipe.replace('value = "105"', 'value = "' + n + '"');
 
-function refused(answer: Answer, field: string) {
+/** The engine refuses a target below 10. The two ends of a band never reach it, so the site checks those. */
+function refused(answer: Answer, field: string, code: string, rule: string) {
   expect(answer.status).toBe(2);
-  expect(answer.json).toMatchObject({ schema: "fchem.refusal.v1", ok: false, code: "FCHEM-RUNG-OUT-OF-DOMAIN" });
+  expect(answer.json).toMatchObject({ schema: "fchem.refusal.v1", ok: false, code });
   expect(answer.json.reason).toContain(field);
-  expect(answer.line).toContain("100 × NCO:OH");
+  expect(answer.line).toContain(rule);
   expect(answer.line).toContain("1.05");
   expect(answer.line).toContain("105");
   expect(answer.line).not.toMatch(/"quantities"|"receipts"|"slots"|"window"/);
@@ -28,8 +29,11 @@ function refused(answer: Answer, field: string) {
 
 test("use the unrounded commanded index, irrespective of notation or flag position", () => {
   for (const value of ["0", "1.05", "21/20", "9.99", "9.99999999999999999"]) {
-    refused(calculate(["pu", ...args(value)]), "--index");
-    if (value !== "0") refused(engine.recipe(document(value)), "target_index");
+    const byEngine = ["target isocyanate index", "FCHEM-ID-COMPOSITION-UNCLOSED", "100 times the NCO:OH ratio"] as const;
+    refused(calculate(["pu", ...args(value)]), ...byEngine);
+    refused(raw.pu(args(value)), ...byEngine);
+    if (value !== "0") refused(raw.recipe(document(value)), ...byEngine);
+    expect(engine.recipe(document(value))).toEqual(raw.recipe(document(value)));
   }
   expect(engine.recipe(document("0")).status).toBe(2);
   // The recipe reader rejects this escape before there is a number to check.
@@ -57,8 +61,9 @@ test("the original exact reports survive, including low achieved indices and hig
 
 test("each requested limit must be on the index scale before reading any recipe", () => {
   for (const n of ["0", "1.05", "9.999999999999"]) {
-    refused(calculate(["index-window", "missing", n, "110", "0.01", "0"]), "lower index");
-    refused(calculate(["index-window", "missing", "100", n, "0.01", "0"]), "upper index");
+    const bySite = ["FCHEM-RUNG-OUT-OF-DOMAIN", "100 × NCO:OH"] as const;
+    refused(calculate(["index-window", "missing", n, "110", "0.01", "0"]), "lower index", ...bySite);
+    refused(calculate(["index-window", "missing", "100", n, "0.01", "0"]), "upper index", ...bySite);
   }
   expect(calculate(["index-window", path, "10", "1000", "0.01", "0"]).status).toBe(0);
 });

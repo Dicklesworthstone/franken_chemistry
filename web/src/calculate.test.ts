@@ -158,8 +158,8 @@ test("an index in ratio units cannot produce a dose, a weighing, a new form or a
   ]) {
     const answer = cli(args, ratio);
     expect(answer.status, args.join(" ")).toBe(2);
-    expect(answer.json).toMatchObject({ ok: false, code: "FCHEM-RUNG-OUT-OF-DOMAIN" });
-    expect(answer.json.reason).toContain("target_index");
+    expect(answer.json).toMatchObject({ ok: false, code: "FCHEM-ID-COMPOSITION-UNCLOSED" });
+    expect(answer.json.reason).toContain("target isocyanate index");
     expect(answer.line).toContain("1.05");
     expect(answer.line).toContain("105");
     expect(answer.line).not.toMatch(/"slots"|"window"|"toml"|"command_match"/);
@@ -190,13 +190,13 @@ test("history checks kelvin on every exposure and recovery before returning an I
     ["32", 1, exposure.replace("305.15", "32")],
     ["23", 2, exposure + "\r\n\r\n" + recovery.replace("296.15", "23")],
     ["99", 1, recovery.replace("296.15", "99")],
-    ["00099.999999999999", 2, recovery + "\n" + exposure.replace(" 305.15 ", "\u008500099.999999999999\t")],
+    ["99999999999999/1000000000000", 2, recovery + "\n" + exposure.replace(" 305.15 ", "\u008500099.999999999999\t")],
   ] as const) {
     const result = run(doc);
     expect(result.status, value).toBe(2);
     expect(result.json.code).toBe("FCHEM-ID-OUT-OF-DOMAIN");
-    expect(result.json.reason).toContain(`Segment ${segment}`);
-    expect(result.json.reason).toContain(value);
+    expect(result.json.reason).toBe(`segment ${segment}: temperature_k = ${value} is outside its domain`);
+    same(result, bridge.history(doc), 2);
     expect(result.line).toContain("305.15 K");
     expect(result.line).not.toContain("fchem:exposure:");
     expect(result.json.id).toBeUndefined();
@@ -210,18 +210,17 @@ test("history checks kelvin on every exposure and recovery before returning an I
 
 test("mwd checks molar mass in g/mol on every slice before returning moments (fc-bd-001-pa2ay)", () => {
   const run = (doc: string) => cli(["mwd", "-"], doc);
-  for (const [value, slice, doc] of [
-    ["0.1", 1, "number\npolystyrene\n0.1 1\n0.2 1\n"],
-    ["1.5", 1, "weight\nPS-narrow\r\n1.5 1\r\n2.5 1\r\n"],
-    ["2", 1, "number\npolystyrene\r\n\r\n2 1\r\n1000 1\r\n"],
-    ["00009.999999999999", 1, "weight\npolystyrene\n\u008500009.999999999999\t1\n500 1\n"],
+  for (const [value, doc] of [
+    ["1/10", "number\npolystyrene\n0.1 1\n0.2 1\n"],
+    ["3/2", "weight\nPS-narrow\r\n1.5 1\r\n2.5 1\r\n"],
+    ["2", "number\npolystyrene\r\n\r\n2 1\r\n1000 1\r\n"],
+    ["9999999999999/1000000000000", "weight\npolystyrene\n\u008500009.999999999999\t1\n500 1\n"],
   ] as const) {
-    expect(bridge.mwd(doc).status, value).toBe(0);
     const result = run(doc);
+    same(result, bridge.mwd(doc), 2);
     expect(result.status, value).toBe(2);
     expect(result.json.code).toBe("FCHEM-IO-MWD-INVALID");
-    expect(result.json.reason).toContain(`Slice ${slice}`);
-    expect(result.json.reason).toContain(value);
+    expect(result.json.reason).toContain(`molar mass ${value} g/mol is below the minimum of 10 g/mol`);
     expect(result.line).toContain("2000");
     expect(result.json.mn).toBeUndefined();
     expect(result.json.mw).toBeUndefined();

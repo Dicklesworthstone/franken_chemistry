@@ -22,8 +22,9 @@ const rest = 'temperature_k = ["289", "291"]';
 
 function refuse(answer: Answer, field: string, value: string, convention: string) {
   expect(answer.status).toBe(2);
-  expect(answer.json).toMatchObject({ schema: "fchem.refusal.v1", ok: false, code: "FCHEM-RUNG-OUT-OF-DOMAIN" });
-  for (const text of [field, value, convention]) expect(answer.json.reason).toContain(text);
+  expect(answer.json).toMatchObject({ schema: "fchem.refusal.v1", ok: false, code: "FCHEM-DATA-COMPOSITION-ENCLOSURE" });
+  for (const text of [field, value]) expect(answer.json.reason).toContain(text);
+  expect(answer.line).toContain(convention);
   expect(JSON.parse(answer.line)).toEqual(answer.json);
   expect(answer.line).not.toMatch(/"article"|"command_match"|"window"|"slots"|"verdict"/);
 }
@@ -38,8 +39,8 @@ for (const [field, source, value, printed, convention] of [
     const edited = record.replaceAll(source, field + " = " + value);
     const request = weighingText(recipe, edited);
     for (const flag of ["", "--check-command"]) {
-      expect(raw.weighed(request + flag).status).toBe(0);
-      refuse(engine.weighed(request + flag), field, printed, convention);
+      refuse(raw.weighed(request + flag), field, printed, convention);
+      expect(engine.weighed(request + flag)).toEqual(raw.weighed(request + flag));
     }
     const pad = padWeighing(engine, recipe, edited);
     expect(pad.check).toBe("");
@@ -76,10 +77,10 @@ test("weighing units check both endpoints and retain the original exact reports 
     [rest, 'temperature_k = ["99", "290"]', "temperature_k"],
   ] as const) {
     const request = weighingText(recipe, record.replaceAll(source, changed));
-    expect(raw.weighed(request).status).toBe(0);
-    const answer = engine.weighed(request);
+    const answer = raw.weighed(request);
     expect(answer.status).toBe(2);
     expect(answer.json.reason).toContain(field);
+    expect(engine.weighed(request)).toEqual(answer);
   }
   // A disagreement between the two scans is a Rust refusal, even when one has a suspect gain.
   const unmatched = weighingText(recipe, record.replace(gain, 'correction_gain = "100"'));
@@ -101,18 +102,19 @@ test("weighing units refuse J/kg, uW, and g-in-mg DSC enthalpies above 3000 J/g-
     '[["0","1000","1000"], ["10","9000","2000"], ["20","5000","3000"]]',
   );
 
-  for (const [doc, scanLabel, value] of [
-    [directJkg, "Reference DSC enthalpy", "200000"],
-    [directOver, "Reference DSC enthalpy", "3000.000001"],
-    [gAsMg20, "Reference DSC enthalpy", "9090"],
-    [refMicroWatt, "Reference DSC enthalpy", "181800"],
-    [repeatMicroWatt, "Repeat DSC enthalpy", "90900"],
+  for (const [doc, value] of [
+    [directJkg, "200000 J/g-core"],
+    [directOver, "3000.000001 J/g-core"],
+    [gAsMg20, "from the DSC trace"],
+    [refMicroWatt, "from the DSC trace"],
+    [repeatMicroWatt, "from the DSC trace"],
   ] as const) {
     const request = weighingText(recipe, doc);
-    expect(raw.weighed(request).status).toBe(0);
-    refuse(engine.weighed(request), scanLabel, value, "200000 J/kg");
-    refuse(engine.weighed(request + "--check-command"), scanLabel, value, "200000 J/kg");
-    refuse(heatDuty(engine.weighed(request), engine.recipe(recipe), exampleDuty), scanLabel, value, "200000 J/kg");
+    for (const answer of [raw.weighed(request), engine.weighed(request), engine.weighed(request + "--check-command"),
+      heatDuty(engine.weighed(request), engine.recipe(recipe), exampleDuty)]) {
+      refuse(answer, "core enthalpy", value, "200000 J/kg is 200 J/g-core");
+      expect(answer.json.reason).toContain("above 3000 J/g-core");
+    }
   }
 });
 

@@ -20,6 +20,14 @@ function control(field: EntryField) {
   return input;
 }
 
+/** A refusal as one line of text: its code, the reason, and what the engine says to do next. */
+export function refusalText(json: Record<string, unknown>) {
+  const actions = Array.isArray(json.next_actions) ? json.next_actions : [];
+  const reason = String(json.reason);
+  return `${json.code} · ${/[.!?]$/.test(reason) ? reason : reason + "."} ` +
+    String(actions[0] ?? "Check the documents and try again.");
+}
+
 /** Keep a separate, unsaved draft for each exact recipe in this tab. Never copy the open weighing. */
 export function connectEntry(engine: Pick<Engine, "weighed">, save: (name: string, data: string, type: string) => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#entry")!;
@@ -67,7 +75,7 @@ export function connectEntry(engine: Pick<Engine, "weighed">, save: (name: strin
         checked = { values, toml };
         download.hidden = false;
       } else {
-        status.textContent = `${answer.json.code} · ${answer.json.reason}`;
+        status.textContent = refusalText(answer.json);
       }
     } catch (e) {
       status.textContent = "FCHEM-IO-BRIDGE · " + (e instanceof Error ? e.message : String(e));

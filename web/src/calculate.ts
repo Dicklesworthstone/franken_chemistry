@@ -115,46 +115,6 @@ function load() {
   return { engine: reviewedEngine(bytes, pins), manifest: pins.manifest };
 }
 
-/** A successful fc_history reply includes the segment count but omits the temperatures. */
-function checkHistory(text: string, answer: Answer): Answer {
-  if (answer.status !== 0) return answer;
-  let segment = 0;
-  for (const line of text.split("\n")) {
-    // Match str::split_whitespace in web/wasm/src/more.rs, including U+0085.
-    const fields = line.match(/\P{White_Space}+/gu);
-    if (!fields) continue;
-    segment++;
-    const kelvin = fields[2];
-    if (fields.length !== 7 || !kelvin) throw Error("Cannot locate the segment temperature.");
-    // Rust already checked the unsigned decimal. Only the integer part matters at this boundary.
-    if (BigInt(kelvin.split(".", 1)[0]!) < 100n)
-      return refused(`Segment ${segment} temperature_k (${kelvin} K) is below this calculator’s minimum of 100 K.`,
-        2, "FCHEM-ID-OUT-OF-DOMAIN", "Check the source units. For kelvin, add 273.15 to °C. Enter 32 °C as 305.15 K.");
-  }
-  if (segment !== answer.json.segments) throw Error("Segment count differs from the engine response.");
-  return answer;
-}
-
-/** A successful fc_mwd reply reports moments and slice count, not individual slice masses. */
-function checkMwd(text: string, answer: Answer): Answer {
-  if (answer.status !== 0) return answer;
-  let slice = 0;
-  for (const line of text.split(/\r?\n/).slice(2)) {
-    // Match str::split_whitespace in web/wasm/src/lib.rs, including U+0085.
-    const fields = line.match(/\P{White_Space}+/gu);
-    if (!fields) continue;
-    slice++;
-    const mass = fields[0];
-    if (fields.length !== 2 || !mass) throw Error("Cannot locate the slice molar mass.");
-    // Rust already checked the unsigned decimal. Only the integer part matters at 10 g/mol.
-    if (BigInt(mass.split(".", 1)[0]!) < 10n)
-      return refused(`Slice ${slice} molar mass (${mass} g/mol) is below this calculator’s minimum of 10 g/mol.`,
-        2, "FCHEM-IO-MWD-INVALID", "Check the trace units. Enter molar masses in g/mol: write 2 kDa as 2000.");
-  }
-  if (slice !== answer.json.slices) throw Error("Slice count differs from the engine response.");
-  return answer;
-}
-
 function invoke(op: string, args: string[]): Answer {
   const [first, second, ...flags] = args;
   check(first && args.every(a => a.length > 0 && !/[\x00\x1f]/.test(a)), "Supply nonempty, separate arguments.");
@@ -213,12 +173,12 @@ function invoke(op: string, args: string[]): Answer {
     case "history": {
       check(args.length === 1, "history takes one file or -.");
       const text = documentText(first);
-      return checkHistory(text, engine.history(text));
+      return engine.history(text);
     }
     case "mwd": {
       check(args.length === 1, "mwd takes one file or -.");
       const text = documentText(first);
-      return checkMwd(text, engine.mwd(text));
+      return engine.mwd(text);
     }
     case "recipe":
       check(args.length === 1, "recipe takes one file or -.");

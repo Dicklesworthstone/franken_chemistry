@@ -29,7 +29,7 @@ test("offline weighing refuses wrong units before a pad or coating answer can be
         await at("#run").click();
         expect(await at("#copy").isVisible()).toBe(false);
         const error = await at(".refusal").innerText();
-        for (const piece of ["FCHEM-RUNG-OUT-OF-DOMAIN", field, hint]) expect(error).toContain(piece);
+        for (const piece of ["FCHEM-DATA-COMPOSITION-ENCLOSURE", field, hint]) expect(error).toContain(piece);
         expect(await record.inputValue()).toBe(edited);
         expect(await at("#raw").textContent()).toBe("");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -51,7 +51,7 @@ test("offline weighing refuses wrong units before a pad or coating answer can be
         await at("#run").click();
         expect(await at("#copy").isVisible()).toBe(false);
         const error = await at(".refusal").innerText();
-        for (const piece of ["FCHEM-RUNG-OUT-OF-DOMAIN", "enthalpy", "200000 J/kg"]) expect(error).toContain(piece);
+        for (const piece of ["FCHEM-DATA-COMPOSITION-ENCLOSURE", "enthalpy", "200000 J/kg"]) expect(error).toContain(piece);
         expect(await at("#save-check").isVisible()).toBe(false);
         expect(await at("#duty-save").isDisabled()).toBe(true);
         expect(await at("#duty-raw").textContent()).toBe("");

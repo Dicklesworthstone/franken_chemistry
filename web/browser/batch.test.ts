@@ -73,7 +73,7 @@ test("Measurements downloads the same two calculators it opens, and both work af
       const pu = readFileSync(join(data, "recipes/illustrative-2k-pu-a.toml"), "utf8");
       await page.locator("#recipe").fill(pu.replace('"105"', '"1.05"'));
       await page.locator("#run").click();
-      expect(await page.locator(".refusal").innerText()).toContain("1.05 as index 105");
+      expect(await page.locator(".refusal").innerText()).toContain("NCO:OH 1.05 is index 105");
       expect(await page.locator("#raw").textContent()).toBe("");
       expect(await page.locator("#tools").isVisible()).toBe(false);
       expect(await answer.count()).toBe(0);

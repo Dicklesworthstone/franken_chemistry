@@ -1,6 +1,6 @@
 {
   "schema": "fchem.wasm-manifest.v1",
-  "closure_b3": "b3:790b492fdf9cc9d6793bd42dacefb8c7009ea05cb689779e159b14d14b9f8fbe",
+  "closure_b3": "b3:9e7d9421c10d5b1622fd8616309bfd1f720adc58debf06d5d4683de60d32121a",
   "crates": [
     "fchem-web",
     "fchem-admit",
@@ -10,9 +10,10 @@
     "fchem-formulation",
     "fchem-molgraph",
     "fchem-polymer",
+    "fchem-registry",
     "fchem-specimen",
     "fchem-xcheck"
   ],
-  "file_count": 215,
-  "wasm_sha256": "08408c2e4f27c1cd12de016581cab570c3f1556c974e740164b303651df44371"
+  "file_count": 259,
+  "wasm_sha256": "cbb0d668d8c580aa1b5329c5b6a665145243c8d0b4c5509ae192c5efb1697906"
 }

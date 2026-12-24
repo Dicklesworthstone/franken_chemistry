@@ -188,7 +188,8 @@ pub fn history(text: &str) -> (String, u8) {
             Ok(s) => segments.push(s),
             Err(e) => {
                 let code = e.code().map_or("FCHEM-ID-OUT-OF-DOMAIN".to_string(), |c| c.as_str().to_string());
-                return refusal(&code, &format!("{e:?}"), &[e.repair().to_string()], "");
+                let reason = format!("segment {}: {e}", segments.len() + 1);
+                return refusal(&code, &reason, &[e.repair().to_string()], "");
             }
         }
     }
