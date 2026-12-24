@@ -2,10 +2,10 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG3-04",
  "row": "elements/sr0-ciaaw-pack/standard-atomic-weight-interval",
- "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
+ "revision": "56775f296799b18a0e5f0e6e96650f664de8f018",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:f748f713774e421e07e319e483f50e4d7eaf397568d17f206737a140910410a5",
+  "dependency": "b3:6db5680dcf58c4991aca8a6c5134b6a6048aaf68190958b862ef737c92285eea",
   "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
   "fixture": "b3:88f1690ffab10f0f9ff36fe1fd4bffcb13d36611989e29f5580e49dac73da19f",

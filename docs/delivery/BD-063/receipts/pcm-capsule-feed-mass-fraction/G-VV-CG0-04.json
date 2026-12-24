@@ -2,10 +2,10 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG0-04",
  "row": "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction",
- "revision": "e9bd4caca70fbca577c1728868eff874b22fa309",
+ "revision": "56775f296799b18a0e5f0e6e96650f664de8f018",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:b957b8d3c087c90d8dfefa1a310817a471c26fb6b71f2b0c99f5ac926e635dc7",
+  "dependency": "b3:61d47dbf2d2e52a9d09013b70ae571edc7387227e7e97ee502fec02da20ac0d4",
   "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
   "fixture": "b3:b1f2a7f0b05434f90c7df664e874018de1e4a4eeadcddb43899ca370d75461aa",
