@@ -44,6 +44,7 @@ HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
 AGAIN = "failed-tests.txt"
 BUN = "site-bun-version"
 STARTED = "lane_job: started on the worker"
+JOB_LIMIT = 3540  # seconds; the job is stopped then, and what is not written by then is lost
 # Build slots to reserve, and as many compile jobs and checks at once. The shared queue starts one-slot jobs much sooner.
 JOBS = os.environ.get("FCHEM_LANE_JOBS", "2")
 REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
@@ -191,6 +192,11 @@ def test_again(root: pathlib.Path, env: dict[str, str], targets: list[list[str]]
                 print("   ", line.decode(errors="replace"), flush=True)
 
 
+def lane_limit(used: float) -> str:
+    """The lane's own limit, which leaves it a minute to write its log. Its default, 3600 seconds, is past the job's end."""
+    return str(max(1, int(JOB_LIMIT - 60 - used)))
+
+
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
     began = time.monotonic()
     print(STARTED, flush=True)
@@ -210,8 +216,10 @@ def run(root: pathlib.Path, base: str, more: list[str]) -> int:
         if (root / SITE).exists():
             web_inputs(root)
             env["PATH"] = bun_for_site(root, pathlib.Path(tools))
-        code, failed = lane_output([*lane, "--out-root", OUT, *more], root, env)
-        if code and failed:  # the caller stops the whole job after 3540 seconds
+        subprocess.run(["cargo", "build", "-j", JOBS, "--locked", "-p", "xtask"], cwd=root, env=env)  # the lane reports a failure
+        limit = lane_limit(time.monotonic() - began)
+        code, failed = lane_output([*lane, "--out-root", OUT, "--lane-timeout", limit, *more], root, env)
+        if code and failed:
             test_again(root, env, failed, began + 3300)
     if changes(root, env) != before:
         print("lane_job: the lane changed the candidate's files", flush=True)
@@ -283,7 +291,7 @@ def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pa
     back.mkdir()
     job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
-           f"FCHEM_LANE_JOBS={JOBS}", "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
+           f"FCHEM_LANE_JOBS={JOBS}", "timeout", "-k", "30", str(JOB_LIMIT), "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
     env = clean_env(RCH_BUILD_SLOTS=JOBS, RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
                     RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="10800")
     until = time.monotonic() + patience
@@ -447,6 +455,7 @@ def self_test() -> int:
         with contextlib.redirect_stdout(io.StringIO()) as said:
             test_again(dest, fake, found, time.monotonic())
         check("without time left nothing starts", (dest / OUT / AGAIN).read_text() == "" and said.getvalue().count("no time left") == 2)
+        check("a slow lane ends before its job", (lane_limit(200.5), lane_limit(9999)) == ("3279", "1"))
         (tools / "rch").write_text(FAKE_RCH)
         (tools / "rch").chmod(0o755)
         path, os.environ["PATH"] = os.environ["PATH"], f"{tools}:{os.environ['PATH']}"

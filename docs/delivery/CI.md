@@ -74,6 +74,8 @@ candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. N
 ```
 
 - **Time.** On 2026-12-24 the whole lane took 20 minutes of worker time on one build slot (`FCHEM_LANE_JOBS=1`).
+  On a busy worker it needed more than an hour. The lane stops a minute before its job does, so its log still comes back
+  and shows which checks had no time left.
 - **Parts.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial runs is a CI verdict.
 - **Failed tests.** The lane shows the end of a failed run's output. `lane_job.py run` then runs each failed test target
   once more and keeps the whole output in `lane-out/failed-tests.txt`. The lane's result stays as it was.
