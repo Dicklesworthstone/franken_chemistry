@@ -113,7 +113,15 @@ fn the_stack_comparison_resolves_live_while_other_checks_share_metadata() {
         check("check-stack-lock", Kind::Xtask(&["check-stack-lock"])),
         check("check-substrate", Kind::Xtask(&["check-substrate"])),
     ];
-    let mut cfg = lane(Lane::Merge, &root, &root, &entries, &echo, &cargo, &root.join("unused"));
+    let mut cfg = lane(
+        Lane::Merge,
+        &root,
+        &root,
+        &entries,
+        &echo,
+        &cargo,
+        &root.join("unused"),
+    );
     let rev = "c".repeat(40);
     cfg.git_rev = Some(rev.clone());
     let report = run_lane(&cfg);
@@ -154,6 +162,11 @@ fn merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass() {
         .unwrap();
     let stale = "a".repeat(40);
     assert_ne!(recorded, stale);
+    // A different SHA alone does not make a receipt stale. A Git-free export can
+    // reuse matching inputs, and a checkout cannot resolve this invented SHA.
+    // Require an exact commit for the planted mismatch only. Keep the registered
+    // policy for the positive control and for a missing target.
+    assert_eq!(entry.kind, Kind::Xtask(&["check-gates"]));
     for (rev, exit, message) in [
         (
             Some(recorded),
@@ -167,6 +180,11 @@ fn merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass() {
         ),
         (None, 1, "--target-rev `unrecorded`".to_owned()),
     ] {
+        cfg.registry[0].kind = if rev == Some(stale.as_str()) {
+            Kind::Xtask(&["check-gates", "--require-exact-commit"])
+        } else {
+            entry.kind
+        };
         cfg.git_rev = rev.map(str::to_owned);
         let report = run_lane(&cfg);
         assert_eq!(report.judged.len(), 1);
@@ -280,19 +298,44 @@ fn children_run_under_the_thread_caps_and_the_candidate_rev() {
     let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
     assert_eq!(get("RUST_TEST_THREADS"), Some("8"));
     assert_eq!(get("RAYON_NUM_THREADS"), Some("8"));
+    assert_eq!(get("CARGO_PROFILE_DEV_DEBUG"), Some("0"));
+    assert_eq!(get("CARGO_PROFILE_TEST_DEBUG"), Some("0"));
     assert_eq!(get("FCHEM_GIT_REV"), Some("0123456789abcdef"));
-    assert!(get("RCH_ENV_ALLOWLIST").is_some_and(|v| v.split(',').any(|n| n == "FCHEM_GIT_REV")));
+    for forwarded in [
+        "FCHEM_GIT_REV",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG",
+    ] {
+        assert!(
+            get("RCH_ENV_ALLOWLIST").is_some_and(|v| v.split(',').any(|n| n == forwarded)),
+            "RCH_ENV_ALLOWLIST missing {forwarded}"
+        );
+    }
 }
 
 #[test]
 fn the_config_check_requires_jobs_8_and_both_thread_caps() {
     let real = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
     assert_eq!(lanes::check_config_text(&real), Vec::<String>::new());
-    let planted = real.replace("jobs = 8", "jobs = 16");
     assert!(
-        !lanes::check_config_text(&planted).is_empty(),
-        "jobs = 16 must fail"
+        real.lines().any(|line| line == "jobs = 8"),
+        "shipped §46.5 default"
     );
+    for jobs in [1, 2, 4, 8] {
+        let valid = real.replace("jobs = 8", &format!("jobs = {jobs}"));
+        assert_eq!(
+            lanes::check_config_text(&valid),
+            Vec::<String>::new(),
+            "jobs = {jobs} must pass"
+        );
+    }
+    for bad in ["jobs = 0", "jobs = 9", "jobs = 16"] {
+        let planted = real.replace("jobs = 8", bad);
+        assert!(
+            !lanes::check_config_text(&planted).is_empty(),
+            "{bad} must fail"
+        );
+    }
     let planted: String = real
         .lines()
         .filter(|l| !l.contains("RUST_TEST_THREADS"))

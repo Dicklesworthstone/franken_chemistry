@@ -3,7 +3,7 @@
 //!
 //! Every lane runs under RULE 1.1: a lane wall limit of at most [`LANE_TIMEOUT_S`] (3600 s; a larger value is refused,
 //! never granted: a lane that does not fit is split, §46.5), at most 8 threads per test runner and Rayon pool (set on
-//! every child), and Cargo's `[build] jobs = 8` from `.cargo/config.toml` ([`check_config_text`]). The heavy lanes
+//! every child), and Cargo's `[build] jobs` in `1..=8` from `.cargo/config.toml` ([`check_config_text`]). The heavy lanes
 //! (`nightly`, `weekly`) run `sbh check --need 20G` first; when it fails, or cannot run, the lane does not start and
 //! that is recorded as a failure ([`preflight`]).
 //!
@@ -83,39 +83,54 @@ pub fn lane_timeout(secs: u64) -> Result<Duration, String> {
     }
 }
 
-/// The environment every child of a lane gets: RULE 1.1's thread caps, no rch self-healing (a daemon started by the
-/// shim would join the check's process group and die with it at a timeout), and the candidate revision when known.
+/// The environment every child of a lane gets: RULE 1.1's thread caps, zero dev/test debuginfo defaults (FW-79.14),
+/// no rch self-healing, the candidate revision when known, and `RCH_ENV_ALLOWLIST` forwarding those vars.
 #[must_use]
 pub fn child_env(git_rev: Option<&str>) -> Vec<(String, String)> {
+    let allow = std::env::var("RCH_ENV_ALLOWLIST").unwrap_or_default();
+    child_env_with_allowlist(git_rev, &allow)
+}
+
+fn child_env_with_allowlist(git_rev: Option<&str>, allow: &str) -> Vec<(String, String)> {
     let mut env = vec![
         ("RUST_TEST_THREADS".to_owned(), THREAD_CAP.to_string()),
         ("RAYON_NUM_THREADS".to_owned(), THREAD_CAP.to_string()),
         ("RCH_NO_SELF_HEALING".to_owned(), "1".to_owned()),
     ];
-    if let Some(rev) = git_rev {
-        env.push(("FCHEM_GIT_REV".to_owned(), rev.to_owned()));
-        let allow = std::env::var("RCH_ENV_ALLOWLIST").unwrap_or_default();
-        let mut names: Vec<&str> = allow
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
-        if !names.contains(&"FCHEM_GIT_REV") {
-            names.push("FCHEM_GIT_REV");
+    let mut names: Vec<&str> = allow
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut forward = |var: &'static str, value: &str| {
+        env.push((var.to_owned(), value.to_owned()));
+        if !names.contains(&var) {
+            names.push(var);
         }
-        env.push(("RCH_ENV_ALLOWLIST".to_owned(), names.join(",")));
+    };
+    forward("CARGO_PROFILE_DEV_DEBUG", "0");
+    forward("CARGO_PROFILE_TEST_DEBUG", "0");
+    if let Some(rev) = git_rev {
+        forward("FCHEM_GIT_REV", rev);
     }
+    env.push(("RCH_ENV_ALLOWLIST".to_owned(), names.join(",")));
     env
 }
 
-fn integer(value: Option<&TomlValue>) -> Option<i64> {
-    match value? {
-        TomlValue::String(_) => value?.as_str()?.trim().parse().ok(),
-        v => v.as_i64(),
-    }
+fn thread_count(value: &TomlValue) -> Option<i64> {
+    // Cargo accepts a string or a table with a string value. A relative
+    // value expands to a path, which cannot set a thread count.
+    let limit = match value {
+        TomlValue::Table(t) => match t.get("relative") {
+            None | Some(TomlValue::Bool(false)) => t.get("value")?,
+            _ => return None,
+        },
+        other => other,
+    };
+    limit.as_str()?.parse().ok()
 }
 
-/// The RULE 1.1 config check over `.cargo/config.toml`: `[build] jobs = 8`, and `[env] RAYON_NUM_THREADS` and
+/// The RULE 1.1 config check over `.cargo/config.toml`: `[build] jobs`, `[env] RAYON_NUM_THREADS`, and
 /// `RUST_TEST_THREADS` each in `1..=8`. Returns the findings (empty when it passes).
 #[must_use]
 pub fn check_config_text(text: &str) -> Vec<String> {
@@ -124,53 +139,38 @@ pub fn check_config_text(text: &str) -> Vec<String> {
         Err(e) => return vec![format!(".cargo/config.toml does not parse: {e:?}")],
     };
     let mut findings = Vec::new();
-    let jobs = doc
-        .get("build")
-        .and_then(TomlValue::as_table)
-        .and_then(|b| integer(b.get("jobs")));
-    if jobs != Some(8) {
-        findings.push(format!("[build] jobs is {jobs:?}, expected 8 (§46.5)"));
-    }
-    let env = doc.get("env").and_then(TomlValue::as_table);
-    for var in ["RAYON_NUM_THREADS", "RUST_TEST_THREADS"] {
-        let value = env.and_then(|e| {
-            let v = e.get(var)?;
-            match v {
-                TomlValue::String(_) => integer(Some(v)),
-                _ => integer(v.as_table().and_then(|t| t.get("value"))),
-            }
-        });
-        match value {
-            Some(n) if (1..=i64::from(THREAD_CAP)).contains(&n) => {}
-            other => findings.push(format!(
-                "[env] {var} is {other:?}, expected an integer in 1..={THREAD_CAP} (RULE 1.1)"
-            )),
+    let get = |section: &str, key: &str| doc.get(section)?.as_table()?.get(key);
+    let mut check = |section: &str, key: &str, value: Option<i64>| {
+        if !value.is_some_and(|n| (1..=i64::from(THREAD_CAP)).contains(&n)) {
+            findings.push(format!(
+                "[{section}] {key} is {value:?}, expected 1..={THREAD_CAP} (RULE 1.1, §46.5)"
+            ));
         }
+    };
+    let jobs = get("build", "jobs").and_then(TomlValue::as_i64);
+    check("build", "jobs", jobs);
+    for var in ["RAYON_NUM_THREADS", "RUST_TEST_THREADS"] {
+        check("env", var, get("env", var).and_then(thread_count));
     }
     findings
 }
 
-/// The heavy-lane disk preflight: `<sbh> check --need 20G <root>`. `Pass` lets the lane start; anything else (a
-/// non-zero exit, a timeout, an `sbh` that cannot start) keeps it from starting and is recorded as a failure.
+/// The heavy-lane disk preflight: `<sbh> check --need 20G <root>`. `Pass` lets the lane start; anything else
+/// keeps it from starting and is recorded as a failure.
 #[must_use]
 pub fn preflight(sbh: &Path, root: &Path, env: &RunEnv) -> (Outcome, String) {
-    let args = vec![
-        "check".to_owned(),
-        "--need".to_owned(),
-        SBH_NEED.to_owned(),
-        root.display().to_string(),
-    ];
+    let args = ["check", "--need", SBH_NEED, &root.display().to_string()].map(str::to_owned);
     match run_process(sbh, &args, env, Duration::from_secs(120)) {
-        Ok(run) if run.timed_out => (
-            Outcome::TimedOut("sbh preflight timeout 120 s".to_owned()),
-            run.stderr,
+        Ok(r) if r.timed_out => (
+            Outcome::TimedOut("sbh preflight timeout 120 s".into()),
+            r.stderr,
         ),
-        Ok(run) if run.code == Some(0) => (Outcome::Pass, run.stdout),
-        Ok(run) => (
+        Ok(r) if r.code == Some(0) => (Outcome::Pass, r.stdout),
+        Ok(r) => (
             Outcome::Fail {
-                code: run.code.unwrap_or(-1),
+                code: r.code.unwrap_or(-1),
             },
-            format!("{}{}", run.stdout, run.stderr),
+            format!("{}{}", r.stdout, r.stderr),
         ),
         Err(why) => (Outcome::CannotStart(why), String::new()),
     }
@@ -193,13 +193,35 @@ mod tests {
     }
 
     #[test]
-    fn config_check_requires_jobs_8_and_both_thread_caps() {
+    fn config_check_accepts_jobs_1_to_8_and_requires_both_thread_caps() {
         let ok = "[build]\njobs = 8\n[env]\nRAYON_NUM_THREADS = \"8\"\nRUST_TEST_THREADS = \"8\"\n";
         assert!(check_config_text(ok).is_empty());
-        assert_eq!(
-            check_config_text(&ok.replace("jobs = 8", "jobs = 16")).len(),
-            1
-        );
+        for j in 1..=THREAD_CAP {
+            assert!(
+                check_config_text(&ok.replace("jobs = 8", &format!("jobs = {j}"))).is_empty(),
+                "jobs = {j} must pass"
+            );
+        }
+        for bad in ["jobs = 0", "jobs = 9", "jobs = 16", "jobs = \"1\""] {
+            assert_eq!(
+                check_config_text(&ok.replace("jobs = 8", bad)).len(),
+                1,
+                "{bad} must fail"
+            );
+        }
+        for invalid in [
+            "8",
+            "\" 8\"",
+            "{ value = 8 }",
+            "{ value = \"8\", relative = true }",
+        ] {
+            assert_eq!(
+                check_config_text(&ok.replacen("\"8\"", invalid, 1)).len(),
+                1
+            );
+        }
+        let table = ok.replacen("\"8\"", "{ value = \"1\", force = true }", 1);
+        assert!(check_config_text(&table).is_empty());
         assert_eq!(
             check_config_text(&ok.replace("RUST_TEST_THREADS = \"8\"\n", "")).len(),
             1
@@ -213,5 +235,34 @@ mod tests {
             Vec::<String>::new(),
             "the committed config"
         );
+    }
+
+    #[test]
+    fn child_env_sets_and_forwards_zero_debuginfo_defaults() {
+        for rev in [None, Some("abcdef")] {
+            let env = child_env_with_allowlist(rev, "EXISTING, CARGO_PROFILE_DEV_DEBUG, ");
+            let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+            assert_eq!(get("CARGO_PROFILE_DEV_DEBUG"), Some("0"));
+            assert_eq!(get("CARGO_PROFILE_TEST_DEBUG"), Some("0"));
+            let allow: Vec<&str> = get("RCH_ENV_ALLOWLIST")
+                .expect("allowlist set")
+                .split(',')
+                .collect();
+            assert!(allow.contains(&"EXISTING"));
+            assert_eq!(
+                allow
+                    .iter()
+                    .filter(|&&s| s == "CARGO_PROFILE_DEV_DEBUG")
+                    .count(),
+                1
+            );
+            assert!(allow.contains(&"CARGO_PROFILE_TEST_DEBUG"));
+            assert_eq!(allow.contains(&"FCHEM_GIT_REV"), rev.is_some());
+        }
+        let env = child_env_with_allowlist(None, "FCHEM_GIT_REV");
+        assert!(!env.iter().any(|(key, _)| key == "FCHEM_GIT_REV"));
+        assert!(env.iter().any(|(key, list)| {
+            key == "RCH_ENV_ALLOWLIST" && list.split(',').any(|s| s == "FCHEM_GIT_REV")
+        }));
     }
 }

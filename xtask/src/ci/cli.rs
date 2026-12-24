@@ -76,7 +76,7 @@ fn listing(lane: Lane) -> String {
     }
     let _ = writeln!(
         out,
-        "  under RULE 1.1: lane timeout <= {} s, RUST_TEST_THREADS and RAYON_NUM_THREADS = {}, [build] jobs = 8{}",
+        "  under RULE 1.1: lane timeout <= {} s, RUST_TEST_THREADS and RAYON_NUM_THREADS = {}, [build] jobs in 1..=8{}",
         lanes::LANE_TIMEOUT_S,
         lanes::THREAD_CAP,
         if lane.heavy() {

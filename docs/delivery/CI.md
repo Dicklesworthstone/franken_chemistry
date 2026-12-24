@@ -90,13 +90,15 @@ What a run does, in order (`xtask/src/ci/`):
 
 1. The registry self-check: every check §47.5 lists is registered in its lane, no name twice, every existing check has
    a planted and an honest arm, and every registered arm is a live `#[test]` (not `#[ignore]`d) (BD-027.02, CGR-06).
-2. The RULE 1.1 config check: `.cargo/config.toml` holds `[build] jobs = 8`, `RAYON_NUM_THREADS` and
-   `RUST_TEST_THREADS` at most 8.
+2. The RULE 1.1 config check accepts `[build] jobs`, `RAYON_NUM_THREADS` and `RUST_TEST_THREADS` from 1 to 8.
+   The committed `.cargo/config.toml` sets all three to 8. Workers can use fewer build jobs.
 3. On the nightly and weekly lanes, the disk preflight `sbh check --need 20G <workspace>`; when it fails the lane does
    not start and every check of the lane fails.
 4. Every registered check of the lane, as a child of the same xtask binary (or a `cargo test` battery, or in process),
    at most `--jobs` (1..=8) at once, each under its own timeout and the lane's shared deadline. Children get
    `RUST_TEST_THREADS=8`, `RAYON_NUM_THREADS=8` and the candidate revision (`FCHEM_GIT_REV`).
+   To limit build output, the lane sets `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_PROFILE_TEST_DEBUG=0` and
+   forwards both settings to remote workers through `RCH_ENV_ALLOWLIST` (FW-79.14).
    The merge lane passes that revision to `check-gates --target-rev` in the selected workspace. A missing or
    malformed revision fails the check. The report shows historical and matching counts separately. The comparison
    preserves structural failures, including a bundle claiming PASS with stale components. It cannot authenticate
@@ -135,7 +137,7 @@ journey run (with the receipt's digest) and one lane line (checks, failed, unava
 | weekly | LIVE: `check-stack-lock --integrity` and read-only `upstream-audit` (BD-605, G-SUB-105) | the local scheduler entry below |
 
 Each lane runs under RULE 1.1: `timeout 3600` (a lane that does not fit is split, never given a longer limit;
-`--lane-timeout` above 3600 is refused), at most 8 threads, `jobs = 8`, and `sbh` first on the heavy lanes.
+`--lane-timeout` above 3600 is refused), at most 8 threads, 1 to 8 build jobs, and `sbh` first on the heavy lanes.
 
 Registered checks of the merge lane: check-schedule, check-scope, loc, check-contracts, check-layers,
 `journey --check-schema --lint`, check-chem-claims, check-slots, check-corpus-licenses, check-non-deletion,
