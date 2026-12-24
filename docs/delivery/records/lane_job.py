@@ -12,7 +12,8 @@ commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetche
 `upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
 the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. The
 gate also bundles the calculators again and compares the bytes, which differ between Bun versions. So `export` notes the
-version on its PATH, the one that must have built the site, and `run` fetches that version if the worker has another. It
+version on its PATH, the one that must have built the site, and `run` fetches that version if the worker has another. A
+page names its share image with a digest of the file, and Git ignores those images, so the gate reads the site's own. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
 The lane prints the last 20 lines of a failed test run, which rarely name the test. So `run` then runs each failed test
 target once more and keeps its whole output in `lane-out/failed-tests.txt`. That never changes the lane's result.
@@ -152,6 +153,11 @@ def web_inputs(root: pathlib.Path) -> None:
     subprocess.run(install, cwd=root / "web", check=True, timeout=300)
 
 
+def web_env(root: pathlib.Path, tools: pathlib.Path) -> dict[str, str]:
+    """What `web-gates` needs to make the site's pages again: the Bun that built them and the images they name."""
+    return {"PATH": bun_for_site(root, tools), "MEDIA_DIR": str((root / OUT / "web/out/media").resolve())}
+
+
 def changes(root: pathlib.Path, env: dict[str, str]) -> bytes:
     # --raw uses a zero object ID for unstaged content. Two different edits can look identical.
     return git(root, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD",
@@ -215,7 +221,7 @@ def run(root: pathlib.Path, base: str, more: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="fchem-lane-bun-") as tools:
         if (root / SITE).exists():
             web_inputs(root)
-            env["PATH"] = bun_for_site(root, pathlib.Path(tools))
+            env.update(web_env(root, pathlib.Path(tools)))
         subprocess.run(["cargo", "build", "-j", JOBS, "--locked", "-p", "xtask"], cwd=root, env=env)  # the lane reports a failure
         limit = lane_limit(time.monotonic() - began)
         code, failed = lane_output([*lane, "--out-root", OUT, "--lane-timeout", limit, *more], root, env)
@@ -428,6 +434,11 @@ def self_test() -> int:
         (site / "assets/engine-1.wasm").write_text("engine")
         refuses("packages without a lockfile are refused", lambda: web_inputs(dest), SystemExit)
         check("the engine is the site's", module.read_text() == "engine")
+        (site / "media/share").mkdir(parents=True)
+        (site / "media/share/home.jpg").write_text("card")
+        (dest / BUN).write_text(bun_version() + "\n")
+        media = pathlib.Path(web_env(dest, top / "absent")["MEDIA_DIR"])
+        check("the images are the site's", media.is_absolute() and (media / "share/home.jpg").read_text() == "card")
         refuses("an existing directory is left alone", lambda: export(repo, dest, "HEAD", None), FileExistsError)
         refuses("an unknown revision is refused", lambda: export(repo, top / "none", "f" * 40, None), subprocess.CalledProcessError)
 
