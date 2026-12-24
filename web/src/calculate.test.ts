@@ -77,6 +77,10 @@ test("the equation solver and checker preserve exact coefficients and ambiguous 
   const check = calculate(["balance", "H2 + 1/2 O2 → H2O"]);
   same(check, bridge.formula(["--reaction", "-1", "H2", "-1/2", "O2", "1", "H2O"]));
   expect(check.json.schema).toBe("fchem.conservation.v1");
+  for (const arrow of ["⟶", "⇄", "↔", "⇒", "⇔"]) {
+    same(calculate(["balance", `H2 + O2 ${arrow} H2O`]),
+      bridge.formula(["--balance", "H2", "O2", "--to", "H2O"]));
+  }
   same(calculate(["balance", "H2 + O2 -> 2H2O"]),
     bridge.formula(["--reaction", "-1", "H2", "-1", "O2", "2", "H2O"]), 2);
   same(calculate(["balance", "H2 + O2 -> H2O + H2O2"]),

@@ -3,7 +3,7 @@
  * operation from the text alone, before any Rust runs, so the choice is visible while typing and costs nothing.
  *
  * The rules, in order (the page lists the same ones under the examples):
- * - A reaction has "->", "→", "=>" or "⇌" (so also "<->" and "<=>"), or an "=" with a space beside it or with a "+"
+ * - A reaction has "->", "→", "⟶", "=>", "⇒", "⇌", "⇄", "↔", "⇔" (so also "<->" and "<=>"), or an "=" with a space beside it or with a "+"
  *   outside square brackets (SMILES has neither, so "O=C=O" stays a molecule).
  * - A formula has something SMILES cannot: a middle dot (CuSO4·5H2O), an isotope label such as [2], an H outside
  *   brackets, or a trailing charge (Fe+2, MnO4-).
@@ -42,7 +42,7 @@ const ELEMENTS = new Set(
 /** The atoms SMILES writes without brackets, and their aromatic forms. */
 const ORGANIC = new Set(["B", "C", "N", "O", "P", "S", "F", "Cl", "Br", "I"]);
 const AROMATIC = new Set(["b", "c", "n", "o", "p", "s"]);
-const ARROW = /\s*(?:<=>|<->|->|→|=>|⇌)\s*/;
+const ARROW = /\s*(?:<=>|<->|->|=>|→|⟶|⇌|⇄|↔|⇒|⇔)\s*/;
 /** OpenSMILES bracket atom: at most one symbol with optional isotope, chirality, H count, charge and atom class. */
 const SMILES_BRACKET = /^(?:\d{1,3})?(?:\*|(?:se|as|[bcnops]|[A-Z][a-z]?)(?:@(?:@|TH[12]|AL[12]|SP[1-3]|TB\d\d?|OH\d\d?)?)?(?:H\d?)?(?:[+-]\d*|\+\++|--+)?(?::\d+)?)$/;
 
@@ -99,21 +99,22 @@ export function plainSpelling(input: string): string | undefined {
     .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "")
     .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
     .replace(/\u2212/g, "-")
-    .replace(/\s*\((?:s|l|g|aq)\)(?=$|[\s+=→⇌<-])/g, "")
+    .replace(/\s*\((?:s|l|g|aq)\)(?=$|[\s+=→⟶⇌⇄↔⇒⇔<-])/g, "")
     // An isotope label comes before its element, a charge after the group.
     .replace(/([⁰¹²³⁴-⁹]+)(?=[A-Z])/g, (_, n: string) => `[${ascii(n, SUP)}]`)
+    .replace(/\^\{(\d+)\}(?=[A-Z])/g, "[$1]")
     .replace(/([⁰¹²³⁴-⁹]*)([⁺⁻])/g, (_, n: string, sign: string) => signFirst(sign, ascii(n, SUP)))
-    .replace(/([⁰¹²³⁴-⁹]+)([+-])(?=$|\s)/g, (_, n: string, sign: string) => signFirst(sign, ascii(n, SUP)))
+    .replace(/([⁰¹²³⁴-⁹]+)([+-])(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, n: string, sign: string) => signFirst(sign, ascii(n, SUP)))
     // SO₄2- lost only its superscript. The two kinds of digit keep the count and the charge apart.
-    .replace(/([₀-₉])(\d)([+-])(?=$|\s)/g, (_, count: string, n: string, sign: string) => count + signFirst(sign, n));
+    .replace(/([₀-₉])(\d)([+-])(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, count: string, n: string, sign: string) => count + signFirst(sign, n));
   // Joining the two kinds anywhere else would make a new count, such as 44 from SO₄42-.
   if (/[₀-₉]\d|\d[₀-₉]/.test(marked)) return;
   const plain = marked
     .replace(/[₀-₉]+/g, n => ascii(n, SUB))
     .replace(/_(?:(\d)|\{(\d+)\})/g, "$1$2")
-    .replace(/\^(?:(\d*)([+-])|\{(\d*)([+-])\})(?=$|\s)/g, (_, a: string, s: string, b: string, t: string) => signFirst(s ?? t, a ?? b))
-    .replace(/(?<=[A-Za-z\d)\]])([+-])\1+(?=$|\s)/g, (run, sign: string) => signFirst(sign, String(run.length)))
-    .replace(/(?<=[A-Za-z\d)\]]) (\d)([+-])(?=$|\s)/g, (_, n: string, sign: string) => signFirst(sign, n))
+    .replace(/\^(?:(\d*)([+-])|\{(\d*)([+-])\})(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, a: string, s: string, b: string, t: string) => signFirst(s ?? t, a ?? b))
+    .replace(/(?<=[A-Za-z\d)\]])([+-])\1+(?=$|[\s=→⟶⇌⇄↔⇒⇔<-])/g, (run, sign: string) => signFirst(sign, String(run.length)))
+    .replace(/(?<=[A-Za-z\d)\]]) (\d)([+-])(?=$|[\s=→⟶⇌⇄↔⇒⇔<-]|\+(?=\s*(?:\d+(?:\/\d+)?\s*)?[A-Z([]))/g, (_, n: string, sign: string) => signFirst(sign, n))
     .replace(/\s*[·•⋅∙]\s*(?:(\d+)\s+(?=[A-Z(]))?/g, (_, n?: string) => `·${n ?? ""}`)
     // A full stop, a star or a space can mean other things, so read them as the dot only before water.
     .replace(/(?<=[A-Za-z\d)\]])(?:\s*[.*]\s*(?=\d*H2O(?:$|\s))|\s+(?=\d+H2O(?:$|\s)))/g, "·");

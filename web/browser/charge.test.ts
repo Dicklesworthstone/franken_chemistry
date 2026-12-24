@@ -71,6 +71,16 @@ test("a pasted hydrate is refused until the reader accepts its plain spelling", 
     expect(await input.inputValue()).toBe("CuSO4·5H2O");
     expect(await offer.count()).toBe(0);
     expect(await box.locator("[data-say]").textContent()).toContain("CuSO4·5H2O: molar mass 249.6716–249.7041 g/mol.");
+
+    // fc-bd-001-2pv26: pasted Unicode reaction arrow + subscripts stay refused until accepted, then balance live.
+    await input.fill("H₂ + O₂ ⟶ H₂O");
+    await offer.getByText("H2 + O2 ⟶ H2O", { exact: true }).waitFor();
+    expect(await input.inputValue()).toBe("H₂ + O₂ ⟶ H₂O");
+    await offer.getByRole("button").click();
+    await raw.filter({ hasText: "fc_formula --balance" }).waitFor({ state: "attached" });
+    expect(await input.inputValue()).toBe("H2 + O2 ⟶ H2O");
+    expect(await offer.count()).toBe(0);
+    expect(await box.locator("[data-say]").textContent()).toContain("Balanced: 2 H2 + O2 → 2 H2O.");
   });
 }, 120_000);
 

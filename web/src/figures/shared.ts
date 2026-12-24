@@ -262,7 +262,7 @@ export const BENCH: Record<BenchMode, { hint: string; presets: BenchPreset[] }> 
 };
 /** A reaction typed as "A + B → C + D" split into its two sides. */
 export const sides = (input: string) => {
-  const parts = input.split(/<=>|<->|→|->|=>|⇌|=/);
+  const parts = input.split(/<=>|<->|->|=>|→|⟶|⇌|⇄|↔|⇒|⇔|=/);
   if (parts.length !== 2) return [species(input), [] as string[]] as const;
   return [species(parts[0]!), species(parts[1]!)] as const;
 };

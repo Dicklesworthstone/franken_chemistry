@@ -185,6 +185,17 @@ test("a pasted formula stays refused and offers the same chemistry in plain char
     ["H2O(l)", "H2O"], ["NaCl(aq)", "NaCl"], ["²H₂O", "[2]H2O"], ["H₂¹⁸O", "H2[18]O"],
     ["H₂ + O₂ → H₂O", "H2 + O2 → H2O"], ["Cu²⁺+Zn→Cu+Zn²⁺", "Cu+2+Zn→Cu+Zn+2"],
     ["CH₄(g) + 2O₂(g) → CO₂(g) + 2H₂O(l)", "CH4 + 2O2 → CO2 + 2H2O"],
+    ["H₂ + O₂ ⟶ H₂O", "H2 + O2 ⟶ H2O"],
+    ["N₂(g) + 3H₂(g) ⇄ 2NH₃(g)", "N2 + 3H2 ⇄ 2NH3"],
+    ["CH₃COOH(aq) + H₂O(l) ↔ CH₃COO⁻(aq) + H₃O⁺(aq)", "CH3COOH + H2O ↔ CH3COO- + H3O+"],
+    ["2H₂ + O₂ ⇒ 2H₂O", "2H2 + O2 ⇒ 2H2O"],
+    ["N₂ + 3H₂ ⇔ 2NH₃", "N2 + 3H2 ⇔ 2NH3"],
+    ["^{13}CH_4", "[13]CH4"], ["^{2}H_2O", "[2]H2O"], ["H_2^{18}O", "H2[18]O"],
+    ["^{13}CH_4 + O_2 ⟶ ^{13}CO_2 + H_2O", "[13]CH4 + O2 ⟶ [13]CO2 + H2O"],
+    ["SO_4^{2-}+Ba^{2+}->BaSO_4", "SO4-2+Ba+2->BaSO4"],
+    ["Cu^2++Zn->Cu+Zn^2+", "Cu+2+Zn->Cu+Zn+2"],
+    ["Fe^{3+}+3OH^{-}→Fe(OH)_3", "Fe+3+3OH-→Fe(OH)3"],
+    ["Ca++ + CO3-- ⟶ CaCO3", "Ca+2 + CO3-2 ⟶ CaCO3"],
   ] as [string, string][]) {
     const refused = ask(e, typed);
     expect(refused, typed).toMatchObject({ ok: false, offer: plain });
@@ -196,6 +207,23 @@ test("a pasted formula stays refused and offers the same chemistry in plain char
     expect(accepted.offer).toBeUndefined();
     expect(refused.raw).not.toContain(accepted.json!.certificate?.hash ?? '"canonical"');
   }
+  // Leading LaTeX isotope with coefficients is rejected before WASM and still offers the valid plain spelling,
+  // which reaches fc_formula --reaction and surfaces the engine's chemistry-level nuclide refusal.
+  const latexCoef = ask(e, "^{13}CH_4 + 2O_2 ⟶ ^{13}CO_2 + 2H_2O");
+  expect(latexCoef).toMatchObject({ ok: false, calls: 0, offer: "[13]CH4 + 2O2 ⟶ [13]CO2 + 2H2O" });
+  expect(ask(e, latexCoef.offer!).json?.code).toBe("FCHEM-ID-COMPOSITION-UNCLOSED");
+  // Plain ASCII formulas with Unicode reaction arrows balance directly without needing an offer.
+  for (const rxn of [
+    "H2 + O2 ⟶ H2O", "N2 + 3 H2 ⇄ 2 NH3", "CH3COOH + H2O ↔ CH3COO- + H3O+",
+    "2 H2 + O2 ⇒ 2 H2O", "N2 + 3 H2 ⇔ 2 NH3",
+  ]) {
+    expect(detect(rxn).kind, rxn).toBe("reaction");
+    const ans = ask(e, rxn);
+    expect(ans.ok, rxn).toBe(true);
+    expect(ans.offer, rxn).toBeUndefined();
+  }
+  // Ambiguous triple-plus compact reaction must not be guessed into Ca+3.
+  expect(ask(e, "Ca+++CO3-- -> CaCO3").offer).not.toBe("Ca+3CO3-2 -> CaCO3");
   // The plain text can still be refused, now for the chemistry, or need a choice of charge.
   expect(ask(e, "H₂ + O₂ → H₂O + H₂O₂").offer).toBe("H2 + O2 → H2O + H2O2");
   expect(ask(e, "Fe2⁺ + Ce⁴⁺ → Fe³⁺ + Ce³⁺").offer).toBe("Fe2+ + Ce+4 → Fe+3 + Ce+3");
