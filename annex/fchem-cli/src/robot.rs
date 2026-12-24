@@ -131,7 +131,6 @@ fn section(out: &mut String, verb: &Verb, table: &str) {
         (_, false) => "the files you name",
     };
     let codes: Vec<String> = codes(verb).iter().map(|c| format!("`{c}`")).collect();
-    let shell: Vec<String> = verb.example.iter().map(|arg| quoted(arg)).collect();
     let _ = write!(
         out,
         "\n{}.\n\n```text\n{}\n```\n\n- **Claim class:** `{}`\n- **Regime:** {}\n- **Uncertainty:** {}\n- **Reads:** {reads}\n- **Payload:** {}\n{}- **Refuses with:** {}\n\n```console\n$ {}\n{}\n```\n",
@@ -147,7 +146,9 @@ fn section(out: &mut String, verb: &Verb, table: &str) {
             fields => format!("- **Payload of a refusal:** {fields}\n"),
         },
         codes.join(", "),
-        [name(verb), shell.join(" ")].join(" ").trim_end(),
+        [name(verb), command_line(verb.example)]
+            .join(" ")
+            .trim_end(),
         table.trim_end(),
     );
 }
@@ -185,6 +186,12 @@ fn payload_fields(verb: &Verb, part: &str) -> String {
 
 fn read(verb: &Verb) -> Value {
     Value::parse(verb.schema).unwrap_or(Value::Null)
+}
+
+/// The words of a command as one line for a shell.
+pub(crate) fn command_line<S: AsRef<str>>(words: &[S]) -> String {
+    let words: Vec<String> = words.iter().map(|word| quoted(word.as_ref())).collect();
+    words.join(" ")
 }
 
 /// `arg` as a shell reads it.

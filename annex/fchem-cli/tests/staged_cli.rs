@@ -1807,6 +1807,69 @@ fn a_mistyped_command_line_is_a_usage_error_for_every_verb() {
     assert_valid(&runs);
 }
 
+/// The texts of every list in `value` that has one of the names `wanted`, at any depth.
+fn listed_texts<'a>(value: &'a Value, wanted: &[&str], out: &mut Vec<&'a str>) {
+    match value {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                match value.as_array() {
+                    Some(items) if wanted.contains(&key.as_str()) => {
+                        out.extend(items.iter().filter_map(Value::as_str));
+                    }
+                    _ => listed_texts(value, wanted, out),
+                }
+            }
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|item| listed_texts(item, wanted, out)),
+        _ => {}
+    }
+}
+
+/// A terminal gets the help as a table. It has every option that the JSON has, each on a line of its own, and an
+/// example to copy.
+#[test]
+fn the_help_at_a_terminal_lists_every_option() {
+    let mut options = 0;
+    for verb in VERBS {
+        let json = fchem(&[verb.path, &["--help"]].concat());
+        let table = fchem(&[verb.path, &["--help", "--format", "table"]].concat());
+        assert_eq!(table.exit, 0, "{}", table.context());
+        let envelope = json.envelope();
+        let mut texts = Vec::new();
+        listed_texts(
+            envelope.get("payload").unwrap(),
+            &["flags", "binding_flags", "options", "usage"],
+            &mut texts,
+        );
+        for text in &texts {
+            assert!(
+                table
+                    .stdout
+                    .lines()
+                    .any(|line| line.strip_prefix("  - ") == Some(*text)),
+                "{text} is missing: {}",
+                table.context()
+            );
+        }
+        options += texts.len();
+        let example = format!("  fchem {}", verb.path.join(" "));
+        assert!(
+            table
+                .stdout
+                .lines()
+                .any(|line| line.starts_with("example ") && line.contains(&example)),
+            "{}",
+            table.context()
+        );
+    }
+    assert!(
+        options > 100,
+        "only {options} options in the help of all verbs"
+    );
+}
+
 #[test]
 fn help_and_schema_print_plainly() {
     let help = fchem(&["--help"]);

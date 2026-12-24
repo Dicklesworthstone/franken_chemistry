@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use crate::explain;
 use crate::json::{self, Value};
 use crate::passport::Stamp;
+use crate::robot;
 
 /// This binary's provenance. `workspace:fchem` is reserved for the M1 crate.
 pub const PROVENANCE: &str = "annex:fchem";
@@ -357,6 +358,8 @@ fn is_derivation(key: &str) -> bool {
 const LONG_LIST: usize = 8;
 /// Lists of sentences, printed last.
 const SENTENCES: [&str; 5] = ["limitations", "limits", "assumptions", "notes", "scope"];
+/// Lists in a verb's help: its options, and the ways to call it. Each entry gets a line of its own, however many there are.
+const CALLS: [&str; 4] = ["flags", "binding_flags", "options", "usage"];
 
 #[derive(Default)]
 struct Rows {
@@ -449,8 +452,15 @@ impl Rows {
                     } else {
                         format!("{path}.{key}")
                     };
+                    let list = value.as_array().is_some_and(|items| !items.is_empty());
                     match sentences(value) {
-                        Some(lines) if SENTENCES.contains(&key.as_str()) => {
+                        Some(words) if list && key == "example" => {
+                            self.rows.push((child, robot::command_line(&words)));
+                        }
+                        Some(lines)
+                            if SENTENCES.contains(&key.as_str())
+                                || (list && CALLS.contains(&key.as_str())) =>
+                        {
                             self.sentences.push((child, lines));
                         }
                         _ => self.add(&child, value),

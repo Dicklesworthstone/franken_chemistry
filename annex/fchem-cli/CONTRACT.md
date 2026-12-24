@@ -24,7 +24,7 @@ staged build adds or does differently.
   one number. `≈` marks a rounded number and every fraction written as a decimal, also an exact one such as 1/20. The JSON
   has every digit.
 - A table names each top-level field of the payload that it leaves out, and marks with `(part)` one that it shows only in
-  part.
+  part. A verb's help has each option on a line of its own, and its example as a command to paste.
 - `git_rev` is the value of `FCHEM_GIT_REV` when the binary was compiled, and `unrecorded` without it. Setting the
   variable later changes nothing. The binary never asks Git.
 - `peak_rss_mib` is read from `/proc` and is `null` where that does not exist, including macOS.
