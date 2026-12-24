@@ -88,6 +88,8 @@ candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. N
 - **The site.** `web-gates` needs the rendered site described below, built from the candidate. `run` installs the
   packages `web/bun.lock` pins and takes the engine from that site. Build the site where `web/media/share/` holds every
   page's card. Those 212 images are not in Git (FW-79.03), and a site built without them fails the wording review.
+  The gate bundles the two calculators again and compares the bytes. On 24 December a site built with Bun 1.4.0 failed on a
+  worker with Bun 1.5.0. `export` now notes the version on its PATH, so use the same one for the build, and `run` fetches it.
 
 What a run does, in order (`xtask/src/ci/`):
 

@@ -10,7 +10,9 @@
 The lane needs things a source export lacks. `export` adds the history, in a read-only Git directory that nothing can
 commit to (`AGENTS.md` allows no second clone), and the built site. `run` fetches each `.deps/` clone at the revision
 `upstream.lock` pins, which `check-stack-lock` then compares with the digests recorded there. For `web-gates` it installs
-the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. It
+the packages `web/bun.lock` pins and takes the engine from the site, which the gate compares with the reviewed digest. The
+gate also bundles the calculators again and compares the bytes, which differ between Bun versions. So `export` notes the
+version on its PATH, the one that must have built the site, and `run` fetches that version if the worker has another. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
 `remote` puts them in `ledger/` under `--dest`. The export and `returned/` stand side by side there, because rch refuses to
 return results to a folder that contains the source. A full queue refuses at once, so it asks again every minute for up
@@ -37,6 +39,7 @@ import time
 REMOTE = "https://github.com/Dicklesworthstone/"
 # The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
 HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
+BUN = "site-bun-version"
 STARTED = "lane_job: started on the worker"
 # Build slots to reserve, and as many compile jobs and checks at once. The shared queue starts one-slot jobs much sooner.
 JOBS = os.environ.get("FCHEM_LANE_JOBS", "2")
@@ -52,6 +55,28 @@ def git(where: pathlib.Path, *args: str, env: dict[str, str] | None = None, inpu
         stdout=None, capture_output: bool = False, text: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(where), *args], check=True, env=env or clean_env(), timeout=900,
                           input=input, stdout=stdout, capture_output=capture_output, text=text)
+
+
+def bun_version() -> str:
+    return subprocess.run(["bun", "--version"], check=True, capture_output=True, text=True, timeout=60).stdout.strip()
+
+
+def bun_for_site(root: pathlib.Path, into: pathlib.Path) -> str:
+    """The PATH with the Bun version that built the site in front. Its package goes to `into`, outside the candidate."""
+    want = (root / BUN).read_text().strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", want):
+        raise SystemExit(f"{BUN} does not name a Bun release: {want!r}")
+    have = bun_version()
+    print(f"lane_job: the site was built with Bun {want}, the worker has {have}", flush=True)
+    if want == have:
+        return os.environ["PATH"]
+    (into / "package.json").write_text('{"private": true}\n')
+    subprocess.run(["bun", "add", "--exact", "--ignore-scripts", f"@oven/bun-linux-x64-baseline@{want}"], cwd=into, check=True, timeout=300)
+    path = f"{into / 'node_modules/@oven/bun-linux-x64-baseline/bin'}:{os.environ['PATH']}"
+    got = subprocess.run(["bun", "--version"], env={**os.environ, "PATH": path}, check=True, capture_output=True, text=True, timeout=60)
+    if got.stdout.strip() != want:
+        raise SystemExit(f"asked for Bun {want} and got {got.stdout.strip()}")
+    return path
 
 
 def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path | None) -> str:
@@ -71,7 +96,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     git(dest, "index-pack", "--threads=1", str(pack.resolve()), stdout=subprocess.DEVNULL)
     (history / "HEAD").write_text(rev + "\n")
     (history / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
-    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{OUT}/\n/.rch/\n")
+    (history / "info/exclude").write_text(f"/{HISTORY}/\n/{SITE}/\n/{BUN}\n/{OUT}/\n/.rch/\n")
     git(dest, "read-tree", rev, env=clean_env(GIT_DIR=str(history)))
     for folder, _, files in os.walk(history, topdown=False):
         for name in files:
@@ -81,6 +106,7 @@ def export(repo: pathlib.Path, dest: pathlib.Path, rev: str, site: pathlib.Path 
     (dest / ".rch/config.toml").write_text("[compilation]\ndisk_headroom_gib = 16\n")
     if site:
         shutil.copytree(site, dest / SITE)
+        (dest / BUN).write_text(bun_version() + "\n")
     return rev
 
 
@@ -130,19 +156,23 @@ def changes(root: pathlib.Path, env: dict[str, str]) -> bytes:
 
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
     print(STARTED, flush=True)
+    if not re.fullmatch("[0-9a-f]{40}", base):  # loc, journeys and check-stack-lock would refuse it 20 minutes later
+        raise SystemExit(f"--base needs a full commit ID, not {base!r}")
     if any((root / OUT).glob("*")):
         raise SystemExit(f"{OUT}/ holds an earlier run's output")
     rev = (root / HISTORY / "HEAD").read_text().strip()
     missing = {n: r for n, r in pins((root / "upstream.lock").read_text()).items() if not (root / ".deps" / n).exists()}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda item: fetch(root, *item), missing.items()))
-    if (root / SITE).exists():
-        web_inputs(root)
     env = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0", FCHEM_GIT_REV=rev, FCHEM_MERGE_BASE=base)
     lane = ["cargo", "run", "-j", JOBS, "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", JOBS]
     # rch leaves some tracked files behind, so compare with the state before the lane, not with the commit alone.
     before = changes(root, env)
-    code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
+    with tempfile.TemporaryDirectory(prefix="fchem-lane-bun-") as tools:
+        if (root / SITE).exists():
+            web_inputs(root)
+            env["PATH"] = bun_for_site(root, pathlib.Path(tools))
+        code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
     if changes(root, env) != before:
         print("lane_job: the lane changed the candidate's files", flush=True)
         return code or 1
@@ -209,6 +239,7 @@ def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pa
         raise SystemExit("lane_job: the destination already contains lane output")
     tree = dest / f"franken_chemistry_lane_{rev[:7]}"
     rev = export(repo, tree, rev, site)
+    base = git(repo, "rev-parse", "--verify", base + "^{commit}", capture_output=True, text=True).stdout.strip()
     back.mkdir()
     job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
@@ -319,6 +350,10 @@ def self_test() -> int:
         check("its files are the commit's, not the checkout's", (dest / "a.txt").read_text() == "two\n")
         check("Git sees no difference and no stray file", ask("status", "--porcelain").stdout == "")
         check("the earlier commit is there to compare with", ask("show", f"{revs[0]}:a.txt").stdout == "one\n")
+        check("the site's Bun version travels with it", (dest / BUN).read_text().strip() == bun_version())
+        check("the same Bun needs no download", bun_for_site(dest, top / "absent") == os.environ["PATH"])
+        (dest / BUN).write_text("latest\n")
+        refuses("a Bun version that is no release is refused", lambda: bun_for_site(dest, top / "absent"), SystemExit)
         check("nothing can commit there", ask(*who, "commit", "--allow-empty", "-m", "no").returncode != 0)
         check("nothing can move its HEAD", ask("update-ref", "HEAD", revs[0]).returncode != 0)
         refuses("a site without its engine is refused", lambda: web_inputs(dest), SystemExit)
@@ -364,7 +399,7 @@ def self_test() -> int:
             to = top / f"job {i}"
             to.mkdir()
             with contextlib.redirect_stdout(io.StringIO()):
-                code = remote(repo, to, revs[1], revs[0], top / "site", pause=0)
+                code = remote(repo, to, revs[1], revs[0][:12], top / "site", pause=0)
             asked = [json.loads(line) for line in (tools / "calls").read_text().splitlines()]
             check(name, (code, len(asked)) == (want, calls))
             logged = plan.split()[calls - 1] in ("pass", "fail", "empty", "partial", "wrong", "bad")
@@ -383,6 +418,13 @@ def self_test() -> int:
         os.environ["PATH"] = path
         (dest / OUT / "stale").write_text("x")
         refuses("a worker folder with old output is refused", lambda: run(dest, revs[0], []), SystemExit)
+        said = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(said):
+                run(top / "absent", revs[0][:12], [])
+        except SystemExit as stop:
+            said.write(str(stop))
+        check("a shortened base is refused before anything else", "full commit ID" in said.getvalue())
 
     good = f"# c\nfrankensim_rev\t{'a' * 40}\nclone\tasupersync\tb3:0\t{'b' * 40}\twhy\npack\tp\tb3:1\tparity\n"
     check("the pins are read by name", pins(good) == {"frankensim": "a" * 40, "asupersync": "b" * 40})
