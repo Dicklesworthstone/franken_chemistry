@@ -908,7 +908,18 @@ spinodal, `require_downhill_transport` refuses
 `FCHEM-RUNG-SPINODAL-UNREGULARIZED`. At a critical point or on the binodal the
 distance touches zero, no proof exists, and the search refuses.
 
-`phase_tpd` checks these against the closed-form binodal of a symmetric binary,
+`migration::coexistence::coexisting_phases` encloses the two phases that a binary
+feed forms, and the part of the volume in each. The compositions that split are
+one open interval, because the curvature of the mixing energy is convex in the
+composition. So a composition proved stable and one proved to split enclose each
+end of it. The bounds are about one part in 16,000 wide for exact inputs and
+cover every blend in a declared range. A phase with less than `2^-60` of a
+component has the lower bound zero. The trial composition of a split is not one
+of these phases. For three components the phases are not calculated.
+`coexistence` checks the bounds, the shares and the balance of the feed against
+common tangents solved in 60 digits outside this repository's code.
+
+`phase_tpd` checks the verdicts against the closed-form binodal of a symmetric binary,
 the exact first-order threshold `4 ln 2` of a symmetric ternary, and 50-digit
 values of the defining expression. Every result is `Estimated` and unadmitted:
 Flory-Huggins and the supplied interactions may not describe a real blend.

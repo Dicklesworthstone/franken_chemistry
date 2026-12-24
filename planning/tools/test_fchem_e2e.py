@@ -74,6 +74,8 @@ class Driver(unittest.TestCase):
                              "annex/fchem-cli/examples/inputs/slabstock/weighed.toml", "--check-command"],
             "summary": ["catalog", "query"],
             "cooler": "decide touch contact 23.5 88 --errors 0.1 1".split(),
+            "blend": ["meso", "phase-stability", "--segments", "1000", "4", "--chi", "0.3", "--feed", "0.6", "0.4",
+                      "--source", "made-up polymer and plasticizer"],
             "film": ["migrate", "film", "--ledger", "annex/fchem-durability/examples/inputs/hydrolysis.ledger",
                      "--transport", "annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport"],
         })
@@ -81,7 +83,7 @@ class Driver(unittest.TestCase):
         annex = ("replay structure-inspect glycerol amine epoxy slab-recipe slab-weighed "
                  "screen-melting summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge decide-touch-joint compare-index "
-                 "durability-screen compare-sol tack-trace tack-panel film score")
+                 "durability-screen compare-sol tack-trace tack-panel blend film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)
@@ -149,7 +151,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 27, 6))
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 28, 6))
         self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod

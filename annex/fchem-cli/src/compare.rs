@@ -768,6 +768,11 @@ fn arguments(quantity: Quantity, args: &[String]) -> Result<Arguments, Refused> 
                     range: stated_range(flag, range, "Give the range the scan supports, as LO,HI. Write the same number twice only if it is exact by definition.")?,
                 });
             }
+            _ if !flag.starts_with("--") => {
+                return Err(wrong(format!(
+                    "{flag:?} is one word too many: compare takes two recipe files, then options"
+                )));
+            }
             _ => return Err(wrong(format!("unknown option {flag}"))),
         }
     }

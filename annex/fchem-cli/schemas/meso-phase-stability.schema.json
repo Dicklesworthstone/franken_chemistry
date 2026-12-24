@@ -40,13 +40,31 @@
        "transient_refusal", "boxes_checked"
       ],
       "properties": {
-       "schema": {"const": "fchem.phase-stability.v1"},
+       "schema": {"const": "fchem.phase-stability.v2"},
        "model": {"type": "string"},
        "parameter_source": {"type": "string"},
        "colour": {"type": "string"},
        "admitted": {"type": "boolean"},
        "verdict": {"type": "string"},
-       "lower_phase": {"type": "array", "items": {"type": "string"}},
+       "phases": {
+        "description": "The two phases that a feed of two components forms, each with proved bounds: the volume fraction of both components in it and its part of the whole volume.",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["component_1", "component_2", "share_of_volume"],
+         "properties": {
+          "component_1": {"type": "object", "required": ["lo", "hi"], "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}}},
+          "component_2": {"type": "object", "required": ["lo", "hi"], "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}}},
+          "share_of_volume": {"type": "object", "required": ["lo", "hi"], "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}}}
+         }
+        }
+       },
+       "note": {"type": "string"},
+       "trial_composition": {
+        "description": "A composition below the tangent plane of the feed. It proves the split and is not a phase that forms.",
+        "type": "array",
+        "items": {"type": "string"}
+       },
        "tangent_plane_distance": {"type": "array", "items": {"type": "number"}},
        "local_curvature": {"type": "string"},
        "transient_refusal": {"type": ["string", "null"]},

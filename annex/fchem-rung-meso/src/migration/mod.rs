@@ -5,6 +5,7 @@
 //! No result here is an extractables measurement, a tack verdict or an admission.
 
 pub mod accumulation;
+pub mod coexistence;
 mod diffusion;
 pub mod inventory;
 mod kinematics;

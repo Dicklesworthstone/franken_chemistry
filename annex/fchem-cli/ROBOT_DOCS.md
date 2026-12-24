@@ -1140,7 +1140,7 @@ The JSON output (--format json) has more detail, also on: model_status, evidence
 
 ## `fchem meso phase-stability`
 
-Whether a blend stays one phase (Flory-Huggins).
+Whether a blend stays one phase, or which phases two components form (Flory-Huggins).
 
 ```text
 fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]
@@ -1150,7 +1150,7 @@ fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --fee
 - **Regime:** the applicability ranges the inputs declare; the command refuses outside them
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
 - **Reads:** its arguments only
-- **Payload:** `schema`, `model`, `parameter_source`, `colour`, `admitted`, `verdict`, `lower_phase` (sometimes), `tangent_plane_distance` (sometimes), `local_curvature`, `transient_refusal`, `boxes_checked`
+- **Payload:** `schema`, `model`, `parameter_source`, `colour`, `admitted`, `verdict`, `phases` (sometimes), `note` (sometimes), `trial_composition` (sometimes), `tangent_plane_distance` (sometimes), `local_curvature`, `transient_refusal`, `boxes_checked`
 - **Refuses with:** `FCHEM-CLM-BOUND-UNPROVEN`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
@@ -1169,11 +1169,16 @@ model                   flory-huggins
 parameter_source        synthetic symmetric blend
 admitted                no
 verdict                 splits
-lower_phase             ≈0.25, ≈0.75
+trial_composition       ≈0.25, ≈0.75
 tangent_plane_distance  ≈-0.00181688, ≈-0.00181688
 local_curvature         spinodal
 transient_refusal       FCHEM-RUNG-SPINODAL-UNREGULARIZED
 boxes_checked           2
+
+phases
+  component_1                 component_2                 share_of_volume
+  ≈0.00718784 to ≈0.00718808  ≈0.992812                   ≈0.5
+  ≈0.992812                   ≈0.00718784 to ≈0.00718808  ≈0.5
 ```
 
 ## `fchem migrate ledger`

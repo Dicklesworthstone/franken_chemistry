@@ -1603,6 +1603,67 @@ fn a_number_that_cannot_be_read_is_named() {
     assert_valid(&runs);
 }
 
+/// Both used to get advice that did not fit: how to write a number, and the name of a file as an unknown option.
+#[test]
+fn a_backward_range_and_a_third_recipe_are_named() {
+    let foam = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+    let coat = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    let mut runs = Vec::new();
+    for (line, range, option, right) in [
+        (
+            format!("compare latent {foam} {foam} --core-heat mpcm=245,215"),
+            "mpcm=245,215",
+            "--core-heat",
+            "mpcm=215,245",
+        ),
+        (
+            format!("compare sol {coat} {coat} --conversion 0.95,0.9"),
+            "0.95,0.9",
+            "--conversion",
+            "0.9,0.95",
+        ),
+        (
+            "meso phase-stability --segments 1 1 --chi 0.5..0.3 --feed 1/2 1/2 --source x"
+                .to_owned(),
+            "0.5..0.3",
+            "--chi",
+            "0.3..0.5",
+        ),
+    ] {
+        let ran = fchem(&line.split(' ').collect::<Vec<_>>());
+        let code = "FCHEM-IO-SCHEMA-INVALID";
+        assert_eq!((ran.exit, &ran.code()[..]), (1, code), "{}", ran.context());
+        let refusal = ran.envelope();
+        assert_eq!(
+            refusal.at("refusal.what").and_then(Value::as_str),
+            Some(&format!("the range {range:?} after {option} has its lower end last")[..]),
+            "{}",
+            ran.context()
+        );
+        let fix = refusal.at("refusal.fix").and_then(Value::as_str);
+        let start = format!("Write the lower end first: {right}.");
+        assert!(
+            fix.is_some_and(|fix| fix.starts_with(&start)),
+            "{}",
+            ran.context()
+        );
+        runs.push(ran);
+    }
+    let ran = fchem(&["compare", "index", foam, foam, coat]);
+    assert_eq!(ran.exit, 1, "{}", ran.context());
+    assert_eq!(
+        ran.envelope().at("refusal.what").and_then(Value::as_str),
+        Some(
+            &format!("{coat:?} is one word too many: compare takes two recipe files, then options")
+                [..]
+        ),
+        "{}",
+        ran.context()
+    );
+    runs.push(ran);
+    assert_valid(&runs);
+}
+
 #[test]
 fn a_mistyped_command_line_is_a_usage_error_for_every_verb() {
     let usage = "FCHEM-IO-SCHEMA-INVALID";

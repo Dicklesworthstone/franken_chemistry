@@ -705,7 +705,7 @@ pub const VERBS: &[Verb] = &[
     Verb {
         path: &["meso", "phase-stability"],
         usage: "fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]",
-        summary: "Whether a blend stays one phase (Flory-Huggins)",
+        summary: "Whether a blend stays one phase, or which phases two components form (Flory-Huggins)",
         example: &[
             "--segments", "100", "100", "--chi", "0.05", "--feed", "1/2", "1/2",
             "--source", "synthetic symmetric blend",

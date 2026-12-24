@@ -463,8 +463,9 @@ These print with `"proposed": true`:
   can hide another.
 - `tests/golden.rs` compares each verb's documented example, and its refusal of an unknown option, with the text in
   `tests/golden/`. Those answers were recorded before FW-76.01 moved the commands from example files into libraries.
-  Three were recorded again, after corrections that changed them: both `decide touch` verbs and `screen melting`. Those
-  of `score`, a newer verb, were recorded from its first tested build. The move changed one answer that no golden file
+  Four were recorded again, after corrections that changed them: both `decide touch` verbs, `screen melting` and
+  `meso phase-stability`, which used to print a trial composition as if it were a phase. Those of `score`, a newer verb,
+  were recorded from its first tested build. The move changed one answer that no golden file
   covers: `meso phase-stability` now refuses a stray word before its first option, which it used to ignore.
   `journey run` is left out because its receipt holds times. A number changed in its last digit, a renamed refusal code
   and a digest of another answer must each fail and name the verb.

@@ -251,6 +251,20 @@ the result lists the visits that leave it open.
 
 The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
 
+### Does a blend stay one phase?
+
+A plasticizer that the polymer cannot hold separates, and the surface can turn sticky. Give the relative chain lengths, the
+interaction parameter χ per segment and the mixture by volume:
+
+```bash
+fchem meso phase-stability --segments 1000 4 --chi 0.3 --feed 0.6 0.4 --source 'made-up polymer and plasticizer'
+```
+
+This blend splits. The polymer keeps 22.4% plasticizer, and 22.6% of the volume separates as almost pure plasticizer. With a
+range such as `--chi 0.25..0.35` the bounds cover every value in it. They hold for the declared Flory-Huggins energy, not for
+a real blend, so the result is `Estimated`. The model has no crosslinks. A network holds less plasticizer than the same
+polymer without them.
+
 ### What is left in a film after washing and drying?
 
 Small molecules move out of a coating into whatever touches it. Here a film soaks for an hour, half of the liquid is replaced
@@ -364,7 +378,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Chemical, trapped-entanglement and temporary plateau members | `network` with optional entanglement flags | Explicit linear-precursor contour fractions, sourced precursor plateau and junction constraint factor, matching dry-volume and thermal/frequency reference |
 | Random-bond scission and reverse gel | `j0_network -- --scission LOW HIGH`, `network` | Independent cleavage of initially formed A–B bonds; no hydrolysis kinetics inferred |
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
-| Whether a mixture stays one phase | `phase_stability`, `migration::phase_tpd` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN` |
+| Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature subset with instantaneous or sourced finite linear growth; separate nucleation/growth states, retained cohorts across bath changes, sourced exotherm and sensible capacity, finite bath conductance and numerical energy audit |
