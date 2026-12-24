@@ -1,0 +1,10 @@
+# A freeze on the declared inputs of every gate (registries/gate_inputs.toml) for the M0 gate refresh, BD-063.11.
+# Before you commit or push, run `python3 -I docs/delivery/FW-75/void_check.py`. Exit 3 means that your change would
+# void a gate whose receipt is being refreshed: ask the owner below on BD-063.11 first. Commits that change no gate
+# input, such as most of annex/, docs/, planning/ and web/, may go on.
+# The owner ends the freeze when the receipts are imported and committed.
+freeze = true
+owner = "SilentBasin"
+rev = "3b37e149b75a848da88ea7312c26c4a181067b00"
+since = 2026-12-24T04:20:00Z
+# Agreed exception: the refusals for fc-bd-001-ftm27, -caadp, -aphdf, -5i6xu, -jccl2 and -p3fdx, landed by the owner.
