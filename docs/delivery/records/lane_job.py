@@ -38,6 +38,8 @@ REMOTE = "https://github.com/Dicklesworthstone/"
 # The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
 HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
 STARTED = "lane_job: started on the worker"
+# Build slots to reserve, and as many compile jobs and checks at once. The shared queue starts one-slot jobs much sooner.
+JOBS = os.environ.get("FCHEM_LANE_JOBS", "2")
 REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
@@ -137,7 +139,7 @@ def run(root: pathlib.Path, base: str, more: list[str]) -> int:
     if (root / SITE).exists():
         web_inputs(root)
     env = clean_env(GIT_DIR=HISTORY, GIT_WORK_TREE=".", GIT_OPTIONAL_LOCKS="0", FCHEM_GIT_REV=rev, FCHEM_MERGE_BASE=base)
-    lane = ["cargo", "run", "-j", "2", "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", "2"]
+    lane = ["cargo", "run", "-j", JOBS, "--locked", "-p", "xtask", "--", "ci", "--lane", "merge", "--jobs", JOBS]
     # rch leaves some tracked files behind, so compare with the state before the lane, not with the commit alone.
     before = changes(root, env)
     code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
@@ -210,8 +212,8 @@ def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pa
     back.mkdir()
     job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
-           "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
-    env = clean_env(RCH_BUILD_SLOTS="2", RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
+           f"FCHEM_LANE_JOBS={JOBS}", "timeout", "-k", "30", "3540", "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
+    env = clean_env(RCH_BUILD_SLOTS=JOBS, RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
                     RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="10800")
     until = time.monotonic() + patience
     while True:
@@ -249,7 +251,7 @@ if sys.argv[1] == "jobs":
 answers = (top / "plan").read_text().split()
 (top / "plan").write_text(" ".join(answers[1:]))
 with open(top / "calls", "a") as f:
-    print(json.dumps([os.getcwd(), sys.argv[1:]]), file=f)
+    print(json.dumps([os.getcwd(), [*sys.argv[1:], "slots=" + os.environ["RCH_BUILD_SLOTS"]]]), file=f)
 answer = answers[0]
 to = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1])
 if not to.is_dir() or pathlib.Path.cwd().is_relative_to(to.resolve()):
@@ -371,6 +373,8 @@ def self_test() -> int:
             check("  and its history stays read-only", not ((tree / HISTORY).stat().st_mode & 0o222))
             check("  from the candidate's export", {pathlib.Path(where).resolve() for where, _ in asked} == {tree.resolve()}
                   and (tree / "a.txt").read_text() == "two\n" and all(revs[0] in words for _, words in asked))
+            check("  and it reserves the slots it uses",
+                  all({f"FCHEM_LANE_JOBS={JOBS}", f"slots={JOBS}"} <= set(words) for _, words in asked))
         for folder in ("returned", "ledger"):
             stale = top / f"old {folder}"
             (stale / folder).mkdir(parents=True)
@@ -389,6 +393,8 @@ def self_test() -> int:
 
 
 def main() -> int:
+    if not re.fullmatch(r"[1-8]", JOBS):
+        raise SystemExit(f"FCHEM_LANE_JOBS is {JOBS!r}, not 1 to 8")
     if sys.argv[1:] == ["--test"]:
         return self_test()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

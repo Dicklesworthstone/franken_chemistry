@@ -82,6 +82,9 @@ candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. N
 - **Time.** The lane has 3,600 s. On 2026-12-19 `journeys` and the five chemistry checks together were stopped at that
   limit, and nothing came back. At 1b94d7b, builds included, the 32 static checks took 505 s, check-color,
   check-substrate and check-ratchet 453 s, the five chemistry checks 76 s and the journeys 555 s.
+- **Slots.** The shared queue starts one-slot jobs much sooner: on 24 December two-slot jobs had waited up to 9.7 hours. For
+  one slot set `RCH_BUILD_SLOTS=1` here and put `env FCHEM_LANE_JOBS=1` before `python3` in the job's command. `remote`
+  sets both from `FCHEM_LANE_JOBS`. Whether the whole lane fits its time limit on one slot is not measured yet.
 - **The site.** `web-gates` needs the rendered site described below, built from the candidate. `run` installs the
   packages `web/bun.lock` pins and takes the engine from that site. Build the site where `web/media/share/` holds every
   page's card. Those 212 images are not in Git (FW-79.03), and a site built without them fails the wording review.
