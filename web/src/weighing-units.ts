@@ -2,9 +2,9 @@
 import { cmp, quantity, type Quantity } from "./batch-math";
 import { outward } from "./figures/shared";
 
-type Extraction = { sample_mass: Quantity; correction_gain: Quantity };
+type Extraction = { sample_mass: Quantity; correction_gain: Quantity; full: Quantity };
 type Latent = {
-  dsc: { extraction?: Extraction };
+  dsc: { enthalpy: Quantity; extraction?: Extraction };
   rest_repeat?: { specimen_temperature: Quantity; extraction: Extraction };
 };
 
@@ -19,6 +19,13 @@ function factor(name: string, q: Quantity) {
   if (cmp(lo, [1n, 2n]) < 0n || cmp(hi, [2n, 1n]) > 0n)
     return `${name} (${reading(q)}) must be a multiplier from 0.5 to 2 in this calculator. ` +
       "Enter 100% as 1 and 99% to 101% as 0.99 to 1.01.";
+}
+
+function enthalpy(name: string, q: Quantity) {
+  const [, hi] = quantity(q, "J/g-core");
+  if (cmp(hi, [3000n, 1n]) > 0n)
+    return `${name} enthalpy (${reading(q)} J/g-core) exceeds this calculator’s maximum of 3000 J/g-core. ` +
+      "Check the units: enter 200000 J/kg as 200 J/g-core, sample mass in mg, and trace power in mW.";
 }
 
 function trace(name: string, data: Extraction) {
@@ -41,6 +48,8 @@ export function weighingUnitProblem(report: Record<string, unknown>): string | u
     const problem = trace("Reference DSC", latent.dsc.extraction);
     if (problem) return problem;
   }
+  const refHeat = enthalpy("Reference DSC", latent.dsc.enthalpy);
+  if (refHeat) return refHeat;
   const repeat = latent.rest_repeat;
   if (!repeat) return;
   const temp = repeat.specimen_temperature;
@@ -48,5 +57,5 @@ export function weighingUnitProblem(report: Record<string, unknown>): string | u
   if (cmp(lo, [100n, 1n]) < 0n)
     return `Rest temperature_k (${reading(temp)} K) is below this calculator’s minimum of 100 K. ` +
       "Enter 20 °C as 293.15 K.";
-  return trace("Repeat DSC", repeat.extraction);
+  return trace("Repeat DSC", repeat.extraction) ?? enthalpy("Repeat DSC", repeat.extraction.full);
 }

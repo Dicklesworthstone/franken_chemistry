@@ -21,7 +21,7 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
   recipe FILE                      Check a recipe TOML document (nco_pct ≥ 1%, density ≤ 25 g/cm³, temps ≥ 100 K)
   weighing-form RECIPE [--pu]      Start a new weighing. Read the blank TOML from .toml
   weighed RECIPE RECORD [FLAGS]    Check the recorded feed against a recipe
-                                   Scale and gain 0.5 to 2, scan mass ≥ 0.01 mg, rest ≥ 100 K
+                                   Scale and gain 0.5 to 2, scan mass ≥ 0.01 mg, enthalpy ≤ 3000 J/g-core, rest ≥ 100 K
   heat-duty RECIPE RECORD AREA_M2 DEPTH_MM CP K R RISE_K W_M2 SECONDS [--check REPORT]
                                    Insulated pad. CP ≥ 50 J/(kg·K), K in W/(m·K), R in m²K/W
   index-window RECIPE LOW HIGH STEP_G ERROR_G [RECORD]

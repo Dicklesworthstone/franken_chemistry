@@ -43,6 +43,23 @@ test("offline weighing refuses wrong units before a pad or coating answer can be
         expect(await at("#copy").isVisible()).toBe(true);
         if (!tool.index) expect(JSON.parse((await at("#duty-raw").textContent())!).verdict).toBe("Excluded");
       }
+      if (!tool.index) {
+        const directJkg = original
+          .replace(/\[article\.latent\.dsc\.trace\][\s\S]*/, "")
+          .replace('scan_rate_k_per_min = "5"', 'scan_rate_k_per_min = "5"\nenthalpy = "200000"');
+        await record.fill(directJkg);
+        await at("#run").click();
+        expect(await at("#copy").isVisible()).toBe(false);
+        const error = await at(".refusal").innerText();
+        for (const piece of ["FCHEM-RUNG-OUT-OF-DOMAIN", "enthalpy", "200000 J/kg"]) expect(error).toContain(piece);
+        expect(await at("#save-check").isVisible()).toBe(false);
+        expect(await at("#duty-save").isDisabled()).toBe(true);
+        expect(await at("#duty-raw").textContent()).toBe("");
+        await record.fill(original);
+        await at("#run").click();
+        expect(await at("#copy").isVisible()).toBe(true);
+        expect(JSON.parse((await at("#duty-raw").textContent())!).verdict).toBe("Excluded");
+      }
       await page.context().setOffline(false);
     }
   });

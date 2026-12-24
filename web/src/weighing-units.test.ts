@@ -5,6 +5,7 @@ import { weighingText } from "./batch-input";
 import { reviewedEngine } from "./calculate";
 import { enginePins } from "./engine-pin";
 import { wrap, type Answer } from "./figures/engine";
+import { exampleDuty, heatDuty } from "./heat-duty";
 import { indexWindow } from "./index-window";
 import { padWeighing } from "./pad-weighing";
 
@@ -48,10 +49,17 @@ for (const [field, source, value, printed, convention] of [
 }
 
 test("weighing units check both endpoints and retain the original exact reports at the limits", () => {
+  // At 0.01 mg sample mass, scale the trace power by 1/100 so specific enthalpy stays physically valid (180 J/g-core).
+  const microMass = record
+    .replaceAll(mass, 'sample_mass_mg = "1/100"')
+    .replace('[["0","1","1"], ["10","16","2"], ["20","7","3"]]', '[["0","0.01","0.01"], ["10","0.16","0.02"], ["20","0.07","0.03"]]')
+    .replace('[["0","1","1"], ["10","9","2"], ["20","5","3"]]', '[["0","0.01","0.01"], ["10","0.09","0.02"], ["20","0.05","0.03"]]');
+  const directBase = record.replace(/\[article\.latent\.dsc\.trace\][\s\S]*/, "");
+  const direct3000 = directBase.replace('scan_rate_k_per_min = "5"', 'scan_rate_k_per_min = "5"\nenthalpy = ["180", "3000"]');
   for (const doc of [
     record, record.split("[article]")[0]!, record.replace('scale = "1"', 'scale = ["1/2", "2"]'),
     record.replaceAll(gain, 'correction_gain = ["0.5", "2"]'),
-    record.replaceAll(mass, 'sample_mass_mg = "1/100"'), record.replace(rest, 'temperature_k = "100"'),
+    microMass, direct3000, record.replace(rest, 'temperature_k = "100"'),
     record + '\n# scale = "100"\n# sample_mass_mg = "0.001"\n',
   ]) {
     const request = weighingText(recipe, doc);
@@ -77,6 +85,35 @@ test("weighing units check both endpoints and retain the original exact reports 
   const unmatched = weighingText(recipe, record.replace(gain, 'correction_gain = "100"'));
   expect(raw.weighed(unmatched).status).toBe(2);
   expect(engine.weighed(unmatched)).toEqual(raw.weighed(unmatched));
+});
+
+test("weighing units refuse J/kg, uW, and g-in-mg DSC enthalpies above 3000 J/g-core (fc-bd-001-bz0dj)", () => {
+  const directBase = record.replace(/\[article\.latent\.dsc\.trace\][\s\S]*/, "");
+  const directJkg = directBase.replace('scan_rate_k_per_min = "5"', 'scan_rate_k_per_min = "5"\nenthalpy = "200000"');
+  const directOver = directBase.replace('scan_rate_k_per_min = "5"', 'scan_rate_k_per_min = "5"\nenthalpy = ["180", "3000.000001"]');
+  const gAsMg20 = record.replaceAll(mass, 'sample_mass_mg = "0.02"');
+  const refMicroWatt = record.replace(
+    '[["0","1","1"], ["10","16","2"], ["20","7","3"]]',
+    '[["0","1000","1000"], ["10","16000","2000"], ["20","7000","3000"]]',
+  );
+  const repeatMicroWatt = record.replace(
+    '[["0","1","1"], ["10","9","2"], ["20","5","3"]]',
+    '[["0","1000","1000"], ["10","9000","2000"], ["20","5000","3000"]]',
+  );
+
+  for (const [doc, scanLabel, value] of [
+    [directJkg, "Reference DSC enthalpy", "200000"],
+    [directOver, "Reference DSC enthalpy", "3000.000001"],
+    [gAsMg20, "Reference DSC enthalpy", "9090"],
+    [refMicroWatt, "Reference DSC enthalpy", "181800"],
+    [repeatMicroWatt, "Repeat DSC enthalpy", "90900"],
+  ] as const) {
+    const request = weighingText(recipe, doc);
+    expect(raw.weighed(request).status).toBe(0);
+    refuse(engine.weighed(request), scanLabel, value, "200000 J/kg");
+    refuse(engine.weighed(request + "--check-command"), scanLabel, value, "200000 J/kg");
+    refuse(heatDuty(engine.weighed(request), engine.recipe(recipe), exampleDuty), scanLabel, value, "200000 J/kg");
+  }
 });
 
 test("weighing units block a percentage calibration even without a finished article", () => {

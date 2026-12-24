@@ -127,8 +127,9 @@ ${metadata}
     ${index ? windowMethod : `<p>Each trace is a series of time in seconds, indicated power and baseline power in mW.
       The signed area uses linear segments. The window correction and omitted heat use the record's assumptions.
       The two melting cycles must share a core, mass, gain and scan rate. The second cycle must come later.</p>
-    <p>This calculator takes scan sample masses from 0.01 mg upward, gain factors from 0.5 to 2
-      and rest temperatures from 100 K upward. Enter 0.001 g as 1 mg and 20 °C as 293.15 K.</p>
+    <p>This calculator takes scan sample masses from 0.01 mg upward, gain factors from 0.5 to 2,
+      core enthalpies up to 3000 J/g-core and rest temperatures from 100 K upward.
+      Enter 0.001 g as 1 mg, 200000 J/kg as 200 J/g-core and 20 °C as 293.15 K.</p>
     <p>The shipped example uses a 5 s return time. The last excess powers of 4 and 2 mW contribute
       20 and 10 mJ beyond the recorded windows. The stronger example changes only the second acquisition and
       its label. The mismatch changes the second rate to 10 K/min.</p>

@@ -85,6 +85,7 @@ records in these tools. They do not establish that a calibration or measurement 
 | Recipe `density_temperature_k` and route temperatures | At least 100 K | Enter 25 °C as `298.15` and 80 °C as `353.15`. |
 | Balance `scale` and scan `correction_gain` | Multipliers from 0.5 through 2 | Enter 100% as `1` and 99% to 101% as `["0.99", "1.01"]` in TOML. |
 | Scan `sample_mass_mg` | At least 0.01 mg | Enter 0.001 g as `1`. |
+| Scan `enthalpy` (direct or integrated) | Up to 3000 J/g-core | Enter 200000 J/kg as `200`; keep trace power in mW and sample mass in mg. |
 | Specimen `temperature_k` during the rest | At least 100 K | Enter 20 °C as `293.15`. |
 
 If a value falls outside these limits, check the original record. The calculator refuses the request
