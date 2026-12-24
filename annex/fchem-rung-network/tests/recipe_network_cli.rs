@@ -171,18 +171,34 @@ fn nominal_selection_matches_manual_counts_and_rejects_conflicting_sources() {
     refused(&prepend(&["--select-nominals"], conflict), "conflict");
 }
 
-/// The grammar of a recipe file asks for K, so `23 K` for 23 °C is one keystroke away.
+/// The grammar of a recipe file asks for K, so `23 K` for 23 °C is one keystroke away. The recipe reader refuses a step
+/// below 100 K, and this command one below 150 K.
 #[test]
 fn a_recipe_file_with_a_step_in_celsius_is_refused() {
-    for (name, step, celsius, typed, shown) in [
-        ("flash", "296 K\"", "23 K\"", "23", "23 °C is 296.15 K"),
-        ("cure", "353 K\"", "80 K\"", "80", "80 °C is 353.15 K"),
+    let reader = |kelvin| format!("setpoint of {kelvin} K is below the 100 K limit");
+    let at_120 = "the step cure is at 120 K".to_owned();
+    for (name, step, celsius, reason, shown) in [
+        (
+            "flash",
+            "296 K\"",
+            "23 K\"",
+            reader(23),
+            "23 °C is 296.15 K",
+        ),
+        ("cure", "353 K\"", "80 K\"", reader(80), "80 °C is 353.15 K"),
         (
             "condition",
             "296 K 0.5",
             "23 K 0.5",
-            "23",
+            reader(23),
             "23 °C is 296.15 K",
+        ),
+        (
+            "warm-cure",
+            "353 K\"",
+            "120 K\"",
+            at_120,
+            "120 °C is 393.15 K",
         ),
     ] {
         assert_eq!(COATING.matches(step).count(), 1, "{step}");
@@ -191,7 +207,7 @@ fn a_recipe_file_with_a_step_in_celsius_is_refused() {
         let mut args = command();
         let file = args.iter().position(|v| v == "--recipe").unwrap() + 1;
         args[file] = path.to_str().unwrap().into();
-        let output = refused(&args, &format!("the step {name} is at {typed} K"));
+        let output = refused(&args, &reason);
         assert!(output.contains(shown), "{output}");
     }
 }
