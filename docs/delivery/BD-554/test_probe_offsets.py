@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 import unittest
+from fractions import Fraction
 from itertools import product
 from pathlib import Path
 
@@ -130,6 +131,55 @@ class Offsets(unittest.TestCase):
 
             best = min((m for m in range(16) if separated(m) == separated(15)), key=int.bit_count)
             self.assertEqual(chosen(plan), [k for j, k in enumerate(keys) if best & (1 << j)])
+
+    def test_centre_plan_preserves_opponents_and_both_grids(self):
+        # Two times on one probe, in millikelvin. The same temperatures can
+        # belong to a different case on the other grid, even one of opposite sign.
+        keys = (first, second)
+        fine = [(0, 0), (9, -9), (22, 9), (8, 10)]
+        coarse = [fine[j] for j in (2, 1, 3, 0)]
+        traces = (coarse, fine)
+        columns = [{k: [(300 + row[t]/1000, 300) for row in grid] for t, k in enumerate(keys)}
+                   for grid in traces]
+        for gains in (([1, 0, -1, 1], [1, -1, -1, 1]), ([0, 0, 1, 1], [1, 0, 1, 1])):
+            wins = {i for i, pair in enumerate(zip(*gains)) if max(pair) > 0}
+            losses = {i for i, pair in enumerate(zip(*gains)) if min(pair) <= 0}
+            for bound in (0, 8, 10):
+                def fits(a, b, copies, mask):
+                    # A fixed fine observation has no measurement error. Two
+                    # moving histories instead use the difference of two offsets.
+                    lo, hi = -copies*bound, copies*bound
+                    noise = copies*(10-bound)
+                    for t in range(2):
+                        if mask & (1 << t):
+                            lo, hi = max(lo, a[t]-b[t]-noise), min(hi, a[t]-b[t]+noise)
+                    return lo <= hi
+
+                def decisions(mask):
+                    pairs = {(i, j) for i, j in product(wins, losses)
+                             if any(fits(a[i], b[j], 2, mask) for a, b in product(traces, repeat=2))}
+                    signs = []
+                    for reading in fine:
+                        keep = {j for j in range(len(fine))
+                                if any(fits(reading, grid[j], 1, mask) for grid in traces)}
+                        signs.append((bool(keep & wins), bool(keep & losses)))
+                    return pairs, signs
+
+                full = decisions(3)
+                best = min((m for m in range(4) if decisions(m) == full), key=int.bit_count)
+                out = compare(list(zip(gains, columns)), .01, bound/1000, centres=True)
+                self.assertEqual(chosen(out["schedule"]), [k for t, k in enumerate(keys) if best & (1 << t)])
+
+        # Even an already ambiguous case needs a fit on the coarse grid.
+        with self.assertRaisesRegex(ValueError, "fit on each grid"):
+            compare([([1], {first: [(301, 300)]}), ([0], {first: [(300, 300)]})], .01, .008, centres=True)
+
+    def test_sensor_units_are_exact_for_mixed_decimal_scales(self):
+        values = (300, 300.00000000000006, 3e-7, 2.9e15, 100.125)
+        grids = [([0] * len(values), {first: [(v, 300) for v in values]})]
+        _, _, scale, units = model["_prepare"](grids, .01, .008, [sample(first, 300.00999)])
+        for value in (*values, 0, .01, .008, 300.00999):
+            self.assertEqual(Fraction(units[value], scale), Fraction(str(value)))
 
     def test_no_fit_invalid_input_and_bounded_work(self):
         g = [([1], {first: [(300, 300)]})]

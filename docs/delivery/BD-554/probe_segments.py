@@ -1,9 +1,10 @@
 """Project paired temperatures onto a continuous, piecewise-linear contact resistance model."""
-import runpy
+from copy import deepcopy
 from fractions import Fraction
 from itertools import pairwise
 from math import isfinite
 from pathlib import Path
+import runpy
 
 offsets = runpy.run_path(str(Path(__file__).with_name("probe_offsets.py")))
 check, NoFit = offsets["_require"], offsets["NoFit"]
@@ -115,12 +116,13 @@ class Segments:
         _, readings, _, units = offsets["_prepare"](self.grids, self.error, offset, samples)
         return self._spans(readings, units, offset)
 
-    def _spans(self, readings, units, offset):
+    def _spans(self, readings, units, offset, candidates=None):
         error, noise = units[self.error], units[self.error] - units[offset]
         spans = []
         for grid, (_, columns) in enumerate(self.grids):
             before = len(spans)
-            for i, j in self.pairs:
+            pairs = self.pairs if candidates is None else candidates[grid]
+            for i, j in pairs:
                 interval = feasible(columns, i, j, readings, units, error, noise)
                 if interval is not None:
                     spans.append((grid, i, j, *interval))
@@ -128,35 +130,81 @@ class Segments:
                 raise NoFit(f"no single interpolated history fits the paired readings on grid {grid}")
         return spans
 
+    def _candidates(self, columns, keys, units):
+        """Screen all fine observations against the endpoint ranges on one fitting grid."""
+        # A linear temperature stays between its endpoints. Sweep the closed
+        # bands in integer temperature units, with one bit per segment. This
+        # only rejects impossible fits. feasible() still has to find a single
+        # fraction and compatible offsets for all the readings together.
+        error = units[self.error]
+        masks = [(1 << len(self.pairs)) - 1] * len(self.faces)
+        fine = self.grids[1][1]
+        for key in keys:
+            for side in (0, 1):
+                predicted = [units[p[side]] for p in columns[key]]
+                readings = [units[p[side]] for p in fine[key]]
+                changes = dict.fromkeys(readings, 0)
+                for n, (i, j) in enumerate(self.pairs):
+                    a, b = predicted[i], predicted[j]
+                    lo, after = min(a, b) - error, max(a, b) + error + 1
+                    changes[lo] = changes.get(lo, 0) | (1 << n)
+                    changes[after] = changes.get(after, 0) | (1 << n)
+                active = 0
+                for t in sorted(changes):
+                    active ^= changes[t]
+                    changes[t] = active
+                for i, reading in enumerate(readings):
+                    masks[i] &= changes[reading]
+        return [[pair for n, pair in enumerate(self.pairs) if mask & (1 << n)] for mask in masks]
+
     def centres(self, keys, offset):
         """Replay one schedule on every fine-grid case. Scale the common inputs just once."""
         common, _, _, units = offsets["_prepare"](self.grids, self.error, offset, None)
         check(keys and len(set(keys)) == len(keys) and set(keys) <= set(common),
               "use distinct readings available on both grids")
         fine = self.grids[1][1]
+        candidates = [self._candidates(columns, keys, units) for _, columns in self.grids]
         rows = []
+        # Different physical cases can give identical paired readings. The fit
+        # depends only on those readings for this one schedule and offset.
+        seen = {}
         for index in range(len(self.faces)):
+            signature = tuple(tuple(fine[k][index]) for k in keys)
+            if signature in seen:
+                row = deepcopy(rows[seen[signature]])
+                row["index"] = index
+                rows.append(row)
+                continue
+            seen[signature] = index
             try:
-                spans = self._spans({k: fine[k][index] for k in keys}, units, offset)
+                spans = self._spans(dict(zip(keys, signature, strict=True)), units, offset,
+                                    [grid[index] for grid in candidates])
             except NoFit as exc:
                 # A sampled fit is also a segment fit at an endpoint.
                 rows.append({"index": index, "points": missing(str(exc)), "between": missing(str(exc))})
                 continue
-            # Read off the exact sampled solution from closed segment ends.
-            # Interior fits need not include any knot on a required grid.
+            # A shared end can appear in two segments on both grids. Evaluate
+            # each knot once, and both heat predictions at every interior cut.
+            # Only the individual fit needs the witness coordinates in limits().
             knots = [set(), set()]
+            cuts = []
             for grid, i, j, lo, hi in spans:
                 if lo == 0:
                     knots[grid].add(i)
+                elif lo != 1:
+                    cuts.append((i, j, lo))
                 if hi == 1:
                     knots[grid].add(j)
+                elif hi != lo:
+                    cuts.append((i, j, hi))
+            gains = [g[i] for i in knots[0] | knots[1] for g in self.gains]
             if all(knots):
-                gains = [g[i] for i in knots[0] | knots[1] for g in self.gains]
-                points = outcome(min(gains), max(gains))
+                gains = [min(gains), max(gains)]
+                points = outcome(*gains)
             else:
                 points = missing(f"no sampled fit on grid {knots.index(set())}")
-            low, high = self.limits(spans)
-            rows.append({"index": index, "points": points, "between": outcome(low[0], high[0])})
+            gains.extend(lerp(g[i], g[j], t) for i, j, t in cuts for g in self.gains)
+            rows.append({"index": index, "points": points, "between": outcome(min(gains), max(gains))})
         return rows
 
     def limits(self, spans):

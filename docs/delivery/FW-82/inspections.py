@@ -24,6 +24,10 @@ MAX_COUPONS = 16
 MAX_BYTES = 1 << 20
 
 
+class ForceSignError(ValueError):
+    """The withdrawal may have recorded tension with the wrong sign."""
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -77,7 +81,7 @@ def columns(row, n):
     return parts
 
 
-def on_trace(record, endpoint, gain):
+def on_trace(record, endpoint, gain, *, acquisition="withdrawal"):
     """Return the nominal positive-tension integral or peak. Both scale linearly here."""
     r = record.copy()
     area = number(r.pop("original_area_m2"))
@@ -107,7 +111,15 @@ def on_trace(record, endpoint, gain):
                 0 <= value <= 1 if key == "relative_humidity" else value > 0, f"invalid {key}")
         method[key] = value
     require(not r, "unknown withdrawal field")
-    measure = work if endpoint == "probe_tack_work" else max(F(0), max(force for _, force in points))
+    peak = max(force for _, force in points)
+    if peak <= 0:
+        # Compare nominal forces before applying any hypothetical shared gain.
+        # A genuine unloading can start in compression and relax towards zero.
+        drop = points[0][1] - min(force for _, force in points)
+        if drop > method["contact_pressure_pa"] * area / 10:
+            raise ForceSignError(f"{acquisition} has no positive tension and becomes more compressive "
+                                 "by over a tenth of the contact load during withdrawal.")
+    measure = work if endpoint == "probe_tack_work" else max(F(0), peak)
     return measure / area, method
 
 
@@ -147,7 +159,7 @@ def from_documents(manifest, documents, gain):
         require((r.pop("specimen"), r.pop("checkpoint"), r.pop("origin"), r.pop("probe_site"),
                  r.pop("exposure_protocol")) == (who, when, origin, site, exposure),
                 "recorded withdrawal differs from the planned acquisition")
-        value, axes = on_trace(r, endpoint, gain)
+        value, axes = on_trace(r, endpoint, gain, acquisition=f"{who} at {when} ({source})")
         require(method is None or method == axes, "different methods or calibration sources")
         method = axes
         insert(visits, (who, when), value)
@@ -343,6 +355,9 @@ def solve(panel, conditions):
             choices = [False, True] if None in sides else sorted(sides)
             visits.append(dict(specimen=who, checkpoint=name, nominal=v, missing_reason=panel["reasons"].get(key),
                                assumed=key in conditions, possibilities=["over" if x else "clear" for x in choices]))
+            if v == 0 and panel["context"]:
+                visits[-1]["limitation"] = ("No positive tension was sampled. Check the force sign and baseline "
+                                             "before interpreting this zero.")
             if len(choices) == 1:
                 continue
             clear, over = (alternatives(panel, scenarios, key, state) for state in choices)
@@ -375,6 +390,8 @@ def display(report):
         why = f"missing ({v['missing_reason']})" if v["nominal"] is None else str(v["nominal"])
         status = " or ".join(v["possibilities"])
         print(f"  {v['specimen']} · {v['checkpoint']} · {why} → {status}" + (" (assumed)" if v["assumed"] else ""))
+        if "limitation" in v:
+            print("    " + v["limitation"])
     print("\nCounts together · ever, final, both")
     for r in report["by_gain"]:
         a, b = r["low"], r["high"]
@@ -401,6 +418,12 @@ def main(argv):
     try:
         panel, assumptions, machine = parse(argv)
         result = solve(panel, assumptions)
+    except ForceSignError as exc:
+        print(json.dumps(dict(refusal="FCHEM-PROT-EXTRACT-UNDEFINED", reason=str(exc), admitted=False, grants=[],
+                              next_measurement="Check the force sign and baseline against a known pull. "
+                              "If the instrument records tension as negative, reverse the sign of every force "
+                              "sample and resubmit the trace. If uncertain, repeat the withdrawal on a fresh site.")))
+        return 2
     except (ValueError, OSError, KeyError, RecursionError) as exc:
         reason = f"required field missing: {exc}" if isinstance(exc, KeyError) else str(exc)
         print(json.dumps(dict(refusal=REFUSAL, reason=reason, admitted=False, grants=[],

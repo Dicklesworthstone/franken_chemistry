@@ -54,6 +54,63 @@ def polygon_span(readings, bound, residual):
 
 
 class SegmentTests(unittest.TestCase):
+    def test_centre_screen_keeps_closed_endpoints_and_checks_common_fraction(self):
+        # Both ends of the expanded band, a constant segment, and one step
+        # outside it. Compare against the single-request path without screening.
+        for a, b in [(300, 300), (300, 300.04), (300.04, 300)]:
+            x = {FIRST: [(a, 300), (b, 300)]}
+            for value in (299.989, 299.99, 300, 300.02, 300.05, 300.051):
+                y = {FIRST: [(value, 300)] * 2}
+                model = two_cases(x, other=([1, -2], y))
+                for offset in (0, .008, .01):
+                    row = model.centres([FIRST], offset)[0]
+                    try:
+                        spans = model.fit([reading(FIRST, value)], offset)
+                    except model.NoFit as exc:
+                        self.assertEqual(row["between"]["reason"], str(exc))
+                    else:
+                        lo, hi = model.limits(spans)
+                        self.assertEqual(row["between"], module["outcome"](lo[0], hi[0]))
+        # Each reading fits separately but the two sides need opposite ends.
+        base = {FIRST: [(300, 300), (301, 301)]}
+        fine = {FIRST: [(300, 301)] * 2}
+        model = two_cases(base, other=([1, -1], fine))
+        self.assertIn("grid 0", model.centres([FIRST], 0)[0]["between"]["reason"])
+
+    def test_identical_centres_retain_both_heats_and_independent_reports(self):
+        # The two fine cases have identical first readings but opposite gains.
+        # The base grid fits only near the middle, so no sampled solution exists.
+        base = {FIRST: [(299, 300), (301, 300)], REST: [(299, 300), (301, 300)]}
+        fine = {FIRST: [[300, 300], [300, 300]], REST: [[300, 300], [302, 300]]}
+        model = two_cases(base, gains=[-10, 10], other=([-2, 3], fine))
+        first, second = model.centres([FIRST], .008)
+        self.assertEqual((first["index"], second["index"]), (0, 1))
+        self.assertEqual(first["between"]["gain_range_J_m2"], [-10, 10])
+        self.assertIn("refusal", first["points"])
+        self.assertEqual(first["points"], second["points"])
+        self.assertEqual(first["between"], second["between"])
+        second["between"]["gain_range_J_m2"][0] = 100
+        second["points"]["reason"] = "changed"
+        self.assertEqual(first["between"]["gain_range_J_m2"][0], -10)
+        self.assertIn("grid 0", first["points"]["reason"])
+        # A later observation splits the two cases. Never reuse a previous schedule.
+        left, right = model.centres([FIRST, REST], .008)
+        self.assertNotIn("refusal", left["between"])
+        self.assertIn("refusal", right["between"])
+
+    def test_centre_bounds_keep_interior_cuts_alongside_matching_knots(self):
+        base = {FIRST: [(300, 300), (300.04, 300)]}
+        fine = {FIRST: [(300, 300), (300.02, 300)]}
+        model = two_cases(base, gains=[1, -7], other=([2, -2], fine))
+        for offset in (0, .008):
+            for i, row in enumerate(model.centres([FIRST], offset)):
+                spans = model.fit([reading(FIRST, fine[FIRST][i][0])], offset)
+                lo, hi = model.limits(spans)
+                self.assertEqual(row["between"], module["outcome"](lo[0], hi[0]))
+            row = model.centres([FIRST], offset)[0]
+            self.assertEqual(row["points"]["gain_range_J_m2"], [1, 2])
+            self.assertEqual(row["between"]["gain_range_J_m2"], [-3, 2])
+
     def test_centre_scores_keep_interior_only_fits_and_refuse_incompatible_grids(self):
         x = {FIRST: [(300, 300), (301, 300)]}
         y = {FIRST: [(300.5, 300), (303, 300)]}

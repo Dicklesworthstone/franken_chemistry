@@ -178,6 +178,71 @@ class Panel(unittest.TestCase):
         # Constant plateau between two triangular ramps.
         self.assertEqual(measure(["0,0", ".001,2", ".004,2", ".005,0"], "probe_tack_work"), 80)
 
+    def test_reversed_force_never_clears_a_visit_even_in_a_consistent_export(self):
+        inverted = TRACES[0].replace("sample=0.001,3", "sample=0.001,-3")
+        files = ["-" if p == str(INPUT/"a-wet.tack") else p for p in FILES]
+        # The old integral, the strict threshold and every count agree on
+        # this false zero. Rechecking the exported numbers alone misses it.
+        doc = exported()
+        doc["withdrawal_documents"][0] = inverted
+        a = doc["specimens"][0]
+        a["inspections"][0]["support"] = dict(lo="0", hi="0")
+        a.update(certain=False, possible=False)
+        doc.update(certain_count=0, possible_count=1, panel_fraction=dict(lo="0", hi="1/2"))
+        panel = ["--gain", "1", "2", "--panel", "-", "--json"]
+        for args, stdin in ((files, inverted), (panel, json.dumps(doc))):
+            with self.subTest(route=args[3]):
+                reply = command(*args, data=stdin)
+                self.assertEqual(reply.returncode, 2, reply.stdout[:160])
+                self.assertEqual(reply.stderr, "")
+                msg = json.loads(reply.stdout)
+                self.assertEqual(msg["refusal"], "FCHEM-PROT-EXTRACT-UNDEFINED")
+                self.assertIn("A/wet", msg["reason"])
+                self.assertIn("sign", msg["next_measurement"])
+                self.assertIs(msg["admitted"], False)
+                self.assertEqual(msg["grants"], [])
+                self.assertEqual(set(msg), {"refusal", "reason", "admitted", "grants", "next_measurement"})
+
+        # The very same support and counts are possible for an unloaded probe.
+        doc["withdrawal_documents"][0] = inverted.replace("sample=0.001,-3", "sample=0.001,0")
+        answer = command(*panel, data=json.dumps(doc))
+        self.assertEqual(answer.returncode, 0, answer.stdout)
+        result = json.loads(answer.stdout)
+        self.assertEqual(result["ranges"]["ever"], [0, 1])
+        self.assertEqual(result["visits"][0]["nominal"], "0")
+        self.assertIn("No positive tension", result["visits"][0]["limitation"])
+        self.assertFalse(any("limitation" in v for v in result["visits"][1:]))
+        self.assertNotIn("limitation", solve(DIRECT.replace("A 30", "A 0"))["visits"][0])
+        human = command(*files, data=doc["withdrawal_documents"][0])
+        self.assertEqual(human.returncode, 0, human.stdout)
+        self.assertIn("No positive tension", human.stdout)
+
+    def test_sign_screen_uses_the_start_and_nominal_contact_load(self):
+        def inspect(first, later, pressure=10000, area="1/10000", peak=False):
+            doc = PANEL.replace("probe_tack_work", "probe_tack_max_stress").replace("J/m2", "Pa") if peak else PANEL
+            wet = TRACES[0].replace("sample=0,0", f"sample=0,{first}")
+            wet = wet.replace("sample=0.001,3", f"sample=0.001,{later}")
+            wet = wet.replace("original_area_m2=1/10000", f"original_area_m2={area}")
+            wet = wet.replace("area_support_m2=0.0001,0.0001", f"area_support_m2={area},{area}")
+            traces = [s.replace("contact_pressure_pa=10000", f"contact_pressure_pa={pressure}")
+                      for s in [wet, *TRACES[1:]]]
+            return m["from_documents"](doc, traces, (F(1), F(2)))["readings"]["A"][0]
+
+        for peak in (False, True):
+            for first, later in ((0, "-0.1"), ("-0.02", "-0.12"), (-1, "-0.5"), (0, "-0.001")):
+                self.assertEqual(inspect(first, later, peak=peak), 0)
+            self.assertEqual(inspect(0, "-0.15", 20000, peak=peak), 0)
+            self.assertEqual(inspect(0, "-0.15", area="1/5000", peak=peak), 0)
+            self.assertGreater(inspect("-1", "0.001", peak=peak), 0)
+            for first, later, pressure, area in ((0, "-0.10001", 10000, "1/10000"),
+                                                 ("-0.02", "-0.12001", 10000, "1/10000"),
+                                                 (0, "-0.08", 5000, "1/10000"),
+                                                 (0, "-0.08", 10000, "1/20000"),
+                                                 (0, "-0.001", 0, "1/10000")):
+                with self.subTest(peak=peak, start=first, end=later, pressure=pressure, area=area):
+                    with self.assertRaisesRegex(ValueError, "A/wet"):
+                        inspect(first, later, pressure, area, peak)
+
     def test_mutated_export_cannot_change_support_scope_or_claims(self):
         valid = exported()
         for key, value in dict(event="terminal", failure_if="at-least", origin="declared-measurement", unit="Pa",

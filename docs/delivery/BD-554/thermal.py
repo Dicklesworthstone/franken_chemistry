@@ -10,20 +10,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
 import thermal_crystal as crystal
 from thermal_comparison import compare_estimate, melting_comparison
-import thermal_equilibrium as equilibrium
-import thermal_pressure
-import thermal_panel
-import thermal_recheck
-import thermal_activity as activity
-import thermal_flash
-import thermal_cloud
-import thermal_layers
-import thermal_surface
-import thermal_response
-import thermal_entropy
 import thermal_history as history
-import thermal_witness as witness
 import joint
+
+# Library callers and run_path notebooks use these names directly, including
+# thermal.activity and thermal.equilibrium. A one-request CLI only needs the
+# phase solvers if the requested calculation reaches them.
+if __name__ != "__main__":
+    import thermal_equilibrium as equilibrium
+    import thermal_pressure
+    import thermal_panel
+    import thermal_recheck
+    import thermal_activity as activity
+    import thermal_flash
+    import thermal_cloud
+    import thermal_layers
+    import thermal_surface
+    import thermal_response
+    import thermal_entropy
+    import thermal_witness as witness
 
 
 def scan_cycle(heating_C, cooling_C, cold_C, hot_C, guard_K, source):
@@ -251,6 +256,8 @@ def _estimate(request):
 
 def melting_request(smiles, *, liquidus_evidence=None, **options):
     """Keep phase calculations and the explicit empirical reference path disjoint."""
+    import thermal_equilibrium as equilibrium
+
     compare = "comparison" in options
     comparison = options.pop("comparison", None)
     constraint = floor = None
@@ -494,6 +501,8 @@ def compare_crystal(smiles, cards, result, partner=None):
 
 def liquid_contrast(pair, pressure_Pa, masses, ideal, group, error):
     """Require the same opposite last solids across both composition ranges."""
+    import thermal_activity as activity
+
     low, high = sorted(((ideal, "ideal"), (group, "group")))
     try:
         # Avoid proposing an experiment on solver roundoff at the ideal
@@ -522,6 +531,8 @@ def constant_phases(pair, cards, pressure_Pa):
 
 def group_mixture(result, partner, parameters, pressure_Pa, *, contrast_mass_fraction_error=None):
     """Propagate the selected pure estimates through the existing liquid stability checks."""
+    import thermal_activity as activity
+
     pair = [result["target"], result["partner"]]
     counts = {s: crystal.groups(s, exploratory=True) for s in pair}
     pure = result["pure"]
@@ -585,10 +596,31 @@ def calculate(op, args):
             model.check(set(cards) == set(args["anchors"]), "pressure anchors and library must match")
             return model.pressure(props, pair, family_cards=cards, **args)
         return history.history(props, **args)
-    supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
-                 "melting_comparison": melting_comparison,
-                 "melting_neighbors": melting_neighbors,
-                 "phase_curve": equilibrium.phase_curve,
+    direct = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting_request,
+              "melting_neighbors": melting_neighbors, "melting_comparison": melting_comparison,
+              "crystal_curve": crystal_curve, "transition_liquidus": crystal.path_forecast,
+              "transition_partition": crystal.transition_partition, "scan": scan_cycle,
+              "transport": history.diffusion, "lamella": history.lamella, "rebalance": history.rebalance,
+              "assay_window": history.assay_window, "induction": history.induction, "photos": history.read_photos,
+              "exchange_series": history.exchange_series, "exchange": history.exchange,
+              "infer_exchange": history.infer_exchange}
+    if op in direct:
+        return direct[op](**args)
+
+    import thermal_equilibrium as equilibrium
+    import thermal_pressure
+    import thermal_panel
+    import thermal_recheck
+    import thermal_activity as activity
+    import thermal_flash
+    import thermal_cloud
+    import thermal_layers
+    import thermal_surface
+    import thermal_response
+    import thermal_entropy
+    import thermal_witness as witness
+
+    supported = {"phase_curve": equilibrium.phase_curve,
                  "pressure_consistency": thermal_pressure.pressure_consistency,
                  "pressure_interval": thermal_pressure.pressure_interval,
                  "pressure_branches": thermal_pressure.pressure_branches,
@@ -655,15 +687,7 @@ def calculate(op, args):
                  "liquidus_from_gibbs": activity.liquidus_from_gibbs,
                  "group_phase_curve": activity.group_phase_curve,
                  "phase_activity": equilibrium.phase_activity,
-                 "liquidus_constraint": equilibrium.liquidus_constraint,
-                 "crystal_curve": crystal_curve,
-                 "transition_liquidus": crystal.path_forecast,
-                 "transition_partition": crystal.transition_partition,
-                 "scan": scan_cycle, "transport": history.diffusion,
-                 "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
-                 "induction": history.induction, "photos": history.read_photos,
-                 "exchange_series": history.exchange_series,
-                 "exchange": history.exchange, "infer_exchange": history.infer_exchange}
+                 "liquidus_constraint": equilibrium.liquidus_constraint}
     model.check(op in supported, "unsupported thermal operation")
     return supported[op](**args)
 

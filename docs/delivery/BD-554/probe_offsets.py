@@ -1,5 +1,5 @@
 """Temperature histories with a fixed offset for each article and channel."""
-from fractions import Fraction
+from decimal import Decimal
 from itertools import combinations, product
 from math import isfinite, lcm
 
@@ -111,6 +111,7 @@ def _plan(histories, wins, losses, keys, noise, scale):
 
 def _replay_constraints(histories, wins, losses, keys, noise):
     """Keep every decisive full-trace answer at the unperturbed finer-grid readings."""
+    wins, losses = set(wins), set(losses)
     required = set()
     for i, options in enumerate(histories):
         # Treat the finer simulation as a specified thermometer reading.
@@ -119,18 +120,26 @@ def _replay_constraints(histories, wins, losses, keys, noise):
         target = grid, trace, dict.fromkeys(bounds, (0, 0))
         opposing = losses if i in wins else wins
         fits = set()
-        separators = []
-        for j, candidates in enumerate(histories):
-            for other in candidates:
+        separators = set()
+        ambiguous = False
+        # Try the same case first. Once a grid has a fit, its same-sign
+        # histories add nothing. An opposing fit makes every subset
+        # ambiguous, but we must still find a fit on the other grid.
+        for j in (i, *range(i), *range(i + 1, len(histories))):
+            for other in histories[j]:
+                if other[0] in fits and (ambiguous or j not in opposing):
+                    continue
                 ways, _ = _constraints(target, other, keys, noise)
                 if not ways:
                     fits.add(other[0])
-                if j in opposing:
-                    separators.append(ways)
+                    if j in opposing:
+                        ambiguous = True
+                elif j in opposing:
+                    separators.add(ways)
+            if ambiguous and len(fits) == len(options):
+                break
         _require(len(fits) == len(options), "full simulation replay needs a fit on each grid")
-        # Ambiguity on the full trace persists on any subset. A sign change
-        # always makes the case its own indistinguishable opponent.
-        if all(separators):
+        if not ambiguous:
             required.update(separators)
     return required
 
@@ -166,34 +175,46 @@ def _prepare(grids, error, offset, samples):
             for pair in columns[k]:
                 _require(len(pair) == 2 and all(_number(x) and x > 0 for x in pair), "need two kelvin temperatures")
                 numbers.update(pair)
-    values = {x: Fraction(str(x)) for x in numbers}
-    scale = lcm(*(v.denominator for v in values.values()))
-    units = {x: int(v * scale) for x, v in values.items()}
+    # Decimal parses the written value exactly. Its reduced denominator
+    # divides the common scale, so the conversion needs only integers.
+    ratios = {x: Decimal(str(x)).as_integer_ratio() for x in numbers}
+    scale = lcm(*(den for _, den in ratios.values()))
+    units = {x: num * (scale // den) for x, (num, den) in ratios.items()}
     return keys, observed, scale, units
+
+
+def _fit_offsets(columns, i, observed, units, noise, bounds):
+    """Intersect one case's readings before constructing its remaining history."""
+    for key, pair in observed.items():
+        for side, reading in enumerate(pair):
+            sensor = key[1], side
+            d = units[reading] - units[columns[key][i][side]]
+            lo, hi = bounds[sensor]
+            if lo > d + noise or hi < d - noise:
+                return False
+            bounds[sensor] = max(lo, d - noise), min(hi, d + noise)
+    return True
 
 
 def _evaluate(grids, error, offset, plan, centres, keys, observed, scale, units):
     n = len(grids[0][0])
     bound, noise = units[offset], units[error] - units[offset]
+    initial = {(k[1], side): (-bound, bound) for k in keys for side in (0, 1)}
     histories = [[] for _ in range(n)]
     fits = []
     for grid, (_, columns) in enumerate(grids):
         matches = []
         for i in range(n):
+            bounds = initial.copy()
+            if not _fit_offsets(columns, i, observed, units, noise, bounds):
+                continue
             trace = {k: tuple(units[t] for t in columns[k][i]) for k in keys}
-            bounds = {(k[1], side): (-bound, bound) for k in keys for side in (0, 1)}
-            for k, pair in observed.items():
-                for side, reading in enumerate(pair):
-                    d = units[reading] - trace[k][side]
-                    lo, hi = bounds[k[1], side]
-                    bounds[k[1], side] = max(lo, d - noise), min(hi, d + noise)
-            if all(lo <= hi for lo, hi in bounds.values()):
-                histories[i].append((grid, trace, bounds))
-                row = {"case": i}
-                if observed:
-                    row["offset_K"] = {f"{channel}.{('candidate', 'uniform')[side]}": [lo / scale, hi / scale]
-                                       for (channel, side), (lo, hi) in bounds.items()}
-                matches.append(row)
+            histories[i].append((grid, trace, bounds))
+            row = {"case": i}
+            if observed:
+                row["offset_K"] = {f"{channel}.{('candidate', 'uniform')[side]}": [lo / scale, hi / scale]
+                                   for (channel, side), (lo, hi) in bounds.items()}
+            matches.append(row)
         if not matches:
             raise NoFit(f"no single history with fixed offsets fits the paired readings on grid {grid}")
         fits.append(matches)

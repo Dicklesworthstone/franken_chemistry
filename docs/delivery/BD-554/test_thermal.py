@@ -568,6 +568,19 @@ class Protocol(unittest.TestCase):
         with self.assertRaises(m.DomainError):
             scan_cycle([25,27,29], [19,22,24], 20, 40, 1, "scan")
 
+    def test_exchange_command_is_independent_of_phase_models(self):
+        # Exercise the real entry point in a fresh interpreter without access to the
+        # equilibrium solver. Compare the complete public report, including authority.
+        script = str(Path(__file__).with_name("thermal.py"))
+        request = dict(operation="exchange", inputs=dict(grams=GRAMS, hold_s=60, exchange_g_s=.96))
+        start = ("import runpy, sys; sys.modules['thermal_equilibrium'] = None; "
+                 "runpy.run_path(sys.argv.pop(1), run_name='__main__')")
+        p = subprocess.run([sys.executable, "-IB", "-Werror", "-c", start, script, "-"],
+                           input=json.dumps(request), text=True, capture_output=True, timeout=10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertFalse(p.stderr)
+        self.assertEqual(json.loads(p.stdout), estimate(request))
+
     def test_cli_failures_and_replay(self):
         def invoke(payload):
             p = subprocess.run([sys.executable, "-IB", str(Path(__file__).with_name("thermal.py")), "-"],
