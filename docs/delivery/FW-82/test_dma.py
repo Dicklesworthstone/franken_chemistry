@@ -214,6 +214,19 @@ class Isotherm(unittest.TestCase):
             reject(raw, "ANALYTICAL-CONVENTION")
         shear = analyze(TWO.replace(b"tension", b"shear"), "1", GRID)
         self.assertEqual(shear["mode"], "shear")
+        # Celsius-sized temperatures (< 100 K) are refused in CSV rows and --temperature; 100 K is allowed.
+        self.assertEqual(analyze(TWO.replace(b"298.15", b"100"), "1", GRID, temperature="100")["temperature_K"], "100")
+        for bad_t in (b"25", b"99.999999999999"):
+            with self.assertRaises(Refused) as error:
+                analyze(TWO.replace(b"298.15", bad_t), "1", GRID)
+            self.assertEqual(error.exception.code, "FCHEM-IO-ANALYTICAL-CONVENTION")
+            self.assertIn("100 K", str(error.exception))
+            self.assertIn("298.15 K", error.exception.action)
+        for bad_arg in ("25", "99.999999999999"):
+            with self.assertRaises(Refused) as error:
+                analyze(TWO, "1", GRID, temperature=bad_arg)
+            self.assertEqual(error.exception.code, "FCHEM-IO-ANALYTICAL-CONVENTION")
+            self.assertIn("100 K", str(error.exception))
 
     def test_out_of_band_unusable_times_and_permutations(self):
         for w in ("0.499999999999", "2.000000000001"):
@@ -364,12 +377,16 @@ class Isotherm(unittest.TestCase):
         self.assertEqual(rec["input_sha256"], hashlib.sha256(TWO).hexdigest())
         self.assertEqual(json.loads(run([str(TABLE), *args[1:], "--json"], 0))["target"]["satisfying_spectra"], "all")
         for argv in ([*args, "--omega", "0.6"], [*args, "--target", "0", "0"],
-                     [*args, "--temperature", "300"], ["-", "--omega", "5", "--tau", "1"],
+                     [*args, "--temperature", "300"], [*args, "--temperature", "25"],
+                     ["-", "--omega", "5", "--tau", "1"],
                      [str(HERE / "missing.csv"), *args[1:]], ["--om", "1"]):
             problem = json.loads(run([*argv, "--json"], 2))
             self.assertEqual(problem["claim_class"], "Refused")
             self.assertTrue(problem["code"].startswith("FCHEM-"))
             self.assertNotIn("target", problem)
+        c_problem = json.loads(run([*args, "--temperature", "25", "--json"], 2))
+        self.assertEqual(c_problem["code"], "FCHEM-IO-ANALYTICAL-CONVENTION")
+        self.assertIn("100 K", c_problem["reason"])
 
 
 if __name__ == "__main__":

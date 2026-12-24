@@ -26,6 +26,7 @@ HEADER = ("specimen,state,mode,temperature_K,strain_fraction,linear_limit,omega_
 LIMIT = 64 * 1024
 MAX_ROWS = 32
 MAX_MODES = 8
+MIN_TEMPERATURE_K = F(100)
 PIVOTS = 1500
 INVALID = "FCHEM-IO-ANALYTICAL-CONVENTION"
 OUTSIDE = "FCHEM-PROT-OUT-OF-BOX"
@@ -69,6 +70,9 @@ def sweep(raw):
                 f"Row {i} needs explicit specimen and state keys")
         require(mode in ("tension", "shear"), f"Row {i} needs tension or shear")
         t, strain, limit, w = (number(row[j], HEADER[j], positive=True) for j in range(3, 7))
+        require(t >= MIN_TEMPERATURE_K,
+                f"Row {i} temperature_K ({t} K) is below this tool's minimum of {MIN_TEMPERATURE_K} K",
+                INVALID, "Report the isotherm in kelvin; enter 25 °C as 298.15 K.")
         require(strain <= limit <= 1, f"Row {i} falls outside the declared linear strain range",
                 "FCHEM-PROT-STRAIN-DOMAIN", "Check the amplitude sweep and measure within the linear regime.")
         conditions = specimen, state, mode, t, strain, limit
@@ -193,13 +197,21 @@ def measurement_plan(request, times, a, b, objectives, points, budget, witness):
                       "A narrow range can still straddle a target.")
 
 
+def check_temperature(requested, recorded):
+    if requested is None:
+        return
+    q = number(requested, "temperature_K", positive=True)
+    require(q >= MIN_TEMPERATURE_K,
+            f"Requested temperature_K ({q} K) is below this tool's minimum of {MIN_TEMPERATURE_K} K",
+            INVALID, "Supply --temperature in kelvin; enter 25 °C as 298.15 K.")
+    require(q == recorded, "The requested temperature differs from the sweep", OUTSIDE,
+            "Measure a separate sweep at the requested temperature.")
+
+
 def analyze(raw, omega, tau, *, temperature=None, target=None, pivots=PIVOTS, probes=None, resolution=None):
     settings, rows = sweep(raw)
     specimen, state, mode, t, strain, limit = settings
-    if temperature is not None:
-        require(number(temperature, "temperature_K", positive=True) == t,
-                "The requested temperature differs from the sweep", OUTSIDE,
-                "Measure a separate sweep at the requested temperature.")
+    check_temperature(temperature, t)
     w = number(omega, "omega_rad_s", positive=True)
     band = (rows[0][0], rows[-1][0])
     require(band[0] <= w <= band[1], "Frequency outside the observed band",

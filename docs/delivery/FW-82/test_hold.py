@@ -247,6 +247,15 @@ class StepHold(unittest.TestCase):
             self.assertRegex(refusal["code"], "^FCHEM-")
             self.assertTrue(refusal["next_actions"])
             self.assertNotIn("holds", refusal)
+        # Celsius-sized temperatures (< 100 K) are refused in CSV rows and --temperature; 100 K is allowed.
+        self.assertEqual(analyze(X05.replace(b"298.15", b"100"), HOLD, GRID, FLOOR, temperature="100")["temperature_K"], "100")
+        for extra, data in (([], X05.replace(b"298.15", b"25")), ([], X05.replace(b"298.15", b"99.999999999999")),
+                            (["--temperature", "25"], X05), (["--temperature", "99.999999999999"], X05)):
+            refusal = json.loads(run("-", *args, *extra, "--json", data=data, status=2))
+            self.assertEqual(refusal["claim_class"], "Refused")
+            self.assertEqual(refusal["code"], "FCHEM-IO-ANALYTICAL-CONVENTION")
+            self.assertIn("100 K", refusal["reason"])
+            self.assertNotIn("holds", refusal)
 
     def test_same_gf01_sweep_and_ordered_query(self):
         order = ["2", "0.5", "0.2", "1", "10"]

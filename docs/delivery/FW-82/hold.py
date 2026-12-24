@@ -125,10 +125,7 @@ def assess(rows, time, floor, strain, costs, points):
 def analyze(raw, seconds, tau, floor, *, temperature=None, pivots=PIVOTS):
     settings, rows = dma["sweep"](raw)
     specimen, state, mode, t, strain, limit = settings
-    if temperature is not None:
-        require(number(temperature, "temperature_K", positive=True) == t,
-                "The requested temperature differs from the sweep", dma["OUTSIDE"],
-                "Measure a separate sweep at the requested temperature.")
+    dma["check_temperature"](temperature, t)
     require(1 <= len(seconds) <= MAX_HOLDS, f"Request one to {MAX_HOLDS} hold durations in seconds")
     require(1 <= len(tau) <= MAX_MODES, f"Supply one to {MAX_MODES} witness times in seconds")
     holds = [number(v, "seconds", positive=True) for v in seconds]

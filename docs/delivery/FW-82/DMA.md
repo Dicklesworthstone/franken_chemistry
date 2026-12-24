@@ -168,8 +168,10 @@ Pass a path or use `-` to read standard input.
 - Use one specimen and one state key. Include the preparation, exposure and recovery history in that identity.
   Keys start with a letter or digit and use up to 80 ASCII letters, digits, dots, underscores or hyphens.
 - Use `tension` for E′ and E″ or `shear` for G′ and G″. The calculator performs no conversion between them.
-- Report the isotherm in kelvin. Use the same strain amplitude and the same upper limit of the linear regime
-  on every row, both as fractions. Establish this limit separately by an amplitude sweep.
+- Both `dma.py` and `hold.py` require at least 100 K in every CSV row and in `--temperature`. Enter
+  25 °C as 298.15 K. Check the source units even when the number passes this screen. Use the same strain
+  amplitude and upper limit of the linear regime on every row, both as fractions. Establish this limit
+  separately by an amplitude sweep.
 - Supply angular frequency in rad/s. Convert cycles per second by multiplying by 2π before entry.
   Treat the supplied angular frequencies as fixed. Both moduli use Pa and the positive loss convention.
   Each pair of columns gives inclusive lower and upper limits. Supply bounds that can hold simultaneously.
