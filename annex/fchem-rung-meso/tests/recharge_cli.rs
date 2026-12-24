@@ -331,3 +331,44 @@ fn nonclosed_or_duplicate_classes_refuse_without_renormalizing() {
     args[second + 1] = "large".into();
     assert_eq!(cli::execute(&args).exit_code, 2);
 }
+
+/// fc-bd-001-bjr4l: a temperature, radius or hold outside its declared domain was refused as "the entire temperature
+/// support must lie within its declared domain", without the value, the domain or which of the domains it was.
+#[test]
+fn a_value_outside_its_declared_domain_is_named_with_the_domain() {
+    let cases: [(&[(&str, &str, &str)], &str); 4] = [
+        (
+            &[("--temperature-k", "310", "310")],
+            "the thermal-limit temperature of 310 K extends outside its declared domain of 290 to 300 K",
+        ),
+        (
+            &[
+                ("--rate-temperature-domain", "290", "296"),
+                ("--temperature-k", "295", "298"),
+            ],
+            "the rate-card temperature of 295 to 298 K extends outside its declared domain of 290 to 296 K",
+        ),
+        (
+            &[("--time-s", "0", "30001")],
+            "the hold duration of 0 to 30001 s extends outside its declared domain of 0 to 30000 s",
+        ),
+        (
+            &[("--rate-radius-domain", "0.000002", "0.000005")],
+            "the capsule radius of 0.000001 m extends outside its declared domain of 0.000002 to 0.000005 m",
+        ),
+    ];
+    for (changes, said) in cases {
+        let mut args = fixture();
+        for (flag, low, high) in changes {
+            replace(&mut args, flag, low, high);
+        }
+        let outcome = cli::execute(&args);
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        assert!(
+            outcome.output.contains("FCHEM-RUNG-OUT-OF-DOMAIN"),
+            "{}",
+            outcome.output
+        );
+        assert!(outcome.output.contains(said), "{said}: {}", outcome.output);
+    }
+}

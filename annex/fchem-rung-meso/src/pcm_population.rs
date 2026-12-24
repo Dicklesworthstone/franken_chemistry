@@ -13,6 +13,8 @@ use fchem_elements::enclosure::{
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 
+use fchem_rung_network::digits;
+
 use crate::{domain, positive_range};
 
 pub const MAX_CLASSES: usize = 256;
@@ -341,8 +343,27 @@ pub(crate) fn contains(
     name: &str,
 ) -> Result<()> {
     if query.lo() < domain_.lo() || query.hi() > domain_.hi() {
+        // A radius is in m and a duration in s. Every other quantity checked here is a temperature, in K.
+        let unit = if name.contains("radius") {
+            "m"
+        } else if name.contains("duration") {
+            "s"
+        } else {
+            "K"
+        };
+        let span = |band: RationalInterval| {
+            if band.lo() == band.hi() {
+                format!("{} {unit}", digits(band.lo()))
+            } else {
+                format!("{} to {} {unit}", digits(band.lo()), digits(band.hi()))
+            }
+        };
         return Err(domain(
-            format!("the entire {name} support must lie within its declared domain"),
+            format!(
+                "the {name} of {} extends outside its declared domain of {}",
+                span(query),
+                span(domain_)
+            ),
             "Measure or calibrate this population at the queried temperature, radius and hold protocol; extrapolation is refused.",
         ));
     }
@@ -601,7 +622,7 @@ pub fn isothermal_recharge(
     contains(
         population.thermal.temperature_k,
         temperature_k.bounds(),
-        "temperature",
+        "thermal-limit temperature",
     )?;
     contains(population.thermal.hold_s, hold_s.bounds(), "hold duration")?;
     let mut classes = Vec::with_capacity(population.classes.len());
