@@ -8,7 +8,8 @@
  * - A formula has something SMILES cannot: a middle dot (CuSO4·5H2O), an isotope label such as [2], an H outside
  *   brackets, or a trailing charge (Fe+2, MnO4-).
  * - SMILES has any of = # @ / \ % . * : ~ $, a bracket atom, or an aromatic atom.
- * - A symbol SMILES writes only in brackets (Na, Cu) or a digit with no partner (the 2 of CO2) makes a formula.
+ * - A symbol SMILES writes only in brackets (Na, Cu), a group multiplier after ) (N(CF3)3, (NO2)2), or a digit with
+ *   no partner (the 2 of CO2) makes a formula.
  * - On a plain chain, a ring cannot close on the same atom or its neighbour. For ambiguous counts such as C2NO2,
  *   prefer a formula when each symbol occurs once and the digits exclude 0 and 1. An explicit bond selects SMILES.
  *
@@ -149,6 +150,7 @@ export function detect(input: string): Detected {
 
   let aromatic = false;
   let inorganic = false;
+  let groupCount = false;
   const symbols = new Set<string>();
   const open = new Map<string, number>();
   let atoms = 0, shortRing = false;
@@ -162,6 +164,12 @@ export function detect(input: string): Detected {
       atoms++;
       i += symbol.length - 1;
     } else if (c >= "0" && c <= "9") {
+      if (outside[i - 1] === ")" && (c >= "2" || (c === "1" && (outside[i + 1] ?? "") >= "0" && (outside[i + 1] ?? "") <= "9"))) {
+        // OpenSMILES forbids a ring bond after ')'; a count >= 2 is a formula group multiplier.
+        groupCount = true;
+        while (i + 1 < outside.length && outside[i + 1]! >= "0" && outside[i + 1]! <= "9") i++;
+        continue;
+      }
       const start = open.get(c);
       if (start === undefined) open.set(c, atoms);
       else {
@@ -172,7 +180,7 @@ export function detect(input: string): Detected {
   }
   // Bond and stereo marks, ring numbers past 9, dots between parts, bracket atoms and aromatic atoms are SMILES's own.
   if (/[=#@/\\%.*:~$]/.test(outside) || brackets.some((b) => /[A-Za-z*]/.test(b)) || aromatic) return smiles();
-  if (inorganic || open.size) return formula();
+  if (inorganic || open.size || groupCount) return formula();
   // Only on a plain chain does token order establish adjacency. Keep explicit bonds and branches with SMILES.
   if (!/\d/.test(outside) || !/^(?:[A-Z][a-z]?\d*)+$/.test(outside)) return smiles();
   if (shortRing) return formula();

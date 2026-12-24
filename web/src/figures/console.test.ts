@@ -75,6 +75,36 @@ test("paired subscripts in formulas retain their atoms and exact mass bounds", (
     expect(detect(text).kind, text).toBe("formula");
 });
 
+test("parenthesized formula group counts reach fc_formula instead of refusing as SMILES", () => {
+  const e = rustAtBuild();
+  for (const [input, canonical] of [
+    ["(NO2)2", "N2O4"],
+    ["N(CF3)3", "C3NF9"],
+    ["P(CF3)3", "C3F9P"],
+    ["B(CF3)3", "BC3F9"],
+    ["C(NO2)2", "CN2O4"],
+    ["C(OCF3)3", "C4O3F9"],
+    ["P(OCF3)3", "C3O3F9P"],
+    ["C(CF2)2", "C3F4"],
+    ["O(CF2)2", "C2OF4"],
+    ["(CF3)3N", "C3NF9"],
+    ["(CN)11", "C11N11"],
+    ["((CF2)2N2)2", "C4N4F8"],
+  ] as const) {
+    expect(detect(input).kind, input).toBe("formula");
+    const answer = ask(e, input);
+    expect(answer, input).toMatchObject({ kind: "formula", ok: true, calls: 2 });
+    expect(answer.json).toEqual(e.formula([input]).json);
+    expect(answer.json?.canonical).toBe(canonical);
+    expect(answer.html).not.toContain("MoleculeId");
+  }
+  // Invalid SMILES with )1 or SMILES-only marks still route to fc_smiles and refuse cleanly.
+  for (const badSmiles of ["C(C)1CCC1", "C1CC(C)1", "C(C1)1", "C(=O)2", "c1ccc(O)2"]) {
+    expect(detect(badSmiles).kind, badSmiles).toBe("smiles");
+    expect(ask(e, badSmiles)).toMatchObject({ kind: "smiles", ok: false });
+  }
+});
+
 test("paired subscripts still allow explicit SMILES and ordinary ring labels", () => {
   const e = rustAtBuild();
   for (const input of ["C1CC1", "C1CO1", "C1CN1", "C1NO1", "C1=CC=CC=C1", "C12CCC(CC1)CC2",

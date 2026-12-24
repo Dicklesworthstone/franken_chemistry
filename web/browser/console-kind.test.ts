@@ -33,6 +33,16 @@ test("paired subscripts and an explicit ring give different console answers", as
     await run("C6F6", "fc_admit");
     expect(await box.locator("[data-say]").textContent()).toContain("C6F6: molar mass");
     expect(await raw.textContent()).not.toContain("fc_smiles");
+
+    await run("N(CF3)3", "fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("N(CF3)3: molar mass 221.0208–221.0278 g/mol.");
+    expect(await raw.textContent()).toContain('"canonical":"C3NF9"');
+    expect(await raw.textContent()).not.toContain("fc_smiles");
+
+    await run("(NO2)2", "fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("(NO2)2: molar mass 92.0089–92.0137 g/mol.");
+    expect(await raw.textContent()).toContain('"canonical":"N2O4"');
+    expect(await raw.textContent()).not.toContain("fc_smiles");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }, 120_000);
