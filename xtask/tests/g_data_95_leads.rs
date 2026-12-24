@@ -407,7 +407,7 @@ fn bd_561_09_verify_sent_gate_and_planted_correspondence_rejections() {
     let r_doi = evaluate_workspace_with_options(&ws_doi, false).unwrap();
     assert!(r_doi.findings.iter().any(|f| f.rule == "request-doi-mismatch" && f.lead_id == "palle-2023"));
 
-    // 4. Honest SENT (valid ISO date >= drafted_on) or owner-signed ADR-* disposition passes `--verify-sent`
+    // 4. Honest SENT (valid ISO date >= drafted_on) or exact ADR-129 hold disposition passes `--verify-sent`
     let ws_ok = scratch_ws("bd561_09_honest_sent_or_adr");
     let rp_ok = ws_ok.join("data/chemreg/leads/requests.toml");
     let rt_ok = std::fs::read_to_string(&rp_ok)
@@ -415,8 +415,187 @@ fn bd_561_09_verify_sent_gate_and_planted_correspondence_rejections() {
         .replacen("status = \"QUEUED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
                   "status = \"SENT\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\"", 2)
         .replacen("status = \"QUEUED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
-                  "status = \"QUEUED\"\nowner_disposition = \"ADR-126\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"", 1);
+                  "status = \"QUEUED\"\nowner_disposition = \"ADR-129\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"", 1);
     std::fs::write(&rp_ok, rt_ok).unwrap();
     let r_ok = evaluate_workspace_with_options(&ws_ok, true).unwrap();
-    assert!(r_ok.is_ok(), "honest SENT + owner ADR-* disposition must pass --verify-sent: {}", r_ok.render_text());
+    assert!(r_ok.is_ok(), "honest SENT + ADR-129 hold disposition must pass --verify-sent: {}", r_ok.render_text());
+}
+
+#[test]
+fn fc_bd_001_f7i4b_verify_sent_requires_exact_adr_129_and_forbids_hold_on_sent() {
+    use xtask::check_leads::{evaluate_workspace_with_options, run_cli};
+
+    let leads = ["palle-2023", "serrano-2021", "vevere-2025"];
+    let rewrite_lead = |raw: &str, target: &str, replacement: &str| -> String {
+        let marker = format!("lead_id = \"{target}\"");
+        let start = raw.find(&marker).expect("lead marker");
+        let needle = "status = \"QUEUED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"";
+        let rel = raw[start..].find(needle).expect("queued block");
+        let at = start + rel;
+        let mut out = String::with_capacity(raw.len() + replacement.len());
+        out.push_str(&raw[..at]);
+        out.push_str(replacement);
+        out.push_str(&raw[at + needle.len()..]);
+        out
+    };
+
+    // 1. All three held under exact ADR-129 with empty sent_on pass `--verify-sent`.
+    let ws_held = scratch_ws("f7i4b_all_adr129");
+    let rp_held = ws_held.join("data/chemreg/leads/requests.toml");
+    let mut rt_held = std::fs::read_to_string(&rp_held).unwrap();
+    for lid in leads {
+        rt_held = rewrite_lead(
+            &rt_held,
+            lid,
+            "status = \"QUEUED\"\nowner_disposition = \"ADR-129\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
+        );
+    }
+    std::fs::write(&rp_held, &rt_held).unwrap();
+    let rep_held = evaluate_workspace_with_options(&ws_held, true).unwrap();
+    assert!(rep_held.is_ok(), "all ADR-129 held should pass: {}", rep_held.render_text());
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let rc = run_cli(
+        &[
+            "--workspace-root".to_owned(),
+            ws_held.to_str().unwrap().to_owned(),
+            "--verify-sent".to_owned(),
+        ],
+        &mut out,
+        &mut err,
+    );
+    assert_eq!(rc, 0, "stderr: {}", String::from_utf8_lossy(&err));
+
+    // 2. Each lead individually held under ADR-129 while the other two are valid dated SENT passes.
+    for held_lid in leads {
+        let ws = scratch_ws(&format!("f7i4b_mix_{held_lid}"));
+        let rp = ws.join("data/chemreg/leads/requests.toml");
+        let mut rt = std::fs::read_to_string(&rp).unwrap();
+        for lid in leads {
+            if lid == held_lid {
+                rt = rewrite_lead(
+                    &rt,
+                    lid,
+                    "status = \"QUEUED\"\nowner_disposition = \"ADR-129\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
+                );
+            } else {
+                rt = rewrite_lead(
+                    &rt,
+                    lid,
+                    "status = \"SENT\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\"",
+                );
+            }
+        }
+        std::fs::write(&rp, rt).unwrap();
+        let rep = evaluate_workspace_with_options(&ws, true).unwrap();
+        assert!(rep.is_ok(), "mix holding {held_lid}: {}", rep.render_text());
+    }
+
+    // 3. Unrelated, substituted, empty, malformed, and non-string owner_disposition IDs fail closed.
+    let bad_dispositions = [
+        ("unrelated-adr-99999", "owner_disposition = \"ADR-99999\""),
+        ("earlier-fixture-adr-126", "owner_disposition = \"ADR-126\""),
+        ("empty-string", "owner_disposition = \"\""),
+        ("lowercase-adr-129", "owner_disposition = \"adr-129\""),
+        ("dotted-adr-129", "owner_disposition = \"ADR-129.1\""),
+        ("trailing-space", "owner_disposition = \"ADR-129 \""),
+        ("substituted-prefix", "owner_disposition = \"HOLD-129\""),
+        ("non-string-int", "owner_disposition = 129"),
+        ("non-string-bool", "owner_disposition = true"),
+        ("non-string-array", "owner_disposition = [\"ADR-129\"]"),
+    ];
+    for (idx, (tag, disp_line)) in bad_dispositions.iter().enumerate() {
+        let target = leads[idx % leads.len()];
+        let ws = scratch_ws(&format!("f7i4b_bad_{tag}"));
+        let rp = ws.join("data/chemreg/leads/requests.toml");
+        let mut rt = std::fs::read_to_string(&rp).unwrap();
+        for lid in leads {
+            if lid == target {
+                rt = rewrite_lead(
+                    &rt,
+                    lid,
+                    &format!("status = \"QUEUED\"\n{disp_line}\ndrafted_on = \"2026-12-05\"\nsent_on = \"\""),
+                );
+            } else {
+                rt = rewrite_lead(
+                    &rt,
+                    lid,
+                    "status = \"QUEUED\"\nowner_disposition = \"ADR-129\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"\"",
+                );
+            }
+        }
+        std::fs::write(&rp, rt).unwrap();
+        let rep = evaluate_workspace_with_options(&ws, true).unwrap();
+        assert!(
+            rep.findings
+                .iter()
+                .any(|f| f.rule == "bad-owner-disposition" && f.lead_id == target),
+            "{tag} on {target}: expected bad-owner-disposition, got {:?}",
+            rep.findings
+        );
+        assert!(
+            rep.findings
+                .iter()
+                .any(|f| f.rule == "lead-request-unsent" && f.lead_id == target),
+            "{tag} on {target}: expected lead-request-unsent, got {:?}",
+            rep.findings
+        );
+    }
+
+    // 4. A SENT (or RECEIVED) row must not keep the ADR-129 hold disposition.
+    for status in ["SENT", "RECEIVED"] {
+        let ws = scratch_ws(&format!("f7i4b_sent_hold_{status}"));
+        let rp = ws.join("data/chemreg/leads/requests.toml");
+        let mut rt = std::fs::read_to_string(&rp).unwrap();
+        rt = rewrite_lead(
+            &rt,
+            "palle-2023",
+            &format!(
+                "status = \"{status}\"\nowner_disposition = \"ADR-129\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\""
+            ),
+        );
+        for lid in ["serrano-2021", "vevere-2025"] {
+            rt = rewrite_lead(
+                &rt,
+                lid,
+                "status = \"SENT\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\"",
+            );
+        }
+        std::fs::write(&rp, rt).unwrap();
+        let rep = evaluate_workspace_with_options(&ws, true).unwrap();
+        assert!(
+            rep.findings
+                .iter()
+                .any(|f| f.rule == "sent-with-hold-disposition" && f.lead_id == "palle-2023"),
+            "{status} keeping ADR-129 must fail with sent-with-hold-disposition, got {:?}",
+            rep.findings
+        );
+    }
+
+    // 5. Correspondence (SENT/RECEIVED or ADR-129 hold) never licenses a counted use in census.toml.
+    let ws_count = scratch_ws("f7i4b_sent_cannot_count");
+    let rp_count = ws_count.join("data/chemreg/leads/requests.toml");
+    let mut rt_count = std::fs::read_to_string(&rp_count).unwrap();
+    for lid in leads {
+        rt_count = rewrite_lead(
+            &rt_count,
+            lid,
+            "status = \"RECEIVED\"\ndrafted_on = \"2026-12-05\"\nsent_on = \"2026-12-06\"",
+        );
+    }
+    std::fs::write(&rp_count, rt_count).unwrap();
+    let cp_count = ws_count.join("data/chemreg/leads/census.toml");
+    let ct_count = std::fs::read_to_string(&cp_count)
+        .unwrap()
+        .replacen("counted_for_gate = 0", "counted_for_gate = 1", 1);
+    std::fs::write(&cp_count, ct_count).unwrap();
+    let rep_count = evaluate_workspace_with_options(&ws_count, true).unwrap();
+    assert!(!rep_count.arm_ok("counting"), "RECEIVED correspondence must never license counting");
+    assert!(
+        rep_count
+            .findings
+            .iter()
+            .any(|f| f.arm == "counting"),
+        "expected G-DATA-95 counting finding, got {:?}",
+        rep_count.findings
+    );
 }

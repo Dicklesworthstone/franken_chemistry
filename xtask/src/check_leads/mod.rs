@@ -39,10 +39,12 @@ pub const GAPS_SCHEMA: &str = "fchem.open-own-06-gaps.v1";
 pub const REQUESTS_SCHEMA: &str = "fchem.lead-data-requests.v1";
 
 pub const REQUIRED_LEADS: [&str; 3] = ["palle-2023", "serrano-2021", "vevere-2025"];
+/// Exact owner disposition recorded for the held BD-561 data-availability requests (`f014b189`).
+pub const BD561_HOLD_DISPOSITION_ADR: &str = "ADR-129";
 
 const USAGE: &str = "Usage: cargo xtask check-leads [--workspace-root PATH] [--verify-sent] [--log PATH] [--json] [-h|--help]\n\
   --workspace-root PATH  workspace root containing data/chemreg/leads (default: repo root)\n\
-  --verify-sent          refuse exit 0 while any required lead remains QUEUED without an owner ADR-* disposition (BD-561.09)\n\
+  --verify-sent          refuse exit 0 while any required lead remains QUEUED without owner disposition ADR-129 (BD-561.09, fc-bd-001-f7i4b)\n\
   --log PATH             write §56.0 non-journey JSON lines for G-DATA-95 arms\n\
   --json                 emit a single JSON verdict document on stdout\n";
 
@@ -1175,10 +1177,36 @@ pub fn evaluate_workspace_with_options(root: &Path, verify_sent: bool) -> Result
             let sent_on = str_val(t, "sent_on").unwrap_or("");
             let rseal = str_val(t, "report_seal").unwrap_or("");
             let req_items = str_val(t, "requested_items").unwrap_or("");
-            let owner_disp = str_val(t, "owner_disposition").unwrap_or("");
-            let valid_owner_adr = owner_disp
-                .strip_prefix("ADR-")
-                .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
+            let raw_owner_disp = t.get("owner_disposition");
+            let has_owner_disp = raw_owner_disp.is_some();
+            let valid_owner_adr = match raw_owner_disp {
+                None => false,
+                Some(TomlValue::String(s)) if s == BD561_HOLD_DISPOSITION_ADR => true,
+                Some(TomlValue::String(s)) => {
+                    findings.push(LeadFinding::new(
+                        "completeness",
+                        "bad-owner-disposition",
+                        &lid,
+                        "requests.toml",
+                        format!(
+                            "owner_disposition `{s}` is invalid; BD-561 held requests require exact `{BD561_HOLD_DISPOSITION_ADR}`"
+                        ),
+                    ));
+                    false
+                }
+                Some(_) => {
+                    findings.push(LeadFinding::new(
+                        "completeness",
+                        "bad-owner-disposition",
+                        &lid,
+                        "requests.toml",
+                        format!(
+                            "owner_disposition must be the exact string `{BD561_HOLD_DISPOSITION_ADR}`, not a non-string value"
+                        ),
+                    ));
+                    false
+                }
+            };
             if !seen_reqs.insert(lid.clone()) {
                 findings.push(LeadFinding::new("completeness", "duplicate-author-request", &lid, "requests.toml", format!("duplicate request row for `{lid}`")));
             }
@@ -1204,7 +1232,7 @@ pub fn evaluate_workspace_with_options(root: &Path, verify_sent: bool) -> Result
                             "lead-request-unsent",
                             &lid,
                             "requests.toml",
-                            format!("`--verify-sent` refuses QUEUED request for `{lid}` without an owner-signed `ADR-*` owner_disposition"),
+                            format!("`--verify-sent` refuses QUEUED request for `{lid}` without owner disposition `{BD561_HOLD_DISPOSITION_ADR}`"),
                         ));
                     }
                 }
@@ -1213,8 +1241,28 @@ pub fn evaluate_workspace_with_options(root: &Path, verify_sent: bool) -> Result
                     if is_valid_iso_date(drafted_on) && sent_on < drafted_on {
                         findings.push(LeadFinding::new("completeness", "sent-before-drafted", &lid, "requests.toml", format!("sent_on `{sent_on}` precedes drafted_on `{drafted_on}`")));
                     }
+                    if has_owner_disp {
+                        findings.push(LeadFinding::new(
+                            "completeness",
+                            "sent-with-hold-disposition",
+                            &lid,
+                            "requests.toml",
+                            format!("status `{status}` must not retain hold `owner_disposition`"),
+                        ));
+                    }
                 }
-                "SENT" | "RECEIVED" | "DECLINED" => findings.push(LeadFinding::new("completeness", "sent-without-date", &lid, "requests.toml", format!("status `{status}` requires valid YYYY-MM-DD sent_on"))),
+                "SENT" | "RECEIVED" | "DECLINED" => {
+                    findings.push(LeadFinding::new("completeness", "sent-without-date", &lid, "requests.toml", format!("status `{status}` requires valid YYYY-MM-DD sent_on")));
+                    if has_owner_disp {
+                        findings.push(LeadFinding::new(
+                            "completeness",
+                            "sent-with-hold-disposition",
+                            &lid,
+                            "requests.toml",
+                            format!("status `{status}` must not retain hold `owner_disposition`"),
+                        ));
+                    }
+                }
                 other => findings.push(LeadFinding::new("completeness", "bad-request-status", &lid, "requests.toml", format!("unknown status `{other}`"))),
             }
             match latest_reports.get(&lid) {
