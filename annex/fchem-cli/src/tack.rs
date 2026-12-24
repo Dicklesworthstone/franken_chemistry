@@ -109,6 +109,26 @@ fn in_si_units(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
     let method = &trace.method;
     let ratio = Rational::new;
     let (film, area) = (method.film_thickness_m, trace.original_area_m2);
+    if area <= Rational::ZERO {
+        return Err(Refused::typed(
+            "FCHEM-PROT-EXTRACT-UNDEFINED",
+            format!(
+                "{file}: the contact area is {} m², and it must be positive",
+                shown(area)
+            ),
+            "`original_area_m2` is the area of the probe face that touched the film, in square metres: 1 cm² is 0.0001.",
+        ));
+    }
+    if film <= Rational::ZERO {
+        return Err(Refused::typed(
+            "FCHEM-PROT-EXTRACT-UNDEFINED",
+            format!(
+                "{file}: the film thickness is {} m, and it must be positive",
+                shown(film)
+            ),
+            "`film_thickness_m` is the film thickness in metres: 100 µm is 0.0001.",
+        ));
+    }
     let ends = trace.samples.first().zip(trace.samples.last());
     let travel = ends.map_or(Ok(Rational::ZERO), |(first, last)| {
         last.separation_m.checked_sub(first.separation_m)

@@ -1174,3 +1174,49 @@ fn oversized_documents_are_refused_as_such() {
     check("over 48 MiB together", &digest, TOO_LARGE, ran.code(), &ran);
     assert!(ran.line.contains("48 MiB together"), "{}", ran.line);
 }
+
+#[test]
+fn panel_refuses_nonpositive_area_and_film_thickness_with_file_and_extract_code() {
+    for (label, old, new, field) in [
+        (
+            "zero-area",
+            "original_area_m2=1/10000",
+            "original_area_m2=0",
+            "original_area_m2",
+        ),
+        (
+            "negative-area",
+            "original_area_m2=1/10000",
+            "original_area_m2=-1/10000",
+            "original_area_m2",
+        ),
+        (
+            "zero-film",
+            "film_thickness_m=1/10000",
+            "film_thickness_m=0",
+            "film_thickness_m",
+        ),
+        (
+            "negative-film",
+            "film_thickness_m=1/10000",
+            "film_thickness_m=-1/10000",
+            "film_thickness_m",
+        ),
+    ] {
+        let panel = Panel::new(label).edit("a-wet.tack", old, new);
+        let ran = panel.ask();
+        assert_eq!(ran.exit, 2, "{label}: {}", ran.line);
+        assert_eq!(
+            ran.text("refusal.code"),
+            Some(UNDEFINED),
+            "{label}: {}",
+            ran.line
+        );
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains("a-wet.tack"), "{label}: {what}");
+        assert!(what.contains("must be positive"), "{label}: {what}");
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(fix.contains(field), "{label}: {fix}");
+        assert_valid(&[ran.line]);
+    }
+}
