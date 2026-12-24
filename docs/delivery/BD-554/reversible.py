@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.integrate import BDF, solve_ivp
+from scipy.linalg.lapack import dgetrs
 from scipy.optimize import brentq
 
 HERE = Path(__file__).parent
@@ -19,7 +20,7 @@ check, real, positive = slab["check"], slab["real"], slab["positive"]
 
 
 class _FilmBDF(BDF):
-    """Initialize the unused difference that SciPy reads on the first step."""
+    """BDF with a defined initial difference and a single-vector dense solve."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -30,6 +31,20 @@ class _FilmBDF(BDF):
         check(getattr(self, "order", None) == 1 and hasattr(self, "D"),
               "check the initial difference layout of this SciPy BDF version")
         self.D[2].fill(0.)
+        # The film Jacobian is dense and real. Reuse BDF's own pivoted factors and
+        # the same LAPACK operation as lu_solve without redispatching over batches
+        # on every Newton correction. Other Jacobian types keep SciPy's solver.
+        if isinstance(self.J, np.ndarray) and self.J.dtype == np.float64:
+            self.solve_lu = self._solve_real
+
+    @staticmethod
+    def _solve_real(factors, rhs):
+        lu, piv = factors
+        check(rhs.ndim == 1 and rhs.size == lu.shape[0] and np.isfinite(rhs).all(),
+              "invalid dense BDF right-hand side")
+        result, info = dgetrs(lu, piv, rhs, overwrite_b=True)
+        check(info == 0, "invalid dense BDF factorization")
+        return result
 
 
 def fields(obj, names):
@@ -103,8 +118,12 @@ def retention_history(sol, grid, rates, old):
         half = np.diff(times)/2
         mid = times[:-1]+half
         hazard = np.zeros((*old.shape, len(half)))
-        for node, weight in ((-np.sqrt(.6), 5/9), (0., 8/9), (np.sqrt(.6), 5/9)):
-            temp = sol.sol(mid+node*half)[:n]
+        # Visit the dense interpolants once per block. Keep every quadrature
+        # node, the original addition order and the 512-interval block boundary.
+        offset = np.sqrt(.6)*half
+        nodes = np.concatenate((mid-offset, mid, mid+offset))
+        temperatures = sol.sol(nodes)[:n].reshape(n, 3, -1)
+        for temp, weight in zip(temperatures.transpose(1, 0, 2), (5/9, 8/9, 5/9), strict=True):
             check(np.all((temp >= 100) & (temp <= 1500)), "invalid dissociation temperature")
             inv = 1000/(feed["R"]*temp)
             k = np.exp(lr[:, None, None]-er[:, None, None]*inv)
@@ -287,19 +306,20 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
     col, (a, b), weight = column(study, grams, pooled)
     n = col.n
     fa, fb = [p["functionality"] for p in study["precursors"]]
-    log_f, ef, log_r, er = rates
-    dh = ef-er  # kJ/mol for a reversible elementary channel with constant prefactors
+    # One column per rate parameter broadcasts over all the film cells.
+    log_f, ef, log_r, er = rates[:, :, None]
+    dh = rates[1]-rates[3]  # Ef-Er in kJ/mol for a reversible channel with constant prefactors
     calls = 0
 
     def kinetics(t, z, *, jacobian=False, isothermal=False):
         nonlocal calls
         calls += 1
         check(calls <= 50000, "unresolved stiffness after 50000 kinetic evaluations")
-        check(np.all((t >= 100) & (t <= 1500)), "temperature outside 100 to 1500 K")
+        check(((t >= 100) & (t <= 1500)).all(), "temperature outside 100 to 1500 K")
         bound = z.sum(axis=0)
         inv = 1000 / (feed["R"] * t)
-        kf = np.exp(log_f[:, None]-ef[:, None]*inv)
-        kr = np.exp(log_r[:, None]-er[:, None]*inv)
+        kf = np.exp(log_f-ef*inv)
+        kr = np.exp(log_r-er*inv)
         forward = kf*((a-bound)*(b-bound))
         reverse = kr*z
         if not jacobian:
@@ -307,7 +327,7 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
         slope = -kf*((a-bound)+(b-bound))
         if isothermal:
             return _film_jacobian(col, slope, kr)
-        thermal = (ef[:, None]*forward-er[:, None]*reverse)*(inv/t)
+        thermal = (ef*forward-er*reverse)*(inv/t)
         return _film_jacobian(col, slope, kr, thermal, dh)
 
     def feasible(z):
@@ -337,13 +357,21 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
             preparations[key] = (base.copy(), calls)
     state = np.r_[col.t, base.ravel(), 0.]
     times, front, rear = schedule
+    last_time = None
+    boundary = None
 
     def derivative(s, y):
+        nonlocal last_time, boundary
         t = y[:n]
-        flow = col.flux(t, np.interp(s, times, front), np.interp(s, times, rear))
+        # Newton iterates at one time share the prescribed plate temperatures.
+        # Fluxes, cell temperatures and rates still change at every iteration.
+        if s != last_time:
+            boundary = np.interp(s, times, front), np.interp(s, times, rear)
+            last_time = s
+        flow = col.flux(t, *boundary)
         dz = kinetics(t, y[n:-1].reshape(base.shape))
         # (kJ/mol)(mol/kg) = J/g. Negative dh releases heat on association.
-        dt = (-np.diff(flow)/col.mass - dh @ dz)/col.cp
+        dt = (-(flow[1:]-flow[:-1])/col.mass - dh @ dz)/col.cp
         return np.concatenate((dt, dz.ravel(), [flow[0]-flow[-1]]))
 
     def jacobian(s, y):

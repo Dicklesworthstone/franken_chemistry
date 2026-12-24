@@ -287,6 +287,22 @@ class NetworkTests(unittest.TestCase):
                 self.assertAlmostEqual(history[i, j, -1], exact, places=12)
         self.assertEqual(starts, [0, 512, 1024])
 
+    def test_retention_visits_every_gauss_node_once_per_block(self):
+        sol = solve_ivp(lambda t, y: -0.1*y, (0, 1), [325., 375.], dense_output=True,
+                        method=api["_FilmBDF"], rtol=1e-10, atol=1e-13)
+        self.assertTrue(sol.success)
+        times = np.linspace(0., 1., 521)**2
+        rates = np.array([[0.], [0.], [30.], [102.]])
+        with patch.object(sol, "sol", wraps=sol.sol) as dense:
+            blocks = list(api["retention_history"](sol, times, rates, np.ones((1, 2))))
+        self.assertEqual([(start, data.shape) for start, data in blocks],
+                         [(0, (1, 2, 512)), (512, (1, 2, 8))])
+        self.assertEqual(dense.call_count, len(blocks))
+        actual = np.concatenate([call.args[0] for call in dense.call_args_list])
+        nodes, _ = np.polynomial.legendre.leggauss(3)
+        expected = times[:-1, None] + np.diff(times)[:, None]*(1+nodes)/2
+        np.testing.assert_allclose(np.sort(actual), expected.ravel(), rtol=0., atol=3e-16)
+
     def test_estimated_shear_uses_independent_dry_density_and_actual_conversion(self):
         v = binary()
         card = dry_card(v)
@@ -359,6 +375,17 @@ class NetworkTests(unittest.TestCase):
 
 
 class PhysicsTests(unittest.TestCase):
+    def test_real_newton_solve_pivots_and_refuses_invalid_vectors(self):
+        matrix = np.array([[0., 2., 5.], [7., 1., 4.], [2., 3., 1.]])
+        solver = api["_FilmBDF"](lambda t, y: -y, 0., np.ones(3), 1., jac=-np.eye(3))
+        factors = solver.lu(matrix.copy())
+        for expected in (np.array([1., -2., 3.]), np.array([0., 5., -1.])):
+            answer = solver.solve_lu(factors, matrix @ expected)
+            np.testing.assert_allclose(answer, expected, atol=1e-14, rtol=0.)
+        for rhs in (np.ones((3, 1)), np.ones(2), np.array([1., 2., np.nan]), np.array([1., np.inf, 3.])):
+            with self.subTest(rhs=rhs), self.assertRaisesRegex(ValueError, "right-hand side"):
+                solver.solve_lu(factors, rhs)
+
     def test_isothermal_plate_limits_do_not_probe_outside_temperature_domain(self):
         # No activation energies or reaction heat. All three baths must
         # produce the same chemistry, including at the closed endpoints.
