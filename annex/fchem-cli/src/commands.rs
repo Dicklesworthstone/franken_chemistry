@@ -424,6 +424,10 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
         );
         return Err(Refused::usage(what, fix));
     }
+    if refused.what == SWAPPED {
+        let (what, fix) = swapped(verb, args, sources);
+        return Err(Refused::usage(what, format!("{fix} Usage: {}", verb.usage)));
+    }
     // The formula reader counts bytes in a word, but does not say in which.
     if refused.what.starts_with("formula byte ") {
         let marker = format!("{}?", "H".repeat(97));
@@ -618,6 +622,95 @@ fn unread_number(verb: &Verb, args: &[String], sources: &Sources, why: &str) -> 
     let option = args[..at].iter().rfind(|word| word.starts_with("--"));
     let place = option.map_or(String::new(), |option| format!(" after {option}"));
     Some(format!("cannot read this as a number: {word:?}{place}"))
+}
+
+/// What a range says when its ends are swapped. It names neither the option nor the numbers.
+const SWAPPED: &str = "interval lower endpoint exceeds upper endpoint";
+
+/// Where a range with its higher end first may be on the command line: two neighbouring numbers, or one word that holds
+/// both ends, as in `mpcm=245,215` or `0.5..0.3`. Each is swapped in turn, and one is named when its swap stops the run
+/// from saying `SWAPPED`. A swap may make a run calculate, or refuse for another reason, so a place that is no range can
+/// be named too: then all are named. If none is, the range is in a file, or more than one range is swapped.
+fn swapped(verb: &Verb, args: &[String], sources: &Sources) -> (String, String) {
+    let files = file_positions(verb, args);
+    let number = |at: usize| {
+        if files.contains(&at) {
+            None
+        } else {
+            args[at].parse::<Rational>().ok()
+        }
+    };
+    let after = |at: usize| {
+        let option = args[..at].iter().rfind(|word| word.starts_with("--"));
+        option.map_or(String::new(), |option| format!(" after {option}"))
+    };
+    // What was typed, where, and the command line with it swapped.
+    let mut places: Vec<(String, String, Vec<String>)> = Vec::new();
+    for at in 0..args.len() {
+        if at > 0 && matches!((number(at - 1), number(at)), (Some(lo), Some(hi)) if lo > hi) {
+            let mut tried = args.to_vec();
+            tried.swap(at - 1, at);
+            let typed = format!("{} {}", args[at - 1], args[at]);
+            places.push((typed, after(at - 1), tried));
+        }
+        if !files.contains(&at)
+            && let Some(word) = swapped_word(&args[at])
+        {
+            let mut tried = args.to_vec();
+            tried[at] = word;
+            places.push((args[at].clone(), after(at), tried));
+        }
+    }
+    let clears = |place: &&(String, String, Vec<String>)| {
+        let refused = (verb.run)(&place.2, sources).err();
+        !refused.is_some_and(|refused| refused.what == SWAPPED)
+    };
+    let fix = "Write every range with its lower end first.".to_owned();
+    match places.iter().filter(clears).collect::<Vec<_>>()[..] {
+        [(typed, at, tried)] => {
+            let written = tried
+                .iter()
+                .zip(args)
+                .filter(|(new, old)| new != old)
+                .map(|(new, _)| &new[..])
+                .collect::<Vec<_>>()
+                .join(" ");
+            (
+                format!("the range \"{typed}\"{at} has its lower end last"),
+                format!("Write the lower end first: {written}."),
+            )
+        }
+        [] if places.is_empty() && !files.is_empty() => (
+            "a range in an input file has its lower end above its upper end".to_owned(),
+            fix,
+        ),
+        [] => (
+            "a range has its lower end above its upper end".to_owned(),
+            fix,
+        ),
+        ref several => (
+            format!(
+                "a range has its lower end last; it is one of {}",
+                several
+                    .iter()
+                    .map(|(typed, at, _)| format!("\"{typed}\"{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            fix,
+        ),
+    }
+}
+
+/// `word` with its two ends swapped, if it holds a range written high end first: `A,B` or `A..B`, perhaps after
+/// `NAME=` or `A:`.
+fn swapped_word(word: &str) -> Option<String> {
+    let start = word.rfind(['=', ':']).map_or(0, |at| at + 1);
+    let (name, range) = word.split_at(start);
+    let sep = ["..", ","].into_iter().find(|sep| range.contains(sep))?;
+    let (lo, hi) = range.split_once(sep)?;
+    let high_first = lo.parse::<Rational>().ok()? > hi.parse::<Rational>().ok()?;
+    high_first.then(|| format!("{name}{hi}{sep}{lo}"))
 }
 
 /// An option that the help of the verb does not name, or a first word that its usage line has no place for.

@@ -599,6 +599,10 @@ pub const VERBS: &[Verb] = &[
         shows: &[
             "ideal_contact.diagnostic.contact",
             "ideal_contact.diagnostic.properties",
+            // Only a refused ideal contact has these, and it has no diagnostic.
+            "ideal_contact.code",
+            "ideal_contact.reason",
+            "ideal_contact.next_actions",
             "observed_contact",
             "selected_article",
             "implied_bulk_volume.quantity",

@@ -501,6 +501,12 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["meso", "foam-thermal"] => {
+            // A contact time of zero is refused for the ideal contact alone. Only then are its code and reason shown.
+            let ran = fchem(&[verb.path, &["--illustrative", "--time", "0"]].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
         _ => Vec::new(),
     }
 }
@@ -1694,16 +1700,16 @@ fn a_mistyped_command_line_is_a_usage_error_for_every_verb() {
             "foam-thermal",
             "--illustrative",
             "--retained-co2",
-            "2",
-            "1",
+            "0.5",
+            "1.5",
         ],
         &[
             "meso",
             "foam-recharge",
             "--illustrative",
             "--retained-co2",
-            "2",
-            "1",
+            "0.5",
+            "1.5",
         ],
     ] {
         let ran = fchem(args);
@@ -2201,4 +2207,133 @@ fn a_late_result_is_refused_and_a_crash_is_reported() {
     assert_eq!(started.expect_err("nothing is left"), refused);
     let crashed = fchem_cli::bounded(limit, none, "crash", || panic!("planted"));
     assert_eq!(crashed.expect_err("a crash is not a result").exit, 1);
+}
+
+/// fc-bd-001-d2258: a range typed high end first is a fault of the command line. It names the option and the order, and
+/// an earlier pair whose first number is larger but which is no range is not blamed.
+#[test]
+fn a_range_with_its_ends_swapped_names_the_option() {
+    let refusal = |ran: &Ran, what: &str, fix: &str| {
+        assert_eq!(
+            (ran.exit, &ran.code()[..]),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.context()
+        );
+        let envelope = ran.envelope();
+        assert_eq!(
+            envelope.at("refusal.what").and_then(Value::as_str),
+            Some(what),
+            "{}",
+            ran.context()
+        );
+        let given = envelope.at("refusal.fix").and_then(Value::as_str);
+        assert!(
+            given.is_some_and(|given| given.starts_with(fix)),
+            "{}",
+            ran.context()
+        );
+    };
+    let thermal = [
+        "meso",
+        "foam-thermal",
+        "--illustrative",
+        "--article-point",
+        "4",
+        "0.85",
+    ];
+    let swapped = fchem(&[&thermal[..], &["--bulk-k", "0.04", "0.03"]].concat());
+    refusal(
+        &swapped,
+        "the range \"0.04 0.03\" after --bulk-k has its lower end last",
+        "Write the lower end first: 0.03 0.04.",
+    );
+    let ordered = fchem(&[&thermal[..], &["--bulk-k", "0.03", "0.04"]].concat());
+    assert_eq!(ordered.exit, 0, "{}", ordered.context());
+    let other = fchem(&[
+        "meso",
+        "thermal",
+        "properties",
+        "--k",
+        "0.4",
+        "0.3",
+        "--rho",
+        "1100",
+        "--cp",
+        "3500",
+        "--temperature-domain",
+        "280",
+        "320",
+    ]);
+    refusal(
+        &other,
+        "the range \"0.4 0.3\" after --k has its lower end last",
+        "Write the lower end first: 0.3 0.4.",
+    );
+    // A range in a file cannot be pointed at from the command line.
+    let inputs = root().join("annex/fchem-durability/examples/inputs");
+    let transport = std::fs::read_to_string(inputs.join("hydrolysis-film.transport")).unwrap();
+    let ester = "| 1/100000000000000 | 300 | 300 | 0 | 100 | illustrative | synthetic ester";
+    assert_eq!(transport.matches(ester).count(), 1);
+    let file = scratch("swapped").join("hydrolysis-film.transport");
+    std::fs::write(
+        &file,
+        transport.replace(ester, &ester.replace("300 | 300", "310 | 300")),
+    )
+    .unwrap();
+    let ledger = inputs.join("hydrolysis.ledger");
+    let film = fchem(&[
+        "migrate",
+        "film",
+        "--ledger",
+        ledger.to_str().unwrap(),
+        "--transport",
+        file.to_str().unwrap(),
+    ]);
+    refusal(
+        &film,
+        "a range in an input file has its lower end above its upper end",
+        "Write every range with its lower end first.",
+    );
+    assert_valid(&[swapped, ordered, other, film]);
+}
+
+/// fc-bd-001-f14n7: a contact time that is not positive refuses the ideal contact, and the table says so where the
+/// contact would have been.
+#[test]
+fn a_refused_ideal_contact_is_shown_in_the_table() {
+    let table = |time: &[&str]| {
+        let args = [
+            &["meso", "foam-thermal", "--illustrative", "--time"],
+            time,
+            &["--format", "table"],
+        ]
+        .concat();
+        let ran = fchem(&args);
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        ran
+    };
+    for time in [&["0"][..], &["0", "60"]] {
+        let ran = table(time);
+        for shown in [
+            "ideal_contact.code",
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "contact time in seconds must have strictly positive bounds",
+        ] {
+            assert!(ran.stdout.contains(shown), "{shown}\n{}", ran.context());
+        }
+    }
+    let answered = table(&["1"]);
+    assert!(
+        answered
+            .stdout
+            .contains("ideal_contact.diagnostic.contact.contact_temperature"),
+        "{}",
+        answered.context()
+    );
+    assert!(
+        !answered.stdout.contains("ideal_contact.code"),
+        "{}",
+        answered.context()
+    );
 }
