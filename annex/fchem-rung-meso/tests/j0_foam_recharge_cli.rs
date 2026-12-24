@@ -181,3 +181,18 @@ fn help_and_invalid_physical_domains_return_one_bounded_json_record() {
         assert!(result.output.len() < 1000);
     }
 }
+
+/// fc-bd-001-wtjog: an enthalpy in J/kg is refused at the ceiling of the record path, and the fix gives the conversion.
+#[test]
+fn an_enthalpy_in_joules_per_kilogram_is_refused() {
+    let refused = journey::execute(&words(&["--enthalpy-j-g-core", "180000", "190000"]));
+    assert_eq!(refused.exit_code, 2, "{}", refused.output);
+    for text in [
+        "FCHEM-RUNG-OUT-OF-DOMAIN",
+        "--enthalpy-j-g-core: [180000, 190000] J/g-core exceeds the 3000 J/g-core physical ceiling",
+        "J/kg divided by 1000 is J/g",
+    ] {
+        assert!(refused.output.contains(text), "{text}: {}", refused.output);
+    }
+    success(&["--enthalpy-j-g-core", "2900", "3000"]);
+}

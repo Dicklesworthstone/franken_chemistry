@@ -36,6 +36,23 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     )
 }
 
+/// The ceiling of the record path (`fchem_formulation`'s weighed calorimetry): no core melts with more than 3000 J/g.
+/// Water takes 334, erythritol about 340 and LiF about 1000. Above it, the value is in J/kg.
+fn per_gram(enthalpy: RationalInterval) -> Result<RationalInterval> {
+    if enthalpy.hi() > Rational::integer(3_000) {
+        return Err(Refusal::new(
+            RefusalCode::NetworkDomain,
+            format!(
+                "--enthalpy-j-g-core: [{}, {}] J/g-core exceeds the 3000 J/g-core physical ceiling",
+                enthalpy.lo(),
+                enthalpy.hi()
+            ),
+            "Give the melting enthalpy per gram of core. J/kg divided by 1000 is J/g.",
+        ));
+    }
+    Ok(enthalpy)
+}
+
 fn bounded(arguments: &[String]) -> Result<()> {
     if arguments.len() > 32
         || arguments.iter().any(|value| value.len() > 1024)
@@ -102,7 +119,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 options.retained_co2_fraction = fixture::bounds(&values[0], &values[1])?
             }
             "--enthalpy-j-g-core" => {
-                options.enthalpy_j_per_g_core = fixture::bounds(&values[0], &values[1])?
+                options.enthalpy_j_per_g_core = per_gram(fixture::bounds(&values[0], &values[1])?)?
             }
             "--growth-seconds" => {
                 options.growth_duration_s = Some(fixture::bounds(&values[0], &values[1])?)
