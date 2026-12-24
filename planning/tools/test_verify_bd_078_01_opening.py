@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import pathlib
+import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify_bd_078_01_opening as mod
 
 

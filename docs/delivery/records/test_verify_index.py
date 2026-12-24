@@ -1,8 +1,10 @@
 """Exercise the same workspace inputs as xtask/tests/bd_063_exec_inputs.rs."""
 
+import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_index as verifier
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -38,3 +40,7 @@ class CompiledInputs(unittest.TestCase):
                     inputs.append(("source", "xtask/src/ratchet/"))
                 missing = verifier.undeclared_build_inputs(ROOT, {**decl, "inputs": inputs})
                 self.assertIn(dropped, missing)
+
+
+if __name__ == "__main__":
+    unittest.main()

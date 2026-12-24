@@ -312,11 +312,42 @@ history = [{ change = "initial", phase = "M1", bead = "BD-505", evidence = "tsta
         # Even --top-level-only MUST fail (exit 1) at c2fe160a because G-DATA-15 and G-DATA-04 are missing!
         self.assertEqual(run_cli(["--rev", "c2fe160a", "--top-level-only"]).returncode, 1)
 
-        # 3. Current candidate HEAD + planted malformed input + synthetic complete CLI control!
+        # 3. Historical 84597d9c: FW-60.08 landed G-DATA-15 null-variants PASS row -> 47/47 exact top-level covered,
+        #    numerical G-DATA-04 still missing (exit 1).
+        res_84 = run_cli(["--rev", "84597d9c", "--json"])
+        self.assertEqual(res_84.returncode, 1)
+        d_84 = json.loads(res_84.stdout)
+        nv_84 = d_84["null_variant_reconciliation"]
+        self.assertEqual(nv_84["exact_top_level"]["covered"], 47)
+        self.assertEqual(nv_84["exact_top_level"]["total"], 47)
+        self.assertEqual(nv_84["exact_top_level"]["missing"], [])
+        self.assertEqual(nv_84["numerical_top_level"]["missing"], ["G-DATA-04"])
+
+        # 4. Current candidate HEAD (reconciled against HEAD's actual committed registry + log so
+        #    progress on remaining gates never breaks the suite, while G-DATA-15 cannot regress) +
+        #    planted malformed input + synthetic complete CLI control!
         res_head = run_cli(["--rev", "HEAD", "--json"])
-        self.assertEqual(res_head.returncode, 1)
         d_head = json.loads(res_head.stdout)
-        self.assertEqual(d_head["null_variant_reconciliation"]["exact_top_level"]["missing"], ["G-DATA-15"])
+        self.assertEqual(res_head.returncode, 0 if d_head["complete"] else 1)
+        reg_head = subprocess.check_output(
+            ["git", "-C", str(REPO), "show", "HEAD:crates/fchem-vv/fchem-gate-tolerances.toml"],
+            timeout=30,
+        )
+        log_head = subprocess.check_output(
+            ["git", "-C", str(REPO), "show", "HEAD:docs/delivery/FW-60/log.jsonl"],
+            timeout=30,
+        )
+        mut_head = subprocess.check_output(
+            ["git", "-C", str(REPO), "show", "HEAD:docs/rigor/MUTATION_AUDIT.md"],
+            timeout=30,
+        )
+        expected_head = rg.reconcile(reg_head, log_head, mut_head)
+        self.assertEqual(d_head["digests"], expected_head["digests"])
+        self.assertEqual(
+            d_head["null_variant_reconciliation"],
+            expected_head["null_variant_reconciliation"],
+        )
+        self.assertNotIn("G-DATA-15", d_head["null_variant_reconciliation"]["exact_top_level"]["missing"])
 
         with tempfile.TemporaryDirectory(prefix="fw60_07_cli_") as td:
             tdp = Path(td)
@@ -362,11 +393,21 @@ history = [{ change = "initial", phase = "M1", bead = "BD-505", evidence = "tsta
             ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             script_b3 = rg.b3_bytes(SCRIPT.read_bytes())
             test_b3 = rg.b3_bytes(Path(__file__).read_bytes())
+            nv_head = d_head["null_variant_reconciliation"]
+            head_missing = ",".join(nv_head["exact_top_level"]["missing"]) or "none"
+            head_summary = (
+                f"exit={res_head.returncode},"
+                f"exact_top={nv_head['exact_top_level']['covered']}/{nv_head['exact_top_level']['total']},"
+                f"missing={head_missing},"
+                f"num={nv_head['numerical_top_level']['covered']}/{nv_head['numerical_top_level']['total']},"
+                f"mut_crates={len(d_head['mutations']['audited_crates'])}"
+            )
             log_entries = [
                 ("historical-b021e73", d_b0["digests"], "exit=1,exact_top=46/46,arms=0/11,num=1/1,mut_crates=1", 1, True),
                 ("historical-b021e73-top-level-only", d_b0["digests"], "exit=0,exact_top=46/46,num=1/1,equiv=12/12", 0, res_b0_top.returncode == 0),
                 ("historical-c2fe160a", d_c2["digests"], "exit=1,exact_top=46/47,missing=G-DATA-15,num=1/2,mut_crates=4", 1, True),
-                ("candidate-head", d_head["digests"], "exit=1,exact_top=46/47,missing=G-DATA-15,num=1/2,mut_crates=4", 1, True),
+                ("historical-84597d9c", d_84["digests"], "exit=1,exact_top=47/47,missing=none,num=1/2,mut_crates=4", 1, True),
+                ("candidate-head", d_head["digests"], head_summary, res_head.returncode, True),
                 ("synthetic-complete-control", {"registry_b3": script_b3, "log_b3": test_b3}, "exit=0,complete=true", 0, True),
                 ("planted-numerical-false-alarm", {"registry_b3": script_b3, "log_b3": test_b3}, "exit=1,exceeds_bound", 1, True),
                 ("planted-malformed-toml", {"registry_b3": script_b3, "log_b3": test_b3}, "exit=2,malformed", 2, True),
