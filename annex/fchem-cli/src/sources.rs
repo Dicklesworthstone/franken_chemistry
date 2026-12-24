@@ -343,18 +343,11 @@ impl Sources {
         as_text(&bytes).map(|text| Some(text.to_owned()))
     }
 
-    /// Standard input, for a command that reads it itself. Empty if the verb did not ask for it.
-    pub(crate) fn piped(&self) -> &[u8] {
-        self.files.get("-").map_or(&[], Vec::as_slice)
-    }
-
-    /// `args` with each file replaced by its private copy.
+    /// `args` with each file, and `-` for standard input, replaced by its private copy.
     pub(crate) fn private(&self, args: &[String]) -> Result<Vec<String>, Refused> {
         let mut args = args.to_vec();
         for &at in &self.at {
-            if let Some(place) = self.files.keys().position(|path| *path == args[at])
-                && args[at] != "-"
-            {
+            if let Some(place) = self.files.keys().position(|path| *path == args[at]) {
                 args[at] = self.folder()?.join(file_name(place)).display().to_string();
             }
         }
@@ -390,10 +383,8 @@ impl Sources {
 
     fn write(&self) -> std::io::Result<Copy> {
         let copy = Copy(new_folder()?);
-        for (i, (path, bytes)) in self.files.iter().enumerate() {
-            if path != "-" {
-                std::fs::write(copy.0.join(file_name(i)), bytes)?;
-            }
+        for (i, bytes) in self.files.values().enumerate() {
+            std::fs::write(copy.0.join(file_name(i)), bytes)?;
         }
         let root = copy.0.join(ROOT);
         std::fs::create_dir(&root)?;

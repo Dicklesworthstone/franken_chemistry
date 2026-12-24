@@ -230,6 +230,24 @@ fn rarer_answers_fit_their_schemas() {
     assert_valid(&all.map(|ran| ran.line));
 }
 
+/// Eight commands took their help from the library and offered `-` for standard input, and `fchem` refused it.
+#[test]
+fn a_command_whose_help_offers_standard_input_reads_it() {
+    let mut offers = 0;
+    for verb in VERBS {
+        let help = fchem(&[verb.path, &["--help"]].concat());
+        assert_eq!(help.exit, 0, "{}", help.line);
+        let said = help.line.replace("\"reads_stdin\"", "");
+        // `FILE|-` offers it, and `--capsule-heat|--core-heat` does not.
+        let dash = |line: &str| line.split("|-").skip(1).any(|rest| !rest.starts_with('-'));
+        if said.contains("stdin") || said.contains("standard input") || dash(&said) {
+            offers += 1;
+            assert!(verb.stdin, "fchem {} refuses it", verb.path.join(" "));
+        }
+    }
+    assert!(offers >= 8, "{offers}");
+}
+
 /// Planted defects: a payload that breaks the verb's schema, and a refusal with another verb's code.
 #[test]
 fn the_validator_rejects_what_a_schema_does_not_allow() {

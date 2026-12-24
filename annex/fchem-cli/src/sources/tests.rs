@@ -30,6 +30,29 @@ fn words(line: &str) -> Vec<String> {
 
 /// One command line for each verb that reads files, and more where one line cannot name every file.
 fn commands() -> Vec<Vec<String>> {
+    let after = |line: &[String], option: &str, step: usize| {
+        line[line.iter().position(|word| word == option).unwrap() + step].clone()
+    };
+    let foam = example(&["meso", "foam"]).split_off(2);
+    let recipe = after(&foam, "--recipe", 1);
+    let mut asked = words("formulate recipe");
+    asked.push(repository().join(&recipe).to_str().unwrap().to_owned());
+    let known = crate::answer_within(&asked).unwrap();
+    let known = Value::parse(&known).unwrap();
+    let id = known.at("payload.formulation_id").and_then(Value::as_str);
+    let mut thermal = words(&format!(
+        "meso foam-thermal --thermal-expect-formulation {} --article-point 25 0.85 --specimen x --bulk-k 0.05 0.05 illustrative x --bulk-rho 50 50 illustrative x --bulk-cp 1500 1500 illustrative x --bulk-temperature-domain 285 310 --foam",
+        id.unwrap()
+    ));
+    thermal.extend(foam);
+    let capsules = after(
+        &example(&["meso", "foam-coupled-recharge"]),
+        "--population-binding",
+        2,
+    );
+    let recharge = words(&format!(
+        "meso foam-recharge --population-binding mpcm {capsules} 2 x x --thermal-reduction core 290 300 0 30000 0.01 0.01 x --feedback-ratio 0.001 0.002 illustrative x --relaxation-ratio 0.001 0.002 illustrative x --class only 1 0.000005 0.000005 illustrative x x --growth-linear only 90 90 illustrative x 290 300 --stage cool 60 60 illustrative x 294 294 illustrative x --hazard cool only 0.000005 290 300 0.000001 0.000005 1/30 1/30 illustrative x 0 0 illustrative x 0 0 illustrative x --weighed-article {recipe} docs/examples/recipe_coupled_weighing.toml"
+    ));
     let groups = "--functionality polyester_diol=2 --functionality triol=3 --functionality hdi_trimer=3 --water-network bifunctional-linker";
     let mut network = words(
         "network --conversion 0.95 1 illustrative x --functionality polyester_diol 2 x --functionality triol 3 x --functionality hdi_trimer 3 x --select-nominals --water-network bifunctional-linker --bound-pu --recipe",
@@ -58,7 +81,7 @@ fn commands() -> Vec<Vec<String>> {
     ]
     .iter()
     .map(|line| words(line))
-    .chain([network])
+    .chain([network, thermal, recharge])
     .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["migrate", "recipe-history"], &["network", "gel-range"]].map(|path| example(path)))
     .collect()
 }
@@ -215,14 +238,48 @@ fn a_file_that_changes_after_it_was_read_changes_nothing() {
         }
         covered.insert(verb.path);
     }
-    // The other two pass their files on through `private`, which the next test covers.
-    let foams: [&[&str]; 2] = [&["meso", "foam-thermal"], &["meso", "foam-recharge"]];
-    covered.extend(foams);
     let reading: BTreeSet<_> = VERBS
         .iter()
         .filter(|v| !v.files.is_empty())
         .map(|v| v.path)
         .collect();
+    assert_eq!(covered, reading);
+}
+
+/// The library would look for `-` in standard input itself, and that is used up by then.
+#[test]
+fn a_file_and_the_same_text_on_standard_input_give_the_same_answer() {
+    let ask = |line: &[String], mut stdin: &[u8]| {
+        let (verb, args) = crate::find(line).ok().expect("a verb of the table");
+        let sources = Sources::read(verb, args, &mut stdin).unwrap();
+        let outcome = timeless(sources.as_given((verb.run)(args, &sources)));
+        format!("{outcome:?}")
+    };
+    let mut covered = BTreeSet::new();
+    for line in commands() {
+        let scratch = Copy(new_folder().unwrap());
+        let line = copied(&line, &scratch.0);
+        let (verb, args) = crate::find(&line).ok().expect("a verb of the table");
+        if !verb.stdin {
+            continue;
+        }
+        let honest = ask(&line, b"");
+        for at in file_positions(verb, args) {
+            let file = &args[at];
+            let mut piped = line.clone();
+            piped[line.len() - args.len() + at] = "-".to_owned();
+            // Some answers name their files, and this one is then called `-`.
+            let named = honest.replace(file, "-");
+            assert_eq!(
+                ask(&piped, &std::fs::read(file).unwrap()),
+                named,
+                "{piped:?}"
+            );
+            assert_ne!(ask(&piped, b"not what was read\n"), named, "{piped:?}");
+        }
+        covered.insert(verb.path);
+    }
+    let reading: BTreeSet<_> = VERBS.iter().filter(|v| v.stdin).map(|v| v.path).collect();
     assert_eq!(covered, reading);
 }
 

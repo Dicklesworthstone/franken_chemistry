@@ -263,4 +263,8 @@ fn a_receiver_that_warms_up_takes_less_heat() {
         said.contains("the surroundings themselves can get as warm as 303"),
         "{said}"
     );
+    // Without contact they take up nothing, however warm they could get.
+    let refused = ask("100", "0").unwrap_err();
+    let said = refused.reason;
+    assert!(said.contains("surroundings take up 0.0000 W"), "{said}");
 }

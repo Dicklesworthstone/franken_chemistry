@@ -888,7 +888,8 @@ impl Prepared {
                     }
             })
             .sum();
-        let loss = conductance * (end - bath);
+        // Without contact, a warm bound gives minus zero, and the text below would print the sign.
+        let loss = conductance * (end - bath) + 0.0;
         if release <= loss {
             return Ok(());
         }

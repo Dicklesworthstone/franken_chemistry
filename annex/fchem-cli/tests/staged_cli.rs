@@ -1099,7 +1099,7 @@ fn refusals_say_what_is_wrong_and_exit_by_kind() {
         "not a regular file",
     );
     expect(
-        &["migrate", "film", "--ledger", "-"],
+        &["compare", "index", "-", "-"],
         1,
         usage,
         "does not read standard input",

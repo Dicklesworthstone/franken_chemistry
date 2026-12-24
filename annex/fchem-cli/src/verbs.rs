@@ -560,7 +560,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::NETWORK,
         schema: include_str!("../schemas/network.schema.json"),
         files: RECIPE_FLAG,
-        stdin: false,
+        stdin: true,
         shows: &[
             "binding.conversion_a",
             "gel_point",
@@ -667,7 +667,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::FOAM,
         schema: include_str!("../schemas/meso-foam.schema.json"),
         files: RECIPE_FLAG,
-        stdin: false,
+        stdin: true,
         shows: &[
             "composition.marginals",
             "gas.escaped_co2",
@@ -688,7 +688,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::THERMAL,
         schema: include_str!("../schemas/meso-foam-thermal.schema.json"),
         files: RECIPE_FLAG,
-        stdin: false,
+        stdin: true,
         shows: &[
             "ideal_contact.diagnostic.contact",
             "ideal_contact.diagnostic.properties",
@@ -947,7 +947,7 @@ pub const VERBS: &[Verb] = &[
             FileArg::After("--weighed-article", 1),
             FileArg::After("--weighed-article", 2),
         ],
-        stdin: false,
+        stdin: true,
         shows: &[
             "selected_realization.final_mass_g",
             "selected_realization.article_mass_g",
@@ -974,7 +974,7 @@ pub const VERBS: &[Verb] = &[
             FileArg::After("--weighed-article", 1),
             FileArg::After("--weighed-article", 2),
         ],
-        stdin: false,
+        stdin: true,
         shows: &[
             "available_melting_per_final_g",
             "available_melting_total",
@@ -1034,7 +1034,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::MIGRATE_RECIPE,
         schema: include_str!("../schemas/migrate-recipe.schema.json"),
         files: RECIPE_FLAG,
-        stdin: false,
+        stdin: true,
         shows: &[
             "transport.accumulation_kg_m2",
             "transport.transferred_mass",
@@ -1086,7 +1086,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::MIGRATE_RECIPE,
         schema: include_str!("../schemas/migrate-recipe-history.schema.json"),
         files: RECIPE_FLAG,
-        stdin: false,
+        stdin: true,
         shows: &[
             "history.result.elapsed",
             "history.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg, wiped_mass_kg, retired_mass_kg]",
@@ -1128,7 +1128,7 @@ pub const VERBS: &[Verb] = &[
         stamp: p::MIGRATE,
         schema: include_str!("../schemas/migrate-film.schema.json"),
         files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
-        stdin: false,
+        stdin: true,
         shows: &[
             // One exposure ends with a film record. A history ends with a history record, and the film record comes before it.
             "records.last.payload.duration_s",

@@ -782,7 +782,7 @@ fchem network --illustrative | fchem network [options] --bound-pu --recipe FILE 
 - **Claim class:** `Estimated`
 - **Regime:** equal reactivity, random A-B bonds, no loops
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `authority`, `model_status`, `grants`, `model`, `bound_pu`, `binding`, `gel_point`, `network`, `densities`, `plateau`, `point`, `scission`, `gel_assay_range` (sometimes)
 - **Refuses with:** `FCHEM-CLM-BOUND-UNPROVEN`, `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-PLATEAU-PREMISE`, `FCHEM-RUNG-SLOT-SEMANTICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -990,7 +990,7 @@ fchem meso foam --retained-co2-fraction ... [--core-dsc ...] [options] --bound-p
 - **Claim class:** `Estimated`
 - **Regime:** all of the batch foams at once, water or isocyanate runs out, only CO2 leaves, every capsule survives and every core melts fully
 - **Uncertainty:** the stated ranges; heat that stays unused is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `authority`, `scope`, `modeled_step`, `bound_pu`, `gas`, `composition`, `latent_budget`, `point`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1032,7 +1032,7 @@ fchem meso foam-thermal --illustrative | fchem meso foam-thermal [options] --foa
 - **Claim class:** `Estimated`
 - **Regime:** the applicability ranges the inputs declare; the command refuses outside them
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `authority`, `model_status`, `grants`, `assumptions`, `scope`, `binding_scope`, `foam`, `thermal_card`, `selected_article`, `implied_bulk_volume`, `contact_inputs`, `ideal_contact`, `observed_contact`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-SCALE-SEPARATION`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-ENDPOINT`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1219,7 +1219,7 @@ fchem meso foam-coupled-recharge --population-binding ... --stage ... [options] 
 - **Claim class:** `Estimated`
 - **Regime:** the applicability ranges the inputs declare; the command refuses outside them
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `scope`, `foam`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `thermal_inventory`, `coupled`, `stage_capacities`, `final_next_melt_capacity`, `numerical_scope`, `capsule_state`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `scope`, `foam`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `thermal_inventory`, `finite_bath`, `stage_capacities`, `final_next_melt_capacity`, `numerical_scope`, `capsule_state`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `recipe_blake3`, `weighing_record_blake3`, `origin`, `formulation_id`, `capsule_slot`, `capsule_id`, `composition`, `weighing`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `original_inventory`, `selected_inventory`, `coupled`, `stage_capacities`, `final_next_melt_capacity`, `capsule_integrity`, `retention_is_a_sourced_assumption`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `recipe_blake3`, `weighing_record_blake3`, `origin`, `formulation_id`, `capsule_slot`, `capsule_id`, `composition`, `weighing`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `original_inventory`, `selected_inventory`, `finite_bath`, `stage_capacities`, `final_next_melt_capacity`, `capsule_integrity`, `retention_is_a_sourced_assumption`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `scope`, `source`, `count`, `distinct`, `maximum_work`, `work_evaluations`, `capsule_slot`, `mean_capsule_fraction`, `stage_means`, `observations`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `scope`, `source`, `count`, `distinct`, `maximum_work`, `work_evaluations`, `capsule_slot`, `mean_capsule_fraction`, `receiver_scope`, `stage_means`, `observations`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-CAPSULE-INTEGRITY`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1265,7 +1265,7 @@ fchem meso foam-recharge --illustrative | fchem meso foam-recharge [options] --f
 - **Claim class:** `Estimated`
 - **Regime:** the applicability ranges the inputs declare; the command refuses outside them
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** fchem.foam-recharge.v1: `schema`, `ok`, `model_status`, `authority`, `grants`, `evidence_origin`, `measured_data`, `scope`, `formulation_id`, `capsule_id`, `capsule_slot`, `specimen_state`, `transfer_assumption`, `recharge_cycle_index`, `recipe`, `pu_inputs`, `inventory`, `melting_reference`, `thermal_reduction`, `temperature`, `hold`, `classes`, `recovered_latent_fraction`, `uncrystallized_latent_fraction`, `never_nucleated_latent_fraction`, `available_melting_total`, `available_melting_per_final_g`, `unrecharged_melting_total`, `unrecharged_melting_per_final_g`, `capacity_balance_residual`, `integrity_identified_set`, `retained_core_reservoirs`, `crystallization_heat`, `physical_recharge_claim`; fchem.recipe-foam-recharge.v1: `schema`, `ok`, `authority`, `admitted`, `model_status`, `grants`, `scope`, `physical_recharge_claim`, `source_documents_verified`, `foam`, `population_binding`, `inventory`, `model`, `population`, `stages`, `final`, `heterogeneity`, `capsule_state`, `scope_limits`; fchem.weighed-article-recharge.v1: `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `physical_recharge_claim`, `origin`, `recipe_blake3`, `weighing_record_blake3`, `formulation_id`, `composition`, `weighing`, `inventory`, `melting_dsc`, `population_binding`, `thermal_reduction`, `population`, `stages`, `final`, `capsule_integrity`, `retention_is_a_sourced_assumption`, `source_documents_verified`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-CAPSULE-INTEGRITY`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1357,7 +1357,7 @@ fchem migrate recipe --film-basis ... --conversion ... --network-bin ... [option
 - **Claim class:** `Estimated`
 - **Regime:** equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction
 - **Uncertainty:** the stated ranges and the rounding; the error of the models is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `bound_pu`, `physical_binding`, `network`, `mobile_inventory`, `transport`, `scope_limits`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1399,7 +1399,7 @@ fchem migrate recipe-history --film-basis ... --conversion ... --network-bin ...
 - **Claim class:** `Estimated`
 - **Regime:** equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces
 - **Uncertainty:** the history follows one chosen case, and the ranges from the recipe stand beside it; the errors of the time steps are estimated, those of the grid and of the models are not
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `recipe_inventory`, `film_transport`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `initial`, `history`, `scope_limits`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
@@ -1499,7 +1499,7 @@ fchem migrate film --ledger FILE --transport FILE
 - **Claim class:** `Estimated`
 - **Regime:** molar bookkeeping of declared transitions; no rate is predicted from chemistry
 - **Uncertainty:** exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated
-- **Reads:** the files you name
+- **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `records`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DUR-TRANSITION-UNDECLARED`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-PLATEAU-PREMISE`, `FCHEM-RUNG-SLOT-SEMANTICS`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 

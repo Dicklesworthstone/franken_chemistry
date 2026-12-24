@@ -259,7 +259,7 @@ def questions(verbs, later, docs):
     for words, says in (
         ("", "no verb given"), ("forumla", "Did you mean"), ("formula", "formula balance"),
         ("formula blance", "is not a verb"), ("formulate recipe no/such/file.toml", "cannot read"),
-        ("formulate recipe crates", "not a regular file"), ("migrate film --ledger -", "does not read standard input"),
+        ("formulate recipe crates", "not a regular file"), ("compare index - -", "does not read standard input"),
         ("formula parse H2O --format xml", "not json or table"), ("formula parse H2O --seed -1", "whole number"),
         ("formula parse H2O --format", "needs a value"), ("explain FCHEM-DUR-SERVICE-LIVE", SERVICE),
     ):

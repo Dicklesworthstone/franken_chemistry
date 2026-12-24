@@ -159,7 +159,7 @@ pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
     match args {
         [path] if path != "weighed" => run!(recipe::execute(
             &sources.private(args)?,
-            &mut sources.piped()
+            &mut std::io::empty()
         )),
         _ => Err(Refused::usage(
             "recipe takes one recipe file",
@@ -180,7 +180,7 @@ pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
     }
     let done = run!(recipe::execute(
         &with("weighed", &sources.private(args)?),
-        &mut sources.piped()
+        &mut std::io::empty()
     ));
     done.map_err(|mut refused| {
         let texts = (sources.text(&args[0]), sources.text(&args[1]));
@@ -355,12 +355,6 @@ pub(crate) fn network_gel_range(args: &[String], sources: &Sources) -> Outcome {
             "{{\"input_format\":{}}}",
             json::string(ambiguity_gel::INPUT_FORMAT)
         )),
-        [flag, path] if flag == "--input" && path == "-" => {
-            let text = sources
-                .text(path)
-                .map_err(|e| Refused::internal(format!("standard input: {e}")))?;
-            run!(ambiguity_gel::execute_document(text))
-        }
         [flag, _] if flag == "--input" => run!(ambiguity_gel::execute(&sources.private(args)?)),
         _ => {
             let stray = args.iter().find(|w| w.starts_with("--") && *w != "--input");
@@ -425,7 +419,7 @@ pub(crate) fn meso_coupled_recharge(args: &[String], _sources: &Sources) -> Outc
 pub(crate) fn meso_foam_coupled_recharge(args: &[String], sources: &Sources) -> Outcome {
     run!(recipe_coupled_recharge::execute_with_input(
         &sources.private(args)?,
-        &mut sources.piped()
+        &mut std::io::empty()
     ))
 }
 
@@ -434,7 +428,7 @@ pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome 
         Some(rest) => run!(j0_foam_recharge::execute(&rest)),
         None => run!(recipe_foam_recharge::execute_with_input(
             &sources.private(args)?,
-            &mut sources.piped()
+            &mut std::io::empty()
         )),
     }
 }
@@ -454,15 +448,7 @@ pub(crate) fn migrate_recipe_history(args: &[String], sources: &Sources) -> Outc
 }
 
 pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
-    match args {
-        [flag, path] if flag == "--input" && path == "-" => {
-            let text = sources
-                .text(path)
-                .map_err(|e| Refused::internal(format!("standard input: {e}")))?;
-            run!(migrant_ledger::execute_document(text))
-        }
-        _ => run!(migrant_ledger::execute(&sources.private(args)?)),
-    }
+    run!(migrant_ledger::execute(&sources.private(args)?))
 }
 
 pub(crate) fn migrate_film(args: &[String], sources: &Sources) -> Outcome {
