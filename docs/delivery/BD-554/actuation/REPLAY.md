@@ -70,7 +70,13 @@ and the [sampled-gap diagnostic](RELEASE_WINDOW.md). For full commands use the
 [matched power ledgers](POWER.md#compare-your-own-matched-commands).
 The [cycle ledger](cycle.py) and [signed film sweep](COUPON.md#start-from-reversal-traces) have their own
 input conventions. Do not combine readings across specimens or change the
-reference area without an explicit conversion.
+reference area without an explicit conversion. The
+[polar order reader](JUNCTIONS.md#can-the-observations-clear-the-inventory-threshold)
+compares a signed population with the saved junction inventories and a moving electrode.
+Use the [dry overlap reader](CONTACT.md#test-both-directions-of-transfer) to check a
+60 s hold, registration and transfer back to a second support.
+[Check a dry interface cycle](PORTFOLIO.md#read-a-dry-interface-cycle) for counterelectrode
+closure, slow return, finite heat supply and residual traction after joint controls.
 
 ## Tests and standalone pages
 
@@ -78,6 +84,7 @@ reference area without an explicit conversion.
 rch exec -- python3 -IB -Werror "$D/../test_actuation.py"
 rch exec -- python3 -IB -Werror "$D/../test_actuation_mechanics.py"
 rch exec -- python3 -IB -Werror "$D/../test_actuation_readout.py"
+rch exec -- python3 -IB -Werror "$D/../test_actuation_material.py"
 rch exec -- python3 -IB -Werror "$D/workbench.py" --check
 rch exec -- python3 -IB -Werror "$D/compression_view.py" --check
 rch exec -- node "$D/test_workbench.mjs"

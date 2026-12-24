@@ -183,6 +183,92 @@ mean charge slope by under 0.000031 mC/m². The two sampled conformations and tw
 descriptions disagree much more than this numerical error.
 [Forecast](SUPPORT_FORECAST.md) · [Projection data](support_scan.json)
 
+## Can the observations clear the inventory threshold?
+
+Use [polar_order.py](polar_order.py) for one loaded state. A perfectly aligned optical
+axis permits any signed projection from −1 to +1. If every core moves and 80% point
+forward, the projection is only 0.60. With 90% forward it is 0.80. These fall on
+opposite sides of the ideal J3 comparison with PETA. A mean squared cosine of 0.36
+already rules out that advantage even if every head points forward.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB "$D/polar_order.py" --example optical
+python3 -IB "$D/polar_order.py" --example signed
+python3 -IB "$D/polar_order.py" --example rotation
+python3 -IB "$D/polar_order.py" --example swivel --show-input
+python3 -IB "$D/polar_order.py" --example signed --show-input | python3 -IB "$D/polar_order.py" -
+```
+
+Start with `--show-input` and pass a JSON file or `-`. The examples are synthetic.
+For `external` records give simultaneous inclusive integer bounds of positive width.
+Use `null` for missing measurements. Keep one population, state, sign convention and
+time window throughout. Record the load, temperature and preparation in `state`.
+Keep a fitted direction and a separately acquired challenge as different records.
+The `role` label alone cannot show that a challenge was blind.
+
+- Identify the precursor by its name and unreacted graph ID in the identity files for
+  [J2, J3 and PETA](junction_identities.json), [HDDA and RFM-5](mesogen_identities.json),
+  [N2-35](planar_identities.json) or [N2-45](anchor_identities.json). The last two have
+  the same formula and different connectivity. Record a separate digest of the bonded
+  structure evidence when available. The program cannot verify its contents.
+- Use parts per million of **all tagged precursor cores**. Define the signed molecular
+  end in `positive_head` and the oriented measurement axis in `axis`. For the cosine X
+  between them, `cos2_ppm` is the mean of X². For a second-rank order parameter S use
+  (2S + 1)/3. `forward_ppm` counts positive heads. Perpendicular cores can take either
+  sign at zero. Neither measurement describes the other.
+- `converted_ppm` counts reacted cores. `connected_ppm` counts those with the required
+  load path and cannot exceed conversion. A vinyl conversion per arm alone cannot give
+  either count. `phase_ppm` counts cores in the identified phase and `mobile_ppm` those
+  that follow the specified motion. `joint_ppm` can narrow the fraction satisfying all
+  three criteria. `signed_joint_ppm` can supply an independent bound on the sum of their
+  signed projections divided by the total number of cores.
+- Compare `modulus_Pa` and `precursor_mol_m3` on the same volume basis. The reader
+  carries the latter into a range of eligible mol/m³. `conditional_Q56` compares only
+  against the two archived endpoint calculations, rounded out to ppm. It reports J2's
+  mass deficit under imperfect participation. Real matched stiffness, survival of the
+  moment after bonding and the position of a phase boundary remain open.
+
+### How the bounds work
+
+Call the eligible fraction r and its indicator A. If the three marginal fractions
+are c, p and m, the smallest possible overlap is max(0, c+p+m−2) and the largest
+is min(c,p,m). For three 80% marginals, that is 40% to 80%. A product of the three
+would hide most of the uncertainty.
+
+Write q = E[X²], f for the forward fraction, and h = min(f,r). The largest possible
+E[AX] is
+
+```text
+sqrt(h min(h,q)) − max(0, q−h−(1−r)).
+```
+
+Put as many forward cores as possible among the eligible ones. Distribute up to h
+of the squared projection equally on those cores. This attains the Cauchy bound.
+Put the rest on ineligible cores first. Any excess must be on backward eligible
+cores, whose magnitude is at least its square. Use magnitudes zero and one there
+to attain this last bound. For uncertain f choose its upper end. The maximum
+increases with r until f and then cannot increase. With r chosen nearest f, take
+q nearest h. Reverse the poles and negate for the lower end. The returned bounds
+round outwards. A separate signed observation is checked before this rounding.
+
+### Keep the electrode attached
+
+For an initially +z material face, the oriented area per original area is the
+cross product of the first two columns of F. Give `F_ppm` by rows, with identity
+diagonal 1000000. Supply both lab-frame displacement vectors in µC/m², bounds on
+each component, and the initial area in mm². The dot product with the final vector
+less the initial z component gives flux change per original area. Multiplying by
+the initial area in these units gives pC. Compare with a separately measured
+`delta_pC` under the same outward convention. Include registration, leakage and
+baseline uncertainties in the bounds. Use `null` for the whole electrode block
+if this comparison is unavailable.
+
+In the signed example the raw z change is **+1,500 µC/m²** and the moving-face
+change is **−500 µC/m²**. In the rigid control they are **+20,000** and **zero**.
+An interval overlap establishes compatibility only. Keep the signed electrical
+control separate from the structural measurement and from any claim of actuation.
+
 ## Decision
 
 Look for signed current and optical motion under a calibrated shear while changing the

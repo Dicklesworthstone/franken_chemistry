@@ -4,18 +4,16 @@ Inputs use µs and nm. A speed in mm/s is numerically the same in nm/µs.
 The two-sided envelope is sharp for the widened nominal sample intervals
 and the stated speed restriction. It makes no assumption of linear motion.
 """
-import argparse
 from bisect import bisect_left
 from fractions import Fraction
 import hashlib
-import json
 from pathlib import Path
 import runpy
 import sys
 
 D = Path(__file__).resolve().parent
-cycle = runpy.run_path(str(D/"cycle.py"))
-check, Refused, LIMIT = (cycle[k] for k in ("check", "Refused", "LIMIT"))
+reader = runpy.run_path(str(D/"measurement.py"))
+cycle, check, Refused = (reader[k] for k in ("cycle", "check", "Refused"))
 SCHEMA = "quiet.gap.v1"
 COLUMNS = ["slot_time_us", "gap_nm"]
 META = ("specimen", "state", "protocol", "speed_source", "uncertainty_source")
@@ -101,13 +99,7 @@ def bounds(t, lo, hi, speed, start):
 
 
 def analyze(raw):
-    check(0 < len(raw) <= LIMIT, "record size", "Supply one sampled slot up to 4 MiB.", cycle["BUDGET"])
-    try:
-        record = json.loads(raw.decode("utf8"), object_pairs_hook=cycle["unique"])
-    except Refused:
-        raise
-    except (ValueError, RecursionError) as exc:
-        raise Refused(cycle["CONVENTION"], "invalid JSON", "Supply one UTF-8 gap record.") from exc
+    record = reader["decode"](raw)
     check(type(record) is dict and record.keys() == FIELDS and record["schema"] == SCHEMA
           and record["columns"] == COLUMNS and record["positive_gap"] == "separated",
           "wrong fields, units or gap polarity", "Use the exact --show-input format and a positive open gap.")
@@ -140,45 +132,8 @@ def analyze(raw):
                 nominal_error_nm=error, **result, next=guide[result["rest"]])
 
 
-class Arguments(argparse.ArgumentParser):
-    def error(self, message):
-        raise Refused(cycle["CONVENTION"], message, "Use one file, - for stdin, or an example listed in --help.")
-
-
-def run_cli(argv, description, choices, example_help, make_example, calculate):
-    parser = Arguments(description=description, allow_abbrev=False)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("input", nargs="?", help="one JSON record, or - for stdin")
-    group.add_argument("--example", choices=choices, help=example_help)
-    parser.add_argument("--show-input", action="store_true", help="print the synthetic example instead of analyzing")
-    try:
-        args = parser.parse_args(argv)
-        if args.example:
-            raw = json.dumps(make_example(args.example), ensure_ascii=False, indent=2,
-                             allow_nan=False).encode("utf8")+b"\n"
-            if args.show_input:
-                sys.stdout.buffer.write(raw)
-                return 0
-        else:
-            check(not args.show_input, "only examples can be exported", "Use --example with --show-input.")
-            if args.input == "-":
-                raw = sys.stdin.buffer.read(LIMIT+1)
-            else:
-                with Path(args.input).open("rb") as f:
-                    raw = f.read(LIMIT+1)
-        print(json.dumps(calculate(raw), allow_nan=False, indent=2))
-    except Refused as exc:
-        print(json.dumps(exc.result), file=sys.stderr)
-        return 2
-    except (ValueError, TypeError, OSError, KeyError, IndexError, ArithmeticError, ImportError) as exc:
-        print(json.dumps(Refused(cycle["CONVENTION"], str(exc), "Check the example or input record.").result),
-              file=sys.stderr)
-        return 2
-    return 0
-
-
 def main(argv=None):
-    return run_cli(argv, __doc__, ("one", "two"), "synthetic Q220 strong slot", example, analyze)
+    return reader["run_cli"](argv, __doc__, ("one", "two"), "synthetic Q220 strong slot", example, analyze)
 
 
 if __name__ == "__main__":

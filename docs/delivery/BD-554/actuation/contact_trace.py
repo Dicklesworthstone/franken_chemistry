@@ -1,7 +1,6 @@
 """Read a complete pad command, shutdown and idle on one clock. Positive gap means separated."""
 from fractions import Fraction
 import hashlib
-import json
 from math import sqrt
 from pathlib import Path
 import runpy
@@ -27,13 +26,7 @@ def pair(value, minimum):
 
 
 def read(raw):
-    check(0 < len(raw) <= cycle["LIMIT"], "record size", "Supply at most 4 MiB.", cycle["BUDGET"])
-    try:
-        doc = json.loads(raw.decode("utf8"), object_pairs_hook=cycle["unique"])
-    except Refused:
-        raise
-    except (ValueError, RecursionError) as exc:
-        raise Refused(cycle["CONVENTION"], "invalid record", "Supply one UTF-8 JSON object.") from exc
+    doc = gap["reader"]["decode"](raw)
     check(type(doc) is dict and doc.keys() == FIELDS and doc["schema"] == SCHEMA
           and doc["columns"] == COLUMNS and doc["source"] in ("external", "synthetic")
           and doc["positive_gap"] == "separated" and doc["force_kind"] in ("signed_normal", "compressive_only"),
@@ -254,7 +247,7 @@ def example(kind):
 
 
 def main(argv=None):
-    return gap["run_cli"](argv, __doc__, ("biased", "neutral"), "synthetic Q51 or Q52 shutdown", example, analyze)
+    return gap["reader"]["run_cli"](argv, __doc__, ("biased", "neutral"), "synthetic Q51 or Q52 shutdown", example, analyze)
 
 
 if __name__ == "__main__":

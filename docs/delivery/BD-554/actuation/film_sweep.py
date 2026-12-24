@@ -1,17 +1,15 @@
 """Estimate the signed reciprocal response of one film from synchronized reversal loops."""
 from dataclasses import dataclass
 import hashlib
-import json
 from math import cos, fsum, isfinite, sin, tau, ulp
 from pathlib import Path
 import runpy
 import sys
 
 D = Path(__file__).resolve().parent
-gap = runpy.run_path(str(D/"release_window.py"))
+reader = runpy.run_path(str(D/"measurement.py"))
 loss = runpy.run_path(str(D/"film_null.py"))
-cycle = gap["cycle"]
-check, Refused = gap["check"], gap["Refused"]
+cycle, check, Refused = (reader[k] for k in ("cycle", "check", "Refused"))
 SCHEMA = "quiet.film-sweep.v1"
 COLUMNS = ["shear", "field_V_m", "stress_Pa", "current_A_m2", "tilt_rad", "temperature_K"]
 TEXT = ("specimen", "state", "protocol", "clock", "uncertainty_source", "neutral", "capacitor")
@@ -176,13 +174,7 @@ def intersection(boxes):
 
 
 def analyze(raw):
-    check(0 < len(raw) <= cycle["LIMIT"], "record size", "Supply one sweep up to 4 MiB.", cycle["BUDGET"])
-    try:
-        doc = json.loads(raw.decode("utf8"), object_pairs_hook=cycle["unique"])
-    except Refused:
-        raise
-    except (ValueError, RecursionError) as exc:
-        raise Refused(cycle["CONVENTION"], "invalid sweep", "Supply one UTF-8 JSON object.") from exc
+    doc = reader["decode"](raw)
     check(type(doc) is dict and doc.keys() == FIELDS and doc["schema"] == SCHEMA and doc["columns"] == COLUMNS
           and doc["source"] in ("external", "synthetic") and doc["convention"] == loss["SIGN"],
           "wrong sweep layout or sign", "Use the exact --show-input schema and exp(+iωt) convention.")
@@ -262,7 +254,7 @@ def example(kind):
 
 
 def main(argv=None):
-    return gap["run_cli"](argv, __doc__, ("aligned", "reversed", "shunt"),
+    return reader["run_cli"](argv, __doc__, ("aligned", "reversed", "shunt"),
                           "synthetic signed Q54 loops", example, analyze)
 
 

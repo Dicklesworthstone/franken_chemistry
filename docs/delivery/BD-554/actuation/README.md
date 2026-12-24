@@ -76,7 +76,8 @@ a measured driver or a qualified dielectric. Both use 4.20 cm³ of active materi
    beats a lighter ordinary junction only above 68.32% of its assumed projected
    contribution. Holding all three arms sharply reduces motion. A mobile support can
    produce shear of the opposite sign to the proposed collective response.
-   [Junctions and restraints](JUNCTIONS.md)
+   [Junctions and restraints](JUNCTIONS.md) ·
+   [Bound the moving share and correct a rotating electrode](JUNCTIONS.md#can-the-observations-clear-the-inventory-threshold)
 3. **Many groups turning together.** At 90% alignment the clamped equilibrium
    hypothesis needs groups of at least 11 permanent moments under transverse symmetry.
    In one explicit thermal model the first sampled size to reach 1.5 mm statically
@@ -104,10 +105,17 @@ one term alone, rotation against friction, consumes 274 mW in the matched test.
   9.47–10.96 ms into the taper. Mounting at zero voltage avoided it in the larger
   design across 12 primary trials. Both material families still fail the strict
   reset test on the full-strength B surface. [Polar stack](POLAR.md) · [Contact](CONTACT.md)
+- **One dry interface.** Measure both electrode currents on drive, hold and return.
+  Compare signed traction and opening work against a joint field, heat and swelling control.
+  Check each sample for a failure to release, even when their difference is zero.
+  [Read a cycle](PORTFOLIO.md#read-a-dry-interface-cycle)
 - **One supported arm.** Test transfer and 60 s creep separately from lifting.
   A nominal 176.58 N dry overlap has just 0.72 µm left in its displacement allowance.
   Ten newtons of unreplaced support can break the takeover tolerance. No fingertip
-  result scales directly to a loaded joint. [Hold and release](CONTACT.md)
+  result scales directly to a loaded joint. In the transfer model the reversed
+  release still leaves 95.2% on the outgoing support at 50 ms. A separately timed
+  pickup leaves 4.8%, with only 0.099 N of force margin.
+  [Hold and release](CONTACT.md) · [Check both directions](CONTACT.md#test-both-directions-of-transfer)
 
 ## Earlier comparison that led to the shear design
 

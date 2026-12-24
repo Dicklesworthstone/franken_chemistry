@@ -207,13 +207,7 @@ def compare(arms, limits, storage_limit):
 
 
 def analyze(raw):
-    check(0 < len(raw) <= cycle["LIMIT"], "record size", "Supply one pair up to 4 MiB.", cycle["BUDGET"])
-    try:
-        doc = json.loads(raw.decode("utf8"), object_pairs_hook=cycle["unique"])
-    except Refused:
-        raise
-    except (ValueError, RecursionError) as exc:
-        raise Refused(cycle["CONVENTION"], "invalid record", "Supply one UTF-8 JSON pair.") from exc
+    doc = gap["reader"]["decode"](raw)
     check(type(doc) is dict and doc.keys() == {"schema", "columns", "positive_current", "positive_heat",
                                              "storage_tolerance_pJ", *MATCH, *ARMS}
           and type(doc["storage_tolerance_pJ"]) is int and 0 <= doc["storage_tolerance_pJ"] <= LIMIT
@@ -273,7 +267,7 @@ def example(kind):
 
 
 def main(argv=None):
-    return gap["run_cli"](argv, __doc__, ("matched", "mismatch"), "analytic pair of commands", example, analyze)
+    return gap["reader"]["run_cli"](argv, __doc__, ("matched", "mismatch"), "analytic pair of commands", example, analyze)
 
 
 if __name__ == "__main__":

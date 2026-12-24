@@ -102,6 +102,54 @@ a matched commercial-style electroadhesive surface. [Clutch measurements](https:
 are relevant benchmarks under their own interface conditions. Retention and fast opening
 must coexist on the actual specimen.
 
+### Read a dry interface cycle
+
+Run [dry_cycle.py](dry_cycle.py) from the repository root. The four examples are synthetic.
+Use `interface` for a switched surface, `null` for ordinary joint effects, `slow` for a delayed
+return and `bulk` for the large-current case.
+
+```sh
+D=docs/delivery/BD-554/actuation
+rch exec -- python3 -IB "$D/dry_cycle.py" --example slow
+rch exec -- python3 -IB "$D/dry_cycle.py" --example interface --show-input | \
+  rch exec -- python3 -IB "$D/dry_cycle.py" -
+```
+
+Supply a file in the exported layout. Use `source: external`, named samples, rights and bounds
+sources, a common clock and nonzero-width inclusive integer bounds for observations. Set the
+traction, opening-work, reset and bias limits before exposure. Mark an omitted branch or missing
+control `null` to get an actionable unknown. The caller must keep the challenge pitch, gap or
+thickness blind. The role field records the caller's declaration. All results remain Estimated.
+
+- **Balance both electrodes.** Enter positive charge into each electrode, with drive positive
+  on the working electrode. Require a single magnitude compatible with both legs on both sides
+  and the counter capacity. Bound charge during isolation separately. The ideal held state
+  requires zero transfer to be possible on each side. That check cannot exclude internal leakage.
+  Use event density, electrons per event, switched depth, accessible fraction and diffusion path
+  separately. `target_ppm` refers to the entire switched inventory. A compatible smaller current
+  can still miss it. The 193 A bulk example deliberately retains a rounded request 788 nC
+  above the assumed full inventory. This is a synthetic boundary check.
+- **Allow unequal rates.** Set `a = D_drive t_drive/L²`, `b = D_return t_return/L²`. For
+  each Q26 mode the periodic swing factor is
+  `(1−exp(−λ²a))(1−exp(−λ²b))/(1−exp(−λ²(a+b)))`. The isolated dwell freezes the profile
+  in this model. With a 1 µm path and 50 ms each way, changing only the return diffusivity
+  from 10⁻¹² to 10⁻¹⁴ m²/s cuts the modeled swing from 19.18% to 2.52%. The forecast that
+  this ratio alone always forces less than 5% failed. At (a,b) of (1,0.01) and (10,0.1)
+  the same ratio gives 11.28% and 35.68%. A separate finite-volume calculation checks these cases.
+- **Close the heat-only alternative.** The supplied heat H must equal work plus rejected heat
+  over a closed cycle. Use the finite hot body above with a constant drop and no regeneration.
+  For each H the least required work is `max(W_min, H−R_max)`. Reversible work grows with
+  slope between zero and one, so the largest margin is at `W_min+R_max` clipped to the
+  common heat interval. The reported rates assume supply during drive and rejection on return.
+- **Look for a retained difference and test release.** Use the same area, load and humidity
+  through baseline, drive, isolated dwell and return. Record friction, field, heated, swollen
+  and combined controls. Match the relevant temperatures, swelling and bias. Subtract changes
+  from each sample's own baseline. The combined control includes interactions. In `null` it
+  explains the whole retained response, even though friction alone leaves a difference.
+  Read `own_reset` alongside the signed contrast. Two equally stuck samples can have zero
+  difference. A Q25 shorted-plate calculation uses a separately bounded residual source.
+  Neither compatibility nor a remaining contrast identifies chemistry or establishes a load rating.
+
 ## Experiments and controls by campaign ID
 
 **H-003 is worth isolating before a laminate.** At the campaign's assumed 4.30 mC/m²

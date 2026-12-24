@@ -283,3 +283,88 @@ error overwhelms the margin. A practical study should independently measure tran
 deformation before detachment, qualify maximum residual at both deadlines, and compare against
 simply reducing the initial shortfall or taking longer. This is a supported test requirement.
 Nothing in the simulation establishes a safe unattended hold.
+
+## Test both directions of transfer
+
+**Playing the 100 ms release backwards misses the halfway deadline.** In the model
+the release leaves 4.8% on the outgoing support at 50 ms. Reversal leaves **95.2%**.
+It can satisfy the angle criterion while missing the force requirement.
+
+For pickup, try a different charge history. In the model, raise normalized charge
+from zero to √0.52 over 0–4 ms, to √0.952 over 47–49 ms and to one over 98–100 ms.
+Hold between ramps. The receiving share is q² for pickup and 1−q² for release.
+The maximum normalized charge rate on pickup is 180.28/s versus 236.87/s on release.
+Each leg starts from its own supported equilibrium. The signed angles below are
+changes from those equilibria for a 10 N shortfall at 40 mm.
+
+| Assumed load exchange | Out | Back | Fraction still outgoing at 50 ms, out / back |
+|---|---:|---:|---:|
+| Finish by 50 ms and reverse | +0.20256° | −0.20283° | 0 / 0 |
+| Finish by 100 ms and reverse | +0.19708° | −0.19978° | 0.048 / 0.952 |
+| Separate 100 ms return | +0.19708° | −0.19804° | 0.048 / 0.048 |
+
+All three end with zero outgoing share by 100 ms. The last pair leaves only
+**0.09875 N** of angular margin in the limiting direction. The example 0.1 µm
+quadrature uncertainty alone overwhelms it. With 60 s of uncompensated lap creep
+the nominal shortfall grows to 19.70 N and the original 100 ms release reaches
+0.38822°. At 30 mm, the 200 N/mm strap alone takes 1.1772 mm against 1.0472 mm
+allowed. Even a perfect overlap cannot recover the difference.
+
+### Use the measurements
+
+[overlap.py](overlap.py) reads a JSON file or `-`. Export one of its synthetic cases
+to see the fields. All results are **Estimated**. The angular response uses the Q19
+oscillator and Q20 integration. A separate test integrates the equations of motion
+directly for the six combinations above. Neither calculation supplies the needed
+shear force or measures a real load exchange.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB "$D/overlap.py" --example long
+python3 -IB "$D/overlap.py" --example short
+python3 -IB "$D/overlap.py" --example balanced
+python3 -IB "$D/overlap.py" --example creep
+python3 -IB "$D/overlap.py" --example paired --show-input | python3 -IB "$D/overlap.py" -
+```
+
+Use `external` with simultaneous positive-width integer intervals. State specimen,
+temperature, humidity, normal load, mounting, protocol and uncertainty sources.
+Use a fixed torque, equal bar axial rigidities EA, and a separate linear strap.
+Take all signed end slips in one frame and set `steering` to 1 or −1. Subtract
+the unladen value at each edge. For equal bars, their axial forces sum to the
+applied force T at every section. Averaging the two end-to-end paths therefore
+gives overlap travel TL/(2EA) plus the mean of the two relative slips. The reader
+checks a measured span against this sum and adds only the separate strap.
+Use `null` when the span is unavailable. The two loaded states alone cannot
+exclude an intermediate excursion.
+
+For a load witness, supply the two complex quadratures in pm as [real, imaginary].
+Use a signed height baseline, positive slope magnitude in pm/N, independently
+measured swelling and signed mismatch in millionths of a pitch. With
+Z₊ = h₁ + i h₂ exp(iφ) and Z₋ = h₁ − i h₂ exp(iφ + 2πiδ), set
+S = (Z₊ + Z₋)/2 and H = (Z₊ − Z₋)/2. Then
+
+```text
+h₁ = S + i tan(πδ) H.
+```
+
+The imaginary part must include zero. Subtract common swelling before converting
+height to force. At half a pitch the inverse is singular. When H can be zero,
+phase is unresolved even if h₁ is well determined. The cell reading enters only
+after this inference. Check the inferred force against a blind cell and repeat
+under pitch offsets and reverse steering. The additional margin with track error
+asks what would happen if the full observed discrepancy could recur at transfer.
+It is conditional on that error bound and a calibrated link to the support force.
+
+Supply local clearances from registered opposing surfaces before normal approach,
+then approach separately. A nonpositive geometric gap at every mapped point says
+nothing about shear strength. Use `null` for both channels if absent. The whole
+`tracks` or `preload` block can also be `null`.
+
+For `before_hold`, uncompensated motion is the change in mean slip less takeup.
+The assumed support line loses its spring rate times that motion. For a force
+reading `at_transfer` the motion has already occurred. Leave both correction
+fields null. `angular_preload_window_mN` includes both directions and the stated
+force bounds. A null interval means no such window was resolved. Check the
+50 ms deadline and the two-degree hold separately. A window alone establishes
+neither one. No command here supplies a powered lift.
