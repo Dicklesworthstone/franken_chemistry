@@ -358,3 +358,156 @@ fn trace_overflow_refuses_with_the_exact_arithmetic_code() {
     .unwrap_err();
     assert_eq!(refusal.code.as_str(), "FCHEM-NUM-OVERFLOW");
 }
+
+#[test]
+fn sub_10_g_per_mol_kda_slips_refuse_while_10_g_mol_passes() {
+    let sz = ParametricFamily::SchulzZimm;
+    let ps = || CalibrationBasis::Conventional("polystyrene".to_owned());
+
+    // Exact 10 g/mol boundary passes across GpcTrace, Mwd (parametric + tabulated), and MwdRecord.
+    let min_trace = GpcTrace::new([(q("10"), q("1")), (q("20"), q("1"))]).unwrap();
+    let min_tab = Mwd::new(
+        MwdBasis::Number,
+        MwdForm::Tabulated {
+            trace: min_trace,
+            calibration: ps(),
+        },
+    )
+    .unwrap();
+    assert_eq!(min_tab.mn(), RationalInterval::point(q("15")));
+    assert!(
+        parametric(
+            MwdBasis::Number,
+            sz,
+            Moments::MnMw {
+                mn: exact("10"),
+                mw: exact("10"),
+            },
+        )
+        .is_ok()
+    );
+    assert!(
+        parametric(
+            MwdBasis::Weight,
+            sz,
+            Moments::MnDispersity {
+                mn: exact("10"),
+                dispersity: Dispersity::exact(Rational::ONE),
+            },
+        )
+        .is_ok()
+    );
+    assert!(
+        MwdRecord {
+            basis: Some(MwdBasis::Number),
+            trace: Some(vec![(q("10"), q("1")), (q("20"), q("1"))]),
+            calibration: Some(ps()),
+            ..MwdRecord::default()
+        }
+        .into_mwd()
+        .is_ok()
+    );
+
+    // kDa-for-g/mol slips (< 10 g/mol) refuse with FCHEM-IO-MWD-INVALID naming g/mol vs kDa.
+    let refusals: Vec<(&str, Refusal)> = vec![
+        (
+            "trace-0.1-0.2",
+            GpcTrace::new([(q("1/10"), q("1")), (q("2/10"), q("1"))]).unwrap_err(),
+        ),
+        (
+            "trace-1.5-2.5",
+            GpcTrace::new([(q("3/2"), q("1")), (q("5/2"), q("1"))]).unwrap_err(),
+        ),
+        (
+            "trace-9.999",
+            GpcTrace::new([(q("9999/1000"), q("1")), (q("20"), q("1"))]).unwrap_err(),
+        ),
+        (
+            "parametric-mn-mw-kda",
+            parametric(
+                MwdBasis::Number,
+                sz,
+                Moments::MnMw {
+                    mn: exact("2"),
+                    mw: exact("4"),
+                },
+            )
+            .unwrap_err(),
+        ),
+        (
+            "parametric-mn-dispersity-kda",
+            parametric(
+                MwdBasis::Number,
+                sz,
+                Moments::MnDispersity {
+                    mn: exact("3/2"),
+                    dispersity: Dispersity::exact(q("2")),
+                },
+            )
+            .unwrap_err(),
+        ),
+        (
+            "parametric-mn-interval-below-10",
+            parametric(
+                MwdBasis::Number,
+                sz,
+                Moments::MnMw {
+                    mn: MolarMass::interval(between("2", "20")),
+                    mw: exact("25"),
+                },
+            )
+            .unwrap_err(),
+        ),
+        (
+            "parametric-mw-interval-below-10",
+            parametric(
+                MwdBasis::Number,
+                sz,
+                Moments::MnMw {
+                    mn: MolarMass::interval(between("10", "12")),
+                    mw: MolarMass::interval(between("5", "15")),
+                },
+            )
+            .unwrap_err(),
+        ),
+        (
+            "record-tabulated-kda",
+            MwdRecord {
+                basis: Some(MwdBasis::Number),
+                trace: Some(vec![(q("3/2"), q("1")), (q("5/2"), q("1"))]),
+                calibration: Some(ps()),
+                ..MwdRecord::default()
+            }
+            .into_mwd()
+            .unwrap_err(),
+        ),
+        (
+            "record-parametric-kda",
+            MwdRecord {
+                basis: Some(MwdBasis::Weight),
+                family: Some(ParametricFamily::FlorySchulz),
+                mn: Some(exact("2")),
+                mw: Some(exact("4")),
+                ..MwdRecord::default()
+            }
+            .into_mwd()
+            .unwrap_err(),
+        ),
+    ];
+    for (name, refusal) in refusals {
+        assert_eq!(refusal.code, Code::MwdInvalid, "{name}: {refusal:?}");
+        assert!(
+            refusal.reason.contains("10 g/mol") && refusal.reason.contains("kDa"),
+            "{name}: reason missing g/mol vs kDa guidance: {}",
+            refusal.reason
+        );
+        assert!(
+            refusal
+                .next_actions
+                .first()
+                .is_some_and(|a| a.contains("g/mol") && a.contains("2000 g/mol")),
+            "{name}: repair missing g/mol conversion guidance: {:?}",
+            refusal.next_actions
+        );
+    }
+}
