@@ -3,13 +3,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fchem_elements::{Rational, Result};
+use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_formulation::recipe::FormulationSpec;
 use fchem_formulation::route::{
     EnvironmentKnot, EnvironmentProfile, FilmState, Interpolation, MAX_OPS, Operation,
     ProcessRoute, RouteInputs, Segment, StreamAction, TRANSCRIPT_DOMAIN, Trajectory,
     declaration_transcript_hash,
 };
+
+use crate::digits;
+use crate::tg::give_in_kelvin;
 
 use super::{count, formulation_error, invalid, missing, q, rational_map, string, strings, take};
 
@@ -62,6 +65,35 @@ fn positive(text: &str, name: &str) -> Result<Rational> {
         return Err(invalid(format!("{name} must be strictly positive")));
     }
     Ok(value)
+}
+
+/// The temperature of a process step. One below 150 K is most often in °C.
+fn warm(step: &str, value: Rational) -> Result<Rational> {
+    if value < Rational::integer(150) {
+        return Err(Refusal::new(
+            RefusalCode::CompositionUnclosed,
+            format!(
+                "the step {step} is at {} K, where nothing dries or cures",
+                digits(value)
+            ),
+            give_in_kelvin("temperature of the step", value),
+        ));
+    }
+    Ok(value)
+}
+
+/// The same for every step of a recipe file. Its grammar holds one constant temperature in each.
+pub fn warm_steps(route: &ProcessRoute) -> Result<()> {
+    for step in route.ops() {
+        if let Operation::Cure { temperature, .. } | Operation::PostCure { temperature, .. } = step
+        {
+            for part in temperature.segments() {
+                warm(step.label(), part.start)?;
+                warm(step.label(), part.end)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn label(value: &str) -> Result<()> {
@@ -239,7 +271,7 @@ impl Builder {
             "--cure" | "--post-cure" => {
                 let v = take(arguments, cursor, 4, flag)?;
                 let duration = positive(&v[1], "environment duration in seconds")?;
-                let temperature = positive(&v[2], "temperature in kelvin")?;
+                let temperature = warm(&flag[2..], q(&v[2])?)?;
                 let rh = humidity(&v[3])?;
                 let post = flag == "--post-cure";
                 let current = schedule(
@@ -303,11 +335,7 @@ impl Builder {
                             "environment profile times must be strictly increasing",
                         ));
                     }
-                    knots.push((
-                        time,
-                        positive(&row[1], "temperature in kelvin")?,
-                        humidity(&row[2])?,
-                    ));
+                    knots.push((time, warm(&flag[2..], q(&row[1])?)?, humidity(&row[2])?));
                 }
                 let post = flag == "--post-cure-profile";
                 let current = if mode == "linear" && n - 1 <= MAX_OPS {

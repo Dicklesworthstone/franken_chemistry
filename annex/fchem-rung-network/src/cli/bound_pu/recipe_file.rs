@@ -92,6 +92,9 @@ pub(super) fn compile(arguments: &[String]) -> Result<CompiledInput> {
     let declaration = RecipeDecl::from_toml(&text).map_err(formulation_error)?;
     let result = declaration.bind_pu(&context).map_err(formulation_error)?;
     let compiled = result.compiled();
+    if let Some(route) = &compiled.route {
+        design::warm_steps(route)?;
+    }
     if expected.is_some_and(|id| id != compiled.spec.id()) {
         return Err(Refusal::new(
             RefusalCode::CompositionUnclosed,

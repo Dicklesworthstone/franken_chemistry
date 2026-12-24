@@ -46,7 +46,11 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         match flag.as_str() {
             "--uncured-tg-k" | "--fully-cured-tg-k" => {
                 let fields = take(arguments, &mut cursor, 6, flag)?;
-                let parameter = TgParameter::new(&fields[5], &fields[4], sourced(&fields[..4])?)?;
+                let parameter = TgParameter::new(&fields[5], &fields[4], sourced(&fields[..4])?)
+                    .map_err(|mut refused| {
+                        refused.reason = format!("{flag}: {}", refused.reason);
+                        refused
+                    })?;
                 let slot = if flag == "--uncured-tg-k" {
                     &mut uncured
                 } else {

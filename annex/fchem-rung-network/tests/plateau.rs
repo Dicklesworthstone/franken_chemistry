@@ -229,6 +229,44 @@ fn plateau_premise_needs_the_matching_measured_method_and_explicit_temperature_m
             .code,
         RefusalCode::PlateauPremise,
     );
+    // 50 K would be far below the use temperature. 50 °C is not.
+    let celsius = QuantityInput::measured(range("50", "60"), "DSC sheet").unwrap();
+    let refused =
+        MeasuredTg::new("synthetic uniform network", "DSC midpoint", celsius).unwrap_err();
+    assert_eq!(refused.code, RefusalCode::PlateauPremise);
+    assert!(refused.reason.contains("of 50 K"), "{refused:?}");
+    assert!(refused.next_actions[0].contains("50 °C is 323.15 K"));
+    // An epoxy cured to 120 °C is glassy at the use temperature.
+    let celsius = QuantityInput::measured(range("120", "130"), "DSC sheet").unwrap();
+    let refused =
+        MeasuredTg::new("synthetic uniform network", "DSC midpoint", celsius).unwrap_err();
+    assert!(refused.next_actions[0].contains("120 °C is 393.15 K"));
+
+    // A use temperature in °C beside a glass transition in kelvin.
+    let used_at = |kelvin| {
+        PlateauQuery::new(
+            "synthetic uniform network",
+            QuantityInput::command(q(kelvin)),
+            range("1", "100"),
+            Some(tg("230", "240")),
+            Some(q("40")),
+        )
+        .unwrap_err()
+    };
+    for (celsius, kelvin) in [
+        ("27", "300.15 K"),
+        ("-10", "263.15 K"),
+        ("99.9", "373.05 K"),
+    ] {
+        let refused = used_at(celsius);
+        assert_eq!(refused.code, RefusalCode::PlateauPremise);
+        let what = format!("use temperature of {celsius} K");
+        assert!(refused.reason.contains(&what), "{refused:?}");
+        let fix = format!("{celsius} °C is {kelvin}");
+        assert!(refused.next_actions[0].contains(&fix), "{refused:?}");
+    }
+    assert!(used_at("100").reason.contains("margin requires"));
+
     let measured = QuantityInput::measured(range("230", "240"), "synthetic record").unwrap();
     assert!(MeasuredTg::new("synthetic uniform network", "", measured.clone()).is_err());
     let wrong_phase = MeasuredTg::new("separate soft phase", "DSC midpoint", measured).unwrap();
@@ -314,6 +352,11 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
         assert_eq!(refusal.code, RefusalCode::RungSlotSemantics);
     }
     assert!(bulk(scope, temps, conversions, "0", "100").is_err());
+    let celsius = bulk(scope, range("20", "30"), conversions, "2", "4").unwrap_err();
+    assert_eq!(celsius.code, RefusalCode::RungSlotSemantics);
+    assert!(celsius.next_actions[0].contains("20 °C is 293.15 K"));
+    assert!(bulk(scope, range("100", "301"), conversions, "2", "4").is_ok());
+    assert!(bulk(scope, temps, range("0", "1.1"), "2", "4").is_err());
     assert!(
         EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2")))
             .is_err()

@@ -42,7 +42,48 @@ pub use recursion::{
     solve_at,
 };
 
-use fchem_elements::{Refusal, RefusalCode};
+use fchem_elements::{Rational, Refusal, RefusalCode};
+
+/// The nearest hundredth, for a message.
+pub fn shown(value: Rational) -> String {
+    let scaled = value
+        .checked_mul(Rational::integer(100))
+        .and_then(|v| v.checked_add(Rational::new(1, 2)?));
+    let Ok(scaled) = scaled else {
+        return value.to_string();
+    };
+    let whole = scaled.numerator().div_euclid(scaled.denominator());
+    let sign = if whole < 0 { "-" } else { "" };
+    let (units, rest) = (whole.unsigned_abs() / 100, whole.unsigned_abs() % 100);
+    let digits = format!("{sign}{units}.{rest:02}");
+    digits
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_owned()
+}
+
+/// All digits of a value for a message, or its fraction if it has more than twelve decimals.
+pub fn digits(value: Rational) -> String {
+    let mut scaled = value;
+    for places in 0..=12 {
+        if scaled.denominator() == 1 {
+            let sign = if scaled.numerator() < 0 { "-" } else { "" };
+            let text = format!(
+                "{:0>width$}",
+                scaled.numerator().unsigned_abs(),
+                width = places + 1
+            );
+            let (whole, rest) = text.split_at(text.len() - places);
+            let point = if places == 0 { "" } else { "." };
+            return format!("{sign}{whole}{point}{rest}");
+        }
+        let Ok(next) = scaled.checked_mul(Rational::integer(10)) else {
+            break;
+        };
+        scaled = next;
+    }
+    value.to_string()
+}
 
 pub(crate) fn domain(reason: impl Into<String>, repair: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::NetworkDomain, reason, repair)

@@ -261,6 +261,16 @@ fn invalid_sources_weights_parameters_and_architectures_refuse_typed() {
     ] {
         assert!(LangleyLinearPrecursors::new(fractions, "declared topology").is_err());
     }
+    let measured_at = |low| {
+        let kelvin = range(low, "305");
+        EntanglementReference::new("family", "method", kelvin, range("1", "100"))
+    };
+    let celsius = measured_at("20").unwrap_err();
+    assert_eq!(celsius.code, RefusalCode::RungSlotSemantics);
+    assert!(celsius.next_actions[0].contains("20 °C is 293.15 K"));
+    assert!(measured_at("100").is_ok());
+    let kelvin = range("295", "305");
+    assert!(EntanglementReference::new("family", "method", kelvin, range("0", "100")).is_err());
     let solution = solve(&fixture("1", "1")).unwrap();
     for name in ["missing", "A3"] {
         let topology = LangleyLinearPrecursors::new(

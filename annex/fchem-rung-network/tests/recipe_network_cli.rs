@@ -171,6 +171,31 @@ fn nominal_selection_matches_manual_counts_and_rejects_conflicting_sources() {
     refused(&prepend(&["--select-nominals"], conflict), "conflict");
 }
 
+/// The grammar of a recipe file asks for K, so `23 K` for 23 °C is one keystroke away.
+#[test]
+fn a_recipe_file_with_a_step_in_celsius_is_refused() {
+    for (name, step, celsius, typed, shown) in [
+        ("flash", "296 K\"", "23 K\"", "23", "23 °C is 296.15 K"),
+        ("cure", "353 K\"", "80 K\"", "80", "80 °C is 353.15 K"),
+        (
+            "condition",
+            "296 K 0.5",
+            "23 K 0.5",
+            "23",
+            "23 °C is 296.15 K",
+        ),
+    ] {
+        assert_eq!(COATING.matches(step).count(), 1, "{step}");
+        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("celsius-{name}.toml"));
+        std::fs::write(&path, COATING.replace(step, celsius)).unwrap();
+        let mut args = command();
+        let file = args.iter().position(|v| v == "--recipe").unwrap() + 1;
+        args[file] = path.to_str().unwrap().into();
+        let output = refused(&args, &format!("the step {name} is at {typed} K"));
+        assert!(output.contains(shown), "{output}");
+    }
+}
+
 fn journey_command() -> Vec<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/journeys/j-b-01-network/recipes/network.toml");

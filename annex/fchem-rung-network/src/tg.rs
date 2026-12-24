@@ -8,7 +8,7 @@
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 
-use crate::domain;
+use crate::{digits, domain};
 
 fn label(value: &str, name: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
@@ -28,6 +28,54 @@ fn sourced(value: &QuantityInput, name: &str) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// Lower input limits for catching possible unit errors. They describe the supported range of this model.
+pub(crate) const LOWEST_CURED_K: i128 = 130;
+/// Lower limit before cure and for use and reference temperatures.
+const LOWEST_UNCURED_K: i128 = 100;
+
+/// What is wrong with a glass transition below `lowest`, and what to do.
+pub(crate) fn not_in_kelvin(band: RationalInterval, lowest: i128) -> Option<(String, String)> {
+    let low = band.lo();
+    if low >= Rational::integer(lowest) {
+        return None;
+    }
+    Some((
+        format!(
+            "a glass transition of {} K is below the {lowest} K input limit for this model",
+            digits(low)
+        ),
+        give_in_kelvin("glass transition", low),
+    ))
+}
+
+/// Check the low end of a use or reference temperature band and suggest a unit check.
+pub(crate) fn below_temperature_limit(
+    what: &str,
+    band: RationalInterval,
+) -> Option<(String, String)> {
+    (band.lo() < Rational::integer(LOWEST_UNCURED_K)).then(|| {
+        (
+            format!(
+                "the {what} of {} K is below the {LOWEST_UNCURED_K} K input limit for this model",
+                digits(band.lo())
+            ),
+            give_in_kelvin(what, band.lo()),
+        )
+    })
+}
+
+/// Ask for a temperature in kelvin. `what` names it, and `low` is the value that was most likely in °C.
+pub(crate) fn give_in_kelvin(what: &str, low: Rational) -> String {
+    let kelvin = Rational::new(27315, 100).and_then(|zero| zero.checked_add(low));
+    let example = match kelvin {
+        Ok(kelvin) if kelvin > Rational::ZERO => {
+            format!(" {} °C is {} K.", digits(low), digits(kelvin))
+        }
+        _ => String::new(),
+    };
+    format!("Give the {what} in kelvin.{example}")
 }
 
 /// A source-labelled Tg parameter under one declared method and family/phase.
@@ -51,11 +99,8 @@ impl TgParameter {
         label(&scope, "Tg family/phase")?;
         label(&method, "Tg method")?;
         sourced(&temperature_k, "Tg parameter")?;
-        if temperature_k.bounds().lo() <= Rational::ZERO {
-            return Err(domain(
-                "Tg parameter bounds must be positive absolute kelvin",
-                "Supply the uncured and fully cured Tg bands in kelvin, retaining their methods and uncertainty.",
-            ));
+        if let Some((reason, repair)) = not_in_kelvin(temperature_k.bounds(), LOWEST_UNCURED_K) {
+            return Err(domain(reason, repair));
         }
         Ok(Self {
             scope,
@@ -129,6 +174,25 @@ impl DiBenedettoModel {
                 RefusalCode::RungSlotSemantics,
                 "uncured and fully cured Tg parameters have different family/phase or method labels",
                 "Supply both endpoint bands for the same family/phase and Tg measurement method; unlike methods require a separate justified transfer model.",
+            ));
+        }
+        let cured = fully_cured.temperature_k.bounds();
+        if let Some((reason, repair)) = not_in_kelvin(cured, LOWEST_CURED_K) {
+            return Err(domain(format!("fully cured resin: {reason}"), repair));
+        }
+        // Bands that overlap or touch stay an answer. Only a curing that is certain to lower Tg is refused.
+        let (before, after) = (
+            uncured.temperature_k.bounds().lo(),
+            fully_cured.temperature_k.bounds().hi(),
+        );
+        if after < before {
+            return Err(domain(
+                format!(
+                    "the glass transition of the fully cured resin, at most {} K, is below that of the uncured one, at least {} K",
+                    digits(after),
+                    digits(before)
+                ),
+                "This model requires a possible nondecreasing glass transition. Check whether the two are swapped, or whether the lower one is in °C.",
             ));
         }
         sourced(&lambda, "DiBenedetto lambda")?;

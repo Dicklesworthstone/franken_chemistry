@@ -20,6 +20,7 @@ use fs_ivl::Interval;
 
 use crate::input::MAX_SPECIES;
 use crate::plateau::{GAS_CONSTANT_J_PER_MOL_K, PlateauResponse, invalid, nonnegative, numeric};
+use crate::tg::below_temperature_limit;
 use crate::{GroupSide, NetworkInput, NetworkSolution, rational_enclosure};
 
 fn label(value: &str, name: &str) -> Result<()> {
@@ -193,10 +194,16 @@ impl EntanglementReference {
         let method = method.into();
         label(&scope, "entanglement family/phase")?;
         label(&method, "entanglement plateau method")?;
-        if temperature_k.lo() <= Rational::ZERO || frequency_hz.lo() <= Rational::ZERO {
+        if let Some((reason, repair)) = below_temperature_limit(
+            "reference temperature of the entanglement plateau",
+            temperature_k,
+        ) {
+            return Err(invalid(reason, &repair));
+        }
+        if frequency_hz.lo() <= Rational::ZERO {
             return Err(invalid(
-                "entanglement reference temperature and frequency must be positive",
-                "Declare positive-kelvin and positive-Hz supports for the source plateau on this dry reference state.",
+                "the reference frequency of the entanglement plateau must be positive",
+                "Declare a positive-Hz support for the source plateau on this dry reference state.",
             ));
         }
         Ok(Self {

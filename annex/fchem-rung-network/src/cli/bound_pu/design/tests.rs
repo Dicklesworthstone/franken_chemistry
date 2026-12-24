@@ -68,6 +68,33 @@ fn representable_cure_uses_the_actual_core_codec_and_candidate() {
 }
 
 #[test]
+fn a_cure_in_celsius_is_refused_with_its_temperature_in_kelvin() {
+    let profile = ["feed", "linear", "2", "0", "300", "0.5", "60", "23", "0.5"];
+    for route in [
+        [
+            &["--whole-feed", "--cure"][..],
+            &["feed", "60", "23", "0.5"],
+        ]
+        .concat(),
+        [
+            &["--whole-feed", "--post-cure"][..],
+            &["feed", "60", "23", "0.5"],
+        ]
+        .concat(),
+        [&["--whole-feed", "--cure-profile"][..], &profile].concat(),
+        [&["--whole-feed", "--post-cure-profile"][..], &profile].concat(),
+    ] {
+        let refused = parse(&command(&route)).err().unwrap();
+        let step = route[1].trim_start_matches("--");
+        let reason = format!("the step {step} is at 23 K");
+        assert!(refused.reason.contains(&reason), "{refused:?}");
+        assert!(refused.next_actions[0].contains("23 °C is 296.15 K"));
+    }
+    let cold = command(&["--whole-feed", "--cure", "feed", "60", "150", "0.5"]);
+    assert!(parse(&cold).is_ok());
+}
+
+#[test]
 fn interpolation_and_package_binding_stay_explicit() {
     let linear = command(&[
         "--whole-feed",

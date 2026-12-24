@@ -391,6 +391,15 @@ The result has schema `fchem.cure-tg.v1`, normalized shift 1/3, and predicted Tg
 Its `authority` is unadmitted, `model_status` is Estimated, and `grants` is empty.
 Success and help exit 0; a typed JSON refusal exits 2. `--help` lists the complete schema.
 No curve value outside the declared conversion domain is silently extrapolated.
+This model screens for possible unit errors. It requires a glass transition of at least 100 K before cure and
+130 K after cure. The 130 K limit also applies to `MeasuredTg::new`. These are input limits for this model.
+The model assumes Tg can stay level or rise on curing. It refuses a fully cured band wholly below the uncured
+one. Bands that overlap or touch are accepted. Check endpoint order and temperature units before retrying.
+
+The other temperatures of `network` have limits for the same reason. The use temperature must reach 100 K, and so must the
+lower end of the reference band of an entanglement plateau or of a bulk modulus. Every step of the process that has a
+temperature must be at 150 K or above, in a recipe file and with `--cure` and its three siblings. A value in °C above
+a limit can pass.
 
 `tests/tg.rs` covers analytic endpoints and the nonlinear midpoint, eleven exact linear
 controls, an 81-case interior parameter grid, tight uncertainty limits, overlapping and

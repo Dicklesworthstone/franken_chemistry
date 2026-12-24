@@ -346,13 +346,32 @@ fn optional_plateau_refusals_preserve_the_network_and_valid_density_outputs() {
     let mut inside_margin = plateau_args();
     inside_margin[3] = "280";
     inside_margin[4] = "280";
-    for args in [missing_margin, wrong_scope, inside_margin] {
+    // Read as 50 K, this glass transition would lie far below the use temperature.
+    let mut in_celsius = plateau_args();
+    in_celsius[11] = "50";
+    in_celsius[12] = "60";
+    let output = success(&add_options(base.clone(), &in_celsius));
+    assert!(output.contains("50 °C is 323.15 K"), "{output}");
+    for args in [missing_margin, wrong_scope, inside_margin, in_celsius] {
         let output = success(&add_options(base.clone(), &args));
         assert!(output.contains(r#""plateau":{"status":"refused""#));
         assert!(output.contains("FCHEM-RUNG-PLATEAU-PREMISE"));
         assert!(output.contains(r#""densities":{"status":"estimated""#));
         assert!(output.contains(r#""regime":"gel-throughout""#));
     }
+    // With both in °C the difference is right, and the modulus would be eleven times too low.
+    let mut both = plateau_args();
+    for (at, celsius) in [(3, "27"), (4, "27"), (11, "5"), (12, "10"), (17, "10")] {
+        both[at] = celsius;
+    }
+    let output = success(&add_options(base.clone(), &both));
+    assert!(output.contains(r#""plateau":{"status":"refused""#));
+    assert!(output.contains("5 °C is 278.15 K"), "{output}");
+    both[11] = "278";
+    both[12] = "283";
+    let output = success(&add_options(base.clone(), &both));
+    assert!(output.contains(r#""plateau":{"status":"refused""#));
+    assert!(output.contains("27 °C is 300.15 K"), "{output}");
     let missing_volume = success(&add_options(command(false), &plateau_args()));
     assert!(missing_volume.contains("FCHEM-ID-MISSING-AXIS"));
     assert!(missing_volume.contains("--dry-volume-m3"));
@@ -581,6 +600,11 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
         assert!(record.contains("FCHEM-RUNG-SLOT-SEMANTICS"));
         assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
     }
+    flags[8] = "22";
+    flags[9] = "32";
+    let record = success(&add_options(entanglement_command("1"), &flags));
+    assert!(record.contains(r#""equilibrium_young":{"status":"refused""#));
+    assert!(record.contains("22 °C is 295.15 K"), "{record}");
 }
 
 #[test]

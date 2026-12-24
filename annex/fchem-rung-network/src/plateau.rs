@@ -16,6 +16,7 @@ use fs_ivl::Interval;
 use crate::NetworkInput;
 use crate::gel::rational_enclosure;
 use crate::recursion::NetworkSolution;
+use crate::tg::{LOWEST_CURED_K, below_temperature_limit, not_in_kelvin};
 
 /// Exact 2019-SI molar gas constant, J mol⁻¹ K⁻¹ (plan Appendix E).
 pub const GAS_CONSTANT_J_PER_MOL_K: &str = "8.31446261815324";
@@ -45,7 +46,9 @@ fn positive(value: RationalInterval, name: &str) -> Result<()> {
 fn sourced_reference(value: &QuantityInput, name: &str) -> Result<()> {
     if value.kind() == InputKind::Command {
         return Err(invalid(
-            format!("{name} describes an achieved reference state and cannot be established by a command"),
+            format!(
+                "{name} describes an achieved reference state and cannot be established by a command"
+            ),
             "Supply a sourced specification, measurement, illustrative support, or independently derived reference quantity for the modeled population.",
         ));
     }
@@ -234,10 +237,8 @@ impl MeasuredTg {
                 "the Tg band must be a sourced measurement for its stated method",
             ));
         }
-        if temperature_k.bounds().lo() <= Rational::ZERO {
-            return Err(premise(
-                "the measured Tg band must be in positive absolute kelvin",
-            ));
+        if let Some((reason, repair)) = not_in_kelvin(temperature_k.bounds(), LOWEST_CURED_K) {
+            return Err(Refusal::new(RefusalCode::PlateauPremise, reason, repair));
         }
         Ok(Self {
             scope,
@@ -298,7 +299,11 @@ impl PlateauQuery {
                 tg.scope
             )));
         }
-        positive(use_temperature_k.bounds(), "use temperature in kelvin")?;
+        if let Some((reason, repair)) =
+            below_temperature_limit("use temperature", use_temperature_k.bounds())
+        {
+            return Err(Refusal::new(RefusalCode::PlateauPremise, reason, repair));
+        }
         positive(frequency_hz, "frequency band in Hz")?;
         let threshold = tg.temperature_k.bounds().hi().checked_add(margin_k)?;
         if use_temperature_k.bounds().lo() <= threshold {

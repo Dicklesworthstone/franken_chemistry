@@ -4,6 +4,7 @@
 
 mod route;
 pub use route::DeclaredRoute;
+pub(super) use route::warm_steps;
 
 #[cfg(test)]
 mod tests;

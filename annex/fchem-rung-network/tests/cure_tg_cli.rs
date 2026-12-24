@@ -141,6 +141,39 @@ fn unlike_methods_invalid_domains_and_unsupported_phases_refuse() {
 }
 
 #[test]
+fn swapped_or_celsius_glass_transitions_are_refused_and_named() {
+    let run = |uncured: &str, cured: &str| {
+        let mut args = command();
+        for (flag, value) in [("--uncured-tg-k", uncured), ("--fully-cured-tg-k", cured)] {
+            replace(&mut args, flag, 1, value);
+            replace(&mut args, flag, 2, value);
+        }
+        cli::execute(&args)
+    };
+    for (uncured, cured, texts) in [
+        ("350", "250", ["at most 250 K", "at least 350 K", "swapped"]),
+        (
+            "25",
+            "120",
+            ["--uncured-tg-k: ", "of 25 K", "25 °C is 298.15 K"],
+        ),
+        (
+            "250",
+            "77",
+            ["--fully-cured-tg-k: ", "of 77 K", "77 °C is 350.15 K"],
+        ),
+    ] {
+        let refused = run(uncured, cured);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        assert!(refused.output.contains("FCHEM-RUNG-OUT-OF-DOMAIN"));
+        for text in texts {
+            assert!(refused.output.contains(text), "{text}: {}", refused.output);
+        }
+    }
+    assert_eq!(run("300", "300").exit_code, 0);
+}
+
+#[test]
 fn incomplete_duplicate_and_oversized_commands_refuse_and_help_describes_all_inputs() {
     let mut missing = command();
     let index = missing.iter().position(|arg| arg == "--validity").unwrap();

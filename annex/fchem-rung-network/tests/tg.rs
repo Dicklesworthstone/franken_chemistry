@@ -149,6 +149,83 @@ fn overlapping_endpoint_bands_and_constant_tg_do_not_assume_temperature_order() 
 }
 
 #[test]
+fn a_curing_that_must_lower_the_glass_transition_is_refused() {
+    let build = |uncured: (&str, &str), cured: (&str, &str)| {
+        DiBenedettoModel::new(
+            endpoint(uncured.0, uncured.1, "uncured DSC record"),
+            endpoint(cured.0, cured.1, "fully cured DSC record"),
+            quantity("1/2", "1/2", "lambda"),
+            validity("0", "1"),
+        )
+    };
+    let refused = build(("340", "350"), ("250", "260.5")).unwrap_err();
+    assert_eq!(refused.code, RefusalCode::NetworkDomain);
+    assert!(refused.reason.contains("at most 260.5 K"), "{refused:?}");
+    assert!(refused.reason.contains("at least 340 K"), "{refused:?}");
+    assert!(refused.next_actions[0].contains("swapped"), "{refused:?}");
+    // 255 K and 150 °C: swapping them would hide the slip.
+    let refused = build(("255", "255"), ("150", "150")).unwrap_err();
+    assert!(refused.next_actions[0].contains("in °C"), "{refused:?}");
+    // The measurements may overlap or touch. Then nobody knows which is higher.
+    for cured in [("300", "320"), ("290", "310"), ("280", "310")] {
+        assert!(build(("310", "330"), cured).is_ok(), "{cured:?}");
+    }
+    let close = build(("310.0001", "330"), ("280", "310")).unwrap_err();
+    assert!(close.reason.contains("at least 310.0001 K"), "{close:?}");
+    assert!(close.reason.contains("at most 310 K"), "{close:?}");
+    assert!(build(("310", "330"), ("280", "309.99")).is_err());
+}
+
+#[test]
+fn a_glass_transition_in_celsius_is_refused_with_its_value_in_kelvin() {
+    let build =
+        |low: &str, high: &str| TgParameter::new("phase", "DSC", quantity(low, high, "DSC sheet"));
+    for (low, kelvin) in [
+        ("25", "298.15 K"),
+        ("-60", "213.15 K"),
+        ("0", "273.15 K"),
+        ("99.9999", "373.1499 K"),
+    ] {
+        let refused = build(low, "120").unwrap_err();
+        assert_eq!(refused.code, RefusalCode::NetworkDomain);
+        assert!(
+            refused.reason.contains(&format!("of {low} K")),
+            "{refused:?}"
+        );
+        assert!(refused.next_actions[0].contains(kelvin), "{refused:?}");
+    }
+    // There is no temperature of -300 °C to suggest.
+    let refused = build("-300", "120").unwrap_err();
+    assert_eq!(
+        refused.next_actions,
+        ["Give the glass transition in kelvin."]
+    );
+    assert!(build("99.99", "120").is_err());
+    // The lower limit itself is accepted.
+    for low in ["100", "134"] {
+        assert!(build(low, "150").is_ok(), "{low}");
+    }
+    // A value of 120 K passes the uncured limit but falls below the cured limit.
+    let cured = |low: &str| {
+        DiBenedettoModel::new(
+            endpoint("100", "110", "uncured DSC record"),
+            endpoint(low, "140", "fully cured DSC record"),
+            quantity("1/2", "1/2", "lambda"),
+            validity("0", "1"),
+        )
+    };
+    let refused = cured("120").unwrap_err();
+    assert_eq!(refused.code, RefusalCode::NetworkDomain);
+    assert!(
+        refused.reason.contains("fully cured resin: "),
+        "{refused:?}"
+    );
+    assert!(refused.next_actions[0].contains("120 °C is 393.15 K"));
+    assert!(cured("129.99").is_err());
+    assert!(cured("130").is_ok());
+}
+
+#[test]
 fn source_method_scope_and_declared_validity_survive_prediction() {
     let curve = model(("250", "250"), ("350", "350"), ("1/2", "1/2"));
     let conversion = quantity("1/2", "1/2", "independent conversion observation");
@@ -281,4 +358,20 @@ fn invalid_parameters_commanded_states_and_extrapolation_refuse() {
             .code,
         RefusalCode::NetworkDomain
     );
+}
+
+#[test]
+fn a_value_in_a_message_keeps_all_its_digits() {
+    for (value, text) in [
+        ("5/1000000", "0.000005"),
+        ("-1/4", "-0.25"),
+        ("0", "0"),
+        ("1200", "1200"),
+        ("1/1000000000000", "0.000000000001"),
+        // Endless, or too long to read.
+        ("1/3", "1/3"),
+        ("1/10000000000000", "1/10000000000000"),
+    ] {
+        assert_eq!(fchem_rung_network::digits(value.parse().unwrap()), text);
+    }
 }

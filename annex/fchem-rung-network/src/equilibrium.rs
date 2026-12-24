@@ -9,6 +9,7 @@ use fs_ivl::Interval;
 
 use crate::entanglement::EntangledPlateauResponse;
 use crate::plateau::{PlateauResponse, invalid, nonnegative, numeric};
+use crate::tg::below_temperature_limit;
 
 /// A permanent shear member tied to its complete underlying network response.
 #[derive(Debug, Clone, Copy)]
@@ -49,13 +50,15 @@ impl EquilibriumBulk {
                 "Supply a measured or authored positive relaxed bulk modulus in Pa for this dry reference state.",
             ));
         }
-        if temperature_k.lo() <= Rational::ZERO
-            || conversion_a.lo() < Rational::ZERO
-            || conversion_a.hi() > Rational::ONE
+        if let Some((reason, repair)) =
+            below_temperature_limit("reference temperature of the bulk modulus", temperature_k)
         {
+            return Err(invalid(reason, &repair));
+        }
+        if conversion_a.lo() < Rational::ZERO || conversion_a.hi() > Rational::ONE {
             return Err(invalid(
-                "the equilibrium bulk applicability bands are outside the physical domain",
-                "Supply positive absolute temperatures and family-A conversions in [0,1].",
+                "the conversions of the equilibrium bulk modulus are outside the physical domain",
+                "Supply family-A conversions in [0,1].",
             ));
         }
         Ok(Self {
