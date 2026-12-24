@@ -1,8 +1,8 @@
 {
   "bead": "BD-561",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-10",
+  "date": "2026-12-24",
   "gates": [
     {
       "gate_id": "G-DATA-95",
@@ -10,10 +10,9 @@
       "planted_defect": "lead counted before pass / split Palle films",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/g_data_95_leads.rs",
-      "test_file_blake3": "b3:2d6c68dae4f562457e52ed08c0d49dc5f1b88dd4658a597fa860a3edb2af0521"
+      "test_file_blake3": "b3:25cc871c5b2762d8f3d12cc91bdc620e3514a5e65365ce60bcd7728f3cc71b9f"
     }
   ],
   "note": "BD-561.05: the three author requests are QUEUED and held unsent under the owner's ruling ADR-129 (requests.toml, owner_disposition).",
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }
