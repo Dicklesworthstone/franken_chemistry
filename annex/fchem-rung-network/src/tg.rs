@@ -230,11 +230,31 @@ impl DiBenedettoModel {
     pub fn predict(&self, conversion: QuantityInput) -> Result<TgPrediction> {
         sourced(&conversion, "conversion")?;
         let p = conversion.bounds();
-        if p.lo() < self.validity.conversion.lo() || p.hi() > self.validity.conversion.hi() {
-            return Err(domain(
-                "conversion support extends outside the declared DiBenedetto validity domain",
-                "Use a conversion support wholly inside the declared domain, or supply a newly supported parameter/validity record; no extrapolation is performed.",
-            ));
+        let declared = self.validity.conversion;
+        if p.lo() < declared.lo() || p.hi() > declared.hi() {
+            let span = |band: RationalInterval| {
+                if band.lo() == band.hi() {
+                    digits(band.lo())
+                } else {
+                    format!("{} to {}", digits(band.lo()), digits(band.hi()))
+                }
+            };
+            let what = format!(
+                "the conversion of {} extends outside the declared DiBenedetto validity domain of {}",
+                span(p),
+                span(declared)
+            );
+            // A conversion above one is most often a percentage.
+            let fix = if p.hi() > Rational::ONE {
+                format!(
+                    "A conversion is the fraction of the groups that reacted, from 0 to 1: {} % is {}. Give it as a fraction inside the declared domain; no extrapolation is performed.",
+                    digits(p.hi()),
+                    digits(p.hi().checked_div(Rational::integer(100))?)
+                )
+            } else {
+                "Use a conversion support wholly inside the declared domain, or supply a newly supported parameter/validity record; no extrapolation is performed.".to_owned()
+            };
+            return Err(domain(what, fix));
         }
         // For 0<lambda<=1 and 0<=p<=1, u is nondecreasing in each argument.
         let u = RationalInterval::new(

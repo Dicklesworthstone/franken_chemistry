@@ -140,6 +140,59 @@ fn unlike_methods_invalid_domains_and_unsupported_phases_refuse() {
     }
 }
 
+/// A conversion outside the declared domain was refused without either range, and a conversion of 80 meant as a percentage
+/// was told to move inside the domain, not that a conversion is a fraction.
+#[test]
+fn a_conversion_in_percent_or_outside_the_domain_is_refused_and_named() {
+    let run = |conversion: &str, domain_hi: &str| {
+        let mut args = command();
+        replace(&mut args, "--conversion", 1, conversion);
+        replace(&mut args, "--conversion", 2, conversion);
+        replace(&mut args, "--validity", 3, domain_hi);
+        cli::execute(&args)
+    };
+    for (conversion, domain_hi, texts, percent) in [
+        (
+            "80",
+            "1",
+            [
+                "the conversion of 80 extends outside",
+                "domain of 0 to 1",
+                "80 % is 0.8",
+            ],
+            true,
+        ),
+        (
+            "0.95",
+            "0.9",
+            [
+                "the conversion of 0.95 extends outside",
+                "domain of 0 to 0.9",
+                "wholly inside",
+            ],
+            false,
+        ),
+    ] {
+        let refused = run(conversion, domain_hi);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        assert!(
+            refused.output.contains("FCHEM-RUNG-OUT-OF-DOMAIN"),
+            "{}",
+            refused.output
+        );
+        for text in texts {
+            assert!(refused.output.contains(text), "{text}: {}", refused.output);
+        }
+        assert_eq!(
+            refused.output.contains(" % is "),
+            percent,
+            "{}",
+            refused.output
+        );
+    }
+    assert_eq!(run("0.8", "1").exit_code, 0);
+}
+
 #[test]
 fn swapped_or_celsius_glass_transitions_are_refused_and_named() {
     let run = |uncured: &str, cured: &str| {
