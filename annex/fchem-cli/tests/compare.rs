@@ -605,12 +605,18 @@ fn a_heat_of_melting_in_joules_per_kilogram_is_refused() {
         assert!(what.contains("comparison limit of 3000 J/g"), "{what}");
         assert!(text(&envelope, "refusal.fix").contains("215000 J/kg is 215 J/g"));
     }
-    // Ordinary inputs and the inclusive software limit are accepted.
+    // Ordinary inputs and the inclusive software limit are accepted. Two lots at 215 to 245 J/g can differ, one cannot.
     let pcm = ["compare", "latent", &pad, &pad, "--capsule-heat"];
-    for heat in ["pcm=215,245", "pcm=333.5,333.5", "pcm=3000,3000"] {
+    for (heat, verdict) in [
+        (&["pcm=215,245"][..], "not_separated"),
+        (&["pcm=215,245", "--shared", "pcm"], "equal"),
+        (&["pcm=333.5,333.5"], "equal"),
+        (&["pcm=3000,3000"], "equal"),
+    ] {
         assert_eq!(
-            text(&answer(&[&pcm[..], &[heat]].concat()), "payload.verdict"),
-            "equal"
+            text(&answer(&[&pcm[..], heat].concat()), "payload.verdict"),
+            verdict,
+            "{heat:?}"
         );
     }
     let core = answer(

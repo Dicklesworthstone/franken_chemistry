@@ -512,12 +512,22 @@ fn what_it_cannot_read_or_finish_is_refused() {
     assert_valid(&lines);
 }
 
-/// Naming more than nine equal, symmetric parts can take longer than anyone waits, and the search polls no clock.
+/// Naming fourteen equal, symmetric parts used to take longer than anyone waits (fc-bd-001-ypejj).
+#[test]
+fn fourteen_equal_parts_have_an_answer() {
+    let ran = answer(&[&["CC(C)(C)C"; 14].join(".")]);
+    assert_eq!(text(ran.payload(), "formula"), "C70H168");
+    assert_eq!(whole(ran.payload(), "separate_parts"), 14);
+    assert_eq!(whole(ran.payload(), "heavy_atoms"), 70);
+    assert_valid(&[ran.line]);
+}
+
+/// The recipe comes from a pipe that stays open, so no speed of the command ends this run. No command polls a clock.
 #[test]
 fn the_wall_limit_stops_a_command_that_does_not_end() {
-    let parts = ["CC(C)(C)C"; 14].join(".");
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_fchem"))
-        .args(["structure", "inspect", &parts, "--budget-wall-s", "1"])
+        .args(["formulate", "recipe", "-", "--budget-wall-s", "1"])
+        .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()
         .unwrap();
@@ -539,7 +549,7 @@ fn the_wall_limit_stops_a_command_that_does_not_end() {
         Some("FCHEM-WK-BUDGET")
     );
     assert!(
-        line.contains(r#""command":["structure","inspect"]"#),
+        line.contains(r#""command":["formulate","recipe"]"#),
         "{line}"
     );
     assert!(line.contains(r#""limit_wall_s":1,"#), "{line}");

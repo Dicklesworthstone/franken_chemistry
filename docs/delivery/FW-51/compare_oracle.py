@@ -28,9 +28,31 @@ from pathlib import Path
 M_KOH, M_NCO, EW_WATER = F("56.105") * 1000, F("42.017") * 100, F("18.015") / 2
 
 
+def plain(text):
+    """The same TOML with every inline table on one line and without a comma after its last entry.
+
+    The recipes spread tables over several lines, as TOML 1.1 allows. Python reads that only from 3.15 on.
+    """
+    tokens = re.findall(r"""  "(?:[^"\\\n]|\\.)*"  |  '[^'\n]*'  |  \#[^\n]*  |  [^"'\#]  """, text, re.VERBOSE)
+    if "".join(tokens) != text:
+        return text  # Something this does not know, such as a string over several lines. The parser decides.
+    out, depth = [], 0
+    for token in tokens:
+        depth += (token == "{") - (token == "}")
+        if token == "}":
+            while out[-1].isspace():
+                out.pop()
+            if out[-1] == ",":
+                out.pop()
+        elif depth and (token == "\n" or token[0] == "#"):
+            token = " "
+        out.append(token)
+    return "".join(out)
+
+
 def recipe(path):
     """The datasheet ranges and masses of one file. Raw text keeps decimals exact."""
-    data = tomllib.loads(Path(path).read_text(), parse_float=F)
+    data = tomllib.loads(plain(Path(path).read_text(encoding="utf-8")), parse_float=F)
     out = {"active": {}, "water": F(0), "nco": None, "capsules": {}, "total": F(0)}
     acids = data.get("target_index", {}).get("count_acids", False)
     demand = F(0)
@@ -644,6 +666,15 @@ def check_assays(pair, listed):
 
 def self_test():
     """42 g and 41 g of one isocyanate at 21.5 to 22.1 % NCO, over the same exactly known polyol."""
+    spread = """slot = [
+  { name = "a, }", # a comment, }
+    range = ["1",
+      "2"], },
+  { name = 'b # {', in = { c = 1, }, }, # and one outside
+]
+"""
+    assert tomllib.loads(plain(spread)) == {
+        "slot": [{"name": "a, }", "range": ["1", "2"]}, {"name": "b # {", "in": {"c": 1}}]}
     side = {"active": {"polyol": (F(100), {"OH number": [F(112), F(112)]})}, "water": F(0)}
     a = {**side, "nco": ("iso", F(42), [F("21.5"), F("22.1")])}
     b = {**side, "nco": ("iso", F(41), [F("21.5"), F("22.1")])}
