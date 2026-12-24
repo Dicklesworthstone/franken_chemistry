@@ -95,6 +95,21 @@ def upload_command(expected, build, actual):
     return ["wrangler", "deploy"]
 
 
+def check_engine_fresh(root=ROOT, runner=subprocess.run):
+    """Refuse deployment when the pinned WASM engine lags the Rust sources in `root` (fc-bd-001-9nll1)."""
+    proc = runner(
+        ["bun", "src/engine-pin.ts", "--require-fresh-source", "--root", str(root)],
+        cwd=WEB,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip() or (proc.stdout or "").strip() or f"exit {proc.returncode}"
+        raise ValueError(f"WebAssembly engine preflight failed. {detail}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deploy", action="store_true", help="upload after every check succeeds")
@@ -108,10 +123,13 @@ def main():
     ledger = ROOT / "ledger/ci" / f"merge.{revision[:12]}.jsonl"
     sources = [REGISTRY, ledger, WEB / "package.json", WEB / "src/build.ts", WEB / "worker.js",
                WEB / "src/check.ts", WEB / "src/claims.ts", WEB / "src/claim-review.json",
+               WEB / "src/engine-pin.ts", WEB / "src/check-wasm.ts", WEB / "src/wasm-source.ts",
+               WEB / "src/wasm-manifest.json",
                WEB / "wrangler.jsonc", ROOT / "planning/tools/check_web_gates.py"]
     status = 1
     digest = None
     try:
+        check_engine_fresh(ROOT)
         with ledger.open(encoding="utf-8") as rows:
             expected = merge_site(rows, revision)
         build = subprocess.run(["bun", "run", "build:release"], cwd=WEB, text=True,

@@ -5,6 +5,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type WasmManifest, manifestProblem, readBuildManifest, readPinnedManifest, readReviewRecord, recovery } from "./check-wasm";
+import { localCrates, sourceLag } from "./wasm-source";
+
+export { localCrates, sourceLag };
 
 const name = "web/wasm/pkg/engine.wasm";
 const repo = resolve(import.meta.dir, "../..");
@@ -50,17 +53,35 @@ export function engineProblem(
   return null;
 }
 
-/** The repository's own crates in a Cargo.lock: the packages without a registry or Git source. */
-export function localCrates(lock: string): string[] {
-  return lock.split("[[package]]").slice(1).filter(p => !/^source = /m.test(p)).map(p => /^name = "(.+)"$/m.exec(p)![1]!);
-}
-
-// Usage: bun src/engine-pin.ts [REVIEW_JSON]
+// Usage: bun src/engine-pin.ts [--require-fresh-source] [--root PATH] [REVIEW_JSON]
 if (import.meta.main) {
   try {
-    const { path, reviewed, manifest } = enginePins(repo, process.argv[2]);
+    let requireFreshSource = false;
+    let checkRoot = repo;
+    let reviewPath: string | undefined;
+    const args = process.argv.slice(2);
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i]!;
+      if (arg === "--require-fresh-source") {
+        requireFreshSource = true;
+      } else if (arg === "--root") {
+        const next = args[++i];
+        if (!next) throw Error("--root requires a path");
+        checkRoot = resolve(next);
+      } else if (!reviewPath) {
+        reviewPath = arg;
+      } else {
+        throw Error(`Unexpected argument: ${arg}`);
+      }
+    }
+    const { path, reviewed, manifest } = enginePins(checkRoot, reviewPath);
     const problem = engineProblem(existsSync(path) ? readFileSync(path) : null, reviewed, manifest);
     if (problem) throw Error(problem);
+    const lag = sourceLag(checkRoot, manifest);
+    if (lag) {
+      if (requireFreshSource) throw Error(lag.message);
+      console.warn("WARNING: " + lag.message);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

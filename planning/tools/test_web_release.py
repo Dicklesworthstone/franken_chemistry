@@ -7,7 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from web_release import WEB, merge_site, required_checks, upload_command
+from web_release import WEB, check_engine_fresh, merge_site, required_checks, upload_command
 
 REV = "a" * 40
 SITE = "b3:" + "b" * 64
@@ -102,6 +102,26 @@ class Release(unittest.TestCase):
             command(lines, status=1)
         with self.assertRaises(ValueError):
             command(lines, site="b3:" + "d" * 64)
+
+    def test_stale_pinned_engine_stops_deploy_and_fresh_engine_passes(self):
+        root = WEB.parent / "release inputs"
+        commands = []
+
+        def run(args, **options):
+            self.assertEqual(options["cwd"], WEB)
+            commands.append(args)
+            return CompletedProcess(args, 0, "", "")
+
+        check_engine_fresh(root, runner=run)
+        self.assertEqual(commands, [["bun", "src/engine-pin.ts", "--require-fresh-source", "--root", str(root)]])
+
+        for reason in ("engine lags the Rust sources", "engine is missing", "conflicting pins"):
+            with self.subTest(reason=reason):
+                def refused(args, **options):
+                    return CompletedProcess(args, 1, "", reason)
+
+                with self.assertRaisesRegex(ValueError, reason):
+                    check_engine_fresh(root, runner=refused)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { host, origin } from "./layout";
 import { batchPage, batchTools } from "./batch";
 import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
+import { readPinnedManifest } from "./check-wasm";
+import { sourceLag } from "./wasm-source";
 import { checkLanguage } from "./claim-language";
 import { CATALOG_PATH, catalog, reviewedCatalog } from "./catalog";
 import { calorimeter } from "./calorimeter";
@@ -21,6 +23,11 @@ import { appendFileSync } from "node:fs";
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
 checkEvidence();
+{
+  const repoRoot = resolve(root, "..");
+  const lag = sourceLag(repoRoot, readPinnedManifest(repoRoot));
+  if (lag) console.warn("WARNING: " + lag.message);
+}
 // Fail on a different engine or an unreviewed landing page before scanning the entire archive.
 const landing = readFileSync(join(out, "index.html"), "utf8");
 const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];

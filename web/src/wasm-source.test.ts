@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { wasmInputs, wasmSource } from "./wasm-source";
+import { wasmInputs, wasmSource, sourceLag } from "./wasm-source";
 
 test("the engine covers locked crates, nested Rust examples and files read at compile time", () => {
   const root = resolve(import.meta.dir, "../..");
@@ -42,12 +42,22 @@ test("source identity follows bytes and membership even at a fixed modification 
   const at = new Date("2020-01-01T00:00:00Z");
   utimesSync(table, at, at);
   const first = wasmSource(root);
+  expect(sourceLag(root, first)).toBeNull();
   writeFileSync(table, " change", { flag: "a" });
   utimesSync(table, at, at);
   expect(lstatSync(table).mtimeMs).toBe(at.getTime());
   const second = wasmSource(root);
   expect(second.file_count).toBe(8);
   expect(second.closure_b3).not.toBe(first.closure_b3);
+  const lag = sourceLag(root, first);
+  expect(lag).not.toBeNull();
+  expect(lag!.message).toContain(first.closure_b3);
+  expect(lag!.message).toContain(second.closure_b3);
+  writeFileSync(table, "original");
+  utimesSync(table, at, at);
+  expect(sourceLag(root, first)).toBeNull();
+  writeFileSync(table, "original change");
+  utimesSync(table, at, at);
   write("crates/fchem-example/src/sub/added.rs");
   expect(wasmSource(root).file_count).toBe(9);
   write("crates/fchem-example/build.rs", "fn main() {}");
