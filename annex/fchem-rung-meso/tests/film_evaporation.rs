@@ -1,9 +1,6 @@
 //! Effective, sourced linear evaporation and its conservative vapour ledger.
 
-#[allow(dead_code)]
-#[path = "../examples/film_migration.rs"]
-mod cli;
-
+use fchem_rung_meso::cli::film_migration as cli;
 use std::collections::BTreeMap;
 
 use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};

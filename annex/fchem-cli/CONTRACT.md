@@ -322,8 +322,9 @@ Each verb's entries are constants in `src/passport.rs`. They describe the method
   Then the `null`s, the shorter forms and the refusal codes were compared with the source by hand. The published
   validator checks each result of `annex:fchem` against them. A code or a form that both steps missed would be reported
   as invalid. In those six groups a field that was `null` in every recorded answer may hold any type.
-- Five verbs return very deep records: `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger` and
-  `migrate film`. Their schemas stop at a depth that keeps them readable, and give only the type of what lies deeper.
+- Six verbs return very deep records: `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`,
+  `migrate film` and `migrate recipe-history`. Their schemas stop at a depth that keeps them readable, and give only the
+  type of what lies deeper.
 - An object keyed by names from your files, such as slots or species, has `additionalProperties` instead of a field list.
 
 ## Inputs
@@ -473,6 +474,9 @@ These print with `"proposed": true`:
   compares its record with the one inside `meso foam-thermal`.
 - `tests/migrate_recipe.rs` compares `migrate recipe` with the closed forms for a three-armed network and for a film that
   is sealed on one side, with and without broken bonds.
+- `tests/recipe_history.rs` compares `migrate recipe-history` with the series solution for a film under a foil that fills up
+  and then under a cloth that does not, and with the equal shares after a long time, before and after half of the foil is
+  replaced.
 - `tests/gel_range.rs` compares `network gel-range` with a search through a grid of mixtures, and the README's command,
   figures and extra line with the answers.
 - `tests/coupled_recharge.rs` compares both forms of `meso coupled-recharge` with an integration of its own, and the README's

@@ -1,0 +1,2 @@
+{"args":["migrate","recipe-history","--no-such-flag"],"claim_class":"Refused","blake3":"9a7542a199efacd93e81115add08f32cdfa8bbd4fb0e124ab5f23d85093aaa8f"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem migrate recipe-history --help` lists every option. Usage: fchem migrate recipe-history --film-basis ... --conversion ... --network-bin ... --bound-pu --recipe FILE ... --film ... [--history ...]","proposed":true,"what":"unknown option \"--no-such-flag\""}}

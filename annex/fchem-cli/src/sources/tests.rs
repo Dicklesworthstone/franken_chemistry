@@ -59,7 +59,7 @@ fn commands() -> Vec<Vec<String>> {
     .iter()
     .map(|line| words(line))
     .chain([network])
-    .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["network", "gel-range"]].map(|path| example(path)))
+    .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["migrate", "recipe-history"], &["network", "gel-range"]].map(|path| example(path)))
     .collect()
 }
 

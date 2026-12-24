@@ -1,10 +1,7 @@
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../examples/film_history.rs"]
-mod history_cli;
-
 use fchem_elements::Rational;
+use fchem_rung_meso::cli::film_history as history_cli;
 use fchem_rung_meso::film_migration::{FilmBoundary, FilmEvent, FilmReservoir};
 
 fn append(arguments: &mut Vec<String>, values: &[&str]) {

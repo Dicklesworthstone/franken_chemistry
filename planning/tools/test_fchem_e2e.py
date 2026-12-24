@@ -84,7 +84,7 @@ class Driver(unittest.TestCase):
                  "screen-melting summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge decide-touch-joint meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
-                 "durability-screen compare-sol network-gel-range tack-trace tack-panel blend migrate-recipe film score")
+                 "durability-screen compare-sol network-gel-range tack-trace tack-panel blend migrate-recipe migrate-recipe-history film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)

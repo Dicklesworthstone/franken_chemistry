@@ -25,6 +25,29 @@ subprocess.run([str(Path(sys.argv[1]).resolve()), *arguments], check=True)
 PY
 ```
 
+`fchem migrate recipe-history` takes the same arguments and gives the same record, but reads the
+recipe from a file only. The [annex README](../../annex/README.md) has an example. Without
+`--history` it gives the record of `recipe_film_migration`. It refuses a film whose batch, area and
+thickness give less than 10 or more than 25,000 kg/m³, a temperature below 150 K, and a substrate,
+surface or counterface that would lie more than 1 m thick on the film, because a wrong unit is the
+likeliest cause of each. A volume in litres stays unnoticed if it gives less than that.
+
+If a substance moves fast, rounding can add up to more than the mass balance allows, and the history is
+refused. Use fewer cells then. An example is the README film with 10⁻¹² m²/s for both substances, where
+half of the foil is replaced after 30 days and 30 more days follow. 32 cells are refused there, 8 as well, and 4 are
+enough, because the substances are spread evenly anyway.
+
+Too few cells make the amounts of a slow substance too small. The answer says that this error is not
+enclosed, but gives no estimate of it. If a cloth lies on the README film from the start, this is what is
+missing after 30 days, compared with the series solution:
+
+| Diffusion coefficient | 8 cells | 16 cells | 32 cells | 64 cells |
+|---|---|---|---|---|
+| 2·10⁻¹⁶ m²/s | 0.5% | 0.1% | 0.03% | 0.01% |
+| 10⁻¹⁷ m²/s | 11% | 2.5% | 0.6% | 0.15% |
+
+To check a history, run it again with twice as many cells. The two answers should agree.
+
 This emits one `fchem.recipe-film-history.v1` JSON record. The complete grammar is available with:
 
 ```bash

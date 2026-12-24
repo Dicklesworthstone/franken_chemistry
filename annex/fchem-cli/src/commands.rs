@@ -29,6 +29,7 @@ use fchem_rung_meso::cli::phase_stability;
 use fchem_rung_meso::cli::recharge;
 use fchem_rung_meso::cli::recharge_history;
 use fchem_rung_meso::cli::recipe_coupled_recharge;
+use fchem_rung_meso::cli::recipe_film_history;
 use fchem_rung_meso::cli::recipe_foam_recharge;
 use fchem_rung_meso::cli::recipe_network_migration;
 use fchem_rung_meso::cli::thermal;
@@ -447,6 +448,11 @@ pub(crate) fn migrate_recipe(args: &[String], sources: &Sources) -> Outcome {
     run!(recipe_network_migration::execute(&sources.private(args)?))
 }
 
+/// The masses in the film come from the recipe and the cure, and nobody has to carry them over by hand.
+pub(crate) fn migrate_recipe_history(args: &[String], sources: &Sources) -> Outcome {
+    run!(recipe_film_history::follow(&sources.private(args)?))
+}
+
 pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
     match args {
         [flag, path] if flag == "--input" && path == "-" => {
@@ -483,7 +489,11 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
         );
         return Err(Refused::usage(what, fix));
     }
-    let unread = ["the cycle number of --class ", "--controls: "];
+    let unread = [
+        "the cycle number of --class ",
+        "--controls: ",
+        "--time-control: ",
+    ];
     if unread.iter().any(|start| refused.what.starts_with(start))
         || refused.what.contains(WHOLE_NUMBER)
     {
@@ -664,6 +674,9 @@ const WHOLE_NUMBER: &str = " must be a whole number, not ";
 /// The word that a reader stumbles over. Each word that `reads` does not accept is replaced by `marker` in turn. The reader
 /// refuses the marker with `says`, but only where it wants such a word, so a name or a source does not show it. A run that
 /// was refused did not calculate anything, so this is quick. If no word shows it, the fault is in a file.
+///
+/// The search starts at the end, because the reader stops at the fault. A good word that may stand for a number, such as
+/// `most` after `--select`, shows the marker too if it comes before the fault, but nothing after the fault does.
 fn stumbles<'a>(
     verb: &Verb,
     args: &'a [String],
@@ -674,7 +687,7 @@ fn stumbles<'a>(
     let files = file_positions(verb, args);
     let asked =
         |at: &usize| !args[*at].starts_with("--") && !files.contains(at) && !reads(&args[*at]);
-    (0..args.len()).filter(asked).find_map(|at| {
+    (0..args.len()).rev().filter(asked).find_map(|at| {
         let mut tried = args.to_vec();
         marker.clone_into(&mut tried[at]);
         let refused = (verb.run)(&tried, sources).err()?;

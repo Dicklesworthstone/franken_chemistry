@@ -1,0 +1,1502 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/migrate-recipe-history.schema.json",
+ "title": "fchem migrate recipe-history",
+ "type": "object",
+ "properties": {"command": {"const": ["migrate", "recipe-history"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+       "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION",
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-TAIL-UNBOUNDED",
+       "FCHEM-RUNG-DIFFUSION-KIND",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SOURCE-UNRESOLVED",
+       "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
+       "FCHEM-RUNG-TRANSPORT-KINEMATICS",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {"title": "the command's own refusal", "type": "object", "properties": {}}
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Without `--history`: the film under its first surroundings.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "arguments",
+       "recipe_inventory",
+       "film_transport",
+       "scope_limits"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recipe-film-migration.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "arguments": {"type": "array", "items": {"type": "string"}},
+       "recipe_inventory": {
+        "description": "What the recipe and the cure leave loose. The schema of `fchem migrate recipe` describes every field that has the same name.",
+        "type": "object",
+        "required": [
+         "schema",
+         "ok",
+         "model_status",
+         "authority",
+         "admitted",
+         "grants",
+         "arguments",
+         "bound_pu",
+         "physical_binding",
+         "network",
+         "mobile_inventory",
+         "scope_limits"
+        ],
+        "properties": {
+         "schema": {"const": "fchem.recipe-network-inventory.v1"},
+         "ok": {"const": true},
+         "model_status": {"const": "Estimated"},
+         "authority": {"const": "unadmitted"},
+         "admitted": {"const": false},
+         "grants": {"type": "array", "maxItems": 0},
+         "arguments": {"type": "array", "items": {"type": "string"}},
+         "bound_pu": {"type": "object"},
+         "physical_binding": {"type": "object"},
+         "network": {"type": "object"},
+         "mobile_inventory": {
+          "type": "object",
+          "required": [
+           "source",
+           "film_mass",
+           "declared_chemical_sol_mass",
+           "feasible_chemical_sol_mass",
+           "chemical_sol_fraction_of_full_film",
+           "underidentified",
+           "bins"
+          ],
+          "properties": {
+           "source": {"type": "string"},
+           "film_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "declared_chemical_sol_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "feasible_chemical_sol_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "chemical_sol_fraction_of_full_film": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+           },
+           "underidentified": {"type": "boolean"},
+           "bins": {"type": "array", "items": {"type": "object"}}
+          }
+         },
+         "scope_limits": {"type": "array", "items": {"type": "string"}}
+        }
+       },
+       "film_transport": {
+        "description": "The film from the start to `duration`. `film_mass_kg` is the sum over its cells.",
+        "type": "object",
+        "required": [
+         "schema",
+         "ok",
+         "model_status",
+         "authority",
+         "admitted",
+         "grants",
+         "model",
+         "inputs",
+         "result"
+        ],
+        "properties": {
+         "schema": {"const": "fchem.film-migration.v1"},
+         "ok": {"const": true},
+         "model_status": {"const": "Estimated"},
+         "authority": {"const": "unadmitted"},
+         "admitted": {"const": false},
+         "grants": {"type": "array", "maxItems": 0},
+         "model": {
+          "type": "object",
+          "required": [
+           "geometry",
+           "partition_convention",
+           "uncertainty",
+           "numerical_error",
+           "source_documents_verified",
+           "tack_verdict",
+           "assumptions"
+          ],
+          "properties": {
+           "geometry": {"type": "string"},
+           "partition_convention": {"type": "string"},
+           "uncertainty": {"type": "string"},
+           "numerical_error": {"type": "string"},
+           "source_documents_verified": {"const": false},
+           "tack_verdict": {"const": false},
+           "assumptions": {"type": "array", "items": {"type": "string"}}
+          }
+         },
+         "inputs": {
+          "type": "object",
+          "required": [
+           "arguments",
+           "film_mass",
+           "declared_chemical_sol_mass",
+           "feasible_chemical_sol_mass",
+           "inventory_source",
+           "bins",
+           "selected_species",
+           "geometry",
+           "fixed_domain",
+           "time_control"
+          ],
+          "properties": {
+           "arguments": {"type": "array", "items": {"type": "string"}},
+           "film_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "declared_chemical_sol_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "feasible_chemical_sol_mass": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+           },
+           "inventory_source": {"type": "string"},
+           "bins": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "required": ["id", "origin", "declared_bulk_mass", "feasible_bulk_mass"],
+             "properties": {
+              "id": {"type": "string"},
+              "origin": {"type": "object"},
+              "declared_bulk_mass": {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+              },
+              "feasible_bulk_mass": {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+              }
+             }
+            }
+           },
+           "selected_species": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "required": [
+              "id",
+              "origin",
+              "initial_cell_masses_kg",
+              "selected_diffusivity",
+              "diffusion",
+              "stable_gamma",
+              "substrate",
+              "top",
+              "selection_source",
+              "bin_assumption",
+              "nonreacting_source",
+              "maximum_concentration"
+             ],
+             "properties": {
+              "id": {"type": "string"},
+              "origin": {"type": "object"},
+              "initial_cell_masses_kg": {"type": "array", "items": {"type": "string"}},
+              "selected_diffusivity": {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^2/s"}}
+              },
+              "diffusion": {
+               "type": "object",
+               "required": [
+                "semantics",
+                "support",
+                "temperature_support",
+                "concentration_support",
+                "state",
+                "source"
+               ],
+               "properties": {
+                "semantics": {"type": "string"},
+                "support": {
+                 "type": "object",
+                 "required": ["quantity", "origin", "source"],
+                 "properties": {
+                  "quantity": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "m^2/s"}
+                   }
+                  },
+                  "origin": {"type": "string"},
+                  "source": {"type": "string"}
+                 }
+                },
+                "temperature_support": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+                },
+                "concentration_support": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "unit": {"const": "kg/m^3"}
+                 }
+                },
+                "state": {"type": "string"},
+                "source": {"type": "string"}
+               }
+              },
+              "stable_gamma": {
+               "type": "object",
+               "required": ["quantity", "origin", "source"],
+               "properties": {
+                "quantity": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+                },
+                "origin": {"type": "string"},
+                "source": {"type": "string"}
+               }
+              },
+              "substrate": {
+               "type": "object",
+               "required": ["kind"],
+               "properties": {
+                "kind": {
+                 "enum": ["sealed", "perfect-sink", "linear-evaporation", "finite-partition-reservoir"]
+                },
+                "destination": {"enum": ["substrate", "surface", "counterface", "external-medium", "vapour"]},
+                "volume": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^3"}}
+                },
+                "initial_mass": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+                },
+                "partition": {
+                 "type": "object",
+                 "required": ["support", "selected", "selection_source"],
+                 "properties": {
+                  "support": {
+                   "type": "object",
+                   "required": ["quantity", "origin", "source"],
+                   "properties": {
+                    "quantity": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "1"}
+                     }
+                    },
+                    "origin": {"type": "string"},
+                    "source": {"type": "string"}
+                   }
+                  },
+                  "selected": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+                  },
+                  "selection_source": {"type": "string"}
+                 }
+                },
+                "transfer_coefficient": {
+                 "type": "object",
+                 "required": ["support", "selected", "selection_source"],
+                 "properties": {
+                  "support": {
+                   "type": "object",
+                   "required": ["quantity", "origin", "source"],
+                   "properties": {
+                    "quantity": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "m/s"}
+                     }
+                    },
+                    "origin": {"type": "string"},
+                    "source": {"type": "string"}
+                   }
+                  },
+                  "selected": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "m/s"}
+                   }
+                  },
+                  "selection_source": {"type": "string"}
+                 }
+                },
+                "ambient_concentration": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "unit": {"const": "kg/m^3"}
+                 }
+                },
+                "source": {"type": "string"},
+                "law": {"type": "string"},
+                "concentration_basis": {"type": "string"},
+                "vapour_is_cumulative": {"const": true}
+               }
+              },
+              "top": {
+               "type": "object",
+               "required": ["kind"],
+               "properties": {
+                "kind": {
+                 "enum": ["sealed", "perfect-sink", "linear-evaporation", "finite-partition-reservoir"]
+                },
+                "destination": {"enum": ["substrate", "surface", "counterface", "external-medium", "vapour"]},
+                "volume": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^3"}}
+                },
+                "initial_mass": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+                },
+                "partition": {
+                 "type": "object",
+                 "required": ["support", "selected", "selection_source"],
+                 "properties": {
+                  "support": {
+                   "type": "object",
+                   "required": ["quantity", "origin", "source"],
+                   "properties": {
+                    "quantity": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "1"}
+                     }
+                    },
+                    "origin": {"type": "string"},
+                    "source": {"type": "string"}
+                   }
+                  },
+                  "selected": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+                  },
+                  "selection_source": {"type": "string"}
+                 }
+                },
+                "transfer_coefficient": {
+                 "type": "object",
+                 "required": ["support", "selected", "selection_source"],
+                 "properties": {
+                  "support": {
+                   "type": "object",
+                   "required": ["quantity", "origin", "source"],
+                   "properties": {
+                    "quantity": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "m/s"}
+                     }
+                    },
+                    "origin": {"type": "string"},
+                    "source": {"type": "string"}
+                   }
+                  },
+                  "selected": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "m/s"}
+                   }
+                  },
+                  "selection_source": {"type": "string"}
+                 }
+                },
+                "ambient_concentration": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "unit": {"const": "kg/m^3"}
+                 }
+                },
+                "source": {"type": "string"},
+                "law": {"type": "string"},
+                "concentration_basis": {"type": "string"},
+                "vapour_is_cumulative": {"const": true}
+               }
+              },
+              "selection_source": {"type": "string"},
+              "bin_assumption": {"type": "string"},
+              "nonreacting_source": {"type": "string"},
+              "maximum_concentration": {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg/m^3"}}
+              }
+             }
+            }
+           },
+           "geometry": {
+            "type": "object",
+            "required": ["area", "thickness", "cells", "temperature", "state", "source"],
+            "properties": {
+             "area": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^2"}}
+             },
+             "thickness": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m"}}
+             },
+             "cells": {"type": "number"},
+             "temperature": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+             },
+             "state": {"type": "string"},
+             "source": {"type": "string"}
+            }
+           },
+           "fixed_domain": {
+            "type": "object",
+            "required": ["initial_j", "j_support", "max_relative_strain", "relative_error_floor", "source"],
+            "properties": {
+             "initial_j": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+             },
+             "j_support": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+             },
+             "max_relative_strain": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+             },
+             "relative_error_floor": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+             },
+             "source": {"type": "string"}
+            }
+           },
+           "time_control": {
+            "type": "object",
+            "required": [
+             "initial_step_s",
+             "max_step_s",
+             "min_step_s",
+             "relative_tolerance",
+             "absolute_tolerance_kg",
+             "mass_balance_relative_tolerance",
+             "max_attempts"
+            ],
+            "properties": {
+             "initial_step_s": {"type": "number"},
+             "max_step_s": {"type": "number"},
+             "min_step_s": {"type": "number"},
+             "relative_tolerance": {"type": "number"},
+             "absolute_tolerance_kg": {"type": "number"},
+             "mass_balance_relative_tolerance": {"type": "number"},
+             "max_attempts": {"type": "number"}
+            }
+           }
+          }
+         },
+         "result": {
+          "type": "object",
+          "required": ["duration", "face_order", "face_transfer_sign", "species"],
+          "properties": {
+           "duration": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+           },
+           "face_order": {"const": ["substrate", "top"]},
+           "face_transfer_sign": {"type": "string"},
+           "species": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "required": [
+              "id",
+              "initial_cell_masses_kg",
+              "final_cell_masses_kg",
+              "film_mass_kg",
+              "substrate_mass_kg",
+              "top_mass_kg",
+              "face_net_transfers_kg",
+              "mass_balance",
+              "numerics"
+             ],
+             "properties": {
+              "id": {"type": "string"},
+              "initial_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+              "final_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+              "film_mass_kg": {"type": "number", "minimum": 0},
+              "substrate_mass_kg": {"type": "number"},
+              "top_mass_kg": {"type": "number"},
+              "face_net_transfers_kg": {"type": "array", "items": {"type": "number"}},
+              "mass_balance": {
+               "type": "object",
+               "required": ["initial_accounted_mass_kg", "final_accounted_mass_kg", "residual_kg"],
+               "properties": {
+                "initial_accounted_mass_kg": {"type": "number"},
+                "final_accounted_mass_kg": {"type": "number"},
+                "residual_kg": {"type": "number"}
+               }
+              },
+              "numerics": {
+               "type": "object",
+               "required": [
+                "elapsed_s",
+                "accepted_steps",
+                "attempted_steps",
+                "rejected_steps",
+                "positivity_rejections",
+                "bounds_rejections",
+                "error_rejections",
+                "mass_balance_rejections",
+                "maximum_accepted_step_s",
+                "max_mass_balance_relative_error",
+                "max_node_balance_relative_error",
+                "accumulated_local_error_estimate_kg"
+               ],
+               "properties": {
+                "elapsed_s": {"type": "number"},
+                "accepted_steps": {"type": "number"},
+                "attempted_steps": {"type": "number"},
+                "rejected_steps": {"type": "number"},
+                "positivity_rejections": {"type": "number"},
+                "bounds_rejections": {"type": "number"},
+                "error_rejections": {"type": "number"},
+                "mass_balance_rejections": {"type": "number"},
+                "maximum_accepted_step_s": {"type": "number"},
+                "max_mass_balance_relative_error": {"type": "number"},
+                "max_node_balance_relative_error": {"type": "number"},
+                "accumulated_local_error_estimate_kg": {"type": "number"}
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "scope_limits": {"type": "array", "items": {"type": "string"}}
+      }
+     },
+     {
+      "description": "With `--history`: the same start, and what happened to the film afterwards.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "arguments",
+       "initial",
+       "history",
+       "scope_limits"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recipe-film-history.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "arguments": {"type": "array", "items": {"type": "string"}},
+       "initial": {
+        "description": "The record that the command gives without `--history`. Its fields are described there.",
+        "type": "object",
+        "required": ["schema", "recipe_inventory", "film_transport"],
+        "properties": {
+         "schema": {"const": "fchem.recipe-film-migration.v1"},
+         "recipe_inventory": {"type": "object"},
+         "film_transport": {
+          "type": "object",
+          "required": ["schema", "result"],
+          "properties": {
+           "schema": {"const": "fchem.film-migration.v1"},
+           "result": {
+            "type": "object",
+            "required": ["duration", "face_order", "face_transfer_sign", "species"],
+            "properties": {
+             "duration": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+             },
+             "face_order": {"const": ["substrate", "top"]},
+             "face_transfer_sign": {"type": "string"},
+             "species": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "required": [
+                "id",
+                "initial_cell_masses_kg",
+                "final_cell_masses_kg",
+                "film_mass_kg",
+                "substrate_mass_kg",
+                "top_mass_kg",
+                "face_net_transfers_kg",
+                "mass_balance",
+                "numerics"
+               ],
+               "properties": {
+                "id": {"type": "string"},
+                "initial_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+                "final_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+                "film_mass_kg": {"type": "number", "minimum": 0},
+                "substrate_mass_kg": {"type": "number"},
+                "top_mass_kg": {"type": "number"},
+                "face_net_transfers_kg": {"type": "array", "items": {"type": "number"}},
+                "mass_balance": {
+                 "type": "object",
+                 "required": ["initial_accounted_mass_kg", "final_accounted_mass_kg", "residual_kg"],
+                 "properties": {
+                  "initial_accounted_mass_kg": {"type": "number"},
+                  "final_accounted_mass_kg": {"type": "number"},
+                  "residual_kg": {"type": "number"}
+                 }
+                },
+                "numerics": {
+                 "type": "object",
+                 "required": [
+                  "elapsed_s",
+                  "accepted_steps",
+                  "attempted_steps",
+                  "rejected_steps",
+                  "positivity_rejections",
+                  "bounds_rejections",
+                  "error_rejections",
+                  "mass_balance_rejections",
+                  "maximum_accepted_step_s",
+                  "max_mass_balance_relative_error",
+                  "max_node_balance_relative_error",
+                  "accumulated_local_error_estimate_kg"
+                 ],
+                 "properties": {
+                  "elapsed_s": {"type": "number"},
+                  "accepted_steps": {"type": "number"},
+                  "attempted_steps": {"type": "number"},
+                  "rejected_steps": {"type": "number"},
+                  "positivity_rejections": {"type": "number"},
+                  "bounds_rejections": {"type": "number"},
+                  "error_rejections": {"type": "number"},
+                  "mass_balance_rejections": {"type": "number"},
+                  "maximum_accepted_step_s": {"type": "number"},
+                  "max_mass_balance_relative_error": {"type": "number"},
+                  "max_node_balance_relative_error": {"type": "number"},
+                  "accumulated_local_error_estimate_kg": {"type": "number"}
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "history": {
+        "type": "object",
+        "required": [
+         "schema",
+         "ok",
+         "model_status",
+         "authority",
+         "admitted",
+         "grants",
+         "model",
+         "arguments",
+         "initial",
+         "events",
+         "result"
+        ],
+        "properties": {
+         "schema": {"const": "fchem.film-history.v1"},
+         "ok": {"const": true},
+         "model_status": {"const": "Estimated"},
+         "authority": {"const": "unadmitted"},
+         "admitted": {"const": false},
+         "grants": {"type": "array", "maxItems": 0},
+         "model": {"type": "object", "additionalProperties": {"type": "string"}},
+         "arguments": {"type": "array", "items": {"type": "string"}},
+         "initial": {
+          "description": "The record in `initial.film_transport` once more.",
+          "type": "object",
+          "required": ["schema"],
+          "properties": {"schema": {"const": "fchem.film-migration.v1"}}
+         },
+         "events": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["kind"],
+           "properties": {
+            "kind": {
+             "enum": [
+              "advance",
+              "receiver-replacement",
+              "boundary-change",
+              "conditions-change",
+              "transport-change"
+             ]
+            },
+            "start_time": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+            },
+            "duration": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+            },
+            "time_control": {
+             "type": "object",
+             "required": [
+              "initial_step_s",
+              "max_step_s",
+              "min_step_s",
+              "relative_tolerance",
+              "absolute_tolerance_kg",
+              "mass_balance_relative_tolerance",
+              "max_attempts"
+             ],
+             "properties": {
+              "initial_step_s": {"type": "number"},
+              "max_step_s": {"type": "number"},
+              "min_step_s": {"type": "number"},
+              "relative_tolerance": {"type": "number"},
+              "absolute_tolerance_kg": {"type": "number"},
+              "mass_balance_relative_tolerance": {"type": "number"},
+              "max_attempts": {"type": "number"}
+             }
+            },
+            "species": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "id",
+               "initial_cell_masses_kg",
+               "final_cell_masses_kg",
+               "film_mass_kg",
+               "substrate_mass_kg",
+               "top_mass_kg",
+               "face_net_transfers_kg",
+               "numerics"
+              ],
+              "properties": {
+               "id": {"type": "string"},
+               "initial_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+               "final_cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+               "film_mass_kg": {"type": "number", "minimum": 0},
+               "substrate_mass_kg": {"type": "number"},
+               "top_mass_kg": {"type": "number"},
+               "face_net_transfers_kg": {"type": "array", "items": {"type": "number"}},
+               "numerics": {
+                "type": "object",
+                "required": [
+                 "elapsed_s",
+                 "accepted_steps",
+                 "attempted_steps",
+                 "rejected_steps",
+                 "positivity_rejections",
+                 "bounds_rejections",
+                 "error_rejections",
+                 "mass_balance_rejections",
+                 "maximum_accepted_step_s",
+                 "max_mass_balance_relative_error",
+                 "max_node_balance_relative_error",
+                 "accumulated_local_error_estimate_kg"
+                ],
+                "properties": {
+                 "elapsed_s": {"type": "number"},
+                 "accepted_steps": {"type": "number"},
+                 "attempted_steps": {"type": "number"},
+                 "rejected_steps": {"type": "number"},
+                 "positivity_rejections": {"type": "number"},
+                 "bounds_rejections": {"type": "number"},
+                 "error_rejections": {"type": "number"},
+                 "mass_balance_rejections": {"type": "number"},
+                 "maximum_accepted_step_s": {"type": "number"},
+                 "max_mass_balance_relative_error": {"type": "number"},
+                 "max_node_balance_relative_error": {"type": "number"},
+                 "accumulated_local_error_estimate_kg": {"type": "number"}
+                }
+               }
+              }
+             }
+            },
+            "time": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+            },
+            "face": {"enum": ["substrate", "top"]},
+            "fraction": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+            },
+            "source": {"type": "string"},
+            "removed_by_species_kg": {"type": "object", "additionalProperties": {"type": "number"}},
+            "previous_boundaries": {"type": "object"},
+            "boundaries": {"type": "object"},
+            "retired_by_species_kg": {"type": "object", "additionalProperties": {"type": "number"}},
+            "introduced_by_species_kg": {"type": "object", "additionalProperties": {"type": "number"}},
+            "previous_temperature": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+            },
+            "temperature": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+            },
+            "fixed_geometry_premise": {"type": "string"},
+            "previous_transport": {
+             "type": ["object", "null"],
+             "additionalProperties": {
+              "type": "object",
+              "required": ["diffusion", "selected_diffusivity", "gamma", "selection_source"],
+              "properties": {
+               "diffusion": {
+                "type": "object",
+                "required": [
+                 "semantics",
+                 "support",
+                 "temperature_support",
+                 "concentration_support",
+                 "state",
+                 "source"
+                ],
+                "properties": {
+                 "semantics": {"type": "string"},
+                 "support": {
+                  "type": "object",
+                  "required": ["quantity", "origin", "source"],
+                  "properties": {
+                   "quantity": {
+                    "type": "object",
+                    "required": ["lo", "hi", "unit"],
+                    "properties": {
+                     "lo": {"type": "string"},
+                     "hi": {"type": "string"},
+                     "unit": {"const": "m^2/s"}
+                    }
+                   },
+                   "origin": {"type": "string"},
+                   "source": {"type": "string"}
+                  }
+                 },
+                 "temperature_support": {
+                  "type": "object",
+                  "required": ["lo", "hi", "unit"],
+                  "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+                 },
+                 "concentration_support": {
+                  "type": "object",
+                  "required": ["lo", "hi", "unit"],
+                  "properties": {
+                   "lo": {"type": "string"},
+                   "hi": {"type": "string"},
+                   "unit": {"const": "kg/m^3"}
+                  }
+                 },
+                 "state": {"type": "string"},
+                 "source": {"type": "string"}
+                }
+               },
+               "selected_diffusivity": {
+                "type": "object",
+                "required": ["lo", "hi", "unit"],
+                "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^2/s"}}
+               },
+               "gamma": {
+                "type": "object",
+                "required": ["lo", "hi", "input_kind", "source"],
+                "properties": {
+                 "lo": {"type": "string"},
+                 "hi": {"type": "string"},
+                 "input_kind": {"type": "string"},
+                 "source": {"type": "string"}
+                }
+               },
+               "selection_source": {"type": "string"}
+              }
+             }
+            },
+            "transport": {
+             "type": ["object", "null"],
+             "additionalProperties": {
+              "type": "object",
+              "required": ["diffusion", "selected_diffusivity", "gamma", "selection_source"],
+              "properties": {
+               "diffusion": {
+                "type": "object",
+                "required": [
+                 "semantics",
+                 "support",
+                 "temperature_support",
+                 "concentration_support",
+                 "state",
+                 "source"
+                ],
+                "properties": {
+                 "semantics": {"type": "string"},
+                 "support": {
+                  "type": "object",
+                  "required": ["quantity", "origin", "source"],
+                  "properties": {
+                   "quantity": {
+                    "type": "object",
+                    "required": ["lo", "hi", "unit"],
+                    "properties": {
+                     "lo": {"type": "string"},
+                     "hi": {"type": "string"},
+                     "unit": {"const": "m^2/s"}
+                    }
+                   },
+                   "origin": {"type": "string"},
+                   "source": {"type": "string"}
+                  }
+                 },
+                 "temperature_support": {
+                  "type": "object",
+                  "required": ["lo", "hi", "unit"],
+                  "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+                 },
+                 "concentration_support": {
+                  "type": "object",
+                  "required": ["lo", "hi", "unit"],
+                  "properties": {
+                   "lo": {"type": "string"},
+                   "hi": {"type": "string"},
+                   "unit": {"const": "kg/m^3"}
+                  }
+                 },
+                 "state": {"type": "string"},
+                 "source": {"type": "string"}
+                }
+               },
+               "selected_diffusivity": {
+                "type": "object",
+                "required": ["lo", "hi", "unit"],
+                "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "m^2/s"}}
+               },
+               "gamma": {
+                "type": "object",
+                "required": ["lo", "hi", "input_kind", "source"],
+                "properties": {
+                 "lo": {"type": "string"},
+                 "hi": {"type": "string"},
+                 "input_kind": {"type": "string"},
+                 "source": {"type": "string"}
+                }
+               },
+               "selection_source": {"type": "string"}
+              }
+             }
+            },
+            "material_transfer": {"type": "string"}
+           }
+          }
+         },
+         "result": {
+          "description": "The end of the history. For each substance `film_mass_kg` + `substrate_mass_kg` + `top_mass_kg` + `wiped_mass_kg` + `retired_mass_kg` is what was there at the start or came in later.",
+          "type": "object",
+          "required": [
+           "elapsed",
+           "active_conditions",
+           "face_order",
+           "face_transfer_sign",
+           "species",
+           "attempted_steps",
+           "max_mass_balance_relative_error",
+           "max_node_balance_relative_error"
+          ],
+          "properties": {
+           "elapsed": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "s"}}
+           },
+           "active_conditions": {
+            "type": "object",
+            "required": ["temperature", "boundaries", "transport"],
+            "properties": {
+             "temperature": {
+              "type": "object",
+              "required": ["lo", "hi", "unit"],
+              "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+             },
+             "boundaries": {
+              "type": "object",
+              "additionalProperties": {
+               "type": "object",
+               "required": ["substrate", "top"],
+               "properties": {
+                "substrate": {
+                 "type": "object",
+                 "required": ["kind"],
+                 "properties": {
+                  "kind": {
+                   "enum": [
+                    "sealed",
+                    "perfect-sink",
+                    "linear-evaporation",
+                    "finite-partition-reservoir"
+                   ]
+                  },
+                  "destination": {"enum": ["substrate", "surface", "counterface", "external-medium", "vapour"]},
+                  "volume": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "m^3"}
+                   }
+                  },
+                  "initial_mass": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+                  },
+                  "partition": {
+                   "type": "object",
+                   "required": ["support", "selected", "selection_source"],
+                   "properties": {
+                    "support": {
+                     "type": "object",
+                     "required": ["quantity", "origin", "source"],
+                     "properties": {
+                      "quantity": {
+                       "type": "object",
+                       "required": ["lo", "hi", "unit"],
+                       "properties": {
+                        "lo": {"type": "string"},
+                        "hi": {"type": "string"},
+                        "unit": {"const": "1"}
+                       }
+                      },
+                      "origin": {"type": "string"},
+                      "source": {"type": "string"}
+                     }
+                    },
+                    "selected": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "1"}
+                     }
+                    },
+                    "selection_source": {"type": "string"}
+                   }
+                  },
+                  "transfer_coefficient": {
+                   "type": "object",
+                   "required": ["support", "selected", "selection_source"],
+                   "properties": {
+                    "support": {
+                     "type": "object",
+                     "required": ["quantity", "origin", "source"],
+                     "properties": {
+                      "quantity": {
+                       "type": "object",
+                       "required": ["lo", "hi", "unit"],
+                       "properties": {
+                        "lo": {"type": "string"},
+                        "hi": {"type": "string"},
+                        "unit": {"const": "m/s"}
+                       }
+                      },
+                      "origin": {"type": "string"},
+                      "source": {"type": "string"}
+                     }
+                    },
+                    "selected": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "m/s"}
+                     }
+                    },
+                    "selection_source": {"type": "string"}
+                   }
+                  },
+                  "ambient_concentration": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "kg/m^3"}
+                   }
+                  },
+                  "source": {"type": "string"},
+                  "law": {"type": "string"},
+                  "concentration_basis": {"type": "string"},
+                  "vapour_is_cumulative": {"const": true}
+                 }
+                },
+                "top": {
+                 "type": "object",
+                 "required": ["kind"],
+                 "properties": {
+                  "kind": {
+                   "enum": [
+                    "sealed",
+                    "perfect-sink",
+                    "linear-evaporation",
+                    "finite-partition-reservoir"
+                   ]
+                  },
+                  "destination": {"enum": ["substrate", "surface", "counterface", "external-medium", "vapour"]},
+                  "volume": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "m^3"}
+                   }
+                  },
+                  "initial_mass": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg"}}
+                  },
+                  "partition": {
+                   "type": "object",
+                   "required": ["support", "selected", "selection_source"],
+                   "properties": {
+                    "support": {
+                     "type": "object",
+                     "required": ["quantity", "origin", "source"],
+                     "properties": {
+                      "quantity": {
+                       "type": "object",
+                       "required": ["lo", "hi", "unit"],
+                       "properties": {
+                        "lo": {"type": "string"},
+                        "hi": {"type": "string"},
+                        "unit": {"const": "1"}
+                       }
+                      },
+                      "origin": {"type": "string"},
+                      "source": {"type": "string"}
+                     }
+                    },
+                    "selected": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "1"}
+                     }
+                    },
+                    "selection_source": {"type": "string"}
+                   }
+                  },
+                  "transfer_coefficient": {
+                   "type": "object",
+                   "required": ["support", "selected", "selection_source"],
+                   "properties": {
+                    "support": {
+                     "type": "object",
+                     "required": ["quantity", "origin", "source"],
+                     "properties": {
+                      "quantity": {
+                       "type": "object",
+                       "required": ["lo", "hi", "unit"],
+                       "properties": {
+                        "lo": {"type": "string"},
+                        "hi": {"type": "string"},
+                        "unit": {"const": "m/s"}
+                       }
+                      },
+                      "origin": {"type": "string"},
+                      "source": {"type": "string"}
+                     }
+                    },
+                    "selected": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "m/s"}
+                     }
+                    },
+                    "selection_source": {"type": "string"}
+                   }
+                  },
+                  "ambient_concentration": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "kg/m^3"}
+                   }
+                  },
+                  "source": {"type": "string"},
+                  "law": {"type": "string"},
+                  "concentration_basis": {"type": "string"},
+                  "vapour_is_cumulative": {"const": true}
+                 }
+                }
+               }
+              }
+             },
+             "transport": {
+              "type": "object",
+              "additionalProperties": {
+               "type": "object",
+               "required": ["diffusion", "selected_diffusivity", "gamma", "selection_source"],
+               "properties": {
+                "diffusion": {
+                 "type": "object",
+                 "required": [
+                  "semantics",
+                  "support",
+                  "temperature_support",
+                  "concentration_support",
+                  "state",
+                  "source"
+                 ],
+                 "properties": {
+                  "semantics": {"type": "string"},
+                  "support": {
+                   "type": "object",
+                   "required": ["quantity", "origin", "source"],
+                   "properties": {
+                    "quantity": {
+                     "type": "object",
+                     "required": ["lo", "hi", "unit"],
+                     "properties": {
+                      "lo": {"type": "string"},
+                      "hi": {"type": "string"},
+                      "unit": {"const": "m^2/s"}
+                     }
+                    },
+                    "origin": {"type": "string"},
+                    "source": {"type": "string"}
+                   }
+                  },
+                  "temperature_support": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "K"}}
+                  },
+                  "concentration_support": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {"type": "string"},
+                    "hi": {"type": "string"},
+                    "unit": {"const": "kg/m^3"}
+                   }
+                  },
+                  "state": {"type": "string"},
+                  "source": {"type": "string"}
+                 }
+                },
+                "selected_diffusivity": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "unit": {"const": "m^2/s"}
+                 }
+                },
+                "gamma": {
+                 "type": "object",
+                 "required": ["lo", "hi", "input_kind", "source"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "input_kind": {"type": "string"},
+                  "source": {"type": "string"}
+                 }
+                },
+                "selection_source": {"type": "string"}
+               }
+              }
+             }
+            }
+           },
+           "face_order": {"const": ["substrate", "top"]},
+           "face_transfer_sign": {"type": "string"},
+           "species": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "required": [
+              "id",
+              "cell_masses_kg",
+              "film_mass_kg",
+              "substrate_mass_kg",
+              "top_mass_kg",
+              "wiped_by_face_kg",
+              "wiped_mass_kg",
+              "retired_by_face_kg",
+              "retired_mass_kg",
+              "introduced_by_face_kg",
+              "introduced_mass_kg",
+              "initial_accounted_mass_kg",
+              "expected_accounted_mass_kg",
+              "accounted_mass_kg",
+              "face_net_transfers_kg",
+              "mass_balance_relative_error"
+             ],
+             "properties": {
+              "id": {"type": "string"},
+              "cell_masses_kg": {"type": "array", "items": {"type": "number"}},
+              "film_mass_kg": {"type": "number", "minimum": 0},
+              "substrate_mass_kg": {"type": "number"},
+              "top_mass_kg": {"type": "number"},
+              "wiped_by_face_kg": {"type": "array", "items": {"type": "number"}},
+              "wiped_mass_kg": {"type": "number"},
+              "retired_by_face_kg": {"type": "array", "items": {"type": "number"}},
+              "retired_mass_kg": {"type": "number"},
+              "introduced_by_face_kg": {"type": "array", "items": {"type": "number"}},
+              "introduced_mass_kg": {"type": "number"},
+              "initial_accounted_mass_kg": {"type": "number"},
+              "expected_accounted_mass_kg": {"type": "number"},
+              "accounted_mass_kg": {"type": "number"},
+              "face_net_transfers_kg": {"type": "array", "items": {"type": "number"}},
+              "mass_balance_relative_error": {"type": "number"}
+             }
+            }
+           },
+           "attempted_steps": {"type": "number"},
+           "max_mass_balance_relative_error": {"type": "number"},
+           "max_node_balance_relative_error": {"type": "number"}
+          }
+         }
+        }
+       },
+       "scope_limits": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

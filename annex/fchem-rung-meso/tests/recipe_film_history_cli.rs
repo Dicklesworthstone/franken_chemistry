@@ -3,10 +3,7 @@
 //! Real recipe histories preserve the original mass owner, actual profiles,
 //! charged/retired/wiped ledgers and one cumulative numerical work allowance.
 
-#[allow(dead_code)]
-#[path = "../examples/recipe_film_history.rs"]
-mod cli;
-
+use fchem_rung_meso::cli::recipe_film_history as cli;
 use std::path::Path;
 
 use fchem_elements::Rational;
@@ -507,7 +504,7 @@ fn explicit_temperature_and_diffusion_phases_keep_all_existing_masses_and_origin
 #[test]
 fn an_exhausted_declared_budget_allows_zero_time_and_zero_rates_but_refuses_active_continuation() {
     let base = initial(true, "1");
-    let initial = cli::recipe::prepare(&base).unwrap();
+    let initial = fchem_rung_meso::cli::recipe_film_migration::prepare(&base).unwrap();
     let used: u32 = initial
         .evolution
         .species()

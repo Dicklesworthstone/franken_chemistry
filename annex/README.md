@@ -436,6 +436,56 @@ The cure, the diffusion coefficients and the broken bonds are inputs, and all of
 takes up everything that arrives, so nothing else on the same film can take up more. `fchem` does not say whether the surface
 feels sticky.
 
+### Where does the loose part of a coating go in use?
+
+A film is rarely alone for its whole life. This command follows the loose part from the recipe through a list of
+surroundings, one after the other. Here the coating from above lies under a foil for 30 days. Then the foil comes off,
+and a cloth lies on the film for another 30 days:
+
+```bash
+fchem migrate recipe-history --film-basis retained-batch 'made up: nothing evaporates' \
+  --inventory-source 'the recipe and the cure below' --select-nominals \
+  --conversion 0.8 0.95 illustrative 'made up: share of the groups that have reacted' \
+  --functionality polyol 3 'a triol' --functionality isocyanate 3 'a trimer' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --network-bin polyol 3 loose-polyol 1/100000000000000000 1/1000000000000000 illustrative 'made up' \
+  --bin-support loose-polyol 290 310 0 100 cured 'made up' \
+  --bin-assumption loose-polyol 'moves as a whole molecule' 'no longer reacts' \
+  --network-bin isocyanate 3 loose-isocyanate 1/100000000000000000 1/1000000000000000 illustrative 'made up' \
+  --bin-support loose-isocyanate 290 310 0 100 cured 'made up' \
+  --bin-assumption loose-isocyanate 'moves as a whole molecule' 'no longer reacts' \
+  --bound-pu --recipe annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml --batch-g 300 \
+  --residual-water-g 0 0 illustrative 'made up: dry ingredients' \
+  --film --area-m2 5.5 --thickness-m 0.00005 --cells 32 --temperature-k 300 --state cured \
+  --geometry-source 'made up: one even coat' --fixed-domain 1 1 1 0 'does not swell' \
+  --time-s 2592000 --time-control 1 43200 0.001 1e-6 1e-12 1e-12 100000 \
+  --select loose-polyol most 1/1000000000000000 'the least complete cure, and one coefficient from the range' \
+  --stable-gamma loose-polyol 1 1 illustrative 'made up: stays mixed with the film' \
+  --sealed loose-polyol substrate 'the part below lets nothing through' \
+  --reservoir loose-polyol top counterface 0.000275 0 1 0.000001 'made up: a foil as thick as the film' \
+  --select loose-isocyanate most 1/5000000000000000 'the least complete cure, and one coefficient from the range' \
+  --stable-gamma loose-isocyanate 1 1 illustrative 'made up: stays mixed with the film' \
+  --sealed loose-isocyanate substrate 'the part below lets nothing through' \
+  --reservoir loose-isocyanate top counterface 0.000275 0 1 0.000001 'made up: a foil as thick as the film' \
+  --history --change-boundary top 'the foil comes off, and a cloth lies on the film' \
+  --sink loose-polyol top counterface 'made up: takes up all that arrives' \
+  --sink loose-isocyanate top counterface 'made up: takes up all that arrives' \
+  --end-boundary --advance 2592000
+```
+
+`--select` picks one case from the ranges. `most` takes the largest amount that the cure can leave loose, which is 4.69 g
+here, and `least` the smallest. The foil is as thick as the film and holds the loose part as well as the film does, so it
+cannot take up more than half. In 30 days it takes up 1.99 g, and 2.70 g stay in the film. The cloth then takes up 1.77 g,
+and 0.93 g are left.
+
+The table gives these amounts in kg for each substance: `film_mass_kg` is in the film, `top_mass_kg` is in what lies on
+it now, and `retired_mass_kg` left with the foil. After `--history` you can also change the temperature
+(`--change-conditions`), give new diffusion coefficients (`--change-transport`) or replace a part of what lies on the film
+(`--replace-receiver`). The last one needs a `--reservoir` there, such as the foil. A `--sink`, such as this cloth, never
+fills up. Without `--history` the command stops after the foil. The
+[guide](../docs/implementation/RECIPE_FILM_HISTORY.md) explains all of them. All coefficients here are made up, and
+`fchem` does not say whether the surface feels sticky.
+
 ### What is left in a film after washing and drying?
 
 Small molecules move out of a coating into whatever touches it. Here a film soaks for an hour, half of the liquid is replaced
@@ -559,8 +609,8 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 | User recipe to network, mobile inventory and film release | `recipe_network_migration`, `fchem migrate recipe` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
-| User recipe to finite film profiles and contacting receivers | `recipe_film_migration` | Same original recipe/network/scission inventory; explicit selected profiles, both face boundaries, finite partition receivers and new external ingress; original support/source declarations cannot be overwritten |
-| Recipe-derived cleaner, wash, drying and renewed exposure histories | `recipe_film_history` | Original recipe and actual finite-film state retained; explicit receiver, boundary, temperature and D/Gamma phase changes; removed/retired/introduced mass closes on one ledger and advances share one attempt budget |
+| User recipe to finite film profiles and contacting receivers | `recipe_film_migration`, `fchem migrate recipe-history` | Same original recipe/network/scission inventory; explicit selected profiles, both face boundaries, finite partition receivers and new external ingress; original support/source declarations cannot be overwritten |
+| Recipe-derived cleaner, wash, drying and renewed exposure histories | `recipe_film_history`, `fchem migrate recipe-history` | Original recipe and actual finite-film state retained; explicit receiver, boundary, temperature and D/Gamma phase changes; removed/retired/introduced mass closes on one ledger and advances share one attempt budget |
 | Wetting, receiver changes and subsequent drying | `film_history` with `--change-boundary` blocks | Actual film profile and flux history retained; retired liquid/sink/vapour material and introduced receiver charges close separately on both faces |
 | Temperature cycles with the same contacting receivers | `film_history` with `--change-conditions` blocks | Imposed uniform temperature and sourced K/h changes preserve live amounts; complete face/species declarations, original constant-D domain and explicit fixed-geometry premise |
 | Temperature histories with independently sourced diffusion phases | `film_history` with `--change-transport` blocks | New D/Gamma supports and explicit selections, both retained faces, whole-trajectory domain checks, unchanged physical inventory and cumulative ledgers |

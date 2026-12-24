@@ -918,7 +918,7 @@ impl MolarFilmHistory {
         {
             return Err(domain(
                 "film history no longer closes against its original inventory, introduced charges and per-species transfer/removal ledger",
-                "Use a more resolved numerical history; cumulative amount drift is not reset at segment or wipe boundaries.",
+                "Use fewer cells. Rounding adds up over all segments, and more of it with a faster substance, a longer time and more cells. Shorter time steps do not reduce it. A substance that is spread evenly needs only a few cells. A balance tolerance below 1e-12 can also be raised to that.",
             ));
         }
         Ok(())

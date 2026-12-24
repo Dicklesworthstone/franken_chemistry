@@ -578,6 +578,13 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["migrate", "recipe-history"] => {
+            // The film under its foil only.
+            let end = verb.example.iter().position(|w| *w == "--history").unwrap();
+            let ran = fchem(&[verb.path, &verb.example[..end]].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
         ["migrate", "film"] => {
             let mut args = command(verb);
             *args.last_mut().unwrap() = FILM_HISTORY;

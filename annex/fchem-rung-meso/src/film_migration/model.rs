@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
+use fchem_rung_network::digits;
 
 use crate::domain;
 use crate::migration::inventory::MAX_MOBILE_BINS;
@@ -550,6 +551,38 @@ pub struct FilmProblem {
     external: Vec<ExternalFilmBin>,
 }
 
+/// A range of masses for a message.
+fn span(range: RationalInterval) -> String {
+    rounded_span(range)
+        .unwrap_or_else(|_| format!("{} to {}", digits(range.lo()), digits(range.hi())))
+}
+
+/// Both ends with the same number of decimals, about six digits of the upper one. They are rounded inwards, so that both
+/// lie in the range. If the range is too narrow for that, the message says about how much it is.
+fn rounded_span(range: RationalInterval) -> Result<String> {
+    let mut scale = Rational::ONE;
+    while scale < Rational::integer(1_000_000_000_000)
+        && range.hi().checked_mul(scale)? < Rational::integer(100_000)
+    {
+        scale = scale.checked_mul(Rational::integer(10))?;
+    }
+    let end = |value: Rational, side: i128| -> Result<Rational> {
+        let scaled = value.checked_mul(scale)?;
+        let whole = side * (side * scaled.numerator()).div_euclid(scaled.denominator());
+        Rational::integer(whole).checked_div(scale)
+    };
+    let (least, most) = (end(range.lo(), -1)?, end(range.hi(), 1)?);
+    Ok(if least < most {
+        format!("{} to {}", digits(least), digits(most))
+    } else if least == most {
+        digits(least)
+    } else {
+        let about = range.hi().numerator() as f64 / range.hi().denominator() as f64;
+        let about: f64 = format!("{about:.5e}").parse().unwrap_or(about);
+        format!("about {about}")
+    })
+}
+
 impl FilmProblem {
     pub fn from_inventory(
         inventory: &MobileSpeciesInventory,
@@ -582,10 +615,16 @@ impl FilmProblem {
                 validate_selection(selection, bin.diffusion(), &geometry)?;
             let selected_mass = sum_masses(&profile_masses_kg)?;
             if !bin.bulk_mass_kg().contains(selected_mass) {
-                return Err(unresolved(format!(
-                    "selected bulk mass for {:?} lies outside its constrained inventory support",
-                    bin.id()
-                )));
+                return Err(Refusal::new(
+                    RefusalCode::SourceUnresolved,
+                    format!(
+                        "{:?} cannot start with {} kg in the film: the inventory leaves it {} kg",
+                        bin.id(),
+                        digits(selected_mass),
+                        span(bin.bulk_mass_kg())
+                    ),
+                    "In a command, the words least and most in `--select` give the two ends of the range. A typed mass has to lie inside it, and a mass after the word about is rounded.",
+                ));
             }
             if bin.origin() == MobileOrigin::ChemicalSol {
                 chemical_total = chemical_total.checked_add(selected_mass)?;
@@ -603,9 +642,11 @@ impl FilmProblem {
             });
         }
         if !inventory.chemical_sol_mass_kg().contains(chemical_total) {
-            return Err(unresolved(
-                "the selected chemical-sol bin masses violate their shared sol-total constraint",
-            ));
+            return Err(unresolved(format!(
+                "the selected masses of the unbound bins make {} kg together, and the inventory leaves {} kg for them",
+                digits(chemical_total),
+                span(inventory.chemical_sol_mass_kg())
+            )));
         }
 
         for bin in &external {

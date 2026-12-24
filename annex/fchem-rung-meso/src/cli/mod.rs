@@ -5,23 +5,34 @@
 mod composition;
 pub mod coupled_recharge;
 pub mod documents;
+pub mod film_history;
+pub mod film_migration;
 pub mod finite_bath_recharge;
 pub mod foam;
 pub mod foam_thermal;
 pub mod j0_foam_recharge;
 pub mod j0_thermal;
 pub mod json;
+#[allow(dead_code)]
+#[path = "../../../support/migration.rs"]
+mod migration_input;
+#[allow(dead_code)]
+#[path = "../../../support/network_migration.rs"]
+mod network_migration;
 pub mod pcm_fixture;
 pub mod phase_stability;
 pub mod recharge;
 pub mod recharge_history;
 pub mod recipe_coupled_recharge;
+pub mod recipe_film_history;
+pub mod recipe_film_migration;
 pub mod recipe_foam_recharge;
 pub mod recipe_network_migration;
 pub mod thermal;
 pub mod visco_pcm_b;
 
 pub use fchem_rung_network::cli::bound_pu;
+use fchem_rung_network::cli::network_input;
 
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_rung_network::digits;

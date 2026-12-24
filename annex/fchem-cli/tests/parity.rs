@@ -19,6 +19,7 @@ use fchem_rung_meso::cli::phase_stability;
 use fchem_rung_meso::cli::recharge;
 use fchem_rung_meso::cli::recharge_history;
 use fchem_rung_meso::cli::recipe_coupled_recharge;
+use fchem_rung_meso::cli::recipe_film_history;
 use fchem_rung_meso::cli::recipe_network_migration;
 use fchem_rung_meso::cli::thermal;
 use fchem_rung_network::cli::ambiguity_gel;
@@ -81,6 +82,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["meso", "foam-recharge"] => original!(j0_foam_recharge::execute(&rest())),
         ["meso", "phase-stability"] => phase_stability::execute(args),
         ["migrate", "recipe"] => original!(recipe_network_migration::execute(args)),
+        ["migrate", "recipe-history"] => original!(recipe_film_history::follow(args)),
         ["migrate", "ledger"] => original!(migrant_ledger::execute(args)),
         ["migrate", "film"] => original!(migrant_film::execute(args)),
         // These call library functions directly. There is no older command with the same record.
@@ -139,7 +141,7 @@ fn payloads_are_the_original_records() {
         assert!(same, "{:?}: {printed}", verb.path);
         compared += 1;
     }
-    assert_eq!(compared, 21);
+    assert_eq!(compared, 22);
 }
 
 #[test]

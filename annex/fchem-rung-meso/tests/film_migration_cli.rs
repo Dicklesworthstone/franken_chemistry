@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../examples/film_migration.rs"]
-mod film;
+use fchem_rung_meso::cli::film_migration as film;
 
 fn append(arguments: &mut Vec<String>, values: &[&str]) {
     arguments.extend(values.iter().map(|value| (*value).to_owned()));

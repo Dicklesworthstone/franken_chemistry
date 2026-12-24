@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
-#[path = "../examples/film_history.rs"]
-mod cli;
+use fchem_rung_meso::cli::film_history as cli;
 
 use fchem_elements::Rational;
 use fchem_rung_meso::film_migration::FilmEvent;

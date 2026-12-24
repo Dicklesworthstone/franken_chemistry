@@ -2,12 +2,9 @@
 //! conserved inventory. Independent stoichiometric/partition oracles exercise
 //! the entire path; failures must not emit a partially completed result.
 
-#[allow(dead_code)]
-#[path = "../examples/recipe_film_migration.rs"]
-mod cli;
-
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::RecipeDecl;
+use fchem_rung_meso::cli::recipe_film_migration as cli;
 use std::path::Path;
 
 const RATIO: &str = include_str!("data/recipe-network-migration/illustrative-ratio.toml");
@@ -458,7 +455,10 @@ fn recipe_supports_and_sources_cannot_be_overridden_in_the_finite_section() {
 
     let mut args = damaged_command();
     named_set(&mut args, "--select", "polyol-sol", 2, "1");
-    refused(&args, "outside");
+    refused(
+        &args,
+        "cannot start with 1 kg in the film: the inventory leaves it",
+    );
     let mut args = damaged_command();
     named_set(&mut args, "--select", "polyol-sol", 3, "0.2");
     refused(&args, "diffusivity");

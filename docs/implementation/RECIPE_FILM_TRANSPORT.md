@@ -10,6 +10,15 @@ receiver and evaporation boundaries. It supports external-only ingress from expl
 including a recipe with exactly zero chemical sol. All outputs are **Estimated**, **unadmitted**, and
 carry no grants. This is not an empirical material, tack or service-life prediction.
 
+`fchem migrate recipe-history` takes the same arguments and gives the same record, with two differences.
+It reads the recipe from a file only, and it refuses numbers that look like a wrong unit, such as the
+0.3 kg/m³ of the synthetic example below. With `--history` it goes on to
+[washing, wiping and new surroundings](RECIPE_FILM_HISTORY.md), which also lists these limits.
+
+In `--select` the words `least` and `most` stand for the two ends of the mass range that the recipe
+leaves a bin. With a single conversion the range is so narrow that a typed decimal hardly ever lies in
+it. Use one of the words then.
+
 ## Run a complete synthetic example
 
 Use the repository's pinned toolchain, build environment and resource envelope from `AGENTS.md`.
