@@ -8,8 +8,9 @@
  * - A formula has something SMILES cannot: a middle dot (CuSO4·5H2O), an isotope label such as [2], an H outside
  *   brackets, or a trailing charge (Fe+2, MnO4-).
  * - SMILES has any of = # @ / \ % . * : ~ $, a bracket atom, or an aromatic atom.
- * - Of the rest, a symbol SMILES writes only in brackets (Na, Cu) or a digit with no partner (the 2 of CO2; SMILES ring
- *   numbers come in pairs) makes a formula, and everything else goes to the SMILES reader, whose refusal says why.
+ * - A symbol SMILES writes only in brackets (Na, Cu) or a digit with no partner (the 2 of CO2) makes a formula.
+ * - On a plain chain, a ring cannot close on the same atom or its neighbour. For ambiguous counts such as C2NO2,
+ *   prefer a formula when each symbol occurs once and the digits exclude 0 and 1. An explicit bond selects SMILES.
  *
  * Never rewrite a species. Ask for explicit charges before solving an ambiguous equation.
  * Shared by the page's script, the build and the tests; it touches neither the DOM nor the process.
@@ -148,21 +149,36 @@ export function detect(input: string): Detected {
 
   let aromatic = false;
   let inorganic = false;
+  const symbols = new Set<string>();
+  const open = new Map<string, number>();
+  let atoms = 0, shortRing = false;
   for (let i = 0; i < outside.length; i++) {
     const c = outside[i]!;
     if (c >= "A" && c <= "Z") {
       const pair = c + (outside[i + 1] ?? "");
       const symbol = ELEMENTS.has(pair) ? pair : c;
       if (!ORGANIC.has(symbol)) inorganic = true;
+      symbols.add(symbol);
+      atoms++;
       i += symbol.length - 1;
+    } else if (c >= "0" && c <= "9") {
+      const start = open.get(c);
+      if (start === undefined) open.set(c, atoms);
+      else {
+        if (atoms - start < 2) shortRing = true;
+        open.delete(c); // A later ring can reuse the same number.
+      }
     } else if (AROMATIC.has(c)) aromatic = true;
   }
   // Bond and stereo marks, ring numbers past 9, dots between parts, bracket atoms and aromatic atoms are SMILES's own.
   if (/[=#@/\\%.*:~$]/.test(outside) || brackets.some((b) => /[A-Za-z*]/.test(b)) || aromatic) return smiles();
-  if (inorganic) return formula();
-  // Organic-subset atoms and digits only: SMILES opens and closes each ring number, a formula's counts stand alone.
-  const digits = outside.match(/\d/g) ?? [];
-  return digits.every((d) => digits.filter((x) => x === d).length % 2 === 0) ? smiles() : formula();
+  if (inorganic || open.size) return formula();
+  // Only on a plain chain does token order establish adjacency. Keep explicit bonds and branches with SMILES.
+  if (!/\d/.test(outside) || !/^(?:[A-Z][a-z]?\d*)+$/.test(outside)) return smiles();
+  if (shortRing) return formula();
+  if (symbols.size === atoms && !/[01]/.test(outside))
+    return { ...formula(), note: "Reading the digits as counts. For a SMILES ring, show a bond as in C2-NO2." };
+  return smiles();
 }
 
 /** The operation each kind is sent to, as the module exports it. */

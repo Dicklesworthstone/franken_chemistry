@@ -395,7 +395,10 @@ The number average is 150 g/mol, the weight average is 500/3 g/mol and the dispe
 These moments describe the stated trace and calibration.
 
 For a history each line gives exposure or recovery, duration in seconds, temperature in kelvin,
-ambient relative humidity as a fraction, medium, strain and irradiance in W/m².
+ambient relative humidity as a fraction, medium, strain and irradiance in W/m². The terminal
+calculator requires at least 100 K for every segment. For a temperature recorded in °C, add
+273.15 before entering it. For example, enter 32 °C as `305.15`. A reading below 100 K stops
+the command and identifies the segment. The calculator never converts a reading on its own.
 
 ```sh
 printf 'exposure 86400 305.15 0.5 artificial-sebum 0 0\nrecovery 86400 296.15 0.5 air 0 0\n' |

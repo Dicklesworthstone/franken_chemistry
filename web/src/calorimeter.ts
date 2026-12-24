@@ -61,8 +61,12 @@ export function sourceRows(r: Result, catalog: string) {
   const { heat, onset, peak, end } = r.published;
   const row = (label: string, input: typeof heat, value: string) => {
     const spread = input.uncertainty;
+    if (spread && (spread.unit !== input.unit || (spread.unit !== "K" && spread.unit !== "m^2*s^-2"))) {
+      throw Error(`Unsupported spread unit ${spread.unit} for ${label}`);
+    }
+    const unit = input.unit === "K" ? "K" : "J/kg";
     return `<div><a href="${catalog}#${r.source.pmcid}-${input.claim}">${label} ↗</a><strong>${value}</strong>
-      <span>${spread ? "± " + printed.format(Number(spread.half_width)) + " J/kg" : "Spread unstated"}</span></div>`;
+      <span>${spread ? "± " + printed.format(Number(spread.half_width)) + " " + unit : "Spread unstated"}</span></div>`;
   };
   return `<h3>${escape(r.published.specimen)} · Table 2</h3>
     <div class="sc-values">${row("Onset", onset, r.onset_C.toFixed(2) + " °C")}

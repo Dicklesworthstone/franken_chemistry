@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { sourceRows } from "./calorimeter";
 import { readCatalog, reviewedCatalog } from "./catalog";
 import { heatingInputs, initial, scan, type Request, type Result } from "./scan-model";
 
@@ -149,4 +150,25 @@ test("no trace for unsupported protocols, missing data, invalid geometry or out-
     reject({ area_mm2: x, mass_mg: 0.00001 });
   }
   for (const x of [14.99, 30.01, Infinity, NaN]) reject({ cutoff_C: x });
+});
+
+test("sourceRows labels Kelvin temperature spreads in K and refuses unknown spread units (fc-bd-001-augko)", () => {
+  const r = structuredClone(run());
+  const htmlDefault = sourceRows(r, "/research/measurements/catalog/");
+  expect(htmlDefault).toContain("± 126.6 J/kg");
+  expect(htmlDefault).toContain("Spread unstated");
+
+  r.published.onset.uncertainty = { half_width: "0.15", confidence: "0.68", unit: "K" };
+  const htmlKelvin = sourceRows(r, "/research/measurements/catalog/");
+  expect(htmlKelvin).toContain("± 0.15 K");
+  expect(htmlKelvin).not.toContain("± 0.15 J/kg");
+
+  for (const unit of ["Pa", "constructor", "__proto__", "m^2*s^-2"]) {
+    r.published.peak.uncertainty = { half_width: "0.2", confidence: "0.68", unit };
+    expect(() => sourceRows(r, "/research/measurements/catalog/")).toThrow(`Unsupported spread unit ${unit} for Peak`);
+  }
+
+  r.published.peak.uncertainty = null;
+  r.published.heat.uncertainty = { half_width: "0.2", confidence: "0.68", unit: "K" };
+  expect(() => sourceRows(r, "/research/measurements/catalog/")).toThrow("Unsupported spread unit K for Latent heat");
 });

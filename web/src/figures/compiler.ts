@@ -56,6 +56,9 @@ export default async function compiler(root: HTMLElement) {
         b.textContent = "—";
         s.textContent = "";
       }
+      ids.formulation.textContent = "—";
+      ids.route.textContent = "—";
+      last = { formulation: "", route: "" };
       note.innerHTML = `<b>${esc(String(j.reason ?? ""))}</b> ${esc(String(j.next_actions?.[0] ?? ""))}`;
       return;
     }

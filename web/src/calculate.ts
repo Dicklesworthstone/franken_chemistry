@@ -27,7 +27,7 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
   index-window RECIPE LOW HIGH STEP_G ERROR_G [RECORD]
                                    Check an index band and the optional recorded batch
   mwd FILE                         GPC trace, number or weight basis
-  history FILE                     Identity of the ordered exposure segments
+  history FILE                     Ordered exposure and recovery segments, temperature ≥ 100 K
   admit FORMULA [--submit MODE]    Check a molar mass in g/mol with K-VER
   admit --input FILE               Read the formula, unit and submission fields
   --engine                         Print the reviewed module identity and operations
@@ -115,6 +115,26 @@ function load() {
   return { engine: reviewedEngine(bytes, pins), manifest: pins.manifest };
 }
 
+/** A successful fc_history reply includes the segment count but omits the temperatures. */
+function checkHistory(text: string, answer: Answer): Answer {
+  if (answer.status !== 0) return answer;
+  let segment = 0;
+  for (const line of text.split("\n")) {
+    // Match str::split_whitespace in web/wasm/src/more.rs, including U+0085.
+    const fields = line.match(/\P{White_Space}+/gu);
+    if (!fields) continue;
+    segment++;
+    const kelvin = fields[2];
+    if (fields.length !== 7 || !kelvin) throw Error("Cannot locate the segment temperature.");
+    // Rust already checked the unsigned decimal. Only the integer part matters at this boundary.
+    if (BigInt(kelvin.split(".", 1)[0]!) < 100n)
+      return refused(`Segment ${segment} temperature_k (${kelvin} K) is below this calculator’s minimum of 100 K.`,
+        2, "FCHEM-ID-OUT-OF-DOMAIN", "Check the source units. For kelvin, add 273.15 to °C. Enter 32 °C as 305.15 K.");
+  }
+  if (segment !== answer.json.segments) throw Error("Segment count differs from the engine response.");
+  return answer;
+}
+
 function invoke(op: string, args: string[]): Answer {
   const [first, second, ...flags] = args;
   check(first && args.every(a => a.length > 0 && !/[\x00\x1f]/.test(a)), "Supply nonempty, separate arguments.");
@@ -170,8 +190,12 @@ function invoke(op: string, args: string[]): Answer {
     }
     case "pu":
       return engine.pu(args);
+    case "history": {
+      check(args.length === 1, "history takes one file or -.");
+      const text = documentText(first);
+      return checkHistory(text, engine.history(text));
+    }
     case "mwd":
-    case "history":
     case "recipe":
       check(args.length === 1, `${op} takes one file or -.`);
       return engine[op](documentText(first));

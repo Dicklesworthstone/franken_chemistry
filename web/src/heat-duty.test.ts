@@ -166,6 +166,15 @@ test("one retained scan cannot bound two PCM inventories, even with the same rec
   expect(heatDuty(feed, refused, exampleDuty)).toEqual(refused);
 });
 
+function pipeToCalculator(args: string[], input: string, status: number) {
+  const child = Bun.spawnSync([process.execPath, resolve(import.meta.dir, "calculate.ts"), ...args], {
+    cwd: dirname(root), stdin: Buffer.from(input), stdout: "pipe", stderr: "pipe", timeout: 60000,
+  });
+  expect(child.stderr.toString()).toBe("");
+  expect(child.exitCode).toBe(status);
+  return child.stdout.toString();
+}
+
 test("specific heat uses kilograms and refuses likely per-gram values before reading documents", () => {
   for (const cp of ["0", "1.62", "4.18", "49.999999999999", "00001.6200"]) {
     const values = change(2, cp);
@@ -176,6 +185,8 @@ test("specific heat uses kilograms and refuses likely per-gram values before rea
     expect(refused.json).toMatchObject({ ok: false, code: "FCHEM-IO-BRIDGE" });
     for (const part of [cp, "50", "1.62 J/(g·K)", "1620 J/(kg·K)"]) expect(refused.json.reason).toContain(part);
   }
+  const slip = pipeToCalculator(["heat-duty", "-", record, ...change(2, "1.62")], "invalid recipe", 2);
+  expect(JSON.parse(slip).reason).toContain("1620 J/(kg·K)");
 });
 
 for (const [cp, sensible] of [["50", "1701"], ["129", "219429/50"], ["1000", "34020"], ["1620", "275562/5"]] as const) {
@@ -220,20 +231,10 @@ test("reject the wrong basis, unsupported, unverifiable or malformed inputs", ()
 test("check by fresh computation from the documents and every duty parameter, never a saved verdict", () => {
   const original = calculate(cmd);
   const saved = original.line + "\n";
-  const check = (args: string[], input: string, status: number) => {
-    const child = Bun.spawnSync([process.execPath, resolve(import.meta.dir, "calculate.ts"), ...args], {
-      cwd: dirname(root), stdin: Buffer.from(input), stdout: "pipe", stderr: "pipe", timeout: 60000,
-    });
-    expect(child.stderr.toString()).toBe("");
-    expect(child.exitCode).toBe(status);
-    return child.stdout.toString();
-  };
-  expect(check([...cmd, "--check", "-"], saved, 0)).toBe(saved);
-  expect(check(["heat-duty", "-", record, ...exampleDuty], recipeText, 0)).toBe(saved);
-  const slip = check(["heat-duty", "-", record, ...change(2, "1.62")], "invalid recipe", 2);
-  expect(JSON.parse(slip).reason).toContain("1620 J/(kg·K)");
+  expect(pipeToCalculator([...cmd, "--check", "-"], saved, 0)).toBe(saved);
+  expect(pipeToCalculator(["heat-duty", "-", record, ...exampleDuty], recipeText, 0)).toBe(saved);
   const tampered = saved.replace("Excluded", "Sufficient");
-  const denied = JSON.parse(check([...cmd, "--check", "-"], tampered, 2));
+  const denied = JSON.parse(pipeToCalculator([...cmd, "--check", "-"], tampered, 2));
   expect(denied).toMatchObject({ ok:false, code:"FCHEM-GYM-WITNESS-SCOPE", grants:[], admitted:false });
   for (let i = 0; i < exampleDuty.length; i++) {
     const replay = heatDuty(feed, compiled, change(i, i === 2 ? "1420" : "42"), saved);

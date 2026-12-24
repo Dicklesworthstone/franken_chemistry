@@ -178,6 +178,32 @@ test("piped documents outside the workspace retain order, units, calibration and
   same(cli(["admit", "--input", "-"], duplicate), bridge.admit(duplicate), 2);
 }, 180_000);
 
+test("history checks kelvin on every exposure and recovery before returning an ID", () => {
+  const run = (doc: string) => cli(["history", "-"], doc);
+  const exposure = "exposure 86400 305.15 0.5 artificial-sebum 0 0";
+  const recovery = "recovery 86400 296.15 0.5 air 0 0";
+  for (const [value, segment, doc] of [
+    ["32", 1, exposure.replace("305.15", "32")],
+    ["23", 2, exposure + "\r\n\r\n" + recovery.replace("296.15", "23")],
+    ["99", 1, recovery.replace("296.15", "99")],
+    ["00099.999999999999", 2, recovery + "\n" + exposure.replace(" 305.15 ", "\u008500099.999999999999\t")],
+  ] as const) {
+    const result = run(doc);
+    expect(result.status, value).toBe(2);
+    expect(result.json.code).toBe("FCHEM-ID-OUT-OF-DOMAIN");
+    expect(result.json.reason).toContain(`Segment ${segment}`);
+    expect(result.json.reason).toContain(value);
+    expect(result.line).toContain("305.15 K");
+    expect(result.line).not.toContain("fchem:exposure:");
+    expect(result.json.id).toBeUndefined();
+  }
+  const allowed = [exposure.replace("305.15", "00100."), recovery.replace("296.15", "200"),
+    exposure, recovery].join("\r\n");
+  same(run(allowed), bridge.history(allowed));
+  const malformed = exposure.replace("305.15", "32") + "\nrecovery 60";
+  same(run(malformed), bridge.history(malformed), 2);
+});
+
 test("bad batch settings are refused before opening a document or consuming a pipe", () => {
   const missing = join(root, "does-not-exist-batch.toml");
   const heat = ["heat-duty", missing, record, "0.05", "25", "1620", "0.039", "0", "12"];

@@ -51,6 +51,43 @@ test("the console reads each input as SMILES, a formula or a reaction", () => {
   for (const [input, kind] of cases) expect([input, detect(input).kind]).toEqual([input, kind]);
 });
 
+test("paired subscripts in formulas retain their atoms and exact mass bounds", () => {
+  const e = rustAtBuild();
+  // Sum the CIAAW 2024 endpoints with the stated counts, then multiply by the endpoints of M_u (k = 5).
+  for (const [input, lo, hi] of [
+    ["C6F6", "186048018848975990529/1000000000000000000", "465150048714390123513/2500000000000000000"],
+    ["C6Cl6", "711833999644083/2500000000000", "3560145009256377/12500000000000"],
+    ["C2N2", "5203205997398397/100000000000000", "406545001057017/7812500000000"],
+    ["S2Cl2", "27001999986499/200000000000", "337665000877929/2500000000000"],
+    ["S4N4", "9213085995393457/50000000000000", "2880205007488533/15625000000000"],
+    ["C2NO2", "14004737992997631/200000000000000", "17507505045519513/250000000000000"],
+    ["C2SO2", "8807625995596187/100000000000000", "22024685057264181/250000000000000"],
+    ["C3NO3", "612701999693649/6250000000000", "49020695127453807/500000000000000"],
+  ] as const) {
+    expect(detect(input).kind, input).toBe("formula");
+    const answer = ask(e, input);
+    expect(answer, input).toMatchObject({ kind: "formula", ok: true, calls: 2 });
+    expect(answer.json).toEqual(e.formula([input]).json);
+    expect(answer.html).toContain(`<code>${lo}</code> <span class="cx-to">to</span> <code>${hi}</code>`);
+    expect(answer.html).not.toContain("MoleculeId");
+  }
+  for (const text of ["C2F2Cl2Br2", "C10F10", "C11Cl11", "C2C2", "N2CS2", "C4NO4"])
+    expect(detect(text).kind, text).toBe("formula");
+});
+
+test("paired subscripts still allow explicit SMILES and ordinary ring labels", () => {
+  const e = rustAtBuild();
+  for (const input of ["C1CC1", "C1CO1", "C1CN1", "C1NO1", "C1=CC=CC=C1", "C12CCC(CC1)CC2",
+    "C0NO0", "C2CC2", "C2CC2C2CC2", "C2(CCC2)O", "C2-NO2", "C2N-O2", "OCCO", "CCO"]) {
+    expect(detect(input).kind, input).toBe("smiles");
+    const answer = ask(e, input);
+    expect(answer, input).toMatchObject({ kind: "smiles", ok: true, calls: 1 });
+    expect(answer.json).toEqual(e.smiles(input).json);
+  }
+  expect(hintHtml(detect("C2NO2"))).toContain("C2-NO2");
+  expect(ask(e, "C2-NO2").json?.molecule_id).toBe(ask(e, "C1NO1").json?.molecule_id);
+});
+
 test("a reaction's species are split as typed, charges kept, and an incomplete one is not sent", () => {
   expect(detect("MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O")).toEqual({
     kind: "reaction",
