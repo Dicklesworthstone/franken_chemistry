@@ -105,6 +105,62 @@ test("parenthesized formula group counts reach fc_formula instead of refusing as
   }
 });
 
+test("coordination complexes and complex salts reach fc_formula while SMILES bracket atoms stay SMILES", () => {
+  const e = rustAtBuild();
+  for (const [input, canonical] of [
+    ["K4[Fe(CN)6]", "C6N6K4Fe"],
+    ["K3[Fe(CN)6]", "C6N6K3Fe"],
+    ["Ca3[Fe(CN)6]2", "C12N12Ca3Fe2"],
+    ["[Fe(CO)5]", "C5O5Fe"],
+    ["[Ni(CO)4]", "C4O4Ni"],
+    ["[Cr(CO)6]", "C6O6Cr"],
+    ["[Pt(NH3)2Cl2]", "H6N2Cl2Pt"],
+    ["[Co(NH3)6]Cl3", "H18N6Cl3Co"],
+    ["[Cu(NH3)4]SO4", "H12N4O4SCu"],
+    ["[Cr(H2O)6]Cl3", "H12O6Cl3Cr"],
+    ["Na2[Fe(CN)5NO]", "C5N6ONa2Fe"],
+    ["Na[BH4]", "H4BNa"],
+    ["Li[AlH4]", "H4LiAl"],
+    ["K[PF6]", "F6PK"],
+    ["Na[BF4]", "BF4Na"],
+    ["Na2[PtCl6]", "Na2Cl6Pt"],
+    ["K2[PtCl4]", "Cl4K2Pt"],
+    ["K[Au(CN)2]", "C2N2KAu"],
+    ["[PtCl4]", "Cl4Pt"],
+    ["[SF6]", "F6S"],
+    ["Ag[NH3]2Cl", "H6N2ClAg"],
+    ["Na3[AlF6]", "F6Na3Al"],
+    ["K2[Cr2O7]", "O7K2Cr2"],
+    ["K4[[56]Fe(CN)6]", "C6N6K4[56]Fe"],
+    ["[[56]Fe(CO)5]", "C5O5[56]Fe"],
+  ] as const) {
+    expect(detect(input).kind, input).toBe("formula");
+    const answer = ask(e, input);
+    expect(answer, input).toMatchObject({ kind: "formula", ok: true, calls: 2 });
+    expect(answer.json).toEqual(e.formula([input]).json);
+    expect(answer.json?.canonical).toBe(canonical);
+    expect(answer.html).not.toContain("MoleculeId");
+  }
+  // Valid SMILES bracket atoms remain SMILES and return MoleculeIds.
+  for (const smiles of [
+    "[NH4+]", "[BH4-]", "[Fe+2]", "[Na+].[Cl-]", "[2H]O[2H]", "[13CH3]C",
+    "C[C@@H](O)C(=O)O", "CC(=O)O[Na]", "C1CC[NH]1", "C1CC[CH2]-1", "[CH3][CH3]", "[H][H]",
+  ]) {
+    expect(detect(smiles).kind, smiles).toBe("smiles");
+    const answer = ask(e, smiles);
+    expect(answer, smiles).toMatchObject({ kind: "smiles", ok: true, calls: 1 });
+    expect(answer.json).toEqual(e.smiles(smiles).json);
+  }
+  // Invalid SMILES with bracket atoms or SMILES-only marks stay SMILES and refuse cleanly.
+  for (const badSmiles of [
+    "[C@X]", "[c1ccccc1]", "[13CH4X]", "CC(=O)O[Fe(CN)6]", "c1ccc([Fe(CN)6])cc1",
+    "K4[Fe+2]", "C1CC[NH]2", "C2O[NH]", "[HH]",
+  ]) {
+    expect(detect(badSmiles).kind, badSmiles).toBe("smiles");
+    expect(ask(e, badSmiles)).toMatchObject({ kind: "smiles", ok: false });
+  }
+});
+
 test("paired subscripts still allow explicit SMILES and ordinary ring labels", () => {
   const e = rustAtBuild();
   for (const input of ["C1CC1", "C1CO1", "C1CN1", "C1NO1", "C1=CC=CC=C1", "C12CCC(CC1)CC2",

@@ -30,10 +30,36 @@ test("an isotope gets one pass and a denied claim never borrows a previous recei
   const isotope = admitHtml(answer("[2]H2O"));
   expect(isotope).toContain('data-passes="1"');
   expect(isotope).toContain("xcheck/isotope-label");
+  expect(isotope).toContain("The second checker skips isotope labels");
   for (const bad of [answer("Xx2O"), answer("H2O", "wide"), answer("H2O", "model")]) {
     expect(bad.ok).toBe(false);
     expect(receiptHtml(bad)).toBe("");
     expect(admitHtml(bad)).not.toContain("data-passes");
+  }
+});
+
+test("unlabelled coordination complexes do not claim an isotope label when xcheck rejects brackets", () => {
+  for (const complex of ["K4[Fe(CN)6]", "[Pt(NH3)2Cl2]", "Na[BH4]"]) {
+    const json = answer(complex);
+    const checks = massChecks(json)!;
+    expect(checks.labelled).toBe(false);
+    // Keep the bracket-group fallback tested even after a future WASM rebuild adds bracket support to fchem-xcheck.
+    const bracketSkipped = {
+      ...json,
+      effective_passes: 1,
+      independent_checks: [checks.primary, { ...checks.other, outcome: "xcheck/isotope-label" }],
+    };
+    const syntheticHtml = receiptHtml(bracketSkipped);
+    expect(syntheticHtml).toContain('data-passes="1"');
+    expect(syntheticHtml).toContain("The second checker does not parse bracket groups");
+    expect(syntheticHtml).not.toContain("The second checker skips isotope labels");
+    if (checks.count === 1 && checks.other.outcome === "xcheck/isotope-label") {
+      for (const html of [admitHtml(json), ask(engine, complex).html]) {
+        expect(html).toContain('data-passes="1"');
+        expect(html).toContain("The second checker does not parse bracket groups");
+        expect(html).not.toContain("The second checker skips isotope labels");
+      }
+    }
   }
 });
 

@@ -38,7 +38,7 @@ export function massChecks(result: Receipt) {
   if (labelled && other.outcome === "passed") return;
   const count = result.effective_passes;
   if (count !== (other.outcome === "passed" && !shared ? 2 : 1)) return;
-  return { primary, other, count, shared };
+  return { primary, other, count, shared, labelled };
 }
 
 /** Shared by the build, interactive admission figure and formula console. */
@@ -46,10 +46,11 @@ export function receiptHtml(result: Receipt) {
   if (result.ok !== true) return "";
   const checks = massChecks(result);
   if (!checks) return '<p class="check-missing">This receipt has no readable checker evidence.</p>';
-  const { primary, other, count, shared } = checks;
+  const { primary, other, count, shared, labelled } = checks;
   const summary = count === 2 ? "Two calculations agree on both endpoints" :
     other.outcome === "disagreed" ? "The second calculation disagreed" :
-    other.outcome === "xcheck/isotope-label" ? "The second checker skips isotope labels" :
+    other.outcome === "xcheck/isotope-label"
+      ? (labelled ? "The second checker skips isotope labels" : "The second checker does not parse bracket groups") :
     shared ? "Shared code or data counts once" : "The second calculation was unavailable";
   const list = (record: Check) => Object.entries({ ...record.code, ...record.tables })
     .map(([name, digest]) => `<div><dt>${escape(name)}</dt><dd><code>${escape(digest)}</code></dd></div>`).join("");

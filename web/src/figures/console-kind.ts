@@ -7,9 +7,10 @@
  *   outside square brackets (SMILES has neither, so "O=C=O" stays a molecule).
  * - A formula has something SMILES cannot: a middle dot (CuSO4·5H2O), an isotope label such as [2], an H outside
  *   brackets, or a trailing charge (Fe+2, MnO4-).
- * - SMILES has any of = # @ / \ % . * : ~ $, a bracket atom, or an aromatic atom.
- * - A symbol SMILES writes only in brackets (Na, Cu), a group multiplier after ) (N(CF3)3, (NO2)2), or a digit with
- *   no partner (the 2 of CO2) makes a formula.
+ * - SMILES has any of = # @ / \ % . * : ~ $, a single-atom bracket atom, or an aromatic atom.
+ * - A coordination-complex bracket group ([Fe(CN)6], [Pt(NH3)2Cl2], [PtCl4], [PF6]), a symbol SMILES writes only in
+ *   brackets (Na, Cu, Na[BH4]), a group multiplier after ) (N(CF3)3, (NO2)2), or a digit with no partner (the 2 of
+ *   CO2) makes a formula.
  * - On a plain chain, a ring cannot close on the same atom or its neighbour. For ambiguous counts such as C2NO2,
  *   prefer a formula when each symbol occurs once and the digits exclude 0 and 1. An explicit bond selects SMILES.
  *
@@ -42,6 +43,20 @@ const ELEMENTS = new Set(
 const ORGANIC = new Set(["B", "C", "N", "O", "P", "S", "F", "Cl", "Br", "I"]);
 const AROMATIC = new Set(["b", "c", "n", "o", "p", "s"]);
 const ARROW = /\s*(?:<=>|<->|->|→|=>|⇌)\s*/;
+/** OpenSMILES bracket atom: at most one symbol with optional isotope, chirality, H count, charge and atom class. */
+const SMILES_BRACKET = /^(?:\d{1,3})?(?:\*|(?:se|as|[bcnops]|[A-Z][a-z]?)(?:@(?:@|TH[12]|AL[12]|SP[1-3]|TB\d\d?|OH\d\d?)?)?(?:H\d?)?(?:[+-]\d*|\+\++|--+)?(?::\d+)?)$/;
+
+function isFormulaBracket(b: string): boolean {
+  // Coordination groups like [Fe(CN)6], [Fe(CO)5], [Pt(NH3)2Cl2], [PtCl4], [PF6] contain only formula characters,
+  // start with an uppercase element or '(', and cannot be a single OpenSMILES bracket atom.
+  return /^[A-Z(][A-Za-z0-9()]*$/.test(b) && !SMILES_BRACKET.test(b);
+}
+
+function isPlainElementBracket(b: string): boolean {
+  // A bracket such as [BH4] or [NH3] that matches SMILES_BRACKET without any SMILES-only marks.
+  const m = /^([A-Z][a-z]?)(?:H\d?)?$/.exec(b);
+  return !!m && ELEMENTS.has(m[1]!);
+}
 
 /** A spaced plus or one before the next formula separates terms. Keep a charge like Fe+2 intact.
  * Empty terms must reach the parser. Dropping one can certify a different reaction. */
@@ -141,7 +156,7 @@ export function detect(input: string): Detected {
       : undefined;
   const formula = (): Detected => ({ kind: "formula", ...NONE(), note });
   const smiles = (): Detected => ({ kind: "smiles", ...NONE(), note });
-  const brackets = [...text.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]!);
+  const brackets = [...text.matchAll(/\[([^\[\]]*)\]/g)].map((m) => m[1]!);
   // [Cu(NH3)4]+2 has an outer charge. Leave a SMILES ring closure such as C1CC[CH2]-1 alone.
   const chargedComplex = /^\[[A-Z][A-Za-z0-9()[\]]*\][+-]\d*$/.test(text);
   if (/[·•]/.test(text) || /H/.test(outside) || brackets.some((b) => /^\d+$/.test(b)) ||
@@ -178,9 +193,14 @@ export function detect(input: string): Detected {
       }
     } else if (AROMATIC.has(c)) aromatic = true;
   }
-  // Bond and stereo marks, ring numbers past 9, dots between parts, bracket atoms and aromatic atoms are SMILES's own.
-  if (/[=#@/\\%.*:~$]/.test(outside) || brackets.some((b) => /[A-Za-z*]/.test(b)) || aromatic) return smiles();
-  if (inorganic || open.size || groupCount) return formula();
+  const hasFormulaBracket = brackets.some(isFormulaBracket);
+  const hasSmilesBracket = brackets.some((b) => /[A-Za-z*]/.test(b) && !isFormulaBracket(b) && !isPlainElementBracket(b));
+  const hasPlainBracket = brackets.some(isPlainElementBracket);
+  // Bond and stereo marks, ring numbers past 9, dots between parts, SMILES-only bracket atoms and aromatic atoms stay SMILES.
+  if (/[=#@/\\%.*:~$]/.test(outside) || hasSmilesBracket || aromatic) return smiles();
+  if (hasFormulaBracket || inorganic) return formula();
+  if (hasPlainBracket) return smiles();
+  if (open.size || groupCount) return formula();
   // Only on a plain chain does token order establish adjacency. Keep explicit bonds and branches with SMILES.
   if (!/\d/.test(outside) || !/^(?:[A-Z][a-z]?\d*)+$/.test(outside)) return smiles();
   if (shortRing) return formula();

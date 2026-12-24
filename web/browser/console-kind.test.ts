@@ -43,6 +43,30 @@ test("paired subscripts and an explicit ring give different console answers", as
     expect(await box.locator("[data-say]").textContent()).toContain("(NO2)2: molar mass 92.0089–92.0137 g/mol.");
     expect(await raw.textContent()).toContain('"canonical":"N2O4"');
     expect(await raw.textContent()).not.toContain("fc_smiles");
+
+    await run("K4[Fe(CN)6]", "fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("K4[Fe(CN)6]: molar mass");
+    expect(await raw.textContent()).toContain('"canonical":"C6N6K4Fe"');
+    expect(await raw.textContent()).not.toContain("fc_smiles");
+    const k4Checks = box.locator(".mass-checks");
+    expect(await k4Checks.textContent()).not.toContain("skips isotope labels");
+    if ((await k4Checks.getAttribute("data-passes")) === "1") {
+      expect(await k4Checks.textContent()).toContain("does not parse bracket groups");
+    }
+
+    await run("[Pt(NH3)2Cl2]", "fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("[Pt(NH3)2Cl2]: molar mass");
+    expect(await raw.textContent()).toContain('"canonical":"H6N2Cl2Pt"');
+    expect(await raw.textContent()).not.toContain("fc_smiles");
+
+    await run("Na[BH4]", "fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("Na[BH4]: molar mass");
+    expect(await raw.textContent()).toContain('"canonical":"H4BNa"');
+    expect(await raw.textContent()).not.toContain("fc_smiles");
+
+    await run("C1CC[NH]1", "fc_smiles");
+    expect(await box.locator("[data-say]").textContent()).toContain("Read as SMILES: C3H7N");
+    expect(await raw.textContent()).not.toContain("fc_admit");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }, 120_000);
