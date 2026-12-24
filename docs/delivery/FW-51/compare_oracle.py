@@ -29,25 +29,37 @@ M_KOH, M_NCO, EW_WATER = F("56.105") * 1000, F("42.017") * 100, F("18.015") / 2
 
 
 def plain(text):
-    """The same TOML with every inline table on one line and without a comma after its last entry.
+    """Adapt the recipe subset of TOML 1.1 for readers that require single-line inline tables.
 
-    The recipes spread tables over several lines, as TOML 1.1 allows. Python reads that only from 3.15 on.
+    Keep strings intact. Fold comments and whitespace at entry boundaries only.
+    Leave malformed delimiters and unsupported string forms for the parser.
     """
-    tokens = re.findall(r"""  "(?:[^"\\\n]|\\.)*"  |  '[^'\n]*'  |  \#[^\n]*  |  [^"'\#]  """, text, re.VERBOSE)
+    if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text) or '"""' in text or "'''" in text:
+        return text
+    tokens = re.findall(r""" "(?:[^"\\\n]|\\.)*" | '[^'\n]*' | (?:[ \t\n]|\#[^\n]*)+ | [^"'\#] """,
+                        text, re.VERBOSE)
     if "".join(tokens) != text:
-        return text  # Something this does not know, such as a string over several lines. The parser decides.
-    out, depth = [], 0
-    for token in tokens:
-        depth += (token == "{") - (token == "}")
-        if token == "}":
-            while out[-1].isspace():
-                out.pop()
-            if out[-1] == ",":
-                out.pop()
-        elif depth and (token == "\n" or token[0] == "#"):
-            token = " "
+        return text
+    out, depth, last = [], 0, 0
+    for i, token in enumerate(tokens):
+        if token[0] in " \t\n#":
+            if depth and (tokens[last] in ("{", ",") or i + 1 < len(tokens) and tokens[i + 1] in (",", "}")):
+                token = " "
+            out.append(token)
+            continue
+        if token == "{":
+            depth += 1
+        elif token == "}":
+            if not depth:
+                return text
+            depth -= 1
+            if tokens[last] == ",":
+                out[last] = ""
+        elif depth and token == "," and tokens[last] in ("{", ","):
+            return text
+        last = i
         out.append(token)
-    return "".join(out)
+    return text if depth else "".join(out)
 
 
 def recipe(path):
@@ -675,6 +687,13 @@ def self_test():
 """
     assert tomllib.loads(plain(spread)) == {
         "slot": [{"name": "a, }", "range": ["1", "2"]}, {"name": "b # {", "in": {"c": 1}}]}
+    for invalid in ("}", "x = {,}", "x = {a = {,}}", "x = {a = 1,,}", "x = {a = 1,\u00a0}",
+                    "x = {a =\n1}", "x = {a = 2026-04-30\n01:02:03}", "x = {a = 1, #\x01\n}"):
+        try:
+            tomllib.loads(plain(invalid))
+        except tomllib.TOMLDecodeError:
+            continue
+        raise AssertionError(f"inline table conversion accepted {invalid!r}")
     side = {"active": {"polyol": (F(100), {"OH number": [F(112), F(112)]})}, "water": F(0)}
     a = {**side, "nco": ("iso", F(42), [F("21.5"), F("22.1")])}
     b = {**side, "nco": ("iso", F(41), [F("21.5"), F("22.1")])}
