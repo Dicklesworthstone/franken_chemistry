@@ -143,8 +143,7 @@ fn is_double_candidate(graph: &MolGraph, heavy: &[Vec<(usize, usize)>], bond_ind
     !in_fixed_ring(graph, heavy, bond_index)
 }
 
-fn candidates(graph: &MolGraph) -> Vec<Candidate> {
-    let components = graph.components();
+fn candidates(graph: &MolGraph, components: &[usize]) -> Vec<Candidate> {
     let heavy = heavy_adjacency(graph);
     let mut out = Vec::new();
     for (v, vertex) in graph.vertices().iter().enumerate() {
@@ -421,10 +420,31 @@ fn spec_settings(graph: &MolGraph, all: &[Candidate]) -> Chosen {
 
 /// Classify every stereo element of a perceived graph. Callers apply the size cap first.
 pub(crate) fn classify(graph: &MolGraph) -> Classified {
+    classify_inner(graph, true)
+}
+
+fn classify_inner(graph: &MolGraph, local_flips: bool) -> Classified {
     let colored = colored_graph(graph);
     let prepared = prepare(&colored);
     let cells = prepared.cells();
-    let all = candidates(graph);
+    let components = graph.components();
+    let all = candidates(graph, &components);
+    // A flip changes just one component. Isomorphism compares multisets of connected
+    // components, so identical spectators cancel even when they are copies of the
+    // active component. A local witness extends by the identity on all spectators.
+    // The final labelling below must still search the entire unrestricted graph.
+    let mut trials = BTreeMap::new();
+    if local_flips && components.iter().any(|&c| c != 0) {
+        for candidate in &all {
+            if !distinct_cells(candidate, cells) {
+                let c = candidate.component;
+                trials
+                    .entry(c)
+                    .or_insert_with(|| prepared.for_flip(&components, c));
+            }
+        }
+    }
+    let trial = |i: usize| trials.get(&all[i].component).unwrap_or(&prepared);
     let n = graph.vertex_count();
     let m = graph.bonds().len();
     let mut specified = spec_settings(graph, &all);
@@ -444,17 +464,16 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
         if undecided.is_empty() {
             break;
         }
-        let base = canonicalize_prepared(&prepared, &work_settings);
+        // All comparisons in a round see the same set of specifications.
+        let mut bases = BTreeMap::new();
         let mut drop = Vec::new();
         for i in undecided {
+            let root = trial(i);
+            let base = bases
+                .entry(all[i].component)
+                .or_insert_with(|| canonicalize_prepared(root, &work_settings).certificate);
             let setting = specified[&i].1;
-            if flip_matches_base(
-                &prepared,
-                &mut work_settings,
-                &base.certificate,
-                &all[i],
-                setting,
-            ) {
+            if flip_matches_base(root, &mut work_settings, base, &all[i], setting) {
                 drop.push(i);
             }
         }
@@ -482,8 +501,9 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
     }
     let mut decided = BTreeMap::new();
     for &index in &hard {
+        let root = trial(index);
         let base_setting = arbitrary(&all[index]);
-        let witness = flip_test(&prepared, &mut work_settings, &all[index], base_setting);
+        let witness = flip_test(root, &mut work_settings, &all[index], base_setting);
         let mut possible = witness.is_none();
         if let Some(witness) = &witness {
             'pairs: for &other in unresolved.iter().filter(|&&o| o != index) {
@@ -503,8 +523,7 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
                     }
                     set_slot(&mut work_settings, &all[other], setting);
                     let changed =
-                        flip_test(&prepared, &mut work_settings, &all[index], base_setting)
-                            .is_none();
+                        flip_test(root, &mut work_settings, &all[index], base_setting).is_none();
                     set_slot(&mut work_settings, &all[other], Setting::State(0));
                     if changed {
                         possible = true;
@@ -523,6 +542,7 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
         );
     }
     states.extend(decided);
+    drop(trials);
 
     // Final settings: configurations for kept specifications, states for the rest.
     for (index, state) in &states {
@@ -583,4 +603,42 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
 pub(crate) fn stereo_assignments(molecule: &Molecule) -> Result<Vec<StereoAssignment>, Refusal> {
     check_size_cap(molecule.graph())?;
     Ok(classify(molecule.graph()).assignments)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read_smiles;
+
+    #[test]
+    fn local_flip_search_preserves_global_assignments_certificate_and_label() {
+        for text in [
+            "CC(C)(C)C.CC(C)(C)C",
+            "[C@](F)(F)(Cl)Br.FC(F)(Cl)Br",
+            "C[C@H]1CCC(C)CC1.CC1CCC(C)CC1",
+            "CC(C)=CC.CC(C)=CC.F/C=C/F",
+            "F[C@H](Cl)Br.F[C@@H](Cl)Br.CC(C)(C)C",
+            "C1C2CC3CC1CC(C2)C3.C1C2CC3CC1CC(C2)C3",
+            "C12C3C4C1C5C2C3C45.C12C3C4C1C5C2C3C45",
+        ] {
+            let molecule = read_smiles(text).unwrap();
+            let g = molecule.graph();
+            // Interleave disconnected parts in the input, including the stereo references.
+            let perm: Vec<_> = (0..g.vertex_count())
+                .step_by(2)
+                .chain((1..g.vertex_count()).step_by(2))
+                .collect();
+            let reordered = g.relabeled(&perm).unwrap();
+            for graph in [g, &reordered] {
+                let full = classify_inner(graph, false);
+                let local = classify(graph);
+                assert_eq!(local.assignments, full.assignments, "{text}");
+                assert_eq!(
+                    local.canonical.certificate, full.canonical.certificate,
+                    "{text}"
+                );
+                assert_eq!(local.canonical.lab, full.canonical.lab, "{text}");
+            }
+        }
+    }
 }

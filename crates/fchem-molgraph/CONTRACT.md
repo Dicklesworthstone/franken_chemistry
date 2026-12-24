@@ -194,7 +194,13 @@ stereo-pair fixtures; insert-time collision checks are fchem-registry's.
   search buffers (2026-12-03, rev `2a00ed2`, 1000 reps per graph, release, rch worker `hz2`, `x86_64-linux-16cpu`, host
   class unrecorded; `docs/delivery/bench/BD-036_15_canonical_identity.json`): p50 0.0534, 0.306, 0.398 and 0.839 ms at
   50, 100, 150 and 200 (191-194 heavy atoms), meeting the ≤ 1 ms TARGET (7.4x faster than 6.17 ms pre-optimization on
-  the same worker). Canonicalization starts from vertex attributes plus BFS distance profiles and prunes by
-  automorphisms (at most 256 stored); it has no best-certificate pruning beyond vertex-header screening and no search
+  the same worker). During a stereo flip comparison only one connected component changes. Fixing all other
+  components pointwise preserves that comparison, including when some components are identical. The final
+  certificate and canonical atom order always use the unrestricted graph. When there are no bonds or stereo
+  settings, every permutation within each initial cell gives the same certificate and the initial order wins.
+  Canonicalization starts from vertex attributes plus BFS distance profiles and prunes by
+  automorphisms that fix the current prefix. A symmetry is redundant when stored symmetries moving only vertices
+  it moves already join the same orbits. Sorting the minimum stereo bytes in each cell also lets the search skip
+  a subtree whose vertex header must exceed the best certificate found so far. The algorithm has no search
   budget, so its time stays exponential in the worst case on graphs whose ties neither colour refinement nor the
   profiles separate (strongly regular graphs, for example). No refusal code exists for a search budget; none is raised.

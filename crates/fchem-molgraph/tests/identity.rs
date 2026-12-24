@@ -254,3 +254,83 @@ fn quick_permutation_invariance() {
     );
     log.emit();
 }
+
+#[test]
+fn symmetric_multi_part_structures_finish_fast_and_are_order_invariant() {
+    use fchem_molgraph::{AromaticForm, write_canonical_smiles};
+    use std::time::Duration;
+
+    fn repeated(unit: &str, copies: usize) -> String {
+        std::iter::repeat_n(unit, copies)
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+
+    // Every structure from the symmetry-blowup regression table (fc-bd-001-ypejj):
+    // 12 copies of each (11 for tetrabutylammonium since 12 * 17 = 204 > SIZE_CAP_HEAVY_ATOMS),
+    // plus 20 sulfates and 300 protons (showing hydrogen-only parts no longer blow up).
+    let cases: [(&str, &str, usize); 10] = [
+        ("neopentane-12", "CC(C)(C)C", 12),
+        ("tetramethylammonium-12", "[N+](C)(C)(C)C", 12),
+        ("tetrabutylammonium-11", "[N+](CCCC)(CCCC)(CCCC)CCCC", 11),
+        ("tetrafluoroborate-12", "[B-](F)(F)(F)F", 12),
+        ("sulfate-12", "[O-]S(=O)(=O)[O-]", 12),
+        ("sulfate-20", "[O-]S(=O)(=O)[O-]", 20),
+        ("adamantane-12", "C1C2CC3CC1CC(C2)C3", 12),
+        ("cubane-12", "C12C3C4C1C5C2C3C45", 12),
+        ("proton-12", "[H+]", 12),
+        ("proton-300", "[H+]", 300),
+    ];
+
+    let seed = support::master_seed(0x0BD0_36F1);
+    let mut rng = Rng::new(seed);
+    let budget = Duration::from_secs(5);
+
+    for (name, unit, copies) in cases {
+        let smiles = repeated(unit, copies);
+        let molecule = read_smiles(&smiles).unwrap();
+        let started = Instant::now();
+        let id = molecule.id().unwrap();
+        let stereo = molecule.stereo_elements().unwrap();
+        let canon = write_canonical_smiles(&molecule, AromaticForm::Perceived).unwrap();
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed < budget,
+            "{name}: canonicalization took {elapsed:?} (limit {budget:?})"
+        );
+        // Check atom-order independence across random permutations.
+        let perms = if copies >= 200 { 2 } else { 3 };
+        for trial in 0..perms {
+            let perm = rng.permutation(molecule.graph().vertex_count());
+            let relabeled = molecule.graph().relabeled(&perm).unwrap();
+            let permuted = Molecule::perceive(relabeled).unwrap();
+            let t0 = Instant::now();
+            let other_id = permuted.id().unwrap();
+            let other_stereo = permuted.stereo_elements().unwrap();
+            let other_canon = write_canonical_smiles(&permuted, AromaticForm::Perceived).unwrap();
+            let dt = t0.elapsed();
+            assert!(
+                dt < budget,
+                "{name} perm {trial}: took {dt:?} (limit {budget:?})"
+            );
+            assert_eq!(other_id, id, "{name} perm {trial}: MoleculeId drifted");
+            assert_eq!(
+                other_canon.text, canon.text,
+                "{name} perm {trial}: canonical SMILES drifted"
+            );
+            assert_eq!(
+                other_stereo.len(),
+                stereo.len(),
+                "{name} perm {trial}: stereo element count drifted"
+            );
+        }
+    }
+
+    // 12 tetrabutylammonium has 204 heavy atoms (> SIZE_CAP_HEAVY_ATOMS = 200), so it must
+    // still refuse before entering canonicalization.
+    let tba12 = read_smiles(&repeated("[N+](CCCC)(CCCC)(CCCC)CCCC", 12)).unwrap();
+    let before = canonicalization_entries();
+    let refusal = tba12.id().unwrap_err();
+    assert_eq!(refusal.code, IoCode::GraphSizeCap);
+    assert_eq!(canonicalization_entries() - before, 0);
+}
